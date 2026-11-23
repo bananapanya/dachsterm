@@ -38,7 +38,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 | M.3 | 높음 | 대기 | Finder로 실행한 앱의 `PATH`에 Homebrew가 없다. 시작 시 로그인 셸의 `PATH`를 적용한다(`login_path.rs`, 3초 제한, 실패하면 Homebrew 경로) | 없음(M.3 항목으로는). M.24·CG.10에서 최소 `PATH` 앱이 `kubectl`·exec 플러그인 대역·`socat`을 찾은 기록이 있다 | Finder 실행 앱의 `kubectl` 탐지와 편집기 실행, 앱 시작 지연 |
 | M.4 | 높음 | 대기 | 외부 편집기를 `.app` 번들 안의 CLI 경로로 찾는다(`editor_location.rs`) | 없음 | Finder 실행 앱에서 VS Code·Cursor·Sublime 열기. GE.1 저장 확인 카드와 OS 알림 |
 | M.5 | 중간 | 일부 확인 | 업로드할 때 서버 쪽 이름만 NFC로 만든다(`remote_name.rs`) | `probe:ftp`의 `NFD local name arrives as NFC`, 실제 FTP/FTPS·OpenSSH 큐 | 파일 대화상자·Finder 드롭으로 받은 한글 이름 |
-| M.6 | 중간 | 일부 확인 | `NSLocalNetworkUsageDescription`, 최소 macOS 13.1, ad hoc 서명 | `plutil`, `codesign --verify --deep --strict`(`Signature=adhoc`) | 로컬 네트워크 권한 창과 LAN 접속, Developer ID 서명(Apple 등록 뒤) |
+| M.6 | 중간 | 일부 확인 | `NSLocalNetworkUsageDescription`, 최소 macOS 13.1, ad hoc 서명 | `plutil`, `codesign --verify --deep --strict`(`Signature=adhoc`) | 로컬 네트워크 권한 창과 LAN 접속. 배포 빌드의 Developer ID 서명은 구성했고 첫 공증 결과 대기(5.3) |
 | M.7 | 낮음 | 대기 | 터미널 글꼴 스택에 `ui-monospace`, `Menlo`, 한글 대체 글꼴 추가 | Playwright WebKit에서 표시(앱 아님) | 실제 앱 글꼴 |
 | M.8 | 낮음 | 대기 | **Option 키를 Meta로 사용**(기본 꺼짐), 파일 메뉴의 `⌘C` 표기 | 없음 | Option 조합, Command 복사·붙여넣기 |
 | M.12 | 중간 | 일부 확인 | 로컬 탭의 파일 트리와 경로 따라가기 | Zsh 로컬 탭의 `cd` 따라가기, 파일 트리, 입력 잔상 없음 | 복사·삭제, `/bin/bash` 3.2 |
@@ -58,7 +58,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 | M.26 | 높음 | 확인(사람) | macOS 입력 예측이 xterm 보조 입력칸 전체를 조합 영역으로 잡아 글자가 사라지고 줄이 다시 입력되던 문제. `TerminalPane.tsx`의 `writingsuggestions="false"`로 수정 | 사람이 패키지 앱 터미널에 영어 문장을 직접 쳐서 그대로 출력됨 | 없음. 회귀 시험은 속성만 본다(`terminal-visibility.spec.ts`) |
 | M.27 | 높음 | 일부 확인(사람) | `Cmd+W`가 앱 전체를 확인 없이 종료하던 문제. macOS 메뉴에서 창 닫기만 뺐다(`macos_menu.rs`). `Cmd+W`는 포커스된 탭을 닫고, 탭이 없으면 창 닫기 확인을 거친다. `Ctrl+W`는 셸로 간다 | 사람이 탭 닫기와 탭이 없을 때의 창 닫기 확인 | 분리 창의 `Cmd+W` |
 | M.28 | 낮음 | 미수정 | 연결 트리의 로컬 셸 항목을 더블클릭하면 탭이 2개 열린다. SSH 세션은 1개 | 재현 | 수정 |
-| M.29 | 중간 | 알려진 제약 | ad hoc 서명 앱은 다시 빌드·업데이트하면 이전 빌드가 만든 Keychain 항목에 접근할 때 로그인 암호 창을 띄운다 | 세션 삭제에서 창 발생 | Developer ID 서명(M.6) 뒤 재확인 |
+| M.29 | 중간 | 알려진 제약 | ad hoc 서명 앱은 다시 빌드·업데이트하면 이전 빌드가 만든 Keychain 항목에 접근할 때 로그인 암호 창을 띄운다 | 세션 삭제에서 창 발생 | Developer ID 서명 앱에서 재확인(5.3). ad hoc 빌드가 만든 항목은 서명 앱으로 바꿀 때 한 번 더 창이 뜰 수 있다 |
 
 ### Phase 기본 기능
 
@@ -89,7 +89,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 - **셸**: `/bin/bash`는 3.2다. 로컬 기본 셸은 Zsh다.
 - **경로**: `/tmp`, `/var`, `/etc`는 시스템 심볼릭 링크다. 전송 경로 검사는 이 세 링크만 허용한다.
 - **파일 이름**: 로컬 이름은 NFD 한글일 수 있다. 업로드할 때 서버 쪽 이름만 NFC로 만들며 두 OS에 똑같이 적용한다. 다운로드 이름은 바꾸지 않는다. 서버는 이름을 바이트로 비교하므로 NFD 충돌 비교는 하지 않고, 한 폴더의 두 항목이 같은 NFC 이름이 되면 업로드를 거부한다.
-- **인증정보와 서명**: Keychain을 쓴다. ad hoc 서명은 빌드마다 달라 다시 빌드하거나 업데이트하면 Keychain 암호 창이 뜬다(M.29). Developer ID 서명과 공증은 Apple Developer 등록 뒤 구성한다.
+- **인증정보와 서명**: Keychain을 쓴다. ad hoc 서명은 빌드마다 달라 다시 빌드하거나 업데이트하면 Keychain 암호 창이 뜬다(M.29). 배포 빌드는 Developer ID로 서명하고 공증한다([개발 가이드](../development.md#macos-서명과-공증)). 평소 개발 빌드는 ad hoc이다.
 - **권한**: LAN 대상 접속에 로컬 네트워크 권한이 필요하다(`NSLocalNetworkUsageDescription`).
 - **지원 범위**: Apple Silicon만 지원한다. 최소 macOS는 13.1이다(`color-mix`에 Safari 16.2 필요).
 - **웹뷰**: WKWebView다. 실제 앱 UI를 자동으로 검사하는 경로(`*-native.mjs`)가 없어 사람이 확인한다.
