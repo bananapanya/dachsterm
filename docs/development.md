@@ -26,10 +26,36 @@ npm run tauri -- dev
 | `npm run tauri -- dev` | 네이티브 앱 개발 실행 |
 | `npm run tauri -- build --debug --no-bundle` | 프런트엔드를 내장한 검사용 실행 파일(`target/debug/dachsterm.exe`) |
 | `npm run tauri -- build --bundles nsis` | Windows 실행 파일과 설치 파일(`target/release/bundle/nsis/DachsTerm_<버전>_x64-setup.exe`) |
-| `npm run tauri -- build --bundles app,dmg` | macOS 앱과 DMG(미검증) |
+| `npm run tauri -- build --bundles app,dmg` | macOS 앱과 DMG(ad hoc 서명. 배포 서명은 아래 "macOS 서명과 공증") |
 | `npm run icons` | `src/assets/brand` 원본에서 앱 아이콘 재생성 |
 
-공개 배포에는 Windows 코드 서명과 macOS Developer ID 서명·공증이 필요하고, 별도의 자격증명과 실기기 검증이 있어야 한다. 개인 로컬 빌드와 서명된 공개 배포를 구분한다. OS 코드 서명은 하지 않기로 했다(roadmap §6.12 CG.6, 사용자 결정).
+macOS 배포본은 Developer ID로 서명하고 공증한다. 평소 빌드는 `tauri.macos.conf.json`의 ad hoc 서명(`"-"`)이고, 배포 빌드만 아래 환경 변수로 서명·공증한다. Windows 코드 서명은 하지 않는다(사용자 결정).
+
+### macOS 서명과 공증
+
+Apple Developer Program(개인, 팀 ID `G7SMGDV27G`)의 두 자격 증명을 쓴다. 둘 다 저장소, 문서, 로그에 두지 않는다.
+
+- **Developer ID Application 인증서**: `Developer ID Application: TaeDong Kim (G7SMGDV27G)`(G2, 2027-12-23 만료). 개인 키는 Mac에서 만들어 로그인 키체인에 넣었고, CI에는 `.p12`로 준다. Apple은 개인 키를 보관하지 않으므로 `.p12`와 암호를 저장소 밖에 백업한다. 잃으면 인증서를 새로 발급한다.
+- **App Store Connect API 키**(공증용): 팀 키 `DachsTerm`, 키 ID `4R5VKKT7YX`. Issuer ID는 App Store Connect → 사용자 및 액세스 → 통합에 있다. `.p8` 파일은 발급할 때 한 번만 받을 수 있다.
+
+로컬에서 서명·공증 빌드:
+
+```text
+APPLE_SIGNING_IDENTITY="Developer ID Application: TaeDong Kim (G7SMGDV27G)"
+APPLE_API_ISSUER=<Issuer ID>  APPLE_API_KEY=4R5VKKT7YX  APPLE_API_KEY_PATH=<.p8 경로>
+npm run tauri -- build --bundles app,dmg
+```
+
+Tauri CLI가 `.app`에 hardened runtime으로 서명하고 공증을 받아 티켓을 붙인 뒤 DMG를 만든다. DMG는 서명만 하므로 따로 공증하고 티켓을 붙인다.
+
+```text
+xcrun notarytool submit <DMG> --wait --key <.p8 경로> --key-id 4R5VKKT7YX --issuer <Issuer ID>
+xcrun stapler staple <DMG>
+```
+
+확인: 앱은 `codesign --verify --deep --strict`, `spctl --assess --type execute`, DMG는 `spctl --assess --type open --context context:primary-signature`. 둘 다 `source=Notarized Developer ID`이고 `xcrun stapler validate`가 통과해야 한다. 공증은 보통 1분 안팎이다(계정의 첫 제출만 며칠 걸렸다).
+
+CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_PRIVATE_KEY`(`.p8` 내용)를 쓰고, 빌드 뒤 DMG 공증과 위 확인을 실행한다. 시크릿이 하나라도 없으면 macOS 빌드가 실패한다.
 
 ### 앱 업데이트 배포
 

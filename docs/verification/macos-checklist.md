@@ -109,6 +109,8 @@ npm run probe:connect                     프록시, ProxyCommand, 경유지 등
 ### M.6 서명과 권한
 
 - [ ] `plutil`로 `NSLocalNetworkUsageDescription`, `LSMinimumSystemVersion`, `codesign --verify --deep --strict`
+- [ ] 배포 빌드: `codesign -dv`의 `Authority=Developer ID Application`, `spctl --assess --type execute`의 `source=Notarized Developer ID`, `xcrun stapler validate`
+- [ ] 브라우저로 받은 DMG(격리 속성 있음)에서 설치한 앱이 Gatekeeper 경고 없이 열리는지
 - [ ] LAN 서버 접속에서 로컬 네트워크 권한 창과 연결
 
 ### M.12 로컬 탭 파일 트리

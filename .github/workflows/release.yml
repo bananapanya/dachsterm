@@ -5,6 +5,10 @@ name: Release
 #
 # Repository secrets: TAURI_SIGNING_PRIVATE_KEY (the update key's contents) and
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD. The Tauri CLI reads them while building; no step prints them.
+# macOS also signs with Developer ID and notarizes: APPLE_CERTIFICATE (base64 .p12),
+# APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_API_ISSUER, APPLE_API_KEY (key ID) and
+# APPLE_API_PRIVATE_KEY (the .p8 contents). A missing one fails the macOS build instead of
+# publishing an unsigned app. Windows ignores them.
 # The procedure is in docs/development.md#앱-업데이트-배포.
 on:
   push:
@@ -57,11 +61,49 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           save-if: false
+      # notarytool reads the App Store Connect key from a file, so it goes to the runner's temp
+      # directory, which is discarded with the job.
+      - name: Notarization key
+        if: runner.os == 'macOS'
+        env:
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          test -n "$APPLE_API_PRIVATE_KEY" || { echo "APPLE_API_PRIVATE_KEY 시크릿이 없습니다"; exit 1; }
+          key="$RUNNER_TEMP/AuthKey.p8"
+          (umask 077 && printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$key")
+          echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
+      # With APPLE_CERTIFICATE set, the Tauri CLI imports it into a temporary keychain, signs the
+      # app with APPLE_SIGNING_IDENTITY (overriding the ad hoc "-" in tauri.macos.conf.json),
+      # notarizes it with the API key and staples the ticket.
       - name: Build installers and update files
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: npm run tauri -- build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
+      # The Tauri CLI notarizes the app but only signs the DMG, so the DMG, the file people
+      # download, is notarized and stapled here.
+      - name: Notarize the DMG and check signatures
+        if: runner.os == 'macOS'
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          app=$(ls -d target/release/bundle/macos/*.app)
+          dmg=$(ls target/release/bundle/dmg/*.dmg)
+          xcrun notarytool submit "$dmg" --wait --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --output-format json > notary.json
+          node -e 'const r = require("./notary.json"); console.log(r.id, r.status); if (r.status !== "Accepted") process.exit(1)'
+          xcrun stapler staple "$dmg"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -E '^(Authority=Developer ID Application|TeamIdentifier=)'
+          spctl --assess --type execute --verbose=2 "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          xcrun stapler validate "$dmg"
       # collect copies the update package (on Windows that is also the installer) and records
       # its signature; the DMG is the macOS installer and is not an update package.
       - name: Collect release files

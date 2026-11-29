@@ -8,7 +8,7 @@
 
 SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀티 터미널, 터널링, 서버 상태 모니터링을 한 앱에 제공한다. 별도 백엔드 서버, 서버 에이전트, 계정 없이 동작하는 무료 개인용 앱이다.
 
-**Windows와 macOS는 모두 출시 대상이다.** macOS는 Apple Silicon만 지원한다. 지금은 개인 사용이며, 공개 배포 때 Apple Developer 등록 후 서명·공증을 구성한다. 개발은 주로 Windows에서 하고 macOS 네이티브 빌드와 OS 전용 동작은 MacBook에서 따로 검증한다. Mac 검증을 배포 직전으로 몰지 않는다. 남은 Mac 항목(M.*)은 [macOS 준비 상태](verification/macos-readiness.md)를 따른다.
+**Windows와 macOS는 모두 출시 대상이다.** macOS는 Apple Silicon만 지원한다. macOS 배포본은 Developer ID로 서명하고 공증한다(Apple Developer Program 개인 등록, 절차는 [개발 가이드](development.md#macos-서명과-공증)). 개발은 주로 Windows에서 하고 macOS 네이티브 빌드와 OS 전용 동작은 MacBook에서 따로 검증한다. Mac 검증을 배포 직전으로 몰지 않는다. 남은 Mac 항목(M.*)은 [macOS 준비 상태](verification/macos-readiness.md)를 따른다.
 
 제외: 참고 제품의 전체 기능 복제, 앱 안의 X 서버, RDP/VNC, 클라우드·팀 동기화, 팀 계정, 유료 외부 서비스 의존, UI 다국어, Linux·Intel Mac·Windows ARM 지원. 추가 요청을 이 제외 범위의 복제 요청으로 확대 해석하지 않는다.
 
