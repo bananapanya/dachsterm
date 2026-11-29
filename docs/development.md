@@ -46,9 +46,16 @@ APPLE_API_ISSUER=<Issuer ID>  APPLE_API_KEY=4R5VKKT7YX  APPLE_API_KEY_PATH=<.p8 
 npm run tauri -- build --bundles app,dmg
 ```
 
-Tauri CLI가 `.app`에 hardened runtime으로 서명하고 공증을 받아 티켓을 붙인 뒤 DMG를 만든다. 확인: `codesign --verify --deep --strict`, `spctl --assess --type execute`(`source=Notarized Developer ID`), `xcrun stapler validate`.
+Tauri CLI가 `.app`에 hardened runtime으로 서명하고 공증을 받아 티켓을 붙인 뒤 DMG를 만든다. DMG는 서명만 하므로 따로 공증하고 티켓을 붙인다.
 
-CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_PRIVATE_KEY`(`.p8` 내용)를 쓰고, 빌드 뒤 위 세 확인을 실행한다. 시크릿이 하나라도 없으면 macOS 빌드가 실패한다.
+```text
+xcrun notarytool submit <DMG> --wait --key <.p8 경로> --key-id 4R5VKKT7YX --issuer <Issuer ID>
+xcrun stapler staple <DMG>
+```
+
+확인: 앱은 `codesign --verify --deep --strict`, `spctl --assess --type execute`, DMG는 `spctl --assess --type open --context context:primary-signature`. 둘 다 `source=Notarized Developer ID`이고 `xcrun stapler validate`가 통과해야 한다. 공증은 보통 1분 안팎이다(계정의 첫 제출만 며칠 걸렸다).
+
+CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_PRIVATE_KEY`(`.p8` 내용)를 쓰고, 빌드 뒤 DMG 공증과 위 확인을 실행한다. 시크릿이 하나라도 없으면 macOS 빌드가 실패한다.
 
 ### 앱 업데이트 배포
 

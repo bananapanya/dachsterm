@@ -1,6 +1,6 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-11-23
+- 마지막 갱신: 2026-11-30
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
@@ -17,7 +17,7 @@
 | ID | 내용 | 필요한 것 / 막힌 이유 |
 |---|---|---|
 | CG.6 | Windows NSIS 0.5.1 → 0.5.2 실제 업데이트와 `cfg(windows)` 설치 경로(설치 전 세션 정리). Mac 설치 경로의 세션 정리, 브라우저로 받은 DMG 첫 실행, 이전 Keychain 항목 접근, 관리자 권한 위치 설치 | Windows PC, Mac 실기기. [app-updates](verification/app-updates.md)의 "남은 확인" |
-| 5.3 | Mac Developer ID 서명·공증. 인증서(`Developer ID Application: TaeDong Kim (G7SMGDV27G)`)·공증 API 키·저장소 시크릿 6개·`release.yml`(서명 환경 변수, 빌드 뒤 `codesign`·`spctl`·`stapler` 확인)을 구성했다([개발 가이드](development.md#macos-서명과-공증)). 로컬 서명 빌드는 서명까지 끝났고 **첫 공증 제출(2026-11-23 02:10 UTC)이 Apple 쪽 `In Progress`로 대기** 중이다. 남은 것: 공증 결과와 `spctl`·`stapler` 확인, 서명 앱 실행과 M.29(Keychain 창) 재확인, 다음 태그의 CI 서명 빌드, 브라우저로 받은 DMG의 Gatekeeper, 서명된 릴리스 공개 뒤 README 설치 안내의 macOS 경고 문구 수정 | 공증 결과 확인: `xcrun notarytool history --key-id 4R5VKKT7YX --issuer <Issuer ID> --key <.p8>` |
+| 5.3 | Mac Developer ID 서명·공증은 구성과 로컬 확인을 마쳤다(인증서 `Developer ID Application: TaeDong Kim (G7SMGDV27G)`, 공증 API 키, 저장소 시크릿 6개, `release.yml`의 서명 환경 변수·DMG 공증·확인 단계. [개발 가이드](development.md#macos-서명과-공증)). 2026-11-30 `feat/5.3-mac-signing`(`8c72a0b` 위 미커밋 트리)의 로컬 빌드: 앱과 DMG 모두 `spctl` `source=Notarized Developer ID`, `stapler validate` 통과. 남은 것: 다음 태그의 CI 서명 빌드(`release.yml` 변경분은 아직 실행하지 않음), 브라우저로 받은 DMG의 Gatekeeper, 서명 앱 실행과 M.29(Keychain 창) 재확인, 서명된 릴리스 공개 뒤 README 설치 안내의 macOS 경고 문구 수정 | 다음 릴리스 태그, Mac 실기기 |
 | 5.2 (M.*) | Mac 실기기 전체 | MacBook에서 `mac-verify`. 항목은 macos-readiness의 M.1~M.29 |
 | 5.1 | 장애·장시간 측정: `blip`·`blackhole`·`suspend-drop`·`quit-graceful`·`quit-kill`, 연결 반복 150회, 2GiB 다운로드, 60분 장시간, 실제 OS 절전·네트워크 전환, 실제 앱 대량 출력 | Docker 데몬 정상 응답(지난 실행에서 무응답) |
 | 5.1 | 사람 조작: Windows 물리 IME(조합·받침·vim·탭 전환·resize), OS 파일 선택·드롭, GUI 편집기 왕복, Windows 수동 체크리스트 M1~M10 | 사람 확인. [Windows 체크리스트](verification/windows-release-checklist.md) |

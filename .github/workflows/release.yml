@@ -85,14 +85,25 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: npm run tauri -- build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
-      - name: Developer ID signature and notarization
+      # The Tauri CLI notarizes the app but only signs the DMG, so the DMG, the file people
+      # download, is notarized and stapled here.
+      - name: Notarize the DMG and check signatures
         if: runner.os == 'macOS'
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
           app=$(ls -d target/release/bundle/macos/*.app)
+          dmg=$(ls target/release/bundle/dmg/*.dmg)
+          xcrun notarytool submit "$dmg" --wait --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --output-format json > notary.json
+          node -e 'const r = require("./notary.json"); console.log(r.id, r.status); if (r.status !== "Accepted") process.exit(1)'
+          xcrun stapler staple "$dmg"
           codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -dv "$app" 2>&1 | grep -E '^(Authority=Developer ID Application|TeamIdentifier=)'
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -E '^(Authority=Developer ID Application|TeamIdentifier=)'
           spctl --assess --type execute --verbose=2 "$app"
           xcrun stapler validate "$app"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          xcrun stapler validate "$dmg"
       # collect copies the update package (on Windows that is also the installer) and records
       # its signature; the DMG is the macOS installer and is not an update package.
       - name: Collect release files
