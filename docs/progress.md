@@ -31,6 +31,7 @@
 | AC.6~AC.8, AC.10, AC.11 | 전역 설정·모델 목록, 실행 그래프, 터미널 탭 서브 표시, 문서·회귀, SSH 키·Git 자격 증명 | 미구현. [설계안](design/agent-chat.md) |
 | AC | 구현분의 실제 앱 왕복·승인·재접속, Windows 네이티브 검사(`test-chat-native.mjs` 없음) | Mac 실기기, 검사 작성. [검증 기록](verification/agent-chat.md) |
 | IX | IX.1(동작 목록 `actionCatalog.ts`, 넘겨주기 `lib/handoff.ts`·`useHandoffRouter.ts`, `runShortcut` 분리)과 IX.2(명령 팔레트 `Ctrl/Cmd+Shift+P`, `CommandPalette.tsx`·`paletteSearch.ts`·`paletteItems.ts`) 구현·`dev` 병합. IX.2는 macOS에서 typecheck·lint·format·build·vitest 1480·Playwright 639 통과, Mac 실제 앱(`tauri dev`)에서 사람이 키·포커스 복귀·한글 조합 중·연결·로컬 셸·스니펫·최근 항목 확인(M.30). IX.0은 (3) 단축키 충돌 없음, (4) `authorized_keys` 스크립트 실제 OpenSSH 통과, (2) port-forward는 래퍼 없이 서버에 kubectl이 남아 표준 입력 EOF 래퍼로 정리하도록 설계 확정, (1) 알림 클릭은 코드 조사만. [검증 기록](verification/integration.md) | IX.2~IX.10 미구현. IX.0(1) 두 OS 알림 클릭, (2) systemd 서버와 russh 채널 닫기(IX.4 구현 때), (3) 실제 앱·한글 조합, (4) Windows 서버는 실기기 대기. IX.1·IX.2의 Windows 실행(WebView2 실제 앱, 물리 IME 조합 중 키)과 IX.2 Mac 패키지 앱 미확인 |
+| AT.8 | `COLORTERM=truecolor`: 로컬·WSL 탭은 환경 변수, SSH 탭은 셸 시작 전 env 요청(응답 요구 없음, 서버 `AcceptEnv`가 받을 때만). 실측: `claude` 2.1.319가 `COLORTERM` 없이는 `38;5`(256색), 있으면 `38;2`(24비트)를 출력. macOS에서 `local::tests::local_shell_sees_truecolor`(실제 PTY, 설정 줄을 빼면 `<>`로 실패함을 확인), `cargo fmt --check`·`clippy -D warnings`·lib 테스트 780 통과(미커밋). `probe:phase1`에 SSH 셸의 `COLORTERM` 확인과 fixture `AcceptEnv COLORTERM`을 넣었으나 실행 못 함: 첫 실행은 첫 연결 직후 원인 미확인 실패, 이후 Docker 데몬 무응답. WSL 전달(`WSLENV`의 `COLORTERM/u`)은 Windows에서 컴파일·실행하지 않음. 파드 탭은 `kubectl exec`가 전달하지 않아 제외, tmux 안은 미확인 | Docker 정상화 뒤 `npm run probe:phase1`, Windows WSL 탭에서 `echo $COLORTERM` |
 | KV.4 | 워크로드·노드 행의 상세 패널(지금은 파드만) | 미구현 |
 | KV.10 | 실제 vLLM·DCGM exporter 메트릭과 처리 정지 판정(지금은 대역 메트릭으로 파서만 검증) | GPU·vLLM 클러스터 |
 | KV.6·KV.7·KV.11~KV.13 | Windows 실제 앱(`npm run test:session-log`, 로컬 클러스터 탭, 로그 보드), 앱 화면의 kind 조작(운영 모드·파드 삭제), KV.7 OS 알림 | Windows 실행, 사람 확인 |
@@ -84,7 +85,7 @@
 | Windows 호환·연결 | W.1(구형 WebView2), W.2(사용자명 묻기) | 구현·대상 테스트 통과·`dev` 병합 | W.1, W.2 |
 | 이름 | N.1, N.2 | DachsTerm 전환 완료 | — |
 | 파일 트리 | F.1 | 자동 팔로우·로컬 파일 트리. Windows 게이트 통과 | M.12 |
-| 에이전트 터미널 | AT.0~AT.7 | 구현. 로그인된 CLI 에이전트로 AT.5 합격 | AT.7 Mac(M.13) |
+| 에이전트 터미널 | AT.0~AT.8 | 구현. 로그인된 CLI 에이전트로 AT.5 합격 | AT.7 Mac(M.13), AT.8 SSH 실환경 |
 | 개발자 작업 흐름 | DX.0~DX.16 | SSH 키 전달·승인, tmux, Git 상태·검토, 에이전트 시작·현황, HTTPS Git 자격 증명, 로컬·WSL agent 구현 | 수동 확인, M.15 |
 | 쿠버네티스 | KV.0~KV.13 | 구현·kind 실측. Windows 실제 앱(KV.1~KV.5, KV.8, KV.9), Mac 패키지 앱(KV.9 런타임 탭, KV.11~KV.13) | KV.4 일부, KV.10 실환경, Windows 실제 앱(KV.11~KV.13), Mac(M.23) |
 | 터미널 작업 공간 | TW.1~TW.10 | 구현. 동시 입력·조작표·설정·대화상자 정리 | Docker 네이티브, M.14 |
