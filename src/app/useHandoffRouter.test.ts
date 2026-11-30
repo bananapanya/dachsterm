@@ -31,7 +31,11 @@ describe('handoff router', () => {
 
   it('opens key installation for a session, or with none chosen yet', () => {
     const installKey = vi.fn();
-    routeHandoff({ kind: 'installKey', keyPath: '/k/id', profileId: 'web' }, targets({ installKey }), vi.fn());
+    routeHandoff(
+      { kind: 'installKey', keyPath: '/k/id', profileId: 'web' },
+      targets({ installKey }),
+      vi.fn(),
+    );
     routeHandoff({ kind: 'installKey', keyPath: '/k/id' }, targets({ installKey }), vi.fn());
     expect(installKey.mock.calls).toEqual([
       [{ kind: 'installKey', keyPath: '/k/id', profileId: 'web' }],
