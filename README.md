@@ -188,6 +188,10 @@ scripts/      검사·빌드 스크립트와 Docker 기반 실환경 테스트 �
 
 React는 화면과 터미널 렌더링만 맡고 연결, 전송, 저장은 Rust가 소유한다. 버그 보고와 제안은 [이슈](https://github.com/splatoon-git/dachsterm-workspace/issues)로 받는다. 코드를 고치기 전에 [개발 가이드](docs/development.md)와 [구현 규칙](docs/engineering-rules.md)을 먼저 읽어 주기 바란다.
 
+## 후원
+
+DachsTerm은 무료다. 쓰면서 도움이 됐다면 [GitHub Sponsors](https://github.com/sponsors/splatoon-git)로 개발을 후원할 수 있다. 후원 여부와 관계없이 모든 기능을 똑같이 쓸 수 있다.
+
 ## 라이선스
 
 [Apache License 2.0](LICENSE)으로 배포한다. 저작권 표시는 [NOTICE](NOTICE)에, 사용 중인 오픈소스의 고지는 [licenses/](licenses/)에 있으며 설치 파일에도 `THIRD_PARTY_NOTICES.txt`로 들어 있다. 이 라이선스는 DachsTerm 이름과 Dachs 마스코트의 상표 사용권을 주지 않는다.
