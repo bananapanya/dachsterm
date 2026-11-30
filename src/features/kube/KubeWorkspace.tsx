@@ -40,16 +40,11 @@ import {
   type KubeCopyResult,
   type KubeDisplay,
   type KubeScreen,
+  type WorkspacePhase,
 } from './kubeModel';
 import './kube.css';
 
 export type { KubeCopyResult };
-
-type Phase =
-  | { name: 'detecting' }
-  | { name: 'setup'; detection: Detection }
-  /** `offline` says the saved cluster could not be reached when the tab opened. */
-  | { name: 'open'; settings: KubeSettings; offline: boolean };
 
 /**
  * The tab's header and the screen under it. The server terminal is a sibling that the pane shows
@@ -61,6 +56,7 @@ export function KubeWorkspace({
   persist,
   session,
   sessionName,
+  tabId,
   visible,
   focused,
   display,
@@ -77,6 +73,8 @@ export function KubeWorkspace({
   session: string;
   /** Its name, for the title of an alert. The app owns this text and a cluster cannot change it. */
   sessionName: string;
+  /** The tab an alert in the activity list goes back to. */
+  tabId: string;
   /** The tab is on screen; a split pane in a background tab is not. */
   visible: boolean;
   focused: boolean;
@@ -87,7 +85,7 @@ export function KubeWorkspace({
   focusPod: PodRef | null;
   openTerminal: (request: PodTerminalRequest) => void;
 }) {
-  const [phase, setPhase] = useState<Phase>({ name: 'detecting' });
+  const [phase, setPhase] = useState<WorkspacePhase>({ name: 'detecting' });
   const [screen, setScreen] = useState<KubeScreen>(() => readLastScreen(session));
   const [treeView, setTreeView] = useState(initialTreeView);
   const [panel, setPanel] = useState<PanelState>(null);
@@ -234,7 +232,7 @@ export function KubeWorkspace({
     onScreen,
     alerts,
   );
-  const alertError = useProblemAlerts(issues, alerts, sessionName, onScreen);
+  const alertError = useProblemAlerts(issues, alerts, sessionName, onScreen, tabId);
   const sections = useMemo(() => problemSections(store), [store]);
   const workers = useWorkerWatch(connectionId, settings, onScreen, store.pods.data, session);
   // Only the screens that use it: the costliest poll here (KV.8). The board needs controller names.

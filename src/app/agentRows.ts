@@ -1,4 +1,5 @@
 import { programStateLabels, type ProgramSummary } from '../features/terminal/programStatus';
+import { detachedWindowLabel } from '../lib/windowLabel';
 
 /**
  * The agent list (DX.8): the program state every tab reports, gathered in one place. Nothing here
@@ -30,7 +31,6 @@ export const agentStatusEvent = 'agent-status';
 export type AgentStatusMessage = { window: string; report: AgentReport | null };
 
 const order: AgentState[] = ['blocked', 'error', 'working', 'done'];
-const windowLabel = /^terminal-[A-Za-z0-9_-]{1,96}$/;
 const limits = { name: 200, git: 200, detail: 400 };
 
 export const tabRowKey = (tabId: string) => `tab:${tabId}`;
@@ -79,7 +79,7 @@ const text = (value: unknown, limit: number) =>
 export function parseAgentStatus(payload: unknown): AgentStatusMessage | null {
   if (typeof payload !== 'object' || payload === null) return null;
   const { window, report } = payload as Record<string, unknown>;
-  if (typeof window !== 'string' || !windowLabel.test(window)) return null;
+  if (typeof window !== 'string' || !detachedWindowLabel.test(window)) return null;
   if (report === null) return { window, report: null };
   if (typeof report !== 'object' || report === undefined) return null;
   const r = report as Record<string, unknown>;

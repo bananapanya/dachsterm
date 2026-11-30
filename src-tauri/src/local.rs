@@ -116,6 +116,20 @@ impl Locals {
             .collect()
     }
 }
+fn shell_command(target: &Target, env: &[(String, String)]) -> CommandBuilder {
+    let mut command = CommandBuilder::new(&target.program);
+    command.args(&target.args);
+    if let Some(home) = dirs::home_dir() {
+        command.cwd(home);
+    }
+    command.env("TERM", "xterm-256color");
+    let (key, value) = crate::terminal_start::COLORTERM;
+    command.env(key, value);
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    command
+}
 fn target(id: &str, name: &str, kind: &str, program: PathBuf, args: &[&str]) -> Target {
     Target {
         id: id.into(),
@@ -147,11 +161,14 @@ fn cmd_follow_prompt() -> String {
     let prompt = std::env::var("PROMPT").unwrap_or_else(|_| "$P$G".into());
     format!("prompt $E]1337;CurrentDir=$P$E\\{prompt}")
 }
+/// `COLORTERM` is set on `wsl.exe` like any local tab, and reaches Linux only through `WSLENV`.
+#[cfg(windows)]
+const WSL_FORWARD: &str = "PROMPT_COMMAND/u:COLORTERM/u";
 #[cfg(windows)]
 fn wsl_follow_env() -> Vec<(String, String)> {
     let forwarded = match std::env::var("WSLENV") {
-        Ok(existing) if !existing.is_empty() => format!("{existing}:PROMPT_COMMAND/u"),
-        _ => "PROMPT_COMMAND/u".into(),
+        Ok(existing) if !existing.is_empty() => format!("{existing}:{WSL_FORWARD}"),
+        _ => WSL_FORWARD.into(),
     };
     vec![
         ("PROMPT_COMMAND".into(), WSL_FOLLOW.into()),
@@ -322,18 +339,9 @@ pub async fn local_open(
             .master
             .take_writer()
             .map_err(|_| "로컬 입력 채널을 만들지 못했습니다.")?;
-        let mut command = CommandBuilder::new(&target.program);
-        command.args(&target.args);
-        if let Some(home) = dirs::home_dir() {
-            command.cwd(home);
-        }
-        command.env("TERM", "xterm-256color");
-        for (key, value) in &env {
-            command.env(key, value);
-        }
         let mut child = pair
             .slave
-            .spawn_command(command)
+            .spawn_command(shell_command(&target, &env))
             .map_err(|_| "로컬 셸을 실행하지 못했습니다. 설치 상태를 확인하세요.")?;
         drop(pair.slave);
         let (tx, mut rx) = mpsc::channel(16);
@@ -511,6 +519,35 @@ mod tests {
         assert!(size(0, 24).is_err());
         assert!(size(80, 0).is_err());
         assert!(size(80, 24).is_ok());
+    }
+    /// The variable must reach the program through a real PTY, not only sit on the builder.
+    #[cfg(unix)]
+    #[test]
+    fn local_shell_sees_truecolor() {
+        let args = ["-c", "printf '<%s>' \"$COLORTERM\"; sleep 5"];
+        let target = target("sh", "sh", "shell", "/bin/sh".into(), &args);
+        let pair = native_pty_system().openpty(size(80, 24).unwrap()).unwrap();
+        let mut reader = pair.master.try_clone_reader().unwrap();
+        let mut child = pair
+            .slave
+            .spawn_command(shell_command(&target, &[]))
+            .unwrap();
+        // macOS gives no end of file once the shell exits, so the reader stops at the reply.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut output = String::new();
+            let mut buf = [0; 256];
+            while let Ok(n @ 1..) = reader.read(&mut buf) {
+                output.push_str(&String::from_utf8_lossy(&buf[..n]));
+                if output.contains('>') {
+                    break;
+                }
+            }
+            let _ = tx.send(output);
+        });
+        let output = rx.recv_timeout(Duration::from_secs(10));
+        child.kill().unwrap();
+        assert_eq!(output.as_deref(), Ok("<truecolor>"));
     }
     #[cfg(windows)]
     #[test]

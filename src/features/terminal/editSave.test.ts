@@ -5,6 +5,8 @@ import { call } from '../../lib/ipc';
 import type { ExternalEdit } from '../../lib/externalEdit';
 import { EditSaveQueue, asksOnCard, editForPane, editNotifier } from './editSave';
 
+// The app's own window, where the activity list lives.
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'main' }) }));
 vi.mock('../../lib/ipc', () => ({
   desktop: true,
   call: vi.fn(() => Promise.resolve([])),
@@ -210,6 +212,7 @@ describe('OS notification', () => {
   const session = () => ({
     terminal: { textarea: null } as unknown as Terminal,
     profile: { name: '배포 서버' } as never,
+    tabId: 't-1-2-3-4' as const,
     notice: vi.fn(),
   });
   const notifications = () =>

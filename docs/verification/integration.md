@@ -255,9 +255,20 @@ echo "DT_RESULT added"; exit 0
 - Mac 실제 앱(2026-11-30, 사람): `dev` `3df0726`을 `npm run tauri -- dev`로 띄워 확인했다. 터미널 포커스에서 `Cmd+Shift+P`로 열리고 `Esc`로 터미널에 포커스가 돌아옴, 팔레트 검색창에서 한글 조합 중 `Enter`는 실행하지 않음, 터미널에서 한글 조합 중 `Cmd+Shift+P`를 눌러도 글자가 남거나 깨지지 않음, 저장된 연결 접속·로컬 셸 열기·스니펫이 선택된 명령 창 열기, 고른 항목이 `최근` 묶음에 나옴. 패키지 앱(`.app`)은 아니다(macos-readiness M.30).
 - 미확인: Windows 실행, WebView2 실제 앱의 키 전달과 물리 IME 조합 중 동작([§3](#3-ctrlcmdshiftp-충돌)의 대기), Mac 패키지 앱.
 
+
+## IX.3 검증
+
+대상: `feat/ix3-activity` 미커밋 작업 트리, macOS. 같은 Mac의 1420 포트에 다른 작업 트리의 개발 서버가 떠 있어, Playwright는 이 트리의 Vite를 1421 포트로 띄우는 임시 설정(기본 설정에서 `baseURL`·`webServer`만 바꿈)으로 실행했다.
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과.
+- `npx vitest run`: 135 파일, 1505 테스트 통과. 새 테스트: `src/lib/activity.test.ts`(상한 200, 반복 합치기, 읽음, 변경 알림, 본문 정리, OS 알림 조건과 빈도 제한, 다른 창 메시지 검증), `transferActivity.test.ts`(첫 읽기 무시, 실패 1회, 큐가 빌 때 완료 한 번, 일시정지 대기), `tunnelActivity.test.ts`(시작 실패, 스스로 끝남과 사용자 중지 구분), `chatActivity.test.ts`(대기 시작 1회, 턴 완료), `useHandoffRouter.test.ts` 2건(돌아갈 곳별 분기, 사라진 탭·창). 기존 `terminalNotify`·`useProblemAlerts` 테스트에 목록 기록 확인을 더했다.
+- `npx playwright test`: chromium·webkit 프로젝트 643건 중 640 통과, 3건 실패(`dialog-layout.spec.ts` 설정·팝업 목록 2건, `kube-tree.spec.ts` 시간 경과 1건). 실행 중 이 Mac의 load average가 170~196이었다(다른 작업 트리 넷이 동시에 빌드·검사). 실패한 파일만 다시 돌리면 `dialog-layout` 설정·팝업 목록 24/24(`--repeat-each=2`), `kube-tree`·`kube-problems` 135/135(`--repeat-each=3`) 통과. 새 테스트 `tests/ui/activity.spec.ts` 4건(`--repeat-each=5`로 20/20, 읽지 않은 항목이 있을 때만 표시, 최신순·항목 선택 시 넘겨주기와 읽음, 팔레트로 빈 목록 열기·비우기·바깥 클릭, 실제 앱 화면의 팔레트 `활동 보기`).
+- Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: 782 통과, 8 무시. 새 테스트 `tunnels::tests` 2건(종료 이유 우선순위, 직렬화 이름).
+- 미확인: 실제 앱(WKWebView·WebView2)에서 활동 표시와 항목 이동, 독립 창 사건의 주 창 전달, 실제 전송·터널 끊김의 기록, 바뀐 경로의 OS 알림 표시(M.31). OS 알림을 눌렀을 때 탭으로 가는 처리는 넣지 않았다(IX.0(1) 대기).
+
 ## IX.4 검증
 
-대상: `feat/ix4-kube-port-forward` 작업 트리(`dev` `44ccb96`에서 분기, 커밋 전), macOS.
+대상: `feat/ix4-kube-port-forward`, macOS. 아래 숫자는 처음 구현한 트리(`dev` `44ccb96` 기준)의 결과이고, IX.3이 병합된 `dev`(`4ec2052`)를 합친 뒤 다시 돌린 결과는 이 절 끝에 있다.
 
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: 라이브러리 794 통과, 9 무시. 새 테스트는 `kube::port_forward` 12건(명령줄, 래퍼 문자열, `Forwarding from` 파서·조각난 출력·상한, 대상 검사, 등록부의 하나·연결·전체 닫기, 열기 전 실패 분류, 열린 뒤 끝난 이유, 이 PC 클러스터의 셸 없는 인자 분해, 이 PC의 `sh`로 래퍼 수명 2건)과 실제 SSH 1건(`#[ignore]`, 아래), `kube::forward_ports` 2건(서비스·파드 포트), `kube::state` 1건(IX.0에서 측정한 1.36·1.27·1.24 거부 문구).
   - 래퍼 수명(macOS `/bin/sh`): 표준 입력을 닫으면 대역 kubectl과 스크립트가 5초 안에 끝남, 대역 kubectl이 먼저 끝나면 표준 입력이 열려 있어도 스크립트가 그 종료 코드로 끝남.
@@ -272,5 +283,5 @@ echo "DT_RESULT added"; exit 0
 - 대기:
   - 실제 kubectl과 kind. `scripts/kube-fixture.sh ix4 up`이 노드 준비 단계에서 실패했다(IX.0 첫 시도와 같은 증상, 다른 프로젝트의 kind 클러스터 6개가 Docker 자원을 쓰는 중). 만든 클러스터와 컨테이너는 지웠다.
   - systemd·logind가 있는 실제 서버.
-  - 실제 앱 조작: Mac `tauri dev`·패키지 앱에서 메뉴 → 확인 창 → 브라우저로 열기, 이 PC 클러스터의 패키지 앱(Finder 실행 `PATH`)에서 로컬 kubectl 포워딩(macos-readiness M.31). Windows 실행 전체.
-
+  - 실제 앱 조작: Mac `tauri dev`·패키지 앱에서 메뉴 → 확인 창 → 브라우저로 열기, 이 PC 클러스터의 패키지 앱(Finder 실행 `PATH`)에서 로컬 kubectl 포워딩(macos-readiness M.32). Windows 실행 전체.
+- IX.3 병합 뒤(`dev` `4ec2052`를 합친 트리, 커밋 전): `cargo fmt --check`·`clippy -D warnings` 통과, `cargo test --workspace` 라이브러리 797 통과·9 무시, typecheck·lint·format·build 통과, `npm test` 136 파일·1512 통과, Playwright(chromium·webkit, 1431 포트 설정) 648 통과. 병합으로 `KubeWorkspace.tsx`가 401줄이 되어 `Phase` 타입을 `kubeModel.ts`의 `WorkspacePhase`로 옮겼다(396줄).

@@ -12,6 +12,7 @@ import {
   type AgentRow,
 } from './agentRows';
 import { agentReportOf, watchAgentReport, type AgentSource } from './agentStatus';
+import { focusWindow } from './windowFocus';
 import type { TabRef } from './workspaceLayout';
 import { focusActiveTerminal } from './WorkspaceGrid';
 
@@ -150,12 +151,8 @@ export function useAgentBoard({
   const activate = (row: AgentRow) => {
     if (row.window) {
       const label = row.window;
-      void Window.getByLabel(label)
-        .then(async (window) => {
-          if (!window) return windows.drop(label);
-          await window.unminimize();
-          await window.setFocus();
-        })
+      void focusWindow(label)
+        .then((shown) => shown || windows.drop(label))
         .catch((e) => fail(errorText(e)));
       return;
     }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { call, errorText } from '../../lib/ipc';
-import { appNotificationLimiter } from '../../lib/notifications';
+import { recordActivity, showNotification } from '../../lib/activity';
+import { sessionTab } from '../../lib/handoff';
 import type { IssueLog } from './history';
 import { alertMessage, readAlertPref, writeAlertPref } from './problemAlerts';
 import type { Problem } from './problems';
@@ -18,15 +18,16 @@ export function useAlertPref(session: string) {
 }
 
 /**
- * Sends new problems to the OS through the app's shared rate limit. What the limit refuses waits
- * and goes with the next poll, because a problem must not vanish for arriving at a busy moment.
- * Returns why the last notification failed.
+ * Puts new problems in the activity list and sends them to the OS through the app's shared rate
+ * limit. What the limit refuses waits and goes with the next poll, because a problem must not
+ * vanish for arriving at a busy moment. Returns why the last notification failed.
  */
 export function useProblemAlerts(
   issues: IssueLog,
   enabled: boolean,
   sessionName: string,
   onScreen: boolean,
+  tabId: string,
 ) {
   const [error, setError] = useState('');
   const handled = useRef(0);
@@ -41,19 +42,26 @@ export function useProblemAlerts(
       waiting.current = [];
       return;
     }
+    // The user is already looking at this workspace, and the list and its count show the problem.
+    const seen = onScreen && document.hasFocus();
+    if (fresh.length) {
+      const message = alertMessage(
+        sessionName,
+        fresh.map((alert) => alert.problem),
+      );
+      recordActivity({ source: 'kube', level: 'error', ...message, open: sessionTab(tabId) }, seen);
+    }
     waiting.current.push(...fresh.map((alert) => alert.problem));
     if (!waiting.current.length) return;
-    // The user is already looking at this workspace, and the list and its count show the problem.
-    if (onScreen && document.hasFocus()) {
+    if (seen) {
       waiting.current = [];
       return;
     }
-    if (!appNotificationLimiter.allow(limiterKey.current, Date.now())) return;
-    const message = alertMessage(sessionName, waiting.current);
+    if (!showNotification(limiterKey.current, alertMessage(sessionName, waiting.current), setError))
+      return;
     waiting.current = [];
     setError('');
-    void call('notification_show', message).catch((e: unknown) => setError(errorText(e)));
-  }, [issues, enabled, sessionName, onScreen]);
+  }, [issues, enabled, sessionName, onScreen, tabId]);
 
   return error;
 }
