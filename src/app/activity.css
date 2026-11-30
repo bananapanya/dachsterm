@@ -1,0 +1,121 @@
+/* The activity list (IX.3): an unread count in the status bar and the past events above it. */
+.activity {
+  --activity-dot: 8px;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+.status-bar .activity-toggle {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+}
+.status-bar .activity-toggle:hover {
+  background: var(--color-action-hover);
+}
+.activity-count {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-full);
+  background: var(--color-action-primary);
+  color: var(--color-text-on-action);
+  font-weight: var(--font-weight-semibold);
+}
+.activity-popover {
+  position: absolute;
+  z-index: var(--layer-popover);
+  right: var(--space-md);
+  bottom: calc(100% + var(--space-sm));
+  width: min(520px, calc(100vw - 2 * var(--space-lg)));
+  max-height: min(420px, 60vh);
+  overflow: auto;
+  padding: var(--space-sm);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-panel);
+  box-shadow: var(--shadow-popup);
+  color: var(--color-text-primary);
+  font-size: var(--font-small);
+  white-space: normal;
+}
+.activity-head {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  margin-bottom: var(--space-xs);
+  padding: 0 var(--space-sm);
+}
+.activity-head strong {
+  flex: 1;
+}
+.activity-popover ul {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Mark, title and time on the first line; the body under the title. */
+.status-bar .activity-row {
+  display: grid;
+  grid-template-columns: var(--activity-dot) minmax(0, 1fr) auto;
+  gap: var(--space-xxs) var(--space-sm);
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+  text-align: left;
+}
+.status-bar .activity-row.unread {
+  color: var(--color-text-primary);
+}
+.status-bar .activity-row:hover,
+.status-bar .activity-row:focus-visible {
+  background: var(--color-action-hover);
+}
+.activity-level {
+  width: var(--activity-dot);
+  height: var(--activity-dot);
+  border-radius: var(--radius-full);
+  background: var(--color-status-info);
+}
+.activity-level.attention {
+  background: var(--color-status-warning);
+}
+.activity-level.error {
+  background: var(--color-status-error);
+}
+.activity-row:not(.unread) .activity-level {
+  opacity: 0.4;
+}
+.activity-title {
+  overflow: hidden;
+  font-weight: var(--font-weight-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-row.unread .activity-title {
+  font-weight: var(--font-weight-semibold);
+}
+.activity-time {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.activity-body {
+  grid-column: 2 / 4;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-empty {
+  margin: var(--space-sm);
+  color: var(--color-text-secondary);
+}

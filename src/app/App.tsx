@@ -12,6 +12,9 @@ import { useTabMenu } from './useTabMenu';
 import { useAgentLaunch, type Opening } from './useAgentLaunch';
 import { useAppActions } from './useAppActions';
 import { useHandoffRouter } from './useHandoffRouter';
+import { handoffPlaces } from './handoffPlaces';
+import { useActivitySources } from './useActivitySources';
+import { AuthDialog } from './AuthDialog';
 import { HandoffContext } from '../lib/handoff';
 import { shortcutOf } from './actionCatalog';
 import { useWindowClose } from './useWindowClose';
@@ -161,7 +164,6 @@ export function App() {
     session?: TerminalSession;
     opening?: Opening;
   } | null>(null);
-  const secret = useRef<HTMLInputElement>(null);
   const [tabs, setTabs] = useState<TerminalSession[]>([]);
   const [leftWidth, setLeftWidth] = useState(() =>
     Math.max(200, Math.min(420, Number(localStorage.getItem('dachsterm.leftWidth')) || 240)),
@@ -355,9 +357,19 @@ export function App() {
     }),
   });
   const handoff = useHandoffRouter(
-    { profiles: snapshot.profiles, serviceCheck: tools.viewService },
+    {
+      profiles: snapshot.profiles,
+      serviceCheck: tools.viewService,
+      ...handoffPlaces({
+        workspace,
+        sessions: tabs,
+        showSidebar: (view) => void showSidebar(view),
+        tunnels: () => actions.runAction('tool.tunnels'),
+      }),
+    },
     setError,
   );
+  useActivitySources(tabs);
   const renderTab = (tab: TabRef, group: GroupNode) => {
     const key = tabKey(tab);
     const active = group.active === key;
@@ -660,48 +672,13 @@ export function App() {
           />
         )}
         {auth && (
-          <Dialog
-            title={`${auth.profile.name} 인증`}
-            description={`${auth.profile.username && `${auth.profile.username}@`}${auth.profile.host}:${auth.profile.port}`}
-            size="small"
+          <AuthDialog
+            profile={auth.profile}
+            connect={(value, remember) =>
+              connect(auth.profile, value, auth.session, remember, auth.opening)
+            }
             close={() => setAuth(null)}
-          >
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const value = secret.current?.value ?? '';
-                if (secret.current) secret.current.value = '';
-                const remember = new FormData(e.currentTarget).get('rememberSecret') === 'on';
-                connect(auth.profile, value, auth.session, remember, auth.opening);
-                setAuth(null);
-              }}
-            >
-              <label>
-                {auth.profile.auth === 'key' ? 'Passphrase (없으면 비워 두세요)' : '비밀번호'}
-                <input
-                  ref={secret}
-                  type="password"
-                  autoComplete="off"
-                  autoFocus
-                  maxLength={16384}
-                />
-              </label>
-              <label className="checkbox">
-                <input type="checkbox" name="rememberSecret" />
-                로그인 성공 후 이 세션의 암호 저장
-              </label>
-              <p className="field-help">
-                저장하면 보안 저장소에 두고 다음 접속에 씁니다. OTP와 추가 인증 응답은 저장하지
-                않습니다.
-              </p>
-              <div className="form-actions">
-                <button type="button" onClick={() => setAuth(null)}>
-                  취소
-                </button>
-                <button className="primary">연결</button>
-              </div>
-            </form>
-          </Dialog>
+          />
         )}
         {group && (
           <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />

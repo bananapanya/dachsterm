@@ -255,3 +255,13 @@ echo "DT_RESULT added"; exit 0
 - Mac 실제 앱(2026-11-30, 사람): `dev` `3df0726`을 `npm run tauri -- dev`로 띄워 확인했다. 터미널 포커스에서 `Cmd+Shift+P`로 열리고 `Esc`로 터미널에 포커스가 돌아옴, 팔레트 검색창에서 한글 조합 중 `Enter`는 실행하지 않음, 터미널에서 한글 조합 중 `Cmd+Shift+P`를 눌러도 글자가 남거나 깨지지 않음, 저장된 연결 접속·로컬 셸 열기·스니펫이 선택된 명령 창 열기, 고른 항목이 `최근` 묶음에 나옴. 패키지 앱(`.app`)은 아니다(macos-readiness M.30).
 - 미확인: Windows 실행, WebView2 실제 앱의 키 전달과 물리 IME 조합 중 동작([§3](#3-ctrlcmdshiftp-충돌)의 대기), Mac 패키지 앱.
 
+
+## IX.3 검증
+
+대상: `feat/ix3-activity` 미커밋 작업 트리, macOS. 같은 Mac의 1420 포트에 다른 작업 트리의 개발 서버가 떠 있어, Playwright는 이 트리의 Vite를 1421 포트로 띄우는 임시 설정(기본 설정에서 `baseURL`·`webServer`만 바꿈)으로 실행했다.
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과.
+- `npx vitest run`: 135 파일, 1505 테스트 통과. 새 테스트: `src/lib/activity.test.ts`(상한 200, 반복 합치기, 읽음, 변경 알림, 본문 정리, OS 알림 조건과 빈도 제한, 다른 창 메시지 검증), `transferActivity.test.ts`(첫 읽기 무시, 실패 1회, 큐가 빌 때 완료 한 번, 일시정지 대기), `tunnelActivity.test.ts`(시작 실패, 스스로 끝남과 사용자 중지 구분), `chatActivity.test.ts`(대기 시작 1회, 턴 완료), `useHandoffRouter.test.ts` 2건(돌아갈 곳별 분기, 사라진 탭·창). 기존 `terminalNotify`·`useProblemAlerts` 테스트에 목록 기록 확인을 더했다.
+- `npx playwright test`: chromium·webkit 프로젝트 643건 중 640 통과, 3건 실패(`dialog-layout.spec.ts` 설정·팝업 목록 2건, `kube-tree.spec.ts` 시간 경과 1건). 실행 중 이 Mac의 load average가 170~196이었다(다른 작업 트리 넷이 동시에 빌드·검사). 실패한 파일만 다시 돌리면 `dialog-layout` 설정·팝업 목록 24/24(`--repeat-each=2`), `kube-tree`·`kube-problems` 135/135(`--repeat-each=3`) 통과. 새 테스트 `tests/ui/activity.spec.ts` 4건(`--repeat-each=5`로 20/20, 읽지 않은 항목이 있을 때만 표시, 최신순·항목 선택 시 넘겨주기와 읽음, 팔레트로 빈 목록 열기·비우기·바깥 클릭, 실제 앱 화면의 팔레트 `활동 보기`).
+- Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: 782 통과, 8 무시. 새 테스트 `tunnels::tests` 2건(종료 이유 우선순위, 직렬화 이름).
+- 미확인: 실제 앱(WKWebView·WebView2)에서 활동 표시와 항목 이동, 독립 창 사건의 주 창 전달, 실제 전송·터널 끊김의 기록, 바뀐 경로의 OS 알림 표시(M.31). OS 알림을 눌렀을 때 탭으로 가는 처리는 넣지 않았다(IX.0(1) 대기).

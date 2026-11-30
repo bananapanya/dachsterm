@@ -80,6 +80,8 @@ state.terminals = [];
 Object.defineProperty(window, 'isTauri', { value: true });
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
+    // The main window, which keeps the activity list that problem alerts go to.
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
     transformCallback: (callback: (message: unknown) => void) => {
       const id = nextCallback++;
       callbacks.set(id, callback);
@@ -186,6 +188,7 @@ function Harness() {
       persist={state.persist}
       session="profile"
       sessionName="prod-bastion"
+      tabId="tab"
       visible={visible}
       focused
       display={display}

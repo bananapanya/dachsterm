@@ -21,6 +21,7 @@ import { StatusBadge } from '../features/terminal/StatusBadge';
 import { call, type Profile } from '../lib/ipc';
 import { folderProblem } from '../lib/shell';
 import { chatReportOf, type AgentSource } from './agentStatus';
+import { useChatActivity } from './useActivitySources';
 import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher';
 import { PlainTab } from './GroupTabBar';
 import type { ChatShortcuts } from './RecentChats';
@@ -136,6 +137,7 @@ export function useChatTabs({
   };
   const focusedKey = workspace.focusedGroup.active;
   const focusedChat = chats.find((c) => tabKey(refOf(c)) === focusedKey);
+  useChatActivity(chats, focusedChat?.id);
   const focusedTerminal = sessions.find(
     (t) => tabKey({ kind: 'session', tabId: t.tabId }) === focusedKey,
   );

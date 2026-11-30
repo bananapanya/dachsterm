@@ -4,25 +4,36 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { HandoffContext, useHandoff, type HandoffPort } from '../lib/handoff';
 import { blankProfile, UserError } from '../lib/ipc';
-import { routeHandoff, useHandoffRouter } from './useHandoffRouter';
+import { routeHandoff, useHandoffRouter, type HandoffTargets } from './useHandoffRouter';
 
 const web = { ...blankProfile(), id: 'web', name: '웹 서버' };
+
+const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
+  profiles: [web],
+  serviceCheck: vi.fn(),
+  showTab: vi.fn(() => true),
+  showTransfers: vi.fn(() => true),
+  focusWindow: vi.fn(() => Promise.resolve(true)),
+  tunnels: vi.fn(),
+  update: vi.fn(),
+  ...extra,
+});
 
 describe('handoff router', () => {
   it('sends a service target to the service check', () => {
     const serviceCheck = vi.fn();
     const handoff = { kind: 'serviceCheck', target: 'api:443', profileId: 'web' } as const;
-    routeHandoff(handoff, { profiles: [web], serviceCheck });
-    routeHandoff({ ...handoff, profileId: null }, { profiles: [], serviceCheck });
+    routeHandoff(handoff, targets({ serviceCheck }), vi.fn());
+    routeHandoff({ ...handoff, profileId: null }, targets({ profiles: [], serviceCheck }), vi.fn());
     expect(serviceCheck.mock.calls).toEqual([[handoff], [{ ...handoff, profileId: null }]]);
   });
 
   it('says so when the session it came from was deleted', () => {
     const serviceCheck = vi.fn();
     const gone = { kind: 'serviceCheck', target: 'api:443', profileId: 'gone' } as const;
-    expect(() => routeHandoff(gone, { profiles: [web], serviceCheck })).toThrow(UserError);
+    expect(() => routeHandoff(gone, targets({ serviceCheck }), vi.fn())).toThrow(UserError);
     const fail = vi.fn();
-    useHandoffRouter({ profiles: [web], serviceCheck }, fail).send(gone);
+    useHandoffRouter(targets({ serviceCheck }), fail).send(gone);
     expect(fail).toHaveBeenCalledWith('점검할 세션이 삭제되어 서비스 연결을 열지 못했습니다.');
     expect(serviceCheck).not.toHaveBeenCalled();
   });
@@ -35,8 +46,35 @@ describe('handoff router', () => {
     };
     renderToStaticMarkup(createElement(Probe));
     expect(seen!.can('serviceCheck')).toBe(false);
-    const router = useHandoffRouter({ profiles: [], serviceCheck: vi.fn() }, vi.fn());
+    const router = useHandoffRouter(targets(), vi.fn());
     renderToStaticMarkup(createElement(HandoffContext, { value: router }, createElement(Probe)));
     expect(seen!.can('serviceCheck')).toBe(true);
+  });
+
+  it('goes back to where an activity happened, or says it is gone', async () => {
+    const to = targets({ showTab: vi.fn(() => false), showTransfers: vi.fn(() => false) });
+    const fail = vi.fn();
+    const router = useHandoffRouter(to, fail);
+    router.send({ kind: 'tab', tab: { kind: 'chat', id: 'c1' } });
+    router.send({ kind: 'transfers', profileId: 'web' });
+    router.send({ kind: 'tunnels' });
+    router.send({ kind: 'update' });
+    expect(to.showTab).toHaveBeenCalledWith({ kind: 'chat', id: 'c1' });
+    expect(to.showTransfers).toHaveBeenCalledWith('web');
+    expect(to.tunnels).toHaveBeenCalledOnce();
+    expect(to.update).toHaveBeenCalledOnce();
+    expect(fail.mock.calls).toEqual([
+      ['그 탭은 이미 닫혔습니다.'],
+      [expect.stringContaining('전송 목록을 보여 줄 수 없습니다')],
+    ]);
+  });
+
+  it('reports a closed window once the lookup answers', async () => {
+    const fail = vi.fn();
+    const router = useHandoffRouter(targets({ focusWindow: () => Promise.resolve(false) }), fail);
+    router.send({ kind: 'window', label: 'terminal-1' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fail).toHaveBeenCalledWith('그 창은 이미 닫혔습니다.');
   });
 });
