@@ -7,6 +7,7 @@ import { TunnelPanel } from '../features/tunnels/TunnelPanel';
 import type { Profile } from '../lib/ipc';
 import { actionEntries, actionFor, type ActionContext, type ActionId } from './actionCatalog';
 import { useAppShortcuts, type AppShortcut } from './appShortcuts';
+import { showActivity } from './ActivityList';
 import { CommandPalette } from './CommandPalette';
 import { paletteItems, type PaletteSources } from './paletteItems';
 import { ShortcutList } from './ShortcutList';
@@ -26,7 +27,9 @@ export function useAppActions({
   profiles,
   palette,
 }: {
-  context: Omit<ActionContext, 'open'> & { open: Omit<ActionContext['open'], PanelName> };
+  context: Omit<ActionContext, 'open'> & {
+    open: Omit<ActionContext['open'], PanelName | 'activity'>;
+  };
   /** A shortcut the focused content uses itself right now. */
   keptByContent: (shortcut: AppShortcut) => boolean;
   /** False when there was no tab to close. */
@@ -47,6 +50,7 @@ export function useAppActions({
       help: show('help'),
       palette: show('palette'),
       sshKey: show('sshKey'),
+      activity: showActivity,
     },
   };
   const run = (shortcut: AppShortcut) => {

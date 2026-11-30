@@ -146,7 +146,10 @@ export function TerminalSettingsPanel({ openGit }: { openGit?: () => void }) {
       </p>
       <Group title="알림">
         {toggles([
-          ['osNotifications', '다른 작업 중일 때 프로그램 상태를 OS 알림으로 표시'],
+          [
+            'osNotifications',
+            '다른 작업 중일 때 프로그램·채팅 상태와 전송·터널 결과를 OS 알림으로 표시',
+          ],
           ['bellNotifications', '터미널 벨도 OS 알림으로 표시'],
         ])}
         <Row label="긴 명령 완료 알림 (다른 작업 중일 때)">

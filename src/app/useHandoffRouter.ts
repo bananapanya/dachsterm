@@ -5,20 +5,55 @@ import { errorText, UserError, type Profile } from '../lib/ipc';
 export type HandoffTargets = {
   profiles: Profile[];
   serviceCheck(handoff: HandoffOf<'serviceCheck'>): void;
+  /** Shows a tab of this window. False when it is no longer there. */
+  showTab(tab: HandoffOf<'tab'>['tab']): boolean;
+  /** Shows the file view of a tab of this session. False when no tab has it. */
+  showTransfers(profileId: string): boolean;
+  /** Brings an independent window forward. False when it was closed. */
+  focusWindow(label: string): Promise<boolean>;
+  tunnels(): void;
+  update(): void;
 };
 
 /** Every kind this window receives. A kind added to `Handoff` without a line here fails to build. */
-const routed: Record<HandoffKind, true> = { serviceCheck: true };
+const routed: Record<HandoffKind, true> = {
+  serviceCheck: true,
+  tab: true,
+  window: true,
+  transfers: true,
+  tunnels: true,
+  update: true,
+};
+
+const windowGone = '그 창은 이미 닫혔습니다.';
 
 /** Sends one handoff on, or says why it cannot go: a target gone since it was sent is not dropped. */
-export function routeHandoff(handoff: Handoff, to: HandoffTargets) {
+export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: string) => void) {
   switch (handoff.kind) {
     case 'serviceCheck':
       if (handoff.profileId !== null && !to.profiles.some((p) => p.id === handoff.profileId))
         throw new UserError('점검할 세션이 삭제되어 서비스 연결을 열지 못했습니다.');
       return to.serviceCheck(handoff);
+    case 'tab':
+      if (!to.showTab(handoff.tab)) throw new UserError('그 탭은 이미 닫혔습니다.');
+      return;
+    case 'window':
+      return void to.focusWindow(handoff.label).then(
+        (shown) => shown || fail(windowGone),
+        (e: unknown) => fail(errorText(e)),
+      );
+    case 'transfers':
+      if (!to.showTransfers(handoff.profileId))
+        throw new UserError(
+          '이 세션의 탭이 열려 있지 않아 전송 목록을 보여 줄 수 없습니다. 다시 연결하면 파일 보기에 나옵니다.',
+        );
+      return;
+    case 'tunnels':
+      return to.tunnels();
+    case 'update':
+      return to.update();
     default: {
-      const unknown: never = handoff.kind;
+      const unknown: never = handoff;
       throw new UserError(`넘겨받을 수 없는 작업입니다: ${String(unknown)}`);
     }
   }
@@ -29,7 +64,7 @@ export function useHandoffRouter(targets: HandoffTargets, fail: (message: string
   return {
     send: (handoff) => {
       try {
-        routeHandoff(handoff, targets);
+        routeHandoff(handoff, targets, fail);
       } catch (e) {
         fail(errorText(e));
       }

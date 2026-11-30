@@ -5,13 +5,28 @@ import { createContext, useContext } from 'react';
  * cannot see a feature's types, and plain data can later cross to another window or wait in a
  * list. The receiving side fills its screen and leaves running it to the user.
  */
-export type Handoff = {
-  kind: 'serviceCheck';
-  /** host:port or a URL, as the service check's target field takes it. */
-  target: string;
-  /** The saved session the check runs from, or null for this PC. */
-  profileId: string | null;
-};
+export type Handoff =
+  | {
+      kind: 'serviceCheck';
+      /** host:port or a URL, as the service check's target field takes it. */
+      target: string;
+      /** The saved session the check runs from, or null for this PC. */
+      profileId: string | null;
+    }
+  /** Back to a tab of the main window, where an event in the activity list happened. */
+  | { kind: 'tab'; tab: { kind: 'session'; tabId: string } | { kind: 'chat'; id: string } }
+  /** An independent window, whose tab the main window cannot show. */
+  | { kind: 'window'; label: string }
+  /** A saved session's transfer queue, in the file view of a tab of that session. */
+  | { kind: 'transfers'; profileId: string }
+  | { kind: 'tunnels' }
+  | { kind: 'update' };
+
+/** Where an event in a terminal tab points back to. */
+export const sessionTab = (tabId: string): Handoff => ({
+  kind: 'tab',
+  tab: { kind: 'session', tabId },
+});
 
 export type HandoffKind = Handoff['kind'];
 export type HandoffOf<K extends HandoffKind> = Extract<Handoff, { kind: K }>;
