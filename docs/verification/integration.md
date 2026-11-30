@@ -255,3 +255,15 @@ echo "DT_RESULT added"; exit 0
 - Mac 실제 앱(2026-11-30, 사람): `dev` `3df0726`을 `npm run tauri -- dev`로 띄워 확인했다. 터미널 포커스에서 `Cmd+Shift+P`로 열리고 `Esc`로 터미널에 포커스가 돌아옴, 팔레트 검색창에서 한글 조합 중 `Enter`는 실행하지 않음, 터미널에서 한글 조합 중 `Cmd+Shift+P`를 눌러도 글자가 남거나 깨지지 않음, 저장된 연결 접속·로컬 셸 열기·스니펫이 선택된 명령 창 열기, 고른 항목이 `최근` 묶음에 나옴. 패키지 앱(`.app`)은 아니다(macos-readiness M.30).
 - 미확인: Windows 실행, WebView2 실제 앱의 키 전달과 물리 IME 조합 중 동작([§3](#3-ctrlcmdshiftp-충돌)의 대기), Mac 패키지 앱.
 
+## IX.7 검증
+
+대상: `feat/ix7-ssh-key-install` 미커밋 작업 트리, macOS(Apple Silicon), 2026-11-30.
+
+- `npm run typecheck`, `npm run lint`, `npx prettier --check src`, `npm run build` 통과.
+- `npx vitest run`: 132 파일, 1486 테스트 통과. 새 테스트: `src/features/keyInstall/keyInstall.test.ts` 5건(SSH 세션만, 결과·경고·시험 접속 문구, 전환 제안 조건, 전환 인자), `useHandoffRouter.test.ts`에 `installKey` 분기와 삭제된 세션 1건.
+- `npx playwright test`: chromium·webkit 643 통과. 전체 실행에서 `file-tab.spec.ts` 미리보기 1건과 `kube-tree.spec.ts` 1건이 시간 제한으로 실패했고, 두 파일만 다시 돌려 90건 모두 통과했다(같은 시각 Docker 부하, 이 변경과 관계없는 화면). 새 테스트 `tests/ui/key-install.spec.ts` 4건: 키 만들기 결과에서 넘겨주기와 확인 전 미실행·SSH 세션만·서버·경유·계정 표시, 호스트키 카드와 진행 문구, 결과·경고·시험 접속 뒤 인증 전환(`save_session` 인자)과 기본 포커스, Passphrase 칸과 취소(`disconnect`) 뒤 폼 복귀, 시험 접속이 없으면 전환 제안 없음, 세션 폼에서 연 키 만들기에는 버튼 없음. 이 저장소 밖 다른 세션의 vite가 1420 포트를 잡고 있어 같은 설정에 포트만 바꾼 임시 설정으로 이 작업 트리의 서버를 띄워 실행했다.
+- Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test -p dachsterm --lib --locked key_install` 9건: 결과 줄 해석(경고·종료 코드 불일치·결과 없음·모르는 상태), 그리고 실제 스크립트를 `/bin/sh -c` 한 줄로 임시 홈에서 실행해 추가·재실행 `present`·다른 주석·다른 줄 보존과 개행 없는 마지막 줄·파일 0644 → 0600·옵션 붙은 같은 키·입력 거부 5종(`.ssh`를 만들지 않음)·링크 거부·그룹 쓰기 `.ssh` 경고와 모드 유지. `remote_exec` 3건 통과.
+- 실제 OpenSSH(`node scripts/run-phase1.mjs --key-install-only`, Debian OpenSSH 검사 환경, 제품 엔진): 비밀번호 세션으로 새 Ed25519 키 추가 → `added`·경고 없음·키만으로 시험 접속 성공, 다시 → `present`·성공. Passphrase 키: Passphrase 없이 `added`·시험 접속 건너뜀, Passphrase로 `present`·성공, 틀린 Passphrase는 시험 접속 실패. 그 키로 인증을 바꾼 세션의 터미널 접속 성공. 모든 실행 뒤 연결 등록이 남지 않음. probe 본체는 `PASS Phase 1 product engine probes`로 끝났고, runner 종료 코드 1은 마지막 컨테이너 삭제(`docker rm`)가 Docker 과부하로 30초 제한을 넘긴 것이다.
+- 전체 `npm run probe:phase1`은 이번에 끝까지 돌리지 못했다. 다른 작업의 kind 클러스터로 Docker가 과부하여서 Git HTTPS 서버 준비에 40분 넘게 걸렸고, 그 사이 runner를 끊으며 컨테이너를 지워 막 시작한 큐 검사가 `연결 종료`로 실패했다. IX.7 검사는 전체 실행에서 RSA 검사 뒤, 알려진 실패 지점(LFS 자격 증명)보다 앞에 있다.
+- 미확인: Mac·Windows 실제 앱의 화면 조작(M.31), Windows에서의 실행, 경유지가 있는 세션과 OTP 서버의 실제 등록, csh·fish 로그인 셸 서버(IX.0(4)의 대기 그대로), Windows OpenSSH 서버(지원하지 않음 안내만 단위 테스트).
+

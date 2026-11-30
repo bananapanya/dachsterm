@@ -5,6 +5,7 @@ mod agent_checks;
 mod credential_checks;
 mod git_checks;
 mod jump_checks;
+mod key_install_checks;
 mod launch_checks;
 mod workspace_checks;
 use dachsterm::{
@@ -308,6 +309,13 @@ async fn run() -> Result<()> {
     let paths = vec![dir.path().join("known_hosts")];
     let store = Arc::new(Store::open(&dir.path().join("sessions.sqlite3"))?);
     let manager = Arc::new(Connections::default());
+    // `run-phase1 --key-install-only`: the IX.7 checks alone, without the Git servers.
+    if std::env::var_os("DACHSTERM_PROBE_KEY_INSTALL_ONLY").is_some() {
+        let p = store.save(base(), None)?;
+        let folder = dir.path().to_string_lossy().into_owned();
+        return key_install_checks::run(&manager, &store, &paths, &p, env("PASSWORD"), &folder)
+            .await;
+    }
     // `run-phase1 --credentials-only`: the HTTPS credential checks alone, after a change there.
     if std::env::var_os("DACHSTERM_PROBE_CREDENTIALS_ONLY").is_some() {
         if std::env::var_os("DACHSTERM_PROBE_VERSIONS_ONLY").is_none() {
@@ -414,6 +422,8 @@ async fn run() -> Result<()> {
     rsa_client.marker("RSA_RING_OK").await?;
     rsa_client.stop().await?;
     println!("PASS RSA SHA-2 authentication using ring");
+    let folder = dir.path().to_string_lossy().into_owned();
+    key_install_checks::run(&manager, &store, &paths, &p, env("PASSWORD"), &folder).await?;
     {
         use russh::keys::{
             signature::Verifier,

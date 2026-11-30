@@ -5,13 +5,21 @@ import { createContext, useContext } from 'react';
  * cannot see a feature's types, and plain data can later cross to another window or wait in a
  * list. The receiving side fills its screen and leaves running it to the user.
  */
-export type Handoff = {
-  kind: 'serviceCheck';
-  /** host:port or a URL, as the service check's target field takes it. */
-  target: string;
-  /** The saved session the check runs from, or null for this PC. */
-  profileId: string | null;
-};
+export type Handoff =
+  | {
+      kind: 'serviceCheck';
+      /** host:port or a URL, as the service check's target field takes it. */
+      target: string;
+      /** The saved session the check runs from, or null for this PC. */
+      profileId: string | null;
+    }
+  | {
+      kind: 'installKey';
+      /** The private key file. Its public part goes to the server; the trial login needs both. */
+      keyPath: string;
+      /** The saved SSH session to choose first. */
+      profileId?: string;
+    };
 
 export type HandoffKind = Handoff['kind'];
 export type HandoffOf<K extends HandoffKind> = Extract<Handoff, { kind: K }>;

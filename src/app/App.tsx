@@ -343,7 +343,7 @@ export function App() {
     keptByContent: files.keepsShortcut,
     closeTab: tabMenu.closeFocused,
     sessions: tabs,
-    profiles: snapshot.profiles,
+    store: { profiles: snapshot.profiles, refresh },
     palette: () => ({
       profiles: snapshot.profiles,
       connect: (p) => requestConnect(p),
@@ -355,7 +355,7 @@ export function App() {
     }),
   });
   const handoff = useHandoffRouter(
-    { profiles: snapshot.profiles, serviceCheck: tools.viewService },
+    { ...actions.receives, profiles: snapshot.profiles, serviceCheck: tools.viewService },
     setError,
   );
   const renderTab = (tab: TabRef, group: GroupNode) => {

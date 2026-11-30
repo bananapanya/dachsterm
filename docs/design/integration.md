@@ -2,7 +2,7 @@
 
 - 요청: 2026-11-30 사용자. 앱이 터미널을 넘어 파일·Git·쿠버네티스·채팅·네트워크 도구를 함께 다루게 됐으므로, 기능 하나하나가 아니라 기능 사이의 연결을 설계한다.
 - 작업 ID: IX. 새 기능 영역을 늘리지 않고 이미 있는 영역(TW, KV, AC, TL, DX, GE)을 잇는다.
-- 상태: IX.1·IX.2 구현(2026-11-30). IX.0 실측 결과는 [검증 기록](../verification/integration.md)에 있고, 결과에 맞춰 §2.2·§2.4·§3·§5를 고쳤다. §8의 결정은 2026-11-30 사용자가 확정했다.
+- 상태: IX.1·IX.2·IX.7 구현(2026-11-30). IX.0 실측 결과는 [검증 기록](../verification/integration.md)에 있고, 결과에 맞춰 §2.2·§2.4·§3·§5를 고쳤다. §8의 결정은 2026-11-30 사용자가 확정했다.
 
 ## 1. 목표와 경계
 
@@ -99,7 +99,7 @@ export type Handoff =
   | { kind: 'portOpenCheck'; host: string; port?: number; profileId: string | null }   // IX.6
   | { kind: 'forwardPort'; connectionId: string; profileId: string; host: string; port: number } // IX.4·IX.6
   | { kind: 'askAgent'; place: { profileId: string } | { local: true }; folder?: string; draft: AgentDraft } // IX.5
-  | { kind: 'installKey'; publicKeyPath: string; profileId?: string };                 // IX.7
+  | { kind: 'installKey'; keyPath: string; profileId?: string };                       // IX.7
 
 export type AgentDraft = { title: string; text: string };   // text는 앱이 정리한 평문, 상한 16KiB
 ```
@@ -196,7 +196,15 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 - 실행 전에 확인 창에서 서버, 계정, 추가될 줄의 지문을 보여 준다. 끝나면 `이 세션의 인증을 이 키로 바꾸기`를 따로 묻는다. 기본은 바꾸지 않음이다.
 - 셸 없는 SSH 연결(TL.5)을 쓴다. Windows 서버는 지원하지 않고 오류로 알린다(Windows 서버 실측은 대기).
 - **이것은 앱이 서버의 설정 파일을 쓰는 첫 기능이다.** AT·DX의 "서버 설정 자동 변경 제외"의 예외로, 사용자가 확인 창을 거치는 조건으로 허용했다(§8 결정 5). 확인 없이 쓰는 경로를 만들지 않으며, 이 예외를 다른 서버 파일로 넓히지 않는다.
-- IPC: `ssh_key_install`. 비밀 인자는 없다(공개키 경로만 받는다).
+- IPC: `ssh_key_install`. 시험 접속에 쓸 개인키 Passphrase만 비밀 인자로 받는다(`Zeroizing`).
+
+구현(IX.7):
+
+- 넘겨주기는 공개키가 아니라 **개인키 경로**(`keyPath`)를 담는다. 시험 접속과 인증 전환에 개인키가 필요하고, 공개 부분은 `ssh_keys::public`이 개인키 파일이나 옆의 `.pub`에서 읽는다. 키 만들기 결과 화면(`SshKeyDialog`)의 `세션에 등록…`이 보내고, 세션 편집 폼에서 연 키 만들기에는 버튼을 두지 않는다(그 키는 폼으로 들어간다). 받는 쪽은 `useAppActions`의 창 하나(`panel.kind === 'installKey'`)이고 `App.tsx`는 줄 수를 늘리지 않았다.
+- 화면 `features/keyInstall/KeyInstallDialog.tsx`: 키 파일·지문(`ssh_key_info`), 세션(SSH만), 서버·경유·계정·추가할 파일을 보인 뒤 `등록`을 눌러야 실행한다. 암호화된 키면 시험 접속용 Passphrase 칸이 나오고, 비우면 시험 접속을 건너뛴다. 실행 중 호스트키·서버 질문은 터미널과 같은 카드로 받고, `취소`와 창 닫기는 기존 `disconnect`로 멈춘다. 결과(`KeyInstallResult.tsx`)는 추가·이미 있음·옵션과 함께 있음, StrictModes 경고, 시험 접속 결과를 보이고, 시험 접속이 성공했을 때만 `이 세션의 인증을 이 키로 바꾸기`를 따로 둔다(기본 포커스는 `닫기`). 전환은 기존 `save_session`으로 인증 `key`, 키 경로, 인증서 경로 비움, 저장된 비밀번호 삭제이고, Passphrase는 `Passphrase도 저장`을 고를 때만 저장한다.
+- 백엔드 `key_install.rs`: 로그인 전용 연결과 같은 등록·경로(`login_only::request`, `route::open`)로 접속하고, 실측한 스크립트(`key_install/install.sh`, 주석 줄을 빼고 한 줄로 이음)를 `remote_exec::run_with_input`으로 실행한다. 공개키는 표준 입력으로 보내고 EOF를 보낸다. 표지 줄과 스크립트는 줄바꿈 대신 `; `로 이어 csh 로그인 셸에서도 한 줄이다. 표지 줄이 오지 않으면(cmd·PowerShell) 지원하지 않는 서버로 알린다. 결과 줄과 종료 코드가 맞지 않으면 믿지 않고 오류로 알린다(`key_install/outcome.rs`).
+- 시험 접속은 같은 경로에 인증을 이 키 하나(`auth = key`, 인증서 없음)로 바꾼 프로필로 `route::open`을 한 번 더 부른다. 경유지·프록시는 저장된 그대로 거치고, 키가 거부되면 다른 방법을 시도하지 않고 실패로 보고한다. 서버가 키 뒤에 추가 인증(OTP)을 요구하면 그 질문이 카드로 온다.
+- 동시에 하나만 실행한다(스크립트에 잠금이 없어 같은 키가 두 번 추가될 수 있다). X11·에이전트 전달은 켜지 않는다.
 
 ## 6. 서버 범위와 작업 공간 (IX.8, IX.9)
 

@@ -102,14 +102,16 @@ fn other(message: &str) -> Refusable {
 }
 
 /// Opens a channel and starts `script` after a marker line, which separates it from rc-file output.
+/// `joiner` goes between the marker's `printf` and the script.
 async fn start(
     handle: &client::Handle<Host>,
     script: &str,
+    joiner: &str,
 ) -> Result<(OpenChannel, String), Refusable> {
     let marker = format!("DACHSTERM-{}", uuid::Uuid::new_v4().simple());
     let command = format!(
         "sh -c {}",
-        quote(&format!("printf '%s\\n' {marker}\n{script}"))
+        quote(&format!("printf '%s\\n' {marker}{joiner}{script}"))
     );
     let channel = handle
         .channel_open_session()
@@ -134,33 +136,70 @@ pub async fn run_refusable(
     limits: Limits,
 ) -> Result<Output, Refusable> {
     let work = async {
-        let (mut open, marker) = start(handle, script).await?;
-        let channel = open.0.as_mut().unwrap();
-        let (mut stdout, mut stderr, mut exit) = (Vec::new(), Vec::new(), None);
-        while let Some(message) = channel.wait().await {
-            match message {
-                ChannelMsg::Data { data } => stdout.extend_from_slice(&data),
-                ChannelMsg::ExtendedData { data, .. } => stderr.extend_from_slice(&data),
-                ChannelMsg::ExitStatus { exit_status } => exit = Some(exit_status),
-                ChannelMsg::Failure => return Err(other("서버가 원격 명령을 거부했습니다.")),
-                _ => {}
-            }
-            if stdout.len() + stderr.len() > limits.max_output {
-                return Err(Refusable::Failure(Failure::TooLarge));
-            }
-        }
-        Ok((stdout, stderr, exit, marker))
+        let (mut open, marker) = start(handle, script, "\n").await?;
+        let output = collect(open.0.as_mut().unwrap(), limits).await?;
+        Ok((output, marker))
     };
-    let (stdout, stderr, exit, marker) = tokio::time::timeout(limits.timeout, work)
+    let (output, marker) = tokio::time::timeout(limits.timeout, work)
         .await
         .map_err(|_| Refusable::Failure(Failure::TimedOut))??;
-    let stdout = after_marker(&stdout, marker.as_bytes())
+    let stdout = after_marker(&output.stdout, marker.as_bytes())
         .ok_or_else(|| other("이 서버에서는 원격 명령을 실행할 수 없습니다."))?;
+    Ok(Output { stdout, ..output })
+}
+
+/// Everything the command sends until its channel closes, within `limits.max_output`.
+async fn collect(
+    channel: &mut russh::Channel<client::Msg>,
+    limits: Limits,
+) -> Result<Output, Refusable> {
+    let (mut stdout, mut stderr, mut exit) = (Vec::new(), Vec::new(), None);
+    while let Some(message) = channel.wait().await {
+        match message {
+            ChannelMsg::Data { data } => stdout.extend_from_slice(&data),
+            ChannelMsg::ExtendedData { data, .. } => stderr.extend_from_slice(&data),
+            ChannelMsg::ExitStatus { exit_status } => exit = Some(exit_status),
+            ChannelMsg::Failure => return Err(other("서버가 원격 명령을 거부했습니다.")),
+            _ => {}
+        }
+        if stdout.len() + stderr.len() > limits.max_output {
+            return Err(Refusable::Failure(Failure::TooLarge));
+        }
+    }
     Ok(Output {
         stdout,
         stderr,
         exit,
     })
+}
+
+/// Like `run`, with `input` on stdin followed by EOF, so it never appears on a command line. The
+/// script must be one line: it follows the marker after `; ` rather than a newline, which a csh
+/// login shell refuses inside quotes. `None` when the server did not run it under `sh` at all, as
+/// with a cmd or PowerShell login shell: the marker line never came.
+pub async fn run_with_input(
+    handle: &client::Handle<Host>,
+    script: &str,
+    input: &[u8],
+    limits: Limits,
+) -> Result<Option<Output>, Failure> {
+    let refused = |failure| match failure {
+        Refusable::ChannelRefused => Failure::Other("원격 명령 채널을 열 수 없습니다.".into()),
+        Refusable::Failure(failure) => failure,
+    };
+    let sent = |_| Failure::Other("원격 명령에 입력을 보내지 못했습니다.".into());
+    let work = async {
+        let (mut open, marker) = start(handle, script, "; ").await.map_err(refused)?;
+        let channel = open.0.as_mut().unwrap();
+        channel.data(input).await.map_err(sent)?;
+        channel.eof().await.map_err(sent)?;
+        let output = collect(channel, limits).await.map_err(refused)?;
+        Ok((output, marker))
+    };
+    let (output, marker) = tokio::time::timeout(limits.timeout, work)
+        .await
+        .map_err(|_| Failure::TimedOut)??;
+    Ok(after_marker(&output.stdout, marker.as_bytes()).map(|stdout| Output { stdout, ..output }))
 }
 
 /// What a streamed run leaves once stdout has gone to the caller.
@@ -180,7 +219,7 @@ pub async fn stream_refusable(
     mut on_stdout: impl FnMut(&[u8]) -> ControlFlow<()>,
 ) -> Result<Streamed, Refusable> {
     let work = async {
-        let (mut open, marker) = start(handle, script).await?;
+        let (mut open, marker) = start(handle, script, "\n").await?;
         let channel = open.0.as_mut().unwrap();
         let (mut before, mut stderr) = (Some(Vec::new()), Vec::new());
         let mut exit = None;
