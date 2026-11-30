@@ -26,6 +26,7 @@ import { useKubeSnapshots } from './useKubeSnapshots';
 import { useLogBoard } from './useLogBoard';
 import { useLogSearch } from './useLogSearch';
 import { useOperateMode } from './useOperateMode';
+import { usePortForwards } from './usePortForwards';
 import { useAlertPref, useProblemAlerts } from './useProblemAlerts';
 import { useWorkerWatch } from './useWorkerWatch';
 import { WorkersContext } from './workerContext';
@@ -95,6 +96,7 @@ export function KubeWorkspace({
   const [note, setNote] = useState('');
   const latest = useRef(0);
   const logSearch = useLogSearch(connectionId);
+  const forwards = usePortForwards(connectionId);
   const [searchFocus, setSearchFocus] = useState(0);
   const [ingressFilter, setIngressFilter] = useState('');
 
@@ -280,6 +282,7 @@ export function KubeWorkspace({
         liveLogs={board.phase === 'live'}
         problems={problemCount(sections)}
         aiAvailable={workers.ai.available}
+        forwards={forwards}
         setup={settingUp ? { note, busy, recheck: () => recheck({ mode: 'scan' }) } : null}
       />
       {display === 'workspace' && (
@@ -331,6 +334,7 @@ export function KubeWorkspace({
                 openTerminal={openTerminal}
                 searchLogs={searchLogs}
                 watchLogs={watchLogs}
+                forwards={forwards}
               />
             )}
             {phase.name === 'open' && screen === 'board' && (

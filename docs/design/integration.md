@@ -2,7 +2,7 @@
 
 - 요청: 2026-11-30 사용자. 앱이 터미널을 넘어 파일·Git·쿠버네티스·채팅·네트워크 도구를 함께 다루게 됐으므로, 기능 하나하나가 아니라 기능 사이의 연결을 설계한다.
 - 작업 ID: IX. 새 기능 영역을 늘리지 않고 이미 있는 영역(TW, KV, AC, TL, DX, GE)을 잇는다.
-- 상태: IX.1·IX.2 구현(2026-11-30). IX.0 실측 결과는 [검증 기록](../verification/integration.md)에 있고, 결과에 맞춰 §2.2·§2.4·§3·§5를 고쳤다. §8의 결정은 2026-11-30 사용자가 확정했다.
+- 상태: IX.1·IX.2·IX.4 구현(2026-11-30). IX.0 실측 결과는 [검증 기록](../verification/integration.md)에 있고, 결과에 맞춰 §2.2·§2.4·§3·§5를 고쳤다. §8의 결정은 2026-11-30 사용자가 확정했다.
 
 ## 1. 목표와 경계
 
@@ -97,7 +97,7 @@ export type Handoff =
   | { kind: 'serviceCheck'; target: string; profileId: string | null }                 // IX.1
   | { kind: 'showTab'; tabKey: string }                                                // IX.3
   | { kind: 'portOpenCheck'; host: string; port?: number; profileId: string | null }   // IX.6
-  | { kind: 'forwardPort'; connectionId: string; profileId: string; host: string; port: number } // IX.4·IX.6
+  | { kind: 'forwardPort'; connectionId: string; profileId: string; host: string; port: number } // IX.6
   | { kind: 'askAgent'; place: { profileId: string } | { local: true }; folder?: string; draft: AgentDraft } // IX.5
   | { kind: 'installKey'; publicKeyPath: string; profileId?: string };                 // IX.7
 
@@ -140,20 +140,33 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 
 서비스나 파드의 포트를 브라우저·도구에서 바로 쓰게 한다. `kubectl port-forward`를 대신하는 일상 작업이라 §6.7의 판단 기준 안이다.
 
-- 입구: 트리의 서비스·파드 행 우클릭 `포트 열기…`. 포트가 하나면 바로 확인 창, 여럿이면 고른다.
-- SSH로 연결된 클러스터: 서버에서 `kubectl port-forward --address 127.0.0.1 <대상> :<포트>`를 스트리밍 실행 채널(`Runner::stream`)로 띄우고, stdout의 `^Forwarding from 127\.0\.0\.1:(\d+) -> (\d+)$`에서 서버 쪽 포트를 읽는다. 그 포트에 기존 임시 터널(`openTemporaryTunnel`)을 건다. 서버 쪽 포트는 kubectl이 고르게 해 충돌을 피한다. `--address 127.0.0.1`이면 IPv6 줄은 나오지 않는다(IX.0(2)).
-- 화살표 오른쪽 수는 서비스 포트가 아니라 컨테이너 포트다. 화면에는 사용자가 고른 서비스 포트를 쓰고 이 수를 쓰지 않는다. `Handling connection for <n>` 줄은 연결마다 나오므로 무시한다.
-- 이 PC의 kubeconfig 클러스터(KV.11): 로컬에서 같은 명령을 실행하고 터널은 만들지 않는다.
-- 서버 프로세스 정리(IX.0(2) 실측): 래퍼 없이 실행하면 채널만 닫든 연결이 끊기든 서버의 kubectl이 남아 포트를 잡고 있다. 다음 연결이 들어와 끊긴 출력에 쓰다 SIGPIPE로 끝날 때까지이고, 그 첫 연결은 실패한다. 그래서 명령을 **반드시** `sh -c 'kubectl port-forward --address 127.0.0.1 <대상> :<포트> & p=$!; cat >/dev/null; kill "$p"; wait "$p" 2>/dev/null'`로 감싼다. sshd는 비 PTY 실행 채널이 닫히면(EOF든 CLOSE든 연결 끊김이든) 프로세스의 표준 입력에 EOF를 주므로, 세 경우 모두 15ms 안에 정리됐다. 대상·포트 인자는 셸 인용으로 넣고, POSIX sh만 쓴다.
-- 그러려면 앱은 실행 채널의 표준 입력을 **열어 둔 채** 포워딩하는 동안 EOF를 보내지 않아야 한다. 닫기는 채널의 EOF 또는 CLOSE로 한다. russh 채널에서 이것이 지켜지는지는 IX.4의 Rust 수명 테스트와 kind 실측으로 확인한다.
-- kubectl이 스스로 끝나는 경우가 있다: 파드의 그 포트에서 아무것도 듣지 않으면 처음에는 `Forwarding from`이 정상으로 나온 뒤 첫 연결 때 끝난다. 실행 채널이 끝나면 종료 코드와 상관없이 그 포워딩을 닫힌 것으로 보고 임시 터널도 닫는다. kubectl 1.24는 이 경우 종료 코드 0이므로 종료 코드로 성공을 판단하지 않는다.
-- **IX.4는 IX.0(2) 실측을 마쳤으므로 시작할 수 있다.** systemd가 있는 실제 서버와 제품 엔진(russh)의 채널 닫기는 IX.4 구현 때 확인한다.
-- 소유와 수명: `src-tauri/src/kube/port_forward.rs`의 등록부가 실행 채널과 터널 ID를 함께 가진다. 닫기, 쿠버네티스 탭 닫기, 연결 종료, 대상 파드 종료 중 하나가 오면 둘 다 정리한다. 저장하지 않으며 재접속 때 다시 열지 않는다.
-- 표시: 열린 포트가 있을 때만 쿠버네티스 화면 머리에 `열린 포트 n`. 목록에서 주소 복사, 브라우저로 열기, 닫기. `TunnelPanel.tsx`는 순증 금지라 여기에 넣지 않는다.
-- 서비스 포트 목록은 스냅숏에 없다(`KubeService`에 포트 필드 없음). 메뉴를 열 때 그 대상만 한 번 조회한다.
-- 권한이 없으면(`pods/portforward` 거부) kubectl의 거부를 enum으로 분류해 한국어로 알린다. 문자열 내용으로 분기하지 않는다는 규칙은 기존 `classify_proxy` 방식을 따른다. 오류는 stderr로 나오고 버전마다 문구가 조금 다르다(1.24·1.27에는 `unable to upgrade connection:`이 없음). 분류 기준은 `cannot create resource "pods/portforward"`, `(NotFound)`, `does not have a (service|named) port`이고 나머지는 원문을 그대로 보여 준다.
+- 입구: 트리의 파드 행 우클릭과, 서비스로 묶었을 때의 서비스 행 우클릭 `포트 열기…`. 창이 열리면 그 대상의 포트를 한 번 조회해 라디오로 보이고, 포트가 하나면 미리 골라 둔다. 선언된 포트가 없는 파드를 위해 `직접 입력`이 늘 있다. 실행은 `열기`를 눌러야 한다.
+- SSH로 연결된 클러스터: 서버에서 `kubectl port-forward --address 127.0.0.1 <대상> :<포트>`를 스트리밍 실행 채널(`Runner::stream`)로 띄우고, stdout의 `Forwarding from 127.0.0.1:<n> -> <m>` 첫 줄에서 서버 쪽 포트를 읽는다(20초 안에 오지 않으면 닫고 시간 초과). 그 포트에 임시 터널(`Tunnels::start`, ID `kube-pf-…`)을 Rust에서 바로 건다. 내 PC 포트는 고른 포트부터 9개 뒤까지 시도하고, 모두 쓰이고 있으면 OS가 고르게 한다. 서버 쪽 포트는 kubectl이 고르게 해 충돌을 피한다. `--address 127.0.0.1`이면 IPv6 줄은 나오지 않는다(IX.0(2)).
+- 화살표 오른쪽 수는 서비스 포트가 아니라 컨테이너 포트다. 화면에는 사용자가 고른 포트를 쓰고 이 수를 쓰지 않는다. `Handling connection for <n>` 줄은 연결마다 나오므로 첫 줄을 찾은 뒤에는 stdout을 버린다.
+- 이 PC의 kubeconfig 클러스터(KV.11): 같은 명령줄을 셸 없이 한 프로세스로 실행하고(`local_run`) 터널은 만들지 않는다. 내 PC 포트는 kubectl이 고른 포트다. 프로세스는 `kill_on_drop`으로 정리한다.
+- 서버 프로세스 정리: 래퍼 없이 실행하면 채널만 닫든 연결이 끊기든 서버의 kubectl이 남아 포트를 잡고 있다(IX.0(2)). IX.0의 래퍼(`… & p=$!; cat >/dev/null; kill "$p"`)는 kubectl이 먼저 끝나도 `cat`이 표준 입력을 기다려 채널이 닫히지 않으므로, 구현에서는 둘 중 먼저 끝나는 쪽이 다른 쪽을 끝내게 바꿨다.
+
+  ```sh
+  exec 3<&0
+  <kubectl …> </dev/null 3<&- & p=$!
+  { cat <&3 >/dev/null 2>&1; kill "$p" 2>/dev/null; } >/dev/null 2>&1 & w=$!
+  exec 3<&-
+  wait "$p" 2>/dev/null
+  s=$?
+  kill "$w" 2>/dev/null
+  exit "$s"
+  ```
+
+  백그라운드 작업의 표준 입력은 `/dev/null`이 되므로 `cat`은 fd 3으로 받은 채널 입력을 읽는다. kubectl이 먼저 끝나면 감시 서브셸만 죽고 `cat`은 남지만, 어디에도 쓰지 않아 채널을 붙잡지 않고 채널이 닫힐 때 EOF로 끝난다. POSIX sh만 쓴다.
+- 앱은 실행 채널에 EOF를 보내지 않는다(`stream_refusable`). 닫기는 실행 future를 버려 채널 CLOSE로 한다. russh 채널로 이것이 지켜지는지 실제 OpenSSH(Debian dash)에서 확인했다([검증 기록](../verification/integration.md#ix4-검증)).
+- kubectl이 스스로 끝나는 경우가 있다: 파드가 사라지거나, 파드의 그 포트에서 아무것도 듣지 않으면 첫 연결 때 끝난다. 실행 채널이 끝나면 종료 코드와 상관없이 닫힌 것으로 보고 임시 터널도 닫는다(1.24는 이때 종료 코드 0).
+- 소유와 수명: `src-tauri/src/kube/port_forward.rs`의 등록부(`PortForwards`)가 실행 작업의 중지 신호와 터널 ID를 함께 가진다. 실행 작업이 끝나면(닫기, 연결 끊김, kubectl 종료) 터널을 닫고 등록을 지운 뒤 화면 채널로 `Ended`를 한 번 보낸다. 쿠버네티스 화면(`KubeWorkspace`)이 사라지면 그 연결의 포워딩을 모두 닫는다. 앱 종료 때는 `finish_sessions`가 모두 닫고 정리를 기다린다. 저장하지 않으며 재접속 때 다시 열지 않는다. 최대 16개.
+- 표시: 열린 포트가 있을 때만 쿠버네티스 화면 머리에 `열린 포트 n` 버튼. 누르면 목록 창에서 주소 복사, 브라우저로 열기, 닫기. 사용자가 닫지 않았는데 끝나면 머리에 이유를 한 줄 보이고 `×`로 지운다. `TunnelPanel.tsx`는 순증 금지라 여기에 넣지 않았고, 임시 터널 ID가 `temp-`가 아니라 서버 포트 열기 창의 목록에도 나오지 않는다.
+- 서비스·파드 포트 목록은 스냅숏에 없다(`KubeService`에 포트 필드 없음). 창을 열 때 그 대상만 `kubectl get <svc|pod> -o json`으로 한 번 읽는다(`kube/forward_ports.rs`). TCP 포트만 보인다. 서비스는 `→ targetPort`, 파드는 컨테이너 이름을 곁에 쓴다.
+- 거부 분류는 `state.rs`의 `classify_forward`가 enum(`Forbidden`, `NotFound`, `NoSuchPort`)으로 한다. 기준은 `cannot create resource "pods/portforward"`, `(NotFound)`, `does not have a (service|named) port`이고 나머지는 기존 `classify`를 따른다. 화면 문구는 앱이 만든다.
 - 보안: 서버의 `127.0.0.1`에 포트가 열려 있는 동안 그 서버의 다른 계정도 접속할 수 있다. 확인 창에 적는다. PC 쪽은 `127.0.0.1`에만 묶는다.
-- IPC: `kube_port_forward_start`, `kube_port_forward_stop`, `kube_port_forward_list`. 네 곳 등록(rules §5).
+- IPC: `kube_port_forward_start`(끝나면 `Channel<Ended>`로 알림), `kube_port_forward_stop`(`{ scope: 'one' | 'connection', id }`), `kube_port_forward_ports`. 설계 때의 `kube_port_forward_list`는 화면이 목록을 훅에 가지고 끝남을 채널로 받아 쓸 곳이 없어 만들지 않았다.
+- 프런트엔드: `kube/usePortForwards.ts`(목록·시작·닫기, 화면이 사라지면 연결 단위로 닫음), `PortForwardDialog.tsx`, `OpenPorts.tsx`, `portForwardModel.ts`(문구·순수 함수), `portForward.css`. 행 메뉴 구성은 이미 `treeRowMenu.ts`로 나뉘어 있어 `KubeTree.tsx`는 고치지 않았다.
 
 ## 4. 에이전트에게 묻기 (IX.5)
 
@@ -240,7 +253,7 @@ IX.0 → IX.1 → IX.2 → IX.3 순서로 하고, IX.4~IX.7은 서로 독립이�
 
 - AC.4·KV.7의 남은 OS 알림은 IX.3에서 함께 끝낸다.
 - U1(`App.tsx` 분해)은 IX.1의 `runShortcut` 분리로 일부 진행된다. `App.tsx`에 줄을 더하지 않는다.
-- `KubeTree.tsx`(440줄)는 상한을 넘었다. IX.4·IX.5가 행 메뉴를 더하기 전에 메뉴 구성을 별도 파일로 나눈다.
+- `KubeTree.tsx`(440줄)는 상한을 넘었다. 행 메뉴 구성은 이미 `treeRowMenu.ts`와 `KubeTreeScreen.tsx`에 있어 IX.4는 `KubeTree.tsx`를 고치지 않았다. IX.5도 같은 곳에 더한다.
 - U3(IPC 타입)과는 독립이다. 새 명령의 응답 타입은 기능당 한 곳에 선언한다.
 
 ## 8. 사용자 결정

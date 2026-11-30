@@ -114,10 +114,15 @@ async fn finish_sessions(app: tauri::AppHandle) {
     state.kube_terminals.shutdown();
     state.locals.shutdown();
     state.connections.shutdown();
+    let forwards = app.state::<kube::PortForwards>().inner().clone();
+    forwards.shutdown();
     let connections = state.connections.clone();
     let kube_terminals = state.kube_terminals.clone();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(3), async {
-        while !connections.entries.lock().unwrap().is_empty() || !kube_terminals.is_empty() {
+        while !connections.entries.lock().unwrap().is_empty()
+            || !kube_terminals.is_empty()
+            || !forwards.is_empty()
+        {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
     })
@@ -216,6 +221,7 @@ pub fn run() {
             app.manage(kube::WatchSlots::default());
             app.manage(kube::AiTargets::default());
             app.manage(kube::LogSearches::default());
+            app.manage(kube::PortForwards::default());
             app.manage(AppState {
                 instance_lock,
                 locals: Arc::default(),
@@ -318,6 +324,9 @@ pub fn run() {
             kube::kube_operate_mode,
             kube::kube_set_operate_mode,
             kube::kube_action,
+            kube::port_forward::kube_port_forward_start,
+            kube::port_forward::kube_port_forward_stop,
+            kube::forward_ports::kube_port_forward_ports,
             agent_keys::agent_sign_reply,
             local_agent::settings::local_agent_settings,
             local_agent::settings::local_agent_save,

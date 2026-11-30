@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { KubeSettings } from '../../lib/ipc';
 import { kubeScreens, type KubeDisplay, type KubeScreen } from './kubeModel';
 import { useLocalCluster } from './localCluster';
+import { OpenPorts } from './OpenPorts';
+import type { PortForwards } from './usePortForwards';
 
 /** The workspace's screen tabs and the status at their end. */
 export function KubeHeader({
@@ -16,6 +18,7 @@ export function KubeHeader({
   liveLogs,
   problems,
   aiAvailable,
+  forwards,
   setup,
 }: {
   screen: KubeScreen;
@@ -33,6 +36,7 @@ export function KubeHeader({
   problems: number;
   /** The vLLM·GPU tab exists only where detection found something to show. */
   aiAvailable: boolean;
+  forwards: PortForwards;
   /** The way back from the terminal while setup is unfinished; `null` otherwise. */
   setup: { note: string; busy: boolean; recheck: () => void } | null;
 }) {
@@ -62,6 +66,7 @@ export function KubeHeader({
         {local ? '로컬 터미널' : '서버 터미널'}
       </button>
       <span className="kube-status">
+        <OpenPorts forwards={forwards} />
         {settings && (
           <>
             <strong>{settings.context}</strong> · {settings.namespace || '전체'} ·{mode}

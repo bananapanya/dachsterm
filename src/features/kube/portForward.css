@@ -1,0 +1,42 @@
+.kube-forward-ports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kube-forward-ports legend {
+  margin-bottom: var(--space-xs);
+  font-weight: var(--font-weight-semibold);
+}
+.kube-forward-ports label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.kube-forward-typed input[type='text'] {
+  width: 8em;
+}
+.kube-forward-warning {
+  color: var(--color-text-secondary);
+}
+.kube-forward-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 0;
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.kube-forward-row > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kube-forward-ended {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
