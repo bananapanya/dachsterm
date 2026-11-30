@@ -2,7 +2,7 @@
 
 - 요청: 2026-11-30 사용자. 앱이 터미널을 넘어 파일·Git·쿠버네티스·채팅·네트워크 도구를 함께 다루게 됐으므로, 기능 하나하나가 아니라 기능 사이의 연결을 설계한다.
 - 작업 ID: IX. 새 기능 영역을 늘리지 않고 이미 있는 영역(TW, KV, AC, TL, DX, GE)을 잇는다.
-- 상태: 설계안. 구현 전이다. §8의 결정은 2026-11-30 사용자가 확정했다.
+- 상태: IX.1 구현(2026-11-30). IX.0 실측 결과는 [검증 기록](../verification/integration.md)에 있고, 결과에 맞춰 §2.2·§2.4·§3·§5를 고쳤다. §8의 결정은 2026-11-30 사용자가 확정했다.
 
 ## 1. 목표와 경계
 
@@ -40,29 +40,30 @@ app/actionCatalog.ts ──▶ 단축키 · 도움말 · 팔레트 (한 목록�
 
 ### 2.1 동작 목록 (IX.1)
 
-`src/app/actionCatalog.ts`에 앱 동작을 한 번만 선언한다.
+`src/app/actionCatalog.ts`에 앱 동작을 한 번만 선언한다(IX.1 구현).
 
 ```ts
 type ActionEntry = {
-  id: string;                    // 'app.settings', 'tool.portOpen'
-  title: string;                 // 팔레트와 도움말에 같은 문구
-  group: ActionGroup;            // '연결' | '탭' | '보기' | '도구' | '설정' | '채팅' | '쿠버네티스'
-  keys?: KeyBinding;             // 있으면 appShortcut과 ShortcutList가 여기서 만든다
-  /** 지금 쓸 수 없으면 이유. 팔레트는 이유와 함께 흐리게 보인다. */
-  blocked?(context: ActionContext): string | null;
+  id: string;                    // 'app.settings', 'tool.tunnels', 'view.focusLeft'
+  title: string;                 // 도움말과 팔레트에 같은 문구
+  group: ActionGroup;            // '연결' | '탭' | '보기' | '도구' | '설정' | '채팅'
+  shortcut?: AppShortcut;        // 이 항목이 받는 단축키. keepsShortcut과 제목 줄 버튼이 이 이름을 쓴다
+  keys?: KeyBinding;             // { code, shift?, alt?, plain? }. 있으면 appShortcut과 도움말이 여기서 만든다
+  blocked?(context: ActionContext): string | null;   // 지금 쓸 수 없는 이유
   run(context: ActionContext): void;
 };
 ```
 
-- 정적 항목: 지금의 `AppShortcut` 전부, 도구 메뉴 항목(터널, SSH 키, 문서 편집기, 네트워크 도구 3종, 게임), 탭 메뉴의 배치 명령.
-- 동적 제공자: 저장된 연결, 로컬 셸, 열린 탭, 스니펫, 설정 분류, 최근 채팅. 팔레트가 열릴 때 읽고 폴링하지 않는다.
-- `ActionContext`는 `App`이 가진 훅 핸들(workspace, chats, tools, 선택된 세션)의 묶음이다. `runShortcut`의 switch를 `app/useAppActions.ts`로 옮겨 `App.tsx`는 줄어든다(순증 금지 파일).
-- 계약 테스트: 모든 `AppShortcut`에 목록 항목이 있고, 키가 겹치지 않고, `ShortcutList`가 목록에서 나온다.
-- 이 단계는 화면이 바뀌지 않는다. 기존 단축키와 메뉴의 회귀만 확인한다.
+- IX.1의 항목은 지금의 `AppShortcut` 전부다(칸 포커스 이동은 방향마다 한 항목, 도움말에서는 한 줄). 제목은 기존 도움말 문구를 그대로 썼다.
+- 도구 메뉴 항목(SSH 키, 문서 편집기, 네트워크 도구 3종, 게임), 탭 메뉴의 배치 명령, 동적 제공자(저장된 연결, 로컬 셸, 열린 탭, 스니펫, 설정 분류, 최근 채팅)는 IX.2에서 팔레트와 함께 넣는다. 부르는 곳 없이 미리 두지 않는다(rules §4). 동적 제공자는 팔레트가 열릴 때 읽고 폴링하지 않는다.
+- `ActionContext`는 `App`이 가진 훅 핸들(workspace, reviews, chats, input, agents, 선택된 세션, 사이드바·전체화면 조작, 여는 함수)을 쓰는 만큼만 좁힌 타입이다. `runShortcut`의 switch는 항목의 `run`과 `blocked`로 나뉘었고, `app/useAppActions.tsx`가 단축키 연결과 명령·터널·단축키 도움말 창을 가진다. `App.tsx`는 793줄에서 758줄로 줄었다.
+- `blocked`는 기존 switch가 아무것도 하지 않던 조건(확대할 칸 없음, 터미널 탭 아님, 좁은 창의 분할)을 이유 문구로 옮긴 것이다. 단축키는 지금처럼 조용히 무시하고, 팔레트가 이 문구를 쓴다.
+- 단축키 표시도 목록에서 만든다(`shortcutOf(id)`): 도움말, 제목 줄 버튼, 사이드바 탭, 채팅 버튼, 에이전트 현황, 탭 메뉴, 연결 트리 메뉴, 연결 검색 안내문.
+- 계약 테스트(`actionCatalog.test.ts`): 모든 `AppShortcut`에 항목이 하나씩 있고, 키가 겹치지 않고 Ctrl/Cmd 어느 쪽으로 눌러도 자기 항목에 닿고, 터미널의 `Ctrl+Shift+C/V`와 `Cmd+W`를 쓰지 않고, 도움말이 목록에서 나온다. 기존 화면의 문구·키 표시는 `tests/ui/shortcuts.spec.ts`가 이전 값으로 고정한다.
 
 ### 2.2 명령 팔레트 (IX.2)
 
-- 단축키 `Ctrl/Cmd+Shift+P`(현재 비어 있음). 제목 줄에 버튼을 두지 않는다. 키보드 단축키 도움말과 시작 화면에 적는다.
+- 단축키 `Ctrl/Cmd+Shift+P`. IX.0(3)에서 터미널(xterm.js 6은 이 키에 아무것도 보내지 않는다), 내장 편집기(Monaco는 F1만 쓴다), 앱의 다른 키, macOS 메뉴와 겹치지 않음을 확인했다. Windows WebView2·WKWebView 실제 앱과 한글 조합 중 동작은 실기기에서 확인한다. 제목 줄에 버튼을 두지 않는다. 키보드 단축키 도움말과 시작 화면에 적는다.
 - 화면: 위쪽 가운데의 입력 한 줄과 결과 목록. `↑↓`, `Enter`, `Esc`. 묶음 제목(연결, 열린 탭, 도구, 설정 …) 아래에 항목, 오른쪽에 단축키.
 - 검색: 제목의 부분 일치, 공백으로 나눈 낱말 모두 일치. 최근에 고른 항목을 위로 올린다(`dachsterm.palette.recent`, ID만 저장, 검증 후 사용). 순위 계산은 `app/paletteSearch.ts`의 순수 함수로 두고 단위 테스트한다.
 - 항목별 동작:
@@ -78,22 +79,25 @@ type ActionEntry = {
 
 `src/lib/handoff.ts`에 판별 유니온과 컨텍스트를 둔다. `lib`는 `features`를 import할 수 없으므로 **ID와 평문 데이터만** 담는다. 그래서 독립 창에서 주 창으로 보내거나 활동 항목에 붙여 둘 수 있다.
 
+IX.1에서는 받는 쪽이 이미 있는 `serviceCheck`만 넣었다. 나머지 종류는 보내는 쪽을 만드는 ID에서 한 줄씩 더한다.
+
 ```ts
 export type Handoff =
-  | { kind: 'showTab'; tabKey: string }
-  | { kind: 'serviceCheck'; target: string; profileId: string | null }
-  | { kind: 'portOpenCheck'; host: string; port?: number; profileId: string | null }
-  | { kind: 'forwardPort'; connectionId: string; profileId: string; host: string; port: number }
-  | { kind: 'askAgent'; place: { profileId: string } | { local: true }; folder?: string; draft: AgentDraft }
-  | { kind: 'installKey'; publicKeyPath: string; profileId?: string };
+  | { kind: 'serviceCheck'; target: string; profileId: string | null }                 // IX.1
+  | { kind: 'showTab'; tabKey: string }                                                // IX.3
+  | { kind: 'portOpenCheck'; host: string; port?: number; profileId: string | null }   // IX.6
+  | { kind: 'forwardPort'; connectionId: string; profileId: string; host: string; port: number } // IX.4·IX.6
+  | { kind: 'askAgent'; place: { profileId: string } | { local: true }; folder?: string; draft: AgentDraft } // IX.5
+  | { kind: 'installKey'; publicKeyPath: string; profileId?: string };                 // IX.7
 
 export type AgentDraft = { title: string; text: string };   // text는 앱이 정리한 평문, 상한 16KiB
 ```
 
 - 기능은 `useHandoff()`로 `{ send(handoff), can(kind) }`를 받는다. 제공자가 없는 곳(Playwright fixture, 독립 창)에서는 `can`이 false라 메뉴 항목이 나오지 않는다.
-- `app/useHandoffRouter.ts`가 종류별로 기존 훅을 부른다. 새 종류는 유니온과 라우터의 switch에 한 줄씩 더한다(`never` 검사로 누락을 컴파일 오류로 만든다).
-- 기존 `ServiceHandoff`(tools/catalog.ts)는 이 유니온의 `serviceCheck`로 옮긴다.
+- `app/useHandoffRouter.ts`의 순수 함수 `routeHandoff`가 종류별로 기존 훅을 부른다. 새 종류는 유니온, `routeHandoff`의 switch, 받는 종류 표(`Record<HandoffKind, true>`)에 한 줄씩 더하며, 빠지면 컴파일 오류다.
+- 기존 `ServiceHandoff`(tools/catalog.ts)는 지웠다. 포트 개통 행 메뉴의 `서비스 연결로 보기`는 `serviceCheck`를 보내고, 프로필 객체 대신 ID를 담는다. 받는 서비스 탭은 ID로 프로필을 찾는다.
 - 대상이 사라졌으면(삭제된 프로필, 끊긴 연결) 라우터가 `UserError`로 이유를 알린다. 조용히 무시하지 않는다.
+- 주의: 기존 서비스 연결은 넘겨받은 대상의 출발지가 맞으면 **점검을 바로 시작한다**(`ServiceTool`의 `receive`). §1의 "넘겨받은 쪽은 자동으로 실행하지 않는다"와 다르다. IX.1은 화면을 바꾸지 않는 단계라 그대로 두었고, IX.6에서 값만 채우고 사용자가 `점검`을 누르게 바꾼다.
 
 ### 2.4 활동 목록 (IX.3)
 
@@ -119,7 +123,7 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 - 상한 200건, 오래된 것부터 버린다. 디스크에 쓰지 않는다. 서버 출력이 앱 데이터에 남지 않게 하기 위해서다(§8 결정 3).
 - 에이전트 현황과 겹치지 않게 한다. 현황은 "지금 상태", 활동은 "일어난 일"이다. 입력 대기는 현황에 계속 남고, 활동에는 대기가 시작된 사건 한 줄만 들어간다.
 - 독립 창의 사건은 `agentStatus`와 같은 방식으로 주 창에 `emitTo`로 보낸다. `storage` 이벤트를 쓰지 않는다.
-- OS 알림을 눌렀을 때 해당 탭으로 가는 동작은 IX.0에서 두 OS의 실제 동작을 본 뒤 정한다. 누른 사실을 받을 수 없으면 약속하지 않고, 앱으로 돌아왔을 때 읽지 않은 표시로 찾게 한다.
+- OS 알림을 눌렀을 때: IX.0(1) 코드 조사로 `tauri-plugin-notification` 2.8.0은 Windows·macOS에서 알림 클릭을 `tap` 동작으로 알릴 수 있음을 확인했다. 단 알림을 띄울 때 Rust `on_action` 처리기나 JS `onAction` 듣는 쪽이 있어야 하고, Windows는 알림 센터로 넘어간 뒤의 클릭은 알리지 않는다. 지금 앱은 처리기를 두지 않아 클릭이 앱 안에서 아무 일도 하지 않는다. 개발 실행(`tauri dev`)의 macOS 알림은 터미널 앱 이름으로 떠서 패키지 앱으로만 확인할 수 있다. 두 OS에서 실제로 눌러 본 결과는 대기다. IX.3은 활동 항목을 먼저 만들고, 클릭으로 탭 이동은 실기기에서 `tap`이 오는 것을 확인한 OS에서만 켠다. 확인 전에는 앱으로 돌아왔을 때 읽지 않은 표시로 찾게 한다.
 
 ## 3. 쿠버네티스 → 내 PC 포트로 열기 (IX.4)
 
@@ -128,6 +132,7 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 - 입구: 트리의 서비스·파드 행 우클릭 `포트 열기…`. 포트가 하나면 바로 확인 창, 여럿이면 고른다.
 - SSH로 연결된 클러스터: 서버에서 `kubectl port-forward --address 127.0.0.1 <대상> :<포트>`를 스트리밍 실행 채널(`Runner::stream`)로 띄우고, 출력의 `Forwarding from 127.0.0.1:<n>`에서 서버 쪽 포트를 읽는다. 그 포트에 기존 임시 터널(`openTemporaryTunnel`)을 건다. 서버 쪽 포트는 kubectl이 고르게 해 충돌을 피한다.
 - 이 PC의 kubeconfig 클러스터(KV.11): 로컬에서 같은 명령을 실행하고 터널은 만들지 않는다.
+- 서버 프로세스 정리(IX.0(2) 대기): 실행 채널을 닫거나 연결이 끊긴 뒤 서버의 kubectl이 끝나는지 아직 측정하지 못했다([검증 기록](../verification/integration.md) §2). PTY 없는 실행 채널에서는 채널이 닫혀도 서버가 프로세스에 신호를 보내지 않으므로, kubectl은 출력을 쓰다가 실패할 때까지 남을 수 있다. 측정에서 남는 것으로 나오면 명령을 `sh -c 'kubectl port-forward … & p=$!; cat >/dev/null; kill "$p"; wait "$p"'`처럼 감싸 채널의 표준 입력이 닫히는 것(EOF)으로 끝낸다. POSIX sh만 쓴다. 이 후보도 같은 실측에서 (a) 채널만 닫기 (b) 연결 끊기 두 경우에 확인한다. **IX.4는 이 실측이 끝난 뒤 시작한다.**
 - 소유와 수명: `src-tauri/src/kube/port_forward.rs`의 등록부가 실행 채널과 터널 ID를 함께 가진다. 닫기, 쿠버네티스 탭 닫기, 연결 종료, 대상 파드 종료 중 하나가 오면 둘 다 정리한다. 저장하지 않으며 재접속 때 다시 열지 않는다.
 - 표시: 열린 포트가 있을 때만 쿠버네티스 화면 머리에 `열린 포트 n`. 목록에서 주소 복사, 브라우저로 열기, 닫기. `TunnelPanel.tsx`는 순증 금지라 여기에 넣지 않는다.
 - 서비스 포트 목록은 스냅숏에 없다(`KubeService`에 포트 필드 없음). 메뉴를 열 때 그 대상만 한 번 조회한다.
@@ -160,16 +165,21 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 - 포트 개통 결과 행 메뉴에 더한다: 막힘 → `경로 추적으로 보기`, 열림이고 출발지가 원격 세션 → `이 포트를 내 PC로 열기`(§3과 같은 임시 터널, 출발지 연결 사용).
 - 연결 트리의 SSH 세션 우클릭에 `포트 개통 확인…`을 더한다. 그 서버의 호스트를 목적지에 채워 도구 탭을 연다.
 - 쿠버네티스 인그레스 호스트 행에 `서비스 연결로 보기`를 더한다.
-- 받은 값은 폼에 채울 뿐 점검을 시작하지 않는다(기존 `ServiceHandoff`와 같음).
+- 받은 값은 폼에 채울 뿐 점검을 시작하지 않는다. 기존 `서비스 연결로 보기`는 받자마자 점검을 시작하므로 이 단계에서 같은 규칙으로 바꾼다(§2.3).
 
 ### 5.2 SSH 키를 세션에 등록 (IX.7)
 
 지금은 키를 만든 뒤 "서버의 `~/.ssh/authorized_keys`에 추가하라"는 안내문과 복사 버튼만 있다.
 
 - 키 만들기 결과 화면에 `세션에 등록…`을 더한다. 저장된 SSH 세션을 고르면 현재 인증으로 접속해 공개키 한 줄을 더한다.
-- 서버에서 하는 일: `~/.ssh` 없으면 0700으로 만들기, 같은 키가 이미 있으면 그대로 두기, 한 줄 추가, 파일 0600. 공개키는 표준 입력으로 보내고 명령줄에 넣지 않는다. 다른 줄은 건드리지 않는다.
+- 서버에서 하는 일: `~/.ssh` 없으면 0700으로 만들기, 같은 키가 이미 있으면 그대로 두기, 한 줄 추가, 추가했을 때만 파일 0600. 공개키는 표준 입력으로 보내고 명령줄에 넣지 않는다. 다른 줄은 건드리지 않는다. 같은 inode에 `>>`로 한 번 쓰고 임시 파일·rename을 쓰지 않는다(소유자·ACL 유지). POSIX sh와 awk만 쓴다. IX.0(4)에서 실제 OpenSSH로 측정한 스크립트가 [검증 기록](../verification/integration.md) §4에 있다.
+- 같은 키의 판정은 키 종류와 base64만 비교하고 옵션·주석은 무시한다(옵션의 따옴표·이스케이프를 해석). 같은 키가 `from=` 같은 제한 옵션과 함께 있으면 파일을 고치지 않고 "제한 옵션과 함께 이미 등록돼 있어 이 키로 로그인되지 않을 수 있다"고 알린다.
+- `~/.ssh`와 홈 디렉터리의 모드는 바꾸지 않는다. 확인 창이 허락받은 범위는 한 줄 추가뿐이고, Debian처럼 그룹 쓰기를 허용하는 서버에서는 정상 설정일 수 있다. 그룹·기타 쓰기가 있으면 "서버 정책(StrictModes)에 따라 이 키가 거부될 수 있다"는 경고와 `chmod go-w ~ ~/.ssh` 안내만 낸다. upstream OpenSSH는 거부하고 Debian은 그룹 구성원이 본인뿐이면 허용한다.
+- `authorized_keys`가 심볼릭 링크면 거부한다. 확인 창에 보인 파일이 아닌 곳에 쓰게 되기 때문이다. `~/.ssh` 자체가 디렉터리 링크인 것은 허용한다.
+- 결과는 마지막 줄 `DT_RESULT <상태>`와 종료 코드로 받고, 상태는 Rust enum으로 분류한다(문자열 내용으로 분기하지 않는 규칙). 이 줄이 없으면(cmd·PowerShell 기본 셸) 지원하지 않는 서버다.
+- 추가하거나 이미 있으면, 새 키로 publickey만 써서 셸 없이 시험 접속한다. 서버의 거부 이유는 서버 로그에만 남고 클라이언트에는 `Permission denied (publickey)`만 오므로, 모드 경고만으로는 실제 결과를 알 수 없다. 시험 접속이 성공했을 때만 아래 인증 전환을 묻는다.
 - 실행 전에 확인 창에서 서버, 계정, 추가될 줄의 지문을 보여 준다. 끝나면 `이 세션의 인증을 이 키로 바꾸기`를 따로 묻는다. 기본은 바꾸지 않음이다.
-- 셸 없는 SSH 연결(TL.5)을 쓴다. Windows 서버는 지원하지 않고 오류로 알린다.
+- 셸 없는 SSH 연결(TL.5)을 쓴다. Windows 서버는 지원하지 않고 오류로 알린다(Windows 서버 실측은 대기).
 - **이것은 앱이 서버의 설정 파일을 쓰는 첫 기능이다.** AT·DX의 "서버 설정 자동 변경 제외"의 예외로, 사용자가 확인 창을 거치는 조건으로 허용했다(§8 결정 5). 확인 없이 쓰는 경로를 만들지 않으며, 이 예외를 다른 서버 파일로 넓히지 않는다.
 - IPC: `ssh_key_install`. 비밀 인자는 없다(공개키 경로만 받는다).
 

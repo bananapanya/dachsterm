@@ -1,5 +1,6 @@
 // Isolated UI fixture. This is not part of the production entry point or an SSH test.
 import { createRoot } from 'react-dom/client';
+import type { Handoff } from '../../../src/lib/handoff';
 import type { Profile } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
@@ -30,6 +31,8 @@ interface ToolSourceFixture {
   /** `vault_status` says the vault is locked, and `unlock` answers it. */
   locked: boolean;
   unlock: () => void;
+  /** What the tool handed on, when the page runs with `?handoff` and so has a receiver. */
+  handoffs: Handoff[];
 }
 declare global {
   interface Window {
@@ -48,6 +51,7 @@ let traceSent = 0;
 let settleService: ((answer: ServiceReport | string | null) => void) | null = null;
 const state: ToolSourceFixture = {
   calls: [],
+  handoffs: [],
   locked: false,
   unlock: () => {},
   emit: (event) => {
@@ -112,6 +116,7 @@ applyTheme(getCurrentTheme());
 
 // Loaded after the bridge above: `lib/ipc` decides whether it is on the desktop at import time.
 const { default: ToolPane } = await import('../../../src/features/tools/ToolPane');
+const { HandoffContext } = await import('../../../src/lib/handoff');
 const { blankProfile } = await import('../../../src/lib/ipc');
 
 const profile = (id: string, name: string, over: Partial<Profile> = {}): Profile => ({
@@ -128,9 +133,10 @@ const profiles = [
   profile('files', '파일 서버', { protocol: 'ftp' }),
 ];
 
-createRoot(document.getElementById('root')!).render(
+const params = new URLSearchParams(location.search);
+const pane = (
   <ToolPane
-    tool={(new URLSearchParams(location.search).get('tool') ?? 'service') as ToolId}
+    tool={(params.get('tool') ?? 'service') as ToolId}
     profiles={profiles}
     live={(id) => id === 'web'}
     vaultReady={async (retry) => {
@@ -141,5 +147,14 @@ createRoot(document.getElementById('root')!).render(
       };
       return false;
     }}
-  />,
+  />
+);
+createRoot(document.getElementById('root')!).render(
+  params.has('handoff') ? (
+    <HandoffContext value={{ send: (handoff) => state.handoffs.push(handoff), can: () => true }}>
+      {pane}
+    </HandoffContext>
+  ) : (
+    pane
+  ),
 );

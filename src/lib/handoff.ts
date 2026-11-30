@@ -1,0 +1,31 @@
+import { createContext, useContext } from 'react';
+
+/**
+ * One feature's result handed to another feature as its input. Only IDs and plain data: `lib`
+ * cannot see a feature's types, and plain data can later cross to another window or wait in a
+ * list. The receiving side fills its screen and leaves running it to the user.
+ */
+export type Handoff = {
+  kind: 'serviceCheck';
+  /** host:port or a URL, as the service check's target field takes it. */
+  target: string;
+  /** The saved session the check runs from, or null for this PC. */
+  profileId: string | null;
+};
+
+export type HandoffKind = Handoff['kind'];
+export type HandoffOf<K extends HandoffKind> = Extract<Handoff, { kind: K }>;
+
+export type HandoffPort = {
+  send(handoff: Handoff): void;
+  /** Whether anything receives this kind here, so a menu item that would do nothing stays out. */
+  can(kind: HandoffKind): boolean;
+};
+
+const nowhere: HandoffPort = { send: () => {}, can: () => false };
+
+/** Provided by the main window's router (`app/useHandoffRouter.ts`). */
+export const HandoffContext = createContext<HandoffPort | null>(null);
+
+/** Without a router, as in a component fixture or a separate window, nothing can be handed on. */
+export const useHandoff = (): HandoffPort => useContext(HandoffContext) ?? nowhere;

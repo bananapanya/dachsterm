@@ -1,11 +1,11 @@
 import { Icon } from '../components/Icon';
-import { modKey } from '../lib/platform';
+import { shortcutOf, type ActionId } from './actionCatalog';
 import './sidebarTabs.css';
 
 export type SidebarView = 'connections' | 'files' | 'git';
-const views: [SidebarView, string, 'server' | 'folder' | 'branch', string, string?][] = [
-  ['connections', '연결', 'server', 'session-sidebar', 'Shift+B'],
-  ['files', '파일', 'folder', 'file-sidebar', 'Shift+E'],
+const views: [SidebarView, string, 'server' | 'folder' | 'branch', string, ActionId?][] = [
+  ['connections', '연결', 'server', 'session-sidebar', 'view.sidebar'],
+  ['files', '파일', 'folder', 'file-sidebar', 'view.files'],
   ['git', 'Git', 'branch', 'git-sidebar'],
 ];
 
@@ -47,7 +47,7 @@ export function SidebarTabs({
             key={id}
             id={`sidebar-tab-${id}`}
             role="tab"
-            title={keys ? `${label} · ${modKey(keys)}` : label}
+            title={keys ? `${label} · ${shortcutOf(keys)}` : label}
             aria-selected={view === id}
             aria-controls={panel}
             tabIndex={view === id ? 0 : -1}

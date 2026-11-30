@@ -1,9 +1,10 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useEffectEvent } from 'react';
 import { desktop } from '../lib/ipc';
+import { actionEntries, pressed } from './actionCatalog';
 import type { Side } from './workspaceLayout';
 
-/** App-wide shortcuts. Each takes Ctrl, or Command on a Mac, so typing in a shell never hits one. */
+/** App-wide shortcuts. Their keys are in `actionCatalog.ts`. */
 export type AppShortcut =
   | { name: 'fullscreen' }
   | { name: 'moveFocus'; side: Side }
@@ -23,34 +24,6 @@ export type AppShortcut =
   | { name: 'nextAgent' }
   | { name: 'chat' }
   | { name: 'settings' };
-
-const sides: Record<string, Side> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'top',
-  ArrowDown: 'bottom',
-};
-/** Ctrl/Cmd+Shift with one key. Keys like Ctrl+F and Ctrl+B belong to shells and editors. */
-const withShift: Record<string, AppShortcut> = {
-  Enter: { name: 'zoom' },
-  KeyL: { name: 'local' },
-  KeyN: { name: 'newConnection' },
-  KeyB: { name: 'sidebar' },
-  KeyF: { name: 'terminalSearch' },
-  KeyO: { name: 'sessionSearch' },
-  KeyE: { name: 'files' },
-  KeyM: { name: 'inputScope' },
-  Backslash: { name: 'splitRight' },
-  KeyG: { name: 'review' },
-  KeyS: { name: 'commands' },
-  KeyU: { name: 'tunnels' },
-  // Ctrl+? as most apps write it. F1 stays with the terminal, where programs such as mc use it.
-  Slash: { name: 'help' },
-  // Ctrl+> as "next". No control character or common program binding uses Ctrl+Shift+period.
-  Period: { name: 'nextAgent' },
-  // A for agent. L, which editors use for chat, already opens a local terminal here.
-  KeyA: { name: 'chat' },
-};
 
 type Keys = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
 
@@ -73,13 +46,8 @@ export function closeWindow() {
 
 /** The shortcut a key press means, by physical key so a keyboard layout does not change it. */
 export function appShortcut(e: Keys): AppShortcut | null {
-  if (e.code === 'F11') return { name: 'fullscreen' };
-  if (!(e.ctrlKey || e.metaKey)) return null;
-  if (e.altKey && !e.shiftKey)
-    return e.code in sides ? { name: 'moveFocus', side: sides[e.code] } : null;
-  if (e.shiftKey && !e.altKey) return withShift[e.code] ?? null;
-  // Ctrl+, sends no control character, and Command+, opens settings in every Mac app.
-  if (!e.shiftKey && !e.altKey && e.code === 'Comma') return { name: 'settings' };
+  for (const entry of actionEntries)
+    if (entry.keys && entry.shortcut && pressed(entry.keys, e)) return entry.shortcut;
   return null;
 }
 
