@@ -30,6 +30,7 @@
 | AC.3·AC.4·AC.9 나머지 | AC.3: SSH 서버 Codex, 샌드박스 실패 안내, Windows `codex.cmd` 실행·종료 정리. AC.4: 독립 창, OS 알림. AC.9: 재시작 후 목록·이어가기·터미널로 열기·로그 상한·서버에 남은 실행기 정리 | 미구현 |
 | AC.6~AC.8, AC.10, AC.11 | 전역 설정·모델 목록, 실행 그래프, 터미널 탭 서브 표시, 문서·회귀, SSH 키·Git 자격 증명 | 미구현. [설계안](design/agent-chat.md) |
 | AC | 구현분의 실제 앱 왕복·승인·재접속, Windows 네이티브 검사(`test-chat-native.mjs` 없음) | Mac 실기기, 검사 작성. [검증 기록](verification/agent-chat.md) |
+| IX | 기능 통합(명령 팔레트, 넘겨주기, 활동 목록 등). 설계안과 사용자 결정까지 끝났고 구현은 없다 | 미구현. [설계안](design/integration.md) §7 순서대로 IX.0 실측과 IX.1부터 |
 | KV.4 | 워크로드·노드 행의 상세 패널(지금은 파드만) | 미구현 |
 | KV.10 | 실제 vLLM·DCGM exporter 메트릭과 처리 정지 판정(지금은 대역 메트릭으로 파서만 검증) | GPU·vLLM 클러스터 |
 | KV.6·KV.7·KV.11~KV.13 | Windows 실제 앱(`npm run test:session-log`, 로컬 클러스터 탭, 로그 보드), 앱 화면의 kind 조작(운영 모드·파드 삭제), KV.7 OS 알림 | Windows 실행, 사람 확인 |
@@ -89,6 +90,7 @@
 | Git·편집 | GE.1~GE.15 | 구현·문서. Windows GE 범위 회귀 통과 | GE.3, GE.4, GE.8, M.16~M.20 |
 | 도구 메뉴 | TL.0~TL.10 | 터널·SSH 키·문서 편집기·네트워크 도구 구현, Windows 실제 앱 검증 | M.21, M.22, 표준 사용자 계정 |
 | 에이전트 채팅 | AC.0~AC.11 | AC.0 실측, AC.1·AC.2·AC.3·AC.5 구현, AC.4·AC.9 일부. Mac 자동 게이트 통과 | AC.3·AC.4·AC.9 나머지, AC.6~AC.8, AC.10, AC.11 |
+| 기능 통합 | IX.0~IX.10 | 설계안·사용자 결정 확정. 미착수 | IX 전체 |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
 | UI 일관성 | UI.1 | `dev` 병합, Windows release ZIP | 실제 앱 배율, Mac |
