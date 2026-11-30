@@ -17,7 +17,7 @@
 | ID | 내용 | 필요한 것 / 막힌 이유 |
 |---|---|---|
 | CG.6 | Windows NSIS 실제 업데이트와 `cfg(windows)` 설치 경로(설치 전 세션 정리). Mac 0.5.1(ad hoc) → 0.5.3(Developer ID) 실제 업데이트와 설치 경로의 세션 정리, 이전 Keychain 항목 접근, 관리자 권한 위치 설치. 다음 릴리스(0.5.4)가 새 키로 서명되고 0.5.3이 그것을 받는지 | Windows PC, Mac 실기기, 다음 릴리스. [app-updates](verification/app-updates.md)의 "남은 확인" |
-| 5.3 | Mac Developer ID 서명·공증: `v0.5.2` 릴리스 CI에서 앱 공증 `Accepted`, DMG 공증·티켓, `codesign`·`spctl`·`stapler` 확인 통과. 공개 전 초안의 DMG(격리 속성 부여)·DMG 안 앱·업데이트 파일 안 앱 모두 `spctl` `source=Notarized Developer ID`, `stapler validate` 통과. 남은 것: 실제 브라우저로 받은 DMG를 처음 열 때의 확인 창(사람 확인), 서명 앱의 M.29(Keychain 창) 재확인 | Mac 실기기 |
+| 5.3 | Mac Developer ID 서명·공증: `v0.5.2` 릴리스 CI에서 앱 공증 `Accepted`, DMG 공증·티켓, `codesign`·`spctl`·`stapler` 확인 통과. 공개 전 초안의 DMG(격리 속성 부여)·DMG 안 앱·업데이트 파일 안 앱 모두 `spctl` `source=Notarized Developer ID`, `stapler validate` 통과. 사람이 Chrome으로 받은 0.5.3 DMG에서 `/Applications`로 옮겨 실행했다(2026-11-30). 격리 속성(`com.apple.quarantine`, Chrome)이 있는 상태로 Gatekeeper 평가를 거쳐 실행됐고 `spctl` `source=Notarized Developer ID`. "확인 없이 열기"를 거치지 않았다(사용자 "되네"). 첫 실행 창의 정확한 문구는 기록하지 않았다. 남은 것: 서명 앱의 M.29(Keychain 창) 재확인 | Mac 실기기 |
 | 5.2 (M.*) | Mac 실기기 전체 | MacBook에서 `mac-verify`. 항목은 macos-readiness의 M.1~M.29 |
 | 5.1 | 장애·장시간 측정: `blip`·`blackhole`·`suspend-drop`·`quit-graceful`·`quit-kill`, 연결 반복 150회, 2GiB 다운로드, 60분 장시간, 실제 OS 절전·네트워크 전환, 실제 앱 대량 출력 | Docker 데몬 정상 응답(지난 실행에서 무응답) |
 | 5.1 | 사람 조작: Windows 물리 IME(조합·받침·vim·탭 전환·resize), OS 파일 선택·드롭, GUI 편집기 왕복, Windows 수동 체크리스트 M1~M10 | 사람 확인. [Windows 체크리스트](verification/windows-release-checklist.md) |
