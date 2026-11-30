@@ -63,6 +63,8 @@ CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), 
 
 업데이트 서명 키(minisign)는 OS 코드 서명과 별개다. 개인 키와 암호는 저장소, 문서, 로그, CI 출력에 두지 않는다. 키를 잃으면 이미 설치된 앱이 새 버전을 받을 수 없으므로 개인 키를 저장소 밖에 백업한다.
 
+키를 바꿀 때는 새 공개 키를 `plugins.updater.pubkey`에 넣은 버전을 **이전 키로 서명해** 한 번 배포한 뒤 저장소 시크릿을 새 키로 바꾼다. 설치된 앱은 자기 안의 공개 키로만 검증하므로, 이 순서를 건너뛰면 이전 버전 사용자는 업데이트를 받지 못한다. 이전 키는 시크릿에만 있어도 CI 배포로 이 순서를 밟을 수 있다.
+
 1. 최초 1회: `npx tauri signer generate -w <저장소 밖 경로>`로 키를 만들고, `.pub` 파일 내용을 `plugins.updater.pubkey`에 넣어 커밋한다. 개인 키 파일 내용과 암호를 저장소 시크릿 `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`로 등록한다(`gh secret set <이름>`은 값을 입력받으므로 명령줄과 기록에 남지 않는다).
 2. `package.json`, `src-tauri/Cargo.toml`, `tauri.conf.json`의 버전을 올려 `main`에 반영한다. `requireSignedVersion`이 켜져 있어 서명에 기록된 버전과 `latest.json`의 버전이 다르면 설치하지 않는다.
 3. 주석 태그를 푸시한다: `git tag -a v<버전> -m "<릴리스 노트>"`, `git push origin v<버전>`. 태그 메시지가 앱 업데이트 화면과 릴리스 페이지의 노트가 된다.
