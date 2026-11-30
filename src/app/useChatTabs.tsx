@@ -208,6 +208,11 @@ export function useChatTabs({
   );
   return {
     order: chats.map(refOf),
+    /** The words on a chat tab's header, for the palette. */
+    title: (key: string) => {
+      const chat = chats.find((c) => tabKey(refOf(c)) === key);
+      return chat && chatName(chat.session);
+    },
     board,
     /** Opens or closes the title bar's chat popover. */
     toggleLauncher: () => setLaunching((v) => !v),

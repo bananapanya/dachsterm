@@ -1,12 +1,14 @@
+import { games, type GameId } from '../features/games/catalog';
 import { capabilities } from '../features/terminal/sessionKind';
 import type { TerminalSession } from '../features/terminal/session';
+import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
 import { isMac, modKey } from '../lib/platform';
 import type { AppShortcut } from './appShortcuts';
 import type { SidebarView } from './SidebarTabs';
 import type { Beside, Workspace } from './useWorkspaceLayout';
-import type { Side } from './workspaceLayout';
+import { allTabs, type Preset, type Side } from './workspaceLayout';
 
-export type ActionGroup = '연결' | '탭' | '보기' | '도구' | '설정' | '채팅';
+export type ActionGroup = '연결' | '탭' | '보기' | '도구' | '설정' | '채팅' | '게임';
 
 /**
  * A physical key with Ctrl, or Command on a Mac, so typing in a shell never hits one. `plain` keys
@@ -19,7 +21,10 @@ export type ActionContext = {
   narrow: boolean;
   /** The focused terminal tab. */
   selected: TerminalSession | undefined;
-  workspace: Pick<Workspace, 'moveFocus' | 'toggleZoom' | 'groupCount' | 'focusedGroup'>;
+  workspace: Pick<
+    Workspace,
+    'moveFocus' | 'toggleZoom' | 'groupCount' | 'focusedGroup' | 'layout' | 'preset' | 'open'
+  >;
   fullscreen: { toggle(): void };
   sidebar: { toggle(): void; show(view: SidebarView, focusSearch?: boolean): void };
   reviews: { open(session: TerminalSession): void };
@@ -27,8 +32,20 @@ export type ActionContext = {
   input: { shortcut(): void };
   agents: { next(): void };
   split(session: TerminalSession, beside: Beside): void;
+  /** After the arrange items, which leave focus where the menu or the palette was. */
+  arranged(): void;
+  tool(id: ToolId): void;
+  game(id: GameId): void;
   open: Record<
-    'local' | 'newConnection' | 'settings' | 'commands' | 'tunnels' | 'help',
+    | 'local'
+    | 'newConnection'
+    | 'settings'
+    | 'commands'
+    | 'tunnels'
+    | 'help'
+    | 'palette'
+    | 'sshKey'
+    | 'editor',
     () => void
   >;
 };
@@ -57,6 +74,45 @@ const focusEntry = <N extends string>(name: N, side: Side, label: string, code: 
     shortcut: { name: 'moveFocus', side },
     keys: { code, alt: true },
     run: (c) => c.workspace.moveFocus(side),
+  }) satisfies ActionEntry;
+
+const toolTitle = (id: (typeof toolActions)[number]['id']) =>
+  toolActions.find((tool) => tool.id === id)!.title;
+
+const networkEntry = ({ id, title }: (typeof networkTools)[number]) =>
+  ({
+    id: `tool.${id}` as const,
+    title,
+    group: '도구',
+    run: (c) => c.tool(id),
+  }) satisfies ActionEntry;
+
+const gameEntry = ({ id, title }: (typeof games)[number]) =>
+  ({
+    id: `game.${id}` as const,
+    title,
+    group: '게임',
+    run: (c) => c.game(id),
+  }) satisfies ActionEntry;
+
+/** The tab menu's arrange items: every tab in the window at once. */
+const arrangeEntry = (preset: Preset, title: string) =>
+  ({
+    id: `layout.${preset}` as const,
+    title,
+    group: '탭',
+    blocked: (c) =>
+      c.narrow
+        ? '창이 좁아 나눌 수 없습니다.'
+        : preset === 'single' && c.workspace.groupCount < 2
+          ? '나뉜 칸이 없습니다.'
+          : allTabs(c.workspace.layout.root).length < 2 && c.workspace.groupCount < 2
+            ? '탭이 둘 이상 있어야 배치할 수 있습니다.'
+            : null,
+    run: (c) => {
+      c.workspace.preset(preset);
+      c.arranged();
+    },
   }) satisfies ActionEntry;
 
 /** Every app action, declared once. Keys, the shortcut list and the buttons' hints come from here. */
@@ -216,6 +272,24 @@ export const actionCatalog = [
     keys: { code: 'KeyA', shift: true },
     run: (c) => c.chats.toggleLauncher(),
   },
+  {
+    id: 'app.palette',
+    title: '명령 팔레트',
+    group: '보기',
+    shortcut: { name: 'palette' },
+    // P as in editors. xterm.js sends nothing for Ctrl+Shift+P, and the editor tabs use F1.
+    keys: { code: 'KeyP', shift: true },
+    run: (c) => c.open.palette(),
+  },
+  // No keys below: the tools menu, the tab menu and the palette run these.
+  { id: 'tool.sshKey', title: toolTitle('sshKey'), group: '도구', run: (c) => c.open.sshKey() },
+  { id: 'tool.editor', title: toolTitle('editor'), group: '도구', run: (c) => c.open.editor() },
+  ...networkTools.map(networkEntry),
+  arrangeEntry('columns', '모든 탭 좌우'),
+  arrangeEntry('rows', '모든 탭 상하'),
+  arrangeEntry('grid', '모든 탭 2 × 2'),
+  arrangeEntry('single', '모든 탭 하나로'),
+  ...games.map(gameEntry),
 ] as const satisfies readonly ActionEntry[];
 
 export type ActionId = (typeof actionCatalog)[number]['id'];
@@ -249,6 +323,9 @@ export function keyLabel(keys: KeyBinding) {
   return modKey(`${keys.alt ? 'Alt+' : ''}${keys.shift ? 'Shift+' : ''}${name}`);
 }
 
+/** The words of one action, where a menu lists it beside other things. */
+export const titleOf = (id: ActionId) => entries.find((entry) => entry.id === id)!.title;
+
 /** The key of one action, for the hint beside a button or a menu item. */
 export function shortcutOf(id: ActionId) {
   const keys = entries.find((entry) => entry.id === id)?.keys;
@@ -261,7 +338,7 @@ export type ShortcutRow = { title: string; keys: string; actions: readonly Actio
 const focusIds = ['view.focusLeft', 'view.focusRight', 'view.focusUp', 'view.focusDown'] as const;
 const owned = (title: string, keys: string): ShortcutRow => ({ title, keys, actions: [] });
 const row = (id: ActionId): ShortcutRow => ({
-  title: entries.find((entry) => entry.id === id)!.title,
+  title: titleOf(id),
   keys: shortcutOf(id),
   actions: [id],
 });
@@ -277,6 +354,7 @@ export function shortcutRows(): ShortcutRow[] {
         'tool.tunnels',
         'app.settings',
         'app.help',
+        'app.palette',
         'view.sidebar',
         'connection.search',
         'view.files',

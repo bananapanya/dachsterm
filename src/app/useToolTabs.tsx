@@ -57,6 +57,8 @@ export function useToolTabs({
     open: openTool,
     viewService,
     close,
+    /** The words on a tool tab's header, for the palette. */
+    title: (key: string) => networkTools.find((tool) => key === tabKey(refOf(tool.id)))?.title,
     renderTab: (tab: ToolRef, active: boolean, select: () => void) => (
       <PlainTab
         tabKey={tabKey(tab)}

@@ -1,6 +1,6 @@
 import type { KubeMenu } from '../features/kube/kubeModel';
 import type { SessionCapabilities } from '../features/terminal/sessionKind';
-import { shortcutOf } from './actionCatalog';
+import { shortcutOf, titleOf } from './actionCatalog';
 import type { Preset } from './workspaceLayout';
 
 export type TabCommand =
@@ -119,10 +119,10 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
     (state.tabCount < 2 && state.groupCount < 2) || state.narrow
       ? []
       : [
-          { command: 'columns', label: '모든 탭 좌우' },
-          { command: 'rows', label: '모든 탭 상하' },
-          { command: 'grid', label: '모든 탭 2 × 2' },
-          { command: 'single', label: '모든 탭 하나로', disabled: state.groupCount < 2 },
+          { command: 'columns', label: titleOf('layout.columns') },
+          { command: 'rows', label: titleOf('layout.rows') },
+          { command: 'grid', label: titleOf('layout.grid') },
+          { command: 'single', label: titleOf('layout.single'), disabled: state.groupCount < 2 },
         ];
   const life: TabMenuEntry[] = [];
   if (state.connection === 'live') life.push({ command: 'disconnect', label: '연결 종료' });

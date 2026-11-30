@@ -1,6 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
-import { LazySshKeyDialog } from '../components/NewSshKey';
 import { ToolbarMenu } from '../components/ToolbarMenu';
 import { games, type GameId } from '../features/games/catalog';
 import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
@@ -43,27 +42,20 @@ function IconButton({
 export function HeaderMenus({
   sidebarOpen,
   toggleSidebar,
-  tools,
+  run,
   activeTool,
   activeGame,
-  openGame,
   preview,
 }: {
   sidebarOpen: boolean;
   toggleSidebar: () => void;
-  tools: { tunnels: () => void; editor: () => void; network: (id: ToolId) => void };
+  /** Runs a menu item as the palette does, from `actionCatalog.ts`. */
+  run: (id: ActionId) => void;
   activeTool: ToolId | null;
   activeGame: GameId | null;
-  openGame: (id: GameId) => void;
   /** Opens the terminal preview, which only the browser run without a backend offers. */
   preview: () => void;
 }) {
-  const [makingKey, setMakingKey] = useState(false);
-  const run = {
-    tunnels: tools.tunnels,
-    sshKey: () => setMakingKey(true),
-    editor: tools.editor,
-  };
   return (
     <>
       <IconButton
@@ -76,7 +68,7 @@ export function HeaderMenus({
       />
       <ToolbarMenu label="도구">
         {toolActions.map((tool) => (
-          <button key={tool.id} onClick={run[tool.id]}>
+          <button key={tool.id} onClick={() => run(`tool.${tool.id}`)}>
             <Icon name={tool.icon} size={14} />
             {tool.title}
           </button>
@@ -87,7 +79,7 @@ export function HeaderMenus({
             <button
               key={tool.id}
               aria-current={activeTool === tool.id ? 'page' : undefined}
-              onClick={() => tools.network(tool.id)}
+              onClick={() => run(`tool.${tool.id}`)}
             >
               <Icon name="activity" size={14} />
               {tool.title}
@@ -100,7 +92,7 @@ export function HeaderMenus({
             <button
               key={game.id}
               aria-current={activeGame === game.id ? 'page' : undefined}
-              onClick={() => openGame(game.id)}
+              onClick={() => run(`game.${game.id}`)}
             >
               <Icon name="game" size={14} />
               {game.title}
@@ -114,7 +106,6 @@ export function HeaderMenus({
           </>
         )}
       </ToolbarMenu>
-      {makingKey && <LazySshKeyDialog close={() => setMakingKey(false)} />}
     </>
   );
 }

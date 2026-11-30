@@ -244,3 +244,13 @@ echo "DT_RESULT added"; exit 0
 - `npx vitest run`: 130 파일, 1471 테스트 통과. 새 테스트: `src/app/actionCatalog.test.ts`(계약 5건), `src/app/useHandoffRouter.test.ts`(3건).
 - `npx playwright test`(chromium·webkit 프로젝트): 633 통과. 새 테스트 3건: `tests/ui/shortcuts.spec.ts`(도움말 문구·키 표시, 제목 줄·사이드바·연결 트리의 키 안내, 각 키가 여는 창, `Ctrl/Cmd+Shift+P`가 비어 있음)와 `port-tools.spec.ts`의 `서비스 연결로 보기`가 받는 쪽이 있을 때만 나오고 `serviceCheck`를 보내는지. 키 표시 기댓값은 IX.1 전 `ShortcutList.tsx`의 문구다.
 - 미확인: Windows에서의 실행(키 표시의 Windows 형태는 테스트 기댓값으로만 확인), 실제 앱(WebView2·WKWebView).
+
+## IX.2 검증
+
+대상: `feat/ix2-command-palette` 미커밋 작업 트리, macOS.
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과.
+- `npx vitest run`: 131 파일, 1480 테스트 통과. 새 테스트 `src/app/paletteSearch.test.ts` 9건: 빈 검색의 묶음 순서와 최근 항목, 낱말 모두 일치(제목·보조 문구·묶음 제목), 대소문자·NFD, 제목 일치 우선과 최근 항목의 동점 처리, 최근 목록 저장(중복 제거, 20개 상한, 손상 값·저장소 차단), 항목 종류별 실행 경로(연결·로컬 셸·열린 탭·스니펫·네트워크 도구·게임·설정 분류), 막힌 이유 표시와 팔레트 자신 제외.
+- `npx playwright test`: chromium·webkit 프로젝트 639 통과. 새 테스트: `tests/ui/palette.spec.ts` 5건(터미널 포커스에서 열기·검색·`Esc` 뒤 포커스 복귀, 화살표·`Enter`·최근 묶음, 막힌 항목, 설정 분류·네트워크 도구 실행, 시작 화면 안내), `tests/ui/palette.webkit.spec.ts` 1건(`Cmd+Shift+P`, 위쪽 배치, 포커스 복귀). `shortcuts.spec.ts`는 도움말에 `명령 팔레트` 줄을 더하고, IX.1의 "`Ctrl/Cmd+Shift+P`가 비어 있음" 확인을 "팔레트를 연다"로 바꿨다.
+- 미확인: Windows 실행, 실제 앱(WebView2·WKWebView)의 키 전달과 한글 조합 중 동작([§3](#3-ctrlcmdshiftp-충돌)의 대기, macos-readiness M.30), 데스크톱 앱에서 저장된 연결·로컬 셸·스니펫 항목(브라우저 실행에는 백엔드가 없어 단위 테스트로만 확인).
+

@@ -1,0 +1,90 @@
+/* The command palette: one search line near the top and the results under it. */
+dialog.command-palette {
+  --palette-top: 12vh;
+  top: var(--palette-top);
+  bottom: auto;
+  margin: 0 auto;
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--palette-top) - 32px);
+}
+.palette-input {
+  flex-shrink: 0;
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 0;
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--font-body);
+}
+.palette-input:focus-visible {
+  outline: 0;
+}
+.palette-results {
+  overflow-y: auto;
+  padding: var(--space-xs) 0;
+}
+.palette-heading {
+  padding: var(--space-xs) var(--space-md) var(--space-xxs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-semibold);
+}
+.palette-option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  min-height: 32px;
+  padding: var(--space-xs) var(--space-md);
+  cursor: pointer;
+}
+.palette-option[aria-selected='true'] {
+  background: var(--color-action-selected);
+  box-shadow: inset 2px 0 var(--color-action-primary);
+}
+.palette-option[aria-disabled='true'] {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+.palette-title {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-option kbd {
+  margin-left: auto;
+  padding: 0 var(--space-xs);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+}
+.palette-empty {
+  margin: 0;
+  padding: var(--space-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+
+/* The start page names the palette, the one way in to everything else. */
+.welcome-palette-hint {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.welcome-palette-hint kbd {
+  font-family: var(--font-mono);
+}

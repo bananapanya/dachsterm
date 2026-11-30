@@ -30,7 +30,7 @@
 | AC.3·AC.4·AC.9 나머지 | AC.3: SSH 서버 Codex, 샌드박스 실패 안내, Windows `codex.cmd` 실행·종료 정리. AC.4: 독립 창, OS 알림. AC.9: 재시작 후 목록·이어가기·터미널로 열기·로그 상한·서버에 남은 실행기 정리 | 미구현 |
 | AC.6~AC.8, AC.10, AC.11 | 전역 설정·모델 목록, 실행 그래프, 터미널 탭 서브 표시, 문서·회귀, SSH 키·Git 자격 증명 | 미구현. [설계안](design/agent-chat.md) |
 | AC | 구현분의 실제 앱 왕복·승인·재접속, Windows 네이티브 검사(`test-chat-native.mjs` 없음) | Mac 실기기, 검사 작성. [검증 기록](verification/agent-chat.md) |
-| IX | IX.1(동작 목록 `actionCatalog.ts`, 넘겨주기 `lib/handoff.ts`·`useHandoffRouter.ts`, `runShortcut` 분리) 구현·`dev` 병합. 화면 변화 없음, macOS에서 typecheck·lint·vitest 1471·Playwright 633 통과. IX.0은 (3) 단축키 충돌 없음, (4) `authorized_keys` 스크립트 실제 OpenSSH 통과, (2) port-forward는 래퍼 없이 서버에 kubectl이 남아 표준 입력 EOF 래퍼로 정리하도록 설계 확정, (1) 알림 클릭은 코드 조사만. [검증 기록](verification/integration.md) | IX.2~IX.10 미구현. IX.0(1) 두 OS 알림 클릭, (2) systemd 서버와 russh 채널 닫기(IX.4 구현 때), (3) 실제 앱·한글 조합, (4) Windows 서버는 실기기 대기. IX.1의 Windows 실행 미확인 |
+| IX | IX.1(동작 목록 `actionCatalog.ts`, 넘겨주기 `lib/handoff.ts`·`useHandoffRouter.ts`, `runShortcut` 분리)과 IX.2(명령 팔레트 `Ctrl/Cmd+Shift+P`, `CommandPalette.tsx`·`paletteSearch.ts`·`paletteItems.ts`) 구현·`dev` 병합. IX.2는 macOS에서 typecheck·lint·format·build·vitest 1480·Playwright 639 통과. IX.0은 (3) 단축키 충돌 없음, (4) `authorized_keys` 스크립트 실제 OpenSSH 통과, (2) port-forward는 래퍼 없이 서버에 kubectl이 남아 표준 입력 EOF 래퍼로 정리하도록 설계 확정, (1) 알림 클릭은 코드 조사만. [검증 기록](verification/integration.md) | IX.2~IX.10 미구현. IX.0(1) 두 OS 알림 클릭, (2) systemd 서버와 russh 채널 닫기(IX.4 구현 때), (3) 실제 앱·한글 조합, (4) Windows 서버는 실기기 대기. IX.1·IX.2의 Windows 실행, IX.2의 실제 앱(WebView2·WKWebView, M.30)·한글 조합 중 키·데스크톱의 연결·스니펫 항목 미확인 |
 | KV.4 | 워크로드·노드 행의 상세 패널(지금은 파드만) | 미구현 |
 | KV.10 | 실제 vLLM·DCGM exporter 메트릭과 처리 정지 판정(지금은 대역 메트릭으로 파서만 검증) | GPU·vLLM 클러스터 |
 | KV.6·KV.7·KV.11~KV.13 | Windows 실제 앱(`npm run test:session-log`, 로컬 클러스터 탭, 로그 보드), 앱 화면의 kind 조작(운영 모드·파드 삭제), KV.7 OS 알림 | Windows 실행, 사람 확인 |
@@ -60,7 +60,7 @@
 2. 첫 릴리스: 사용자가 서명 개인 키를 저장소 시크릿에 등록하면 `v0.5.1` 주석 태그를 푸시해 초안 릴리스를 확인한다. 이어서 Windows에서 0.5.1 → 0.5.2 NSIS 업데이트를 [app-updates](verification/app-updates.md)의 방식으로 실행한다.
 3. `timeout 30 docker ps`가 바로 응답하면 `probe:phase1`(LFS 단계 실패 원인 조사), W.2 실제 SSH 접속, 5.1 장애 시나리오, TW의 미실행 네이티브 검사를 차례로 실행한다.
 4. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 우선순위: 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, CG ProxyCommand 변경의 clippy·`probe:connect`, 우클릭 붙여넣기, 분리 창 `Cmd+W`.
-5. IX: `dev`에서 `feat/ix2-command-palette`를 만들어 IX.2(명령 팔레트, [설계안](design/integration.md) §2.2)를 시작한다. 동작 목록에 도구·게임·배치 항목과 동적 제공자를 더하는 것부터 한다.
+5. IX: `dev`에서 `feat/ix3-activity`를 만들어 IX.3(활동 목록과 알림 통합, [설계안](design/integration.md) §2.4)을 시작한다. 세 곳의 `notification_show` 호출을 `lib/activity.ts`로 모으는 것부터 한다. IX.2 실제 앱 확인은 Windows에서 `npm run tauri -- dev`로 팔레트를 열어 연결·스니펫 항목을 보고, Mac은 M.30을 사람이 확인한다.
 6. 사람 확인을 모아 한 번에 한다: UI.1 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, GE.3 `test:drag-out`, Windows 물리 IME.
 
 ## 기능 영역별 상태
@@ -91,7 +91,7 @@
 | Git·편집 | GE.1~GE.15 | 구현·문서. Windows GE 범위 회귀 통과 | GE.3, GE.4, GE.8, M.16~M.20 |
 | 도구 메뉴 | TL.0~TL.10 | 터널·SSH 키·문서 편집기·네트워크 도구 구현, Windows 실제 앱 검증 | M.21, M.22, 표준 사용자 계정 |
 | 에이전트 채팅 | AC.0~AC.11 | AC.0 실측, AC.1·AC.2·AC.3·AC.5 구현, AC.4·AC.9 일부. Mac 자동 게이트 통과 | AC.3·AC.4·AC.9 나머지, AC.6~AC.8, AC.10, AC.11 |
-| 기능 통합 | IX.0~IX.10 | IX.1 구현, IX.0 (2)~(4) 실측 | IX.0 (1), IX.2~IX.10 |
+| 기능 통합 | IX.0~IX.10 | IX.1·IX.2 구현, IX.0 (2)~(4) 실측 | IX.0 (1), IX.2 실제 앱, IX.3~IX.10 |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
 | UI 일관성 | UI.1 | `dev` 병합, Windows release ZIP | 실제 앱 배율, Mac |
