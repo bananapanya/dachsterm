@@ -6,7 +6,7 @@ import { games, type GameId } from '../features/games/catalog';
 import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
 import { UpdateBadge } from '../features/updates/UpdateBadge';
 import { desktop } from '../lib/ipc';
-import { modKey } from '../lib/platform';
+import { shortcutOf, type ActionId } from './actionCatalog';
 import type { AppShortcut } from './appShortcuts';
 
 function IconButton({
@@ -19,8 +19,8 @@ function IconButton({
 }: {
   icon: IconName;
   label: string;
-  /** The shortcut after Ctrl or Command, shown in the tooltip. */
-  keys: string;
+  /** The action whose shortcut the tooltip shows. */
+  keys: ActionId;
   run: () => void;
   pressed?: boolean;
   controls?: string;
@@ -29,7 +29,7 @@ function IconButton({
     <button
       className="header-icon"
       aria-label={label}
-      title={`${label} · ${modKey(keys)}`}
+      title={`${label} · ${shortcutOf(keys)}`}
       aria-expanded={pressed}
       aria-controls={controls}
       onClick={run}
@@ -69,7 +69,7 @@ export function HeaderMenus({
       <IconButton
         icon="sidebar"
         label="사이드바"
-        keys="Shift+B"
+        keys="view.sidebar"
         pressed={sidebarOpen}
         controls="workspace-sidebar"
         run={toggleSidebar}
@@ -135,18 +135,28 @@ export function HeaderActions({
       <IconButton
         icon="snippet"
         label="명령"
-        keys="Shift+S"
+        keys="tool.commands"
         run={() => run({ name: 'commands' })}
       />
-      <IconButton icon="tunnel" label="터널" keys="Shift+U" run={() => run({ name: 'tunnels' })} />
+      <IconButton
+        icon="tunnel"
+        label="터널"
+        keys="tool.tunnels"
+        run={() => run({ name: 'tunnels' })}
+      />
       <span className="header-divider" aria-hidden="true" />
       <IconButton
         icon="keyboard"
         label="키보드 단축키"
-        keys="Shift+/"
+        keys="app.help"
         run={() => run({ name: 'help' })}
       />
-      <IconButton icon="settings" label="설정" keys="," run={() => run({ name: 'settings' })} />
+      <IconButton
+        icon="settings"
+        label="설정"
+        keys="app.settings"
+        run={() => run({ name: 'settings' })}
+      />
     </>
   );
 }

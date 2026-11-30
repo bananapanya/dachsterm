@@ -1,4 +1,3 @@
-import { ShortcutList } from './ShortcutList';
 import { useFullscreen } from './useFullscreen';
 import { Welcome } from './Welcome';
 import { PlainTab } from './GroupTabBar';
@@ -11,7 +10,10 @@ import {
 import { useWorkspaceLayout, type Beside } from './useWorkspaceLayout';
 import { useTabMenu } from './useTabMenu';
 import { useAgentLaunch, type Opening } from './useAgentLaunch';
-import { useAppShortcuts, type AppShortcut } from './appShortcuts';
+import { useAppActions } from './useAppActions';
+import { useHandoffRouter } from './useHandoffRouter';
+import { HandoffContext } from '../lib/handoff';
+import { shortcutOf } from './actionCatalog';
 import { useWindowClose } from './useWindowClose';
 import { useAgentBoard } from './useAgentBoard';
 import { useNarrowViewport } from './useNarrowViewport';
@@ -40,7 +42,6 @@ import {
 } from '../lib/ipc';
 import { SessionForm } from '../features/sessions/SessionForm';
 import { TerminalSession, type LocalCatalog, type LocalTarget } from '../features/terminal/session';
-import { CommandPanel } from '../features/terminal/CommandPanel';
 import { SessionPane } from './SessionPane';
 import { useInputPanes } from './inputPanes';
 import { GroupDialog } from './GroupDialog';
@@ -51,7 +52,6 @@ import { useToolTabs } from './useToolTabs';
 import { useKubeTabs } from './useKubeTabs';
 import { useVaultGate } from './useVaultGate';
 import { tmuxCloseNotice } from './tmuxNotice';
-import { TunnelPanel } from '../features/tunnels/TunnelPanel';
 import { ResizeHandle } from '../components/ResizeHandle';
 import { SessionTab } from './SessionTab';
 import { capabilities } from '../features/terminal/sessionKind';
@@ -65,7 +65,6 @@ import { SidebarTabs, type SidebarView } from './SidebarTabs';
 import { ConnectionTree, useFolded } from './ConnectionTree';
 import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
-import { modKey } from '../lib/platform';
 import { saveSetting } from '../lib/saveSetting';
 const GamePane = lazy(() => import('../features/games/GamePane'));
 import { games, type GameId } from '../features/games/catalog';
@@ -81,8 +80,6 @@ export function App() {
   const [localCatalog, setLocalCatalog] = useState<LocalCatalog>({ targets: [], warning: null });
   const [localLoading, setLocalLoading] = useState(desktop);
   const [localOpen, setLocalOpen] = useState(false);
-  const [commandsOpen, setCommandsOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const tree = useFolded();
   const [sidebarOpen, setSidebarOpen] = useState(
     () => window.innerWidth > 700 && localStorage.getItem('dachsterm.sidebar') !== 'false',
@@ -95,6 +92,8 @@ export function App() {
     setSidebarView('files');
     if (window.innerWidth > 700) setSidebarOpen(true);
   };
+  const toggleSidebar = () =>
+    fullscreen ? void showSidebar(sidebarView) : setSidebarOpen((v) => !v);
   const showSidebar = async (view: SidebarView, focusSearch = false) => {
     if (fullscreen) await toggleFullscreen();
     setSidebarView(view);
@@ -123,7 +122,6 @@ export function App() {
   useEffect(() => saveSetting('dachsterm.sidebar', String(sidebarOpen)), [sidebarOpen]);
   const workspace = useWorkspaceLayout();
   const { open: openWorkspaceTab } = workspace;
-  const [tunnelsOpen, setTunnelsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gameTabs, setGameTabs] = useState<GameId[]>([]);
   const survivorClose = useRef<(() => boolean) | null>(null);
@@ -232,50 +230,6 @@ export function App() {
     closeDrawer();
     void session.connect(null);
   }
-  const keptByFile = (shortcut: AppShortcut) => files.keepsShortcut(shortcut);
-  const runShortcut = (shortcut: AppShortcut) => {
-    if (shortcut.name === 'chat') return chats.toggleLauncher();
-    switch (shortcut.name) {
-      case 'fullscreen':
-        return void toggleFullscreen();
-      case 'moveFocus':
-        return workspace.moveFocus(shortcut.side);
-      case 'zoom':
-        return workspace.groupCount > 1 && workspace.toggleZoom();
-      case 'local':
-        return setLocalOpen(true);
-      case 'newConnection':
-        return setForm(blankProfile());
-      case 'sidebar':
-        return fullscreen ? void showSidebar(sidebarView) : setSidebarOpen((v) => !v);
-      case 'terminalSearch':
-        return selected && capabilities(selected).terminal && selected.view.set({ search: true });
-      case 'sessionSearch':
-        return void showSidebar('connections', true);
-      case 'files':
-        return void showSidebar('files');
-      case 'inputScope':
-        return input.shortcut();
-      case 'review':
-        return selected && reviews.open(selected);
-      case 'splitRight':
-        // Like the tab menu: the same target again, as a new connection and a new shell.
-        if (selected && capabilities(selected).split && !narrow)
-          splitTab(selected, { groupId: workspace.focusedGroup.id, side: 'right' });
-        return;
-      case 'commands':
-        return setCommandsOpen(true);
-      case 'tunnels':
-        return setTunnelsOpen(true);
-      case 'help':
-        return setHelpOpen(true);
-      case 'nextAgent':
-        return agents.next();
-      case 'settings':
-        return setSettingsOpen(true);
-    }
-  };
-  useAppShortcuts(keptByFile, runShortcut, () => tabMenu.closeFocused());
   function requestConnect(profile: Profile, existing?: TerminalSession, opening?: Opening) {
     if (existing?.kind === 'pod') return void kubeTabs.reconnect(existing);
     if (existing?.kind === 'local') return void existing.reconnect(null, profile);
@@ -364,6 +318,33 @@ export function App() {
       activeSession,
     ),
   );
+  const actions = useAppActions({
+    context: {
+      narrow,
+      selected,
+      workspace,
+      fullscreen: { toggle: () => void toggleFullscreen() },
+      sidebar: { toggle: toggleSidebar, show: (view, search) => void showSidebar(view, search) },
+      reviews,
+      chats,
+      input,
+      agents,
+      split: splitTab,
+      open: {
+        local: () => setLocalOpen(true),
+        newConnection: () => setForm(blankProfile()),
+        settings: () => setSettingsOpen(true),
+      },
+    },
+    keptByContent: files.keepsShortcut,
+    closeTab: tabMenu.closeFocused,
+    sessions: tabs,
+    profiles: snapshot.profiles,
+  });
+  const handoff = useHandoffRouter(
+    { profiles: snapshot.profiles, serviceCheck: tools.viewService },
+    setError,
+  );
   const renderTab = (tab: TabRef, group: GroupNode) => {
     const key = tabKey(tab);
     const active = group.active === key;
@@ -433,361 +414,345 @@ export function App() {
     );
   };
   return (
-    <div className={`app-shell ${fullscreen ? 'terminal-fullscreen' : ''}`}>
-      <a className="skip-link" href="#workspace">
-        작업 영역으로 이동
-      </a>
-      {fullscreen && (!tabs.length || activeGame) && (
-        <button className="fullscreen-exit" onClick={() => void toggleFullscreen()}>
-          전체화면 종료 · F11
-        </button>
-      )}
-      <TitleBar fail={setError} end={<HeaderActions run={runShortcut} chat={chats.launcher} />}>
-        <HeaderMenus
-          sidebarOpen={sidebarOpen}
-          toggleSidebar={() =>
-            fullscreen ? void showSidebar(sidebarView) : setSidebarOpen((v) => !v)
-          }
-          tools={{
-            tunnels: () => runShortcut({ name: 'tunnels' }),
-            editor: files.pickDocument,
-            network: tools.open,
-          }}
-          activeTool={focusedTab?.kind === 'tool' ? focusedTab.id : null}
-          activeGame={activeGame}
-          openGame={openGame}
-          preview={() => workspace.open({ kind: 'preview' })}
-        />
-      </TitleBar>
-      {error && (
-        <div className="app-error" role="alert">
-          {error}
-          <button onClick={() => setError('')} aria-label="오류 닫기">
-            ×
+    <HandoffContext value={handoff}>
+      <div className={`app-shell ${fullscreen ? 'terminal-fullscreen' : ''}`}>
+        <a className="skip-link" href="#workspace">
+          작업 영역으로 이동
+        </a>
+        {fullscreen && (!tabs.length || activeGame) && (
+          <button className="fullscreen-exit" onClick={() => void toggleFullscreen()}>
+            전체화면 종료 · F11
           </button>
-        </div>
-      )}
-      <div
-        className={`workspace-grid unified-workspace ${sidebarOpen ? '' : 'sidebar-hidden'}`}
-        style={
-          {
-            '--sidebar-width': `${leftWidth}px`,
-          } as React.CSSProperties
-        }
-      >
-        {sidebarOpen && (
-          <button
-            className="sidebar-backdrop"
-            aria-label="사이드바 닫기"
-            onClick={() => setSidebarOpen(false)}
+        )}
+        <TitleBar fail={setError} end={<HeaderActions run={actions.run} chat={chats.launcher} />}>
+          <HeaderMenus
+            sidebarOpen={sidebarOpen}
+            toggleSidebar={toggleSidebar}
+            tools={{
+              tunnels: () => actions.run({ name: 'tunnels' }),
+              editor: files.pickDocument,
+              network: tools.open,
+            }}
+            activeTool={focusedTab?.kind === 'tool' ? focusedTab.id : null}
+            activeGame={activeGame}
+            openGame={openGame}
+            preview={() => workspace.open({ kind: 'preview' })}
           />
+        </TitleBar>
+        {error && (
+          <div className="app-error" role="alert">
+            {error}
+            <button onClick={() => setError('')} aria-label="오류 닫기">
+              ×
+            </button>
+          </div>
         )}
         <div
-          id="workspace-sidebar"
-          className="workspace-sidebar"
-          hidden={!sidebarOpen}
-          onKeyDown={(e) => {
-            if (
-              e.key === 'Escape' &&
-              window.innerWidth <= 700 &&
-              !document.querySelector('dialog[open]')
-            ) {
-              e.stopPropagation();
-              setSidebarOpen(false);
-              document.querySelector<HTMLElement>('[aria-controls="workspace-sidebar"]')?.focus();
-            }
-          }}
+          className={`workspace-grid unified-workspace ${sidebarOpen ? '' : 'sidebar-hidden'}`}
+          style={
+            {
+              '--sidebar-width': `${leftWidth}px`,
+            } as React.CSSProperties
+          }
         >
-          <SidebarTabs view={sidebarView} choose={setSidebarView} />
-          <aside
-            id="session-sidebar"
-            className="sessions connections-view"
-            aria-label="세션 탐색"
-            hidden={sidebarView !== 'connections'}
+          {sidebarOpen && (
+            <button
+              className="sidebar-backdrop"
+              aria-label="사이드바 닫기"
+              onClick={() => setSidebarOpen(false)}
+            />
+          )}
+          <div
+            id="workspace-sidebar"
+            className="workspace-sidebar"
+            hidden={!sidebarOpen}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Escape' &&
+                window.innerWidth <= 700 &&
+                !document.querySelector('dialog[open]')
+              ) {
+                e.stopPropagation();
+                setSidebarOpen(false);
+                document.querySelector<HTMLElement>('[aria-controls="workspace-sidebar"]')?.focus();
+              }
+            }}
           >
-            <div className="sidebar-search">
-              <input
-                ref={searchInput}
-                type="search"
-                aria-label="세션 검색"
-                placeholder={`연결 검색 · ${modKey('Shift+O')}`}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            <div className="connections-scroll">
-              <ConnectionTree
-                profiles={snapshot.profiles}
-                groups={snapshot.groups}
-                query={query}
-                local={localCatalog}
-                localLoading={localLoading}
-                folded={tree.folded}
-                toggle={tree.toggle}
-                actions={{
-                  connect: (p) => requestConnect(p),
-                  startAgent: (p) => agent.ask(p),
-                  chats: chats.tree,
-                  edit: setForm,
-                  toggleFavorite: (p) =>
-                    void action('save_session', {
-                      profile: { ...p, favorite: !p.favorite },
-                      secretAction: 'keep',
-                      secret: null,
-                    }),
-                  duplicate: (p) => void action('duplicate_session', { id: p.id }),
-                  remove: setRemove,
-                  newConnection: (groupId) =>
-                    setForm({ ...blankProfile(), groupId: groupId ?? null }),
-                  newGroup: (parentId) => setGroup({ id: '', name: '', parentId }),
-                  editGroup: setGroup,
-                  openLocal: (target, cluster) => openLocal(target, undefined, cluster),
-                  pickLocal: () => setLocalOpen(true),
-                  refreshLocal: () => void refreshLocal(),
-                }}
-              />
-            </div>
-          </aside>
-          <SidebarViews
-            view={sidebarView}
-            session={owner}
-            showConnections={() => setSidebarView('connections')}
-            startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
-            openChat={(folder) => owner && chats.openFrom(owner, folder)}
-            openReview={() => owner && reviews.open(owner)}
-            files={files}
-          />
+            <SidebarTabs view={sidebarView} choose={setSidebarView} />
+            <aside
+              id="session-sidebar"
+              className="sessions connections-view"
+              aria-label="세션 탐색"
+              hidden={sidebarView !== 'connections'}
+            >
+              <div className="sidebar-search">
+                <input
+                  ref={searchInput}
+                  type="search"
+                  aria-label="세션 검색"
+                  placeholder={`연결 검색 · ${shortcutOf('connection.search')}`}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <div className="connections-scroll">
+                <ConnectionTree
+                  profiles={snapshot.profiles}
+                  groups={snapshot.groups}
+                  query={query}
+                  local={localCatalog}
+                  localLoading={localLoading}
+                  folded={tree.folded}
+                  toggle={tree.toggle}
+                  actions={{
+                    connect: (p) => requestConnect(p),
+                    startAgent: (p) => agent.ask(p),
+                    chats: chats.tree,
+                    edit: setForm,
+                    toggleFavorite: (p) =>
+                      void action('save_session', {
+                        profile: { ...p, favorite: !p.favorite },
+                        secretAction: 'keep',
+                        secret: null,
+                      }),
+                    duplicate: (p) => void action('duplicate_session', { id: p.id }),
+                    remove: setRemove,
+                    newConnection: (groupId) =>
+                      setForm({ ...blankProfile(), groupId: groupId ?? null }),
+                    newGroup: (parentId) => setGroup({ id: '', name: '', parentId }),
+                    editGroup: setGroup,
+                    openLocal: (target, cluster) => openLocal(target, undefined, cluster),
+                    pickLocal: () => setLocalOpen(true),
+                    refreshLocal: () => void refreshLocal(),
+                  }}
+                />
+              </div>
+            </aside>
+            <SidebarViews
+              view={sidebarView}
+              session={owner}
+              showConnections={() => setSidebarView('connections')}
+              startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
+              openChat={(folder) => owner && chats.openFrom(owner, folder)}
+              openReview={() => owner && reviews.open(owner)}
+              files={files}
+            />
+          </div>
+          {sidebarOpen && (
+            <ResizeHandle
+              value={leftWidth}
+              min={200}
+              max={420}
+              onChange={setLeftWidth}
+              label="사이드바 너비"
+            />
+          )}
+          <main id="workspace" tabIndex={-1} inert={narrow && sidebarOpen && !fullscreen}>
+            <WorkspaceGrid
+              workspace={workspace}
+              narrow={narrow}
+              order={[
+                ...tabs.map(sessionRef),
+                ...(hasPreview ? [{ kind: 'preview' } as const] : []),
+                ...gameTabs.map((id) => ({ kind: 'game', id }) as const),
+                ...reviews.order,
+                ...chats.order,
+                ...files.order,
+                ...tools.order,
+              ]}
+              renderTab={renderTab}
+              renderCell={renderCell}
+              detach={(key) => {
+                const session = tabs.find((t) => sessionKey(t) === key);
+                if (session && capabilities(session).detach) void detach(session);
+              }}
+              openMenu={tabMenu.open}
+              cellClass={(tab) =>
+                tabs.some(
+                  (t) =>
+                    sessionKey(t) === tabKey(tab) && input.status.selected.includes(t.connectionId),
+                )
+                  ? 'broadcast-target'
+                  : ''
+              }
+              groupMark={(group) => (
+                <InputScopeMark
+                  input={input}
+                  connectionId={activeSession(group)?.connectionId}
+                  name={activeSession(group)?.profile.name ?? ''}
+                />
+              )}
+              start={
+                tabs.length || hasPreview
+                  ? undefined
+                  : {
+                      tab: (active, select) => (
+                        <PlainTab title="시작하기" active={active} select={select} />
+                      ),
+                      page: (
+                        <Welcome
+                          newConnection={() => setForm(blankProfile())}
+                          openLocal={() => setLocalOpen(true)}
+                          showRecent={() => {
+                            tree.unfold('recent');
+                            void showSidebar('connections');
+                          }}
+                        />
+                      ),
+                    }
+              }
+            />
+          </main>
         </div>
-        {sidebarOpen && (
-          <ResizeHandle
-            value={leftWidth}
-            min={200}
-            max={420}
-            onChange={setLeftWidth}
-            label="사이드바 너비"
+        <StatusBar
+          session={activeGame ? undefined : owner}
+          file={files.status(focusedTab)}
+          game={games.find((game) => game.id === activeGame)?.title}
+          sending={input.sending}
+          input={tabs.length > 0 && <InputScopeControl input={input} />}
+          agents={agents}
+          showGit={() => void showSidebar('git')}
+        />
+        {tabMenu.element}
+        {files.dialog}
+        {localOpen && (
+          <Dialog
+            title="로컬 터미널 열기"
+            description="서버 등록 없이 이 컴퓨터에서 셸을 엽니다. WSL은 배포판의 기본 사용자로 열립니다."
+            size="small"
+            close={() => setLocalOpen(false)}
+          >
+            {localLoading && <p role="status">이 컴퓨터의 셸을 찾는 중…</p>}
+            {!desktop && (
+              <p className="dialog-empty">
+                데스크톱 앱에서 PowerShell·WSL 또는 macOS 기본 셸을 자동으로 찾습니다.
+              </p>
+            )}
+            <div className="local-picker">
+              {localCatalog.targets.map((target) => (
+                <button key={target.id} onClick={() => openLocal(target)}>
+                  <Icon name="terminal" size={16} />
+                  <strong>{target.name}</strong>
+                  <span>{target.kind === 'wsl' ? 'WSL 배포판' : '로컬 셸'}</span>
+                </button>
+              ))}
+            </div>
+            {localCatalog.warning && <p role="alert">{localCatalog.warning}</p>}
+            {!localLoading && desktop && !localCatalog.targets.length && (
+              <p className="dialog-empty">
+                찾은 셸이 없습니다. 설치 상태를 확인하고 새로고침하세요.
+              </p>
+            )}
+            <div className="form-actions">
+              <button
+                className="start"
+                disabled={!desktop || localLoading}
+                onClick={() => void refreshLocal()}
+              >
+                <Icon name="refresh" size={14} />
+                목록 새로고침
+              </button>
+              <button onClick={() => setLocalOpen(false)}>닫기</button>
+            </div>
+          </Dialog>
+        )}
+        {actions.dialogs}
+        {vault.dialog}
+        {agent.dialogs}
+        {chats.dialog}
+        <SettingsDialog
+          open={settingsOpen}
+          setOpen={setSettingsOpen}
+          snapshot={snapshot}
+          session={selected}
+          changed={() => void refresh()}
+        />
+        {form && (
+          <SessionForm
+            initial={form}
+            profiles={snapshot.profiles}
+            groups={snapshot.groups}
+            close={() => setForm(null)}
+            saved={(p, start, value) => {
+              setForm(null);
+              void refresh();
+              if (start) {
+                if (value !== null || p.hasSecret || p.auth !== 'password') connect(p, value);
+                else requestConnect(p);
+              }
+            }}
           />
         )}
-        <main id="workspace" tabIndex={-1} inert={narrow && sidebarOpen && !fullscreen}>
-          <WorkspaceGrid
-            workspace={workspace}
-            narrow={narrow}
-            order={[
-              ...tabs.map(sessionRef),
-              ...(hasPreview ? [{ kind: 'preview' } as const] : []),
-              ...gameTabs.map((id) => ({ kind: 'game', id }) as const),
-              ...reviews.order,
-              ...chats.order,
-              ...files.order,
-              ...tools.order,
-            ]}
-            renderTab={renderTab}
-            renderCell={renderCell}
-            detach={(key) => {
-              const session = tabs.find((t) => sessionKey(t) === key);
-              if (session && capabilities(session).detach) void detach(session);
-            }}
-            openMenu={tabMenu.open}
-            cellClass={(tab) =>
-              tabs.some(
-                (t) =>
-                  sessionKey(t) === tabKey(tab) && input.status.selected.includes(t.connectionId),
-              )
-                ? 'broadcast-target'
-                : ''
-            }
-            groupMark={(group) => (
-              <InputScopeMark
-                input={input}
-                connectionId={activeSession(group)?.connectionId}
-                name={activeSession(group)?.profile.name ?? ''}
-              />
-            )}
-            start={
-              tabs.length || hasPreview
-                ? undefined
-                : {
-                    tab: (active, select) => (
-                      <PlainTab title="시작하기" active={active} select={select} />
-                    ),
-                    page: (
-                      <Welcome
-                        newConnection={() => setForm(blankProfile())}
-                        openLocal={() => setLocalOpen(true)}
-                        showRecent={() => {
-                          tree.unfold('recent');
-                          void showSidebar('connections');
-                        }}
-                      />
-                    ),
-                  }
-            }
-          />
-        </main>
-      </div>
-      <StatusBar
-        session={activeGame ? undefined : owner}
-        file={files.status(focusedTab)}
-        game={games.find((game) => game.id === activeGame)?.title}
-        sending={input.sending}
-        input={tabs.length > 0 && <InputScopeControl input={input} />}
-        agents={agents}
-        showGit={() => void showSidebar('git')}
-      />
-      {tabMenu.element}
-      {files.dialog}
-      {commandsOpen && (
-        <CommandPanel
-          sessions={tabs}
-          active={selected?.tabId}
-          close={() => setCommandsOpen(false)}
-        />
-      )}
-      {localOpen && (
-        <Dialog
-          title="로컬 터미널 열기"
-          description="서버 등록 없이 이 컴퓨터에서 셸을 엽니다. WSL은 배포판의 기본 사용자로 열립니다."
-          size="small"
-          close={() => setLocalOpen(false)}
-        >
-          {localLoading && <p role="status">이 컴퓨터의 셸을 찾는 중…</p>}
-          {!desktop && (
-            <p className="dialog-empty">
-              데스크톱 앱에서 PowerShell·WSL 또는 macOS 기본 셸을 자동으로 찾습니다.
-            </p>
-          )}
-          <div className="local-picker">
-            {localCatalog.targets.map((target) => (
-              <button key={target.id} onClick={() => openLocal(target)}>
-                <Icon name="terminal" size={16} />
-                <strong>{target.name}</strong>
-                <span>{target.kind === 'wsl' ? 'WSL 배포판' : '로컬 셸'}</span>
-              </button>
-            ))}
-          </div>
-          {localCatalog.warning && <p role="alert">{localCatalog.warning}</p>}
-          {!localLoading && desktop && !localCatalog.targets.length && (
-            <p className="dialog-empty">찾은 셸이 없습니다. 설치 상태를 확인하고 새로고침하세요.</p>
-          )}
-          <div className="form-actions">
-            <button
-              className="start"
-              disabled={!desktop || localLoading}
-              onClick={() => void refreshLocal()}
-            >
-              <Icon name="refresh" size={14} />
-              목록 새로고침
-            </button>
-            <button onClick={() => setLocalOpen(false)}>닫기</button>
-          </div>
-        </Dialog>
-      )}
-      {helpOpen && (
-        <Dialog
-          title="키보드 단축키"
-          description="대화상자가 열려 있을 때는 앱 단축키가 동작하지 않습니다."
-          size="small"
-          close={() => setHelpOpen(false)}
-        >
-          <ShortcutList />
-        </Dialog>
-      )}
-      {tunnelsOpen && (
-        <TunnelPanel
-          session={selected?.podTerminal || selected?.localTarget ? undefined : selected}
-          sessions={tabs}
-          profiles={snapshot.profiles}
-          close={() => setTunnelsOpen(false)}
-        />
-      )}
-      {vault.dialog}
-      {agent.dialogs}
-      {chats.dialog}
-      <SettingsDialog
-        open={settingsOpen}
-        setOpen={setSettingsOpen}
-        snapshot={snapshot}
-        session={selected}
-        changed={() => void refresh()}
-      />
-      {form && (
-        <SessionForm
-          initial={form}
-          profiles={snapshot.profiles}
-          groups={snapshot.groups}
-          close={() => setForm(null)}
-          saved={(p, start, value) => {
-            setForm(null);
-            void refresh();
-            if (start) {
-              if (value !== null || p.hasSecret || p.auth !== 'password') connect(p, value);
-              else requestConnect(p);
-            }
-          }}
-        />
-      )}
-      {auth && (
-        <Dialog
-          title={`${auth.profile.name} 인증`}
-          description={`${auth.profile.username && `${auth.profile.username}@`}${auth.profile.host}:${auth.profile.port}`}
-          size="small"
-          close={() => setAuth(null)}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const value = secret.current?.value ?? '';
-              if (secret.current) secret.current.value = '';
-              const remember = new FormData(e.currentTarget).get('rememberSecret') === 'on';
-              connect(auth.profile, value, auth.session, remember, auth.opening);
-              setAuth(null);
-            }}
+        {auth && (
+          <Dialog
+            title={`${auth.profile.name} 인증`}
+            description={`${auth.profile.username && `${auth.profile.username}@`}${auth.profile.host}:${auth.profile.port}`}
+            size="small"
+            close={() => setAuth(null)}
           >
-            <label>
-              {auth.profile.auth === 'key' ? 'Passphrase (없으면 비워 두세요)' : '비밀번호'}
-              <input ref={secret} type="password" autoComplete="off" autoFocus maxLength={16384} />
-            </label>
-            <label className="checkbox">
-              <input type="checkbox" name="rememberSecret" />
-              로그인 성공 후 이 세션의 암호 저장
-            </label>
-            <p className="field-help">
-              저장하면 보안 저장소에 두고 다음 접속에 씁니다. OTP와 추가 인증 응답은 저장하지
-              않습니다.
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const value = secret.current?.value ?? '';
+                if (secret.current) secret.current.value = '';
+                const remember = new FormData(e.currentTarget).get('rememberSecret') === 'on';
+                connect(auth.profile, value, auth.session, remember, auth.opening);
+                setAuth(null);
+              }}
+            >
+              <label>
+                {auth.profile.auth === 'key' ? 'Passphrase (없으면 비워 두세요)' : '비밀번호'}
+                <input
+                  ref={secret}
+                  type="password"
+                  autoComplete="off"
+                  autoFocus
+                  maxLength={16384}
+                />
+              </label>
+              <label className="checkbox">
+                <input type="checkbox" name="rememberSecret" />
+                로그인 성공 후 이 세션의 암호 저장
+              </label>
+              <p className="field-help">
+                저장하면 보안 저장소에 두고 다음 접속에 씁니다. OTP와 추가 인증 응답은 저장하지
+                않습니다.
+              </p>
+              <div className="form-actions">
+                <button type="button" onClick={() => setAuth(null)}>
+                  취소
+                </button>
+                <button className="primary">연결</button>
+              </div>
+            </form>
+          </Dialog>
+        )}
+        {group && (
+          <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />
+        )}
+        {remove && (
+          <Dialog title="세션 삭제" size="small" close={() => setRemove(null)}>
+            <p>
+              <strong>{remove.name}</strong> 세션과 보안 저장소의 인증정보를 지웁니다. 열린 연결은
+              유지됩니다. 지우기 전에 복구본을 만들어 두며, 설정 › 복구·진단에서 다시 추가할 수
+              있습니다.
             </p>
             <div className="form-actions">
-              <button type="button" onClick={() => setAuth(null)}>
-                취소
+              <button onClick={() => setRemove(null)}>취소</button>
+              <button
+                className="danger"
+                onClick={() =>
+                  void action('delete_session', { id: remove.id }).then((ok) => {
+                    if (ok) setRemove(null);
+                  })
+                }
+              >
+                세션 삭제
               </button>
-              <button className="primary">연결</button>
             </div>
-          </form>
-        </Dialog>
-      )}
-      {group && (
-        <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />
-      )}
-      {remove && (
-        <Dialog title="세션 삭제" size="small" close={() => setRemove(null)}>
-          <p>
-            <strong>{remove.name}</strong> 세션과 보안 저장소의 인증정보를 지웁니다. 열린 연결은
-            유지됩니다. 지우기 전에 복구본을 만들어 두며, 설정 › 복구·진단에서 다시 추가할 수
-            있습니다.
-          </p>
-          <div className="form-actions">
-            <button onClick={() => setRemove(null)}>취소</button>
-            <button
-              className="danger"
-              onClick={() =>
-                void action('delete_session', { id: remove.id }).then((ok) => {
-                  if (ok) setRemove(null);
-                })
-              }
-            >
-              세션 삭제
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </div>
+          </Dialog>
+        )}
+      </div>
+    </HandoffContext>
   );
 }

@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState } from 'react';
-import { networkTools, type ServiceHandoff, type ToolId } from '../features/tools/catalog';
+import { networkTools, type ToolId } from '../features/tools/catalog';
 import type { VaultReady } from '../features/tools/useSource';
 import type { TerminalSession } from '../features/terminal/session';
+import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import { PlainTab } from './GroupTabBar';
 import type { Workspace } from './useWorkspaceLayout';
@@ -24,12 +25,13 @@ export function useToolTabs({
   vaultReady: VaultReady;
 }) {
   const [open, setOpen] = useState<ToolId[]>([]);
-  const [handoff, setHandoff] = useState<ServiceHandoff | null>(null);
+  const [handoff, setHandoff] = useState<HandoffOf<'serviceCheck'> | null>(null);
   const openTool = (id: ToolId) => {
     setOpen((old) => (old.includes(id) ? old : [...old, id]));
     workspace.open(refOf(id));
   };
-  const viewService = (next: ServiceHandoff) => {
+  /** Where a port check's "view as service" lands (`useHandoffRouter`). */
+  const viewService = (next: HandoffOf<'serviceCheck'>) => {
     setHandoff(next);
     openTool('service');
   };
@@ -53,6 +55,7 @@ export function useToolTabs({
   return {
     order: open.map(refOf),
     open: openTool,
+    viewService,
     close,
     renderTab: (tab: ToolRef, active: boolean, select: () => void) => (
       <PlainTab
@@ -71,7 +74,6 @@ export function useToolTabs({
           live={live}
           vaultReady={vaultReady}
           handoff={tab.id === 'service' ? handoff : null}
-          viewService={viewService}
         />
       </Suspense>
     ),

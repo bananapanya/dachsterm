@@ -179,6 +179,26 @@ test('the row menu copies and checks that row again in place', async ({ page, co
   await expect(page.locator('.tool-summary')).toContainText('2개 중 2개 열림');
 });
 
+test('a row goes to the service check only where something receives it', async ({ page }) => {
+  await page.goto(open);
+  await check(page, '10.0.0.5', '80');
+  await emit(page, [result('10.0.0.5', 80), finished]);
+  const row = page.locator('.tool-results tbody tr').first();
+  await row.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '다시 점검' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '서비스 연결로 보기' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.goto(`${open}&handoff`);
+  await check(page, '10.0.0.5', '80');
+  await emit(page, [result('10.0.0.5', 80), finished]);
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '서비스 연결로 보기' }).click();
+  expect(await page.evaluate(() => window.__toolSource.handoffs)).toEqual([
+    { kind: 'serviceCheck', target: '10.0.0.5:80', profileId: null },
+  ]);
+});
+
 test('a remote source must be connected before checking', async ({ page }) => {
   await page.goto(open);
   await page.getByRole('radio', { name: '리모트', exact: true }).check();

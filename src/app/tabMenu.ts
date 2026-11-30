@@ -1,6 +1,6 @@
 import type { KubeMenu } from '../features/kube/kubeModel';
 import type { SessionCapabilities } from '../features/terminal/sessionKind';
-import { modKey } from '../lib/platform';
+import { shortcutOf } from './actionCatalog';
 import type { Preset } from './workspaceLayout';
 
 export type TabCommand =
@@ -61,7 +61,7 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
   const can = state.capabilities;
   const view: TabMenuEntry[] = [];
   if (can?.terminal)
-    view.push({ command: 'search', label: '터미널 검색', shortcut: modKey('Shift+F') });
+    view.push({ command: 'search', label: '터미널 검색', shortcut: shortcutOf('terminal.search') });
   if (can?.log)
     view.push({ command: 'log', label: state.recording ? '세션 기록 · 기록 중…' : '세션 기록…' });
   if (can?.guide) view.push({ command: 'guide', label: '조작표 보기·고정' });
@@ -80,7 +80,7 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
     view.push({
       command: 'review',
       label: '변경 검토',
-      shortcut: modKey('Shift+G'),
+      shortcut: shortcutOf('tab.review'),
       disabled: !state.review,
     });
   if (state.reload) view.push({ command: 'reload', label: '파일 다시 읽기' });
@@ -104,7 +104,7 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
   layout.push({
     command: 'zoom',
     label: state.zoomed ? '분할 복원' : '이 창 확대',
-    shortcut: modKey('Shift+Enter'),
+    shortcut: shortcutOf('view.zoom'),
     disabled: state.groupCount < 2,
   });
   if (can?.detach)

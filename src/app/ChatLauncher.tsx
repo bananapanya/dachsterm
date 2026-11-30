@@ -10,7 +10,7 @@ import {
 import { placeTitle, type ChatSession } from '../features/chat/chatSession';
 import { chatSummary } from '../features/chat/chatStatus';
 import { StatusBadge } from '../features/terminal/StatusBadge';
-import { modKey } from '../lib/platform';
+import { shortcutOf } from './actionCatalog';
 import './chatLauncher.css';
 
 /** How a workspace reads in the launcher. */
@@ -132,7 +132,7 @@ export function ChatLauncher({
         type="button"
         className="header-icon"
         aria-label={label}
-        title={`${label} · ${modKey('Shift+A')}`}
+        title={`${label} · ${shortcutOf('chat.open')}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >

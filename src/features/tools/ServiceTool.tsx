@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { RouteTraceSection } from './RouteTraceSection';
-import type { ServiceHandoff } from './catalog';
+import type { HandoffOf } from '../../lib/handoff';
 import {
   formatChoices,
   hostPort,
@@ -20,7 +20,7 @@ export function ServiceTool({
   source: Source | null;
   sourceName: string;
   /** A target sent here from the port check, once its source is in place. */
-  handoff: ServiceHandoff | null;
+  handoff: HandoffOf<'serviceCheck'> | null;
 }) {
   const [target, setTarget] = useState('');
   const [format, setFormat] = useState<ServiceFormat>('auto');
@@ -29,8 +29,8 @@ export function ServiceTool({
   const run = (text: string, chosen: ServiceFormat) => {
     if (source) void start(source, sourceName, text, chosen);
   };
-  const consumed = useRef<ServiceHandoff | null>(null);
-  const receive = useEffectEvent((next: ServiceHandoff) => {
+  const consumed = useRef<HandoffOf<'serviceCheck'> | null>(null);
+  const receive = useEffectEvent((next: HandoffOf<'serviceCheck'>) => {
     consumed.current = next;
     setTarget(next.target);
     setFormat('auto');

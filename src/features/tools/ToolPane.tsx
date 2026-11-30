@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
+import { useHandoff, type HandoffOf } from '../../lib/handoff';
 import type { Profile } from '../../lib/ipc';
-import { networkTools, type ServiceHandoff, type ToolId } from './catalog';
+import { networkTools, type ToolId } from './catalog';
 import { PortOpenTool } from './PortOpenTool';
 import { PortUseTool } from './PortUseTool';
 import { ServiceTool } from './ServiceTool';
@@ -10,9 +11,9 @@ import { useSource } from './useSource';
 import './tools.css';
 
 /** Whether a handed-over target's source is the one now connected, so it is safe to run. */
-function inPlace(handoff: ServiceHandoff, control: SourceControl) {
-  return handoff.profile
-    ? control.source?.kind === 'remote' && control.link.profile?.id === handoff.profile.id
+function inPlace(handoff: HandoffOf<'serviceCheck'>, control: SourceControl) {
+  return handoff.profileId
+    ? control.source?.kind === 'remote' && control.link.profile?.id === handoff.profileId
     : control.source?.kind === 'local';
 }
 
@@ -23,24 +24,24 @@ export default function ToolPane({
   live,
   vaultReady,
   handoff = null,
-  viewService,
 }: {
   tool: ToolId;
   profiles: Profile[];
   live: (profileId: string) => boolean;
   vaultReady: VaultReady;
   /** Set on the service tab when a port check sent it a target. */
-  handoff?: ServiceHandoff | null;
-  viewService?: (handoff: ServiceHandoff) => void;
+  handoff?: HandoffOf<'serviceCheck'> | null;
 }) {
   const source = useSource(vaultReady);
+  const handoffs = useHandoff();
   const title = networkTools.find((item) => item.id === tool)!.title;
   const sourceName =
     source.source?.kind === 'local' ? '이 PC' : (source.link.profile?.name ?? '선택한 세션');
-  const adopt = useEffectEvent((next: ServiceHandoff) => {
-    if (next.profile) {
+  const adopt = useEffectEvent((next: HandoffOf<'serviceCheck'>) => {
+    const profile = profiles.find((p) => p.id === next.profileId);
+    if (profile) {
       source.chooseRemote();
-      source.pick(next.profile);
+      source.pick(profile);
     } else {
       source.chooseLocal();
     }
@@ -57,12 +58,14 @@ export default function ToolPane({
           source={source.source}
           sourceName={sourceName}
           viewService={
-            viewService &&
-            ((target) =>
-              viewService({
-                target,
-                profile: source.mode === 'remote' ? source.link.profile : null,
-              }))
+            handoffs.can('serviceCheck')
+              ? (target) =>
+                  handoffs.send({
+                    kind: 'serviceCheck',
+                    target,
+                    profileId: source.mode === 'remote' ? (source.link.profile?.id ?? null) : null,
+                  })
+              : undefined
           }
         />
       ) : tool === 'portUse' ? (

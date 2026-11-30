@@ -16,7 +16,7 @@ import { Icon, type IconName } from '../components/Icon';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/sessionTypes';
 import { ImportOffer } from '../features/sessions/FoundSources';
 import { desktop, userAtHost, type Group, type Profile } from '../lib/ipc';
-import { modKey } from '../lib/platform';
+import { shortcutOf } from './actionCatalog';
 import { requestSettings } from '../lib/settingsRequest';
 import {
   connectionSections,
@@ -112,7 +112,11 @@ export function ConnectionTree({
     },
   });
   const savedItems = (): MenuItem[] => [
-    { label: '새 연결…', shortcut: modKey('Shift+N'), run: () => actions.newConnection() },
+    {
+      label: '새 연결…',
+      shortcut: shortcutOf('connection.new'),
+      run: () => actions.newConnection(),
+    },
     { label: '새 그룹…', run: () => actions.newGroup() },
     { label: '세션 가져오기…', run: () => requestSettings({ section: 'transfer' }) },
   ];
@@ -316,7 +320,7 @@ export function ConnectionTree({
           {section('local', '로컬', 'terminal', local.targets.length, localRows, () => [
             {
               label: '로컬 터미널…',
-              shortcut: modKey('Shift+L'),
+              shortcut: shortcutOf('terminal.local'),
               run: actions.pickLocal,
             },
             {
