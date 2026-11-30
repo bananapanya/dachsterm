@@ -9,7 +9,7 @@
 | # | 항목 | 결과 | 설계 변경 |
 |---|---|---|---|
 | 1 | OS 알림을 눌렀을 때 | 코드 조사만. 실제 클릭은 두 OS 모두 **대기** | §2.4: 클릭으로 탭 이동은 `tap`이 오는 것을 확인한 OS에서만 켠다 |
-| 2 | 실행 채널의 `kubectl port-forward` | **대기**. Docker 자원 부족으로 클러스터를 띄우지 못해 측정값 없음 | §3: IX.4는 이 실측 뒤 시작. 정리 방식은 후보만 적음 |
+| 2 | 실행 채널의 `kubectl port-forward` | 래퍼 없이는 채널을 닫아도 연결이 끊겨도 서버에 kubectl이 남는다. 표준 입력 EOF 래퍼로 모든 경우 정리됨. systemd 호스트·제품 엔진(russh)은 **대기** | §3: 래퍼 필수, 채널 표준 입력을 열어 둠, 화살표 오른쪽은 컨테이너 포트, 프로세스 종료를 터널 종료로 처리 |
 | 3 | `Ctrl/Cmd+Shift+P` 충돌 | 터미널·편집기·앱 키·macOS 메뉴와 겹치지 않음. 실제 앱(WebView2·WKWebView)과 한글 조합 중은 **대기** | 없음(§8 결정 1 유지) |
 | 4 | `authorized_keys` 추가 스크립트 | 실제 OpenSSH(Debian dash, Alpine busybox)에서 모든 경우 의도대로. Windows 서버·fish·SELinux는 **대기** | §5.2: 옵션 붙은 같은 키, `~/.ssh`·홈 모드는 경고만, 등록 뒤 새 키로 시험 로그인, 링크 거부, 결과 줄 규약 |
 
@@ -29,11 +29,71 @@
 
 ## 2. 실행 채널의 `kubectl port-forward`
 
-결과: **측정하지 못했다.** 출력 형식, 채널을 닫은 뒤 서버의 kubectl 수명, 정리 래퍼, 권한 거부 문구, 버전 차이 모두 측정값이 없다. 추정으로 채우지 않는다.
+첫 시도는 Docker 자원 부족(다른 프로젝트의 kind 클러스터 6개)으로 클러스터를 띄우지 못했다. 사용자가 다른 컨테이너를 모두 멈춘 뒤 다시 측정했다.
 
-- 준비된 것: OpenSSH 서버 컨테이너(기존 `dachsterm-openssh-probe` 이미지, `/bin/sh`는 dash)에 일회용 키로 `ssh -T` 접속 확인. linux/arm64 kubectl v1.36.1·v1.27.16·v1.24.17을 dl.k8s.io에서 받아 sha256 확인(구버전 비교용 다운로드는 가능).
-- 막힌 곳: `kind create cluster`(v0.32.0, 노드 이미지는 `kube-fixture.sh`의 고정값과 `kindest/node:v1.36.1`)가 두 번 모두 `could not find a log line that matches "Reached target .*Multi-User System.*|detected cgroup v1"`로 실패했다. 같은 Docker VM에서 다른 프로젝트의 kind 클러스터 6개(노드 9개)가 돌고 있어 VM load average 약 600, 여유 메모리 약 100MB였다. 단일 컨테이너 k3s로 바꾸자 Docker 데몬이 약 20분 응답하지 않아 중단했다. 다른 프로젝트의 클러스터는 건드리지 않았고, 이 측정이 만든 컨테이너·이미지·키는 지웠다.
-- 다시 할 때: Docker VM 메모리가 비었을 때 이 Mac에서, 또는 Windows의 `npm run kube:fixture`(WSL kind)로. 순서: 출력 형식(stdout/stderr, `Forwarding from` 줄, `[::1]` 줄 유무) → (a) 연결은 두고 채널만 닫기(OpenSSH 다중화, 옵션은 명령줄로만) (b) 연결 전체 끊기, 각각 직후·10초 뒤·포워딩 포트에 새 접속 뒤 서버 `ps` → 표준 입력 EOF로 kubectl을 끝내는 래퍼 → `pods/portforward` 없는 RBAC의 거부 문구와 종료 코드, 없는 서비스·포트 → v1.24·v1.27 클라이언트 비교.
+환경: kind v0.32.0 단일 노드(이미지는 `kube-fixture.sh`와 같은 고정값, 서버 v1.37.0), SSH 서버는 `dachsterm-openssh-probe`로 띄운 컨테이너(Debian 12, OpenSSH 9.2, `/bin/sh`는 dash, `kind` 네트워크). 실행은 `ssh -T`(PTY 없는 실행 채널). 대상은 nginx 디플로이먼트와 서비스 `web`(`http 80→80`, `alt 9090→8080`). kubectl linux/arm64 v1.36.1·v1.27.16·v1.24.17은 dl.k8s.io에서 받아 sha256을 확인했다. 서버에 curl이 없어 접속 확인은 python3로 했다.
+
+### 출력 형식
+
+```text
+$ ssh -T pf 'kubectl -n pf port-forward --address 127.0.0.1 svc/web :80'
+stdout [0.178s] Forwarding from 127.0.0.1:36395 -> 80
+stdout [3.209s] Handling connection for 36395
+stderr (없음)
+```
+
+- `pod/<이름> :80`, `deploy/web :80`도 같은 형식이다. 포트 여러 개(`:80 :9090`)는 줄도 여러 개다.
+- `--address 127.0.0.1`이면 `[::1]` 줄이 없고 리스너도 `127.0.0.1` 하나다. `--address`를 빼거나 `localhost`면 `Forwarding from [::1]:<n> -> 80` 줄이 더 나온다.
+- **화살표 오른쪽은 서비스 포트가 아니라 컨테이너 포트(targetPort)다.** `svc/web :9090` → `-> 8080`, `:http` → `-> 80`.
+- `Handling connection for <n>`은 로컬 포트에 TCP 연결이 들어올 때마다 stdout에 한 줄씩 나온다.
+
+### 채널이 끝난 뒤 kubectl의 수명
+
+클라이언트의 표준 입력은 열어 둔 채로 측정했다. 표준 입력이 `/dev/null`이면 ssh가 시작하자마자 EOF를 보낸다.
+
+래퍼 없이 실행하면 **세 경우 모두 kubectl이 남는다.**
+
+| 경우 | 직후·10초 뒤 서버 | 포워딩 포트에 새 연결 |
+|---|---|---|
+| (a) 연결은 두고 채널만 닫기(OpenSSH 다중화, 세션 클라이언트 `kill -9`) | `kubectl` 살아 있음(부모는 sshd 세션, fd 0/1/2는 pipe). sshd가 자식이 살아 있는 동안 CLOSE에 답하지 않아 채널이 반쯤 열린 채로 남음 | 그 연결은 `ECONNRESET`, 이때 kubectl이 SIGPIPE로 끝나고(종료 상태 141) 다음 연결은 거부 |
+| (b) 연결 전체 끊기(마스터 `kill -9`) | PID 1로 재입양된 채 살아 있음 | 같음 |
+| (c) 다중화 없는 연결의 클라이언트 `kill -9` | 같음 | 같음 |
+
+즉 kubectl은 다음 연결이 와서 `Handling connection` 줄을 끊긴 stdout에 쓸 때까지 서버의 포트를 잡고 있고, 그 첫 연결은 실패한다. 연결이 오지 않으면 끝나지 않는다.
+
+래퍼 `sh -c 'kubectl … & p=$!; cat >/dev/null; kill "$p"; wait "$p"'`:
+
+- (a)·(b)·(c) 모두 채널이 끝난 뒤 1~15ms 안에 kubectl과 `cat`이 사라졌고, 10초 뒤와 새 연결 뒤에도 남은 프로세스가 없었다. (a)에서는 sshd가 `exit-status`와 CLOSE를 보내 채널도 정상으로 닫혔다.
+- 래퍼 안에서도 `Forwarding from`과 `Handling connection` 줄이 클라이언트에 그대로 온다(백그라운드 kubectl의 fd 0은 `/dev/null`, 1/2는 채널 pipe).
+- (b)·(c)에서는 dash의 `wait`가 시그널로 끝난 작업에 대해 `Terminated`를 닫힌 stderr에 쓰다가 sh가 SIGPIPE로 끝난다. kubectl은 그 전에 TERM을 받아 결과는 같지만, `wait "$p" 2>/dev/null`로 쓰면 sh도 정상 종료한다.
+- EOF 없이 CLOSE만 보내는 클라이언트(paramiko 5.1.0으로 확인): 래퍼는 CLOSE 뒤 1ms 안에 표준 입력 EOF를 받아 정리했다. 래퍼가 없으면 10초 동안 서버가 CLOSE에 답하지 않았고 kubectl도 남았다. 비 PTY 실행 채널에서 sshd는 채널 종료를 프로세스의 표준 입력 EOF로 전달한다.
+
+### 오류 문구와 종료 코드
+
+모두 stderr로 나오고 stdout은 비어 있다. v1.36.1 기준.
+
+| 경우 | stderr | 종료 코드 |
+|---|---|---|
+| `pods/portforward` 권한 없음(get·list만 있는 서비스 계정, svc·pod 모두) | `error: error upgrading connection: unable to upgrade connection: pods "web-…" is forbidden: User "system:serviceaccount:pf:viewer" cannot create resource "pods/portforward" in API group "" in the namespace "pf"` | 1 |
+| 없는 서비스 / 파드 / 네임스페이스 | `Error from server (NotFound): services "nope" not found` 등 | 1 |
+| 없는 서비스 포트 / 이름 포트 | `error: Service web does not have a service port 8081` / `error: Service 'web' does not have a named port 'nope'` | 1 |
+| 파드의 그 포트에서 아무것도 듣지 않음 | 처음에는 `Forwarding from …`이 정상으로 나오고, 첫 연결 때 `… an error occurred forwarding 33605 -> 81: … connection refused …` 뒤 `error: lost connection to pod`로 **프로세스가 끝남** | 1 |
+
+서비스를 대상으로 해도 권한 오류에는 해석된 파드 이름이 나온다.
+
+### 클라이언트 버전 차이(서버 1.37.0)
+
+- 버전 차이로 거부되지 않았다. 1.24·1.27은 `kubectl version`에서만 경고를 내고 port-forward 출력에는 섞이지 않는다.
+- 전송 방식: 1.36.1은 WebSocket, 1.27.16은 SPDY.
+- `Forwarding from` 형식, IPv6 줄 규칙, 서비스·포트·NotFound 문구는 세 버전이 같다.
+- 권한 오류: 1.24·1.27에는 `unable to upgrade connection: ` 부분이 없다.
+- 대상 포트가 거부할 때: 1.27은 `error: lost connection to pod`와 종료 코드 1, **1.24는 klog 줄 `lost connection to pod`만 남기고 종료 코드 0**. 1.36은 klog 줄이 `"Unhandled Error" err="…"` 구조화 형식이다.
+
+대기:
+
+- systemd·logind가 있는 실제 서버. 컨테이너에는 systemd가 없어 PID 1이 sshd였다. `KillUserProcesses` 설정에 따라 (b)의 재입양 뒤 동작이 다를 수 있다. 래퍼는 이와 무관하게 표준 입력 EOF로 끝난다.
+- 제품 엔진(russh `Runner::stream`)의 채널 닫기. 앱을 빌드하지 않았다. EOF 없는 CLOSE에 대한 sshd 동작은 paramiko로 대신 확인했다. IX.4 구현 때 Rust 수명 테스트와 kind 실측으로 확인한다.
+- Windows 서버, OpenSSH 외 sshd.
 
 ## 3. `Ctrl/Cmd+Shift+P` 충돌
 
