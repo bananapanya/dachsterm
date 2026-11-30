@@ -9,7 +9,7 @@
 | # | 항목 | 결과 | 설계 변경 |
 |---|---|---|---|
 | 1 | OS 알림을 눌렀을 때 | 코드 조사만. 실제 클릭은 두 OS 모두 **대기** | §2.4: 클릭으로 탭 이동은 `tap`이 오는 것을 확인한 OS에서만 켠다 |
-| 2 | 실행 채널의 `kubectl port-forward` | 래퍼 없이는 채널을 닫아도 연결이 끊겨도 서버에 kubectl이 남는다. 표준 입력 EOF 래퍼로 모든 경우 정리됨. systemd 호스트·제품 엔진(russh)은 **대기** | §3: 래퍼 필수, 채널 표준 입력을 열어 둠, 화살표 오른쪽은 컨테이너 포트, 프로세스 종료를 터널 종료로 처리 |
+| 2 | 실행 채널의 `kubectl port-forward` | 래퍼 없이는 채널을 닫아도 연결이 끊겨도 서버에 kubectl이 남는다. 표준 입력 EOF 래퍼로 모든 경우 정리됨. 제품 엔진(russh)의 채널 닫기는 IX.4에서 실제 OpenSSH로 확인(대역 kubectl). systemd 호스트와 실제 kubectl·kind는 **대기** | §3: 래퍼 필수, 채널 표준 입력을 열어 둠, 화살표 오른쪽은 컨테이너 포트, 프로세스 종료를 터널 종료로 처리 |
 | 3 | `Ctrl/Cmd+Shift+P` 충돌 | 터미널·편집기·앱 키·macOS 메뉴와 겹치지 않음. Mac 실제 앱(`tauri dev`)과 한글 조합 중은 IX.2에서 사람이 확인. Windows WebView2·물리 IME는 **대기** | 없음(§8 결정 1 유지) |
 | 4 | `authorized_keys` 추가 스크립트 | 실제 OpenSSH(Debian dash, Alpine busybox)에서 모든 경우 의도대로. Windows 서버·fish·SELinux는 **대기** | §5.2: 옵션 붙은 같은 키, `~/.ssh`·홈 모드는 경고만, 등록 뒤 새 키로 시험 로그인, 링크 거부, 결과 줄 규약 |
 
@@ -278,3 +278,24 @@ echo "DT_RESULT added"; exit 0
 - 전체 `npm run probe:phase1`은 이번에 끝까지 돌리지 못했다. 다른 작업의 kind 클러스터로 Docker가 과부하여서 Git HTTPS 서버 준비에 40분 넘게 걸렸고, 그 사이 runner를 끊으며 컨테이너를 지워 막 시작한 큐 검사가 `연결 종료`로 실패했다. IX.7 검사는 전체 실행에서 RSA 검사 뒤, 알려진 실패 지점(LFS 자격 증명)보다 앞에 있다.
 - 미확인: Mac·Windows 실제 앱의 화면 조작(M.33), Windows에서의 실행, 경유지가 있는 세션과 OTP 서버의 실제 등록, csh·fish 로그인 셸 서버(IX.0(4)의 대기 그대로), Windows OpenSSH 서버(지원하지 않음 안내만 단위 테스트).
 
+## IX.4 검증
+
+대상: `feat/ix4-kube-port-forward`, macOS. 아래 숫자는 처음 구현한 트리(`dev` `44ccb96` 기준)의 결과이고, IX.3이 병합된 `dev`(`4ec2052`)를 합친 뒤 다시 돌린 결과는 이 절 끝에 있다.
+
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: 라이브러리 794 통과, 9 무시. 새 테스트는 `kube::port_forward` 12건(명령줄, 래퍼 문자열, `Forwarding from` 파서·조각난 출력·상한, 대상 검사, 등록부의 하나·연결·전체 닫기, 열기 전 실패 분류, 열린 뒤 끝난 이유, 이 PC 클러스터의 셸 없는 인자 분해, 이 PC의 `sh`로 래퍼 수명 2건)과 실제 SSH 1건(`#[ignore]`, 아래), `kube::forward_ports` 2건(서비스·파드 포트), `kube::state` 1건(IX.0에서 측정한 1.36·1.27·1.24 거부 문구).
+  - 래퍼 수명(macOS `/bin/sh`): 표준 입력을 닫으면 대역 kubectl과 스크립트가 5초 안에 끝남, 대역 kubectl이 먼저 끝나면 표준 입력이 열려 있어도 스크립트가 그 종료 코드로 끝남.
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`: 132 파일, 1487 통과. 새 테스트: `portForwardModel.test.ts` 6건, `actionModel.test.ts`에 서비스 묶음 메뉴 1건.
+- Playwright(chromium·webkit 프로젝트): 644건 중 643 통과, `dialog-layout.spec.ts`의 `pms-retro-light 560: settings and popup layout inventory` 1건이 180초 제한을 넘겼고 단독 재실행에서 통과했다(같은 Docker에서 다른 프로젝트의 kind 클러스터가 CPU를 쓰던 때). 새 테스트 `tests/ui/kube-port-forward.spec.ts` 5건: 파드 메뉴 → 포트 고르기 전 `열기` 비활성 → 연 뒤 주소 표시와 머리의 `열린 포트 1` → 목록에서 닫기, 거부 문구, 선언 포트 없는 파드의 직접 입력과 범위 검사, 백엔드가 알린 종료의 안내와 지우기, 서비스 묶음 메뉴가 서비스 대상으로 포트를 조회. 1420 포트를 다른 세션의 개발 서버가 쓰고 있어 이 작업 트리의 Vite를 1431 포트로 띄운 설정으로 실행했다.
+- 실제 SSH(`npm run probe:kube-forward`, `npm run connect:fixture -- up`의 경유지: Debian, OpenSSH, `/bin/sh` dash): 제품 경로(russh 실행 채널, 래퍼, `Tunnels` 임시 터널, 등록부)를 그대로 쓰고 kubectl만 같은 줄을 찍고 TCP를 받는 Python 대역으로 바꿨다. 통과(2회).
+  - 사용자 닫기: 터널로 내 PC 포트에 접속해 응답을 받음 → 닫기 → `Closed` 알림, 서버의 대역 프로세스 0개, 내 PC 포트 닫힘, 등록 비어 있음.
+  - kubectl이 먼저 끝남: `Exited { "error: lost connection to pod" }`, 터널·등록 정리, 서버 프로세스 0개.
+  - 권한 거부 문구로 끝남: `Refused(Forbidden)`, 아무것도 등록되지 않음.
+  - 연결 전체 끊기: 알림이 오고 등록이 비고, 미리 열어 둔 두 번째 연결에서 서버 프로세스 0개.
+  - 검사 서버가 부하로 느려(원격 명령 한 번 1~5초) 검사용 접속에 3회 재시도와 터미널 출력 ACK를 넣었다. ACK가 없으면 연결 전체의 채널이 멈춘다.
+- 대기:
+  - 실제 kubectl과 kind. `scripts/kube-fixture.sh ix4 up`이 노드 준비 단계에서 실패했다(IX.0 첫 시도와 같은 증상, 다른 프로젝트의 kind 클러스터 6개가 Docker 자원을 쓰는 중). 만든 클러스터와 컨테이너는 지웠다.
+  - systemd·logind가 있는 실제 서버.
+  - 실제 앱 조작: Mac `tauri dev`·패키지 앱에서 메뉴 → 확인 창 → 브라우저로 열기, 이 PC 클러스터의 패키지 앱(Finder 실행 `PATH`)에서 로컬 kubectl 포워딩(macos-readiness M.34). Windows 실행 전체.
+- IX.3 병합 뒤(`dev` `4ec2052`를 합친 트리, 커밋 전): `cargo fmt --check`·`clippy -D warnings` 통과, `cargo test --workspace` 라이브러리 797 통과·9 무시, typecheck·lint·format·build 통과, `npm test` 136 파일·1512 통과, Playwright(chromium·webkit, 1431 포트 설정) 648 통과. 병합으로 `KubeWorkspace.tsx`가 401줄이 되어 `Phase` 타입을 `kubeModel.ts`의 `WorkspacePhase`로 옮겼다(396줄).
+- IX.7 병합 뒤(`dev` `35eac6a`를 합친 트리, 커밋 전): fmt·clippy 통과, `cargo test --workspace` 라이브러리 806 통과·9 무시, typecheck·lint·format·build 통과, `npm test` 137 파일·1518 통과, Playwright 652 통과.
+- `probe:kube-forward`는 병합 전 트리에서만 통과했다. 병합 뒤 다시 돌리려 했으나 Docker가 응답하지 않았다(이 Mac의 load average 약 180, `docker ps`도 30초 안에 답하지 않음). 병합으로 들어온 `tunnels.rs` 변경(IX.3)은 종료 이유 필드를 더한 것뿐이라 이 경로의 동작은 같다고 보지만 실행으로 확인하지는 않았다.

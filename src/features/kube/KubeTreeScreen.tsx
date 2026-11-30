@@ -18,6 +18,8 @@ import type { BoardScope } from './logBoardModel';
 import type { SearchScope } from './logSearchModel';
 import { detailTab, type PodPanelTarget } from './podPanel';
 import type { PodTerminalRequest } from './podShell';
+import { PortForwardDialog } from './PortForwardDialog';
+import type { ForwardTarget } from './portForwardModel';
 import type { SnapshotStore } from './polling';
 import type { TreeRow, TreeView } from './tree';
 import { actionItem, treeRowMenu } from './treeRowMenu';
@@ -32,6 +34,7 @@ import {
 } from './usePanelWidth';
 import type { OperateControl } from './useOperateMode';
 import { usePodShell } from './usePodShell';
+import type { PortForwards } from './usePortForwards';
 import { useWorkers } from './workerContext';
 
 export type PanelState = (PodPanelTarget & { problem: boolean }) | null;
@@ -52,6 +55,7 @@ export function KubeTreeScreen({
   openTerminal,
   searchLogs,
   watchLogs,
+  forwards,
 }: {
   store: SnapshotStore;
   session: string;
@@ -67,11 +71,13 @@ export function KubeTreeScreen({
   openTerminal: (request: PodTerminalRequest) => void;
   searchLogs: (scope: SearchScope) => void;
   watchLogs: (scope: BoardScope) => void;
+  forwards: PortForwards;
 }) {
   const [notice, setNotice] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState<(MenuRequest & { label?: string }) | null>(null);
   const [plan, setPlan] = useState<ActionPlan | null>(null);
+  const [forwardTarget, setForwardTarget] = useState<ForwardTarget | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
   const { width, change } = usePanelWidth();
   const shown = useRef<ShownTree | null>(null);
@@ -132,6 +138,15 @@ export function KubeTreeScreen({
               run: () =>
                 searchLogs({ kind: 'pod', value: `${item.pod.namespace}/${item.pod.name}` }),
             },
+            {
+              label: '포트 열기…',
+              run: () =>
+                setForwardTarget({
+                  namespace: item.pod.namespace,
+                  kind: 'pod',
+                  name: item.pod.name,
+                }),
+            },
             { label: '보이는 트리 복사', separated: true, run: copyTree },
             actionItem(planDelete(item.pod), blocked, setPlan),
           ],
@@ -147,6 +162,7 @@ export function KubeTreeScreen({
       watchLogs,
       searchLogs,
       copyTree,
+      openPort: setForwardTarget,
     });
     if (found) setMenu({ ...found, at: at ?? { x: 0, y: 0 } });
   };
@@ -226,6 +242,18 @@ export function KubeTreeScreen({
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}
+        />
+      )}
+      {forwardTarget && (
+        <PortForwardDialog
+          target={forwardTarget}
+          connectionId={connectionId}
+          kube={kube}
+          forwards={forwards}
+          close={() => {
+            setForwardTarget(null);
+            setFocusSignal((n) => n + 1);
+          }}
         />
       )}
       {plan && (

@@ -14,6 +14,11 @@ import type { Detection, KubeDisplay } from '../../../src/features/kube/kubeMode
 import type { StreamEvent } from '../../../src/features/kube/logBoardModel';
 import type { SearchEvent } from '../../../src/features/kube/logSearchModel';
 import type { PodTerminalRequest } from '../../../src/features/kube/podShell';
+import type {
+  ForwardEnded,
+  ForwardStarted,
+  PortsRead,
+} from '../../../src/features/kube/portForwardModel';
 import type { MetricsRead, ProbeRead } from '../../../src/features/kube/runtimeTypes';
 import type { Snapshot, SnapshotKind } from '../../../src/features/kube/snapshotTypes';
 import { applyTheme } from '../../../src/themes/adapters/css';
@@ -60,6 +65,10 @@ declare global {
       /** Sent to the running log board's channel. */
       emitStream?: (event: StreamEvent) => void;
       endStream?: () => void;
+      /** Answers to `kube_port_forward_ports` and `kube_port_forward_start`. */
+      forward?: { ports?: PortsRead; started?: ForwardStarted };
+      /** Sent to the channel of the last forward started. */
+      emitForward?: (event: ForwardEnded) => void;
       calls: { command: string; args: Record<string, unknown> }[];
       copied: string[];
       terminals: PodTerminalRequest[];
@@ -74,6 +83,8 @@ let searchChannel = 0;
 let searchSent = 0;
 let streamChannel = 0;
 let streamSent = 0;
+let forwardChannel = 0;
+let forwardSent = 0;
 state.calls = [];
 state.copied = [];
 state.terminals = [];
@@ -106,6 +117,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         });
       }
       if (command === 'kube_log_cancel') return null;
+      if (command === 'kube_port_forward_ports')
+        return structuredClone(state.forward?.ports ?? { kind: 'ready', ports: [] });
+      if (command === 'kube_port_forward_start') {
+        forwardChannel = (onEvent as { id: number }).id;
+        forwardSent = 0;
+        return structuredClone(state.forward?.started ?? { kind: 'refused', reason: 'notFound' });
+      }
       if (command === 'kube_operate_mode') return state.operate ?? 'off';
       if (command === 'kube_set_operate_mode') {
         state.operate = args.on ? 'on' : 'off';
@@ -173,6 +191,9 @@ state.emitSearch = (event) => {
 };
 state.emitStream = (event) => {
   callbacks.get(streamChannel)?.({ message: event, index: streamSent++ });
+};
+state.emitForward = (event) => {
+  callbacks.get(forwardChannel)?.({ message: event, index: forwardSent++ });
 };
 
 // `lib/ipc` reads `isTauri` once when it loads, so the app code comes after the stub above.

@@ -197,3 +197,10 @@ export const kubeScreens = [
   { id: 'logs', label: '로그 검색' },
 ] as const;
 export type KubeScreen = (typeof kubeScreens)[number]['id'];
+
+/** Where a workspace tab is between opening and showing a cluster. */
+export type WorkspacePhase =
+  | { name: 'detecting' }
+  | { name: 'setup'; detection: Detection }
+  /** `offline` says the saved cluster could not be reached when the tab opened. */
+  | { name: 'open'; settings: KubeSettings; offline: boolean };

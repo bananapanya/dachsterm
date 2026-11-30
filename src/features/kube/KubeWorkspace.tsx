@@ -26,6 +26,7 @@ import { useKubeSnapshots } from './useKubeSnapshots';
 import { useLogBoard } from './useLogBoard';
 import { useLogSearch } from './useLogSearch';
 import { useOperateMode } from './useOperateMode';
+import { usePortForwards } from './usePortForwards';
 import { useAlertPref, useProblemAlerts } from './useProblemAlerts';
 import { useWorkerWatch } from './useWorkerWatch';
 import { WorkersContext } from './workerContext';
@@ -39,16 +40,11 @@ import {
   type KubeCopyResult,
   type KubeDisplay,
   type KubeScreen,
+  type WorkspacePhase,
 } from './kubeModel';
 import './kube.css';
 
 export type { KubeCopyResult };
-
-type Phase =
-  | { name: 'detecting' }
-  | { name: 'setup'; detection: Detection }
-  /** `offline` says the saved cluster could not be reached when the tab opened. */
-  | { name: 'open'; settings: KubeSettings; offline: boolean };
 
 /**
  * The tab's header and the screen under it. The server terminal is a sibling that the pane shows
@@ -89,7 +85,7 @@ export function KubeWorkspace({
   focusPod: PodRef | null;
   openTerminal: (request: PodTerminalRequest) => void;
 }) {
-  const [phase, setPhase] = useState<Phase>({ name: 'detecting' });
+  const [phase, setPhase] = useState<WorkspacePhase>({ name: 'detecting' });
   const [screen, setScreen] = useState<KubeScreen>(() => readLastScreen(session));
   const [treeView, setTreeView] = useState(initialTreeView);
   const [panel, setPanel] = useState<PanelState>(null);
@@ -98,6 +94,7 @@ export function KubeWorkspace({
   const [note, setNote] = useState('');
   const latest = useRef(0);
   const logSearch = useLogSearch(connectionId);
+  const forwards = usePortForwards(connectionId);
   const [searchFocus, setSearchFocus] = useState(0);
   const [ingressFilter, setIngressFilter] = useState('');
 
@@ -283,6 +280,7 @@ export function KubeWorkspace({
         liveLogs={board.phase === 'live'}
         problems={problemCount(sections)}
         aiAvailable={workers.ai.available}
+        forwards={forwards}
         setup={settingUp ? { note, busy, recheck: () => recheck({ mode: 'scan' }) } : null}
       />
       {display === 'workspace' && (
@@ -334,6 +332,7 @@ export function KubeWorkspace({
                 openTerminal={openTerminal}
                 searchLogs={searchLogs}
                 watchLogs={watchLogs}
+                forwards={forwards}
               />
             )}
             {phase.name === 'open' && screen === 'board' && (
