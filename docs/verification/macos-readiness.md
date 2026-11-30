@@ -38,7 +38,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 | M.3 | 높음 | 대기 | Finder로 실행한 앱의 `PATH`에 Homebrew가 없다. 시작 시 로그인 셸의 `PATH`를 적용한다(`login_path.rs`, 3초 제한, 실패하면 Homebrew 경로) | 없음(M.3 항목으로는). M.24·CG.10에서 최소 `PATH` 앱이 `kubectl`·exec 플러그인 대역·`socat`을 찾은 기록이 있다 | Finder 실행 앱의 `kubectl` 탐지와 편집기 실행, 앱 시작 지연 |
 | M.4 | 높음 | 대기 | 외부 편집기를 `.app` 번들 안의 CLI 경로로 찾는다(`editor_location.rs`) | 없음 | Finder 실행 앱에서 VS Code·Cursor·Sublime 열기. GE.1 저장 확인 카드와 OS 알림 |
 | M.5 | 중간 | 일부 확인 | 업로드할 때 서버 쪽 이름만 NFC로 만든다(`remote_name.rs`) | `probe:ftp`의 `NFD local name arrives as NFC`, 실제 FTP/FTPS·OpenSSH 큐 | 파일 대화상자·Finder 드롭으로 받은 한글 이름 |
-| M.6 | 중간 | 일부 확인 | `NSLocalNetworkUsageDescription`, 최소 macOS 13.1, ad hoc 서명 | `plutil`, `codesign --verify --deep --strict`(`Signature=adhoc`) | 로컬 네트워크 권한 창과 LAN 접속. 배포 빌드(Developer ID 서명·공증, 5.3)는 로컬에서 앱·DMG의 `spctl`·`stapler` 통과(2026-11-30), CI 서명 빌드와 브라우저로 받은 DMG는 대기 |
+| M.6 | 중간 | 일부 확인 | `NSLocalNetworkUsageDescription`, 최소 macOS 13.1, ad hoc 서명 | `plutil`, `codesign --verify --deep --strict`(`Signature=adhoc`) | 로컬 네트워크 권한 창과 LAN 접속. 배포 빌드(Developer ID 서명·공증, 5.3)는 `v0.5.2` 릴리스 CI와 공개 전 초안 파일에서 앱·DMG의 `spctl`·`stapler` 통과(2026-11-30). 실제 브라우저로 받은 DMG의 첫 실행 확인 창은 대기 |
 | M.7 | 낮음 | 대기 | 터미널 글꼴 스택에 `ui-monospace`, `Menlo`, 한글 대체 글꼴 추가 | Playwright WebKit에서 표시(앱 아님) | 실제 앱 글꼴 |
 | M.8 | 낮음 | 대기 | **Option 키를 Meta로 사용**(기본 꺼짐), 파일 메뉴의 `⌘C` 표기 | 없음 | Option 조합, Command 복사·붙여넣기 |
 | M.12 | 중간 | 일부 확인 | 로컬 탭의 파일 트리와 경로 따라가기 | Zsh 로컬 탭의 `cd` 따라가기, 파일 트리, 입력 잔상 없음 | 복사·삭제, `/bin/bash` 3.2 |
