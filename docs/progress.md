@@ -9,14 +9,14 @@
 - **베타 단계.** 계획한 기능 ID는 AC 일부, KV.4 일부, U4 후반을 빼고 모두 구현돼 `dev`에 병합됐다. 상용 안정판 승인은 하지 않았다.
 - **Windows**: 기능별 자동 게이트, 실제 앱(WebView2) 검사, 실제 OpenSSH·FTP/FTPS·kind 환경 검사로 검증했다. 물리 IME, OS 파일 창·드롭, 절전·장시간, 일부 장비·외부 프로그램 확인이 남았다. 최근 Windows 산출물은 UI.1 release ZIP이다.
 - **macOS**: 자동 게이트(`verify-macos.sh --package`)는 통과 기록이 있다. 실기기 결과는 일부뿐이다(CG 패키지 앱, CG.6 업데이트 설치, KV.9·KV.11~KV.13 패키지 앱, AC.3 Codex 채팅, `Cmd+W`, M.16 자동 키 이벤트, 실제 앱 조작 2차). 나머지는 M.* 대기다.
-- **배포**: Apache-2.0. 최신 공개 릴리스는 `v0.5.2`(2026-11-30, `release.yml` run 46332183106)다. NSIS·DMG·Mac 업데이트 파일·`latest.json`(두 플랫폼, 서명 버전 0.5.2)을 올렸고 `releases/latest/download/latest.json`이 0.5.2를 응답한다. 앱 업데이트(CG.6)는 제품 서명 키로 서명하며, 개인 키와 암호는 저장소 시크릿에 있다. 원본 키 파일은 2026-11-20 Windows PC 세션에서 만든 것으로 보이며 보관 위치를 확인 중이다. macOS 앱·DMG는 Developer ID 서명·공증본이다(5.3). 포터블 ZIP은 앱 안 업데이트가 설치 폴더에만 설치하므로 넣지 않는다(사용자 결정). Windows OS 코드 서명은 하지 않는다(사용자 결정). Windows 무료 서명(SignPath)은 포트 확인 도구가 "포트 스캐너 금지" 조건에 걸릴 수 있어 보류했다.
-- **게이트**: `probe:phase1`이 Git 자격 증명 단계에서 실패한 상태로 남아 있다(아래 표). `main` CI는 `3bc13ba`에서 Windows(46330741110)·macOS(46330741125) 모두 통과했다. 직전 `73c3203`은 새로 공개된 RustSec 3건(cookie, curve25519-dalek, url)으로 두 OS의 의존성 감사가 실패했고, 패치 버전으로 올려 해결했다. `file-tab.spec.ts` 미리보기 테스트는 macOS에서 가끔 5초 제한을 넘기는 불안정 테스트로 남아 있다.
+- **배포**: Apache-2.0. 최신 공개 릴리스는 `v0.5.3`(2026-11-30, `release.yml` run 46338076040)이다. 업데이트 서명 키를 교체했다. 첫 키(`8DA0581BD1E94937`)의 원본 파일을 찾지 못해, 새 공개 키(`CE39E478A7CBC83F`)를 담은 0.5.3을 시크릿의 이전 키로 서명해 공개했고(두 플랫폼 서명이 이전 키로 검증되고 Mac 실행 파일에 새 공개 키만 있음을 확인), 그 뒤 저장소 시크릿 `TAURI_SIGNING_PRIVATE_KEY`·`_PASSWORD`를 새 키로 바꿨다. 새 키 원본은 Mac의 `~/.dachsterm-signing/`에 있다. 0.5.4부터 새 키로 서명된다(아직 CI로 확인하지 않음). macOS 앱·DMG는 Developer ID 서명·공증본이다(5.3). 포터블 ZIP은 앱 안 업데이트가 설치 폴더에만 설치하므로 넣지 않는다(사용자 결정). Windows OS 코드 서명은 하지 않는다(사용자 결정). Windows 무료 서명(SignPath)은 포트 확인 도구가 "포트 스캐너 금지" 조건에 걸릴 수 있어 보류했다.
+- **게이트**: `probe:phase1`이 Git 자격 증명 단계에서 실패한 상태로 남아 있다(아래 표). `main` CI는 `4b81c56`에서 Windows(46335850250)·macOS(46335850242) 모두 통과했다. 그 전 `73c3203`은 새로 공개된 RustSec 3건(cookie, curve25519-dalek, url)으로 의존성 감사가 실패해 패치 버전으로 올렸다. `file-tab.spec.ts` 미리보기 테스트는 macOS에서 가끔 5초 제한을 넘기는 불안정 테스트로 남아 있다.
 
 ## 남은 작업
 
 | ID | 내용 | 필요한 것 / 막힌 이유 |
 |---|---|---|
-| CG.6 | Windows NSIS 0.5.1 → 0.5.2 실제 업데이트와 `cfg(windows)` 설치 경로(설치 전 세션 정리). Mac 0.5.1(ad hoc) → 0.5.2(Developer ID) 실제 업데이트와 설치 경로의 세션 정리, 이전 Keychain 항목 접근, 관리자 권한 위치 설치. 업데이트 서명 개인 키 원본의 보관 위치 확인(못 찾으면 시크릿이 있는 동안 새 키로 교체) | Windows PC, Mac 실기기. [app-updates](verification/app-updates.md)의 "남은 확인" |
+| CG.6 | Windows NSIS 실제 업데이트와 `cfg(windows)` 설치 경로(설치 전 세션 정리). Mac 0.5.1(ad hoc) → 0.5.3(Developer ID) 실제 업데이트와 설치 경로의 세션 정리, 이전 Keychain 항목 접근, 관리자 권한 위치 설치. 다음 릴리스(0.5.4)가 새 키로 서명되고 0.5.3이 그것을 받는지 | Windows PC, Mac 실기기, 다음 릴리스. [app-updates](verification/app-updates.md)의 "남은 확인" |
 | 5.3 | Mac Developer ID 서명·공증: `v0.5.2` 릴리스 CI에서 앱 공증 `Accepted`, DMG 공증·티켓, `codesign`·`spctl`·`stapler` 확인 통과. 공개 전 초안의 DMG(격리 속성 부여)·DMG 안 앱·업데이트 파일 안 앱 모두 `spctl` `source=Notarized Developer ID`, `stapler validate` 통과. 남은 것: 실제 브라우저로 받은 DMG를 처음 열 때의 확인 창(사람 확인), 서명 앱의 M.29(Keychain 창) 재확인 | Mac 실기기 |
 | 5.2 (M.*) | Mac 실기기 전체 | MacBook에서 `mac-verify`. 항목은 macos-readiness의 M.1~M.29 |
 | 5.1 | 장애·장시간 측정: `blip`·`blackhole`·`suspend-drop`·`quit-graceful`·`quit-kill`, 연결 반복 150회, 2GiB 다운로드, 60분 장시간, 실제 OS 절전·네트워크 전환, 실제 앱 대량 출력 | Docker 데몬 정상 응답(지난 실행에서 무응답) |
