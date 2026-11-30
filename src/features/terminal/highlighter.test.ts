@@ -63,6 +63,7 @@ function setup(rules: HighlightRule[], tags: string[] = []) {
       terminal,
       target: () => ({ profileId: 'p1', tags }),
       sessionName: () => '서버',
+      tabId: 't1',
       connectionId: () => 'c1',
       replaying: () => false,
       notice: (m) => notices.push(m),

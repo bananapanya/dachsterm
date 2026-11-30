@@ -45,7 +45,8 @@ export type ActionContext = {
     | 'help'
     | 'palette'
     | 'sshKey'
-    | 'editor',
+    | 'editor'
+    | 'activity',
     () => void
   >;
 };
@@ -282,6 +283,7 @@ export const actionCatalog = [
     run: (c) => c.open.palette(),
   },
   // No keys below: the tools menu, the tab menu and the palette run these.
+  { id: 'view.activity', title: '활동 보기', group: '보기', run: (c) => c.open.activity() },
   { id: 'tool.sshKey', title: toolTitle('sshKey'), group: '도구', run: (c) => c.open.sshKey() },
   { id: 'tool.editor', title: toolTitle('editor'), group: '도구', run: (c) => c.open.editor() },
   ...networkTools.map(networkEntry),

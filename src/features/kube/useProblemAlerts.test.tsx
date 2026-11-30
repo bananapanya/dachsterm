@@ -2,12 +2,14 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { activityLog } from '../../lib/activity';
 import { call } from '../../lib/ipc';
 import { emptyIssues, type IssueLog } from './history';
 import type { Problem } from './problems';
 import { useProblemAlerts } from './useProblemAlerts';
 
 vi.mock('../../lib/ipc', () => ({
+  desktop: false,
   call: vi.fn(() => Promise.resolve()),
   errorText: (e: unknown) => String(e),
 }));
@@ -31,7 +33,7 @@ const withAlerts = (names: string[], from = 1): IssueLog => ({
 type Props = { issues: IssueLog; enabled: boolean; onScreen: boolean };
 
 function Probe(props: Props) {
-  useProblemAlerts(props.issues, props.enabled, 'prod', props.onScreen);
+  useProblemAlerts(props.issues, props.enabled, 'prod', props.onScreen, 'tab-1');
   return null;
 }
 
@@ -98,5 +100,28 @@ describe('sending alerts', () => {
     vi.mocked(document.hasFocus).mockReturnValue(false);
     render({ issues: withAlerts(['n1']), onScreen: true });
     expect(sent()).toHaveLength(1);
+  });
+
+  it('puts the new problems of each poll in the activity list once, even while held back', () => {
+    activityLog.clear();
+    render({ issues: withAlerts(['n1']), onScreen: true });
+    vi.setSystemTime(clock + 1000);
+    render({ issues: withAlerts(['n1', 'n2']) });
+    vi.setSystemTime(clock + 2000);
+    render({ issues: withAlerts(['n1', 'n2']) });
+    expect(activityLog.snapshot().map((e) => [e.title, e.body, e.read])).toEqual([
+      ['prod — 쿠버네티스 문제 1건', 'n2 NotReady', false],
+      ['prod — 쿠버네티스 문제 1건', 'n1 NotReady', true],
+    ]);
+    expect(activityLog.snapshot()[0].open).toEqual({
+      kind: 'tab',
+      tab: { kind: 'session', tabId: 'tab-1' },
+    });
+  });
+
+  it('keeps nothing in the list while alerts are off', () => {
+    activityLog.clear();
+    render({ issues: withAlerts(['n1']), enabled: false });
+    expect(activityLog.snapshot()).toEqual([]);
   });
 });

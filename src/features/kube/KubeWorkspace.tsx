@@ -60,6 +60,7 @@ export function KubeWorkspace({
   persist,
   session,
   sessionName,
+  tabId,
   visible,
   focused,
   display,
@@ -76,6 +77,8 @@ export function KubeWorkspace({
   session: string;
   /** Its name, for the title of an alert. The app owns this text and a cluster cannot change it. */
   sessionName: string;
+  /** The tab an alert in the activity list goes back to. */
+  tabId: string;
   /** The tab is on screen; a split pane in a background tab is not. */
   visible: boolean;
   focused: boolean;
@@ -232,7 +235,7 @@ export function KubeWorkspace({
     onScreen,
     alerts,
   );
-  const alertError = useProblemAlerts(issues, alerts, sessionName, onScreen);
+  const alertError = useProblemAlerts(issues, alerts, sessionName, onScreen, tabId);
   const sections = useMemo(() => problemSections(store), [store]);
   const workers = useWorkerWatch(connectionId, settings, onScreen, store.pods.data, session);
   // Only the screens that use it: the costliest poll here (KV.8). The board needs controller names.

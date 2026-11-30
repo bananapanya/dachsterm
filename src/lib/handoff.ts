@@ -13,6 +13,14 @@ export type Handoff =
       /** The saved session the check runs from, or null for this PC. */
       profileId: string | null;
     }
+  /** Back to a tab of the main window, where an event in the activity list happened. */
+  | { kind: 'tab'; tab: { kind: 'session'; tabId: string } | { kind: 'chat'; id: string } }
+  /** An independent window, whose tab the main window cannot show. */
+  | { kind: 'window'; label: string }
+  /** A saved session's transfer queue, in the file view of a tab of that session. */
+  | { kind: 'transfers'; profileId: string }
+  | { kind: 'tunnels' }
+  | { kind: 'update' }
   | {
       kind: 'installKey';
       /** The private key file. Its public part goes to the server; the trial login needs both. */
@@ -20,6 +28,12 @@ export type Handoff =
       /** The saved SSH session to choose first. */
       profileId?: string;
     };
+
+/** Where an event in a terminal tab points back to. */
+export const sessionTab = (tabId: string): Handoff => ({
+  kind: 'tab',
+  tab: { kind: 'session', tabId },
+});
 
 export type HandoffKind = Handoff['kind'];
 export type HandoffOf<K extends HandoffKind> = Extract<Handoff, { kind: K }>;

@@ -344,12 +344,16 @@ async fn run() -> Result<()> {
         .input
         .send(Input::Resize(111, 37))
         .await?;
-    first.send("stty size; printf '한글 UTF-8\\n'\n").await?;
+    first
+        .send("stty size; printf 'COLORTERM=%s\\n' \"$COLORTERM\"; printf '한글 UTF-8\\n'\n")
+        .await?;
     let output = first.marker("한글 UTF-8\r\n").await?;
     assert!(output.contains("37 111"), "PTY size mismatch");
+    // The fixture's sshd accepts COLORTERM, as a server must for this to reach the shell.
+    assert!(output.contains("COLORTERM=truecolor"), "COLORTERM not set");
     assert!(store.profile(&p.id)?.last_connected.is_some());
     println!(
-        "PASS product first-host acceptance / known_hosts / PTY UTF-8 / resize / recent timestamp"
+        "PASS product first-host acceptance / known_hosts / PTY UTF-8 / resize / COLORTERM / recent timestamp"
     );
     let mut bad = begin(
         &manager,
