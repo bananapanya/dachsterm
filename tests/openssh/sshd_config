@@ -13,5 +13,6 @@ GatewayPorts no
 X11Forwarding no
 AllowAgentForwarding yes
 PrintMotd no
+AcceptEnv COLORTERM
 Subsystem sftp internal-sftp
 LogLevel ERROR
