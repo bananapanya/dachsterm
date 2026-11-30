@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useHandoff } from '../lib/handoff';
 import { call, errorText } from '../lib/ipc';
 import { Dialog } from './Dialog';
 import './sshKeyDialog.css';
@@ -15,7 +16,16 @@ interface KeyDefaults {
   comment: string;
 }
 
-function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
+function Finished({
+  made,
+  close,
+  install,
+}: {
+  made: GeneratedKey;
+  close: () => void;
+  /** Hands the key to session registration, where something receives it. */
+  install?: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   function copy() {
@@ -27,7 +37,10 @@ function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
   }
   return (
     <>
-      <p>서버의 ~/.ssh/authorized_keys에 아래 공개키를 추가하면 이 키로 접속할 수 있습니다.</p>
+      <p>
+        서버의 ~/.ssh/authorized_keys에 아래 공개키를 추가하면 이 키로 접속할 수 있습니다.
+        {install && ' 세션에 등록하면 저장된 SSH 세션의 서버에 바로 추가합니다.'}
+      </p>
       <dl className="ssh-key-result">
         <dt>저장 위치</dt>
         <dd>{made.path}</dd>
@@ -49,6 +62,11 @@ function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
         <button type="button" onClick={close}>
           닫기
         </button>
+        {install && (
+          <button type="button" onClick={install}>
+            세션에 등록…
+          </button>
+        )}
         <button type="button" className="primary" onClick={copy}>
           {copied ? '복사했습니다' : '공개키 복사'}
         </button>
@@ -78,6 +96,7 @@ export default function SshKeyDialog({
   const [made, setMade] = useState<GeneratedKey | null>(null);
   const passphrase = useRef<HTMLInputElement>(null);
   const repeated = useRef<HTMLInputElement>(null);
+  const handoff = useHandoff();
   useEffect(() => {
     let current = true;
     call<KeyDefaults>('ssh_key_defaults').then(
@@ -136,7 +155,16 @@ export default function SshKeyDialog({
       close={leave}
     >
       {made ? (
-        <Finished made={made} close={leave} />
+        <Finished
+          made={made}
+          close={leave}
+          // A key made from the session form goes into that form instead.
+          install={
+            !created && handoff.can('installKey')
+              ? () => handoff.send({ kind: 'installKey', keyPath: made.path })
+              : undefined
+          }
+        />
       ) : (
         <form onSubmit={(event) => void submit(event)}>
           <div className="form-grid">

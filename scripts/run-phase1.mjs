@@ -23,6 +23,8 @@ if (process.argv.includes('--jumps')) env.DACHSTERM_PROBE_JUMPS = '1';
 if (process.argv.includes('--agent-only')) env.DACHSTERM_AGENT_ONLY = '1';
 if (process.argv.includes('--edit-only')) env.DACHSTERM_EDIT_ONLY = '1';
 if (process.argv.includes('--credentials-only')) env.DACHSTERM_PROBE_CREDENTIALS_ONLY = '1';
+const keyInstallOnly = process.argv.includes('--key-install-only');
+if (keyInstallOnly) env.DACHSTERM_PROBE_KEY_INSTALL_ONLY = '1';
 // `--git-versions-only`: the version servers alone, after the Debian checks have passed.
 if (process.argv.includes('--git-versions-only')) {
   env.DACHSTERM_PROBE_CREDENTIALS_ONLY = '1';
@@ -108,74 +110,77 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (!ready) throw new Error('OpenSSH fixture startup timeout');
-  // The HTTPS Git server answers as git.test on a network only the probe's containers join.
-  capture(['network', 'create', '--label', 'app.dachsterm.purpose=phase1-probe', network]);
-  networkCreated = true;
-  await run('docker', ['build', '-q', '-t', 'dachsterm-git-https', 'tests/git-https']);
-  capture([
-    'run',
-    '-d',
-    '--rm',
-    '--name',
-    gitServer,
-    '--label',
-    'app.dachsterm.purpose=phase1-probe',
-    '--network',
-    network,
-    '--network-alias',
-    'git.test',
-    'dachsterm-git-https',
-  ]);
-  gitContainers.push(gitServer);
-  capture(['network', 'connect', network, name]);
-  const reachesGit = "import socket; socket.create_connection(('git.test', 3000), 2).close()";
-  await waitFor(
-    () =>
-      succeeds(['exec', gitServer, 'test', '-s', '/var/lib/gitea/probe/password']) &&
-      succeeds(['exec', name, 'python3', '-c', reachesGit]),
-    'HTTPS Git server',
-  );
-  env.DACHSTERM_PROBE_GIT_PASSWORD = capture([
-    'exec',
-    gitServer,
-    'cat',
-    '/var/lib/gitea/probe/password',
-  ]);
-  const servers = [];
-  for (const base of gitVersions) {
-    const label = base.replace(/[:.]/g, '-');
-    const image = `dachsterm-git-server:${label}`;
-    await run('docker', [
-      'build',
-      '-q',
-      '--build-arg',
-      `BASE=${base}`,
-      '-t',
-      image,
-      'tests/git-servers',
-    ]);
-    const server = `dachsterm-git-server-${label}-${randomUUID()}`;
+  // `--key-install-only` (IX.7) needs only the OpenSSH fixture, not the Git servers.
+  if (!keyInstallOnly) {
+    // The HTTPS Git server answers as git.test on a network only the probe's containers join.
+    capture(['network', 'create', '--label', 'app.dachsterm.purpose=phase1-probe', network]);
+    networkCreated = true;
+    await run('docker', ['build', '-q', '-t', 'dachsterm-git-https', 'tests/git-https']);
     capture([
       'run',
       '-d',
       '--rm',
       '--name',
-      server,
+      gitServer,
       '--label',
       'app.dachsterm.purpose=phase1-probe',
       '--network',
       network,
-      '-p',
-      '127.0.0.1::22',
-      image,
+      '--network-alias',
+      'git.test',
+      'dachsterm-git-https',
     ]);
-    gitContainers.push(server);
-    await waitFor(() => succeeds(['exec', server, 'test', '-f', '/run/probe/ready']), label);
-    const port = capture(['port', server, '22/tcp']).split(':').at(-1);
-    const password = capture(['exec', server, 'cat', '/run/probe/password']);
-    servers.push(`${label}:${port}:${password}`);
+    gitContainers.push(gitServer);
+    capture(['network', 'connect', network, name]);
+    const reachesGit = "import socket; socket.create_connection(('git.test', 3000), 2).close()";
+    await waitFor(
+      () =>
+        succeeds(['exec', gitServer, 'test', '-s', '/var/lib/gitea/probe/password']) &&
+        succeeds(['exec', name, 'python3', '-c', reachesGit]),
+      'HTTPS Git server',
+    );
+    env.DACHSTERM_PROBE_GIT_PASSWORD = capture([
+      'exec',
+      gitServer,
+      'cat',
+      '/var/lib/gitea/probe/password',
+    ]);
+    const servers = [];
+    for (const base of gitVersions) {
+      const label = base.replace(/[:.]/g, '-');
+      const image = `dachsterm-git-server:${label}`;
+      await run('docker', [
+        'build',
+        '-q',
+        '--build-arg',
+        `BASE=${base}`,
+        '-t',
+        image,
+        'tests/git-servers',
+      ]);
+      const server = `dachsterm-git-server-${label}-${randomUUID()}`;
+      capture([
+        'run',
+        '-d',
+        '--rm',
+        '--name',
+        server,
+        '--label',
+        'app.dachsterm.purpose=phase1-probe',
+        '--network',
+        network,
+        '-p',
+        '127.0.0.1::22',
+        image,
+      ]);
+      gitContainers.push(server);
+      await waitFor(() => succeeds(['exec', server, 'test', '-f', '/run/probe/ready']), label);
+      const port = capture(['port', server, '22/tcp']).split(':').at(-1);
+      const password = capture(['exec', server, 'cat', '/run/probe/password']);
+      servers.push(`${label}:${port}:${password}`);
+    }
+    if (servers.length) env.DACHSTERM_PROBE_GIT_SERVERS = servers.join(',');
   }
-  if (servers.length) env.DACHSTERM_PROBE_GIT_SERVERS = servers.join(',');
   // This PC's git, as the app runs it, reads only this folder: no system or user settings,
   // and a `store` helper the checks fill and empty. The real credential manager is never asked.
   gitHome = mkdtempSync(path.join(tmpdir(), 'dachsterm-git-home-'));

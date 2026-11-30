@@ -345,7 +345,7 @@ export function App() {
     keptByContent: files.keepsShortcut,
     closeTab: tabMenu.closeFocused,
     sessions: tabs,
-    profiles: snapshot.profiles,
+    store: { profiles: snapshot.profiles, refresh },
     palette: () => ({
       profiles: snapshot.profiles,
       connect: (p) => requestConnect(p),
@@ -358,7 +358,7 @@ export function App() {
   });
   const handoff = useHandoffRouter(
     {
-      profiles: snapshot.profiles,
+      ...actions.handoffTargets,
       serviceCheck: tools.viewService,
       ...handoffPlaces({
         workspace,

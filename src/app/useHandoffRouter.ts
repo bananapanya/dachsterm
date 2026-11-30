@@ -13,6 +13,7 @@ export type HandoffTargets = {
   focusWindow(label: string): Promise<boolean>;
   tunnels(): void;
   update(): void;
+  installKey(handoff: HandoffOf<'installKey'>): void;
 };
 
 /** Every kind this window receives. A kind added to `Handoff` without a line here fails to build. */
@@ -23,6 +24,7 @@ const routed: Record<HandoffKind, true> = {
   transfers: true,
   tunnels: true,
   update: true,
+  installKey: true,
 };
 
 const windowGone = '그 창은 이미 닫혔습니다.';
@@ -52,6 +54,10 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
       return to.tunnels();
     case 'update':
       return to.update();
+    case 'installKey':
+      if (handoff.profileId !== undefined && !to.profiles.some((p) => p.id === handoff.profileId))
+        throw new UserError('키를 등록할 세션이 삭제되었습니다.');
+      return to.installKey(handoff);
     default: {
       const unknown: never = handoff;
       throw new UserError(`넘겨받을 수 없는 작업입니다: ${String(unknown)}`);

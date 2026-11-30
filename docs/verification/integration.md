@@ -265,3 +265,16 @@ echo "DT_RESULT added"; exit 0
 - `npx playwright test`: chromium·webkit 프로젝트 643건 중 640 통과, 3건 실패(`dialog-layout.spec.ts` 설정·팝업 목록 2건, `kube-tree.spec.ts` 시간 경과 1건). 실행 중 이 Mac의 load average가 170~196이었다(다른 작업 트리 넷이 동시에 빌드·검사). 실패한 파일만 다시 돌리면 `dialog-layout` 설정·팝업 목록 24/24(`--repeat-each=2`), `kube-tree`·`kube-problems` 135/135(`--repeat-each=3`) 통과. 새 테스트 `tests/ui/activity.spec.ts` 4건(`--repeat-each=5`로 20/20, 읽지 않은 항목이 있을 때만 표시, 최신순·항목 선택 시 넘겨주기와 읽음, 팔레트로 빈 목록 열기·비우기·바깥 클릭, 실제 앱 화면의 팔레트 `활동 보기`).
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: 782 통과, 8 무시. 새 테스트 `tunnels::tests` 2건(종료 이유 우선순위, 직렬화 이름).
 - 미확인: 실제 앱(WKWebView·WebView2)에서 활동 표시와 항목 이동, 독립 창 사건의 주 창 전달, 실제 전송·터널 끊김의 기록, 바뀐 경로의 OS 알림 표시(M.31). OS 알림을 눌렀을 때 탭으로 가는 처리는 넣지 않았다(IX.0(1) 대기).
+
+## IX.7 검증
+
+대상: `feat/ix7-ssh-key-install`(IX.3이 들어간 `dev` `4ec2052`를 병합한 뒤), macOS(Apple Silicon), 2026-11-30. 실제 OpenSSH 검사는 병합 전 커밋 `7ec6e59`의 내용으로 돌렸다(병합으로 바뀐 Rust는 IX.3·AT.8 쪽이고 `key_install`과 `remote_exec`는 그대로다).
+
+- `npm run typecheck`, `npm run lint`, `npx prettier --check src`, `npm run build` 통과.
+- `npx vitest run`: 136 파일, 1511 테스트 통과(병합 전 132 파일 1486). 새 테스트: `src/features/keyInstall/keyInstall.test.ts` 5건(SSH 세션만, 결과·경고·시험 접속 문구, 전환 제안 조건, 전환 인자), `useHandoffRouter.test.ts`에 `installKey` 분기와 삭제된 세션 1건.
+- `npx playwright test`: chromium·webkit 647 통과. 병합 뒤 전체 실행에서 `dialog-layout.spec.ts`의 `pms-retro-light 560` 1건이 대화상자를 5초 안에 찾지 못해 실패했고 그 테스트만 다시 돌려 통과했다. 병합 전 실행에서는 `file-tab.spec.ts` 미리보기와 `kube-tree.spec.ts` 각 1건이 같은 식으로 실패했다가 다시 돌려 통과했다(모두 이 변경과 관계없는 화면, 같은 시각 Docker 부하). 새 테스트 `tests/ui/key-install.spec.ts` 4건: 키 만들기 결과에서 넘겨주기와 확인 전 미실행·SSH 세션만·서버·경유·계정 표시, 호스트키 카드와 진행 문구, 결과·경고·시험 접속 뒤 인증 전환(`save_session` 인자)과 기본 포커스, Passphrase 칸과 취소(`disconnect`) 뒤 폼 복귀, 시험 접속이 없으면 전환 제안 없음, 세션 폼에서 연 키 만들기에는 버튼 없음. 이 저장소 밖 다른 세션의 vite가 1420 포트를 잡고 있어 같은 설정에 포트만 바꾼 임시 설정으로 이 작업 트리의 서버를 띄워 실행했다.
+- Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test -p dachsterm --lib --locked` 791건 통과(병합 뒤). 새 테스트 `key_install` 9건: 결과 줄 해석(경고·종료 코드 불일치·결과 없음·모르는 상태), 그리고 실제 스크립트를 `/bin/sh -c` 한 줄로 임시 홈에서 실행해 추가·재실행 `present`·다른 주석·다른 줄 보존과 개행 없는 마지막 줄·파일 0644 → 0600·옵션 붙은 같은 키·입력 거부 5종(`.ssh`를 만들지 않음)·링크 거부·그룹 쓰기 `.ssh` 경고와 모드 유지. `remote_exec` 3건 통과.
+- 실제 OpenSSH(`node scripts/run-phase1.mjs --key-install-only`, Debian OpenSSH 검사 환경, 제품 엔진): 비밀번호 세션으로 새 Ed25519 키 추가 → `added`·경고 없음·키만으로 시험 접속 성공, 다시 → `present`·성공. Passphrase 키: Passphrase 없이 `added`·시험 접속 건너뜀, Passphrase로 `present`·성공, 틀린 Passphrase는 시험 접속 실패. 그 키로 인증을 바꾼 세션의 터미널 접속 성공. 모든 실행 뒤 연결 등록이 남지 않음. probe 본체는 `PASS Phase 1 product engine probes`로 끝났고, runner 종료 코드 1은 마지막 컨테이너 삭제(`docker rm`)가 Docker 과부하로 30초 제한을 넘긴 것이다.
+- 전체 `npm run probe:phase1`은 이번에 끝까지 돌리지 못했다. 다른 작업의 kind 클러스터로 Docker가 과부하여서 Git HTTPS 서버 준비에 40분 넘게 걸렸고, 그 사이 runner를 끊으며 컨테이너를 지워 막 시작한 큐 검사가 `연결 종료`로 실패했다. IX.7 검사는 전체 실행에서 RSA 검사 뒤, 알려진 실패 지점(LFS 자격 증명)보다 앞에 있다.
+- 미확인: Mac·Windows 실제 앱의 화면 조작(M.32), Windows에서의 실행, 경유지가 있는 세션과 OTP 서버의 실제 등록, csh·fish 로그인 셸 서버(IX.0(4)의 대기 그대로), Windows OpenSSH 서버(지원하지 않음 안내만 단위 테스트).
+

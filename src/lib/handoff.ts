@@ -20,7 +20,14 @@ export type Handoff =
   /** A saved session's transfer queue, in the file view of a tab of that session. */
   | { kind: 'transfers'; profileId: string }
   | { kind: 'tunnels' }
-  | { kind: 'update' };
+  | { kind: 'update' }
+  | {
+      kind: 'installKey';
+      /** The private key file. Its public part goes to the server; the trial login needs both. */
+      keyPath: string;
+      /** The saved SSH session to choose first. */
+      profileId?: string;
+    };
 
 /** Where an event in a terminal tab points back to. */
 export const sessionTab = (tabId: string): Handoff => ({

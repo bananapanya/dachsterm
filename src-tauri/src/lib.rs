@@ -32,6 +32,7 @@ pub mod git_status;
 mod highlights;
 pub mod hostkeys;
 pub mod inband;
+pub mod key_install;
 pub mod kube;
 pub mod local;
 mod local_agent;
@@ -325,6 +326,7 @@ pub fn run() {
             ssh_keygen::ssh_key_defaults,
             ssh_keygen::ssh_key_pick_folder,
             ssh_keygen::ssh_key_generate,
+            key_install::ssh_key_install,
             git_credential::commands::git_credential_reply,
             git_credential::commands::git_credential_shell,
             git_credential::commands::git_credentials_saved,
