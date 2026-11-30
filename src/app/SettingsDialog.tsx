@@ -9,6 +9,7 @@ import { SessionTransfer } from '../features/sessions/SessionTransfer';
 import { VaultPanel, vaultSummary } from '../features/sessions/VaultDialog';
 import type { TerminalSession } from '../features/terminal/session';
 import { TerminalSettingsPanel } from '../features/terminal/TerminalSettings';
+import { SponsorSettings } from '../features/updates/SponsorSettings';
 import { UpdateSettings } from '../features/updates/UpdateSettings';
 import type { Snapshot } from '../lib/ipc';
 import {
@@ -71,7 +72,7 @@ const entries: Entry[] = [
     id: 'update',
     label: '업데이트',
     icon: 'download',
-    summary: '새 버전을 확인하고 설치합니다. 자동 확인은 여기서 끌 수 있습니다.',
+    summary: '새 버전을 확인하고 설치합니다. 자동 확인 끄기와 후원 페이지도 여기에 있습니다.',
   },
 ];
 
@@ -149,7 +150,12 @@ function SettingsWindow({
       />
     ),
     recovery: <MaintenancePanel restored={changed} />,
-    update: <UpdateSettings />,
+    update: (
+      <>
+        <UpdateSettings />
+        <SponsorSettings />
+      </>
+    ),
   };
   return (
     <Dialog title="설정" size="large" className="settings-window" close={close}>
