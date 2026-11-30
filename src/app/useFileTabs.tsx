@@ -45,6 +45,8 @@ const ownedBy = (session: TerminalSession): FileOwner => ({
 });
 const refOf = (file: FileTab): DocumentRef => ({ kind: file.diff ? 'diff' : 'file', id: file.id });
 const keyOf = (file: FileTab) => tabKey(refOf(file));
+const titleOf = (file: FileTab) =>
+  file.diff ? diffTabTitle(file.name, file.diff.compare) : file.name;
 /** Only a Windows path uses a backslash as a separator; elsewhere it is part of a file name. */
 const windowsPath = (path: string) => /^([A-Za-z]:|\\\\)/.test(path);
 /**
@@ -124,7 +126,7 @@ function FileTabHeader({
   return (
     <PlainTab
       tabKey={keyOf(file)}
-      title={file.diff ? diffTabTitle(file.name, file.diff.compare) : file.name}
+      title={titleOf(file)}
       hint={file.path}
       italic={italic}
       dirty={dirty}
@@ -340,6 +342,11 @@ export function useFileTabs({
       if (file) fileDocument(file.id)?.reload();
     },
     order: files.map((file): TabRef => refOf(file)),
+    /** The words on a file or diff tab's header, for the palette. */
+    title: (key: string) => {
+      const file = fileOf(key);
+      return file && titleOf(file);
+    },
     /** The terminal a focused file tab came from, so the sidebar stays on its connection. */
     owner: (key: string) => {
       const file = fileOf(key);

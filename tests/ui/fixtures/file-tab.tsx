@@ -197,10 +197,9 @@ function Harness() {
           <HeaderMenus
             sidebarOpen={false}
             toggleSidebar={noop}
-            tools={{ tunnels: noop, editor: files.pickDocument, network: noop }}
+            run={(id) => id === 'tool.editor' && files.pickDocument()}
             activeTool={null}
             activeGame={null}
-            openGame={noop}
             preview={noop}
           />
         )}

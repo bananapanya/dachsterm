@@ -57,8 +57,8 @@ import { SessionTab } from './SessionTab';
 import { capabilities } from '../features/terminal/sessionKind';
 import { localTransport } from '../features/terminal/transport';
 import { SidebarViews } from './SidebarViews';
+import { LocalPicker } from './LocalPicker';
 import { PreviewTab, TerminalPreviewCell } from './TerminalPreviewCell';
-import { Icon } from '../components/Icon';
 import { Dialog } from '../components/Dialog';
 import { TitleBar } from './TitleBar';
 import { SidebarTabs, type SidebarView } from './SidebarTabs';
@@ -330,16 +330,29 @@ export function App() {
       input,
       agents,
       split: splitTab,
+      arranged: focusActiveTerminal,
+      tool: tools.open,
+      game: openGame,
       open: {
         local: () => setLocalOpen(true),
         newConnection: () => setForm(blankProfile()),
         settings: () => setSettingsOpen(true),
+        editor: files.pickDocument,
       },
     },
     keptByContent: files.keepsShortcut,
     closeTab: tabMenu.closeFocused,
     sessions: tabs,
     profiles: snapshot.profiles,
+    palette: () => ({
+      profiles: snapshot.profiles,
+      connect: (p) => requestConnect(p),
+      locals: localCatalog.targets,
+      openLocal: (target) => openLocal(target),
+      sessions: tabs,
+      tabTitle: (key) => [reviews, files, tools, chats].map((t) => t.title(key)).find(Boolean),
+      chats: chats.tree.recent,
+    }),
   });
   const handoff = useHandoffRouter(
     { profiles: snapshot.profiles, serviceCheck: tools.viewService },
@@ -428,14 +441,9 @@ export function App() {
           <HeaderMenus
             sidebarOpen={sidebarOpen}
             toggleSidebar={toggleSidebar}
-            tools={{
-              tunnels: () => actions.run({ name: 'tunnels' }),
-              editor: files.pickDocument,
-              network: tools.open,
-            }}
+            run={actions.runAction}
             activeTool={focusedTab?.kind === 'tool' ? focusedTab.id : null}
             activeGame={activeGame}
-            openGame={openGame}
             preview={() => workspace.open({ kind: 'preview' })}
           />
         </TitleBar>
@@ -616,45 +624,13 @@ export function App() {
         {tabMenu.element}
         {files.dialog}
         {localOpen && (
-          <Dialog
-            title="로컬 터미널 열기"
-            description="서버 등록 없이 이 컴퓨터에서 셸을 엽니다. WSL은 배포판의 기본 사용자로 열립니다."
-            size="small"
+          <LocalPicker
+            catalog={localCatalog}
+            loading={localLoading}
+            open={(target) => openLocal(target)}
+            refresh={() => void refreshLocal()}
             close={() => setLocalOpen(false)}
-          >
-            {localLoading && <p role="status">이 컴퓨터의 셸을 찾는 중…</p>}
-            {!desktop && (
-              <p className="dialog-empty">
-                데스크톱 앱에서 PowerShell·WSL 또는 macOS 기본 셸을 자동으로 찾습니다.
-              </p>
-            )}
-            <div className="local-picker">
-              {localCatalog.targets.map((target) => (
-                <button key={target.id} onClick={() => openLocal(target)}>
-                  <Icon name="terminal" size={16} />
-                  <strong>{target.name}</strong>
-                  <span>{target.kind === 'wsl' ? 'WSL 배포판' : '로컬 셸'}</span>
-                </button>
-              ))}
-            </div>
-            {localCatalog.warning && <p role="alert">{localCatalog.warning}</p>}
-            {!localLoading && desktop && !localCatalog.targets.length && (
-              <p className="dialog-empty">
-                찾은 셸이 없습니다. 설치 상태를 확인하고 새로고침하세요.
-              </p>
-            )}
-            <div className="form-actions">
-              <button
-                className="start"
-                disabled={!desktop || localLoading}
-                onClick={() => void refreshLocal()}
-              >
-                <Icon name="refresh" size={14} />
-                목록 새로고침
-              </button>
-              <button onClick={() => setLocalOpen(false)}>닫기</button>
-            </div>
-          </Dialog>
+          />
         )}
         {actions.dialogs}
         {vault.dialog}

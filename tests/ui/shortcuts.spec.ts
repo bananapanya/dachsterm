@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** The shortcut list as it read before the keys moved to `actionCatalog.ts`, written for Windows. */
+/**
+ * The shortcut list as it read before the keys moved to `actionCatalog.ts`, written for Windows,
+ * with the command palette (IX.2) added since.
+ */
 const rows: [string, string][] = [
   ['새 연결', 'Ctrl+Shift+N'],
   ['로컬 터미널', 'Ctrl+Shift+L'],
@@ -8,6 +11,7 @@ const rows: [string, string][] = [
   ['터널', 'Ctrl+Shift+U'],
   ['설정', 'Ctrl+,'],
   ['키보드 단축키', 'Ctrl+Shift+/'],
+  ['명령 팔레트', 'Ctrl+Shift+P'],
   ['사이드바 접기 / 펼치기', 'Ctrl+Shift+B'],
   ['연결 검색', 'Ctrl+Shift+O'],
   ['파일', 'Ctrl+Shift+E'],
@@ -95,6 +99,7 @@ test('each app key still opens its panel', async ({ page }) => {
     ['Shift+KeyU', 'SSH 터널'],
     ['Shift+Slash', '키보드 단축키'],
     ['Comma', '설정'],
+    ['Shift+KeyP', '명령 팔레트'],
   ]) {
     await page.keyboard.press(`${mod}+${key}`);
     await expect(page.getByRole('dialog', { name: dialog, exact: true })).toBeVisible();
@@ -118,7 +123,4 @@ test('each app key still opens its panel', async ({ page }) => {
   await expect(page.getByRole('searchbox', { name: '세션 검색' })).toBeFocused();
   await page.keyboard.press(`${mod}+Shift+KeyE`);
   await expect(page.getByRole('tab', { name: '파일' })).toHaveAttribute('aria-selected', 'true');
-  // Ctrl+Shift+P stays free until the command palette takes it.
-  await page.keyboard.press(`${mod}+Shift+KeyP`);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

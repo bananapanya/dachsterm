@@ -34,6 +34,7 @@ const names = {
   help: true,
   nextAgent: true,
   chat: true,
+  palette: true,
   settings: true,
 } satisfies Record<AppShortcut['name'], true>;
 const sides = { left: true, right: true, top: true, bottom: true } satisfies Record<Side, true>;

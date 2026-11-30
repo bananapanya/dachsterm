@@ -76,6 +76,9 @@ const entries: Entry[] = [
   },
 ];
 
+/** The categories in the order the window lists them, for the palette. */
+export const settingsSections: readonly Pick<Entry, 'id' | 'label'>[] = entries;
+
 const storageKey = 'dachsterm.settings.section';
 function readSection(): SettingsSection {
   try {

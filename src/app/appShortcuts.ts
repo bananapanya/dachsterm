@@ -23,6 +23,7 @@ export type AppShortcut =
   | { name: 'help' }
   | { name: 'nextAgent' }
   | { name: 'chat' }
+  | { name: 'palette' }
   | { name: 'settings' };
 
 type Keys = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;

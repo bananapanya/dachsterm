@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import { Dialog } from '../components/Dialog';
+import { LazySshKeyDialog } from '../components/NewSshKey';
 import { CommandPanel } from '../features/terminal/CommandPanel';
 import type { TerminalSession } from '../features/terminal/session';
 import { TunnelPanel } from '../features/tunnels/TunnelPanel';
 import type { Profile } from '../lib/ipc';
-import { actionFor, type ActionContext } from './actionCatalog';
+import { actionEntries, actionFor, type ActionContext, type ActionId } from './actionCatalog';
 import { useAppShortcuts, type AppShortcut } from './appShortcuts';
+import { CommandPalette } from './CommandPalette';
+import { paletteItems, type PaletteSources } from './paletteItems';
 import { ShortcutList } from './ShortcutList';
 
-type Panel = 'commands' | 'tunnels' | 'help';
+type PanelName = 'commands' | 'tunnels' | 'help' | 'palette' | 'sshKey';
+type Panel = { kind: 'commands'; snippet?: string } | { kind: Exclude<PanelName, 'commands'> };
 
 /**
- * Runs the app actions from their keys and the title bar, and holds the panels only they open.
- * What each action does is in `actionCatalog.ts`.
+ * Runs the app actions from their keys, the title bar and the palette, and holds the panels only
+ * they open. What each action does is in `actionCatalog.ts`.
  */
 export function useAppActions({
   context,
@@ -20,23 +24,29 @@ export function useAppActions({
   closeTab,
   sessions,
   profiles,
+  palette,
 }: {
-  context: Omit<ActionContext, 'open'> & { open: Omit<ActionContext['open'], Panel> };
+  context: Omit<ActionContext, 'open'> & { open: Omit<ActionContext['open'], PanelName> };
   /** A shortcut the focused content uses itself right now. */
   keptByContent: (shortcut: AppShortcut) => boolean;
   /** False when there was no tab to close. */
   closeTab: () => boolean;
   sessions: TerminalSession[];
   profiles: Profile[];
+  /** Read only while the palette is open. */
+  palette: () => Omit<PaletteSources, 'openSnippet'>;
 }) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  const show = (kind: Exclude<PanelName, 'commands'>) => () => setPanel({ kind });
   const full: ActionContext = {
     ...context,
     open: {
       ...context.open,
-      commands: () => setPanel('commands'),
-      tunnels: () => setPanel('tunnels'),
-      help: () => setPanel('help'),
+      commands: () => setPanel({ kind: 'commands' }),
+      tunnels: show('tunnels'),
+      help: show('help'),
+      palette: show('palette'),
+      sshKey: show('sshKey'),
     },
   };
   const run = (shortcut: AppShortcut) => {
@@ -44,17 +54,43 @@ export function useAppActions({
     // A blocked action did nothing before it had a reason to give, and the keys stay quiet.
     if (entry && !entry.blocked?.(full)) entry.run(full);
   };
+  /** For the menus that list actions without a key of their own. */
+  const runAction = (id: ActionId) => {
+    const entry = actionEntries.find((e) => e.id === id);
+    if (entry && !entry.blocked?.(full)) entry.run(full);
+  };
   useAppShortcuts(keptByContent, run, closeTab);
   const close = () => setPanel(null);
   const { selected } = context;
   return {
     run,
+    runAction,
     dialogs: (
       <>
-        {panel === 'commands' && (
-          <CommandPanel sessions={sessions} active={selected?.tabId} close={close} />
+        {panel?.kind === 'palette' && (
+          <CommandPalette
+            items={(snippets) =>
+              paletteItems(
+                full,
+                {
+                  ...palette(),
+                  openSnippet: (snippet) => setPanel({ kind: 'commands', snippet }),
+                },
+                snippets,
+              )
+            }
+            close={close}
+          />
         )}
-        {panel === 'help' && (
+        {panel?.kind === 'commands' && (
+          <CommandPanel
+            sessions={sessions}
+            active={selected?.tabId}
+            snippet={panel.snippet}
+            close={close}
+          />
+        )}
+        {panel?.kind === 'help' && (
           <Dialog
             title="키보드 단축키"
             description="대화상자가 열려 있을 때는 앱 단축키가 동작하지 않습니다."
@@ -64,7 +100,7 @@ export function useAppActions({
             <ShortcutList />
           </Dialog>
         )}
-        {panel === 'tunnels' && (
+        {panel?.kind === 'tunnels' && (
           <TunnelPanel
             // Tunnels run over an SSH connection, which a pod or local shell tab does not have.
             session={selected?.kind === 'pod' || selected?.kind === 'local' ? undefined : selected}
@@ -73,6 +109,7 @@ export function useAppActions({
             close={close}
           />
         )}
+        {panel?.kind === 'sshKey' && <LazySshKeyDialog close={close} />}
       </>
     ),
   };
