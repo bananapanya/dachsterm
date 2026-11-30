@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | OS 알림을 눌렀을 때 | 코드 조사만. 실제 클릭은 두 OS 모두 **대기** | §2.4: 클릭으로 탭 이동은 `tap`이 오는 것을 확인한 OS에서만 켠다 |
 | 2 | 실행 채널의 `kubectl port-forward` | 래퍼 없이는 채널을 닫아도 연결이 끊겨도 서버에 kubectl이 남는다. 표준 입력 EOF 래퍼로 모든 경우 정리됨. systemd 호스트·제품 엔진(russh)은 **대기** | §3: 래퍼 필수, 채널 표준 입력을 열어 둠, 화살표 오른쪽은 컨테이너 포트, 프로세스 종료를 터널 종료로 처리 |
-| 3 | `Ctrl/Cmd+Shift+P` 충돌 | 터미널·편집기·앱 키·macOS 메뉴와 겹치지 않음. 실제 앱(WebView2·WKWebView)과 한글 조합 중은 **대기** | 없음(§8 결정 1 유지) |
+| 3 | `Ctrl/Cmd+Shift+P` 충돌 | 터미널·편집기·앱 키·macOS 메뉴와 겹치지 않음. Mac 실제 앱(`tauri dev`)과 한글 조합 중은 IX.2에서 사람이 확인. Windows WebView2·물리 IME는 **대기** | 없음(§8 결정 1 유지) |
 | 4 | `authorized_keys` 추가 스크립트 | 실제 OpenSSH(Debian dash, Alpine busybox)에서 모든 경우 의도대로. Windows 서버·fish·SELinux는 **대기** | §5.2: 옵션 붙은 같은 키, `~/.ssh`·홈 모드는 경고만, 등록 뒤 새 키로 시험 로그인, 링크 거부, 결과 줄 규약 |
 
 ## 1. OS 알림을 눌렀을 때
@@ -116,7 +116,7 @@ stderr (없음)
 대기:
 
 - Windows WebView2 실제 앱에서 브라우저 단축키가 먼저 가져가지 않는지(기존 `Ctrl+Shift` 키와 같은 경로라 문제를 예상하지 않음).
-- macOS WKWebView 패키지 앱에서 `Cmd+Shift+P`가 페이지에 오는지.
+- ~~macOS WKWebView에서 `Cmd+Shift+P`가 페이지에 오는지~~: IX.2 뒤 `tauri dev` 실행으로 확인(아래 IX.2 검증). 패키지 앱은 보지 않았다.
 - 한글 조합 중에 눌렀을 때 조합 글자가 남는지(Windows 물리 IME, Mac 한글 입력기). 기존 `Ctrl/Cmd+Shift` 키와 같은 처리라 IX.2의 팔레트 실기기 확인과 함께 한다.
 
 ## 4. `authorized_keys` 추가 스크립트
@@ -252,5 +252,6 @@ echo "DT_RESULT added"; exit 0
 - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과.
 - `npx vitest run`: 131 파일, 1480 테스트 통과. 새 테스트 `src/app/paletteSearch.test.ts` 9건: 빈 검색의 묶음 순서와 최근 항목, 낱말 모두 일치(제목·보조 문구·묶음 제목), 대소문자·NFD, 제목 일치 우선과 최근 항목의 동점 처리, 최근 목록 저장(중복 제거, 20개 상한, 손상 값·저장소 차단), 항목 종류별 실행 경로(연결·로컬 셸·열린 탭·스니펫·네트워크 도구·게임·설정 분류), 막힌 이유 표시와 팔레트 자신 제외.
 - `npx playwright test`: chromium·webkit 프로젝트 639 통과. 새 테스트: `tests/ui/palette.spec.ts` 5건(터미널 포커스에서 열기·검색·`Esc` 뒤 포커스 복귀, 화살표·`Enter`·최근 묶음, 막힌 항목, 설정 분류·네트워크 도구 실행, 시작 화면 안내), `tests/ui/palette.webkit.spec.ts` 1건(`Cmd+Shift+P`, 위쪽 배치, 포커스 복귀). `shortcuts.spec.ts`는 도움말에 `명령 팔레트` 줄을 더하고, IX.1의 "`Ctrl/Cmd+Shift+P`가 비어 있음" 확인을 "팔레트를 연다"로 바꿨다.
-- 미확인: Windows 실행, 실제 앱(WebView2·WKWebView)의 키 전달과 한글 조합 중 동작([§3](#3-ctrlcmdshiftp-충돌)의 대기, macos-readiness M.30), 데스크톱 앱에서 저장된 연결·로컬 셸·스니펫 항목(브라우저 실행에는 백엔드가 없어 단위 테스트로만 확인).
+- Mac 실제 앱(2026-11-30, 사람): `dev` `3df0726`을 `npm run tauri -- dev`로 띄워 확인했다. 터미널 포커스에서 `Cmd+Shift+P`로 열리고 `Esc`로 터미널에 포커스가 돌아옴, 팔레트 검색창에서 한글 조합 중 `Enter`는 실행하지 않음, 터미널에서 한글 조합 중 `Cmd+Shift+P`를 눌러도 글자가 남거나 깨지지 않음, 저장된 연결 접속·로컬 셸 열기·스니펫이 선택된 명령 창 열기, 고른 항목이 `최근` 묶음에 나옴. 패키지 앱(`.app`)은 아니다(macos-readiness M.30).
+- 미확인: Windows 실행, WebView2 실제 앱의 키 전달과 물리 IME 조합 중 동작([§3](#3-ctrlcmdshiftp-충돌)의 대기), Mac 패키지 앱.
 
