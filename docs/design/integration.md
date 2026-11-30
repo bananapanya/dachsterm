@@ -130,13 +130,17 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 서비스나 파드의 포트를 브라우저·도구에서 바로 쓰게 한다. `kubectl port-forward`를 대신하는 일상 작업이라 §6.7의 판단 기준 안이다.
 
 - 입구: 트리의 서비스·파드 행 우클릭 `포트 열기…`. 포트가 하나면 바로 확인 창, 여럿이면 고른다.
-- SSH로 연결된 클러스터: 서버에서 `kubectl port-forward --address 127.0.0.1 <대상> :<포트>`를 스트리밍 실행 채널(`Runner::stream`)로 띄우고, 출력의 `Forwarding from 127.0.0.1:<n>`에서 서버 쪽 포트를 읽는다. 그 포트에 기존 임시 터널(`openTemporaryTunnel`)을 건다. 서버 쪽 포트는 kubectl이 고르게 해 충돌을 피한다.
+- SSH로 연결된 클러스터: 서버에서 `kubectl port-forward --address 127.0.0.1 <대상> :<포트>`를 스트리밍 실행 채널(`Runner::stream`)로 띄우고, stdout의 `^Forwarding from 127\.0\.0\.1:(\d+) -> (\d+)$`에서 서버 쪽 포트를 읽는다. 그 포트에 기존 임시 터널(`openTemporaryTunnel`)을 건다. 서버 쪽 포트는 kubectl이 고르게 해 충돌을 피한다. `--address 127.0.0.1`이면 IPv6 줄은 나오지 않는다(IX.0(2)).
+- 화살표 오른쪽 수는 서비스 포트가 아니라 컨테이너 포트다. 화면에는 사용자가 고른 서비스 포트를 쓰고 이 수를 쓰지 않는다. `Handling connection for <n>` 줄은 연결마다 나오므로 무시한다.
 - 이 PC의 kubeconfig 클러스터(KV.11): 로컬에서 같은 명령을 실행하고 터널은 만들지 않는다.
-- 서버 프로세스 정리(IX.0(2) 대기): 실행 채널을 닫거나 연결이 끊긴 뒤 서버의 kubectl이 끝나는지 아직 측정하지 못했다([검증 기록](../verification/integration.md) §2). PTY 없는 실행 채널에서는 채널이 닫혀도 서버가 프로세스에 신호를 보내지 않으므로, kubectl은 출력을 쓰다가 실패할 때까지 남을 수 있다. 측정에서 남는 것으로 나오면 명령을 `sh -c 'kubectl port-forward … & p=$!; cat >/dev/null; kill "$p"; wait "$p"'`처럼 감싸 채널의 표준 입력이 닫히는 것(EOF)으로 끝낸다. POSIX sh만 쓴다. 이 후보도 같은 실측에서 (a) 채널만 닫기 (b) 연결 끊기 두 경우에 확인한다. **IX.4는 이 실측이 끝난 뒤 시작한다.**
+- 서버 프로세스 정리(IX.0(2) 실측): 래퍼 없이 실행하면 채널만 닫든 연결이 끊기든 서버의 kubectl이 남아 포트를 잡고 있다. 다음 연결이 들어와 끊긴 출력에 쓰다 SIGPIPE로 끝날 때까지이고, 그 첫 연결은 실패한다. 그래서 명령을 **반드시** `sh -c 'kubectl port-forward --address 127.0.0.1 <대상> :<포트> & p=$!; cat >/dev/null; kill "$p"; wait "$p" 2>/dev/null'`로 감싼다. sshd는 비 PTY 실행 채널이 닫히면(EOF든 CLOSE든 연결 끊김이든) 프로세스의 표준 입력에 EOF를 주므로, 세 경우 모두 15ms 안에 정리됐다. 대상·포트 인자는 셸 인용으로 넣고, POSIX sh만 쓴다.
+- 그러려면 앱은 실행 채널의 표준 입력을 **열어 둔 채** 포워딩하는 동안 EOF를 보내지 않아야 한다. 닫기는 채널의 EOF 또는 CLOSE로 한다. russh 채널에서 이것이 지켜지는지는 IX.4의 Rust 수명 테스트와 kind 실측으로 확인한다.
+- kubectl이 스스로 끝나는 경우가 있다: 파드의 그 포트에서 아무것도 듣지 않으면 처음에는 `Forwarding from`이 정상으로 나온 뒤 첫 연결 때 끝난다. 실행 채널이 끝나면 종료 코드와 상관없이 그 포워딩을 닫힌 것으로 보고 임시 터널도 닫는다. kubectl 1.24는 이 경우 종료 코드 0이므로 종료 코드로 성공을 판단하지 않는다.
+- **IX.4는 IX.0(2) 실측을 마쳤으므로 시작할 수 있다.** systemd가 있는 실제 서버와 제품 엔진(russh)의 채널 닫기는 IX.4 구현 때 확인한다.
 - 소유와 수명: `src-tauri/src/kube/port_forward.rs`의 등록부가 실행 채널과 터널 ID를 함께 가진다. 닫기, 쿠버네티스 탭 닫기, 연결 종료, 대상 파드 종료 중 하나가 오면 둘 다 정리한다. 저장하지 않으며 재접속 때 다시 열지 않는다.
 - 표시: 열린 포트가 있을 때만 쿠버네티스 화면 머리에 `열린 포트 n`. 목록에서 주소 복사, 브라우저로 열기, 닫기. `TunnelPanel.tsx`는 순증 금지라 여기에 넣지 않는다.
 - 서비스 포트 목록은 스냅숏에 없다(`KubeService`에 포트 필드 없음). 메뉴를 열 때 그 대상만 한 번 조회한다.
-- 권한이 없으면(`pods/portforward` 거부) kubectl의 거부를 enum으로 분류해 한국어로 알린다. 문자열 내용으로 분기하지 않는다는 규칙은 기존 `classify_proxy` 방식을 따른다.
+- 권한이 없으면(`pods/portforward` 거부) kubectl의 거부를 enum으로 분류해 한국어로 알린다. 문자열 내용으로 분기하지 않는다는 규칙은 기존 `classify_proxy` 방식을 따른다. 오류는 stderr로 나오고 버전마다 문구가 조금 다르다(1.24·1.27에는 `unable to upgrade connection:`이 없음). 분류 기준은 `cannot create resource "pods/portforward"`, `(NotFound)`, `does not have a (service|named) port`이고 나머지는 원문을 그대로 보여 준다.
 - 보안: 서버의 `127.0.0.1`에 포트가 열려 있는 동안 그 서버의 다른 계정도 접속할 수 있다. 확인 창에 적는다. PC 쪽은 `127.0.0.1`에만 묶는다.
 - IPC: `kube_port_forward_start`, `kube_port_forward_stop`, `kube_port_forward_list`. 네 곳 등록(rules §5).
 
