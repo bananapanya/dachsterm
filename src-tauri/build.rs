@@ -87,6 +87,7 @@ fn main() {
             "ssh_key_defaults",
             "ssh_key_pick_folder",
             "ssh_key_generate",
+            "ssh_key_install",
             "net_connect",
             "net_disconnect",
             "chat_open",

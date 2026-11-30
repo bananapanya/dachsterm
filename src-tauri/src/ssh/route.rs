@@ -46,7 +46,7 @@ impl Drop for SessionGuard {
 
 /// What a route needs besides the session's own secret: its jump hosts with the secrets saved for
 /// them, and the saved password of the proxy its first connection goes through (CG.1).
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Secrets {
     pub hops: Vec<(Profile, Option<Zeroizing<String>>)>,
     pub proxy: Option<Zeroizing<String>>,

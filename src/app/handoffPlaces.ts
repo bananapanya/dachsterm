@@ -7,7 +7,7 @@ import { focusWindow } from './windowFocus';
 import { focusActiveTerminal } from './WorkspaceGrid';
 import { allTabs, tabKey, type TabRef } from './workspaceLayout';
 
-type Places = Omit<HandoffTargets, 'profiles' | 'serviceCheck'>;
+type Places = Omit<HandoffTargets, 'profiles' | 'serviceCheck' | 'installKey'>;
 
 /** The places of the main window a handoff can go back to, such as an activity entry's tab. */
 export function handoffPlaces({

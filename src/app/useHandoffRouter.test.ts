@@ -16,6 +16,7 @@ const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
   focusWindow: vi.fn(() => Promise.resolve(true)),
   tunnels: vi.fn(),
   update: vi.fn(),
+  installKey: vi.fn(),
   ...extra,
 });
 
@@ -26,6 +27,28 @@ describe('handoff router', () => {
     routeHandoff(handoff, targets({ serviceCheck }), vi.fn());
     routeHandoff({ ...handoff, profileId: null }, targets({ profiles: [], serviceCheck }), vi.fn());
     expect(serviceCheck.mock.calls).toEqual([[handoff], [{ ...handoff, profileId: null }]]);
+  });
+
+  it('opens key installation for a session, or with none chosen yet', () => {
+    const installKey = vi.fn();
+    routeHandoff(
+      { kind: 'installKey', keyPath: '/k/id', profileId: 'web' },
+      targets({ installKey }),
+      vi.fn(),
+    );
+    routeHandoff({ kind: 'installKey', keyPath: '/k/id' }, targets({ installKey }), vi.fn());
+    expect(installKey.mock.calls).toEqual([
+      [{ kind: 'installKey', keyPath: '/k/id', profileId: 'web' }],
+      [{ kind: 'installKey', keyPath: '/k/id' }],
+    ]);
+    const fail = vi.fn();
+    useHandoffRouter(targets({ installKey }), fail).send({
+      kind: 'installKey',
+      keyPath: '/k/id',
+      profileId: 'gone',
+    });
+    expect(fail).toHaveBeenCalledWith('키를 등록할 세션이 삭제되었습니다.');
+    expect(installKey).toHaveBeenCalledTimes(2);
   });
 
   it('says so when the session it came from was deleted', () => {
@@ -49,6 +72,7 @@ describe('handoff router', () => {
     const router = useHandoffRouter(targets(), vi.fn());
     renderToStaticMarkup(createElement(HandoffContext, { value: router }, createElement(Probe)));
     expect(seen!.can('serviceCheck')).toBe(true);
+    expect(seen!.can('installKey')).toBe(true);
   });
 
   it('goes back to where an activity happened, or says it is gone', async () => {

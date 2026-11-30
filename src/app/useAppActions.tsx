@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { LazySshKeyDialog } from '../components/NewSshKey';
 import { CommandPanel } from '../features/terminal/CommandPanel';
 import type { TerminalSession } from '../features/terminal/session';
 import { TunnelPanel } from '../features/tunnels/TunnelPanel';
+import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import { actionEntries, actionFor, type ActionContext, type ActionId } from './actionCatalog';
 import { useAppShortcuts, type AppShortcut } from './appShortcuts';
@@ -12,8 +13,13 @@ import { CommandPalette } from './CommandPalette';
 import { paletteItems, type PaletteSources } from './paletteItems';
 import { ShortcutList } from './ShortcutList';
 
+const KeyInstallDialog = lazy(() => import('../features/keyInstall/KeyInstallDialog'));
+
 type PanelName = 'commands' | 'tunnels' | 'help' | 'palette' | 'sshKey';
-type Panel = { kind: 'commands'; snippet?: string } | { kind: Exclude<PanelName, 'commands'> };
+type Panel =
+  | { kind: 'commands'; snippet?: string }
+  | { kind: Exclude<PanelName, 'commands'> }
+  | HandoffOf<'installKey'>;
 
 /**
  * Runs the app actions from their keys, the title bar and the palette, and holds the panels only
@@ -24,7 +30,7 @@ export function useAppActions({
   keptByContent,
   closeTab,
   sessions,
-  profiles,
+  store: { profiles, refresh },
   palette,
 }: {
   context: Omit<ActionContext, 'open'> & {
@@ -35,7 +41,8 @@ export function useAppActions({
   /** False when there was no tab to close. */
   closeTab: () => boolean;
   sessions: TerminalSession[];
-  profiles: Profile[];
+  /** The saved sessions, and reading them again after a panel changed one. */
+  store: { profiles: Profile[]; refresh: () => Promise<void> };
   /** Read only while the palette is open. */
   palette: () => Omit<PaletteSources, 'openSnippet'>;
 }) {
@@ -69,6 +76,11 @@ export function useAppActions({
   return {
     run,
     runAction,
+    /** The router's targets this hook has: the saved sessions, and the handoffs ending in a panel. */
+    handoffTargets: {
+      profiles,
+      installKey: (handoff: HandoffOf<'installKey'>) => setPanel(handoff),
+    },
     dialogs: (
       <>
         {panel?.kind === 'palette' && (
@@ -114,6 +126,17 @@ export function useAppActions({
           />
         )}
         {panel?.kind === 'sshKey' && <LazySshKeyDialog close={close} />}
+        {panel?.kind === 'installKey' && (
+          <Suspense fallback={null}>
+            <KeyInstallDialog
+              keyPath={panel.keyPath}
+              profileId={panel.profileId}
+              profiles={profiles}
+              saved={refresh}
+              close={close}
+            />
+          </Suspense>
+        )}
       </>
     ),
   };
