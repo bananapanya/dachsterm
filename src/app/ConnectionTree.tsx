@@ -48,6 +48,8 @@ export type TreeActions = {
   /** The dialog that lists every local shell with its description. */
   pickLocal: () => void;
   refreshLocal: () => void;
+  /** What is open for a session, beside its row; null when nothing is. */
+  badges?: (profile: Profile) => ReactNode;
 };
 
 /** Which sections and folders are folded, remembered across starts. */
@@ -153,10 +155,11 @@ export function ConnectionTree({
     const handlers = menuHandlers(`${p.name} 연결 작업`, () => profileItems(p));
     const protocol = p.protocol ?? 'ssh';
     const shortcut = section === 'favorite' || section === 'recent';
+    const open = actions.badges?.(p);
     return (
       <article
         key={`${section}-${p.id}`}
-        className={shortcut ? 'profile-shortcut' : 'profile-card'}
+        className={`${shortcut ? 'profile-shortcut' : 'profile-card'}${open ? ' with-open' : ''}`}
         style={indent(depth)}
       >
         <button
@@ -180,6 +183,7 @@ export function ConnectionTree({
           )}
           <span className="row-detail">{protocol === 'serial' ? p.host : userAtHost(p)}</span>
         </button>
+        {open}
       </article>
     );
   };

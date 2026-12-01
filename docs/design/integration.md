@@ -249,7 +249,7 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 
 ## 6. 서버 범위와 작업 공간 (IX.8, IX.9)
 
-두 ID는 앞 단계가 쓰이는 모습을 본 뒤 설계를 보강하고 시작한다. 여기에는 방향만 둔다.
+두 ID는 앞 단계가 쓰이는 모습을 본 뒤 설계를 보강하고 시작한다. IX.8은 아래 §6.1에 구현할 수 있는 수준으로 보강했다. IX.9는 아직 방향만 둔다.
 
 ### 6.1 서버 범위 (IX.8)
 
@@ -259,6 +259,115 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 - 연결 트리: 세션 행에 열려 있는 것이 있을 때만 작은 표시를 둔다(터미널 2 · 채팅 1 · 터널 1). 누르면 해당 탭으로 간다.
 - §2.5의 "활성 터미널이 바뀌면 파일·모니터링·Git이 같은 연결을 가리킨다"를 채팅 시작 위치와 네트워크 도구 출발지의 기본값까지 넓힌다. 기본값일 뿐 사용자가 고른 값을 바꾸지 않는다.
 - 서버 하나의 모든 것을 모은 전용 화면과 §6.17의 가상 데스크톱은 이 범위가 아니다.
+
+지금 코드(설계 보강 때 확인):
+
+- 사이드바의 파일·Git과 상태바의 모니터링은 `App`의 `owner`(`selected ?? files.owner ?? tools.owner`)를 따른다. 터미널 탭, 파일·비교 탭(연 터미널), 찾기 탭(폴더를 넘긴 터미널)은 이미 같은 연결을 가리킨다. 변경 검토 탭, 채팅 탭, 네트워크 도구 탭, 게임에서는 `owner`가 없다.
+- `ActionContext.selected`는 포커스된 **터미널 탭**뿐이다. 그래서 파일 탭을 보고 있으면 사이드바는 그 서버를 보여 주는데 팔레트의 `변경 검토`·`파일 이름으로 찾기…`는 `터미널 탭을 선택하세요.`로 막힌다. 서버 묶음이 이 틈을 메운다.
+- 채팅(`Ctrl/Cmd+Shift+A`는 제목 줄 채팅 창을 연다): `새 채팅` 위치는 `고정`이면 고른 곳, `현재 탭 따라가기`면 포커스된 채팅 탭의 위치, 아니면 포커스된 터미널 탭(`useChatTabs`의 `targetOf`)이다. 파일·찾기·검토 탭에서는 `따라갈 터미널 탭이 없습니다.`가 나온다.
+- 네트워크 도구는 도구마다 탭이 하나이고, 열 때 출발지가 늘 `로컬`이다. 넘겨받은 값(`serviceCheck`·`portOpenCheck`의 `profileId`)이 있을 때만 `ToolPane`이 그 세션을 고른다. 연결된 터미널이 있는 세션을 고르면 백엔드가 그 연결을 함께 써서(`net_tools/link.rs`의 `Reused`) 새로 로그인하지 않는다.
+- 이미 있는 여는 경로: 변경 검토 `reviews.open(session)`(SSH·연결됨·셸 폴더를 알 때만, `reviewable`), 서버 포트 열기 `ForwardPortDialog`(터널 창의 `서버 포트 보기`는 `sent` 없이, IX.6은 `useAppActions`의 `forwardPort` 창에 `sent`와 함께), 포트 개통 확인 `portOpenCheck { host, profileId: null }`(연결 트리, IX.6), 쿠버네티스 화면 `session.view.set({ kube: true, kubeTerminal: false })`(탭 메뉴), 채팅 `chats.tree.ask(profile)` → `ChatOpenDialog`(연결 트리 `채팅으로 열기…`, 폴더 인자 `folder`가 이미 있다), 찾기 `fileSearch` 넘겨주기(FX.4, 뿌리는 `fileLocation()`), 파일 보기 `sidebar.show('files')`.
+- 실행 중인 터널은 주 창의 `useActivitySources`가 2초마다 `tunnel_list`로 이미 읽는다(IX.3). 항목에는 세션 ID가 없고 `connectionId`만 있으며, ID가 `<연결>:<설정 ID>`, `<연결>:temp-…`(임시), `<연결>:kube-pf-…`(IX.4)다. 독립 창으로 옮긴 탭은 주 창의 `tabs`에서 빠지고 주 창은 독립 창 목록을 갖지 않는다. 탭을 최근에 본 순서도 어디에도 기록하지 않는다.
+
+설계(IX.8):
+
+- **범위 대상** `ServerScope = { profile: Profile; terminal?: TerminalSession }`. 저장된 **SSH 세션** 하나와, 그 서버 동작에 쓸 터미널 탭이다. `app/serverScope.ts`의 순수 함수 `serverScope(from, sessions, profiles)`가 정한다. `from`은 `owner`(아래에서 검토 탭을 더한 것)이거나, 채팅 탭이면 그 채팅의 `{ profileId }`다.
+
+  | 포커스된 탭 | 범위 | 터미널 |
+  |---|---|---|
+  | 터미널 `kind: 'ssh'`(쿠버네티스 작업 공간 세션 포함) | 그 세션 | 그 탭(끊겨 있어도) |
+  | 파일·비교 탭, 찾기 탭 | 연 터미널이 SSH면 그 세션 | 그 터미널 |
+  | 변경 검토 탭 | 검토를 연 터미널의 세션 | 그 터미널 |
+  | 채팅 탭 `place.kind: 'ssh'` | 그 세션 | `tunnelTerminal`(연결됨·같은 서버), 없으면 그 세션의 아무 탭, 없으면 없음 |
+  | 로컬 셸·이 PC 클러스터, 파드 셸, FTP·Telnet·시리얼, 네트워크 도구, 게임, 미리보기, 시작 화면 | 없음 | — |
+
+  저장 목록에 없는 세션(삭제됨)은 범위가 없다. 로컬 셸은 서버가 아니고, 묶음 항목 대부분(검토·포트·쿠버네티스)이 막혀 묶음이 소음이 된다. 파드 셸은 컨테이너라 SSH 서버 동작을 붙이면 대상을 오해하게 된다(IX.5도 파드 셸을 뺐다). FTP·Telnet·시리얼은 쓸 수 있는 항목이 포트 개통 확인 하나뿐이다.
+- `owner`에 검토 탭을 더한다: `selected ?? files.owner ?? tools.owner ?? reviews.owner`. 검토 탭을 보는 동안 사이드바의 Git·파일과 상태바가 그 터미널을 가리킨다(§2.5와 같은 규칙). 채팅 탭은 `owner`에 넣지 않는다. 채팅에는 터미널이 없을 수 있고, 다른 폴더의 터미널 파일을 보여 주면 오해한다.
+
+팔레트의 서버 묶음:
+
+- 범위가 있을 때만 생긴다. 묶음 키는 `서버`(`paletteGroups` 맨 앞), 화면의 묶음 제목은 `이 서버 · <세션 이름>`이다. 제목 낱말도 검색에 쓴다(지금 `group`을 보조 낱말로 쓰는 자리에 제목을 넣는다). 그래서 `prod 검토`처럼 서버 이름과 동작으로 찾을 수 있다.
+- 항목은 순서대로 일곱이다. 새 기능은 없고 위의 이미 있는 경로를 부른다. 단축키 표시는 붙이지 않는다(같은 키의 일반 동작은 `selected`를 대상으로 해서 대상이 다를 수 있다).
+
+  | ID | 제목 | 부르는 것 | 막힘(`blocked`) |
+  |---|---|---|---|
+  | `server:files` | 파일 보기 | 터미널이 `owner`면 `sidebar.show('files')`, 아니면(채팅 탭) 그 터미널 탭으로 간 뒤 파일 보기 | 터미널 없음 |
+  | `server:search` | 파일 이름으로 찾기… | `fileSearch { source: sessionSource(터미널), root: fileLocation(), mode: 'name' }` | 터미널 없음, 파일 보기에서 연 폴더 없음(FX.4 문구) |
+  | `server:chat` | 채팅으로 열기… | `chats.tree.ask(profile, 터미널의 셸 폴더)` → `ChatOpenDialog`. 폴더 인자를 `ask`에 더한다 | 없음 |
+  | `server:review` | 변경 검토 | `reviews.open(터미널)` | 터미널 없음, 연결 끊김, 셸 폴더 모름 |
+  | `server:forwardPort` | 서버 포트 열기… | `useAppActions`의 `forwardPort` 창을 `sent` 없이(터널 창의 `서버 포트 보기`와 같은 화면) | 연결된 터미널 없음 |
+  | `server:portOpen` | 포트 개통 확인… | `portOpenCheck { host: profile.host, profileId: null }`(연결 트리와 같은 값. 이 PC에서 그 서버에 닿는지) | 없음 |
+  | `server:kube` | 쿠버네티스 화면 열기 | 터미널 탭으로 가서 `view.set({ kube: true, kubeTerminal: false })` | 터미널 없음, 연결 끊김, 이미 포커스된 탭이 그 화면을 보이는 중 |
+
+  문구: 터미널 없음 `이 서버에 연결한 터미널 탭이 없습니다.`, 연결 끊김 `연결이 끊겼습니다. 다시 연결한 뒤 실행하세요.`, 셸 폴더 모름 `셸의 현재 폴더를 아직 모릅니다. 프롬프트가 나온 뒤 다시 실행하세요.`, 이미 보는 중 `이미 쿠버네티스 화면을 보고 있습니다.` tmux 세션 연결은 일곱 항목 어느 것도 막지 않는다(막히는 것은 `현재 폴더에서 터미널 열기`뿐이고 묶음에 없다). FTP는 범위 대상이 아니다.
+- 일반 동작(`tab.review`, `view.files`, `files.searchNames`, `tool.portOpen` …)은 제 묶음에 그대로 둔다. 같은 제목이 두 번 보일 수 있으나, 문맥에 따라 일반 항목을 숨기면 같은 낱말로 찾던 항목이 사라진다.
+- 순위: 빈 검색이면 `서버` 묶음이 `최근`보다 위다. 서버 항목은 `최근`으로 끌어올리지 않아 묶음이 늘 같은 자리·같은 일곱 줄이다. 낱말이 있으면 지금 규칙(제목 2점, 나머지 1점, 첫 낱말로 시작 1점, 동점이면 최근, 그다음 목록 순서) 그대로이고, `paletteItems`가 서버 항목을 목록 맨 앞에 두어 같은 점수의 일반 항목보다 앞선다. 점수 가산은 두지 않는다.
+- 최근 목록: 고른 서버 항목은 `server:<이름>`으로 `dachsterm.palette.recent`에 남는다. 세션 ID를 넣지 않아 "서버 포트 열기를 자주 쓴다"가 어느 서버에서나 동점 순서에 반영된다. 저장 형식과 검증은 바뀌지 않는다.
+- 막힌 항목은 지금처럼 흐리게 두고 이유를 보이며 실행하지 않는다. 팔레트는 주 창에만 있으므로 독립 창의 탭은 범위가 되지 않는다(§1 제외).
+
+연결 트리의 표시:
+
+- 저장된 세션 행(연결·즐겨찾기·최근·검색 결과 어디서나 같은 값)에, 0이 아닌 것만 아이콘과 수로 보인다. 로컬 행과 이 PC 클러스터 행에는 두지 않는다(누르면 새 셸이 열리는 행이라 "열린 것"과 섞인다).
+
+  | 표시 | 세는 것 | 누르면 |
+  |---|---|---|
+  | `terminal` 아이콘(FTP 세션은 `folder`) n | 주 창의 그 세션 탭 전부(SSH·FTP·Telnet·시리얼, 연결 상태와 무관) | 그 세션 탭 중 지금 포커스된 탭의 다음 탭으로 간다(순서는 `allTabs`). 하나면 그 탭 |
+  | `chat` 아이콘 n | 주 창의 채팅 탭 중 `place`가 그 세션인 것 | 같은 방식으로 다음 채팅 탭 |
+  | `tunnel` 아이콘 n | `tunnel_list` 중 `running`·`starting`이고, 연결이 그 세션 탭의 `connectionId`인 것. 저장된 터널과 임시 터널을 세고 `:kube-pf-`는 뺀다 | 첫 터널의 터미널 탭으로 간 뒤 터널 창(`tool.tunnels`)을 연다. 창은 `selected`인 그 탭을 대상으로 열린다 |
+
+  쿠버네티스 포트 포워딩은 쿠버네티스 화면 머리의 `포트 포워딩 n`이 이미 보이고 터널 창에 나오지 않아, 누른 뒤 갈 곳이 맞지 않는다. 독립 창의 탭과 그 연결의 터널은 세지 않는다. 주 창이 독립 창 목록을 갖지 않아 새 IPC나 이벤트가 필요하다.
+- 여러 탭 중 어디로 갈지: 탭을 최근에 본 순서가 없고, 같은 세션의 탭은 이름이 모두 같아 목록 메뉴로는 고를 수 없다. 그래서 누를 때마다 다음 탭으로 돌아간다(`chat.nextAgent`와 같은 방식). 고르는 계산은 `serverScope.ts`의 `nextTab(keys, focused)`.
+- 폴링을 늘리지 않는다. 탭·채팅 수는 React 상태(`tabs`, 채팅 목록)에서 그릴 때 센다. 터널은 `useActivitySources`의 2초 읽기 결과를 작은 저장소(`app/runningTunnels.ts`, `subscribe`·`snapshot`)에 넣고 트리가 `useSyncExternalStore`로 읽는다. 데스크톱 밖(Playwright)에서는 빈 목록이다. 반영은 최대 2초 늦다.
+- 모양: 행 버튼 오른쪽의 형제 버튼(행 버튼 안에 버튼을 둘 수 없다). 행은 지금처럼 이름과 `user@host`이고, 좁은 사이드바(200px)에서는 `user@host`, 이름 순으로 줄어든다. 표시는 줄지 않는다. 700px 이하의 덮는 사이드바에서는 누른 뒤 사이드바를 닫는다(연결할 때와 같다). 색은 보조 글자 토큰, 크기·간격은 기초 토큰.
+- 접근성: 각 표시는 버튼이고 이름은 `열린 탭 2개, 다음 탭으로 이동`, `열린 채팅 1개, 다음 채팅으로 이동`, `실행 중인 터널 1개, 터널 보기`다. 아이콘은 `aria-hidden`, 수는 글자. `Tab`으로 행 다음에 닿고 `Enter`·`Space`로 누른다. 행 버튼의 `Enter`(연결)와 메뉴 키는 그대로다.
+- engineering-rules §7과의 관계: 늘 보이는 버튼이 아니라 "있을 때만 보이는 상태 표시"이고, 누르면 그 상태가 가리키는 곳으로 간다. 열린 것이 없으면 행은 지금과 똑같다.
+
+기본값 넓히기:
+
+- 파일·Git·모니터링: 터미널·파일·찾기 탭은 이미 그렇다. 검토 탭만 위의 `owner` 변경으로 더한다.
+- 채팅: `현재 탭 따라가기`의 대상을 포커스된 터미널 탭에서 `owner`로 넓힌다. 파일·비교·찾기·검토 탭에서도 그 터미널의 서버와 셸 폴더에 연다. 채팅 탭 포커스는 지금처럼 같은 위치, 네트워크 도구·게임은 지금처럼 이유를 보인다. `고정`은 손대지 않는다. 사용자가 고른 값(고정 위치, 고른 에이전트)은 그대로이고, 바뀌는 것은 "따라가기"가 따라갈 수 있는 탭의 종류뿐이다. `targetOf`를 `app/chatTarget.ts`의 순수 함수로 옮겨 테스트한다.
+- 네트워크 도구 출발지: 도구 탭을 **처음 열 때**(넘겨받은 값 없이, 제목 줄 도구 메뉴·팔레트의 `tool.<id>`) 범위가 있고 그 터미널이 연결돼 있으면 출발지를 `리모트`·그 세션으로 둔다. 연결된 터미널의 연결을 함께 쓰므로 새 로그인이 없다. 아니면 지금처럼 `로컬`이다. 이미 열린 도구 탭은 다른 탭으로 옮겨 가도 출발지를 바꾸지 않는다(결과가 출발지에 묶여 있고, 바꾸면 `이 포트를 내 PC로 열기` 같은 행 동작이 맞지 않게 된다). 사용자가 출발지를 한 번 고르면 그 탭은 다시 따라가지 않는다. 넘겨받은 값이 있으면 그것이 이긴다. 기본값을 고르는 방법은 IX.6의 넘겨받기(`chooseRemote` + `pick`)와 같아서, 그 사이 금고가 잠겼으면 금고 창이 뜨는 것도 같다. 서버 묶음의 `포트 개통 확인…`은 이 기본값과 별개로 출발지 `이 PC`, 대상 그 서버다(연결 트리와 같은 질문).
+
+구조:
+
+- 새 파일(모두 `app/`, 기능끼리 import하지 않는다):
+  - `serverScope.ts`: `ServerScope`, `serverScope`, `openCounts(profileId, sessions, chats, tunnels)`, `nextTab`. 순수.
+  - `serverItems.ts`: `serverItems(scope, links): PaletteItem[]`. 항목·막힘 문구·실행. `links`는 `useAppActions`·`CommandPalette`가 채우는 여는 함수.
+  - `chatTarget.ts`: `useChatTabs`의 `targetOf`·`viaOf`를 옮긴 것.
+  - `runningTunnels.ts`: 마지막 `tunnel_list` 결과의 저장소.
+  - `SessionBadges.tsx`: 트리 행의 표시 버튼. CSS는 트리의 것이라 `connectionTree.css`에 둔다(`.profile-card`·`.profile-shortcut`을 원본에서 flex로 바꾼다).
+  - `RemoveSessionDialog.tsx`: `App.tsx`의 세션 삭제 창(22줄)을 옮겨 아래 연결 줄의 자리를 만든다(IX.2가 `LocalPicker`를 옮긴 방식).
+- 고칠 파일과 줄 수:
+  - `App.tsx`(709, 순증 금지): `scope` 한 줄, 팔레트 `server`, 트리 `badges`, `tool`이 범위를 넘기도록, `owner`에 `reviews.owner`. `owner` 계산을 `useChatTabs` 호출 위로 옮긴다(줄 수 그대로). 삭제 창을 빼서 줄 수가 늘지 않는다.
+  - `actionCatalog.ts`(397, 상한 400): 고치지 않는다. 서버 항목은 `ActionEntry`가 아니라 `paletteItems`의 동적 제공자다. `useAppActions`가 받는 `context`의 타입에 `chats.tree.ask`를 더할 때도 `ActionContext`가 아니라 `useAppActions`의 인자 타입에 교차로 더한다.
+  - `ConnectionTree.tsx`(381, 상한 400): `TreeActions`에 `badges(profile): ReactNode` 한 칸, `row`에 한 줄. 약 384줄.
+  - `paletteItems.ts`(107): `PaletteSources.server`, 서버 항목을 맨 앞에. 약 115줄. `paletteSearch.ts`(120): `서버` 묶음, 묶음 제목, 빈 검색 순서. 약 130줄. `CommandPalette.tsx`(152): `useHandoff()`를 항목 만들기에 넘기고 묶음 제목을 보인다. 약 156줄.
+  - `useAppActions.tsx`(159): `forwardPort` 창의 `sent`를 선택으로, 서버 항목의 창 열기. 약 168줄. `useChatTabs.tsx`(313): `follow` 인자, `placeOf(key)`, `targetOf`를 빼서 줄어든다. `useReviewTabs.tsx`(126): `owner(key)`. `useToolTabs.tsx`(107)·`features/tools/ToolPane.tsx`(89): 처음 열 때의 출발지(`start?: profileId`). `useActivitySources.ts`(178): 읽은 터널을 저장소에 넣는 두 줄.
+- 새 IPC 명령, 새 넘겨주기 종류, Rust 변경은 없다.
+
+검증:
+
+- vitest: `serverScope.test.ts`(탭 종류마다의 범위, 삭제된 세션, 채팅 탭의 터미널 고르기와 옛 서버에 붙은 탭 제외, 개수 세기 — 실행·시작 중만, 임시 포함, `kube-pf` 제외, 다른 연결 제외 — 와 `nextTab` 돌기), `serverItems.test.ts`(일곱 항목의 ID·순서, 막힘 문구마다의 조건, 실행이 부르는 것), `paletteSearch.test.ts`에 더함(빈 검색에서 `서버`가 `최근`보다 위, 서버 항목은 `최근`으로 가지 않음, 동점에서 서버 항목이 앞, 묶음 제목 낱말로 찾기), `chatTarget.test.ts`(파일·검토 탭의 터미널을 따라감, 고정은 그대로), 도구 출발지 기본값 함수.
+- Playwright: 브라우저만으로는 SSH 탭을 만들 수 없어 fixture(`tests/ui/fixtures/server-scope.tsx`)에서 실제 `CommandPalette`·`paletteItems`·`ConnectionTree`를 가짜 세션으로 띄운다. `server-scope.spec.ts`: SSH 터미널·파일·채팅 탭에서 `이 서버 · <이름>` 묶음이 맨 위, 로컬 셸·파드 셸·FTP에서는 없음, 끊긴 탭의 막힘 이유와 `Enter` 무시, `포트 개통 확인…`이 넘겨주기를 보냄, 트리 표시가 열린 것이 있는 행에만 보이고 누를 때마다 다음 탭, 키보드로 닿고 이름이 읽힘, 200px 사이드바에서 표시가 잘리지 않음. 기존 `palette.spec.ts`(서버 탭이 없을 때 묶음 없음), `tools.spec.ts`(`로컬`이 기본이고 백엔드에 묻지 않음), `chat-launcher.spec.ts`가 계속 통과해야 한다. WebKit 배치 확인은 `server-scope.webkit.spec.ts`로 트리 표시 한 장면.
+- 사람 확인(Mac 실제 앱, IX.10에서 macos-readiness M 항목으로): SSH 탭·그 파일 탭·채팅 탭에서 팔레트 묶음과 이름, 묶음의 각 항목이 여는 화면, 트리 표시가 탭·채팅·터널을 열고 닫을 때 바뀌는지(터널은 2초 안), 누를 때마다 다음 탭, 터널 표시가 그 서버의 터널 창을 여는지, SSH 탭에서 연 도구가 로그인 없이 그 서버를 출발지로 고르는지, 파일 탭에서 `Ctrl/Cmd+Shift+A`의 새 채팅 위치. Windows 실제 앱에서 같은 항목.
+
+정한 것과 이유(§1·§8 안):
+
+- 범위는 저장된 SSH 세션만이다. 이유는 위 표 아래.
+- 묶음 제목에 서버 이름을 넣는다. 어느 서버 대상인지가 이 묶음의 핵심이고, 이름 낱말로도 찾게 된다.
+- 표시를 눌렀을 때 여러 탭이면 돌아가며 간다. 같은 이름의 탭을 목록으로 고를 수 없다.
+- `이 서버에서 찾기`([파일 탐색 설계안](file-explorer.md) §7)는 `파일 이름으로 찾기…` 항목으로 넣는다. 제목을 FX.4와 같게 해 낱말을 늘리지 않는다.
+- 검토 탭을 `owner`에 넣는다. §2.5의 규칙을 같은 연결을 가진 탭에 고르게 적용한다.
+- 사용자에게 물을 것: 없다. §1·§8과 이 절의 방향 안에서 모두 정했다.
+
+구현(IX.8):
+
+- 파일은 위 구조대로다(세기 함수 이름은 `openOf`). `ServerScope`에는 `followed`(그 터미널이 사이드바가 이미 따르는 탭인지)를 더해 `파일 보기`가 채팅 탭에서만 터미널 탭을 앞으로 가져온다. 채팅 탭의 범위는 연결된 같은 서버 탭, 같은 서버의 끊긴 탭, 그 세션의 아무 탭 순으로 고른다. 같은 서버 판정은 `tunnelTerminal.ts`의 `onSavedServer`로 꺼내 함께 쓴다.
+- 도구 출발지 기본값(`toolStart`)은 그 터미널이 연결돼 있고 **세션에 지금 적힌 서버에 붙어 있을 때만** 쓴다. 세션을 고치기 전 서버에 붙은 탭이면 백엔드가 그 연결을 함께 쓰지 않아 새 로그인이 되므로 `로컬`로 둔다. `ToolPane`은 처음 그려질 때 한 번만 `start`를 읽고, 넘겨받은 값이 있으면 읽지 않는다.
+- 팔레트: 묶음 제목은 `PaletteItem.heading`과 `PaletteSection.label`로 보이고, 검색은 `group` 대신 `heading`을 보조 낱말로 읽는다. `PaletteSources.server`와 `paletteItems`의 `links`는 선택이라 기존 호출과 테스트는 그대로다. `포트 개통 확인…`은 `CommandPalette`가 `useHandoff()`로 받은 포트로 보낸다.
+- 트리 표시: `SessionBadges.tsx`의 `useSessionBadges`가 행마다 표시를 만든다. 열린 것이 없으면 `null`이라 그 행의 DOM·클래스는 고치기 전과 같고, 있으면 `<article>`에 `with-open`이 붙어 flex가 된다. 버튼 이름은 같은 세션이 즐겨찾기·최근에도 나와 구별되도록 세션 이름을 앞에 붙였다(`prod-web 열린 탭 2개, 다음 탭으로 이동`). 누른 뒤 포커스는 그대로 표시에 두어 다시 누르면 다음 탭으로 가고, 좁은 창(700px 이하)에서만 사이드바를 닫고 탭으로 포커스를 옮긴다.
+- 채팅: `ChatShortcuts.ask`가 선택 인자 `folder`를 받아 `ChatOpenDialog`의 시작 폴더로 넘긴다. 연결 트리의 `채팅으로 열기…`는 지금처럼 폴더 없이 부른다.
+- 줄 수: `App.tsx` 709 → 706(세션 삭제 창을 `RemoveSessionDialog.tsx`로 옮김. 문구·버튼·닫는 흐름은 그대로), `ConnectionTree.tsx` 381 → 385, `useChatTabs.tsx` 313 → 300. `actionCatalog.ts`는 고치지 않았다.
 
 ### 6.2 이름 있는 작업 공간 (IX.9)
 
