@@ -634,20 +634,6 @@ main {
 .status-dot.online {
   background: var(--color-status-success);
 }
-.path-form {
-  display: flex;
-  gap: var(--space-xs);
-  padding: 0 var(--space-sm-plus) var(--space-sm-plus);
-}
-.path-form input {
-  font-family: var(--font-mono);
-  font-size: var(--font-caption);
-  border-color: var(--color-border-default);
-}
-.path-form button {
-  padding: var(--space-xs-plus);
-  border-color: var(--color-border-default);
-}
 .file-toolbar {
   display: flex;
   flex-wrap: wrap;

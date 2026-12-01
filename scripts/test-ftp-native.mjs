@@ -187,7 +187,10 @@ try {
       .locator('.file-row')
       .filter({ hasText: `${protocol}-ui` })
       .dblclick();
-    await expect(pane.getByLabel('원격 경로')).toHaveValue(`/${protocol}-ui`);
+    await expect(pane.getByLabel('원격 경로', { exact: true })).toHaveAttribute(
+      'data-path',
+      `/${protocol}-ui`,
+    );
     stage = `${protocol} create file`;
     await pane.getByRole('button', { name: '새 파일', exact: true }).click();
     dialog = page.getByRole('dialog');
@@ -291,7 +294,9 @@ try {
     const [job] = await invoke('transfer_batch', {
       id: await idOf(protocol),
       // Into the folder the pane shows, so its own refresh lists the file.
-      path: await panes[protocol].getByLabel('원격 경로').inputValue(),
+      path: await panes[protocol]
+        .getByLabel('원격 경로', { exact: true })
+        .getAttribute('data-path'),
       mode: 'drop',
       paths: [local],
       conflict: 'error',

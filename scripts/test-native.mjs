@@ -270,9 +270,13 @@ try {
     'aria-selected',
     'true',
   );
-  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveValue('/home/probe', {
-    timeout: 20000,
-  });
+  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveAttribute(
+    'data-path',
+    '/home/probe',
+    {
+      timeout: 20000,
+    },
+  );
   if (process.env.DACHSTERM_EDIT_ONLY === '1') {
     await verifyFileSave({
       page,
@@ -581,11 +585,16 @@ try {
   assert(!panelScrolls, 'The panel must not scroll as a whole while the tray is open');
   assert(treeShare > 0.25, `Tree share with the tray open: ${treeShare}`);
   assert.equal(toolbarRows, 1);
-  const preservedPath = await files.getByLabel('원격 경로').inputValue();
+  const preservedPath = await files
+    .getByLabel('원격 경로', { exact: true })
+    .getAttribute('data-path');
   await showSidebarView(page, '연결');
   await expect(files).toBeHidden();
   await showSidebarView(page, '파일');
-  await expect(files.getByLabel('원격 경로')).toHaveValue(preservedPath);
+  await expect(files.getByLabel('원격 경로', { exact: true })).toHaveAttribute(
+    'data-path',
+    preservedPath,
+  );
   await expect(edited).toBeVisible();
   const fileBounds = await files.boundingBox();
   const terminalBounds = await pane().boundingBox();

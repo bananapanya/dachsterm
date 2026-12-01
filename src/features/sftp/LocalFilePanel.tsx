@@ -8,7 +8,8 @@ import { copyPathsItem, fileKeys } from './fileMenuItems';
 import type { LocalTarget, TerminalSession } from '../terminal/session';
 import { childPath, selectionAfterClick, withoutNested, type FileEntry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
-import { FileAction, FilePathBar, FileTreeRow, formatBytes, useFileTree } from './fileTree';
+import { FileAction, FileTreeRow, formatBytes, useFileTree } from './fileTree';
+import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { LocalFileDialog, saveEditor, type LocalFileOperation } from './LocalFileDialog';
 
@@ -31,7 +32,6 @@ export function LocalFilePanel({
 }) {
   const targetId = target.id;
   const [listing, setListing] = useState<Listing>({ path: '', entries: [] });
-  const [path, setPath] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState('name');
@@ -44,7 +44,7 @@ export function LocalFilePanel({
   const requestId = useRef(0);
   const [context, setContext] = useState<MenuPoint | null>(null);
   const load = useCallback(
-    async (next: string) => {
+    async (next: string, select?: string) => {
       const request = ++requestId.current;
       setBusy(true);
       setError('');
@@ -52,8 +52,7 @@ export function LocalFilePanel({
         const data = await call<Listing>('local_files_list', { targetId, path: next });
         if (request !== requestId.current) return;
         setListing(data);
-        setPath(data.path);
-        setSelection([]);
+        setSelection(select ? [select] : []);
         session.rememberFileLocation(data.path);
       } catch (e) {
         if (request === requestId.current) setError(errorText(e));
@@ -215,12 +214,13 @@ export function LocalFilePanel({
         <span className="file-header-name">{target.name}</span>
         <span className="protocol">{target.kind === 'wsl' ? 'WSL' : 'LOCAL'}</span>
       </div>
-      <FilePathBar
+      <AddressBar
         label="로컬 경로"
-        value={path}
-        busy={busy}
-        change={setPath}
-        submit={() => void load(path)}
+        source={source}
+        place={targetId}
+        wsl={target.kind === 'wsl'}
+        path={listing.path}
+        go={load}
       />
       <div className="file-actions" role="group" aria-label="파일 작업">
         <FileAction

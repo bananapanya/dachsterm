@@ -11,7 +11,8 @@ import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { selectionAfterClick, withoutNested, type FileEntry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
-import { FileAction, FilePathBar, FileTreeRow, useFileTree } from './fileTree';
+import { FileAction, FileTreeRow, useFileTree } from './fileTree';
+import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { useFileDragOut } from './dragOut';
 import { copyPathsItem, fileKeys } from './fileMenuItems';
@@ -54,7 +55,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const id = session.connectionId;
   const isFtp = !!session.profile.protocol && session.profile.protocol !== 'ssh';
   const [listing, setListing] = useState<Listing>({ path: '.', entries: [] });
-  const [path, setPath] = useState('.');
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<Entry | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
@@ -85,7 +85,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   );
   const [editor, setEditor] = useState(savedEditor);
   const load = useCallback(
-    async (next: string) => {
+    async (next: string, select?: string) => {
       const request = ++requestId.current;
       setBusy(true);
       setError('');
@@ -93,9 +93,8 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         const data = await call<Listing>('sftp_list', { id, path: next });
         if (request !== requestId.current) return;
         setListing(data);
-        setPath(data.path);
-        setSelected(null);
-        setSelection([]);
+        setSelected(data.entries.find((e) => e.name === select) ?? null);
+        setSelection(select ? [select] : []);
       } catch (e) {
         if (request === requestId.current) setError(errorText(e));
       } finally {
@@ -290,12 +289,12 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         </span>
         <span className="protocol">{isFtp ? session.profile.protocol.toUpperCase() : 'SFTP'}</span>
       </div>
-      <FilePathBar
+      <AddressBar
         label="원격 경로"
-        value={path}
-        busy={busy}
-        change={setPath}
-        submit={() => void load(path)}
+        source={sessionSource(session)!}
+        place={session.profile.id}
+        path={listing.path}
+        go={load}
       />
       <div className="file-actions" role="group" aria-label="파일 작업">
         <FileAction label="상위 폴더" icon="up" onClick={() => void load(`${listing.path}/..`)} />

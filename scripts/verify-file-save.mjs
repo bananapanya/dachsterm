@@ -70,6 +70,7 @@ export async function verifyFileSave({ page, pane, invoke, docker, probe, setSta
 
   setStage('GE.6 SFTP in the tab');
   const files = page.locator('.files');
+  await files.getByLabel('원격 경로 편집', { exact: true }).click();
   await files.getByLabel('원격 경로', { exact: true }).fill(dir);
   await files.getByLabel('원격 경로', { exact: true }).press('Enter');
   put('탭 내용');
@@ -120,8 +121,12 @@ export async function verifyFileSave({ page, pane, invoke, docker, probe, setSta
   assert.equal(cat(), '탭 내용 한글 입력!?');
   assert.equal(leftovers(), '0');
   shell(`rm -rf ${dir}`);
+  await files.getByLabel('원격 경로 편집', { exact: true }).click();
   await files.getByLabel('원격 경로', { exact: true }).fill('/home/probe');
   await files.getByLabel('원격 경로', { exact: true }).press('Enter');
-  await expect(files.getByLabel('원격 경로', { exact: true })).toHaveValue('/home/probe');
+  await expect(files.getByLabel('원격 경로', { exact: true })).toHaveAttribute(
+    'data-path',
+    '/home/probe',
+  );
   console.log('PASS GE.6 SFTP tab: edit, save, conflict card, diff, overwrite, close asks');
 }
