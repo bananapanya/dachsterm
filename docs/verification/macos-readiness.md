@@ -61,6 +61,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 | M.29 | 중간 | 알려진 제약 | ad hoc 서명 앱은 다시 빌드·업데이트하면 이전 빌드가 만든 Keychain 항목에 접근할 때 로그인 암호 창을 띄운다 | 세션 삭제에서 창 발생 | Developer ID 서명 앱에서 재확인(5.3). ad hoc 빌드가 만든 항목은 서명 앱으로 바꿀 때 한 번 더 창이 뜰 수 있다 |
 | M.30 | 중간 | 확인(사람) | IX.2 명령 팔레트 `Cmd+Shift+P`: 키가 페이지에 오는지, 터미널 포커스에서 열리고 `Esc`로 원래 터미널에 포커스가 돌아가는지, 한글 조합 중 동작, 저장된 연결·로컬 셸·스니펫 항목과 최근 묶음 | `dev` `3df0726`을 `npm run tauri -- dev`로 띄워 사람이 확인(2026-11-30): 열기·포커스 복귀, 팔레트 검색창의 조합 중 `Enter`가 실행하지 않음, 터미널 한글 조합 중 `Cmd+Shift+P`에 글자가 남거나 깨지지 않음, 연결 접속·로컬 셸 열기·스니펫 선택된 명령 창, `최근` 묶음 모두 정상 | 패키지 앱(`.app`)에서는 보지 않음. 같은 WKWebView라 차이를 예상하지 않는다 |
 | M.31 | 중간 | 대기 | IX.3 활동 목록: 상태바 `활동 n` 표시, 항목을 눌러 탭·독립 창·파일 보기·터널·업데이트 설정으로 가기, 팔레트 `활동 보기`. 바뀐 알림 경로(터미널 상태·하이라이트·쿠버네티스 문제·채팅·전송·터널)의 OS 알림. OS 알림을 눌렀을 때 일어나는 일(IX.0(1), 패키지 앱에서만 확인 가능) | 없음 | 전부 |
+| M.32 | 높음 | 확인(사람) | 터미널에 한글이 전혀 입력되지 않던 문제. 이 Mac(macOS 27)의 WKWebView에서 한글 입력기는 조합 이벤트 없이 각 키의 글자를 keydown(keyCode 229)보다 먼저 `insertText`로 넣고, 이어지는 키에 따라 `insertReplacementText`로 같은 음절을 고쳐 쓴다. xterm.js 6.0.0(6.1 베타도 같음)은 이 순서를 처리하지 않아 셸로 아무것도 보내지 않았다. `hangulInput.ts`가 쓰는 중인 음절을 잡아 두고 다음 음절, 입력기 밖의 키, 실제 조합 시작, 포커스 이탈 때 보낸다. 조합 이벤트를 쓰는 입력기와 다른 입력은 xterm에 그대로 간다 | `npm run tauri -- dev`(`fix/m32-hangul-input` 미커밋)의 로컬 탭에서 사람이 `가나다`·`갔다`(Shift 쌍자음)·`한글`+Backspace를 치고 Enter, 쓰는 중인 음절이 커서에 보임. 입력 이벤트 로그로 확정된 음절만 차례로 셸에 간 것을 확인(Backspace 구간은 로그에 남지 않아 화면 확인만). 회귀 시험은 기록한 이벤트 순서를 재생한다(`terminal-hangul.spec.ts`, Chromium·WebKit) | SSH 탭 직접 확인, 패키지 앱(`.app`), vim 입력 모드, 일본어·중국어 입력기, Windows 물리 IME에서 조합 동작이 그대로인지 |
 | M.33 | 중간 | 대기 | IX.7 SSH 키를 세션에 등록: 키 만들기 결과의 `세션에 등록…`, 확인 창, 실행 중 호스트키·서버 질문 카드, 결과와 인증 전환. Passphrase가 있는 키의 시험 접속 | 없음(엔진은 macOS에서 실제 OpenSSH `probe:phase1`로 확인) | 실제 앱의 화면 조작 전부 |
 | M.34 | 중간 | 대기 | IX.4 쿠버네티스 포트 열기: 트리 메뉴 → 확인 창 → `열린 포트` 목록의 주소 복사·브라우저로 열기·닫기. 이 PC 클러스터(KV.11)는 Finder로 실행한 패키지 앱에서 kubectl이 실행되는지(`PATH`), 탭을 닫거나 앱을 끝낼 때 로컬 kubectl이 남지 않는지 | 자동 검사만: Playwright(chromium) 화면 흐름, 실제 OpenSSH와 제품 russh 경로(대역 kubectl `probe:kube-forward`, kind의 실제 kubectl `test:kube-forward`). 앱 화면은 아님 | 사람이 `tauri dev`와 `.app`에서 확인 |
 
@@ -69,7 +70,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 | 범위 | 상태 | Mac에서 확인한 것 | 남은 것 |
 |---|---|---|---|
 | Phase 0 | 일부 확인 | 자동 게이트, `npm run probe` | 마스코트·포커스·좁은 창·한글 표시 |
-| Phase 1 | 일부 확인 | 최초 지문 카드(서버 `ssh-keygen -lf`와 일치), `known_hosts` 저장, 변경된 호스트키 차단, 비밀번호 연결, 인증 거부 안내와 재접속 카드, Keychain 저장과 교체, 앱 데이터 폴더 평문 0건, SSH 연결 5개 동시, `stty size`, UTF-8 한글 출력, 세션 삭제 확인 창과 `credential_gc` 기록 | 지문 거부, 키 인증(RSA·Ed25519·암호화 키), 세션 삭제의 Keychain 정리(M.29 창에서 멈춤), 저장소 실패, 그룹·검색·즐겨찾기, 터미널 한글 IME, vim·htop 화면, KeepAlive, 종료 뒤 정리 |
+| Phase 1 | 일부 확인 | 최초 지문 카드(서버 `ssh-keygen -lf`와 일치), `known_hosts` 저장, 변경된 호스트키 차단, 비밀번호 연결, 인증 거부 안내와 재접속 카드, Keychain 저장과 교체, 앱 데이터 폴더 평문 0건, SSH 연결 5개 동시, `stty size`, UTF-8 한글 출력, 세션 삭제 확인 창과 `credential_gc` 기록 | 지문 거부, 키 인증(RSA·Ed25519·암호화 키), 세션 삭제의 Keychain 정리(M.29 창에서 멈춤), 저장소 실패, 그룹·검색·즐겨찾기, 터미널 한글 IME(로컬 탭은 M.32에서 확인), vim·htop 화면, KeepAlive, 종료 뒤 정리 |
 | Phase 2~5 | 대기(앱) | 엔진은 `probe:phase1`, `probe:ftp` | 분할 배치, 파일 작업, 전송, 외부 편집, 터널, 모니터링, 금고, DMG 설치, 장시간·절전 |
 
 ### 기능별 Mac 확인
