@@ -471,7 +471,7 @@
     {
       "ecosystem": "cargo",
       "name": "cookie",
-      "version": "0.18.2",
+      "version": "0.18.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/SergioBenitez/cookie-rs",
       "licenseTextsFound": 2
@@ -655,7 +655,7 @@
     {
       "ecosystem": "cargo",
       "name": "curve25519-dalek",
-      "version": "5.0.0",
+      "version": "5.1.0",
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek",
       "licenseTextsFound": 1
@@ -1127,7 +1127,7 @@
     {
       "ecosystem": "cargo",
       "name": "form_urlencoded",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/rust-url",
       "licenseTextsFound": 2
@@ -2055,6 +2055,14 @@
     {
       "ecosystem": "cargo",
       "name": "objc2-quartz-core",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "repository": "https://github.com/madsmtm/objc2",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "objc2-user-notifications",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "repository": "https://github.com/madsmtm/objc2",
@@ -3631,7 +3639,7 @@
     {
       "ecosystem": "cargo",
       "name": "url",
-      "version": "2.5.8",
+      "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/rust-url",
       "licenseTextsFound": 2
