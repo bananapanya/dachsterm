@@ -1,9 +1,11 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { UserError } from '../../lib/ipc';
 import { commands, type CommandExample } from './guideData';
 import { matchesSnippet, type Snippet } from './snippets';
 
 /** The parts of a basic command that the user replaces, highlighted and turned into variables. */
-export const placeholders = /(파일명|프로그램명|검색어|제외어|문구1|문구2|경로|원본|대상|호스트)/g;
+export const placeholders =
+  /(파일명|프로그램명|검색어|제외어|문구1|문구2|경로|원본|대상|호스트|\b(?:filename|program|searchTerm|excludedTerm|pattern1|pattern2|path|source|destination|host)\b)/g;
 
 /** A basic command as a snippet body: each part to replace becomes a {{variable}}. */
 export const snippetBody = (command: string) => command.replace(placeholders, '{{$1}}');
@@ -22,7 +24,13 @@ function bySection<T>(items: T[], title: (item: T) => string): Section<T>[] {
   return sections;
 }
 
-export const NO_GROUP = '그룹 없음';
+function buildNoGroup() {
+  return tr('terminal.commandItems.noGroup');
+}
+export let NO_GROUP = buildNoGroup();
+onLocaleChange(() => {
+  NO_GROUP = buildNoGroup();
+});
 
 /** Saved snippets that match the search, grouped and sorted by group and then name. */
 export function snippetSections(items: Snippet[], query: string): Section<Snippet>[] {
@@ -52,13 +60,13 @@ export function basicSections(query: string): Section<CommandExample>[] {
 /** What a snippet sends once every variable has a value, checked against the send limits. */
 export function checkedBody(body: string): string {
   if (!body.trim() || new TextEncoder().encode(body).length > 16384)
-    throw new UserError('명령은 비어 있지 않은 16KiB 이하 본문이어야 합니다.');
+    throw new UserError(tr('terminal.commandItems.theCommandMustBeLess'));
   if (
     Array.from(body).some(
       (c) => (c.charCodeAt(0) < 32 && !'\t\n\r'.includes(c)) || c.charCodeAt(0) === 127,
     )
   )
-    throw new UserError('Tab·줄바꿈 이외 제어문자는 보낼 수 없습니다.');
+    throw new UserError(tr('terminal.commandItems.onlyTabAndLineBreaks'));
   return body;
 }
 

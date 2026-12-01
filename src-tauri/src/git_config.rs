@@ -1,6 +1,7 @@
 //! A target's `git config` (GE.10). Only the settings the app lists are read or written, so a
 //! token kept elsewhere in the file (`http.extraHeader`, a URL rewrite) never leaves the target.
 //! Files are never edited directly: every change is one `git config` command.
+use crate::ui_text::MessageKey as Msg;
 pub mod program;
 
 use crate::{
@@ -137,7 +138,7 @@ impl Change {
 
 fn check_value(key: &str, value: &str) -> Result<()> {
     if value.is_empty() || value.len() > MAX_VALUE || value.chars().any(char::is_control) {
-        return Err(format!("{key} 값이 올바르지 않습니다."));
+        return Err(Msg::NATIVE_GIT_CONFIG_IS_INVALID.format(&[("key", &key)]));
     }
     Ok(())
 }
@@ -145,11 +146,13 @@ fn check_value(key: &str, value: &str) -> Result<()> {
 fn check(change: &Change, scope: &Scope) -> Result<()> {
     let key = change.key();
     let Some((_, kind)) = FIELDS.iter().find(|(name, _)| *name == key) else {
-        return Err(format!("앱에서 바꿀 수 없는 Git 설정입니다: {key}"));
+        return Err(
+            Msg::NATIVE_GIT_CONFIG_GIT_CONFIGURATION_CANNOT_BE_MODIFIED.format(&[("key", &key)])
+        );
     };
     // Git reads this one only from system, global and command line settings.
     if *kind == Kind::List && matches!(scope, Scope::Local { .. }) {
-        return Err("safe.directory는 저장소 설정에 쓸 수 없습니다.".into());
+        return Err(Msg::NATIVE_GIT_CONFIG_SAFE_DIRECTORY_IS_NOT_VALID.into());
     }
     match (change, *kind) {
         (Change::Set { value, .. }, Kind::Text | Kind::Typed) => check_value(key, value),
@@ -157,18 +160,18 @@ fn check(change: &Change, scope: &Scope) -> Result<()> {
             if allowed.contains(&value.as_str()) {
                 Ok(())
             } else {
-                Err(format!("{key}에 쓸 수 없는 값입니다."))
+                Err(Msg::NATIVE_GIT_CONFIG_CONTAINS_AN_INVALID_VALUE.format(&[("key", &key)]))
             }
         }
         (Change::Unset { .. }, Kind::Text | Kind::Choice(_)) => Ok(()),
         (Change::Add { value, .. }, Kind::List) => check_value(key, value),
-        _ => Err(format!("{key}에는 이 동작을 쓸 수 없습니다.")),
+        _ => Err(Msg::NATIVE_GIT_CONFIG_THE_ACTION_CANNOT_BE_PERFORMED.format(&[("key", &key)])),
     }
 }
 
 fn check_all(changes: &[Change], scope: &Scope) -> Result<()> {
     if changes.len() > MAX_CHANGES {
-        return Err("한 번에 바꿀 수 있는 항목 수를 넘었습니다.".into());
+        return Err(Msg::NATIVE_GIT_CONFIG_EXCEEDED_THE_MAXIMUM_NUMBER_OF.into());
     }
     changes.iter().try_for_each(|change| check(change, scope))
 }
@@ -238,8 +241,8 @@ fn parse(stdout: &[u8]) -> Vec<Entry> {
 
 fn failure_text(failure: Failure) -> String {
     match failure {
-        Failure::TimedOut => "Git 설정 명령이 제한 시간 안에 끝나지 않았습니다.".into(),
-        Failure::TooLarge => "Git 설정 출력이 너무 큽니다.".into(),
+        Failure::TimedOut => Msg::NATIVE_GIT_CONFIG_GIT_CONFIGURATION_COMMAND_DID_NOT.into(),
+        Failure::TooLarge => Msg::NATIVE_GIT_CONFIG_GIT_CONFIGURATION_OUTPUT_IS_TOO.into(),
         Failure::Other(text) => text,
     }
 }
@@ -270,7 +273,7 @@ pub async fn read(host: &GitHost, scope: &Scope) -> Result<Vec<Entry>> {
         Some(NO_GIT) => Err(host.no_git_text().into()),
         _ => Err(or_default(
             first_line(&output.stderr),
-            "Git 설정을 읽지 못했습니다.",
+            Msg::NATIVE_GIT_CONFIG_FAILED_TO_READ_GIT_CONFIGURATION.text(),
         )),
     }
 }
@@ -294,11 +297,17 @@ pub async fn write(host: &GitHost, scope: &Scope, changes: &[Change]) -> Result<
         Some(NO_GIT) => Err(host.no_git_text().into()),
         _ => {
             let done = applied(&output.stdout);
-            let detail = or_default(first_line(&output.stderr), "Git이 오류로 끝났습니다.");
-            Err(format!(
-                "{}개 중 {done}개만 적용했습니다. {detail}",
-                changes.len()
-            ))
+            let detail = or_default(
+                first_line(&output.stderr),
+                Msg::NATIVE_GIT_CONFIG_GIT_TERMINATED_WITH_AN_ERROR.text(),
+            );
+            Err(
+                Msg::NATIVE_GIT_CONFIG_OUT_OF_SETTINGS_WERE_APPLIED.format(&[
+                    ("value1", &(changes.len())),
+                    ("done", &done),
+                    ("detail", &detail),
+                ]),
+            )
         }
     }
 }

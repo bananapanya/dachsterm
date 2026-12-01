@@ -7,6 +7,7 @@
 //! A server may already hold the same name in NFD. The two are still different files there, so an
 //! upload does not treat them as a conflict and never overwrites a name it did not write.
 
+use crate::ui_text::MessageKey as Msg;
 use crate::{storage::Result, transfer_queue::component};
 use icu_normalizer::ComposingNormalizerBorrowed;
 use std::collections::HashSet;
@@ -36,9 +37,9 @@ pub fn child_names(upload: bool, mut names: Vec<String>) -> Result<Vec<(String, 
             }
             let sent = upload_name(&name)?;
             if !seen.insert(sent.clone()) {
-                return Err(format!(
-                    "서버에서 같은 이름이 되는 항목이 한 폴더에 있습니다: {sent}"
-                ));
+                return Err(
+                    Msg::NATIVE_REMOTE_NAME_AN_ITEM_WITH_THE_SAME.format(&[("sent", &sent)])
+                );
             }
             Ok((name, sent))
         })

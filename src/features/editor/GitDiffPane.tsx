@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Source } from '../../lib/source';
 import { DiffEditor } from './CodeEditor';
@@ -36,10 +37,16 @@ export type GitDiffPaneProps = {
   pin: () => void;
 };
 
-const layouts = [
-  ['split', '좌우'],
-  ['inline', '한 줄'],
-] as const;
+function buildLayouts() {
+  return [
+    ['split', tr('editor.gitDiffPane.leftRight')],
+    ['inline', tr('editor.gitDiffPane.oneLine')],
+  ] as const;
+}
+let layouts = buildLayouts();
+onLocaleChange(() => {
+  layouts = buildLayouts();
+});
 const textOf = (side: DiffSide) => (side.kind === 'text' ? side.text : '');
 const lossy = (side: DiffSide) => side.kind === 'text' && side.lossy;
 const notMoved = () => {};
@@ -112,12 +119,14 @@ function GitDiffDocument({
     else if (conflict) void readCurrentText(source, conflict.path, null).then(setServer);
   };
   const comparing = server?.kind === 'text';
-  const [left, right] = comparing ? ['서버 내용', '지금 편집본'] : sideLabels(target.compare);
+  const [left, right] = comparing
+    ? [tr('editor.gitDiffPane.serverContent'), tr('editor.gitDiffPane.currentEdit')]
+    : sideLabels(target.compare);
   return (
     <>
       <FileTabBar path={path}>
         <ViewSwitch
-          label="diff 보기 방식"
+          label={tr('editor.gitDiffPane.diffViewMode')}
           value={layout}
           options={layouts}
           change={(next) => {
@@ -128,8 +137,7 @@ function GitDiffDocument({
       </FileTabBar>
       {(lossy(original) || lossy(modified)) && (
         <p className="file-tab-banner" role="alert">
-          UTF-8로 읽을 수 없는 바이트가 있어 일부 글자가 깨져 보일 수 있습니다. 원본을 망가뜨리지
-          않도록 이 탭에서는 편집을 막습니다.
+          {tr('editor.gitDiffPane.someCharactersMayAppearCorrupted')}
         </p>
       )}
       <SaveBanners saving={saving} mixedLineBreaks={editable && mixedLineBreaks} />
@@ -174,7 +182,7 @@ function GitDiffDocument({
           language={languageOf(name)}
           layout={layout}
           readOnly={!editable}
-          ariaLabel={`${name} 비교`}
+          ariaLabel={tr('editor.gitDiffPane.comparison', { name })}
           onReady={(handle) => {
             editor.current = handle;
           }}
@@ -187,15 +195,15 @@ function GitDiffDocument({
       </div>
       {discarding && (
         <ConfirmDialog
-          title="저장 안 한 내용을 버립니다"
-          action="버리고 다시 읽기"
+          title={tr('editor.gitDiffPane.discardUnsavedContent')}
+          action={tr('editor.gitDiffPane.discardAndReload')}
           cancel={() => setDiscarding(false)}
           confirm={() => {
             setDiscarding(false);
             reread();
           }}
         >
-          <p>파일을 다시 읽으면 지금 편집한 내용을 잃습니다.</p>
+          <p>{tr('editor.gitDiffPane.reloadingTheFileWillLose')}</p>
         </ConfirmDialog>
       )}
     </>
@@ -227,29 +235,28 @@ export function GitDiffPane(props: GitDiffPaneProps) {
     <section className="file-tab" aria-label={`diff ${name}`} data-diff-tab={path}>
       {!live && (
         <p className="file-tab-banner" role="status">
-          연결이 끊겨 읽기 전용입니다. 저장하지 못한 내용은 복사해 두세요. 다시 연결한 뒤 diff를
-          열면 새로 읽습니다.
+          {tr('editor.gitDiffPane.connectionLostReadOnlyMode')}
         </p>
       )}
       {state.status === 'loading' && (
         <div className="editor-loading" role="status">
-          diff를 읽는 중…
+          {tr('editor.gitDiffPane.loadingDiff')}
         </div>
       )}
       {state.status === 'failed' && (
-        <Notice title="diff를 열 수 없습니다">
+        <Notice title={tr('editor.gitDiffPane.cannotOpenDiff')}>
           <p role="alert">{state.message}</p>
-          <button onClick={reload}>다시 시도</button>
+          <button onClick={reload}>{tr('editor.gitDiffPane.retry')}</button>
         </Notice>
       )}
       {reason === 'binary' && (
-        <Notice title="바이너리 파일이라 비교하지 않습니다">
-          <p>외부 편집기나 파일 탭으로 내용을 확인하세요.</p>
+        <Notice title={tr('editor.gitDiffPane.binaryFileNoComparison')}>
+          <p>{tr('editor.gitDiffPane.checkContentInAnExternal')}</p>
         </Notice>
       )}
       {reason === 'tooLarge' && (
-        <Notice title="크기가 커서 비교하지 않습니다">
-          <p>2MiB를 넘는 파일은 diff 탭에서 비교하지 않습니다.</p>
+        <Notice title={tr('editor.gitDiffPane.fileIsTooLargeTo')}>
+          <p>{tr('editor.gitDiffPane.filesLargerThan2mibCannot')}</p>
         </Notice>
       )}
       {state.status === 'done' && !reason && (

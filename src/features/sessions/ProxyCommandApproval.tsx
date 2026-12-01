@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import type { Profile } from '../../lib/ipc';
 import type { CommandPlan } from './proxyApproval';
 
@@ -15,16 +16,13 @@ export function ProxyCommandApproval({
 }) {
   return (
     <fieldset className="proxy-command-approval">
-      <legend>연결할 때 실행할 명령 승인</legend>
-      <p>
-        아래 세션은 연결할 때마다 이 PC에서 명령을 실행합니다(ProxyCommand). 명령을 직접 확인하고
-        믿는 세션만 선택하세요. 선택하지 않은 세션은 가져오지 않습니다.
-      </p>
+      <legend>{tr('sessions.proxyCommandApproval.commandApprovalOnConnection')}</legend>
+      <p>{tr('sessions.proxyCommandApproval.theFollowingSessionsExecuteA')}</p>
       {plan.sessions.map((s) => (
         <label className="checkbox" key={s.id}>
           <input
             type="checkbox"
-            aria-label={`${s.name} 명령 승인`}
+            aria-label={tr('sessions.proxyCommandApproval.commandApproval', { name: s.name })}
             checked={selected.includes(s.id)}
             onChange={(e) => toggle(s.id, e.target.checked)}
           />
@@ -36,8 +34,9 @@ export function ProxyCommandApproval({
       ))}
       {missing.length > 0 && (
         <p role="alert">
-          선택한 세션의 경유지 {missing.map((p) => p.name).join(', ')}도 명령을 실행합니다. 위에서
-          승인해야 가져올 수 있습니다.
+          {richText('sessions.proxyCommandApproval.theJumpHostOfThe', {
+            value1: missing.map((p) => p.name).join(', '),
+          })}
         </p>
       )}
     </fieldset>

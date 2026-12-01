@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     storage::{Group, Profile, Result, Store, db_error},
@@ -60,20 +61,20 @@ impl Template {
             || self.name.trim().is_empty()
             || self.name.len() > 200
         {
-            return Err("템플릿 ID·이름 오류".into());
+            return Err(Msg::NATIVE_SESSION_MANAGEMENT_TEMPLATE_ID_NAME_ERROR.into());
         }
         // Reuse the profile validator without constructing or copying credentials.
         let mut p: Profile = serde_json::from_value(serde_json::json!({
             "id":format!("template:{}",self.id), "name":"template", "host":"template.invalid", "port":22,
             "username":"template", "auth":"password", "keyPath":"", "groupId":null,
             "favorite":false, "timeout":15,"keepalive":15
-        })).map_err(|_| "템플릿 검증 오류")?;
+        })).map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_TEMPLATE_VALIDATION_ERROR.text())?;
         self.options.apply(&mut p)?;
         if p.group_id
             .as_ref()
             .is_some_and(|id| !groups.iter().any(|g| &g.id == id))
         {
-            return Err("템플릿 그룹 참조 오류".into());
+            return Err(Msg::NATIVE_SESSION_MANAGEMENT_TEMPLATE_GROUP_REFERENCE_ERROR.into());
         }
         crate::routes::resolve(&p, profiles)?;
         Ok(())
@@ -84,11 +85,12 @@ pub fn templates(store: &Store) -> Result<Vec<Template>> {
     if value == "null" {
         return Ok(vec![]);
     }
-    serde_json::from_str(&value).map_err(|_| "템플릿 저장 형식 오류".into())
+    serde_json::from_str(&value)
+        .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_TEMPLATE_STORAGE_FORMAT_ERROR.into())
 }
 pub fn validate_groups(groups: &[Group]) -> Result<()> {
     if groups.len() > 100 {
-        return Err("그룹은 최대 100개입니다.".into());
+        return Err(Msg::NATIVE_SESSION_MANAGEMENT_GROUPS_CAN_HAVE_A_MAXIMUM.into());
     }
     let mut ids = std::collections::HashSet::new();
     for g in groups {
@@ -98,18 +100,18 @@ pub fn validate_groups(groups: &[Group]) -> Result<()> {
             || g.name.len() > 100
             || !ids.insert(&g.id)
         {
-            return Err("그룹 ID·이름 오류".into());
+            return Err(Msg::NATIVE_SESSION_MANAGEMENT_GROUP_ID_OR_NAME_ERROR.into());
         }
         let mut seen = std::collections::HashSet::from([g.id.as_str()]);
         let mut parent = g.parent_id.as_deref();
         while let Some(id) = parent {
             if !seen.insert(id) || seen.len() > 16 {
-                return Err("그룹 순환 또는 최대 16단계 초과".into());
+                return Err(Msg::NATIVE_SESSION_MANAGEMENT_GROUP_CYCLE_DETECTED_OR_MORE.into());
             }
             parent = groups
                 .iter()
                 .find(|p| p.id == id)
-                .ok_or("상위 그룹이 없습니다.")?
+                .ok_or(Msg::NATIVE_SESSION_MANAGEMENT_NO_PARENT_GROUP_EXISTS.text())?
                 .parent_id
                 .as_deref();
         }
@@ -132,40 +134,41 @@ pub fn template_save(state: State<AppState>, template: Template, remove: bool) -
         all.push(template);
     }
     if all.len() > 100 {
-        return Err("템플릿은 최대 100개입니다.".into());
+        return Err(Msg::NATIVE_SESSION_MANAGEMENT_TEMPLATES_CAN_HAVE_A_MAXIMUM.into());
     }
     crate::maintenance::snapshot(&state.store, &state.directory)?;
     state.store.set_setting(
         "session_templates",
-        &serde_json::to_string(&all).map_err(|_| "템플릿 직렬화 오류")?,
+        &serde_json::to_string(&all)
+            .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_TEMPLATE_SERIALIZATION_ERROR.text())?,
     )
 }
 
 pub fn batch(store: &Store, expected: Vec<Profile>, options: Options) -> Result<usize> {
     if expected.is_empty() || expected.len() > 500 {
-        return Err("대상은 1~500개입니다.".into());
+        return Err(Msg::NATIVE_SESSION_MANAGEMENT_TARGETS_MUST_BE_BETWEEN1.into());
     }
     let mut snapshot = store.list()?;
     let mut changes = Vec::new();
     let mut ids = std::collections::HashSet::new();
     for old in expected {
         if !ids.insert(old.id.clone()) {
-            return Err("중복 대상".into());
+            return Err(Msg::NATIVE_SESSION_MANAGEMENT_DUPLICATE_TARGETS.into());
         }
         let p = snapshot
             .profiles
             .iter_mut()
             .find(|p| p.id == old.id)
-            .ok_or("대상 세션이 삭제되었습니다.")?;
+            .ok_or(Msg::NATIVE_SESSION_MANAGEMENT_TARGET_SESSION_HAS_BEEN_DELETED.text())?;
         if serde_json::to_value(&*p).ok() != serde_json::to_value(&old).ok() {
-            return Err("미리보기 이후 세션이 변경되었습니다. 다시 선택하세요.".into());
+            return Err(Msg::NATIVE_SESSION_MANAGEMENT_SESSION_HAS_BEEN_MODIFIED_AFTER.into());
         }
         options.apply(p)?;
         if p.group_id
             .as_ref()
             .is_some_and(|id| !snapshot.groups.iter().any(|g| &g.id == id))
         {
-            return Err("그룹 참조 오류".into());
+            return Err(Msg::NATIVE_SESSION_MANAGEMENT_GROUP_REFERENCE_ERROR.into());
         }
         // Never silently reuse a credential at a changed identity or endpoint.
         if old.has_secret
@@ -174,7 +177,7 @@ pub fn batch(store: &Store, expected: Vec<Profile>, options: Options) -> Result<
                 || p.key_path != old.key_path
                 || p.jump_ids != old.jump_ids)
         {
-            return Err("인증정보가 있는 세션의 포트·인증·키 변경은 개별 편집에서 인증정보를 먼저 해제하세요.".into());
+            return Err(Msg::NATIVE_SESSION_MANAGEMENT_TO_CHANGE_PORT_AUTHENTICATION_OR.into());
         }
         changes.push(p.clone());
     }
@@ -187,7 +190,8 @@ pub fn batch(store: &Store, expected: Vec<Profile>, options: Options) -> Result<
         tx.execute(
             "UPDATE profiles SET data=?1,group_id=?2 WHERE id=?3",
             params![
-                serde_json::to_string(&p).map_err(|_| "직렬화 오류")?,
+                serde_json::to_string(&p)
+                    .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_SERIALIZATION_ERROR.text())?,
                 p.group_id,
                 p.id
             ],

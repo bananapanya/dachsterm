@@ -1,6 +1,6 @@
 use crate::storage::{Profile, Result, Store};
 use crate::terminal_output::{Other, pump};
-use crate::ui_text::UiText;
+use crate::ui_text::{MessageKey as Msg, UiText};
 use russh::{ChannelMsg, Disconnect, client};
 use std::{
     collections::HashMap,
@@ -66,7 +66,7 @@ impl Connections {
             .get(id)
             .and_then(|h| h.upgrade())
             .filter(|h| !h.is_closed())
-            .ok_or("연결이 준비되지 않았습니다.".into())
+            .ok_or(Msg::NATIVE_SSH_CONNECTION_IS_NOT_READY.into())
     }
     pub fn control(&self, id: &str) -> Result<Arc<Control>> {
         self.entries
@@ -74,7 +74,7 @@ impl Connections {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or("연결이 종료되었습니다.".into())
+            .ok_or(Msg::SSH_CLOSED.into())
     }
     pub fn shutdown(&self) {
         for c in self.entries.lock().unwrap().values() {
@@ -91,7 +91,7 @@ impl Connections {
         store: Arc<Store>,
     ) -> Result<()> {
         if !profile.jump_ids.is_empty() {
-            return Err("경유 인증 경로가 필요합니다.".into());
+            return Err(Msg::NATIVE_SSH_JUMP_HOST_AUTHENTICATION_PATH_IS.into());
         }
         self.start_route(id, profile, secret, Secrets::default(), paths, sink, store)
     }
@@ -145,7 +145,7 @@ impl Connections {
         if resolved.len() != hops.len() + 1
             || resolved.iter().zip(hops).any(|(a, b)| a.id != b.0.id)
         {
-            return Err("경유 경로가 변경되었습니다. 다시 연결하세요.".into());
+            return Err(Msg::NATIVE_SSH_JUMP_PATH_HAS_CHANGED_RECONNECT.into());
         }
         let broker = Arc::new(crate::windows::Broker::new(sink));
         let event_broker = broker.clone();
@@ -158,10 +158,10 @@ impl Connections {
         let (ack, acked) = watch::channel(0);
         let mut entries = self.entries.lock().unwrap();
         if entries.len() >= 32 {
-            return Err("동시 연결은 최대 32개입니다.".into());
+            return Err(Msg::NATIVE_SSH_MAXIMUM_OF32_SIMULTANEOUS_CONNECTIONS.into());
         }
         if entries.contains_key(id) {
-            return Err("이미 사용 중인 연결 ID입니다.".into());
+            return Err(Msg::NATIVE_SSH_CONNECTION_ID_IS_ALREADY_IN.into());
         }
         entries.insert(
             id.to_string(),
@@ -261,8 +261,8 @@ async fn run(
         Ok::<_, russh::Error>(channel)
     })
     .await
-    .map_err(|_| "PTY 생성 시간이 초과되었습니다.")?
-    .map_err(|_| "PTY를 열 수 없습니다.")?;
+    .map_err(|_| Msg::NATIVE_SSH_PTY_CREATION_TIMEOUT_EXCEEDED.text())?
+    .map_err(|_| Msg::NATIVE_SSH_CANNOT_OPEN_PTY.text())?;
     route.publish(&manager, &id);
     manager.logs.register(&id, &p.encoding)?;
     crate::session_log::auto_start(
@@ -284,11 +284,11 @@ async fn run(
         let other = |message| match message {
             ChannelMsg::Close => Other::End,
             ChannelMsg::Failure if !p.tmux_session.is_empty() => {
-                Other::Fail("서버가 tmux 시작을 거부했습니다.".to_string())
+                Other::Fail(Msg::NATIVE_SSH_SERVER_REFUSED_TO_START_TMUX.to_string())
             }
             _ => Other::Ignore,
         };
-        let stalled = "터미널 렌더링 응답이 없어 연결을 종료했습니다.";
+        let stalled = Msg::NATIVE_SSH_TERMINAL_RENDERING_RESPONSE_TIMEOUT_CONNECTION.text();
         let mut reader = crate::inband::Inband::new(reader, manager.inband_context(&id, &sink)?);
         pump(&mut reader, &mut ack, send, other, stalled).await?;
         if session.is_closed() {
@@ -307,7 +307,7 @@ async fn run(
             })
             .await;
             if !matches!(result, Ok(Ok(()))) {
-                return Err("터미널 입력 전송에 실패했습니다.".to_string());
+                return Err(Msg::NATIVE_SSH_FAILED_TO_TRANSMIT_TERMINAL_INPUT.to_string());
             }
         }
         Ok(())
@@ -316,9 +316,9 @@ async fn run(
         loop {
             tokio::time::sleep(Duration::from_millis(200)).await;
             if let Some(hop) = route.broken_hop() {
-                return Err(format!(
-                    "{hop}홉 연결이 끊어졌습니다. 종속 연결을 종료합니다. 재접속은 새 셸입니다."
-                ));
+                return Err(
+                    Msg::NATIVE_SSH_HOP_CONNECTION_LOST_CLOSE_DEPENDENT.format(&[("hop", &hop)])
+                );
             }
         }
     };

@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { call, errorText } from '../../lib/ipc';
@@ -22,7 +23,11 @@ const SPLIT_WIDTH = 900;
 const LIST_WIDTH = 640;
 
 const counts = (file: DiffFile) =>
-  file.binary ? '바이너리' : file.added === null ? '' : `+${file.added} −${file.removed}`;
+  file.binary
+    ? tr('git.reviewPane.binary')
+    : file.added === null
+      ? ''
+      : `+${file.added} −${file.removed}`;
 const fileName = (file: DiffFile) => (file.oldPath ? `${file.oldPath} → ${file.path}` : file.path);
 
 function useWidth() {
@@ -44,7 +49,7 @@ function FileList({ data, compact }: { data: ReviewData; compact: boolean }) {
     return (
       <select
         className="review-file-select"
-        aria-label="변경 파일"
+        aria-label={tr('git.reviewPane.changedFiles')}
         value={current?.path ?? ''}
         onChange={(e) => {
           const file = files.find((f) => f.path === e.target.value);
@@ -59,7 +64,7 @@ function FileList({ data, compact }: { data: ReviewData; compact: boolean }) {
       </select>
     );
   return (
-    <ul className="review-files" aria-label="변경 파일">
+    <ul className="review-files" aria-label={tr('git.reviewPane.changedFiles')}>
       {files.map((file) => (
         <li key={file.path}>
           <button
@@ -96,9 +101,9 @@ function Unshown({
       <p>{reason}</p>
       {command && (
         <p>
-          터미널에서 보기: <code>{command}</code>{' '}
+          {richText('git.reviewPane.viewInTerminal', { value1: <code>{command}</code> })}
           <button type="button" onClick={() => copy(command)}>
-            명령 복사
+            {tr('git.reviewPane.copyCommand')}
           </button>
         </p>
       )}
@@ -143,7 +148,7 @@ export function ReviewPane({
   const range = picked && selectionRange(rows, picked.from, picked.to);
   const copy = (text: string) =>
     void call('clipboard_write_text', { text })
-      .then(() => setMessage({ text: '복사했습니다.', alert: false }))
+      .then(() => setMessage({ text: tr('git.reviewPane.copied'), alert: false }))
       .catch((e) => setMessage({ text: errorText(e), alert: true }));
   const refs = data.refs.state === 'ready' ? data.refs.value : null;
   const list = data.list?.state === 'ready' ? data.list.value : null;
@@ -162,24 +167,27 @@ export function ReviewPane({
     // A failure shows once, above; an empty list under it would read as "no changes".
     if (failure) return null;
     if (data.refs.state === 'loading' || data.list?.state === 'loading' || !data.list)
-      return <p className="review-empty">변경 목록을 읽는 중…</p>;
+      return <p className="review-empty">{tr('git.reviewPane.readingChangeList')}</p>;
     if (list?.kind === 'stopped')
       return (
         <p className="review-empty">
-          변경 목록이 {list.reason === 'timeout' ? '10초 안에 오지 않아' : '너무 커서'} 멈췄습니다.
-          터미널에서 <code>git status</code>로 확인하세요.
+          {richText('git.reviewPane.changeListStoppedAtCheck', {
+            value1:
+              list.reason === 'timeout'
+                ? tr('git.reviewPane.didNotArriveWithin10')
+                : tr('git.reviewPane.tooLarge'),
+            value2: <code>git status</code>,
+          })}
         </p>
       );
-    if (!data.files.length) return <p className="review-empty">변경이 없습니다.</p>;
+    if (!data.files.length) return <p className="review-empty">{tr('git.reviewPane.noChanges')}</p>;
     const current = data.current;
     let content;
-    if (!current) content = <p className="review-empty">파일을 고르세요.</p>;
+    if (!current) content = <p className="review-empty">{tr('git.reviewPane.selectAFile')}</p>;
     else if (!current.readable)
-      content = (
-        <p className="review-empty">이름을 UTF-8로 읽을 수 없는 파일이라 내용을 열지 않습니다.</p>
-      );
+      content = <p className="review-empty">{tr('git.reviewPane.fileCannotBeReadWith')}</p>;
     else if (!data.file || data.file.state === 'loading')
-      content = <p className="review-empty">diff를 읽는 중…</p>;
+      content = <p className="review-empty">{tr('git.reviewPane.loadingDiff')}</p>;
     else if (data.file.state === 'error')
       content = (
         <p className="review-empty" role="alert">
@@ -191,18 +199,28 @@ export function ReviewPane({
         <Unshown
           data={data}
           copy={copy}
-          reason={`파일이 커서${file.size === null ? '' : `(${sizeText(file.size)})`} 표시하지 않습니다. 2 MB까지 표시합니다.`}
+          reason={tr('git.reviewPane.fileIsNotShownWhen', {
+            value1: file.size === null ? '' : `(${sizeText(file.size)})`,
+          })}
         />
       );
     else if (file?.kind === 'timedOut')
-      content = <Unshown data={data} copy={copy} reason="diff가 10초 안에 오지 않았습니다." />;
+      content = (
+        <Unshown data={data} copy={copy} reason={tr('git.reviewPane.diffDidNotArriveWithin')} />
+      );
     else if (parsed?.binary)
       content = (
-        <Unshown data={data} copy={copy} reason="바이너리 변경입니다. 내용은 표시하지 않습니다." />
+        <Unshown
+          data={data}
+          copy={copy}
+          reason={tr('git.reviewPane.binaryChangeDetectedContentIs')}
+        />
       );
     else if (parsed && !rows.length)
       content = (
-        <p className="review-empty">{parsed.meta.join(' · ') || '내용 변경이 없습니다.'}</p>
+        <p className="review-empty">
+          {parsed.meta.join(' · ') || tr('git.reviewPane.noContentChangesDetected')}
+        </p>
       );
     else
       content = (
@@ -249,7 +267,7 @@ export function ReviewPane({
     <div className="review-pane" ref={ref}>
       <div className="review-bar">
         <label>
-          기준
+          {tr('git.reviewPane.base')}
           <select
             value={data.base.kind === 'branch' ? data.base.ref : ''}
             onChange={(e) =>
@@ -258,17 +276,17 @@ export function ReviewPane({
               )
             }
           >
-            <option value="">HEAD · 커밋하지 않은 변경</option>
+            <option value="">{tr('git.reviewPane.headUncommittedChanges')}</option>
             {refs?.refs.map((name) => (
               <option key={name} value={name}>
-                {refLabel(name)}에서 갈라진 뒤
+                {richText('git.reviewPane.splitFrom', { value1: refLabel(name) })}
               </option>
             ))}
           </select>
         </label>
         {refs && refs.worktrees.length > 1 && (
           <label>
-            작업 폴더
+            {tr('git.reviewPane.workingDirectory')}
             <select value={data.root} onChange={(e) => data.chooseRoot(e.target.value)}>
               {refs.worktrees.map((tree) => (
                 <option key={tree.path} value={tree.path}>
@@ -281,15 +299,19 @@ export function ReviewPane({
         )}
         {list?.kind === 'files' && (
           <span className="review-summary">
-            파일 {data.files.length}
-            {list.truncated ? '+' : ''}개 · +{total.added} −{total.removed}
+            {richText('git.reviewPane.fileItems', {
+              value1: data.files.length,
+              value2: list.truncated ? '+' : '',
+              added: total.added,
+              removed: total.removed,
+            })}
           </span>
         )}
         <button
           type="button"
           className="review-refresh"
-          aria-label="새로 고침"
-          title="새로 고침"
+          aria-label={tr('git.reviewPane.refresh')}
+          title={tr('git.reviewPane.refresh')}
           onClick={data.refresh}
         >
           <Icon name="refresh" size={14} />

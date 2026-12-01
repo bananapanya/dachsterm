@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { SettingGroup, SettingRow } from '../components/SettingRows';
 import { gitStatusText, syncText, type GitRepo } from '../features/git/gitStatus';
@@ -22,7 +23,10 @@ function GitDisplayPreview({
   display: GitDisplay;
 }) {
   const { detail, treeMarks, statusBar, untracked } = display;
-  const newFiles = untracked === 'files' ? ['notes/할 일.txt', 'notes/회의.txt'] : ['notes/'];
+  const newFiles =
+    untracked === 'files'
+      ? [tr('app.gitDisplaySettings.notesTodoTxt'), tr('app.gitDisplaySettings.notesMeetingTxt')]
+      : ['notes/'];
   const repo: GitRepo = {
     kind: 'repo',
     root: '/srv/app',
@@ -47,14 +51,14 @@ function GitDisplayPreview({
     detail === 'sync' ? syncText(repo) : '',
   );
   return (
-    <div className="git-preview" role="group" aria-label="표시 미리보기">
+    <div className="git-preview" role="group" aria-label={tr('app.gitDisplaySettings.previewView')}>
       <div className="git-preview-terminal">
         <code>dev@server:~/app$</code>
         {promptBranch !== 'off' && (
           <code data-testid="preview-badge">{badgeText('main', suffix)}</code>
         )}
       </div>
-      <ul className="git-preview-tree" aria-label="미리보기 파일 목록">
+      <ul className="git-preview-tree" aria-label={tr('app.gitDisplaySettings.previewFileList')}>
         {rows.map((row) => (
           <li key={row.name}>
             <span data-git-name={treeMarks === 'letter' ? undefined : row.mark}>{row.name}</span>
@@ -67,7 +71,9 @@ function GitDisplayPreview({
         ))}
       </ul>
       <div className="git-preview-status" data-testid="preview-status">
-        {statusBar ? gitStatusText(repo, detail) : '상태바에 표시하지 않음'}
+        {statusBar
+          ? gitStatusText(repo, detail)
+          : tr('app.gitDisplaySettings.doNotDisplayInStatus')}
       </div>
     </div>
   );
@@ -78,7 +84,7 @@ export function GitDisplaySettings() {
   const preferences = useTerminalPreferences();
   const display = useGitDisplay();
   const [message, setMessage] = useState('');
-  const failed = () => setMessage('표시 설정을 저장하지 못했습니다.');
+  const failed = () => setMessage(tr('app.gitDisplaySettings.failedToSaveDisplaySettings'));
   const saveTerminal = (patch: Partial<TerminalPreferences>) => {
     try {
       saveTerminalPreferences(patch);
@@ -96,44 +102,46 @@ export function GitDisplaySettings() {
   return (
     <>
       <SettingGroup
-        title="표시 방식"
-        note="Git 자동 조회는 탭의 폴더가 바뀌거나 명령이 끝날 때 읽기 전용 git status를 실행합니다. SSH 탭은 서버의 git, 로컬 탭은 이 PC의 git, WSL 탭은 배포판 안의 git을 씁니다. 끄면 상태바의 Git 버튼으로만 조회합니다."
+        title={tr('app.gitDisplaySettings.displayMode')}
+        note={tr('app.gitDisplaySettings.gitAutoRefreshRunsA')}
       >
-        <SettingRow label="터미널 안 브랜치">
+        <SettingRow label={tr('app.gitDisplaySettings.branchInTerminal')}>
           <select
-            aria-label="터미널 안 브랜치"
+            aria-label={tr('app.gitDisplaySettings.branchInTerminal')}
             value={preferences.promptBranch}
             onChange={(e) =>
               saveTerminal({ promptBranch: e.target.value as TerminalPreferences['promptBranch'] })
             }
           >
-            <option value="right">프롬프트 줄 오른쪽</option>
-            <option value="off">끔</option>
+            <option value="right">{tr('app.gitDisplaySettings.rightSideOfPrompt')}</option>
+            <option value="off">{tr('app.gitDisplaySettings.click')}</option>
           </select>
         </SettingRow>
-        <SettingRow label="표시 내용">
+        <SettingRow label={tr('app.gitDisplaySettings.displayContent')}>
           <select
-            aria-label="표시 내용"
+            aria-label={tr('app.gitDisplaySettings.displayContent')}
             value={display.detail}
             onChange={(e) => save({ detail: e.target.value as GitDisplay['detail'] })}
           >
-            <option value="branch">브랜치만</option>
-            <option value="changes">변경 수</option>
-            <option value="sync">앞섬·뒤처짐까지</option>
+            <option value="branch">{tr('app.gitDisplaySettings.branchOnly')}</option>
+            <option value="changes">{tr('app.gitDisplaySettings.changeCount')}</option>
+            <option value="sync">
+              {tr('app.gitDisplaySettings.includingLeadingAndTrailingWhitespace')}
+            </option>
           </select>
         </SettingRow>
-        <SettingRow label="파일 트리">
+        <SettingRow label={tr('app.gitDisplaySettings.fileTree')}>
           <select
-            aria-label="파일 트리"
+            aria-label={tr('app.gitDisplaySettings.fileTree')}
             value={display.treeMarks}
             onChange={(e) => save({ treeMarks: e.target.value as GitDisplay['treeMarks'] })}
           >
-            <option value="letter">글자 (M, ?)</option>
-            <option value="color">파일 이름 색</option>
-            <option value="both">둘 다</option>
+            <option value="letter">{tr('app.gitDisplaySettings.charactersM')}</option>
+            <option value="color">{tr('app.gitDisplaySettings.fileNameColor')}</option>
+            <option value="both">{tr('app.gitDisplaySettings.both')}</option>
           </select>
         </SettingRow>
-        <SettingRow label="상태바 표시">
+        <SettingRow label={tr('app.gitDisplaySettings.showStatusBar')}>
           <input
             type="checkbox"
             className="switch"
@@ -141,7 +149,7 @@ export function GitDisplaySettings() {
             onChange={(e) => save({ statusBar: e.target.checked })}
           />
         </SettingRow>
-        <SettingRow label="Git 상태 자동 조회">
+        <SettingRow label={tr('app.gitDisplaySettings.autoCheckGitStatus')}>
           <input
             type="checkbox"
             className="switch"
@@ -149,14 +157,14 @@ export function GitDisplaySettings() {
             onChange={(e) => saveTerminal({ gitStatus: e.target.checked })}
           />
         </SettingRow>
-        <SettingRow label="추적 안 함 파일 (상태바·파일 트리)">
+        <SettingRow label={tr('app.gitDisplaySettings.untrackedFilesStatusBarFile')}>
           <select
-            aria-label="추적 안 함 파일"
+            aria-label={tr('app.gitDisplaySettings.untrackedFiles')}
             value={display.untracked}
             onChange={(e) => save({ untracked: e.target.value as GitDisplay['untracked'] })}
           >
-            <option value="folders">폴더로 묶어서</option>
-            <option value="files">파일 하나씩</option>
+            <option value="folders">{tr('app.gitDisplaySettings.groupByFolder')}</option>
+            <option value="files">{tr('app.gitDisplaySettings.oneFileAtATime')}</option>
           </select>
         </SettingRow>
       </SettingGroup>

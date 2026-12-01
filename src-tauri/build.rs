@@ -1,24 +1,44 @@
 // Generate native message key identifiers from the same catalog the UI typechecks.
 fn message_keys() {
-    let catalog = "../src/lib/i18n/ko.json";
-    println!("cargo:rerun-if-changed={catalog}");
-    let source = std::fs::read_to_string(catalog).expect("read Korean message catalog");
-    let entries: std::collections::BTreeMap<String, String> =
-        serde_json::from_str(&source).expect("parse Korean catalog");
+    use std::{collections::BTreeMap, path::Path};
+    fn read(path: &Path) -> BTreeMap<String, String> {
+        println!("cargo:rerun-if-changed={}", path.display());
+        serde_json::from_slice(&std::fs::read(path).expect("read language catalog"))
+            .expect("parse language catalog")
+    }
+    let root = Path::new("../src/lib/i18n");
+    // Rust emits the shared IPC keys and its own diagnostics. Feature UI catalogs stay in the webview.
+    let files = [
+        (root.join("ko.json"), root.join("en.json")),
+        (
+            root.join("catalogs/native.ko.json"),
+            root.join("catalogs/native.en.json"),
+        ),
+    ];
     let mut keys = String::from("impl MessageKey {\n");
-    for key in entries.keys() {
-        let mut ident = String::new();
-        for c in key.chars() {
-            if c == '.' {
-                ident.push('_');
-            } else {
-                if c.is_ascii_uppercase() {
+    for (ko_path, en_path) in files {
+        let ko = read(&ko_path);
+        let english = read(&en_path);
+        assert!(
+            ko.keys().eq(english.keys()),
+            "language keys differ in {}",
+            en_path.display()
+        );
+        for (key, ko_text) in ko {
+            let en_text = &english[&key];
+            let mut ident = String::new();
+            for c in key.chars() {
+                if c == '.' {
                     ident.push('_');
+                } else {
+                    if c.is_ascii_uppercase() {
+                        ident.push('_');
+                    }
+                    ident.push(c.to_ascii_uppercase());
                 }
-                ident.push(c.to_ascii_uppercase());
             }
+            keys.push_str(&format!("pub const {ident}: Self = Self {{ id: {key:?}, ko: {ko_text:?}, en: {en_text:?} }};\n"));
         }
-        keys.push_str(&format!("pub const {ident}: Self = Self({key:?});\n"));
     }
     keys.push_str("}\n");
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
@@ -28,6 +48,7 @@ fn main() {
     message_keys();
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "ui_set_locale",
             "recovery_list",
             "recovery_create",
             "recovery_restore",

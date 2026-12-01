@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { clipLine, type Cell, type Row } from './unifiedDiff';
 
@@ -13,7 +14,11 @@ function Text({ text }: { text: string }) {
   return (
     <span className="diff-text">
       {shown}
-      {cut > 0 && <span className="diff-cut"> … {cut.toLocaleString()}자 생략</span>}
+      {cut > 0 && (
+        <span className="diff-cut">
+          {richText('git.diffView.charactersOmitted', { value1: cut.toLocaleString() })}
+        </span>
+      )}
     </span>
   );
 }
@@ -33,7 +38,10 @@ function LineButton({
     <button
       type="button"
       className="diff-gutter"
-      aria-label={`${side === 'old' ? '이전' : '새'} ${line}행 선택`}
+      aria-label={tr('git.diffView.linesSelected', {
+        value1: side === 'old' ? tr('git.diffView.previous') : tr('git.diffView.new'),
+        line,
+      })}
       onClick={pick}
     >
       {line}

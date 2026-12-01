@@ -185,5 +185,22 @@
   "tree.chatActions": "{name} 채팅 작업",
   "tree.chatRemove": "{name} {detail} {program} 최근 채팅에서 제거",
   "tree.chatGoHint": "{place}\n클릭하면 열린 채팅으로 이동 · 우클릭으로 더 보기",
-  "tree.chatOpenHint": "{place}\n클릭하면 이 폴더에서 채팅 열기 · 우클릭으로 더 보기"
+  "tree.chatOpenHint": "{place}\n클릭하면 이 폴더에서 채팅 열기 · 우클릭으로 더 보기",
+  "common.save": "저장",
+  "common.delete": "삭제",
+  "common.refresh": "새로고침",
+  "common.copy": "복사",
+  "common.paste": "붙여넣기",
+  "common.cut": "잘라내기",
+  "common.close": "닫기",
+  "common.name": "이름",
+  "common.host": "호스트",
+  "common.port": "포트",
+  "common.open": "열기",
+  "common.stop": "중지",
+  "common.start": "시작",
+  "common.add": "추가",
+  "common.none": "없음",
+  "common.folder": "폴더",
+  "common.upload": "업로드"
 }

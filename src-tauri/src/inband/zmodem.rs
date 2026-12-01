@@ -3,6 +3,7 @@
 use super::files::{Download, Incoming, Outgoing, Upload};
 use super::{Progress, Wire};
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::time::Duration;
 use zmodem2::{Action, Event, FileInfo, Position, Receiver, Sender};
 
@@ -16,7 +17,7 @@ pub(super) fn cancel_sequence() -> Vec<u8> {
 }
 
 fn failed(e: zmodem2::Error) -> String {
-    format!("ZMODEM 오류({e}). tmux 안에서는 ZMODEM이 깨지므로 trzsz(tsz·trz)를 쓰세요.")
+    Msg::NATIVE_ZMODEM_ZMODEM_ERROR_USE_TRZSZ_TSZ.format(&[("e", &e)])
 }
 
 /// Bytes from the server not yet taken by the state machine.
@@ -37,7 +38,7 @@ impl Input {
             None => {
                 self.silent += 1;
                 if self.silent > MAX_SILENT_STEPS {
-                    return Err("서버가 응답하지 않아 ZMODEM 전송을 멈췄습니다.".into());
+                    return Err(Msg::NATIVE_ZMODEM_SERVER_DID_NOT_RESPOND_ZMODEM.into());
                 }
                 Ok(false)
             }
@@ -104,7 +105,9 @@ pub(super) async fn download<W: Wire>(
                 rx.wire_written(bytes.len());
             }
             Step::WriteFile(bytes) => {
-                let current = file.as_mut().ok_or("ZMODEM 순서 오류")?;
+                let current = file
+                    .as_mut()
+                    .ok_or(Msg::NATIVE_ZMODEM_ZMODEM_ORDER_ERROR.text())?;
                 current.write(&bytes).await?;
                 rx.file_written(bytes.len()).map_err(failed)?;
                 written += bytes.len() as u64;
@@ -134,8 +137,10 @@ pub(super) async fn download<W: Wire>(
                 .await?;
                 break;
             }
-            Step::Aborted => return Err("서버가 ZMODEM 전송을 취소했습니다.".into()),
-            Step::ReadFile(..) => return Err("ZMODEM 순서 오류".into()),
+            Step::Aborted => {
+                return Err(Msg::NATIVE_ZMODEM_SERVER_CANCELED_ZMODEM_TRANSMISSION.into());
+            }
+            Step::ReadFile(..) => return Err(Msg::NATIVE_ZMODEM_ZMODEM_ORDER_ERROR.into()),
             Step::Idle => {
                 if !input.pending.is_empty() {
                     let used = rx.submit_wire(&input.pending).map_err(failed)?;
@@ -207,10 +212,13 @@ pub(super) async fn upload<W: Wire>(
                 tx.wire_written(bytes.len());
             }
             Step::ReadFile(offset, max) => {
-                let f = current.as_mut().ok_or("ZMODEM 순서 오류")?;
+                let f = current
+                    .as_mut()
+                    .ok_or(Msg::NATIVE_ZMODEM_ZMODEM_ORDER_ERROR.text())?;
                 let data = f.read_at(offset, max).await?;
                 if data.is_empty() {
-                    return Err(format!("{}이 전송 중에 줄었습니다.", f.name()));
+                    return Err(Msg::NATIVE_ZMODEM_DECREASED_DURING_TRANSFER
+                        .format(&[("value1", &(f.name()))]));
                 }
                 progress.step(offset + data.len() as u64);
                 tx.submit_file(&data).map_err(failed)?;
@@ -241,8 +249,12 @@ pub(super) async fn upload<W: Wire>(
                 .await?;
                 break;
             }
-            Step::Aborted => return Err("서버가 ZMODEM 전송을 취소했습니다.".into()),
-            Step::WriteFile(_) | Step::Started(_) => return Err("ZMODEM 순서 오류".into()),
+            Step::Aborted => {
+                return Err(Msg::NATIVE_ZMODEM_SERVER_CANCELED_ZMODEM_TRANSMISSION.into());
+            }
+            Step::WriteFile(_) | Step::Started(_) => {
+                return Err(Msg::NATIVE_ZMODEM_ZMODEM_ORDER_ERROR.into());
+            }
             Step::Idle => {
                 if !input.pending.is_empty() {
                     let used = tx.submit_wire(&input.pending).map_err(failed)?;
@@ -263,10 +275,7 @@ pub(super) async fn upload<W: Wire>(
 /// ZMODEM carries sizes in 32 bits.
 fn size(f: &Outgoing) -> Result<Position> {
     u32::try_from(f.size()).map(Position::new).map_err(|_| {
-        format!(
-            "{}은 4GiB를 넘어 ZMODEM으로 보낼 수 없습니다. trz를 쓰세요.",
-            f.name()
-        )
+        Msg::NATIVE_ZMODEM_EXCEEDS4GIB_AND_CANNOT_BE.format(&[("value1", &(f.name()))])
     })
 }
 

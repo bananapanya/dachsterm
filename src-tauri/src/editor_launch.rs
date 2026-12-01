@@ -4,6 +4,7 @@
 //! `--extensionDevelopmentPath`). A launch runs without asking when it is a known editor found on
 //! this PC with no extra arguments, or one the user allowed outside the web view: a program picked
 //! in the file dialog, or a launch confirmed in the native dialog this module shows.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     editor_location::{Installed, installed},
@@ -15,7 +16,7 @@ use tauri::{AppHandle, Manager};
 const KEY: &str = "editor-launches";
 /// The oldest allowed launch is forgotten first; it is asked again when it is used.
 const MAX_ALLOWED: usize = 32;
-const DAMAGED: &str = "외부 편집기 허용 기록을 읽지 못했습니다. 편집기 선택에서 실행 파일을 다시 고르면 새로 기록합니다.";
+const DAMAGED: Msg = Msg::NATIVE_EDITOR_LAUNCH_COULD_NOT_READ_EXTERNAL_EDITOR;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Launch {
@@ -76,22 +77,20 @@ fn test_editor(launch: &Launch) -> bool {
 }
 
 fn describe(launch: &Launch) -> String {
-    let mut text = format!(
-        "아래 프로그램으로 파일을 엽니다. 처음 쓰는 편집기 설정이라 확인합니다.\n\n프로그램: {}",
-        launch.program
-    );
+    let mut text = Msg::NATIVE_EDITOR_LAUNCH_OPENING_FILE_WITH_THE_FOLLOWING
+        .format(&[("program", &launch.program)]);
     for (i, arg) in launch.args.iter().enumerate() {
-        text.push_str(&format!("\n인자 {}: {arg}", i + 1));
+        text.push_str(
+            &Msg::NATIVE_EDITOR_LAUNCH_ARGUMENT.format(&[("value1", &(i + 1)), ("arg", &arg)]),
+        );
     }
-    text.push_str(
-        "\n\n직접 설정한 편집기가 맞을 때만 허용하세요. 허용하면 다음부터 묻지 않습니다.",
-    );
+    text.push_str(Msg::NATIVE_EDITOR_LAUNCH_ALLOW_ONLY_THE_EXPLICITLY_SET.text());
     text
 }
 
 async fn confirm(launch: &Launch) -> bool {
     rfd::AsyncMessageDialog::new()
-        .set_title("외부 편집기 실행 확인")
+        .set_title(Msg::NATIVE_EDITOR_LAUNCH_VERIFY_EXTERNAL_EDITOR_EXECUTION.text())
         .set_description(describe(launch))
         .set_level(rfd::MessageLevel::Warning)
         .set_buttons(rfd::MessageButtons::YesNo)
@@ -105,7 +104,7 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T> {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|_| "외부 편집기 설정을 확인하지 못했습니다.".to_string())?
+        .map_err(|_| Msg::NATIVE_EDITOR_LAUNCH_COULD_NOT_VERIFY_EXTERNAL_EDITOR.to_string())?
 }
 
 /// Called before an editor starts. Asks the user, outside the web view, about a launch it has not
@@ -116,7 +115,7 @@ pub async fn check(app: &AppHandle, program: &str, args: &[String]) -> Result<()
         args: args.to_vec(),
     };
     if malformed(&launch) {
-        return Err("편집기 실행 설정 오류".into());
+        return Err(Msg::NATIVE_EDITOR_LAUNCH_ERROR_IN_EDITOR_EXECUTION_SETTINGS.into());
     }
     if test_editor(&launch) {
         return Ok(());
@@ -131,7 +130,7 @@ pub async fn check(app: &AppHandle, program: &str, args: &[String]) -> Result<()
         return Ok(());
     }
     if !confirm(&launch).await {
-        return Err("외부 편집기 실행을 허용하지 않았습니다.".into());
+        return Err(Msg::NATIVE_EDITOR_LAUNCH_EXTERNAL_EDITOR_EXECUTION_IS_NOT.into());
     }
     save(app, launch).await
 }
@@ -143,7 +142,7 @@ pub async fn picked(app: &AppHandle, program: String) -> Result<()> {
         args: vec![],
     };
     if malformed(&launch) {
-        return Err("이 파일은 편집기로 쓸 수 없습니다.".into());
+        return Err(Msg::NATIVE_EDITOR_LAUNCH_THIS_FILE_CANNOT_BE_EDITED.into());
     }
     save(app, launch).await
 }
@@ -215,7 +214,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(&dir.path().join("db")).unwrap();
         store.set_setting(KEY, "{").unwrap();
-        assert_eq!(allowed(&store).unwrap_err(), DAMAGED);
+        assert_eq!(allowed(&store).unwrap_err(), DAMAGED.text());
         remember(&store, launch("/opt/edit", &[])).unwrap();
         assert_eq!(allowed(&store).unwrap(), vec![launch("/opt/edit", &[])]);
     }

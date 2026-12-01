@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { errorText } from '../../lib/ipc';
 
 const maxQueued = 65536;
@@ -23,7 +24,7 @@ export class InputQueue {
   }
   push(data: string) {
     if (this.queue.reduce((n, s) => n + s.length, 0) + data.length > maxQueued) {
-      this.host.notice('붙여넣기는 한 번에 64KiB 이하로 나누어 주세요.');
+      this.host.notice(tr('terminal.inputQueue.pasteShouldBeSplitInto'));
       return;
     }
     let chunk = '';

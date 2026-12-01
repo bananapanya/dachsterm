@@ -5,6 +5,7 @@ use super::{
     first_hop::{self, Transport},
 };
 use crate::storage::Profile;
+use crate::ui_text::MessageKey as Msg;
 use crate::ui_text::{MessageKey, UiText};
 type Result<T> = std::result::Result<T, UiText>;
 use russh::{Disconnect, client, keys::HashAlg};
@@ -188,8 +189,8 @@ pub(crate) async fn open(
                         ),
                     )
                     .await
-                    .map_err(|_| "경유 채널 시간 초과")?
-                    .map_err(|_| "경유 채널을 열 수 없습니다. 포워딩 허용과 목적지를 확인하세요.")?
+                    .map_err(|_| Msg::NATIVE_ROUTE_JUMP_HOST_CONNECTION_TIMEOUT.text())?
+                    .map_err(|_| Msg::NATIVE_ROUTE_CANNOT_OPEN_JUMP_CHANNEL_CHECK.text())?
                     .into_stream(),
                 )
             } else {
@@ -252,7 +253,9 @@ pub(crate) async fn open(
         };
         owned.push(work);
     }
-    let session = owned.pop().ok_or("경유 경로가 비어 있습니다.")?;
+    let session = owned
+        .pop()
+        .ok_or(Msg::NATIVE_ROUTE_JUMP_PATH_IS_EMPTY.text())?;
     Ok(Route {
         session,
         hops: owned,

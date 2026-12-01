@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { lazy, Suspense, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { call } from '../../lib/ipc';
@@ -11,7 +12,9 @@ import './chat.css';
 const MarkdownPreview = lazy(() => import('../../components/MarkdownPreview'));
 
 const waiting: Partial<Record<ChatPhase, string>> = {
-  starting: '에이전트를 시작하는 중…',
+  get starting() {
+    return tr('chat.chatPane.startingAgent');
+  },
 };
 
 function Reply({ text, streaming }: { text: string; streaming: boolean }) {
@@ -22,7 +25,17 @@ function Reply({ text, streaming }: { text: string; streaming: boolean }) {
   );
 }
 
-const toolStates = { running: '실행 중', done: '완료', failed: '실패' } as const;
+const toolStates = {
+  get running() {
+    return tr('chat.chatPane.running');
+  },
+  get done() {
+    return tr('chat.chatPane.completed');
+  },
+  get failed() {
+    return tr('chat.chatPane.failed');
+  },
+} as const;
 
 function Tool({
   item,
@@ -43,13 +56,13 @@ function Tool({
         disabled={!hasBody}
         onClick={() => setOpen((v) => !v)}
       >
-        <b>{agent ? `${agent.role} 에이전트` : item.name}</b>
+        <b>{agent ? tr('chat.chatPane.agent', { role: agent.role }) : item.name}</b>
         <span className="chat-tool-summary">{agent?.task ?? item.summary}</span>
         <span className="sr-only">{toolStates[agent?.status ?? item.status]}</span>
       </button>
       {agent && (
         <p className={`chat-subagent ${agent.status}`}>
-          {agent.status === 'running' ? '서브에이전트가 작업 중입니다' : agent.summary}
+          {agent.status === 'running' ? tr('chat.chatPane.subAgentIsWorking') : agent.summary}
         </p>
       )}
       {open && item.edit && <EditLines edit={item.edit} />}
@@ -65,8 +78,8 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       className="chat-copy"
-      aria-label={done ? '복사됨' : '복사'}
-      title={done ? '복사됨' : '복사'}
+      aria-label={done ? tr('chat.chatPane.copied') : tr('common.copy')}
+      title={done ? tr('chat.chatPane.copied') : tr('common.copy')}
       onClick={() =>
         void call('clipboard_write_text', { text }).then(() => {
           setDone(true);
@@ -106,7 +119,9 @@ function Item({
         <li className="chat-you">
           {item.text}
           {item.files.length > 0 && (
-            <span className="chat-you-files">첨부: {item.files.join(', ')}</span>
+            <span className="chat-you-files">
+              {richText('chat.chatPane.attachment', { value1: item.files.join(', ') })}
+            </span>
           )}
           <CopyButton text={item.text} />
         </li>
@@ -121,7 +136,9 @@ function Item({
     case 'thinking':
       return (
         <li className={`chat-step quiet${item.seconds === null ? ' running' : ''}`}>
-          {item.seconds === null ? '생각하는 중…' : `${item.seconds}초 생각함`}
+          {item.seconds === null
+            ? tr('chat.chatPane.thinking')
+            : tr('chat.chatPane.thoughtForSeconds', { seconds: item.seconds })}
         </li>
       );
     case 'tool':
@@ -168,15 +185,15 @@ export function ChatPane({
   // Not while the agent waits for the user, or while its reply is visibly being written.
   const busy = working && !waitsForUser(chat) && !(last?.kind === 'agent' && last.streaming);
   return (
-    <section className="chat-pane" aria-label={`${title} 에이전트 채팅`}>
+    <section className="chat-pane" aria-label={tr('chat.chatPane.agentChat', { title })}>
       <header className="chat-head">
         <strong>{title}</strong>
         <span>{[program, placeDetail(place), folder].filter(Boolean).join(' · ')}</span>
         <button
           type="button"
           className="chat-icon chat-new"
-          aria-label="같은 위치에서 새 채팅"
-          title="같은 위치에서 새 채팅"
+          aria-label={tr('chat.chatPane.newChatAtSameLocation')}
+          title={tr('chat.chatPane.newChatAtSameLocation')}
           onClick={again}
         >
           +
@@ -190,7 +207,11 @@ export function ChatPane({
           stuck.current = view.scrollHeight - view.scrollTop - view.clientHeight < 40;
         }}
       >
-        <ol className="chat-column" aria-label="대화" aria-live="polite">
+        <ol
+          className="chat-column"
+          aria-label={tr('chat.chatPane.conversation')}
+          aria-live="polite"
+        >
           {chat.items.map((item) => (
             <Item
               key={item.id}
@@ -202,7 +223,7 @@ export function ChatPane({
           ))}
           {busy && (
             <li className="chat-step quiet running">
-              {chat.stopping ? '중지하는 중…' : '작업 중…'}
+              {chat.stopping ? tr('chat.chatPane.stopping') : tr('chat.chatPane.connecting')}
             </li>
           )}
         </ol>
@@ -233,7 +254,7 @@ export function ChatPane({
         {offline && !reconnecting && !link.hostKey && !link.authPrompt && (
           <div className="chat-reconnect">
             <button type="button" className="primary" onClick={session.reconnect}>
-              다시 연결
+              {tr('chat.chatPane.reconnect')}
             </button>
           </div>
         )}

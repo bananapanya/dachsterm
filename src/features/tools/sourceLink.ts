@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { Channel } from '@tauri-apps/api/core';
 import { call, type Profile } from '../../lib/ipc';
 import { LoginLink, type LinkState } from '../../lib/loginLink';
@@ -28,7 +29,7 @@ export class SourceLink extends LoginLink {
     super({
       connect: 'net_connect',
       disconnect: 'net_disconnect',
-      connecting: '출발지에 연결하는 중…',
+      connecting: tr('tools.sourceLink.connectingToOrigin'),
     });
   }
   override async open(profile: Profile) {

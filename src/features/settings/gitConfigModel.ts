@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import type { Source } from '../../lib/source';
 
 /** Where a `git config` command runs and which file it changes (`git_config.rs`). */
@@ -23,116 +24,136 @@ export type GitConfigField =
   /** A list that only grows here. */
   | { key: string; label: string; kind: 'list' };
 
-const onOff = [
-  ['true', '켬 (true)'],
-  ['false', '끔 (false)'],
-] as const;
+function buildOnOff() {
+  return [
+    ['true', tr('settings.gitConfigModel.onTrue')],
+    ['false', tr('settings.gitConfigModel.offFalse')],
+  ] as const;
+}
+let onOff = buildOnOff();
+onLocaleChange(() => {
+  onOff = buildOnOff();
+});
 
 /** The same keys as `FIELDS` in `git_config.rs`, which refuses anything else. */
-const fields: readonly GitConfigField[] = [
-  { key: 'user.name', label: '이름 (user.name)', kind: 'text' },
-  { key: 'user.email', label: '이메일 (user.email)', kind: 'text' },
-  {
-    key: 'init.defaultBranch',
-    label: '새 저장소 기본 브랜치 (init.defaultBranch)',
-    kind: 'text',
-    placeholder: '예: main',
-  },
-  {
-    key: 'pull.rebase',
-    label: 'pull 방식 (pull.rebase)',
-    kind: 'choice',
-    choices: [
-      ['false', '병합 (false)'],
-      ['true', '리베이스 (true)'],
-      ['merges', '병합 커밋 유지 리베이스 (merges)'],
-    ],
-  },
-  {
-    key: 'pull.ff',
-    label: 'pull 빨리 감기 (pull.ff)',
-    kind: 'choice',
-    choices: [
-      ['true', '가능하면 (true)'],
-      ['false', '항상 병합 커밋 (false)'],
-      ['only', '빨리 감기만 (only)'],
-    ],
-  },
-  {
-    key: 'fetch.prune',
-    label: 'fetch 때 지운 원격 브랜치 정리 (fetch.prune)',
-    kind: 'choice',
-    choices: onOff,
-  },
-  {
-    key: 'push.autoSetupRemote',
-    label: '첫 push에 업스트림 자동 설정 (push.autoSetupRemote)',
-    kind: 'choice',
-    choices: onOff,
-  },
-  {
-    key: 'push.default',
-    label: 'push 대상 (push.default)',
-    kind: 'choice',
-    choices: [
-      ['simple', 'simple'],
-      ['current', 'current'],
-      ['upstream', 'upstream'],
-      ['matching', 'matching'],
-      ['nothing', 'nothing'],
-    ],
-  },
-  {
-    key: 'core.autocrlf',
-    label: '줄바꿈 변환 (core.autocrlf)',
-    kind: 'choice',
-    choices: [
-      ['true', 'CRLF로 받기 (true)'],
-      ['input', '커밋할 때만 LF로 (input)'],
-      ['false', '바꾸지 않음 (false)'],
-    ],
-  },
-  {
-    key: 'core.eol',
-    label: '작업 트리 줄바꿈 (core.eol)',
-    kind: 'choice',
-    choices: [
-      ['lf', 'LF'],
-      ['crlf', 'CRLF'],
-      ['native', 'OS 기본 (native)'],
-    ],
-  },
-  {
-    key: 'core.editor',
-    label: '커밋 메시지 편집기 (core.editor)',
-    kind: 'text',
-    placeholder: '예: vim',
-  },
-  {
-    key: 'merge.conflictStyle',
-    label: '충돌 표시 (merge.conflictStyle)',
-    kind: 'choice',
-    choices: [
-      ['merge', 'merge'],
-      ['diff3', 'diff3'],
-      ['zdiff3', 'zdiff3'],
-    ],
-  },
-  {
-    key: 'rebase.autoStash',
-    label: '리베이스 전 자동 stash (rebase.autoStash)',
-    kind: 'choice',
-    choices: onOff,
-  },
-  {
-    key: 'rerere.enabled',
-    label: '충돌 해결 기억 (rerere.enabled)',
-    kind: 'choice',
-    choices: onOff,
-  },
-  { key: 'credential.helper', label: '자격 증명 도우미 (credential.helper)', kind: 'typed' },
-  { key: 'safe.directory', label: '신뢰하는 폴더 (safe.directory)', kind: 'list' },
-];
+function buildFields(): readonly GitConfigField[] {
+  return [
+    { key: 'user.name', label: tr('settings.gitConfigModel.nameUserName'), kind: 'text' },
+    { key: 'user.email', label: tr('settings.gitConfigModel.emailUserEmail'), kind: 'text' },
+    {
+      key: 'init.defaultBranch',
+      label: tr('settings.gitConfigModel.defaultBranchForNewRepositories'),
+      kind: 'text',
+      placeholder: tr('settings.gitConfigModel.exampleMain'),
+    },
+    {
+      key: 'pull.rebase',
+      label: tr('settings.gitConfigModel.pullStrategyPullRebase'),
+      kind: 'choice',
+      choices: [
+        ['false', tr('settings.gitConfigModel.mergeFalse')],
+        ['true', tr('settings.gitConfigModel.rebaseTrue')],
+        ['merges', tr('settings.gitConfigModel.preserveMergeCommitsDuringRebase')],
+      ],
+    },
+    {
+      key: 'pull.ff',
+      label: tr('settings.gitConfigModel.fastForwardPullPullFf'),
+      kind: 'choice',
+      choices: [
+        ['true', tr('settings.gitConfigModel.ifPossibleTrue')],
+        ['false', tr('settings.gitConfigModel.alwaysMergeCommitsFalse')],
+        ['only', tr('settings.gitConfigModel.fastForwardOnlyOnly')],
+      ],
+    },
+    {
+      key: 'fetch.prune',
+      label: tr('settings.gitConfigModel.pruneRemoteBranchesOnFetch'),
+      kind: 'choice',
+      choices: onOff,
+    },
+    {
+      key: 'push.autoSetupRemote',
+      label: tr('settings.gitConfigModel.autoConfigureUpstreamOnFirst'),
+      kind: 'choice',
+      choices: onOff,
+    },
+    {
+      key: 'push.default',
+      label: tr('settings.gitConfigModel.pushDestinationPushDefault'),
+      kind: 'choice',
+      choices: [
+        ['simple', 'simple'],
+        ['current', 'current'],
+        ['upstream', 'upstream'],
+        ['matching', 'matching'],
+        ['nothing', 'nothing'],
+      ],
+    },
+    {
+      key: 'core.autocrlf',
+      label: tr('settings.gitConfigModel.lineEndingConversionCoreAutocrlf'),
+      kind: 'choice',
+      choices: [
+        ['true', tr('settings.gitConfigModel.receiveAsCrlfTrue')],
+        ['input', tr('settings.gitConfigModel.convertToLfOnlyOn')],
+        ['false', tr('settings.gitConfigModel.doNotChangeFalse')],
+      ],
+    },
+    {
+      key: 'core.eol',
+      label: tr('settings.gitConfigModel.workTreeLineEndingsCore'),
+      kind: 'choice',
+      choices: [
+        ['lf', 'LF'],
+        ['crlf', 'CRLF'],
+        ['native', tr('settings.gitConfigModel.osDefaultNative')],
+      ],
+    },
+    {
+      key: 'core.editor',
+      label: tr('settings.gitConfigModel.commitMessageEditorCoreEditor'),
+      kind: 'text',
+      placeholder: tr('settings.gitConfigModel.exampleVim'),
+    },
+    {
+      key: 'merge.conflictStyle',
+      label: tr('settings.gitConfigModel.conflictDisplayStyleMergeConflictstyle'),
+      kind: 'choice',
+      choices: [
+        ['merge', 'merge'],
+        ['diff3', 'diff3'],
+        ['zdiff3', 'zdiff3'],
+      ],
+    },
+    {
+      key: 'rebase.autoStash',
+      label: tr('settings.gitConfigModel.autoStashBeforeRebaseRebase'),
+      kind: 'choice',
+      choices: onOff,
+    },
+    {
+      key: 'rerere.enabled',
+      label: tr('settings.gitConfigModel.rememberConflictResolutionsRerereEnabled'),
+      kind: 'choice',
+      choices: onOff,
+    },
+    {
+      key: 'credential.helper',
+      label: tr('settings.gitConfigModel.credentialHelperCredentialHelper'),
+      kind: 'typed',
+    },
+    {
+      key: 'safe.directory',
+      label: tr('settings.gitConfigModel.trustedDirectorySafeDirectory'),
+      kind: 'list',
+    },
+  ];
+}
+let fields = buildFields();
+onLocaleChange(() => {
+  fields = buildFields();
+});
 
 /** Git reads `safe.directory` only from system, global and command line settings. */
 export const fieldsFor = (scope: GitConfigScope) =>

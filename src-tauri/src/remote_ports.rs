@@ -1,5 +1,6 @@
 //! Lists ports a server listens on, so a server's development address can open on this PC. The
 //! command is fixed, takes no user input, needs no tools and runs only when the user asks.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     remote_exec::{self, Limits},
@@ -80,7 +81,7 @@ pub async fn remote_ports(state: tauri::State<'_, AppState>, id: String) -> Resu
     // `tcp6` is missing where IPv6 is off, so a failed `cat` can still have the table we need.
     let output = remote_exec::run(&handle, COMMAND, limits).await?;
     parse(&String::from_utf8_lossy(&output.stdout))
-        .ok_or("이 서버에서는 포트 목록을 읽을 수 없습니다.".into())
+        .ok_or(Msg::NATIVE_REMOTE_PORTS_CANNOT_READ_PORT_LIST_ON.into())
 }
 
 #[cfg(test)]

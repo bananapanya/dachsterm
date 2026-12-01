@@ -1,6 +1,7 @@
 //! What a port check is asked to try. This is the only parser of that input: it decides the attempt
 //! count the user confirms, and the limits are not configurable (design §6, §7).
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::{
     collections::{BTreeSet, HashSet},
     net::{IpAddr, Ipv4Addr, Ipv6Addr},
@@ -38,19 +39,20 @@ fn tokens(text: &str) -> impl Iterator<Item = &str> {
 
 fn range(token: &str) -> Result<Vec<String>> {
     let (network, bits) = token.split_once('/').unwrap_or((token, ""));
-    let address: Ipv4Addr = network
-        .parse()
-        .map_err(|_| format!("대역은 IPv4만 쓸 수 있습니다: {token}"))?;
-    let bits: u32 = bits
-        .parse()
-        .ok()
-        .filter(|bits| *bits <= 32)
-        .ok_or(format!("대역의 접두사 길이가 잘못되었습니다: {token}"))?;
+    let address: Ipv4Addr = network.parse().map_err(|_| {
+        Msg::NATIVE_TARGETS_ONLY_IPV4_ADDRESSES_ARE_ALLOWED.format(&[("token", &token)])
+    })?;
+    let bits: u32 =
+        bits.parse().ok().filter(|bits| *bits <= 32).ok_or(
+            Msg::NATIVE_TARGETS_INVALID_PREFIX_LENGTH_FOR_THE.format(&[("token", &token)]),
+        )?;
     let count = 1_u64 << (32 - bits);
     if count > MAX_HOSTS as u64 {
-        return Err(format!(
-            "대역이 너무 큽니다: {token} ({count}개). 한 번에 {MAX_HOSTS}개까지 점검합니다."
-        ));
+        return Err(Msg::NATIVE_TARGETS_THE_SUBNET_IS_TOO_LARGE.format(&[
+            ("token", &token),
+            ("count", &count),
+            ("MAX_HOSTS", &MAX_HOSTS),
+        ]));
     }
     let start = u32::from(address) & !((count - 1) as u32);
     Ok((0..count as u32)
@@ -76,7 +78,7 @@ pub fn single_host(token: &str) -> Result<String> {
     }
     // A malformed address must not fall through to being looked up as a name.
     if bare.contains(':') || bare.parse::<Ipv6Addr>().is_ok() || !is_host_name(bare) {
-        return Err(format!("대상 형식이 잘못되었습니다: {token}"));
+        return Err(Msg::NATIVE_TARGETS_INVALID_TARGET_FORMAT.format(&[("token", &token)]));
     }
     Ok(bare.to_ascii_lowercase())
 }
@@ -90,12 +92,13 @@ fn hosts(text: &str) -> Result<Vec<String>> {
                 hosts.push(host);
             }
             if hosts.len() > MAX_HOSTS {
-                return Err(format!("대상은 한 번에 {MAX_HOSTS}개까지 점검합니다."));
+                return Err(Msg::NATIVE_TARGETS_THE_TARGET_CAN_BE_CHECKED
+                    .format(&[("MAX_HOSTS", &MAX_HOSTS)]));
             }
         }
     }
     if hosts.is_empty() {
-        return Err("대상을 입력하세요.".into());
+        return Err(Msg::NATIVE_TARGETS_PLEASE_ENTER_A_TARGET.into());
     }
     Ok(hosts)
 }
@@ -104,7 +107,7 @@ pub fn port(text: &str) -> Result<u16> {
     text.parse()
         .ok()
         .filter(|port| *port != 0)
-        .ok_or(format!("포트는 1~65535 사이여야 합니다: {text}"))
+        .ok_or(Msg::NATIVE_TARGETS_PORT_MUST_BE_BETWEEN1.format(&[("text", &text)]))
 }
 
 fn ports(text: &str) -> Result<Vec<u16>> {
@@ -115,12 +118,12 @@ fn ports(text: &str) -> Result<Vec<u16>> {
             None => (port(token)?, port(token)?),
         };
         if first > last {
-            return Err(format!("포트 범위가 거꾸로입니다: {token}"));
+            return Err(Msg::NATIVE_TARGETS_PORT_RANGE_IS_REVERSED.format(&[("token", &token)]));
         }
         ports.extend(first..=last);
     }
     if ports.is_empty() {
-        return Err("포트를 입력하세요.".into());
+        return Err(Msg::NATIVE_TARGETS_ENTER_A_PORT.into());
     }
     Ok(ports.into_iter().collect())
 }
@@ -131,10 +134,12 @@ pub fn plan(targets: &str, port_list: &str) -> Result<Plan> {
         ports: ports(port_list)?,
     };
     if plan.attempts() > MAX_ATTEMPTS {
-        return Err(format!(
-            "시도가 {}회입니다. 한 번에 {MAX_ATTEMPTS}회까지 점검합니다.",
-            plan.attempts()
-        ));
+        return Err(
+            Msg::NATIVE_TARGETS_ATTEMPTED_TIMES_MAXIMUM_CHECKS_PER.format(&[
+                ("value1", &(plan.attempts())),
+                ("MAX_ATTEMPTS", &MAX_ATTEMPTS),
+            ]),
+        );
     }
     Ok(plan)
 }

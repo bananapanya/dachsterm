@@ -1,5 +1,6 @@
 //! Login options beyond the auth method (CG.3): which agent signs, and a certificate for the key.
 use super::{Profile, Result};
+use crate::ui_text::MessageKey as Msg;
 
 /// `system` is this PC's OpenSSH agent (`SSH_AUTH_SOCK`, or the Windows OpenSSH pipe).
 pub const AGENT_SOURCES: [&str; 2] = ["system", "pageant"];
@@ -14,19 +15,19 @@ pub(super) fn is_system(value: &String) -> bool {
 impl Profile {
     pub(crate) fn check_login(&self) -> Result<()> {
         if !AGENT_SOURCES.contains(&self.agent_source.as_str()) {
-            return Err("인증 에이전트 종류를 확인하세요.".into());
+            return Err(Msg::NATIVE_LOGIN_CHECK_THE_TYPE_OF_AUTHENTICATION.into());
         }
         if self.protocol != "ssh" && !is_system(&self.agent_source) {
-            return Err("Pageant는 SSH 연결에서만 쓸 수 있습니다.".into());
+            return Err(Msg::NATIVE_LOGIN_PAGEANT_CAN_ONLY_BE_USED.into());
         }
         if self.cert_path.len() > 4096 || self.cert_path.chars().any(char::is_control) {
-            return Err("인증서 파일 경로를 확인하세요.".into());
+            return Err(Msg::NATIVE_LOGIN_CHECK_THE_CERTIFICATE_FILE_PATH.into());
         }
         if !self.cert_path.is_empty() && self.auth != "key" {
-            return Err("인증서 파일은 개인키 인증에서만 쓸 수 있습니다.".into());
+            return Err(Msg::NATIVE_LOGIN_CERTIFICATE_FILES_ARE_ONLY_VALID.into());
         }
         if self.forward_x11 && self.protocol != "ssh" {
-            return Err("X11 포워딩은 SSH 연결에서만 사용할 수 있습니다.".into());
+            return Err(Msg::NATIVE_LOGIN_X11_FORWARDING_IS_ONLY_AVAILABLE.into());
         }
         if self.x11_display.len() > 255
             || self
@@ -34,7 +35,7 @@ impl Profile {
                 .chars()
                 .any(|c| c.is_control() || c.is_whitespace())
         {
-            return Err("X11 디스플레이 값을 확인하세요. 예: :0, localhost:0.0".into());
+            return Err(Msg::NATIVE_LOGIN_CHECK_THE_X11_DISPLAY_VALUE.into());
         }
         Ok(())
     }

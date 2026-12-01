@@ -1,6 +1,7 @@
 //! Private key files: reading, decoding and the public part. Login (`ssh_auth::key`) and the
 //! built-in agent (`agent_keys`) share this, so both accept the same formats and limits.
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use russh::keys::{Algorithm, HashAlg, PrivateKey, PublicKey, decode_secret_key};
 use serde::Serialize;
 use std::io::Read;
@@ -8,7 +9,7 @@ use zeroize::Zeroizing;
 
 const MAX_FILE: u64 = 1024 * 1024;
 const MAX_PUBLIC_FILE: u64 = 64 * 1024;
-const UNREADABLE: &str = "개인키 파일을 읽을 수 없습니다.";
+const UNREADABLE: Msg = Msg::NATIVE_SSH_KEYS_UNABLE_TO_READ_THE_PRIVATE;
 
 /// Why a key could not be decoded. Callers ask again for a Passphrase only on `Decode`.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,7 +21,7 @@ impl From<LoadError> for String {
     fn from(error: LoadError) -> Self {
         match error {
             LoadError::File(message) => message,
-            LoadError::Decode => "개인키 또는 Passphrase를 확인하세요.".into(),
+            LoadError::Decode => Msg::SSH_DECODE_KEY.into(),
         }
     }
 }
@@ -28,7 +29,7 @@ impl From<LoadError> for String {
 fn read_limited(path: &str, limit: u64) -> Result<Zeroizing<String>> {
     let metadata = std::fs::metadata(path).map_err(|_| UNREADABLE)?;
     if metadata.len() > limit {
-        return Err("키 파일이 너무 큽니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYS_THE_KEY_FILE_IS_TOO.into());
     }
     let mut text = Zeroizing::new(String::new());
     std::fs::File::open(path)
@@ -37,7 +38,7 @@ fn read_limited(path: &str, limit: u64) -> Result<Zeroizing<String>> {
         .read_to_string(&mut text)
         .map_err(|_| UNREADABLE)?;
     if text.len() as u64 > limit {
-        return Err("키 파일이 너무 큽니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYS_THE_KEY_FILE_IS_TOO.into());
     }
     Ok(text)
 }
@@ -61,9 +62,9 @@ fn supported(algorithm: &Algorithm) -> Result<()> {
     match algorithm {
         Algorithm::Ed25519 | Algorithm::Ecdsa { .. } | Algorithm::Rsa { .. } => Ok(()),
         Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256 => {
-            Err("FIDO 보안 키는 이 PC의 SSH agent를 통해서만 전달할 수 있습니다.".into())
+            Err(Msg::NATIVE_SSH_KEYS_FIDO_SECURITY_KEYS_CAN_ONLY.into())
         }
-        _ => Err("Ed25519, ECDSA, RSA 키만 전달할 수 있습니다.".into()),
+        _ => Err(Msg::NATIVE_SSH_KEYS_ONLY_ED25519_ECDSA_AND_RSA.into()),
     }
 }
 
@@ -78,7 +79,7 @@ pub struct Public {
 pub fn public(path: &str) -> Result<Option<Public>> {
     let encoded = read_limited(path, MAX_FILE)?;
     if !encoded.contains("PRIVATE KEY") && !encoded.contains("PuTTY-User-Key-File-") {
-        return Err("개인키 파일이 아닙니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYS_THE_FILE_IS_NOT_A.into());
     }
     let found = PrivateKey::from_openssh(encoded.as_bytes())
         .ok()
@@ -147,11 +148,11 @@ pub fn info(path: &str) -> Result<KeyInfo> {
 #[tauri::command]
 pub async fn ssh_key_info(path: String) -> Result<KeyInfo> {
     if path.trim().is_empty() || path.len() > 4096 || path.chars().any(char::is_control) {
-        return Err("키 파일 경로를 확인하세요.".into());
+        return Err(Msg::NATIVE_SSH_KEYS_CHECK_THE_KEY_FILE_PATH.into());
     }
     tauri::async_runtime::spawn_blocking(move || info(&path))
         .await
-        .map_err(|_| "키 파일을 확인하지 못했습니다.".to_string())?
+        .map_err(|_| Msg::NATIVE_SSH_KEYS_COULD_NOT_VERIFY_THE_KEY.to_string())?
 }
 
 #[cfg(test)]

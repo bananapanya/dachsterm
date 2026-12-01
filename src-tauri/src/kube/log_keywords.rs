@@ -1,5 +1,6 @@
 //! Keywords of a log search: spaces are AND, `!word` excludes, case is ignored. Each word only ever
 //! reaches the server as one quoted argument after `--`, so it cannot become shell code or an option.
+use crate::ui_text::MessageKey as Msg;
 use crate::{remote_exec::quote, storage::Result};
 
 const MAX_WORDS: usize = 16;
@@ -24,7 +25,7 @@ impl Keywords {
         let mut keywords = Self::default();
         for word in query.split_whitespace() {
             if word.len() > MAX_WORD_BYTES || word.chars().any(char::is_control) {
-                return Err("검색어가 너무 길거나 사용할 수 없는 문자가 있습니다.".into());
+                return Err(Msg::NATIVE_LOG_KEYWORDS_THE_SEARCH_TERM_IS_TOO.into());
             }
             match word.strip_prefix('!') {
                 Some("") => {}
@@ -33,7 +34,8 @@ impl Keywords {
             }
         }
         if keywords.include.len() + keywords.exclude.len() > MAX_WORDS {
-            return Err(format!("검색어는 {MAX_WORDS}개까지 넣을 수 있습니다."));
+            return Err(Msg::NATIVE_LOG_KEYWORDS_THE_SEARCH_TERM_CAN_CONTAIN
+                .format(&[("MAX_WORDS", &MAX_WORDS)]));
         }
         Ok(keywords)
     }

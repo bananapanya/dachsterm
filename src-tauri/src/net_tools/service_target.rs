@@ -2,6 +2,7 @@
 //! the path a `HEAD` request asks for. Nothing a user typed reaches a request unencoded.
 use super::targets;
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
@@ -43,13 +44,18 @@ fn scheme_format(scheme: &str) -> Result<Format> {
     match scheme.to_ascii_lowercase().as_str() {
         "http" => Ok(Format::Http),
         "https" => Ok(Format::Https),
-        _ => Err(format!("주소는 http 또는 https만 쓸 수 있습니다: {scheme}")),
+        _ => {
+            Err(Msg::NATIVE_SERVICE_TARGET_ONLY_HTTP_OR_HTTPS_ADDRESSES
+                .format(&[("scheme", &scheme)]))
+        }
     }
 }
 
 fn split_authority(authority: &str) -> Result<(&str, Option<&str>)> {
     if let Some(rest) = authority.strip_prefix('[') {
-        let wrong = || format!("대상 형식이 잘못되었습니다: {authority}");
+        let wrong = || {
+            Msg::NATIVE_SERVICE_TARGET_INVALID_TARGET_FORMAT.format(&[("authority", &authority)])
+        };
         let (host, after) = rest.split_once(']').ok_or_else(wrong)?;
         return match after {
             "" => Ok((host, None)),
@@ -99,7 +105,7 @@ fn request_path(tail: &str) -> String {
 pub fn parse(text: &str, format: Format) -> Result<ServiceTarget> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("대상을 입력하세요.".into());
+        return Err(Msg::NATIVE_SERVICE_TARGET_PLEASE_ENTER_A_TARGET.into());
     }
     let (scheme, rest) = match text.split_once("://") {
         Some((scheme, rest)) => (Some(scheme_format(scheme)?), rest),
@@ -108,7 +114,7 @@ pub fn parse(text: &str, format: Format) -> Result<ServiceTarget> {
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (authority, tail) = rest.split_at(end);
     if authority.contains('@') {
-        return Err("주소에 사용자 이름이나 암호를 넣을 수 없습니다.".into());
+        return Err(Msg::NATIVE_SERVICE_TARGET_USERNAMES_OR_PASSWORDS_CANNOT_BE.into());
     }
     let (host, port) = split_authority(authority)?;
     let host = targets::single_host(host)?;
@@ -118,8 +124,9 @@ pub fn parse(text: &str, format: Format) -> Result<ServiceTarget> {
     };
     let port = match port {
         Some(port) => targets::port(port)?,
-        None => default_port(scheme.unwrap_or(format))
-            .ok_or_else(|| format!("포트를 함께 입력하세요. 예: {host}:443"))?,
+        None => default_port(scheme.unwrap_or(format)).ok_or_else(|| {
+            Msg::NATIVE_SERVICE_TARGET_PLEASE_ENTER_A_PORT_EXAMPLE.format(&[("host", &host)])
+        })?,
     };
     Ok(ServiceTarget {
         host,

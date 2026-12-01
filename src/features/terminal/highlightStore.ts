@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { listen } from '@tauri-apps/api/event';
 import { useSyncExternalStore } from 'react';
 import { call, desktop } from '../../lib/ipc';
@@ -25,7 +26,7 @@ export async function reloadHighlightRules() {
   try {
     applyHighlightLibrary(await call<HighlightLibrary>('highlight_rules'));
   } catch (e) {
-    loadError = typeof e === 'string' ? e : '하이라이트 규칙을 읽지 못했습니다.';
+    loadError = typeof e === 'string' ? e : tr('terminal.highlightStore.failedToReadHighlightRule');
     notify();
   }
 }

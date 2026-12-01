@@ -9,6 +9,7 @@ use super::{
     settings::{KubeSettings, check_container, check_namespace, check_pod, is_log_time},
     state::{KubeState, classify, no_previous_logs},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{Limits, quote},
     storage::Result,
@@ -121,7 +122,7 @@ pub struct Plan {
 
 /// `15m`, `1h30m`: what `--since` takes, with no room for anything else.
 fn check_since(since: &str) -> Result<()> {
-    let bad = || "시간은 15m, 1h, 1h30m 형식으로 입력하세요.".to_string();
+    let bad = || Msg::NATIVE_LOG_SEARCH_ENTER_TIME_IN_FORMAT15M.to_string();
     if since.is_empty() || since.len() > 16 {
         return Err(bad());
     }
@@ -141,14 +142,14 @@ pub fn plan(request: SearchRequest) -> Result<Plan> {
     check_since(&request.since)?;
     let keywords = Keywords::parse(&request.query)?;
     if keywords.is_empty() {
-        return Err("검색어를 입력하세요.".into());
+        return Err(Msg::NATIVE_LOG_SEARCH_PLEASE_ENTER_A_SEARCH_TERM.into());
     }
     let omitted_pods = request.targets.len().saturating_sub(MAX_PODS);
     let mut sources = Vec::new();
     for target in request.targets.into_iter().take(MAX_PODS) {
         check_pod(&target.pod)?;
         if target.namespace.is_empty() {
-            return Err("파드의 namespace가 필요합니다.".into());
+            return Err(Msg::NATIVE_LOG_SEARCH_POD_NAMESPACE_IS_REQUIRED.into());
         }
         check_namespace(&target.namespace)?;
         for container in &target.containers {
@@ -165,7 +166,7 @@ pub fn plan(request: SearchRequest) -> Result<Plan> {
         }
     }
     if sources.is_empty() {
-        return Err("검색할 파드가 없습니다.".into());
+        return Err(Msg::NATIVE_LOG_SEARCH_NO_PODS_FOUND_TO_SEARCH.into());
     }
     Ok(Plan {
         sources,

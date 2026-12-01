@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { rememberFolder } from '../features/chat/chatFolders';
 import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
@@ -45,12 +46,12 @@ function targetOf(
   program: ChatProgram,
   folder?: string,
 ): Target | string {
-  if (!terminal) return '따라갈 터미널 탭이 없습니다. 터미널 탭을 고르거나 위치를 고정하세요.';
+  if (!terminal) return tr('app.useChatTabs.noTerminalTabToFollow');
   const at = folder ?? terminal.snapshot().directory ?? '';
   const kind = terminal.kind;
   if (kind === 'local' && terminal.localTarget?.kind === 'shell')
     return { place: { kind: 'local', name: terminal.localTarget.name }, folder: at, program };
-  if (kind !== 'ssh') return '이 탭에서는 채팅을 열 수 없습니다. SSH나 로컬 셸 탭을 고르세요.';
+  if (kind !== 'ssh') return tr('app.useChatTabs.chatIsNotAvailableIn');
   return {
     place: { kind: 'ssh', profile: terminal.profile, via: viaOf(terminal) },
     folder: folderProblem(at) ? '' : at,
@@ -150,7 +151,8 @@ export function useChatTabs({
     const target = resolve(w);
     if (!target) return null;
     const { place } = target;
-    const home = place.kind === 'ssh' ? '로그인 폴더' : '홈 폴더';
+    const home =
+      place.kind === 'ssh' ? tr('app.useChatTabs.loginFolder') : tr('app.useChatTabs.homeFolder');
     return { title: placeTitle(place), detail: w.folder || home, program: w.program };
   };
   const { program } = launch;
@@ -164,7 +166,7 @@ export function useChatTabs({
   const shown: LaunchTarget =
     typeof target === 'string'
       ? { reason: target }
-      : (describe(workspaceOf(target)) ?? { reason: '세션을 찾을 수 없습니다.' });
+      : (describe(workspaceOf(target)) ?? { reason: tr('app.useChatTabs.sessionNotFound') });
   const choices = [
     ...(typeof followed === 'string' ? [] : [workspaceOf(followed)]),
     ...(launch.fixed ? [launch.fixed] : []),

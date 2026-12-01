@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useContext } from 'react';
 import type { TreeRow } from './tree';
 import { cellsOf } from './treeCells';
@@ -89,7 +90,7 @@ export function KubeTreeRow({
       <span>{cells.node}</span>
       <span className="kube-worker-cell" title={worker?.title || undefined}>
         {worker?.text}
-        {worker?.suspect && <b> ⚠ 의심</b>}
+        {worker?.suspect && <b>{tr('kube.kubeTreeRow.suspicious')}</b>}
       </span>
       <span>{cells.age}</span>
     </div>

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { MenuItem } from '../../components/ContextMenu';
 import type { IconName } from '../../components/Icon';
 import type { DiscardTarget } from './gitWrite';
@@ -23,7 +24,7 @@ export function rowItems(row: GitRow, actions: FileActions): GitActionItem[] {
   if (row.group === 'staged')
     return [
       {
-        label: '스테이지 취소',
+        label: tr('git.gitWriteMenu.undoStaging'),
         icon: 'minus',
         disabled,
         run: () => actions.unstage(unstagePaths(row)),
@@ -32,14 +33,14 @@ export function rowItems(row: GitRow, actions: FileActions): GitActionItem[] {
   if (row.group === 'conflict')
     return [
       {
-        label: '해결됨으로 스테이지',
+        label: tr('git.gitWriteMenu.stageAsResolved'),
         icon: 'plus',
         disabled,
         run: () => actions.stage([row.path]),
       },
     ];
   const stage: GitActionItem = {
-    label: '스테이지',
+    label: tr('git.gitWriteMenu.stage'),
     icon: 'plus',
     disabled,
     run: () => actions.stage([row.path]),
@@ -48,7 +49,7 @@ export function rowItems(row: GitRow, actions: FileActions): GitActionItem[] {
     ? [
         stage,
         {
-          label: '파일 삭제…',
+          label: tr('git.gitWriteMenu.deleteFile'),
           icon: 'trash',
           danger: true,
           disabled,
@@ -58,7 +59,7 @@ export function rowItems(row: GitRow, actions: FileActions): GitActionItem[] {
     : [
         stage,
         {
-          label: '변경 버리기…',
+          label: tr('git.gitWriteMenu.discardChanges'),
           icon: 'undo',
           danger: true,
           disabled,
@@ -75,7 +76,7 @@ export function groupItems(group: GitGroup, actions: FileActions): GitActionItem
   if (group.id === 'staged')
     return [
       {
-        label: '모두 스테이지 취소',
+        label: tr('git.gitWriteMenu.unstageAll'),
         icon: 'minus',
         disabled: actions.busy,
         run: () => actions.unstage(null),
@@ -83,7 +84,7 @@ export function groupItems(group: GitGroup, actions: FileActions): GitActionItem
     ];
   if (group.id === 'conflict') return [];
   const stage: GitActionItem = {
-    label: '모두 스테이지',
+    label: tr('git.gitWriteMenu.stageAll'),
     icon: 'plus',
     disabled,
     run: () => actions.stage(paths),
@@ -92,7 +93,7 @@ export function groupItems(group: GitGroup, actions: FileActions): GitActionItem
     ? [
         stage,
         {
-          label: '추적 안 함 파일 모두 삭제…',
+          label: tr('git.gitWriteMenu.deleteAllUntrackedFiles'),
           icon: 'trash',
           danger: true,
           disabled,
@@ -102,7 +103,7 @@ export function groupItems(group: GitGroup, actions: FileActions): GitActionItem
     : [
         stage,
         {
-          label: '변경 모두 버리기…',
+          label: tr('git.gitWriteMenu.discardAllChanges'),
           icon: 'undo',
           danger: true,
           disabled,

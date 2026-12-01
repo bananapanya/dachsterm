@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import ko from './ko.json';
-import en from './en.json';
+import { ko, en } from './catalogs';
 import { languages, type MessageKey } from './index';
 
 describe('language catalogs', () => {
   it('defines the same tokens and interpolation parameters in each language', () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(ko).sort());
     const slots = (value: string) =>
-      [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+      [...value.replace(/\{\{[^{}]+\}\}/g, '').matchAll(/\{(\w+)\}/g)]
+        .map((match) => match[1])
+        .sort();
     for (const key of Object.keys(ko) as MessageKey[]) {
       expect(slots(en[key]), key).toEqual(slots(ko[key]));
       expect(en[key].trim(), key).not.toBe('');
@@ -25,5 +26,6 @@ describe('language catalogs', () => {
       'Hop 2 {detail} ($&) failed · Authentication was rejected. Check your username and credentials.',
     );
     expect(t.render('비밀번호 {index}')).toBe('비밀번호 {index}');
+    expect(t('terminal.snippetEditor.value', { path: 'user text' })).toBe('{{path}}');
   });
 });

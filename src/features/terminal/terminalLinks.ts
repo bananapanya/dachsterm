@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { ILink, ILinkHandler, IBufferLine, Terminal } from '@xterm/xterm';
 import { call, errorText } from '../../lib/ipc';
 
@@ -62,11 +63,12 @@ export function attachTerminalLinks(terminal: Terminal, host: LinkHost) {
     if (target === 'server') host.server(url);
     else if (target === 'open')
       void call('url_open', { url }).catch((error) => host.notice(errorText(error)));
-    else host.notice('이 링크는 열 수 없습니다.');
+    else host.notice(tr('terminal.terminalLinks.thisLinkCannotBeOpened'));
   };
   // OSC 8 text can differ from its target, so hovering always shows where it really goes.
   const hover = (_: MouseEvent, url: string) => {
-    if (terminal.element) terminal.element.title = `${url}\nCtrl/Cmd+클릭으로 열기`;
+    if (terminal.element)
+      terminal.element.title = tr('terminal.terminalLinks.clickWithCtrlCmdTo', { url });
   };
   const leave = () => {
     if (terminal.element) terminal.element.title = '';

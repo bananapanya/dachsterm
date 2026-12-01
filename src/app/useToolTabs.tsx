@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { lazy, Suspense, useState } from 'react';
 import { networkTools, type ServiceHandoff, type ToolId } from '../features/tools/catalog';
 import type { VaultReady } from '../features/tools/useSource';
@@ -73,7 +74,7 @@ export function useToolTabs({
       tab.kind === 'server' ? (
         server.renderCell(tab, visible)
       ) : (
-        <Suspense fallback={visible ? <p>준비 중…</p> : null}>
+        <Suspense fallback={visible ? <p>{tr('app.useToolTabs.preparing')}</p> : null}>
           <ToolPane
             tool={tab.id}
             profiles={profiles}

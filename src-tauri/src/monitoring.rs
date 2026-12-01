@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{self, Failure, Limits},
     ssh::Connections,
@@ -64,19 +65,22 @@ struct Raw {
 fn parse(text: &str) -> Result<Raw> {
     let sections: Vec<_> = text.split("\nDACHSTERM_SECTION\n").collect();
     if sections.len() != 5 {
-        return Err("Linux /proc 지표를 읽을 수 없습니다.".into());
+        return Err(Msg::NATIVE_MONITORING_UNABLE_TO_READ_LINUX_PROC.into());
     }
     let cpu: Vec<u64> = sections[0]
         .lines()
         .find(|l| l.starts_with("cpu "))
-        .ok_or("CPU 지표 없음")?
+        .ok_or(Msg::NATIVE_MONITORING_NO_CPU_METRICS_AVAILABLE.text())?
         .split_whitespace()
         .skip(1)
         .take(8)
-        .map(|v| v.parse::<u64>().map_err(|_| "CPU 형식 오류"))
+        .map(|v| {
+            v.parse::<u64>()
+                .map_err(|_| Msg::NATIVE_MONITORING_INVALID_CPU_METRIC_FORMAT.text())
+        })
         .collect::<std::result::Result<_, _>>()?;
     if cpu.len() < 4 {
-        return Err("CPU 지표 오류".into());
+        return Err(Msg::NATIVE_MONITORING_CPU_METRIC_ERROR.into());
     }
     let mem: HashMap<&str, u64> = sections[1]
         .lines()
@@ -85,8 +89,12 @@ fn parse(text: &str) -> Result<Raw> {
             Some((v.next()?, v.next()?.parse().ok()?))
         })
         .collect();
-    let total = *mem.get("MemTotal:").ok_or("메모리 지표 없음")?;
-    let available = *mem.get("MemAvailable:").ok_or("MemAvailable 미지원")?;
+    let total = *mem
+        .get("MemTotal:")
+        .ok_or(Msg::NATIVE_MONITORING_NO_MEMORY_METRICS_AVAILABLE.text())?;
+    let available = *mem
+        .get("MemAvailable:")
+        .ok_or(Msg::NATIVE_MONITORING_MEMAVAILABLE_NOT_SUPPORTED.text())?;
     let net = sections[2]
         .lines()
         .filter_map(|l| {
@@ -194,11 +202,11 @@ async fn collect(connections: &Connections, id: &str) -> Result<Raw> {
         remote_exec::run(&handle, COLLECT, limits)
             .await
             .map_err(|failure| match failure {
-                Failure::TimedOut => "지표 수집 시간 초과".into(),
+                Failure::TimedOut => Msg::NATIVE_MONITORING_METRIC_COLLECTION_TIMEOUT.into(),
                 other => String::from(other),
             })?;
     if output.exit != Some(0) {
-        return Err("수집 명령을 지원하지 않거나 거부되었습니다.".into());
+        return Err(Msg::NATIVE_MONITORING_COLLECTION_COMMAND_NOT_SUPPORTED_OR.into());
     }
     parse(&String::from_utf8_lossy(&output.stdout))
 }
@@ -215,7 +223,7 @@ impl Monitors {
         interface: String,
     ) -> Result<()> {
         if !(2..=60).contains(&interval) || interface.len() > 100 {
-            return Err("수집 간격은 2~60초입니다.".into());
+            return Err(Msg::NATIVE_MONITORING_COLLECTION_INTERVAL_MUST_BE_BETWEEN.into());
         }
         let mut disconnected = connections.control(&id)?.stop.subscribe();
         let generation = uuid::Uuid::new_v4().to_string();
@@ -238,9 +246,9 @@ impl Monitors {
                         interface: interface.clone(),
                         status: if enabled { "measuring" } else { "disabled" }.into(),
                         message: if enabled {
-                            "첫 샘플 측정 중"
+                            Msg::NATIVE_MONITORING_FIRST_SAMPLE_MEASUREMENT_IN_PROGRESS.text()
                         } else {
-                            "모니터링 꺼짐"
+                            Msg::NATIVE_MONITORING_MONITORING_DISABLED.text()
                         }
                         .into(),
                         history: Vec::new(),
@@ -275,7 +283,8 @@ impl Monitors {
                                 job.view.history.remove(0);
                             }
                             job.view.status = "ready".into();
-                            job.view.message = "Linux · 독립 채널 수집".into();
+                            job.view.message =
+                                Msg::NATIVE_MONITORING_LINUX_INDEPENDENT_CHANNEL_COLLECTION.into();
                         }
                         Err(e) => {
                             previous = None;
@@ -290,7 +299,7 @@ impl Monitors {
                 && job.generation == generation
             {
                 job.view.status = "disconnected".into();
-                job.view.message = "연결 종료 · 마지막 값".into();
+                job.view.message = Msg::NATIVE_MONITORING_CONNECTION_ENDED_LAST_VALUE.into();
             }
         });
         Ok(())

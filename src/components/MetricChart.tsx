@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 /** A line of recent samples. A `null` sample leaves a gap instead of joining its neighbours. */
 export function MetricChart({
   values,
@@ -30,12 +31,19 @@ export function MetricChart({
     <div className="metric-chart">
       <div>
         <span>{label}</span>
-        <strong>{values.at(-1) == null ? '측정 중' : `${values.at(-1)!.toFixed(1)}${unit}`}</strong>
+        <strong>
+          {values.at(-1) == null
+            ? tr('components.metricChart.connecting')
+            : `${values.at(-1)!.toFixed(1)}${unit}`}
+        </strong>
       </div>
       <svg
         viewBox="0 0 300 80"
         role="img"
-        aria-label={`${label} 최근 ${values.length}개 샘플`}
+        aria-label={tr('components.metricChart.recentSamples', {
+          label,
+          value2: values.length,
+        })}
         preserveAspectRatio="none"
       >
         <path

@@ -9,6 +9,7 @@ use super::{
     state::{KubeState, classify},
 };
 use crate::remote_exec::{Limits, quote};
+use crate::ui_text::MessageKey as Msg;
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -289,7 +290,7 @@ async fn read_one(
 ) -> Reading {
     if check_namespace(&controller.namespace).is_err() || check_pod(&controller.name).is_err() {
         return Reading::Failed(KubeState::Unknown {
-            message: "컨트롤러 파드 이름이 올바르지 않습니다.".into(),
+            message: Msg::NATIVE_INGRESS_METRICS_INVALID_CONTROLLER_POD_NAME.into(),
         });
     }
     let (status, stderr, stdout) = match read_raw(runner, kube, controller).await {
@@ -357,7 +358,7 @@ fn merge(readings: Vec<Reading>, controllers: usize) -> Traffic {
     } else {
         Traffic::Failed {
             state: failed.unwrap_or(KubeState::Unknown {
-                message: "컨트롤러 메트릭을 읽지 못했습니다.".into(),
+                message: Msg::NATIVE_INGRESS_METRICS_FAILED_TO_READ_CONTROLLER_METRICS.into(),
             }),
         }
     }

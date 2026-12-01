@@ -10,6 +10,7 @@ use super::{
     settings::{KubeSettings, check_namespace, check_node, check_pod},
     state::server_refusal,
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{Failure, Limits, quote},
     storage::{Profile, Result, Store},
@@ -59,7 +60,7 @@ impl Action {
     pub fn check(&self) -> Result<()> {
         let namespaced = |namespace: &str| {
             if namespace.is_empty() {
-                return Err("대상의 namespace가 필요합니다.".to_string());
+                return Err(Msg::NATIVE_ACTION_TARGET_NAMESPACE_IS_REQUIRED.to_string());
             }
             check_namespace(namespace)
         };
@@ -72,7 +73,8 @@ impl Action {
                 namespace, name, ..
             } => {
                 namespaced(namespace)?;
-                check_pod(name).map_err(|_| "워크로드 이름이 올바르지 않습니다.".to_string())
+                check_pod(name)
+                    .map_err(|_| Msg::NATIVE_ACTION_THE_WORKLOAD_NAME_IS_INVALID.to_string())
             }
             Action::Cordon { node } | Action::Uncordon { node } => check_node(node),
         }
@@ -151,7 +153,7 @@ pub fn operate_mode(store: &Store, home: &Home) -> Result<OperateMode> {
 pub fn set_operate_mode(store: &Store, home: &Home, on: bool) -> Result<OperateMode> {
     let Home::Profile(profile_id) = home else {
         let Some(mut kube) = home::read_local(store)? else {
-            return Err("클러스터 설정을 마친 뒤에 운영 모드를 바꿀 수 있습니다.".into());
+            return Err(Msg::NATIVE_ACTION_YOU_CAN_SWITCH_TO_OPERATING.into());
         };
         kube.operate = on;
         home::write_local(store, &kube)?;
@@ -159,10 +161,10 @@ pub fn set_operate_mode(store: &Store, home: &Home, on: bool) -> Result<OperateM
     };
     let mut profile = store.profile(profile_id)?;
     if profile.workspace != Workspace::Kubernetes {
-        return Err("쿠버네티스 세션에서만 운영 모드를 바꿀 수 있습니다.".into());
+        return Err(Msg::NATIVE_ACTION_OPERATING_MODE_CAN_ONLY_BE.into());
     }
     let Some(kube) = profile.kube.as_mut() else {
-        return Err("클러스터 설정을 마친 뒤에 운영 모드를 바꿀 수 있습니다.".into());
+        return Err(Msg::NATIVE_ACTION_YOU_CAN_SWITCH_TO_OPERATING.into());
     };
     kube.operate = on;
     let secret = store.secret_ref(profile_id)?;
@@ -178,18 +180,17 @@ pub fn permit(
     confirmed_context: &str,
     action: &Action,
 ) -> Result<KubeSettings> {
-    let kube = stored_for(store, home)?.ok_or("쿠버네티스 세션에서만 제어할 수 있습니다.")?;
+    let kube = stored_for(store, home)?
+        .ok_or(Msg::NATIVE_ACTION_CONTROL_IS_ONLY_AVAILABLE_WITHIN.text())?;
     if !kube.operate {
-        return Err("조회 모드에서는 제어할 수 없습니다. 운영 모드를 켜고 다시 시도하세요.".into());
+        return Err(Msg::NATIVE_ACTION_CONTROL_IS_NOT_AVAILABLE_IN.into());
     }
     home.check(&kube)?;
     if kube.context != confirmed_context {
-        return Err(
-            "이 세션의 클러스터 설정이 바뀌었습니다. 탭을 다시 열고 대상을 확인하세요.".into(),
-        );
+        return Err(Msg::NATIVE_ACTION_THE_CLUSTER_CONFIGURATION_FOR_THIS.into());
     }
     if !kube.namespace.is_empty() && action.namespace().is_some_and(|ns| ns != kube.namespace) {
-        return Err("이 세션에서 보는 namespace 밖의 대상은 제어할 수 없습니다.".into());
+        return Err(Msg::NATIVE_ACTION_TARGETS_OUTSIDE_THE_CURRENT_NAMESPACE.into());
     }
     Ok(kube)
 }
@@ -220,16 +221,10 @@ fn outcome(exit: Option<u32>, stderr: &[u8]) -> Result<()> {
 /// Only a write that never started may say so. Once the command is on its way, it may have applied.
 fn stopped_text(failed: Failed) -> String {
     match failed {
-        Failed::ChannelLimit => {
-            "서버의 동시 세션 한도에 걸려 실행하지 못했습니다. 잠시 뒤 다시 시도하세요.".into()
-        }
-        Failed::Stopped(Failure::TimedOut) => {
-            "응답을 받지 못했습니다. 이미 적용됐을 수 있으니 트리에서 확인하세요.".into()
-        }
-        Failed::Stopped(failure) => format!(
-            "{} 이미 적용됐을 수 있으니 트리에서 확인하세요.",
-            String::from(failure)
-        ),
+        Failed::ChannelLimit => Msg::NATIVE_ACTION_EXECUTION_WAS_BLOCKED_BY_THE.into(),
+        Failed::Stopped(Failure::TimedOut) => Msg::NATIVE_ACTION_NO_RESPONSE_RECEIVED_IT_MAY.into(),
+        Failed::Stopped(failure) => Msg::NATIVE_ACTION_MAY_HAVE_ALREADY_BEEN_APPLIED
+            .format(&[("value1", &(String::from(failure)))]),
     }
 }
 

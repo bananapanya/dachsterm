@@ -63,7 +63,9 @@ export function createTheme(p: Palette): ThemeDefinition {
   return {
     id: p.id,
     name: p.name,
-    description: p.description,
+    get description() {
+      return p.description;
+    },
     category: p.category,
     colorScheme: p.colorScheme,
     foundations: p.monoUI

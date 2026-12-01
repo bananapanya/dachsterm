@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useRef, useState, type FormEvent } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { CheckRows } from './CheckRows';
@@ -20,10 +21,10 @@ function ListenerRows({ listeners }: { listeners: Listener[] }) {
     <table className="tool-results">
       <thead>
         <tr>
-          <th>포트</th>
-          <th>프로토콜</th>
-          <th>주소</th>
-          <th>프로세스</th>
+          <th>{tr('common.port')}</th>
+          <th>{tr('tools.portUseTool.protocol')}</th>
+          <th>{tr('tools.portUseTool.address')}</th>
+          <th>{tr('tools.portUseTool.processes')}</th>
         </tr>
       </thead>
       <tbody>
@@ -60,11 +61,7 @@ export function PortUseTool({ control }: { control: SourceControl }) {
   /** SSH could not list the ports. The ports asked about can still be tried from this PC. */
   async function fromOutside(reason: string) {
     if (!canAskOutside || !link.profile) {
-      setError(
-        mode === 'remote'
-          ? `${reason} 전체 목록은 낼 수 없습니다. 포트를 입력하면 이 PC에서 확인합니다.`
-          : reason,
-      );
+      setError(mode === 'remote' ? tr('tools.portUseTool.theFullListForIs', { reason }) : reason);
       return;
     }
     setOutside(link.profile.host);
@@ -90,7 +87,7 @@ export function PortUseTool({ control }: { control: SourceControl }) {
         const answer = await call<ListenerReport>('net_listeners', { source });
         if (run.current === current) setReport(answer);
       } else {
-        await fromOutside('SSH로 연결하지 못했습니다.');
+        await fromOutside(tr('tools.portUseTool.failedToConnectViaSsh'));
       }
     } catch (e) {
       if (run.current !== current) return;
@@ -112,7 +109,7 @@ export function PortUseTool({ control }: { control: SourceControl }) {
     <>
       <form className="tool-form" onSubmit={submit}>
         <label>
-          포트(비우면 전체)
+          {tr('tools.portUseTool.portLeaveBlankForAll')}
           <input
             value={text}
             placeholder="22,80,8000-8100"
@@ -121,10 +118,10 @@ export function PortUseTool({ control }: { control: SourceControl }) {
           />
         </label>
         <button className="primary" type="submit" disabled={!ready || busy || check.state.running}>
-          {busy ? '읽는 중…' : '확인'}
+          {busy ? tr('tools.portUseTool.reading') : tr('tools.portUseTool.ok')}
         </button>
       </form>
-      {!ready && <p className="tool-pending">출발지 세션을 고르고 연결을 마치세요.</p>}
+      {!ready && <p className="tool-pending">{tr('tools.portUseTool.selectASourceSessionAnd')}</p>}
       {error && (
         <p className="tool-error" role="alert">
           {error}
@@ -133,15 +130,21 @@ export function PortUseTool({ control }: { control: SourceControl }) {
       {report && !filter.error && (
         <div className="tool-summary">
           <span>
-            {answer
-              ? `사용 중 ${new Set(answer.used.map((l) => l.port)).size}개 · 사용 안 함 ${answer.unused.length}개`
-              : `${report.listeners.length}개`}
-            {' · '}읽은 방법: {methodText[report.method]}
+            {richText('tools.portUseTool.howToUse', {
+              value1: answer
+                ? tr('tools.portUseTool.inUseNotInUse', {
+                    size: new Set(answer.used.map((l) => l.port)).size,
+                    value2: answer.unused.length,
+                  })
+                : tr('tools.portUseTool.value', { value1: report.listeners.length }),
+              value2: ' · ',
+              value3: methodText[report.method],
+            })}
           </span>
         </div>
       )}
       {report && denied && (
-        <p className="tool-notice">권한 없음: 다른 계정의 프로세스 이름은 읽을 수 없습니다.</p>
+        <p className="tool-notice">{tr('tools.portUseTool.permissionDeniedCannotReadProcess')}</p>
       )}
       {report && !filter.error && (
         <>
@@ -149,16 +152,17 @@ export function PortUseTool({ control }: { control: SourceControl }) {
             <ListenerRows listeners={answer ? answer.used : report.listeners} />
           )}
           {answer && answer.unused.length > 0 && (
-            <p className="tool-unused">사용 안 함: {unusedText(answer.unused)}</p>
+            <p className="tool-unused">
+              {richText('tools.portUseTool.notInUse', { value1: unusedText(answer.unused) })}
+            </p>
           )}
         </>
       )}
       {outside && (
-        <section className="tool-outside" aria-label="외부에서 확인한 결과">
-          <h3>외부에서 확인한 결과</h3>
+        <section className="tool-outside" aria-label={tr('tools.portUseTool.confirmedExternally')}>
+          <h3>{tr('tools.portUseTool.confirmedExternally')}</h3>
           <p className="tool-note">
-            서버 안의 목록을 읽지 못해 이 PC에서 {outside}로 연결해 보았습니다. 서버에 있어도 방화벽
-            때문에 다르게 보일 수 있습니다.
+            {richText('tools.portUseTool.couldNotReadTheList', { outside })}
           </p>
           {check.state.rows.length > 0 && <CheckRows rows={check.state.rows} />}
         </section>

@@ -1,3 +1,4 @@
+import { useLocalizedMemo, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import {
@@ -48,7 +49,7 @@ export function useGitConfig({ source, scope }: GitConfigTarget) {
     }
   };
 
-  const fields = useMemo(() => fieldsFor(scope), [scope]);
+  const fields = useLocalizedMemo(() => fieldsFor(scope), [scope]);
   const changes = useMemo(() => changesOf(fields, entries, draft), [fields, entries, draft]);
 
   const edit = (key: string, value: string) => {
@@ -79,7 +80,7 @@ export function useGitConfig({ source, scope }: GitConfigTarget) {
       await call('git_config_write', { ...reach, changes: review.changes });
       setDraft({});
       setReview(null);
-      setMessage({ error: false, text: '적용했습니다.' });
+      setMessage({ error: false, text: tr('settings.useGitConfig.applied') });
       await reread();
     } catch (error) {
       setReview(null);

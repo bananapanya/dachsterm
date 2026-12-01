@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import {
   useEffect,
   useRef,
@@ -206,9 +207,11 @@ export function WorkspaceGrid({
               style={bodyStyle(rect)}
               onPointerDown={() => workspace.focus(group.id)}
             >
-              <p>빈 칸입니다. 새 탭이 여기에 열립니다.</p>
+              <p>{tr('app.workspaceGrid.emptyANewTabWill')}</p>
               {!group.tabs.length && (
-                <button onClick={() => workspace.closeEmpty(group.id)}>칸 닫기</button>
+                <button onClick={() => workspace.closeEmpty(group.id)}>
+                  {tr('app.workspaceGrid.closeCell')}
+                </button>
               )}
             </div>
           );
@@ -220,7 +223,7 @@ export function WorkspaceGrid({
           <ResizeHandle
             key={`${divider.path.join('.')}:${divider.index}`}
             className="pane-divider"
-            label="칸 크기 조절"
+            label={tr('app.workspaceGrid.resizeCell')}
             horizontal={!row}
             value={range?.value ?? 0}
             min={range ? Math.min(range.min, range.max) : 0}

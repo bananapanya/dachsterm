@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { FileTypeIcon } from '../../components/FileTypeIcon';
@@ -74,7 +75,7 @@ function FileRow({
 }) {
   const { name, folder } = splitPath(row.path);
   const title = `${row.oldPath ? `${row.oldPath} → ` : ''}${row.path} · ${changeLabel[row.change]}${
-    row.readable ? '' : ' · 파일 이름을 UTF-8로 읽을 수 없음'
+    row.readable ? '' : tr('git.gitViewList.cannotReadFileNamesIn')
   }`;
   return (
     <li

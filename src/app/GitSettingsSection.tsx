@@ -1,3 +1,4 @@
+import { useLocalizedMemo } from '../lib/i18n';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { GitCredentialSettings } from '../features/agents/GitCredentialSettings';
 import { WslGitCredentialSetting } from '../features/agents/WslGitCredentialSetting';
@@ -37,7 +38,10 @@ export function GitSettingsSection({
     () => (connection ? { source: { kind: 'ssh', connectionId: connection }, name } : null),
     [connection, name],
   );
-  const targets = useMemo(() => gitConfigTargets(catalog, server, repo), [catalog, server, repo]);
+  const targets = useLocalizedMemo(
+    () => gitConfigTargets(catalog, server, repo),
+    [catalog, server, repo],
+  );
   return (
     <>
       <GitSettings

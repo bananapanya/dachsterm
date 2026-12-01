@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { KubeState } from './kubeModel';
 import { overviewKinds, stateNote, type SnapshotStore } from './polling';
 import type { DashboardHistory } from './dashboardHistory';
@@ -172,7 +173,10 @@ const finishedAt = (container: ContainerState) => {
 };
 
 function stopText(container: ContainerState, named: boolean) {
-  const code = container.lastExitCode === null ? '' : `종료 코드 ${container.lastExitCode}`;
+  const code =
+    container.lastExitCode === null
+      ? ''
+      : tr('kube.dashboard.exitCode', { lastExitCode: container.lastExitCode });
   const text =
     container.lastReason && code
       ? `${container.lastReason} (${code})`
@@ -328,9 +332,8 @@ export function staleNote(store: SnapshotStore, kinds: readonly SnapshotKind[] =
 function usageNote(store: SnapshotStore) {
   const { data, state } = store.nodeUsage;
   if (data !== null || !state || state.kind === 'ready') return '';
-  if (state.kind === 'metricsMissing')
-    return 'metrics-server가 없어 사용량 대신 요청량과 할당 가능량을 표시합니다.';
-  return `사용량을 읽지 못했습니다: ${stateNote(state)}`;
+  if (state.kind === 'metricsMissing') return tr('kube.dashboard.metricsServerIsNotAvailable');
+  return tr('kube.dashboard.failedToReadUsage', { value1: stateNote(state) });
 }
 
 export type Dashboard = {

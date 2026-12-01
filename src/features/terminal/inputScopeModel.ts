@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /**
  * Input scope: which visible terminals receive what is typed into one of them. The backend
  * (`broadcast.rs`) only knows the selected connection IDs; the mode and the half-made pick live
@@ -54,9 +55,15 @@ export function paneRole(
 export type ScopeRelease = 'layout' | 'disconnected' | 'stopped';
 
 export const releaseText: Record<ScopeRelease, string> = {
-  layout: '보이는 창이 바뀌어 개별 입력으로 돌아갔습니다',
-  disconnected: '대상 연결이 끊겨 개별 입력으로 돌아갔습니다',
-  stopped: '동시 입력이 중지되었습니다',
+  get layout() {
+    return tr('terminal.inputScopeModel.theVisibleWindowHasChanged');
+  },
+  get disconnected() {
+    return tr('terminal.inputScopeModel.targetConnectionWasLostAnd');
+  },
+  get stopped() {
+    return tr('terminal.inputScopeModel.multipleInputHasBeenStopped');
+  },
 };
 
 /**

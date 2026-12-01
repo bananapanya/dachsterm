@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { Icon } from '../../components/Icon';
 import { modKey } from '../../lib/platform';
 
@@ -19,17 +20,20 @@ export function GitCommitBox({
 }) {
   const ready = !busy && stagedCount > 0 && !!draft.trim();
   const tip = busy
-    ? 'Git 명령을 실행하는 중입니다'
+    ? tr('git.gitCommitBox.runningGitCommand')
     : !stagedCount
-      ? '스테이지된 변경이 없습니다'
+      ? tr('git.gitCommitBox.noStagedChanges')
       : !draft.trim()
-        ? '커밋 메시지를 입력하세요'
-        : `스테이지한 파일 ${stagedCount.toLocaleString()}개 커밋 (${modKey('Enter')})`;
+        ? tr('git.gitCommitBox.enterCommitMessage')
+        : tr('git.gitCommitBox.stagedFilesToCommit', {
+            value1: stagedCount.toLocaleString(),
+            value2: modKey('Enter'),
+          });
   return (
     <div className="git-commit">
       <textarea
-        aria-label="커밋 메시지"
-        placeholder={`메시지 · ${modKey('Enter')}`}
+        aria-label={tr('git.gitCommitBox.commitMessage')}
+        placeholder={tr('git.gitCommitBox.message', { value1: modKey('Enter') })}
         rows={2}
         spellCheck={false}
         value={draft}
@@ -50,14 +54,14 @@ export function GitCommitBox({
             onClick={commit}
           >
             <Icon name="check" size={14} />
-            커밋
+            {tr('git.gitCommitBox.commit')}
           </button>
         </span>
         <button
           type="button"
           className="git-commit-more"
-          aria-label="커밋 더 보기"
-          data-tip="커밋 옵션: 이전 커밋 고치기(--amend)"
+          aria-label={tr('git.gitCommitBox.viewCommit')}
+          data-tip={tr('git.gitCommitBox.commitOptionsAmendPreviousCommit')}
           disabled={busy}
           onClick={(event) => more(event.currentTarget)}
         >

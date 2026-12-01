@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { formatBytes } from '../../lib/formatBytes';
 import { useEffect, useMemo, useState, type ButtonHTMLAttributes } from 'react';
 import { FileTypeIcon } from '../../components/FileTypeIcon';
@@ -93,8 +94,20 @@ export function useFileTree<T extends FileEntry>(
     folderMenu: (path?: string): MenuItem[] => (path && decorations?.folderActions?.(path)) || [],
     /** Opening one selected file: in a tab where this window has them, and in an external editor. */
     fileMenu: (path: string | undefined, external?: () => void): MenuItem[] => [
-      ...(open ? [{ label: '열기', disabled: !path, run: () => path && open(path, true) }] : []),
-      { label: '외부 편집기로 열기', disabled: !path || !external, run: () => external?.() },
+      ...(open
+        ? [
+            {
+              label: tr('common.open'),
+              disabled: !path,
+              run: () => path && open(path, true),
+            },
+          ]
+        : []),
+      {
+        label: tr('sftp.fileTree.openInExternalEditor'),
+        disabled: !path || !external,
+        run: () => external?.(),
+      },
     ],
     toggle(folder: string) {
       const expanded = new Set(tree.expanded);
@@ -128,7 +141,7 @@ export function FileTreeRow<T extends FileEntry>({
         <button
           type="button"
           className={`file-tree-toggle ${row.expanded ? 'open' : ''}`}
-          aria-label={`${row.expanded ? '접기' : '펼치기'}: ${row.label}`}
+          aria-label={`${row.expanded ? tr('sftp.fileTree.collapse') : tr('sftp.fileTree.expand')}: ${row.label}`}
           aria-expanded={row.expanded}
           onClick={toggle}
         >
@@ -201,7 +214,11 @@ export function FilePathBar({
         value={value}
         onChange={(e) => change(e.target.value)}
       />
-      <button aria-label="경로 이동" title="경로 이동" disabled={busy}>
+      <button
+        aria-label={tr('sftp.fileTree.navigateToPath')}
+        title={tr('sftp.fileTree.navigateToPath')}
+        disabled={busy}
+      >
         <Icon name="arrow" size={15} />
       </button>
     </form>

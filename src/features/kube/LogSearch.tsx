@@ -1,3 +1,4 @@
+import { useLocalizedMemo, richText, tr } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ContextMenu, type MenuPoint, type MenuRequest } from '../../components/ContextMenu';
 import { ResizeHandle } from '../../components/ResizeHandle';
@@ -68,7 +69,7 @@ export function LogSearch({
     session,
     openTerminal,
     notify: setNotice,
-    openMenu: (request) => setMenu({ ...request, label: '파드 메뉴' }),
+    openMenu: (request) => setMenu({ ...request, label: tr('kube.logSearch.podMenu') }),
   });
 
   useEffect(() => {
@@ -77,7 +78,7 @@ export function LogSearch({
 
   const pods = store.pods.data;
   const services = store.services.data;
-  const options = useMemo(
+  const options = useLocalizedMemo(
     () => scopeOptions(form.scope.kind, pods ?? [], services ?? []),
     [form.scope.kind, pods, services],
   );
@@ -124,15 +125,15 @@ export function LogSearch({
   const rowMenu = (row: SearchRow, at: MenuPoint) =>
     setMenu({
       at,
-      label: '결과 메뉴',
+      label: tr('kube.logSearch.resultsMenu'),
       items: [
-        { label: '로그', run: () => showPod(row, 'logs') },
+        { label: tr('kube.logSearch.logs'), run: () => showPod(row, 'logs') },
         {
-          label: '셸',
+          label: tr('kube.logSearch.shell'),
           run: () => void openShell({ namespace: row.namespace, name: row.pod }, at, row.container),
         },
         {
-          label: '이 키워드로 실시간 따라가기',
+          label: tr('kube.logSearch.followInRealTimeWith'),
           disabled: !followKeywords,
           run: () =>
             openTerminal({
@@ -146,18 +147,18 @@ export function LogSearch({
                 tail: FOLLOW_TAIL,
                 keywords: followKeywords,
               },
-              title: `${shellTitle(kube.context, row.pod)} 로그`,
+              title: tr('kube.logSearch.logs2', { value1: shellTitle(kube.context, row.pod) }),
               pod: { namespace: row.namespace, name: row.pod },
               overview: null,
             }),
         },
         {
-          label: '이 줄 복사',
+          label: tr('kube.logSearch.copyThisLine'),
           separated: true,
           run: () => copy(rowText(row)),
         },
         {
-          label: '결과 전체 복사',
+          label: tr('kube.logSearch.copyAllResults'),
           run: () => copy(result.rows.map(rowText).join('\n')),
         },
       ],
@@ -168,7 +169,7 @@ export function LogSearch({
   const activeRow = side?.kind === 'around' ? side.row.id : null;
   const closeSide = () => setSide(null);
   return (
-    <div className="kube-search" role="tabpanel" aria-label="로그 검색">
+    <div className="kube-search" role="tabpanel" aria-label={tr('kube.logSearch.logSearch')}>
       <LogSearchForm
         form={form}
         setForm={setForm}
@@ -184,28 +185,32 @@ export function LogSearch({
       {notice && (
         <div className="kube-notice" role="alert">
           <span>{notice}</span>
-          <button aria-label="안내 닫기" onClick={() => setNotice('')}>
+          <button aria-label={tr('kube.logSearch.closeGuide')} onClick={() => setNotice('')}>
             ×
           </button>
         </div>
       )}
       <div className="kube-search-status" role="status">
-        <span>{starting ? '검색을 시작하는 중…' : statusText(result)}</span>
+        <span>{starting ? tr('kube.logSearch.searching') : statusText(result)}</span>
         {result.concurrency !== null && (
           <span className="kube-search-narrowed">
-            서버의 동시 세션 한도로 동시 검색을 {result.concurrency}개로 줄였습니다.
+            {richText('kube.logSearch.searchConcurrencyLimitedByServer', {
+              concurrency: result.concurrency,
+            })}
           </span>
         )}
         {error && <span className="kube-search-error">{error}</span>}
       </div>
       {notes.length > 0 && (
         <div className="kube-search-truncated" role="alert">
-          <strong>결과가 잘렸습니다.</strong> {notes.join(' ')}
+          <strong>{tr('kube.logSearch.resultsWereTruncated')}</strong> {notes.join(' ')}
         </div>
       )}
       {result.failures.length > 0 && (
         <details className="kube-search-failures">
-          <summary>검색하지 못한 대상 {result.failures.length}개</summary>
+          <summary>
+            {richText('kube.logSearch.failedToSearchItems', { value1: result.failures.length })}
+          </summary>
           <ul>
             {result.failures.map((failure, at) => (
               <li key={at}>{failureText(failure)}</li>
@@ -218,8 +223,8 @@ export function LogSearch({
           {result.rows.length === 0 && !running && !starting && (
             <p className="kube-tree-empty">
               {result.phase === 'finished'
-                ? '검색 결과가 없습니다.'
-                : '범위와 키워드를 입력한 뒤 검색하세요.'}
+                ? tr('tree.noResults')
+                : tr('kube.logSearch.enterARangeAndKeyword')}
             </p>
           )}
           {(result.rows.length > 0 || running) && (
@@ -243,7 +248,7 @@ export function LogSearch({
               max={PANEL_MAX_WIDTH}
               reverse
               onChange={change}
-              label="패널 크기"
+              label={tr('kube.logSearch.panelSize')}
             />
             {side.kind === 'around' && (
               <LogAround
@@ -276,7 +281,7 @@ export function LogSearch({
       </div>
       {menu && (
         <ContextMenu
-          label={menu.label ?? '결과 메뉴'}
+          label={menu.label ?? tr('kube.logSearch.resultsMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

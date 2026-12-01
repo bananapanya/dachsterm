@@ -1,4 +1,5 @@
 //! File adapters are inert parsers: no registry writes, includes, commands, or connections.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     settings::Bundle,
     storage::{Group, Profile, Result},
@@ -47,18 +48,18 @@ impl Preview {
     }
     fn add(&mut self, mut p: Profile, group: &str) -> Result<()> {
         if self.bundle.profiles.len() >= 500 {
-            return Err("한 번에 500개까지 가져올 수 있습니다.".into());
+            return Err(Msg::NATIVE_SESSION_TRANSFER_UP_TO500_CAN_BE.into());
         }
         // A missing user name stays empty, never an invented account: the connection asks for it.
         if p.validate().is_err() {
             self.skipped += 1;
-            self.warn("유효하지 않은 호스트·포트·세션 설정을 제외했습니다.");
+            self.warn(Msg::NATIVE_SESSION_TRANSFER_INVALID_HOST_PORT_OR_SESSION.text());
             return Ok(());
         }
         let mut parent = None;
         for part in group.split(" / ").filter(|v| !v.is_empty()) {
             if part.len() > 100 {
-                return Err("그룹 이름 길이 초과".into());
+                return Err(Msg::NATIVE_SESSION_TRANSFER_GROUP_NAME_EXCEEDS_LENGTH_LIMIT.into());
             }
             let id = if let Some(g) = self
                 .bundle
@@ -69,7 +70,7 @@ impl Preview {
                 g.id.clone()
             } else {
                 if self.bundle.groups.len() >= 100 {
-                    return Err("그룹은 100개까지 가져올 수 있습니다.".into());
+                    return Err(Msg::NATIVE_SESSION_TRANSFER_GROUPS_CAN_BE_IMPORTED_UP.into());
                 }
                 let id = uuid::Uuid::new_v4().to_string();
                 self.bundle.groups.push(Group {
@@ -84,7 +85,7 @@ impl Preview {
         }
         p.group_id = parent;
         if p.username.is_empty() {
-            self.warn("사용자명이 없는 세션은 연결할 때 사용자명을 묻습니다. 미리보기에서 미리 넣어 둘 수도 있습니다.");
+            self.warn(Msg::NATIVE_SESSION_TRANSFER_SESSIONS_WITHOUT_A_USERNAME_PROMPT.text());
         }
         self.bundle.profiles.push(p);
         Ok(())
@@ -104,7 +105,9 @@ pub(crate) fn decode(data: &[u8], encoding: &str) -> Result<String> {
                 "utf-8" => encoding_rs::UTF_8,
                 "windows-1252" => encoding_rs::WINDOWS_1252,
                 "cp949" => encoding_rs::EUC_KR,
-                _ => return Err("지원하지 않는 파일 인코딩입니다.".into()),
+                _ => {
+                    return Err(Msg::NATIVE_SESSION_TRANSFER_UNSUPPORTED_FILE_ENCODING.into());
+                }
             },
             if data.starts_with(&[0xef, 0xbb, 0xbf]) {
                 3
@@ -115,20 +118,18 @@ pub(crate) fn decode(data: &[u8], encoding: &str) -> Result<String> {
     };
     let (text, errors) = codec.decode_without_bom_handling(&data[skip..]);
     if errors || text.contains('\0') {
-        return Err(
-            "파일 인코딩이 맞지 않습니다. UTF-8·한국어 CP949·서유럽 인코딩을 확인하세요.".into(),
-        );
+        return Err(Msg::NATIVE_SESSION_TRANSFER_FILE_ENCODING_MISMATCH_PLEASE_VERIFY.into());
     }
     Ok(text.into_owned())
 }
 
 pub(crate) fn parse(data: &[u8], format: &str, encoding: &str) -> Result<Preview> {
     if data.len() > crate::maintenance::MAX_CONFIG_BYTES {
-        return Err("설정 파일은 2MiB 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_SESSION_TRANSFER_SETTINGS_FILE_MUST_BE_UNDER.into());
     }
     let text = zeroize::Zeroizing::new(decode(data, encoding)?);
     if text.lines().count() > 20000 {
-        return Err("설정 파일은 20,000줄 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_SESSION_TRANSFER_CONFIGURATION_FILE_MUST_HAVE_FEWER.into());
     }
     let format = if format == "auto" {
         if text.trim_start().starts_with('{') {
@@ -150,15 +151,15 @@ pub(crate) fn parse(data: &[u8], format: &str, encoding: &str) -> Result<Preview
         }) {
             "openssh"
         } else {
-            return Err("형식을 찾지 못했습니다. 가져올 프로그램을 직접 선택하세요.".into());
+            return Err(Msg::NATIVE_SESSION_TRANSFER_FORMAT_NOT_FOUND_PLEASE_SELECT.into());
         }
     } else {
         format
     };
     let result = match format {
         "dachsterm" => {
-            let bundle: Bundle =
-                serde_json::from_str(&text).map_err(|_| "DachsTerm JSON 스키마 오류")?;
+            let bundle: Bundle = serde_json::from_str(&text)
+                .map_err(|_| Msg::NATIVE_SESSION_TRANSFER_DACHSTERM_JSON_SCHEMA_ERROR.text())?;
             crate::settings::validate_bundle(&bundle)?;
             Preview {
                 bundle,
@@ -168,7 +169,9 @@ pub(crate) fn parse(data: &[u8], format: &str, encoding: &str) -> Result<Preview
         "putty" => putty(&text)?,
         "mobaxterm" => moba(&text)?,
         "openssh" => openssh(&text)?,
-        _ => return Err("지원하지 않는 가져오기 형식입니다.".into()),
+        _ => {
+            return Err(Msg::NATIVE_SESSION_TRANSFER_UNSUPPORTED_IMPORT_FORMAT.into());
+        }
     };
     finish(result, format)
 }
@@ -184,7 +187,7 @@ fn finish(mut result: Preview, format: &str) -> Result<Preview> {
     }
     login::pageant_elsewhere(&mut result);
     if format != "dachsterm" {
-        result.warn("외부 형식의 지원 범위는 아래 보고서를 확인하세요. 자동 명령·호스트키 신뢰·암호·개인키 내용은 이전하지 않습니다. 터널 자동 시작은 꺼집니다. 적용 전 접속 대상을 확인하세요.");
+        result.warn(Msg::NATIVE_SESSION_TRANSFER_EXTERNAL_FORMAT_SUPPORT_IS_DETAILED.text());
     }
     crate::settings::check_import_paths(&result.bundle).map(|_| result)
 }
@@ -249,138 +252,19 @@ fn putty(text: &str) -> Result<Preview> {
             } else {
                 reg_string(value)
             };
-            values.insert(key, parsed.ok_or("PuTTY 필드 형식 오류")?);
+            values.insert(
+                key,
+                parsed.ok_or(Msg::NATIVE_SESSION_TRANSFER_PUTTY_FIELD_FORMAT_ERROR.text())?,
+            );
         }
     }
     putty::session(&mut result, name, &mut values)?;
-    result.warn("PuTTY reg: 기본 접속·OpenSSH 키 경로·인증서 경로·루프백 L/R/D 터널·SOCKS5/HTTP 프록시를 변환합니다. PPK·그 밖의 프록시·명령·신뢰·암호는 이전하지 않습니다. reg에는 제품 버전이 없어 버전별 실제 내보내기 검증이 별도로 필요합니다.");
+    result.warn(Msg::NATIVE_SESSION_TRANSFER_PUTTY_REG_CONVERTS_BASIC_CONNECTION.text());
     Ok(result)
 }
 
-fn moba(text: &str) -> Result<Preview> {
-    let mut result = Preview::new();
-    let mut active = false;
-    let mut folder = String::new();
-    let mut entries = vec![];
-    fn flush(out: &mut Preview, folder: &str, entries: &mut Vec<(String, String)>) -> Result<()> {
-        for (name, value) in entries.drain(..) {
-            // #icon#type%host%port%user... : only the documented-by-export common prefix.
-            let fields: Vec<_> = value.split('#').nth(2).unwrap_or("").split('%').collect();
-            let get = |i: usize| fields.get(i).copied().unwrap_or("");
-            // Each reason has its own line: the preview is where the user learns why a file that
-            // was found gives fewer sessions than the program shows.
-            let left_out = if fields.len() < 4 || fields[0] != "0" {
-                Some("SSH가 아닌 북마크(다른 접속 방식·로컬 셸 등)는 제외했습니다.")
-            } else if !matches!(get(19), "" | "0") {
-                Some("프록시를 거치는 세션은 제외했습니다.")
-            } else if !get(35).is_empty() || !get(36).is_empty() {
-                Some("인증서 조건이 있는 세션은 제외했습니다.")
-            } else if get(27) == "2" {
-                Some("SSHv1 세션은 제외했습니다.")
-            } else {
-                None
-            };
-            if let Some(reason) = left_out {
-                out.skipped += 1;
-                out.warn(reason);
-                continue;
-            }
-            let port = fields[2].parse().unwrap_or(0);
-            // `[label]` names a login the program keeps outside this file. The label is usually
-            // the account, so it is offered as the user name, which the preview lets the user fix.
-            fn account<'a>(value: &'a str, out: &mut Preview) -> &'a str {
-                if matches!(value, "<default>" | "<username>") {
-                    return "";
-                }
-                let label = value.strip_prefix('[').and_then(|v| v.strip_suffix(']'));
-                if label.is_some() {
-                    out.warn("저장된 로그인 정보를 쓰는 세션은 그 이름을 사용자명으로 넣었습니다. 실제 계정과 다르면 미리보기에서 고치세요.");
-                }
-                label.unwrap_or(value)
-            }
-            let mut p = profile(&name, fields[1], account(fields[3], out), port);
-            fn key(p: &mut Profile, value: &str, out: &mut Preview) {
-                if value.is_empty() {
-                    return;
-                }
-                if value.contains("_CurrentDrive_")
-                    || value.to_ascii_lowercase().ends_with(".ppk")
-                    || value.contains("__")
-                {
-                    out.warn("PPK·드라이브 치환 키 경로는 적용 전에 다시 지정하세요.");
-                } else {
-                    p.auth = "key".into();
-                    p.key_path = value.into();
-                }
-            }
-            key(&mut p, get(14), out);
-            if !get(8).is_empty() {
-                let hosts: Vec<_> = get(8).split("__PIPE__").collect();
-                let ports: Vec<_> = get(9).split("__PIPE__").collect();
-                let users: Vec<_> = get(10).split("__PIPE__").collect();
-                let keys: Vec<_> = get(15).split("__PIPE__").collect();
-                if hosts.len() > 4
-                    || hosts.len() != ports.len()
-                    || hosts.len() != users.len()
-                    || (!get(15).is_empty() && keys.len() != hosts.len())
-                {
-                    out.skipped += 1;
-                    out.warn("게이트웨이 목록 형식이 달라 세션을 제외했습니다.");
-                    continue;
-                }
-                let mut hops = Vec::new();
-                let mut valid = true;
-                for (i, host) in hosts.iter().enumerate() {
-                    let mut hop = profile(
-                        &format!("{name} 경유 {}", i + 1),
-                        host,
-                        account(users[i], out),
-                        ports[i].parse().unwrap_or(0),
-                    );
-                    key(&mut hop, keys.get(i).copied().unwrap_or(""), out);
-                    if hop.validate().is_err() {
-                        valid = false;
-                        break;
-                    }
-                    p.jump_ids.push(hop.id.clone());
-                    hops.push(hop);
-                }
-                if !valid {
-                    out.skipped += 1;
-                    out.warn("유효하지 않은 게이트웨이 때문에 세션을 제외했습니다.");
-                    continue;
-                }
-                for hop in hops {
-                    out.add(hop, &format!("{folder} / 경유"))?;
-                }
-            }
-            out.add(p, folder)?;
-        }
-        Ok(())
-    }
-    for line in text.lines().map(str::trim) {
-        // A section line is bracketed from end to end. A bookmark named `[DEV] web` also starts
-        // with `[`, and is an entry: its line goes on to `=` and the settings.
-        if line.starts_with('[') && line.ends_with(']') {
-            flush(&mut result, &folder, &mut entries)?;
-            folder.clear();
-            active = line == "[Bookmarks]"
-                || line
-                    .strip_prefix("[Bookmarks_")
-                    .and_then(|s| s.strip_suffix(']'))
-                    .is_some_and(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()));
-        } else if active && let Some((name, value)) = line.split_once('=') {
-            if name == "SubRep" {
-                folder = value.replace('\\', " / ");
-            } else if name != "ImgNum" {
-                entries.push((name.trim().into(), value.trim().into()));
-            }
-        }
-    }
-    flush(&mut result, &folder, &mut entries)?;
-    result.warn("SSH 북마크의 폴더 계층·키 경로·게이트웨이를 변환합니다. 공개 형식 관찰 자료를 참고한 제한적 어댑터이며 내보낸 프로그램의 버전은 파일에서 확인할 수 없습니다. 별도 터널 섹션·PPK·명령·매크로·신뢰 설정은 제외합니다.");
-    Ok(result)
-}
+mod moba;
+use moba::moba;
 
 pub(crate) fn words(line: &str) -> Result<Vec<String>> {
     let line = line.trim();
@@ -409,7 +293,9 @@ pub(crate) fn words(line: &str) -> Result<Vec<String>> {
         }
     }
     if quoted {
-        return Err("OpenSSH 설정의 따옴표가 닫히지 않았습니다.".into());
+        return Err(
+            Msg::NATIVE_SESSION_TRANSFER_OPENSSH_CONFIGURATION_HAS_UNMATCHED_QUOTATION.into(),
+        );
     }
     if !word.is_empty() {
         out.push(word);
@@ -456,16 +342,18 @@ fn tunnel(
     let port = if let Ok(port) = listen.parse::<u16>() {
         port
     } else {
-        let (host, port) = endpoint(listen).ok_or("터널 수신 주소 형식 오류")?;
+        let (host, port) = endpoint(listen)
+            .ok_or(Msg::NATIVE_SESSION_TRANSFER_TUNNEL_RECEIVER_ADDRESS_FORMAT_ERROR.text())?;
         if !matches!(host.as_str(), "127.0.0.1" | "localhost") {
-            return Err("루프백 IPv4 터널만 변환합니다.".into());
+            return Err(Msg::NATIVE_SESSION_TRANSFER_ONLY_CONVERTS_LOOPBACK_IPV4_TUNNELS.into());
         }
         port
     };
     let (host, target_port) = if kind == "dynamic" {
         ("127.0.0.1".into(), 1)
     } else {
-        endpoint(target.ok_or("터널 목적지 누락")?).ok_or("터널 목적지 형식 오류")?
+        endpoint(target.ok_or(Msg::NATIVE_SESSION_TRANSFER_MISSING_TUNNEL_DESTINATION.text())?)
+            .ok_or(Msg::NATIVE_SESSION_TRANSFER_TUNNEL_DESTINATION_FORMAT_ERROR.text())?
     };
     let c = crate::tunnels::Config {
         id: uuid::Uuid::new_v4().to_string(),
@@ -491,12 +379,10 @@ fn openssh(text: &str) -> Result<Preview> {
         }
         proxy::keyword(&mut w, line);
         if matches!(w[0].as_str(), "match" | "include") {
-            return Err(
-                "Match는 지원하지 않습니다. Include는 파일 목록 승인 후에만 읽습니다.".into(),
-            );
+            return Err(Msg::NATIVE_SESSION_TRANSFER_MATCH_IS_NOT_SUPPORTED_INCLUDE.into());
         }
         if w.len() < 2 {
-            return Err("OpenSSH 지시문에 값이 없습니다.".into());
+            return Err(Msg::NATIVE_SESSION_TRANSFER_OPENSSH_DIRECTIVE_HAS_NO_VALUE.into());
         }
         if w[0] == "host" {
             for a in &w[1..] {
@@ -508,7 +394,7 @@ fn openssh(text: &str) -> Result<Preview> {
         lines.push(w);
     }
     if aliases.len() > 500 {
-        return Err("한 번에 500개까지 가져올 수 있습니다.".into());
+        return Err(Msg::NATIVE_SESSION_TRANSFER_UP_TO500_CAN_BE.into());
     }
     let declared = aliases.clone();
     let mut jumps = Vec::new();
@@ -545,7 +431,9 @@ fn openssh(text: &str) -> Result<Preview> {
         };
         if host.contains(['%', '$', '~']) || get("user").contains(['%', '$']) {
             result.skipped += 1;
-            result.warn("토큰 치환이 필요한 접속 대상을 제외했습니다.");
+            result.warn(
+                Msg::NATIVE_SESSION_TRANSFER_EXCLUDED_CONNECTION_TARGETS_REQUIRING_TOKEN.text(),
+            );
             continue;
         }
         let mut p = profile(
@@ -562,7 +450,10 @@ fn openssh(text: &str) -> Result<Preview> {
         let key = get("identityfile");
         if !matches!(key, "" | "none") {
             if key.contains(['%', '$', '~']) {
-                result.warn("환경변수·홈·토큰 키 경로는 적용 전 다시 지정하세요.");
+                result.warn(
+                    Msg::NATIVE_SESSION_TRANSFER_RECONFIGURE_ENVIRONMENT_VARIABLES_HOME_DIRECTORY
+                        .text(),
+                );
             } else {
                 p.auth = "key".into();
                 p.key_path = key.into();
@@ -577,7 +468,7 @@ fn openssh(text: &str) -> Result<Preview> {
                 if (5..=if name == "connecttimeout" { 120 } else { 300 }).contains(&n) {
                     *slot = n;
                 } else {
-                    result.warn("타임아웃·KeepAlive 범위를 벗어난 값은 기본값을 사용합니다.");
+                    result.warn(Msg::NATIVE_SESSION_TRANSFER_VALUES_OUTSIDE_THE_TIMEOUT_OR.text());
                 }
             }
         }
@@ -595,9 +486,9 @@ fn openssh(text: &str) -> Result<Preview> {
                 };
                 match tunnel(&id, kind, &w[1], w.get(2).map(String::as_str)) {
                     Ok(c) => result.bundle.tunnels.push(c),
-                    Err(_) => {
-                        result.warn("Unix 소켓·비루프백·지원하지 않는 터널 형식은 제외했습니다.")
-                    }
+                    Err(_) => result.warn(
+                        Msg::NATIVE_SESSION_TRANSFER_EXCLUDED_UNIX_SOCKETS_LOOPBACK_AND.text(),
+                    ),
                 }
             }
         }
@@ -641,9 +532,16 @@ fn openssh(text: &str) -> Result<Preview> {
                 ids.push(p.id.clone());
                 continue;
             }
-            let mut hop = known.unwrap_or_else(|| profile(&format!("경유 {host}"), &host, "", 22));
+            let mut hop = known.unwrap_or_else(|| {
+                profile(
+                    &Msg::NATIVE_SESSION_TRANSFER_JUMP_HOST.format(&[("host", &host)]),
+                    &host,
+                    "",
+                    22,
+                )
+            });
             hop.id = uuid::Uuid::new_v4().to_string();
-            hop.name = format!("경유 {part}");
+            hop.name = Msg::NATIVE_SESSION_TRANSFER_JUMP_HOST2.format(&[("part", &part)]);
             if let Some(u) = user {
                 hop.username = u.into();
             }
@@ -651,7 +549,7 @@ fn openssh(text: &str) -> Result<Preview> {
                 hop.port = p;
             }
             let hop_id = hop.id.clone();
-            result.add(hop, "OpenSSH / 경유")?;
+            result.add(hop, Msg::NATIVE_SESSION_TRANSFER_OPENSSH_JUMP_HOST.text())?;
             if !result.bundle.profiles.iter().any(|p| p.id == hop_id) {
                 valid = false;
                 break;
@@ -666,7 +564,7 @@ fn openssh(text: &str) -> Result<Preview> {
             result.bundle.profiles.retain(|p| p.id != id);
             result.skipped += 1;
             result.warn(
-                "변환할 수 없는 ProxyJump 세션을 제외했습니다. 직접 연결로 바꾸지 않았습니다.",
+                Msg::NATIVE_SESSION_TRANSFER_EXCLUDED_SESSIONS_WITH_UNCONVERTIBLE_PROXYJUMP.text(),
             );
         }
     }
@@ -684,13 +582,13 @@ fn openssh(text: &str) -> Result<Preview> {
         }
         result.skipped += invalid.len();
         result.bundle.profiles.retain(|p| !invalid.contains(&p.id));
-        result.warn("순환·중복·누락·4홉 초과 경유 세션을 제외했습니다.");
+        result.warn(Msg::NATIVE_SESSION_TRANSFER_EXCLUDED_CYCLIC_DUPLICATE_MISSING_OR.text());
     }
     result
         .bundle
         .tunnels
         .retain(|t| result.bundle.profiles.iter().any(|p| p.id == t.profile_id));
-    result.warn("OpenSSH 명시적 Host와 첫 설정값, ProxyJump, nc 형식 ProxyCommand 프록시, 첫 CertificateFile, 루프백 Local/Remote/DynamicForward를 변환합니다. 추가 IdentityFile·Match·임의 명령·agent forwarding·신뢰 설정은 이전하지 않습니다. 파일에 제품 버전이 없어 원본 버전은 확인할 수 없습니다.");
+    result.warn(Msg::NATIVE_SESSION_TRANSFER_CONVERTS_OPENSSH_EXPLICIT_HOST_INITIAL.text());
     Ok(result)
 }
 

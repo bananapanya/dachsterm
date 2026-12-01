@@ -1,6 +1,7 @@
 //! Terminal highlight and trigger rules (CG.7). The rules live in the app's `settings` table so
 //! every window reads the same list. Matching runs in the web view: this module only stores and
 //! checks what may be saved, above all that no rule can type into a password prompt.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     storage::{Result, Store},
@@ -80,13 +81,14 @@ fn mentions_secret(pattern: &str) -> bool {
 fn validate_rule(rule: &Rule) -> Result<()> {
     let name = rule.name.trim();
     if rule.id.is_empty() || rule.id.len() > 100 {
-        return Err("하이라이트 규칙 ID 형식 오류".into());
+        return Err(Msg::NATIVE_HIGHLIGHTS_HIGHLIGHT_RULE_ID_FORMAT_ERROR.into());
     }
     if name.is_empty() || name.chars().count() > 100 {
-        return Err("규칙 이름은 1~100자로 입력하세요.".into());
+        return Err(Msg::NATIVE_HIGHLIGHTS_RULE_NAME_MUST_BE_BETWEEN.into());
     }
     if rule.pattern.is_empty() || rule.pattern.chars().count() > MAX_PATTERN {
-        return Err(format!("{name}: 패턴은 1~{MAX_PATTERN}자로 입력하세요."));
+        return Err(Msg::NATIVE_HIGHLIGHTS_PATTERN_MUST_BE_BETWEEN1
+            .format(&[("name", &name), ("MAX_PATTERN", &MAX_PATTERN)]));
     }
     match &rule.scope {
         Scope::All => {}
@@ -95,7 +97,7 @@ fn validate_rule(rule: &Rule) -> Result<()> {
                 || tags.len() > 32
                 || tags.iter().any(|t| t.trim().is_empty() || t.len() > 100)
             {
-                return Err(format!("{name}: 태그는 1~32개를 지정하세요."));
+                return Err(Msg::NATIVE_HIGHLIGHTS_TAG_MUST_BE_BETWEEN1.format(&[("name", &name)]));
             }
         }
         Scope::Sessions { ids } => {
@@ -103,25 +105,23 @@ fn validate_rule(rule: &Rule) -> Result<()> {
                 || ids.len() > 256
                 || ids.iter().any(|i| i.is_empty() || i.len() > 100)
             {
-                return Err(format!("{name}: 세션은 1~256개를 지정하세요."));
+                return Err(
+                    Msg::NATIVE_HIGHLIGHTS_SESSION_MUST_BE_BETWEEN1.format(&[("name", &name)])
+                );
             }
         }
     }
     if rule.color.is_none() && !rule.notify && rule.send.is_none() {
-        return Err(format!(
-            "{name}: 색, 알림, 입력 보내기 중 하나는 켜야 합니다."
-        ));
+        return Err(
+            Msg::NATIVE_HIGHLIGHTS_EITHER_COLOR_NOTIFICATION_OR_INPUT.format(&[("name", &name)])
+        );
     }
     if let Some(send) = &rule.send {
         if mentions_secret(&rule.pattern) {
-            return Err(format!(
-                "{name}: 암호를 묻는 줄과 일치하는 규칙에는 입력 보내기를 켤 수 없습니다."
-            ));
+            return Err(Msg::NATIVE_HIGHLIGHTS_INPUT_SEND_IS_NOT_ALLOWED.format(&[("name", &name)]));
         }
         if send.confirmed_at == 0 {
-            return Err(format!(
-                "{name}: 입력 보내기는 확인한 뒤에만 켤 수 있습니다."
-            ));
+            return Err(Msg::NATIVE_HIGHLIGHTS_INPUT_SEND_CAN_ONLY_BE.format(&[("name", &name)]));
         }
         if send.text.is_empty()
             || send.text.len() > MAX_SEND
@@ -131,9 +131,7 @@ fn validate_rule(rule: &Rule) -> Result<()> {
                 .chars()
                 .any(|c| c.is_control() && !['\t', '\n', '\r'].contains(&c))
         {
-            return Err(format!(
-                "{name}: 보낼 입력은 1KiB 이하이며 Tab·줄바꿈 이외 제어문자는 넣을 수 없습니다."
-            ));
+            return Err(Msg::NATIVE_HIGHLIGHTS_INPUT_TO_SEND_MUST_BE.format(&[("name", &name)]));
         }
     }
     Ok(())
@@ -141,15 +139,13 @@ fn validate_rule(rule: &Rule) -> Result<()> {
 
 fn validate(items: &[Rule]) -> Result<()> {
     if items.len() > MAX_RULES {
-        return Err(format!(
-            "하이라이트 규칙은 {MAX_RULES}개까지 저장할 수 있습니다."
-        ));
+        return Err(Msg::NATIVE_HIGHLIGHTS_YOU_CAN_STORE_UP_TO.format(&[("MAX_RULES", &MAX_RULES)]));
     }
     let mut ids = std::collections::HashSet::new();
     for rule in items {
         validate_rule(rule)?;
         if !ids.insert(&rule.id) {
-            return Err("하이라이트 규칙 ID가 중복되었습니다.".into());
+            return Err(Msg::NATIVE_HIGHLIGHTS_HIGHLIGHT_RULE_ID_IS_DUPLICATED.into());
         }
     }
     Ok(())
@@ -161,7 +157,7 @@ pub fn read(store: &Store) -> Result<Library> {
         return Ok(Library::default());
     }
     let library: Library = serde_json::from_str(&raw)
-        .map_err(|_| "하이라이트 규칙 저장 형식 오류 · 원본을 보존했습니다.")?;
+        .map_err(|_| Msg::NATIVE_HIGHLIGHTS_HIGHLIGHT_RULE_STORAGE_FORMAT_ERROR.text())?;
     validate(&library.items)?;
     Ok(library)
 }
@@ -169,15 +165,18 @@ pub fn read(store: &Store) -> Result<Library> {
 pub fn save(store: &Store, revision: u64, items: Vec<Rule>) -> Result<Library> {
     validate(&items)?;
     if read(store)?.revision != revision {
-        return Err("다른 창에서 규칙이 바뀌었습니다. 다시 불러온 뒤 수정하세요.".into());
+        return Err(Msg::NATIVE_HIGHLIGHTS_RULE_HAS_BEEN_MODIFIED_IN.into());
     }
     let next = Library {
-        revision: revision.checked_add(1).ok_or("하이라이트 규칙 버전 상한")?,
+        revision: revision
+            .checked_add(1)
+            .ok_or(Msg::NATIVE_HIGHLIGHTS_MAXIMUM_VERSION_LIMIT_FOR_HIGHLIGHT.text())?,
         items,
     };
     store.set_setting(
         KEY,
-        &serde_json::to_string(&next).map_err(|_| "하이라이트 규칙 저장 오류")?,
+        &serde_json::to_string(&next)
+            .map_err(|_| Msg::NATIVE_HIGHLIGHTS_ERROR_SAVING_HIGHLIGHT_RULES.text())?,
     )?;
     Ok(next)
 }
@@ -187,7 +186,7 @@ pub async fn highlight_rules(state: State<'_, AppState>) -> Result<Library> {
     let store = state.store.clone();
     tauri::async_runtime::spawn_blocking(move || read(&store))
         .await
-        .map_err(|_| "하이라이트 규칙을 읽지 못했습니다.".to_string())?
+        .map_err(|_| Msg::NATIVE_HIGHLIGHTS_FAILED_TO_READ_HIGHLIGHT_RULE.to_string())?
 }
 
 #[tauri::command]
@@ -203,7 +202,7 @@ pub async fn highlight_rules_save(
         save(&state.store, revision, items)
     })
     .await
-    .map_err(|_| "하이라이트 규칙을 저장하지 못했습니다.".to_string())??;
+    .map_err(|_| Msg::NATIVE_HIGHLIGHTS_FAILED_TO_SAVE_HIGHLIGHT_RULES.to_string())??;
     // A window that misses this keeps its rules until it reads them again; saving still worked.
     let _ = app.emit(CHANGED_EVENT, saved.revision);
     Ok(saved)

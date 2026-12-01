@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import face from '../../assets/brand/dachshund-face.png';
 import { ContextMenu, type MenuItem, type MenuPoint } from '../../components/ContextMenu';
@@ -94,7 +95,11 @@ export function CommandPanel({
       body: snippetBody(c.command),
     });
   const duplicate = (s: Snippet) =>
-    editNew({ ...s, id: crypto.randomUUID(), name: `${s.name} 복사` });
+    editNew({
+      ...s,
+      id: crypto.randomUUID(),
+      name: tr('terminal.commandPanel.copy', { name: s.name }),
+    });
   async function save(next: Snippet[], select: string | null) {
     if (!library) return;
     setBusy(true);
@@ -110,10 +115,10 @@ export function CommandPanel({
     }
   }
   const snippetMenu = (s: Snippet): MenuItem[] => [
-    { label: '수정…', run: () => setMode({ kind: 'edit', snippet: s, isNew: false }) },
-    { label: '복제', run: () => duplicate(s) },
+    { label: tr('tree.edit'), run: () => setMode({ kind: 'edit', snippet: s, isNew: false }) },
+    { label: tr('tree.duplicate'), run: () => duplicate(s) },
     {
-      label: '삭제…',
+      label: tr('tree.delete'),
       danger: true,
       separated: true,
       run: () => setMode({ kind: 'delete', snippet: s }),
@@ -135,13 +140,17 @@ export function CommandPanel({
     );
   else if (mode.kind === 'delete')
     detail = (
-      <div className="cmd-detail cmd-delete" role="group" aria-label="스니펫 삭제">
-        <h3>“{mode.snippet.name}”을 삭제할까요?</h3>
-        <p className="cmd-hint">저장된 스니펫을 지웁니다. 되돌릴 수 없습니다.</p>
+      <div
+        className="cmd-detail cmd-delete"
+        role="group"
+        aria-label={tr('terminal.commandPanel.deleteSnippet')}
+      >
+        <h3>{richText('terminal.commandPanel.delete2', { name: mode.snippet.name })}</h3>
+        <p className="cmd-hint">{tr('terminal.commandPanel.clearsSavedSnippetsThisAction')}</p>
         <footer className="cmd-actions">
           <span className="cmd-message" />
           <button disabled={busy} onClick={() => setMode({ kind: 'view' })}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button
             className="danger"
@@ -153,7 +162,7 @@ export function CommandPanel({
               )
             }
           >
-            삭제
+            {tr('common.delete')}
           </button>
         </footer>
       </div>
@@ -162,20 +171,23 @@ export function CommandPanel({
     detail = basic ? (
       <BasicDetail key={basic.title} command={basic} toSnippet={() => fromBasic(basic)} />
     ) : (
-      <p className="cmd-empty-line">검색 결과가 없습니다.</p>
+      <p className="cmd-empty-line">{tr('tree.noResults')}</p>
     );
-  else if (!library) detail = !notice && <p className="cmd-empty-line">불러오는 중…</p>;
+  else if (!library)
+    detail = !notice && <p className="cmd-empty-line">{tr('terminal.commandPanel.loading')}</p>;
   else if (!items.length)
     detail = (
       <div className="cmd-empty">
         <img src={face} alt="" width="56" height="56" />
-        <h3>저장된 스니펫이 없습니다</h3>
-        <p>자주 쓰는 명령을 저장해 두면 값만 바꿔 터미널에 바로 넣을 수 있습니다.</p>
+        <h3>{tr('terminal.commandPanel.noSavedSnippetsAvailable')}</h3>
+        <p>{tr('terminal.commandPanel.saveFrequentlyUsedCommandsSo')}</p>
         <div className="cmd-empty-actions">
           <button className="primary" onClick={() => editNew(emptySnippet())}>
-            새 스니펫
+            {tr('terminal.commandPanel.newSnippet')}
           </button>
-          <button onClick={() => switchTab('basics')}>기본 명령에서 고르기</button>
+          <button onClick={() => switchTab('basics')}>
+            {tr('terminal.commandPanel.chooseFromDefaultCommands')}
+          </button>
         </div>
       </div>
     );
@@ -191,7 +203,7 @@ export function CommandPanel({
         remove={() => setMode({ kind: 'delete', snippet })}
       />
     ) : (
-      <p className="cmd-empty-line">검색 결과가 없습니다.</p>
+      <p className="cmd-empty-line">{tr('tree.noResults')}</p>
     );
 
   const item = (id: string, name: string, body: string, s?: Snippet) => (
@@ -217,18 +229,26 @@ export function CommandPanel({
 
   return (
     <Dialog
-      title="명령"
+      title={tr('terminal.commandPanel.command')}
       className="command-panel"
       close={() => {
         if (!busy) close();
       }}
     >
       <div className="cmd-bar">
-        <div className="cmd-tabs" role="tablist" aria-label="명령 종류">
+        <div
+          className="cmd-tabs"
+          role="tablist"
+          aria-label={tr('terminal.commandPanel.commandType')}
+        >
           {(
             [
-              ['snippets', '내 스니펫', library ? String(items.length) : ''],
-              ['basics', '기본 명령', ''],
+              [
+                'snippets',
+                tr('terminal.commandPanel.mySnippets'),
+                library ? String(items.length) : '',
+              ],
+              ['basics', tr('terminal.commandPanel.defaultCommands'), ''],
             ] as const
           ).map(([id, label, count]) => (
             <button
@@ -247,8 +267,12 @@ export function CommandPanel({
           <Icon name="search" size={14} />
           <input
             type="search"
-            aria-label="명령 검색"
-            placeholder={tab === 'snippets' ? '이름·그룹·태그·명령 검색' : '명령·설명 검색'}
+            aria-label={tr('terminal.commandPanel.commandSearch')}
+            placeholder={
+              tab === 'snippets'
+                ? tr('terminal.commandPanel.searchByNameGroupTag')
+                : tr('terminal.commandPanel.searchByCommandOrDescription')
+            }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -270,7 +294,8 @@ export function CommandPanel({
           />
         </label>
         <button className="cmd-new" disabled={!library} onClick={() => editNew(emptySnippet())}>
-          <Icon name="plus" size={14} />새 스니펫
+          <Icon name="plus" size={14} />
+          {tr('terminal.commandPanel.newSnippet')}
         </button>
       </div>
       <div className="cmd-body">
@@ -300,7 +325,9 @@ export function CommandPanel({
               ))}
           {tab === 'snippets' && library && !order.length && (
             <p className="cmd-empty-line">
-              {items.length ? '일치하는 스니펫이 없습니다.' : '아직 저장한 스니펫이 없습니다.'}
+              {items.length
+                ? tr('terminal.commandPanel.noMatchingSnippetsFound')
+                : tr('terminal.commandPanel.noSnippetsHaveBeenSaved')}
             </p>
           )}
         </div>
@@ -314,13 +341,16 @@ export function CommandPanel({
         </div>
       </div>
       <p className="cmd-foot">
-        <kbd>↑</kbd>
-        <kbd>↓</kbd> 고르기 · <kbd>Enter</kbd> 사용 · <kbd>Esc</kbd> 닫기 · 스니펫에는 인증정보를
-        저장하지 마세요.
+        {richText('terminal.commandPanel.selectUseCloseDoNot', {
+          value1: <kbd>↑</kbd>,
+          value2: <kbd>↓</kbd>,
+          value3: <kbd>Enter</kbd>,
+          value4: <kbd>Esc</kbd>,
+        })}
       </p>
       {menu && (
         <ContextMenu
-          label={`${menu.snippet.name} 스니펫 작업`}
+          label={tr('terminal.commandPanel.snippetEditor', { name: menu.snippet.name })}
           at={menu.at}
           items={snippetMenu(menu.snippet)}
           close={() => setMenu(null)}

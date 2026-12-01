@@ -1,0 +1,11 @@
+{
+  "lib.externalEdit.ftpFilesCannotBeOpened": "FTP files cannot be opened in an external editor.",
+  "lib.ipc.actualConnectionAndStorageAre": "Actual connection and storage are available in the DachsTerm desktop app.",
+  "lib.loginLink.enterTheServersAuthenticationResponse": "Please enter the server's authentication response.",
+  "lib.markdown.hiddenImage": "Hidden image · {value1}",
+  "lib.markdown.remoteImage": "Remote image · {value1}",
+  "lib.revealItem.viewInExplorer": "View in Explorer",
+  "lib.revealItem.viewInFinder": "View in Finder",
+  "lib.shell.checkFolderPath": "Check the folder path.",
+  "lib.shell.serverFolderPathMustStart": "Server folder must start with a path beginning at /."
+}

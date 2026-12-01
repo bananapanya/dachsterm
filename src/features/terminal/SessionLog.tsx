@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { Dialog } from '../../components/Dialog';
@@ -5,12 +6,24 @@ import type { TerminalSession } from './session';
 import { isRecording, refreshLogStatus, useLogStatus } from './logStatus';
 import './sessionLog.css';
 export const logLabels: Record<string, string> = {
-  off: '꺼짐',
-  recording: '기록 중',
-  paused: '일시정지',
-  stopping: '저장 중',
-  stopped: '종료',
-  error: '오류 · 기록 중단',
+  get off() {
+    return tr('terminal.sessionLog.off');
+  },
+  get recording() {
+    return tr('terminal.sessionLog.recording');
+  },
+  get paused() {
+    return tr('terminal.sessionLog.pause');
+  },
+  get stopping() {
+    return tr('terminal.sessionLog.saving');
+  },
+  get stopped() {
+    return tr('terminal.sessionLog.disconnect');
+  },
+  get error() {
+    return tr('terminal.sessionLog.errorRecordingStopped');
+  },
 };
 const labels = logLabels;
 /** Session log settings and controls for one connection, opened from its tab menu. */
@@ -84,31 +97,37 @@ export function SessionLogDialog({
     void run(async () => {
       await call('log_auto', { key: autoKey, options: on ? options : null });
       setAuto(on);
-      setNotice(on ? '다음 연결부터 자동으로 기록합니다.' : '자동 기록을 껐습니다.');
+      setNotice(
+        on
+          ? tr('terminal.sessionLog.willAutomaticallyRecordFromThe')
+          : tr('terminal.sessionLog.automaticRecordingHasBeenDisabled'),
+      );
     });
   return (
     <Dialog
-      title="세션 로그"
-      description="터미널 출력만 UTF-8 텍스트로 저장합니다. 입력과 인증 대화는 기록하지 않습니다."
+      title={tr('terminal.sessionLog.sessionLog')}
+      description={tr('terminal.sessionLog.onlySavesTerminalOutputAs')}
       className="session-log-dialog"
       close={close}
     >
       <div className={`log-state ${status.state}`} role="status">
         <span className="log-dot" aria-hidden="true" />
         <strong>{labels[status.state]}</strong>
-        <span>{status.bytes.toLocaleString()}바이트</span>
+        <span>
+          {richText('terminal.sessionLog.bytes', { value1: status.bytes.toLocaleString() })}
+        </span>
         {status.message && <span>{status.message}</span>}
         {status.path && <code title={status.path}>{status.path}</code>}
       </div>
       <p className="field-help">
-        프로그램이 출력한 비밀은 자동으로 가릴 수 없습니다. 민감한 작업 전에는 일시정지하세요.
+        {tr('terminal.sessionLog.programsOutputtingSensitiveInformationCannot')}
       </p>
       <section className="dialog-section">
-        <h3>저장 위치</h3>
-        <p>기록할 때마다 이 폴더 안에 새 폴더를 만듭니다. 지난 기록은 직접 정리하세요.</p>
+        <h3>{tr('terminal.sessionLog.saveLocation')}</h3>
+        <p>{tr('terminal.sessionLog.createsANewFolderIn')}</p>
         <div className="log-folder">
           <input
-            aria-label="저장 폴더"
+            aria-label={tr('terminal.sessionLog.saveFolder')}
             value={directory}
             onChange={(e) => setDirectory(e.target.value)}
             disabled={active || busy}
@@ -122,16 +141,16 @@ export function SessionLogDialog({
               })
             }
           >
-            폴더 선택
+            {tr('terminal.sessionLog.folderSelection')}
           </button>
         </div>
       </section>
       <section className="dialog-section">
-        <h3>파일 나누기</h3>
-        <p>ANSI 색 코드를 빼고 완성된 줄부터 씁니다. 64KiB가 넘는 줄을 만나면 멈춥니다.</p>
+        <h3>{tr('terminal.sessionLog.fileSplitting')}</h3>
+        <p>{tr('terminal.sessionLog.stripsAnsiCodesAndWrites')}</p>
         <div className="log-grid">
           <label>
-            파일 하나의 크기 (MiB)
+            {tr('terminal.sessionLog.fileSizeMib')}
             <input
               type="number"
               min="1"
@@ -142,7 +161,7 @@ export function SessionLogDialog({
             />
           </label>
           <label>
-            기록당 보관 파일
+            {tr('terminal.sessionLog.logFilePerSession')}
             <input
               type="number"
               min="1"
@@ -159,7 +178,7 @@ export function SessionLogDialog({
               disabled={active}
               onChange={(e) => setDaily(e.target.checked)}
             />
-            UTC 날짜가 바뀌면 새 파일
+            {tr('terminal.sessionLog.createsANewFileWhen')}
           </label>
           <label className="checkbox">
             <input
@@ -168,15 +187,15 @@ export function SessionLogDialog({
               disabled={active}
               onChange={(e) => setTimestamps(e.target.checked)}
             />
-            줄마다 타임스탬프 (UTC epoch)
+            {tr('terminal.sessionLog.timestampPerLineUtcEpoch')}
           </label>
         </div>
       </section>
       <section className="dialog-section">
-        <h3>가릴 문자열</h3>
-        <p>이번 기록에서만 가립니다. 한 줄에 하나씩 쓰며 설정에 저장하지 않습니다.</p>
+        <h3>{tr('terminal.sessionLog.maskedString')}</h3>
+        <p>{tr('terminal.sessionLog.hideOnlyInThisSession')}</p>
         <textarea
-          aria-label="이번 기록에서 가릴 문자열 (줄당 하나)"
+          aria-label={tr('terminal.sessionLog.hideStringInThisSession')}
           value={masks}
           disabled={active}
           onChange={(e) => setMasks(e.target.value)}
@@ -184,19 +203,23 @@ export function SessionLogDialog({
         />
       </section>
       <section className="dialog-section">
-        <h3>자동 기록</h3>
+        <h3>{tr('terminal.sessionLog.autoLog')}</h3>
         <div className="log-auto">
           <p>
-            자동 기록: {auto ? '켜짐' : '꺼짐'}. 이 {session.localTarget ? '로컬 환경' : '세션'}에만
-            적용되며 가릴 문자열 없이 시작합니다.
+            {richText('terminal.sessionLog.autoLogAppliesOnlyTo', {
+              value1: auto ? tr('terminal.sessionLog.on') : tr('terminal.sessionLog.off'),
+              value2: session.localTarget
+                ? tr('terminal.sessionLog.localEnvironment')
+                : tr('terminal.sessionLog.session'),
+            })}
           </p>
           {auto ? (
             <button disabled={busy} onClick={() => setAutomatic(false)}>
-              자동 기록 끄기
+              {tr('terminal.sessionLog.disableAutoLog')}
             </button>
           ) : (
             <button disabled={busy || !directory} onClick={() => setAutomatic(true)}>
-              이 설정으로 자동 기록 켜기
+              {tr('terminal.sessionLog.enableAutoLogWithThis')}
             </button>
           )}
         </div>
@@ -209,7 +232,7 @@ export function SessionLogDialog({
           disabled={!active || busy}
           onClick={() => void run(() => call('log_action', { id, action: 'stop' }))}
         >
-          기록 종료
+          {tr('terminal.sessionLog.endLogging')}
         </button>
         <button
           disabled={!['recording', 'paused'].includes(status.state) || busy}
@@ -222,7 +245,9 @@ export function SessionLogDialog({
             )
           }
         >
-          {status.state === 'paused' ? '재개' : '일시정지'}
+          {status.state === 'paused'
+            ? tr('terminal.sessionLog.resume')
+            : tr('terminal.sessionLog.pause')}
         </button>
         <button
           className="primary"
@@ -233,7 +258,7 @@ export function SessionLogDialog({
             )
           }
         >
-          기록 시작
+          {tr('terminal.sessionLog.startLogging')}
         </button>
       </div>
     </Dialog>

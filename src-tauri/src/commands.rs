@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::ui_text::MessageKey;
 use crate::{
     AppState,
@@ -32,10 +33,12 @@ pub fn save_session(
         None | Some("keep") => None,
         Some("forget") => Some(None),
         Some("replace") => Some(Some(check_proxy_secret(&profile, proxy_secret)?)),
-        Some(_) => return Err("프록시 암호 저장 방식이 올바르지 않습니다.".into()),
+        Some(_) => {
+            return Err(Msg::NATIVE_COMMANDS_PROXY_PASSWORD_STORAGE_METHOD_IS.into());
+        }
     };
     if matches!(profile.auth.as_str(), "agent" | "interactive") && secret_action == "replace" {
-        return Err("에이전트·추가 인증 응답은 저장할 수 없습니다.".into());
+        return Err(Msg::NATIVE_COMMANDS_AGENT_OR_ADDITIONAL_AUTHENTICATION_RESPONSE.into());
     }
     let _guard = state.mutation.lock().unwrap();
     if !profile.id.is_empty() {
@@ -61,24 +64,25 @@ pub fn save_session(
                 || previous.key_path != profile.key_path
                 || previous.jump_ids != profile.jump_ids)
         {
-            return Err(
-                "접속 대상이나 인증 방식 변경 시 기존 인증정보를 삭제하거나 새로 입력하세요."
-                    .into(),
-            );
+            return Err(Msg::NATIVE_COMMANDS_WHEN_CHANGING_THE_CONNECTION_TARGET.into());
         }
     }
     let new = match secret_action.as_str() {
         "keep" => old.clone(),
         "forget" => None,
         "replace" => {
-            let value = secret.as_ref().ok_or("저장할 인증정보를 입력하세요.")?;
+            let value = secret
+                .as_ref()
+                .ok_or(Msg::NATIVE_COMMANDS_ENTER_THE_AUTHENTICATION_INFORMATION_TO.text())?;
             if value.len() > 16384 {
-                return Err("인증정보가 너무 깁니다.".into());
+                return Err(Msg::NATIVE_COMMANDS_AUTHENTICATION_INFORMATION_IS_TOO_LARGE.into());
             }
             let id = state.vault.save(&state.store, value)?;
             Some(id)
         }
-        _ => return Err("인증정보 저장 방식이 올바르지 않습니다.".into()),
+        _ => {
+            return Err(Msg::NATIVE_COMMANDS_AUTHENTICATION_INFORMATION_STORAGE_METHOD_IS.into());
+        }
     };
     let result = state
         .store
@@ -100,13 +104,14 @@ fn check_proxy_secret(
     profile: &Profile,
     value: Option<Zeroizing<String>>,
 ) -> Result<Zeroizing<String>> {
-    let proxy = (profile.proxy.as_ref()).ok_or("프록시를 지정해야 암호를 저장할 수 있습니다.")?;
+    let proxy =
+        (profile.proxy.as_ref()).ok_or(Msg::NATIVE_COMMANDS_A_PROXY_MUST_BE_SPECIFIED.text())?;
     if proxy.endpoint().is_none_or(|e| e.username.is_empty()) {
-        return Err("프록시 사용자 이름을 입력해야 암호를 저장할 수 있습니다.".into());
+        return Err(Msg::NATIVE_COMMANDS_A_PROXY_USERNAME_MUST_BE.into());
     }
-    let value = value.ok_or("저장할 프록시 암호를 입력하세요.")?;
+    let value = value.ok_or(Msg::NATIVE_COMMANDS_ENTER_THE_PROXY_PASSWORD_TO.text())?;
     if value.len() > crate::storage::MAX_PROXY_FIELD {
-        return Err("프록시 암호는 255바이트 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_COMMANDS_PROXY_PASSWORD_MUST_BE_LESS.into());
     }
     Ok(value)
 }
@@ -124,7 +129,7 @@ pub fn duplicate_session(state: State<AppState>, id: String) -> Result<Profile> 
     let _guard = state.mutation.lock().unwrap();
     let mut p = state.store.profile(&id)?;
     p.id.clear();
-    p.name = format!("{} 복사", p.name);
+    p.name = Msg::NATIVE_COMMANDS_COPY.format(&[("name", &p.name)]);
     state.store.save(p, None)
 }
 #[tauri::command]
@@ -152,10 +157,10 @@ pub async fn connect(
     let state = app.state::<AppState>();
     let save_app = app.clone();
     if state.closing.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err("앱이 종료 중입니다.".into());
+        return Err(Msg::NATIVE_COMMANDS_APPLICATION_IS_CLOSING.into());
     }
     if Uuid::parse_str(&id).is_err() {
-        return Err("잘못된 연결 ID".into());
+        return Err(Msg::NATIVE_COMMANDS_INVALID_CONNECTION_ID.into());
     }
     let profile = state.store.profile(&profile_id)?;
     if profile.protocol != expected.protocol
@@ -171,7 +176,7 @@ pub async fn connect(
         || profile.agent_source != expected.agent_source
         || !same_proxy(&profile, &expected)
     {
-        return Err("저장된 연결 대상이 변경되었습니다. 세션 목록에서 다시 연결하세요.".into());
+        return Err(Msg::NATIVE_COMMANDS_THE_SAVED_CONNECTION_TARGET_HAS.into());
     }
     if let Some(launch) = &launch {
         launch.check(&profile)?;
@@ -182,7 +187,9 @@ pub async fn connect(
     let original_ref = state.store.secret_ref(&profile_id)?;
     let secret = match secret {
         Some(s) if s.len() <= 16384 => s,
-        Some(_) => return Err("인증정보가 너무 깁니다.".into()),
+        Some(_) => {
+            return Err(Msg::NATIVE_COMMANDS_AUTHENTICATION_INFORMATION_IS_TOO_LARGE.into());
+        }
         None => saved_secret(&state, &profile_id)?.unwrap_or_default(),
     };
     let pending_secret = std::sync::Mutex::new(if remember && !secret.is_empty() {
@@ -220,16 +227,24 @@ pub async fn connect(
                             let _guard = state.mutation.lock().unwrap();
                             let current = state.store.profile(&authenticated_profile.id)?;
                             if !same_credential_target(&current, &authenticated_profile)
-                                || state.store.secret_ref(&current.id)? != original_ref {
-                                return Err("접속 중 세션 또는 저장 암호가 변경되어 암호를 저장하지 않았습니다.".into());
+                                || state.store.secret_ref(&current.id)? != original_ref
+                            {
+                                return Err(
+                                    Msg::NATIVE_COMMANDS_CONNECTION_SESSION_OR_SAVED_PASSWORD
+                                        .into(),
+                                );
                             }
                             let reference = state.vault.save(&state.store, &value)?;
                             let result = state.store.save(current, Some(reference));
                             let _ = state.store.cleanup_credentials();
                             result.map(|_| ())
                         })();
-                        let key = if saved.is_ok() { MessageKey::SSH_SAVED } else { MessageKey::SSH_SAVE_FAILED };
-                        *message = crate::ui_text::UiText::with(key,[("detail",message.clone())]);
+                        let key = if saved.is_ok() {
+                            MessageKey::SSH_SAVED
+                        } else {
+                            MessageKey::SSH_SAVE_FAILED
+                        };
+                        *message = crate::ui_text::UiText::with(key, [("detail", message.clone())]);
                     }
                 } else if matches!(status.as_str(), "closed" | "error") {
                     pending_secret.lock().unwrap().take();
@@ -248,7 +263,7 @@ pub async fn connect(
             }
             on_event
                 .send(event)
-                .map_err(|_| "터미널 구독이 종료되었습니다.".into())
+                .map_err(|_| Msg::NATIVE_COMMANDS_TERMINAL_SUBSCRIPTION_HAS_EXPIRED.into())
         }),
         state.store.clone(),
     );
@@ -331,10 +346,12 @@ fn decide_trust(
 ) -> Result<()> {
     let mut pending = request.lock().unwrap();
     if pending.as_deref() != Some(challenge) || trust.borrow().is_some() {
-        return Err("이미 처리된 호스트키 확인입니다.".into());
+        return Err(Msg::NATIVE_COMMANDS_ALREADY_PROCESSED_HOST_KEY_VERIFICATION.into());
     }
     pending.take();
-    trust.send(Some(accept)).map_err(|_| "연결 종료".into())
+    trust
+        .send(Some(accept))
+        .map_err(|_| Msg::NATIVE_COMMANDS_DISCONNECT.into())
 }
 #[cfg(test)]
 mod trust_tests {
@@ -368,7 +385,7 @@ pub fn auth_reply(
         || responses.len() > 16
         || responses.iter().any(|s| s.len() > 16384)
     {
-        return Err("추가 인증 응답 형식 오류".into());
+        return Err(Msg::NATIVE_COMMANDS_ERROR_IN_ADDITIONAL_AUTHENTICATION_RESPONSE.into());
     }
     control
         .auth_reply
@@ -376,7 +393,7 @@ pub fn auth_reply(
             challenge,
             responses,
         })
-        .map_err(|_| "이미 응답했거나 연결이 종료되었습니다.".into())
+        .map_err(|_| Msg::NATIVE_COMMANDS_ALREADY_RESPONDED_OR_CONNECTION_CLOSED.into())
 }
 #[tauri::command]
 pub fn terminal_input(
@@ -407,14 +424,14 @@ pub fn terminal_resize(
         .broker
         .check(window.label())?;
     if !(2..=1000).contains(&cols) || !(1..=500).contains(&rows) {
-        return Err("PTY 크기 범위 오류".into());
+        return Err(Msg::NATIVE_COMMANDS_PTY_SIZE_RANGE_ERROR.into());
     }
     state
         .connections
         .control(&id)?
         .input
         .try_send(Input::Resize(cols, rows))
-        .map_err(|_| "크기 변경 대기열이 가득 찼습니다.".into())
+        .map_err(|_| Msg::NATIVE_COMMANDS_THE_SIZE_CHANGE_QUEUE_IS.into())
 }
 #[tauri::command]
 pub fn terminal_ack(

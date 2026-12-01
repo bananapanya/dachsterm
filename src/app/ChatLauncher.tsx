@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Icon } from '../components/Icon';
 import {
@@ -33,11 +34,11 @@ function OpenChat({ chat, current, go }: { chat: Open; current: boolean; go: () 
         onClick={go}
       >
         <strong>{placeTitle(place)}</strong>
-        <span className="chat-launch-detail">{folder || '기본 폴더'}</span>
+        <span className="chat-launch-detail">{folder || tr('app.chatLauncher.defaultFolder')}</span>
         <small className="chat-launch-program">{program}</small>
         {summary && <StatusBadge summary={summary} />}
         {state.phase === 'disconnected' && !summary && (
-          <small className="chat-launch-away">연결 끊김</small>
+          <small className="chat-launch-away">{tr('app.chatLauncher.connectionLost')}</small>
         )}
       </button>
     </li>
@@ -103,7 +104,9 @@ export function ChatLauncher({
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
   }, [open, setOpen]);
-  const label = waiting ? `에이전트 채팅 · 입력 대기 ${waiting}` : '에이전트 채팅';
+  const label = waiting
+    ? tr('app.chatLauncher.agentChatWaitingForInput', { waiting })
+    : tr('app.chatLauncher.agentChat');
   const blocked = 'reason' in target;
   const { fixed } = launch;
   const fixedAt = fixed ? choices.findIndex((c) => sameWorkspace(c, fixed)) : -1;
@@ -144,7 +147,7 @@ export function ChatLauncher({
         )}
       </button>
       {open && (
-        <section className="chat-launch-popover" aria-label="에이전트 채팅">
+        <section className="chat-launch-popover" aria-label={tr('app.chatLauncher.agentChat')}>
           <button
             ref={first}
             type="button"
@@ -154,14 +157,14 @@ export function ChatLauncher({
           >
             <Icon name="plus" size={14} />
             <span>
-              <strong>새 채팅</strong>
+              <strong>{tr('app.chatLauncher.newChat')}</strong>
               <span className="chat-launch-detail">
                 {blocked ? target.reason : `${target.title} · ${target.detail}`}
               </span>
             </span>
           </button>
           <fieldset className="chat-launch-mode">
-            <legend>에이전트</legend>
+            <legend>{tr('settings.agents')}</legend>
             {chatPrograms.map((program) => (
               <label key={program}>
                 <input
@@ -175,7 +178,7 @@ export function ChatLauncher({
             ))}
           </fieldset>
           <fieldset className="chat-launch-mode">
-            <legend>새 채팅 위치</legend>
+            <legend>{tr('app.chatLauncher.newChatLocation')}</legend>
             <label>
               <input
                 type="radio"
@@ -183,7 +186,7 @@ export function ChatLauncher({
                 checked={launch.mode === 'follow'}
                 onChange={() => setLaunch({ ...launch, mode: 'follow' })}
               />
-              현재 탭 따라가기
+              {tr('app.chatLauncher.followCurrentTab')}
             </label>
             <label>
               <input
@@ -195,12 +198,12 @@ export function ChatLauncher({
                   setLaunch({ ...launch, mode: 'fixed', fixed: launch.fixed ?? choices[0] })
                 }
               />
-              고정
+              {tr('app.chatLauncher.pin')}
             </label>
           </fieldset>
           {launch.mode === 'fixed' && choices.length > 0 && (
             <select
-              aria-label="고정할 작업 영역"
+              aria-label={tr('app.chatLauncher.pinWorkspace')}
               value={Math.max(0, fixedAt)}
               onChange={(e) => setLaunch({ ...launch, fixed: choices[Number(e.target.value)] })}
             >
@@ -218,8 +221,8 @@ export function ChatLauncher({
           )}
           {recent.length > 0 && (
             <>
-              <h3>최근 작업 영역</h3>
-              <ul aria-label="최근 작업 영역">
+              <h3>{tr('app.chatLauncher.recentWorkspace')}</h3>
+              <ul aria-label={tr('app.chatLauncher.recentWorkspace')}>
                 {recent.map((r, i) => (
                   <li key={i}>
                     <button
@@ -236,9 +239,9 @@ export function ChatLauncher({
               </ul>
             </>
           )}
-          <h3>열린 채팅</h3>
+          <h3>{tr('app.chatLauncher.openChat')}</h3>
           {chats.length ? (
-            <ul aria-label="열린 채팅">
+            <ul aria-label={tr('app.chatLauncher.openChat')}>
               {chats.map((chat) => (
                 <OpenChat
                   key={chat.id}
@@ -249,7 +252,7 @@ export function ChatLauncher({
               ))}
             </ul>
           ) : (
-            <p className="chat-launch-empty">열린 채팅이 없습니다.</p>
+            <p className="chat-launch-empty">{tr('app.chatLauncher.noOpenChats')}</p>
           )}
         </section>
       )}

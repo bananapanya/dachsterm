@@ -1,4 +1,5 @@
 //! Master-protected credentials remain in the native OS credential store.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, credentials,
     storage::{Result, Store, db_error},
@@ -41,29 +42,31 @@ pub(crate) fn random<const N: usize>() -> Result<[u8; N]> {
     let mut value = [0; N];
     OsRng
         .try_fill_bytes(&mut value)
-        .map_err(|_| "보안 난수 생성 실패")?;
+        .map_err(|_| Msg::NATIVE_VAULT_FAILED_TO_GENERATE_SECURITY_RANDOM.text())?;
     Ok(value)
 }
 fn derive(password: &str, salt: &[u8; 16]) -> Result<Zeroizing<[u8; 32]>> {
     if password.len() > 1024 {
-        return Err("마스터 패스워드는 1024바이트 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_VAULT_MASTER_PASSWORD_MUST_BE_LESS.into());
     }
     let mut key = Zeroizing::new([0; 32]);
     Argon2::new(
         Algorithm::Argon2id,
         Version::V0x13,
-        Params::new(32768, 3, 1, Some(32)).map_err(|_| "암호 설정 오류")?,
+        Params::new(32768, 3, 1, Some(32))
+            .map_err(|_| Msg::NATIVE_VAULT_ENCRYPTION_CONFIGURATION_ERROR.text())?,
     )
     .hash_password_into(password.as_bytes(), salt, key.as_mut())
-    .map_err(|_| "암호 키 생성 실패")?;
+    .map_err(|_| Msg::NATIVE_VAULT_FAILED_TO_GENERATE_ENCRYPTION_KEY.text())?;
     Ok(key)
 }
 fn seal(key: &[u8; 32], bytes: &[u8], aad: &[u8]) -> Result<String> {
     let nonce = random::<12>()?;
-    let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| "암호 키 오류")?;
+    let cipher = Aes256Gcm::new_from_slice(key)
+        .map_err(|_| Msg::NATIVE_VAULT_ENCRYPTION_KEY_ERROR.text())?;
     let encrypted = cipher
         .encrypt(Nonce::from_slice(&nonce), Payload { msg: bytes, aad })
-        .map_err(|_| "암호화 실패")?;
+        .map_err(|_| Msg::NATIVE_VAULT_ENCRYPTION_FAILED.text())?;
     let mut output = nonce.to_vec();
     output.extend(encrypted);
     Ok(STANDARD.encode(output))
@@ -71,12 +74,12 @@ fn seal(key: &[u8; 32], bytes: &[u8], aad: &[u8]) -> Result<String> {
 fn open(key: &[u8; 32], value: &str, aad: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
     let bytes = STANDARD
         .decode(value)
-        .map_err(|_| "암호화 데이터 형식 오류")?;
+        .map_err(|_| Msg::NATIVE_VAULT_INVALID_ENCRYPTION_DATA_FORMAT.text())?;
     if bytes.len() < 28 || bytes.len() > 32768 {
-        return Err("암호화 데이터 길이 오류".into());
+        return Err(Msg::NATIVE_VAULT_INVALID_ENCRYPTION_DATA_LENGTH.into());
     }
     Aes256Gcm::new_from_slice(key)
-        .map_err(|_| "암호 키 오류")?
+        .map_err(|_| Msg::NATIVE_VAULT_ENCRYPTION_KEY_ERROR.text())?
         .decrypt(
             Nonce::from_slice(&bytes[..12]),
             Payload {
@@ -85,7 +88,7 @@ fn open(key: &[u8; 32], value: &str, aad: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
             },
         )
         .map(Zeroizing::new)
-        .map_err(|_| "마스터 패스워드가 일치하지 않거나 암호화 데이터가 손상되었습니다.".into())
+        .map_err(|_| Msg::NATIVE_VAULT_MASTER_PASSWORD_DOES_NOT_MATCH.into())
 }
 fn config(store: &Store) -> Result<Option<Config>> {
     use rusqlite::OptionalExtension;
@@ -100,10 +103,10 @@ fn config(store: &Store) -> Result<Option<Config>> {
         .map_err(db_error)?;
     value
         .map(|v| {
-            let c: Config =
-                serde_json::from_str(&v).map_err(|_| "마스터 암호 설정을 읽을 수 없습니다.")?;
+            let c: Config = serde_json::from_str(&v)
+                .map_err(|_| Msg::NATIVE_VAULT_UNABLE_TO_READ_MASTER_PASSWORD.text())?;
             if c.version != 1 {
-                return Err("지원하지 않는 암호 저장 형식입니다.".into());
+                return Err(Msg::NATIVE_VAULT_UNSUPPORTED_ENCRYPTION_STORAGE_FORMAT.into());
             }
             Ok(c)
         })
@@ -111,7 +114,7 @@ fn config(store: &Store) -> Result<Option<Config>> {
 }
 fn wrap(password: &str, key: &[u8; 32]) -> Result<String> {
     if password.chars().count() < 12 || password.len() > 1024 {
-        return Err("새 마스터 패스워드는 12자 이상, 1024바이트 이하로 입력하세요.".into());
+        return Err(Msg::NATIVE_VAULT_THE_MASTER_PASSWORD_MUST_BE.into());
     }
     let salt = random()?;
     let derived = derive(password, &salt)?;
@@ -120,7 +123,7 @@ fn wrap(password: &str, key: &[u8; 32]) -> Result<String> {
         salt,
         wrapped: seal(&derived, key, WRAP_AAD)?,
     })
-    .map_err(|_| "암호 설정 저장 실패".into())
+    .map_err(|_| Msg::NATIVE_VAULT_FAILED_TO_SAVE_ENCRYPTION_SETTINGS.into())
 }
 impl Vault {
     pub fn lock(&self) {
@@ -151,22 +154,22 @@ impl Vault {
             .unwrap()
             .as_ref()
             .map(|(key, _)| key.clone())
-            .ok_or("마스터 패스워드로 암호 보관함의 잠금을 해제하세요.".into())
+            .ok_or(Msg::NATIVE_VAULT_UNLOCK_THE_VAULT_USING_THE.into())
     }
     fn verify(&self, store: &Store, password: &str) -> Result<Zeroizing<[u8; 32]>> {
         {
             let mut last = self.attempts.lock().unwrap();
             if last.is_some_and(|at| at.elapsed() < Duration::from_secs(1)) {
-                return Err("잠시 후 마스터 패스워드를 다시 확인하세요.".into());
+                return Err(Msg::NATIVE_VAULT_PLEASE_VERIFY_THE_MASTER_PASSWORD.into());
             }
             *last = Some(Instant::now());
         }
-        let c = config(store)?.ok_or("먼저 마스터 패스워드를 설정하세요.")?;
+        let c = config(store)?.ok_or(Msg::NATIVE_VAULT_SET_THE_MASTER_PASSWORD_FIRST.text())?;
         let derived = derive(password, &c.salt)?;
         let bytes = open(&derived, &c.wrapped, WRAP_AAD)?;
         let mut key = Zeroizing::new([0; 32]);
         if bytes.len() != 32 {
-            return Err("암호 키 길이 오류".into());
+            return Err(Msg::NATIVE_VAULT_INVALID_ENCRYPTION_KEY_LENGTH.into());
         }
         key.copy_from_slice(&bytes);
         Ok(key)
@@ -179,7 +182,7 @@ impl Vault {
     pub fn get(&self, store: &Store, id: &str) -> Result<Zeroizing<String>> {
         if config(store)?.is_none() {
             if id.starts_with("vault-") {
-                return Err("마스터 암호 설정이 누락되었습니다.".into());
+                return Err(Msg::NATIVE_VAULT_MASTER_PASSWORD_CONFIGURATION_IS_MISSING.into());
             }
             return credentials::get(id);
         }
@@ -188,11 +191,12 @@ impl Vault {
     }
     fn decrypt(&self, id: &str, key: &[u8; 32]) -> Result<Zeroizing<String>> {
         if !id.starts_with("vault-") {
-            return Err("암호화되지 않은 인증정보 참조를 거부했습니다.".into());
+            return Err(Msg::NATIVE_VAULT_REFUSED_TO_REFERENCE_UNENCRYPTED_AUTHENTICATION.into());
         }
         let encrypted = credentials::get(id)?;
         let bytes = open(key, &encrypted, id.as_bytes())?;
-        let value = std::str::from_utf8(&bytes).map_err(|_| "인증정보 인코딩 오류")?;
+        let value = std::str::from_utf8(&bytes)
+            .map_err(|_| Msg::NATIVE_VAULT_AUTHENTICATION_INFORMATION_ENCODING_ERROR.text())?;
         Ok(Zeroizing::new(value.to_owned()))
     }
     pub fn save(&self, store: &Store, value: &str) -> Result<String> {
@@ -220,12 +224,15 @@ impl Vault {
         let key = self.verify(store, password)?;
         let id = store
             .secret_ref(profile)?
-            .ok_or("저장된 인증정보가 없습니다.")?;
+            .ok_or(Msg::NATIVE_VAULT_NO_SAVED_AUTHENTICATION_INFORMATION_EXISTS.text())?;
         self.decrypt(&id, &key)
     }
     pub fn configure(&self, store: &Store, old: Option<&str>, password: &str) -> Result<()> {
         let previous_key = if config(store)?.is_some() {
-            Some(self.verify(store, old.ok_or("현재 마스터 패스워드를 입력하세요.")?)?)
+            Some(self.verify(
+                store,
+                old.ok_or(Msg::NATIVE_VAULT_PLEASE_ENTER_THE_CURRENT_MASTER.text())?,
+            )?)
         } else {
             None
         };
@@ -240,7 +247,7 @@ impl Vault {
                 self.decrypt(previous, old_key)?
             } else {
                 if previous.starts_with("vault-") {
-                    return Err("기존 암호 보관함 설정 복구가 필요합니다.".into());
+                    return Err(Msg::NATIVE_VAULT_EXISTING_VAULT_CONFIGURATION_RECOVERY_IS.into());
                 }
                 credentials::get(previous)?
             };
@@ -381,7 +388,7 @@ pub async fn vault_action(
                     new_password
                         .as_deref()
                         .map(|v| v.as_str())
-                        .ok_or("새 패스워드 누락")?,
+                        .ok_or(Msg::NATIVE_VAULT_NEW_PASSWORD_IS_MISSING.text())?,
                 );
                 let _ = state.store.cleanup_credentials();
                 result?;
@@ -390,16 +397,18 @@ pub async fn vault_action(
             "reveal" => {
                 let secret = state.vault.reveal(
                     &state.store,
-                    profile_id.as_deref().ok_or("세션 누락")?,
+                    profile_id
+                        .as_deref()
+                        .ok_or(Msg::NATIVE_VAULT_SESSION_MISSING.text())?,
                     &password,
                 )?;
                 Ok(Some(secret.to_string()))
             }
-            _ => Err("알 수 없는 암호 보관함 작업".into()),
+            _ => Err(Msg::NATIVE_VAULT_UNKNOWN_VAULT_OPERATION.into()),
         }
     })
     .await
-    .map_err(|_| "암호 보관함 작업을 완료하지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_VAULT_FAILED_TO_COMPLETE_VAULT_OPERATION.to_string())?
 }
 #[cfg(test)]
 mod tests {

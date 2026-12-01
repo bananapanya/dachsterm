@@ -1,3 +1,5 @@
+import { SurvivorPad, SurvivorLoadout } from './SurvivorControls';
+import { richText, tr } from '../../../lib/i18n';
 import {
   useEffect,
   useLayoutEffect,
@@ -24,17 +26,6 @@ const movement: Record<string, [number, number]> = {
   d: [1, 0],
   ArrowRight: [1, 0],
 };
-const pads = [
-  [-1, -1, '↖'],
-  [0, -1, '↑'],
-  [1, -1, '↗'],
-  [-1, 0, '←'],
-  [0, 0, 'P'],
-  [1, 0, '→'],
-  [-1, 1, '↙'],
-  [0, 1, '↓'],
-  [1, 1, '↘'],
-] as const;
 const time = (ticks: number) =>
   `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
 const subscribeMotion = (fn: () => void) => {
@@ -315,14 +306,14 @@ export function SurvivorGame({
   const weapons =
     run?.weapons.map(
       (w) =>
-        `${w.evolved ? Object.values(EVOLUTIONS).find((e) => e.weapon === w.id)?.name : WEAPONS[w.id].name} ${w.rank}${w.evolved ? ' · 진화' : ''}`,
+        `${w.evolved ? Object.values(EVOLUTIONS).find((e) => e.weapon === w.id)?.name : WEAPONS[w.id].name} ${w.rank}${w.evolved ? tr('games.survivorGame.evolution') : ''}`,
     ) ?? [];
   const abilities = run?.abilities.map((a) => `${ABILITIES[a.id].name} ${a.rank}`) ?? [];
   return (
     <section
       ref={root}
       className="survivor-game"
-      aria-label="닥스의 서바이버"
+      aria-label={tr('games.survivorGame.dachsSurvivor')}
       data-phase={phase}
       data-revision={revision}
       data-motion={reduced ? 'reduced' : 'full'}
@@ -353,11 +344,7 @@ export function SurvivorGame({
     >
       {!run ? (
         <>
-          <p className="survivor-intro">
-            숲에서 살아남고, 나만의 조합을 키워 보세요. WASD·방향키로 이동하면 자동으로 공격합니다.
-            ◆ 경험치를 모아 카드로 성장하고, 60초마다 다음 스테이지에 도전하세요. 3의 배수 구간에는
-            보스가 기다립니다.
-          </p>
+          <p className="survivor-intro">{tr('games.survivorGame.surviveInTheForestAnd')}</p>
           <SurvivorHub
             store={controller.store}
             onStart={(rev) => start(rev)}
@@ -366,15 +353,17 @@ export function SurvivorGame({
         </>
       ) : (
         <>
-          <div className="survivor-hud" aria-label="전투 정보">
+          <div className="survivor-hud" aria-label={tr('games.survivorGame.battleInfo')}>
             <div>
-              <strong>스테이지 {run.stage.index}</strong>
+              <strong>{richText('games.survivorGame.stage', { index: run.stage.index })}</strong>
               <span>
                 {run.stage.phase === 'wave'
-                  ? `남은 시간 ${Math.max(0, Math.ceil((3600 - run.stage.waveTicks) / 60))}초`
+                  ? tr('games.survivorGame.timeRemainingSeconds', {
+                      value1: Math.max(0, Math.ceil((3600 - run.stage.waveTicks) / 60)),
+                    })
                   : run.stage.phase === 'bossWarning'
-                    ? '보스 등장 예고'
-                    : `보스전 ${time(run.stage.bossTicks)}`}
+                    ? tr('games.survivorGame.bossAlert')
+                    : tr('games.survivorGame.bossFight', { value1: time(run.stage.bossTicks) })}
               </span>
             </div>
             <div>
@@ -385,10 +374,13 @@ export function SurvivorGame({
             </div>
             <div>
               <label htmlFor="survivor-xp">
-                레벨 {run.level} ·{' '}
-                {run.level === MAX_LEVEL
-                  ? 'MAX'
-                  : `XP ${Math.floor(run.xp)} / ${xpToNextLevel(run.level)}`}
+                {richText('games.survivorGame.level', {
+                  level: run.level,
+                  value2:
+                    run.level === MAX_LEVEL
+                      ? 'MAX'
+                      : `XP ${Math.floor(run.xp)} / ${xpToNextLevel(run.level)}`,
+                })}
               </label>
               <progress
                 id="survivor-xp"
@@ -398,29 +390,37 @@ export function SurvivorGame({
             </div>
             <div>
               <span>
-                이번 판 수집 {Math.floor(run.gold)} · 보스 {run.bossRewardGold}
+                {richText('games.survivorGame.thisRoundCollectBoss', {
+                  value1: Math.floor(run.gold),
+                  bossRewardGold: run.bossRewardGold,
+                })}
               </span>
               <span>
-                영구 잔액 {profile.profile.gold} · 처치 {run.kills}
+                {richText('games.survivorGame.permanentBalanceKilled', {
+                  gold: profile.profile.gold,
+                  kills: run.kills,
+                })}
               </span>
             </div>
           </div>
           {controller.session.temporary && (
-            <p role="status">임시 플레이 · 보상과 기록을 저장하지 않습니다.</p>
+            <p role="status">{tr('games.survivorGame.temporaryPlayNoRewardsOr')}</p>
           )}
           {(controller.saveFailed || profile.error) && (
             <div className="survivor-save-error" role="alert">
               <p>
-                {profile.error ?? '저장을 완료하지 못해 도전을 멈췄습니다.'} 현재 결과를 유지합니다.
+                {richText('games.survivorGame.maintainsCurrentResult', {
+                  value1: profile.error ?? tr('games.survivorGame.failedToSaveAndPaused'),
+                })}
               </p>
-              <button onClick={controller.retry}>저장 재시도</button>
+              <button onClick={controller.retry}>{tr('games.survivorGame.retrySave')}</button>
             </div>
           )}
           <div className="survivor-field">
             <canvas
               ref={canvas}
               tabIndex={phase === 'playing' ? 0 : -1}
-              aria-label="서바이버 전장 · WASD 또는 방향키 이동"
+              aria-label={tr('games.survivorGame.survivorBattlefieldMoveWithWasd')}
               role="img"
               data-tick={run.tick}
               data-x={Math.round(run.player.x)}
@@ -430,14 +430,17 @@ export function SurvivorGame({
             {boss && (
               <div className="survivor-boss">
                 <label htmlFor="survivor-boss-hp">
-                  숲의 폭군 · HP {Math.ceil(boss.hp)} / {boss.maxHp}
+                  {richText('games.survivorGame.forestTyrantHp', {
+                    value1: Math.ceil(boss.hp),
+                    maxHp: boss.maxHp,
+                  })}
                 </label>
                 <progress id="survivor-boss-hp" value={boss.hp} max={boss.maxHp} />
               </div>
             )}
             {run.stage.phase === 'bossWarning' && (
               <p className="survivor-warning" role="status">
-                숲의 폭군이 다가옵니다
+                {tr('games.survivorGame.theForestTyrantIsApproaching')}
               </p>
             )}
             {phase !== 'playing' && (
@@ -449,22 +452,26 @@ export function SurvivorGame({
                 role="group"
                 aria-label={
                   phase === 'choosing'
-                    ? '성장 카드 선택'
+                    ? tr('games.survivorGame.selectGrowthCard')
                     : phase === 'paused'
-                      ? '일시정지'
+                      ? tr('games.survivorGame.pause')
                       : phase === 'stageClear'
-                        ? '스테이지 통과'
-                        : '도전 결과'
+                        ? tr('games.survivorGame.stagePassed')
+                        : tr('games.survivorGame.challengeResult')
                 }
               >
                 {phase === 'choosing' && run.choice && (
                   <>
                     <header className="survivor-choice-heading">
-                      <h2>레벨 {run.level} · 성장 선택</h2>
+                      <h2>
+                        {richText('games.survivorGame.levelGrowthSelection', { level: run.level })}
+                      </h2>
                       <span>
                         {run.pendingChoices > 1
-                          ? `남은 선택 ${run.pendingChoices}회`
-                          : '전투 일시정지'}
+                          ? tr('games.survivorGame.remainingSelectionsTimes', {
+                              pendingChoices: run.pendingChoices,
+                            })
+                          : tr('games.survivorGame.battlePaused')}
                       </span>
                     </header>
                     <div className="survivor-cards" key={run.choice.id}>
@@ -480,10 +487,10 @@ export function SurvivorGame({
                             <kbd>{i + 1}</kbd>{' '}
                             {
                               {
-                                weapon: '무기',
-                                ability: '지속 능력',
-                                evolution: '진화',
-                                reward: '즉시 보상',
+                                weapon: tr('games.survivorGame.weapon'),
+                                ability: tr('games.survivorGame.sustainAbility'),
+                                evolution: tr('games.survivorGame.evolution2'),
+                                reward: tr('games.survivorGame.immediateReward'),
                               }[card.kind]
                             }
                           </small>
@@ -491,8 +498,11 @@ export function SurvivorGame({
                           {(card.kind === 'weapon' || card.kind === 'ability') && (
                             <span>
                               {card.fromRank
-                                ? `랭크 ${card.fromRank} → ${card.toRank}`
-                                : '신규 · 랭크 1'}
+                                ? tr('games.survivorGame.rank', {
+                                    fromRank: card.fromRank,
+                                    toRank: card.toRank,
+                                  })
+                                : tr('games.survivorGame.newRank1')}
                             </span>
                           )}
                           <span className="survivor-card-stats">
@@ -511,58 +521,53 @@ export function SurvivorGame({
                             ))}
                           </span>
                           {card.kind === 'evolution' && (
-                            <span>조건 달성: 누적 3분 · 무기 5 · 대응 능력 3</span>
+                            <span>{tr('games.survivorGame.conditionMetAccumulated3Minutes')}</span>
                           )}
                         </button>
                       ))}
                     </div>
                     <div className="survivor-choice-footer">
                       <span>
-                        방향키로 이동 · 1/2/3 또는 Enter로 선택
-                        <small>다시 뽑으면 같은 카드가 나올 수 있습니다.</small>
+                        {tr('games.survivorGame.moveWithArrowKeysSelect')}
+                        <small>{tr('games.survivorGame.youMayDrawTheSame')}</small>
                       </span>
                       <button
                         disabled={controller.saveFailed || !run.rerolls}
                         onClick={() => controller.reroll(choiceId!)}
                       >
-                        다시 뽑기 (R) · {run.rerolls}회
+                        {richText('games.survivorGame.drawAgainRTimes', { rerolls: run.rerolls })}
                       </button>
                     </div>
                   </>
                 )}
                 {phase === 'paused' && (
                   <>
-                    <h2>일시정지</h2>
-                    <p>이동·공격·카드·시간을 멈췄습니다. 직접 재개해 주세요.</p>
+                    <h2>{tr('games.survivorGame.pause')}</h2>
+                    <p>{tr('games.survivorGame.movementAttackCardAndTime')}</p>
                     <button disabled={controller.saveFailed} onClick={resume}>
-                      계속하기
+                      {tr('games.survivorGame.resume')}
                     </button>
                     <button onClick={() => controller.finish('abandoned')}>
-                      도전 포기하고 정산
+                      {tr('games.survivorGame.giveUpChallengeAndSettle')}
                     </button>
-                    <p>
-                      WASD / 방향키: 이동 · 공격은 자동 · ◆ XP 수집 → 카드 선택 · P: 정지/재개 · M:
-                      소리 · Esc: 작업으로 복귀
-                    </p>
-                    <p>
-                      3·6·9… 구간은 보스를 처치해야 통과합니다. 다음 구간에서도 HP와 성장이
-                      유지됩니다.
-                    </p>
-                    <p>
-                      진화: 누적 전투 3분 + 무기 5랭크 + 대응 능력 3랭크. 물기·이빨 → 왕와앙,
-                      부메랑·빠른 꼬리 → 황금 뼈다귀, 파동·복슬복슬 털 → 사자후. 최대 2개까지 카드로
-                      선택합니다.
-                    </p>
+                    <p>{tr('games.survivorGame.wasdOrArrowKeysMove')}</p>
+                    <p>{tr('games.survivorGame.sections369Must')}</p>
+                    <p>{tr('games.survivorGame.evolution3MinutesOfCumulative')}</p>
                   </>
                 )}
                 {phase === 'stageClear' && (
                   <>
-                    <h2>스테이지 {run.stage.index} 통과</h2>
+                    <h2>
+                      {richText('games.survivorGame.passedStage', { index: run.stage.index })}
+                    </h2>
                     <p>
-                      HP {Math.ceil(run.player.hp)} / {run.player.stats.maxHp} · 누적 보스 보상{' '}
-                      {run.bossRewardGold} 골드
+                      {richText('games.survivorGame.hpCumulativeBossRewardGold', {
+                        value1: Math.ceil(run.player.hp),
+                        maxHp: run.player.stats.maxHp,
+                        bossRewardGold: run.bossRewardGold,
+                      })}
                     </p>
-                    <p>레벨·장비·HP·드롭을 이어갑니다. 자동 회복과 다시 뽑기 충전은 없습니다.</p>
+                    <p>{tr('games.survivorGame.levelEquipmentHpAndDrops')}</p>
                     <button
                       disabled={controller.saveFailed}
                       onClick={() => {
@@ -570,13 +575,13 @@ export function SurvivorGame({
                         controller.next(stageIndex);
                       }}
                     >
-                      다음 스테이지 {run.stage.index + 1}
+                      {richText('games.survivorGame.nextStage', { value1: run.stage.index + 1 })}
                     </button>
                     <button
                       disabled={controller.saveFailed}
                       onClick={() => controller.finish('retired', stageIndex)}
                     >
-                      정산하고 쉼터로
+                      {tr('games.survivorGame.settleAndReturnToShelter')}
                     </button>
                   </>
                 )}
@@ -584,90 +589,80 @@ export function SurvivorGame({
                   <>
                     <h2>
                       {run.result === 'defeat'
-                        ? '숲에서 쓰러졌어요'
+                        ? tr('games.survivorGame.fellInTheForest')
                         : run.result === 'retired'
-                          ? '도전을 마무리했어요'
-                          : '도전을 포기했어요'}
+                          ? tr('games.survivorGame.challengeCompleted')
+                          : tr('games.survivorGame.challengeAbandoned')}
                     </h2>
                     <p>
-                      최고 통과 {run.highestCompletedStage} · 최고 도달 {run.highestReachedStage} ·
-                      전투 {time(run.tick)} · 보스 {run.bossesDefeated}마리
+                      {richText('games.survivorGame.highestPassedHighestReachedFights', {
+                        highestCompletedStage: run.highestCompletedStage,
+                        highestReachedStage: run.highestReachedStage,
+                        value3: time(run.tick),
+                        bossesDefeated: run.bossesDefeated,
+                      })}
                     </p>
                     <p>
-                      레벨 {run.level} · 처치 {run.kills}
+                      {richText('games.survivorGame.levelKilled', {
+                        level: run.level,
+                        kills: run.kills,
+                      })}
                     </p>
                     <p>
-                      수집 {Math.floor(run.gold)} + 보스 {run.bossRewardGold} + 첫 보스{' '}
-                      {firstBossGold} = {Math.floor(run.gold) + run.bossRewardGold + firstBossGold}{' '}
-                      골드
+                      {richText('games.survivorGame.collectBossFirstBossGold', {
+                        value1: Math.floor(run.gold),
+                        bossRewardGold: run.bossRewardGold,
+                        firstBossGold,
+                        value4: Math.floor(run.gold) + run.bossRewardGold + firstBossGold,
+                      })}
                     </p>
                     <p>
                       {controller.session.temporary
-                        ? '임시 플레이 · 지급 없음'
+                        ? tr('games.survivorGame.temporaryPlayNoPayment')
                         : controller.session.settled
-                          ? `정산 저장 완료 · 실제 지급 ${settlement?.creditedGold ?? 0} · 총 잔액 ${profile.profile.gold}`
-                          : '정산 저장 대기 · 저장 후 다음 도전을 시작할 수 있습니다.'}
+                          ? tr('games.survivorGame.settlementSavedActualPaymentTotal', {
+                              value1: settlement?.creditedGold ?? 0,
+                              gold: profile.profile.gold,
+                            })
+                          : tr('games.survivorGame.settlementSavingPendingYouCan')}
                     </p>
                     <button
                       disabled={!controller.session.settled}
                       onClick={() => start(profile.profile.revision, controller.session.temporary)}
                     >
-                      다시 시작
+                      {tr('games.survivorGame.restart')}
                     </button>
                     <button disabled={!controller.session.settled} onClick={controller.hub}>
-                      쉼터
+                      {tr('games.survivorGame.shelter')}
                     </button>
                   </>
                 )}
               </div>
             )}
           </div>
-          <div className="survivor-loadout" aria-label="현재 조합">
-            <div>
-              <strong>무기</strong>
-              {Array.from({ length: 4 }, (_, i) => (
-                <span key={i}>{weapons[i] ?? '빈 슬롯'}</span>
-              ))}
-            </div>
-            <div>
-              <strong>지속 능력</strong>
-              {Array.from({ length: 4 }, (_, i) => (
-                <span key={i}>{abilities[i] ?? '빈 슬롯'}</span>
-              ))}
-            </div>
-          </div>
+          <SurvivorLoadout weapons={weapons} abilities={abilities} />
           <div className="survivor-controls">
-            <div className="survivor-pad" aria-label="8방향 이동">
-              {pads.map(([x, y, label]) => (
-                <button
-                  key={label}
-                  aria-label={x || y ? `${label} 이동` : '일시정지'}
-                  disabled={phase !== 'playing'}
-                  onPointerDown={(e) => {
-                    if (!(x || y)) return;
-                    e.preventDefault();
-                    gesture();
-                    canvas.current?.focus({ preventScroll: true });
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    input.pointers.set(e.pointerId, [x, y]);
-                  }}
-                  onPointerUp={(e) => input.pointers.delete(e.pointerId)}
-                  onPointerCancel={(e) => input.pointers.delete(e.pointerId)}
-                  onLostPointerCapture={(e) => input.pointers.delete(e.pointerId)}
-                  onClick={() => {
-                    if (!x && !y) controller.pause();
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SurvivorPad
+              playing={phase === 'playing'}
+              pointers={input.pointers}
+              pause={controller.pause}
+              focus={() => {
+                gesture();
+                canvas.current?.focus({ preventScroll: true });
+              }}
+            />
             <div>
               <button onClick={toggleMute} aria-pressed={muted}>
-                효과음 {muted ? '꺼짐' : '켜짐'} (M)
+                {richText('games.survivorGame.soundEffectM', {
+                  value1: muted ? tr('games.survivorGame.off') : tr('games.survivorGame.on'),
+                })}
               </button>
-              <p>누적 전투 {time(run.tick)} · P 일시정지 · Esc 작업으로</p>
-              <p>◇ 골드 · + 간식 · 붉은 점선은 적의 공격 예고</p>
+              <p>
+                {richText('games.survivorGame.cumulativeFightsPausePEsc', {
+                  value1: time(run.tick),
+                })}
+              </p>
+              <p>{tr('games.survivorGame.goldTreatRedDashedLine')}</p>
             </div>
           </div>
         </>

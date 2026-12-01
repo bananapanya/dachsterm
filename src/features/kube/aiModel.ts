@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { statusText } from './aiFormat';
 import type { AiRead, GpuDevice, ScrapeStatus, VllmSample } from './aiTypes';
 import {
@@ -22,8 +23,20 @@ import {
   type WorkerVerdict,
 } from './workers';
 
-export const NO_MODEL_LABEL = '(모델 라벨 없음)';
-export const UNKNOWN_MODEL = '(수집 불가)';
+function buildNoModelLabel() {
+  return tr('kube.aiModel.noModelLabel');
+}
+export let NO_MODEL_LABEL = buildNoModelLabel();
+onLocaleChange(() => {
+  NO_MODEL_LABEL = buildNoModelLabel();
+});
+function buildUnknownModel() {
+  return tr('kube.aiModel.notCollectible');
+}
+export let UNKNOWN_MODEL = buildUnknownModel();
+onLocaleChange(() => {
+  UNKNOWN_MODEL = buildUnknownModel();
+});
 export const ALL_MODELS = '@all';
 const TREND_POINTS = 40;
 
@@ -288,7 +301,10 @@ function nextTrend(trend: Trend | undefined, values: ModelValues): Trend {
 function usageOf(rows: PodRow[]) {
   const values = rows.flatMap((row) => (row.values ? [row.values] : []));
   if (!values.length) return '';
-  return `실행 ${total(values.map((v) => v.run)) ?? '-'} · 대기 ${total(values.map((v) => v.wait)) ?? '-'}`;
+  return tr('kube.aiModel.runningWaiting', {
+    value1: total(values.map((v) => v.run)) ?? '-',
+    value2: total(values.map((v) => v.wait)) ?? '-',
+  });
 }
 
 /** The same summary a watched workload gets, so the tree and dashboard show both one way. */
@@ -327,7 +343,7 @@ function summariesOf(view: AiView, kubePods: KubePod[]): WorkerSummary[] {
       kind: entry.kind,
       name: entry.name,
       usage,
-      note: failing ? statusText[failing.status] : usage ? '' : '수집 중',
+      note: failing ? statusText[failing.status] : usage ? '' : tr('kube.aiModel.collecting'),
       newestAt: view.at,
       verdicts: [...stalled.values()],
     };

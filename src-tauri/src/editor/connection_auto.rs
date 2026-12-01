@@ -4,10 +4,11 @@
 //! back to. `recovery.json` always gets the original mode, so a restart cannot bring it back.
 
 use super::{Edit, Editors, destination, persist};
+use crate::ui_text::MessageKey as Msg;
 use crate::{sftp, ssh::Connections, storage::Result};
 use serde::Serialize;
 
-const ENDED: &str = "연결이 바뀌어 저장할 때 다시 확인합니다.";
+const ENDED: Msg = Msg::NATIVE_CONNECTION_AUTO_CONNECTION_CHANGED_PLEASE_VERIFY_WHEN;
 
 /// A row of `edit_list`. `connection_live` lets a reconnected tab of the same session take over
 /// the question, since the edit keeps the ID of the connection that has ended.
@@ -41,7 +42,8 @@ impl Edit {
             self.status = "watching".into();
         }
         if self.status == "watching" {
-            self.message = "이 연결 동안 저장하면 자동으로 업로드합니다.".into();
+            self.message =
+                Msg::NATIVE_CONNECTION_AUTO_SAVING_WILL_AUTOMATICALLY_UPLOAD_DURING.into();
         }
     }
     /// A reconnect has a new ID, so moving to another connection ends the connection-only mode.
@@ -74,12 +76,14 @@ impl Editors {
     ) -> Result<()> {
         let actual = connections.control(connection)?.profile.clone();
         let mut entries = self.entries.lock().unwrap();
-        let edit = entries.get_mut(id).ok_or("편집 작업 없음")?;
+        let edit = entries
+            .get_mut(id)
+            .ok_or(Msg::NATIVE_CONNECTION_AUTO_NO_EDIT_OPERATIONS_PERFORMED.text())?;
         if edit.profile_id != profile
             || actual.id != profile
             || edit.destination != destination(&actual)
         {
-            return Err("편집을 시작한 서버 세션으로 연결하세요.".into());
+            return Err(Msg::NATIVE_CONNECTION_AUTO_CONNECT_TO_THE_SERVER_SESSION.into());
         }
         edit.move_to(connection);
         Ok(())
@@ -105,7 +109,9 @@ impl Editors {
         self.bind(connections, id, connection, profile)?;
         let edit = {
             let mut entries = self.entries.lock().unwrap();
-            let edit = entries.get_mut(id).ok_or("편집 작업 없음")?;
+            let edit = entries
+                .get_mut(id)
+                .ok_or(Msg::NATIVE_CONNECTION_AUTO_NO_EDIT_OPERATIONS_PERFORMED.text())?;
             edit.start_connection_auto();
             edit.clone()
         };
@@ -222,7 +228,7 @@ mod tests {
         editors.end_on_ended(|id| id == "c2");
         let entries = editors.entries.lock().unwrap();
         assert_eq!(entries["e1"].upload_mode, "ask");
-        assert_eq!(entries["e1"].message, ENDED);
+        assert_eq!(entries["e1"].message, ENDED.text());
         assert_eq!(entries["e2"].upload_mode, "auto");
         assert_eq!(entries["e2"].message, live_message);
     }

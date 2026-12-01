@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { RouteTraceSection } from './RouteTraceSection';
 import type { ServiceHandoff } from './catalog';
@@ -50,7 +51,7 @@ export function ServiceTool({
     <>
       <form className="tool-form" noValidate onSubmit={submit}>
         <label>
-          대상
+          {tr('tools.serviceTool.target')}
           <input
             value={target}
             placeholder="api.example.com:443, https://api.example.com/health"
@@ -59,7 +60,7 @@ export function ServiceTool({
           />
         </label>
         <label className="tool-format">
-          형식
+          {tr('tools.serviceTool.format')}
           <select
             value={format}
             onChange={(event) => setFormat(event.target.value as ServiceFormat)}
@@ -76,17 +77,17 @@ export function ServiceTool({
           type="submit"
           disabled={!running && !source}
         >
-          {running ? '취소' : '점검'}
+          {running ? tr('common.cancel') : tr('tools.serviceTool.check')}
         </button>
       </form>
-      {!source && <p className="tool-pending">출발지 세션을 고르고 연결을 마치세요.</p>}
+      {!source && <p className="tool-pending">{tr('tools.serviceTool.selectASourceSessionAnd')}</p>}
       {error && (
         <p className="tool-error" role="alert">
           {error}
         </p>
       )}
-      {running && <p className="tool-pending">점검 중…</p>}
-      {cancelled && <p className="tool-pending">취소됨</p>}
+      {running && <p className="tool-pending">{tr('tools.serviceTool.checking')}</p>}
+      {cancelled && <p className="tool-pending">{tr('tools.serviceTool.cancelled')}</p>}
       {checked && (
         <details className="service-result" key={checked.id}>
           <summary>

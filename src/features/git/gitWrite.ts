@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /** What the Git view asks `git_apply` to do (`git_apply.rs`), and how its answers read. */
 export type GitAction =
   | { kind: 'stage'; paths: string[] | null }
@@ -20,17 +21,23 @@ export type GitApplyResult =
     };
 
 const failureAdvice = {
-  identity: '커밋 작성자 이름·이메일이 없습니다. 설정 → Git에서 지정하세요.',
+  get identity() {
+    return tr('git.gitWrite.noCommitAuthorNameOr');
+  },
   noGit: '',
-  timeout: 'Git 명령이 제한 시간을 넘겨 중단했습니다. 저장소 상태를 확인하세요.',
-  tooLarge: 'Git 출력이 너무 많아 중단했습니다. 저장소 상태를 확인하세요.',
+  get timeout() {
+    return tr('git.gitWrite.gitCommandExceededTimeLimit');
+  },
+  get tooLarge() {
+    return tr('git.gitWrite.gitOutputWasTooLarge');
+  },
   git: '',
 };
 
 /** Git's own first line, after what the app can say about it. */
 export function failureText(result: Extract<GitApplyResult, { kind: 'failed' }>) {
   const parts = [failureAdvice[result.reason], result.detail].filter(Boolean);
-  return parts.join(' ') || 'Git 명령이 실패했습니다.';
+  return parts.join(' ') || tr('git.gitWrite.gitCommandFailed');
 }
 
 /** What is typed in the terminal. They need answers the app cannot give: keys, tokens, host keys. */

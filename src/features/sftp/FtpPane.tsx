@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useTranslation } from '../../lib/i18n';
 import { useSyncExternalStore } from 'react';
 import { EndedCard } from '../../components/EndedCard';
@@ -24,7 +25,7 @@ export function FtpPane({
     <section
       className="ftp-pane"
       data-connection-id={session.connectionId}
-      aria-label={`${session.profile.name} 파일`}
+      aria-label={tr('sftp.ftpPane.file', { name: session.profile.name })}
     >
       <div className="connection-message sr-only" role="status">
         {detail}

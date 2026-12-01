@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { TerminalSession } from '../terminal/session';
 import {
   shellFacts,
@@ -17,13 +18,14 @@ export type TerminalFacts = ShellFacts & {
 
 /** A Git command also needs the shell to be in the repository. */
 export function terminalReadiness(facts: TerminalFacts): TerminalReadiness {
-  if (!facts.connected) return { state: 'blocked', text: '터미널이 연결되어 있지 않습니다.' };
+  if (!facts.connected)
+    return { state: 'blocked', text: tr('git.gitTerminal.terminalIsNotConnected') };
   if (!facts.directory)
-    return { state: 'blocked', text: '터미널의 현재 폴더를 알 수 없어 실행하지 않았습니다.' };
+    return { state: 'blocked', text: tr('git.gitTerminal.cannotDetermineCurrentTerminalFolder') };
   if (!inside(gitPath(facts.directory), gitPath(facts.root)))
     return {
       state: 'blocked',
-      text: '터미널이 이 저장소 폴더에 있지 않습니다. 터미널에서 저장소로 이동한 뒤 다시 시도하세요.',
+      text: tr('git.gitTerminal.terminalIsNotInThis'),
     };
   return shellReadiness(facts);
 }

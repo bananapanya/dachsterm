@@ -1,6 +1,7 @@
 //! Where a file or a Git command lives: one SSH connection, one local or WSL target, or one FTP
 //! connection. Commands that work on any tab take this instead of a string with the kind mixed in.
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -27,7 +28,7 @@ impl Source {
         match self {
             Source::Ssh { connection_id } => Ok(GitSource::Ssh(connection_id)),
             Source::Local { target_id } => Ok(GitSource::Local(target_id)),
-            Source::Ftp { .. } => Err("FTP 연결에서는 Git을 쓸 수 없습니다.".into()),
+            Source::Ftp { .. } => Err(Msg::NATIVE_SOURCE_FTP_CONNECTIONS_DO_NOT_SUPPORT.into()),
         }
     }
 }

@@ -2,6 +2,7 @@
 //! has none to count on, so the command lines `Kubectl` builds are split back into arguments here,
 //! and anything a shell would have interpreted is refused rather than passed along as text.
 use crate::remote_exec::{Failure, Limits, Output, Streamed};
+use crate::ui_text::MessageKey as Msg;
 use std::{ffi::OsString, io::ErrorKind, ops::ControlFlow, path::Path, process::Stdio};
 use tokio::{io::AsyncReadExt, process::Command};
 
@@ -128,7 +129,7 @@ pub fn missing(error: &std::io::Error) -> Option<u32> {
 }
 
 fn refused() -> Failure {
-    Failure::Other("이 명령은 이 컴퓨터에서 실행할 수 없습니다.".into())
+    Failure::Other(Msg::NATIVE_LOCAL_RUN_THIS_COMMAND_CANNOT_BE_EXECUTED.into())
 }
 
 /// Like `remote_exec::stream_refusable`, for a process here. `max_output` limits only stderr.
@@ -148,7 +149,9 @@ pub async fn stream(
                         stderr: Vec::new(),
                         exit: Some(code),
                     }),
-                    None => Err(Failure::Other("kubectl을 실행하지 못했습니다.".into())),
+                    None => Err(Failure::Other(
+                        Msg::NATIVE_LOCAL_RUN_FAILED_TO_EXECUTE_KUBECTL.into(),
+                    )),
                 };
             }
         };
@@ -181,7 +184,7 @@ pub async fn stream(
         let status = child
             .wait()
             .await
-            .map_err(|_| Failure::Other("kubectl이 끝나기를 기다리지 못했습니다.".into()))?;
+            .map_err(|_| Failure::Other(Msg::NATIVE_LOCAL_RUN_KUBECTL_DID_NOT_FINISH_IN.into()))?;
         Ok(Streamed {
             stderr,
             exit: status.code().map(|code| code as u32),

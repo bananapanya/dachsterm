@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 export function PermissionEditor({
   value,
   change,
@@ -8,11 +9,15 @@ export function PermissionEditor({
   const numeric = /^[0-7]{1,3}$/.test(value) ? Number.parseInt(value, 8) : 0;
   return (
     <div className="permission-grid">
-      <span>대상</span>
-      <span>읽기</span>
-      <span>쓰기</span>
-      <span>실행</span>
-      {['소유자', '그룹', '기타'].map((who, row) => (
+      <span>{tr('sftp.permissionEditor.target')}</span>
+      <span>{tr('sftp.permissionEditor.read')}</span>
+      <span>{tr('sftp.permissionEditor.write')}</span>
+      <span>{tr('sftp.permissionEditor.run')}</span>
+      {[
+        tr('sftp.permissionEditor.owner'),
+        tr('sftp.permissionEditor.group'),
+        tr('sftp.permissionEditor.other'),
+      ].map((who, row) => (
         <div className="permission-row" key={who}>
           <strong>{who}</strong>
           {[4, 2, 1].map((bit, col) => {
@@ -21,7 +26,7 @@ export function PermissionEditor({
               <input
                 key={bit}
                 type="checkbox"
-                aria-label={`${who} ${['읽기', '쓰기', '실행'][col]}`}
+                aria-label={`${who} ${[tr('sftp.permissionEditor.read'), tr('sftp.permissionEditor.write'), tr('sftp.permissionEditor.run')][col]}`}
                 checked={!!(numeric & mask)}
                 onChange={(e) =>
                   change(

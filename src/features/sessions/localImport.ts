@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { currentTranslation } from '../../lib/i18n';
 import type { Group, Profile } from '../../lib/ipc';
 import type { ImportSource } from '../../lib/settingsRequest';
@@ -77,19 +78,25 @@ const listed = (profiles: Profile[]) =>
   profiles
     .slice(0, 3)
     .map((p) => p.name)
-    .join(', ') + (profiles.length > 3 ? ` 외 ${profiles.length - 3}개` : '');
+    .join(', ') +
+  (profiles.length > 3 ? tr('sessions.localImport.external', { value1: profiles.length - 3 }) : '');
 
 /**
  * Why the ticked sessions cannot be added yet, shown above the button; empty when they can. A
  * disabled button alone does not say which rows are in the way.
  */
 export function addBlocker(profiles: Profile[], templates: number, commands: Profile[]): string {
-  if (!profiles.length && !templates) return '추가할 세션을 선택하세요.';
+  if (!profiles.length && !templates) return tr('sessions.localImport.selectTheSessionToAdd');
   const nameless = profiles.filter((p) => needsUsername(p) && !p.username.trim());
   if (nameless.length)
-    return `사용자명이 비어 있는 세션이 ${nameless.length}개 있습니다(${listed(nameless)}). 사용자명을 입력하거나 선택을 해제하면 추가할 수 있습니다.`;
+    return tr('sessions.localImport.thereAreSessionsWithEmpty', {
+      value1: nameless.length,
+      value2: listed(nameless),
+    });
   if (commands.length)
-    return `명령을 실행하는 세션(${listed(commands)})은 위에서 명령을 승인해야 추가할 수 있습니다.`;
+    return tr('sessions.localImport.sessionsRunningCommandsRequireApproval', {
+      value1: listed(commands),
+    });
   return '';
 }
 

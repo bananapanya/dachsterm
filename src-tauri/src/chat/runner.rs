@@ -1,6 +1,7 @@
 //! The detached runner on the server (docs/design/agent-chat.md §2.1). The agent CLI runs under
 //! `nohup` with its input on a FIFO and its output in a file, so a turn outlives the SSH connection
 //! that started it and a later connection can read on from where the last one stopped.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{self, Limits, Refusable, quote},
     ssh::Host,
@@ -61,10 +62,10 @@ pub fn folder_problem(folder: &str) -> Option<&'static str> {
         return None;
     }
     if !folder.starts_with('/') {
-        return Some("서버 폴더는 /로 시작하는 경로로 입력하세요.");
+        return Some(Msg::NATIVE_RUNNER_SERVER_FOLDER_PATH_MUST_START.text());
     }
     if folder.len() > 4096 || folder.chars().any(char::is_control) {
-        return Some("폴더 경로를 확인하세요.");
+        return Some(Msg::NATIVE_RUNNER_CHECK_FOLDER_PATH.text());
     }
     None
 }
@@ -134,19 +135,16 @@ type Handle = client::Handle<Host>;
 
 pub async fn locate(handle: &Handle, program: &str) -> Result<String> {
     let output = remote_exec::run(handle, &locate_script(program), QUICK).await?;
-    located(&String::from_utf8_lossy(&output.stdout)).ok_or_else(|| {
-        format!(
-            "서버에서 {program}을(를) 찾을 수 없습니다. 서버에 설치하고 로그인한 뒤 다시 여세요."
-        )
-    })
+    located(&String::from_utf8_lossy(&output.stdout))
+        .ok_or_else(|| Msg::NATIVE_RUNNER_COULD_NOT_FIND_ON_THE.format(&[("program", &program)]))
 }
 
 pub async fn start(handle: &Handle, id: &str, folder: &str, argv: &[String]) -> Result<()> {
     let output = remote_exec::run(handle, &start_script(id, folder, argv), QUICK).await?;
     match output.exit {
         Some(0) => Ok(()),
-        Some(4) => Err("서버 폴더로 이동할 수 없습니다.".into()),
-        _ => Err("서버에 실행 폴더를 만들 수 없습니다.".into()),
+        Some(4) => Err(Msg::NATIVE_RUNNER_CANNOT_MOVE_TO_SERVER_FOLDER.into()),
+        _ => Err(Msg::NATIVE_RUNNER_CANNOT_CREATE_EXECUTION_FOLDER_ON.into()),
     }
 }
 
@@ -154,8 +152,8 @@ pub async fn send(handle: &Handle, id: &str, line: &str) -> Result<()> {
     let output = remote_exec::run(handle, &send_script(id, line), QUICK).await?;
     match output.exit {
         Some(0) => Ok(()),
-        Some(GONE) => Err("에이전트가 종료되어 보낼 수 없습니다.".into()),
-        _ => Err("메시지를 보내지 못했습니다.".into()),
+        Some(GONE) => Err(Msg::NATIVE_RUNNER_AGENT_TERMINATED_CANNOT_SEND.into()),
+        _ => Err(Msg::NATIVE_RUNNER_FAILED_TO_SEND_MESSAGE.into()),
     }
 }
 
@@ -205,13 +203,15 @@ pub async fn attach(
     })
     .await;
     if lines.too_long {
-        return Err("에이전트 출력의 한 줄이 너무 깁니다.".into());
+        return Err(Msg::NATIVE_RUNNER_AGENT_OUTPUT_LINE_IS_TOO.into());
     }
     match result {
         Ok(_) if stopped => Ok(Attached::Stopped),
         // The script ends only once the agent has exited, or with `GONE` if it already had.
         Ok(_) => Ok(Attached::Exited),
-        Err(Refusable::ChannelRefused) => Err("원격 명령 채널을 열 수 없습니다.".into()),
+        Err(Refusable::ChannelRefused) => {
+            Err(Msg::NATIVE_RUNNER_COULD_NOT_OPEN_REMOTE_COMMAND.into())
+        }
         Err(Refusable::Failure(failure)) => Err(failure.into()),
     }
 }

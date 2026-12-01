@@ -1,3 +1,4 @@
+import { setLocale } from '../../lib/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   basicSections,
@@ -54,6 +55,17 @@ describe('command panel', () => {
     expect(snippetBody("grep -F -C 3 -- '검색어' 파일명")).toBe(
       "grep -F -C 3 -- '{{검색어}}' {{파일명}}",
     );
+  });
+
+  it('keeps shell quoting, flags and snippet variables in English', () => {
+    setLocale('en');
+    try {
+      const examples = basicSections('').flatMap((section) => section.items);
+      const example = examples.find((item) => item.command.startsWith('grep -F -v '));
+      expect(snippetBody(example!.command)).toBe("grep -F -v -- '{{excludedTerm}}' '{{filename}}'");
+    } finally {
+      setLocale('ko');
+    }
   });
 
   it('shows variables by value once typed and by name until then', () => {

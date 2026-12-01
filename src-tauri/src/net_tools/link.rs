@@ -4,6 +4,7 @@ use super::{
     Jobs,
     dial::{Gate, RemoteDialer},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     login_only,
     ssh::{Connections, Control, Event, Host, Sink},
@@ -50,7 +51,9 @@ impl Links {
                 id.to_string()
             }
             Some(Link::Reused { connection, .. }) => connection.clone(),
-            None => return Err("출발지 연결이 종료되었습니다.".into()),
+            None => {
+                return Err(Msg::NATIVE_LINK_ORIGIN_CONNECTION_HAS_BEEN_TERMINATED.into());
+            }
         };
         let handle = connections.handle(&connection)?;
         Ok((connection, handle))
@@ -132,7 +135,7 @@ impl Links {
         );
         let _ = sink(Event::State {
             status: "connected".into(),
-            message: "연결됨 · 터미널 연결을 함께 씁니다.".into(),
+            message: Msg::NATIVE_LINK_CONNECTED_SHARE_TERMINAL_CONNECTION.into(),
         });
         let mut stopped = control.stop.subscribe();
         let connections = connections.clone();
@@ -142,7 +145,7 @@ impl Links {
                     connections.net.forget(&id);
                     let _ = sink(Event::State {
                         status: "closed".into(),
-                        message: "함께 쓰던 터미널 연결이 종료되었습니다.".into(),
+                        message: Msg::NATIVE_LINK_SHARED_TERMINAL_CONNECTION_HAS_BEEN.into(),
                     });
                 }
                 // The only value `_release` ever gives is its drop: the tab let go.

@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Source } from '../../lib/source';
 import { CodeEditor, DiffEditor } from './CodeEditor';
@@ -38,14 +39,26 @@ export function ViewSwitch<T extends string>({
   );
 }
 
-const markdownViews = [
-  ['rendered', '미리보기'],
-  ['source', '원문'],
-] as const;
-const jsonViews = [
-  ['source', '원문'],
-  ['rendered', '정리해서 보기'],
-] as const;
+function buildMarkdownViews() {
+  return [
+    ['rendered', tr('editor.textDocument.preview')],
+    ['source', tr('editor.textDocument.original')],
+  ] as const;
+}
+let markdownViews = buildMarkdownViews();
+onLocaleChange(() => {
+  markdownViews = buildMarkdownViews();
+});
+function buildJsonViews() {
+  return [
+    ['source', tr('editor.textDocument.original')],
+    ['rendered', tr('editor.textDocument.viewSummary')],
+  ] as const;
+}
+let jsonViews = buildJsonViews();
+onLocaleChange(() => {
+  jsonViews = buildJsonViews();
+});
 
 export function FileTabBar({ path, children }: { path: string; children?: ReactNode }) {
   return (
@@ -196,26 +209,35 @@ export function TextDocument({
     <>
       <FileTabBar path={path}>
         {markdown && (
-          <ViewSwitch label="보기 방식" value={view} options={markdownViews} change={changeView} />
+          <ViewSwitch
+            label={tr('editor.textDocument.viewMode')}
+            value={view}
+            options={markdownViews}
+            change={changeView}
+          />
         )}
         {json && (
-          <ViewSwitch label="보기 방식" value={view} options={jsonViews} change={changeView} />
+          <ViewSwitch
+            label={tr('editor.textDocument.viewMode')}
+            value={view}
+            options={jsonViews}
+            change={changeView}
+          />
         )}
       </FileTabBar>
       {file.lossy && (
         <p className="file-tab-banner" role="alert">
-          이 인코딩으로 그대로 저장할 수 없는 바이트가 있어 일부 글자가 깨져 보일 수 있습니다.
-          원본을 망가뜨리지 않도록 편집을 막습니다. 상태바에서 인코딩을 바꿔 보세요.
+          {tr('editor.textDocument.someBytesCannotBeRepresented')}
         </p>
       )}
       {file.large && (
         <p className="file-tab-banner" role="status">
-          큰 파일이라 읽기 전용으로 열고 구문 강조를 껐습니다.
+          {tr('editor.textDocument.largeFileOpenedInRead')}
         </p>
       )}
       {untidy && (
         <p className="file-tab-banner" role="status">
-          JSON 형식이 아니어서 정리할 수 없습니다. 원문을 표시합니다.
+          {tr('editor.textDocument.cannotSummarizeDueToNot')}
         </p>
       )}
       <SaveBanners saving={saving} mixedLineBreaks={editable && facts.eol === '혼합'} />
@@ -244,8 +266,8 @@ export function TextDocument({
       {comparison?.server.kind === 'text' ? (
         <>
           <div className="file-diff-labels">
-            <span>서버 내용</span>
-            <span>지금 편집본</span>
+            <span>{tr('editor.textDocument.serverContent')}</span>
+            <span>{tr('editor.textDocument.currentEdit')}</span>
           </div>
           <div className="file-tab-body">
             <DiffEditor
@@ -254,7 +276,7 @@ export function TextDocument({
               language={language}
               layout="split"
               readOnly
-              ariaLabel={`${name} 서버 내용과 비교`}
+              ariaLabel={tr('editor.textDocument.compareWithServerContent', { name })}
             />
           </div>
         </>
@@ -262,7 +284,11 @@ export function TextDocument({
         showRendered && (
           <div className="file-tab-body">
             {markdown ? (
-              <Suspense fallback={<p className="editor-loading">미리보기 준비 중…</p>}>
+              <Suspense
+                fallback={
+                  <p className="editor-loading">{tr('editor.textDocument.previewPreparing')}</p>
+                }
+              >
                 <MarkdownPreview text={renderedText} />
               </Suspense>
             ) : (
@@ -270,7 +296,7 @@ export function TextDocument({
                 value={pretty ?? renderedText}
                 language={language}
                 readOnly
-                ariaLabel={`${name} 정리해서 보기`}
+                ariaLabel={tr('editor.textDocument.viewSummaryIn', { name })}
               />
             )}
           </div>
@@ -282,7 +308,7 @@ export function TextDocument({
             value={file.text}
             language={language}
             readOnly={!editable}
-            ariaLabel={`${name} 내용`}
+            ariaLabel={tr('editor.textDocument.content', { name })}
             onReady={(handle) => {
               editor.current = handle;
               setReady(true);
@@ -311,15 +337,15 @@ export function TextDocument({
       )}
       {discarding && (
         <ConfirmDialog
-          title="저장 안 한 내용을 버립니다"
-          action="버리고 다시 읽기"
+          title={tr('editor.textDocument.discardUnsavedContent')}
+          action={tr('editor.textDocument.discardAndReload')}
           cancel={() => setDiscarding(null)}
           confirm={() => {
             setDiscarding(null);
             discarding.run();
           }}
         >
-          <p>파일을 다시 읽으면 지금 편집한 내용을 잃습니다.</p>
+          <p>{tr('editor.textDocument.reloadingTheFileWillLose')}</p>
         </ConfirmDialog>
       )}
     </>

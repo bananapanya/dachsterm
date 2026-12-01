@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { call, type KubeSettings } from '../../lib/ipc';
 import type { PodLogs, PodOverview, PodRef } from './detailTypes';
@@ -71,7 +72,7 @@ export function PodLogsView({
       <div className="kube-panel-tools">
         {names.length > 1 && (
           <select
-            aria-label="컨테이너"
+            aria-label={tr('kube.podLogsView.container')}
             value={container}
             onChange={(event) => {
               const name = event.target.value;
@@ -90,18 +91,18 @@ export function PodLogsView({
             checked={previous}
             onChange={(event) => setPrevious(event.target.checked)}
           />
-          직전 인스턴스
+          {tr('kube.podLogsView.previousInstance')}
         </label>
         <input
           type="search"
-          aria-label="로그 필터"
-          placeholder="키워드 필터: 공백은 AND, !단어는 제외"
+          aria-label={tr('kube.podLogsView.logFilter')}
+          placeholder={tr('kube.podLogsView.keywordFilterSpaceIsAnd')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <button
           disabled={!container}
-          title="터미널 탭에서 실시간으로 따라갑니다"
+          title={tr('kube.podLogsView.followsInRealTimeIn')}
           onClick={() =>
             openTerminal({
               launch: {
@@ -113,34 +114,42 @@ export function PodLogsView({
                 container,
                 tail: FOLLOW_TAIL,
               },
-              title: `${shellTitle(kube.context, target.name)} 로그`,
+              title: tr('kube.podLogsView.logs', { value1: shellTitle(kube.context, target.name) }),
               pod: target,
               overview,
             })
           }
         >
-          따라가기
+          {tr('kube.podLogsView.follow')}
         </button>
         {watchPod && (
-          <button title="여러 파드와 나란히 봅니다" onClick={() => watchPod(target)}>
-            실시간 로그에 추가
+          <button
+            title={tr('kube.podLogsView.viewsMultiplePodsSideBy')}
+            onClick={() => watchPod(target)}
+          >
+            {tr('kube.podLogsView.addToRealTimeLogs')}
           </button>
         )}
       </div>
       <div className="kube-panel-note" role="status">
-        {logs.loading && '로그를 읽는 중…'}
+        {logs.loading && tr('kube.podLogsView.readingLog')}
         {failed}
-        {logs.data?.previousMissing && '직전 인스턴스가 없어 현재 로그를 표시합니다.'}
-        {logs.data?.truncated && ' 로그가 커서 일부만 표시합니다.'}
-        {!logs.loading && !failed && query && ` ${lines.length} / ${total}줄`}
+        {logs.data?.previousMissing && tr('kube.podLogsView.noPreviousInstanceAvailableDisplaying')}
+        {logs.data?.truncated && tr('kube.podLogsView.logsAreTooLongOnly')}
+        {!logs.loading &&
+          !failed &&
+          query &&
+          tr('kube.podLogsView.lines', { value1: lines.length, total })}
       </div>
       {empty && (
         <p className="kube-tree-empty">
-          {query ? '조건에 맞는 줄이 없습니다.' : '로그가 없습니다.'}
+          {query
+            ? tr('kube.podLogsView.noMatchingLinesFound')
+            : tr('kube.podLogsView.noLogsAvailable')}
         </p>
       )}
       {!empty && (
-        <pre ref={body} className="kube-log" tabIndex={0} aria-label="로그">
+        <pre ref={body} className="kube-log" tabIndex={0} aria-label={tr('kube.podLogsView.logs2')}>
           {lines.map((line, at) => (
             <span key={at} className={`kube-log-line ${levelOf(line, false)}`}>
               {line}

@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { desktop, errorText } from '../lib/ipc';
@@ -41,14 +42,20 @@ function WindowButtons({ fail }: { fail: (message: string) => void }) {
   const run = (action: () => Promise<void>) => () => void action().catch((e) => fail(errorText(e)));
   return (
     <div className="window-buttons">
-      <button aria-label="최소화" title="최소화" onClick={run(() => getCurrentWindow().minimize())}>
+      <button
+        aria-label={tr('app.titleBar.minimize')}
+        title={tr('app.titleBar.minimize')}
+        onClick={run(() => getCurrentWindow().minimize())}
+      >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M0 5.5h10" stroke="currentColor" />
         </svg>
       </button>
       <button
-        aria-label={maximized ? '이전 크기로' : '최대화'}
-        title={maximized ? '이전 크기로' : '최대화'}
+        aria-label={
+          maximized ? tr('app.titleBar.restorePreviousSize') : tr('app.titleBar.maximize')
+        }
+        title={maximized ? tr('app.titleBar.restorePreviousSize') : tr('app.titleBar.maximize')}
         onClick={run(() => getCurrentWindow().toggleMaximize())}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none">
@@ -61,8 +68,8 @@ function WindowButtons({ fail }: { fail: (message: string) => void }) {
       </button>
       <button
         className="window-close"
-        aria-label="닫기"
-        title="닫기"
+        aria-label={tr('common.close')}
+        title={tr('common.close')}
         onClick={run(() => getCurrentWindow().close())}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">

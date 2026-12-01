@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { TerminalSession } from './session';
 import { commandMarksOf } from './commandMarks';
@@ -61,7 +62,7 @@ export function FailedCommandMarks({ session }: { session: TerminalSession }) {
           key={mark.line}
           className="command-failed"
           style={{ top: mark.top, height: mark.height }}
-          title={`실패한 명령 · 종료 코드 ${mark.exit}`}
+          title={tr('terminal.failedCommandMarks.failedCommandExitCode', { exit: mark.exit })}
         />
       ))}
     </div>

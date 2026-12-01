@@ -10,6 +10,7 @@
 //! A window that acknowledges nothing for 30 one-second steps ends the connection. The steps
 //! are counted, not measured: after the PC wakes from sleep the clock may have moved on by
 //! hours, and that must count as one step rather than end every connection that was drawing.
+use crate::ui_text::MessageKey as Msg;
 use russh::ChannelMsg;
 use std::future::Future;
 use tokio::{sync::watch, time::Instant};
@@ -83,7 +84,7 @@ pub(crate) async fn pump<S: Source>(
                 None => open = false,
             },
             changed = ack.changed(), if waiting => {
-                changed.map_err(|_| "출력 구독 종료".to_string())?;
+                changed.map_err(|_| Msg::NATIVE_TERMINAL_OUTPUT_OUTPUT_SUBSCRIPTION_ENDED.to_string())?;
                 stalls = 0;
                 stall.as_mut().reset(Instant::now() + STEP);
             }

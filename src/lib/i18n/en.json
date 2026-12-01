@@ -185,5 +185,22 @@
   "tree.chatActions": "Chat actions for {name}",
   "tree.chatRemove": "Remove {name} {detail} {program} from recent chats",
   "tree.chatGoHint": "{place}\nClick to go to the open chat. Right-click for more options.",
-  "tree.chatOpenHint": "{place}\nClick to open a chat in this folder. Right-click for more options."
+  "tree.chatOpenHint": "{place}\nClick to open a chat in this folder. Right-click for more options.",
+  "common.save": "Save",
+  "common.delete": "Delete",
+  "common.refresh": "Refresh",
+  "common.copy": "Copy",
+  "common.paste": "Paste",
+  "common.cut": "Cut",
+  "common.close": "Close",
+  "common.name": "Name",
+  "common.host": "Host",
+  "common.port": "Port",
+  "common.open": "Open",
+  "common.stop": "Stop",
+  "common.start": "Start",
+  "common.add": "Add",
+  "common.none": "None",
+  "common.folder": "Folder",
+  "common.upload": "Upload"
 }

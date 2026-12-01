@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /** A port check's results as they arrive. The backend decides what is tried and what it means. */
 export type Outcome =
   | 'open'
@@ -98,29 +99,57 @@ export function applyCheckEvents(state: CheckState, events: CheckEvent[], now: n
 }
 
 export const outcomeLabel: Record<Outcome, string> = {
-  open: '열림',
-  closed: '닫힘',
-  noResponse: '응답 없음',
-  unreachable: '도달 불가',
-  unknown: '확인 불가',
-  closedOrUnreachable: '닫힘 또는 도달 불가',
-  closedOrNoResponse: '닫힘 또는 응답 없음',
+  get open() {
+    return tr('tree.chatOpen');
+  },
+  get closed() {
+    return tr('tools.portCheck.closed');
+  },
+  get noResponse() {
+    return tr('tools.portCheck.noResponse');
+  },
+  get unreachable() {
+    return tr('tools.portCheck.notReachable');
+  },
+  get unknown() {
+    return tr('tools.portCheck.unreachable');
+  },
+  get closedOrUnreachable() {
+    return tr('tools.portCheck.closedOrUnreachable');
+  },
+  get closedOrNoResponse() {
+    return tr('tools.portCheck.closedOrNoResponse');
+  },
 };
 
 const outcomeNote: Record<Outcome, string> = {
   open: '',
-  closed: '대상까지 닿았고 이 포트를 쓰는 프로그램이 없습니다.',
-  noResponse: '방화벽 차단 가능성이 높습니다(확정 불가).',
-  unreachable: '경로가 없다고 장비가 알렸습니다.',
+  get closed() {
+    return tr('tools.portCheck.reachedTargetNoProgramIs');
+  },
+  get noResponse() {
+    return tr('tools.portCheck.highLikelihoodOfFirewallBlocking');
+  },
+  get unreachable() {
+    return tr('tools.portCheck.deviceReportedPathDoesNot');
+  },
   unknown: '',
-  closedOrUnreachable: '결과가 많아 사유를 하나씩 확인하지 않았습니다.',
-  closedOrNoResponse: '서버의 명령으로는 둘을 구분할 수 없습니다.',
+  get closedOrUnreachable() {
+    return tr('tools.portCheck.tooManyResultsUnableTo');
+  },
+  get closedOrNoResponse() {
+    return tr('tools.portCheck.serverCommandsCannotDistinguishBetween');
+  },
 };
 
 const methodNote: Record<CheckMethod, string> = {
   direct: '',
-  bash: '서버가 포워딩을 금지해 서버의 bash로 확인했습니다.',
-  nc: '서버가 포워딩을 금지해 서버의 nc로 확인했습니다.',
+  get bash() {
+    return tr('tools.portCheck.serverDisabledForwardingCheckedVia');
+  },
+  get nc() {
+    return tr('tools.portCheck.serverDisabledForwardingCheckedViaServers');
+  },
 };
 
 export const rowNote = (row: CheckRow) =>
@@ -128,15 +157,16 @@ export const rowNote = (row: CheckRow) =>
 
 export function checkSummary(state: CheckState): string {
   if (state.running && !state.keep) {
-    const count = `진행 ${state.done}/${state.total}`;
-    if (state.waiting) return `${count} · 서버 응답 대기 중`;
-    if (state.phase === 'confirming') return `${count} · 닫힘 사유 확인 중`;
-    if (state.phase === 'fallback') return `${count} · 서버의 명령으로 확인 중`;
+    const count = tr('tools.portCheck.progress', { done: state.done, total: state.total });
+    if (state.waiting) return tr('tools.portCheck.waitingForServerResponse', { count });
+    if (state.phase === 'confirming') return tr('tools.portCheck.checkingCloseReason', { count });
+    if (state.phase === 'fallback')
+      return tr('tools.portCheck.checkingViaServerCommand', { count });
     return count;
   }
   if (!state.rows.length && !state.cancelled) return '';
   const open = state.rows.filter((row) => row.outcome === 'open').length;
-  return `${state.rows.length}개 중 ${open}개 열림`;
+  return tr('tools.portCheck.outOfPortsAreOpen', { value1: state.rows.length, open });
 }
 
 /** Tab-separated, so it pastes into a spreadsheet: source, target, port, result, time. */

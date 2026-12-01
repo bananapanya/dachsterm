@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, desktop, errorText, type Profile, type Group } from '../../lib/ipc';
 import type { ImportSource } from '../../lib/settingsRequest';
@@ -105,7 +106,7 @@ export function SessionTransfer({
       });
       setPreview(null);
       setSelected([]);
-      setMessage(`${count}개 세션을 추가했습니다.`);
+      setMessage(tr('sessions.sessionTransfer.sessionsHaveBeenAdded', { count }));
       changed();
     } catch (e) {
       setError(errorText(e));
@@ -114,35 +115,41 @@ export function SessionTransfer({
     }
   }
   return (
-    <section className="settings-data session-transfer" aria-label="세션 가져오기와 내보내기">
+    <section
+      className="settings-data session-transfer"
+      aria-label={tr('sessions.sessionTransfer.importAndExportSessions')}
+    >
       <p className="muted">
-        DachsTerm JSON으로 세션·계층·태그·경유·템플릿·터널을 보관합니다. 외부 형식의 지원·제외
-        필드는 변환 보고서에서 확인하세요. 암호와 개인키 내용은 포함하지 않습니다.
+        {tr('sessions.sessionTransfer.dachstermJsonStoresSessionsHierarchies')}
       </p>
       <FoundList busy={busy} preview={(source) => load(() => found(source))} pick={pick} />
       <div className="transfer-options">
         <label>
-          가져올 형식
+          {tr('sessions.sessionTransfer.importFormat')}
           <select value={format} disabled={busy} onChange={(e) => setFormat(e.target.value)}>
-            <option value="auto">자동 감지</option>
+            <option value="auto">{tr('sessions.sessionTransfer.autoDetect')}</option>
             <option value="dachsterm">DachsTerm JSON (v1 ~ v4)</option>
             <option value="putty">PuTTY (.reg)</option>
-            <option value="mobaxterm">세션 북마크 파일 (.mxtsessions / .ini)</option>
+            <option value="mobaxterm">
+              {tr('sessions.sessionTransfer.sessionBookmarkFileMxtsessionsIni')}
+            </option>
             <option value="openssh">OpenSSH (config)</option>
           </select>
         </label>
         <label>
-          파일 문자 인코딩
+          {tr('sessions.sessionTransfer.fileCharacterEncoding')}
           <select value={encoding} disabled={busy} onChange={(e) => setEncoding(e.target.value)}>
-            <option value="utf-8">UTF-8 / UTF-16 BOM 자동</option>
-            <option value="cp949">한국어 CP949</option>
-            <option value="windows-1252">서유럽 Windows-1252</option>
+            <option value="utf-8">{tr('sessions.sessionTransfer.utf8Utf16Bom')}</option>
+            <option value="cp949">{tr('sessions.sessionTransfer.koreanCp949')}</option>
+            <option value="windows-1252">
+              {tr('sessions.sessionTransfer.westernEuropeanWindows1252')}
+            </option>
           </select>
         </label>
       </div>
       <div className="form-actions">
         <button disabled={busy || !desktop} onClick={() => pick()}>
-          파일 선택 · 미리보기
+          {tr('sessions.sessionTransfer.fileSelectionPreview')}
         </button>
         <button
           disabled={busy || !desktop}
@@ -152,7 +159,7 @@ export function SessionTransfer({
             setMessage('');
             try {
               if (await call<boolean>('config_export'))
-                setMessage('DachsTerm JSON 파일을 저장했습니다.');
+                setMessage(tr('sessions.sessionTransfer.dachstermSessionJsonFileHas'));
             } catch (e) {
               setError(errorText(e));
             } finally {
@@ -160,21 +167,18 @@ export function SessionTransfer({
             }
           }}
         >
-          JSON 내보내기
+          {tr('sessions.sessionTransfer.exportAsDachstermJson')}
         </button>
       </div>
       {!desktop && (
-        <p className="muted">파일 가져오기와 저장은 데스크톱 앱에서 사용할 수 있습니다.</p>
+        <p className="muted">{tr('sessions.sessionTransfer.fileRetrievalAndSavingAre')}</p>
       )}
       {preview && (
         <div className="transfer-preview">
           {preview.includePlan && (
             <fieldset>
-              <legend>Include 파일 읽기 승인</legend>
-              <p>
-                선택한 설정 루트의 파일 목록입니다. 필요한 설정 파일만 선택하세요. 중첩 Include도
-                승인한 파일만 읽습니다.
-              </p>
+              <legend>{tr('sessions.sessionTransfer.includeFileReadPermission')}</legend>
+              <p>{tr('sessions.sessionTransfer.listOfFilesUnderThe')}</p>
               {preview.includePlan.files.map((f) => (
                 <label className="checkbox" key={f}>
                   <input
@@ -210,7 +214,7 @@ export function SessionTransfer({
                   }
                 }}
               >
-                선택한 Include 읽기 · 변환 미리보기
+                {tr('sessions.sessionTransfer.previewOfSelectedIncludeRead')}
               </button>
             </fieldset>
           )}
@@ -225,7 +229,10 @@ export function SessionTransfer({
             />
           )}
           <h4>
-            변환 결과: {preview.bundle.profiles.length}개 · 제외 {preview.skipped}개
+            {richText('sessions.sessionTransfer.transferResultItemsExcludedItems', {
+              value1: preview.bundle.profiles.length,
+              skipped: preview.skipped,
+            })}
           </h4>
           {preview.warnings.length > 0 && (
             <ul>
@@ -234,11 +241,7 @@ export function SessionTransfer({
               ))}
             </ul>
           )}
-          <p className="muted">
-            기본은 새 ID로 추가합니다. 동일 접속 대상은 명시적으로 병합할 수 있습니다. 선택한 세션의
-            경유지·상위 그룹·템플릿 참조도 함께 가져옵니다. 터널 자동 시작은 꺼지며, 키 경로는 해당
-            PC에서 다시 확인하세요.
-          </p>
+          <p className="muted">{tr('sessions.sessionTransfer.byDefaultANewId')}</p>
           {preview.source && (
             <label className="checkbox">
               <input
@@ -247,7 +250,9 @@ export function SessionTransfer({
                 disabled={busy}
                 onChange={(e) => setGrouped(e.target.checked)}
               />
-              가져온 세션을 새 ‘{preview.source}’ 그룹 아래에 넣기 (끄면 원래 폴더를 맨 위에 둠)
+              {richText('sessions.sessionTransfer.moveImportedSessionsIntoA', {
+                source: preview.source,
+              })}
             </label>
           )}
           <div className="form-actions">
@@ -255,10 +260,10 @@ export function SessionTransfer({
               disabled={busy}
               onClick={() => setSelected(initialSelection(preview.bundle.profiles))}
             >
-              전체 선택
+              {tr('sessions.sessionTransfer.selectAll')}
             </button>
             <button disabled={busy} onClick={() => setSelected([])}>
-              선택 해제
+              {tr('sessions.sessionTransfer.deselect')}
             </button>
           </div>
           <div className="transfer-rows">
@@ -280,9 +285,11 @@ export function SessionTransfer({
                   <span>
                     {p.name}
                     {!selected.includes(p.id) && effective?.profiles.some((v) => v.id === p.id) && (
-                      <small>선택한 세션/템플릿에 필요한 경유지 · 함께 가져옴</small>
+                      <small>{tr('sessions.sessionTransfer.jumpHostRequiredForSelected')}</small>
                     )}
-                    {alreadySaved(p, existing) && <small>이미 저장된 세션과 같은 대상</small>}
+                    {alreadySaved(p, existing) && (
+                      <small>{tr('sessions.sessionTransfer.sameTargetAsPreviouslySaved')}</small>
+                    )}
                     <small>
                       {p.protocol} · {p.host}:{p.port}
                       {p.groupId
@@ -293,12 +300,12 @@ export function SessionTransfer({
                 </label>
                 <p className="muted">{routeNames(p, preview.bundle.profiles).join(' → ')}</p>
                 <label>
-                  충돌 처리
+                  {tr('sessions.sessionTransfer.conflictResolution')}
                   <select
                     value={merges[p.id] ?? ''}
                     onChange={(e) => setMerges({ ...merges, [p.id]: e.target.value })}
                   >
-                    <option value="">새 ID로 추가</option>
+                    <option value="">{tr('sessions.sessionTransfer.addWithNewId')}</option>
                     {existing
                       .filter(
                         (v) =>
@@ -312,28 +319,30 @@ export function SessionTransfer({
                       )
                       .map((v) => (
                         <option key={v.id} value={v.id}>
-                          {v.name}에 병합 · 이름/그룹/태그/연결 옵션 교체
+                          {richText('sessions.sessionTransfer.mergeIntoReplaceNameGroup', {
+                            name: v.name,
+                          })}
                         </option>
                       ))}
                   </select>
-                  <small>
-                    선택 해제하면 건너뜁니다. 필수 경유 참조는 포함됩니다. 병합은 동일
-                    프로토콜·호스트·포트·계정·인증·키·CA 기준이며 저장 암호를 유지합니다.
-                  </small>
+                  <small>{tr('sessions.sessionTransfer.unselectToSkipRequiredJump')}</small>
                 </label>
                 {merges[p.id] && (
-                  <ul className="muted" aria-label={`${p.name} 병합 변경 필드`}>
+                  <ul
+                    className="muted"
+                    aria-label={tr('sessions.sessionTransfer.mergeChangeFields', { name: p.name })}
+                  >
                     {(
                       [
-                        ['name', '이름'],
-                        ['groupId', '그룹'],
-                        ['tags', '태그'],
-                        ['jumpIds', '경유 참조'],
-                        ['encoding', '인코딩'],
-                        ['timeout', '타임아웃'],
+                        ['name', tr('common.name')],
+                        ['groupId', tr('sessions.sessionTransfer.group')],
+                        ['tags', tr('sessions.sessionTransfer.tag')],
+                        ['jumpIds', tr('sessions.sessionTransfer.jumpHostReference')],
+                        ['encoding', tr('sessions.sessionTransfer.encoding')],
+                        ['timeout', tr('sessions.sessionTransfer.timeout')],
                         ['keepalive', 'KeepAlive'],
-                        ['favorite', '즐겨찾기'],
-                        ['sortOrder', '정렬 순서'],
+                        ['favorite', tr('tree.favorites')],
+                        ['sortOrder', tr('sessions.sessionTransfer.sortOrder')],
                       ] as const
                     ).map(([key, label]) => (
                       <li key={key}>
@@ -345,9 +354,9 @@ export function SessionTransfer({
                   </ul>
                 )}
                 <label>
-                  사용자명
+                  {tr('ssh.username')}
                   <input
-                    aria-label={`${p.name} 사용자명`}
+                    aria-label={tr('sessions.sessionTransfer.userName', { name: p.name })}
                     value={p.username}
                     maxLength={256}
                     disabled={busy}
@@ -376,15 +385,17 @@ export function SessionTransfer({
                 setSelected([]);
               }}
             >
-              가져오기 취소
+              {tr('sessions.sessionTransfer.cancelImport')}
             </button>
             <button className="primary" disabled={busy || !!blocker} onClick={() => void apply()}>
-              {effective?.profiles.length ?? 0}개 세션 추가
+              {richText('sessions.sessionTransfer.addSessions', {
+                value1: effective?.profiles.length ?? 0,
+              })}
             </button>
           </div>
         </div>
       )}
-      {busy && <p role="status">처리 중…</p>}
+      {busy && <p role="status">{tr('sessions.sessionTransfer.processing')}</p>}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
     </section>

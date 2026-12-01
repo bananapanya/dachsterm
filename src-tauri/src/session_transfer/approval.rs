@@ -3,6 +3,7 @@
 //! ticks are saved, with their command byte for byte as it was shown. Like the Include plan, the
 //! approval is a one-time token that lasts ten minutes.
 use super::Preview;
+use crate::ui_text::MessageKey as Msg;
 use crate::{AppState, settings::Bundle, storage::Result};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -13,9 +14,8 @@ use std::{
 use tauri::State;
 
 const LIFETIME: Duration = Duration::from_secs(600);
-const NOT_APPROVED: &str =
-    "승인하지 않은 프록시 명령이 있습니다. 미리보기에서 명령을 확인하고 해당 세션을 선택하세요.";
-const EXPIRED: &str = "프록시 명령 승인이 만료되었습니다. 파일을 다시 선택하세요.";
+const NOT_APPROVED: Msg = Msg::NATIVE_APPROVAL_AN_UNAUTHORIZED_PROXY_COMMAND_EXISTS;
+const EXPIRED: Msg = Msg::NATIVE_APPROVAL_PROXY_COMMAND_APPROVAL_HAS_EXPIRED;
 
 /// A preview, with the commands its sessions would run.
 #[derive(Serialize)]
@@ -119,10 +119,10 @@ pub fn config_apply(
     approved: Option<Approved>,
 ) -> Result<usize> {
     if data.len() > crate::maintenance::MAX_CONFIG_BYTES {
-        return Err("설정 파일은 2MiB 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_APPROVAL_SETTINGS_FILE_MUST_BE_UNDER.into());
     }
-    let mut bundle: Bundle =
-        serde_json::from_str(&data).map_err(|_| "DachsTerm JSON 스키마 오류")?;
+    let mut bundle: Bundle = serde_json::from_str(&data)
+        .map_err(|_| Msg::NATIVE_APPROVAL_DACHSTERM_JSON_SCHEMA_ERROR.text())?;
     crate::settings::validate_import(&bundle)?;
     take(&bundle, approved.as_ref())?;
     let _guard = state.mutation.lock().unwrap();
@@ -170,7 +170,7 @@ mod tests {
         );
         let mut bundle = reviewed.preview.bundle.clone();
         // Without approval, or with an unticked session, nothing is saved.
-        assert_eq!(take(&bundle, None).unwrap_err(), NOT_APPROVED);
+        assert_eq!(take(&bundle, None).unwrap_err(), NOT_APPROVED.text());
         bundle.profiles.retain(|p| p.id != "b");
         let changed = {
             let mut b = bundle.clone();
@@ -181,23 +181,23 @@ mod tests {
         };
         assert_eq!(
             take(&changed, Some(&approve(&reviewed, &["a"]))).unwrap_err(),
-            NOT_APPROVED
+            NOT_APPROVED.text()
         );
         // The failed try used the token up.
         assert_eq!(
             take(&bundle, Some(&approve(&reviewed, &["a"]))).unwrap_err(),
-            EXPIRED
+            EXPIRED.text()
         );
         let again = review(preview(&[("a", "nc %h %p"), ("b", "ssh -W %h:%p jump")]));
         assert_eq!(
             take(&bundle, Some(&approve(&again, &["b"]))).unwrap_err(),
-            NOT_APPROVED
+            NOT_APPROVED.text()
         );
         let third = review(preview(&[("a", "nc %h %p")]));
         take(&bundle, Some(&approve(&third, &["a"]))).unwrap();
         assert_eq!(
             take(&bundle, Some(&approve(&third, &["a"]))).unwrap_err(),
-            EXPIRED
+            EXPIRED.text()
         );
     }
 

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { whileDraggingOut } from '../../lib/fileDrop';
 import { call, desktop, errorText } from '../../lib/ipc';
@@ -50,8 +51,7 @@ export function useFileDragOut(
         const paths = dragNames(name, selection).map(pathOf);
         const id = await call<string>('files_drag_prepare', { source, paths });
         if (released) {
-          if (source.kind !== 'local')
-            fail('파일을 받는 동안 버튼을 놓아 끌기를 취소했습니다. 누른 채로 기다려 주세요.');
+          if (source.kind !== 'local') fail(tr('sftp.dragOut.youReleasedTheButtonWhile'));
           return;
         }
         await call('files_drag_out', { id });

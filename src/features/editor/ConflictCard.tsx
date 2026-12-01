@@ -1,16 +1,29 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { conflictKind, type Conflict, type ConflictKind } from './fileSave';
 import { ConfirmDialog } from './FileDialogs';
 
 const messages: Record<ConflictKind, string> = {
-  changed: '파일을 연 뒤 내용이 바뀌어 저장하지 않았습니다. 지금 편집본은 그대로 있습니다.',
-  removed: '파일이 사라져 저장하지 않았습니다. 지금 편집본은 그대로 있습니다.',
-  taken: '같은 이름의 파일이 이미 있어 저장하지 않았습니다.',
+  get changed() {
+    return tr('editor.conflictCard.theFileWasOpenedAnd');
+  },
+  get removed() {
+    return tr('editor.conflictCard.fileWasDeletedAndNot');
+  },
+  get taken() {
+    return tr('editor.conflictCard.aFileWithTheSame');
+  },
 };
 const overwriteLabels: Record<ConflictKind, string> = {
-  changed: '덮어쓰기',
-  removed: '다시 만들기',
-  taken: '덮어쓰기',
+  get changed() {
+    return tr('editor.conflictCard.overwrite');
+  },
+  get removed() {
+    return tr('editor.conflictCard.createNew');
+  },
+  get taken() {
+    return tr('editor.conflictCard.overwrite');
+  },
 };
 
 /** The save stopped because the file is not what the user read. */
@@ -32,7 +45,11 @@ export function ConflictCard({
   const [confirming, setConfirming] = useState(false);
   const kind = conflictKind(conflict);
   return (
-    <div className="file-conflict" role="alertdialog" aria-label="저장 충돌">
+    <div
+      className="file-conflict"
+      role="alertdialog"
+      aria-label={tr('editor.conflictCard.saveConflict')}
+    >
       <p>{messages[kind]}</p>
       <div className="file-conflict-actions">
         <button className="danger" disabled={busy} onClick={() => setConfirming(true)}>
@@ -40,16 +57,18 @@ export function ConflictCard({
         </button>
         {kind !== 'removed' && (
           <button disabled={busy} aria-pressed={comparing} onClick={compare}>
-            {comparing ? '비교 닫기' : '서버 내용 보기'}
+            {comparing
+              ? tr('editor.conflictCard.closeComparison')
+              : tr('editor.conflictCard.viewServerContent')}
           </button>
         )}
         <button disabled={busy} onClick={cancel}>
-          취소
+          {tr('common.cancel')}
         </button>
       </div>
       {confirming && (
         <ConfirmDialog
-          title="파일을 덮어씁니다"
+          title={tr('editor.conflictCard.overwriteFile')}
           action={overwriteLabels[kind]}
           confirm={() => {
             setConfirming(false);
@@ -58,7 +77,7 @@ export function ConflictCard({
           cancel={() => setConfirming(false)}
         >
           <p>{conflict.path}</p>
-          <p>지금 파일의 내용은 되돌릴 수 없습니다.</p>
+          <p>{tr('editor.conflictCard.theContentOfThisFile')}</p>
         </ConfirmDialog>
       )}
     </div>

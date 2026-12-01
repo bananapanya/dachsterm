@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, desktop, errorText, type Profile, type SerialSettings } from '../../lib/ipc';
 import { defaultSerial } from './protocol';
@@ -28,7 +29,7 @@ export function SerialFields({
     call<PortInfo[]>('serial_ports')
       .then((list) => {
         setPorts(list);
-        setNote(list.length ? '' : '연결된 시리얼 장치가 없습니다. 케이블을 확인하세요.');
+        setNote(list.length ? '' : tr('sessions.serialFields.noConnectedSerialDeviceFound'));
       })
       .catch((e) => setNote(errorText(e)));
   };
@@ -36,19 +37,19 @@ export function SerialFields({
   return (
     <>
       <label className="wide">
-        장치
+        {tr('sessions.serialFields.device')}
         <span className="serial-device">
           <input
             required
             list="serial-ports"
             spellCheck={false}
             maxLength={140}
-            placeholder="COM3 또는 /dev/cu.usbserial-1410"
+            placeholder={tr('sessions.serialFields.com3OrDevCuUsbserial')}
             value={profile.host}
             onChange={(e) => change((p) => ({ ...p, host: e.target.value.trim() }))}
           />
           <button type="button" onClick={load}>
-            다시 찾기
+            {tr('sessions.serialFields.findAgain')}
           </button>
         </span>
         <datalist id="serial-ports">
@@ -61,7 +62,7 @@ export function SerialFields({
         {note && <small>{note}</small>}
       </label>
       <label>
-        통신 속도
+        {tr('sessions.serialFields.baudRate')}
         <input
           required
           type="number"
@@ -78,7 +79,7 @@ export function SerialFields({
         </datalist>
       </label>
       <label>
-        데이터 비트
+        {tr('sessions.serialFields.dataBits')}
         <select
           value={settings.dataBits}
           onChange={(e) => set({ dataBits: Number(e.target.value) as SerialSettings['dataBits'] })}
@@ -89,18 +90,18 @@ export function SerialFields({
         </select>
       </label>
       <label>
-        패리티
+        {tr('sessions.serialFields.parity')}
         <select
           value={settings.parity}
           onChange={(e) => set({ parity: e.target.value as SerialSettings['parity'] })}
         >
-          <option value="none">없음</option>
-          <option value="even">짝수</option>
-          <option value="odd">홀수</option>
+          <option value="none">{tr('common.none')}</option>
+          <option value="even">{tr('sessions.serialFields.even')}</option>
+          <option value="odd">{tr('sessions.serialFields.odd')}</option>
         </select>
       </label>
       <label>
-        정지 비트
+        {tr('sessions.serialFields.stopBits')}
         <select
           value={settings.stopBits}
           onChange={(e) => set({ stopBits: Number(e.target.value) as SerialSettings['stopBits'] })}
@@ -110,14 +111,14 @@ export function SerialFields({
         </select>
       </label>
       <label className="wide">
-        흐름 제어
+        {tr('sessions.serialFields.flowControl')}
         <select
           value={settings.flow}
           onChange={(e) => set({ flow: e.target.value as SerialSettings['flow'] })}
         >
-          <option value="none">없음</option>
-          <option value="software">소프트웨어 (XON/XOFF)</option>
-          <option value="hardware">하드웨어 (RTS/CTS)</option>
+          <option value="none">{tr('common.none')}</option>
+          <option value="software">{tr('sessions.serialFields.softwareXonXoff')}</option>
+          <option value="hardware">{tr('sessions.serialFields.hardwareRtsCts')}</option>
         </select>
       </label>
     </>

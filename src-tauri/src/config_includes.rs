@@ -1,5 +1,6 @@
 //! Include discovery lists paths first. Only explicitly approved regular files are read.
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use serde::Serialize;
 use std::{
     collections::{HashMap, HashSet},
@@ -26,24 +27,24 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
 fn regular(root: &Path, path: &Path) -> Result<PathBuf> {
     let p = path
         .canonicalize()
-        .map_err(|_| "Include 파일 경로를 확인할 수 없습니다.")?;
+        .map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_UNABLE_TO_VERIFY_INCLUDE_FILE.text())?;
     if !p.starts_with(root)
         || std::fs::symlink_metadata(path)
-            .map_err(|_| "Include 파일 확인 실패")?
+            .map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_FILE_VERIFICATION_FAILED.text())?
             .file_type()
             .is_symlink()
         || !p.is_file()
     {
-        return Err("Include 경로 이탈·링크·일반 파일 아님".into());
+        return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_PATH_IS_NOT_A.into());
     }
     Ok(p)
 }
 pub fn plan(source: &Path, encoding: &str) -> Result<Plan> {
     let root = source
         .parent()
-        .ok_or("설정 루트 오류")?
+        .ok_or(Msg::NATIVE_CONFIG_INCLUDES_CONFIGURATION_ROOT_ERROR.text())?
         .canonicalize()
-        .map_err(|_| "설정 루트 오류")?;
+        .map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_CONFIGURATION_ROOT_ERROR.text())?;
     let source = regular(&root, source)?;
     let mut files = Vec::new();
     let mut visited = 0;
@@ -55,28 +56,38 @@ pub fn plan(source: &Path, encoding: &str) -> Result<Plan> {
         visited: &mut usize,
     ) -> Result<()> {
         if depth > 8 {
-            return Err("Include 탐색 깊이 8단계 초과".into());
+            return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_EXPLORATION_DEPTH_EXCEEDS8.into());
         }
-        for e in std::fs::read_dir(dir).map_err(|_| "Include 목록 읽기 실패")? {
+        for e in std::fs::read_dir(dir)
+            .map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_FAILED_TO_READ_INCLUDE_LIST.text())?
+        {
             *visited += 1;
             if *visited > 1000 {
-                return Err("Include 목록 1000개 초과".into());
+                return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_LIST_EXCEEDS1000_ITEMS.into());
             }
-            let e = e.map_err(|_| "Include 목록 읽기 실패")?;
-            let kind = e.file_type().map_err(|_| "파일 종류 오류")?;
+            let e =
+                e.map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_FAILED_TO_READ_INCLUDE_LIST.text())?;
+            let kind = e
+                .file_type()
+                .map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_FILE_TYPE_ERROR.text())?;
             if kind.is_symlink() {
                 continue;
             }
-            let p = e.path().canonicalize().map_err(|_| "파일 경로 오류")?;
+            let p = e
+                .path()
+                .canonicalize()
+                .map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_FILE_PATH_ERROR.text())?;
             if !p.starts_with(root) {
-                return Err("설정 루트 밖의 링크는 허용하지 않습니다.".into());
+                return Err(
+                    Msg::NATIVE_CONFIG_INCLUDES_LINKS_OUTSIDE_THE_CONFIGURATION_ROOT.into(),
+                );
             }
             if kind.is_dir() {
                 list(root, &p, depth + 1, files, visited)?;
             } else if kind.is_file() {
                 files.push(
                     p.strip_prefix(root)
-                        .map_err(|_| "설정 루트 오류")?
+                        .map_err(|_| Msg::NATIVE_CONFIG_INCLUDES_CONFIGURATION_ROOT_ERROR.text())?
                         .to_string_lossy()
                         .replace('\\', "/"),
                 );
@@ -116,12 +127,12 @@ fn expand(plan: &Pending, approved: &HashSet<String>) -> Result<String> {
         let path = regular(&plan.root, path)?;
         *reads += 1;
         if *reads > 64 || stack.len() >= 8 || !stack.insert(path.clone()) {
-            return Err("Include 순환·깊이·64파일 읽기 제한".into());
+            return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_CIRCULAR_REFERENCE_DEPTH_OR.into());
         }
         let data = zeroize::Zeroizing::new(crate::maintenance::read_config(&path)?);
         *bytes += data.len();
         if *bytes > crate::maintenance::MAX_CONFIG_BYTES {
-            return Err("Include 전체 2MiB 제한".into());
+            return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_TOTAL_SIZE_LIMIT_OF.into());
         }
         let text = zeroize::Zeroizing::new(crate::session_transfer::decode(&data, &plan.encoding)?);
         let mut out = String::new();
@@ -129,14 +140,16 @@ fn expand(plan: &Pending, approved: &HashSet<String>) -> Result<String> {
             let w = crate::session_transfer::words(line)?;
             if w.first().is_some_and(|w| w.eq_ignore_ascii_case("include")) {
                 if w.len() < 2 {
-                    return Err("Include 파일 누락".into());
+                    return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_FILE_MISSING.into());
                 }
                 for pattern in &w[1..] {
                     if pattern.starts_with('/')
                         || pattern.contains(['\\', ':', '~', '$', '%'])
                         || pattern.split('/').any(|v| v == ".." || v == ".")
                     {
-                        return Err("Include는 선택한 루트 안의 상대 경로만 지원합니다.".into());
+                        return Err(
+                            Msg::NATIVE_CONFIG_INCLUDES_INCLUDES_ONLY_SUPPORT_RELATIVE_PATHS.into(),
+                        );
                     }
                     let matched: Vec<_> = plan
                         .files
@@ -144,11 +157,14 @@ fn expand(plan: &Pending, approved: &HashSet<String>) -> Result<String> {
                         .filter(|name| crate::session_transfer::glob(pattern, name))
                         .collect();
                     if matched.is_empty() {
-                        return Err("Include 일치 파일이 없습니다. 적용을 중단했습니다.".into());
+                        return Err(Msg::NATIVE_CONFIG_INCLUDES_NO_MATCHING_FILES_FOUND_FOR.into());
                     }
                     for name in matched {
                         if !approved.contains(name) {
-                            return Err(format!("Include 목록에서 읽기 승인이 필요합니다: {name}"));
+                            return Err(
+                                Msg::NATIVE_CONFIG_INCLUDES_READ_PERMISSION_REQUIRED_IN_INCLUDE
+                                    .format(&[("name", &name)]),
+                            );
                         }
                         out.push_str(&read(
                             plan,
@@ -185,12 +201,12 @@ pub fn config_include_preview(
     let mut plans = pending().lock().unwrap();
     let plan = plans
         .get(&token)
-        .ok_or("Include 미리보기가 만료되었습니다.")?;
+        .ok_or(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_PREVIEW_HAS_EXPIRED.text())?;
     if plan.created.elapsed() > Duration::from_secs(600) {
-        return Err("Include 미리보기가 만료되었습니다.".into());
+        return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_PREVIEW_HAS_EXPIRED.into());
     }
     if files.iter().any(|f| !plan.files.contains(f)) {
-        return Err("목록에 없는 Include 파일".into());
+        return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_FILE_NOT_IN_LIST.into());
     }
     let text = zeroize::Zeroizing::new(expand(plan, &files.into_iter().collect())?);
     let result = crate::session_transfer::parse(text.as_bytes(), "openssh", "utf-8")?;

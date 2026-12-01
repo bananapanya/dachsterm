@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useTranslation } from '../../lib/i18n';
 import {
   useCallback,
@@ -123,7 +124,7 @@ export function TerminalPane({
     const seen = () => session.programStatus.acknowledge();
     element.addEventListener('focusin', seen);
     const detachWheel = attachFontSizeWheel(element, () =>
-      session.notice('터미널 설정을 저장하지 못했습니다.'),
+      session.notice(tr('terminal.terminalPane.failedToSaveTerminalSettings')),
     );
     return () => {
       observer.disconnect();

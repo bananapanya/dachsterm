@@ -1,3 +1,4 @@
+import { richText, tr } from '../lib/i18n';
 import { useState, type CSSProperties } from 'react';
 import { themes } from './registry';
 import { useTheme } from './useTheme';
@@ -5,13 +6,20 @@ import { selectTheme } from './store';
 import { cssVariables } from './adapters/css';
 import './picker.css';
 
+const categoryLabels = {
+  기본: 'themes.category.default',
+  화이트: 'themes.category.white',
+  다크: 'themes.category.dark',
+  레트로: 'themes.category.retro',
+  터미널: 'themes.category.terminal',
+} as const;
 export function ThemePicker() {
   const selected = useTheme();
   const [saved, setSaved] = useState(true);
   return (
-    <section className="theme-settings" aria-label="테마 설정">
+    <section className="theme-settings" aria-label={tr('themes.themePicker.themeSettings')}>
       <fieldset className="theme-picker">
-        <legend>테마 선택</legend>
+        <legend>{tr('themes.themePicker.themeSelection')}</legend>
         <div className="theme-grid">
           {themes.map((theme) => (
             <label className="theme-card" key={theme.id} data-selected={selected.id === theme.id}>
@@ -57,7 +65,7 @@ export function ThemePicker() {
                   aria-label={theme.name}
                 />
                 <strong>{theme.name}</strong>
-                <span>{theme.category}</span>
+                <span>{tr(categoryLabels[theme.category])}</span>
               </div>
               <p>{theme.description}</p>
             </label>
@@ -65,11 +73,16 @@ export function ThemePicker() {
         </div>
       </fieldset>
       <p className="theme-current" role="status">
-        현재 테마: <strong>{selected.name}</strong> · {saved ? '자동 저장' : '이번 창에만 적용'}
+        {richText('themes.themePicker.currentTheme', {
+          value1: <strong>{selected.name}</strong>,
+          value2: saved
+            ? tr('themes.themePicker.autoSave')
+            : tr('themes.themePicker.applyOnlyToThisWindow'),
+        })}
       </p>
       {!saved && (
         <p role="alert" className="inline-error">
-          테마를 저장하지 못했습니다. 앱을 다시 열면 이전 테마로 돌아갑니다.
+          {tr('themes.themePicker.failedToSaveThemeThe')}
         </p>
       )}
     </section>

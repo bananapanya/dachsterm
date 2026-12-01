@@ -1,3 +1,4 @@
+import { useLocalizedMemo, richText, tr } from '../../lib/i18n';
 import {
   memo,
   useEffect,
@@ -107,18 +108,18 @@ export const KubeTree = memo(function KubeTree({
 
   const { pods, podUsage, services, workloads, nodes, nodeUsage, events } = store;
   const metrics = podUsage.data !== null;
-  const views = useMemo(
+  const views = useLocalizedMemo(
     () =>
       podViews(pods.data ?? [], podUsage.data ?? [], services.data ?? [], pods.collectedAt ?? 0),
     [pods.data, pods.collectedAt, podUsage.data, services.data],
   );
   const filter = useMemo(() => parseFilter(query, problemsOnly), [query, problemsOnly]);
   const matching = useMemo(() => views.filter((item) => matches(item, filter)), [views, filter]);
-  const forest = useMemo(
+  const forest = useLocalizedMemo(
     () => sortForest(buildForest(matching, grouping, workloads.data ?? [], nodes.data ?? []), sort),
     [matching, grouping, workloads.data, nodes.data, sort],
   );
-  const section = useMemo(
+  const section = useLocalizedMemo(
     () => nodeSection(nodes.data, nodeUsage.data ?? [], views),
     [nodes.data, nodeUsage.data, views],
   );
@@ -311,11 +312,11 @@ export const KubeTree = memo(function KubeTree({
   const failing = pods.state && pods.state.kind !== 'ready' ? stateNote(pods.state) : '';
   const empty =
     pods.data === null
-      ? failing || '조회 중…'
+      ? failing || tr('kube.kubeTree.loading')
       : pods.data.length === 0
-        ? '파드가 없습니다.'
+        ? tr('kube.kubeTree.noPodsFound')
         : forest.length === 0
-          ? '조건에 맞는 파드가 없습니다.'
+          ? tr('kube.kubeTree.noPodsMatchTheCriteria')
           : '';
 
   const column = (id: SortColumn, title: string) => (
@@ -329,10 +330,10 @@ export const KubeTree = memo(function KubeTree({
   );
 
   return (
-    <div className="kube-tree" role="tabpanel" aria-label="트리">
+    <div className="kube-tree" role="tabpanel" aria-label={tr('kube.kubeTree.tree')}>
       <div className="kube-tree-tools">
         <select
-          aria-label="묶기"
+          aria-label={tr('kube.kubeTree.group')}
           value={grouping}
           onChange={(event) => setGrouping(event.target.value as Grouping)}
         >
@@ -345,8 +346,8 @@ export const KubeTree = memo(function KubeTree({
         <input
           ref={filterBox}
           type="search"
-          aria-label="파드 필터"
-          placeholder="/ 필터: 공백은 AND, !단어는 제외"
+          aria-label={tr('kube.kubeTree.podFilter')}
+          placeholder={tr('kube.kubeTree.filterBlankIsAndWord')}
           value={query}
           onChange={(event) => {
             const value = event.target.value;
@@ -368,17 +369,20 @@ export const KubeTree = memo(function KubeTree({
               setView((now) => ({ ...now, problemsOnly: checked }));
             }}
           />
-          문제만
+          {tr('kube.kubeTree.onlyIssues')}
         </label>
         <span className="kube-tree-summary">
-          {pods.data && `${matching.length} / ${pods.data.length}개`}
-          {events.data && ` · 경고 ${events.data.length}`}
+          {pods.data &&
+            tr('kube.kubeTree.items', { value1: matching.length, value2: pods.data.length })}
+          {events.data && tr('kube.kubeTree.warning', { value1: events.data.length })}
         </span>
       </div>
       {(failing || notes.length > 0) && pods.data !== null && (
         <div className="kube-tree-notes" role="status">
           {failing && (
-            <span className="kube-tree-stale">마지막으로 받은 데이터입니다. {failing}</span>
+            <span className="kube-tree-stale">
+              {richText('kube.kubeTree.lastReceivedData', { failing })}
+            </span>
           )}
           {notes.map((note) => (
             <span key={note}>{note}</span>
@@ -389,7 +393,7 @@ export const KubeTree = memo(function KubeTree({
         ref={body}
         className={`kube-tree-body ${failing ? 'stale' : ''}`}
         role="tree"
-        aria-label="클러스터 트리"
+        aria-label={tr('kube.kubeTree.clusterTree')}
         aria-activedescendant={active ? rowDom(activeIndex) : undefined}
         tabIndex={0}
         onKeyDown={onKeyDown}
@@ -399,15 +403,18 @@ export const KubeTree = memo(function KubeTree({
         }}
       >
         <div className="kube-tree-row kube-tree-head" aria-hidden="true">
-          {column('name', '이름')}
-          {column('status', '상태')}
-          {column('ready', '준비')}
-          {column('restarts', '재시작')}
-          {column('cpu', metrics ? 'CPU' : 'CPU 요청/제한')}
-          {column('memory', metrics ? '메모리' : '메모리 요청/제한')}
-          {column('node', '노드')}
-          <span>워커</span>
-          {column('age', '나이')}
+          {column('name', tr('common.name'))}
+          {column('status', tr('kube.kubeTree.status'))}
+          {column('ready', tr('kube.kubeTree.ready'))}
+          {column('restarts', tr('kube.kubeTree.restart'))}
+          {column('cpu', metrics ? 'CPU' : tr('kube.kubeTree.cpuRequestLimit'))}
+          {column(
+            'memory',
+            metrics ? tr('kube.kubeTree.memory') : tr('kube.kubeTree.memoryRequestLimit'),
+          )}
+          {column('node', tr('kube.kubeTree.node'))}
+          <span>{tr('kube.kubeTree.worker')}</span>
+          {column('age', tr('kube.kubeTree.age'))}
         </div>
         {empty && <p className="kube-tree-empty">{empty}</p>}
         {!empty && (

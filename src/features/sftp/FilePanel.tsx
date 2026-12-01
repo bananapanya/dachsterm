@@ -1,3 +1,6 @@
+import type { BatchOutcome, FileListing as Listing } from './fileList';
+import { ArchiveFields } from './ArchiveFields';
+import { richText, tr } from '../../lib/i18n';
 import { TransferQueue, type Transfer } from './TransferQueue';
 import { EditorPicker } from './EditorPicker';
 import { PermissionEditor } from './PermissionEditor';
@@ -8,7 +11,7 @@ import type { ExternalEdit as Edit } from '../../lib/externalEdit';
 import { TerminalSession } from '../terminal/session';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { selectionAfterClick, withoutNested, type FileEntry } from './fileList';
+import { selectionAfterClick, withoutNested, type FileEntry as Entry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
 import { FileAction, FilePathBar, FileTreeRow, useFileTree } from './fileTree';
 import { FollowControl, useDirectoryFollow } from './follow';
@@ -17,31 +20,29 @@ import { copyPathsItem, fileKeys } from './fileMenuItems';
 import { sessionSource } from '../terminal/sessionKind';
 import { operationText } from './fileOperation';
 type FileClipboard = { sourceId: string; operation: 'copy' | 'move'; paths: string[] };
-type BatchOutcome = { completed: string[]; errors: string[] };
-type Entry = FileEntry;
-type Listing = { path: string; entries: Entry[] };
 export function FilePanel({ session }: { session?: TerminalSession }) {
   if (!session)
     return (
-      <aside className="files" aria-label="SFTP 파일 탐색">
+      <aside className="files" aria-label={tr('sftp.filePanel.sftpFileExplorer')}>
         <div className="panel-title">
           <h2>
-            <Icon name="folder" /> 원격 파일
+            <Icon name="folder" />
+            {tr('sftp.filePanel.remoteFile')}
           </h2>
           <span className="protocol">SFTP</span>
         </div>
         <div className="file-empty">
           <Icon name="folder" size={38} />
-          <h3>서버의 파일을 바로 곁에</h3>
+          <h3>{tr('sftp.filePanel.showFilesDirectlyOnThe')}</h3>
           <p>
-            SSH에 연결하면 폴더와 파일이
+            {tr('sftp.filePanel.foldersAndFilesWillBe')}
             <br />
-            이곳에 표시됩니다.
+            {tr('sftp.filePanel.fileTransfer')}
           </p>
           <div className="empty-capabilities">
-            <span>파일 전송</span>
-            <span>외부 편집</span>
-            <span>권한 관리</span>
+            <span>{tr('sftp.filePanel.fileTransfer2')}</span>
+            <span>{tr('sftp.filePanel.externalEditor')}</span>
+            <span>{tr('sftp.filePanel.permissionManagement')}</span>
           </div>
         </div>
       </aside>
@@ -219,7 +220,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
     setContext(null);
     setOperation(operation);
     setValue(
-      `${listing.path}/${operation === 'compress' ? 'archive.zip' : (selected?.name ?? 'archive') + ' 추출'}`,
+      `${listing.path}/${operation === 'compress' ? 'archive.zip' : (selected?.name ?? 'archive') + tr('sftp.filePanel.extract')}`,
     );
   }
   async function paste() {
@@ -275,7 +276,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
     <aside
       ref={panel}
       className={`files ${dropOver ? 'drop-over' : ''}`}
-      aria-label={`${isFtp ? 'FTP' : 'SFTP'} 파일 탐색`}
+      aria-label={tr('sftp.filePanel.fileExplorer', { value1: isFtp ? 'FTP' : 'SFTP' })}
       onKeyDown={fileKey}
       aria-busy={working}
     >
@@ -290,18 +291,26 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         <span className="protocol">{isFtp ? session.profile.protocol.toUpperCase() : 'SFTP'}</span>
       </div>
       <FilePathBar
-        label="원격 경로"
+        label={tr('sftp.filePanel.remotePath')}
         value={path}
         busy={busy}
         change={setPath}
         submit={() => void load(path)}
       />
-      <div className="file-actions" role="group" aria-label="파일 작업">
-        <FileAction label="상위 폴더" icon="up" onClick={() => void load(`${listing.path}/..`)} />
-        <FileAction label="파일 새로 고침" icon="refresh" onClick={() => void load(listing.path)} />
+      <div className="file-actions" role="group" aria-label={tr('sftp.filePanel.fileOperation')}>
+        <FileAction
+          label={tr('sftp.filePanel.parentFolder')}
+          icon="up"
+          onClick={() => void load(`${listing.path}/..`)}
+        />
+        <FileAction
+          label={tr('sftp.filePanel.refreshFiles')}
+          icon="refresh"
+          onClick={() => void load(listing.path)}
+        />
         <span className="file-actions-gap" />
         <FileAction
-          label="폴더"
+          label={tr('common.folder')}
           icon="folderPlus"
           onClick={() => {
             setOperation('mkdir');
@@ -309,7 +318,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           }}
         />
         <FileAction
-          label="새 파일"
+          label={tr('sftp.filePanel.newFile')}
           icon="filePlus"
           disabled={working}
           onClick={() => {
@@ -319,7 +328,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         />
         <span className="file-actions-gap" />
         <FileAction
-          label="파일 업로드"
+          label={tr('sftp.filePanel.uploadFile')}
           icon="upload"
           onClick={() =>
             void run('transfer_batch', {
@@ -332,7 +341,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           }
         />
         <FileAction
-          label="폴더 업로드"
+          label={tr('sftp.filePanel.uploadFolder')}
           icon="uploadFolder"
           onClick={() =>
             void run('transfer_batch', {
@@ -346,7 +355,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         />
         <span className="file-actions-gap" />
         <FileAction
-          label="붙여넣기"
+          label={tr('common.paste')}
           icon="paste"
           disabled={!clipboard || working}
           onClick={() => void paste()}
@@ -354,30 +363,41 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
       </div>
       <div className="file-filter">
         <input
-          aria-label="파일 이름 검색"
-          placeholder="파일 찾기…"
+          aria-label={tr('sftp.filePanel.searchByFilename')}
+          placeholder={tr('sftp.filePanel.findFile')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-        <select aria-label="파일 정렬" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="name">이름순</option>
-          <option value="date">최근 수정순</option>
-          <option value="size">큰 파일순</option>
+        <select
+          aria-label={tr('sftp.filePanel.sortFiles')}
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="name">{tr('sftp.filePanel.byName')}</option>
+          <option value="date">{tr('sftp.filePanel.byLastModified')}</option>
+          <option value="size">{tr('sftp.filePanel.byFileSize')}</option>
         </select>
       </div>
       <div className="file-options">
         {!isFtp && <FollowControl session={session} follow={follow} setFollow={setFollow} />}
         <label>
           <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
-          숨김 파일 표시
+          {tr('sftp.filePanel.hideFile')}
         </label>
       </div>
       {pendingDrop.length > 0 && (
-        <div className="transfer-policy" role="group" aria-label="드롭 전송 확인">
+        <div
+          className="transfer-policy"
+          role="group"
+          aria-label={tr('sftp.filePanel.confirmDropTransfer')}
+        >
           <strong>
-            {pendingDrop.length}개 파일·폴더 → {listing.path}
+            {richText('sftp.filePanel.filesFolders', {
+              value1: pendingDrop.length,
+              path: listing.path,
+            })}
           </strong>
-          <span>전송 및 편집의 충돌 정책을 드롭한 전체에 적용합니다.</span>
+          <span>{tr('sftp.filePanel.appliesTheConflictPolicyFor')}</span>
           <button
             onClick={async () => {
               if (
@@ -392,9 +412,9 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                 setPendingDrop([]);
             }}
           >
-            큐에 추가
+            {tr('sftp.filePanel.addToQueue')}
           </button>
-          <button onClick={() => setPendingDrop([])}>취소</button>
+          <button onClick={() => setPendingDrop([])}>{tr('common.cancel')}</button>
         </div>
       )}
       {error && (
@@ -427,16 +447,21 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                 setOperation('edit');
               }
             }}
-            title={`${e.modified ? new Date(e.modified * 1000).toLocaleString() : '시각 없음'} · 권한 ${e.permissions?.toString(8).slice(-3) ?? '—'}`}
+            title={tr('sftp.filePanel.permissions', {
+              value1: e.modified
+                ? new Date(e.modified * 1000).toLocaleString()
+                : tr('sftp.filePanel.noVisual'),
+              value2: e.permissions?.toString(8).slice(-3) ?? '—',
+            })}
           />
         ))}
         {!busy && !visible.length && (
           <p className="muted file-list-empty">
             {filter && listing.entries.length
-              ? '검색 결과가 없습니다.'
+              ? tr('tree.noResults')
               : state.status === 'connected'
-                ? '이 폴더는 비어 있습니다.'
-                : '연결 후 파일을 불러옵니다.'}
+                ? tr('sftp.filePanel.thisFolderIsEmpty')
+                : tr('sftp.filePanel.loadsFilesAfterConnection')}
           </p>
         )}
       </div>
@@ -444,10 +469,10 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         <div className="file-selection-info">
           <strong>
             {selection.length > 1
-              ? `${selection.length}개 선택`
+              ? tr('sftp.filePanel.itemsSelected', { value1: selection.length })
               : selection.length
                 ? selected?.name
-                : '파일을 선택하세요'}
+                : tr('sftp.filePanel.selectAFile')}
           </strong>
           {selection.length === 1 && selected && (
             <small>
@@ -463,40 +488,45 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         onToggle={(e) => setTrayChoice(e.currentTarget.open)}
       >
         <summary className="tray-heading">
-          <span>전송 및 편집</span>
+          <span>{tr('sftp.filePanel.transferAndEdit')}</span>
           <small>
-            {
-              transfers.filter((t) => t.profileId === session.profile.id && t.status === 'running')
-                .length
-            }{' '}
-            진행 중
+            {richText('sftp.filePanel.inProgress', {
+              value1: transfers.filter(
+                (t) => t.profileId === session.profile.id && t.status === 'running',
+              ).length,
+            })}
           </small>
         </summary>
         <label className="transfer-policy">
-          새 전송 묶음의 동명 파일
+          {tr('sftp.filePanel.duplicateFileFromNewTransfer')}
           <select
-            aria-label="전송 충돌 정책"
+            aria-label={tr('sftp.filePanel.transferConflictPolicy')}
             value={conflict}
             onChange={(e) => setConflict(e.target.value)}
           >
-            <option value="skip">건너뛰기</option>
-            <option value="rename">이름 변경</option>
-            <option value="overwrite">덮어쓰기 (선택 전체)</option>
+            <option value="skip">{tr('sftp.filePanel.skip')}</option>
+            <option value="rename">{tr('sftp.filePanel.rename')}</option>
+            <option value="overwrite">{tr('sftp.filePanel.overwriteSelectAll')}</option>
           </select>
-          <small>같은 이름의 폴더는 합칩니다. 기존 다른 파일은 보존합니다.</small>
+          <small>{tr('sftp.filePanel.foldersWithTheSameName')}</small>
           {conflict === 'overwrite' && (
-            <strong>다음에 선택한 파일·폴더 전체의 동명 파일을 교체합니다.</strong>
+            <strong>{tr('sftp.filePanel.replacesFilesWithTheSame')}</strong>
           )}
         </label>
         <div className="encoding-note">
-          파일명 {isFtp ? session.profile.encoding : 'UTF-8'} · 전송 내용은 원본 바이트 유지
-          {isFtp && (
-            <span>
-              {' '}
-              · 패시브(PASV) 모드 / Binary
-              {session.profile.protocol === 'ftp' ? ' · TLS 없음' : ' · TLS 인증서 검증'}
-            </span>
-          )}
+          {richText('sftp.filePanel.filenameTransferContentMaintainsOriginal', {
+            value1: isFtp ? session.profile.encoding : 'UTF-8',
+            value2: isFtp && (
+              <span>
+                {richText('sftp.filePanel.passivePasvModeBinary', {
+                  value1:
+                    session.profile.protocol === 'ftp'
+                      ? tr('sftp.filePanel.tlsDisabled')
+                      : tr('sftp.filePanel.tlsCertificateVerification'),
+                })}
+              </span>
+            ),
+          })}
         </div>
         <TransferQueue
           transfers={transfers.filter((t) => t.profileId === session.profile.id)}
@@ -514,34 +544,42 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               {edit.status === 'pending' && (
                 <div className="file-toolbar">
                   <button className="primary" onClick={() => void resolve(edit, 'retry')}>
-                    지금 업로드
+                    {tr('sftp.filePanel.uploadNow')}
                   </button>
-                  <button onClick={() => void resolve(edit, 'pause')}>취소 · 수정본 보존</button>
+                  <button onClick={() => void resolve(edit, 'pause')}>
+                    {tr('sftp.filePanel.cancelPreserveModifiedVersion')}
+                  </button>
                 </div>
               )}
               {edit.status === 'uploading' && (
-                <button onClick={() => void resolve(edit, 'pause')}>업로드 취소</button>
+                <button onClick={() => void resolve(edit, 'pause')}>
+                  {tr('sftp.filePanel.cancelUpload')}
+                </button>
               )}
               <details>
-                <summary>수정본 · 복구</summary>
+                <summary>{tr('sftp.filePanel.modifiedRecover')}</summary>
                 <code>{edit.local}</code>
                 <label>
-                  저장 후 동작
+                  {tr('sftp.filePanel.actionAfterSave')}
                   <select
                     value={edit.uploadMode}
                     disabled={edit.status === 'uploading' || edit.status === 'committing'}
                     onChange={(e) => void run('edit_mode', { id: edit.id, mode: e.target.value })}
                   >
-                    <option value="ask">업로드 확인</option>
-                    <option value="auto">자동 업로드</option>
-                    <option value="manual">수동 업로드</option>
+                    <option value="ask">{tr('sftp.filePanel.uploadConfirmation')}</option>
+                    <option value="auto">{tr('sftp.filePanel.autoUpload')}</option>
+                    <option value="manual">{tr('sftp.filePanel.manualUpload')}</option>
                   </select>
                 </label>
                 <div className="file-toolbar">
-                  <button onClick={() => void resolve(edit, 'retry')}>재시도</button>
-                  <button onClick={() => void resolve(edit, 'pause')}>감지 중지</button>
+                  <button onClick={() => void resolve(edit, 'retry')}>
+                    {tr('sftp.filePanel.retry')}
+                  </button>
+                  <button onClick={() => void resolve(edit, 'pause')}>
+                    {tr('sftp.filePanel.stopDetection')}
+                  </button>
                   <button onClick={() => void run('edit_close', { id: edit.id })}>
-                    동기화된 파일 정리
+                    {tr('sftp.filePanel.synchronizeFileCleanup')}
                   </button>
                 </div>
                 {edit.status !== 'watching' && (
@@ -551,16 +589,18 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                         setOperation(`overwrite:${edit.id}`);
                       }}
                     >
-                      덮어쓰기
+                      {tr('sftp.filePanel.overwrite')}
                     </button>
-                    <button onClick={() => void resolve(edit, 'reload')}>다시 받기</button>
+                    <button onClick={() => void resolve(edit, 'reload')}>
+                      {tr('sftp.filePanel.downloadAgain')}
+                    </button>
                     <button
                       onClick={() => {
                         setOperation(`saveAs:${edit.id}`);
                         setValue(`${edit.remote}.copy`);
                       }}
                     >
-                      다른 이름
+                      {tr('sftp.filePanel.rename2')}
                     </button>
                   </div>
                 )}
@@ -568,22 +608,22 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
             </div>
           ))}
         {!transfers.length && !edits.length && (
-          <p className="muted">파일을 이 파일 패널에 끌어 놓아 업로드하세요.</p>
+          <p className="muted">{tr('sftp.filePanel.dragAFileIntoThis')}</p>
         )}
       </details>
       {working && (
         <p role="status" className="encoding-note">
-          파일 작업 중… 완료된 항목은 유지됩니다.
+          {tr('sftp.filePanel.fileOperationInProgressCompleted')}
         </p>
       )}
       {context && selection.length > 0 && (
         <ContextMenu
-          label="파일 작업"
+          label={tr('sftp.filePanel.fileOperation')}
           at={context}
           close={() => setContext(null)}
           items={[
             {
-              label: '다운로드',
+              label: tr('sftp.filePanel.download'),
               disabled: working,
               run: () =>
                 void (selection.length === 1 && !selected?.directory
@@ -601,7 +641,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               isFtp ? undefined : () => setOperation('edit'),
             ),
             {
-              label: '이름 바꾸기',
+              label: tr('sftp.filePanel.rename3'),
               shortcut: 'F2',
               separated: true,
               disabled: selection.length !== 1 || working,
@@ -611,7 +651,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               },
             },
             {
-              label: '권한…',
+              label: tr('sftp.filePanel.permissions2'),
               disabled: working,
               run: () => {
                 setValue(selected?.permissions?.toString(8).slice(-3) ?? '644');
@@ -619,14 +659,18 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               },
             },
             {
-              label: '복사',
+              label: tr('common.copy'),
               shortcut: fileKeys.copy,
               separated: true,
               run: () => void copySelection('copy'),
             },
-            { label: '잘라내기', shortcut: fileKeys.cut, run: () => void copySelection('move') },
             {
-              label: '붙여넣기',
+              label: tr('common.cut'),
+              shortcut: fileKeys.cut,
+              run: () => void copySelection('move'),
+            },
+            {
+              label: tr('common.paste'),
               shortcut: fileKeys.paste,
               disabled: !clipboard,
               run: () => void paste(),
@@ -634,18 +678,18 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
             copyPathsItem(selectedPaths, setError),
             ...folderMenu(selection.length === 1 && selected?.directory ? target : undefined),
             {
-              label: '압축하기…',
+              label: tr('sftp.filePanel.compress'),
               separated: true,
               disabled: isFtp,
               run: () => archive('compress'),
             },
             {
-              label: '압축 해제…',
+              label: tr('sftp.filePanel.decompress'),
               disabled: isFtp || selection.length !== 1 || !!selected?.directory,
               run: () => archive('extract'),
             },
             {
-              label: '삭제',
+              label: tr('common.delete'),
               shortcut: 'Delete',
               separated: true,
               danger: true,
@@ -674,7 +718,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                     if (!Array.isArray(args) || !args.every((v) => typeof v === 'string'))
                       throw new Error();
                   } catch {
-                    setError('편집기 인자는 JSON 문자열 배열이어야 합니다.');
+                    setError(tr('sftp.filePanel.theEditorMustBeA'));
                     return;
                   }
                   localStorage.setItem('dachsterm.editorArgs', editorArgs);
@@ -751,15 +795,15 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               <>
                 <EditorPicker value={editor} change={setEditor} fail={setError} />
                 <label>
-                  저장 후 동작
+                  {tr('sftp.filePanel.actionAfterSave')}
                   <select value={uploadMode} onChange={(e) => setUploadMode(e.target.value)}>
-                    <option value="ask">업로드할지 확인 (기본)</option>
-                    <option value="auto">저장할 때 자동 업로드</option>
-                    <option value="manual">수동 업로드</option>
+                    <option value="ask">{tr('sftp.filePanel.uploadDefault')}</option>
+                    <option value="auto">{tr('sftp.filePanel.autoUploadOnSave')}</option>
+                    <option value="manual">{tr('sftp.filePanel.manualUpload')}</option>
                   </select>
                 </label>
                 <label>
-                  추가 인자 (JSON 배열)
+                  {tr('sftp.filePanel.additionalArgumentsJsonArray')}
                   <input
                     value={editorArgs}
                     onChange={(e) => setEditorArgs(e.target.value)}
@@ -767,9 +811,11 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                   />
                 </label>
                 <label>
-                  원격 파일 내용 인코딩
+                  {tr('sftp.filePanel.remoteFileContentEncoding')}
                   <select value={fileEncoding} onChange={(e) => setFileEncoding(e.target.value)}>
-                    <option value="original">원본 바이트 유지 · 편집기에서 인코딩 선택</option>
+                    <option value="original">
+                      {tr('sftp.filePanel.preserveOriginalBytesSelectEncoding')}
+                    </option>
                     <option value="utf-8">UTF-8</option>
                     <option value="euc-kr">CP949 / EUC-KR</option>
                     <option value="shift_jis">Shift_JIS</option>
@@ -777,99 +823,53 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                     <option value="big5">Big5</option>
                     <option value="windows-1252">Windows-1252</option>
                   </select>
-                  <small>
-                    원본 유지 외의 옵션은 로컬 UTF-8로 열고 저장할 때 선택한 인코딩으로 변환합니다.
-                    표현 불가능한 문자는 업로드하지 않습니다.
-                  </small>
+                  <small>{tr('sftp.filePanel.allOptionsOtherThanPreserve')}</small>
                 </label>
-                <p className="field-help">
-                  편집기에서 저장하면 고른 방식으로 업로드합니다. 충돌하거나 취소한 수정본은 로컬에
-                  남깁니다.
-                </p>
+                <p className="field-help">{tr('sftp.filePanel.whenSavedInTheEditor')}</p>
               </>
             ) : operation === 'compress' || operation === 'extract' ? (
-              <>
-                <label>
-                  {operation === 'compress' ? '새 압축 파일 경로' : '새로 만들 추출 폴더'}
-                  <input required value={value} onChange={(e) => setValue(e.target.value)} />
-                </label>
-                {operation === 'compress' ? (
-                  <label>
-                    압축 형식
-                    <select
-                      value={archiveFormat}
-                      onChange={(e) => {
-                        setArchiveFormat(e.target.value);
-                        setValue(
-                          (v) => v.replace(/\.(zip|tar\.gz|tar)$/, '') + '.' + e.target.value,
-                        );
-                      }}
-                    >
-                      <option value="zip">ZIP · 파일명 UTF-8</option>
-                      <option value="tar">TAR</option>
-                      <option value="tar.gz">TAR.GZ</option>
-                    </select>
-                  </label>
-                ) : (
-                  <label>
-                    ZIP 파일명 인코딩
-                    <select
-                      value={archiveEncoding}
-                      onChange={(e) => setArchiveEncoding(e.target.value)}
-                    >
-                      <option value="auto">자동 · UTF-8 플래그 / CP437</option>
-                      <option value="cp949">CP949 · 한국어</option>
-                      <option value="cp932">CP932 · 일본어</option>
-                      <option value="gbk">GBK · 중국어 간체</option>
-                      <option value="big5">Big5 · 중국어 번체</option>
-                      <option value="cp437">CP437</option>
-                    </select>
-                  </label>
-                )}
-                <label>
-                  처리할 원본 / 압축 해제 크기 제한 (MiB)
-                  <input
-                    type="number"
-                    min={1}
-                    max={16384}
-                    required
-                    value={archiveLimit}
-                    onChange={(e) => setArchiveLimit(Number(e.target.value))}
-                  />
-                </label>
-                <p className="field-help">
-                  서버의 Python 3와 Linux 지원을 사용합니다. ZIP 파일명 인코딩 지정은 Python 3.11
-                  이상이 필요합니다. 파일 내용은 변환하지 않습니다. 링크·장치·경로 이탈 항목은
-                  거부하며 기존 대상에 덮어쓰지 않습니다.
-                </p>
-              </>
+              <ArchiveFields
+                operation={operation}
+                value={value}
+                setValue={setValue}
+                archiveFormat={archiveFormat}
+                setArchiveFormat={setArchiveFormat}
+                archiveEncoding={archiveEncoding}
+                setArchiveEncoding={setArchiveEncoding}
+                archiveLimit={archiveLimit}
+                setArchiveLimit={setArchiveLimit}
+              />
             ) : operation.startsWith('discard:') ? (
-              <p>
-                큐 기록과 이 전송의 부분 파일을 삭제합니다. 완료된 파일과 생성한 빈 폴더는
-                보존합니다.
-              </p>
+              <p>{tr('sftp.filePanel.deletesQueueRecordsAndPartial')}</p>
             ) : operation === 'delete' || operation.startsWith('overwrite') ? (
               <p>
                 {operation === 'delete'
-                  ? `${selection.length}개 항목과 폴더 안의 모든 내용을 삭제합니다. 되돌릴 수 없습니다.\n${selection.join(', ')}`
-                  : '현재 서버의 파일을 로컬 수정본으로 교체합니다.'}
+                  ? tr('sftp.filePanel.deletesItemsAndAllContents', {
+                      value1: selection.length,
+                      value2: selection.join(', '),
+                    })
+                  : tr('sftp.filePanel.replacesTheCurrentServersFiles')}
               </p>
             ) : (
               <label>
-                {operation === 'chmod' ? '권한 (000~777)' : '이름 또는 경로'}
+                {operation === 'chmod'
+                  ? tr('sftp.filePanel.permissions000777')
+                  : tr('sftp.filePanel.nameOrPath')}
                 <input required value={value} onChange={(e) => setValue(e.target.value)} />
               </label>
             )}
             {operation === 'chmod' && <PermissionEditor value={value} change={setValue} />}
             <div className="form-actions">
               <button type="button" onClick={() => setOperation('')}>
-                취소
+                {tr('common.cancel')}
               </button>
               <button
                 disabled={working}
                 className={operationText(operation, selection.length).danger ? 'danger' : 'primary'}
               >
-                {working ? '처리 중…' : operationText(operation, selection.length).action}
+                {working
+                  ? tr('sftp.filePanel.processing')
+                  : operationText(operation, selection.length).action}
               </button>
             </div>
           </form>

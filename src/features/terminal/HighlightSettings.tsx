@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState, useSyncExternalStore } from 'react';
 import { errorText } from '../../lib/ipc';
 import { blankRule, highlightColors, maxRules, type HighlightRule } from './highlightRules';
@@ -15,9 +16,15 @@ const colorLabel = (rule: HighlightRule) =>
   highlightColors.find((c) => c.value === rule.color)?.label.split(' ')[0];
 
 function summary(rule: HighlightRule) {
-  const parts = [colorLabel(rule), rule.notify && '알림', rule.send && '입력 보내기'];
-  if (rule.scope.kind === 'tags') parts.push(`태그 ${rule.scope.tags.join(', ')}`);
-  if (rule.scope.kind === 'sessions') parts.push(`세션 ${rule.scope.ids.length}개`);
+  const parts = [
+    colorLabel(rule),
+    rule.notify && tr('terminal.highlightSettings.alert'),
+    rule.send && tr('terminal.highlightSettings.sendInput'),
+  ];
+  if (rule.scope.kind === 'tags')
+    parts.push(tr('terminal.highlightSettings.tag', { value1: rule.scope.tags.join(', ') }));
+  if (rule.scope.kind === 'sessions')
+    parts.push(tr('terminal.highlightSettings.session', { value1: rule.scope.ids.length }));
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -50,18 +57,22 @@ export function HighlightSettings() {
   };
   if (editing)
     return (
-      <section className="dialog-section" aria-label="하이라이트 규칙 편집">
-        <h3>{library.items.some((r) => r.id === editing.id) ? '규칙 수정' : '새 규칙'}</h3>
+      <section
+        className="dialog-section"
+        aria-label={tr('terminal.highlightSettings.editHighlightRules')}
+      >
+        <h3>
+          {library.items.some((r) => r.id === editing.id)
+            ? tr('terminal.highlightSettings.modifyRule')
+            : tr('terminal.highlightSettings.newRule')}
+        </h3>
         <HighlightRuleForm rule={editing} save={put} cancel={() => setEditing(null)} />
       </section>
     );
   return (
-    <section className="dialog-section" aria-label="하이라이트">
-      <h3>하이라이트</h3>
-      <p>
-        출력에서 정규식과 일치하는 부분을 칠하고, 필요하면 알림을 띄웁니다. 색은 테마의 터미널 색을
-        따릅니다. 탭 헤더 우클릭 메뉴에서 그 탭만 끌 수 있습니다.
-      </p>
+    <section className="dialog-section" aria-label={tr('terminal.highlightSettings.highlight')}>
+      <h3>{tr('terminal.highlightSettings.highlight')}</h3>
+      <p>{tr('terminal.highlightSettings.highlightMatchingPartsOfThe')}</p>
       {loadError && <p role="alert">{loadError}</p>}
       {library.items.length > 0 && (
         <ul className="highlight-rules">
@@ -70,7 +81,7 @@ export function HighlightSettings() {
               <input
                 type="checkbox"
                 className="switch"
-                aria-label={`${rule.name} 사용`}
+                aria-label={tr('terminal.highlightSettings.isInUse', { name: rule.name })}
                 checked={rule.enabled}
                 onChange={(e) =>
                   void store(
@@ -85,18 +96,19 @@ export function HighlightSettings() {
                 <code>{rule.pattern}</code>
                 <small>
                   {summary(rule)}
-                  {highlightRuleStopped(rule) && ' · 검사가 오래 걸려 멈춤'}
+                  {highlightRuleStopped(rule) &&
+                    tr('terminal.highlightSettings.theCheckTakesTooLong')}
                 </small>
               </span>
               <button type="button" onClick={() => setEditing(rule)}>
-                수정
+                {tr('terminal.highlightSettings.edit')}
               </button>
               <button
                 type="button"
-                aria-label={`${rule.name} 삭제`}
+                aria-label={tr('terminal.highlightSettings.delete', { name: rule.name })}
                 onClick={() => void store(library.items.filter((r) => r.id !== rule.id))}
               >
-                삭제
+                {tr('common.delete')}
               </button>
             </li>
           ))}
@@ -107,7 +119,7 @@ export function HighlightSettings() {
         disabled={library.items.length >= maxRules}
         onClick={() => setEditing(blankRule())}
       >
-        규칙 추가
+        {tr('terminal.highlightSettings.addRule')}
       </button>
       {message && <p role="alert">{message}</p>}
     </section>

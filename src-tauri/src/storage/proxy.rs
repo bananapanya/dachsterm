@@ -2,6 +2,7 @@
 //! its password is a reference like a forwarded key's Passphrase, set only by the backend and
 //! collected through the `credential_gc` journal when it leaves.
 use super::{Profile, Result, Store, db_error, profile_data};
+use crate::ui_text::MessageKey as Msg;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
@@ -56,12 +57,12 @@ pub fn check_command(command: &str) -> Result<()> {
         || command.len() > MAX_COMMAND
         || command.chars().any(char::is_control)
     {
-        return Err("프록시 명령은 4096바이트 이하의 한 줄로 입력하세요.".into());
+        return Err(Msg::NATIVE_PROXY_THE_PROXY_COMMAND_MUST_BE.into());
     }
     let mut chars = command.chars();
     while let Some(c) = chars.next() {
         if c == '%' && !chars.next().is_some_and(|t| TOKENS.contains(&t)) {
-            return Err("프록시 명령에는 %h, %p, %r, %n, %%만 쓸 수 있습니다.".into());
+            return Err(Msg::NATIVE_PROXY_THE_PROXY_COMMAND_MAY_ONLY.into());
         }
     }
     Ok(())
@@ -162,12 +163,14 @@ impl Proxy {
         match self.endpoint() {
             Some(e) => {
                 let kind = if e.socks { "SOCKS5" } else { "HTTP" };
-                format!("{kind} 프록시 경유 ({}:{})", e.host, e.port)
+                Msg::NATIVE_PROXY_PROXY_JUMP_HOST.format(&[
+                    ("kind", &kind),
+                    ("port", &e.host),
+                    ("value3", &e.port),
+                ])
             }
-            None => format!(
-                "명령으로 연결: {}",
-                command_program(self.command().unwrap_or(""))
-            ),
+            None => Msg::NATIVE_PROXY_CONNECT_VIA_COMMAND
+                .format(&[("value1", &(command_program(self.command().unwrap_or(""))))]),
         }
     }
     pub fn validate(&self) -> Result<()> {
@@ -179,10 +182,7 @@ impl Proxy {
             || e.username.len() > MAX_PROXY_FIELD
             || e.username.chars().any(char::is_control)
         {
-            return Err(
-                "프록시 호스트·포트·사용자 이름을 확인하세요. 사용자 이름은 255바이트 이하입니다."
-                    .into(),
-            );
+            return Err(Msg::NATIVE_PROXY_VERIFY_PROXY_HOST_PORT_AND.into());
         }
         Ok(())
     }
@@ -200,11 +200,11 @@ impl Profile {
             return Ok(());
         };
         if self.protocol != "ssh" {
-            return Err("FTP 세션에는 프록시를 쓸 수 없습니다.".into());
+            return Err(Msg::NATIVE_PROXY_FTP_SESSIONS_DO_NOT_SUPPORT.into());
         }
         // The first TCP connection of a route belongs to its first jump host (design §3-2).
         if !self.jump_ids.is_empty() {
-            return Err("경유지가 있는 세션은 첫 경유지 세션에 프록시를 지정하세요.".into());
+            return Err(Msg::NATIVE_PROXY_SESSIONS_WITH_A_JUMP_HOST.into());
         }
         proxy.validate()
     }
@@ -217,7 +217,7 @@ impl Store {
     pub fn set_proxy_secret(&self, profile: &str, reference: Option<&str>) -> Result<Profile> {
         let mut p = self.profile(profile)?;
         let slot = (p.proxy.as_mut().and_then(Proxy::secret_slot))
-            .ok_or("세션의 프록시가 바뀌어 암호를 저장하지 않았습니다.")?;
+            .ok_or(Msg::NATIVE_PROXY_THE_SESSION_PROXY_HAS_CHANGED.text())?;
         let previous = std::mem::replace(slot, reference.map(String::from));
         let data = profile_data(&p)?;
         {
@@ -232,7 +232,7 @@ impl Store {
                 drop(tx);
                 db.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [reference])
                     .map_err(db_error)?;
-                return Err("프록시 암호를 저장하지 못했습니다. 다시 시도하세요.".into());
+                return Err(Msg::NATIVE_PROXY_FAILED_TO_SAVE_PROXY_PASSWORD.into());
             }
             if let Some(previous) = previous.filter(|p| Some(p.as_str()) != reference) {
                 tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [previous])

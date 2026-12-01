@@ -1,4 +1,5 @@
 //! Local PTYs do not use SSH credentials or files; explicitly selected input groups may include them.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     ssh::{Event, Input},
@@ -90,7 +91,7 @@ impl Locals {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or("로컬 목록을 새로고침하세요.".into())
+            .ok_or(Msg::NATIVE_LOCAL_REFRESH_THE_LOCAL_LIST.into())
     }
     pub fn shutdown(&self) {
         self.closing.store(true, Ordering::SeqCst);
@@ -104,7 +105,7 @@ impl Locals {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or("로컬 터미널이 종료되었습니다.".into())
+            .ok_or(Msg::NATIVE_LOCAL_THE_LOCAL_TERMINAL_HAS_BEEN.into())
     }
     pub(crate) fn active(&self) -> Vec<(String, Arc<Control>)> {
         self.entries
@@ -180,8 +181,10 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
     let mut warning = None;
     #[cfg(windows)]
     {
-        let root =
-            PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows 경로를 찾지 못했습니다.")?);
+        let root = PathBuf::from(
+            std::env::var_os("SystemRoot")
+                .ok_or(Msg::NATIVE_LOCAL_COULD_NOT_FIND_WINDOWS_PATH.text())?,
+        );
         let system = root.join("System32");
         if let Some(pf) = std::env::var_os("ProgramFiles") {
             let pwsh = PathBuf::from(pf).join("PowerShell/7/pwsh.exe");
@@ -204,7 +207,7 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
         ));
         targets.push(target(
             "cmd",
-            "명령 프롬프트",
+            Msg::NATIVE_LOCAL_COMMAND_PROMPT.text(),
             "shell",
             system.join("cmd.exe"),
             &["/K", &cmd_follow_prompt()],
@@ -218,15 +221,26 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
                 .kill_on_drop(true);
             match tokio::time::timeout(Duration::from_secs(5), command.output()).await {
                 Ok(Ok(output)) if output.status.success() => {
-                    for name in decode_wsl(&output.stdout).trim_start_matches('\u{feff}').lines().map(str::trim).filter(|s| !s.is_empty()) {
+                    for name in decode_wsl(&output.stdout)
+                        .trim_start_matches('\u{feff}')
+                        .lines()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
                         if name.len() <= 256 && !name.chars().any(char::is_control) {
-                            let mut distribution = target(&format!("wsl:{name}"), name, "wsl", wsl.clone(), &["--distribution", name, "--cd", "~"]);
+                            let mut distribution = target(
+                                &format!("wsl:{name}"),
+                                name,
+                                "wsl",
+                                wsl.clone(),
+                                &["--distribution", name, "--cd", "~"],
+                            );
                             distribution.env = wsl_follow_env();
                             targets.push(distribution);
                         }
                     }
                 }
-                _ => warning = Some("WSL 목록을 가져오지 못했습니다. 설치 상태를 확인한 뒤 새로고침하세요. 로컬 셸은 사용할 수 있습니다.".into()),
+                _ => warning = Some(Msg::NATIVE_LOCAL_FAILED_TO_RETRIEVE_WSL_LIST.into()),
             }
         }
     }
@@ -234,10 +248,10 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
     {
         // GUI launches may lack SHELL; portable-pty falls back to the user's passwd entry.
         let shell = PathBuf::from(CommandBuilder::new_default_prog().get_shell());
-        let name = format!(
-            "{} · 기본 셸",
-            shell.file_name().unwrap_or_default().to_string_lossy()
-        );
+        let name = Msg::NATIVE_LOCAL_DEFAULT_SHELL.format(&[(
+            "value1",
+            &(shell.file_name().unwrap_or_default().to_string_lossy()),
+        )]);
         let supported = matches!(
             shell.file_name().and_then(|n| n.to_str()),
             Some("bash" | "zsh")
@@ -253,7 +267,7 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
 }
 fn size(cols: u16, rows: u16) -> Result<PtySize> {
     if !(2..=1000).contains(&cols) || !(1..=1000).contains(&rows) {
-        return Err("터미널 크기가 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_LOCAL_TERMINAL_SIZE_IS_INVALID.into());
     }
     Ok(PtySize {
         cols,
@@ -275,9 +289,9 @@ pub async fn local_open(
     let logs = state.connections.logs.clone();
     let store = state.store.clone();
     if state.closing.load(Ordering::SeqCst) {
-        return Err("앱이 종료 중입니다.".into());
+        return Err(Msg::NATIVE_LOCAL_APPLICATION_IS_CLOSING.into());
     }
-    uuid::Uuid::parse_str(&id).map_err(|_| "잘못된 터미널 ID")?;
+    uuid::Uuid::parse_str(&id).map_err(|_| Msg::NATIVE_LOCAL_INVALID_TERMINAL_ID.text())?;
     let dimensions = size(cols, rows)?;
     let target = locals
         .targets
@@ -285,10 +299,13 @@ pub async fn local_open(
         .unwrap()
         .get(&target_id)
         .cloned()
-        .ok_or("로컬 목록을 새로고침한 뒤 다시 선택하세요.")?;
+        .ok_or(Msg::NATIVE_LOCAL_REFRESH_THE_LOCAL_LIST_AND.text())?;
     let events = on_event.clone();
-    let sink: crate::ssh::Sink =
-        Arc::new(move |e| events.send(e).map_err(|_| "탭 구독 종료".into()));
+    let sink: crate::ssh::Sink = Arc::new(move |e| {
+        events
+            .send(e)
+            .map_err(|_| Msg::NATIVE_LOCAL_TAB_SUBSCRIPTION_ENDED.into())
+    });
     let agent = crate::local_agent::start(store.clone(), &target, sink.clone()).await?;
     let (agent_env, agent) = agent.map(|a| (a.env, a.tab)).unzip();
     let mut env: Vec<_> = target
@@ -306,22 +323,22 @@ pub async fn local_open(
         // Serialize startup with insertion so duplicate IDs cannot orphan a process.
         let mut entries = locals.entries.lock().unwrap();
         if locals.closing.load(Ordering::SeqCst) {
-            return Err("앱이 종료 중입니다.".into());
+            return Err(Msg::NATIVE_LOCAL_APPLICATION_IS_CLOSING.into());
         }
         if entries.contains_key(&id) || entries.len() >= 32 {
-            return Err("로컬 터미널 ID가 중복되었거나 최대 32개에 도달했습니다.".into());
+            return Err(Msg::NATIVE_LOCAL_LOCAL_TERMINAL_ID_IS_DUPLICATED.into());
         }
         let pair = native_pty_system()
             .openpty(dimensions)
-            .map_err(|_| "로컬 PTY를 만들지 못했습니다.")?;
+            .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_PTY.text())?;
         let mut reader = pair
             .master
             .try_clone_reader()
-            .map_err(|_| "로컬 출력 채널을 만들지 못했습니다.")?;
+            .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_OUTPUT.text())?;
         let mut writer = pair
             .master
             .take_writer()
-            .map_err(|_| "로컬 입력 채널을 만들지 못했습니다.")?;
+            .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_INPUT.text())?;
         let mut command = CommandBuilder::new(&target.program);
         command.args(&target.args);
         if let Some(home) = dirs::home_dir() {
@@ -334,7 +351,7 @@ pub async fn local_open(
         let mut child = pair
             .slave
             .spawn_command(command)
-            .map_err(|_| "로컬 셸을 실행하지 못했습니다. 설치 상태를 확인하세요.")?;
+            .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_START_LOCAL_SHELL.text())?;
         drop(pair.slave);
         let (tx, mut rx) = mpsc::channel(16);
         let control = Arc::new(Control {
@@ -402,7 +419,9 @@ pub async fn local_open(
         if on_event
             .send(Event::State {
                 status: "connected".into(),
-                message: format!("로컬 · {}", target.name).into(),
+                message: Msg::NATIVE_LOCAL_LOCAL_SHELL
+                    .format(&[("name", &target.name)])
+                    .into(),
             })
             .is_err()
         {
@@ -449,13 +468,13 @@ pub async fn local_open(
             locals.entries.lock().unwrap().remove(&id);
             let _ = on_event.send(Event::State {
                 status: "closed".into(),
-                message: "로컬 셸이 종료되었습니다. 다시 열면 새 셸이 시작됩니다.".into(),
+                message: Msg::NATIVE_LOCAL_LOCAL_SHELL_HAS_TERMINATED_OPENING.into(),
             });
         });
         Ok(())
     })
     .await
-    .map_err(|_| "로컬 터미널 작업에 실패했습니다.")?
+    .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_PERFORM_LOCAL_TERMINAL.text())?
 }
 #[tauri::command]
 pub fn local_input(
@@ -465,7 +484,7 @@ pub fn local_input(
     data: String,
 ) -> Result<()> {
     if data.len() > 16384 {
-        return Err("입력 크기 제한을 초과했습니다.".into());
+        return Err(Msg::NATIVE_LOCAL_INPUT_SIZE_LIMIT_EXCEEDED.into());
     }
     state.locals.control(&id)?;
     state.broadcast.send(
@@ -484,7 +503,7 @@ pub fn local_resize(state: State<AppState>, id: String, cols: u16, rows: u16) ->
         .control(&id)?
         .input
         .try_send(Input::Resize(cols.into(), rows.into()))
-        .map_err(|_| "터미널 크기를 변경하지 못했습니다.".into())
+        .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CHANGE_TERMINAL_SIZE.into())
 }
 #[tauri::command]
 pub fn local_ack(state: State<AppState>, id: String, seq: u64) -> Result<()> {

@@ -6,6 +6,7 @@ use super::{
     targets,
     trace_parse::{self, Hop, Line},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{self, Failure, Limits},
     ssh::{Connections, Host},
@@ -26,8 +27,8 @@ const LIMITS: Limits = Limits {
     max_output: 64 * 1024,
 };
 const PATH: &str = "export LC_ALL=C PATH=\"$PATH:/usr/sbin:/sbin\"\n";
-const CUT_OFF: &str = "시간 제한(60초)에 걸려 여기까지만 확인했습니다.";
-const TOO_LONG: &str = "출력이 너무 길어 여기까지만 확인했습니다.";
+const CUT_OFF: Msg = Msg::NATIVE_TRACE_TIME_LIMIT60_SECONDS_REACHED;
+const TOO_LONG: Msg = Msg::NATIVE_TRACE_OUTPUT_WAS_TOO_LONG_ONLY;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -287,7 +288,7 @@ async fn remote(tracer: &Tracer, handle: &client::Handle<Host>, host: &str, port
             };
         }
         if tracer.name_failed() {
-            return failed("서버에서 이름을 해석하지 못했습니다.");
+            return failed(Msg::NATIVE_TRACE_SERVER_FAILED_TO_RESOLVE_THE.text());
         }
         match result {
             Ok(()) => {}
@@ -305,13 +306,13 @@ async fn remote(tracer: &Tracer, handle: &client::Handle<Host>, host: &str, port
 async fn local(tracer: Arc<Tracer>, host: &str, _port: u16) -> Ending {
     let addresses = match tokio::net::lookup_host((host, 0)).await {
         Ok(addresses) => addresses.map(|address| address.ip()).collect::<Vec<_>>(),
-        Err(_) => return failed("이름을 해석하지 못했습니다."),
+        Err(_) => return failed(Msg::NATIVE_TRACE_FAILED_TO_RESOLVE_NAME.text()),
     };
     let Some(destination) = addresses.iter().find_map(|address| match address {
         IpAddr::V4(address) => Some(*address),
         IpAddr::V6(_) => None,
     }) else {
-        return failed("이 PC의 경로 추적은 IPv4 대상만 지원합니다.");
+        return failed(Msg::NATIVE_TRACE_PATH_TRACING_ON_THIS_PC.text());
     };
     let cancel = tracer.cancel.subscribe();
     let worker = tracer.clone();
@@ -327,7 +328,7 @@ async fn local(tracer: Arc<Tracer>, host: &str, _port: u16) -> Ending {
             note: None,
         },
         Ok(Err(message)) => failed(message),
-        Err(_) => failed("경로 추적을 끝내지 못했습니다."),
+        Err(_) => failed(Msg::NATIVE_TRACE_PATH_TRACING_FAILED_TO_COMPLETE.text()),
     }
 }
 
@@ -356,10 +357,10 @@ async fn local(tracer: Arc<Tracer>, host: &str, port: u16) -> Ending {
             .kill_on_drop(true)
             .spawn();
         let Ok(mut child) = child else {
-            return failed("경로 추적을 시작하지 못했습니다.");
+            return failed(Msg::NATIVE_TRACE_FAILED_TO_START_PATH_TRACING.text());
         };
         let Some(stdout) = child.stdout.take() else {
-            return failed("경로 추적을 시작하지 못했습니다.");
+            return failed(Msg::NATIVE_TRACE_FAILED_TO_START_PATH_TRACING.text());
         };
         let mut lines = BufReader::new(stdout).lines();
         let read = tokio::time::timeout(LIMITS.timeout, async {
@@ -375,7 +376,7 @@ async fn local(tracer: Arc<Tracer>, host: &str, port: u16) -> Ending {
             };
         }
         if tracer.name_failed() {
-            return failed("이름을 해석하지 못했습니다.");
+            return failed(Msg::NATIVE_TRACE_FAILED_TO_RESOLVE_NAME.text());
         }
     }
     unavailable()
@@ -392,7 +393,7 @@ pub fn start(connections: Arc<Connections>, request: Request) -> Result<()> {
     } = request;
     let host = targets::single_host(host.trim())?;
     if port == 0 {
-        return Err("포트는 1~65535 사이여야 합니다.".into());
+        return Err(Msg::NATIVE_TRACE_PORT_MUST_BE_BETWEEN1.into());
     }
     let handle = match source {
         SourceArg::Local => None,

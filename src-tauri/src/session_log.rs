@@ -1,5 +1,5 @@
 //! Output-only recording. One producer per PTY; no input/auth events enter this module.
-use crate::{AppState, storage::Result};
+use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, VecDeque},
@@ -31,7 +31,7 @@ impl Options {
             || !(1_048_576..=1_073_741_824).contains(&self.max_bytes)
             || !(1..=100).contains(&self.keep_files)
         {
-            return Err("로그 경로·회전 크기(1~1024MiB)·보관 수(1~100)를 확인하세요.".into());
+            return Err(Msg::NATIVE_SESSION_LOG_VERIFY_LOG_PATH_ROTATION_SIZE.into());
         }
         Ok(())
     }
@@ -97,9 +97,7 @@ impl Logs {
                 && r.tx.try_send(Item::Text(text)).is_err()
             {
                 status.state = "error".into();
-                status.message =
-                    "로그 큐 상한 초과: 기록을 중단했습니다. 일부 출력은 저장되지 않았습니다."
-                        .into();
+                status.message = Msg::NATIVE_SESSION_LOG_LOG_QUEUE_OVERFLOW_LOGGING_STOPPED.into();
                 r.ending.store(true, Ordering::SeqCst);
             }
         }
@@ -111,23 +109,23 @@ impl Logs {
                 .iter()
                 .any(|s| s.is_empty() || s.len() > 1024 || s.contains(['\n', '\r']))
         {
-            return Err("마스킹은 줄바꿈 없는 문자열 1~1024바이트, 최대 32개입니다.".into());
+            return Err(Msg::NATIVE_SESSION_LOG_MASKING_MUST_BE_A_NEWLINE.into());
         }
         let mut streams = self.streams.lock().unwrap();
         let stream = streams
             .get_mut(id)
-            .ok_or("연결된 터미널만 기록할 수 있습니다.")?;
+            .ok_or(Msg::NATIVE_SESSION_LOG_LOGS_CAN_ONLY_BE_RECORDED)?;
         if stream
             .recording
             .as_ref()
             .is_some_and(|r| !r.done.load(Ordering::SeqCst))
         {
-            return Err("기존 기록이 아직 종료되지 않았습니다.".into());
+            return Err(Msg::NATIVE_SESSION_LOG_PREVIOUS_LOG_IS_STILL_RUNNING.into());
         }
         let (tx, rx) = mpsc::sync_channel(QUEUE);
         let status = Arc::new(Mutex::new(Status {
             state: "recording".into(),
-            message: "출력만 기록 중".into(),
+            message: Msg::NATIVE_SESSION_LOG_RECORDING_OUTPUT_ONLY.into(),
             ..Default::default()
         }));
         let ending = Arc::new(AtomicBool::new(false));
@@ -170,7 +168,7 @@ impl Logs {
                 s.message = message;
             } else if s.state != "error" {
                 s.state = "stopped".into();
-                s.message = "기록 종료 · flush 완료".into();
+                s.message = Msg::NATIVE_SESSION_LOG_LOG_RECORDING_ENDED_AND_FLUSHED.into();
             }
             done.store(true, Ordering::SeqCst);
         });
@@ -181,7 +179,7 @@ impl Logs {
         let r = streams
             .get(id)
             .and_then(|s| s.recording.as_ref())
-            .ok_or("진행 중인 로그가 없습니다.")?;
+            .ok_or(Msg::NATIVE_SESSION_LOG_NO_ACTIVE_LOGS_CURRENTLY)?;
         let mut s = r.status.lock().unwrap();
         match action {
             "stop" => {
@@ -195,23 +193,23 @@ impl Logs {
                     (s.state.as_str(), action),
                     ("recording", "pause") | ("paused", "resume")
                 ) {
-                    return Err("로그 상태가 변경되었습니다.".into());
+                    return Err(Msg::NATIVE_SESSION_LOG_LOG_STATUS_HAS_CHANGED.into());
                 }
                 r.tx.try_send(if action == "pause" {
                     Item::Pause
                 } else {
                     Item::Resume
                 })
-                .map_err(|_| "로그 대기열이 가득 찼습니다. 다시 시도하거나 종료하세요.")?;
+                .map_err(|_| Msg::NATIVE_SESSION_LOG_LOG_QUEUE_IS_FULL_TRY)?;
                 s.state = if action == "pause" {
                     "paused"
                 } else {
                     "recording"
                 }
                 .into();
-                s.message = "일시정지 경계의 미완성 줄은 저장하지 않습니다.".into();
+                s.message = Msg::NATIVE_SESSION_LOG_INCOMPLETE_STOPPED_BOUNDARY_LINES_ARE.into();
             }
-            _ => return Err("잘못된 로그 동작".into()),
+            _ => return Err(Msg::NATIVE_SESSION_LOG_INVALID_LOG_BEHAVIOR.into()),
         }
         Ok(())
     }
@@ -382,12 +380,12 @@ impl LogWriter {
             uuid::Uuid::new_v4()
         ));
         std::fs::create_dir(&directory)
-            .map_err(|_| "로그 전용 폴더를 만들지 못했습니다. 저장 위치와 권한을 확인하세요.")?;
+            .map_err(|_| Msg::NATIVE_SESSION_LOG_FAILED_TO_CREATE_LOG_ONLY)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700))
-                .map_err(|_| "로그 폴더 권한 설정 실패")?;
+                .map_err(|_| Msg::NATIVE_SESSION_LOG_FAILED_TO_SET_LOG_FOLDER)?;
         }
         let mut w = Self {
             options,
@@ -407,7 +405,7 @@ impl LogWriter {
     }
     fn rotate(&mut self) -> Result<()> {
         if let Some(f) = self.file.take() {
-            f.sync_all().map_err(|_| "로그 flush 실패")?;
+            Self::sync(&f)?;
         }
         self.index += 1;
         let path = self.directory.join(format!("output-{:06}.log", self.index));
@@ -421,7 +419,7 @@ impl LogWriter {
         self.file = Some(
             options
                 .open(&path)
-                .map_err(|_| "로그 파일 생성 실패 · 기록 중단")?,
+                .map_err(|_| Msg::NATIVE_SESSION_LOG_FAILED_TO_CREATE_LOG_FILE)?,
         );
         self.size = 0;
         self.day = now() / 86400;
@@ -429,7 +427,8 @@ impl LogWriter {
         self.files.push_back(path);
         while self.files.len() > self.options.keep_files {
             if let Some(p) = self.files.pop_front() {
-                std::fs::remove_file(p).map_err(|_| "로그 보관 한도 정리 실패 · 기록 중단")?;
+                std::fs::remove_file(p)
+                    .map_err(|_| Msg::NATIVE_SESSION_LOG_FAILED_TO_CLEAN_LOG_RETENTION)?;
             }
         }
         Ok(())
@@ -439,7 +438,7 @@ impl LogWriter {
             if let Some(c) = self.cleaner.push(c) {
                 self.line.push(c);
                 if self.line.len() > LINE_LIMIT {
-                    return Err("미완성 로그 줄이 64KiB를 넘어 기록을 중단했습니다. 해당 줄은 저장하지 않았습니다.".into());
+                    return Err(Msg::NATIVE_SESSION_LOG_INCOMPLETE_LOG_LINE_EXCEEDED64KIB.into());
                 }
                 if c == '\n' {
                     self.write_line()?;
@@ -487,28 +486,24 @@ impl LogWriter {
             .as_mut()
             .unwrap()
             .write_all(text.as_bytes())
-            .map_err(|_| "로그 쓰기 실패 · 기록 중단, 일부 출력은 저장되지 않았습니다.")?;
+            .map_err(|_| Msg::NATIVE_SESSION_LOG_LOG_WRITE_FAILED_LOGGING_STOPPED)?;
         self.size += text.len() as u64;
         self.status.lock().unwrap().bytes += text.len() as u64;
         self.line.clear();
         Ok(())
     }
+    fn sync(file: &File) -> Result<()> {
+        file.sync_all()
+            .map_err(|_| Msg::NATIVE_SESSION_LOG_LOG_FLUSH_FAILED.into())
+    }
     fn boundary(&mut self) -> Result<()> {
         self.line.clear();
         self.cleaner = Cleaner::default();
-        self.file
-            .as_ref()
-            .unwrap()
-            .sync_all()
-            .map_err(|_| "로그 flush 실패".into())
+        Self::sync(self.file.as_ref().unwrap())
     }
     fn finish(&mut self) -> Result<()> {
         self.write_line()?;
-        self.file
-            .as_ref()
-            .unwrap()
-            .sync_all()
-            .map_err(|_| "로그 flush 실패".into())
+        Self::sync(self.file.as_ref().unwrap())
     }
 }
 #[tauri::command]
@@ -518,7 +513,7 @@ pub fn log_status(state: tauri::State<AppState>, id: String) -> Status {
 #[tauri::command]
 pub async fn log_pick() -> Option<String> {
     rfd::AsyncFileDialog::new()
-        .set_title("세션 로그 저장 폴더")
+        .set_title(Msg::NATIVE_SESSION_LOG_SESSION_LOG_STORAGE_FOLDER.text())
         .pick_folder()
         .await
         .map(|f| f.path().to_string_lossy().into())
@@ -532,7 +527,7 @@ pub fn log_start(
 ) -> Result<()> {
     let name = if let Ok(c) = state.locals.control(&id) {
         if !c.ready() {
-            return Err("터미널 종료".into());
+            return Err(Msg::NATIVE_SESSION_LOG_TERMINAL_CLOSED.into());
         }
         c.name.clone()
     } else {
@@ -551,7 +546,7 @@ pub fn log_auto_get(state: tauri::State<AppState>, key: String) -> Result<Option
     if value.is_empty() {
         return Ok(None);
     }
-    serde_json::from_str(&value).map_err(|_| "자동 로그 설정을 읽지 못했습니다.".into())
+    serde_json::from_str(&value).map_err(|_| Msg::NATIVE_SESSION_LOG_FAILED_TO_READ_AUTO_LOG.into())
 }
 #[tauri::command]
 pub fn log_auto(
@@ -560,14 +555,15 @@ pub fn log_auto(
     options: Option<Options>,
 ) -> Result<()> {
     if key.len() > 300 || !(key.starts_with("ssh:") || key.starts_with("local:")) {
-        return Err("로그 설정 대상 오류".into());
+        return Err(Msg::NATIVE_SESSION_LOG_LOG_CONFIGURATION_TARGET_ERROR.into());
     }
     if let Some(o) = &options {
         o.validate()?;
     }
     state.store.set_setting(
         &format!("log-auto:{key}"),
-        &serde_json::to_string(&options).map_err(|_| "로그 설정 오류")?,
+        &serde_json::to_string(&options)
+            .map_err(|_| Msg::NATIVE_SESSION_LOG_LOG_CONFIGURATION_ERROR)?,
     )
 }
 pub fn auto_start(logs: &Logs, store: &crate::storage::Store, id: &str, key: &str, name: &str) {

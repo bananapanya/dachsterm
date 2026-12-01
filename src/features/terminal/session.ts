@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { TerminalDecoder } from '../../lib/encoding';
 import { DirectoryHookInstaller } from './directoryHook';
 import { terminalDisplay, terminalPreferences } from './preferences';
@@ -166,7 +167,7 @@ export class TerminalSession {
             replaying: () => this.replaying,
             copy: (text) => this.copyText(text),
             notice: (message) => this.notice(message),
-            tmuxMissing: () => this.notice('서버에 tmux가 없어 일반 셸로 시작했습니다.'),
+            tmuxMissing: () => this.notice(tr('terminal.session.tmuxIsNotAvailableOn')),
             attention: programNotifier({
               terminal: this.terminal,
               sessionName: () => this.profile.name,
@@ -301,7 +302,7 @@ export class TerminalSession {
         this.highlighter.output(event.bytes.length);
         const text = decoder.push(event.bytes);
         if (text.includes('\uFFFD'))
-          this.notice('일부 문자가 대체 표시되었습니다. 세션 인코딩과 서버 로케일을 확인하세요.');
+          this.notice(tr('terminal.session.someCharactersHaveBeenReplaced'));
         this.terminal.write(this.directoryHookInstaller.filter.push(text), () => {
           this.directoryHookInstaller.noteOutput();
           void this.transport.ack(id, event.seq).catch(() => {});
@@ -393,7 +394,7 @@ export class TerminalSession {
     this.terminal.reset();
     this.keyboard.reset();
     this.programStatus.reset();
-    this.terminal.writeln('\r\n── 새 연결 · 이전 명령은 재실행하지 않습니다 ──\r\n');
+    this.terminal.writeln(tr('terminal.session.newConnectionPreviousCommandsWill'));
     this.update({ status: 'connecting', message: { key: 'ssh.reconnecting' }, hostKey: null });
     await this.connect(secret, remember);
   }

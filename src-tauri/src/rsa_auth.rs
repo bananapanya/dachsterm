@@ -1,4 +1,5 @@
 //! RSA SSH authentication using ring, never the vulnerable RustCrypto rsa crate.
+use crate::ui_text::MessageKey as Msg;
 use crypto_bigint::{BoxedUint, NonZero};
 use ring::{
     rand::SystemRandom,
@@ -69,8 +70,7 @@ impl From<russh::SendError> for SignError {
 }
 impl RsaSigner {
     pub fn new(key: &PrivateKey) -> Result<Self, String> {
-        let invalid =
-            || "RSA 키는 2048~8192비트의 올바른 OpenSSH/PPK 개인키여야 합니다.".to_string();
+        let invalid = || Msg::NATIVE_RSA_AUTH_RSA_KEYS_MUST_BE_VALID.to_string();
         let rsa = key.key_data().rsa().ok_or_else(invalid)?;
         let n = rsa.public().n().as_positive_bytes().ok_or_else(invalid)?;
         if !(256..=1024).contains(&n.len()) {

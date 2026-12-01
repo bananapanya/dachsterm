@@ -2,6 +2,7 @@
 //! except `archive.rs`, which sends its request on stdin and must not be cut off at its time limit
 //! (see the DX.1 note in docs/design/developer-workflow.md).
 use crate::ssh::Host;
+use crate::ui_text::MessageKey as Msg;
 use russh::{ChannelMsg, client};
 use std::{ops::ControlFlow, time::Duration};
 
@@ -27,8 +28,8 @@ pub enum Failure {
 impl From<Failure> for String {
     fn from(failure: Failure) -> Self {
         match failure {
-            Failure::TimedOut => "원격 명령 시간이 초과되었습니다.".into(),
-            Failure::TooLarge => "원격 명령 출력이 너무 큽니다.".into(),
+            Failure::TimedOut => Msg::NATIVE_REMOTE_EXEC_REMOTE_COMMAND_TIMEOUT.into(),
+            Failure::TooLarge => Msg::NATIVE_REMOTE_EXEC_REMOTE_COMMAND_OUTPUT_IS_TOO.into(),
             Failure::Other(message) => message,
         }
     }
@@ -92,7 +93,9 @@ pub async fn run(
     run_refusable(handle, script, limits)
         .await
         .map_err(|failure| match failure {
-            Refusable::ChannelRefused => Failure::Other("원격 명령 채널을 열 수 없습니다.".into()),
+            Refusable::ChannelRefused => {
+                Failure::Other(Msg::NATIVE_REMOTE_EXEC_COULD_NOT_OPEN_REMOTE_COMMAND.into())
+            }
             Refusable::Failure(failure) => failure,
         })
 }
@@ -116,7 +119,7 @@ async fn start(
         .await
         .map_err(|error| match error {
             russh::Error::ChannelOpenFailure(_) => Refusable::ChannelRefused,
-            _ => other("원격 명령 채널을 열 수 없습니다."),
+            _ => other(Msg::NATIVE_REMOTE_EXEC_COULD_NOT_OPEN_REMOTE_COMMAND.text()),
         })?;
     let mut open = OpenChannel(Some(channel));
     open.0
@@ -124,7 +127,7 @@ async fn start(
         .unwrap()
         .exec(true, command)
         .await
-        .map_err(|_| other("원격 명령을 시작할 수 없습니다."))?;
+        .map_err(|_| other(Msg::NATIVE_REMOTE_EXEC_FAILED_TO_START_REMOTE_COMMAND.text()))?;
     Ok((open, marker))
 }
 
@@ -142,7 +145,11 @@ pub async fn run_refusable(
                 ChannelMsg::Data { data } => stdout.extend_from_slice(&data),
                 ChannelMsg::ExtendedData { data, .. } => stderr.extend_from_slice(&data),
                 ChannelMsg::ExitStatus { exit_status } => exit = Some(exit_status),
-                ChannelMsg::Failure => return Err(other("서버가 원격 명령을 거부했습니다.")),
+                ChannelMsg::Failure => {
+                    return Err(other(
+                        Msg::NATIVE_REMOTE_EXEC_THE_SERVER_REJECTED_THE_REMOTE.text(),
+                    ));
+                }
                 _ => {}
             }
             if stdout.len() + stderr.len() > limits.max_output {
@@ -155,7 +162,7 @@ pub async fn run_refusable(
         .await
         .map_err(|_| Refusable::Failure(Failure::TimedOut))??;
     let stdout = after_marker(&stdout, marker.as_bytes())
-        .ok_or_else(|| other("이 서버에서는 원격 명령을 실행할 수 없습니다."))?;
+        .ok_or_else(|| other(Msg::NATIVE_REMOTE_EXEC_REMOTE_COMMAND_EXECUTION_IS_NOT.text()))?;
     Ok(Output {
         stdout,
         stderr,
@@ -215,7 +222,11 @@ pub async fn stream_refusable(
                     }
                 }
                 ChannelMsg::ExitStatus { exit_status } => exit = Some(exit_status),
-                ChannelMsg::Failure => return Err(other("서버가 원격 명령을 거부했습니다.")),
+                ChannelMsg::Failure => {
+                    return Err(other(
+                        Msg::NATIVE_REMOTE_EXEC_THE_SERVER_REJECTED_THE_REMOTE.text(),
+                    ));
+                }
                 _ => {}
             }
         }
@@ -223,7 +234,9 @@ pub async fn stream_refusable(
             .as_ref()
             .is_some_and(|buffer| marker_end(buffer, marker.as_bytes()).is_none())
         {
-            return Err(other("이 서버에서는 원격 명령을 실행할 수 없습니다."));
+            return Err(other(
+                Msg::NATIVE_REMOTE_EXEC_REMOTE_COMMAND_EXECUTION_IS_NOT.text(),
+            ));
         }
         Ok(Streamed { stderr, exit })
     };
@@ -256,7 +269,9 @@ pub async fn run_lines(
         return Err(Failure::TooLarge);
     }
     result.map(drop).map_err(|failure| match failure {
-        Refusable::ChannelRefused => Failure::Other("원격 명령 채널을 열 수 없습니다.".into()),
+        Refusable::ChannelRefused => {
+            Failure::Other(Msg::NATIVE_REMOTE_EXEC_COULD_NOT_OPEN_REMOTE_COMMAND.into())
+        }
         Refusable::Failure(failure) => failure,
     })
 }

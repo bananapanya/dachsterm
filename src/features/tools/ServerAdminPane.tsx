@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { formatBytes } from '../../lib/formatBytes';
@@ -14,17 +15,24 @@ type Entry = { key: string; name: string; detail: string; failed: boolean; kib: 
 type Report = { rows: Entry[]; log: string | null; total: number | null; warning: string | null };
 type Props = { id: string; name: string; folder: string; startDisk: boolean; visible: boolean };
 const titles: Record<Section, string> = {
-  services: '서비스',
-  disk: '디스크 용량',
+  get services() {
+    return tr('tools.serverAdminPane.service');
+  },
+  get disk() {
+    return tr('tools.serverAdminPane.diskCapacity');
+  },
   containers: 'Docker',
 };
 
 export default function ServerAdminPane({ id, name, folder, startDisk, visible }: Props) {
   const [section, setSection] = useState<Section>(startDisk ? 'disk' : 'services');
   return (
-    <section className="tool-pane server-admin" aria-label="서버 관리">
-      <h2>서버 관리 · {name}</h2>
-      <nav aria-label="서버 관리 도구">
+    <section
+      className="tool-pane server-admin"
+      aria-label={tr('tools.serverAdminPane.serverManagement')}
+    >
+      <h2>{richText('tools.serverAdminPane.serverManagement2', { name })}</h2>
+      <nav aria-label={tr('tools.serverAdminPane.serverManagementTool')}>
         {(Object.keys(titles) as Section[]).map((item) => (
           <button key={item} aria-pressed={section === item} onClick={() => setSection(item)}>
             {titles[item]}
@@ -116,11 +124,11 @@ function Inspector({
           }}
         >
           <label>
-            분석할 폴더
+            {tr('tools.serverAdminPane.folderToAnalyze')}
             <input value={path} onChange={(e) => setPath(e.target.value)} required pattern="/.*" />
           </label>
           <button type="submit" disabled={!current && path === query.path}>
-            분석
+            {tr('tools.serverAdminPane.analyze')}
           </button>
           <button
             type="button"
@@ -129,7 +137,7 @@ function Inspector({
               scan(query.path.replace(/\/+$/, '').split('/').slice(0, -1).join('/') || '/')
             }
           >
-            상위 폴더
+            {tr('tools.serverAdminPane.parentFolder')}
           </button>
         </form>
       )}
@@ -141,18 +149,18 @@ function Inspector({
               setQuery({ kind: section === 'services' ? 'services' : 'containers' });
             }}
           >
-            목록으로
+            {tr('tools.serverAdminPane.list')}
           </button>
           <strong>{subject}</strong>
           <label>
             <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
-            로그 자동 갱신 (3초)
+            {tr('tools.serverAdminPane.logAutoRefresh3s')}
           </label>
         </div>
       ) : (
         <div className="server-actions">
           <label>
-            이름 검색
+            {tr('tools.serverAdminPane.searchByName')}
             <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </label>
           {section === 'services' && (
@@ -162,34 +170,37 @@ function Inspector({
                 checked={failedOnly}
                 onChange={(e) => setFailedOnly(e.target.checked)}
               />
-              실패만
+              {tr('tools.serverAdminPane.failuresOnly')}
             </label>
           )}
         </div>
       )}
       <div className="server-actions">
         <button disabled={!current} onClick={() => refresh((n) => n + 1)}>
-          새로 고침
+          {tr('tools.serverAdminPane.refresh')}
         </button>
         {query.kind === 'disk' && report?.total != null && (
           <span>
-            {query.path} · 합계 {formatBytes(report.total * 1024)}
+            {richText('tools.serverAdminPane.total', {
+              path: query.path,
+              value2: formatBytes(report.total * 1024),
+            })}
           </span>
         )}
       </div>
-      {!current && <p role="status">조회 중…</p>}
+      {!current && <p role="status">{tr('tools.serverAdminPane.loading')}</p>}
       {current?.error && <p role="alert">{current.error}</p>}
       {report?.warning && <p role="status">{report.warning}</p>}
       {report &&
         (logs ? (
-          <pre tabIndex={0} aria-label="최근 로그">
-            {report.log || '표시할 로그가 없습니다.'}
+          <pre tabIndex={0} aria-label={tr('tools.serverAdminPane.recentLogs')}>
+            {report.log || tr('tools.serverAdminPane.noLogsToDisplay')}
           </pre>
         ) : selected ? (
           <>
             <select
               size={Math.max(2, Math.min(14, rows.length))}
-              aria-label={titles[section] + ' 목록'}
+              aria-label={titles[section] + tr('tools.serverAdminPane.list2')}
               value={selected.key}
               onChange={(e) => setChoice(e.target.value)}
               onKeyDown={(e) => {
@@ -207,12 +218,16 @@ function Inspector({
               ))}
             </select>
             <button className="server-open" onClick={() => inspect(selected)}>
-              {section === 'disk' ? '선택 폴더 분석' : '최근 로그 열기'}
+              {section === 'disk'
+                ? tr('tools.serverAdminPane.folderAnalysis')
+                : tr('tools.serverAdminPane.openRecentLog')}
             </button>
           </>
         ) : (
           <p role="status">
-            {section === 'disk' ? '표시할 하위 폴더가 없습니다.' : '표시할 항목이 없습니다.'}
+            {section === 'disk'
+              ? tr('tools.serverAdminPane.noSubfoldersToDisplay')
+              : tr('tools.serverAdminPane.noItemsToDisplay')}
           </p>
         ))}
     </>

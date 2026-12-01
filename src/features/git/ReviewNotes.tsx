@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { noteLocation, type ReviewNote } from './review';
 import type { LineRange } from './unifiedDiff';
@@ -28,8 +29,8 @@ export function NoteComposer({
     >
       <strong>{noteLocation({ path, ...range })}</strong>
       <textarea
-        aria-label="의견"
-        placeholder="이 줄에 대한 의견 · Enter로 추가"
+        aria-label={tr('git.reviewNotes.comment')}
+        placeholder={tr('git.reviewNotes.addCommentForThisLine')}
         autoFocus
         rows={2}
         maxLength={2000}
@@ -47,10 +48,10 @@ export function NoteComposer({
       />
       <div className="review-composer-actions">
         <button type="button" onClick={cancel}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button className="primary" disabled={!text.trim()}>
-          목록에 추가
+          {tr('git.reviewNotes.addToList')}
         </button>
       </div>
     </form>
@@ -74,22 +75,22 @@ export function NoteList({
   copy: () => void;
 }) {
   return (
-    <section className="review-notes" aria-label="검토 목록">
+    <section className="review-notes" aria-label={tr('git.reviewNotes.reviewList')}>
       <header>
-        <strong>검토 목록 {notes.length}</strong>
+        <strong>{richText('git.reviewNotes.reviewList2', { value1: notes.length })}</strong>
         <button type="button" onClick={clear}>
-          비우기
+          {tr('git.reviewNotes.clear')}
         </button>
         <button type="button" onClick={copy}>
-          복사
+          {tr('common.copy')}
         </button>
         <button
           className="primary"
           type="button"
-          title={`${target} 터미널의 입력 줄에 넣습니다. Enter는 보내지 않습니다`}
+          title={tr('git.reviewNotes.insertIntoTerminalLineEnter', { target })}
           onClick={send}
         >
-          프롬프트로 보내기 · {target}
+          {richText('git.reviewNotes.sendViaPrompt', { target })}
         </button>
       </header>
       <ul>
@@ -99,7 +100,7 @@ export function NoteList({
             <span>{note.text}</span>
             <button
               type="button"
-              aria-label={`${noteLocation(note)} 의견 삭제`}
+              aria-label={tr('git.reviewNotes.deleteComment', { value1: noteLocation(note) })}
               onClick={() => remove(note.id)}
             >
               ×

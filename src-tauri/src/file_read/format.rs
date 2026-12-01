@@ -1,5 +1,6 @@
 //! Telling what a file is from its name and first bytes, and turning its bytes into text. Nothing
 //! here touches a connection, so every format decision can be tested on plain bytes.
+use crate::ui_text::MessageKey as Msg;
 use encoding_rs::{Encoding, UTF_8, UTF_16BE, UTF_16LE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,16 +21,16 @@ const IMAGES: &[(&[u8], &str)] = &[
     (b"GIF89a", "image/gif"),
 ];
 /// Formats that are binary even when the first bytes happen to hold no NUL.
-const BINARIES: &[(&[u8], &str)] = &[
-    (b"%PDF-", "PDF 문서"),
-    (b"PK\x03\x04", "ZIP 압축"),
-    (b"\x1f\x8b", "GZIP 압축"),
-    (b"7z\xBC\xAF\x27\x1C", "7-Zip 압축"),
-    (b"Rar!\x1a\x07", "RAR 압축"),
-    (b"\x7fELF", "ELF 실행 파일"),
-    (b"BM", "BMP 이미지"),
-    (b"\x00\x00\x01\x00", "ICO 아이콘"),
-    (b"MZ", "Windows 실행 파일"),
+const BINARIES: &[(&[u8], Msg)] = &[
+    (b"%PDF-", Msg::NATIVE_FORMAT_PDF_DOCUMENT),
+    (b"PK\x03\x04", Msg::NATIVE_FORMAT_ZIP_ARCHIVE),
+    (b"\x1f\x8b", Msg::NATIVE_FORMAT_GZIP_ARCHIVE),
+    (b"7z\xBC\xAF\x27\x1C", Msg::NATIVE_FORMAT_7_ZIP_ARCHIVE),
+    (b"Rar!\x1a\x07", Msg::NATIVE_FORMAT_RAR_ARCHIVE),
+    (b"\x7fELF", Msg::NATIVE_FORMAT_ELF_EXECUTABLE_FILE),
+    (b"BM", Msg::NATIVE_FORMAT_BMP_IMAGE),
+    (b"\x00\x00\x01\x00", Msg::NATIVE_FORMAT_ICO_ICON),
+    (b"MZ", Msg::NATIVE_FORMAT_WINDOWS_EXECUTABLE),
 ];
 
 fn is_webp(head: &[u8]) -> bool {
@@ -63,12 +64,12 @@ pub fn classify(name: &str, head: &[u8]) -> Kind {
     let binary = BINARIES.iter().find(|(magic, _)| head.starts_with(magic));
     match binary {
         Some((magic, format)) if has_nul || !matches!(*magic, b"BM" | b"MZ") => {
-            return Kind::Binary(format);
+            return Kind::Binary(format.text());
         }
         _ => {}
     }
     if has_nul {
-        return Kind::Binary("바이너리");
+        return Kind::Binary(Msg::NATIVE_FORMAT_BINARY.text());
     }
     if has_extension(name, "svg") {
         return Kind::Image("image/svg+xml");

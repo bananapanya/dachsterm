@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import type { KubeMenu } from '../features/kube/kubeModel';
 import type { SessionCapabilities } from '../features/terminal/sessionKind';
 import { modKey } from '../lib/platform';
@@ -63,58 +64,76 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
   const can = state.capabilities;
   const view: TabMenuEntry[] = [];
   if (can?.terminal)
-    view.push({ command: 'search', label: '터미널 검색', shortcut: modKey('Shift+F') });
+    view.push({
+      command: 'search',
+      label: tr('app.tabMenu.searchTerminal'),
+      shortcut: modKey('Shift+F'),
+    });
   if (can?.log)
-    view.push({ command: 'log', label: state.recording ? '세션 기록 · 기록 중…' : '세션 기록…' });
-  if (can?.guide) view.push({ command: 'guide', label: '조작표 보기·고정' });
+    view.push({
+      command: 'log',
+      label: state.recording
+        ? tr('app.tabMenu.sessionRecordingRecording')
+        : tr('app.tabMenu.sessionRecording'),
+    });
+  if (can?.guide) view.push({ command: 'guide', label: tr('app.tabMenu.showLockTerminalView') });
   if (can?.lineBreak)
     view.push({
       command: 'sendBreak',
-      label: 'Break 보내기',
+      label: tr('app.tabMenu.sendBreak'),
       disabled: state.connection !== 'live',
     });
   if (can?.terminal && typeof state.highlight === 'boolean')
     view.push({
       command: 'highlight',
-      label: state.highlight ? '이 탭에서 하이라이트 끄기' : '이 탭에서 하이라이트 켜기',
+      label: state.highlight
+        ? tr('app.tabMenu.turnOffHighlightsInThis')
+        : tr('app.tabMenu.turnOnHighlightsInThis'),
     });
   if (state.server)
-    view.push({ command: 'server', label: '서버 관리', shortcut: modKey('Shift+J') });
+    view.push({
+      command: 'server',
+      label: tr('app.tabMenu.serverManagement'),
+      shortcut: modKey('Shift+J'),
+    });
   if (state.review !== null)
     view.push({
       command: 'review',
-      label: '변경 검토',
+      label: tr('app.tabMenu.reviewChanges'),
       shortcut: modKey('Shift+G'),
       disabled: !state.review,
     });
-  if (state.reload) view.push({ command: 'reload', label: '파일 다시 읽기' });
+  if (state.reload) view.push({ command: 'reload', label: tr('app.tabMenu.reloadFile') });
   if (state.chat)
     view.push(
-      { command: 'newChat', label: '같은 위치에서 새 채팅' },
-      { command: 'copyChat', label: '대화 복사' },
+      { command: 'newChat', label: tr('app.tabMenu.newChatAtSameLocation') },
+      { command: 'copyChat', label: tr('app.tabMenu.copyConversation') },
     );
   if (state.kube === 'open' || state.kube === 'close')
     view.push({
       command: 'kube',
-      label: state.kube === 'open' ? '쿠버네티스 화면 열기' : '쿠버네티스 화면 닫기',
+      label:
+        state.kube === 'open'
+          ? tr('app.tabMenu.openKubernetesDashboard')
+          : tr('app.tabMenu.closeKubernetesView'),
       disabled: state.connection !== 'live',
     });
   const layout: TabMenuEntry[] = [];
   if (can?.split)
     layout.push(
-      { command: 'splitRight', label: '오른쪽으로 분할', disabled: state.narrow },
-      { command: 'splitDown', label: '아래로 분할', disabled: state.narrow },
+      { command: 'splitRight', label: tr('app.tabMenu.splitRight'), disabled: state.narrow },
+      { command: 'splitDown', label: tr('app.tabMenu.splitDown'), disabled: state.narrow },
     );
   layout.push({
     command: 'zoom',
-    label: state.zoomed ? '분할 복원' : '이 창 확대',
+    label: state.zoomed ? tr('app.tabMenu.restoreSplit') : tr('app.tabMenu.zoomIn'),
     shortcut: modKey('Shift+Enter'),
     disabled: state.groupCount < 2,
   });
   if (can?.detach)
     layout.push({
       command: 'detach',
-      label: '새 창으로 분리',
+      label: tr('app.tabMenu.splitToNewWindow'),
       // The workspace does not move to another window yet (design §3.1).
       disabled: state.connection !== 'live' || state.kube === 'close' || state.kube === 'fixed',
     });
@@ -123,17 +142,26 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
     (state.tabCount < 2 && state.groupCount < 2) || state.narrow
       ? []
       : [
-          { command: 'columns', label: '모든 탭 좌우' },
-          { command: 'rows', label: '모든 탭 상하' },
-          { command: 'grid', label: '모든 탭 2 × 2' },
-          { command: 'single', label: '모든 탭 하나로', disabled: state.groupCount < 2 },
+          { command: 'columns', label: tr('app.tabMenu.splitAllTabsHorizontally') },
+          { command: 'rows', label: tr('app.tabMenu.splitAllTabsVertically') },
+          { command: 'grid', label: tr('app.tabMenu.splitAllTabs2x2') },
+          {
+            command: 'single',
+            label: tr('app.tabMenu.mergeAllTabs'),
+            disabled: state.groupCount < 2,
+          },
         ];
   const life: TabMenuEntry[] = [];
-  if (state.connection === 'live') life.push({ command: 'disconnect', label: '연결 종료' });
-  if (state.connection === 'ended') life.push({ command: 'reconnect', label: '재접속' });
+  if (state.connection === 'live')
+    life.push({ command: 'disconnect', label: tr('app.tabMenu.disconnect') });
+  if (state.connection === 'ended') life.push({ command: 'reconnect', label: tr('ssh.reconnect') });
   life.push(
-    { command: 'close', label: '탭 닫기' },
-    { command: 'closeOthers', label: '다른 탭 닫기', disabled: state.otherTabs === 0 },
+    { command: 'close', label: tr('ssh.closeTab') },
+    {
+      command: 'closeOthers',
+      label: tr('app.tabMenu.closeOtherTabs'),
+      disabled: state.otherTabs === 0,
+    },
   );
   return [view, layout, arrange, life]
     .filter((section) => section.length)

@@ -7,6 +7,7 @@ use super::{
     settings::{KubeSettings, check_container, check_namespace, check_pod},
     state::{KubeState, ShellCheck, classify_shell},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{Limits, quote},
     storage::Result,
@@ -34,7 +35,7 @@ pub fn check_target(
 /// The names alone, for a caller that has checked the settings for where they will run.
 pub fn check_names(namespace: &str, pod: &str, container: &str) -> Result<()> {
     if namespace.is_empty() {
-        return Err("파드의 namespace가 필요합니다.".into());
+        return Err(Msg::NATIVE_SHELL_POD_NAMESPACE_IS_REQUIRED.into());
     }
     check_namespace(namespace)?;
     check_pod(pod)?;
@@ -106,7 +107,8 @@ pub fn logs_command(
 }
 
 fn local(kube: &KubeSettings, line: String) -> Result<Invocation> {
-    local_run::parse(&line, &kube.kubectl).ok_or_else(|| "kubectl 명령을 만들지 못했습니다.".into())
+    local_run::parse(&line, &kube.kubectl)
+        .ok_or_else(|| Msg::NATIVE_SHELL_FAILED_TO_CREATE_KUBECTL_COMMAND.into())
 }
 
 /// A pod shell on a local cluster: kubectl itself in the PTY, since there is no `sh` to count on.

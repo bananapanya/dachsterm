@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { SettingGroup, SettingRow } from '../../components/SettingRows';
 import { desktop, errorText } from '../../lib/ipc';
@@ -21,21 +22,40 @@ function PhaseView({ phase, install }: { phase: UpdatePhase; install: () => void
     case 'idle':
       return null;
     case 'checking':
-      return <p role="status">새 버전을 확인하는 중…</p>;
+      return <p role="status">{tr('updates.updateSettings.checkingForNewVersion')}</p>;
     case 'latest':
-      return <p role="status">최신 버전입니다. 마지막 확인 {checkedText(phase.checked)}</p>;
+      return (
+        <p role="status">
+          {richText('updates.updateSettings.latestVersionLastChecked', {
+            value1: checkedText(phase.checked),
+          })}
+        </p>
+      );
     case 'failed':
       return <p role="alert">{phase.message}</p>;
     case 'installing':
-      return <p role="status">{phase.version} 설치 중… 곧 앱이 다시 시작합니다.</p>;
+      return (
+        <p role="status">
+          {richText('updates.updateSettings.installationInProgressTheApp', {
+            version: phase.version,
+          })}
+        </p>
+      );
     case 'downloading': {
       const percent = progressPercent(phase);
       return (
         <div className="update-progress" role="status">
           <span>
-            {phase.version} 내려받는 중 · {progressText(phase)}
+            {richText('updates.updateSettings.downloading', {
+              version: phase.version,
+              value2: progressText(phase),
+            })}
           </span>
-          <progress aria-label="내려받기 진행" max={100} value={percent ?? undefined} />
+          <progress
+            aria-label={tr('updates.updateSettings.downloadInProgress')}
+            max={100}
+            value={percent ?? undefined}
+          />
         </div>
       );
     }
@@ -43,16 +63,15 @@ function PhaseView({ phase, install }: { phase: UpdatePhase; install: () => void
       return (
         <div className="update-available">
           <p>
-            설치할 수 있는 새 버전: <strong>{phase.version}</strong>
+            {richText('updates.updateSettings.newAvailableVersion', {
+              value1: <strong>{phase.version}</strong>,
+            })}
           </p>
           {phase.notes && <pre className="update-notes">{phase.notes}</pre>}
-          <p className="field-help">
-            설치하면 열린 연결과 터미널을 모두 닫고 앱을 다시 시작합니다. 저장된 세션과 전송
-            대기열은 그대로 남습니다.
-          </p>
+          <p className="field-help">{tr('updates.updateSettings.installingWillCloseAllOpen')}</p>
           <div className="form-actions">
             <button className="primary" onClick={install}>
-              내려받아 설치
+              {tr('updates.updateSettings.downloadAndInstall')}
             </button>
           </div>
         </div>
@@ -72,17 +91,22 @@ export function UpdateSettings() {
     void action().catch((e) => setError(errorText(e)));
   };
   if (!desktop)
-    return <p className="dialog-empty">데스크톱 앱에서 새 버전을 확인하고 설치합니다.</p>;
-  if (!status) return error ? <p role="alert">{error}</p> : <p role="status">불러오는 중…</p>;
+    return <p className="dialog-empty">{tr('updates.updateSettings.checkAndInstallTheNew')}</p>;
+  if (!status)
+    return error ? (
+      <p role="alert">{error}</p>
+    ) : (
+      <p role="status">{tr('updates.updateSettings.loading')}</p>
+    );
   const busy = isBusy(status.phase);
   const blocked = Boolean(status.unavailable);
   return (
     <div className="update-settings">
-      <SettingGroup title="버전">
-        <SettingRow label="현재 버전">
+      <SettingGroup title={tr('updates.updateSettings.version')}>
+        <SettingRow label={tr('updates.updateSettings.currentVersion')}>
           <span className="update-version">{status.current}</span>
         </SettingRow>
-        <SettingRow label="새 버전 자동 확인">
+        <SettingRow label={tr('updates.updateSettings.autoCheckForNewVersion')}>
           <input
             type="checkbox"
             className="switch"
@@ -92,17 +116,13 @@ export function UpdateSettings() {
           />
         </SettingRow>
       </SettingGroup>
-      <p className="field-help">
-        켜 두면 앱을 시작할 때와 하루에 한 번 공개 배포 위치에서 새 버전 정보를 받아 옵니다. 이
-        요청에는 세션·계정 정보가 들어가지 않습니다. 새 버전은 내려받은 뒤 배포 서명을 확인하고,
-        설치는 사용자가 누를 때만 합니다.
-      </p>
+      <p className="field-help">{tr('updates.updateSettings.enabledWhenTheAppStarts')}</p>
       {status.unavailable && <p className="update-unavailable">{status.unavailable}</p>}
       <PhaseView phase={status.phase} install={() => run(installUpdate)} />
       {separateError(status.phase, error) && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button disabled={busy || blocked} onClick={() => run(() => checkUpdates(false))}>
-          지금 확인
+          {tr('updates.updateSettings.checkNow')}
         </button>
       </div>
     </div>

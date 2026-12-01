@@ -1,4 +1,5 @@
 //! Finds well-known editors by install location. A bare name needs PATH, which a GUI launch may lack.
+use crate::ui_text::MessageKey as Msg;
 use serde::Serialize;
 use std::path::PathBuf;
 
@@ -81,7 +82,7 @@ const WINDOWS: &[Known] = &[
         Root::Programs,
         "EditPlus/editplus.exe",
     ),
-    known("notepad", "메모장", Root::System, "notepad.exe"),
+    known("notepad", "Notepad", Root::System, "notepad.exe"),
 ];
 const MACOS: &[Known] = &[
     known(
@@ -128,7 +129,7 @@ const MACOS: &[Known] = &[
     ),
     known(
         "textedit",
-        "텍스트 편집기",
+        "TextEdit",
         Root::SystemApplications,
         "TextEdit.app/Contents/MacOS/TextEdit",
     ),
@@ -181,7 +182,11 @@ fn installed_in(table: &[Known], roots: impl Fn(Root) -> Vec<PathBuf>) -> Vec<In
         {
             found.push(Installed {
                 id: entry.id,
-                name: entry.name,
+                name: match entry.id {
+                    "notepad" => Msg::NATIVE_EDITOR_LOCATION_NOTEPAD.text(),
+                    "textedit" => Msg::NATIVE_EDITOR_LOCATION_TEXTEDIT.text(),
+                    _ => entry.name,
+                },
                 path: path.to_string_lossy().into_owned(),
             });
         }

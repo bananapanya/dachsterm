@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { createTheme } from './create';
 
 // Requested palettes and the tokens derived from them: docs/verification/themes.md.
@@ -6,7 +7,9 @@ export const retroLightTheme = createTheme({
   name: 'Retro Light',
   category: '레트로',
   colorScheme: 'light',
-  description: '크림 종이색과 테라코타·세이지',
+  get description() {
+    return tr('themes.retro.creamPaperToneWithTerracotta');
+  },
   surfaces: ['#F6EBD5', '#FFF9EE', '#FBF2E2', '#F3E7D2'],
   text: ['#49382F', '#655B54'],
   borders: ['#CDD2BD', '#7E856B'],
@@ -42,7 +45,9 @@ export const retroDarkTheme = createTheme({
   name: 'Retro Dark',
   category: '레트로',
   colorScheme: 'dark',
-  description: '올리브빛 어둠과 구운 오렌지',
+  get description() {
+    return tr('themes.retro.oliveDarkWithBakedOrange');
+  },
   surfaces: ['#252822', '#343B30', '#2D3229', '#3F4539'],
   text: ['#F2E4C9', '#C5BFAF'],
   borders: ['#525648', '#9F9075'],
@@ -78,7 +83,9 @@ export const retroBlueLightTheme = createTheme({
   name: 'Retro Blue Light',
   category: '레트로',
   colorScheme: 'light',
-  description: '크림 종이색과 바랜 블루',
+  get description() {
+    return tr('themes.retro.creamPaperToneWithFaded');
+  },
   surfaces: ['#F5EBD8', '#FFF9ED', '#FAF2E3', '#EBE3D2'],
   text: ['#33495B', '#596369'],
   borders: ['#D5DDE0', '#64829A'],
@@ -114,7 +121,9 @@ export const retroBlueDarkTheme = createTheme({
   name: 'Retro Blue Dark',
   category: '레트로',
   colorScheme: 'dark',
-  description: '깊은 남색과 모래빛 오렌지',
+  get description() {
+    return tr('themes.retro.deepNavyWithSandOrange');
+  },
   surfaces: ['#182532', '#263747', '#1F2E3D', '#324250'],
   text: ['#F2E9D8', '#CBCBC8'],
   borders: ['#47535E', '#7C90A0'],

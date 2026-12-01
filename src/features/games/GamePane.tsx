@@ -1,16 +1,15 @@
+import { MinesGame } from './MinesGame';
+import { richText, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { games, type GameId } from './catalog';
 import {
   BLOCK_SHAPES,
-  MINE_COUNT,
   ghostPiece,
   moveBlocks,
   moveTiles,
   newBlocks,
-  newMines,
   newSnake,
   newTiles,
-  playMines,
   stepSnake,
   turnSnake,
   type BlockAction,
@@ -71,7 +70,7 @@ function BlocksGame({ active }: { active: boolean }) {
     >
       <Stats score={state.score} best={best}>
         <div>
-          <span>줄 / 레벨</span>
+          <span>{tr('games.gamePane.lineLevel')}</span>
           <strong>
             {state.lines} / {1 + Math.floor(state.lines / 10)}
           </strong>
@@ -83,7 +82,7 @@ function BlocksGame({ active }: { active: boolean }) {
           ref={board}
           tabIndex={0}
           role="group"
-          aria-label="블록 퍼즐 게임판"
+          aria-label={tr('games.gamePane.blockPuzzleGameBoard')}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
             const action: Record<string, BlockAction> = {
@@ -109,11 +108,15 @@ function BlocksGame({ active }: { active: boolean }) {
           )}
         </div>
         <aside className="game-guide">
-          <h3>다음 블록</h3>
+          <h3>{tr('games.gamePane.nextBlock')}</h3>
           <div
             className="next-block"
             style={{ '--columns': BLOCK_SHAPES[state.bag[0] ?? 0][0].length } as CSSProperties}
-            aria-label={state.bag.length ? '다음 블록 미리보기' : '다음 묶음에서 무작위 선택'}
+            aria-label={
+              state.bag.length
+                ? tr('games.gamePane.nextBlockPreview')
+                : tr('games.gamePane.randomlySelectFromNextGroup')
+            }
           >
             {state.bag.length ? (
               BLOCK_SHAPES[state.bag[0]]
@@ -124,14 +127,19 @@ function BlocksGame({ active }: { active: boolean }) {
             )}
           </div>
           <p>
-            ← → 이동
-            <br />↑ 회전 · ↓ 내리기
+            {tr('games.gamePane.move')}
             <br />
-            Space 즉시 떨어뜨리기
-            <br />P 일시정지
+            {tr('games.gamePane.rotateMoveDown')}
+            <br />
+            {tr('games.gamePane.spaceToDropImmediately')}
+            <br />
+            {tr('games.gamePane.pToPause')}
           </p>
-          <DirectionPad verticalLabel="블록 회전" move={(d) => move(d === 'up' ? 'rotate' : d)} />
-          <button onClick={() => move('drop')}>즉시 떨어뜨리기</button>
+          <DirectionPad
+            verticalLabel={tr('games.gamePane.rotateBlock')}
+            move={(d) => move(d === 'up' ? 'rotate' : d)}
+          />
+          <button onClick={() => move('drop')}>{tr('games.gamePane.dropImmediately')}</button>
         </aside>
       </div>
       <p className="game-status" role="status">
@@ -166,7 +174,7 @@ function SnakeGame({ active }: { active: boolean }) {
           ref={board}
           tabIndex={0}
           role="group"
-          aria-label="스네이크 게임판"
+          aria-label={tr('games.gamePane.snakeGameBoard')}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
             if (directions[e.key]) {
@@ -196,9 +204,9 @@ function SnakeGame({ active }: { active: boolean }) {
           })}
         </div>
         <aside className="game-guide">
-          <h3>조작</h3>
-          <p>방향키로 움직여 먹이를 모으세요. 벽이나 몸에 닿으면 끝납니다.</p>
-          <p>먹이 +10점 · P 일시정지</p>
+          <h3>{tr('games.gamePane.controls')}</h3>
+          <p>{tr('games.gamePane.useArrowKeysToMove')}</p>
+          <p>{tr('games.gamePane.food10PointsPTo')}</p>
           <DirectionPad move={move} />
         </aside>
       </div>
@@ -226,7 +234,7 @@ function TilesGame() {
           className="game-board tiles-board"
           tabIndex={0}
           role="group"
-          aria-label="2048 게임판"
+          aria-label={tr('games.gamePane.2048GameBoard')}
           onKeyDown={(e) => {
             if (
               e.target === e.currentTarget &&
@@ -245,25 +253,29 @@ function TilesGame() {
             <span
               key={i}
               className={`number-tile tile-${n ? Math.min(Math.log2(n), 4) : 0}`}
-              aria-label={`${Math.floor(i / 4) + 1}행 ${(i % 4) + 1}열 ${n || '빈칸'}`}
+              aria-label={tr('games.gamePane.x', {
+                value1: Math.floor(i / 4) + 1,
+                value2: (i % 4) + 1,
+                value3: n || tr('games.gamePane.emptyCell'),
+              })}
             >
               {n || ''}
             </span>
           ))}
         </div>
         <aside className="game-guide">
-          <h3>조작</h3>
-          <p>게임판을 클릭하고 방향키를 누르세요. 같은 숫자가 만나면 합쳐집니다.</p>
-          <p>2048을 만든 뒤에도 계속 도전할 수 있어요.</p>
+          <h3>{tr('games.gamePane.controls')}</h3>
+          <p>{tr('games.gamePane.clickTheBoardAndUse')}</p>
+          <p>{tr('games.gamePane.keepChallengingAfterCreating2048')}</p>
           <DirectionPad move={move} />
         </aside>
       </div>
       <p className="game-status" role="status">
         {state.over
-          ? '더 이상 움직일 수 없습니다. 다시 도전해 보세요.'
+          ? tr('games.gamePane.noMoreMovesAvailableTry')
           : state.won
-            ? '2048 달성! 더 큰 숫자에 도전하세요.'
-            : '방향키 또는 화살표 버튼으로 시작하세요.'}
+            ? tr('games.gamePane.2048AchievedChallengeHigherNumbers')
+            : tr('games.gamePane.useArrowKeysOrDirection')}
       </p>
       <div className="game-actions">
         <button
@@ -272,98 +284,7 @@ function TilesGame() {
             board.current?.focus();
           }}
         >
-          다시 시작
-        </button>
-      </div>
-    </section>
-  );
-}
-function MinesGame() {
-  const [state, setState] = useState(newMines);
-  const [flagMode, setFlagMode] = useState(false);
-  const [focusedCell, setFocusedCell] = useState(0);
-  const best = useBest('mines', state.won ? state.moves : 0, true);
-  const flags = state.cells.filter((c) => c.flag).length;
-  return (
-    <section className="game-play">
-      <Stats score={state.moves} best={best} label="열기 횟수" bestLabel="최소 클릭 승리">
-        <div>
-          <span>지뢰 / 깃발</span>
-          <strong>
-            {MINE_COUNT} / {flags}
-          </strong>
-        </div>
-      </Stats>
-      <div className="game-stage">
-        <div className="game-board mines-board" role="group" aria-label="지뢰찾기 게임판">
-          {state.cells.map((cell, i) => (
-            <button
-              key={i}
-              tabIndex={focusedCell === i ? 0 : -1}
-              onFocus={() => setFocusedCell(i)}
-              className={`mine-cell ${cell.open ? 'opened' : ''} ${cell.open && cell.mine ? 'exploded' : ''}`}
-              aria-disabled={state.over || cell.open}
-              aria-label={`${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열 ${cell.open ? (cell.mine ? '지뢰' : cell.adjacent ? `주변 지뢰 ${cell.adjacent}개` : '빈칸') : cell.flag ? '깃발' : '닫힘'}`}
-              onClick={(e) => setState((s) => playMines(s, i, flagMode || e.shiftKey))}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setState((s) => playMines(s, i, true));
-              }}
-              onKeyDown={(e) => {
-                if (e.key.toLowerCase() === 'f') {
-                  e.preventDefault();
-                  setState((s) => playMines(s, i, true));
-                }
-                if (directions[e.key]) {
-                  e.preventDefault();
-                  const x = i % 9,
-                    y = Math.floor(i / 9);
-                  const next =
-                    e.key === 'ArrowLeft'
-                      ? y * 9 + Math.max(0, x - 1)
-                      : e.key === 'ArrowRight'
-                        ? y * 9 + Math.min(8, x + 1)
-                        : e.key === 'ArrowUp'
-                          ? Math.max(0, y - 1) * 9 + x
-                          : Math.min(8, y + 1) * 9 + x;
-                  (e.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();
-                }
-              }}
-            >
-              {cell.open ? (cell.mine ? '✹' : cell.adjacent || '') : cell.flag ? '⚑' : ''}
-            </button>
-          ))}
-        </div>
-        <aside className="game-guide">
-          <h3>9 × 9 · 지뢰 10개</h3>
-          <p>첫 칸과 그 주변은 안전합니다. 숫자는 주변 8칸의 지뢰 수예요.</p>
-          <p>
-            클릭 / Enter: 열기
-            <br />
-            우클릭 / F: 깃발
-            <br />
-            방향키: 칸 이동
-          </p>
-          <button aria-pressed={flagMode} onClick={() => setFlagMode((v) => !v)}>
-            깃발 모드 {flagMode ? '켜짐' : '꺼짐'}
-          </button>
-        </aside>
-      </div>
-      <p className="game-status" role="status">
-        {state.won
-          ? '성공! 모든 안전한 칸을 찾았습니다.'
-          : state.over
-            ? '지뢰를 밟았습니다. 다시 도전해 보세요.'
-            : '지뢰를 피해 모든 안전한 칸을 열어보세요.'}
-      </p>
-      <div className="game-actions">
-        <button
-          onClick={() => {
-            setState(newMines());
-            setFlagMode(false);
-          }}
-        >
-          다시 시작
+          {tr('games.gamePane.restart')}
         </button>
       </div>
     </section>
@@ -411,7 +332,7 @@ export default function GamePane({
           {games.find((item) => item.id === game)?.title} <small>/ local</small>
         </span>
         <button onClick={leave}>
-          작업으로 돌아가기 <kbd>Esc</kbd>
+          {richText('games.gamePane.goBackToTasks', { value1: <kbd>Esc</kbd> })}
         </button>
       </div>
       {game === 'blocks' ? (
@@ -429,9 +350,7 @@ export default function GamePane({
       ) : (
         <MinesGame />
       )}
-      <p className="games-footnote">
-        탭 전환 시 현재 판 유지 · 탭을 닫으면 종료 · 기록은 로컬 저장
-      </p>
+      <p className="games-footnote">{tr('games.gamePane.keepCurrentGameStateWhen')}</p>
     </section>
   );
 }

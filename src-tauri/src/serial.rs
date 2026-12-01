@@ -2,6 +2,7 @@
 //! is blocking, so one reader thread per tab reads with a short timeout and stops when the tab
 //! does. Output goes through the SSH terminal's pump, so frames, ACKs, the session log, snippets
 //! and multi-input work as in every other terminal.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     ssh::{Connections, Event, Input, Receivers, Sink},
     storage::{Flow, Parity, Profile, Result, SerialSettings, Store},
@@ -25,8 +26,8 @@ use tokio::{sync::mpsc, time::timeout};
 const READ_STEP: Duration = Duration::from_millis(200);
 /// A Break holds the line low this long (common console practice; RFC 2217 leaves it open).
 const BREAK: Duration = Duration::from_millis(250);
-const BUSY: &str = "이미 다른 탭이나 프로그램이 이 포트를 쓰고 있습니다.";
-const LOST: &str = "장치 연결이 끊겼습니다.";
+const BUSY: Msg = Msg::NATIVE_SERIAL_ANOTHER_TAB_OR_PROGRAM_IS;
+const LOST: Msg = Msg::NATIVE_SERIAL_DEVICE_CONNECTION_LOST;
 
 type Port = Box<dyn SerialPort>;
 
@@ -49,7 +50,7 @@ impl Breaks {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or("시리얼 연결이 아닙니다.")?;
+            .ok_or(Msg::NATIVE_SERIAL_NOT_A_SERIAL_CONNECTION.text())?;
         let clone = port.lock().unwrap().try_clone();
         clone.map_err(|_| LOST.into())
     }
@@ -93,30 +94,30 @@ fn open_error(kind: ErrorKind, path: &str) -> String {
         // Windows refuses a second opener with access denied.
         ErrorKind::Io(std::io::ErrorKind::PermissionDenied) if cfg!(windows) => BUSY.into(),
         ErrorKind::Io(std::io::ErrorKind::PermissionDenied) => {
-            format!("{path}에 접근할 권한이 없습니다.")
+            Msg::NATIVE_SERIAL_NO_PERMISSION_TO_ACCESS.format(&[("path", &path)])
         }
         ErrorKind::Io(std::io::ErrorKind::NotFound) => {
-            format!("{path} 장치가 없습니다. 케이블을 확인하고 포트 목록에서 다시 고르세요.")
+            Msg::NATIVE_SERIAL_DEVICE_NOT_FOUND_CHECK_THE.format(&[("path", &path)])
         }
-        _ => format!("{path}를 열 수 없습니다."),
+        _ => Msg::NATIVE_SERIAL_CANNOT_OPEN.format(&[("path", &path)]),
     }
 }
 
 /// Opens the profile's device. Opening without a speed and setting it after lets a device that
 /// refuses the speed (a macOS pseudo-terminal does) be told apart from one that does not open.
 fn open(p: &Profile) -> Result<Port> {
-    let settings = p.serial.as_ref().ok_or("시리얼 통신 설정이 없습니다.")?;
+    let settings = p
+        .serial
+        .as_ref()
+        .ok_or(Msg::NATIVE_SERIAL_NO_SERIAL_COMMUNICATION_SETTINGS.text())?;
     if !crate::storage::native_device(&p.host) {
-        return Err(format!(
-            "{}는 이 PC의 장치 이름이 아닙니다. 세션을 수정해 포트 목록에서 고르세요.",
-            p.host
-        ));
+        return Err(Msg::NATIVE_SERIAL_THE_DEVICE_NAME_IS_NOT.format(&[("host", &p.host)]));
     }
     let mut port = builder(&p.host, settings)
         .open()
         .map_err(|e| open_error(e.kind, &p.host))?;
     port.set_baud_rate(settings.baud)
-        .map_err(|_| "이 장치는 통신 속도 설정을 지원하지 않습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_SERIAL_THIS_DEVICE_DOES_NOT_SUPPORT.to_string())?;
     Ok(port)
 }
 
@@ -184,7 +185,7 @@ pub(crate) async fn run(
     let profile = p.clone();
     let port = tokio::task::spawn_blocking(move || open(&profile))
         .await
-        .map_err(|_| "시리얼 포트를 열지 못했습니다.".to_string())??;
+        .map_err(|_| Msg::NATIVE_SERIAL_FAILED_TO_OPEN_SERIAL_PORT.to_string())??;
     run_port(manager, id, p, port, sink, channels, store).await
 }
 
@@ -207,7 +208,7 @@ async fn run_port(
     std::thread::Builder::new()
         .name("serial-read".into())
         .spawn(move || read_loop(reader, chunks, stop))
-        .map_err(|_| "시리얼 읽기를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_SERIAL_FAILED_TO_START_SERIAL_READING.to_string())?;
     let reader = Reader {
         chunks: received,
         lost: false,
@@ -224,7 +225,9 @@ async fn run_port(
     store.touch(&p.id)?;
     sink(Event::State {
         status: "connected".into(),
-        message: format!("연결됨 · 시리얼 {} · {}", p.host, settings_text(&p)).into(),
+        message: Msg::NATIVE_SERIAL_CONNECTED_SERIAL
+            .format(&[("host", &p.host), ("value2", &(settings_text(&p)))])
+            .into(),
     })?;
     let Receivers {
         mut input, mut ack, ..
@@ -234,7 +237,7 @@ async fn run_port(
             manager.logs.data(&id, &bytes);
             sink(Event::Data { seq, bytes })
         };
-        let stalled = "터미널 렌더링 응답이 없어 연결을 종료했습니다.";
+        let stalled = Msg::NATIVE_SERIAL_TERMINAL_RENDERING_RESPONSE_TIMEOUT_CONNECTION.text();
         let mut source = crate::inband::Inband::new(reader, manager.inband_context(&id, &sink)?);
         pump(&mut source, &mut ack, send, |_| Other::Ignore, stalled).await?;
         Err(LOST.to_string())
@@ -294,8 +297,8 @@ fn listed(name: &str) -> bool {
 pub async fn serial_ports() -> Result<Vec<PortInfo>> {
     let ports = tokio::task::spawn_blocking(serialport::available_ports)
         .await
-        .map_err(|_| "시리얼 포트 목록을 읽지 못했습니다.".to_string())?
-        .map_err(|_| "시리얼 포트 목록을 읽지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_SERIAL_FAILED_TO_READ_SERIAL_PORT.to_string())?
+        .map_err(|_| Msg::NATIVE_SERIAL_FAILED_TO_READ_SERIAL_PORT.to_string())?;
     Ok(ports
         .into_iter()
         .filter(|p| listed(&p.port_name))
@@ -333,7 +336,7 @@ pub async fn terminal_send_break(
         port.clear_break().map_err(|_| LOST.to_string())
     })
     .await
-    .map_err(|_| "Break를 보내지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_SERIAL_FAILED_TO_SEND_BREAK.to_string())?
 }
 
 #[cfg(all(test, unix))]

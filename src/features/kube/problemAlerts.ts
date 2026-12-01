@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { notificationBody } from '../../lib/notifications';
 import type { Problem } from './problems';
 
@@ -29,7 +30,12 @@ export function alertMessage(sessionName: string, problems: Problem[]) {
   const shown = problems.slice(0, SHOWN_IN_BODY).map((p) => `${p.object} ${p.detail}`);
   const more = problems.length - shown.length;
   return {
-    title: `${sessionName} — 쿠버네티스 문제 ${problems.length}건`,
-    body: notificationBody(shown.join(' · ') + (more > 0 ? ` 외 ${more}건` : '')),
+    title: tr('kube.problemAlerts.kubernetesIssueItems', {
+      sessionName,
+      value2: problems.length,
+    }),
+    body: notificationBody(
+      shown.join(' · ') + (more > 0 ? tr('kube.problemAlerts.externalItems', { more }) : ''),
+    ),
   };
 }

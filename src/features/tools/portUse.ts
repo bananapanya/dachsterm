@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /** The port list, and the answer to "is this port in use". */
 export type ListenerProcess =
   | { kind: 'known'; name: string; pid: number | null }
@@ -14,19 +15,31 @@ export type ListMethod =
 export type ListenerReport = { method: ListMethod; listeners: Listener[] };
 
 export const methodText: Record<ListMethod, string> = {
-  windowsApi: 'Windows 소켓 표',
-  macLsof: 'lsof · 다른 계정의 소켓은 보이지 않을 수 있습니다',
-  proc: '/proc/net · 프로세스 이름을 읽을 도구가 없습니다',
+  get windowsApi() {
+    return tr('tools.portUse.windowsSocketTable');
+  },
+  get macLsof() {
+    return tr('tools.portUse.lsofSocketsOfOtherAccounts');
+  },
+  get proc() {
+    return tr('tools.portUse.procNetNoToolAvailable');
+  },
   procSs: '/proc/net, ss',
   procNetstat: '/proc/net, netstat',
-  remoteLsof: 'lsof · 다른 계정의 소켓은 보이지 않을 수 있습니다',
-  remoteNetstat: 'netstat · 프로세스 이름은 나오지 않습니다',
+  get remoteLsof() {
+    return tr('tools.portUse.lsofSocketsOfOtherAccounts');
+  },
+  get remoteNetstat() {
+    return tr('tools.portUse.netstatProcessNamesAreNot');
+  },
 };
 
 export function processText(process: ListenerProcess) {
   if (process.kind === 'known')
     return process.pid === null ? process.name : `${process.name} (${process.pid})`;
-  return process.kind === 'denied' ? '권한 없음' : '알 수 없음';
+  return process.kind === 'denied'
+    ? tr('tools.portUse.permissionDenied')
+    : tr('tools.portUse.unknown');
 }
 
 export type PortFilter = { ports: number[]; error: string | null };
@@ -39,7 +52,7 @@ export function parsePortFilter(text: string): PortFilter {
   const ports = new Set<number>();
   const fail = (token: string): PortFilter => ({
     ports: [],
-    error: `포트 형식이 잘못되었습니다: ${token}`,
+    error: tr('tools.portUse.invalidPortFormat', { token }),
   });
   const valid = (value: string) =>
     /^\d{1,5}$/.test(value) && Number(value) >= 1 && Number(value) <= 65535;
@@ -62,5 +75,7 @@ export function answerPorts(listeners: Listener[], ports: number[]) {
 const SHOWN_UNUSED = 32;
 export function unusedText(ports: number[]) {
   const shown = ports.slice(0, SHOWN_UNUSED).join(', ');
-  return ports.length > SHOWN_UNUSED ? `${shown} 외 ${ports.length - SHOWN_UNUSED}개` : shown;
+  return ports.length > SHOWN_UNUSED
+    ? tr('tools.portUse.plusMore', { shown, value2: ports.length - SHOWN_UNUSED })
+    : shown;
 }

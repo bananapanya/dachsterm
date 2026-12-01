@@ -2,6 +2,7 @@
 //! user and a reference; the value lives in the OS store or the vault like every other secret,
 //! and references that leave go through the `credential_gc` journal.
 use super::{Result, Store, db_error};
+use crate::ui_text::MessageKey as Msg;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -33,14 +34,15 @@ fn read(db: &rusqlite::Connection) -> Result<Vec<GitCredential>> {
     // A damaged list is an error, not an empty one: its references would never be cleaned up.
     .map(|value| {
         serde_json::from_str(&value)
-            .map_err(|_| "저장한 Git 자격 증명 목록이 손상되었습니다.".into())
+            .map_err(|_| Msg::NATIVE_GIT_CREDENTIALS_THE_SAVED_GIT_CREDENTIALS_LIST.into())
     })
     .transpose()
     .map(Option::unwrap_or_default)
 }
 
 fn write(tx: &rusqlite::Transaction, list: &[GitCredential]) -> Result<()> {
-    let value = serde_json::to_string(list).map_err(|_| "Git 자격 증명 직렬화 오류")?;
+    let value = serde_json::to_string(list)
+        .map_err(|_| Msg::NATIVE_GIT_CREDENTIALS_ERROR_SERIALIZING_GIT_CREDENTIALS.text())?;
     tx.execute(
         "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2",
         params![SETTING, value],
@@ -72,7 +74,7 @@ impl Store {
                 [&entry.secret_ref],
             )
             .map_err(db_error)?;
-            return Err("자격 증명을 저장하지 못했습니다. 다시 시도하세요.".into());
+            return Err(Msg::NATIVE_GIT_CREDENTIALS_FAILED_TO_SAVE_CREDENTIALS_PLEASE.into());
         }
         for old in list.iter().filter(|old| old.same_target(&entry)) {
             tx.execute(
@@ -83,9 +85,7 @@ impl Store {
         }
         list.retain(|old| !old.same_target(&entry));
         if list.len() >= MAX_SAVED {
-            return Err(
-                "저장한 Git 자격 증명은 최대 200개입니다. 쓰지 않는 항목을 지우세요.".into(),
-            );
+            return Err(Msg::NATIVE_GIT_CREDENTIALS_SAVED_GIT_CREDENTIALS_ARE_LIMITED.into());
         }
         list.push(entry);
         write(&tx, &list)?;

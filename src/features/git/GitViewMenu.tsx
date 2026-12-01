@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import {
   ContextMenu,
@@ -65,38 +66,46 @@ export function useGitViewMenu({
       { label: 'pull', run: type(networkCommands.pull) },
       { label: 'push', run: type(networkCommands.push) },
       {
-        label: 'push 강제(안전)…',
+        label: tr('git.gitViewMenu.forcePushSafe'),
         danger: true,
         disabled: !current.branch,
         run: () => ask({ kind: 'forcePush' }),
       },
       {
-        label: '브랜치 전환…',
+        label: tr('git.gitViewMenu.switchBranch'),
         separated: true,
         disabled,
         run: () => ask({ kind: 'checkout' }),
       },
-      { label: '새 브랜치…', disabled, run: () => ask({ kind: 'branchCreate' }) },
-      { label: '태그…', disabled: disabled || !current.oid, run: () => ask({ kind: 'tag' }) },
       {
-        label: 'stash 넣기…',
+        label: tr('git.gitViewMenu.newBranch'),
+        disabled,
+        run: () => ask({ kind: 'branchCreate' }),
+      },
+      {
+        label: tr('git.gitViewMenu.tag'),
+        disabled: disabled || !current.oid,
+        run: () => ask({ kind: 'tag' }),
+      },
+      {
+        label: tr('git.gitViewMenu.stashPush'),
         separated: true,
         disabled: disabled || !current.oid,
         run: () => ask({ kind: 'stash' }),
       },
       {
-        label: 'stash 꺼내기',
+        label: tr('git.gitViewMenu.stashPop'),
         disabled,
         run: () => void write.apply({ kind: 'stashPop' }),
       },
       {
-        label: '모두 스테이지',
+        label: tr('git.gitViewMenu.stageAll'),
         separated: true,
         disabled: disabled || !current.entries.length,
         run: () => files.stage(null),
       },
       {
-        label: '모두 스테이지 취소',
+        label: tr('git.gitViewMenu.unstageAll'),
         disabled: disabled || !staged,
         run: () => files.unstage(null),
       },
@@ -105,26 +114,30 @@ export function useGitViewMenu({
   const more = (anchor: HTMLElement) =>
     setOpen({
       at: anchorBelow(anchor),
-      label: 'Git 더 보기',
+      label: tr('git.gitViewMenu.viewMoreGitDetails'),
       items: [
-        { label: '새로 고침', run: refresh },
+        { label: tr('git.gitViewMenu.refresh'), run: refresh },
         ...(repo ? repoItems(repo) : []),
-        ...(review ? [{ label: '변경 검토', run: review, separated: true }] : []),
+        ...(review
+          ? [{ label: tr('git.gitViewMenu.reviewChanges'), run: review, separated: true }]
+          : []),
         {
-          label: tree ? '목록으로 보기' : '폴더로 묶어 보기',
+          label: tree ? tr('git.gitViewMenu.viewList') : tr('git.gitViewMenu.groupByFolder'),
           run: () => setTree(!tree),
           separated: true,
         },
-        ...(configure ? [{ label: '이 저장소의 Git 설정…', run: configure }] : []),
+        ...(configure
+          ? [{ label: tr('git.gitViewMenu.gitSettingsForThisRepository'), run: configure }]
+          : []),
       ],
     });
   const commitMore = (anchor: HTMLElement) =>
     setOpen({
       at: anchorBelow(anchor),
-      label: '커밋 더 보기',
+      label: tr('git.gitViewMenu.viewCommit'),
       items: [
         {
-          label: '이전 커밋 고치기 (--amend)',
+          label: tr('git.gitViewMenu.editPreviousCommitAmend'),
           disabled: !repo?.oid,
           run: () => {
             const message = write.draft;
@@ -141,20 +154,24 @@ export function useGitViewMenu({
     const exists = rowExists(file);
     setOpen({
       at: point(at),
-      label: `${file.path} 작업`,
+      label: tr('git.gitViewMenu.workspace', { path: file.path }),
       items: [
         ...rowOpenItems(file, path, openers),
         ...rowItems(file, files).map((item, index) =>
           index ? item : { ...item, separated: true },
         ),
         {
-          label: '경로 복사',
+          label: tr('git.gitViewMenu.copyPath'),
           separated: true,
           disabled: !file.readable,
           run: () =>
             void call('clipboard_write_text', { text: path }).catch((e) => notice(errorText(e))),
         },
-        { label: '외부 편집기로 열기', disabled: !exists, run: () => openers.external(path) },
+        {
+          label: tr('git.gitViewMenu.openInExternalEditor'),
+          disabled: !exists,
+          run: () => openers.external(path),
+        },
         ...(source?.kind === 'local'
           ? [revealItem(source, exists ? path : undefined, notice)]
           : []),
@@ -163,7 +180,12 @@ export function useGitViewMenu({
   };
   const group = (target: GitGroup, at: MenuPoint | HTMLElement) => {
     const items = groupItems(target, files);
-    if (items.length) setOpen({ at: point(at), label: `${target.label} 작업`, items });
+    if (items.length)
+      setOpen({
+        at: point(at),
+        label: tr('git.gitViewMenu.workspace2', { label: target.label }),
+        items,
+      });
   };
   /** The buttons a row shows on hover, the last one nearest its letter: open, undo, stage. */
   const rowButtons = (file: GitRow): GitActionItem[] => {
@@ -171,7 +193,7 @@ export function useGitViewMenu({
       repo && rowExists(file)
         ? [
             {
-              label: '파일 열기',
+              label: tr('git.gitViewMenu.openFile'),
               icon: 'file',
               run: () => openers.file(repoFilePath(repo.root, file.path)),
             },

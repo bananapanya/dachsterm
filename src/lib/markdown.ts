@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 // Turns Markdown from a file into nodes that are safe to show. Everything is built as DOM and never
 // parsed again after sanitizing, so nothing can change meaning on the way to the screen.
 import DOMPurify, { type Config } from 'dompurify';
@@ -38,8 +39,8 @@ function blockImages(root: DocumentFragment) {
     const alt = image.getAttribute('alt') ?? '';
     image.replaceWith(
       REMOTE_IMAGE.test(source)
-        ? placeholder(`원격 이미지 · ${alt || source}`, source)
-        : placeholder(`표시하지 않은 이미지 · ${alt || source}`),
+        ? placeholder(tr('lib.markdown.remoteImage', { value1: alt || source }), source)
+        : placeholder(tr('lib.markdown.hiddenImage', { value1: alt || source })),
     );
   }
 }

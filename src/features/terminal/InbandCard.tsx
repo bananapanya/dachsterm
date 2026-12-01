@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useSyncExternalStore } from 'react';
 import { inbandProgress, inbandQuestion, type InbandTransfer } from './inbandTransfer';
 import './inband.css';
@@ -12,25 +13,40 @@ export function InbandCard({ transfer }: { transfer: InbandTransfer }) {
   if (!shown) return null;
   if (shown.stage === 'ask')
     return (
-      <div className="trust-card inband-card" role="alertdialog" aria-label="터미널 파일 전송">
-        <h2>터미널 파일 전송</h2>
+      <div
+        className="trust-card inband-card"
+        role="alertdialog"
+        aria-label={tr('terminal.inbandCard.terminalFileTransfer')}
+      >
+        <h2>{tr('terminal.inbandCard.terminalFileTransfer')}</h2>
         <p>{inbandQuestion(shown)}</p>
         <div className="form-actions">
-          <button onClick={() => transfer.answer('decline')}>거절</button>
+          <button onClick={() => transfer.answer('decline')}>
+            {tr('terminal.inbandCard.reject')}
+          </button>
           <button className="primary" onClick={() => transfer.answer('accept')}>
-            {shown.direction === 'download' ? '저장할 폴더 고르기…' : '보낼 파일 고르기…'}
+            {shown.direction === 'download'
+              ? tr('terminal.inbandCard.selectFolderToSave')
+              : tr('terminal.inbandCard.selectFileToSend')}
           </button>
         </div>
       </div>
     );
   const value = shown.total ? Math.min(shown.done, shown.total) : undefined;
   return (
-    <div className="inband-progress" role="status" aria-label="터미널 파일 전송 진행">
+    <div
+      className="inband-progress"
+      role="status"
+      aria-label={tr('terminal.inbandCard.terminalFileTransferInProgress')}
+    >
       <span>
-        {shown.direction === 'download' ? '받는 중' : '보내는 중'} · {inbandProgress(shown)}
+        {shown.direction === 'download'
+          ? tr('terminal.inbandCard.receiving')
+          : tr('terminal.inbandCard.sending')}{' '}
+        · {inbandProgress(shown)}
       </span>
       <progress max={shown.total || undefined} value={value} />
-      <button onClick={() => transfer.answer('stop')}>취소</button>
+      <button onClick={() => transfer.answer('stop')}>{tr('common.cancel')}</button>
     </div>
   );
 }

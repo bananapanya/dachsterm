@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState, type MutableRefObject } from 'react';
 import type { NetworkProxy, Profile, Proxy } from '../../lib/ipc';
 import { withProxyKind, type ProxySecret } from './proxy';
@@ -17,29 +18,25 @@ export function ProxyField({
   const jumps = (profile.jumpIds?.length ?? 0) > 0;
   return (
     <fieldset className="wide">
-      <legend>프록시</legend>
+      <legend>{tr('sessions.proxyField.proxy')}</legend>
       <label>
-        종류
+        {tr('sessions.proxyField.type')}
         <select
-          aria-label="프록시 종류"
+          aria-label={tr('sessions.proxyField.proxyType')}
           value={proxy?.kind ?? ''}
           disabled={jumps && !proxy}
           onChange={(e) => field('proxy', withProxyKind(proxy, e.target.value))}
         >
-          <option value="">사용 안 함 · 직접 연결</option>
+          <option value="">{tr('sessions.proxyField.disabledDirectConnection')}</option>
           <option value="http">HTTP CONNECT</option>
           <option value="socks5">SOCKS5</option>
-          <option value="command">명령 (ProxyCommand)</option>
+          <option value="command">{tr('sessions.proxyField.commandProxycommand')}</option>
         </select>
       </label>
-      {jumps && (
-        <small>
-          경유지가 있으면 첫 경유지가 TCP 연결을 엽니다. 프록시는 첫 경유지 세션에 지정하세요.
-        </small>
-      )}
+      {jumps && <small>{tr('sessions.proxyField.ifAJumpHostIs')}</small>}
       {proxy?.kind === 'command' && (
         <label className="wide">
-          프록시 명령
+          {tr('sessions.proxyField.proxyCommand')}
           <input
             required
             className="mono"
@@ -50,10 +47,7 @@ export function ProxyField({
             value={proxy.command}
             onChange={(e) => field('proxy', { ...proxy, command: e.target.value })}
           />
-          <small>
-            연결할 때 이 PC에서 실행하고 표준 입출력으로 SSH를 주고받습니다. %h 호스트, %p 포트, %r
-            사용자, %n 원래 호스트 이름, %% 퍼센트 기호를 바꿔 넣습니다. 믿는 명령만 넣으세요.
-          </small>
+          <small>{tr('sessions.proxyField.runsOnThisPcDuring')}</small>
         </label>
       )}
       {proxy && proxy.kind !== 'command' && (
@@ -85,7 +79,7 @@ function NetworkProxyFields({
   return (
     <div className="form-grid">
       <label>
-        프록시 호스트
+        {tr('sessions.proxyField.proxyHost')}
         <input
           required
           maxLength={253}
@@ -94,7 +88,7 @@ function NetworkProxyFields({
         />
       </label>
       <label>
-        프록시 포트
+        {tr('sessions.proxyField.proxyPort')}
         <input
           required
           type="number"
@@ -105,11 +99,11 @@ function NetworkProxyFields({
         />
       </label>
       <label className="wide">
-        프록시 사용자 (선택)
+        {tr('sessions.proxyField.proxyUserOptional')}
         <input
           maxLength={255}
           autoComplete="off"
-          placeholder="비워 두면 인증 없이 연결합니다"
+          placeholder={tr('sessions.proxyField.leaveBlankToConnectWithout')}
           value={proxy.username}
           onChange={(e) => change({ username: e.target.value })}
         />
@@ -117,12 +111,16 @@ function NetworkProxyFields({
       {proxy.username && (
         <>
           <label>
-            프록시 암호
+            {tr('ssh.proxyTitle')}
             <input
               type="password"
               autoComplete="off"
               maxLength={255}
-              placeholder={saved ? '보안 저장소에 저장됨' : '비워 두면 연결할 때 묻습니다'}
+              placeholder={
+                saved
+                  ? tr('sessions.proxyField.storedInSecureVault')
+                  : tr('sessions.proxyField.leaveBlankToPromptDuring')
+              }
               onChange={(e) => {
                 passwordRef.current = { ...passwordRef.current, value: e.target.value };
                 if (e.target.value && action === 'keep') choose('replace');
@@ -130,23 +128,26 @@ function NetworkProxyFields({
             />
           </label>
           <label>
-            프록시 암호 보관
+            {tr('sessions.proxyField.proxyPasswordVault')}
             <select
-              aria-label="프록시 암호 보관"
+              aria-label={tr('sessions.proxyField.proxyPasswordVault')}
               value={action}
               onChange={(e) => choose(e.target.value as ProxySecret['action'])}
             >
-              <option value="keep">{saved ? '기존 저장 암호 유지' : '저장하지 않음'}</option>
-              <option value="replace">입력한 암호를 보안 저장소에 저장</option>
-              {saved && <option value="forget">저장된 암호 삭제</option>}
+              <option value="keep">
+                {saved
+                  ? tr('sessions.proxyField.keepExistingStoredPassword')
+                  : tr('sessions.proxyField.doNotSave')}
+              </option>
+              <option value="replace">{tr('sessions.proxyField.storeTheEnteredPasswordIn')}</option>
+              {saved && (
+                <option value="forget">{tr('sessions.proxyField.deleteStoredPassword')}</option>
+              )}
             </select>
           </label>
         </>
       )}
-      <small className="wide">
-        터미널·SFTP·터널·모니터링이 모두 이 프록시를 거칩니다. 프록시 주소나 사용자를 바꾸면 저장된
-        프록시 암호는 지워집니다.
-      </small>
+      <small className="wide">{tr('sessions.proxyField.terminalSftpTunnelAndMonitoring')}</small>
     </div>
   );
 }

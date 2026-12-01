@@ -259,11 +259,19 @@ try {
     await expect(trust.locator('code')).toHaveText(fingerprint);
     await trust.getByRole('button', { name: 'Fingerprint verified · Trust and connect' }).click();
     await expect(pane().locator('.ended-card')).toContainText('Authentication was rejected.');
+    // A stale revision exercises a native error without changing the snippet library.
+    const staleSnippetError = () =>
+      invoke('snippet_save', { revision: 999999, items: [] }).then(
+        () => '',
+        (error) => String(error),
+      );
+    await expect.poll(staleSnippetError).toContain('Snippets changed in another window.');
     // The stored error should render again when the language changes, without another login.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('ko');
     await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
     await expect(pane().locator('.ended-card')).toContainText('인증이 거부되었습니다.');
+    await expect.poll(staleSnippetError).toContain('다른 창에서 변경되었습니다.');
     await (await openSettings(page, '언어')).getByRole('combobox').selectOption('en');
     await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await pane().getByRole('button', { name: 'Reconnect', exact: true }).click();

@@ -17,7 +17,11 @@
   "bundle": {
     "macOS": {
       "minimumSystemVersion": "13.1",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "files": {
+        "Resources/ko.lproj/InfoPlist.strings": "locales/ko.lproj/InfoPlist.strings",
+        "Resources/en.lproj/InfoPlist.strings": "locales/en.lproj/InfoPlist.strings"
+      }
     }
   }
 }

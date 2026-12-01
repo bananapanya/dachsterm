@@ -1,0 +1,15 @@
+{
+  "monitoring.monitorBar.allExcludingLo": "전체 (lo 제외)",
+  "monitoring.monitorBar.availableGb": "가용 {value1} GB",
+  "monitoring.monitorBar.closeMonitoringDetails": "모니터링 상세 닫기",
+  "monitoring.monitorBar.collection": "수집",
+  "monitoring.monitorBar.collectionDisabled": "수집 꺼짐",
+  "monitoring.monitorBar.connecting": "측정 중",
+  "monitoring.monitorBar.interval": "주기",
+  "monitoring.monitorBar.measurementPreparationInProgress": "측정 준비 중",
+  "monitoring.monitorBar.oldValue": " · 오래된 값",
+  "monitoring.monitorBar.oldValue2": "오래된 값",
+  "monitoring.monitorBar.seconds": "{n}초",
+  "monitoring.monitorBar.serverMonitorDisk": "{host} 서버 모니터 · ↓ {value2} · ↑ {value3} · DISK {value4}",
+  "monitoring.monitorBar.serverMonitoringDetails": "서버 모니터링 상세"
+}

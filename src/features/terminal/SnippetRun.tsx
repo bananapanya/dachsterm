@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../components/Icon';
 import { call, errorText, userAtHost, UserError } from '../../lib/ipc';
@@ -30,7 +31,13 @@ function Target({
       <input type="checkbox" checked={selected} disabled={!usable} onChange={toggle} />
       <span className={`cmd-target-dot ${usable ? 'live' : ''}`} aria-hidden="true" />
       <span className="cmd-target-name">{session.profile.name}</span>
-      {!usable && <small>{state.authPrompt ? '인증 대기' : '연결 안 됨'}</small>}
+      {!usable && (
+        <small>
+          {state.authPrompt
+            ? tr('terminal.snippetRun.waitingForAuthentication')
+            : tr('terminal.snippetRun.connectionFailed')}
+        </small>
+      )}
     </label>
   );
 }
@@ -74,16 +81,17 @@ export function SnippetRun({
   function body() {
     const text = checkedBody(expand(snippet.body, values));
     if (needsPasteConfirmation(text) && !confirmed)
-      throw new UserError('여러 줄이나 제어문자가 있습니다. 아래 확인란을 먼저 선택하세요.');
+      throw new UserError(tr('terminal.snippetRun.containsMultipleLinesOrControl'));
     return text;
   }
   async function copy() {
     try {
       await navigator.clipboard.writeText(checkedBody(expand(snippet.body, values)));
-      setMessage({ text: '클립보드에 복사했습니다.', error: false });
+      setMessage({ text: tr('terminal.snippetRun.copiedToClipboard'), error: false });
     } catch (e) {
       setMessage({
-        text: e instanceof UserError ? e.message : '클립보드에 복사하지 못했습니다.',
+        text:
+          e instanceof UserError ? e.message : tr('terminal.snippetRun.failedToCopyToClipboard'),
         error: true,
       });
     }
@@ -94,9 +102,9 @@ export function SnippetRun({
     try {
       text = body();
       if (!targets.length || targets.length > 32)
-        throw new UserError('보낼 터미널을 1~32개 고르세요.');
+        throw new UserError(tr('terminal.snippetRun.select1To32Terminals'));
       if (!targets.every(ready))
-        throw new UserError('연결이나 인증 상태가 바뀌었습니다. 보낼 터미널을 다시 확인하세요.');
+        throw new UserError(tr('terminal.snippetRun.connectionOrAuthenticationStatusHas'));
     } catch (e) {
       setMessage({ text: errorText(e), error: true });
       return;
@@ -120,14 +128,19 @@ export function SnippetRun({
         error: failed.length > 0,
         text: failed.length
           ? failed.map((r) => `${sent.find((t) => t.id === r.id)?.name}: ${r.error}`).join('\n')
-          : `${results.length}개 터미널에 ${execute ? '실행했습니다' : '넣었습니다'}. 결과는 터미널에서 확인하세요.`,
+          : tr('terminal.snippetRun.terminalsSentCheckTheResults', {
+              value1: results.length,
+              value2: execute
+                ? tr('terminal.snippetRun.executed')
+                : tr('terminal.snippetRun.inserted'),
+            }),
       });
       setValues({});
       setConfirmed(false);
     } catch {
       setMessage({
         error: true,
-        text: '전달 결과를 확인하지 못했습니다. 두 번 실행되지 않도록 터미널을 확인한 뒤 다시 시도하세요.',
+        text: tr('terminal.snippetRun.couldNotVerifyTheTransmission'),
       });
     } finally {
       sending.current = false;
@@ -156,22 +169,35 @@ export function SnippetRun({
           )}
         </div>
         <div className="cmd-detail-tools">
-          <button aria-label="스니펫 수정" title="수정" onClick={edit}>
+          <button
+            aria-label={tr('terminal.snippetRun.editSnippet')}
+            title={tr('terminal.snippetRun.edit')}
+            onClick={edit}
+          >
             <Icon name="edit" size={15} />
           </button>
-          <button aria-label="스니펫 복제" title="복제" onClick={duplicate}>
+          <button
+            aria-label={tr('terminal.snippetRun.snippetCopy')}
+            title={tr('tree.duplicate')}
+            onClick={duplicate}
+          >
             <Icon name="copy" size={15} />
           </button>
-          <button aria-label="스니펫 삭제" title="삭제" onClick={remove}>
+          <button
+            aria-label={tr('terminal.snippetRun.deleteSnippet')}
+            title={tr('common.delete')}
+            onClick={remove}
+          >
             <Icon name="trash" size={15} />
           </button>
         </div>
       </header>
 
       {names.length > 0 && (
-        <section className="cmd-block" aria-label="값 입력">
+        <section className="cmd-block" aria-label={tr('terminal.snippetRun.valueInput')}>
           <h4>
-            값 입력 <small>저장하지 않습니다</small>
+            {tr('terminal.snippetRun.valueInput2')}
+            <small>{tr('terminal.snippetRun.notSaved')}</small>
           </h4>
           <div className="cmd-vars">
             {names.map((name) => (
@@ -189,8 +215,8 @@ export function SnippetRun({
         </section>
       )}
 
-      <section className="cmd-block" aria-label="보낼 명령">
-        <h4>보낼 명령</h4>
+      <section className="cmd-block" aria-label={tr('terminal.snippetRun.sendCommand')}>
+        <h4>{tr('terminal.snippetRun.sendCommand')}</h4>
         <pre className="cmd-code" data-testid="snippet-preview">
           {parts.map((part, i) =>
             part.variable ? (
@@ -203,12 +229,12 @@ export function SnippetRun({
           )}
         </pre>
         {names.length > 0 && (
-          <p className="cmd-hint">값은 그대로 들어갑니다. 따옴표 같은 셸 인용은 직접 넣으세요.</p>
+          <p className="cmd-hint">{tr('terminal.snippetRun.theValueWillBeInserted')}</p>
         )}
       </section>
 
-      <section className="cmd-block" aria-label="보낼 터미널">
-        <h4>보낼 터미널</h4>
+      <section className="cmd-block" aria-label={tr('terminal.snippetRun.sendTerminal')}>
+        <h4>{tr('terminal.snippetRun.sendTerminal')}</h4>
         {candidates.length ? (
           <div className="cmd-targets">
             {candidates.map((s) => (
@@ -225,9 +251,7 @@ export function SnippetRun({
             ))}
           </div>
         ) : (
-          <p className="cmd-hint">
-            SSH·로컬·WSL 터미널을 먼저 여세요. 복사는 지금도 할 수 있습니다.
-          </p>
+          <p className="cmd-hint">{tr('terminal.snippetRun.openSshLocalOrWsl')}</p>
         )}
       </section>
 
@@ -238,7 +262,7 @@ export function SnippetRun({
             checked={confirmed}
             onChange={(e) => setConfirmed(e.target.checked)}
           />
-          여러 줄이나 제어문자가 있어 넣기만 해도 실행될 수 있음을 확인했습니다.
+          {tr('terminal.snippetRun.confirmedThatCommandsSpanningMultiple')}
         </label>
       )}
 
@@ -251,22 +275,22 @@ export function SnippetRun({
           {message?.text}
         </p>
         <button disabled={busy} onClick={() => void copy()}>
-          복사
+          {tr('common.copy')}
         </button>
         <button
           disabled={busy || !targets.length}
-          title="커서 위치에 넣고 Enter는 누르지 않습니다"
+          title={tr('terminal.snippetRun.insertAtCursorPositionDo')}
           onClick={() => void send(false)}
         >
-          입력만 넣기
+          {tr('terminal.snippetRun.enterOnly')}
         </button>
         <button
           className="primary"
           disabled={busy || !targets.length}
-          title="넣은 뒤 Enter를 눌러 실행합니다"
+          title={tr('terminal.snippetRun.enterTheValueAndPress')}
           onClick={() => void send(true)}
         >
-          실행
+          {tr('terminal.snippetRun.run')}
         </button>
       </footer>
     </div>

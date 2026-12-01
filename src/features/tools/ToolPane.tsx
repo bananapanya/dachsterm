@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import type { Profile } from '../../lib/ipc';
 import { networkTools, type ServiceHandoff, type ToolId } from './catalog';
@@ -36,7 +37,9 @@ export default function ToolPane({
   const source = useSource(vaultReady);
   const title = networkTools.find((item) => item.id === tool)!.title;
   const sourceName =
-    source.source?.kind === 'local' ? '이 PC' : (source.link.profile?.name ?? '선택한 세션');
+    source.source?.kind === 'local'
+      ? tr('tools.toolPane.thisPc')
+      : (source.link.profile?.name ?? tr('tools.toolPane.selectedSession'));
   const adopt = useEffectEvent((next: ServiceHandoff) => {
     if (next.profile) {
       source.chooseRemote();

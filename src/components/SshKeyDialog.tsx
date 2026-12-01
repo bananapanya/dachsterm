@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { call, errorText } from '../lib/ipc';
@@ -27,15 +28,15 @@ function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
   }
   return (
     <>
-      <p>서버의 ~/.ssh/authorized_keys에 아래 공개키를 추가하면 이 키로 접속할 수 있습니다.</p>
+      <p>{tr('components.sshKeyDialog.addThePublicKeyBelow')}</p>
       <dl className="ssh-key-result">
-        <dt>저장 위치</dt>
+        <dt>{tr('components.sshKeyDialog.saveLocation')}</dt>
         <dd>{made.path}</dd>
-        <dt>지문</dt>
+        <dt>{tr('components.sshKeyDialog.fingerprint')}</dt>
         <dd>{made.fingerprint}</dd>
       </dl>
       <label>
-        공개키
+        {tr('components.sshKeyDialog.publicKey')}
         <textarea
           className="ssh-key-public"
           readOnly
@@ -47,10 +48,12 @@ function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" onClick={close}>
-          닫기
+          {tr('common.close')}
         </button>
         <button type="button" className="primary" onClick={copy}>
-          {copied ? '복사했습니다' : '공개키 복사'}
+          {copied
+            ? tr('components.sshKeyDialog.copied')
+            : tr('components.sshKeyDialog.copyPublicKey')}
         </button>
       </div>
     </>
@@ -108,7 +111,7 @@ export default function SshKeyDialog({
     event.stopPropagation();
     const secret = passphrase.current?.value ?? '';
     if (secret !== (repeated.current?.value ?? ''))
-      return setError('두 Passphrase가 서로 다릅니다.');
+      return setError(tr('components.sshKeyDialog.theTwoPassphrasesDoNot'));
     setBusy(true);
     setError('');
     try {
@@ -131,8 +134,8 @@ export default function SshKeyDialog({
   };
   return createPortal(
     <Dialog
-      title="SSH 키 만들기"
-      description="Ed25519 키 한 쌍을 이 PC에 만듭니다. 개인키는 이 PC를 떠나지 않습니다."
+      title={tr('components.sshKeyDialog.generateSshKey')}
+      description={tr('components.sshKeyDialog.generateAnEd25519KeyPair')}
       close={leave}
     >
       {made ? (
@@ -141,7 +144,7 @@ export default function SshKeyDialog({
         <form onSubmit={(event) => void submit(event)}>
           <div className="form-grid">
             <label>
-              파일 이름
+              {tr('components.sshKeyDialog.fileName')}
               <input
                 required
                 maxLength={128}
@@ -151,7 +154,7 @@ export default function SshKeyDialog({
               />
             </label>
             <label>
-              주석
+              {tr('components.sshKeyDialog.comment')}
               <input
                 maxLength={256}
                 spellCheck={false}
@@ -160,16 +163,16 @@ export default function SshKeyDialog({
               />
             </label>
             <label>
-              Passphrase (선택)
+              {tr('components.sshKeyDialog.passphraseOptional')}
               <input ref={passphrase} type="password" autoComplete="off" maxLength={16384} />
             </label>
             <label>
-              Passphrase 확인
+              {tr('components.sshKeyDialog.confirmPassphrase')}
               <input ref={repeated} type="password" autoComplete="off" maxLength={16384} />
             </label>
             <div className="wide ssh-key-folder">
               <label>
-                저장 폴더
+                {tr('components.sshKeyDialog.saveFolder')}
                 <input
                   required
                   spellCheck={false}
@@ -178,17 +181,17 @@ export default function SshKeyDialog({
                 />
               </label>
               <button type="button" disabled={busy} onClick={pickFolder}>
-                찾아보기…
+                {tr('components.sshKeyDialog.browse')}
               </button>
             </div>
           </div>
           {error && <p role="alert">{error}</p>}
           <div className="form-actions">
             <button type="button" disabled={busy} onClick={close}>
-              취소
+              {tr('common.cancel')}
             </button>
             <button type="submit" className="primary" disabled={busy}>
-              {busy ? '만드는 중…' : '만들기'}
+              {busy ? tr('components.sshKeyDialog.creating') : tr('components.sshKeyDialog.create')}
             </button>
           </div>
         </form>

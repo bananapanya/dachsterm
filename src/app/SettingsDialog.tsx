@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   useTranslation,
@@ -36,52 +37,67 @@ const entries: Entry[] = [
     id: 'appearance',
     label: 'settings.appearance',
     icon: 'palette',
-    summary: '고르는 즉시 화면과 열린 터미널에 적용하고 자동으로 저장합니다.',
+    get summary() {
+      return tr('app.settingsDialog.appliesToTheCurrentWindow');
+    },
   },
   {
     id: 'terminal',
     label: 'settings.terminal',
     icon: 'terminal',
-    summary: '모든 터미널과 새 창에 바로 적용됩니다. 서버별 설정은 세션 편집에 있습니다.',
+    get summary() {
+      return tr('app.settingsDialog.appliesInstantlyToAllTerminals');
+    },
   },
   { id: 'language', label: 'settings.language', icon: 'settings', summary: '' },
   {
     id: 'git',
     label: 'Git',
     icon: 'branch',
-    summary:
-      '이 PC의 Git 위치, 앱 안의 Git 표시, 각 대상의 git config, HTTPS 자격 증명을 정합니다.',
+    get summary() {
+      return tr('app.settingsDialog.setsGitLocationsOnThis');
+    },
   },
   {
     id: 'agents',
     label: 'settings.agents',
     icon: 'snippet',
-    summary: 'CLI 에이전트의 시작 명령과 로컬 탭에서 쓸 SSH 키를 정합니다.',
+    get summary() {
+      return tr('app.settingsDialog.configuresTheStartCommandFor');
+    },
   },
   { id: 'vault', label: 'settings.vault', icon: 'lock', summary: vaultSummary },
   {
     id: 'sessions',
     label: 'settings.sessions',
     icon: 'server',
-    summary: '여러 세션의 같은 항목을 한 번에 바꾸고, 자주 쓰는 값은 템플릿으로 저장합니다.',
+    get summary() {
+      return tr('app.settingsDialog.changeTheSameItemAcross');
+    },
   },
   {
     id: 'transfer',
     label: 'settings.transfer',
     icon: 'download',
-    summary: '세션을 파일로 옮기거나 다른 프로그램의 세션 파일을 가져옵니다.',
+    get summary() {
+      return tr('app.settingsDialog.exportSessionToAFile');
+    },
   },
   {
     id: 'recovery',
     label: 'settings.recovery',
     icon: 'archive',
-    summary: '설정 복구본으로 지운 세션을 되살리고, 문제를 알릴 때 쓸 진단 파일을 저장합니다.',
+    get summary() {
+      return tr('app.settingsDialog.restoreDeletedSessionsFromA');
+    },
   },
   {
     id: 'update',
     label: 'settings.update',
     icon: 'download',
-    summary: '새 버전을 확인하고 설치합니다. 자동 확인은 여기서 끌 수 있습니다.',
+    get summary() {
+      return tr('app.settingsDialog.checkForAndInstallUpdates');
+    },
   },
 ];
 
@@ -162,11 +178,11 @@ function SettingsWindow({
         <AgentPresetSettings />
         <LocalAgentSettings />
         <p className="field-help">
-          HTTPS Git 자격 증명은{' '}
+          {tr('app.settingsDialog.httpsGitCredentialsAreManaged')}{' '}
           <button type="button" className="link-button" onClick={() => choose('git')}>
-            설정 → Git
+            {tr('app.settingsDialog.settingsGit')}
           </button>
-          에서 관리합니다.
+          {tr('app.settingsDialog.managedHere')}
         </p>
       </>
     ),

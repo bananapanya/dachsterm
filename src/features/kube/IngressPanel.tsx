@@ -1,21 +1,23 @@
-import { useMemo } from 'react';
+import { useLocalizedMemo, richText, tr } from '../../lib/i18n';
 import { hostGroups, ingressProblems, type IngressData } from './ingressModel';
 import { stateNote } from './polling';
 import { statusMark } from './treeFormat';
 
 /** The dashboard's ingress area: only what is wrong. A row opens the ingress screen on that host. */
 export function IngressPanel({ data, open }: { data: IngressData; open: (host: string) => void }) {
-  const problems = useMemo(() => ingressProblems(hostGroups(data)), [data]);
+  const problems = useLocalizedMemo(() => ingressProblems(hostGroups(data)), [data]);
   const waiting = data.ingresses === null;
   return (
-    <section className="kube-dash-panel" aria-label="인그레스">
-      <h3>인그레스</h3>
+    <section className="kube-dash-panel" aria-label={tr('kube.ingressPanel.ingress')}>
+      <h3>{tr('kube.ingressPanel.ingress')}</h3>
       {waiting ? (
         <p className="kube-dash-empty">
-          {data.state && data.state.kind !== 'ready' ? stateNote(data.state) : '조회 중…'}
+          {data.state && data.state.kind !== 'ready'
+            ? stateNote(data.state)
+            : tr('kube.ingressPanel.loading')}
         </p>
       ) : problems.items.length === 0 ? (
-        <p className="kube-dash-empty">문제 없음</p>
+        <p className="kube-dash-empty">{tr('kube.ingressPanel.normal')}</p>
       ) : (
         <>
           <ul className="kube-dash-list">
@@ -35,7 +37,11 @@ export function IngressPanel({ data, open }: { data: IngressData; open: (host: s
               </li>
             ))}
           </ul>
-          {problems.more > 0 && <p className="kube-dash-more">외 {problems.more}개</p>}
+          {problems.more > 0 && (
+            <p className="kube-dash-more">
+              {richText('kube.ingressPanel.external', { more: problems.more })}
+            </p>
+          )}
         </>
       )}
     </section>

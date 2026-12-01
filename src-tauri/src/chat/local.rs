@@ -2,6 +2,7 @@
 //! there is no detached runner; it ends with the chat, or with the app when its input closes.
 use super::runner::LineBuffer;
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::{
     ops::ControlFlow,
     path::{Path, PathBuf},
@@ -54,21 +55,20 @@ fn find(names: &[String], dirs: &[PathBuf]) -> Option<PathBuf> {
 }
 
 pub fn locate(program: &str) -> Result<PathBuf> {
-    find(&file_names(program), &search_dirs()).ok_or_else(|| {
-        format!("이 PC에서 {program}을(를) 찾을 수 없습니다. 설치하고 로그인한 뒤 다시 여세요.")
-    })
+    find(&file_names(program), &search_dirs())
+        .ok_or_else(|| Msg::NATIVE_LOCAL_COULD_NOT_FIND_ON_THIS.format(&[("program", &program)]))
 }
 
 /// The folder to start in. Empty means the home folder.
 pub fn folder(folder: &str) -> Result<PathBuf> {
     if folder.is_empty() {
-        return dirs::home_dir().ok_or_else(|| "홈 폴더를 찾을 수 없습니다.".into());
+        return dirs::home_dir().ok_or_else(|| Msg::NATIVE_LOCAL_COULD_NOT_FIND_HOME_FOLDER.into());
     }
     let path = Path::new(folder);
     if path.is_absolute() && path.is_dir() {
         Ok(path.to_path_buf())
     } else {
-        Err("이 PC에서 그 폴더를 찾을 수 없습니다.".into())
+        Err(Msg::NATIVE_LOCAL_COULD_NOT_FIND_THAT_FOLDER.into())
     }
 }
 
@@ -90,11 +90,11 @@ pub fn start(
     command.creation_flags(0x08000000);
     let mut child = command
         .spawn()
-        .map_err(|_| "에이전트를 실행할 수 없습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_LOCAL_UNABLE_TO_START_AGENT.to_string())?;
     let (Some(stdin), Some(stdout), Some(stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
-        return Err("에이전트를 실행할 수 없습니다.".into());
+        return Err(Msg::NATIVE_LOCAL_UNABLE_TO_START_AGENT.into());
     };
     let agent = LocalAgent {
         stdin: tokio::sync::Mutex::new(stdin),
@@ -113,7 +113,7 @@ impl LocalAgent {
         };
         written
             .await
-            .map_err(|_| "에이전트가 종료되어 보낼 수 없습니다.".into())
+            .map_err(|_| Msg::NATIVE_LOCAL_AGENT_TERMINATED_CANNOT_SEND.into())
     }
     pub fn stop(&self) {
         // Already gone is fine: there is nothing left to stop.
@@ -138,7 +138,7 @@ pub async fn read_lines(
             on_line(&String::from_utf8_lossy(line))
         });
         if lines.too_long {
-            return Err("에이전트 출력의 한 줄이 너무 깁니다.".into());
+            return Err(Msg::NATIVE_LOCAL_AGENT_OUTPUT_LINE_IS_TOO.into());
         }
         if flow.is_break() {
             return Ok(false);

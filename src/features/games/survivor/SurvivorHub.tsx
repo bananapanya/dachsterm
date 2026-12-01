@@ -1,3 +1,4 @@
+import { richText, tr } from '../../../lib/i18n';
 import { useState, useSyncExternalStore } from 'react';
 import {
   GOLD_CAP,
@@ -35,18 +36,18 @@ export function SurvivorHub({
       setNotice(message);
     } else {
       setRetry(() => action);
-      setNotice('변경이 저장되지 않았습니다.');
+      setNotice(tr('games.survivorHub.changesNotSaved'));
     }
   };
   const purchase = (item: Purchase) =>
     execute(
       () => store.purchase(item, p.revision),
-      '구매를 저장했습니다. 다음 도전부터 적용됩니다.',
+      tr('games.survivorHub.purchaseSavedWillApplyStarting'),
     );
   return (
     <section
       className="survivor-hub"
-      aria-label="닥스의 서바이버 쉼터"
+      aria-label={tr('games.survivorHub.dachsSurvivorShelter')}
       onKeyDownCapture={(e) => {
         if (
           !e.ctrlKey &&
@@ -59,38 +60,47 @@ export function SurvivorHub({
           e.preventDefault();
       }}
     >
-      <h2>닥스의 서바이버 · 쉼터</h2>
+      <h2>{tr('games.survivorHub.dachsSurvivorShelter2')}</h2>
       <p>
-        골드 <strong data-testid="survivor-balance">{p.gold.toLocaleString()}</strong> · 강화를
-        준비하고 새로운 도전을 시작하세요.
+        {richText('games.survivorHub.goldPrepareForUpgradeAnd', {
+          value1: <strong data-testid="survivor-balance">{p.gold.toLocaleString()}</strong>,
+        })}
       </p>
       <p role="status">{state.error ?? notice}</p>
-      {state.mode === 'loading' && <p>저장 소유권을 확인하고 있습니다.</p>}
+      {state.mode === 'loading' && <p>{tr('games.survivorHub.checkingOwnership')}</p>}
       {state.mode === 'readonly' && (
         <p>
-          다른 창에서 사용 중입니다. 이 쉼터는 읽기 전용입니다.{' '}
-          <button onClick={() => void store.connect()}>소유권 다시 확인</button>
+          {tr('games.survivorHub.inUseInAnotherWindow')}{' '}
+          <button onClick={() => void store.connect()}>
+            {tr('games.survivorHub.recheckOwnership')}
+          </button>
         </p>
       )}
       {(state.mode === 'temporary' || state.mode === 'blocked' || (writable && state.error)) && (
         <div>
-          <p>임시 플레이는 기본 능력으로 시작하며 보상·기록을 저장하지 않습니다.</p>
-          <button onClick={onTemporaryStart}>저장 없이 임시 플레이</button>
+          <p>{tr('games.survivorHub.temporaryPlayStartsWithBase')}</p>
+          <button onClick={onTemporaryStart}>
+            {tr('games.survivorHub.temporaryPlayWithoutSaving')}
+          </button>
         </div>
       )}
       {state.mode === 'owner' && p.checkpoint && (
         <p>
-          이전 중단 판의 정산이 남아 있습니다.{' '}
-          <button onClick={() => store.recover()}>정산 저장 재시도</button>
+          {tr('games.survivorHub.previousSessionsSettlementRemains')}{' '}
+          <button onClick={() => store.recover()}>
+            {tr('games.survivorHub.retrySavingSettlement')}
+          </button>
         </p>
       )}
       {retry && writable && (
-        <button onClick={() => execute(retry, '변경을 저장했습니다.')}>저장 재시도</button>
+        <button onClick={() => execute(retry, tr('games.survivorHub.changesSaved'))}>
+          {tr('games.survivorHub.retrySave')}
+        </button>
       )}
       <button disabled={!writable} onClick={() => onStart(p.revision)}>
-        새 도전 시작
+        {tr('games.survivorHub.startNewChallenge')}
       </button>
-      <h3>영구 강화</h3>
+      <h3>{tr('games.survivorHub.permanentUpgrade')}</h3>
       <div className="survivor-shop">
         {UPGRADE_IDS.map((id) => {
           const spec = UPGRADES[id],
@@ -109,8 +119,16 @@ export function SurvivorHub({
               </p>
               <p>
                 {q.cost === undefined
-                  ? '최대 단계'
-                  : `${q.cost} 골드 · 구매 후 ${q.balanceAfter < 0 ? '잔액 부족' : `${q.balanceAfter.toLocaleString()} 골드`}`}
+                  ? tr('games.survivorHub.maximumLevel')
+                  : tr('games.survivorHub.goldPurchaseCosts', {
+                      cost: q.cost,
+                      value2:
+                        q.balanceAfter < 0
+                          ? tr('games.survivorHub.insufficientBalance')
+                          : tr('games.survivorHub.gold', {
+                              value1: q.balanceAfter.toLocaleString(),
+                            }),
+                    })}
               </p>
               <button
                 disabled={!writable || !q.available}
@@ -118,13 +136,13 @@ export function SurvivorHub({
                   if (e.detail <= 1) purchase({ kind: 'upgrade', id });
                 }}
               >
-                {spec.name} 강화
+                {richText('games.survivorHub.upgrade', { name: spec.name })}
               </button>
             </article>
           );
         })}
       </div>
-      <h3>무기와 다시 뽑기 해금</h3>
+      <h3>{tr('games.survivorHub.unlockWeaponAndRedraw')}</h3>
       <div className="survivor-shop">
         {UNLOCK_IDS.map((id) => {
           const spec = UNLOCKS[id],
@@ -135,8 +153,16 @@ export function SurvivorHub({
               <p>{spec.effect}</p>
               <p>
                 {q.rank
-                  ? '해금 완료'
-                  : `${spec.cost} 골드 · 구매 후 ${q.balanceAfter < 0 ? '잔액 부족' : `${q.balanceAfter.toLocaleString()} 골드`}`}
+                  ? tr('games.survivorHub.unlocked')
+                  : tr('games.survivorHub.goldPurchaseCosts', {
+                      cost: spec.cost,
+                      value2:
+                        q.balanceAfter < 0
+                          ? tr('games.survivorHub.insufficientBalance')
+                          : tr('games.survivorHub.gold', {
+                              value1: q.balanceAfter.toLocaleString(),
+                            }),
+                    })}
               </p>
               <button
                 disabled={!writable || !q.available}
@@ -144,42 +170,53 @@ export function SurvivorHub({
                   if (e.detail <= 1) purchase({ kind: 'unlock', id });
                 }}
               >
-                {spec.name} 해금
+                {richText('games.survivorHub.unlock', { name: spec.name })}
               </button>
             </article>
           );
         })}
       </div>
-      <p>무기는 도전 중 카드로 장착합니다. 무기·다시 뽑기 해금은 환불되지 않습니다.</p>
+      <p>{tr('games.survivorHub.weaponsAreEquippedUsingChallenge')}</p>
       <button
         disabled={!writable || !UPGRADE_IDS.some((id) => p.upgrades[id].rank)}
         onClick={() => setRefund({ revision: p.revision, amount: refundAmount(p) })}
       >
-        영구 강화 전액 환불
+        {tr('games.survivorHub.fullRefundForPermanentEnhancement')}
       </button>
       {refund && (
-        <div className="survivor-refund" role="group" aria-label="환불 확인">
+        <div
+          className="survivor-refund"
+          role="group"
+          aria-label={tr('games.survivorHub.refundConfirmation')}
+        >
           <p>
-            강화 4종을 초기화하고 실제 지불액 {refund.amount.toLocaleString()} 골드를 돌려받습니다.
-            환불 후 잔액 {Math.min(GOLD_CAP, p.gold + refund.amount).toLocaleString()} 골드. 잔액
-            상한 {GOLD_CAP.toLocaleString()}을 넘는 금액은 버립니다.
+            {richText('games.survivorHub.resetAll4UpgradesAnd', {
+              value1: refund.amount.toLocaleString(),
+              value2: Math.min(GOLD_CAP, p.gold + refund.amount).toLocaleString(),
+              value3: GOLD_CAP.toLocaleString(),
+            })}
           </p>
           <button
             disabled={!writable || refund.revision !== p.revision}
             onClick={() =>
-              execute(() => store.refund(refund.revision), '강화 환불을 저장했습니다.')
+              execute(() => store.refund(refund.revision), tr('games.survivorHub.refundSaved'))
             }
           >
-            환불 확정
+            {tr('games.survivorHub.refundConfirmed')}
           </button>
-          <button onClick={() => setRefund(null)}>취소</button>
+          <button onClick={() => setRefund(null)}>{tr('common.cancel')}</button>
         </div>
       )}
-      <h3>기록</h3>
+      <h3>{tr('games.survivorHub.record')}</h3>
       <p>
-        최고 통과 {p.records.highestCompletedStage} · 최고 도달 {p.records.highestReachedStage} ·
-        최장 전투 {Math.floor(p.records.longestTicks / 60)}초 · 최고 레벨 {p.records.highestLevel} ·
-        최다 처치 {p.records.mostKills} · 누적 보스 {p.records.totalBosses}
+        {richText('games.survivorHub.bestPassageBestReachLongest', {
+          highestCompletedStage: p.records.highestCompletedStage,
+          highestReachedStage: p.records.highestReachedStage,
+          value3: Math.floor(p.records.longestTicks / 60),
+          highestLevel: p.records.highestLevel,
+          mostKills: p.records.mostKills,
+          totalBosses: p.records.totalBosses,
+        })}
       </p>
       <label>
         <input
@@ -188,24 +225,30 @@ export function SurvivorHub({
           disabled={!writable}
           onChange={(e) => {
             const settings = { ...p.settings, muted: e.target.checked };
-            execute(() => store.settings(settings, p.revision), '소리 설정을 저장했습니다.');
+            execute(
+              () => store.settings(settings, p.revision),
+              tr('games.survivorHub.soundSettingsSaved'),
+            );
           }}
         />
-        효과음 끄기
+        {tr('games.survivorHub.muteEffects')}
       </label>
       <label>
-        모션{' '}
+        {tr('games.survivorHub.motion')}{' '}
         <select
           value={p.settings.motion}
           disabled={!writable}
           onChange={(e) => {
             const settings = { ...p.settings, motion: e.target.value as typeof p.settings.motion };
-            execute(() => store.settings(settings, p.revision), '모션 설정을 저장했습니다.');
+            execute(
+              () => store.settings(settings, p.revision),
+              tr('games.survivorHub.motionSettingsSaved'),
+            );
           }}
         >
-          <option value="system">시스템 설정</option>
-          <option value="reduced">줄이기</option>
-          <option value="full">전체</option>
+          <option value="system">{tr('games.survivorHub.systemSettings')}</option>
+          <option value="reduced">{tr('games.survivorHub.collapse')}</option>
+          <option value="full">{tr('games.survivorHub.all')}</option>
         </select>
       </label>
     </section>

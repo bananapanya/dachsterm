@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { variables, type Snippet } from './snippets';
 
@@ -31,18 +32,24 @@ export function SnippetEditor({
   return (
     <form
       className="cmd-detail cmd-editor"
-      aria-label={isNew ? '새 스니펫' : '스니펫 수정'}
+      aria-label={
+        isNew ? tr('terminal.snippetEditor.newSnippet') : tr('terminal.snippetEditor.editSnippet')
+      }
       onSubmit={(e) => {
         e.preventDefault();
         save({ ...draft, name: draft.name.trim(), group: draft.group.trim() });
       }}
     >
       <header className="cmd-detail-head">
-        <h3>{isNew ? '새 스니펫' : '스니펫 수정'}</h3>
+        <h3>
+          {isNew
+            ? tr('terminal.snippetEditor.newSnippet')
+            : tr('terminal.snippetEditor.editSnippet')}
+        </h3>
       </header>
       <div className="cmd-editor-row">
         <label>
-          이름
+          {tr('common.name')}
           <input
             required
             autoFocus
@@ -52,7 +59,7 @@ export function SnippetEditor({
           />
         </label>
         <label>
-          그룹
+          {tr('terminal.snippetEditor.group')}
           <input
             list="snippet-groups"
             maxLength={200}
@@ -67,9 +74,9 @@ export function SnippetEditor({
         </label>
       </div>
       <label>
-        명령
+        {tr('terminal.snippetEditor.command')}
         <textarea
-          aria-label="명령 본문"
+          aria-label={tr('terminal.snippetEditor.commandBody')}
           required
           rows={4}
           maxLength={16384}
@@ -78,22 +85,25 @@ export function SnippetEditor({
           onChange={(e) => change('body', e.target.value)}
         />
         <small className="cmd-hint">
-          실행할 때마다 바꿀 부분은 {'{{경로}}'}처럼 쓰면 보낼 때 값을 묻습니다.
-          {names.length > 0 && ` 지금: ${names.join(', ')}`}
+          {richText('terminal.snippetEditor.whenExecutingSpecifyPartsTo', {
+            value1: tr('terminal.snippetEditor.value'),
+            value2:
+              names.length > 0 && tr('terminal.snippetEditor.now', { value1: names.join(', ') }),
+          })}
         </small>
       </label>
       <div className="cmd-editor-row">
         <label>
-          태그
+          {tr('terminal.snippetEditor.tag')}
           <input
-            placeholder="공백으로 구분"
+            placeholder={tr('terminal.snippetEditor.separatedBySpaces')}
             maxLength={200}
             value={draft.tags}
             onChange={(e) => change('tags', e.target.value)}
           />
         </label>
         <label>
-          설명
+          {tr('terminal.snippetEditor.description')}
           <input
             maxLength={1000}
             value={draft.description}
@@ -108,15 +118,15 @@ export function SnippetEditor({
           checked={noSecrets}
           onChange={(e) => setNoSecrets(e.target.checked)}
         />
-        비밀번호·개인키·Passphrase·OTP 같은 인증정보가 들어 있지 않습니다.
+        {tr('terminal.snippetEditor.doesNotContainAuthenticationInformation')}
       </label>
       <footer className="cmd-actions">
         <span className="cmd-message" />
         <button type="button" disabled={busy} onClick={cancel}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button className="primary" disabled={busy || !noSecrets}>
-          저장
+          {tr('common.save')}
         </button>
       </footer>
     </form>

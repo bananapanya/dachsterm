@@ -99,7 +99,7 @@ export async function chooseTabMenu(page, item, pane) {
 export async function openTerminalSearch(page, pane) {
   await focusPane(pane);
   await page.keyboard.press('ControlOrMeta+Shift+F');
-  const search = pane.getByRole('textbox', { name: '터미널 검색', exact: true });
+  const search = pane.getByRole('textbox', { name: /^(터미널 검색|Search terminal)$/ });
   await expect(search).toBeVisible();
   return search;
 }

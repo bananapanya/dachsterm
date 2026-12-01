@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useState, type FormEvent } from 'react';
 import { call, desktop, errorText, type Snapshot } from '../../lib/ipc';
 import { useTheme } from '../../themes/useTheme';
@@ -69,9 +70,7 @@ export function HighlightRuleForm({
     try {
       const tried = await trySample(next);
       if (tried === 'slow')
-        return setMessage(
-          '이 패턴은 검사에 너무 오래 걸립니다. 반복(+, *)이 겹치지 않게 고치세요.',
-        );
+        return setMessage(tr('terminal.highlightRuleForm.thisPatternTakesTooLong'));
       await save(next);
     } catch (e) {
       setMessage(errorText(e));
@@ -84,9 +83,13 @@ export function HighlightRuleForm({
     change({ scope: { kind: 'sessions', ids: on ? [...ids, id] : ids.filter((i) => i !== id) } });
   };
   return (
-    <form className="highlight-form" onSubmit={(e) => void submit(e)} aria-label="하이라이트 규칙">
+    <form
+      className="highlight-form"
+      onSubmit={(e) => void submit(e)}
+      aria-label={tr('terminal.highlightRuleForm.highlightRule')}
+    >
       <label>
-        이름
+        {tr('common.name')}
         <input
           autoFocus
           maxLength={100}
@@ -95,7 +98,7 @@ export function HighlightRuleForm({
         />
       </label>
       <label>
-        패턴 (정규식)
+        {tr('terminal.highlightRuleForm.patternRegex')}
         <input
           className="mono"
           spellCheck={false}
@@ -111,16 +114,16 @@ export function HighlightRuleForm({
           checked={draft.ignoreCase}
           onChange={(e) => change({ ignoreCase: e.target.checked })}
         />
-        대소문자 구분 안 함
+        {tr('terminal.highlightRuleForm.caseInsensitive')}
       </label>
       <div className="highlight-form-row">
         <label>
-          색
+          {tr('terminal.highlightRuleForm.color')}
           <select
             value={draft.color ?? ''}
             onChange={(e) => change({ color: (e.target.value || null) as HighlightColor | null })}
           >
-            <option value="">칠하지 않음</option>
+            <option value="">{tr('terminal.highlightRuleForm.noHighlight')}</option>
             {highlightColors.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
@@ -137,12 +140,12 @@ export function HighlightRuleForm({
               background: theme.terminal.background,
             }}
           >
-            ERROR 예시
+            {tr('terminal.highlightRuleForm.errorExample')}
           </span>
         )}
       </div>
       <label>
-        적용할 탭
+        {tr('terminal.highlightRuleForm.applyToTab')}
         <select
           value={draft.scope.kind}
           onChange={(e) => {
@@ -157,16 +160,16 @@ export function HighlightRuleForm({
             });
           }}
         >
-          <option value="all">모든 터미널</option>
-          <option value="tags">태그가 있는 세션</option>
-          <option value="sessions">고른 세션</option>
+          <option value="all">{tr('terminal.highlightRuleForm.allTerminals')}</option>
+          <option value="tags">{tr('terminal.highlightRuleForm.sessionsWithTags')}</option>
+          <option value="sessions">{tr('terminal.highlightRuleForm.selectedSessions')}</option>
         </select>
       </label>
       {draft.scope.kind === 'tags' && (
         <label>
-          태그
+          {tr('terminal.highlightRuleForm.tag')}
           <input
-            placeholder="쉼표나 공백으로 구분"
+            placeholder={tr('terminal.highlightRuleForm.separatedByCommasOrSpaces')}
             value={tags}
             onChange={(e) => setTags(e.target.value)}
           />
@@ -174,8 +177,10 @@ export function HighlightRuleForm({
       )}
       {draft.scope.kind === 'sessions' && (
         <fieldset className="highlight-sessions">
-          <legend>세션</legend>
-          {sessions.length === 0 && <small>저장된 세션이 없습니다.</small>}
+          <legend>{tr('terminal.highlightRuleForm.session')}</legend>
+          {sessions.length === 0 && (
+            <small>{tr('terminal.highlightRuleForm.noSavedSessionsFound')}</small>
+          )}
           {sessions.map((s) => (
             <label key={s.id} className="checkbox">
               <input
@@ -194,7 +199,7 @@ export function HighlightRuleForm({
           checked={draft.notify}
           onChange={(e) => change({ notify: e.target.checked })}
         />
-        일치하면 알림 (다른 작업 중이면 OS 알림)
+        {tr('terminal.highlightRuleForm.showNotificationOnMatchIf')}
       </label>
       <label className="checkbox">
         <input
@@ -208,23 +213,19 @@ export function HighlightRuleForm({
             } else setConfirming(true);
           }}
         />
-        일치하면 입력 보내기
+        {tr('terminal.highlightRuleForm.sendInputOnMatch')}
       </label>
       {secret && (
         <small className="highlight-note">
-          암호·Passphrase·인증 코드를 묻는 줄과 일치하는 패턴에는 입력 보내기를 켤 수 없습니다.
+          {tr('terminal.highlightRuleForm.inputSendingIsNotAllowed')}
         </small>
       )}
       {confirming && !draft.send && (
         <div className="highlight-warning" role="alert">
-          <p>
-            서버 출력이 이 패턴과 일치하면 아래 입력이 이 탭에 그대로 입력됩니다. 출력은 서버가
-            정하므로 의도하지 않은 명령이 실행될 수 있습니다. 같은 탭에서는 10초에 한 번만 보내고,
-            동시 입력 중에는 보내지 않습니다.
-          </p>
+          <p>{tr('terminal.highlightRuleForm.ifTheServerOutputMatches')}</p>
           <div className="highlight-actions">
             <button type="button" onClick={() => setConfirming(false)}>
-              취소
+              {tr('common.cancel')}
             </button>
             <button
               type="button"
@@ -234,14 +235,14 @@ export function HighlightRuleForm({
                 change({ send: { text: sendText, confirmedAt: Date.now() } });
               }}
             >
-              이해했고 켭니다
+              {tr('terminal.highlightRuleForm.understoodAndEnabled')}
             </button>
           </div>
         </div>
       )}
       {draft.send && (
         <label>
-          보낼 입력 (줄바꿈은 Enter)
+          {tr('terminal.highlightRuleForm.inputToSendPressEnter')}
           <textarea
             className="mono"
             rows={2}
@@ -256,10 +257,10 @@ export function HighlightRuleForm({
           {message}
         </span>
         <button type="button" disabled={busy} onClick={cancel}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button className="primary" disabled={busy || (confirming && !draft.send)}>
-          저장
+          {tr('common.save')}
         </button>
       </footer>
     </form>

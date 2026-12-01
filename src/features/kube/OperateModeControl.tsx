@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { defaultChoice, Dialog } from '../../components/Dialog';
 import { errorText } from '../../lib/ipc';
@@ -36,25 +37,30 @@ export function OperateModeControl({
         disabled={!switchable || busy}
         title={
           operating
-            ? '조회 모드로 돌아갑니다.'
+            ? tr('kube.operateModeControl.returnToViewMode')
             : mode === 'off'
-              ? '운영 모드를 켜면 트리의 메뉴에서 제어할 수 있습니다.'
-              : '탭 메뉴로 연 화면은 조회 모드로만 동작합니다.'
+              ? tr('kube.operateModeControl.enableOperationModeToControl')
+              : tr('kube.operateModeControl.tabsMenuScreensOperateOnly')
         }
         onClick={() => (operating ? apply(false) : setAsking(true))}
       >
-        {operating ? '운영 모드' : '조회 모드'}
+        {operating
+          ? tr('kube.operateModeControl.operationMode')
+          : tr('kube.operateModeControl.viewMode')}
       </button>
       {!asking && error && <em role="alert">{error}</em>}
       {asking && (
-        <Dialog title="운영 모드 켜기" size="small" close={() => !busy && setAsking(false)}>
+        <Dialog
+          title={tr('kube.operateModeControl.enableOperationMode')}
+          size="small"
+          close={() => !busy && setAsking(false)}
+        >
           <dl className="kube-action-facts">
             <dt>Context</dt>
             <dd>{context}</dd>
           </dl>
           <p className="kube-action-impact">
-            이 세션에서 파드 삭제, 롤아웃 재시작, cordon을 실행할 수 있게 됩니다. 실행할 때마다
-            대상을 다시 확인하며, 실제 권한은 클러스터의 RBAC가 결정합니다.
+            {tr('kube.operateModeControl.allowPodDeletionRolloutRestart')}
           </p>
           {error && <p role="alert">{error}</p>}
           <div className="form-actions">
@@ -64,10 +70,10 @@ export function OperateModeControl({
               disabled={busy}
               onClick={() => setAsking(false)}
             >
-              취소
+              {tr('common.cancel')}
             </button>
             <button type="button" className="danger" disabled={busy} onClick={() => apply(true)}>
-              운영 모드 켜기
+              {tr('kube.operateModeControl.enableOperationMode')}
             </button>
           </div>
         </Dialog>

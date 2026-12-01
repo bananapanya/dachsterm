@@ -71,11 +71,11 @@ async fn http_errors_follow_the_measured_status_codes() {
         (
             b"HTTP/1.0 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"x\"\r\n\r\n",
             None,
-            AUTH_REQUIRED,
+            AUTH_REQUIRED.text(),
         ),
-        (b"HTTP/1.0 401 Unauthorized\r\n\r\n", user, AUTH_FAILED),
-        (b"HTTP/1.0 407 Proxy Authentication Required\r\n\r\n", user, AUTH_FAILED),
-        (b"HTTP/1.1 403 Access violation\r\n\r\n", None, NOT_ALLOWED),
+        (b"HTTP/1.0 401 Unauthorized\r\n\r\n", user, AUTH_FAILED.text()),
+        (b"HTTP/1.0 407 Proxy Authentication Required\r\n\r\n", user, AUTH_FAILED.text()),
+        (b"HTTP/1.1 403 Access violation\r\n\r\n", None, NOT_ALLOWED.text()),
         (
             b"HTTP/1.1 500 Unable to connect\r\n\r\n",
             None,
@@ -122,7 +122,7 @@ async fn http_header_is_bounded_and_a_closed_proxy_is_reported() {
         http_connect(&mut near, "target", 22, None)
             .await
             .unwrap_err(),
-        CLOSED
+        CLOSED.text()
     );
 }
 
@@ -235,7 +235,7 @@ async fn socks5_errors_follow_the_measured_replies() {
         socks("target", None, vec![(vec![5, 1, 0], &[5, 0xff])])
             .await
             .unwrap_err(),
-        AUTH_REQUIRED
+        AUTH_REQUIRED.text()
     );
     assert_eq!(
         socks(
@@ -248,7 +248,7 @@ async fn socks5_errors_follow_the_measured_replies() {
         )
         .await
         .unwrap_err(),
-        AUTH_FAILED
+        AUTH_FAILED.text()
     );
     assert!(
         socks("target", user, vec![(vec![5, 2, 0, 2], &[5, 0xff])])

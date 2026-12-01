@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Profile } from '../../lib/ipc';
 
 /** Only the kind of screen is chosen here. Detection happens in the tab on the first connection. */
@@ -10,14 +11,14 @@ export function WorkspaceField({
 }) {
   return (
     <label className="wide">
-      접속 후 화면
+      {tr('sessions.workspaceField.screenAfterConnection')}
       <select
-        aria-label="접속 후 화면"
+        aria-label={tr('sessions.workspaceField.screenAfterConnection')}
         value={profile.workspace ?? 'terminal'}
         onChange={(e) => field('workspace', e.target.value as NonNullable<Profile['workspace']>)}
       >
-        <option value="terminal">터미널</option>
-        <option value="kubernetes">쿠버네티스</option>
+        <option value="terminal">{tr('settings.terminal')}</option>
+        <option value="kubernetes">{tr('sessions.workspaceField.kubernetes')}</option>
       </select>
     </label>
   );

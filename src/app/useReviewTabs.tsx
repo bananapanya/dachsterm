@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { ReviewPane } from '../features/git/ReviewPane';
 import type { Delivery } from '../features/git/review';
@@ -95,7 +96,7 @@ export function useReviewTabs({
         review && (
           <PlainTab
             tabKey={tabKey(tab)}
-            title={`변경 검토 · ${review.name}`}
+            title={tr('app.useReviewTabs.reviewChanges', { name: review.name })}
             active={active}
             select={select}
             close={() => close(tabKey(tab))}

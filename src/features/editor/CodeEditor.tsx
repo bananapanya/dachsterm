@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 // The editor's boundary for the rest of the app: everything outside this folder imports from here.
 // The component itself is loaded on first use, as the games are.
 import { lazy, Suspense } from 'react';
@@ -12,11 +13,17 @@ const MonacoDiffEditor = lazy(async () => ({
   default: (await loadEditors()).MonacoDiffEditor,
 }));
 
-const loading = (
-  <div className="editor-loading" role="status">
-    편집기를 불러오는 중…
-  </div>
-);
+function buildLoading() {
+  return (
+    <div className="editor-loading" role="status">
+      {tr('editor.codeEditor.loadingEditor')}
+    </div>
+  );
+}
+let loading = buildLoading();
+onLocaleChange(() => {
+  loading = buildLoading();
+});
 
 export function CodeEditor(props: CodeEditorProps) {
   return (

@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import {
   credentialProblem,
@@ -14,8 +15,12 @@ type Stage =
   | { kind: 'input'; decision: SignDecision | 'input'; reason: 'chosen' | 'notFound' };
 
 const inputReason = {
-  chosen: '이 저장소 서버에 쓸 사용자 이름과 토큰(또는 암호)을 입력하세요.',
-  notFound: '앱과 이 PC의 Git 자격 증명 관리자에 저장된 값이 없습니다. 직접 입력하세요.',
+  get chosen() {
+    return tr('terminal.gitCredentialCard.enterYourUsernameAndToken');
+  },
+  get notFound() {
+    return tr('terminal.gitCredentialCard.noUsernameAndPasswordAre');
+  },
 } as const;
 
 /**
@@ -61,47 +66,69 @@ export function GitCredentialCard({
   const problem = stage.kind === 'input' ? credentialProblem(username, password) : null;
   const local = request.local;
   return (
-    <div className="trust-card agent-sign-card" role="alertdialog" aria-label="Git 자격 증명 요청">
-      <h2>{local ? 'WSL' : '서버'}의 git이 HTTPS 자격 증명을 요청합니다</h2>
+    <div
+      className="trust-card agent-sign-card"
+      role="alertdialog"
+      aria-label={tr('terminal.gitCredentialCard.gitCredentialRequest')}
+    >
+      <h2>
+        {richText('terminal.gitCredentialCard.requiresHttpsCredentialsForGit', {
+          value1: local ? 'WSL' : tr('terminal.gitCredentialCard.server'),
+        })}
+      </h2>
       <p>
-        허용하면 이 PC의 자격 증명이{' '}
-        <strong>{local ? '이 WSL 탭의 git으로 전달됩니다' : '서버로 전달됩니다'}</strong>.
+        {richText('terminal.gitCredentialCard.allowingThisWillStoreThe', {
+          value1: (
+            <strong>
+              {local
+                ? tr('terminal.gitCredentialCard.passedToGitInThis')
+                : tr('terminal.gitCredentialCard.passedToTheServer')}
+            </strong>
+          ),
+        })}
       </p>
       {/* In a short pane this part scrolls, so the answers stay on screen. */}
       <div className="git-credential-details">
         <p>
           {local
-            ? '이 탭에서 직접 실행한 git 작업인지 확인하세요. WSL에 설정한 Git helper가 있으면 그 helper도 이 값을 저장할 수 있습니다.'
-            : '서버의 관리자는 전달된 값을 볼 수 있습니다. 직접 실행한 git 작업인지 확인하세요.'}
+            ? tr('terminal.gitCredentialCard.checkIfThisWasA')
+            : tr('terminal.gitCredentialCard.theServerAdministratorCanSee')}
         </p>
         <dl>
-          <dt>{local ? '탭' : '세션'}</dt>
+          <dt>
+            {local
+              ? tr('terminal.gitCredentialCard.tab')
+              : tr('terminal.gitCredentialCard.session')}
+          </dt>
           <dd>{request.session}</dd>
-          <dt>저장소 서버</dt>
+          <dt>{tr('terminal.gitCredentialCard.repositoryServer')}</dt>
           <dd>
             <code>https://{request.host}</code>
           </dd>
           {request.path !== null && (
             <>
-              <dt>저장소</dt>
+              <dt>{tr('terminal.gitCredentialCard.repository')}</dt>
               <dd>{request.path}</dd>
             </>
           )}
           {request.username !== null && (
             <>
-              <dt>사용자</dt>
+              <dt>{tr('terminal.gitCredentialCard.user')}</dt>
               <dd>{request.username}</dd>
             </>
           )}
         </dl>
         {request.serverHelpers.length > 0 && (
           <p role="note">
-            서버의 Git helper({request.serverHelpers.join(', ')})가 이 값을 서버에 저장할 수
-            있습니다.
+            {richText('terminal.gitCredentialCard.theServersGitHelperCan', {
+              value1: request.serverHelpers.join(', '),
+            })}
           </p>
         )}
       </div>
-      <p role="timer">{left}초 안에 답하지 않으면 거부합니다.</p>
+      <p role="timer">
+        {richText('terminal.gitCredentialCard.rejectsIfNoResponseWithin', { left })}
+      </p>
       {stage.kind === 'input' ? (
         <form
           className="agent-sign-unlock"
@@ -112,7 +139,7 @@ export function GitCredentialCard({
         >
           <p role="status">{inputReason[stage.reason]}</p>
           <label>
-            사용자 이름
+            {tr('terminal.gitCredentialCard.username')}
             <input
               autoComplete="off"
               autoFocus={!username}
@@ -122,7 +149,7 @@ export function GitCredentialCard({
             />
           </label>
           <label>
-            토큰 또는 암호
+            {tr('terminal.gitCredentialCard.tokenOrPassword')}
             <input
               type="password"
               autoComplete="off"
@@ -138,14 +165,14 @@ export function GitCredentialCard({
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
-            이 PC에 저장
+            {tr('terminal.gitCredentialCard.saveToThisPc')}
           </label>
           <div className="form-actions">
             <button type="button" disabled={busy} onClick={() => void send({ decision: 'deny' })}>
-              거부
+              {tr('ssh.reject')}
             </button>
             <button type="submit" className="primary" disabled={busy || !!problem}>
-              확인
+              {tr('terminal.gitCredentialCard.ok')}
             </button>
           </div>
         </form>
@@ -153,23 +180,25 @@ export function GitCredentialCard({
         <>
           {stage.kind === 'fetching' && (
             <p role="status">
-              자격 증명을 가져오고 있습니다. 이 PC의 로그인 창이 열리면 그 창에서 계속하세요.
+              {tr('terminal.gitCredentialCard.fetchingCredentialsPleaseContinueBy')}
             </p>
           )}
           <div className="form-actions">
-            <button onClick={() => void send({ decision: 'deny' })}>거부</button>
+            <button onClick={() => void send({ decision: 'deny' })}>{tr('ssh.reject')}</button>
             <button disabled={busy} onClick={() => void send({ decision: 'input' })}>
-              직접 입력
+              {tr('terminal.gitCredentialCard.enterManually')}
             </button>
             <button disabled={busy} onClick={() => void send({ decision: 'connection' })}>
-              {local ? '이 탭에서 10분 허용' : '이 연결에서 10분 허용'}
+              {local
+                ? tr('terminal.gitCredentialCard.allowFor10MinutesIn')
+                : tr('terminal.gitCredentialCard.allowFor10MinutesInThis')}
             </button>
             <button
               className="primary"
               disabled={busy}
               onClick={() => void send({ decision: 'once' })}
             >
-              이번만 허용
+              {tr('terminal.gitCredentialCard.approveThisOnce')}
             </button>
           </div>
         </>

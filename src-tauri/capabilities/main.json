@@ -103,6 +103,7 @@
     "allow-file-write",
     "allow-terminal-supports-directory-hook",
     "allow-clipboard-write-text",
+    "allow-ui-set-locale",
     "allow-url-open",
     "allow-prompt-clipboard-inspect",
     "allow-prompt-clipboard-image",

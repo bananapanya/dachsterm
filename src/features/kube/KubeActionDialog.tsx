@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { defaultChoice, Dialog } from '../../components/Dialog';
 import { call, errorText } from '../../lib/ipc';
@@ -44,7 +45,7 @@ export function KubeActionDialog({
         <dd>{context}</dd>
         <dt>Namespace</dt>
         <dd>{plan.namespace}</dd>
-        <dt>대상</dt>
+        <dt>{tr('kube.kubeActionDialog.target')}</dt>
         <dd>{plan.target}</dd>
       </dl>
       <p className={plan.permanent ? 'kube-action-impact permanent' : 'kube-action-impact'}>
@@ -53,10 +54,10 @@ export function KubeActionDialog({
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" ref={defaultChoice} disabled={running} onClick={leave}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button type="button" className="danger" disabled={running} onClick={run}>
-          {running ? '실행 중…' : plan.confirm}
+          {running ? tr('kube.kubeActionDialog.running') : plan.confirm}
         </button>
       </div>
     </Dialog>

@@ -1,6 +1,7 @@
 //! An SSH connection that stops after login: no PTY, shell, session log, Git credentials, agent
 //! forwarding or tunnel auto-start. A network tool's remote source (TL.5) holds one until it goes
 //! unused; an agent chat (AC.1) holds one until its tab closes.
+use crate::ui_text::MessageKey as Msg;
 use crate::ui_text::UiText;
 use crate::{
     AppState,
@@ -35,7 +36,7 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T> {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|_| "연결 정보를 읽지 못했습니다.".to_string())?
+        .map_err(|_| Msg::NATIVE_LOGIN_ONLY_FAILED_TO_READ_CONNECTION_INFORMATION.to_string())?
 }
 
 /// The saved session, read off the main thread. The caller decides which protocols it accepts.
@@ -121,7 +122,7 @@ pub fn start(
         };
         let result = tokio::select! {
             biased;
-            _ = stopped.wait_for(|stop| *stop) => Ok("연결을 닫았습니다.".to_string()),
+            _ = stopped.wait_for(|stop| *stop) => Ok(Msg::NATIVE_LOGIN_ONLY_CONNECTION_CLOSED.to_string()),
             result = work => result,
         };
         connections.finish(&id);
@@ -145,7 +146,8 @@ async fn hold(route: &route::Route, idle: Idle) -> Result<String> {
             Some((clock, limit)) => {
                 let minutes = limit.as_secs() / 60;
                 unused(clock, limit).await;
-                format!("{minutes}분간 쓰지 않아 연결을 닫았습니다.")
+                Msg::NATIVE_LOGIN_ONLY_CONNECTION_CLOSED_AFTER_MINUTES_OF
+                    .format(&[("minutes", &minutes)])
             }
             None => std::future::pending().await,
         }
@@ -157,10 +159,10 @@ async fn hold(route: &route::Route, idle: Idle) -> Result<String> {
             _ = tokio::time::sleep(HEALTH_INTERVAL) => {}
         }
         if let Some(hop) = route.broken_hop() {
-            return Err(format!("{hop}홉 연결이 끊어졌습니다."));
+            return Err(Msg::NATIVE_LOGIN_ONLY_CONNECTION_LOST_AFTER_HOPS.format(&[("hop", &hop)]));
         }
         if route.session.is_closed() {
-            return Err("서버 연결이 끊어졌습니다.".into());
+            return Err(Msg::NATIVE_LOGIN_ONLY_SERVER_CONNECTION_LOST.into());
         }
     }
 }

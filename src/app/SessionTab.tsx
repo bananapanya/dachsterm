@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../lib/i18n';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { TerminalSession } from '../features/terminal/session';
 import {
@@ -13,14 +14,20 @@ import { gitStatusOf, useGitStatus } from '../features/git/useGitStatus';
 import { tabKey } from './workspaceLayout';
 
 /** A shape with the word, so a state never depends on color alone. Connected is the quiet dot. */
-const labels: Record<string, [string, string]> = {
-  connecting: ['◌', '접속 중'],
-  authenticating: ['◌', '인증 중'],
-  trust: ['◌', '키 확인'],
-  connected: ['', '연결됨'],
-  closed: ['■', '종료'],
-  error: ['▲', '오류'],
-};
+function buildLabels(): Record<string, [string, string]> {
+  return {
+    connecting: ['◌', tr('app.sessionTab.connecting')],
+    authenticating: ['◌', tr('app.sessionTab.authenticating')],
+    trust: ['◌', tr('app.sessionTab.keyVerification')],
+    connected: ['', tr('app.sessionTab.connected')],
+    closed: ['■', tr('app.sessionTab.disconnect')],
+    error: ['▲', tr('app.sessionTab.error')],
+  };
+}
+let labels = buildLabels();
+onLocaleChange(() => {
+  labels = buildLabels();
+});
 /** After the name, so a screen reader hears "server, connected" as before. */
 function ConnectionMark({ status }: { status: string }) {
   const [shape, label] = labels[status] ?? ['◌', status];
@@ -83,12 +90,15 @@ export function SessionTab({
         {session.profile.name}
         {program ? <StatusBadge summary={program} /> : <ConnectionMark status={state.status} />}
         {isRecording(log) && (
-          <small className="tab-rec" title="세션 기록 중">
+          <small className="tab-rec" title={tr('app.sessionTab.sessionLogging')}>
             REC
           </small>
         )}
       </button>
-      <button aria-label={`${session.profile.name} 탭 닫기`} onClick={close}>
+      <button
+        aria-label={tr('app.sessionTab.tabClose', { name: session.profile.name })}
+        onClick={close}
+      >
         ×
       </button>
     </div>

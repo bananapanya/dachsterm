@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useLayoutEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { FileDecorationsContext, type FileDecorations } from '../components/fileDecorations';
 import { FileOpenContext } from '../components/fileOpen';
@@ -42,14 +43,17 @@ export function SidebarFiles({
             listed: (folder) => marks?.listed(folder),
             folderActions: (path) => [
               {
-                label: '여기서 채팅 열기',
+                label: tr('app.sidebarFiles.openChatHere'),
                 separated: true,
                 run: () => start.current.openChat(path),
               },
               ...(remote
                 ? [
-                    { label: '폴더 용량 분석', run: () => start.current.analyzeFolder(path) },
-                    { label: '에이전트 시작…', run: () => start.current.startAgent(path) },
+                    {
+                      label: tr('app.sidebarFiles.folderSizeAnalysis'),
+                      run: () => start.current.analyzeFolder(path),
+                    },
+                    { label: tr('tree.agent'), run: () => start.current.startAgent(path) },
                   ]
                 : []),
             ],

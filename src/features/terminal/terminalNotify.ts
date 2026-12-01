@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Terminal } from '@xterm/xterm';
 import { call, errorText } from '../../lib/ipc';
 import { appNotificationLimiter, notificationBody } from '../../lib/notifications';
@@ -6,12 +7,24 @@ import { terminalPreferences } from './preferences';
 export type AttentionReason = 'blocked' | 'done' | 'error' | 'bell' | 'message' | 'command';
 
 const reasonLabels: Record<AttentionReason, string> = {
-  blocked: '입력 대기',
-  done: '완료',
-  error: '오류',
-  bell: '알림',
-  message: '알림',
-  command: '명령 완료',
+  get blocked() {
+    return tr('terminal.terminalNotify.inputWaiting');
+  },
+  get done() {
+    return tr('terminal.terminalNotify.completed');
+  },
+  get error() {
+    return tr('terminal.terminalNotify.error');
+  },
+  get bell() {
+    return tr('terminal.terminalNotify.alert');
+  },
+  get message() {
+    return tr('terminal.terminalNotify.alert');
+  },
+  get command() {
+    return tr('terminal.terminalNotify.commandComplete');
+  },
 };
 /** The title always comes from the app, so a server cannot pose as another tab. */
 export const notificationTitle = (session: string, reason: AttentionReason) =>

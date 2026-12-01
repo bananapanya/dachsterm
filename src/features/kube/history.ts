@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { lastStop } from './dashboard';
 import type { SnapshotStore } from './polling';
 import {
@@ -126,7 +127,7 @@ function diffNodes(draft: Draft, log: IssueLog, nodes: KubeNode[], at: number) {
         kind: 'gone',
         health: 'ok',
         object: name,
-        detail: '노드 없어짐',
+        detail: tr('kube.history.noNodesAvailable'),
         target: null,
       });
   return states;

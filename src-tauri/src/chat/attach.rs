@@ -1,6 +1,7 @@
 //! Attachments for a chat on this PC (AC.2). A chat over SSH sends files with `prompt_files`,
 //! which uploads them; here the agent reads this PC, so a file goes as its own path and only a
 //! clipboard image needs a file written for it.
+use crate::ui_text::MessageKey as Msg;
 use crate::{prompt_files, storage::Result};
 use std::{
     path::{Path, PathBuf},
@@ -16,12 +17,13 @@ fn folder() -> PathBuf {
 
 /// The folder for clipboard images, readable by this user only.
 fn prepare(folder: &Path) -> Result<()> {
-    std::fs::create_dir_all(folder).map_err(|_| "첨부 폴더를 만들 수 없습니다.".to_string())?;
+    std::fs::create_dir_all(folder)
+        .map_err(|_| Msg::NATIVE_ATTACH_COULD_NOT_CREATE_THE_ATTACHED.to_string())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
-            .map_err(|_| "첨부 폴더의 권한을 정할 수 없습니다.".to_string())?;
+            .map_err(|_| Msg::NATIVE_ATTACH_COULD_NOT_SET_PERMISSIONS_ON.to_string())?;
     }
     Ok(())
 }
@@ -50,7 +52,8 @@ fn save(folder: &Path, png: &[u8]) -> Result<String> {
     prepare(folder)?;
     sweep(folder, SystemTime::now());
     let path = folder.join(format!("clipboard-{}.png", uuid::Uuid::new_v4().simple()));
-    std::fs::write(&path, png).map_err(|_| "클립보드 이미지를 저장할 수 없습니다.".to_string())?;
+    std::fs::write(&path, png)
+        .map_err(|_| Msg::NATIVE_ATTACH_COULD_NOT_SAVE_CLIPBOARD_IMAGE.to_string())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -65,18 +68,18 @@ pub async fn chat_clipboard_local(expected: String) -> Result<String> {
     tauri::async_runtime::spawn_blocking(move || {
         let png = prompt_files::clipboard_png()?
             .filter(|png| prompt_files::digest(png) == expected)
-            .ok_or("확인한 뒤 클립보드 내용이 바뀌어 붙이지 않았습니다. 다시 붙여넣으세요.")?;
+            .ok_or(Msg::NATIVE_ATTACH_AFTER_CONFIRMATION_THE_CLIPBOARD_CONTENT.text())?;
         save(&folder(), &png)
     })
     .await
-    .map_err(|_| "클립보드 이미지를 저장할 수 없습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_ATTACH_COULD_NOT_SAVE_CLIPBOARD_IMAGE.to_string())?
 }
 
 /// Files to attach, chosen in the OS dialog. Empty when the user cancels.
 #[tauri::command]
 pub async fn chat_pick_files() -> Result<Vec<String>> {
     Ok(rfd::AsyncFileDialog::new()
-        .set_title("채팅에 첨부할 파일")
+        .set_title(Msg::NATIVE_ATTACH_FILE_TO_ATTACH_IN_CHAT.text())
         .pick_files()
         .await
         .unwrap_or_default()

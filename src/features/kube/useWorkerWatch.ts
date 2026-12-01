@@ -1,3 +1,4 @@
+import { useLocalizedMemo } from '../../lib/i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
 import type { KubeState } from './kubeModel';
@@ -151,7 +152,7 @@ export function useWorkerWatch(
   }, [id, kube, polling]);
 
   const ai = useKubeAi(id, kube, polling, pods);
-  const summaries = useMemo(
+  const summaries = useLocalizedMemo(
     () =>
       mergeAiSummaries(
         prefs.watches.map((watch) =>

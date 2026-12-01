@@ -1,3 +1,4 @@
+import { onLocaleChange, richText, tr } from '../../lib/i18n';
 import { useCallback, useSyncExternalStore } from 'react';
 import type { Terminal } from '@xterm/xterm';
 import { isMac } from '../../lib/platform';
@@ -10,13 +11,18 @@ import './assistant.css';
 const INLINE_KEYS = 5;
 const guideNote = (program: GuideProgram) =>
   program === 'vi' || program === 'vim'
-    ? '현재 모드는 추정하지 않습니다. 먼저 Esc를 누르세요. gg는 vim 기준이며 전통 vi는 1G를 사용합니다.'
+    ? tr('terminal.commandGuide.currentModeIsNotDetected')
     : program === 'tail' || program === 'cat'
-      ? '자체 검색·페이지 키는 없습니다. 터미널 스크롤백 또는 less를 사용하세요.'
-      : '안내용입니다. 이 표는 서버에 키를 보내지 않습니다.';
+      ? tr('terminal.commandGuide.noCustomSearchOrPage')
+      : tr('terminal.commandGuide.thisIsForGuidanceOnly');
 
-const autoNote =
-  '자동 표시는 Bash·Zsh에서 vi, vim, less, tail을 실행하면 나타나고 끝나면 사라집니다. 설정 → 터미널에서 끌 수 있습니다. sudo·command를 앞에 붙인 실행, 파이프, tmux 안, 다른 셸에서는 직접 고르세요.';
+function buildAutoNote() {
+  return tr('terminal.commandGuide.autoShowsWhenRunningVi');
+}
+let autoNote = buildAutoNote();
+onLocaleChange(() => {
+  autoNote = buildAutoNote();
+});
 
 /** Whether a full-screen program such as vim or top has switched to the alternate screen. */
 function useAlternateScreen(terminal: Terminal) {
@@ -44,14 +50,20 @@ export function ProgramGuide({ session }: { session: TerminalSession }) {
   const fullScreen = !program && programGuide && alternate;
   const close = () => session.view.set({ guide: false });
   return (
-    <div className="program-guide" role="group" aria-label="프로그램 조작표">
+    <div
+      className="program-guide"
+      role="group"
+      aria-label={tr('terminal.commandGuide.programControlPanel')}
+    >
       {fullScreen && (
         <span className="guide-inline">
-          <strong>전체 화면 프로그램 실행 중</strong>
+          <strong>{tr('terminal.commandGuide.runningInFullScreenMode')}</strong>
           {/* xterm forces a selection with Shift elsewhere; on a Mac it needs an Option setting. */}
           {!isMac && (
             <span className="guide-key">
-              <kbd>Shift+드래그</kbd> 텍스트 선택
+              {richText('terminal.commandGuide.selectText', {
+                value1: <kbd>{tr('terminal.commandGuide.shiftDrag')}</kbd>,
+              })}
             </span>
           )}
         </span>
@@ -68,14 +80,18 @@ export function ProgramGuide({ session }: { session: TerminalSession }) {
       )}
       {(program || fullScreen) && (
         <button aria-expanded={view.guide} onClick={() => session.view.set({ guide: !view.guide })}>
-          전체 보기
+          {tr('terminal.commandGuide.viewAll')}
         </button>
       )}
-      {view.pinned && <button onClick={() => session.view.set({ pinned: null })}>고정 해제</button>}
+      {view.pinned && (
+        <button onClick={() => session.view.set({ pinned: null })}>
+          {tr('terminal.commandGuide.unpin')}
+        </button>
+      )}
       {view.guide && (
         <section
           className="guide-popover"
-          aria-label="조작표 전체 보기"
+          aria-label={tr('terminal.commandGuide.viewAllControlPanels')}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.stopPropagation();
@@ -84,22 +100,26 @@ export function ProgramGuide({ session }: { session: TerminalSession }) {
           }}
         >
           <div className="guide-controls">
-            <strong>조작표{program ? ` · ${program}` : ''}</strong>
+            <strong>
+              {richText('terminal.commandGuide.manipulation', {
+                value1: program ? ` · ${program}` : '',
+              })}
+            </strong>
             <select
-              aria-label="조작표 선택·고정"
+              aria-label={tr('terminal.commandGuide.selectAndPinControlPanel')}
               value={view.pinned ?? ''}
               onChange={(e) =>
                 session.view.set({ pinned: (e.target.value || null) as GuideProgram })
               }
             >
-              <option value="">자동 · 고정 해제</option>
+              <option value="">{tr('terminal.commandGuide.autoUnpin')}</option>
               {Object.keys(guideKeys).map((p) => (
                 <option key={p} value={p}>
-                  {p} · 고정
+                  {richText('terminal.commandGuide.fixed', { p })}
                 </option>
               ))}
             </select>
-            <button aria-label="조작표 닫기" onClick={close}>
+            <button aria-label={tr('terminal.commandGuide.closeControlPanel')} onClick={close}>
               ×
             </button>
           </div>
@@ -119,10 +139,7 @@ export function ProgramGuide({ session }: { session: TerminalSession }) {
             </>
           ) : (
             <>
-              <p>
-                지금 실행 중인 프로그램을 알아보지 못했습니다. 위에서 프로그램을 고르면 이 탭에
-                고정되어 상태바에 계속 보입니다.
-              </p>
+              <p>{tr('terminal.commandGuide.couldNotDetectCurrentlyRunning')}</p>
               <p className="muted guide-auto">{autoNote}</p>
             </>
           )}

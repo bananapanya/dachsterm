@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
 import type { ContainerDetail, PodOverview, PodRef, Section } from './detailTypes';
@@ -9,7 +10,9 @@ import { detailNote, readDetail, useKubeRead } from './useKubeRead';
 export type UsageSample = { cpu: number; memory: number };
 
 const stateText = (c: ContainerDetail) =>
-  c.state === 'running' ? '실행 중' : c.reason || c.state || '알 수 없음';
+  c.state === 'running'
+    ? tr('kube.podInfoViews.running')
+    : c.reason || c.state || tr('kube.podInfoViews.unknown');
 
 function Trend({ values, label }: { values: number[]; label: string }) {
   if (values.length < 2) return null;
@@ -23,7 +26,10 @@ function Trend({ values, label }: { values: number[]; label: string }) {
       viewBox="0 0 100 24"
       preserveAspectRatio="none"
       role="img"
-      aria-label={`${label} 최근 ${values.length}개 표본`}
+      aria-label={tr('kube.podInfoViews.mostRecentSamples', {
+        label,
+        value2: values.length,
+      })}
     >
       <polyline
         points={points}
@@ -37,7 +43,7 @@ function Trend({ values, label }: { values: number[]; label: string }) {
 }
 
 const quantity = (value: number | null, format: (n: number) => string) =>
-  value === null ? '없음' : format(value);
+  value === null ? tr('common.none') : format(value);
 
 function usageLine(
   used: number | undefined,
@@ -45,10 +51,15 @@ function usageLine(
   limit: number | null,
   format: (n: number) => string,
 ) {
-  const base = `요청 ${quantity(request, format)} · 제한 ${quantity(limit, format)}`;
+  const base = tr('kube.podInfoViews.requestLimit', {
+    value1: quantity(request, format),
+    value2: quantity(limit, format),
+  });
   if (used === undefined) return base;
-  const ratio = limit ? ` (제한의 ${Math.round((used / limit) * 100)}%)` : '';
-  return `사용 ${format(used)}${ratio} · ${base}`;
+  const ratio = limit
+    ? tr('kube.podInfoViews.limitOf', { value1: Math.round((used / limit) * 100) })
+    : '';
+  return tr('kube.podInfoViews.used', { value1: format(used), ratio, base });
 }
 
 const sum = (items: ContainerDetail[], pick: (c: ContainerDetail) => number | null) => {
@@ -69,13 +80,13 @@ export function OverviewView({
   return (
     <div className="kube-info">
       <dl className="kube-facts">
-        <dt>상태</dt>
+        <dt>{tr('kube.podInfoViews.status')}</dt>
         <dd>{overview.reason || overview.phase}</dd>
-        <dt>노드</dt>
-        <dd>{overview.node || '미배정'}</dd>
+        <dt>{tr('kube.podInfoViews.node')}</dt>
+        <dd>{overview.node || tr('kube.podInfoViews.unassigned')}</dd>
         <dt>IP</dt>
-        <dd>{overview.podIp || '없음'}</dd>
-        <dt>만든 시각</dt>
+        <dd>{overview.podIp || tr('common.none')}</dd>
+        <dt>{tr('kube.podInfoViews.createdAt')}</dt>
         <dd>{formatTime(overview.created)}</dd>
         <dt>CPU</dt>
         <dd>
@@ -87,7 +98,7 @@ export function OverviewView({
           )}
           <Trend values={trend.map((sample) => sample.cpu)} label="CPU" />
         </dd>
-        <dt>메모리</dt>
+        <dt>{tr('kube.podInfoViews.memory')}</dt>
         <dd>
           {usageLine(
             usage?.memory,
@@ -95,17 +106,20 @@ export function OverviewView({
             sum(containers, (c) => c.memoryLimit),
             formatMemory,
           )}
-          <Trend values={trend.map((sample) => sample.memory)} label="메모리" />
+          <Trend
+            values={trend.map((sample) => sample.memory)}
+            label={tr('kube.podInfoViews.memory')}
+          />
         </dd>
       </dl>
       <table className="kube-table">
         <thead>
           <tr>
-            <th>컨테이너</th>
-            <th>이미지</th>
-            <th>상태</th>
-            <th>재시작</th>
-            <th>마지막 종료</th>
+            <th>{tr('kube.podInfoViews.container')}</th>
+            <th>{tr('kube.podInfoViews.image')}</th>
+            <th>{tr('kube.podInfoViews.status')}</th>
+            <th>{tr('kube.podInfoViews.restart')}</th>
+            <th>{tr('kube.podInfoViews.lastExit')}</th>
           </tr>
         </thead>
         <tbody>
@@ -137,20 +151,20 @@ export function EventsView(props: ReadProps) {
   const note = detailNote(read.data, read.error);
   return (
     <div className="kube-info">
-      {read.loading && <p className="kube-panel-note">이벤트를 읽는 중…</p>}
+      {read.loading && <p className="kube-panel-note">{tr('kube.podInfoViews.readingEvent')}</p>}
       {note && <p className="kube-panel-note">{note}</p>}
       {!read.loading && !note && items.length === 0 && (
-        <p className="kube-panel-note">이벤트가 없습니다. 이벤트는 기본 1시간만 보관됩니다.</p>
+        <p className="kube-panel-note">{tr('kube.podInfoViews.noEventsEventsAreRetained')}</p>
       )}
       {items.length > 0 && (
         <table className="kube-table">
           <thead>
             <tr>
-              <th>시각</th>
-              <th>유형</th>
-              <th>사유</th>
-              <th>횟수</th>
-              <th>메시지</th>
+              <th>{tr('kube.podInfoViews.time')}</th>
+              <th>{tr('kube.podInfoViews.type')}</th>
+              <th>{tr('kube.podInfoViews.reason')}</th>
+              <th>{tr('kube.podInfoViews.count')}</th>
+              <th>{tr('kube.podInfoViews.message')}</th>
             </tr>
           </thead>
           <tbody>
@@ -191,8 +205,8 @@ export function YamlView(props: ReadProps) {
       <div className="kube-panel-tools">
         <input
           type="search"
-          aria-label="YAML 검색"
-          placeholder="YAML 줄 검색"
+          aria-label={tr('kube.podInfoViews.yamlSearch')}
+          placeholder={tr('kube.podInfoViews.yamlLineSearch')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -200,17 +214,17 @@ export function YamlView(props: ReadProps) {
           disabled={!text}
           onClick={() =>
             void call('clipboard_write_text', { text }).then(
-              () => setCopied('복사했습니다.'),
+              () => setCopied(tr('kube.podInfoViews.copied')),
               (e: unknown) => setCopied(errorText(e)),
             )
           }
         >
-          복사
+          {tr('common.copy')}
         </button>
         {copied && <span className="kube-panel-note">{copied}</span>}
       </div>
       {note && <p className="kube-panel-note">{note}</p>}
-      {read.loading && <p className="kube-panel-note">YAML을 읽는 중…</p>}
+      {read.loading && <p className="kube-panel-note">{tr('kube.podInfoViews.readingYaml')}</p>}
       <pre ref={body} className="kube-log" tabIndex={0} aria-label="YAML">
         {shown}
       </pre>
@@ -246,10 +260,10 @@ function SectionList<T>({
 
 const rotation = (value: boolean | null) =>
   value === true
-    ? '로테이션 포함'
+    ? tr('kube.podInfoViews.includeRotation')
     : value === false
-      ? '로테이션 제외(준비 안 됨)'
-      : '엔드포인트 없음';
+      ? tr('kube.podInfoViews.excludeRotationNotReady')
+      : tr('kube.podInfoViews.noEndpoint');
 
 export function RelationsView(props: ReadProps) {
   const { connectionId, kube, target } = props;
@@ -261,39 +275,41 @@ export function RelationsView(props: ReadProps) {
   const note = detailNote(read.data, read.error);
   return (
     <div className="kube-info">
-      {read.loading && <p className="kube-panel-note">관계를 읽는 중…</p>}
+      {read.loading && (
+        <p className="kube-panel-note">{tr('kube.podInfoViews.readingRelationships')}</p>
+      )}
       {note && <p className="kube-panel-note">{note}</p>}
       {data && (
         <>
           <SectionList
             title="Service"
             section={data.services}
-            empty="이 파드를 고르는 Service가 없습니다."
+            empty={tr('kube.podInfoViews.noServiceSelectsThisPod')}
             render={(item) => `${item.name} · ${rotation(item.inRotation)}`}
           />
           <SectionList
             title="Ingress"
             section={data.ingresses}
-            empty="연결된 Ingress가 없습니다."
+            empty={tr('kube.podInfoViews.noConnectedIngress')}
             render={(item) =>
-              `${item.name} · ${item.hosts.join(', ') || '호스트 없음'} → ${item.services.join(', ')}`
+              `${item.name} · ${item.hosts.join(', ') || tr('kube.podInfoViews.noHost')} → ${item.services.join(', ')}`
             }
           />
           <SectionList
             title="NetworkPolicy"
             section={data.networkPolicies}
-            empty="적용되는 NetworkPolicy가 없습니다."
+            empty={tr('kube.podInfoViews.noApplicableNetworkpolicy')}
             render={(item) => item}
           />
           <h3>PVC</h3>
-          {data.pvcs.length === 0 && <p className="kube-panel-note">없음</p>}
+          {data.pvcs.length === 0 && <p className="kube-panel-note">{tr('common.none')}</p>}
           <ul>
             {data.pvcs.map((name) => (
               <li key={name}>{name}</li>
             ))}
           </ul>
           <h3>ConfigMap</h3>
-          {data.configMaps.length === 0 && <p className="kube-panel-note">없음</p>}
+          {data.configMaps.length === 0 && <p className="kube-panel-note">{tr('common.none')}</p>}
           <ul>
             {data.configMaps.map((name) => (
               <li key={name}>{name}</li>

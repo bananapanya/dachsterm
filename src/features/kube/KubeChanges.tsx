@@ -1,3 +1,5 @@
+import { getLocale } from '../../lib/i18n';
+import { richText, tr } from '../../lib/i18n';
 import { ItemRow } from './DashboardRows';
 import type { Change } from './history';
 import { MAX_CHANGES } from './history';
@@ -6,15 +8,25 @@ import type { TreeTarget } from './treeReveal';
 import './kubeIssues.css';
 
 const kindLabels: Record<Change['kind'], string> = {
-  node: '노드',
-  restart: '재시작',
-  broke: '고장',
-  recovered: '회복',
-  gone: '사라짐',
+  get node() {
+    return tr('kube.kubeChanges.node');
+  },
+  get restart() {
+    return tr('kube.kubeChanges.restart');
+  },
+  get broke() {
+    return tr('kube.kubeChanges.failure');
+  },
+  get recovered() {
+    return tr('kube.kubeChanges.recovery');
+  },
+  get gone() {
+    return tr('kube.kubeChanges.disappeared');
+  },
 };
 
 const clock = (at: number) =>
-  new Date(at).toLocaleTimeString('ko-KR', {
+  new Date(at).toLocaleTimeString(getLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -32,10 +44,10 @@ export function KubeChanges({
   return (
     <div className="kube-dash">
       <p className="kube-dash-note">
-        이 탭이 열린 뒤의 변화를 최대 {MAX_CHANGES}건 보관하며, 앱을 닫으면 사라집니다.
+        {richText('kube.kubeChanges.storesUpToChangesSince', { MAX_CHANGES })}
       </p>
       {changes.length === 0 ? (
-        <p className="kube-dash-empty">아직 변화가 없습니다.</p>
+        <p className="kube-dash-empty">{tr('kube.kubeChanges.noChangesYet')}</p>
       ) : (
         <ul className="kube-dash-list">
           {changes.map((change) => (

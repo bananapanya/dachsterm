@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Mutex};
@@ -14,7 +15,7 @@ pub use serial::{Flow, Parity, SerialSettings};
 
 pub type Result<T> = std::result::Result<T, String>;
 pub fn db_error(_: rusqlite::Error) -> String {
-    "세션 데이터베이스 작업에 실패했습니다.".into()
+    Msg::NATIVE_STORAGE_FAILED_TO_PERFORM_SESSION_DATABASE.into()
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -126,7 +127,7 @@ pub fn check_forward_keys(keys: &[ForwardKey]) -> Result<()> {
                 || keys[..i].iter().any(|o| o.path == k.path)
         })
     {
-        return Err("전달할 키는 서로 다른 파일로 최대 8개입니다.".into());
+        return Err(Msg::NATIVE_STORAGE_UP_TO8_KEYS_CAN.into());
     }
     Ok(())
 }
@@ -182,19 +183,19 @@ impl Profile {
         crate::encoding::get(&self.encoding)?;
         crate::terminal_start::check_name(&self.tmux_session)?;
         if self.protocol != "ssh" && !self.tmux_session.is_empty() {
-            return Err("tmux 세션은 SSH 연결에서만 사용할 수 있습니다.".into());
+            return Err(Msg::NATIVE_STORAGE_TMUX_SESSIONS_ARE_ONLY_AVAILABLE.into());
         }
         if self.protocol != "ssh"
             && (self.forward_agent || !self.forward_keys.is_empty() || self.forward_git_credentials)
         {
-            return Err("키 전달은 SSH 연결에서만 사용할 수 있습니다.".into());
+            return Err(Msg::NATIVE_STORAGE_KEY_TRANSFER_IS_ONLY_AVAILABLE.into());
         }
         check_forward_keys(&self.forward_keys)?;
         self.check_proxy()?;
         self.check_login()?;
         self.check_serial()?;
         if self.protocol != "ssh" && (!self.workspace.is_terminal() || self.kube.is_some()) {
-            return Err("쿠버네티스 화면은 SSH 연결에서만 사용할 수 있습니다.".into());
+            return Err(Msg::NATIVE_STORAGE_KUBERNETES_VIEW_IS_ONLY_AVAILABLE.into());
         }
         if let Some(kube) = &self.kube {
             kube.validate()?;
@@ -207,10 +208,7 @@ impl Profile {
                 .iter()
                 .any(|t| t.trim().is_empty() || t.len() > 64 || t.chars().any(char::is_control))
         {
-            return Err(
-                "경유지는 최대 4개, 태그는 64바이트 이하 32개입니다. SSH 경유 설정을 확인하세요."
-                    .into(),
-            );
+            return Err(Msg::NATIVE_STORAGE_JUMP_HOSTS_UP_TO4.into());
         }
         // Telnet and serial save no password and type no login: the user logs in in the terminal.
         if !["ssh", "ftp", "ftps", "telnet", "serial"].contains(&self.protocol.as_str())
@@ -218,7 +216,7 @@ impl Profile {
             || (self.terminal_only() && (self.auth != "interactive" || !self.key_path.is_empty()))
             || self.tls_ca_path.len() > 4096
         {
-            return Err("프로토콜 또는 TLS 설정을 확인하세요.".into());
+            return Err(Msg::NATIVE_STORAGE_VERIFY_PROTOCOL_OR_TLS_SETTINGS.into());
         }
         if self.name.trim().is_empty()
             || self.name.len() > 200
@@ -236,9 +234,7 @@ impl Profile {
             || !(5..=120).contains(&self.timeout)
             || !(5..=300).contains(&self.keepalive)
         {
-            return Err(
-                "연결 설정을 확인하세요. 타임아웃 5~120초, KeepAlive 5~300초가 필요합니다.".into(),
-            );
+            return Err(Msg::NATIVE_STORAGE_VERIFY_CONNECTION_SETTINGS_TIMEOUT_MUST.into());
         }
         Ok(())
     }
@@ -266,7 +262,7 @@ pub(crate) fn profile_data(p: &Profile) -> Result<String> {
     let mut p = p.clone();
     p.has_secret = false;
     p.last_connected = None;
-    serde_json::to_string(&p).map_err(|_| "세션 직렬화 오류".into())
+    serde_json::to_string(&p).map_err(|_| Msg::NATIVE_STORAGE_SESSION_SERIALIZATION_ERROR.into())
 }
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
@@ -278,16 +274,13 @@ impl Store {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(db_error)?;
         if version > 4 {
-            return Err("더 새로운 버전에서 만든 데이터베이스입니다. 앱을 업데이트하세요.".into());
+            return Err(Msg::NATIVE_STORAGE_DATABASE_CREATED_IN_THE_NEW.into());
         }
         let integrity: String = connection
             .query_row("PRAGMA quick_check", [], |r| r.get(0))
             .map_err(db_error)?;
         if integrity != "ok" {
-            return Err(
-                "세션 데이터베이스가 손상되었습니다. 원본을 보존하고 설정 복구본을 사용하세요."
-                    .into(),
-            );
+            return Err(Msg::NATIVE_STORAGE_SESSION_DATABASE_IS_CORRUPTED_KEEP.into());
         }
         connection
             .execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;")
@@ -327,8 +320,8 @@ impl Store {
             .map_err(db_error)?
             .map(|row| {
                 let (data, group, secret, last) = row.map_err(db_error)?;
-                let mut p: Profile =
-                    serde_json::from_str(&data).map_err(|_| "세션 데이터 형식 오류".to_string())?;
+                let mut p: Profile = serde_json::from_str(&data)
+                    .map_err(|_| Msg::NATIVE_STORAGE_SESSION_DATABASE_FORMAT_ERROR.to_string())?;
                 p.group_id = group;
                 p.has_secret = secret.is_some();
                 p.last_connected = last;
@@ -360,7 +353,7 @@ impl Store {
             .profiles
             .into_iter()
             .find(|p| p.id == id)
-            .ok_or("세션을 찾을 수 없습니다.".into())
+            .ok_or(Msg::NATIVE_STORAGE_SESSION_NOT_FOUND.into())
     }
     pub fn secret_ref(&self, id: &str) -> Result<Option<String>> {
         use rusqlite::OptionalExtension;
@@ -403,7 +396,7 @@ impl Store {
         profiles.retain(|old| old.id != p.id);
         profiles.push(p.clone());
         if profiles.len() > 500 {
-            return Err("세션은 최대 500개입니다.".into());
+            return Err(Msg::NATIVE_STORAGE_MAXIMUM_SESSION_COUNT_IS500.into());
         }
         crate::routes::validate(&profiles)?;
         for t in crate::session_management::templates(self)? {
@@ -462,7 +455,7 @@ impl Store {
     /// removed it in between, it is staged again and nothing refers to it.
     pub fn set_forward_secret(&self, profile: &str, path: &str, reference: &str) -> Result<()> {
         let mut p = self.profile(profile)?;
-        let changed = "세션의 전달할 키가 바뀌어 Passphrase를 저장하지 않았습니다.";
+        let changed = Msg::NATIVE_STORAGE_THE_SESSION_TRANSFER_KEY_HAS.text();
         let key = p
             .forward_keys
             .iter_mut()
@@ -480,7 +473,7 @@ impl Store {
             drop(tx);
             db.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [reference])
                 .map_err(db_error)?;
-            return Err("Passphrase를 저장하지 못했습니다. 다시 시도하세요.".into());
+            return Err(Msg::NATIVE_STORAGE_FAILED_TO_SAVE_PASSPHRASE_PLEASE.into());
         }
         if let Some(previous) = previous {
             tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [previous])
@@ -517,7 +510,7 @@ impl Store {
                     .is_some_and(|ids| ids.iter().any(|h| h == id))
             })
         {
-            return Err("다른 세션 또는 템플릿의 경유지입니다. 참조를 먼저 수정하세요. 열린 연결은 기존 경로를 유지합니다.".into());
+            return Err(Msg::NATIVE_STORAGE_THIS_SESSION_OR_TEMPLATE_REFERENCES.into());
         }
         use rusqlite::OptionalExtension;
         let forwarded: Vec<String> = self
@@ -540,10 +533,11 @@ impl Store {
             .optional()
             .map_err(db_error)?
         {
-            let mut configs: Vec<crate::tunnels::Config> =
-                serde_json::from_str(&value).map_err(|_| "터널 설정 형식 오류")?;
+            let mut configs: Vec<crate::tunnels::Config> = serde_json::from_str(&value)
+                .map_err(|_| Msg::NATIVE_STORAGE_TUNNEL_CONFIGURATION_FORMAT_ERROR.text())?;
             configs.retain(|c| c.profile_id != id);
-            let value = serde_json::to_string(&configs).map_err(|_| "터널 설정 직렬화 오류")?;
+            let value = serde_json::to_string(&configs)
+                .map_err(|_| Msg::NATIVE_STORAGE_TUNNEL_CONFIGURATION_SERIALIZATION_ERROR.text())?;
             tx.execute("UPDATE settings SET value=? WHERE key='tunnels'", [value])
                 .map_err(db_error)?;
         }
@@ -554,21 +548,19 @@ impl Store {
         let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
         let groups = self.list()?.groups;
         if name.is_some() && groups.len() >= 100 && !groups.iter().any(|g| g.id == id) {
-            return Err("그룹은 최대 100개입니다.".into());
+            return Err(Msg::NATIVE_STORAGE_GROUPS_CAN_HAVE_A_MAXIMUM.into());
         }
         if name.is_none()
             && crate::session_management::templates(self)?
                 .iter()
                 .any(|t| t.options.group_id.as_deref() == Some(&id))
         {
-            return Err(
-                "템플릿에서 참조 중인 그룹입니다. 템플릿의 그룹 설정을 먼저 변경하세요.".into(),
-            );
+            return Err(Msg::NATIVE_STORAGE_THIS_TEMPLATE_REFERENCES_A_GROUP.into());
         }
         let db = self.0.lock().unwrap();
         if let Some(name) = name {
             if name.trim().is_empty() || name.len() > 100 {
-                return Err("그룹 이름은 1~100자로 입력하세요.".into());
+                return Err(Msg::NATIVE_STORAGE_GROUP_NAME_MUST_BE_BETWEEN.into());
             }
             db.execute(
                 "INSERT INTO groups(id,name) VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET name=?2",

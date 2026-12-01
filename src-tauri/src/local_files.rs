@@ -1,6 +1,7 @@
 //! File browsing for local terminal tabs. Paths keep the form the shell reports: WSL tabs use
 //! Linux paths, mapped here to the distribution's network share. The SFTP transfer queue and
 //! edit sync do not apply, because these files are already on this computer.
+use crate::ui_text::MessageKey as Msg;
 use crate::{AppState, file_ops::Outcome, local::Target, storage::Result};
 use serde::Serialize;
 use std::{
@@ -34,10 +35,10 @@ struct Location {
 }
 fn failure(e: io::Error) -> String {
     match e.kind() {
-        io::ErrorKind::NotFound => "경로를 찾을 수 없습니다.".into(),
-        io::ErrorKind::PermissionDenied => "권한이 없습니다.".into(),
-        io::ErrorKind::AlreadyExists => "같은 이름의 항목이 이미 있습니다.".into(),
-        _ => format!("파일 작업 실패: {e}"),
+        io::ErrorKind::NotFound => Msg::NATIVE_LOCAL_FILES_PATH_NOT_FOUND.into(),
+        io::ErrorKind::PermissionDenied => Msg::NATIVE_LOCAL_FILES_PERMISSION_DENIED.into(),
+        io::ErrorKind::AlreadyExists => Msg::NATIVE_LOCAL_FILES_AN_ITEM_WITH_THE_SAME.into(),
+        _ => Msg::NATIVE_LOCAL_FILES_FILE_OPERATION_FAILED.format(&[("e", &e)]),
     }
 }
 fn lexical(path: &Path) -> PathBuf {
@@ -83,7 +84,7 @@ fn locate(target: &Target, value: &str) -> Result<Location> {
     crate::sftp::path(value)?;
     if let Some(distribution) = target.id.strip_prefix("wsl:") {
         if !value.starts_with('/') {
-            return Err("WSL 경로는 /로 시작해야 합니다.".into());
+            return Err(Msg::NATIVE_LOCAL_FILES_WSL_PATH_MUST_START_WITH.into());
         }
         let parts = posix_parts(value);
         let mut native = PathBuf::from(format!(r"\\wsl.localhost\{distribution}\"));
@@ -95,7 +96,7 @@ fn locate(target: &Target, value: &str) -> Result<Location> {
     }
     let path = Path::new(value);
     if !path.is_absolute() {
-        return Err("절대 경로를 입력하세요.".into());
+        return Err(Msg::NATIVE_LOCAL_FILES_ENTER_AN_ABSOLUTE_PATH.into());
     }
     let native = lexical(path);
     let shown = native.to_string_lossy().into_owned();
@@ -143,7 +144,7 @@ fn list(location: Location) -> Result<Listing> {
     for item in fs::read_dir(&location.native).map_err(failure)? {
         let item = item.map_err(failure)?;
         if entries.len() >= ENTRY_LIMIT {
-            return Err("폴더 항목이 20,000개를 초과했습니다. 하위 폴더 경로로 이동하세요.".into());
+            return Err(Msg::NATIVE_LOCAL_FILES_FOLDER_ITEM_EXCEEDS20000.into());
         }
         let name = item.file_name().to_string_lossy().into_owned();
         let own = item.metadata().ok();
@@ -187,14 +188,14 @@ fn change(operation: &str, path: &Path, value: Option<&Path>) -> Result<()> {
             .map(drop)
             .map_err(failure),
         "rename" => {
-            let destination = value.ok_or("새 이름을 입력하세요.")?;
+            let destination = value.ok_or(Msg::NATIVE_LOCAL_FILES_ENTER_A_NEW_NAME.text())?;
             // fs::rename replaces an existing file, which a rename must never do silently.
             if exists(destination) && !same_file_name(path, destination) {
                 return Err(failure(io::ErrorKind::AlreadyExists.into()));
             }
             fs::rename(path, destination).map_err(failure)
         }
-        _ => Err("지원하지 않는 파일 작업".into()),
+        _ => Err(Msg::NATIVE_LOCAL_FILES_UNSUPPORTED_FILE_OPERATION.into()),
     }
 }
 fn remove(path: &Path) -> io::Result<()> {
@@ -215,11 +216,13 @@ fn remove(path: &Path) -> io::Result<()> {
 fn copy_tree(from: &Path, to: &Path, depth: usize, count: &mut usize) -> Result<()> {
     *count += 1;
     if *count > ENTRY_LIMIT || depth > DEPTH_LIMIT {
-        return Err("파일 작업은 20,000개/64단계까지 가능합니다.".into());
+        return Err(Msg::NATIVE_LOCAL_FILES_FILE_OPERATIONS_ARE_LIMITED_TO.into());
     }
     let kind = fs::symlink_metadata(from).map_err(failure)?.file_type();
     if kind.is_symlink() {
-        return Err(format!("링크는 복사하지 않습니다: {}", from.display()));
+        return Err(
+            Msg::NATIVE_LOCAL_FILES_LINK_IS_NOT_COPIED.format(&[("value1", &(from.display()))])
+        );
     }
     if exists(to) {
         return Err(failure(io::ErrorKind::AlreadyExists.into()));
@@ -233,25 +236,32 @@ fn copy_tree(from: &Path, to: &Path, depth: usize, count: &mut usize) -> Result<
         return Ok(());
     }
     if !kind.is_file() {
-        return Err(format!("특수 파일은 복사하지 않습니다: {}", from.display()));
+        return Err(Msg::NATIVE_LOCAL_FILES_SPECIAL_FILES_ARE_NOT_COPIED
+            .format(&[("value1", &(from.display()))]));
     }
     fs::copy(from, to).map(drop).map_err(failure)
 }
 fn transfer(operation: &str, from: &Path, directory: &Path) -> Result<()> {
-    let name = from.file_name().ok_or("루트 경로는 변경할 수 없습니다.")?;
+    let name = from
+        .file_name()
+        .ok_or(Msg::NATIVE_LOCAL_FILES_ROOT_PATH_CANNOT_BE_CHANGED.text())?;
     let mut to = directory.join(name);
     // Same rule as SFTP and FTP: copying into the item's own folder makes a numbered copy.
     if operation == "copy" && to == from {
         let original = name.to_string_lossy();
         if let Some(free) = (1..1000)
-            .map(|n| directory.join(format!("{original} 복사 {n}")))
+            .map(|n| {
+                directory.join(
+                    Msg::NATIVE_LOCAL_FILES_COPY.format(&[("original", &original), ("n", &n)]),
+                )
+            })
             .find(|candidate| !exists(candidate))
         {
             to = free;
         }
     }
     if to.starts_with(from) {
-        return Err("폴더를 자기 자신 안으로 옮기거나 복사할 수 없습니다.".into());
+        return Err(Msg::NATIVE_LOCAL_FILES_CANNOT_MOVE_OR_COPY_A.into());
     }
     if exists(&to) {
         return Err(failure(io::ErrorKind::AlreadyExists.into()));
@@ -266,7 +276,9 @@ fn transfer(operation: &str, from: &Path, directory: &Path) -> Result<()> {
     }
     copy_tree(from, &to, 0, &mut 0)?;
     if operation == "move" {
-        remove(from).map_err(|e| format!("복사했지만 원본을 지우지 못했습니다: {}", failure(e)))?;
+        remove(from).map_err(|e| {
+            Msg::NATIVE_LOCAL_FILES_COPIED_BUT_FAILED_TO_DELETE.format(&[("value1", &(failure(e)))])
+        })?;
     }
     Ok(())
 }
@@ -284,12 +296,12 @@ fn batch(
         let result = locate(source, path).and_then(|location| {
             let native = location.native;
             if native.file_name().is_none() {
-                return Err("루트 경로는 변경할 수 없습니다.".into());
+                return Err(Msg::NATIVE_LOCAL_FILES_ROOT_PATH_CANNOT_BE_CHANGED.into());
             }
             match (operation, &directory) {
                 ("delete", _) => remove(&native).map_err(failure),
                 (_, Some(directory)) => transfer(operation, &native, directory),
-                _ => Err("대상 폴더가 없습니다.".to_string()),
+                _ => Err(Msg::NATIVE_LOCAL_FILES_DESTINATION_FOLDER_DOES_NOT_EXIST.to_string()),
             }
         });
         match result {
@@ -304,7 +316,7 @@ pub(crate) async fn blocking<T: Send + 'static>(
 ) -> Result<T> {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|_| "파일 작업이 중단되었습니다.")?
+        .map_err(|_| Msg::NATIVE_LOCAL_FILES_FILE_OPERATION_WAS_INTERRUPTED.text())?
 }
 #[tauri::command]
 pub async fn local_files_home(state: State<'_, AppState>, target_id: String) -> Result<String> {
@@ -319,7 +331,7 @@ pub async fn local_files_home(state: State<'_, AppState>, target_id: String) -> 
         command.creation_flags(0x08000000);
         let output = tokio::time::timeout(Duration::from_secs(10), command.output())
             .await
-            .map_err(|_| "WSL 응답 시간 초과")?
+            .map_err(|_| Msg::NATIVE_LOCAL_FILES_WSL_RESPONSE_TIMEOUT.text())?
             .map_err(failure)?;
         let home = String::from_utf8_lossy(&output.stdout).trim().to_string();
         return Ok(if home.starts_with('/') {
@@ -330,7 +342,7 @@ pub async fn local_files_home(state: State<'_, AppState>, target_id: String) -> 
     }
     dirs::home_dir()
         .map(|p| p.to_string_lossy().into_owned())
-        .ok_or("홈 폴더를 찾지 못했습니다.".into())
+        .ok_or(Msg::NATIVE_LOCAL_FILES_COULD_NOT_FIND_HOME_FOLDER.into())
 }
 #[tauri::command]
 pub async fn local_files_list(
@@ -366,7 +378,7 @@ pub async fn local_files_batch(
     directory: Option<String>,
 ) -> Result<Outcome> {
     if !["copy", "move", "delete"].contains(&operation.as_str()) || paths.len() > 1000 {
-        return Err("파일 작업 설정을 확인하세요.".into());
+        return Err(Msg::NATIVE_LOCAL_FILES_CHECK_YOUR_FILE_OPERATION_SETTINGS.into());
     }
     let source = match source_target_id {
         Some(id) => state.locals.target(&id)?,
@@ -387,11 +399,11 @@ pub async fn local_files_download(
     paths: Vec<String>,
 ) -> Result<Option<Outcome>> {
     if paths.is_empty() || paths.len() > 1000 {
-        return Err("파일 작업 설정을 확인하세요.".into());
+        return Err(Msg::NATIVE_LOCAL_FILES_CHECK_YOUR_FILE_OPERATION_SETTINGS.into());
     }
     let source = state.locals.target(&target_id)?;
     let Some(folder) = rfd::AsyncFileDialog::new()
-        .set_title("다운로드할 폴더")
+        .set_title(Msg::NATIVE_LOCAL_FILES_DOWNLOAD_FOLDER.text())
         .pick_folder()
         .await
     else {
@@ -404,7 +416,7 @@ pub async fn local_files_download(
 #[tauri::command]
 pub async fn local_file_pick() -> Result<Option<String>> {
     let Some(file) = rfd::AsyncFileDialog::new()
-        .set_title("문서 열기")
+        .set_title(Msg::NATIVE_LOCAL_FILES_OPEN_DOCUMENT.text())
         .pick_file()
         .await
     else {
@@ -413,7 +425,7 @@ pub async fn local_file_pick() -> Result<Option<String>> {
     // A lossy conversion would name a different file.
     match file.path().to_str() {
         Some(path) => Ok(Some(path.to_owned())),
-        None => Err("이 파일 이름은 열 수 없습니다.".into()),
+        None => Err(Msg::NATIVE_LOCAL_FILES_CANNOT_OPEN_THIS_FILE.into()),
     }
 }
 #[tauri::command]
@@ -438,7 +450,7 @@ pub async fn local_files_edit(
         }
         let mut child = command
             .spawn()
-            .map_err(|_| "편집기를 실행할 수 없습니다. 프로그램 경로를 확인하세요.")?;
+            .map_err(|_| Msg::NATIVE_LOCAL_FILES_CANNOT_LAUNCH_EDITOR_PLEASE_CHECK.text())?;
         std::thread::spawn(move || {
             let _ = child.wait();
         });

@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { MetricChart } from '../../components/MetricChart';
 import {
@@ -119,16 +120,34 @@ function Trends({ trend }: { trend: Trend | undefined }) {
   const top = (values: (number | null)[]) => Math.max(1, ...values.map((v) => v ?? 0));
   return (
     <div className="kube-ai-charts">
-      <MetricChart label="실행" values={trend.run} unit="" max={top(trend.run)} color={1} />
-      <MetricChart label="대기" values={trend.wait} unit="" max={top(trend.wait)} color={2} />
       <MetricChart
-        label="분당 완료"
+        label={tr('kube.kubeAi.run')}
+        values={trend.run}
+        unit=""
+        max={top(trend.run)}
+        color={1}
+      />
+      <MetricChart
+        label={tr('kube.kubeAi.waiting')}
+        values={trend.wait}
+        unit=""
+        max={top(trend.wait)}
+        color={2}
+      />
+      <MetricChart
+        label={tr('kube.kubeAi.requestsPerSecond')}
         values={trend.donePerMinute}
         unit=""
         max={top(trend.donePerMinute)}
         color={3}
       />
-      <MetricChart label="KV 캐시" values={trend.kv} unit="%" max={100} color={4} />
+      <MetricChart
+        label={tr('kube.kubeAi.kvCache')}
+        values={trend.kv}
+        unit="%"
+        max={100}
+        color={4}
+      />
     </div>
   );
 }
@@ -148,12 +167,12 @@ function GpuSection({
       <table className="kube-table kube-ai-table">
         <thead>
           <tr>
-            <th>노드·장치</th>
-            <th>사용률</th>
+            <th>{tr('kube.kubeAi.nodeDevice')}</th>
+            <th>{tr('kube.kubeAi.utilization')}</th>
             <th>VRAM</th>
-            <th>온도</th>
-            <th>전력</th>
-            <th>파드</th>
+            <th>{tr('kube.kubeAi.temperature')}</th>
+            <th>{tr('kube.kubeAi.power')}</th>
+            <th>{tr('kube.kubeAi.pod')}</th>
           </tr>
         </thead>
         <tbody>
@@ -170,7 +189,7 @@ function GpuSection({
           })}
         </tbody>
       </table>
-      <p className="kube-panel-note">GPU 값은 공유 여부와 관계없이 장치 전체 기준입니다.</p>
+      <p className="kube-panel-note">{tr('kube.kubeAi.gpuValueIsBasedOn')}</p>
     </section>
   );
 }
@@ -191,10 +210,15 @@ function NodeLines({
           <button type="button" aria-expanded={!closed} onClick={toggle} title={node.node}>
             <span aria-hidden="true">{closed ? '▸' : '▾'}</span> {node.node}
           </button>
-          <span className="kube-ai-count"> GPU {node.devices.length}개</span>
+          <span className="kube-ai-count">
+            {richText('kube.kubeAi.gpuUnits', { value1: node.devices.length })}
+          </span>
         </td>
         <td>
-          평균 {formatPercent(node.utilAverage)} · 최대 {formatPercent(node.utilMax)}
+          {richText('kube.kubeAi.averageMaximum', {
+            value1: formatPercent(node.utilAverage),
+            value2: formatPercent(node.utilMax),
+          })}
         </td>
         <td>{formatMemory(node.used, node.total)}</td>
         <td>{formatPlain(node.tempMax, '°C')}</td>
@@ -247,12 +271,24 @@ export function KubeAi({ openRuntime }: { openRuntime: (pod: PodRef) => void }) 
   return (
     <div className="kube-ai">
       <div className="kube-ai-summary">
-        <strong>실행 {formatCount(view?.all.run ?? null)}</strong>
-        <strong>대기 {formatCount(view?.all.wait ?? null)}</strong>
-        <span>분당 완료 {formatCount(view?.all.donePerMinute ?? null)}</span>
-        <span>출력 {formatCount(view?.all.outputRate ?? null)} tok/s</span>
+        <strong>
+          {richText('kube.kubeAi.run2', { value1: formatCount(view?.all.run ?? null) })}
+        </strong>
+        <strong>
+          {richText('kube.kubeAi.waiting2', { value1: formatCount(view?.all.wait ?? null) })}
+        </strong>
+        <span>
+          {richText('kube.kubeAi.completedPerMinute', {
+            value1: formatCount(view?.all.donePerMinute ?? null),
+          })}
+        </span>
+        <span>
+          {richText('kube.kubeAi.outputTokensPerSecond', {
+            value1: formatCount(view?.all.outputRate ?? null),
+          })}
+        </span>
         <span>KV {formatPercent(view?.all.kv ?? null)}</span>
-        <span className="kube-ai-hint">실행·대기는 추론 요청 수입니다.</span>
+        <span className="kube-ai-hint">{tr('kube.kubeAi.runningAndWaitingAreInference')}</span>
       </div>
       {error && <p role="alert">{error}</p>}
       {notReady && (
@@ -260,34 +296,36 @@ export function KubeAi({ openRuntime }: { openRuntime: (pod: PodRef) => void }) 
           {notReady}
         </p>
       )}
-      {!view && !notReady && !error && <p className="kube-panel-note">vLLM·GPU 파드를 찾는 중…</p>}
+      {!view && !notReady && !error && (
+        <p className="kube-panel-note">{tr('kube.kubeAi.searchingForVllmGpuPod')}</p>
+      )}
       {view && groups.length === 0 && view.nodes.length === 0 && (
-        <p className="kube-panel-note">vLLM·GPU 파드를 찾지 못했습니다.</p>
+        <p className="kube-panel-note">{tr('kube.kubeAi.failedToFindVllmGpu')}</p>
       )}
       {read && read.capped > 0 && (
-        <p className="kube-panel-note">대상이 많아 {read.capped}개는 읽지 않습니다.</p>
+        <p className="kube-panel-note">
+          {richText('kube.kubeAi.theTargetHasTooMany', { capped: read.capped })}
+        </p>
       )}
       {read?.gpuRestricted && (
-        <p className="kube-panel-note">
-          다른 namespace의 GPU exporter를 조회할 권한이 없어 일부만 표시합니다.
-        </p>
+        <p className="kube-panel-note">{tr('kube.kubeAi.doesNotHavePermissionTo')}</p>
       )}
       {groups.length > 0 && (
         <>
           <table className="kube-table kube-ai-table">
             <thead>
               <tr>
-                <th>모델·파드</th>
-                <th>실행</th>
-                <th>대기</th>
-                <th>완료</th>
-                <th>분당</th>
+                <th>{tr('kube.kubeAi.modelPod')}</th>
+                <th>{tr('kube.kubeAi.run')}</th>
+                <th>{tr('kube.kubeAi.waiting')}</th>
+                <th>{tr('kube.kubeAi.completed')}</th>
+                <th>{tr('kube.kubeAi.tokensSecond')}</th>
                 <th>KV</th>
-                <th>출력 tok/s</th>
-                <th>입력 tok/s</th>
-                <th>첫 토큰</th>
-                <th>응답</th>
-                <th>큐 대기</th>
+                <th>{tr('kube.kubeAi.outputTokS')}</th>
+                <th>{tr('kube.kubeAi.inputTokS')}</th>
+                <th>{tr('kube.kubeAi.firstToken')}</th>
+                <th>{tr('kube.kubeAi.response')}</th>
+                <th>{tr('kube.kubeAi.queueWait')}</th>
                 <th>GPU</th>
                 <th>VRAM</th>
               </tr>
@@ -306,13 +344,13 @@ export function KubeAi({ openRuntime }: { openRuntime: (pod: PodRef) => void }) 
             </tbody>
           </table>
           <div className="kube-ai-trend-head">
-            <h3>추이</h3>
+            <h3>{tr('kube.kubeAi.trend')}</h3>
             <select
-              aria-label="추이 모델"
+              aria-label={tr('kube.kubeAi.trendModel')}
               value={trendKey}
               onChange={(event) => setChosen(event.target.value)}
             >
-              <option value={ALL_MODELS}>모든 모델</option>
+              <option value={ALL_MODELS}>{tr('kube.kubeAi.allModels')}</option>
               {groups.map((group) => (
                 <option key={group.model} value={group.model}>
                   {group.model || NO_MODEL_LABEL}

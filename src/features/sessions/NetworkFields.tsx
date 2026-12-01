@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Profile } from '../../lib/ipc';
 import { needsUsername } from './protocol';
 
@@ -18,7 +19,7 @@ export function NetworkFields({
   return (
     <>
       <label>
-        호스트
+        {tr('common.host')}
         <input
           required
           maxLength={253}
@@ -28,7 +29,7 @@ export function NetworkFields({
         />
       </label>
       <label>
-        포트
+        {tr('common.port')}
         <input
           required
           type="number"
@@ -40,10 +41,14 @@ export function NetworkFields({
       </label>
       {/* Telnet has no login method to choose, so the name takes the whole row. */}
       <label className={profile.protocol === 'telnet' ? 'wide' : undefined}>
-        사용자
+        {tr('sessions.networkFields.user')}
         <input
           required={needsUsername(profile)}
-          placeholder={(profile.protocol ?? 'ssh') === 'ssh' ? '비우면 연결할 때 묻습니다' : ''}
+          placeholder={
+            (profile.protocol ?? 'ssh') === 'ssh'
+              ? tr('sessions.networkFields.leaveBlankToPromptDuring')
+              : ''
+          }
           maxLength={256}
           value={profile.username}
           onChange={(e) => field('username', e.target.value)}
@@ -51,9 +56,9 @@ export function NetworkFields({
       </label>
       {profile.protocol !== 'telnet' && (
         <label>
-          인증 방식
+          {tr('sessions.networkFields.authenticationMethod')}
           <select
-            aria-label="인증 방식"
+            aria-label={tr('sessions.networkFields.authenticationMethod')}
             disabled={!!profile.protocol && profile.protocol !== 'ssh'}
             value={profile.auth}
             onChange={(e) => {
@@ -61,10 +66,12 @@ export function NetworkFields({
               secretChanged(['agent', 'interactive'].includes(e.target.value));
             }}
           >
-            <option value="password">비밀번호</option>
-            <option value="key">개인키</option>
-            <option value="agent">SSH agent · OS 인증 에이전트</option>
-            <option value="interactive">서버 질문 · OTP / MFA</option>
+            <option value="password">{tr('ssh.password')}</option>
+            <option value="key">{tr('sessions.networkFields.privateKey')}</option>
+            <option value="agent">
+              {tr('sessions.networkFields.sshAgentOsAuthenticationAgent')}
+            </option>
+            <option value="interactive">{tr('sessions.networkFields.serverPromptOtpMfa')}</option>
           </select>
         </label>
       )}

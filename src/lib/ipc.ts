@@ -1,4 +1,4 @@
-import { currentTranslation } from './i18n';
+import { currentTranslation, getLocale, onLocaleChange, tr } from './i18n';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 export type Profile = {
   id: string;
@@ -101,10 +101,24 @@ export type TerminalLaunch = { folder: string; command: string };
 export type Group = { id: string; name: string; parentId?: string | null; sortOrder?: number };
 export type Snapshot = { profiles: Profile[]; groups: Group[]; credentialWarning?: string | null };
 export const desktop = isTauri();
+let languageReady: Promise<void> | undefined;
+/** Synchronize the native panels and legacy string IPC messages before starting other work. */
+export function initializeNativeLanguage() {
+  if (!desktop || languageReady) return;
+  const sync = () => {
+    const locale = getLocale();
+    const previous = languageReady ?? Promise.resolve();
+    languageReady = previous.then(() => invoke<void>('ui_set_locale', { locale })).catch(() => {});
+    // A failed preference write must not disable other IPC commands.
+  };
+  sync();
+  onLocaleChange(sync);
+}
 export function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  if (!desktop)
-    return Promise.reject('실제 연결과 저장은 DachsTerm 데스크톱 앱에서 사용할 수 있습니다.');
-  return invoke<T>(command, args);
+  if (!desktop) return Promise.reject(tr('lib.ipc.actualConnectionAndStorageAre'));
+  return languageReady
+    ? languageReady.then(() => invoke<T>(command, args))
+    : invoke<T>(command, args);
 }
 /** `user@host`, or the host alone for a session saved without a user name (W.2). */
 export const userAtHost = (p: Pick<Profile, 'username' | 'host'>) =>

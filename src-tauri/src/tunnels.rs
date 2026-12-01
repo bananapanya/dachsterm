@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{ssh::Connections, storage::Result};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -36,7 +37,7 @@ impl Config {
                 .any(|c| c.is_whitespace() || c.is_control())
             || self.target_port == 0
         {
-            return Err("터널 설정을 확인하세요.".into());
+            return Err(Msg::NATIVE_TUNNELS_CHECK_TUNNEL_SETTINGS.into());
         }
         Ok(())
     }
@@ -95,13 +96,13 @@ impl Tunnels {
                 .count()
                 >= 32
             {
-                return Err("터널은 최대 32개입니다.".into());
+                return Err(Msg::NATIVE_TUNNELS_MAXIMUM32_TUNNELS_ALLOWED.into());
             }
             if entries
                 .get(&id)
                 .is_some_and(|v| v.0.status == "running" || v.0.status == "starting")
             {
-                return Err("이미 실행 중인 터널입니다.".into());
+                return Err(Msg::NATIVE_TUNNELS_A_TUNNEL_IS_ALREADY_RUNNING.into());
             }
             entries.insert(
                 id.clone(),
@@ -128,8 +129,8 @@ impl Tunnels {
                     handle.tcpip_forward("127.0.0.1", c.port as u32),
                 )
                 .await
-                .map_err(|_| "원격 바인딩 시간 초과")?
-                .map_err(|_| "서버가 원격 포워딩을 거부했습니다.")?;
+                .map_err(|_| Msg::NATIVE_TUNNELS_REMOTE_BINDING_TIMEOUT.text())?
+                .map_err(|_| Msg::NATIVE_TUNNELS_SERVER_REJECTED_REMOTE_FORWARDING.text())?;
                 let port = if c.port == 0 { assigned as u16 } else { c.port };
                 let (tx, rx) = mpsc::channel(32);
                 connections
@@ -141,8 +142,11 @@ impl Tunnels {
             } else {
                 let listener = TcpListener::bind(("127.0.0.1", c.port))
                     .await
-                    .map_err(|_| "로컬 포트를 열 수 없습니다. 포트 충돌을 확인하세요.")?;
-                let port = listener.local_addr().map_err(|_| "포트 확인 실패")?.port();
+                    .map_err(|_| Msg::NATIVE_TUNNELS_CANNOT_OPEN_LOCAL_PORT_CHECK.text())?;
+                let port = listener
+                    .local_addr()
+                    .map_err(|_| Msg::NATIVE_TUNNELS_PORT_CHECK_FAILED.text())?
+                    .port();
                 Ok((Some(listener), None, port))
             }
         }
@@ -209,38 +213,46 @@ impl Tunnels {
             }
             if let Some(v) = tunnels.entries.lock().unwrap().get_mut(&task) {
                 v.0.status = "stopped".into();
-                v.0.message = "터널 종료 · 연결과 리스너 정리됨".into();
+                v.0.message = Msg::NATIVE_TUNNELS_TUNNEL_CLOSED_CONNECTION_AND_LISTENER.into();
             }
         });
         Ok(id)
     }
 }
 async fn socks(socket: &mut TcpStream) -> Result<(String, u16)> {
-    if socket.read_u8().await.map_err(|_| "SOCKS 읽기 실패")? != 5 {
-        return Err("SOCKS5 필요".into());
+    if socket
+        .read_u8()
+        .await
+        .map_err(|_| Msg::NATIVE_TUNNELS_SOCKS_READ_FAILED.text())?
+        != 5
+    {
+        return Err(Msg::NATIVE_TUNNELS_SOCKS5_REQUIRED.into());
     }
-    let count = socket.read_u8().await.map_err(|_| "SOCKS 읽기 실패")?;
+    let count = socket
+        .read_u8()
+        .await
+        .map_err(|_| Msg::NATIVE_TUNNELS_SOCKS_READ_FAILED.text())?;
     let mut methods = vec![0; count as usize];
     socket
         .read_exact(&mut methods)
         .await
-        .map_err(|_| "SOCKS 읽기 실패")?;
+        .map_err(|_| Msg::NATIVE_TUNNELS_SOCKS_READ_FAILED.text())?;
     if !methods.contains(&0) {
         let _ = socket.write_all(&[5, 255]).await;
-        return Err("지원하지 않는 인증".into());
+        return Err(Msg::NATIVE_TUNNELS_UNSUPPORTED_AUTHENTICATION.into());
     }
     socket
         .write_all(&[5, 0])
         .await
-        .map_err(|_| "SOCKS 응답 실패")?;
+        .map_err(|_| Msg::NATIVE_TUNNELS_SOCKS_RESPONSE_FAILED.text())?;
     let mut head = [0; 4];
     socket
         .read_exact(&mut head)
         .await
-        .map_err(|_| "SOCKS 요청 실패")?;
+        .map_err(|_| Msg::NATIVE_TUNNELS_SOCKS_REQUEST_FAILED.text())?;
     if head[..3] != [5, 1, 0] {
         let _ = socket.write_all(&[5, 7, 0, 1, 0, 0, 0, 0, 0, 0]).await;
-        return Err("TCP CONNECT만 지원".into());
+        return Err(Msg::NATIVE_TUNNELS_TCP_CONNECT_ONLY_SUPPORTED.into());
     }
     let host = match head[3] {
         1 => {
@@ -248,7 +260,7 @@ async fn socks(socket: &mut TcpStream) -> Result<(String, u16)> {
             socket
                 .read_exact(&mut bytes)
                 .await
-                .map_err(|_| "주소 오류")?;
+                .map_err(|_| Msg::NATIVE_TUNNELS_ADDRESS_ERROR.text())?;
             std::net::Ipv4Addr::from(bytes).to_string()
         }
         4 => {
@@ -256,34 +268,41 @@ async fn socks(socket: &mut TcpStream) -> Result<(String, u16)> {
             socket
                 .read_exact(&mut bytes)
                 .await
-                .map_err(|_| "주소 오류")?;
+                .map_err(|_| Msg::NATIVE_TUNNELS_ADDRESS_ERROR.text())?;
             std::net::Ipv6Addr::from(bytes).to_string()
         }
         3 => {
-            let count = socket.read_u8().await.map_err(|_| "주소 오류")?;
+            let count = socket
+                .read_u8()
+                .await
+                .map_err(|_| Msg::NATIVE_TUNNELS_ADDRESS_ERROR.text())?;
             let mut bytes = vec![0; count as usize];
             socket
                 .read_exact(&mut bytes)
                 .await
-                .map_err(|_| "주소 오류")?;
-            let host = String::from_utf8(bytes).map_err(|_| "도메인 오류")?;
+                .map_err(|_| Msg::NATIVE_TUNNELS_ADDRESS_ERROR.text())?;
+            let host =
+                String::from_utf8(bytes).map_err(|_| Msg::NATIVE_TUNNELS_DOMAIN_ERROR.text())?;
             if host.is_empty()
                 || !host
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
             {
-                return Err("도메인 오류".into());
+                return Err(Msg::NATIVE_TUNNELS_DOMAIN_ERROR.into());
             }
             host
         }
         _ => {
             let _ = socket.write_all(&[5, 8, 0, 1, 0, 0, 0, 0, 0, 0]).await;
-            return Err("주소 유형 오류".into());
+            return Err(Msg::NATIVE_TUNNELS_ADDRESS_TYPE_ERROR.into());
         }
     };
-    let port = socket.read_u16().await.map_err(|_| "포트 오류")?;
+    let port = socket
+        .read_u16()
+        .await
+        .map_err(|_| Msg::NATIVE_TUNNELS_PORT_ERROR.text())?;
     if port == 0 {
-        return Err("포트 오류".into());
+        return Err(Msg::NATIVE_TUNNELS_PORT_ERROR.into());
     }
     Ok((host, port))
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { ChatProgram } from './chatPlaces';
 import type { ChatState } from './chatState';
 
@@ -33,16 +34,48 @@ export function tokenText(tokens: number) {
 export const permissionModes: { value: string; label: string; detail: string; risky?: true }[] = [
   {
     value: 'default',
-    label: '기본',
-    detail: '파일 편집이나 명령 실행처럼 승인이 필요한 동작은 묻습니다.',
+    get label() {
+      return tr('chat.chatText.default');
+    },
+    get detail() {
+      return tr('chat.chatText.actionsRequiringApprovalSuchAs');
+    },
   },
-  { value: 'acceptEdits', label: '편집 자동 승인', detail: '파일 편집은 묻지 않고 합니다.' },
-  { value: 'plan', label: '계획', detail: '읽기만 하고 계획을 제안합니다.' },
-  { value: 'auto', label: '자동', detail: '안전해 보이는 동작은 에이전트가 알아서 합니다.' },
+  {
+    value: 'acceptEdits',
+    get label() {
+      return tr('chat.chatText.editAutoApprove');
+    },
+    get detail() {
+      return tr('chat.chatText.fileEditingWillProceedWithout');
+    },
+  },
+  {
+    value: 'plan',
+    get label() {
+      return tr('chat.chatText.plan');
+    },
+    get detail() {
+      return tr('chat.chatText.onlyReadsAndSuggestsPlans');
+    },
+  },
+  {
+    value: 'auto',
+    get label() {
+      return tr('chat.chatText.auto');
+    },
+    get detail() {
+      return tr('chat.chatText.safeActionsAreHandledAutomatically');
+    },
+  },
   {
     value: 'bypassPermissions',
-    label: '권한 확인 생략',
-    detail: '묻지 않고 파일을 바꾸고 명령을 실행합니다.',
+    get label() {
+      return tr('chat.chatText.skipPermissionChecks');
+    },
+    get detail() {
+      return tr('chat.chatText.modifyAndExecuteFilesWithout');
+    },
     risky: true,
   },
 ];
@@ -51,19 +84,39 @@ export const permissionModes: { value: string; label: string; detail: string; ri
 const codexModes: typeof permissionModes = [
   {
     value: 'default',
-    label: '기본',
-    detail: '작업 폴더 안에서는 바로 하고, 그 밖의 파일이나 네트워크는 묻습니다.',
+    get label() {
+      return tr('chat.chatText.default');
+    },
+    get detail() {
+      return tr('chat.chatText.modifyFilesDirectlyInThe');
+    },
   },
   {
     value: 'readOnly',
-    label: '읽기 전용',
-    detail: '파일을 바꾸지 않습니다. 바꿔야 하면 묻습니다.',
+    get label() {
+      return tr('chat.chatText.readOnly');
+    },
+    get detail() {
+      return tr('chat.chatText.doNotModifyFilesPrompt');
+    },
   },
-  { value: 'auto', label: '자동', detail: '승인이 필요한 동작은 검토 에이전트가 판단합니다.' },
+  {
+    value: 'auto',
+    get label() {
+      return tr('chat.chatText.auto');
+    },
+    get detail() {
+      return tr('chat.chatText.actionsRequiringApprovalAreDetermined');
+    },
+  },
   {
     value: 'bypassPermissions',
-    label: '권한 확인 생략',
-    detail: '샌드박스 없이 묻지 않고 파일을 바꾸고 명령을 실행합니다.',
+    get label() {
+      return tr('chat.chatText.skipPermissionChecks');
+    },
+    get detail() {
+      return tr('chat.chatText.modifyAndExecuteFilesWithoutPrompting');
+    },
     risky: true,
   },
 ];
@@ -101,7 +154,11 @@ export function effortLevels(state: ChatState) {
 }
 
 export const limitLabel = (name: string) =>
-  name === 'five_hour' ? '5시간' : name === 'seven_day' ? '7일' : name;
+  name === 'five_hour'
+    ? tr('chat.chatText.5Hours')
+    : name === 'seven_day'
+      ? tr('chat.chatText.7Days')
+      : name;
 
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -110,10 +167,19 @@ export function resetText(resetsAt: string, now = Date.now()) {
   const at = /^\d+$/.test(resetsAt) ? Number(resetsAt) * 1000 : Date.parse(resetsAt);
   if (!Number.isFinite(at)) return '';
   const minutes = Math.max(0, Math.round((at - now) / 60000));
-  if (minutes < 60) return `${minutes}분 후 초기화`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분 후 초기화`;
+  if (minutes < 60) return tr('chat.chatText.minutesUntilReset', { minutes });
+  if (minutes < 24 * 60)
+    return tr('chat.chatText.hoursMinutesUntilReset', {
+      value1: Math.floor(minutes / 60),
+      value2: minutes % 60,
+    });
   const date = new Date(at);
-  return `${date.getMonth() + 1}월 ${date.getDate()}일 ${two(date.getHours())}:${two(date.getMinutes())} 초기화`;
+  return tr('chat.chatText.untilReset', {
+    value1: date.getMonth() + 1,
+    value2: date.getDate(),
+    value3: two(date.getHours()),
+    value4: two(date.getMinutes()),
+  });
 }
 
 export const costText = (usd: number) => `$${usd < 1 ? usd.toFixed(3) : usd.toFixed(2)}`;
@@ -125,7 +191,12 @@ export function chatTranscript(state: ChatState) {
       switch (item.kind) {
         case 'user':
           return [
-            `**나:** ${item.text}${item.files.length ? ` (첨부: ${item.files.join(', ')})` : ''}`,
+            tr('chat.chatText.me', {
+              text: item.text,
+              value2: item.files.length
+                ? tr('chat.chatText.attachment', { value1: item.files.join(', ') })
+                : '',
+            }),
           ];
         case 'agent':
           return [item.text];
@@ -155,7 +226,7 @@ export function approvalScope(tool: string, summary: string) {
 
 /** How a card names what "allow for this chat" will cover. */
 export function scopeText(tool: string) {
-  if (editTools.has(tool)) return '이 채팅에서 파일 편집은 묻지 않기';
-  if (tool === 'Bash') return '이 채팅에서 이 명령은 묻지 않기';
-  return `이 채팅에서 ${tool}은(는) 묻지 않기`;
+  if (editTools.has(tool)) return tr('chat.chatText.fileEditingIsDisabledIn');
+  if (tool === 'Bash') return tr('chat.chatText.commandExecutionIsDisabledIn');
+  return tr('chat.chatText.isDisabledForPromptingIn', { tool });
 }

@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
@@ -6,8 +7,13 @@ import './vault.css';
 export type VaultStatus = { enabled: boolean; unlocked: boolean; seconds: number };
 type RevealProfile = { id: string; name: string };
 
-export const vaultSummary =
-  '서버 암호와 Passphrase는 OS 보안 저장소에 보관합니다. 마스터 패스워드를 정하면 한 번 더 암호화합니다.';
+function buildVaultSummary() {
+  return tr('sessions.vaultDialog.serverPasswordAndPassphraseAre');
+}
+export let vaultSummary = buildVaultSummary();
+onLocaleChange(() => {
+  vaultSummary = buildVaultSummary();
+});
 
 /** The master password as its own dialog: asked before a connection, or to show a saved secret. */
 export function VaultDialog({
@@ -21,9 +27,13 @@ export function VaultDialog({
 }) {
   return (
     <Dialog
-      title={revealProfile ? `${revealProfile.name} 저장된 암호 보기` : '마스터 패스워드'}
+      title={
+        revealProfile
+          ? tr('sessions.vaultDialog.viewSavedPassword', { name: revealProfile.name })
+          : tr('sessions.vaultDialog.masterPassword')
+      }
       description={
-        revealProfile ? '암호를 볼 때마다 마스터 패스워드를 다시 확인합니다.' : vaultSummary
+        revealProfile ? tr('sessions.vaultDialog.confirmTheMasterPasswordEach') : vaultSummary
       }
       size="small"
       close={close}
@@ -101,7 +111,7 @@ export function VaultPanel({
     if (next.current) next.current.value = '';
     if (confirm.current) confirm.current.value = '';
     if (mode === 'configure' && newPassword !== confirmation) {
-      setError('새 마스터 패스워드가 일치하지 않습니다. 다시 입력하세요.');
+      setError(tr('sessions.vaultDialog.theNewMasterPasswordDoes'));
       return;
     }
     setBusy(true);
@@ -125,8 +135,8 @@ export function VaultPanel({
       } else {
         setMessage(
           action === 'configure'
-            ? '마스터 패스워드를 저장했습니다.'
-            : '5분 동안 잠금을 해제했습니다.',
+            ? tr('sessions.vaultDialog.masterPasswordSaved')
+            : tr('sessions.vaultDialog.sessionUnlockedFor5Minutes'),
         );
         setMode('unlock');
       }
@@ -143,7 +153,7 @@ export function VaultPanel({
     try {
       await call('vault_lock');
       setStatus(await call<VaultStatus>('vault_status'));
-      setMessage('암호 보관함을 잠갔습니다.');
+      setMessage(tr('sessions.vaultDialog.passwordVaultLocked'));
     } catch (e) {
       setError(errorText(e));
     }
@@ -155,23 +165,23 @@ export function VaultPanel({
           <Icon name="lock" size={14} />
           {status.enabled
             ? status.unlocked
-              ? '잠금 해제됨 · 5분이 지나면 자동으로 잠깁니다'
-              : '잠김 · 연결할 때 마스터 패스워드를 묻습니다'
-            : '마스터 패스워드 없음 · OS 보안 저장소만 사용합니다'}
+              ? tr('sessions.vaultDialog.unlockedAutomaticallyLocksAfter5')
+              : tr('sessions.vaultDialog.lockedPromptForMasterPassword')
+            : tr('sessions.vaultDialog.noMasterPasswordUsingOnly')}
         </p>
       )}
       {status && (
         <form onSubmit={(e) => void submit(e)}>
           {(status.enabled || mode !== 'configure') && (
             <label>
-              현재 마스터 패스워드
+              {tr('sessions.vaultDialog.currentMasterPassword')}
               <input ref={current} type="password" required autoComplete="off" maxLength={1024} />
             </label>
           )}
           {mode === 'configure' && (
             <>
               <label>
-                새 마스터 패스워드
+                {tr('sessions.vaultDialog.newMasterPassword')}
                 <input
                   ref={next}
                   type="password"
@@ -182,7 +192,7 @@ export function VaultPanel({
                 />
               </label>
               <label>
-                새 마스터 패스워드 확인
+                {tr('sessions.vaultDialog.confirmNewMasterPassword')}
                 <input
                   ref={confirm}
                   type="password"
@@ -192,14 +202,11 @@ export function VaultPanel({
                   autoComplete="new-password"
                 />
               </label>
-              <p className="field-help">
-                12자 이상으로 정하세요. 잊어버리면 저장된 암호를 되살릴 수 없습니다. 이미 저장된
-                서버 암호도 함께 암호화됩니다.
-              </p>
+              <p className="field-help">{tr('sessions.vaultDialog.mustBe12CharactersOr')}</p>
             </>
           )}
           {revealProfile && mode !== 'configure' && (
-            <p className="field-help">30초가 지나거나 다른 창으로 옮기면 다시 숨깁니다.</p>
+            <p className="field-help">{tr('sessions.vaultDialog.hidesAfter30SecondsOr')}</p>
           )}
           <div className="form-actions">
             {status.enabled && !revealProfile && (
@@ -212,38 +219,40 @@ export function VaultPanel({
                   setMode(mode === 'configure' ? 'unlock' : 'configure');
                 }}
               >
-                {mode === 'configure' ? '잠금 해제로 돌아가기' : '마스터 패스워드 변경'}
+                {mode === 'configure'
+                  ? tr('sessions.vaultDialog.goBackToUnlock')
+                  : tr('sessions.vaultDialog.changeMasterPassword')}
               </button>
             )}
             {status.unlocked && (
               <button type="button" disabled={busy} onClick={() => void lock()}>
-                지금 잠금
+                {tr('sessions.vaultDialog.lockNow')}
               </button>
             )}
             <button className="primary" disabled={busy}>
               {busy
-                ? '처리 중…'
+                ? tr('sessions.vaultDialog.processing')
                 : mode === 'configure'
-                  ? '마스터 패스워드 저장'
+                  ? tr('sessions.vaultDialog.storeMasterPassword')
                   : revealProfile
-                    ? '확인 후 암호 표시'
-                    : '잠금 해제'}
+                    ? tr('sessions.vaultDialog.showPasswordAfterConfirmation')
+                    : tr('sessions.vaultDialog.unlock')}
             </button>
           </div>
         </form>
       )}
       <div hidden={!visible} className="secret-reveal">
         <label>
-          저장된 암호
+          {tr('sessions.vaultDialog.storedPassword')}
           <input
             ref={shown}
             readOnly
             autoComplete="off"
             spellCheck={false}
-            aria-label="저장된 암호"
+            aria-label={tr('sessions.vaultDialog.storedPassword')}
           />
         </label>
-        <button onClick={hide}>암호 숨기기</button>
+        <button onClick={hide}>{tr('sessions.vaultDialog.hidePassword')}</button>
       </div>
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import type { KubeSettings } from '../../lib/ipc';
@@ -86,29 +87,47 @@ export function KubePodPanel({
     <section
       className="kube-panel"
       style={style}
-      aria-label={`${target.name} 상세`}
+      aria-label={tr('kube.kubePodPanel.details', { name: target.name })}
       onKeyDown={onKeyDown}
     >
       <div className="kube-panel-head">
         <strong title={target.name}>{target.name}</strong>
         <span className="kube-panel-namespace">{target.namespace}</span>
-        <button aria-label="새로고침" title="새로고침" onClick={() => setTick((n) => n + 1)}>
+        <button
+          aria-label={tr('common.refresh')}
+          title={tr('common.refresh')}
+          onClick={() => setTick((n) => n + 1)}
+        >
           <Icon name="refresh" size={14} />
         </button>
         {toggleExpanded && (
           <button
-            aria-label={expanded ? '패널 원래 크기' : '패널 크게 보기'}
-            title={expanded ? '원래 크기' : '크게 보기'}
+            aria-label={
+              expanded
+                ? tr('kube.kubePodPanel.panelOriginalSize')
+                : tr('kube.kubePodPanel.panelZoomedView')
+            }
+            title={
+              expanded ? tr('kube.kubePodPanel.originalSize') : tr('kube.kubePodPanel.zoomView')
+            }
             onClick={toggleExpanded}
           >
             <Icon name={expanded ? 'collapse' : 'expand'} size={14} />
           </button>
         )}
-        <button aria-label="패널 닫기" title="닫기 (Esc)" onClick={close}>
+        <button
+          aria-label={tr('kube.kubePodPanel.closePanel')}
+          title={tr('kube.kubePodPanel.closeEsc')}
+          onClick={close}
+        >
           <Icon name="close" size={14} />
         </button>
       </div>
-      <div className="kube-panel-tabs" role="tablist" aria-label="파드 상세">
+      <div
+        className="kube-panel-tabs"
+        role="tablist"
+        aria-label={tr('kube.kubePodPanel.podDetails')}
+      >
         {panelTabs(target.problem).map(({ id, label }) => (
           <button key={id} role="tab" aria-selected={target.tab === id} onClick={() => setTab(id)}>
             {label}

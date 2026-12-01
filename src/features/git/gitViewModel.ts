@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import type { DiffChange } from './gitDiff';
 import type { GitRepo } from './gitStatus';
 
@@ -29,12 +30,18 @@ export type GitRow = {
 };
 export type GitGroup = { id: GitGroupId; label: string; rows: GitRow[] };
 
-const groupOrder: [GitGroupId, string][] = [
-  ['staged', '스테이지됨'],
-  ['changes', '변경'],
-  ['untracked', '추적 안 함'],
-  ['conflict', '충돌'],
-];
+function buildGroupOrder(): [GitGroupId, string][] {
+  return [
+    ['staged', tr('git.gitViewModel.staged')],
+    ['changes', tr('git.gitViewModel.modified')],
+    ['untracked', tr('git.gitViewModel.notTracked')],
+    ['conflict', tr('git.gitViewModel.conflict')],
+  ];
+}
+let groupOrder = buildGroupOrder();
+onLocaleChange(() => {
+  groupOrder = buildGroupOrder();
+});
 
 /** One row per side a file changed on. A conflict or untracked file has only that row. */
 export function groupEntries(entries: GitViewEntry[]): GitGroup[] {
@@ -129,6 +136,10 @@ export function flattenTree(
 }
 
 export const stoppedReason = {
-  timeout: '조회가 오래 걸려 자동 조회를 멈췄습니다.',
-  tooLarge: '변경이 너무 많아 자동 조회를 멈췄습니다.',
+  get timeout() {
+    return tr('git.gitViewModel.autoRefreshStoppedDueTo');
+  },
+  get tooLarge() {
+    return tr('git.gitViewModel.autoRefreshStoppedDueToToo');
+  },
 };

@@ -1,4 +1,5 @@
 //! What a pod tab's PTY runs: one fixed command on a connection that already exists.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     kube::{
@@ -109,8 +110,8 @@ pub(super) async fn prepare(state: &AppState, launch: &Launch) -> Result<Prepare
                 command: shell_command(kube, namespace, pod, container),
                 labels: Labels {
                     title: format!("{} · {namespace}/{pod} · {container}", kube.context),
-                    closed: "파드 셸을 닫았습니다.",
-                    failed: "파드 셸 연결이 끊겼습니다.",
+                    closed: Msg::NATIVE_LAUNCH_POD_SHELL_CLOSED.text(),
+                    failed: Msg::NATIVE_LAUNCH_POD_SHELL_CONNECTION_LOST.text(),
                 },
                 local,
             }
@@ -139,9 +140,14 @@ pub(super) async fn prepare(state: &AppState, launch: &Launch) -> Result<Prepare
                 connection: connection.clone(),
                 command,
                 labels: Labels {
-                    title: format!("{} · {namespace}/{pod} · {container} 로그", kube.context),
-                    closed: "로그 따라가기가 끝났습니다.",
-                    failed: "로그 따라가기가 끝났습니다.",
+                    title: Msg::NATIVE_LAUNCH_LOG.format(&[
+                        ("context", &kube.context),
+                        ("namespace", &namespace),
+                        ("pod", &pod),
+                        ("container", &container),
+                    ]),
+                    closed: Msg::NATIVE_LAUNCH_LOG_FOLLOWING_FINISHED.text(),
+                    failed: Msg::NATIVE_LAUNCH_LOG_FOLLOWING_FINISHED.text(),
                 },
                 local,
             }

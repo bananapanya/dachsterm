@@ -1,4 +1,5 @@
 //! What a finished kubectl run means. Nothing else in the app reads kubectl's words (rules §6).
+use crate::ui_text::MessageKey as Msg;
 use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -53,7 +54,7 @@ fn last_line(text: &str) -> &str {
 /// refusal is shown as it came rather than turned into one of the states below.
 pub fn server_refusal(exit: Option<u32>, stderr: &[u8]) -> String {
     if matches!(exit, Some(126 | 127)) {
-        return "kubectl을 실행할 수 없습니다.".into();
+        return Msg::NATIVE_STATE_UNABLE_TO_EXECUTE_KUBECTL.into();
     }
     unknown_text(last_line(&String::from_utf8_lossy(stderr)), exit)
 }
@@ -192,8 +193,8 @@ pub fn no_previous_logs(exit: Option<u32>, stdout: &[u8], stderr: &[u8]) -> bool
 fn unknown_text(line: &str, exit: Option<u32>) -> String {
     if line.is_empty() {
         return match exit {
-            Some(code) => format!("kubectl이 종료 코드 {code}로 끝났습니다."),
-            None => "kubectl 종료 상태를 알 수 없습니다.".into(),
+            Some(code) => Msg::NATIVE_STATE_KUBECTL_EXITED_WITH_CODE.format(&[("code", &code)]),
+            None => Msg::NATIVE_STATE_UNABLE_TO_DETERMINE_KUBECTL_EXIT.into(),
         };
     }
     line.chars()

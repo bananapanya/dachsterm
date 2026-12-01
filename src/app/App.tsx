@@ -1,5 +1,5 @@
+import { richText, tr, useTranslation } from '../lib/i18n';
 import { SessionLogin } from '../components/SessionLogin';
-import { useTranslation } from '../lib/i18n';
 import { ShortcutList } from './ShortcutList';
 import { useFullscreen } from './useFullscreen';
 import { Welcome } from './Welcome';
@@ -408,7 +408,7 @@ export function App() {
     if (tab.kind === 'preview') return <TerminalPreviewCell theme={theme} />;
     if (tab.kind === 'game')
       return (
-        <Suspense fallback={visible ? <p>준비 중…</p> : null}>
+        <Suspense fallback={visible ? <p>{tr('app.app.preparing')}</p> : null}>
           <GamePane
             game={tab.id}
             visible={visible}
@@ -436,11 +436,11 @@ export function App() {
   return (
     <div className={`app-shell ${fullscreen ? 'terminal-fullscreen' : ''}`}>
       <a className="skip-link" href="#workspace">
-        작업 영역으로 이동
+        {tr('app.app.moveToWorkspace')}
       </a>
       {fullscreen && (!tabs.length || activeGame) && (
         <button className="fullscreen-exit" onClick={() => void toggleFullscreen()}>
-          전체화면 종료 · F11
+          {tr('app.app.exitFullscreenF11')}
         </button>
       )}
       <TitleBar fail={setError} end={<HeaderActions run={runShortcut} chat={chats.launcher} />}>
@@ -463,7 +463,7 @@ export function App() {
       {error && (
         <div className="app-error" role="alert">
           {error}
-          <button onClick={() => setError('')} aria-label="오류 닫기">
+          <button onClick={() => setError('')} aria-label={tr('app.app.closeError')}>
             ×
           </button>
         </div>
@@ -479,7 +479,7 @@ export function App() {
         {sidebarOpen && (
           <button
             className="sidebar-backdrop"
-            aria-label="사이드바 닫기"
+            aria-label={tr('app.app.closeSidebar')}
             onClick={() => setSidebarOpen(false)}
           />
         )}
@@ -566,7 +566,7 @@ export function App() {
             min={200}
             max={420}
             onChange={setLeftWidth}
-            label="사이드바 너비"
+            label={tr('app.app.sidebarWidth')}
           />
         )}
         <main id="workspace" tabIndex={-1} inert={narrow && sidebarOpen && !fullscreen}>
@@ -646,29 +646,29 @@ export function App() {
       )}
       {localOpen && (
         <Dialog
-          title="로컬 터미널 열기"
-          description="서버 등록 없이 이 컴퓨터에서 셸을 엽니다. WSL은 배포판의 기본 사용자로 열립니다."
+          title={tr('welcome.local')}
+          description={tr('app.app.opensAShellOnThis')}
           size="small"
           close={() => setLocalOpen(false)}
         >
-          {localLoading && <p role="status">이 컴퓨터의 셸을 찾는 중…</p>}
+          {localLoading && <p role="status">{tr('app.app.searchingForShellOnThis')}</p>}
           {!desktop && (
-            <p className="dialog-empty">
-              데스크톱 앱에서 PowerShell·WSL 또는 macOS 기본 셸을 자동으로 찾습니다.
-            </p>
+            <p className="dialog-empty">{tr('app.app.automaticallyDetectsPowershellWslOr')}</p>
           )}
           <div className="local-picker">
             {localCatalog.targets.map((target) => (
               <button key={target.id} onClick={() => openLocal(target)}>
                 <Icon name="terminal" size={16} />
                 <strong>{target.name}</strong>
-                <span>{target.kind === 'wsl' ? 'WSL 배포판' : '로컬 셸'}</span>
+                <span>
+                  {target.kind === 'wsl' ? tr('app.app.wslDistribution') : tr('app.app.localShell')}
+                </span>
               </button>
             ))}
           </div>
           {localCatalog.warning && <p role="alert">{localCatalog.warning}</p>}
           {!localLoading && desktop && !localCatalog.targets.length && (
-            <p className="dialog-empty">찾은 셸이 없습니다. 설치 상태를 확인하고 새로고침하세요.</p>
+            <p className="dialog-empty">{tr('app.app.noShellFoundCheckInstallation')}</p>
           )}
           <div className="form-actions">
             <button
@@ -677,16 +677,16 @@ export function App() {
               onClick={() => void refreshLocal()}
             >
               <Icon name="refresh" size={14} />
-              목록 새로고침
+              {tr('tree.refresh')}
             </button>
-            <button onClick={() => setLocalOpen(false)}>닫기</button>
+            <button onClick={() => setLocalOpen(false)}>{tr('common.close')}</button>
           </div>
         </Dialog>
       )}
       {helpOpen && (
         <Dialog
-          title="키보드 단축키"
-          description="대화상자가 열려 있을 때는 앱 단축키가 동작하지 않습니다."
+          title={tr('app.app.keyboardShortcuts')}
+          description={tr('app.app.shortcutsDoNotWorkWhen')}
           size="small"
           close={() => setHelpOpen(false)}
         >
@@ -741,14 +741,14 @@ export function App() {
         <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />
       )}
       {remove && (
-        <Dialog title="세션 삭제" size="small" close={() => setRemove(null)}>
+        <Dialog title={tr('app.app.sessionDelete')} size="small" close={() => setRemove(null)}>
           <p>
-            <strong>{remove.name}</strong> 세션과 보안 저장소의 인증정보를 지웁니다. 열린 연결은
-            유지됩니다. 지우기 전에 복구본을 만들어 두며, 설정 › 복구·진단에서 다시 추가할 수
-            있습니다.
+            {richText('app.app.clearAuthenticationInfoFromSession', {
+              value1: <strong>{remove.name}</strong>,
+            })}
           </p>
           <div className="form-actions">
-            <button onClick={() => setRemove(null)}>취소</button>
+            <button onClick={() => setRemove(null)}>{tr('common.cancel')}</button>
             <button
               className="danger"
               onClick={() =>
@@ -757,7 +757,7 @@ export function App() {
                 })
               }
             >
-              세션 삭제
+              {tr('app.app.sessionDelete')}
             </button>
           </div>
         </Dialog>

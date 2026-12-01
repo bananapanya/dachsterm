@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Terminal } from '@xterm/xterm';
 import { call, errorText } from '../../lib/ipc';
 
@@ -30,8 +31,8 @@ export function inbandQuestion(n: InbandNotice) {
         ? 'tsz'
         : 'trz';
   return n.direction === 'download'
-    ? `서버의 ${program}가 파일을 보내려 합니다. 저장할 폴더를 고르면 받습니다.`
-    : `서버의 ${program}가 파일을 받으려 합니다. 보낼 파일을 고르면 보냅니다.`;
+    ? tr('terminal.inbandTransfer.serverIsTryingToSend', { program })
+    : tr('terminal.inbandTransfer.serverIsTryingToReceive', { program });
 }
 
 /** `a.bin · 12.0 / 64.0 KiB (19%)`, or the bytes so far when the sender gave no size. */
@@ -47,7 +48,7 @@ export function inbandProgress(n: InbandNotice) {
 export function inbandSummary(n: InbandNotice) {
   // eslint-disable-next-line no-control-regex -- removing these is the point.
   const text = (n.message ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
-  return `\r\n[파일 전송 · ${protocolName(n)}] ${text}\r\n`;
+  return tr('terminal.inbandTransfer.fileTransfer', { value1: protocolName(n), text });
 }
 
 /**

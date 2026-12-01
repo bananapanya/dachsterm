@@ -1,11 +1,36 @@
+import { richText, tr } from '../../lib/i18n';
 import { MIN_TARGETS, sameIds, type InputScope } from './inputScopeModel';
 import type { InputScopeController } from './useInputScope';
 import './inputScope.css';
 
 const modes: { mode: InputScope['mode']; label: string; title: string }[] = [
-  { mode: 'off', label: '개별', title: '입력은 포커스된 창에만 갑니다' },
-  { mode: 'all', label: '전체', title: '보이는 터미널 창 모두에 같은 입력을 보냅니다' },
-  { mode: 'pick', label: '선택', title: '탭 바에서 입력 받을 창을 고릅니다' },
+  {
+    mode: 'off',
+    get label() {
+      return tr('terminal.inputScope.individual');
+    },
+    get title() {
+      return tr('terminal.inputScope.inputIsOnlyAcceptedIn');
+    },
+  },
+  {
+    mode: 'all',
+    get label() {
+      return tr('terminal.inputScope.all');
+    },
+    get title() {
+      return tr('terminal.inputScope.sendTheSameInputTo');
+    },
+  },
+  {
+    mode: 'pick',
+    get label() {
+      return tr('terminal.inputScope.select');
+    },
+    get title() {
+      return tr('terminal.inputScope.chooseTheWindowToReceive');
+    },
+  },
 ];
 
 /** The input scope in the status bar. It appears once two or more terminals are on screen. */
@@ -26,8 +51,8 @@ export function InputScopeControl({ input }: { input: InputScopeController }) {
         <div
           className="input-scope-modes"
           role="radiogroup"
-          aria-label="입력 범위"
-          title="입력 범위 · Ctrl/Cmd+Shift+M"
+          aria-label={tr('terminal.inputScope.inputScope')}
+          title={tr('terminal.inputScope.inputScopeCtrlCmdShift')}
         >
           {modes.map(({ mode, label, title }) => (
             <label key={mode} title={title} className={current === mode ? 'checked' : ''}>
@@ -47,25 +72,30 @@ export function InputScopeControl({ input }: { input: InputScopeController }) {
       {sending ? (
         <>
           <strong className="input-scope-state" role="status">
-            동시 입력 중 · {status.selected.length}개 창
+            {richText('terminal.inputScope.multipleInputModeWindows', {
+              value1: status.selected.length,
+            })}
           </strong>
           {current === 'all' && (
             <button disabled={pending} onClick={() => input.choose('pick')}>
-              대상 변경
+              {tr('terminal.inputScope.targetChanged')}
             </button>
           )}
           <button
             disabled={pending}
             onClick={() => input.choose('off')}
-            aria-label="동시 입력 중지"
+            aria-label={tr('terminal.inputScope.stopMultipleInput')}
           >
-            중지
+            {tr('common.stop')}
           </button>
         </>
       ) : (
         scope.mode === 'pick' && (
           <span className="input-scope-state" role="status">
-            {picked.length}개 선택 · {MIN_TARGETS}개 이상 고르면 전달됩니다
+            {richText('terminal.inputScope.itemsSelectedSelectingOrMore', {
+              value1: picked.length,
+              MIN_TARGETS,
+            })}
           </span>
         )
       )}
@@ -98,13 +128,16 @@ export function InputScopeMark({
           type="checkbox"
           checked={checked}
           disabled={input.pending}
-          aria-label={`${name} 입력 받기`}
+          aria-label={tr('terminal.inputScope.receiveInputFrom', { name })}
           onChange={(e) => input.toggle(connectionId, e.target.checked)}
         />
-        입력 받기
+        {tr('terminal.inputScope.receiveInput')}
       </label>
     );
   }
-  if (role === 'outside') return <span className="input-mark outside">입력 전달 대상 아님</span>;
+  if (role === 'outside')
+    return (
+      <span className="input-mark outside">{tr('terminal.inputScope.notPassedAsInputTarget')}</span>
+    );
   return null;
 }

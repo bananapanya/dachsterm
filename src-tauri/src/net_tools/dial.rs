@@ -1,6 +1,7 @@
 //! One TCP connection to a target, from this PC or through an SSH server. The port check only asks
 //! whether it opened; the service check reads and writes on `Connected::into_stream`.
 use crate::ssh::Host;
+use crate::ui_text::MessageKey as Msg;
 use russh::{ChannelOpenFailure, client};
 use std::{
     io::{self, ErrorKind},
@@ -78,7 +79,7 @@ fn classify(error: &io::Error) -> Failure {
         ErrorKind::ConnectionRefused => Failure::Refused,
         ErrorKind::TimedOut => Failure::TimedOut,
         ErrorKind::HostUnreachable | ErrorKind::NetworkUnreachable => Failure::Unreachable,
-        _ => Failure::Unknown("이 PC에서 연결을 시도하지 못했습니다.".into()),
+        _ => Failure::Unknown(Msg::NATIVE_DIAL_FAILED_TO_CONNECT_TO_THIS.into()),
     }
 }
 
@@ -232,13 +233,13 @@ impl Dialer {
 async fn resolve(host: &str, port: u16, deadline: Instant) -> Result<Vec<SocketAddr>, Failure> {
     Ok(timeout_at(deadline, lookup_host((host, port)))
         .await
-        .map_err(|_| Failure::Unknown("이름 해석 시간이 초과되었습니다.".into()))?
-        .map_err(|_| Failure::Unknown("이름을 해석하지 못했습니다.".into()))?
+        .map_err(|_| Failure::Unknown(Msg::NATIVE_DIAL_NAME_RESOLUTION_TIMEOUT.into()))?
+        .map_err(|_| Failure::Unknown(Msg::NATIVE_DIAL_FAILED_TO_RESOLVE_NAME.into()))?
         .collect())
 }
 
 async fn connect_any(addresses: Vec<SocketAddr>, deadline: Instant) -> Result<Connected, Failure> {
-    let mut failure = Failure::Unknown("이름을 해석하지 못했습니다.".into());
+    let mut failure = Failure::Unknown(Msg::NATIVE_DIAL_FAILED_TO_RESOLVE_NAME.into());
     for address in addresses {
         match timeout_at(deadline, TcpStream::connect(address)).await {
             Err(_) => return Err(Failure::TimedOut),
@@ -311,9 +312,11 @@ impl RemoteDialer {
             Err(TryAcquireError::NoPermits) => unresolved
                 .acquire_owned()
                 .await
-                .map_err(|_| Failure::Unknown("출발지 연결이 끊어졌습니다.".into()))?,
+                .map_err(|_| Failure::Unknown(Msg::NATIVE_DIAL_ORIGIN_CONNECTION_LOST.into()))?,
             Err(TryAcquireError::Closed) => {
-                return Err(Failure::Unknown("출발지 연결이 끊어졌습니다.".into()));
+                return Err(Failure::Unknown(
+                    Msg::NATIVE_DIAL_ORIGIN_CONNECTION_LOST.into(),
+                ));
             }
         };
         let (answer, answered) = oneshot::channel();
@@ -334,14 +337,18 @@ impl RemoteDialer {
         });
         match timeout(wait, answered).await {
             Err(_) => Err(Failure::TimedOut),
-            Ok(Err(_)) => Err(Failure::Unknown("출발지 연결이 끊어졌습니다.".into())),
+            Ok(Err(_)) => Err(Failure::Unknown(
+                Msg::NATIVE_DIAL_ORIGIN_CONNECTION_LOST.into(),
+            )),
             Ok(Ok(Ok(channel))) => Ok(Connected::Remote(channel)),
             Ok(Ok(Err(russh::Error::ChannelOpenFailure(reason)))) => Err(match reason {
                 ChannelOpenFailure::ConnectFailed => Failure::ConnectFailed,
                 ChannelOpenFailure::AdministrativelyProhibited => Failure::Prohibited,
-                _ => Failure::Unknown("서버가 이 연결을 열지 못했습니다.".into()),
+                _ => Failure::Unknown(Msg::NATIVE_DIAL_SERVER_FAILED_TO_ESTABLISH_THE.into()),
             }),
-            Ok(Ok(Err(_))) => Err(Failure::Unknown("출발지 연결이 끊어졌습니다.".into())),
+            Ok(Ok(Err(_))) => Err(Failure::Unknown(
+                Msg::NATIVE_DIAL_ORIGIN_CONNECTION_LOST.into(),
+            )),
         }
     }
 }

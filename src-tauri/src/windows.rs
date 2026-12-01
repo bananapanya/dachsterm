@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     ssh::{Event, Sink},
@@ -58,7 +59,7 @@ impl Broker {
         if self.inner.lock().unwrap().owner == label {
             Ok(())
         } else {
-            Err("다른 창이 이 터미널을 소유하고 있습니다.".into())
+            Err(Msg::NATIVE_WINDOWS_ANOTHER_WINDOW_CURRENTLY_OWNS_THIS.into())
         }
     }
     pub fn attach(&self, label: String, target: Sink) -> Result<()> {
@@ -98,11 +99,11 @@ pub async fn detach_terminal(
     c.broker.check(window.label())?;
     state.connections.terminal_ready(&id)?;
     if !(2..=1000).contains(&cols) || !(1..=500).contains(&rows) {
-        return Err("터미널 크기 오류".into());
+        return Err(Msg::NATIVE_WINDOWS_TERMINAL_SIZE_ERROR.into());
     }
     let label = format!("terminal-{id}");
     if app.get_webview_window(&label).is_some() {
-        return Err("이미 분리된 창입니다.".into());
+        return Err(Msg::NATIVE_WINDOWS_WINDOW_IS_ALREADY_DETACHED.into());
     }
     state.detached.lock().unwrap().insert(
         id.clone(),
@@ -144,7 +145,9 @@ pub async fn detach_terminal(
     let result = builder.build();
     if let Err(error) = result {
         state.detached.lock().unwrap().remove(&id);
-        return Err(format!("독립 창을 열 수 없습니다: {error}"));
+        return Err(
+            Msg::NATIVE_WINDOWS_CANNOT_OPEN_A_STANDALONE_WINDOW.format(&[("error", &error)])
+        );
     }
     Ok(())
 }
@@ -155,7 +158,7 @@ pub fn detached_info(
     id: String,
 ) -> Result<Detached> {
     if window.label() != format!("terminal-{id}") {
-        return Err("잘못된 창".into());
+        return Err(Msg::NATIVE_WINDOWS_INVALID_WINDOW.into());
     }
     state
         .detached
@@ -163,7 +166,7 @@ pub fn detached_info(
         .unwrap()
         .get(&id)
         .cloned()
-        .ok_or("창 인계 정보 없음".into())
+        .ok_or(Msg::NATIVE_WINDOWS_NO_WINDOW_TRANSFER_INFORMATION.into())
 }
 #[tauri::command]
 pub fn attach_terminal(
@@ -173,11 +176,15 @@ pub fn attach_terminal(
     on_event: Channel<Event>,
 ) -> Result<()> {
     if window.label() != format!("terminal-{id}") {
-        return Err("잘못된 창".into());
+        return Err(Msg::NATIVE_WINDOWS_INVALID_WINDOW.into());
     }
     state.connections.control(&id)?.broker.attach(
         window.label().into(),
-        Arc::new(move |e| on_event.send(e).map_err(|_| "창 구독 종료".into())),
+        Arc::new(move |e| {
+            on_event
+                .send(e)
+                .map_err(|_| Msg::NATIVE_WINDOWS_WINDOW_SUBSCRIPTION_ENDED.into())
+        }),
     )
 }
 

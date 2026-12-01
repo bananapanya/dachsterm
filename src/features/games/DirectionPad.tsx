@@ -1,25 +1,26 @@
+import { tr } from '../../lib/i18n';
 import type { Direction } from './engines';
 
 export function DirectionPad({
   move,
-  verticalLabel = '위로',
+  verticalLabel = tr('games.directionPad.up'),
 }: {
   move: (direction: Direction) => void;
   verticalLabel?: string;
 }) {
   return (
-    <div className="game-direction-pad" aria-label="방향 조작">
+    <div className="game-direction-pad" aria-label={tr('games.directionPad.directionControl')}>
       <button aria-label={verticalLabel} onClick={() => move('up')}>
         ↑
       </button>
       <div>
-        <button aria-label="왼쪽으로" onClick={() => move('left')}>
+        <button aria-label={tr('games.directionPad.moveLeft')} onClick={() => move('left')}>
           ←
         </button>
-        <button aria-label="아래로" onClick={() => move('down')}>
+        <button aria-label={tr('games.directionPad.down')} onClick={() => move('down')}>
           ↓
         </button>
-        <button aria-label="오른쪽으로" onClick={() => move('right')}>
+        <button aria-label={tr('games.directionPad.moveRight')} onClick={() => move('right')}>
           →
         </button>
       </div>

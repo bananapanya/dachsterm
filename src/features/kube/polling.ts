@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { KubeState } from './kubeModel';
 import type { Snapshot, SnapshotItems, SnapshotKind } from './snapshotTypes';
 
@@ -139,31 +140,31 @@ export function stateNote(state: KubeState): string {
     case 'ready':
       return '';
     case 'unreachable':
-      return '클러스터 연결 불가';
+      return tr('kube.polling.cannotConnectToCluster');
     case 'authPluginFailed':
-      return '인증 플러그인 실행 실패';
+      return tr('kube.polling.authenticationPluginExecutionFailed');
     case 'authFailed':
-      return '클러스터 인증 실패';
+      return tr('kube.polling.clusterAuthenticationFailed');
     case 'forbidden':
-      return '권한 없음';
+      return tr('kube.polling.permissionDenied');
     case 'contextMissing':
-      return 'context를 찾을 수 없음';
+      return tr('kube.polling.contextNotFound');
     case 'kubectlMissing':
-      return 'kubectl을 찾을 수 없음';
+      return tr('kube.polling.kubectlNotFound');
     case 'configMissing':
-      return '쿠버네티스 설정 파일 없음';
+      return tr('kube.polling.kubernetesConfigFileMissing');
     case 'configUnreadable':
-      return '쿠버네티스 설정을 읽을 수 없음';
+      return tr('kube.polling.unableToReadKubernetesConfig');
     case 'channelLimit':
-      return '서버의 동시 세션 한도에 걸림';
+      return tr('kube.polling.hitServerSessionLimit');
     case 'notFound':
-      return '파드를 찾을 수 없음';
+      return tr('kube.polling.podNotFound');
     case 'metricsMissing':
-      return 'metrics-server 없음';
+      return tr('kube.polling.metricsServerNotFound');
     case 'timedOut':
-      return '조회 시간 초과, namespace를 좁히세요';
+      return tr('kube.polling.queryTimeoutNarrowNamespace');
     case 'tooLarge':
-      return '조회 결과가 너무 큼, namespace를 좁히세요';
+      return tr('kube.polling.queryResultTooLargeNarrow');
     case 'unknown':
       return state.message;
   }
@@ -171,9 +172,9 @@ export function stateNote(state: KubeState): string {
 
 export const ageAgo = (ms: number) => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  if (seconds < 60) return `${seconds}초 전`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}분 전`;
-  return `${Math.floor(seconds / 3600)}시간 전`;
+  if (seconds < 60) return tr('kube.polling.ago', { seconds });
+  if (seconds < 3600) return tr('kube.polling.minutesAgo', { value1: Math.floor(seconds / 60) });
+  return tr('kube.polling.hoursAgo', { value1: Math.floor(seconds / 3600) });
 };
 
 /** The header's reading of the pod list, which is what the tree shows and refreshes fastest. */
@@ -186,13 +187,27 @@ export function freshness(store: SnapshotStore, now: number) {
 }
 
 const kindNames: Record<SnapshotKind, string> = {
-  pods: '파드',
-  workloads: '워크로드',
-  services: '서비스',
-  nodes: '노드',
-  podUsage: '파드 사용량',
-  nodeUsage: '노드 사용량',
-  events: '경고 이벤트',
+  get pods() {
+    return tr('kube.polling.pod');
+  },
+  get workloads() {
+    return tr('kube.polling.workload');
+  },
+  get services() {
+    return tr('kube.polling.service');
+  },
+  get nodes() {
+    return tr('kube.polling.node');
+  },
+  get podUsage() {
+    return tr('kube.polling.podUsage');
+  },
+  get nodeUsage() {
+    return tr('kube.polling.nodeUsage');
+  },
+  get events() {
+    return tr('kube.polling.warningEvent');
+  },
   pvcs: 'PVC',
   jobs: 'Job',
   hpas: 'HPA',

@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     ssh::Input,
@@ -28,16 +29,16 @@ pub fn read(store: &Store) -> Result<Library> {
         return Ok(Library::default());
     }
     if raw.len() > 1024 * 1024 + 1024 {
-        return Err("스니펫 저장 크기 오류 · 원본을 보존했습니다.".into());
+        return Err(Msg::NATIVE_SNIPPETS_SNIPPET_STORAGE_SIZE_ERROR_SOURCE.into());
     }
-    let library: Library =
-        serde_json::from_str(&raw).map_err(|_| "스니펫 저장 형식 오류 · 원본을 보존했습니다.")?;
+    let library: Library = serde_json::from_str(&raw)
+        .map_err(|_| Msg::NATIVE_SNIPPETS_SNIPPET_STORAGE_FORMAT_ERROR_SOURCE.text())?;
     validate(&library.items)?;
     Ok(library)
 }
 fn validate(items: &[Snippet]) -> Result<()> {
     if items.len() > 200 {
-        return Err("스니펫은 200개까지 저장할 수 있습니다.".into());
+        return Err(Msg::NATIVE_SNIPPETS_SNIPPETS_CAN_STORE_UP_TO.into());
     }
     let mut ids = std::collections::HashSet::new();
     for s in items {
@@ -53,30 +54,33 @@ fn validate(items: &[Snippet]) -> Result<()> {
             || s.body.len() > 16384
             || s.body.contains("PRIVATE KEY-----")
         {
-            return Err("스니펫 필드·크기 오류 · 개인키는 저장할 수 없습니다.".into());
+            return Err(Msg::NATIVE_SNIPPETS_SNIPPET_FIELD_SIZE_ERROR_PRIVATE.into());
         }
     }
     if serde_json::to_vec(items)
-        .map_err(|_| "스니펫 직렬화 오류")?
+        .map_err(|_| Msg::NATIVE_SNIPPETS_SNIPPET_SERIALIZATION_ERROR.text())?
         .len()
         > 1024 * 1024
     {
-        return Err("스니펫 전체 크기는 1MiB 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_SNIPPETS_TOTAL_SNIPPET_SIZE_MUST_BE.into());
     }
     Ok(())
 }
 pub fn save(store: &Store, revision: u64, items: Vec<Snippet>) -> Result<Library> {
     validate(&items)?;
     if read(store)?.revision != revision {
-        return Err("다른 창에서 변경되었습니다. 다시 불러온 뒤 수정하세요.".into());
+        return Err(Msg::NATIVE_SNIPPETS_CHANGED_IN_ANOTHER_WINDOW_RELOAD.into());
     }
     let next = Library {
-        revision: revision.checked_add(1).ok_or("스니펫 버전 상한")?,
+        revision: revision
+            .checked_add(1)
+            .ok_or(Msg::NATIVE_SNIPPETS_SNIPPET_VERSION_LIMIT_EXCEEDED.text())?,
         items,
     };
     store.set_setting(
         "snippets_v1",
-        &serde_json::to_string(&next).map_err(|_| "스니펫 저장 오류")?,
+        &serde_json::to_string(&next)
+            .map_err(|_| Msg::NATIVE_SNIPPETS_SNIPPET_STORAGE_ERROR.text())?,
     )?;
     Ok(next)
 }
@@ -107,7 +111,7 @@ pub fn payload(body: &str, execute: bool, bracketed: bool) -> Result<String> {
             .chars()
             .any(|c| c.is_control() && !['\t', '\n', '\r'].contains(&c))
     {
-        return Err("명령은 16KiB 이하이며 Tab·줄바꿈 이외 제어문자는 보낼 수 없습니다.".into());
+        return Err(Msg::NATIVE_SNIPPETS_COMMAND_MUST_BE_UNDER16KIB.into());
     }
     let body = body.replace("\r\n", "\n").replace('\n', "\r");
     let mut data = if bracketed {
@@ -131,11 +135,11 @@ pub fn snippet_send(
     execute: bool,
 ) -> Result<Vec<Delivery>> {
     if targets.is_empty() || targets.len() > 32 {
-        return Err("대상은 1~32개를 선택하세요.".into());
+        return Err(Msg::NATIVE_SNIPPETS_DESTINATION_MUST_SELECT_BETWEEN1.into());
     }
     let mut ids = std::collections::HashSet::new();
     if targets.iter().any(|t| !ids.insert(&t.id)) {
-        return Err("대상 연결이 중복되었습니다.".into());
+        return Err(Msg::NATIVE_SNIPPETS_DESTINATION_CONNECTION_DUPLICATES_FOUND.into());
     }
     payload(&body, execute, false)?;
     Ok(targets
@@ -145,7 +149,9 @@ pub fn snippet_send(
                 let data = payload(&body, execute, t.bracketed)?;
                 let (queue, bytes) = if let Ok(c) = state.locals.control(&t.id) {
                     if window.label() != "main" || !c.ready() {
-                        return Err("로컬 연결이 종료되었거나 다른 창 소유입니다.".into());
+                        return Err(
+                            Msg::NATIVE_SNIPPETS_LOCAL_CONNECTION_TERMINATED_OR_OWNED.into()
+                        );
                     }
                     (c.input.clone(), data.into_bytes())
                 } else {
@@ -160,7 +166,7 @@ pub fn snippet_send(
                 };
                 queue
                     .try_send(Input::Data(bytes))
-                    .map_err(|_| "입력 대기열이 가득 찼거나 연결이 종료되었습니다.".into())
+                    .map_err(|_| Msg::NATIVE_SNIPPETS_INPUT_QUEUE_IS_FULL_OR.into())
             };
             Delivery {
                 id: t.id.clone(),

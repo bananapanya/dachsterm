@@ -5,6 +5,7 @@
 //!
 //! A build without the release public key (`plugins.updater.pubkey`) never checks: a package can
 //! only be trusted through that key, and the key is set only for release builds.
+use crate::ui_text::MessageKey as Msg;
 use crate::{AppState, storage::Result};
 use serde::Serialize;
 use std::{
@@ -94,21 +95,19 @@ pub struct UpdateStatus {
 /// Why updating cannot work for this build or from where it runs. Pure, for tests.
 fn unavailable(release: bool, pubkey: &str, exe: &Path) -> Option<&'static str> {
     if !release {
-        return Some("개발 빌드는 업데이트하지 않습니다.");
+        return Some(Msg::NATIVE_UPDATES_DEVELOPMENT_BUILDS_DO_NOT_RECEIVE.text());
     }
     if pubkey.trim().is_empty() {
-        return Some("이 빌드에는 업데이트 서명 공개 키가 없어 새 버전을 받지 않습니다.");
+        return Some(Msg::NATIVE_UPDATES_THIS_BUILD_LACKS_THE_UPDATE.text());
     }
     if cfg!(target_os = "macos") {
         let path = exe.to_string_lossy();
         if !path.contains(".app/Contents/MacOS/") {
-            return Some("앱 번들 밖에서 실행 중이라 업데이트할 수 없습니다.");
+            return Some(Msg::NATIVE_UPDATES_CANNOT_UPDATE_WHILE_RUNNING_OUTSIDE.text());
         }
         // An unsigned app opened from the download folder runs from a read-only copy.
         if path.contains("/AppTranslocation/") {
-            return Some(
-                "macOS가 앱을 임시 위치에서 실행 중입니다. DachsTerm을 응용 프로그램 폴더로 옮긴 뒤 다시 실행하세요.",
-            );
+            return Some(Msg::NATIVE_UPDATES_MACOS_IS_RUNNING_THE_APP.text());
         }
     }
     None
@@ -134,38 +133,34 @@ fn reason(app: &AppHandle) -> Option<&'static str> {
 fn describe(error: &Error) -> String {
     match error {
         Error::Reqwest(_) | Error::Network(_) | Error::ReleaseNotFound => {
-            "업데이트 서버에 연결하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도하세요.".into()
+            Msg::NATIVE_UPDATES_FAILED_TO_CONNECT_TO_THE.into()
         }
         Error::TargetNotFound(_) | Error::TargetsNotFound(_) => {
-            "새 버전에 이 운영체제용 파일이 없습니다.".into()
+            Msg::NATIVE_UPDATES_NO_FILE_AVAILABLE_FOR_THIS.into()
         }
         Error::Minisign(_)
         | Error::Base64(_)
         | Error::SignatureUtf8(_)
         | Error::SignedVersionMismatch { .. }
         | Error::MissingSignedVersion => {
-            "내려받은 파일의 서명이 맞지 않아 설치하지 않았습니다. 현재 버전은 그대로입니다."
-                .into()
+            Msg::NATIVE_UPDATES_THE_DOWNLOADED_FILE_SIGNATURE_DOES.into()
         }
-        Error::PreviousAppNotRestored(path) => format!(
-            "새 버전을 설치하지 못했고 이전 앱을 제자리로 되돌리지 못했습니다. 이전 앱은 {}에 있습니다.",
-            path.display()
-        ),
+        Error::PreviousAppNotRestored(path) => {
+            Msg::NATIVE_UPDATES_FAILED_TO_INSTALL_THE_NEW.format(&[("value1", &(path.display()))])
+        }
         Error::TempDirNotOnSameMountPoint => {
-            "앱이 있는 디스크에 임시 폴더를 만들 수 없어 설치하지 않았습니다. 응용 프로그램 폴더에서 실행하세요."
-                .into()
+            Msg::NATIVE_UPDATES_COULD_NOT_CREATE_A_TEMPORARY.into()
         }
         Error::AuthenticationFailed => {
-            "관리자 인증이 취소되어 설치하지 않았습니다. 현재 버전은 그대로입니다.".into()
+            Msg::NATIVE_UPDATES_ADMIN_PERMISSION_WAS_DENIED_INSTALLATION.into()
         }
         Error::Io(e) if e.kind() == std::io::ErrorKind::ReadOnlyFilesystem => {
-            "읽기 전용 위치(디스크 이미지 등)에서 실행 중이라 설치하지 않았습니다. DachsTerm을 응용 프로그램 폴더로 옮긴 뒤 다시 실행하세요."
-                .into()
+            Msg::NATIVE_UPDATES_RUNNING_FROM_A_READ_ONLY.into()
         }
         Error::Io(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-            "앱 위치에 쓸 권한이 없어 설치하지 않았습니다. 현재 버전은 그대로입니다.".into()
+            Msg::NATIVE_UPDATES_INSUFFICIENT_WRITE_PERMISSIONS_TO_THE.into()
         }
-        _ => "업데이트를 처리하지 못했습니다. 현재 버전은 그대로입니다.".into(),
+        _ => Msg::NATIVE_UPDATES_FAILED_TO_PROCESS_UPDATE_CURRENT.into(),
     }
 }
 
@@ -174,7 +169,7 @@ fn read_auto(state: &AppState) -> Result<bool> {
         "null" => Ok(true),
         "true" => Ok(true),
         "false" => Ok(false),
-        _ => Err("업데이트 설정 값이 손상되었습니다. 설정에서 다시 지정하세요.".into()),
+        _ => Err(Msg::NATIVE_UPDATES_UPDATE_CONFIGURATION_IS_CORRUPTED_PLEASE.into()),
     }
 }
 
@@ -182,7 +177,7 @@ async fn status(app: &AppHandle) -> Result<UpdateStatus> {
     let handle = app.clone();
     let auto = tauri::async_runtime::spawn_blocking(move || read_auto(&handle.state()))
         .await
-        .map_err(|_| "업데이트 설정을 읽지 못했습니다.".to_string())??;
+        .map_err(|_| Msg::NATIVE_UPDATES_FAILED_TO_READ_UPDATE_CONFIGURATION.to_string())??;
     Ok(UpdateStatus {
         current: app.package_info().version.to_string(),
         auto,
@@ -222,7 +217,7 @@ pub async fn update_auto_set(app: AppHandle, on: bool) -> Result<UpdateStatus> {
             .set_setting(AUTO_KEY, if on { "true" } else { "false" })
     })
     .await
-    .map_err(|_| "업데이트 설정을 저장하지 못했습니다.".to_string())??;
+    .map_err(|_| Msg::NATIVE_UPDATES_FAILED_TO_SAVE_UPDATE_CONFIGURATION.to_string())??;
     status(&app).await
 }
 
@@ -277,7 +272,7 @@ pub async fn update_install(app: AppHandle) -> Result<()> {
     }
     let updates = app.state::<Updates>();
     let Some(update) = updates.found.lock().unwrap().clone() else {
-        return Err("설치할 새 버전이 없습니다. 먼저 업데이트를 확인하세요.".into());
+        return Err(Msg::NATIVE_UPDATES_NO_NEW_VERSION_AVAILABLE_FOR.into());
     };
     let version = update.version.clone();
     if !updates.start(Phase::Downloading {
@@ -285,7 +280,7 @@ pub async fn update_install(app: AppHandle) -> Result<()> {
         received: 0,
         total: None,
     }) {
-        return Err("업데이트 확인이나 설치가 이미 진행 중입니다.".into());
+        return Err(Msg::NATIVE_UPDATES_UPDATE_CHECK_OR_INSTALLATION_IS.into());
     }
     let fail = |e: &Error| {
         let message = describe(e);
@@ -317,7 +312,7 @@ pub async fn update_install(app: AppHandle) -> Result<()> {
         Ok(Ok(())) => {}
         Ok(Err(e)) => return Err(fail(&e)),
         Err(_) => {
-            let message = "업데이트 설치 작업이 중단되었습니다. 현재 버전은 그대로입니다.";
+            let message = Msg::NATIVE_UPDATES_UPDATE_INSTALLATION_WAS_INTERRUPTED_CURRENT.text();
             updates.set(Phase::Failed {
                 message: message.into(),
             });

@@ -1,4 +1,5 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useLocalizedMemo, onLocaleChange, richText, tr } from '../../lib/i18n';
+import { memo, useCallback, useState, type ReactNode } from 'react';
 import { ContextMenu, type MenuPoint, type MenuRequest } from '../../components/ContextMenu';
 import { MetricChart } from '../../components/MetricChart';
 import { ItemRow, TargetMenu } from './DashboardRows';
@@ -24,7 +25,13 @@ import type { Health } from './treePods';
 import type { TreeTarget } from './treeReveal';
 import './kubeDashboard.css';
 
-const NO_PROBLEM = '문제 없음';
+function buildNoProblem() {
+  return tr('kube.kubeDashboard.normal');
+}
+let NO_PROBLEM = buildNoProblem();
+onLocaleChange(() => {
+  NO_PROBLEM = buildNoProblem();
+});
 
 type Format = (value: number) => string;
 
@@ -51,7 +58,9 @@ export function Panel<T>({
       {part.state === 'ready' ? (
         children(part.value)
       ) : (
-        <p className="kube-dash-empty">{part.state === 'waiting' ? '조회 중…' : part.reason}</p>
+        <p className="kube-dash-empty">
+          {part.state === 'waiting' ? tr('kube.kubeDashboard.loading') : part.reason}
+        </p>
       )}
     </section>
   );
@@ -70,7 +79,11 @@ export function Rows<T>({
   return (
     <>
       <ul className="kube-dash-list">{list.items.map(children)}</ul>
-      {list.more > 0 && <p className="kube-dash-more">외 {list.more}개</p>}
+      {list.more > 0 && (
+        <p className="kube-dash-more">
+          {richText('kube.kubeDashboard.external', { more: list.more })}
+        </p>
+      )}
     </>
   );
 }
@@ -95,9 +108,13 @@ function amountText(amount: Amount, format: Format) {
     return ratio === null ? '' : ` (${ratio}%)`;
   };
   return [
-    amount.used !== null && `사용 ${text(amount.used)}${percent(amount.used)}`,
-    `요청 ${text(amount.requested)}${percent(amount.requested)}`,
-    `할당 ${text(amount.allocatable)}`,
+    amount.used !== null &&
+      tr('kube.kubeDashboard.use', { value1: text(amount.used), value2: percent(amount.used) }),
+    tr('kube.kubeDashboard.request', {
+      value1: text(amount.requested),
+      value2: percent(amount.requested),
+    }),
+    tr('kube.kubeDashboard.allocated', { value1: text(amount.allocatable) }),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -127,7 +144,9 @@ function NodeRow({ bar, reveal }: { bar: NodeBar; reveal: (target: TreeTarget) =
         </span>
         <Meter amount={bar.memory} />
         <span title={amountText(bar.memory, formatMemory)}>
-          메모리 {share(bar.memory.used ?? bar.memory.requested, bar.memory.allocatable) ?? '-'}%
+          {richText('kube.kubeDashboard.memory2', {
+            value1: share(bar.memory.used ?? bar.memory.requested, bar.memory.allocatable) ?? '-',
+          })}
         </span>
       </ItemRow>
     </li>
@@ -152,16 +171,32 @@ function ResourcesBody({
   return (
     <>
       <Total label="CPU" amount={value.cpu} format={formatCpu} />
-      <Total label="메모리" amount={value.memory} format={formatMemory} />
-      {scope && <p className="kube-dash-note">요청량은 {scope} namespace만 합산합니다.</p>}
+      <Total label={tr('kube.kubeDashboard.memory')} amount={value.memory} format={formatMemory} />
+      {scope && (
+        <p className="kube-dash-note">
+          {richText('kube.kubeDashboard.requestCountAggregatesOnlyNamespace', { scope })}
+        </p>
+      )}
       {usageNote && <p className="kube-dash-note">{usageNote}</p>}
       {!usageNote && cpu.length > 1 && (
         <div className="kube-dash-trend">
-          <MetricChart label="CPU 추세" values={cpu} unit="%" max={100} color={1} />
-          <MetricChart label="메모리 추세" values={memory} unit="%" max={100} color={2} />
+          <MetricChart
+            label={tr('kube.kubeDashboard.cpuTrend')}
+            values={cpu}
+            unit="%"
+            max={100}
+            color={1}
+          />
+          <MetricChart
+            label={tr('kube.kubeDashboard.memoryTrend')}
+            values={memory}
+            unit="%"
+            max={100}
+            color={2}
+          />
         </div>
       )}
-      <Rows list={value.nodes} empty="노드가 없습니다.">
+      <Rows list={value.nodes} empty={tr('kube.kubeDashboard.noNodesAvailable')}>
         {(bar) => <NodeRow key={bar.name} bar={bar} reveal={reveal} />}
       </Rows>
     </>
@@ -182,7 +217,7 @@ function TopColumn({
   return (
     <div>
       <h4>{title}</h4>
-      <Rows list={{ items: rows, more: 0 }} empty="해당 파드 없음">
+      <Rows list={{ items: rows, more: 0 }} empty={tr('kube.kubeDashboard.podNotFound')}>
         {(row) => (
           <li key={row.key}>
             <ItemRow target={row.target} reveal={reveal} className="top">
@@ -190,8 +225,8 @@ function TopColumn({
                 {row.name}
               </span>
               <span>{format(row.value)}</span>
-              <span title="제한 대비">
-                {row.ofLimit === null ? '제한 없음' : `${row.ofLimit}%`}
+              <span title={tr('kube.kubeDashboard.limitVsLimit')}>
+                {row.ofLimit === null ? tr('kube.kubeDashboard.noLimit') : `${row.ofLimit}%`}
               </span>
             </ItemRow>
           </li>
@@ -222,7 +257,7 @@ export const KubeDashboard = memo(function KubeDashboard({
   searchLogs: (scope: SearchScope) => void;
   openRuntime: (pod: PodRef) => void;
 }) {
-  const board = useMemo(() => buildDashboard(store, history), [store, history]);
+  const board = useLocalizedMemo(() => buildDashboard(store, history), [store, history]);
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const targetMenu = useCallback(
     (target: TreeTarget, at: MenuPoint) => {
@@ -230,8 +265,10 @@ export const KubeDashboard = memo(function KubeDashboard({
       setMenu({
         at,
         items: [
-          { label: '트리에서 보기', run: () => reveal(target) },
-          ...(scope ? [{ label: '로그 검색', run: () => searchLogs(scope) }] : []),
+          { label: tr('kube.kubeDashboard.viewInTree'), run: () => reveal(target) },
+          ...(scope
+            ? [{ label: tr('kube.kubeDashboard.logSearch'), run: () => searchLogs(scope) }]
+            : []),
         ],
       });
     },
@@ -239,32 +276,38 @@ export const KubeDashboard = memo(function KubeDashboard({
   );
   return (
     <TargetMenu.Provider value={targetMenu}>
-      <div className="kube-dash" role="tabpanel" aria-label="대시보드">
+      <div className="kube-dash" role="tabpanel" aria-label={tr('kube.kubeDashboard.dashboard')}>
         {board.stale && (
           <p className="kube-dash-stale" role="status">
-            마지막으로 받은 데이터입니다. {board.stale}
+            {richText('kube.kubeDashboard.lastReceivedData', { stale: board.stale })}
           </p>
         )}
         <div className="kube-dash-grid">
-          <section className="kube-dash-panel" aria-label="현황">
-            <h3>현황</h3>
+          <section className="kube-dash-panel" aria-label={tr('kube.kubeDashboard.status')}>
+            <h3>{tr('kube.kubeDashboard.status')}</h3>
             <dl className="kube-dash-counts">
-              <dt>노드</dt>
-              <dd>{partText(board.nodes, (v) => `${v.ready}/${v.total} 준비`)}</dd>
-              <dt>파드</dt>
+              <dt>{tr('kube.kubeDashboard.node')}</dt>
+              <dd>
+                {partText(board.nodes, (v) =>
+                  tr('kube.kubeDashboard.ready', { ready: v.ready, total: v.total }),
+                )}
+              </dd>
+              <dt>{tr('kube.kubeDashboard.pod')}</dt>
               <dd>
                 {partText(board.pods, (v) => (
                   <>
-                    {v.total}개
-                    {v.statuses.map((item) => (
-                      <span key={item.status} className="kube-dash-chip">
-                        <Mark health={item.health} /> {item.status} {item.count}
-                      </span>
-                    ))}
+                    {richText('kube.kubeDashboard.value', {
+                      total: v.total,
+                      value2: v.statuses.map((item) => (
+                        <span key={item.status} className="kube-dash-chip">
+                          <Mark health={item.health} /> {item.status} {item.count}
+                        </span>
+                      )),
+                    })}
                   </>
                 ))}
               </dd>
-              <dt>워크로드</dt>
+              <dt>{tr('kube.kubeDashboard.workload')}</dt>
               <dd>
                 {partText(board.workloads, (list) =>
                   list.length
@@ -273,13 +316,13 @@ export const KubeDashboard = memo(function KubeDashboard({
                           {item.kind} {item.ready}/{item.total}
                         </span>
                       ))
-                    : '없음',
+                    : tr('common.none'),
                 )}
               </dd>
             </dl>
           </section>
 
-          <Panel title="재시작·에러" part={board.troubles}>
+          <Panel title={tr('kube.kubeDashboard.restartError')} part={board.troubles}>
             {(list) => (
               <Rows list={list} empty={NO_PROBLEM}>
                 {(row) => (
@@ -292,13 +335,18 @@ export const KubeDashboard = memo(function KubeDashboard({
                         {row.detail}
                       </span>
                       <span>
-                        재시작 {row.restarts}
-                        {row.increase > 0 && (
-                          <b className="kube-restart-recent" title="이 화면을 연 뒤 증가">
-                            {' '}
-                            +{row.increase}
-                          </b>
-                        )}
+                        {richText('kube.kubeDashboard.restart', {
+                          restarts: row.restarts,
+                          value2: row.increase > 0 && (
+                            <b
+                              className="kube-restart-recent"
+                              title={tr('kube.kubeDashboard.increasedAfterOpeningThisScreen')}
+                            >
+                              {' '}
+                              +{row.increase}
+                            </b>
+                          ),
+                        })}
                       </span>
                       <span>{row.lastAt === null ? '' : ageAgo(board.now - row.lastAt)}</span>
                     </ItemRow>
@@ -308,7 +356,7 @@ export const KubeDashboard = memo(function KubeDashboard({
             )}
           </Panel>
 
-          <Panel title="미달 워크로드" part={board.under}>
+          <Panel title={tr('kube.kubeDashboard.incompleteWorkload')} part={board.under}>
             {(list) => (
               <Rows list={list} empty={NO_PROBLEM}>
                 {(row) => (
@@ -318,7 +366,10 @@ export const KubeDashboard = memo(function KubeDashboard({
                         <Mark health="warn" /> {row.kind}/{row.name}
                       </span>
                       <span>
-                        {row.ready}/{row.desired} 준비
+                        {richText('kube.kubeDashboard.ready2', {
+                          ready: row.ready,
+                          desired: row.desired,
+                        })}
                       </span>
                     </ItemRow>
                   </li>
@@ -327,7 +378,7 @@ export const KubeDashboard = memo(function KubeDashboard({
             )}
           </Panel>
 
-          <Panel title="전체 자원" part={board.resources} wide>
+          <Panel title={tr('kube.kubeDashboard.allResources')} part={board.resources} wide>
             {(value) => (
               <ResourcesBody
                 value={value}
@@ -340,14 +391,16 @@ export const KubeDashboard = memo(function KubeDashboard({
             )}
           </Panel>
 
-          <Panel title="자원 상위" part={board.top}>
+          <Panel title={tr('kube.kubeDashboard.resourceTop')} part={board.top}>
             {(top) => (
               <>
-                {top.basis === 'request' && <p className="kube-dash-note">요청량 기준입니다.</p>}
+                {top.basis === 'request' && (
+                  <p className="kube-dash-note">{tr('kube.kubeDashboard.basedOnRequestVolume')}</p>
+                )}
                 <div className="kube-dash-top">
                   <TopColumn title="CPU" rows={top.cpu} format={formatCpu} reveal={reveal} />
                   <TopColumn
-                    title="메모리"
+                    title={tr('kube.kubeDashboard.memory')}
                     rows={top.memory}
                     format={formatMemory}
                     reveal={reveal}
@@ -361,7 +414,7 @@ export const KubeDashboard = memo(function KubeDashboard({
 
           <WorkerPanel now={board.now} reveal={reveal} openRuntime={openRuntime} />
 
-          <Panel title="최근 경고" part={board.warnings} wide>
+          <Panel title={tr('kube.kubeDashboard.recentWarnings')} part={board.warnings} wide>
             {(list) => (
               <Rows list={list} empty={NO_PROBLEM}>
                 {(row) => (
@@ -382,7 +435,7 @@ export const KubeDashboard = memo(function KubeDashboard({
         </div>
         {menu && (
           <ContextMenu
-            label="대시보드 메뉴"
+            label={tr('kube.kubeDashboard.dashboardMenu')}
             at={menu.at}
             items={menu.items}
             close={() => setMenu(null)}
@@ -395,5 +448,5 @@ export const KubeDashboard = memo(function KubeDashboard({
 
 function partText<T>(part: Part<T>, ready: (value: T) => ReactNode) {
   if (part.state === 'ready') return ready(part.value);
-  return part.state === 'waiting' ? '조회 중…' : part.reason;
+  return part.state === 'waiting' ? tr('kube.kubeDashboard.loading') : part.reason;
 }

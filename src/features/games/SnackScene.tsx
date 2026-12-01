@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { DachsSprite } from './DachsSprite';
 import {
@@ -86,7 +87,7 @@ export function SnackScene({
       <svg
         viewBox={`0 0 ${width} ${DACHS_HEIGHT}`}
         role="img"
-        aria-label="간식과 별은 받고 양파는 피하세요"
+        aria-label={tr('games.snackScene.avoidTheOnionsEarnCandy')}
         data-reduced-motion={reduced}
       >
         <g className="snack-scenery" aria-hidden="true">
@@ -120,10 +121,10 @@ export function SnackScene({
           >
             <title>
               {item.kind === 'bone'
-                ? '간식 10점'
+                ? tr('games.snackScene.candy10Points')
                 : item.kind === 'star'
-                  ? '별 30점'
-                  : '양파 목숨 감소'}
+                  ? tr('games.snackScene.star30Points')
+                  : tr('games.snackScene.onionLifeReduced')}
             </title>
             {item.kind === 'onion' && <circle className="snack-hazard-ring" r="22" />}
             {item.kind === 'star' && <circle className="snack-star-halo" r="22" />}
@@ -190,7 +191,11 @@ export function SnackScene({
                 </g>
               )}
               <text textAnchor="middle" y="-12">
-                {effect.kind === 'onion' ? '앗! −1' : effect.kind === 'star' ? '★ +30' : '+10'}
+                {effect.kind === 'onion'
+                  ? tr('games.snackScene.oops1')
+                  : effect.kind === 'star'
+                    ? '★ +30'
+                    : '+10'}
               </text>
             </g>
           );
@@ -199,14 +204,14 @@ export function SnackScene({
           <text className="snack-mood" x={width / 2} y="64" textAnchor="middle">
             {s.reaction > 0
               ? motion === 'hurt'
-                ? '양파는 피해요!'
+                ? tr('games.snackScene.avoidTheOnion')
                 : motion === 'jump'
-                  ? '별 간식이다!'
-                  : '냠냠!'
+                  ? tr('games.snackScene.starSnack')
+                  : tr('games.snackScene.mmm')
               : s.combo >= 3
-                ? `${s.combo}개 연속 받는 중!`
+                ? tr('games.snackScene.receivingSnacksInARow', { combo: s.combo })
                 : s.elapsed >= 35
-                  ? '마지막까지 냠냠!'
+                  ? tr('games.snackScene.eatUntilTheVeryEnd')
                   : ''}
           </text>
         )}
@@ -216,7 +221,7 @@ export function SnackScene({
           <div className="snack-overlay-card">
             <span className="snack-eyebrow">
               {s.over
-                ? '오늘의 간식 기록'
+                ? tr('games.snackScene.todaysSnackRecord')
                 : phase === 'paused'
                   ? 'TAKE A PAUSE'
                   : 'DACHS’S SNACK TIME'}
@@ -224,25 +229,31 @@ export function SnackScene({
             <h3>
               {s.over
                 ? s.lives > 0
-                  ? '잘 먹었습니다!'
-                  : '잠깐, 배를 쉬어가요'
+                  ? tr('games.snackScene.greatJobEating')
+                  : tr('games.snackScene.waitAMomentLetsTake')
                 : phase === 'paused'
-                  ? '간식은 기다려줄게요'
-                  : '오늘도, 간식은 진심'}
+                  ? tr('games.snackScene.illWaitForYourSnack')
+                  : tr('games.snackScene.todaySnacksAreTrulyAppreciated')}
             </h3>
             <p>
               {s.over
-                ? `${s.score.toLocaleString()}점 · 간식 ${s.caught - s.stars}개 · 별 ${s.stars}개`
+                ? tr('games.snackScene.pointsSnacksStars', {
+                    value1: s.score.toLocaleString(),
+                    stars: s.caught - s.stars,
+                    value3: s.stars,
+                  })
                 : phase === 'paused'
-                  ? '현재 기록과 남은 시간은 그대로예요.'
-                  : `${SNACK_SECONDS}초 동안 떨어지는 간식을 받아주세요.`}
+                  ? tr('games.snackScene.yourCurrentRecordAndRemaining')
+                  : tr('games.snackScene.receiveSnacksFallingForSeconds', {
+                      SNACK_SECONDS,
+                    })}
             </p>
             <p className="snack-overlay-note">
               {s.over
-                ? `최대 ${s.bestCombo}개 연속 받기 · 아래에서 다시 도전`
+                ? tr('games.snackScene.maxConsecutiveSnacksTryAgain', { bestCombo: s.bestCombo })
                 : phase === 'paused'
-                  ? '아래 계속하기로 다시 냠냠'
-                  : '← → / A D 이동 · 터치하거나 드래그'}
+                  ? tr('games.snackScene.continueFromBelowAndMunch')
+                  : tr('games.snackScene.aDMovementTapOr')}
             </p>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { ItemRow } from './DashboardRows';
 import { staleNote } from './dashboard';
 import { Mark, Panel, Rows } from './KubeDashboard';
@@ -32,17 +33,21 @@ export function KubeProblems({
             checked={alerts}
             onChange={(event) => setAlerts(event.target.checked)}
           />
-          이 세션의 새 문제를 OS 알림으로 받기
+          {tr('kube.kubeProblems.receiveNewIssuesForThis')}
         </label>
-        <span>앱이 켜져 있는 동안만 동작합니다. 켜 두면 탭이 가려져도 문제 조회를 계속합니다.</span>
+        <span>{tr('kube.kubeProblems.runsOnlyWhenTheApp')}</span>
         {alertError && <em role="alert">{alertError}</em>}
       </div>
-      {stale && <p className="kube-dash-stale">마지막으로 받은 데이터입니다: {stale}</p>}
+      {stale && (
+        <p className="kube-dash-stale">
+          {richText('kube.kubeProblems.lastReceivedData', { stale })}
+        </p>
+      )}
       <div className="kube-dash-grid">
         {sections.map((section) => (
           <Panel key={section.kind} title={section.title} part={section.part}>
             {(list) => (
-              <Rows list={list} empty="문제 없음">
+              <Rows list={list} empty={tr('kube.kubeProblems.normal')}>
                 {(problem) => (
                   <li key={problem.key}>
                     <ItemRow target={problem.target} reveal={reveal} className="problem">

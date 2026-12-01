@@ -1,12 +1,28 @@
+import { tr } from '../../lib/i18n';
 import type { KubeNode, KubeNodeUsage, KubePod, KubeWorkload } from './snapshotTypes';
 import { severity, totalsOf, worse, type Health, type PodView, type Totals } from './treePods';
 import type { TreeTarget } from './treeReveal';
 
 export type Grouping = 'workload' | 'service' | 'node';
 export const groupings: { id: Grouping; label: string }[] = [
-  { id: 'workload', label: 'namespace > 워크로드 > 파드' },
-  { id: 'service', label: 'namespace > 서비스 > 파드' },
-  { id: 'node', label: '노드 > namespace > 파드' },
+  {
+    id: 'workload',
+    get label() {
+      return tr('kube.tree.namespaceWorkloadPod');
+    },
+  },
+  {
+    id: 'service',
+    get label() {
+      return tr('kube.tree.namespaceServicePod');
+    },
+  },
+  {
+    id: 'node',
+    get label() {
+      return tr('kube.tree.nodeNamespacePod');
+    },
+  },
 ];
 export const nextGrouping = (grouping: Grouping) =>
   groupings[(groupings.findIndex((item) => item.id === grouping) + 1) % groupings.length].id;
@@ -84,12 +100,15 @@ const namespaceLevel = (namespace: string): Level => ({
 
 function serviceLevels(view: PodView): Level[] {
   if (!view.services.length)
-    return [{ id: 'no-service', label: '서비스 없음', type: '', last: true }];
+    return [{ id: 'no-service', label: tr('kube.tree.noService'), type: '', last: true }];
   return view.services.map((service) => ({
     id: `svc:${service.name}`,
     label: service.name,
     type: service.serviceType || 'Service',
-    note: `엔드포인트 준비 ${service.readyEndpoints}/${service.readyEndpoints + service.notReadyEndpoints}`,
+    note: tr('kube.tree.endpointReady', {
+      readyEndpoints: service.readyEndpoints,
+      notReadyEndpoints: service.readyEndpoints + service.notReadyEndpoints,
+    }),
     health: service.readyEndpoints === 0 ? 'warn' : 'ok',
   }));
 }
@@ -108,26 +127,28 @@ export function ownerOf(pod: Pick<KubePod, 'ownerKind' | 'ownerName' | 'labels'>
 
 function workloadLevel(view: PodView, known: Map<string, KubeWorkload>): Level {
   const owner = ownerOf(view.pod);
-  if (!owner) return { id: 'no-workload', label: '단독 파드', type: '', last: true };
+  if (!owner) return { id: 'no-workload', label: tr('kube.tree.singlePod'), type: '', last: true };
   const found = known.get(`${owner.kind}/${view.pod.namespace}/${owner.name}`);
   return {
     id: workloadLevelId(owner.kind, owner.name),
     label: `${owner.kind}/${owner.name}`,
     type: '',
-    note: found ? `준비 ${found.ready}/${found.desired}` : undefined,
+    note: found
+      ? tr('kube.tree.preparing', { ready: found.ready, desired: found.desired })
+      : undefined,
     health: found && found.ready < found.desired ? 'warn' : 'ok',
   };
 }
 
 export function nodeState(node: KubeNode): { text: string; health: Health } {
   if (!node.ready) return { text: 'NotReady', health: 'error' };
-  if (node.unschedulable) return { text: '스케줄 중지', health: 'warn' };
+  if (node.unschedulable) return { text: tr('kube.tree.schedulingPaused'), health: 'warn' };
   return { text: 'Ready', health: 'ok' };
 }
 
 function nodeLevel(view: PodView, nodes: Map<string, KubeNode>): Level {
   const name = view.pod.node;
-  if (!name) return { id: 'no-node', label: '노드 미배정', type: '', last: true };
+  if (!name) return { id: 'no-node', label: tr('kube.tree.nodeUnassigned'), type: '', last: true };
   const node = nodes.get(name);
   const state = node && nodeState(node);
   return {

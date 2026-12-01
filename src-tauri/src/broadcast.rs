@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     local::Locals,
@@ -42,11 +43,11 @@ impl Broadcast {
         selected.sort();
         selected.dedup();
         if selected.len() == 1 || selected.len() > 32 {
-            return Err("멀티 입력은 연결 2~32개를 선택하세요.".into());
+            return Err(Msg::NATIVE_BROADCAST_MULTI_INPUT_ALLOWS_SELECTING_BETWEEN.into());
         }
         for id in &selected {
             if !Self::ready(connections, locals, id) {
-                return Err("연결된 터미널만 선택할 수 있습니다.".into());
+                return Err(Msg::NATIVE_BROADCAST_ONLY_CONNECTED_TERMINALS_CAN_BE.into());
             }
         }
         *self.ids.lock().unwrap() = selected;
@@ -76,7 +77,7 @@ impl Broadcast {
             id,
             name: c.name.clone(),
             host: "localhost".into(),
-            username: "로컬".into(),
+            username: Msg::TREE_LOCAL.into(),
         }));
         targets.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
         Status {
@@ -93,11 +94,11 @@ impl Broadcast {
         data: &str,
     ) -> Result<()> {
         if data.len() > 32768 {
-            return Err("입력은 한 번에 32KiB 이하여야 합니다.".into());
+            return Err(Msg::NATIVE_BROADCAST_INPUT_MUST_BE_LESS_THAN.into());
         }
         if locals.control(source).is_ok() {
             if window != "main" {
-                return Err("로컬 터미널은 기본 창에서만 입력할 수 있습니다.".into());
+                return Err(Msg::NATIVE_BROADCAST_LOCAL_TERMINALS_CAN_ONLY_BE.into());
             }
         } else {
             connections.control(source)?.broker.check(window)?;
@@ -105,9 +106,7 @@ impl Broadcast {
         let mut ids = self.ids.lock().unwrap();
         if ids.iter().any(|id| !Self::ready(connections, locals, id)) {
             ids.clear();
-            return Err(
-                "대상 연결이 종료되어 멀티 입력을 중지했습니다. 대상을 다시 선택하세요.".into(),
-            );
+            return Err(Msg::NATIVE_BROADCAST_THE_TARGET_CONNECTION_HAS_BEEN.into());
         }
         let selected = if ids.iter().any(|id| id == source) {
             ids.clone()
@@ -119,7 +118,7 @@ impl Broadcast {
         for id in &selected {
             if let Ok(c) = locals.control(id) {
                 if !c.ready() {
-                    return Err("로컬 터미널이 종료되었습니다.".into());
+                    return Err(Msg::NATIVE_BROADCAST_THE_LOCAL_TERMINAL_HAS_BEEN.into());
                 }
                 queues.push(c.input.clone());
                 encoded.push(data.as_bytes().to_vec());
@@ -141,7 +140,7 @@ fn dispatch(queues: &[tokio::sync::mpsc::Sender<Input>], encoded: Vec<Vec<u8>>) 
         .map(|queue| {
             queue
                 .try_reserve()
-                .map_err(|_| "입력 대상 대기열이 가득 찼습니다. 전송하지 않았습니다.".to_string())
+                .map_err(|_| Msg::NATIVE_BROADCAST_THE_INPUT_TARGET_QUEUE_IS.to_string())
         })
         .collect::<Result<Vec<_>>>()?;
     for (permit, bytes) in permits.into_iter().zip(encoded) {

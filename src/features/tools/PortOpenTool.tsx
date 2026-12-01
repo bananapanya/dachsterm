@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useState, type FormEvent } from 'react';
 import { ContextMenu, type MenuRequest } from '../../components/ContextMenu';
 import { Dialog, defaultChoice } from '../../components/Dialog';
@@ -36,7 +37,7 @@ export function PortOpenTool({
     if (!source) return;
     const timeoutSeconds = Number(seconds);
     if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > 30) {
-      setError('시간 초과는 1~30초입니다.');
+      setError(tr('tools.portOpenTool.timeoutIsBetween1And'));
       return;
     }
     setError('');
@@ -72,13 +73,22 @@ export function PortOpenTool({
       at,
       items: [
         {
-          label: '복사',
+          label: tr('common.copy'),
           // Refused only without clipboard permission, and there is nothing to do about that here.
           run: () => void navigator.clipboard.writeText(rowText(row, sourceName)).catch(() => {}),
         },
-        { label: '다시 점검', run: () => void recheck(row), disabled: state.running || !source },
+        {
+          label: tr('tools.portOpenTool.retryCheck'),
+          run: () => void recheck(row),
+          disabled: state.running || !source,
+        },
         ...(viewService
-          ? [{ label: '서비스 연결로 보기', run: () => viewService(hostPort(row.host, row.port)) }]
+          ? [
+              {
+                label: tr('tools.portOpenTool.viewViaServiceConnection'),
+                run: () => viewService(hostPort(row.host, row.port)),
+              },
+            ]
           : []),
       ],
     });
@@ -95,7 +105,7 @@ export function PortOpenTool({
     <>
       <form className="tool-form" noValidate onSubmit={submit}>
         <label>
-          대상
+          {tr('tools.portOpenTool.target')}
           <input
             value={targets}
             placeholder="10.0.0.5, db.example, 10.0.0.0/24"
@@ -104,7 +114,7 @@ export function PortOpenTool({
           />
         </label>
         <label>
-          포트
+          {tr('common.port')}
           <input
             value={ports}
             placeholder="22,80,8000-8100"
@@ -113,7 +123,7 @@ export function PortOpenTool({
           />
         </label>
         <label className="tool-seconds">
-          시간 초과(초)
+          {tr('tools.portOpenTool.timeoutSeconds')}
           <input
             type="number"
             min={1}
@@ -127,10 +137,12 @@ export function PortOpenTool({
           type="submit"
           disabled={!state.running && !source}
         >
-          {state.running ? '취소' : '점검'}
+          {state.running ? tr('common.cancel') : tr('tools.portOpenTool.check')}
         </button>
       </form>
-      {!source && <p className="tool-pending">출발지 세션을 고르고 연결을 마치세요.</p>}
+      {!source && (
+        <p className="tool-pending">{tr('tools.portOpenTool.selectASourceSessionAnd')}</p>
+      )}
       {error && (
         <p className="tool-error" role="alert">
           {error}
@@ -140,7 +152,9 @@ export function PortOpenTool({
       {(summary || state.ended || state.cancelled) && (
         <div className="tool-summary" aria-live="polite">
           <span>
-            {[summary, state.cancelled && '취소됨', state.ended].filter(Boolean).join(' · ')}
+            {[summary, state.cancelled && tr('tools.portOpenTool.cancelled'), state.ended]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
           {many && !state.running && (
             <label>
@@ -149,25 +163,41 @@ export function PortOpenTool({
                 checked={showAll}
                 onChange={(event) => setShowAll(event.target.checked)}
               />
-              전체 결과 보기
+              {tr('tools.portOpenTool.viewAllResults')}
             </label>
           )}
         </div>
       )}
       {shown.length > 0 && <CheckRows rows={shown} menu={openMenu} />}
       {menu && (
-        <ContextMenu at={menu.at} items={menu.items} label="결과" close={() => setMenu(null)} />
+        <ContextMenu
+          at={menu.at}
+          items={menu.items}
+          label={tr('tools.portOpenTool.result')}
+          close={() => setMenu(null)}
+        />
       )}
       {confirmation && (
-        <Dialog title="여러 대상 점검" size="small" close={() => setConfirmation(null)}>
+        <Dialog
+          title={tr('tools.portOpenTool.checkMultipleTargets')}
+          size="small"
+          close={() => setConfirmation(null)}
+        >
           <p>
-            호스트 {confirmation.hosts}개 × 포트 {confirmation.ports}개, 모두{' '}
-            <strong>{confirmation.attempts}회</strong> 연결을 시도합니다.
+            {richText('tools.portOpenTool.hostsPortsAttemptingConnectionsIn', {
+              hosts: confirmation.hosts,
+              ports: confirmation.ports,
+              value3: (
+                <strong>
+                  {richText('tools.portOpenTool.times', { attempts: confirmation.attempts })}
+                </strong>
+              ),
+            })}
           </p>
-          <p>허가된 망에서만 사용하세요. 접속 시도는 상대 장비의 로그에 남습니다.</p>
+          <p>{tr('tools.portOpenTool.useOnlyOnAuthorizedNetworks')}</p>
           <div className="form-actions">
             <button type="button" onClick={() => setConfirmation(null)}>
-              취소
+              {tr('common.cancel')}
             </button>
             <button
               type="button"
@@ -175,7 +205,7 @@ export function PortOpenTool({
               ref={defaultChoice}
               onClick={() => void run(true)}
             >
-              {confirmation.attempts}회 점검
+              {richText('tools.portOpenTool.checks', { attempts: confirmation.attempts })}
             </button>
           </div>
         </Dialog>

@@ -1,3 +1,4 @@
+import { richText, tr } from '../lib/i18n';
 import { useTranslation } from '../lib/i18n';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { MonitorBar } from '../features/monitoring/MonitorBar';
@@ -16,15 +17,15 @@ function where(session: TerminalSession) {
   const { profile } = session;
   switch (session.kind) {
     case 'local':
-      return session.localTarget?.kind === 'wsl' ? 'WSL' : '로컬 셸';
+      return session.localTarget?.kind === 'wsl' ? 'WSL' : tr('app.statusBar.localShell');
     case 'pod':
       return profile.host;
     case 'serial':
-      return `시리얼 · ${profile.host} · ${serialLabel(profile)}`;
+      return tr('app.statusBar.serial', { host: profile.host, value2: serialLabel(profile) });
     case 'telnet':
-      return `Telnet · 암호화 없음 · ${profile.host}:${profile.port}`;
+      return tr('app.statusBar.telnetNoEncryption', { host: profile.host, port: profile.port });
     case 'ftp':
-      return `${profile.protocol === 'ftp' ? 'FTP · TLS 없음' : 'FTPS · TLS 인증서 검증'} · ${profile.username}@${profile.host}:${profile.port}`;
+      return `${profile.protocol === 'ftp' ? tr('app.statusBar.ftpNoTls') : tr('app.statusBar.ftpsTlsCertificateVerification')} · ${profile.username}@${profile.host}:${profile.port}`;
     default:
       return `${userAtHost(profile)}:${profile.port}`;
   }
@@ -51,12 +52,12 @@ function Target({ session }: { session: TerminalSession }) {
         <span className="status-tag">{profile.encoding?.toUpperCase() ?? 'UTF-8'}</span>
       )}
       {state.highlightPaused && (
-        <span className="status-tag" title="출력이 빨라 하이라이트 규칙 검사를 잠시 멈췄습니다">
-          하이라이트 일시 중지
+        <span className="status-tag" title={tr('app.statusBar.outputIsFastHighlightRules')}>
+          {tr('app.statusBar.highlightPausedTemporarily')}
         </span>
       )}
       {profile.tmuxSession && (
-        <span className="status-tag" title="탭을 닫아도 서버의 tmux 세션은 유지됩니다">
+        <span className="status-tag" title={tr('app.statusBar.serverTmuxSessionsRemainActive')}>
           tmux {profile.tmuxSession}
         </span>
       )}
@@ -69,13 +70,13 @@ function Recording({ session }: { session: TerminalSession }) {
   if (status.state === 'error')
     return (
       <span className="status-alert" role="alert">
-        기록 중단 · {status.message}
+        {richText('app.statusBar.pauseRecording', { message: status.message })}
       </span>
     );
   if (!isRecording(status)) return null;
   return (
     <span className="status-rec" title={status.path}>
-      REC{status.state === 'paused' ? ' · 일시정지' : ''}
+      REC{status.state === 'paused' ? tr('app.statusBar.paused') : ''}
     </span>
   );
 }
@@ -110,10 +111,13 @@ export function StatusBar({
   const t = useTranslation();
   const can = session && capabilities(session);
   return (
-    <footer className={`status-bar ${sending ? 'input-sending' : ''}`} aria-label="작업 상태">
+    <footer
+      className={`status-bar ${sending ? 'input-sending' : ''}`}
+      aria-label={tr('app.statusBar.jobStatus')}
+    >
       <div className="status-left">
         {game ? (
-          <span>로컬 · {game}</span>
+          <span>{richText('app.statusBar.localShell2', { game })}</span>
         ) : session ? (
           <>
             <Target key={session.connectionId} session={session} />

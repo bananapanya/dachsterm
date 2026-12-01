@@ -1,6 +1,7 @@
 //! Serial console settings (CG.5). The device name sits in the profile's `host`, so the session
 //! list, search and sort treat it like any other session.
 use super::{Profile, Result};
+use crate::ui_text::MessageKey as Msg;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,24 +64,25 @@ impl Profile {
     pub(super) fn check_serial(&self) -> Result<()> {
         if self.protocol != "serial" {
             return match self.serial {
-                Some(_) => Err("통신 설정은 시리얼 세션에서만 쓸 수 있습니다.".into()),
+                Some(_) => Err(Msg::NATIVE_SERIAL_COMMUNICATION_SETTINGS_ARE_ONLY_AVAILABLE.into()),
                 None => Ok(()),
             };
         }
-        let s = self.serial.as_ref().ok_or("시리얼 통신 설정이 없습니다.")?;
+        let s = self
+            .serial
+            .as_ref()
+            .ok_or(Msg::NATIVE_SERIAL_NO_SERIAL_COMMUNICATION_SETTINGS.text())?;
         if !(50..=4_000_000).contains(&s.baud)
             || !(5..=8).contains(&s.data_bits)
             || !matches!(s.stop_bits, 1 | 2)
         {
-            return Err(
-                "통신 속도는 50~4,000,000, 데이터 비트는 5~8, 정지 비트는 1·2입니다.".into(),
-            );
+            return Err(Msg::NATIVE_SERIAL_BAUD_RATE_IS504.into());
         }
         if !device_name(&self.host) {
-            return Err("장치는 COM3이나 /dev/cu.usbserial-1410처럼 입력하세요.".into());
+            return Err(Msg::NATIVE_SERIAL_ENTER_DEVICE_PATH_SUCH_AS.into());
         }
         if !self.jump_ids.is_empty() || self.proxy.is_some() {
-            return Err("시리얼 세션에는 경유지나 프록시를 쓸 수 없습니다.".into());
+            return Err(Msg::NATIVE_SERIAL_SERIAL_SESSIONS_DO_NOT_SUPPORT.into());
         }
         Ok(())
     }

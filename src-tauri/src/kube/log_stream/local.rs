@@ -2,6 +2,7 @@
 //! what `source_script`'s awk does on a server is done here, and the result has the same line
 //! format, so `Reader` needs no second path. Dropping `follow`'s future ends every kubectl.
 use super::{Failed, KubeSettings, MAX_LINE_BYTES, STATUS, StreamSource, logs_line};
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     kube::local_run,
     remote_exec::{Failure, Limits, Streamed},
@@ -107,7 +108,7 @@ async fn follow_one(
 
 fn refused() -> Failed {
     Failed::Stopped(Failure::Other(
-        "이 명령은 이 컴퓨터에서 실행할 수 없습니다.".into(),
+        Msg::NATIVE_LOCAL_THIS_COMMAND_CANNOT_BE_EXECUTED.into(),
     ))
 }
 

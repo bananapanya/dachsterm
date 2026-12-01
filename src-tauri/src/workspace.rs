@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     editor::Edit,
@@ -41,12 +42,12 @@ pub async fn transfer_pick(
     state.connections.ready(&id)?;
     let selected = if upload {
         rfd::AsyncFileDialog::new()
-            .set_title("업로드할 파일")
+            .set_title(Msg::NATIVE_WORKSPACE_UPLOAD_FILE.text())
             .pick_file()
             .await
     } else {
         rfd::AsyncFileDialog::new()
-            .set_title("새 이름으로 다운로드 · 기존 파일 덮어쓰기 없음")
+            .set_title(Msg::NATIVE_WORKSPACE_DOWNLOAD_WITH_NEW_NAME_DO.text())
             .set_file_name(path.rsplit('/').next().unwrap_or("download"))
             .save_file()
             .await
@@ -86,13 +87,13 @@ pub async fn transfer_batch(
 ) -> Result<Vec<String>> {
     state.connections.ready(&id)?;
     if paths.len() > 100 {
-        return Err("선택은 최대 100개입니다.".into());
+        return Err(Msg::NATIVE_WORKSPACE_SELECTION_IS_LIMITED_TO100.into());
     }
     let upload = mode != "download";
     let roots = match mode.as_str() {
         "files" | "folders" => {
             let dialog = rfd::AsyncFileDialog::new()
-                .set_title("전송 큐에 추가 · 선택 전체에 충돌 정책 적용");
+                .set_title(Msg::NATIVE_WORKSPACE_ADD_TO_TRANSFER_QUEUE_APPLY.text());
             let selected = if mode == "files" {
                 dialog.pick_files().await
             } else {
@@ -117,17 +118,17 @@ pub async fn transfer_batch(
                 let name = p
                     .file_name()
                     .and_then(|s| s.to_str())
-                    .ok_or("파일 이름 오류")?;
+                    .ok_or(Msg::NATIVE_WORKSPACE_FILE_NAME_ERROR.text())?;
                 let name = crate::remote_name::upload_name(name)?;
                 Ok((format!("{}/{name}", path.trim_end_matches('/')), p))
             })
             .collect::<Result<Vec<_>>>()?,
         "download" => {
             if paths.is_empty() {
-                return Err("다운로드할 항목을 선택하세요.".into());
+                return Err(Msg::NATIVE_WORKSPACE_PLEASE_SELECT_ITEMS_TO_DOWNLOAD.into());
             }
             let Some(folder) = rfd::AsyncFileDialog::new()
-                .set_title("파일·폴더를 받을 로컬 폴더")
+                .set_title(Msg::NATIVE_WORKSPACE_LOCAL_FOLDER_TO_RECEIVE_FILES.text())
                 .pick_folder()
                 .await
             else {
@@ -136,14 +137,19 @@ pub async fn transfer_batch(
             paths
                 .into_iter()
                 .map(|remote| {
-                    let name = remote.rsplit('/').next().ok_or("파일 이름 오류")?;
+                    let name = remote
+                        .rsplit('/')
+                        .next()
+                        .ok_or(Msg::NATIVE_WORKSPACE_FILE_NAME_ERROR.text())?;
                     crate::transfer_queue::component(name)?;
                     let local = folder.path().join(name);
                     Ok((remote, local))
                 })
                 .collect::<Result<Vec<_>>>()?
         }
-        _ => return Err("전송 선택 방식 오류".into()),
+        _ => {
+            return Err(Msg::NATIVE_WORKSPACE_ERROR_IN_TRANSFER_SELECTION_MODE.into());
+        }
     };
     if roots.is_empty() {
         return Ok(vec![]);
@@ -167,7 +173,7 @@ pub async fn transfer_control(
 ) -> Result<()> {
     if action == "resume" {
         if ids.len() > 100 {
-            return Err("최대 100개 작업".into());
+            return Err(Msg::NATIVE_WORKSPACE_MAXIMUM_OF100_OPERATIONS.into());
         }
         for id in ids {
             state.transfers.resume(
@@ -205,7 +211,7 @@ pub async fn edit_start(
 ) -> Result<Edit> {
     let mode = upload_mode.as_deref().unwrap_or("ask");
     if !["ask", "auto", "manual"].contains(&mode) {
-        return Err("업로드 방식 오류".into());
+        return Err(Msg::NATIVE_WORKSPACE_UPLOAD_METHOD_ERROR.into());
     }
     crate::editor_launch::check(&app, &program, &args).await?;
     let edit = state
@@ -227,7 +233,7 @@ pub async fn edit_start(
         .list()
         .into_iter()
         .find(|e| e.id == edit.id)
-        .ok_or("편집 작업 없음".into())
+        .ok_or(Msg::NATIVE_WORKSPACE_NO_EDIT_OPERATIONS_PERFORMED.into())
 }
 #[tauri::command]
 pub fn edit_list(state: State<'_, AppState>) -> Vec<crate::editor::Listed> {
@@ -243,7 +249,7 @@ pub async fn edit_resolve(
     path: Option<String>,
 ) -> Result<()> {
     if !["retry", "overwrite", "reload", "saveAs", "pause"].contains(&choice.as_str()) {
-        return Err("잘못된 충돌 해결 방법".into());
+        return Err(Msg::NATIVE_WORKSPACE_INVALID_CONFLICT_RESOLUTION_METHOD.into());
     }
     if choice == "pause" {
         return state.editors.pause(&id);
@@ -289,13 +295,13 @@ pub async fn edit_mode(state: State<'_, AppState>, id: String, mode: String) -> 
 pub async fn editor_list() -> Result<Vec<crate::editor_location::Installed>> {
     tauri::async_runtime::spawn_blocking(crate::editor_location::installed)
         .await
-        .map_err(|_| "설치된 편집기를 확인하지 못했습니다.".to_string())
+        .map_err(|_| Msg::NATIVE_WORKSPACE_COULD_NOT_DETECT_INSTALLED_EDITOR.to_string())
 }
 
 #[tauri::command]
 pub async fn editor_pick(app: tauri::AppHandle) -> Result<Option<String>> {
     let Some(file) = rfd::AsyncFileDialog::new()
-        .set_title("외부 편집기 실행 파일 선택")
+        .set_title(Msg::NATIVE_WORKSPACE_SELECT_EXTERNAL_EDITOR_EXECUTABLE.text())
         .pick_file()
         .await
     else {
@@ -305,7 +311,7 @@ pub async fn editor_pick(app: tauri::AppHandle) -> Result<Option<String>> {
     let path = file
         .path()
         .to_str()
-        .ok_or("이 파일 이름은 쓸 수 없습니다.")?;
+        .ok_or(Msg::NATIVE_WORKSPACE_THIS_FILE_NAME_IS_NOT.text())?;
     crate::editor_launch::picked(&app, path.to_owned()).await?;
     Ok(Some(path.to_owned()))
 }

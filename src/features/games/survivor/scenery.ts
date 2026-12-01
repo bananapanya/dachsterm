@@ -1,19 +1,9 @@
+import { regionForStage } from './regions';
 import { VIEW, WORLD } from './content';
 import type { ThemeDefinition } from '../../../themes/contract';
 import type { SurvivorRun, Point } from './types';
 
-export const REGIONS = [
-  { name: '햇살 숲길', subtitle: '꽃밭과 오래된 야영지', accent: 'green' },
-  { name: '이끼빛 유적', subtitle: '잊힌 정원의 돌길', accent: 'cyan' },
-  { name: '수정 골짜기', subtitle: '보랏빛 광맥과 별무늬 바닥', accent: 'magenta' },
-  { name: '눈바람 고개', subtitle: '눈 덮인 전나무와 탐험 흔적', accent: 'blue' },
-] as const;
-
-export function regionForStage(stage: number) {
-  const chapter = Math.floor((stage - 1) / 3);
-  return { ...REGIONS[chapter % REGIONS.length], chapter, biome: chapter % REGIONS.length };
-}
-
+export { REGIONS, regionForStage } from './regions';
 /** Coordinate hash: decoration never consumes combat, loot or card random streams. */
 export function sceneryHash(seed: number, x: number, y: number) {
   let h = (seed ^ Math.imul(x + 71, 374761393) ^ Math.imul(y + 19, 668265263)) >>> 0;

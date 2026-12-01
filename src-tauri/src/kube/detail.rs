@@ -9,6 +9,7 @@ use super::{
     templates,
 };
 use crate::remote_exec::{Limits, quote};
+use crate::ui_text::MessageKey as Msg;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{collections::BTreeSet, time::Duration};
@@ -440,7 +441,7 @@ fn parsed(text: &[u8]) -> Option<Value> {
 
 fn malformed() -> KubeState {
     KubeState::Unknown {
-        message: "kubectl 출력 형식이 예상과 다릅니다.".into(),
+        message: Msg::NATIVE_DETAIL_KUBECTL_OUTPUT_FORMAT_DOES_NOT.into(),
     }
 }
 

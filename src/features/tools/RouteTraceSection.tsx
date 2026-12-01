@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { conclusionText, hopDevice, hopNote, hopTime, methodNote } from './routeTrace';
 import type { Source } from './sourceLink';
 import { useRouteTrace } from './useRouteTrace';
@@ -21,17 +22,19 @@ export function RouteTraceSection({
   return (
     <div className="service-trace">
       <div className="service-trace-head">
-        <span>경로 추적</span>
+        <span>{tr('tools.routeTraceSection.pathTracing')}</span>
         <button
           type="button"
           disabled={!state.running && !usable}
           onClick={() => (state.running ? stop() : void start(checkedFrom, host, port))}
         >
-          {state.running ? '취소' : '실행'}
+          {state.running ? tr('common.cancel') : tr('tools.routeTraceSection.run')}
         </button>
       </div>
       {!usable && !state.running && (
-        <p className="tool-pending">출발지가 바뀌었습니다. 다시 점검한 뒤 실행하세요.</p>
+        <p className="tool-pending">
+          {tr('tools.routeTraceSection.originHasChangedPleaseRecheck')}
+        </p>
       )}
       {error && (
         <p className="tool-error" role="alert">
@@ -43,10 +46,10 @@ export function RouteTraceSection({
         <table className="tool-results">
           <thead>
             <tr>
-              <th>홉</th>
-              <th>장비</th>
-              <th>시간</th>
-              <th>비고</th>
+              <th>{tr('tools.routeTraceSection.hop')}</th>
+              <th>{tr('tools.routeTraceSection.device')}</th>
+              <th>{tr('tools.routeTraceSection.time')}</th>
+              <th>{tr('tools.routeTraceSection.note')}</th>
             </tr>
           </thead>
           <tbody>
@@ -61,8 +64,8 @@ export function RouteTraceSection({
           </tbody>
         </table>
       )}
-      {state.running && <p className="tool-pending">추적 중…</p>}
-      {state.cancelled && <p className="tool-pending">취소됨</p>}
+      {state.running && <p className="tool-pending">{tr('tools.routeTraceSection.tracing')}</p>}
+      {state.cancelled && <p className="tool-pending">{tr('tools.routeTraceSection.cancelled')}</p>}
       {state.conclusion && (
         <p className="service-conclusion" role="status">
           {conclusionText(state.conclusion)}

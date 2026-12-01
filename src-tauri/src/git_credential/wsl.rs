@@ -8,6 +8,7 @@ use super::{
     approval::{Forward, Slot},
     protocol, respond,
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     approval::Notify,
     local::Target,
@@ -33,7 +34,7 @@ const READ_TIME: Duration = Duration::from_secs(15);
 /// After the answer, the helper reads it and closes its end.
 const CLOSE_TIME: Duration = Duration::from_secs(5);
 #[cfg(windows)]
-const OPEN_FAILED: &str = "WSL 탭의 Git 자격 증명 통로를 만들지 못했습니다. 설정 › 에이전트에서 WSL 탭의 HTTPS Git 자격 증명을 끄면 탭을 열 수 있습니다.";
+const OPEN_FAILED: Msg = Msg::NATIVE_WSL_FAILED_TO_CREATE_GIT_AUTHENTICATION;
 
 /// One WSL tab's pipe. Closing the tab, or dropping this, closes the pipe and forgets what the
 /// tab's cards allowed.
@@ -75,7 +76,7 @@ pub async fn start(
     }
     let settings = tokio::task::spawn_blocking(move || store.local_agent())
         .await
-        .map_err(|_| "설정을 읽지 못했습니다.")??;
+        .map_err(|_| Msg::NATIVE_WSL_FAILED_TO_READ_SETTINGS.text())??;
     if !settings.wsl_git_credentials {
         return Ok(None);
     }
@@ -105,7 +106,7 @@ pub async fn start(
     #[cfg(not(windows))]
     {
         let _ = (env, events);
-        Err("WSL 탭은 Windows에서만 열 수 있습니다.".into())
+        Err(Msg::NATIVE_WSL_WSL_TAB_CAN_ONLY_BE.into())
     }
 }
 

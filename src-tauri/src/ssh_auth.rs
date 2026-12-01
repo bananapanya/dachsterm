@@ -1,4 +1,5 @@
 use crate::ssh::{AuthPrompt, AuthReply, Event, Host, Sink};
+use crate::ui_text::MessageKey as Msg;
 use crate::ui_text::{MessageKey, UiText};
 type Result<T> = std::result::Result<T, UiText>;
 use russh::{
@@ -112,7 +113,7 @@ async fn ask(
 }
 
 /// Pageant opens without being found; a failed or empty key list is how it shows (CG.0).
-pub const PAGEANT_MISSING: &str = "Pageant가 실행 중이 아니거나 키가 없습니다.";
+pub const PAGEANT_MISSING: Msg = Msg::SSH_AGENT_PAGEANT;
 
 pub async fn agent(
     session: &mut client::Handle<Host>,

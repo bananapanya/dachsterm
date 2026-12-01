@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { MouseEvent } from 'react';
 import { isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { FileTypeIcon } from '../../components/FileTypeIcon';
@@ -57,10 +58,18 @@ export function CommitGraphLanes({
 }
 
 const refLabel: Record<GraphRef['kind'], string> = {
-  head: '분리된 HEAD',
-  branch: '브랜치',
-  remote: '원격 브랜치',
-  tag: '태그',
+  get head() {
+    return tr('git.commitGraphParts.detachedHead');
+  },
+  get branch() {
+    return tr('git.commitGraphParts.branch');
+  },
+  get remote() {
+    return tr('git.commitGraphParts.remoteBranch');
+  },
+  get tag() {
+    return tr('git.commitGraphParts.tag');
+  },
 };
 const refIcon: Record<GraphRef['kind'], IconName> = {
   head: 'target',
@@ -172,7 +181,8 @@ function DetailBody({
   open: (file: DiffFile, pinned: boolean) => void;
   menu: (file: DiffFile, at: MenuPoint | HTMLElement) => void;
 }) {
-  if (!state || state.kind === 'loading') return <p className="git-view-note">조회 중…</p>;
+  if (!state || state.kind === 'loading')
+    return <p className="git-view-note">{tr('git.commitGraphParts.loading')}</p>;
   if (state.kind === 'failed') return <p className="git-view-note git-view-error">{state.error}</p>;
   const { detail } = state;
   return (
@@ -184,9 +194,13 @@ function DetailBody({
           ))}
         </ul>
       ) : (
-        !detail.truncated && <p className="git-view-note">바뀐 파일이 없습니다.</p>
+        !detail.truncated && (
+          <p className="git-view-note">{tr('git.commitGraphParts.noFilesHaveChanged')}</p>
+        )
       )}
-      {detail.truncated && <p className="git-view-note">변경 파일이 많아 목록이 잘렸습니다.</p>}
+      {detail.truncated && (
+        <p className="git-view-note">{tr('git.commitGraphParts.tooManyChangedFilesList')}</p>
+      )}
     </>
   );
 }

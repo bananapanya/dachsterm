@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import type { TerminalSession } from '../features/terminal/session';
 import { PlainTab } from './GroupTabBar';
@@ -22,11 +23,11 @@ function ConnectedPane({
     () => session.connectionId === target.id && session.snapshot().status === 'connected',
   );
   return connected ? (
-    <Suspense fallback={<p>준비 중…</p>}>
+    <Suspense fallback={<p>{tr('app.useServerAdminTabs.preparing')}</p>}>
       <Pane key={target.version} {...target} visible={visible} />
     </Suspense>
   ) : (
-    <p>SSH 연결이 종료되었습니다.</p>
+    <p>{tr('app.useServerAdminTabs.sshConnectionTerminated')}</p>
   );
 }
 export function useServerAdminTabs(workspace: Workspace, sessions: TerminalSession[]) {
@@ -61,7 +62,10 @@ export function useServerAdminTabs(workspace: Workspace, sessions: TerminalSessi
     renderTab: (tab: ServerRef, active: boolean, select: () => void, close: () => void) => (
       <PlainTab
         tabKey={tabKey(tab)}
-        title={'서버 관리 · ' + (targets.find((t) => t.id === tab.id)?.name ?? '')}
+        title={
+          tr('app.useServerAdminTabs.serverManagement') +
+          (targets.find((t) => t.id === tab.id)?.name ?? '')
+        }
         {...{ active, select, close }}
       />
     ),
@@ -71,7 +75,7 @@ export function useServerAdminTabs(workspace: Workspace, sessions: TerminalSessi
       return target && session ? (
         <ConnectedPane {...{ target, session, visible }} />
       ) : (
-        <p>SSH 연결이 종료되었습니다.</p>
+        <p>{tr('app.useServerAdminTabs.sshConnectionTerminated')}</p>
       );
     },
   };

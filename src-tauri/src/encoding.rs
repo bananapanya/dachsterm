@@ -1,4 +1,5 @@
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 pub fn default_encoding() -> String {
     "utf-8".into()
 }
@@ -10,15 +11,13 @@ pub fn get(label: &str) -> Result<&'static encoding_rs::Encoding> {
         "gbk" => Ok(encoding_rs::GBK),
         "big5" => Ok(encoding_rs::BIG5),
         "windows-1252" => Ok(encoding_rs::WINDOWS_1252),
-        _ => Err("지원하지 않는 인코딩입니다.".into()),
+        _ => Err(Msg::NATIVE_ENCODING_UNSUPPORTED_ENCODING.into()),
     }
 }
 pub fn encode(text: &str, label: &str) -> Result<Vec<u8>> {
     let (bytes, _, errors) = get(label)?.encode(text);
     if errors {
-        return Err(
-            "선택한 인코딩으로 표현할 수 없는 문자가 있습니다. 전송하지 않았습니다.".into(),
-        );
+        return Err(Msg::NATIVE_ENCODING_CHARACTERS_CANNOT_BE_REPRESENTED_IN.into());
     }
     Ok(bytes.into_owned())
 }
@@ -36,10 +35,7 @@ pub fn encode_text(text: &str, label: &str) -> Result<Vec<u8>> {
         _ => {
             let (bytes, _, errors) = get(label)?.encode(text);
             if errors {
-                return Err(
-                    "이 인코딩으로 쓸 수 없는 문자가 있어 저장하지 않았습니다. 해당 문자를 고치거나 상태바에서 인코딩을 바꾸세요."
-                        .into(),
-                );
+                return Err(Msg::NATIVE_ENCODING_CHARACTERS_CANNOT_BE_SAVED_WITH.into());
             }
             Ok(bytes.into_owned())
         }
@@ -56,9 +52,7 @@ pub fn to_local(bytes: &[u8], label: &str) -> Result<Vec<u8>> {
     }
     let (text, errors) = get(label)?.decode_without_bom_handling(bytes);
     if errors {
-        return Err(
-            "파일 내용이 선택한 인코딩과 일치하지 않습니다. 인코딩을 다시 선택하세요.".into(),
-        );
+        return Err(Msg::NATIVE_ENCODING_FILE_CONTENT_DOES_NOT_MATCH.into());
     }
     Ok(text.into_owned().into_bytes())
 }
@@ -67,7 +61,7 @@ pub fn to_remote(bytes: &[u8], label: &str) -> Result<Vec<u8>> {
         return Ok(bytes.to_vec());
     }
     let text = std::str::from_utf8(bytes)
-        .map_err(|_| "로컬 편집 파일은 UTF-8로 저장하세요. 수정본은 보존됩니다.")?;
+        .map_err(|_| Msg::NATIVE_ENCODING_LOCAL_EDIT_FILES_MUST_BE.text())?;
     encode(text, label)
 }
 #[cfg(test)]

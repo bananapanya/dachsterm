@@ -1,4 +1,5 @@
 //! Running network tool jobs, so `net_cancel` can reach one. A job's entry lasts as long as its task.
+use crate::ui_text::MessageKey as Msg;
 use crate::{ssh::Connections, storage::Result};
 use std::{
     collections::HashMap,
@@ -19,7 +20,7 @@ impl Jobs {
     ) -> Result<(CancelSignal, JobGuard)> {
         let mut jobs = self.0.lock().unwrap();
         if jobs.contains_key(&id) {
-            return Err("이미 실행 중인 점검입니다.".into());
+            return Err(Msg::NATIVE_JOBS_CHECK_IS_ALREADY_RUNNING.into());
         }
         let signal = Arc::new(watch::Sender::new(false));
         jobs.insert(id.clone(), signal.clone());

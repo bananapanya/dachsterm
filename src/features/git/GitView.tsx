@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalizedMemo, tr } from '../../lib/i18n';
+import { useEffect, useRef, useState } from 'react';
 import { useHoverTips } from '../../components/HoverTips';
 import { ResizeHandle } from '../../components/ResizeHandle';
 import { editExternally } from '../../lib/externalEdit';
@@ -70,12 +71,12 @@ function Empty({
           className="link-button"
           onClick={() => requestSettings({ section: 'git' })}
         >
-          설정 → Git
+          {tr('git.gitView.settingsGit')}
         </button>
       )}
       {action && (
         <button type="button" onClick={action}>
-          다시 조회
+          {tr('git.gitView.reload')}
         </button>
       )}
     </div>
@@ -95,13 +96,15 @@ function ResultBody({
 }) {
   if (result.kind === 'repo') return children;
   if (result.kind === 'notRepo')
-    return <Empty title="Git 저장소가 아닙니다" text={result.detail || undefined} />;
+    return <Empty title={tr('git.gitView.notAGitRepository')} text={result.detail || undefined} />;
   if (result.kind === 'stopped')
     return <Empty title={stoppedReason[result.reason]} action={retry} />;
   return (
     <Empty
       title={result.detail}
-      text={remote ? '서버에 git을 설치한 뒤 다시 조회하세요.' : 'git을 설치한 뒤 다시 조회하세요.'}
+      text={
+        remote ? tr('git.gitView.installGitOnTheServer') : tr('git.gitView.installGitAndTryAgain')
+      }
       settings
       action={retry}
     />
@@ -131,7 +134,7 @@ export function GitView({
   const [graphRefresh, setGraphRefresh] = useState(0);
   const ready = model.state === 'ready' ? model : null;
   const repo: GitViewRepo | null = ready?.result?.kind === 'repo' ? ready.result : null;
-  const groups = useMemo(() => (repo ? groupEntries(repo.entries) : []), [repo]);
+  const groups = useLocalizedMemo(() => (repo ? groupEntries(repo.entries) : []), [repo]);
   const source = session && sessionSource(session);
   const refresh = () => {
     ready?.refresh();
@@ -194,8 +197,8 @@ export function GitView({
     return (
       <div className="git-view">
         <Empty
-          title="연 탭이 없습니다"
-          text="SSH, 로컬, WSL 탭을 열면 그 폴더의 Git 상태를 보여 줍니다."
+          title={tr('git.gitView.noTabAvailable')}
+          text={tr('git.gitView.showGitStatusOfThis')}
         />
       </div>
     );
@@ -204,24 +207,26 @@ export function GitView({
       <div className="git-view">
         <Empty
           title={
-            model.ftp ? 'FTP 연결에서는 Git을 쓸 수 없습니다' : '이 탭에서는 Git을 쓸 수 없습니다'
+            model.ftp
+              ? tr('git.gitView.gitCannotBeUsedIn')
+              : tr('git.gitView.gitCannotBeUsedInThis')
           }
-          text="SSH, 로컬, WSL 탭에서 사용할 수 있습니다."
+          text={tr('git.gitView.sshLocalOrWslTabs')}
         />
       </div>
     );
   if (model.state === 'disconnected')
     return (
       <div className="git-view">
-        <Empty title="연결되면 Git 상태를 표시합니다" />
+        <Empty title={tr('git.gitView.displaysGitStatusAfterConnection')} />
       </div>
     );
   if (model.state === 'noFolder')
     return (
       <div className="git-view">
         <Empty
-          title="폴더를 아직 모릅니다"
-          text="터미널이 현재 폴더를 알리거나 파일 보기에서 폴더를 열면 표시합니다."
+          title={tr('git.gitView.folderIsNotKnownYet')}
+          text={tr('git.gitView.displaysWhenTheTerminalRecognizes')}
         />
       </div>
     );
@@ -260,7 +265,7 @@ export function GitView({
               className="link-button"
               onClick={() => requestSettings({ section: 'git' })}
             >
-              설정 → Git
+              {tr('git.gitView.settingsGit')}
             </button>
           )}
         </p>
@@ -280,21 +285,21 @@ export function GitView({
                   groupButtons={menu.groupButtons}
                 />
               ) : (
-                <Empty title="변경 사항이 없습니다" />
+                <Empty title={tr('git.gitView.noChanges')} />
               )}
               {repo?.truncated && (
-                <p className="git-view-note">변경이 많아 앞 5,000개만 표시합니다.</p>
+                <p className="git-view-note">{tr('git.gitView.manyChangesOnlyTheFirst')}</p>
               )}
             </ResultBody>
           ) : (
-            !error && <Empty title="조회 중…" />
+            !error && <Empty title={tr('git.gitView.loading')} />
           )}
         </div>
         {repo && session && panes.open && (
           <ResizeHandle
             horizontal
             className="git-view-split"
-            label="변경 목록과 그래프 크기"
+            label={tr('git.gitView.changeListAndGraphSize')}
             value={panes.height}
             min={panes.min}
             max={panes.max}

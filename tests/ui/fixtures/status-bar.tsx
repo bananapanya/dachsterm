@@ -64,7 +64,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
 });
 
 const listeners = new Set<() => void>();
-let snapshot = { status: 'connected', directory: null as string | null };
+let snapshot = { status: 'connected', message: 'Connected', directory: null as string | null };
 window.__cd = (directory) => {
   snapshot = { ...snapshot, directory };
   listeners.forEach((listener) => listener());

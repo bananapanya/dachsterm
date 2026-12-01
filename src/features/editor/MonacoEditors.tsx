@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 // The only file that imports the editor component (eslint enforces this). Load it through
 // `CodeEditor.tsx`, which keeps it out of the first screen's bundle.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -64,14 +65,14 @@ function viewOptions(view: EditorView): monaco.editor.IEditorOptions {
 function addViewActions(editor: monaco.editor.IStandaloneCodeEditor) {
   editor.addAction({
     id: 'dachsterm.toggleWhitespace',
-    label: '공백 문자 보기',
+    label: tr('editor.monacoEditors.showWhitespace'),
     contextMenuGroupId: 'dachsterm',
     contextMenuOrder: 1,
     run: () => setEditorView({ whitespace: !getEditorView().whitespace }),
   });
   editor.addAction({
     id: 'dachsterm.toggleWrap',
-    label: '자동 줄바꿈',
+    label: tr('editor.monacoEditors.autoLineEnding'),
     keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyZ],
     contextMenuGroupId: 'dachsterm',
     contextMenuOrder: 2,

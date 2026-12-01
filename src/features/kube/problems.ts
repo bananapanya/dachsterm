@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { capped, part, troubles, underReady, type Capped, type Part } from './dashboard';
 import type { SnapshotStore } from './polling';
 import type { KubeHpa, KubeJob, KubeNode, KubePod, KubePvc, KubeWorkload } from './snapshotTypes';
@@ -65,7 +66,7 @@ function readWorkloads(workloads: KubeWorkload[]): Reading {
       kind: 'workload',
       health: row.ready === 0 ? 'error' : 'warn',
       object: `${row.kind}/${row.namespace}/${row.name}`,
-      detail: `준비 ${row.ready}/${row.desired}`,
+      detail: tr('kube.problems.preparing', { ready: row.ready, desired: row.desired }),
       target: row.target,
     })),
     objects: new Set(workloads.map(workloadId)),
@@ -119,7 +120,10 @@ function readJobs(jobs: KubeJob[], now: number): Reading {
         kind: 'job',
         health: 'error',
         object: namespaced(job),
-        detail: [job.reason || '실패', job.ownerKind === 'CronJob' && `CronJob ${job.ownerName}`]
+        detail: [
+          job.reason || tr('kube.problems.failed'),
+          job.ownerKind === 'CronJob' && `CronJob ${job.ownerName}`,
+        ]
           .filter(Boolean)
           .join(' · '),
         target: { type: 'workload', kind: 'Job', namespace: job.namespace, name: job.name },
@@ -143,7 +147,7 @@ function readHpas(hpas: KubeHpa[]): Reading {
         kind: 'hpa',
         health: 'warn',
         object: namespaced(hpa),
-        detail: `최대치 ${hpa.current}/${hpa.max}`,
+        detail: tr('kube.problems.maximum', { current: hpa.current, max: hpa.max }),
         target: hpaTarget(hpa),
       })),
     objects: new Set(hpas.map(namespaced)),
@@ -196,15 +200,21 @@ export type ProblemSection = {
   part: Part<Capped<Problem>>;
 };
 
-const sectionTitles: [ProblemKind, string][] = [
-  ['node', 'NotReady 노드'],
-  ['workload', '미달 워크로드'],
-  ['pvc', '대기 PVC'],
-  ['job', '실패 Job'],
-  ['hpa', '최대치 HPA'],
-  ['pod', '문제 파드'],
-  ['restart', '최근 재시작'],
-];
+function buildSectionTitles(): [ProblemKind, string][] {
+  return [
+    ['node', tr('kube.problems.notreadyNode')],
+    ['workload', tr('kube.problems.incompleteWorkload')],
+    ['pvc', tr('kube.problems.waitingPvc')],
+    ['job', tr('kube.problems.failedJob')],
+    ['hpa', tr('kube.problems.maximumHpa')],
+    ['pod', tr('kube.problems.faultyPod')],
+    ['restart', tr('kube.problems.recentRestarts')],
+  ];
+}
+let sectionTitles = buildSectionTitles();
+onLocaleChange(() => {
+  sectionTitles = buildSectionTitles();
+});
 
 export function problemSections(store: SnapshotStore): ProblemSection[] {
   const readings = new Map(problemSources.map((source) => [source, readProblems(source, store)]));
