@@ -11,11 +11,13 @@ import type { TerminalSession } from '../features/terminal/session';
  * The file panels never see Git or agents themselves.
  */
 export function SidebarFiles({
+  analyzeFolder,
   startAgent,
   openChat,
   openFile,
   ...props
 }: ComponentProps<typeof FileSidebar> & {
+  analyzeFolder: (path: string) => void;
   startAgent: (folder: string) => void;
   /** Opens a chat whose agent works in this folder (AC.1). */
   openChat: (folder: string) => void;
@@ -23,9 +25,9 @@ export function SidebarFiles({
 }) {
   const marks = useGitFileMarks(props.session);
   // The tree reports a listing whenever this value changes, so it must not change every render.
-  const start = useRef({ startAgent, openChat });
+  const start = useRef({ startAgent, openChat, analyzeFolder });
   useLayoutEffect(() => {
-    start.current = { startAgent, openChat };
+    start.current = { startAgent, openChat, analyzeFolder };
   });
   const session = props.session;
   const remote =
@@ -45,7 +47,10 @@ export function SidebarFiles({
                 run: () => start.current.openChat(path),
               },
               ...(remote
-                ? [{ label: '에이전트 시작…', run: () => start.current.startAgent(path) }]
+                ? [
+                    { label: '폴더 용량 분석', run: () => start.current.analyzeFolder(path) },
+                    { label: '에이전트 시작…', run: () => start.current.startAgent(path) },
+                  ]
                 : []),
             ],
           }

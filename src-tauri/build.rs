@@ -44,6 +44,7 @@ fn main() {
             "prompt_files_inspect",
             "prompt_files_upload",
             "remote_ports",
+            "server_inspect",
             "tmux_current_path",
             "git_status",
             "local_git_status",

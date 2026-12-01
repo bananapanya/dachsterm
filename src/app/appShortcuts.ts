@@ -16,6 +16,7 @@ export type AppShortcut =
   | { name: 'files' }
   | { name: 'inputScope' }
   | { name: 'splitRight' }
+  | { name: 'server' }
   | { name: 'review' }
   | { name: 'commands' }
   | { name: 'tunnels' }
@@ -41,6 +42,7 @@ const withShift: Record<string, AppShortcut> = {
   KeyE: { name: 'files' },
   KeyM: { name: 'inputScope' },
   Backslash: { name: 'splitRight' },
+  KeyJ: { name: 'server' },
   KeyG: { name: 'review' },
   KeyS: { name: 'commands' },
   KeyU: { name: 'tunnels' },

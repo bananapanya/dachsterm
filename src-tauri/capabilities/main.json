@@ -109,6 +109,7 @@
     "allow-prompt-files-inspect",
     "allow-prompt-files-upload",
     "allow-remote-ports",
+    "allow-server-inspect",
     "allow-tmux-current-path",
     "allow-git-status",
     "allow-local-git-status",

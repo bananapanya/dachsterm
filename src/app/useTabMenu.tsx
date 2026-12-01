@@ -16,6 +16,7 @@ export type TabActions = {
   split: (session: TerminalSession, beside: Beside) => void;
   detach: (session: TerminalSession) => void;
   /** Opens the change review of the session's repository beside it. */
+  server: (session: TerminalSession) => void;
   review: (session: TerminalSession) => void;
   reconnect: (session: TerminalSession) => void;
   /** Closes any tab by its key, with the checks each kind needs. */
@@ -81,6 +82,7 @@ export function useTabMenu({
           () => session.notice('Break를 보냈습니다.'),
           (e) => session.notice(errorText(e)),
         ),
+      server: () => session && actions.server(session),
       review: () => session && actions.review(session),
       splitRight: () => session && actions.split(session, { groupId: group.id, side: 'right' }),
       splitDown: () => session && actions.split(session, { groupId: group.id, side: 'bottom' }),
@@ -113,6 +115,7 @@ export function useTabMenu({
           : null,
       reload: actions.files.reloadable(key),
       chat: actions.chat.owns(key),
+      server: session?.kind === 'ssh' && status === 'connected',
       review: reviewable(session),
       connection: !session ? null : ['closed', 'error'].includes(status!) ? 'ended' : 'live',
       recording: !!session && isRecording(logStatusOf(session.connectionId)),

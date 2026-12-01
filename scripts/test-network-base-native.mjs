@@ -239,6 +239,43 @@ try {
 
   stage = 'reuse a connected terminal';
   await connectTerminal(direct.name, password);
+  stage = 'server management over the existing SSH terminal';
+  await pageOf().keyboard.press('Control+Shift+j');
+  const admin = pageOf().getByRole('region', { name: '서버 관리', exact: true });
+  // The fixture runs sshd without a systemd manager or Docker daemon.
+  await expect(admin.getByRole('alert')).toContainText('systemd');
+  await admin.getByRole('button', { name: 'Docker', exact: true }).click();
+  await expect(admin.getByRole('alert')).toContainText('Docker');
+  const folder = "/home/probe/용량 '검사";
+  docker(['exec', container, 'mkdir', '-p', folder + '/child']);
+  await admin.getByRole('button', { name: '디스크 용량', exact: true }).click();
+  await admin.getByLabel('분석할 폴더').fill(folder);
+  await admin.getByRole('button', { name: '분석', exact: true }).click();
+  const listing = admin.getByRole('listbox', { name: '디스크 용량 목록' });
+  await expect(listing.getByRole('option')).toContainText('child');
+  await listing.press('Enter');
+  await expect(admin.getByLabel('분석할 폴더')).toHaveValue(folder + '/child');
+  await expect(admin.getByRole('status')).toContainText('하위 폴더가 없습니다');
+  await admin.getByRole('button', { name: '상위 폴더' }).click();
+  await expect(listing.getByRole('option')).toContainText('child');
+  await pageOf()
+    .getByRole('button', { name: `서버 관리 · ${direct.name} 탭 닫기` })
+    .click();
+  await expect(admin).toHaveCount(0);
+  await pageOf().locator('#sidebar-tab-files').click();
+  await pageOf()
+    .locator('.file-list:visible')
+    .getByText("용량 '검사", { exact: true })
+    .click({ button: 'right' });
+  await pageOf().getByRole('menuitem', { name: '폴더 용량 분석', exact: true }).click();
+  await expect(admin.getByLabel('분석할 폴더')).toHaveValue(folder);
+  await expect(listing.getByRole('option')).toContainText('child');
+  await pageOf()
+    .getByRole('button', { name: `서버 관리 · ${direct.name} 탭 닫기` })
+    .click();
+  await pageOf().locator('#sidebar-tab-connections').click();
+  console.log('PASS server inspection shares the terminal and browses real disk usage from SFTP');
+  stage = 'reuse a connected terminal';
   await expect.poll(() => shells()).toBe(1);
   await expectLogins(1);
   await expect.poll(async () => (await invoke('tunnel_list')).length, { timeout: 15000 }).toBe(1);

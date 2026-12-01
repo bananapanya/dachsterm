@@ -256,6 +256,8 @@ export function App() {
         return void showSidebar('files');
       case 'inputScope':
         return input.shortcut();
+      case 'server':
+        return selected && tools.server(selected);
       case 'review':
         return selected && reviews.open(selected);
       case 'splitRight':
@@ -323,12 +325,8 @@ export function App() {
   const reviews = useReviewTabs({ workspace, sessions: tabs, narrow });
   const chats = useChatTabs({ workspace, sessions: tabs, profiles: snapshot.profiles });
   const files = useFileTabs({ workspace, sessions: tabs, narrow, fail: setError });
-  const tools = useToolTabs({
-    workspace,
-    profiles: snapshot.profiles,
-    sessions: tabs,
-    vaultReady: vault.ready,
-  });
+  const toolSources = { profiles: snapshot.profiles, sessions: tabs, vaultReady: vault.ready };
+  const tools = useToolTabs({ workspace, ...toolSources });
   useWindowClose({
     confirm: async () => settleSurvivorBeforeClose() && files.confirmWindowClose(),
     blocked: () => !settleSurvivorBeforeClose() || files.hasUnsaved(),
@@ -341,7 +339,8 @@ export function App() {
     actions: {
       split: splitTab,
       detach: (t) => void detach(t),
-      review: (t) => reviews.open(t),
+      review: reviews.open,
+      server: tools.server,
       reconnect: reconnectTab,
       close: closeKey,
       files,
@@ -382,7 +381,7 @@ export function App() {
       );
     }
     if (tab.kind === 'review') return reviews.renderTab(tab, active, select);
-    if (tab.kind === 'tool') return tools.renderTab(tab, active, select);
+    if (tab.kind === 'tool' || tab.kind === 'server') return tools.renderTab(tab, active, select);
     if (tab.kind === 'file' || tab.kind === 'diff') return files.renderTab(tab, active, select);
     if (tab.kind === 'chat') return chats.renderTab(tab, active, select);
     if (tab.kind === 'preview')
@@ -402,7 +401,7 @@ export function App() {
   const renderCell = (tab: TabRef, { visible, focused }: CellState) => {
     if (tab.kind === 'review') return reviews.renderCell(tab);
     if (tab.kind === 'chat') return chats.renderCell(tab);
-    if (tab.kind === 'tool') return tools.renderCell(tab, visible);
+    if (tab.kind === 'tool' || tab.kind === 'server') return tools.renderCell(tab, visible);
     if (tab.kind === 'file' || tab.kind === 'diff') return files.renderCell(tab);
     if (tab.kind === 'preview') return <TerminalPreviewCell theme={theme} />;
     if (tab.kind === 'game')
@@ -555,6 +554,7 @@ export function App() {
             startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
             openChat={(folder) => owner && chats.openFrom(owner, folder)}
             openReview={() => owner && reviews.open(owner)}
+            analyzeFolder={(path) => owner && tools.server(owner, path)}
             files={files}
           />
         </div>

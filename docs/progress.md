@@ -1,6 +1,7 @@
 # DachsTerm 구현 진행 현황
 
-- 마지막 갱신: 2026-11-18
+- 마지막 갱신: 2026-12-01
+- **SM.1 SSH 서버 관리** — Windows 앱에서 서비스·저널, SFTP 폴더 용량 분석, Docker 컨테이너·로그와 자동 갱신을 실제 OpenSSH로 확인했다. 다음은 MacBook에서 같은 세션의 메뉴·단축키·갱신 확인이다. [검증 기록](verification/server-admin.md)
 - **W.2 사용자명 없이 저장한 SSH 세션은 연결할 때 묻기: 구현·대상 테스트·clippy 통과 / 실제 SSH 접속·앱 빌드·Mac 대기** — [아래 절](#w2--연결할-때-사용자명-묻기-2026-11-18). SSH 세션의 사용자는 비워도 저장되고, 연결하면 사용자명 카드가 먼저 뜬다(경유지 포함, 저장하지 않음). FTP·FTPS는 종전대로 필수다. 가져오기 미리보기는 사용자명 없는 SSH 세션을 막지 않는다. 다음 첫 행동: Docker가 응답하면 사용자명을 비운 세션으로 실제 OpenSSH 접속(암호·키·경유지·ProxyCommand `%r`)을 확인하고, 앱을 빌드해 카드와 암호 대화상자 순서를 본다.
 - **UI.1 배치·글자·컨트롤 일관성: `dev` 병합·Windows ZIP 완료 / 실제 앱·Mac·배율 확인 대기** — [기준](design/ui-consistency.md), [검증·ZIP 해시](verification/ui-consistency.md). 후속 팝업·설정 점검은 터미널 본문 제외: 54상태×4너비×3테마 648조합, UI 598/598, Vitest 1,433/1,433, typecheck·lint·format 통과. 마지막 보관함 간격 보완 12/12도 통과했다. 긴 이름 넘침·제목/컨트롤·설정 스크롤·탭 방향키를 고쳤다. `5f5e6cb` Windows release 빌드·ZIP CRC/EXE 해시 검증 통과. 산출물 `target/release/bundle/DachsTerm_0.5.1_x64_5f5e6cb.zip`. 남은 ID: UI.1 실제 앱/OS 배율·Mac. 다음 첫 행동: 이 ZIP을 실행해 설정·팝업을 실제 Windows 배율에서 확인하고 Mac에서 같은 화면을 확인한다.
 - **W.1 구형 WebView2 화면 붕괴·I.2 찾은 설정 미리보기 보완: 구현·자동 UI 검사·Windows ZIP 완료 / 전체 Rust 검사·다른 PC 확인 대기** — [아래 절](#w1--구형-webview2와-찾은-설정-미리보기-2026-11-18), [I.2 기록](verification/import-detect.md#추가-2026-11-18-제외-사유와-다른-파일). 사용자의 다른 Windows 11 PC(WebView2 100.0.1185.36)에서 하단 상태 줄이 화면 중간에 뜨고, 찾은 세션 북마크 파일의 미리보기가 꺼져 있었다. `100dvh`(Chromium 108부터)를 `100vh`로 바꾸고, 런타임이 111 미만이면 시작할 때 경고한다. 0개의 원인은 북마크 이름이 `[`로 시작하면 그 줄을 섹션 머리글로 읽던 파서 결함이었고, 고친 뒤 그 PC의 실제 ini에서 13개·제외 0개로 읽힌다. 찾은 파일의 세션이 모두 제외돼도 미리보기를 열어 사유를 보이고, 줄마다 **다른 파일…**을 둔다. 다음 첫 행동: UI.1의 새 Windows ZIP을 그 PC에서 열어 화면 배치·경고 창과 북마크 미리보기를 확인한다.
@@ -260,6 +261,7 @@
 | 3.4 | SOCKS5·재연결·JSON | Windows 검증 완료 | SOCKS5 도메인 왕복·설정/JSON·스키마 검사 |
 | 4.1 | 지표 수집·작업 관리 | Windows 검증 완료 | 실제 Linux 독립 채널 수집·차분·종료 |
 | 4.2 | 상태바·패널·차트 | Windows 검증 완료 | WebView2 실차트·상태바·활성 연결, Mac 대기 |
+| SM.1 | SSH 서버 관리 | Windows 검증 완료 | 기존 SSH 연결에서 systemd·디스크·Docker 조회. Mac 실기기 대기 |
 | 5.1 | Windows 종합 검증 | 수동 검증 대기 | 최신 자동 회귀 통과. 엔진 장시간·대용량·절전 모사 측정 일부와 결함 2건 수정([endurance](verification/endurance.md)). 장애 시나리오 일부·물리 IME·OS 절전·Windows 실측 대기 |
 | 5.2 | macOS 종합 검증 | 환경 대기 | Mac 실기기 부재. Windows/Mock으로 대체하지 않음 |
 | 5.3 | 설치·릴리스 | Mac·공개 배포 대기 | Windows0.5.0 NSIS 설치/실행/종료/제거 통과. Mac/서명·공증 미실행 |

@@ -16,6 +16,7 @@ const rows: [string, string][] = [
   ['선택 터미널 확대 / 분할 복원', modKey('Shift+Enter')],
   ['칸 사이 포커스 이동', `${modKey('Alt')} + 방향키`],
   ['같은 연결로 오른쪽에 분할', modKey('Shift+\\')],
+  ['서버 관리 (SSH 탭)', modKey('Shift+J')],
   ['변경 검토 (SSH 탭)', modKey('Shift+G')],
   ['동시 입력 중지 / 입력 받을 창 선택', modKey('Shift+M')],
   ['다음 입력 대기 탭으로 이동', modKey('Shift+.')],

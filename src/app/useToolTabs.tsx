@@ -3,12 +3,13 @@ import { networkTools, type ServiceHandoff, type ToolId } from '../features/tool
 import type { VaultReady } from '../features/tools/useSource';
 import type { TerminalSession } from '../features/terminal/session';
 import type { Profile } from '../lib/ipc';
+import { useServerAdminTabs } from './useServerAdminTabs';
 import { PlainTab } from './GroupTabBar';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 
 const ToolPane = lazy(() => import('../features/tools/ToolPane'));
-type ToolRef = Extract<TabRef, { kind: 'tool' }>;
+type ToolRef = Extract<TabRef, { kind: 'tool' | 'server' }>;
 const refOf = (id: ToolId): ToolRef => ({ kind: 'tool', id });
 
 /** Network tool tabs. A tool opens once, and closing its tab lets go of its remote source. */
@@ -23,6 +24,7 @@ export function useToolTabs({
   sessions: TerminalSession[];
   vaultReady: VaultReady;
 }) {
+  const server = useServerAdminTabs(workspace, sessions);
   const [open, setOpen] = useState<ToolId[]>([]);
   const [handoff, setHandoff] = useState<ServiceHandoff | null>(null);
   const openTool = (id: ToolId) => {
@@ -35,7 +37,7 @@ export function useToolTabs({
   };
   const close = (key: string) => {
     const id = open.find((tool) => tabKey(refOf(tool)) === key);
-    if (!id) return false;
+    if (!id) return server.close(key);
     // A target handed over belongs to that tab: opened again, it starts empty.
     if (id === 'service') setHandoff(null);
     setOpen((old) => old.filter((tool) => tool !== id));
@@ -51,29 +53,36 @@ export function useToolTabs({
         session.snapshot().status === 'connected',
     );
   return {
-    order: open.map(refOf),
+    order: [...open.map(refOf), ...server.order],
+    server: server.open,
     open: openTool,
     close,
-    renderTab: (tab: ToolRef, active: boolean, select: () => void) => (
-      <PlainTab
-        tabKey={tabKey(tab)}
-        title={networkTools.find((tool) => tool.id === tab.id)?.title ?? ''}
-        active={active}
-        select={select}
-        close={() => close(tabKey(tab))}
-      />
-    ),
-    renderCell: (tab: ToolRef, visible: boolean) => (
-      <Suspense fallback={visible ? <p>준비 중…</p> : null}>
-        <ToolPane
-          tool={tab.id}
-          profiles={profiles}
-          live={live}
-          vaultReady={vaultReady}
-          handoff={tab.id === 'service' ? handoff : null}
-          viewService={viewService}
+    renderTab: (tab: ToolRef, active: boolean, select: () => void) =>
+      tab.kind === 'server' ? (
+        server.renderTab(tab, active, select, () => close(tabKey(tab)))
+      ) : (
+        <PlainTab
+          tabKey={tabKey(tab)}
+          title={networkTools.find((tool) => tool.id === tab.id)?.title ?? ''}
+          active={active}
+          select={select}
+          close={() => close(tabKey(tab))}
         />
-      </Suspense>
-    ),
+      ),
+    renderCell: (tab: ToolRef, visible: boolean) =>
+      tab.kind === 'server' ? (
+        server.renderCell(tab, visible)
+      ) : (
+        <Suspense fallback={visible ? <p>준비 중…</p> : null}>
+          <ToolPane
+            tool={tab.id}
+            profiles={profiles}
+            live={live}
+            vaultReady={vaultReady}
+            handoff={tab.id === 'service' ? handoff : null}
+            viewService={viewService}
+          />
+        </Suspense>
+      ),
   };
 }

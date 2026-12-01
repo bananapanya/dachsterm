@@ -51,6 +51,7 @@ mod remote_ports;
 pub mod routes;
 mod rsa_auth;
 pub mod serial;
+mod server_admin;
 pub mod session_log;
 mod session_management;
 mod session_transfer;
@@ -283,6 +284,7 @@ pub fn run() {
             prompt_files::prompt_files_inspect,
             prompt_files::prompt_files_upload,
             remote_ports::remote_ports,
+            server_admin::server_inspect,
             terminal_start::tmux_current_path,
             git_status::git_status,
             git_status::local::local_git_status,

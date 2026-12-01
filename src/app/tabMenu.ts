@@ -9,6 +9,7 @@ export type TabCommand =
   | 'guide'
   | 'highlight'
   | 'sendBreak'
+  | 'server'
   | 'review'
   | 'splitRight'
   | 'splitDown'
@@ -34,6 +35,7 @@ export type TabMenuState = {
   chat?: boolean;
   /** Change review: null when the tab has none (not SSH), false while it cannot open yet. */
   review: boolean | null;
+  server?: boolean;
   /** The state of the tab's connection, or null for a tab without one. */
   connection: 'live' | 'ended' | null;
   recording: boolean;
@@ -76,6 +78,8 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       command: 'highlight',
       label: state.highlight ? '이 탭에서 하이라이트 끄기' : '이 탭에서 하이라이트 켜기',
     });
+  if (state.server)
+    view.push({ command: 'server', label: '서버 관리', shortcut: modKey('Shift+J') });
   if (state.review !== null)
     view.push({
       command: 'review',
