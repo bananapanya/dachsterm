@@ -1,0 +1,161 @@
+/* An archive shown as its list of entries, and one entry opened from it. Read-only. */
+
+.archive-list,
+.archive-entry {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.archive-list[hidden] {
+  display: none;
+}
+
+.archive-tree {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-xs) 0;
+  overflow: auto;
+  font-size: var(--font-small);
+  scrollbar-gutter: stable;
+}
+
+.archive-row {
+  --archive-indent: 14px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 24px;
+  padding: 0 var(--space-sm) 0 calc(var(--archive-depth) * var(--archive-indent) + var(--space-xs));
+  cursor: default;
+  user-select: none;
+}
+
+.archive-row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.archive-row[aria-selected='true'] {
+  background: var(--color-action-selected);
+}
+
+.archive-row:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+
+.archive-toggle {
+  display: inline-flex;
+  flex: 0 0 14px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.archive-toggle.open svg {
+  transform: rotate(90deg);
+}
+
+.archive-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A row that is listed and cannot be opened: told by its tag, not by color alone. */
+.archive-row:is([data-kind='unsafe'], [data-kind='link'], [data-kind='special']) .archive-name {
+  color: var(--color-text-secondary);
+}
+
+.archive-blocked {
+  flex: none;
+  padding: 0 var(--space-xs);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+  color: var(--color-status-warning);
+  font-size: var(--font-caption);
+}
+
+.archive-size,
+.archive-time {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.archive-size {
+  width: 72px;
+}
+
+.archive-time {
+  width: 112px;
+}
+
+.archive-more {
+  display: block;
+  margin: var(--space-sm) auto;
+  font-size: var(--font-small);
+}
+
+.archive-wait {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+
+.archive-wait p {
+  margin: 0;
+}
+
+.archive-entry-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 28px;
+  padding: 0 var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
+  font-size: var(--font-small);
+}
+
+.archive-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 22px;
+  padding: 0 var(--space-sm);
+  font-size: var(--font-small);
+}
+
+.archive-back svg {
+  transform: rotate(180deg);
+}
+
+.archive-entry-note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-entry-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+}

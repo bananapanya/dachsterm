@@ -2,6 +2,7 @@
 mod queue_checks;
 // Runs the actual product engine against the ephemeral OpenSSH fixture. No secret output.
 mod agent_checks;
+mod archive_checks;
 mod credential_checks;
 mod git_checks;
 mod jump_checks;
@@ -316,6 +317,13 @@ async fn run() -> Result<()> {
         return key_install_checks::run(&manager, &store, &paths, &p, env("PASSWORD"), &folder)
             .await;
     }
+    // `run-phase1 --archive-only`: looking inside archives on the server (FX.6) alone.
+    if std::env::var_os("DACHSTERM_PROBE_ARCHIVE_ONLY").is_some() {
+        let p = store.save(base(), None)?;
+        let mut client = begin(&manager, &store, &paths, p, env("PASSWORD"))?;
+        client.connected(true).await?;
+        return archive_checks::run(&manager, &client.id).await;
+    }
     // `run-phase1 --credentials-only`: the HTTPS credential checks alone, after a change there.
     if std::env::var_os("DACHSTERM_PROBE_CREDENTIALS_ONLY").is_some() {
         if std::env::var_os("DACHSTERM_PROBE_VERSIONS_ONLY").is_none() {
@@ -334,6 +342,7 @@ async fn run() -> Result<()> {
     println!("PASS queue suite cleanup");
     workspace_checks::files(manager.clone(), &first.id, &store.list()?.profiles[0].id).await?;
     workspace_checks::services(manager.clone(), &first.id, &p.id).await?;
+    archive_checks::run(&manager, &first.id).await?;
     git_checks::run(&manager, &first.id).await?;
     launch_checks::run(&manager, &store, &paths, &first.id).await?;
     first.send("stty -echo; printf '\\nREADY_ONE\\n'\n").await?;

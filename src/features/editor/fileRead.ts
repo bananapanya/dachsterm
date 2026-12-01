@@ -19,6 +19,8 @@ export type FileRead = Facts &
     /** A whole document for a viewer in the tab. `format` is one of `documentFormats`. */
     | { kind: 'document'; format: string; data: string; hash: string }
     | { kind: 'binary'; format: string }
+    /** An archive the tab lists instead of reading. `format` is `zip`, `tar` or `tar.gz`. */
+    | { kind: 'archive'; format: string }
     | { kind: 'large' }
     | { kind: 'tooLarge' }
   );

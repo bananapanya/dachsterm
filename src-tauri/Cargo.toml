@@ -52,6 +52,11 @@ tauri-plugin-notification = "=2.8.0"
 # The default `zip` feature unpacks old v1 Windows packages, which these releases never publish.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 flate2 = "1.1.10"
+# Looking inside archives without unpacking them (FX.6). `zip`'s default features pull in AES,
+# bzip2, LZMA, xz and zstd; ZIP, JAR and WAR need only stored and deflated entries. `tar` was
+# already in the graph.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
+tar = { version = "=0.4.46", default-features = false }
 md5 = "0.8.1"
 zmodem2 = "0.7.3"
 

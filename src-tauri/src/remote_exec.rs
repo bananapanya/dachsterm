@@ -72,7 +72,7 @@ fn after_marker(stdout: &[u8], marker: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Closes the channel when the call times out or is cancelled. Dropping a channel does not.
-struct OpenChannel(Option<russh::Channel<client::Msg>>);
+pub(crate) struct OpenChannel(pub(crate) Option<russh::Channel<client::Msg>>);
 impl Drop for OpenChannel {
     fn drop(&mut self) {
         if let Some(channel) = self.0.take() {
