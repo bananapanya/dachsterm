@@ -74,9 +74,10 @@ impl From<Content> for Side {
                 hash,
             },
             Content::Image { mime, .. } => Self::Binary { format: mime },
-            Content::Document { format, .. } | Content::Binary { format } => {
-                Self::Binary { format }
-            }
+            // A blob is never looked into as an archive; the arm is here for the compiler.
+            Content::Document { format, .. }
+            | Content::Binary { format }
+            | Content::Archive { format } => Self::Binary { format },
             Content::Large | Content::TooLarge => Self::TooLarge,
         }
     }

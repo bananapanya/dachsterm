@@ -1,14 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Icon } from '../../components/Icon';
+import { useEffect, useState } from 'react';
 import { openByDefault, opensByDefault } from '../../lib/externalEdit';
 import { formatBytes } from '../../lib/formatBytes';
 import { errorText } from '../../lib/ipc';
 import type { Source } from '../../lib/source';
-import { DocumentPreview } from './DocumentPreview';
-import { documentFormats, isDocumentFormat } from './documentFormats';
-import { useFileRead, type FileRead } from './fileRead';
+import { useFileRead } from './fileRead';
 import { setFileDocument } from './fileDocuments';
-import { ImageView } from './preview/ImageView';
+import { Notice, Preview } from './FileViews';
+import { forgetArchive } from './preview/archiveListing';
+import { ArchiveView } from './preview/ArchiveView';
 import { TextDocument } from './TextDocument';
 import './fileTab.css';
 
@@ -25,72 +24,6 @@ export type FilePaneProps = {
   /** A save under another name: the tab now shows that file. */
   renamed: (path: string) => void;
 };
-
-export function Notice({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="file-tab-notice">
-      <Icon name="file" size={32} />
-      <h3>{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-type Shown = Extract<FileRead, { kind: 'image' | 'document' }>;
-
-/** A picture or a document drawn in the tab. One that cannot be drawn says why instead. */
-function Preview({
-  file,
-  path,
-  name,
-  open,
-}: {
-  file: Shown;
-  path: string;
-  name: string;
-  /** Hands the file to this computer's program for it, where that is possible. */
-  open: (() => void) | null;
-}) {
-  const [failure, setFailure] = useState<string | null>(null);
-  const unknown = file.kind === 'document' && !isDocumentFormat(file.format);
-  if (failure !== null || unknown)
-    return (
-      <Notice title="미리 볼 수 없습니다">
-        {file.kind === 'document' && isDocumentFormat(file.format) && (
-          <p>{documentFormats[file.format]}</p>
-        )}
-        <p role="alert">{failure ?? '이 문서 형식은 미리보기를 지원하지 않습니다.'}</p>
-        {open && <button onClick={open}>기본 프로그램으로 열기</button>}
-      </Notice>
-    );
-  const actions = open && (
-    <button type="button" className="preview-open" onClick={open}>
-      기본 프로그램으로 열기
-    </button>
-  );
-  if (file.kind === 'image')
-    return (
-      <ImageView
-        source={`data:${file.mime};base64,${file.data}`}
-        name={name}
-        path={path}
-        actions={actions}
-        fail={setFailure}
-      />
-    );
-  return (
-    isDocumentFormat(file.format) && (
-      <DocumentPreview
-        format={file.format}
-        data={file.data}
-        path={path}
-        name={name}
-        actions={actions}
-        fail={setFailure}
-      />
-    )
-  );
-}
 
 type Opening = { text: string; failed: boolean } | null;
 
@@ -133,6 +66,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
     });
     return () => setFileDocument(id, null);
   }, [id, file, textGeneration, reload]);
+  useEffect(() => () => forgetArchive(id), [id]);
   return (
     <section className="file-tab" aria-label={`파일 ${name}`} data-file-tab={path}>
       {!live && (
@@ -178,6 +112,23 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
       )}
       {state.status === 'done' && (file?.kind === 'image' || file?.kind === 'document') && (
         <Preview key={state.generation} file={file} path={path} name={name} open={open} />
+      )}
+      {file?.kind === 'archive' && (
+        <ArchiveView
+          id={id}
+          source={source}
+          path={path}
+          format={file.format}
+          size={file.size}
+          modified={file.modified}
+          actions={
+            open && (
+              <button type="button" className="preview-open" onClick={open}>
+                기본 프로그램으로 열기
+              </button>
+            )
+          }
+        />
       )}
       {file?.kind === 'binary' && (
         <Notice title="바이너리 파일이라 열지 않았습니다">

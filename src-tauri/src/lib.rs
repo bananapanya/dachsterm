@@ -4,6 +4,7 @@ pub mod agent_keys;
 mod agent_relay;
 mod approval;
 pub mod archive;
+pub mod archive_view;
 pub mod broadcast;
 mod chat;
 mod commands;
@@ -235,6 +236,7 @@ pub fn run() {
             app.manage(kube::AiTargets::default());
             app.manage(kube::LogSearches::default());
             app.manage(kube::PortForwards::default());
+            app.manage(archive_view::Scans::default());
             app.manage(AppState {
                 instance_lock,
                 locals: Arc::default(),
@@ -424,6 +426,10 @@ pub fn run() {
             windows::detached_info,
             windows::attach_terminal,
             archive::archive_run,
+            archive_view::archive_list,
+            archive_view::archive_cancel,
+            archive_view::archive_entry_read,
+            archive_view::archive_entry_export,
             file_ops::file_batch,
             file_ops::file_clipboard,
             workspace::sftp_list,

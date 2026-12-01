@@ -470,6 +470,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "constant_time_eq",
+      "version": "0.6.2",
+      "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
+      "repository": "https://codeberg.org/cesarb/constant_time_eq",
+      "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
       "name": "cookie",
       "version": "0.18.3",
       "license": "MIT OR Apache-2.0",
@@ -3582,6 +3590,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "typed-path",
+      "version": "0.13.0",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/chipsenkbeil/typed-path",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "typeid",
       "version": "1.0.3",
       "license": "MIT OR Apache-2.0",
@@ -4186,6 +4202,14 @@
       "version": "0.11.9",
       "license": "Unicode-3.0",
       "repository": "https://github.com/unicode-org/icu4x",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "zip",
+      "version": "9.9.0",
+      "license": "MIT",
+      "repository": "https://github.com/zip-rs/zip2",
       "licenseTextsFound": 1
     },
     {
