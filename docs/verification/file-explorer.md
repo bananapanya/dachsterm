@@ -1,0 +1,262 @@
+# 파일 탐색(FX) 검증 기록
+
+[설계안](../design/file-explorer.md)의 FX.0 실측과 FX 구현의 검증을 둔다. progress에는 결론만 적는다.
+
+- 실측 환경: MacBook(Apple Silicon, macOS, Darwin 27.2.0, 10코어), Rust 1.99.1(저장소 고정), Docker Desktop, 2026-11-30. Windows 실측은 하지 않았다.
+- 실측 코드는 제품에 남기지 않았다. 크레이트 시험은 세션 임시 폴더의 별도 크레이트에서, 실행 파일 크기는 `git archive`로 만든 소스 사본(저장소 밖)에서 했다.
+- 측정 중 다른 세션의 Docker 컨테이너(kind 클러스터 등)가 Docker VM에서 CPU를 약 480% 쓰고 있었고 macOS 부하 평균이 130~310이었다. 시간 숫자는 이 부하 아래 값이다. 측정마다 부하를 적었다.
+
+## FX.0 실측 요약
+
+| # | 항목 | 결과 | 설계 변경 |
+|---|---|---|---|
+| 1 | 크레이트 빌드·감사·크기 | macOS arm64 빌드 통과. 제품 그래프에 13개 추가, 기존 버전 변경 없음, 감사 게이트 0건. 릴리스 실행 파일 +1,239,184바이트(+2.9%). Windows 빌드는 **대기** | §5.2·§6: `zip`은 기본 기능을 끄고 `deflate-flate2`만 켠다 |
+| 2 | 이 PC 검색 시간 | 이 저장소에서 무시 적용 시 이름 5~20ms, 내용 16~53ms. 무시 미적용(15만 항목, 64GiB)은 이름 0.13~0.5초, 내용 9.1~11.7초 | §5.2: 병렬 걷기, 상한 초기값 유지 |
+| 3 | 서버 `find`·`grep` | BusyBox 1.37은 `grep -Z`·`--exclude-dir`·`find -printf`가 없고 `grep -I`가 이진 파일을 건너뛰지 않는다. 출력이 없는 `grep`은 채널을 닫아도 연결이 끊겨도 서버에 남는다. 표준 입력 EOF 래퍼로 두 서버 모두 1~5초 안에 정리됨. russh·systemd 호스트는 **대기** | §5.2: 래퍼 필수, GNU·BusyBox 판별과 명령, BusyBox 출력 해석. `rg` 없는 서버는 `.gitignore`를 적용할 수 없어 §8 결정 4는 사용자 확인 대기 |
+| 4 | WSL 공유 경로와 배포판 안 실행 | Windows 전용이라 **대기** | 없음(§5.2의 "FX.0에서 확정"은 그대로 둔다) |
+| 5 | 새 탭 첫 프롬프트 `cd`, 로컬 셸 시작 폴더 | bash·zsh·fish에서 공백·한글·따옴표·`$` 폴더로 이동. **fish는 연속·끝 역슬래시 폴더에서 실패**(`posixQuote`). 테마 프롬프트는 안내로 감. 과부하로 fish·Debian은 대기 시간을 늘린 진단 결과. macOS 로그인 셸은 시작 폴더에 머묾(`PWD` 필요). Windows 셸과 Windows OpenSSH 서버는 **대기** | §3: SSH 인용을 fish 공용으로, `PWD` 전달. §5.2: 실행 채널의 바깥 인용도 같게 |
+| 6 | 편집기로 폴더 열기 | VS Code는 Finder와 같은 `PATH`로 폴더 창을 연다. 나머지는 설치돼 있지 않아 **대기**. 패키지 앱 안에서의 확인은 FX.2 구현 뒤 | §3: `folders` 표시는 확인한 편집기부터 |
+| 7 | 압축 이름 인코딩, 큰 `tar.gz` | 표시 없는 CP949 이름은 zip 크레이트가 CP437로 읽어 깨진다. macOS 압축(ditto)과 Info-ZIP은 **UTF-8 이름에 표시를 하지 않는다**. 2만7천 항목 `tar.gz` 목록 2.1~3.0초 | §6: 표시 없으면 UTF-8 → CP949 → CP437 순, `__MACOSX/` 처리 |
+| 8 | 주소줄 한글 조합(WKWebView) | 사람 입력이 필요해 **대기** | 없음 |
+
+## 1. 크레이트 빌드, 의존성 감사, 실행 파일 크기
+
+빌드(macOS arm64): 임시 크레이트에 아래를 넣고 `cargo build --release`가 통과했다(경고는 측정 코드 자체의 1건). 이름·내용 검색, ZIP 읽기, `tar.gz` 목록을 실제로 호출하는 코드다.
+
+```toml
+ignore = "0.4.35"
+grep-searcher = "0.1.18"
+grep-regex = "0.1.15"
+grep-matcher = "0.1.10"
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+tar = "0.4.46"        # 이미 제품 Cargo.lock에 있음(간접 의존)
+flate2 = "1.1.11"     # 제품의 직접 의존성
+```
+
+- `zip` 9.9.0의 기본 기능은 AES, bzip2, LZMA, xz, zstd, PPMd, deflate64, zopfli를 모두 켠다. ZIP·JAR·WAR 읽기에는 저장(stored)과 deflate만 있으면 되므로 기본 기능을 끈다. deflate64(Windows 탐색기가 큰 파일에 쓰는 경우가 있다)는 FX.6에서 필요하면 더한다.
+- Windows(`x86_64-pc-windows-msvc`) 빌드는 **대기**. `cargo metadata --filter-platform`으로 본 Windows 그래프의 새 크레이트는 macOS와 같고, 13개 모두 `cc`(C 빌드)에 의존하지 않는다(사본 `Cargo.lock`의 의존 목록으로 확인).
+
+의존성 감사: `git archive`로 만든 사본의 `src-tauri/Cargo.toml`에 위 의존성을 더해 `cargo build --release -p dachsterm`으로 잠금 파일을 만들고 저장소의 게이트를 그대로 돌렸다.
+
+- 제품 `Cargo.lock` 716개 → 729개. 새 크레이트 13개: `bstr` 1.14.0, `constant_time_eq` 0.6.2, `crossbeam-deque` 0.8.8, `crossbeam-epoch` 0.9.21, `encoding_rs_io` 0.1.8, `globset` 0.4.22, `grep-matcher` 0.1.10, `grep-regex` 0.1.15, `grep-searcher` 0.1.18, `ignore` 0.4.35, `memmap2` 0.9.12, `typed-path` 0.13.0, `zip` 9.9.0. 기존 크레이트의 버전 변경과 제거는 없다.
+- 라이선스: MIT OR Apache-2.0, Unlicense OR MIT(ripgrep 계열), CC0-1.0 OR MIT-0 OR Apache-2.0(`constant_time_eq`), MIT(`zip`).
+- `node scripts/audit-dependencies.mjs`(cargo-audit 0.22.2, 공지 1,590건): `0 findings, 1 excepted, 0 exception problems`. 예외 1건은 기존 `chrono` 공지다. 추가 전 잠금 파일과 `cargo audit` 경고 목록이 같다(새 공지 없음).
+
+릴리스 실행 파일 크기(`cargo build --release -p dachsterm`, 프런트엔드 `dist` 포함, 같은 대상 폴더에서 연속 빌드):
+
+| | 기준(`d5f8876`) | 후보 추가 | 차이 |
+|---|---:|---:|---:|
+| `target/release/dachsterm` | 42,155,640 | 43,394,824 | +1,239,184 (+2.9%) |
+| `strip` 후 | 30,563,904 | 31,455,624 | +891,720 |
+
+- 패키지(`.app`, DMG) 크기는 빌드하지 않았다. 실행 파일이 앱 크기의 대부분이므로 증가분은 위와 비슷할 것으로 보지만 측정값은 아니다.
+- 측정 중 실수: 크기 측정용 사본 실행 파일이 호출 경로에 닿는지 확인하려고 5초 실행했을 때 앱이 실제로 시작돼, 사용자 앱 데이터의 `sessions.sqlite3-wal`·`-shm`이 갱신됐다. 같은 `dev` 코드의 정상 시작 절차이며 프로세스는 남지 않았다.
+
+## 2. 이 PC 검색 시간
+
+방법: 임시 크레이트의 측정 바이너리(`ignore` `WalkBuilder`, 내용은 `grep-searcher` + `grep-regex` 글자 그대로, 이진 파일은 첫 NUL에서 중단, 16MiB 넘는 파일 건너뜀). 첫 결과 시간은 시작부터 첫 일치까지, 전체 시간은 걷기가 끝날 때까지. 디스크 캐시는 비우지 않았다(macOS `purge`는 관리자 권한이 필요). 각 조건의 첫 실행도 표에 넣었다.
+
+대상: 이 저장소 작업 트리 `/Users/tdkim/Work/dachsterm-workspace`(`node_modules` 474MB, `target` 61GB).
+
+| 조건 | 걷는 항목 |
+|---|---:|
+| 기본(`.gitignore`·숨김 제외) | 1,535 |
+| 무시 미적용(모두 포함) | 154,812 |
+
+이름 검색(낱말이 모두 상대 경로에 있으면 일치, 소문자 비교). 반복: 기본 6회, 무시 미적용 5회(첫 실행 1회 별도). 부하 평균 170~195.
+
+| 조건 | 낱말 | 일치 | 순차 걷기 첫 결과 / 전체 | 병렬 걷기 첫 결과 / 전체 |
+|---|---|---:|---|---|
+| 기본 | `session` | 74 | 0.9~10.2ms / 4.2~19.2ms | 1.4~5.9ms / 5.7~16.7ms |
+| 기본 | `launch ts` | 9 | 1.4~2.2ms / 7.6~10.1ms | 1.7~5.8ms / 4.9~11.7ms |
+| 무시 미적용 | `session` | 266 | 17.9~55.3ms / 352.8~497.8ms | 0.3~2.6ms / 140.7~525.7ms |
+| 무시 미적용 | `launch ts` | 25 | 305.6~357.9ms / 330.5~381.5ms | 0.7~2.0ms / 134.4~258.0ms |
+
+내용 검색(병렬 걷기). 반복: 기본 6회, 무시 미적용 3회(첫 실행 1회 별도). 부하 평균 127~195.
+
+| 조건 | 낱말 | 검색한 파일 | 16MiB 초과 건너뜀 | 일치 파일·줄 | 첫 결과 | 전체 |
+|---|---|---:|---:|---|---|---|
+| 기본 | `typeAtPrompt` | 1,419(22MiB) | 0 | 3·10 | 4.1~17.8ms | 21.9~53.1ms |
+| 기본 | 없는 낱말 | 1,419 | 0 | 0 | — | 16.1~37.3ms |
+| 무시 미적용 | `typeAtPrompt` | 147,191(64,295MiB) | 567 | 5·19 | 3.4~34.3ms | 7.1~11.7초 |
+| 무시 미적용 | 없는 낱말 | 147,191 | 567 | 0 | — | 9.1~10.1초 |
+
+- 무시 미적용 첫 실행의 `/usr/bin/time -l`: 실제 7.14초, 사용자 0.38초, 시스템 11.68초, 최대 상주 메모리 70,746,112바이트. 대부분 파일 열기·이진 판정의 시스템 시간이다.
+- 참고(같은 폴더, 같은 부하): `rg -c typeAtPrompt` 0.04~0.07초(3회), `rg -uuu -c typeAtPrompt` 55.6~67.4초(2회). `-uuu`는 이진 파일도 끝까지 읽으므로 우리 설정(첫 NUL에서 중단)보다 느리다.
+
+결론:
+
+- 기본 설정(§8 결정 4)에서는 `node_modules`·`target`이 빠져 이름·내용 모두 0.1초 안에 끝난다.
+- 무시 미적용에서도 이름 검색은 병렬 걷기로 첫 결과가 수 ms, 전체가 0.5초 안이다. 순차 걷기는 드문 낱말의 첫 결과가 0.3초 넘게 늦으므로 병렬 걷기를 쓴다.
+- 무시 미적용 내용 검색은 약 10초가 걸리므로 진행 표시와 중지가 필요하다(설계대로). 이진 파일은 첫 NUL에서 중단해야 한다.
+- 상한 초기값(이름 5,000, 내용 파일 500·줄 5,000, 16MiB)은 이 측정에서 바꿀 근거가 없다. 16MiB 초과 파일은 무시 미적용에서 567개였다(`target` 562, `node_modules` 4, `dist` 1).
+
+## 3. 서버의 `find`·`grep`
+
+서버: 5.1과 같은 컨테이너 둘. Debian 12.15(GNU findutils 4.9.0, GNU grep 3.8, ripgrep 13.0.0)와 Alpine 3.24.4(BusyBox v1.37.0의 `find`·`grep`·`xargs`, `rg` 없음). 접속은 SSH 실행 채널(PTY 없음)이다.
+
+### 3.1 옵션
+
+작은 폴더(숨김 폴더, `node_modules`, 한글·공백 폴더, 이름에 줄바꿈이 든 파일, NUL이 든 이진 파일)에서 옵션마다 한 번씩 실행했다.
+
+| 옵션 | GNU | BusyBox 1.37 |
+|---|---|---|
+| `find -print0` | 됨 | 됨 |
+| `find -iname`, `-ipath`, `-path … -prune`, `-name '.*' ! -name . -prune`, `-maxdepth`, `-mindepth`, `-type f`, `-size -16384k`, `-xdev`, `-regex`, `-newer`, `-quit` | 됨 | 됨 |
+| `find -printf` | 됨 | **없음**(`unrecognized: -printf`) |
+| `grep -r -n -H -F -E -i -m -e -s --color=never` | 됨 | 됨 |
+| `grep -Z`, `--null`(파일 이름 뒤 NUL) | 됨(`파일\0줄:내용`) | **없음** |
+| `grep -I`(이진 파일 건너뜀) | 됨 | **받기만 하고 건너뛰지 않음**(`bin.dat:1:needle`이 나옴) |
+| `grep --exclude-dir`, `--include`, `--line-buffered`, `-z` | 됨 | **없음** |
+| `find … -print0 \| xargs -0 grep -nH` | 됨 | 됨 |
+| `-I` 없이 이진 파일 | `binary file matches` | 일치 줄을 그대로 낸다 |
+| `rg --files --null`, `rg -n --null --no-heading --color never -F -e` | 됨(숨김 제외가 기본, `--hidden --no-ignore`로 포함, 이진 파일은 폴더 검색에서 뺌) | 없음 |
+
+- 판별: `grep -Z -e x /dev/null`의 종료 코드가 GNU는 1(일치 없음), BusyBox는 2(옵션 오류)라 기능 시험 한 번으로 갈린다. `--version`은 BusyBox에서 오류다.
+- BusyBox에서는 내용 결과를 NUL로 나눌 방법이 없다. `파일:줄:내용`을 첫 `:숫자:`에서 나누면 이름에 `:숫자:`나 줄바꿈이 든 파일만 잘못 읽는다. 이진 파일의 일치 줄도 섞인다.
+
+### 3.2 채널을 닫았을 때 서버 프로세스
+
+방법: paramiko 5.1.0 클라이언트가 실행 채널로 작업을 시작하고 1.5초 동안 출력을 읽은 뒤 채널을 끝냈다. 끝내는 방식 셋: EOF 없이 CLOSE만(제품의 `remote_exec`가 취소할 때 russh `Channel::close`로 보내는 것과 같다), EOF 다음 CLOSE, 연결 종료(`Transport.close`). 관찰은 다른 연결에서 `ps`로만 했고 서버의 프로세스를 죽이지 않았다. 시나리오마다 없는 경로 인자를 표식으로 붙여 구분했다. 컨테이너는 1분 넘게 걸리는 작업량을 두었다: `/data`(텍스트 400개, 812.5MB), `/tree`(빈 파일 30만 개), 일치하지 않는 역참조 패턴(`/pat`). 과부하 아래에서 래퍼 없이 끝까지 돌린 시간은 Alpine에서 일치가 많은 `grep` 205초, 일치 없는 `grep` 363초였다.
+
+래퍼(IX.0(2)과 같은 형태): `sh -c '<명령> & p=$!; cat >/dev/null; kill "$p" 2>/dev/null; wait "$p" 2>/dev/null'`
+
+| 작업 | 래퍼 | GNU(세 방식) | BusyBox(세 방식) |
+|---|---|---|---|
+| 일치가 많은 `grep -rnI line /data` | 없음 | 1초 안에 끝남 | 1초 안에 끝남 |
+| 같음 | 있음 | 1초 안(EOF+CLOSE 1건은 5초 안) | 1초 안 |
+| 일치 없는 `grep -rnI -f /pat /data` | 없음 | **15초 뒤에도 남음(세 방식 모두)** | **15초 뒤에도 남음(세 방식 모두)** |
+| 같음 | 있음 | 1초 안 | 1초 안(EOF+CLOSE 1건은 5초 안) |
+| 출력이 많은 `find /tree /data` | 없음 | 1초 안 | 1초 안 |
+| 같음 | 있음 | 1초 안 | 1초 안 |
+| 일치 없는 `find … -name zzqx-none` | 둘 다 | 판정 못 함: 캐시가 데워져 1.5초 안에 스스로 끝났다 | 같음 |
+
+- 출력을 쓰는 프로세스는 채널이 끝나면 다음 쓰기에서 끝난다. 출력이 없는 프로세스는 아무 신호도 받지 않아 스스로 끝날 때까지 남는다. IX.0(2)의 `kubectl`과 같은 현상이다. 래퍼 없이 남은 `grep`은 30분 안에 스스로 끝났다(19:57 확인).
+- 래퍼는 세 방식 모두에서 두 서버의 `sh`(dash, BusyBox ash)로 동작했다. 래퍼 안에서도 `grep`의 출력이 클라이언트로 그대로 왔다.
+- 일치 없는 `find`는 판정하지 못했지만 출력이 없다는 점에서 일치 없는 `grep`과 같으므로 같은 래퍼를 쓴다.
+- systemd 호스트와 제품 엔진(russh)으로 닫는 것은 **대기**(IX.0(2)과 같은 이유).
+
+## 5. 새 탭 첫 프롬프트의 `cd`와 로컬 셸 시작 폴더
+
+### 5.1 SSH 새 탭(원격)
+
+방법: 앱의 흐름을 그대로 다시 돈다. 앱은 SSH에 `LANG`을 보내지 않으므로(`terminal_start::begin`은 `COLORTERM`만) `ssh -F /dev/null -tt`로 접속했다. 출력은 `@xterm/headless` 6.0.0(앱과 같은 xterm 버전)에 넣고, 프롬프트 판정은 `directoryHook.ts`의 정규식을 원본 파일에서 읽어 `DirectoryHookInstaller.atPrompt`와 같은 조건(출력 300ms·입력 1초 조용함, 커서 앞 글자)으로 했다. xterm이 터미널 질의에 내는 응답은 앱처럼 서버로 보내고 입력으로 셌다. bash·zsh 계정은 먼저 `shellHook({ guide: false })`를 프롬프트에 입력하고 준비 표식을 기다린 뒤(앱의 `remote` 방식), `typeAtPrompt`처럼 쉬는 프롬프트에 `cd <posixQuote(폴더)>`를 한 번 입력했다. 결과는 그 뒤 `$PWD`를 출력시켜 읽고, fish는 OSC 7 보고도 함께 봤다. 스크립트는 세션 임시 폴더에 두었다.
+
+서버: Docker 컨테이너 둘. Alpine 3.24.4(OpenSSH 10.3p1, bash 5.3.9, zsh 5.9, fish 4.6.0, BusyBox ash)와 Debian 12.15(OpenSSH 9.2p1, bash 5.2.15, zsh 5.9, fish 3.6.0, dash). 계정: 기본 설정 bash, 설정 파일 없는 zsh, oh-my-zsh 기본 테마 모양 프롬프트(`➜  ~ `)를 둔 zsh, 기본 설정 fish, `/bin/sh`.
+
+폴더 6개(연결마다 하나): `/tmp/fx/plain`, `/tmp/fx/공백 있는 폴더`, `/tmp/fx/it's`, `/tmp/fx/back\slash`, `/tmp/fx/$HOME`, `/tmp/fx/a"b`. 추가로 bash·fish에서 `/tmp/fx/two\\\\bs`(역슬래시 4개), `/tmp/fx/end\\`(끝 역슬래시 2개).
+
+Docker VM 과부하(부하 평균 400~460) 때문에 접속과 첫 프롬프트가 10~50초 걸렸다. 앱의 10초(`promptMs`, 훅의 `promptWaitMs`) 안에 프롬프트가 오지 않은 실행은 진단용으로 대기 시간만 60~120초로 늘려 다시 돌렸다. 표의 "진단"이 그 경우다. 정상 부하에서 10초 안에 프롬프트가 오는지는 이 측정으로 판정하지 않았다.
+
+| 서버 | 셸 | 결과 |
+|---|---|---|
+| Alpine | bash 5.3.9 | 6/6 통과(앱 시간). 훅 준비 뒤 `cd` |
+| Alpine | zsh 5.9(설정 없음) | 6/6 통과(앱 시간) |
+| Alpine | zsh `➜  ~ ` 프롬프트 | 0/6. 프롬프트로 판정하지 않아 훅도 `cd`도 입력하지 않음(`noPrompt`) |
+| Alpine | fish 4.6.0 | 6/6 통과(진단, 첫 프롬프트 13.7~14.4초). 앱 시간으로는 프롬프트 전 시간 초과 |
+| Alpine | fish 4.6.0, 역슬래시 4개·끝 역슬래시 | **0/2. `cd` 실패, 홈에 남음** |
+| Alpine | bash 5.3.9, 역슬래시 4개·끝 역슬래시 | 2/2 통과 |
+| Alpine | BusyBox ash(대상 외) | 앱 시간으로 두 번 실행해 1/6, 4/6. 실패는 모두 프롬프트 시간 초과. 프롬프트 뒤 커서 위치 질의(`ESC[6n`)를 보내 응답이 입력으로 세어지므로 1초 더 기다린다 |
+| Debian | bash 5.2.15 | 6/6 통과(진단, 첫 프롬프트 약 21초) |
+| Debian | zsh 5.9(설정 없음) | 0/6. `zsh-newuser-install` 메뉴가 떠서 프롬프트가 없음. 아무것도 입력하지 않음(올바른 동작) |
+| Debian | zsh `➜  ~ ` 프롬프트 | 0/6. Alpine과 같음 |
+| Debian | fish 3.6.0 | 3/3 통과(진단, 폴더 3개, 첫 프롬프트 약 51초) |
+| Debian | dash(대상 외) | 6/6 통과(진단) |
+
+- fish의 작은따옴표 안에서는 `\\`와 `\'`가 이스케이프다. `posixQuote`가 만드는 `'…\\…'`는 fish에서 역슬래시 하나로 바뀌고, `'end\\'`는 끝 따옴표가 이스케이프돼 다른 경로가 된다. 같은 `posixQuote`를 쓰는 DX.7 시작 줄(`startLine`)도 같다. 역슬래시와 `'`를 따옴표 밖에서 `\\`, `\'`로 쓰면 POSIX 셸과 fish가 같게 읽는다(아래 5.2).
+- 테마 프롬프트(`➜  ~ `처럼 끝이 기호가 아닌 것)는 `atShellPrompt`가 받지 않아 `noPrompt`가 된다. 설계대로 직접 실행할 줄을 보이는 경로로 간다. DX.7도 같다.
+- fish 4.6은 시작할 때 터미널 질의(kitty 키보드 `CSI ? u`, XTVERSION, OSC 11, XTGETTCAP, DA1)를 보내고 응답을 받은 뒤 프롬프트를 그린다. xterm이 응답하므로 문제는 없지만 응답이 입력으로 세어져 첫 판정이 1초 늦어진다.
+- Windows OpenSSH 서버는 **대기**(Windows 전용 환경).
+
+### 5.2 실행 채널 명령의 인용과 fish 로그인 셸
+
+`remote_exec::start`는 스크립트를 `sh -c '<POSIX 인용>'`으로 감싸 로그인 셸에 넘긴다. 서버 검색도 같은 방식이면 로그인 셸이 fish일 때 바깥 인용을 fish가 먼저 읽는다. `sh -c (인용(printf '%s\n' 인용(낱말)))`를 Alpine의 bash·fish 계정으로 실행했다.
+
+| 낱말 | bash, POSIX 인용 | fish, POSIX 인용 | fish, 따옴표 밖 `\\`·`\'` |
+|---|---|---|---|
+| `a\\b` | 그대로 | `a\b`(바뀜) | 그대로 |
+| `end\` | 그대로 | 문법 오류 | 그대로 |
+| `it's` | 그대로 | 문법 오류(중첩 인용의 `\'`) | 그대로 |
+| `\d+` | 그대로 | 그대로 | 그대로 |
+
+- 따옴표 밖 `\\`·`\'` 방식은 bash에서도 네 낱말 모두 그대로였다.
+- 이것은 FX 밖의 기존 `remote_exec::quote`에도 해당한다. fish 로그인 셸 서버에서 스크립트에 `'`가 중첩되거나 역슬래시가 있으면 깨진다. FX.4에서는 새 채널의 바깥 인용에 이 방식을 쓰고, 기존 호출부는 별도 작업으로 다룬다.
+
+### 5.3 이 PC 로그인 셸의 시작 폴더(macOS)
+
+방법: 제품의 `shell_command`와 같게 `<셸> -l`을 PTY에서 띄우되 작업 폴더만 바꿨다(Python `pty.fork` 후 `chdir`). 사용자의 실제 설정 파일이 그대로 적용된다. 셸이 준비된 뒤 `$PWD`와 `pwd -P`를 출력시켰다. 셸: `/bin/zsh` 5.9(사용자 로그인 셸), `/bin/bash` 3.2.57.
+
+| 폴더 | zsh `-l` | bash `-l` |
+|---|---|---|
+| `…/start/plain` | 그 폴더 | 그 폴더 |
+| `…/start/공백 있는 폴더` | 그 폴더 | 그 폴더 |
+| `…/start/it's` | 그 폴더 | 그 폴더 |
+| NFD로 만든 `…/start/자모분리` | 그 폴더(NFD 그대로) | 그 폴더 |
+| `/tmp/…/start/plain`(심볼릭 링크 경로), `PWD` 없음 | `/private/tmp/…`(실제 경로) | `/private/tmp/…` |
+| 같은 경로, `PWD`를 그 경로로 | `/tmp/…`(`pwd -P`는 `/private/tmp/…`) | 같음 |
+
+- 로그인 설정을 읽은 뒤에도 셸은 시작 폴더에 머문다.
+- portable-pty 0.9.0의 `CommandBuilder::cwd`는 작업 폴더만 바꾸고 `PWD`를 두지 않는다. 심볼릭 링크 경로를 그대로 보이려면 `PWD`도 넘겨야 한다.
+- PowerShell, 명령 프롬프트, `wsl --cd`는 **대기**(Windows 전용).
+
+## 6. 편집기로 폴더 열기
+
+제품의 실행 방식: `local_files_edit` → `Opener::Editor::launch`가 `editor_location::resolve(program)`으로 찾은 실행 파일에 경로를 별도 인자로 넘겨 직접 실행한다(셸을 거치지 않음). `local_files_edit`는 지금 경로가 파일인지 검사하지 않지만 화면은 파일에만 메뉴를 낸다.
+
+방법: Finder로 실행한 앱의 환경을 흉내 내 `env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME USER TMPDIR`로, 새 세션(`start_new_session`)에서 표준 입력 없이 같은 방식으로 실행했다. 대상 폴더는 `공백 있는 폴더`(공백·한글 이름).
+
+| 편집기 | 이 Mac | 결과 |
+|---|---|---|
+| Visual Studio Code (`…/Contents/Resources/app/bin/code`) | 설치됨 | 종료 코드 0, 출력 없음. 6초 뒤 `code --status`에 `Window (Welcome — 공백 있는 폴더)`가 생겨 폴더가 작업 공간 창으로 열렸다. `code`는 `#!/usr/bin/env bash` 스크립트이고 `/bin/bash`로 돈다. VS Code가 이미 실행 중인 상태에서만 봤다(실행 중이 아닐 때 첫 실행은 미확인) |
+| Cursor, Windsurf, Zed, Sublime Text, BBEdit, CotEditor | 없음 | **대기**(설치된 Mac 필요) |
+| 텍스트 편집기(TextEdit) | 있음 | 실행하지 않았다. 폴더를 여는 기능이 없는 편집기라 `folders` 대상이 아니다 |
+
+- 패키지 앱(`.app`) 안에서 폴더를 넘기는 경로는 FX.2 전에는 화면에서 부를 수 없어 확인하지 않았다. FX.2 구현 뒤 macos-readiness에 M 항목으로 더해 실기기에서 본다.
+- Windows의 알려진 편집기는 **대기**.
+
+## 7. ZIP 이름 인코딩과 큰 `tar.gz`
+
+ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 목적 비트 11) 없이 CP949 바이트로 이름을 쓴 ZIP을 만들고(`보고서/1분기 결과.txt`, `한글이름.txt`, `ascii.txt`, `보고서/`), `zip` 9.9.0의 `by_index_raw`로 읽었다. 비교로 같은 이름을 UTF-8 표시와 함께 쓴 ZIP, macOS `ditto -c -k --sequesterRsrc --keepParent`(Finder 압축과 같은 도구)와 `/usr/bin/zip`(Info-ZIP)로 만든 ZIP도 읽었다.
+
+| ZIP | 표시 | `name()` | `name_raw()`를 CP949로 |
+|---|---|---|---|
+| CP949 이름 | 없음 | `║╕░φ╝¡/1║╨▒Γ ░ß░·.txt`(CP437로 읽어 깨짐) | `보고서/1분기 결과.txt` |
+| UTF-8 이름 | 있음 | `보고서/1분기 결과.txt` | 깨짐(디코더 오류 표시) |
+| macOS `ditto` | **없음** | `한글폴더/문서.txt`(유효한 UTF-8이라 UTF-8로 읽음) | 깨짐 |
+| Info-ZIP `zip` 3.0 | **없음** | `한글폴더/문서.txt` | 깨짐 |
+
+- `zip` 크레이트는 표시가 없을 때 바이트가 유효한 UTF-8이면 UTF-8로, 아니면 CP437로 읽는다. `name_raw()`로 원래 바이트를 얻을 수 있다.
+- macOS에서 만든 ZIP은 UTF-8 이름에 표시를 하지 않는다. 설계안의 "표시가 없으면 CP949로 먼저"를 그대로 쓰면 이 ZIP들의 한글 이름이 깨진다(CP949 디코더가 오류를 내고 CP437로 넘어감).
+- `ditto`는 `__MACOSX/`와 `._*` 항목을 함께 넣는다.
+- 결론: 표시가 있으면 UTF-8, 없으면 바이트가 유효한 UTF-8일 때 UTF-8, 아니면 CP949(오류 없이 풀릴 때), 그것도 안 되면 CP437. CP949 바이트가 우연히 유효한 UTF-8이 되는 경우는 오판하지만 드물다.
+
+큰 `tar.gz` 목록(`tar` 0.4.46 + `flate2` 기본 백엔드, 제품과 같음, 항목 머리만 읽고 본문은 건너뜀). 반복 4회, 참고로 macOS `tar -tzf`(bsdtar) 1회. 부하 평균 약 310.
+
+| 압축 파일 | 크기 | 항목 | 풀린 크기 | 첫 항목 | 전체 | `tar -tzf` |
+|---|---:|---:|---:|---|---|---|
+| 이 저장소 `node_modules`(macOS `tar -czf`) | 125,100,170 | 27,632(실제 13,816 + `._*` 13,816) | 445MiB | 0.1~2.9ms | 2.1~3.0초 | 1.06초 |
+| 1GiB 무작위 파일 1개 + 작은 파일 1개(macOS `tar -czf`) | 1,074,070,582 | 6(실제 3 + `._*` 3) | 1,024MiB | 0.1~0.2ms | 0.27~0.80초 | 0.33초 |
+
+- macOS `tar`(bsdtar)는 확장 속성을 AppleDouble `._이름` 일반 파일 항목으로 함께 넣고, 자신의 목록(`tar -tzf`)에서는 숨긴다(13,816줄). `tar` 크레이트는 이 항목을 그대로 낸다. ZIP의 `__MACOSX/`와 같은 처리가 필요하다.
+- `tar.gz`는 목록을 얻으려면 끝까지 풀어야 한다. 항목이 많은 수백 MB 압축에서 수 초가 걸리므로 설계대로 진행 표시와 중지를 두고, 목록은 탭이 열려 있는 동안 기억한다.
+
+## 8. 주소줄 한글 조합(WKWebView)
+
+**대기.** 사람이 한글 입력기로 직접 쳐야 하고, 자동 키 입력은 입력기를 거치지 않는다. 주소줄은 FX.1에서 만들어지므로 FX.1 구현 뒤 실제 앱에서 본다.
+
+- 참고: IX.2 팔레트 검색창(`CommandPalette.tsx`의 `nativeEvent.isComposing` 검사)에서 조합 중 `Enter`가 실행되지 않는 것을 Mac 개발 실행에서 사람이 확인했다(macos-readiness M.30). `Tab`은 확인한 기록이 없다.
+- FX.1에서 볼 것: 조합 중 `Enter`가 이동하지 않고 조합 글자가 남는지, 조합 중 `Tab`이 후보를 채우지 않는지, 조합 직후 `Enter`가 한 번에 이동하는지, `↑↓`가 후보를 고르는지.
+
+## 대기 항목과 이유
+
+| 항목 | 이유 | 할 곳 |
+|---|---|---|
+| (1) Windows 빌드 | Windows 전용 | Windows PC, FX.4·FX.6 구현 때 `verify-windows.ps1` |
+| (1) `.app`·DMG 크기 | 패키지를 빌드하지 않음 | FX.4·FX.6 뒤 `npm run tauri -- build --bundles app,dmg` |
+| (3) russh로 닫기, systemd 호스트 | 앱을 빌드하지 않음, 컨테이너에 systemd 없음 | FX.4의 `probe:phase1` 검사 |
+| (3) 일치 없는 `find`의 채널 종료 | 캐시가 데워져 1.5초 안에 끝남 | FX.4 실환경 검사에서 큰 트리로 |
+| (4) WSL 공유 경로와 배포판 안 실행 | Windows 전용 | Windows PC |
+| (5) 정상 부하에서 앱의 10초 안 첫 프롬프트(fish, Debian) | 측정 중 Docker VM 과부하 | FX.2 실환경 검사 |
+| (5) Windows OpenSSH 서버, PowerShell·명령 프롬프트·`wsl --cd` 시작 폴더 | Windows 전용 | Windows PC |
+| (6) Cursor·Windsurf·Zed·Sublime Text·BBEdit·CotEditor, Windows 편집기, 패키지 앱 안의 폴더 열기 | 미설치, Windows 전용, FX.2 전에는 화면에서 부를 수 없음 | FX.2 뒤 macos-readiness M 항목 |
+| (8) 주소줄 한글 조합 중 `Enter`·`Tab` | 사람 입력 필요, 주소줄은 FX.1에서 생김 | FX.1 뒤 Mac 실제 앱 |
