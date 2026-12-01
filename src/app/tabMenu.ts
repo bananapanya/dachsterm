@@ -5,6 +5,7 @@ import type { Preset } from './workspaceLayout';
 
 export type TabCommand =
   | 'search'
+  | 'askSelection'
   | 'log'
   | 'guide'
   | 'highlight'
@@ -26,6 +27,8 @@ export type TabCommand =
 export type TabMenuState = {
   /** What the tab's session supports, or null for a game or the preview. */
   capabilities: SessionCapabilities | null;
+  /** A terminal whose chat can take its selection: whether text is selected, or null for none. */
+  selection?: boolean | null;
   /** What the menu can do with the Kubernetes workspace, when the session has one. */
   kube?: KubeMenu | null;
   /** A file tab, which can read its file again. */
@@ -62,6 +65,12 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
   const view: TabMenuEntry[] = [];
   if (can?.terminal)
     view.push({ command: 'search', label: '터미널 검색', shortcut: shortcutOf('terminal.search') });
+  if (typeof state.selection === 'boolean')
+    view.push({
+      command: 'askSelection',
+      label: '선택 영역을 채팅에 넣기',
+      disabled: !state.selection,
+    });
   if (can?.log)
     view.push({ command: 'log', label: state.recording ? '세션 기록 · 기록 중…' : '세션 기록…' });
   if (can?.guide) view.push({ command: 'guide', label: '조작표 보기·고정' });

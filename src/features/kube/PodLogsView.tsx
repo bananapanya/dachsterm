@@ -1,11 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { anchorBelow, ContextMenu, type MenuRequest } from '../../components/ContextMenu';
 import { call, type KubeSettings } from '../../lib/ipc';
+import { logDraft } from './agentDraft';
 import type { PodLogs, PodOverview, PodRef } from './detailTypes';
 import { levelOf } from './logBoardModel';
 import { chooseContainer, filterLines, rememberContainer } from './podPanel';
 import type { PodTerminalRequest } from './podShell';
 import { shellTitle } from './podShell';
 import { stateNote } from './polling';
+import { pickedLines, useAgentAsk } from './useAgentAsk';
 import { useKubeRead } from './useKubeRead';
 
 const PANEL_TAIL = 500;
@@ -36,6 +39,8 @@ export function PodLogsView({
   const [previous, setPrevious] = useState(false);
   const [query, setQuery] = useState('');
   const body = useRef<HTMLPreElement>(null);
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const ask = useAgentAsk(session);
   const container =
     picked && names.includes(picked)
       ? picked
@@ -140,7 +145,30 @@ export function PodLogsView({
         </p>
       )}
       {!empty && (
-        <pre ref={body} className="kube-log" tabIndex={0} aria-label="로그">
+        <pre
+          ref={body}
+          className="kube-log"
+          tabIndex={0}
+          aria-label="로그"
+          onContextMenu={(event) => {
+            if (!ask) return;
+            const picked = pickedLines(event.currentTarget, '.kube-log-line', event.target);
+            if (!picked.length) return;
+            event.preventDefault();
+            // The menu key gives no pointer position.
+            const keyed = !event.clientX && !event.clientY;
+            const source = `${target.namespace}/${target.name} ${container}`;
+            setMenu({
+              at: keyed ? anchorBelow(event.currentTarget) : { x: event.clientX, y: event.clientY },
+              items: [
+                {
+                  label: '에이전트에게 묻기…',
+                  run: () => ask(logDraft({ context: kube.context, source, lines: picked })),
+                },
+              ],
+            });
+          }}
+        >
           {lines.map((line, at) => (
             <span key={at} className={`kube-log-line ${levelOf(line, false)}`}>
               {line}
@@ -148,6 +176,14 @@ export function PodLogsView({
             </span>
           ))}
         </pre>
+      )}
+      {menu && (
+        <ContextMenu
+          label="로그 메뉴"
+          at={menu.at}
+          items={menu.items}
+          close={() => setMenu(null)}
+        />
       )}
     </div>
   );

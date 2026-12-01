@@ -49,7 +49,19 @@ export type Handoff =
    * A port a saved session's server can reach, to open on this PC. No connection ID: a network
    * tool's own connection closes when unused, so the tunnel goes over a terminal of the session.
    */
-  | { kind: 'forwardPort'; profileId: string; host: string; port: number };
+  | { kind: 'forwardPort'; profileId: string; host: string; port: number }
+  /**
+   * Text for an agent chat's prompt box, from where a problem was seen. The chat is on that server
+   * or this PC; the user reads the text, may change it, and sends it.
+   */
+  | {
+      kind: 'askAgent';
+      place: { kind: 'ssh'; profileId: string } | { kind: 'local' };
+      /** The folder a new chat starts in, when the source knows one. */
+      folder?: string;
+      /** Made by the app (`lib/agentDraft.ts`): within 16 KiB, server output in code blocks. */
+      draft: { title: string; text: string };
+    };
 
 /** Where an event in a terminal tab points back to. */
 export const sessionTab = (tabId: string, connectionId?: string): Handoff => ({

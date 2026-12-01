@@ -35,7 +35,7 @@ export const defaultLaunch: ChatLaunch = {
 };
 
 /** A folder on this PC: a Windows path is fine, a control character or a huge value is not. */
-const localFolder = (folder: string) => folder.length <= 4096 && !/\p{Cc}/u.test(folder);
+export const localFolder = (folder: string) => folder.length <= 4096 && !/\p{Cc}/u.test(folder);
 
 function workspace(value: unknown): ChatWorkspace | null {
   if (!value || typeof value !== 'object') return null;

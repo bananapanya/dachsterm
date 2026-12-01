@@ -2,6 +2,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { call, errorText, userAtHost, type Profile } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
 import { withAttachments, type ChatAttachment } from './chatAttachments';
+import { DraftBox } from './chatDraft';
 import type { ChatProgram } from './chatPlaces';
 import {
   applyChatEvent,
@@ -49,6 +50,8 @@ export class ChatSession {
     disconnect: 'chat_disconnect',
     connecting: '서버에 연결하는 중…',
   });
+  /** Text handed to the prompt box, which the user sends or not. */
+  readonly drafts = new DraftBox();
   private state = initialChat;
   private listeners = new Set<() => void>();
   /** What the user allowed "for this chat", by `approvalScope`. */

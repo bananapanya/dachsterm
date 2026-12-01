@@ -1,9 +1,13 @@
+import { useState } from 'react';
+import { anchorBelow, ContextMenu, type MenuRequest } from '../../components/ContextMenu';
+import { problemDraft } from './agentDraft';
 import { ItemRow } from './DashboardRows';
 import { staleNote } from './dashboard';
 import { Mark, Panel, Rows } from './KubeDashboard';
 import { problemKinds, type SnapshotStore } from './polling';
-import type { ProblemSection } from './problems';
+import type { Problem, ProblemSection } from './problems';
 import type { TreeTarget } from './treeReveal';
+import { draftEvents, useAgentAsk, type AskScope } from './useAgentAsk';
 import './kubeIssues.css';
 
 /** Everything wrong right now, one section for each kind of problem. */
@@ -14,6 +18,7 @@ export function KubeProblems({
   alerts,
   setAlerts,
   alertError,
+  scope,
 }: {
   sections: ProblemSection[];
   store: SnapshotStore;
@@ -21,8 +26,32 @@ export function KubeProblems({
   alerts: boolean;
   setAlerts: (on: boolean) => void;
   alertError: string;
+  /** The cluster, for asking an agent about a problem. */
+  scope: AskScope;
 }) {
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const ask = useAgentAsk(scope.session);
   const stale = staleNote(store, problemKinds);
+  /** A pod's containers come from the snapshot and its events are read now; others have neither. */
+  const askAbout = (problem: Problem, title: string) => {
+    const pod =
+      problem.kind === 'pod' || problem.kind === 'restart'
+        ? (store.pods.data?.find((p) => `${p.namespace}/${p.name}` === problem.object) ?? null)
+        : null;
+    const events = pod ? draftEvents(scope, pod) : Promise.resolve(null);
+    void events.then((read) =>
+      ask?.(
+        problemDraft({
+          context: scope.kube.context,
+          kind: title,
+          object: problem.object,
+          detail: problem.detail,
+          pod,
+          events: read,
+        }),
+      ),
+    );
+  };
   return (
     <div className="kube-dash">
       <div className="kube-issues-bar">
@@ -44,7 +73,26 @@ export function KubeProblems({
             {(list) => (
               <Rows list={list} empty="문제 없음">
                 {(problem) => (
-                  <li key={problem.key}>
+                  <li
+                    key={problem.key}
+                    onContextMenu={(event) => {
+                      if (!ask) return;
+                      event.preventDefault();
+                      // The menu key gives no pointer position.
+                      const keyed = !event.clientX && !event.clientY;
+                      setMenu({
+                        at: keyed
+                          ? anchorBelow(event.currentTarget)
+                          : { x: event.clientX, y: event.clientY },
+                        items: [
+                          {
+                            label: '에이전트에게 묻기…',
+                            run: () => askAbout(problem, section.title),
+                          },
+                        ],
+                      });
+                    }}
+                  >
                     <ItemRow target={problem.target} reveal={reveal} className="problem">
                       <Mark health={problem.health} />
                       <span title={problem.object}>{problem.object}</span>
@@ -59,6 +107,14 @@ export function KubeProblems({
           </Panel>
         ))}
       </div>
+      {menu && (
+        <ContextMenu
+          label="문제 메뉴"
+          at={menu.at}
+          items={menu.items}
+          close={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

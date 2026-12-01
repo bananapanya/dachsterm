@@ -140,6 +140,7 @@ export function KubePodPanel({
             target={pod}
             overview={overview}
             tick={tick}
+            session={session}
           />
         )}
         {target.tab === 'overview' && overview && (

@@ -10,6 +10,7 @@ import { ContextMenu, type MenuPoint, type MenuRequest } from '../../components/
 import { ResizeHandle } from '../../components/ResizeHandle';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
 import { planDelete, blockedReason, type ActionPlan } from './actionModel';
+import { problemDraft } from './agentDraft';
 import { KubeActionDialog } from './KubeActionDialog';
 import { KubePodPanel } from './KubePodPanel';
 import { KubeTree, type PodAction } from './KubeTree';
@@ -33,6 +34,7 @@ import {
   usePanelWidth,
 } from './usePanelWidth';
 import type { OperateControl } from './useOperateMode';
+import { draftEvents, useAgentAsk } from './useAgentAsk';
 import { usePodShell } from './usePodShell';
 import type { PortForwards } from './usePortForwards';
 import { useWorkers } from './workerContext';
@@ -92,6 +94,23 @@ export function KubeTreeScreen({
   });
 
   const blocked = blockedReason(operate.mode);
+  const ask = useAgentAsk(session);
+  const askAbout = (item: PodView) => {
+    const { pod } = item;
+    const events = draftEvents({ session, connectionId, kube }, pod);
+    void events.then((read) =>
+      ask?.(
+        problemDraft({
+          context: kube.context,
+          kind: '문제 파드',
+          object: `${pod.namespace}/${pod.name}`,
+          detail: `${item.status} · 재시작 ${item.restarts}`,
+          pod,
+          events: read,
+        }),
+      ),
+    );
+  };
 
   const showPanel = (item: PodView, tab: PodPanelTarget['tab']) => {
     setNotice('');
@@ -147,6 +166,9 @@ export function KubeTreeScreen({
                   name: item.pod.name,
                 }),
             },
+            ...(ask && item.problem
+              ? [{ label: '에이전트에게 묻기…', run: () => askAbout(item) }]
+              : []),
             { label: '보이는 트리 복사', separated: true, run: copyTree },
             actionItem(planDelete(item.pod), blocked, setPlan),
           ],

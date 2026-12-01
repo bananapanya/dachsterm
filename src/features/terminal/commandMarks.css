@@ -15,3 +15,16 @@
   background: var(--color-status-error);
   pointer-events: auto;
 }
+/* Where a chat can open, a bar is a button that offers to ask an agent about its command. */
+.command-failed.asks {
+  /* Wider than the drawn bar, so it is easy to hit. */
+  width: 6px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(to right, var(--color-status-error) 3px, transparent 3px);
+}
+.command-failed.asks:hover:enabled,
+.command-failed.asks:active:enabled {
+  background: var(--color-status-error);
+}
