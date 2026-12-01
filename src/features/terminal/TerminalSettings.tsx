@@ -2,6 +2,7 @@ import { Dialog } from '../../components/Dialog';
 import { SettingGroup as Group, SettingRow as Row } from '../../components/SettingRows';
 import { AgentHookGuide } from './AgentHookGuide';
 import { HighlightSettings } from './HighlightSettings';
+import { NotificationPermission } from './NotificationPermission';
 import {
   fontSizeChoices,
   isMacPlatform,
@@ -152,6 +153,7 @@ export function TerminalSettingsPanel({ openGit }: { openGit?: () => void }) {
           ],
           ['bellNotifications', '터미널 벨도 OS 알림으로 표시'],
         ])}
+        <NotificationPermission />
         <Row label="긴 명령 완료 알림 (다른 작업 중일 때)">
           <select
             aria-label="긴 명령 완료 알림"

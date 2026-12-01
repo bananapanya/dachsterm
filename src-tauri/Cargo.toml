@@ -65,6 +65,14 @@ windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Glob
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 drag = "=2.1.1"
 
+# Reading whether macOS lets the app notify (M.36). The notification plugin's sender cannot tell.
+# Already in the graph through Tauri.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSBundle", "NSError", "NSString"] }
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "bitflags", "block2", "UNNotificationSettings", "UNUserNotificationCenter"] }
+
 [dev-dependencies]
 # Paused time for the output pump's sleep and stall tests.
 tokio = { version = "1", features = ["test-util"] }
