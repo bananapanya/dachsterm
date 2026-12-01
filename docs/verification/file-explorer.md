@@ -414,7 +414,7 @@ Rust 시험이 보는 것:
 
 `ended_by_stdin`을 바꾼 이유: 래퍼가 명령 뒤에 붙이던 `</dev/null`이 BusyBox 방식의 파이프라인에서는 `xargs`에 붙어 `xargs`가 파일 목록을 받지 못했다(이 Mac의 BSD 도구로 재현, 결과 0개). 지금은 POSIX 셸이 백그라운드 파이프라인의 첫 명령에 주는 `/dev/null`에 기댄다. FX.4의 래퍼 시험(출력 없는 `sleep 30`이 표준 입력이 닫히면 5초 안에 끝남, 먼저 끝난 명령의 종료 코드)은 그대로 통과했다.
 
-실환경 검사(팀장이 돌릴 것, Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --search-only`. 검사 코드는 `src-tauri/examples/search_checks/content.rs`이고 FX.4 검사 뒤 같은 폴더에서 돈다. 기대하는 줄(서버에 `rg`가 없으면 `(Grep)`, 있으면 `(Rg)`):
+실환경 검사(Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --search-only`. 병합 뒤 팀장 트리(`dev` `0316d2f`)에서 돌려 종료 코드 0으로 FX.4의 세 줄과 아래 내용 검사 세 줄이 `(Grep)`으로 모두 나왔다(검사 서버에 `rg` 없음). 공용 래퍼에서 `</dev/null`을 뺀 뒤의 FX.4 이름 검사도 이 실행에서 통과했다. 검사 코드는 `src-tauri/examples/search_checks/content.rs`이고 FX.4 검사 뒤 같은 폴더에서 돈다. 기대하는 줄(서버에 `rg`가 없으면 `(Grep)`, 있으면 `(Rg)`):
 
 - `PASS server name search: …`(FX.4의 세 줄)
 - `PASS server content search (Grep): literal, regex and case, quotes and backslashes, hidden files by option, binary file left out`
@@ -426,7 +426,7 @@ Rust 시험이 보는 것:
 
 실행하지 않은 것(대기):
 
-- 실환경: 위 `--search-only`(GNU `grep` 방식과 실제 OpenSSH의 채널 종료), `rg`가 있는 서버(이 Mac의 `rg` 15.1.0으로만 봄. FX.0의 Debian에는 `rg` 13.0.0이 있었다), BusyBox 서버(이 Mac의 BSD 도구로만 봄. BusyBox `grep -E`가 틀린 정규식에 2로 끝나는지, `tr '\000'`, `xargs -n`), fish·csh 로그인 셸 서버(이 Mac에 fish 없음), EUC-KR 세션 서버.
+- 실환경: `rg`가 있는 서버(이 Mac의 `rg` 15.1.0으로만 봄. FX.0의 Debian에는 `rg` 13.0.0이 있었다), BusyBox 서버(이 Mac의 BSD 도구로만 봄. BusyBox `grep -E`가 틀린 정규식에 2로 끝나는지, `tr '\000'`, `xargs -n`), fish·csh 로그인 셸 서버(이 Mac에 fish 없음), EUC-KR 세션 서버.
 - 실제 앱: Mac 앱에서 내용 찾기 → 줄 누르기 → 편집기가 그 줄로 가는지, 한글 조합 중 `Enter`(FX.4와 같은 입력 처리), 큰 폴더에서 숨김·무시 포함 내용 찾기의 진행 표시와 중지(FX.0(2)의 약 10초 규모), WKWebView에서 옵션 체크박스가 보이는지.
 - Windows: 빌드(`grep-*`·`encoding_rs_io`·`memmap2`), `content_local`의 Windows 경로, WSL 배포판 안 실행(`rg`·GNU `grep`).
 
