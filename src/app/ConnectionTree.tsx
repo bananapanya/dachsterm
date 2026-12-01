@@ -154,7 +154,11 @@ export function ConnectionTree({
           onContextMenu={handlers.onContextMenu}
           onKeyDown={(e) => {
             if (handlers.onKeyDown(e)) return;
-            if (e.key === 'Enter') actions.connect(p);
+            if (e.key !== 'Enter') return;
+            // Connecting may open a dialog whose field takes focus now; the same press would
+            // then submit it empty.
+            e.preventDefault();
+            actions.connect(p);
           }}
           title={`${userAtHost(p)}:${p.port}\n더블클릭 또는 Enter로 연결 · 우클릭으로 수정과 삭제`}
         >

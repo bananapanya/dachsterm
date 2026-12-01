@@ -183,33 +183,36 @@ export default function KeyInstallDialog({
       {stage.kind === 'running' && (
         <>
           <p role="status">{stage.link.message}</p>
-          {stage.link.hostKey && (
-            <HostKeyCard
-              request={stage.link.hostKey}
-              answer={(accept) =>
-                void call('trust_host', {
-                  id: stage.link.id,
-                  accept,
-                  challenge: stage.link.hostKey?.challenge,
-                }).catch((e: unknown) => setError(errorText(e)))
-              }
-            />
-          )}
-          {stage.link.authPrompt && (
-            <AuthPromptCard
-              key={stage.link.authPrompt.challenge}
-              host={profile?.host ?? ''}
-              prompt={stage.link.authPrompt}
-              reply={(responses) =>
-                call('auth_reply', {
-                  id: stage.link.id,
-                  challenge: stage.link.authPrompt?.challenge,
-                  responses,
-                })
-              }
-              cancel={cancel}
-            />
-          )}
+          {/* Not directly in the dialog body, whose last form's buttons become its footer. */}
+          <div>
+            {stage.link.hostKey && (
+              <HostKeyCard
+                request={stage.link.hostKey}
+                answer={(accept) =>
+                  void call('trust_host', {
+                    id: stage.link.id,
+                    accept,
+                    challenge: stage.link.hostKey?.challenge,
+                  }).catch((e: unknown) => setError(errorText(e)))
+                }
+              />
+            )}
+            {stage.link.authPrompt && (
+              <AuthPromptCard
+                key={stage.link.authPrompt.challenge}
+                host={profile?.host ?? ''}
+                prompt={stage.link.authPrompt}
+                reply={(responses) =>
+                  call('auth_reply', {
+                    id: stage.link.id,
+                    challenge: stage.link.authPrompt?.challenge,
+                    responses,
+                  })
+                }
+                cancel={cancel}
+              />
+            )}
+          </div>
           <div className="form-actions">
             <button type="button" onClick={cancel}>
               취소

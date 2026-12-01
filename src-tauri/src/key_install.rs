@@ -284,7 +284,7 @@ pub async fn run(request: Request) -> Result<Report> {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::{SCRIPT, one_line, outcome};
+    use super::{SCRIPT, key_line, one_line, outcome};
     use std::{
         fs::{self, Permissions},
         io::Write,
@@ -347,6 +347,21 @@ mod tests {
     }
     fn result(stdout: &str) -> &str {
         stdout.lines().last().unwrap_or_default()
+    }
+
+    #[test]
+    fn an_encrypted_key_line_keeps_its_comment() {
+        let dir = tempfile::tempdir().unwrap();
+        let phrase = uuid::Uuid::new_v4().to_string();
+        let path =
+            crate::ssh_keys::tests::generate(dir.path(), "locked", &["-t", "ed25519"], &phrase);
+        let key = key_line(&path).unwrap();
+        assert!(key.encrypted);
+        assert!(
+            key.line.starts_with("ssh-ed25519 ") && key.line.ends_with(" locked"),
+            "{}",
+            key.line
+        );
     }
 
     #[test]
