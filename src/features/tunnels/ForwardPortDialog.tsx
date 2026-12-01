@@ -19,10 +19,13 @@ import './tunnels.css';
 export function ForwardPortDialog({
   session,
   link,
+  sent,
   close,
 }: {
   session: TerminalSession;
   link?: string;
+  /** A port this server can reach, sent here to be opened. Like `link`, it waits for its button. */
+  sent?: Target;
   close: () => void;
 }) {
   const id = session.connectionId;
@@ -55,12 +58,13 @@ export function ForwardPortDialog({
     };
   }, [refresh]);
   const target = link ? linkTarget(link) : null;
-  async function open(next: Target, url?: string) {
+  /** `page` is what the browser then shows: the server's link, or the port's root. Null: nothing. */
+  async function open(next: Target, page: { url?: string } | null = {}) {
     setBusy(true);
     setError('');
     try {
       const port = await openTemporaryTunnel(id, session.profile.id, next);
-      await call('url_open', { url: browserUrl(url, port) });
+      if (page) await call('url_open', { url: browserUrl(page.url, port) });
       await refresh();
     } catch (e) {
       setError(errorText(e));
@@ -77,10 +81,11 @@ export function ForwardPortDialog({
     }
   }
   const listed = ports && visiblePorts(ports, showSystem);
+  const sentOpen = running.some((t) => t.host === sent?.host && t.targetPort === sent.port);
   return (
     <Dialog
       title="서버 포트 열기"
-      description={`${session.profile.name}의 포트를 내 PC의 127.0.0.1로 잇습니다. 저장하지 않으며 연결이 끝나면 함께 닫힙니다.`}
+      description={`${session.profile.name}${sent ? '에서 닿는' : '의'} 포트를 내 PC의 127.0.0.1로 잇습니다. 저장하지 않으며 연결이 끝나면 함께 닫힙니다.`}
       className="forward-port-dialog"
       close={close}
     >
@@ -88,8 +93,26 @@ export function ForwardPortDialog({
       {link && target && (
         <div className="forward-port-link">
           <code>{link}</code>
-          <button className="primary" disabled={busy} onClick={() => void open(target, link)}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => void open(target, { url: link })}
+          >
             터널 열고 브라우저로 열기
+          </button>
+        </div>
+      )}
+      {sent && (
+        <div className="forward-port-link">
+          <code>
+            {sent.host}:{sent.port}
+          </code>
+          <button
+            className="primary"
+            disabled={busy || sentOpen}
+            onClick={() => void open(sent, null)}
+          >
+            {sentOpen ? '열려 있음' : '터널 열기'}
           </button>
         </div>
       )}

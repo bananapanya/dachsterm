@@ -358,7 +358,7 @@ export function App() {
   const handoff = useHandoffRouter(
     {
       ...actions.handoffTargets,
-      serviceCheck: tools.viewService,
+      ...tools.handoffTargets,
       ...handoffPlaces({
         workspace,
         sessions: tabs,

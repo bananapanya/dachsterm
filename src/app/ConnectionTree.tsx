@@ -15,6 +15,7 @@ import {
 import { Icon, type IconName } from '../components/Icon';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/sessionTypes';
 import { ImportOffer } from '../features/sessions/FoundSources';
+import { useHandoff } from '../lib/handoff';
 import { desktop, userAtHost, type Group, type Profile } from '../lib/ipc';
 import { shortcutOf } from './actionCatalog';
 import { requestSettings } from '../lib/settingsRequest';
@@ -96,6 +97,7 @@ export function ConnectionTree({
   actions: TreeActions;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
+  const handoff = useHandoff();
   const sections = connectionSections(profiles, groups, query);
   const term = query.trim().toLocaleLowerCase();
   const locals = local.targets.filter((t) => t.name.toLocaleLowerCase().includes(term));
@@ -126,6 +128,15 @@ export function ConnectionTree({
       ? [
           { label: '채팅으로 열기…', run: () => actions.chats.ask(p) },
           { label: '에이전트 시작…', run: () => actions.startAgent(p) },
+          ...(handoff.can('portOpenCheck')
+            ? [
+                {
+                  label: '포트 개통 확인…',
+                  // From this PC: whether the server can be reached is what is being asked.
+                  run: () => handoff.send({ kind: 'portOpenCheck', host: p.host, profileId: null }),
+                },
+              ]
+            : []),
         ]
       : []),
     { label: '수정…', run: () => actions.edit(p) },

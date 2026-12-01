@@ -3,6 +3,7 @@ import { Dialog } from '../components/Dialog';
 import { LazySshKeyDialog } from '../components/NewSshKey';
 import { CommandPanel } from '../features/terminal/CommandPanel';
 import type { TerminalSession } from '../features/terminal/session';
+import { ForwardPortDialog } from '../features/tunnels/ForwardPortDialog';
 import { TunnelPanel } from '../features/tunnels/TunnelPanel';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
@@ -12,6 +13,7 @@ import { showActivity } from './ActivityList';
 import { CommandPalette } from './CommandPalette';
 import { paletteItems, type PaletteSources } from './paletteItems';
 import { ShortcutList } from './ShortcutList';
+import { tunnelTerminal } from './tunnelTerminal';
 
 const KeyInstallDialog = lazy(() => import('../features/keyInstall/KeyInstallDialog'));
 
@@ -19,7 +21,8 @@ type PanelName = 'commands' | 'tunnels' | 'help' | 'palette' | 'sshKey';
 type Panel =
   | { kind: 'commands'; snippet?: string }
   | { kind: Exclude<PanelName, 'commands'> }
-  | HandoffOf<'installKey'>;
+  | HandoffOf<'installKey'>
+  | { kind: 'forwardPort'; session: TerminalSession; sent: { host: string; port: number } };
 
 /**
  * Runs the app actions from their keys, the title bar and the palette, and holds the panels only
@@ -80,6 +83,12 @@ export function useAppActions({
     handoffTargets: {
       profiles,
       installKey: (handoff: HandoffOf<'installKey'>) => setPanel(handoff),
+      forwardPort: ({ profileId, host, port }: HandoffOf<'forwardPort'>) => {
+        const saved = profiles.find((p) => p.id === profileId);
+        const session = saved && tunnelTerminal(sessions, saved);
+        if (session) setPanel({ kind: 'forwardPort', session, sent: { host, port } });
+        return !!session;
+      },
     },
     dialogs: (
       <>
@@ -126,6 +135,9 @@ export function useAppActions({
           />
         )}
         {panel?.kind === 'sshKey' && <LazySshKeyDialog close={close} />}
+        {panel?.kind === 'forwardPort' && (
+          <ForwardPortDialog session={panel.session} sent={panel.sent} close={close} />
+        )}
         {panel?.kind === 'installKey' && (
           <Suspense fallback={null}>
             <KeyInstallDialog

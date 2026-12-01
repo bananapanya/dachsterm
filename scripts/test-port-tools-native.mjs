@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { prepareServices, serviceStages } from './lib/service-tools-stages.mjs';
+import { handoffStages } from './lib/tool-handoff-stages.mjs';
 
 const executable =
   process.env.DACHSTERM_EXE ??
@@ -518,7 +519,7 @@ try {
     await closeTool(OPEN);
     console.log('PASS with forwarding forbidden and no tools the result is unknown');
 
-    stage = 'remote: a shared terminal stays when a check is cancelled';
+    stage = 'terminal: the session a tool then shares';
     const page = pageOf();
     await page.locator('.profile-target').filter({ hasText: 'TL6-main' }).dblclick();
     const authDialog = page.getByRole('dialog', { name: 'TL6-main 인증' });
@@ -528,6 +529,29 @@ try {
       page.locator('.pane-cell.focused .terminal-pane:not([hidden]) .connection-message'),
     ).toContainText('연결됨', { timeout: 30000 });
     await expect.poll(() => logins(main)).toBe(1);
+
+    // Before the cancelled check below, which leaves the terminal's connection with attempts the
+    // server has not answered.
+    stage = 'handoffs: a row to a trace and to a tunnel, a session to the port check';
+    await handoffStages({
+      region,
+      button,
+      status,
+      pageOf,
+      invoke,
+      openTool,
+      closeTool,
+      pick,
+      submit,
+      rowOf,
+      finished,
+      session: 'TL6-main',
+      targetIp,
+      OPEN,
+    });
+    assert.equal(logins(main), 1, 'a handoff opened or closed a connection of its own');
+
+    stage = 'remote: a shared terminal stays when a check is cancelled';
     await openTool(OPEN);
     await pick(OPEN, 'TL6-main');
     await expect(status(OPEN)).toContainText('터미널 연결을 함께', { timeout: 20000 });
