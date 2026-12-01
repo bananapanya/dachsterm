@@ -35,6 +35,8 @@ declare global {
       failStart: boolean;
       failList: boolean;
       calls: string[];
+      /** The configuration of each `tunnel_start`. */
+      started: Config[];
       disconnect: () => void;
     };
   }
@@ -46,6 +48,7 @@ const state = (window.__tunnelTest = {
   failStart: false,
   failList: false,
   calls: [] as string[],
+  started: [] as Config[],
   disconnect: () => {},
 });
 Object.defineProperty(window, 'isTauri', { value: true });
@@ -62,8 +65,10 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         if (state.failSave) throw '저장 실패 테스트';
         state.configs = structuredClone(args.configs);
       }
+      if (command === 'remote_ports') return [];
       if (command === 'tunnel_start') {
         if (state.failStart) throw '포트 충돌 테스트';
+        state.started.push(structuredClone(args.config));
         state.statuses = [
           {
             ...args.config,
@@ -83,6 +88,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
   },
 });
 const { TunnelPanel } = await import('../../../src/features/tunnels/TunnelPanel');
+const { ForwardPortDialog } = await import('../../../src/features/tunnels/ForwardPortDialog');
 const { blankProfile } = await import('../../../src/lib/ipc');
 const profile = {
   ...blankProfile(),
@@ -108,11 +114,21 @@ state.disconnect = () => {
   listeners.forEach((fn) => fn());
 };
 applyTheme(getCurrentTheme());
+// `?sent=host:port` shows the window a port handed over from a port check opens in.
+const sent = new URLSearchParams(location.search).get('sent')?.split(':');
 createRoot(document.getElementById('root')!).render(
-  <TunnelPanel
-    sessions={[session]}
-    session={session}
-    profiles={[profile, { ...profile, id: 'ftp', name: 'FTP 제외', protocol: 'ftp' }]}
-    close={() => {}}
-  />,
+  sent ? (
+    <ForwardPortDialog
+      session={session}
+      sent={{ host: sent[0], port: Number(sent[1]) }}
+      close={() => {}}
+    />
+  ) : (
+    <TunnelPanel
+      sessions={[session]}
+      session={session}
+      profiles={[profile, { ...profile, id: 'ftp', name: 'FTP 제외', protocol: 'ftp' }]}
+      close={() => {}}
+    />
+  ),
 );

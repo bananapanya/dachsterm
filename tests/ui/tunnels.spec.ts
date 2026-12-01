@@ -164,3 +164,35 @@ test('status failure and another connection running block unsafe edits', async (
   await expect(row).toContainText('확인 불가');
   await expect(row.getByRole('button', { name: '시작', exact: true })).toBeDisabled();
 });
+
+test('a port handed over waits in the window and opens only when its button is pressed', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/tunnels.html?sent=db.internal:5432');
+  const dialog = page.getByRole('dialog', { name: '서버 포트 열기' });
+  await expect(dialog).toContainText('개발 서버에서 닿는 포트를 내 PC의 127.0.0.1로 잇습니다');
+  await expect(dialog.locator('.forward-port-link')).toContainText('db.internal:5432');
+  await expect(dialog).toContainText('표시할 포트가 없습니다.');
+  expect(await page.evaluate(() => window.__tunnelTest.started)).toEqual([]);
+
+  await dialog.getByRole('button', { name: '터널 열기', exact: true }).click();
+  const running = dialog.getByRole('region', { name: '실행 중인 임시 터널' });
+  await expect(running).toContainText('127.0.0.1:5432');
+  await expect(running).toContainText('db.internal:5432');
+  await expect(dialog.getByRole('button', { name: '열려 있음', exact: true })).toBeDisabled();
+  const state = await page.evaluate(() => window.__tunnelTest);
+  expect(state.started).toHaveLength(1);
+  expect(state.started[0]).toMatchObject({
+    profileId: 'ssh-1',
+    kind: 'local',
+    port: 5432,
+    host: 'db.internal',
+    targetPort: 5432,
+    autoStart: false,
+  });
+  // A port from a port check is not a web page: nothing is opened in the browser.
+  expect(state.calls).not.toContain('url_open');
+
+  await running.getByRole('button', { name: '중지', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: '터널 열기', exact: true })).toBeEnabled();
+});

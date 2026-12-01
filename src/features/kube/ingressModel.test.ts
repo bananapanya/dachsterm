@@ -8,6 +8,7 @@ import {
   hostGroups,
   hostKeyword,
   ingressProblems,
+  serviceTarget,
   trafficNote,
   upstreamKeyword,
   type IngressData,
@@ -392,5 +393,31 @@ describe('going from a path to what serves it', () => {
     expect(hostKeyword('ok.local')).toBe('ok.local');
     expect(hostKeyword('*.example.com')).toBe('example.com');
     expect(upstreamKeyword(row())).toBe('shop-web-80');
+  });
+
+  it('points a service check at a host by the scheme its rules serve', () => {
+    const groups = hostGroups(
+      after(
+        report({
+          ingresses: [
+            ingress({
+              tls: [{ secret: 'cert', hosts: ['secure.local'], missing: false }],
+              rules: [
+                rule({ host: 'secure.local' }),
+                rule({ host: 'plain.local' }),
+                rule({ host: '*.example.com' }),
+                rule({ host: '' }),
+              ],
+            }),
+          ],
+        }),
+      ),
+    );
+    const target = (host: string) => serviceTarget(groups.find((group) => group.host === host)!);
+    expect(target('secure.local')).toBe('https://secure.local');
+    expect(target('plain.local')).toBe('http://plain.local');
+    // Neither names one host to connect to.
+    expect(target('*.example.com')).toBeNull();
+    expect(target('')).toBeNull();
   });
 });

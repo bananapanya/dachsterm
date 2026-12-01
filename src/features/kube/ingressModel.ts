@@ -304,6 +304,12 @@ export function backendTarget(row: PathRow, store: SnapshotStore): TreeTarget {
 /** A wildcard host never appears literally in a log line; its fixed part does. */
 export const hostKeyword = (host: string) => host.replace(/^\*\./, '');
 
+/** What a service check of the host is pointed at. Null when the rules name no single host. */
+export function serviceTarget(group: HostGroup): string | null {
+  if (!group.host || group.host.includes('*')) return null;
+  return `${group.paths.some((row) => row.tls) ? 'https' : 'http'}://${group.host}`;
+}
+
 /** ingress-nginx names an upstream `namespace-service-port`, and its access log prints that name. */
 export const upstreamKeyword = (row: PathRow) =>
   `${row.namespace}-${row.rule.service}-${row.rule.port}`;

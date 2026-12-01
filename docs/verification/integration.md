@@ -319,3 +319,26 @@ echo "DT_RESULT added"; exit 0
 - 병합한 `dev`(`f66b66a`)에서 `npm run probe:kube-forward` 통과(29초).
 - kind 검사를 더한 트리(커밋 전, 프런트엔드 변경 없음): fmt·clippy 통과, `cargo test --workspace` 라이브러리 806 통과·10 무시.
 - `probe:kube-forward`는 병합 전 트리에서만 통과했다. 병합 뒤 다시 돌리려 했으나 Docker가 응답하지 않았다(이 Mac의 load average 약 180, `docker ps`도 30초 안에 답하지 않음). 병합으로 들어온 `tunnels.rs` 변경(IX.3)은 종료 이유 필드를 더한 것뿐이라 이 경로의 동작은 같다고 보지만 실행으로 확인하지는 않았다.
+
+## IX.6 검증
+
+대상: `feat/ix6-tool-handoffs`(`origin/dev` `48fa76d`에서 갈라짐, 끝낼 때 `origin/dev`는 그대로였다), 커밋 전 작업 트리, macOS(Apple Silicon), 2026-12-01. Rust는 고치지 않았다. Playwright는 `DACHSTERM_UI_PORT=1431`로 이 트리의 Vite를 띄워 실행했다.
+
+- `npm run lint`, `npm run format:check` 통과.
+- `npm run typecheck`와 `npm run build`는 **통과하지 못했다.** 둘 다 `vite.config.ts(7,21): error TS2591: Cannot find name 'process'` 한 줄에서 멈춘다. `48fa76d`가 `vite.config.ts`에 `process.env`를 더했는데 `npm ci`로 받은 `node_modules`에는 `@types/node`가 없다. 이 변경을 걷어낸(`git stash`) 같은 커밋에서도 같은 줄이 나온다. 이 파일은 이 작업의 범위가 아니라 고치지 않았다. 그 줄을 빼고 본 결과: `src`만 넣은 임시 tsconfig의 `tsc --noEmit`은 오류 0, `tsc --noEmit -p tsconfig.tests.json`의 오류는 그 한 줄뿐, `npx vite build`는 `✓ built`.
+- `npm test`(vitest): 146 파일, 1579 테스트 통과(이 변경 전 144 파일 1570). 새 테스트 9건.
+  - `src/app/useHandoffRouter.test.ts` 2건: `portOpenCheck`(이 PC·세션 출발지, 삭제된 세션은 `UserError`), `forwardPort`(받는 쪽 호출, 삭제된 세션, 연결된 터미널 탭이 없을 때의 `UserError`). `can`이 두 종류에 true인지도 본다.
+  - `src/app/tunnelTerminal.test.ts` 3건: 그 세션의 연결된 SSH 탭만 고름, 끊긴·연결 중·파드·로컬 탭 제외, 세션을 고치기 전 서버(호스트·포트·계정·경유지)에 붙은 탭 제외.
+  - `src/features/tools/rowOffers.test.ts` 3건: 열림이 아닌 여섯 결과 모두 경로 추적 제안, 열림 행은 점검한 원격 출발지가 지금 출발지와 같을 때만 터널 제안, 터미널 탭 없음·포워딩 금지(bash·nc로 확인한 행)의 막힘 이유.
+  - `src/features/kube/ingressModel.test.ts` 1건: TLS 규칙이 있으면 `https://`, 없으면 `http://`, 와일드카드·호스트 없음은 대상 없음.
+- Playwright 전체(`DACHSTERM_UI_PORT=1431 npx playwright test --workers=2`, chromium·webkit 프로젝트): 681 통과(6.2분). 새 테스트 12건.
+  - `tests/ui/port-tools.spec.ts` 5건: 열림이 아닌 행 → `경로 추적으로 보기` → 구역이 열리고 포커스가 `실행`에 있으며 `net_trace`는 누르기 전까지 0회, `닫기`는 실행 중인 추적을 취소. 출발지가 바뀐 목록의 추적은 `실행`이 비활성이고 새 점검이 구역을 닫음. 원격 출발지에서 점검한 열림 행만 `이 포트를 내 PC로 열기`가 나오고 `forwardPort`를 보내며 `tunnel_start`는 부르지 않음(이 PC에서 점검한 목록, 닫힌 행에는 없음. bash로 확인한 행은 이유와 함께 비활성). 터미널 탭이 없는 세션은 이유와 함께 비활성이고 받는 쪽이 없으면 항목이 없음. `portOpenCheck`를 받으면 대상만 채우고(쓰던 포트 값 유지, 포커스는 포트 칸) `net_port_check` 0회, `Enter`를 눌러야 시작, 세션이 딸려 오면 출발지를 맞추되 점검은 하지 않음.
+  - `tests/ui/service-tool.spec.ts` 2건: `serviceCheck`를 받으면 대상·형식만 채우고 `net_service_check` 0회, `점검`을 눌러야 시작. 세션이 딸려 오면 출발지 로그인(`net_connect`)만 하고 연결된 뒤에도 점검하지 않음. 고치기 전에는 출발지가 준비되면 바로 점검했다.
+  - `tests/ui/tunnels.spec.ts` 1건: 받은 `호스트:포트`가 있는 `서버 포트 열기` 창은 `터널 열기`를 누르기 전 `tunnel_start` 0회, 누르면 그 대상으로 `local` 터널 하나(`url_open` 없음), `실행 중`에 나오고 버튼은 `열려 있음`, `중지`하면 다시 열 수 있음.
+  - `tests/ui/kube-ingress.spec.ts` 3건: 받는 쪽이 없으면 `서비스 연결로 보기` 없음. 있으면 호스트 행에서 `http://`·`https://` 대상과 세션 ID를 보내고, 호스트 없는 행은 이유와 함께 비활성, 경로 행에는 없음. 이 PC의 kubeconfig 클러스터는 출발지가 이 PC.
+  - `tests/ui/connection-enter.spec.ts` 1건: 연결 트리의 SSH 세션 메뉴에 받는 쪽이 있을 때만 `포트 개통 확인…`이 나오고 세션 호스트와 이 PC 출발지를 보냄.
+- 줄 수: `App.tsx` 711(그대로), `TunnelPanel.tsx` 467·`KubeTree.tsx` 440(고치지 않음), `KubeWorkspace.tsx` 396 → 397, `ConnectionTree.tsx` 370 → 381, `IngressView.tsx` 288 → 313.
+- 실행하지 않은 검증:
+  - Windows 네이티브 검사 `npm run test:port-tools`(와 `test:service-tools`): macOS에서 실행할 수 없고 Docker도 띄우지 않았다. `scripts/lib/service-tools-stages.mjs`의 `port check row to service check` 단계가 넘겨받자마자 점검이 시작되는 데 기대고 있어, 대상이 채워지고 결과가 없음을 본 뒤 `점검`을 누르게 고쳤다. 새 단계 `scripts/lib/tool-handoff-stages.mjs`(터미널이 연결된 뒤 실행)는 닫힌 행의 추적 구역이 시작되지 않은 채 열리는지, 열림 행의 터널 창에서 `터널 열기` 전에는 터널이 없고 누른 뒤 내 PC 포트로 에코가 오는지와 `중지`, 연결 트리의 `포트 개통 확인…`이 대상만 채우는지를 본다. 두 파일 모두 `node --check`·eslint·prettier만 통과한 상태다.
+  - 실제 앱(Mac `tauri dev`·패키지 앱, Windows)에서의 메뉴 조작, 실제 SSH 서버를 거친 임시 터널, 실제 클러스터의 인그레스 호스트.
+- 결론: §9의 단위·UI 자동 검사는 통과했다(typecheck·build는 위의 범위 밖 한 줄 때문에 미통과). 실제 앱과 실제 서버 확인이 남아 IX.6은 검증 대기다.

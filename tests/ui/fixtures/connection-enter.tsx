@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AuthDialog } from '../../../src/app/AuthDialog';
 import { ConnectionTree, type TreeActions } from '../../../src/app/ConnectionTree';
+import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
 import { blankProfile, type Profile } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
@@ -13,6 +14,8 @@ import '../../../src/app/workspace.css';
 interface ConnectionEnterFixture {
   /** Each connection the dialog started, with whether a secret was typed. */
   connects: { typed: boolean }[];
+  /** What the tree handed on, when the page runs with `?handoff` and so has a receiver. */
+  handoffs: Handoff[];
 }
 declare global {
   interface Window {
@@ -20,7 +23,7 @@ declare global {
   }
 }
 
-const state: ConnectionEnterFixture = { connects: [] };
+const state: ConnectionEnterFixture = { connects: [], handoffs: [] };
 window.__connectionEnter = state;
 const profile: Profile = {
   ...blankProfile(),
@@ -74,4 +77,12 @@ function Fixture() {
 }
 
 applyTheme(getCurrentTheme());
-createRoot(document.getElementById('root')!).render(<Fixture />);
+createRoot(document.getElementById('root')!).render(
+  new URLSearchParams(location.search).has('handoff') ? (
+    <HandoffContext value={{ send: (handoff) => state.handoffs.push(handoff), can: () => true }}>
+      <Fixture />
+    </HandoffContext>
+  ) : (
+    <Fixture />
+  ),
+);

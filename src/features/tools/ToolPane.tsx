@@ -6,16 +6,12 @@ import { PortOpenTool } from './PortOpenTool';
 import { PortUseTool } from './PortUseTool';
 import { ServiceTool } from './ServiceTool';
 import { SourcePicker } from './SourcePicker';
-import type { SourceControl, VaultReady } from './useSource';
+import type { VaultReady } from './useSource';
 import { useSource } from './useSource';
 import './tools.css';
 
-/** Whether a handed-over target's source is the one now connected, so it is safe to run. */
-function inPlace(handoff: HandoffOf<'serviceCheck'>, control: SourceControl) {
-  return handoff.profileId
-    ? control.source?.kind === 'remote' && control.link.profile?.id === handoff.profileId
-    : control.source?.kind === 'local';
-}
+/** What another feature can send a tool: a value for its form and the source to check from. */
+type Received = HandoffOf<'serviceCheck' | 'portOpenCheck'>;
 
 /** One network tool's tab: where it runs from, then the tool's own screen. */
 export default function ToolPane({
@@ -29,15 +25,16 @@ export default function ToolPane({
   profiles: Profile[];
   live: (profileId: string) => boolean;
   vaultReady: VaultReady;
-  /** Set on the service tab when a port check sent it a target. */
-  handoff?: HandoffOf<'serviceCheck'> | null;
+  /** Set when something was sent to this tool. It takes the source and fills the form. */
+  handoff?: Received | null;
 }) {
   const source = useSource(vaultReady);
   const handoffs = useHandoff();
   const title = networkTools.find((item) => item.id === tool)!.title;
   const sourceName =
     source.source?.kind === 'local' ? '이 PC' : (source.link.profile?.name ?? '선택한 세션');
-  const adopt = useEffectEvent((next: HandoffOf<'serviceCheck'>) => {
+  const remote = source.mode === 'remote' ? source.link.profile : null;
+  const adopt = useEffectEvent((next: Received) => {
     const profile = profiles.find((p) => p.id === next.profileId);
     if (profile) {
       source.chooseRemote();
@@ -63,10 +60,20 @@ export default function ToolPane({
                   handoffs.send({
                     kind: 'serviceCheck',
                     target,
-                    profileId: source.mode === 'remote' ? (source.link.profile?.id ?? null) : null,
+                    profileId: remote?.id ?? null,
                   })
               : undefined
           }
+          forward={
+            handoffs.can('forwardPort') && remote
+              ? {
+                  terminal: () => live(remote.id),
+                  open: (host, port) =>
+                    handoffs.send({ kind: 'forwardPort', profileId: remote.id, host, port }),
+                }
+              : undefined
+          }
+          received={handoff?.kind === 'portOpenCheck' ? handoff : null}
         />
       ) : tool === 'portUse' ? (
         <PortUseTool control={source} />
@@ -74,7 +81,7 @@ export default function ToolPane({
         <ServiceTool
           source={source.source}
           sourceName={sourceName}
-          handoff={handoff && inPlace(handoff, source) ? handoff : null}
+          handoff={handoff?.kind === 'serviceCheck' ? handoff : null}
         />
       )}
     </section>
