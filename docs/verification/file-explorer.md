@@ -289,12 +289,12 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 
 구현: `src-tauri/src/archive_view.rs`와 `archive_view/`(`name.rs`, `zip_archive.rs`, `tar_archive.rs`, `local.rs`, `remote.rs`, 시험용 `test_archives.rs`), `archive_helper.py`의 `list`·`read`, `file_read.rs`의 `archive` 종류와 `read_part`, `features/editor/preview/`의 `ArchiveView.tsx`·`ArchiveEntry.tsx`·`archiveModel.ts`·`archiveListing.ts`·`archive.css`, `features/editor/FileViews.tsx`. 명령 `archive_list`, `archive_cancel`, `archive_entry_read`, `archive_entry_export`를 네 곳에 등록했다. 새 의존성은 `zip` 9.9.0(`default-features = false`, `deflate-flate2`)과 `tar` 0.4.46(직접 의존으로 올림)이고, 잠금 파일에 더해진 크레이트는 `zip`, `typed-path` 0.13.0, `constant_time_eq` 0.6.2 셋이다(1절의 13개 중 검색 크레이트 10개는 FX.4 몫).
 
-자동 검사(macOS, 2026-12-01, `origin/dev` `2116d03`을 병합한 `70161fa`. 그 뒤 더한 것은 이 기록과 Rust 시험의 단언 한 건이고, Rust 게이트는 그 뒤에 다시 돌렸다):
+자동 검사(macOS, 2026-12-01, `origin/dev` `590b4b4`(FX.2 포함)를 병합한 `f4dd1f3`. 그 뒤 더한 것은 이 기록의 숫자뿐이다):
 
-- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`(vitest) 147파일 1,589개 통과.
-- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked` 860개 통과(무시 10). 이 가운데 `archive_view` 50개, `file_read`의 압축 종류 1개가 새 시험이다.
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`(vitest) 150파일 1,619개 통과.
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked` 868개 통과(무시 10). 이 가운데 `archive_view` 50개, `file_read`의 압축 종류 1개가 새 시험이다.
 - `node scripts/audit-dependencies.mjs`: `0 findings, 1 excepted, 0 exception problems`. `node scripts/generate-notices.mjs`: 557개 구성 요소, 고지 파일 2개 갱신.
-- Playwright(포트 1433): 새 `tests/ui/archive-view.spec.ts` 12개 통과. 함께 돌린 `file-preview`, `file-tab`, `git-diff`까지 103개, `local-files`, `edit-save`, `ui-consistency` 45개 통과.
+- Playwright(포트 1433): 새 `tests/ui/archive-view.spec.ts` 12개를 포함해 `file-preview`, `file-tab`, `git-diff`, `local-files`, `edit-save`까지 112개 통과. `ui-consistency`는 앞선 병합 상태(`70161fa`)에서 통과했다.
 
 Rust 시험이 보는 것(시험용 압축은 시험 안에서 바이트로 만든다. 큰 fixture는 없다):
 
