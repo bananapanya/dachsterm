@@ -21,11 +21,29 @@ const names = (...paths: string[]): SearchEvent => ({
 const done = (more: Partial<Extract<SearchEvent, { kind: 'done' }>> = {}): SearchEvent => ({
   kind: 'done',
   count: 2,
+  lines: 0,
   limited: false,
   skipped: 0,
   gitignore: false,
   ...more,
 });
+
+const contentWords = (page: Page) => pane(page).getByRole('searchbox', { name: '찾을 내용' });
+const modeButton = (page: Page, name: string) =>
+  pane(page).getByRole('group', { name: '찾는 방식' }).getByRole('button', { name });
+const found = (page: Page) => pane(page).getByRole('list', { name: '찾은 내용' });
+const foundLine = (page: Page, line: number) =>
+  found(page).locator(`.search-line[data-line="${line}"]`);
+const matches = (...files: { path: string; lines: number[] }[]): SearchEvent => ({
+  kind: 'matches',
+  files: files.map(({ path, lines }) => ({
+    path,
+    lines: lines.map((line) => ({ line, text: `  줄 ${line} 내용` })),
+  })),
+});
+/** A line of the editor in a file tab. Monaco draws spaces as no-break spaces. */
+const editorLine = (page: Page, line: number) =>
+  page.locator('.view-line').filter({ hasText: new RegExp(`^줄\\s${line}$`) });
 
 /** Opens the search tab from the folder's menu in the sidebar's file view. */
 async function searchIn(page: Page, folder: string) {
@@ -247,4 +265,198 @@ test('a failed search says why', async ({ page }) => {
       '이 서버의 find는 이름 찾기에 필요한 -print0이나 -ipath를 지원하지 않아 찾을 수 없습니다.',
   });
   await expect(pane(page).getByRole('alert')).toHaveText(/-print0/);
+});
+
+test('the content mode searches inside files and shows their lines under each file', async ({
+  page,
+}) => {
+  await open(page);
+  await searchIn(page, 'src');
+  await expect(modeButton(page, '이름')).toHaveAttribute('aria-pressed', 'true');
+  await modeButton(page, '내용').click();
+  await expect(modeButton(page, '내용')).toHaveAttribute('aria-pressed', 'true');
+  expect((await record(page)).starts).toHaveLength(0);
+  await contentWords(page).fill('needle');
+  await expect.poll(async () => (await record(page)).starts.length).toBe(1);
+  expect((await record(page)).starts[0]).toMatchObject({
+    root: '/srv/app/src',
+    query: 'needle',
+    mode: 'content',
+    options: { caseSensitive: false, includeIgnored: false, regex: false },
+  });
+  await emit(page, { kind: 'tool', tool: 'grep' });
+  await emit(
+    page,
+    matches(
+      { path: '/srv/app/src/a/long.ts', lines: [250] },
+      { path: '/srv/app/src/main.ts', lines: [4, 12] },
+    ),
+  );
+  // Files come in the order names do, each with its count and then its lines.
+  const heads = found(page).locator('.search-file > .search-hit');
+  await expect(heads.locator('.search-hit-name')).toHaveText(['main.ts', 'long.ts']);
+  await expect(heads.nth(1).locator('.search-hit-folder')).toHaveText('a/');
+  await expect(heads.locator('.search-line-count')).toHaveText(['2', '1']);
+  await expect(found(page).locator('.search-line')).toHaveText([
+    '4줄 4 내용',
+    '12줄 12 내용',
+    '250줄 250 내용',
+  ]);
+  await expect(summary(page)).toHaveText('찾는 중… 파일 2개');
+  await emit(page, done({ count: 2, lines: 3 }));
+  await expect(summary(page)).toHaveText('파일 2개 · 줄 3개 · rg가 없어 .gitignore 미적용');
+  await pane(page).getByText('옵션').click();
+  await expect(pane(page).locator('.search-note')).toHaveText(
+    '이 서버에는 rg가 없어 .gitignore를 적용하지 않습니다.',
+  );
+  await expect(pane(page).getByLabel('정규식')).not.toBeChecked();
+
+  // A found line's menu is the file's.
+  await foundLine(page, 12).click({ button: 'right' });
+  await expect(page.getByRole('menu', { name: '찾은 파일' }).getByRole('menuitem')).toHaveText([
+    '폴더에서 보기',
+    '경로 복사',
+    '터미널에 경로 넣기',
+  ]);
+});
+
+test('a found line opens its file at that line: a preview on a click, pinned on a double click', async ({
+  page,
+}) => {
+  await open(page);
+  await searchIn(page, 'src');
+  await modeButton(page, '내용').click();
+  await contentWords(page).fill('줄');
+  await expect.poll(async () => (await record(page)).starts.length).toBe(1);
+  await emit(page, matches({ path: '/srv/app/src/long.ts', lines: [10, 250] }));
+  await foundLine(page, 250).click();
+  const file = page.getByRole('tab', { name: 'long.ts' });
+  await expect(file).toHaveCSS('font-style', 'italic');
+  await expect(editorLine(page, 250)).toBeVisible();
+  await expect(editorLine(page, 1)).toHaveCount(0);
+  await expect(pane(page)).toBeVisible();
+  // The same file, already open, goes to the other line.
+  await foundLine(page, 10).dblclick();
+  await expect(file).toHaveCSS('font-style', 'normal');
+  await expect(editorLine(page, 10)).toBeVisible();
+  expect((await record(page)).opened).toEqual([
+    { path: '/srv/app/src/long.ts', pinned: false, line: 250 },
+    { path: '/srv/app/src/long.ts', pinned: false, line: 10 },
+    { path: '/srv/app/src/long.ts', pinned: false, line: 10 },
+    { path: '/srv/app/src/long.ts', pinned: true, line: 10 },
+  ]);
+  expect((await record(page)).reads).toEqual(['/srv/app/src/long.ts']);
+  // The file's own row opens it where it was.
+  await found(page).locator('.search-file > .search-hit').first().click();
+  expect((await record(page)).opened.at(-1)).toEqual({
+    path: '/srv/app/src/long.ts',
+    pinned: false,
+    line: null,
+  });
+
+  // Markdown opens rendered, which has no lines: a line asked for turns it to its source.
+  await emit(page, matches({ path: '/srv/app/src/long.md', lines: [200] }));
+  await found(page).locator('.search-hit[data-path="/srv/app/src/long.md"]').click();
+  const views = page.getByRole('group', { name: '보기 방식' });
+  await expect(views.getByRole('button', { name: '미리보기' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await foundLine(page, 200).click();
+  await expect(views.getByRole('button', { name: '원문' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(editorLine(page, 200)).toBeVisible();
+});
+
+test('switching the mode or the regex after a search runs it again, and a bad regex says so', async ({
+  page,
+}) => {
+  await open(page);
+  await searchIn(page, 'src');
+  await words(page).fill('Main(');
+  await words(page).press('Enter');
+  await expect.poll(async () => (await record(page)).starts.length).toBeGreaterThan(0);
+  const before = (await record(page)).starts.length;
+  await modeButton(page, '내용').click();
+  await expect.poll(async () => (await record(page)).starts.length).toBe(before + 1);
+  expect((await record(page)).starts.at(-1)).toMatchObject({ mode: 'content', query: 'Main(' });
+  await expect(contentWords(page)).toHaveValue('Main(');
+  await pane(page).getByText('옵션').click();
+  await pane(page).getByLabel('정규식').check();
+  await expect.poll(async () => (await record(page)).starts.length).toBe(before + 2);
+  expect((await record(page)).starts.at(-1)).toMatchObject({
+    mode: 'content',
+    options: { regex: true },
+  });
+  await expect(contentWords(page)).toHaveAttribute('placeholder', '파일 안에서 찾을 정규식');
+  await emit(page, { kind: 'failed', message: '정규식이 올바르지 않습니다.' });
+  await expect(pane(page).getByRole('alert')).toHaveText('정규식이 올바르지 않습니다.');
+  await modeButton(page, '이름').click();
+  await expect.poll(async () => (await record(page)).starts.length).toBe(before + 3);
+  expect((await record(page)).starts.at(-1)).toMatchObject({ mode: 'name' });
+  await expect(pane(page).getByLabel('정규식')).toHaveCount(0);
+});
+
+test('a content search says when it stopped at a limit, and what it found when stopped', async ({
+  page,
+}) => {
+  await open(page);
+  await searchIn(page, 'src');
+  await modeButton(page, '내용').click();
+  await contentWords(page).fill('needle');
+  await expect.poll(async () => (await record(page)).starts.length).toBe(1);
+  await emit(page, { kind: 'tool', tool: 'rg' });
+  await emit(page, matches({ path: '/srv/app/src/main.ts', lines: [1, 2] }));
+  await emit(page, done({ count: 500, lines: 5000, limited: true, gitignore: true }));
+  await expect(summary(page)).toHaveText(
+    '파일 500개 · 줄 5,000개 · 상한(파일 500개·줄 5,000개)에서 멈췄습니다',
+  );
+  // With rg the server applies .gitignore, so there is nothing to point out.
+  await pane(page).getByText('옵션').click();
+  await expect(pane(page).locator('.search-note')).toHaveCount(0);
+
+  await contentWords(page).fill('other');
+  await contentWords(page).press('Enter');
+  await emit(page, matches({ path: '/srv/app/src/main.ts', lines: [3] }));
+  await pane(page).getByRole('button', { name: '중지' }).click();
+  await expect(summary(page)).toHaveText('중지했습니다. 지금까지 파일 1개');
+  await expect(found(page).locator('.search-line')).toHaveCount(1);
+});
+
+test('a content search handed over opens in that mode and waits for the words', async ({
+  page,
+}) => {
+  await open(page);
+  const handOver = (mode: 'name' | 'content') =>
+    page.evaluate(
+      (mode) =>
+        window.__fileSearch.send({
+          kind: 'fileSearch',
+          source: { kind: 'ssh', connectionId: 'connection-1' },
+          root: '/srv/app/src',
+          mode,
+        }),
+      mode,
+    );
+  // The page has started once the sidebar lists the folder.
+  await expect(row(page, 'src')).toBeVisible();
+  await handOver('content');
+  await expect(page.getByRole('tab', { name: '찾기' })).toHaveAttribute('aria-selected', 'true');
+  await expect(modeButton(page, '내용')).toHaveAttribute('aria-pressed', 'true');
+  await expect(contentWords(page)).toBeFocused();
+  await page.waitForTimeout(500);
+  expect((await record(page)).starts).toEqual([]);
+  await contentWords(page).fill('needle');
+  await expect.poll(async () => (await record(page)).starts.length).toBe(1);
+  expect((await record(page)).starts[0]).toMatchObject({ mode: 'content', query: 'needle' });
+  await emit(page, matches({ path: '/srv/app/src/main.ts', lines: [1] }));
+  await expect(found(page)).toBeVisible();
+
+  // Handed over again by name: the tab starts afresh in that mode, keeping the words.
+  await handOver('name');
+  await expect(modeButton(page, '이름')).toHaveAttribute('aria-pressed', 'true');
+  await expect(words(page)).toHaveValue('needle');
+  await expect(found(page)).toHaveCount(0);
+  await expect.poll(async () => (await record(page)).cancels).toBe(1);
+  expect((await record(page)).starts).toHaveLength(1);
+  expect((await record(page)).failures).toEqual([]);
 });

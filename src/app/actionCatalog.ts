@@ -5,7 +5,7 @@ import { networkTools, toolActions, type NetworkToolId } from '../features/tools
 import type { HandoffOf } from '../lib/handoff';
 import { isMac, modKey } from '../lib/platform';
 import type { AppShortcut } from './appShortcuts';
-import { folderEntries, goToPathEntry, searchEntry } from './fileActions';
+import { folderEntries, goToPathEntry, searchEntries } from './fileActions';
 import type { FolderTerminal } from './folderActions';
 import type { SidebarView } from './SidebarTabs';
 import type { Beside, Workspace } from './useWorkspaceLayout';
@@ -292,7 +292,7 @@ export const actionCatalog = [
   { id: 'view.activity', title: '활동 보기', group: '보기', run: (c) => c.open.activity() },
   goToPathEntry,
   ...folderEntries,
-  searchEntry,
+  ...searchEntries,
   { id: 'tool.sshKey', title: toolTitle('sshKey'), group: '도구', run: (c) => c.open.sshKey() },
   { id: 'tool.editor', title: toolTitle('editor'), group: '도구', run: (c) => c.open.editor() },
   ...networkTools.map(networkEntry),

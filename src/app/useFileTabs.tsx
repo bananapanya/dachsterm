@@ -8,6 +8,7 @@ import type { DiffFile } from '../features/git/gitDiff';
 import { repoFilePath, type GitRow } from '../features/git/gitViewModel';
 import { FileStatusItems } from '../features/editor/FileStatusItems';
 import { fileDocument, unsavedFileIds, useFileDirty } from '../features/editor/fileDocuments';
+import { requestLine } from '../features/editor/lineRequests';
 import type { TerminalSession } from '../features/terminal/session';
 import { sessionSource } from '../features/terminal/sessionKind';
 import { errorText } from '../lib/ipc';
@@ -201,18 +202,19 @@ export function useFileTabs({
     workspace.openDocument(refOf(file));
     if (pinned) workspace.pinDocument(keyOf(file));
   };
-  /** `beside` is a tab the file must not cover, such as the search tab it was found in. */
-  const open = (session: TerminalSession, path: string, pinned: boolean, beside?: string) => {
-    const source = sessionSource(session);
+  /** `beside` is a tab the file must not cover, such as the search tab; `line` is one to show. */
+  const open = (s: TerminalSession, path: string, pinned: boolean, beside?: string, line = 0) => {
+    const source = sessionSource(s);
     if (!source) return;
     const existing = openedFile(source, path);
+    const id = existing?.id ?? crypto.randomUUID();
+    if (line) requestLine(id, line);
     if (existing) return showExisting(existing, pinned);
-    const id = crypto.randomUUID();
     const tab: DocumentRef = { kind: 'file', id, preview: !pinned };
     // An FTP tab is its own file list, which a click must not cover.
-    const kept = beside ?? (session.kind === 'ftp' ? sessionKey(session) : undefined);
+    const kept = beside ?? (s.kind === 'ftp' ? sessionKey(s) : undefined);
     const placement: DocumentPlacement = kept && !narrow ? { keepVisible: kept } : {};
-    show(tab, placement, { id, source, path, name: nameOf(path), owner: ownedBy(session) });
+    show(tab, placement, { id, source, path, name: nameOf(path), owner: ownedBy(s) });
   };
   /** A deliberate choice in the OS picker, so it is pinned rather than a preview. */
   const openPicked = ({ source, path }: PickedDocument) => {

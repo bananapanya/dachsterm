@@ -1,6 +1,7 @@
 //! Names under a folder of this computer, by the parallel walk of the `ignore` crate: a walk in
 //! order took over 0.3 seconds to the first rare name in a large tree, the parallel one a few
 //! milliseconds. `.gitignore` rules and hidden names are skipped unless the user includes them.
+//! The content search walks the same way (`content_local.rs`).
 use super::{Ending, Hit, NO_FOLDER, Query, Report, SearchEvent, Stop};
 use crate::storage::Result;
 use ignore::{WalkBuilder, WalkState};
@@ -12,10 +13,32 @@ use std::{
     },
 };
 
-enum Found {
-    Hit(Hit),
-    /// A folder that could not be read, or a name that is not text.
+/// What one walker thread makes of an entry.
+pub(super) enum Found<T> {
+    Hit(T),
+    /// A folder or a file that could not be read, or a name that is not text.
     Skipped,
+}
+
+/// Where the walk's finds go, one at a time and in order, on the thread that started it.
+pub(super) trait Collect<T> {
+    /// False once the limit is reached and nothing more is wanted.
+    fn take(&mut self, item: T) -> bool;
+    fn skip(&mut self);
+    /// Lets what waited long enough go to the window.
+    fn tick(&mut self);
+}
+
+impl<F: FnMut(SearchEvent)> Collect<Hit> for Report<F> {
+    fn take(&mut self, hit: Hit) -> bool {
+        self.add(hit)
+    }
+    fn skip(&mut self) {
+        Report::skip(self, 1);
+    }
+    fn tick(&mut self) {
+        Report::tick(self);
+    }
 }
 
 /// The path below `root` with `/` between its parts, as the words are matched against.
@@ -29,8 +52,8 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
     Some(parts?.join("/"))
 }
 
-/// What one walker thread makes of an entry.
-fn found(root: &Path, query: &Query, entry: ignore::DirEntry) -> Option<Found> {
+/// What the name search makes of an entry.
+fn found(root: &Path, query: &Query, entry: ignore::DirEntry) -> Option<Found<Hit>> {
     if !entry.file_type().is_some_and(|kind| kind.is_file()) {
         return None;
     }
@@ -51,6 +74,28 @@ pub fn names<F: FnMut(SearchEvent)>(
     stop: &Stop,
     report: &mut Report<F>,
 ) -> Result<Ending> {
+    walk(
+        root,
+        include_ignored,
+        stop,
+        || |entry| found(root, query, entry),
+        report,
+    )
+}
+
+/// Walks the files under `root` on the walk's own threads and hands what they find to `collect`.
+/// `look` makes each thread's way of looking at an entry. Links are not followed.
+pub(super) fn walk<T, L>(
+    root: &Path,
+    include_ignored: bool,
+    stop: &Stop,
+    look: impl Fn() -> L + Sync,
+    collect: &mut impl Collect<T>,
+) -> Result<Ending>
+where
+    T: Send,
+    L: FnMut(ignore::DirEntry) -> Option<Found<T>> + Send,
+{
     if !std::fs::metadata(root).is_ok_and(|meta| meta.is_dir()) {
         return Err(NO_FOLDER.into());
     }
@@ -58,19 +103,20 @@ pub fn names<F: FnMut(SearchEvent)>(
         .standard_filters(!include_ignored)
         .follow_links(false)
         .build_parallel();
-    let (sender, receiver) = mpsc::sync_channel::<Found>(1024);
+    let (sender, receiver) = mpsc::sync_channel::<Found<T>>(1024);
     let full = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        let full = &full;
+        let (full, look) = (&full, &look);
         scope.spawn(move || {
             walker.run(|| {
                 let sender = sender.clone();
+                let mut look = look();
                 Box::new(move |entry| {
                     if full.load(Ordering::Relaxed) || stop.asked() {
                         return WalkState::Quit;
                     }
                     let item = match entry {
-                        Ok(entry) => found(root, query, entry),
+                        Ok(entry) => look(entry),
                         Err(_) => Some(Found::Skipped),
                     };
                     match item.map(|item| sender.send(item)) {
@@ -82,15 +128,15 @@ pub fn names<F: FnMut(SearchEvent)>(
         });
         loop {
             match receiver.recv_timeout(super::BATCH_WAIT) {
-                Ok(Found::Hit(hit)) => {
-                    if !report.add(hit) {
+                Ok(Found::Hit(item)) => {
+                    if !collect.take(item) {
                         full.store(true, Ordering::Relaxed);
                         // Dropping the receiver lets every walker thread see the end at once.
                         break;
                     }
                 }
-                Ok(Found::Skipped) => report.skip(1),
-                Err(mpsc::RecvTimeoutError::Timeout) => report.tick(),
+                Ok(Found::Skipped) => collect.skip(),
+                Err(mpsc::RecvTimeoutError::Timeout) => collect.tick(),
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
         }

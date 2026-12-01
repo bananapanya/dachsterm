@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
-import { FileTypeIcon } from '../../components/FileTypeIcon';
 import type { Source } from '../../lib/source';
+import { ContentResults, NameResults } from './SearchResults';
 import {
   defaultOptions,
   ignoreNote,
-  shownParts,
   summaryText,
   type SearchHost,
+  type SearchMode,
   type SearchOptions,
 } from './searchState';
 import { useFileSearch } from './useFileSearch';
@@ -24,7 +24,8 @@ export type SearchPlace = {
 
 /** What a found file can be taken to. The app gives them, since they reach other features. */
 export type HitActions = {
-  open(path: string, pinned: boolean): void;
+  /** `line` is the found line a content search's result opens at. */
+  open(path: string, pinned: boolean, line?: number): void;
   /** Shows the file in the sidebar's file view. */
   reveal(path: string): void;
   /** Absent when the place has no terminal to type into. */
@@ -36,32 +37,49 @@ const typingPauseMs = 300;
 /** Rows drawn at a time; a full result has 5,000. */
 const rowStep = 1000;
 
+const modes = [
+  ['name', '이름'],
+  ['content', '내용'],
+] as const;
+
+function wordsLabel(mode: SearchMode, regex: boolean) {
+  if (mode === 'name')
+    return { label: '찾을 파일 이름', hint: '파일 이름의 낱말, 여럿은 공백으로 나눕니다' };
+  return { label: '찾을 내용', hint: regex ? '파일 안에서 찾을 정규식' : '파일 안에서 찾을 글자' };
+}
+
 /**
- * The search tab (FX.4): a place, words and the files whose paths hold them. A place handed over
- * from elsewhere only fills the tab; searching starts when the user gives the words.
+ * The search tab: a place, words and the files whose paths or contents hold them. A place handed
+ * over from elsewhere only fills the tab; searching starts when the user gives the words.
  */
 export default function SearchTab({
   place,
+  mode,
+  chooseMode,
   folderBar,
   gone,
   actions,
   focusKey,
 }: {
   place: SearchPlace;
+  /** By name or by content. The app keeps it, since a handed over place can set it. */
+  mode: SearchMode;
+  chooseMode: (mode: SearchMode) => void;
   /** The folder to search in, as the file view's address bar. */
   folderBar: ReactNode;
   /** Why the place can no longer be searched, as when its tab was closed. */
   gone?: string;
   actions: HitActions;
-  /** Changes when a place is handed over, which gives the words field the focus. */
+  /** Changes when a place is handed over, which starts the tab afresh on it. */
   focusKey: number;
 }) {
-  const search = useFileSearch(JSON.stringify([place.source, place.root]));
+  const search = useFileSearch(JSON.stringify([place.source, place.root, focusKey]));
   const [query, setQuery] = useState('');
   const [options, setOptions] = useState<SearchOptions>(defaultOptions);
   const [shown, setShown] = useState(rowStep);
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  /** The search waiting for typing to pause, if any. */
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { state } = search;
   useEffect(() => {
@@ -69,8 +87,9 @@ export default function SearchTab({
   }, [focusKey]);
   useEffect(() => () => clearTimeout(typing.current), []);
 
-  function run(words = query, chosen = options) {
+  function run(words = query, chosen = options, how = mode) {
     clearTimeout(typing.current);
+    typing.current = undefined;
     setMenu(null);
     setShown(rowStep);
     if (!words.trim() || gone) return search.reset();
@@ -78,7 +97,7 @@ export default function SearchTab({
       source: place.source,
       root: place.root,
       query: words,
-      mode: 'name',
+      mode: how,
       options: chosen,
     });
   }
@@ -86,16 +105,23 @@ export default function SearchTab({
     clearTimeout(typing.current);
     typing.current = setTimeout(() => run(words), typingPauseMs);
   }
+  /** Only a search already made, or about to be, follows a new choice; choosing starts nothing. */
+  const searched = () => state.status !== 'idle' || typing.current !== undefined;
   function choose(change: Partial<SearchOptions>) {
     const next = { ...options, ...change };
     setOptions(next);
-    // Only a search already made follows the new options; choosing one starts nothing.
-    if (state.status !== 'idle') run(query, next);
+    if (searched()) run(query, next);
+  }
+  function switchMode(next: SearchMode) {
+    if (next === mode) return;
+    chooseMode(next);
+    if (searched()) run(query, options, next);
   }
 
-  const names = state.status === 'idle' ? [] : state.results.names;
-  const summary = summaryText(state, options);
-  const note = ignoreNote(place.host, 'name');
+  const results = state.status === 'idle' ? null : state.results;
+  const summary = summaryText(state, options, mode);
+  const note = ignoreNote(place.host, mode, results?.tool);
+  const words = wordsLabel(mode, options.regex);
   function rowMenu(path: string, at: { x: number; y: number }) {
     const items: MenuItem[] = [
       { label: '폴더에서 보기', run: () => actions.reveal(path) },
@@ -109,6 +135,13 @@ export default function SearchTab({
     if (insertPath) items.push({ label: '터미널에 경로 넣기', run: () => insertPath(path) });
     setMenu({ at, items });
   }
+  const list = {
+    root: place.root,
+    shown,
+    more: () => setShown((n) => n + rowStep),
+    open: actions.open,
+    menu: rowMenu,
+  };
 
   return (
     <section className="search-pane" aria-label="찾기">
@@ -122,8 +155,8 @@ export default function SearchTab({
         <input
           ref={input}
           type="search"
-          aria-label="찾을 파일 이름"
-          placeholder="파일 이름의 낱말, 여럿은 공백으로 나눕니다"
+          aria-label={words.label}
+          placeholder={words.hint}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
@@ -145,6 +178,19 @@ export default function SearchTab({
             }
           }}
         />
+        <div className="search-mode" role="group" aria-label="찾는 방식">
+          {modes.map(([value, text]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              disabled={!!gone}
+              onClick={() => switchMode(value)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
         {state.status === 'running' && (
           <button type="button" onClick={search.stop}>
             중지
@@ -154,7 +200,7 @@ export default function SearchTab({
       <details className="search-options">
         <summary>옵션</summary>
         <div className="search-option-list">
-          <label>
+          <label className="checkbox">
             <input
               type="checkbox"
               checked={options.caseSensitive}
@@ -162,7 +208,17 @@ export default function SearchTab({
             />
             대소문자 구분
           </label>
-          <label>
+          {mode === 'content' && (
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={options.regex}
+                onChange={(event) => choose({ regex: event.target.checked })}
+              />
+              정규식
+            </label>
+          )}
+          <label className="checkbox">
             <input
               type="checkbox"
               checked={options.includeIgnored}
@@ -188,38 +244,12 @@ export default function SearchTab({
           </p>
         )
       )}
-      {names.length > 0 && (
-        <ul className="search-results" aria-label="찾은 파일">
-          {names.slice(0, shown).map((hit) => {
-            const { folder, name } = shownParts(place.root, hit.path);
-            return (
-              <li key={hit.path}>
-                <button
-                  type="button"
-                  className="search-hit"
-                  title={hit.path}
-                  data-path={hit.path}
-                  onClick={() => actions.open(hit.path, false)}
-                  onDoubleClick={() => actions.open(hit.path, true)}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    rowMenu(hit.path, { x: event.clientX, y: event.clientY });
-                  }}
-                >
-                  <FileTypeIcon name={name} />
-                  <span className="search-hit-name">{name}</span>
-                  <span className="search-hit-folder">{folder}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {names.length > shown && (
-        <button type="button" className="search-more" onClick={() => setShown((n) => n + rowStep)}>
-          나머지 {(names.length - shown).toLocaleString('ko-KR')}개 중 더 보기
-        </button>
-      )}
+      {results &&
+        (mode === 'content' ? (
+          <ContentResults files={results.files} {...list} />
+        ) : (
+          <NameResults names={results.names} {...list} />
+        ))}
       {menu && (
         <ContextMenu
           label="찾은 파일"

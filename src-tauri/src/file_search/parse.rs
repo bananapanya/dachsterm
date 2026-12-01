@@ -1,7 +1,9 @@
-//! Reading what the server's name search writes. Before the marker line come the login shell's
-//! own messages; after it, one path per name, each ending in NUL and starting with `./`. stderr
-//! has the same marker, and each line after it is a folder `find` could not read.
-use super::NO_FOLDER;
+//! Reading what the server's name and content searches write. Before the marker line come the
+//! login shell's own messages; after it, one path per name, each ending in NUL and starting with
+//! `./`. A content search first names its tool on a line of its own, then writes one record per
+//! found line. stderr has the same marker, and each line after it is a folder or a file the
+//! search could not read.
+use super::{BAD_REGEX, NO_FOLDER, Tool};
 use crate::storage::Result;
 
 /// What a login shell's own files may print before the marker line.
@@ -12,12 +14,20 @@ const NAME_LIMIT: usize = 64 * 1024;
 pub const NO_SHELL: &str = "이 서버에서는 원격 명령을 실행할 수 없습니다.";
 pub const NO_FIND: &str =
     "이 서버의 find는 이름 찾기에 필요한 -print0이나 -ipath를 지원하지 않아 찾을 수 없습니다.";
+pub const NO_CONTENT_TOOLS: &str =
+    "이 서버의 find·xargs는 내용 찾기에 필요한 -print0이나 -0을 지원하지 않아 찾을 수 없습니다.";
 const DAMAGED: &str = "서버의 찾기 결과를 읽지 못했습니다.";
+/// Bytes of a found line kept for the window: enough for the characters it shows.
+const LINE_KEEP: usize = super::LINE_CHARS * 4 + 16;
 
 /// The script's exit code when `cd` into the folder failed.
 pub const EXIT_NO_FOLDER: u32 = 96;
 /// The script's exit code when `find` lacks an option the search needs.
 pub const EXIT_NO_FIND: u32 = 97;
+/// The content script's exit code when the tool refused the regular expression.
+pub const EXIT_BAD_PATTERN: u32 = 95;
+/// The content script's exit code when `find -print0` or `xargs -0` is missing.
+pub const EXIT_NO_XARGS: u32 = 98;
 
 /// Waits for the marker line, then gives what follows.
 struct AfterMarker {
@@ -100,6 +110,152 @@ impl Names {
         match exit {
             Some(EXIT_NO_FOLDER) => Err(NO_FOLDER.into()),
             Some(EXIT_NO_FIND) => Err(NO_FIND.into()),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// One found line: the file's name below the folder (without `./`), the line number and the
+/// line's first bytes.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Record {
+    pub name: Vec<u8>,
+    pub line: u64,
+    pub text: Vec<u8>,
+}
+
+/// `12:text` after a name. Anything else is not a found line.
+fn numbered(name: &[u8], body: &[u8]) -> Option<Record> {
+    let colon = body.iter().position(|b| *b == b':')?;
+    let digits = &body[..colon];
+    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let name = name.strip_prefix(b"./").unwrap_or(name);
+    if name.is_empty() {
+        return None;
+    }
+    let text = &body[colon + 1..];
+    Some(Record {
+        name: name.to_vec(),
+        line: std::str::from_utf8(digits).ok()?.parse().ok()?,
+        text: text[..text.len().min(LINE_KEEP)].to_vec(),
+    })
+}
+
+/// BusyBox's `name:12:text`, split at the first `:digits:`. A name holding that is read wrong.
+fn colon_separated(record: &[u8]) -> Option<Record> {
+    let mut from = 0;
+    while let Some(at) = record[from..].iter().position(|b| *b == b':') {
+        let at = from + at;
+        if let Some(found) = numbered(&record[..at], &record[at + 1..]) {
+            return Some(found);
+        }
+        from = at + 1;
+    }
+    None
+}
+
+/// The found lines in stdout, however the pieces happen to be cut. `rg --null` and GNU `grep -Z`
+/// write `name\0` before `12:text`, so a name may hold any byte but NUL; BusyBox `grep` has no
+/// such option.
+pub struct Lines {
+    marker: AfterMarker,
+    tool: Option<Tool>,
+    pending: Vec<u8>,
+    /// The rest of a line too long to keep is dropped up to its line break.
+    skipping: bool,
+}
+
+impl Lines {
+    pub fn new(marker: &str) -> Self {
+        Self {
+            marker: AfterMarker::new(marker),
+            tool: None,
+            pending: Vec::new(),
+            skipping: false,
+        }
+    }
+    pub fn tool(&self) -> Option<Tool> {
+        self.tool
+    }
+    /// The lines this piece completes.
+    pub fn feed(&mut self, data: &[u8]) -> Result<Vec<Record>> {
+        let data = self.marker.feed(data)?;
+        self.pending.extend_from_slice(&data);
+        let mut start = 0;
+        if self.tool.is_none() {
+            let Some(at) = self.pending.iter().position(|b| *b == b'\n') else {
+                if self.pending.len() > NOISE_LIMIT {
+                    return Err(DAMAGED.into());
+                }
+                return Ok(Vec::new());
+            };
+            self.tool = Some(match &self.pending[..at] {
+                b"rg" => Tool::Rg,
+                b"grep" => Tool::Grep,
+                b"busybox" => Tool::Busybox,
+                _ => return Err(DAMAGED.into()),
+            });
+            start = at + 1;
+        }
+        let mut found = Vec::new();
+        loop {
+            let rest = &self.pending[start..];
+            if self.skipping {
+                match rest.iter().position(|b| *b == b'\n') {
+                    Some(at) => {
+                        start += at + 1;
+                        self.skipping = false;
+                        continue;
+                    }
+                    None => {
+                        start = self.pending.len();
+                        break;
+                    }
+                }
+            }
+            let (record, used) = if self.tool == Some(Tool::Busybox) {
+                match rest.iter().position(|b| *b == b'\n') {
+                    Some(at) => (colon_separated(&rest[..at]), at + 1),
+                    None if rest.len() > NAME_LIMIT + LINE_KEEP => {
+                        self.skipping = true;
+                        (colon_separated(rest), rest.len())
+                    }
+                    None => break,
+                }
+            } else {
+                let Some(nul) = rest.iter().position(|b| *b == 0) else {
+                    if rest.len() > NAME_LIMIT {
+                        return Err(DAMAGED.into());
+                    }
+                    break;
+                };
+                let body = &rest[nul + 1..];
+                match body.iter().position(|b| *b == b'\n') {
+                    Some(at) => (numbered(&rest[..nul], &body[..at]), nul + at + 2),
+                    None if body.len() > LINE_KEEP => {
+                        self.skipping = true;
+                        (numbered(&rest[..nul], body), rest.len())
+                    }
+                    None => break,
+                }
+            };
+            found.extend(record);
+            start += used;
+        }
+        self.pending.drain(..start);
+        Ok(found)
+    }
+    /// Why the output ended as it did: no marker means the script never ran.
+    pub fn finish(&self, exit: Option<u32>) -> Result<()> {
+        if !self.marker.started() {
+            return Err(NO_SHELL.into());
+        }
+        match exit {
+            Some(EXIT_NO_FOLDER) => Err(NO_FOLDER.into()),
+            Some(EXIT_BAD_PATTERN) => Err(BAD_REGEX.into()),
+            Some(EXIT_NO_XARGS) => Err(NO_CONTENT_TOOLS.into()),
             _ => Ok(()),
         }
     }
@@ -250,6 +406,115 @@ mod tests {
         );
         assert_eq!(decode(b"a\xffb", "utf-8"), None);
         assert_eq!(decode(b"plain", "original").as_deref(), Some("plain"));
+    }
+
+    fn lines(pieces: &[&[u8]]) -> (Lines, Vec<Record>) {
+        let mut lines = Lines::new(MARKER);
+        let mut found = Vec::new();
+        for piece in pieces {
+            found.extend(lines.feed(piece).unwrap());
+        }
+        (lines, found)
+    }
+
+    fn record(name: &str, line: u64, text: &[u8]) -> Record {
+        Record {
+            name: name.as_bytes().to_vec(),
+            line,
+            text: text.to_vec(),
+        }
+    }
+
+    #[test]
+    fn rg_and_gnu_records_split_at_nul_across_pieces() {
+        let (found_lines, found) = lines(&[
+            b"motd\nDACHSTERM-m\nr",
+            b"g\n./src/a.rs\x0012:fn ma",
+            b"in() {\r\n./with\nnew:line\x003:x: y\n",
+            // GNU `grep -r` without a folder names files without `./`.
+            b"b.txt\x00",
+            b"7:\n",
+        ]);
+        assert_eq!(found_lines.tool(), Some(Tool::Rg));
+        assert_eq!(
+            found,
+            [
+                record("src/a.rs", 12, b"fn main() {\r"),
+                record("with\nnew:line", 3, b"x: y"),
+                record("b.txt", 7, b""),
+            ]
+        );
+        assert!(found_lines.finish(Some(1)).is_ok());
+    }
+
+    #[test]
+    fn busybox_records_split_at_the_first_colon_number_colon() {
+        let (found_lines, found) = lines(&[
+            b"DACHSTERM-m\nbusybox\n./a:b.txt:4:x:5:y\n",
+            b"./c.txt:10:\xed\x95\x9c\xea\xb8\x80\n",
+            // A line that is no record, as from a name holding a line break.
+            b"Binary file ./x matches\n./d:2",
+            b"0:z\n",
+        ]);
+        assert_eq!(found_lines.tool(), Some(Tool::Busybox));
+        assert_eq!(
+            found,
+            [
+                record("a:b.txt", 4, b"x:5:y"),
+                record("c.txt", 10, "한글".as_bytes()),
+                record("d", 20, b"z"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_long_line_is_kept_short_and_the_next_one_still_read() {
+        let mut long = b"DACHSTERM-m\ngrep\n./min.js\x001:".to_vec();
+        long.extend(vec![b'x'; 300_000]);
+        let (_, first) = lines(&[&long]);
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].text.len(), LINE_KEEP);
+        let (found_lines, found) = lines(&[&long, b"xxx\n./b\x002:ok\n"]);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[1], record("b", 2, b"ok"));
+        assert!(found_lines.finish(None).is_ok());
+        // The same for BusyBox, whose records have no NUL.
+        let mut busy = b"DACHSTERM-m\nbusybox\n./min.js:1:".to_vec();
+        busy.extend(vec![b'x'; 300_000]);
+        let (_, found) = lines(&[&busy, b"\n./b:2:ok\n"]);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].text.len(), LINE_KEEP);
+    }
+
+    #[test]
+    fn the_content_scripts_exit_codes_say_what_went_wrong() {
+        let (found_lines, _) = lines(&[b"DACHSTERM-m\n"]);
+        assert_eq!(
+            found_lines.finish(Some(96)).err().as_deref(),
+            Some(NO_FOLDER)
+        );
+        let (found_lines, _) = lines(&[b"DACHSTERM-m\nrg\n"]);
+        assert_eq!(
+            found_lines.finish(Some(95)).err().as_deref(),
+            Some(BAD_REGEX)
+        );
+        assert_eq!(
+            found_lines.finish(Some(98)).err().as_deref(),
+            Some(NO_CONTENT_TOOLS)
+        );
+        // `grep` says 2 for a file it could not read and still lists the rest.
+        assert!(found_lines.finish(Some(2)).is_ok());
+        let silent = Lines::new(MARKER);
+        assert_eq!(silent.finish(Some(0)).err().as_deref(), Some(NO_SHELL));
+        let mut odd = Lines::new(MARKER);
+        assert_eq!(
+            odd.feed(b"DACHSTERM-m\nag\n").err().as_deref(),
+            Some(DAMAGED)
+        );
+        let mut endless = Lines::new(MARKER);
+        endless.feed(b"DACHSTERM-m\nrg\n").unwrap();
+        let name = vec![b'a'; NAME_LIMIT + 1];
+        assert_eq!(endless.feed(&name).err().as_deref(), Some(DAMAGED));
     }
 
     #[test]

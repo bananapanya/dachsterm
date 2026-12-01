@@ -5,6 +5,7 @@ import { errorText } from '../../lib/ipc';
 import type { Source } from '../../lib/source';
 import { useFileRead } from './fileRead';
 import { setFileDocument } from './fileDocuments';
+import { forgetLine } from './lineRequests';
 import { Notice, Preview } from './FileViews';
 import { forgetArchive } from './preview/archiveListing';
 import { ArchiveView } from './preview/ArchiveView';
@@ -67,6 +68,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
     return () => setFileDocument(id, null);
   }, [id, file, textGeneration, reload]);
   useEffect(() => () => forgetArchive(id), [id]);
+  useEffect(() => () => forgetLine(id), [id]);
   return (
     <section className="file-tab" aria-label={`파일 ${name}`} data-file-tab={path}>
       {!live && (

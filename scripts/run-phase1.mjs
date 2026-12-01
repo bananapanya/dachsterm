@@ -28,7 +28,7 @@ if (keyInstallOnly) env.DACHSTERM_PROBE_KEY_INSTALL_ONLY = '1';
 // `--archive-only` (FX.6): looking inside archives on the server, with the server's Python.
 const archiveOnly = process.argv.includes('--archive-only');
 if (archiveOnly) env.DACHSTERM_PROBE_ARCHIVE_ONLY = '1';
-// `--search-only` (FX.4): finding files by name with the server's `find`.
+// `--search-only` (FX.4, FX.5): finding files by name with the server's `find` and by content.
 const searchOnly = process.argv.includes('--search-only');
 if (searchOnly) env.DACHSTERM_PROBE_SEARCH_ONLY = '1';
 // `--git-versions-only`: the version servers alone, after the Debian checks have passed.

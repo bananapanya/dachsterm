@@ -95,6 +95,10 @@ test('lists the folder actions, which wait for a terminal tab with files', async
   const find = palette(page).getByRole('option', { name: /^파일 이름으로 찾기…/ });
   await expect(find).toHaveAttribute('aria-disabled', 'true');
   await expect(find).toContainText('터미널 탭을 선택하세요.');
+  await search(page).fill('파일 내용 찾기');
+  const content = palette(page).getByRole('option', { name: /^파일 내용 찾기…/ });
+  await expect(content).toHaveAttribute('aria-disabled', 'true');
+  await expect(content).toContainText('터미널 탭을 선택하세요.');
   // The terminal preview is not a connection, so there is still no folder to act on.
   await page.keyboard.press('Escape');
   await openPreview(page);

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { folderOf } from '../features/search/searchState';
+import { folderOf, type SearchMode } from '../features/search/searchState';
 import type { HitActions, SearchPlace } from '../features/search/SearchTab';
 import { AddressBar } from '../features/sftp/AddressBar';
 import type { TerminalSession } from '../features/terminal/session';
@@ -25,7 +25,13 @@ const gone = '이 파일을 보던 탭이 닫혀 더 찾을 수 없습니다. �
 /** What the search tab reaches in the rest of the app: file tabs, terminals and the sidebar. */
 export type SearchLinks = {
   files: {
-    open(session: TerminalSession, path: string, pinned: boolean, beside?: string): void;
+    open(
+      session: TerminalSession,
+      path: string,
+      pinned: boolean,
+      beside?: string,
+      line?: number,
+    ): void;
   };
   folders: Pick<FolderTerminal, 'insertPath'>;
   /** Shows the sidebar's file view. */
@@ -33,6 +39,8 @@ export type SearchLinks = {
 };
 
 type Opened = SearchPlace & {
+  /** By name or by content: set by the place handed over, then by the user. */
+  mode: SearchMode;
   /** The terminal tab the folder came from, whose files the results open as. */
   tabId: string;
   /** Whose recent folders the address bar offers: a saved session's ID, or a local shell's. */
@@ -45,8 +53,9 @@ type Opened = SearchPlace & {
 const sourceOf = (session: TerminalSession) => sessionSource(session);
 
 /**
- * The one search tab (FX.4). It is opened on a folder of a tab's files and searches there; a file
- * it finds opens as that tab's files do, beside the search tab rather than over it.
+ * The one search tab (FX.4, FX.5). It is opened on a folder of a tab's files and searches there by
+ * name or by content; a file it finds opens as that tab's files do, beside the search tab rather
+ * than over it, and at the found line.
  */
 export function useSearchTab({
   workspace,
@@ -69,7 +78,7 @@ export function useSearchTab({
       sessions.find((s) => onPlace(s, opened)));
 
   /** Opens the tab on the folder. False when no tab shows those files any more. */
-  const receive = ({ source, root }: HandoffOf<'fileSearch'>) => {
+  const receive = ({ source, root, mode }: HandoffOf<'fileSearch'>) => {
     const candidates = sessions.filter((s) => onPlace(s, { source }));
     const focused = workspace.focusedGroup.active;
     const from = candidates.find((s) => sessionKey(s) === focused) ?? candidates[0];
@@ -78,6 +87,7 @@ export function useSearchTab({
     setOpened((old) => ({
       source,
       root,
+      mode,
       name: from.profile.name,
       host: source.kind === 'ssh' ? 'server' : target?.kind === 'wsl' ? 'wsl' : 'local',
       tabId: from.tabId,
@@ -95,7 +105,7 @@ export function useSearchTab({
     return true;
   };
   const actions = (place: Opened, from: TerminalSession): HitActions => ({
-    open: (path, pinned) => links.files.open(from, path, pinned, searchKey),
+    open: (path, pinned, line) => links.files.open(from, path, pinned, searchKey, line),
     reveal: (path) => {
       const { folder, name } = folderOf(path);
       // A file view that appears now starts there, and the request then selects the file.
@@ -127,6 +137,8 @@ export function useSearchTab({
         <Suspense fallback={visible ? <p>준비 중…</p> : null}>
           <SearchTab
             place={opened}
+            mode={opened.mode}
+            chooseMode={(mode) => setOpened((old) => old && { ...old, mode })}
             focusKey={opened.received}
             gone={session ? undefined : gone}
             actions={session ? actions(opened, session) : nowhere}

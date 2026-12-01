@@ -50,22 +50,28 @@ export const folderEntries = [
   },
 ] as const satisfies readonly ActionEntry[];
 
-/** The palette's way to search under the folder of the selected tab's file view (FX.4). */
-export const searchEntry = {
-  id: 'files.searchNames',
-  title: '파일 이름으로 찾기…',
-  group: '도구',
-  blocked: (c) => {
-    const source = c.selected && sessionSource(c.selected);
-    if (!c.selected) return '터미널 탭을 선택하세요.';
-    // An FTP server cannot run a search, and other tabs have no files.
-    if (!source || source.kind === 'ftp') return '이 탭의 파일에서는 찾을 수 없습니다.';
-    return c.selected.fileLocation() ? null : '파일 보기에서 폴더를 연 뒤 다시 실행하세요.';
-  },
-  run: (c) => {
-    const source = c.selected && sessionSource(c.selected);
-    const root = c.selected?.fileLocation();
-    if (source && source.kind !== 'ftp' && root)
-      c.search({ kind: 'fileSearch', source, root, mode: 'name' });
-  },
-} as const satisfies ActionEntry;
+/** The palette's way to search under the folder of the selected tab's file view (FX.4, FX.5). */
+const searchEntry = <Id extends string>(id: Id, title: string, mode: 'name' | 'content') =>
+  ({
+    id,
+    title,
+    group: '도구',
+    blocked: (c) => {
+      const source = c.selected && sessionSource(c.selected);
+      if (!c.selected) return '터미널 탭을 선택하세요.';
+      // An FTP server cannot run a search, and other tabs have no files.
+      if (!source || source.kind === 'ftp') return '이 탭의 파일에서는 찾을 수 없습니다.';
+      return c.selected.fileLocation() ? null : '파일 보기에서 폴더를 연 뒤 다시 실행하세요.';
+    },
+    run: (c) => {
+      const source = c.selected && sessionSource(c.selected);
+      const root = c.selected?.fileLocation();
+      if (source && source.kind !== 'ftp' && root)
+        c.search({ kind: 'fileSearch', source, root, mode });
+    },
+  }) satisfies ActionEntry;
+
+export const searchEntries = [
+  searchEntry('files.searchNames', '파일 이름으로 찾기…', 'name'),
+  searchEntry('files.searchContent', '파일 내용 찾기…', 'content'),
+] as const;

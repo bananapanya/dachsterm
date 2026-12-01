@@ -1,6 +1,7 @@
 //! Names under a server's folder, found by the server's own `find`, and the same in a WSL
 //! distribution. Nothing is installed: GNU and BusyBox `find` both have the options used here. The
-//! output streams back on one exec channel and the app ranks the names itself.
+//! output streams back on one exec channel and the app ranks the names itself. The channel, the
+//! quoting and the wrapper below also run the content search (`content_remote.rs`).
 //!
 //! `find` writes nothing while it walks a large tree with no match, and such a process outlived
 //! its closed channel and even a dropped connection. stdin is therefore left open, and a reader of
@@ -26,7 +27,7 @@ pub struct Place<'a> {
 }
 
 /// POSIX single quoting, for the script `sh` reads.
-fn posix(text: &str) -> String {
+pub(super) fn posix(text: &str) -> String {
     crate::remote_exec::quote(text)
 }
 
@@ -79,10 +80,11 @@ fn pattern(word: &str) -> String {
 
 /// Runs `command` in the background until it ends or stdin does, whichever is first. `cat` reads
 /// a copy of stdin on fd 3 because a background job's own stdin is `/dev/null`, and it writes
-/// nowhere so that, left behind, it does not hold the output open.
-fn ended_by_stdin(command: &str) -> String {
+/// nowhere so that, left behind, it does not hold the output open. `command` may be a pipeline:
+/// only its first command gets that `/dev/null`, the others read the pipe, and `$p` is its last.
+pub(super) fn ended_by_stdin(command: &str) -> String {
     format!(
-        "exec 3<&0; {command} </dev/null 3<&- & p=$!; \
+        "exec 3<&0; {command} 3<&- & p=$!; \
          {{ cat <&3 >/dev/null 2>&1; kill \"$p\" 2>/dev/null; }} >/dev/null 2>&1 & w=$!; \
          exec 3<&-; wait \"$p\"; s=$?; kill \"$w\" 2>/dev/null; exit \"$s\""
     )
@@ -119,70 +121,115 @@ pub fn script(marker: &str, place: &Place) -> String {
     )
 }
 
-fn marker() -> String {
+pub(super) fn marker() -> String {
     format!("DACHSTERM-{}", uuid::Uuid::new_v4().simple())
 }
 
-/// The output of one run, turned into hits as it comes.
-struct Run<'a> {
+/// What reads a run's output as it comes: the name search's and the content search's.
+pub trait Output {
+    /// False once nothing more is wanted. The run then ends, and closing its channel ends the
+    /// command on the server.
+    fn stdout(&mut self, data: &[u8]) -> Result<bool>;
+    fn stderr(&mut self, data: &[u8]);
+    /// Lets what waited long enough go to the window.
+    fn tick(&mut self);
+    /// The output has ended, with the command's exit code when one came.
+    fn finish(self, exit: Option<u32>) -> Result<Ending>;
+}
+
+/// The output of one name search, turned into hits as it comes.
+struct Run<'a, F: FnMut(SearchEvent)> {
     place: &'a Place<'a>,
     encoding: &'a str,
     names: Names,
     problems: Problems,
+    report: &'a mut Report<F>,
 }
 
-impl<'a> Run<'a> {
-    fn new(place: &'a Place<'a>, encoding: &'a str, marker: &str) -> Self {
+impl<'a, F: FnMut(SearchEvent)> Run<'a, F> {
+    fn new(
+        place: &'a Place<'a>,
+        encoding: &'a str,
+        marker: &str,
+        report: &'a mut Report<F>,
+    ) -> Self {
         Self {
             place,
             encoding,
             names: Names::new(marker),
             problems: Problems::new(marker),
+            report,
         }
     }
-    /// False once the report is full and the run should end.
-    fn stdout<F: FnMut(SearchEvent)>(
-        &mut self,
-        data: &[u8],
-        report: &mut Report<F>,
-    ) -> Result<bool> {
+}
+
+impl<F: FnMut(SearchEvent)> Output for Run<'_, F> {
+    fn stdout(&mut self, data: &[u8]) -> Result<bool> {
         for name in self.names.feed(data)? {
             let Some(relative) = decode(&name, self.encoding) else {
-                report.skip(1);
+                self.report.skip(1);
                 continue;
             };
             let Some(rank) = self.place.query.rank(&relative) else {
                 continue;
             };
             let path = joined(self.place.root, &relative);
-            if !report.add(Hit { path, rank }) {
+            if !self.report.add(Hit { path, rank }) {
                 return Ok(false);
             }
         }
         Ok(true)
     }
-    fn finish<F: FnMut(SearchEvent)>(
-        self,
-        exit: Option<u32>,
-        report: &mut Report<F>,
-    ) -> Result<Ending> {
+    fn stderr(&mut self, data: &[u8]) {
+        self.problems.feed(data);
+    }
+    fn tick(&mut self) {
+        self.report.tick();
+    }
+    fn finish(self, exit: Option<u32>) -> Result<Ending> {
         self.names.finish(exit)?;
-        report.skip(self.problems.count);
+        self.report.skip(self.problems.count);
         Ok(Ending::Finished)
     }
 }
 
-/// The search on a server, over a channel of its own. Closing that channel ends `find` there.
+/// The name search on a server, over a channel of its own. Closing that channel ends `find` there.
 pub async fn ssh<F: FnMut(SearchEvent) + Send>(
     handle: &client::Handle<Host>,
     place: &Place<'_>,
     encoding: &str,
-    mut stop: Stop,
+    stop: Stop,
     report: &mut Report<F>,
 ) -> Result<Ending> {
     let marker = marker();
-    let command = login_command(&script(&marker, place));
-    // The words reach `find` in the bytes the server's names use.
+    let run = Run::new(place, encoding, &marker, report);
+    run_ssh(handle, &script(&marker, place), encoding, stop, run).await
+}
+
+/// The name search in a WSL distribution: the same script, run by the distribution's own `sh`.
+/// Walking its files through `\\wsl.localhost` from Windows is slow.
+pub async fn wsl<F: FnMut(SearchEvent) + Send>(
+    target: &Target,
+    place: &Place<'_>,
+    stop: Stop,
+    report: &mut Report<F>,
+) -> Result<Ending> {
+    let marker = marker();
+    // WSL writes Linux names as UTF-8.
+    let run = Run::new(place, "utf-8", &marker, report);
+    run_wsl(target, script(&marker, place), stop, run).await
+}
+
+/// Runs `script` on a server over an exec channel of its own and hands its output to `output`.
+/// `encoding` is the session's: the script's words reach the server in the bytes its names use.
+pub async fn run_ssh<O: Output + Send>(
+    handle: &client::Handle<Host>,
+    script: &str,
+    encoding: &str,
+    mut stop: Stop,
+    mut output: O,
+) -> Result<Ending> {
+    let command = login_command(script);
     let command = if encoding == "utf-8" {
         command.into_bytes()
     } else {
@@ -193,21 +240,20 @@ pub async fn ssh<F: FnMut(SearchEvent) + Send>(
         let mut open = OpenChannel(Some(channel));
         let channel = open.0.as_mut().expect("just opened");
         channel.exec(true, command).await.map_err(|_| CHANNEL)?;
-        let mut run = Run::new(place, encoding, &marker);
         let mut exit = None;
         loop {
             let message = tokio::time::timeout(super::BATCH_WAIT, channel.wait()).await;
             match message {
-                Err(_) => report.tick(),
+                Err(_) => output.tick(),
                 Ok(None) => break,
                 Ok(Some(ChannelMsg::Data { data })) => {
-                    if !run.stdout(&data, report)? {
-                        // Dropping the channel here closes it, which stops `find`.
+                    if !output.stdout(&data)? {
+                        // Dropping the channel here closes it, which stops the command.
                         return Ok(Ending::Finished);
                     }
-                    report.tick();
+                    output.tick();
                 }
-                Ok(Some(ChannelMsg::ExtendedData { data, .. })) => run.problems.feed(&data),
+                Ok(Some(ChannelMsg::ExtendedData { data, .. })) => output.stderr(&data),
                 Ok(Some(ChannelMsg::ExitStatus { exit_status })) => exit = Some(exit_status),
                 Ok(Some(ChannelMsg::Failure)) => return Err(CHANNEL.into()),
                 Ok(Some(_)) => {}
@@ -216,7 +262,7 @@ pub async fn ssh<F: FnMut(SearchEvent) + Send>(
         if exit.is_none() && handle.is_closed() {
             return Err(LOST.into());
         }
-        run.finish(exit, report)
+        output.finish(exit)
     };
     tokio::select! {
         ending = work => ending,
@@ -224,18 +270,16 @@ pub async fn ssh<F: FnMut(SearchEvent) + Send>(
     }
 }
 
-/// The search in a WSL distribution: the same script, run by the distribution's own `sh`.
-/// Walking its files through `\\wsl.localhost` from Windows is slow.
-pub async fn wsl<F: FnMut(SearchEvent) + Send>(
+/// Runs `script` with a WSL distribution's own `sh` and hands its output to `output`.
+pub async fn run_wsl<O: Output + Send>(
     target: &Target,
-    place: &Place<'_>,
+    script: String,
     mut stop: Stop,
-    report: &mut Report<F>,
+    mut output: O,
 ) -> Result<Ending> {
-    let marker = marker();
     let mut command = tokio::process::Command::new(&target.program);
     command
-        .args(crate::git_run::wsl_args(target, script(&marker, place)))
+        .args(crate::git_run::wsl_args(target, script))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -244,14 +288,12 @@ pub async fn wsl<F: FnMut(SearchEvent) + Send>(
     command.creation_flags(0x08000000);
     let work = async {
         let mut child = command.spawn().map_err(|_| NO_WSL)?;
-        // Held open until the run ends: its end is what stops `find`.
+        // Held open until the run ends: its end is what stops the command.
         let _stdin = child.stdin.take();
         let (Some(mut stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take())
         else {
             return Err(NO_WSL.into());
         };
-        // WSL writes Linux names as UTF-8.
-        let mut run = Run::new(place, "utf-8", &marker);
         let (mut out, mut err) = (vec![0u8; 64 * 1024], vec![0u8; 8 * 1024]);
         let (mut out_open, mut err_open) = (true, true);
         while out_open || err_open {
@@ -259,22 +301,22 @@ pub async fn wsl<F: FnMut(SearchEvent) + Send>(
                 read = stdout.read(&mut out), if out_open => match read {
                     Ok(0) | Err(_) => out_open = false,
                     Ok(n) => {
-                        if !run.stdout(&out[..n], report)? {
+                        if !output.stdout(&out[..n])? {
                             return Ok(Ending::Finished);
                         }
                     }
                 },
                 read = stderr.read(&mut err), if err_open => match read {
                     Ok(0) | Err(_) => err_open = false,
-                    Ok(n) => run.problems.feed(&err[..n]),
+                    Ok(n) => output.stderr(&err[..n]),
                 },
                 () = tokio::time::sleep(super::BATCH_WAIT) => {}
             }
-            report.tick();
+            output.tick();
         }
         let status = child.wait().await.map_err(|_| NO_WSL)?;
         let exit = status.code().and_then(|code| u32::try_from(code).ok());
-        run.finish(exit, report)
+        output.finish(exit)
     };
     tokio::select! {
         ending = work => ending,

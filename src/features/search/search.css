@@ -153,3 +153,80 @@
 .search-more {
   align-self: flex-start;
 }
+
+/* By name or by content: two buttons, the chosen one pressed, as the file tab's view switch. */
+.search-mode {
+  display: flex;
+  flex: none;
+  gap: var(--space-xs);
+}
+
+.search-mode button[aria-pressed='true'] {
+  background: var(--color-action-selected);
+}
+
+/* A content search's file and, under it, its found lines. */
+.search-file > .search-hit {
+  font-weight: var(--font-weight-semibold);
+}
+
+.search-line-count {
+  flex: none;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-normal);
+}
+
+.search-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-line {
+  --search-line-number: 6ch;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: 22px;
+  height: auto;
+  padding: 0 var(--space-xs) 0 var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-small);
+  text-align: left;
+  cursor: default;
+}
+
+.search-line:hover {
+  background: var(--color-surface-subtle);
+}
+
+.search-line:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+
+.search-line-number {
+  flex: none;
+  width: var(--search-line-number);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-caption);
+  text-align: right;
+}
+
+.search-line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: pre;
+}

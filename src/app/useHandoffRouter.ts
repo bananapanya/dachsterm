@@ -98,8 +98,6 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
     case 'fileSearch':
       if (handoff.source.kind === 'ftp')
         throw new UserError('FTP 연결에서는 찾기를 쓸 수 없습니다.');
-      // The content search comes with FX.5; nothing offers it before then.
-      if (handoff.mode === 'content') throw new UserError('파일 내용 찾기는 아직 쓸 수 없습니다.');
       if (!to.fileSearch(handoff))
         throw new UserError('그 파일을 보던 탭이 닫혀 찾기를 열지 못했습니다.');
       return;

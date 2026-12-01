@@ -7,6 +7,7 @@ import {
   ignoreNote,
   relativeTo,
   running,
+  shownFiles,
   shownParts,
   stopped,
   summaryText,
@@ -50,7 +51,7 @@ describe('search results', () => {
     const hits: SearchEvent = { kind: 'names', hits: [{ path: '/r/a', rank: 0 }] };
     const done = play([
       hits,
-      { kind: 'done', count: 1, limited: false, skipped: 0, gitignore: true },
+      { kind: 'done', count: 1, lines: 0, limited: false, skipped: 0, gitignore: true },
       hits,
     ]);
     expect(done.status).toBe('done');
@@ -67,11 +68,42 @@ describe('search results', () => {
     expect(stopped({ status: 'idle' })).toEqual({ status: 'idle' });
   });
 
-  it('collect the lines a content search sends, file by file', () => {
-    const state = play([{ kind: 'matches', path: '/r/a.ts', lines: [{ line: 3, text: 'x' }] }]);
-    expect(state.status === 'running' && state.results.files).toEqual([
-      { path: '/r/a.ts', lines: [{ line: 3, text: 'x' }] },
+  it('collect the lines a content search sends, file by file in the order of names', () => {
+    const line = (n: number) => ({ line: n, text: `line ${n}` });
+    const state = play([
+      { kind: 'tool', tool: 'grep' },
+      {
+        kind: 'matches',
+        files: [
+          { path: '/r/src/deep/a.ts', lines: [line(3)] },
+          { path: '/r/b.ts', lines: [line(1), line(9)] },
+        ],
+      },
+      // A file that comes again adds its lines.
+      { kind: 'matches', files: [{ path: '/r/src/deep/a.ts', lines: [line(7)] }] },
     ]);
+    if (state.status !== 'running') throw new Error(state.status);
+    expect(state.results.tool).toBe('grep');
+    expect(state.results.files).toEqual([
+      { path: '/r/b.ts', lines: [line(1), line(9)] },
+      { path: '/r/src/deep/a.ts', lines: [line(3), line(7)] },
+    ]);
+  });
+
+  it('draw a budget of lines, cutting the file it ends in', () => {
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => ({ line: i + 1, text: '' }));
+    const files = [
+      { path: '/a', lines: lines(3) },
+      { path: '/b', lines: lines(4) },
+      { path: '/c', lines: lines(2) },
+    ];
+    const { shown, hidden } = shownFiles(files, 5);
+    expect(shown.map((file) => [file.path, file.lines.length])).toEqual([
+      ['/a', 3],
+      ['/b', 2],
+    ]);
+    expect(hidden).toBe(4);
+    expect(shownFiles(files, 100)).toEqual({ shown: files, hidden: 0 });
   });
 });
 
@@ -98,15 +130,36 @@ describe('what the tab shows', () => {
     expect(ignoreNote('local', 'name')).toBeNull();
     expect(ignoreNote('server', 'name')).toMatch(/^서버에서 .*\.gitignore를 적용하지 않고/);
     expect(ignoreNote('wsl', 'name')).toMatch(/^WSL에서/);
+    // A content search applies it with rg, which the server names once it has started.
+    expect(ignoreNote('local', 'content')).toBeNull();
+    expect(ignoreNote('server', 'content')).toBeNull();
+    expect(ignoreNote('server', 'content', 'rg')).toBeNull();
+    expect(ignoreNote('server', 'content', 'grep')).toBe(
+      '이 서버에는 rg가 없어 .gitignore를 적용하지 않습니다.',
+    );
+    expect(ignoreNote('wsl', 'content', 'busybox')).toBe(
+      '이 배포판에는 rg가 없어 .gitignore를 적용하지 않습니다.',
+    );
   });
 
   it('counts, and says when the limit or unreadable folders cut the result short', () => {
-    expect(summaryText({ status: 'idle' }, defaultOptions)).toBe('');
-    expect(summaryText(running, defaultOptions)).toBe('찾는 중… 0개');
+    expect(summaryText({ status: 'idle' }, defaultOptions, 'name')).toBe('');
+    expect(summaryText(running, defaultOptions, 'name')).toBe('찾는 중… 0개');
     const done = (more: object) =>
       summaryText(
-        play([{ kind: 'done', count: 5000, limited: false, skipped: 0, gitignore: true, ...more }]),
+        play([
+          {
+            kind: 'done',
+            count: 5000,
+            lines: 0,
+            limited: false,
+            skipped: 0,
+            gitignore: true,
+            ...more,
+          },
+        ]),
         defaultOptions,
+        'name',
       );
     expect(done({})).toBe('5,000개');
     expect(done({ limited: true })).toBe('5,000개 · 상한 5,000개에서 멈췄습니다');
@@ -115,8 +168,53 @@ describe('what the tab shows', () => {
     );
     expect(done({ count: 0 })).toBe('찾은 파일이 없습니다');
     // With ignored files included on purpose there is nothing to point out.
-    const all = play([{ kind: 'done', count: 1, limited: false, skipped: 0, gitignore: false }]);
-    expect(summaryText(all, { ...defaultOptions, includeIgnored: true })).toBe('1개');
-    expect(summaryText(stopped(running), defaultOptions)).toBe('중지했습니다. 지금까지 0개');
+    const all = play([
+      { kind: 'done', count: 1, lines: 0, limited: false, skipped: 0, gitignore: false },
+    ]);
+    expect(summaryText(all, { ...defaultOptions, includeIgnored: true }, 'name')).toBe('1개');
+    expect(summaryText(stopped(running), defaultOptions, 'name')).toBe(
+      '중지했습니다. 지금까지 0개',
+    );
+  });
+
+  it('counts files and lines of a content search, and says what its tool leaves in', () => {
+    const found: SearchEvent = {
+      kind: 'matches',
+      files: [{ path: '/r/a', lines: [{ line: 1, text: 'x' }] }],
+    };
+    expect(summaryText(play([found]), defaultOptions, 'content')).toBe('찾는 중… 파일 1개');
+    expect(summaryText(stopped(play([found])), defaultOptions, 'content')).toBe(
+      '중지했습니다. 지금까지 파일 1개',
+    );
+    const done = (events: SearchEvent[], more: object = {}) =>
+      summaryText(
+        play([
+          ...events,
+          {
+            kind: 'done',
+            count: 500,
+            lines: 5000,
+            limited: true,
+            skipped: 2,
+            gitignore: true,
+            ...more,
+          },
+        ]),
+        defaultOptions,
+        'content',
+      );
+    expect(done([])).toBe(
+      '파일 500개 · 줄 5,000개 · 상한(파일 500개·줄 5,000개)에서 멈췄습니다 · 읽지 못했거나 너무 큰 파일 2개',
+    );
+    const plain = { limited: false, skipped: 0, gitignore: false };
+    expect(done([{ kind: 'tool', tool: 'grep' }], plain)).toBe(
+      '파일 500개 · 줄 5,000개 · rg가 없어 .gitignore 미적용',
+    );
+    expect(done([{ kind: 'tool', tool: 'busybox' }], plain)).toBe(
+      '파일 500개 · 줄 5,000개 · rg가 없어 .gitignore 미적용 · 이진 파일의 줄이 섞일 수 있음',
+    );
+    expect(done([], { ...plain, count: 0, lines: 0, gitignore: true })).toBe(
+      '찾은 내용이 없습니다',
+    );
   });
 });

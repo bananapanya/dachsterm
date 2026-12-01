@@ -60,6 +60,10 @@ tar = { version = "=0.4.46", default-features = false }
 # Finding files by name under a folder of this PC (FX.4): the parallel walk that skips what
 # .gitignore and hidden names leave out, as the server search with `rg` does.
 ignore = "=0.4.35"
+# Finding text inside those files (FX.5): literal or regex matching, line by line, stopping at the
+# first NUL of a binary file and reading UTF-16 with a BOM as text.
+grep-searcher = "=0.1.18"
+grep-regex = "=0.1.15"
 md5 = "0.8.1"
 zmodem2 = "0.7.3"
 
