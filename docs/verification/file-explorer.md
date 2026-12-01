@@ -430,12 +430,27 @@ Rust 시험이 보는 것:
 - 실제 앱: Mac 앱에서 내용 찾기 → 줄 누르기 → 편집기가 그 줄로 가는지, 한글 조합 중 `Enter`(FX.4와 같은 입력 처리), 큰 폴더에서 숨김·무시 포함 내용 찾기의 진행 표시와 중지(FX.0(2)의 약 10초 규모), WKWebView에서 옵션 체크박스가 보이는지.
 - Windows: 빌드(`grep-*`·`encoding_rs_io`·`memmap2`), `content_local`의 Windows 경로, WSL 배포판 안 실행(`rg`·GNU `grep`).
 
+## FX.7 문서와 회귀
+
+문서(2026-12-01, `origin/dev` `f2e0941`에서 갈라진 브랜치): FX.1~FX.6을 [사용 안내서](../user-guide.md)에 반영했다. 화면 문구는 `src/`와 Rust의 사용자 문구 상수에서 옮겼다.
+
+- 고친 절: `화면 구성과 단축키`(명령 팔레트·주소줄 키 행, 파일 동작 안내), `파일 탐색과 전송`의 `탐색기`(주소줄, 긴 이름·툴팁·수정 시각 칸, `파일 찾기…`는 불러온 목록만 거름, FTP 탭), `터미널 경로 따라가기`(마지막 문장), `압축과 해제`(안 보기로 가는 안내), `파일 탭과 편집`의 `열기와 표시`, `외부 편집`(폴더 열기 안내).
+- 새 절: `주소줄`, `목록 키보드`, `폴더에서 터미널·편집기로`, `찾기`(`서버와 WSL에서 찾기` 포함), `압축 파일 안 보기`.
+- 안내서의 내부 링크 91개가 모두 실제 제목의 앵커와 맞는지 스크립트로 확인했다.
+- 명령 팔레트 자체와 활동 보기, 서버 범위 묶음(IX.8)의 설명은 안내서에 없다. 팔레트는 단축키 행과 FX 항목 이름만 적었다(IX.10 몫).
+
+남은 것(팀장·사람):
+
+- 회귀: 전체 게이트(`verify-macos.sh --package`), `npm run probe:phase1` 전체(FX의 찾기·압축 검사가 들어 있다), `npm run probe:folder-cd`. 이 브랜치는 문서만 바꿨다.
+- Mac 실기기: 각 절의 "실행하지 않은 것"에 적은 실제 앱 항목과 아래 대기 표의 M.35·M.39.
+- Windows: 각 절의 Windows 항목과 `verify-windows.ps1 -Native`.
+
 ## 대기 항목과 이유
 
 | 항목 | 이유 | 할 곳 |
 |---|---|---|
-| (1) Windows 빌드 | Windows 전용 | Windows PC, FX.4·FX.6 구현 때 `verify-windows.ps1` |
-| (1) `.app`·DMG 크기 | 패키지를 빌드하지 않음 | FX.4·FX.6 뒤 `npm run tauri -- build --bundles app,dmg` |
+| (1) Windows 빌드 | Windows 전용. FX.4~FX.6의 새 크레이트가 모두 들어갔다 | Windows PC의 `verify-windows.ps1` |
+| (1) `.app`·DMG 크기 | 패키지를 빌드하지 않음 | `npm run tauri -- build --bundles app,dmg`(FX.7 회귀) |
 | (3) systemd 호스트 | 컨테이너에 systemd 없음. russh로 닫기는 FX.4의 `--search-only`에서 확인(FX.4 절) | systemd 서버 |
 | (4) WSL 공유 경로와 배포판 안 실행 | Windows 전용 | Windows PC |
 | (5) 정상 부하에서 앱의 10초 안 첫 프롬프트(fish, Debian) | 측정 중 Docker VM 과부하. 실제 앱이 필요하다 | Mac 실제 앱(macos-readiness M.39) |
