@@ -292,7 +292,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         {working && empty ? (
           <button
             type="button"
-            className="chat-send"
+            className="primary chat-send"
             aria-label="작업 중지"
             title="작업 중지"
             disabled={chat.stopping}
@@ -305,7 +305,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         ) : (
           <button
             type="submit"
-            className="chat-send"
+            className="primary chat-send"
             aria-label="보내기"
             title="보내기 (Enter)"
             disabled={!canSend(chat) || empty}

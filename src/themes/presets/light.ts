@@ -1,7 +1,13 @@
 import type { ThemeDefinition } from '../contract';
 import { foundations } from '../foundations';
 const surface = { app: '#F7F2E7', panel: '#FFFCF5', subtle: '#FBF7EE', header: '#F1EADB' };
-const text = { primary: '#263447', secondary: '#5F686F', onAction: '#FFFFFF', disabled: '#606970' };
+const text = {
+  primary: '#263447',
+  secondary: '#4F5960',
+  onAction: '#FFFFFF',
+  onStatus: surface.panel,
+  disabled: '#606970',
+};
 const status = { success: '#376F45', info: '#286F6D', warning: '#A24E0C', error: '#B54137' };
 export const lightTheme = {
   id: 'pms-retro-light',
@@ -16,24 +22,24 @@ export const lightTheme = {
     status,
     border: { default: '#D8D0C0', subtle: '#E3DCCD', input: '#8B8271' },
     action: {
-      primary: '#3978A8',
+      primary: '#315F83',
       default: surface.panel,
       hover: '#EAE3D5',
-      active: '#D7CEBC',
+      active: '#DFD7C8',
       selected: '#DCE8F2',
       disabled: '#EEE8DD',
-      focus: '#3978A8',
+      focus: '#315F83',
       accent: '#D9AA42',
       onAccent: text.primary,
     },
-    focus: { ring: '#3978A8' },
+    focus: { ring: '#315F83' },
     overlay: { backdrop: '#26344718' },
     document: { paper: '#FFFFFF', ink: '#1F2328' },
   },
   terminal: {
     background: surface.panel,
     foreground: text.primary,
-    cursor: '#3978A8',
+    cursor: '#315F83',
     cursorAccent: surface.panel,
     selectionBackground: '#DCE8F2',
     selectionForeground: text.primary,
@@ -55,7 +61,7 @@ export const lightTheme = {
     brightWhite: '#4B535C',
   },
   chart: {
-    series: ['#3978A8', status.success, '#80519C', status.warning],
+    series: ['#315F83', status.success, '#80519C', status.warning],
     axis: text.secondary,
     grid: '#D8D0C0',
     tooltip: surface.panel,

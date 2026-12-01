@@ -2,10 +2,10 @@ import type { ThemeDefinition } from '../contract';
 import { foundations } from '../foundations';
 
 type Palette = Pick<ThemeDefinition, 'id' | 'name' | 'description' | 'category' | 'colorScheme'> & {
-  // app, panel, subtle, header; text, secondary; border, input
+  // app, panel, subtle, header; text, secondary
   surfaces: readonly [string, string, string, string];
   text: readonly [string, string];
-  borders: readonly [string, string];
+  borders: readonly [outline: string, subtle: string, input: string];
   primary: string;
   onAction: string;
   accent: string;
@@ -75,8 +75,8 @@ export function createTheme(p: Palette): ThemeDefinition {
       : foundations,
     color: {
       surface: { app, panel, subtle, header },
-      text: { primary, secondary, onAction: p.onAction, disabled: secondary },
-      border: { default: p.borders[0], subtle: p.borders[0], input: p.borders[1] },
+      text: { primary, secondary, onAction: p.onAction, onStatus: panel, disabled: secondary },
+      border: { default: p.borders[0], subtle: p.borders[1], input: p.borders[2] },
       action: {
         primary: p.primary,
         default: panel,

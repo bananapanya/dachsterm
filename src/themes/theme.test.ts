@@ -51,6 +51,7 @@ describe('theme contract', () => {
       for (const foreground of [
         color.text.primary,
         color.text.secondary,
+        color.action.primary,
         ...Object.values(color.status),
       ])
         expect(contrast(foreground, surface), `${foreground} on ${surface}`).toBeGreaterThanOrEqual(
@@ -60,14 +61,14 @@ describe('theme contract', () => {
       expect(contrast(color.border.input, surface)).toBeGreaterThanOrEqual(3);
     }
     expect(contrast(color.text.onAction, color.action.primary)).toBeGreaterThanOrEqual(4.5);
+    for (const fill of [color.status.error, color.status.warning])
+      expect(contrast(color.text.onStatus, fill)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(color.action.onAccent, color.action.accent)).toBeGreaterThanOrEqual(4.5);
     for (const background of [color.action.hover, color.action.active, color.action.selected]) {
-      expect(
-        contrast(color.text.primary, background),
-        `primary on ${background}`,
-      ).toBeGreaterThanOrEqual(4.5);
+      for (const ink of [color.text.primary, color.text.secondary, color.action.primary])
+        expect(contrast(ink, background), `${ink} on ${background}`).toBeGreaterThanOrEqual(4.5);
     }
-    expect(contrast(color.text.secondary, color.action.selected)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color.text.disabled, color.action.disabled)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(terminal.foreground, terminal.background)).toBeGreaterThanOrEqual(4.5);
     expect(
       contrast(terminal.selectionForeground, terminal.selectionBackground),

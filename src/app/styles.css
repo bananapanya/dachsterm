@@ -173,12 +173,13 @@ h1 {
 .primary {
   background: var(--color-action-primary);
   color: var(--color-text-on-action);
-  border-color: var(--color-action-primary);
+  border-color: transparent;
 }
-.primary:hover:enabled,
+.primary:hover:enabled {
+  background: color-mix(in srgb, var(--color-action-primary) 88%, var(--color-text-primary));
+}
 .primary:active:enabled {
-  background: var(--color-action-primary);
-  box-shadow: var(--shadow-panel);
+  background: color-mix(in srgb, var(--color-action-primary) 76%, var(--color-text-primary));
 }
 .welcome-details {
   display: flex;
@@ -509,7 +510,7 @@ main {
 .eyebrow {
   font-size: var(--font-caption);
   letter-spacing: var(--font-tracking-wider);
-  color: var(--color-status-info);
+  color: var(--color-text-secondary);
   font-weight: var(--font-weight-semibold);
 }
 .welcome-copy .primary {

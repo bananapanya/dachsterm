@@ -109,7 +109,7 @@
 }
 .window-buttons .window-close:hover {
   background: var(--color-status-error);
-  color: var(--color-text-on-action);
+  color: var(--color-text-on-status);
 }
 @media (max-width: 700px) {
   .title-brand strong,
