@@ -5,10 +5,12 @@ import { useFileDragOut } from './dragOut';
 import { openByDefault, savedEditor, savedEditorArgs } from '../../lib/externalEdit';
 import { revealItem } from '../../lib/revealItem';
 import { copyPathsItem, fileKeys } from './fileMenuItems';
+import { isMac } from '../../lib/platform';
+import { localShell } from '../../lib/shell';
 import type { LocalTarget, TerminalSession } from '../terminal/session';
 import { childPath, selectionAfterClick, withoutNested, type FileEntry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
-import { FileAction, FileTreeRow, formatBytes, useFileTree } from './fileTree';
+import { FileAction, FileListArea, FileTreeRow, formatBytes, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { LocalFileDialog, saveEditor, type LocalFileOperation } from './LocalFileDialog';
@@ -218,7 +220,7 @@ export function LocalFilePanel({
         label="로컬 경로"
         source={source}
         place={targetId}
-        wsl={target.kind === 'wsl'}
+        shell={localShell(target, isMac)}
         path={listing.path}
         go={load}
       />
@@ -277,7 +279,7 @@ export function LocalFilePanel({
           {error}
         </div>
       )}
-      <div className="file-list" aria-busy={busy} {...drag}>
+      <FileListArea path={listing.path} aria-busy={busy} {...drag}>
         {rows.map((row) => (
           <FileTreeRow
             key={row.name}
@@ -318,7 +320,7 @@ export function LocalFilePanel({
               : '이 폴더는 비어 있습니다.'}
           </p>
         )}
-      </div>
+      </FileListArea>
       <div className="file-selection">
         <div className="file-selection-info">
           <strong>

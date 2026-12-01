@@ -4,53 +4,69 @@ import { FileOpenContext } from '../components/fileOpen';
 import { useGitFileMarks } from '../features/git/useGitStatus';
 import { SidebarFiles as FileSidebar } from '../features/sftp/SidebarFiles';
 import type { TerminalSession } from '../features/terminal/session';
+import { editExternally } from '../lib/externalEdit';
+import { errorText } from '../lib/ipc';
+import { folderMenu, type FolderTerminal } from './folderActions';
+import { editorOpensFolders, useFolderEditors } from './useFolderEditors';
 
 /**
- * The sidebar's file view with Git marks on its rows, and "chat here" and "start an agent here"
- * on its folders.
- * The file panels never see Git or agents themselves.
+ * The sidebar's file view with Git marks on its rows, and on its folders the ways out to a
+ * terminal, the external editor, a chat and an agent.
+ * The file panels never see Git, terminals or agents themselves.
  */
 export function SidebarFiles({
   startAgent,
   openChat,
+  terminal,
   openFile,
   ...props
 }: ComponentProps<typeof FileSidebar> & {
   startAgent: (folder: string) => void;
   /** Opens a chat whose agent works in this folder (AC.1). */
   openChat: (folder: string) => void;
+  terminal: FolderTerminal;
   openFile: (session: TerminalSession, path: string, pinned: boolean) => void;
 }) {
   const marks = useGitFileMarks(props.session);
-  // The tree reports a listing whenever this value changes, so it must not change every render.
-  const start = useRef({ startAgent, openChat });
-  useLayoutEffect(() => {
-    start.current = { startAgent, openChat };
-  });
   const session = props.session;
-  const remote =
-    !!session && !session.localTarget && !session.podTerminal && session.profile.protocol === 'ssh';
-  // A chat runs on this PC for a local shell. Inside WSL it would need the agent installed there.
-  const local = session?.localTarget?.kind === 'shell';
+  const localShell = session?.localTarget;
+  const editors = useFolderEditors(localShell?.kind === 'shell');
+  // The tree reports a listing whenever the decorations change, so what only a menu reads stays
+  // out of them and they do not change every render.
+  const start = useRef({ startAgent, openChat, terminal, editors });
+  useLayoutEffect(() => {
+    start.current = { startAgent, openChat, terminal, editors };
+  });
   const decorations = useMemo<FileDecorations | null>(
     () =>
-      remote || local
+      session
         ? {
             mark: (path) => marks?.mark(path),
-            listed: (folder) => marks?.listed(folder),
-            folderActions: (path) => [
-              {
-                label: '여기서 채팅 열기',
-                separated: true,
-                run: () => start.current.openChat(path),
-              },
-              ...(remote
-                ? [{ label: '에이전트 시작…', run: () => start.current.startAgent(path) }]
-                : []),
-            ],
+            listed: (folder) => {
+              // Where the files are, for the palette's folder actions. A local panel also
+              // records it itself, to come back to it after a tab switch.
+              session.rememberFileLocation(folder);
+              marks?.listed(folder);
+            },
+            folderActions: (path) =>
+              folderMenu(session, path, {
+                openHere: (folder) => start.current.terminal.openHere(session, folder),
+                insertPath: (folder) => start.current.terminal.insertPath(session, folder),
+                openInEditor:
+                  localShell && editorOpensFolders(start.current.editors)
+                    ? (folder) =>
+                        void editExternally(
+                          { kind: 'local', targetId: localShell.id },
+                          session.profile.id,
+                          folder,
+                        ).catch((e) => session.notice(errorText(e)))
+                    : undefined,
+                openChat: (folder) => start.current.openChat(folder),
+                startAgent: (folder) => start.current.startAgent(folder),
+              }),
           }
         : marks,
-    [marks, remote, local],
+    [marks, session, localShell],
   );
   const opener = session && ((path: string, pinned: boolean) => openFile(session, path, pinned));
   return (

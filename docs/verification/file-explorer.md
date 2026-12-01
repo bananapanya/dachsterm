@@ -264,6 +264,27 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 - 실제 SSH·FTP 서버에서의 `~`(로그인 폴더)와 완성: 대역 목록만으로 확인했다.
 - Mac 실제 앱(M.35): (8) 한글 조합.
 
+## FX.2 폴더에서 넘어가기
+
+구현: Rust `local_start.rs`(시작 폴더 검사와 셸 명령), `local.rs`의 `local_open { folder }`, `editor_location.rs`의 `folders` 표시, `local_files.rs`의 `local_files_edit` 폴더 검사. 화면 `lib/shell.ts`(`cmdQuote`·`powershellQuote`·`localShell`·`quotePath`·`cdLine`), `features/terminal/pathInsert.ts`·`launch.ts`·`transport.ts`, `features/sftp/fileTree.tsx`의 `FileListArea`, `AddressBar.tsx`, `app/folderActions.ts`·`tabOpening.ts`·`fileActions.ts`·`useFolderEditors.ts`·`SidebarFiles.tsx`. 순증 금지 파일은 `App.tsx` 711→711, `FilePanel.tsx` 879→879이고 `LocalFilePanel.tsx`는 395→397이다. 새 IPC 명령은 없다(`local_open`에 선택 인자 `folder`).
+
+자동 검사(macOS, 2026-12-01, `dev`의 `32d1a52`를 병합한 FX.2 브랜치):
+
+- Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`는 `dachsterm` 817개 통과·10개 제외(실환경 검사), `ssh-probe` 1개 통과.
+  - 새 시험 `local_start::tests` 6개. 실제 PTY로 `/bin/sh`를 띄워 `$PWD`와 `pwd -P`를 읽는 것이 3개다: `plain`·`공백 있는 폴더`·`it's`에서 시작, 심볼릭 링크 폴더에서 `$PWD`는 링크 경로이고 `pwd -P`는 실제 경로, 폴더 없이 열면 홈. `PWD`를 넘기는 줄을 지우고 돌리면 링크 시험만 실패했다(`…/link`를 기대했는데 `…/target`). 나머지 3개: 없는 폴더·파일·상대 경로 거부, `wsl.exe` 인자의 `--cd` 값 바꾸기, 명령 프롬프트의 네트워크 경로 판정.
+  - `editor_location::tests::only_measured_editors_open_folders`(표시는 macOS VS Code 하나), `local_files::tests::a_folder_is_not_given_to_an_editor_that_opens_files_only`.
+- 단위(vitest): `npm test` 147파일 1,600개 통과. 새 시험: `lib/shell.test.ts`(PowerShell·명령 프롬프트 인용, 셸 종류, `cdLine`·`startLine`의 역슬래시), `app/folderActions.test.ts`(탭 종류별 항목, 경로 넣기의 인용·공백·Enter 없음, 닫힌 탭과 가려진 셸), `app/fileActions.test.ts`(팔레트 항목의 막힘 사유와 실행), `app/tabOpening.test.ts`, `terminal/launch.test.ts`(폴더만 받은 새 탭: SSH는 `cd` 한 번, tmux·쿠버네티스 작업 공간·FTP·Telnet은 입력 없음), `terminal/transport.test.ts`(`local_open`의 `folder`, 재접속은 홈).
+- UI(Playwright, 포트 1432): 새 `tests/ui/folder-actions.spec.ts` 9개와 `palette.spec.ts` 1개. `app/SidebarFiles`를 가짜 탭에 올려 본다: 이 PC 셸(터미널·경로·편집기·채팅), 고른 편집기가 폴더를 못 열면 편집기 항목 없음, 목록의 빈 곳과 주소줄, WSL(터미널 항목만), SSH(편집기 없음, 탭이 파일 보기 위치를 기억), tmux(`여기서 터미널 열기` 없음), FTP(항목 없음), Windows 사용자 에이전트에서 PowerShell·명령 프롬프트의 `터미널용으로 복사`와 경로 넣기. 전체 실행 `npx playwright test --workers=2`는 679개 통과(chromium과 WebKit 전용). 같은 시험을 WebKit 프로젝트로 임시 복사해 돌려 9개 통과.
+- 실제 셸 인용: `node scripts/probe-folder-cd.mjs --local`이 이 Mac의 `/bin/bash` 3.2.57과 `/bin/zsh` 5.9를 PTY에서 띄워 `cdLine`이 만든 줄을 프롬프트에 넣고 `$PWD`를 읽는다. 폴더 16개(`공백 있는 폴더`, `it's`, `back\slash`, `$HOME`, `a"b`, 역슬래시 4개, 끝 역슬래시 2개, `` `id` ``, `$(id)`, `*star?`, `#hash`, `-dash`, `semi;colon&`, `~tilde`, `mix '\' of both` 등)가 두 셸에서 모두 통과했다. fish는 이 Mac에 없어 건너뛰었다.
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과.
+
+실행하지 않은 것:
+
+- Docker의 Linux 셸: `npm run probe:folder-cd`(`alpine:3.24`와 `debian:12`에서 bash·zsh·fish, 셸마다 폴더 16개). 기대 결과는 `PASS` 96줄과 마지막 줄 `PASS every folder reached in 6 shell runs`. FX.0(5)에서 실패한 fish의 연속·끝 역슬래시가 여기서 통과해야 한다.
+- 실제 앱과 실제 OpenSSH: SSH 탭의 폴더에서 `여기서 터미널 열기` → 새 탭 첫 프롬프트에 `cd` 한 줄이 한 번 입력되고 그 폴더가 되는지, 프롬프트를 찾지 못하면(`➜  ~ ` 테마 프롬프트 계정) 안내 창에 그 줄이 보이는지, 그 탭을 재접속하면 다시 입력하지 않는지. 프롬프트 대기와 입력 시점은 DX.7의 코드 그대로다.
+- Mac 실제 앱: 이 PC 셸의 `여기서 터미널 열기`(사용자 설정을 읽는 `zsh -l`, `/tmp` 아래 폴더가 `/private/tmp`로 바뀌지 않는지), 지운 폴더에서 열면 탭 없이 오류만 보이는지, `터미널에 경로 넣기`, 패키지 앱(Finder 실행 `PATH`)에서 `외부 편집기로 폴더 열기`.
+- Windows: `local_start.rs`의 빌드, PowerShell·명령 프롬프트의 시작 폴더, `wsl.exe --cd`, 명령 프롬프트의 네트워크 경로 거부, 실제 셸에서의 PowerShell·명령 프롬프트 인용, Windows OpenSSH 서버의 `cd`. 설계안 §9의 Windows 네이티브 검사는 쓰지 않았다.
+
 ## 대기 항목과 이유
 
 | 항목 | 이유 | 할 곳 |

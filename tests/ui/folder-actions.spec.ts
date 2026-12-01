@@ -1,0 +1,161 @@
+import { expect, test, type Page } from '@playwright/test';
+import type {} from './fixtures/folder-actions';
+
+const here = '여기서 터미널 열기';
+const insert = '터미널에 경로 넣기';
+const editor = '외부 편집기로 폴더 열기';
+const chat = '여기서 채팅 열기';
+const agent = '에이전트 시작…';
+
+const open = (page: Page, query: string) =>
+  page.goto(`/tests/ui/fixtures/folder-actions.html?${query}`);
+const row = (page: Page, name: string) => page.locator(`.file-row[data-file-name="${name}"]`);
+const item = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
+const record = (page: Page) => page.evaluate(() => window.__folderActions);
+
+/** The labels of the open menu that the app adds for a folder. */
+async function added(page: Page) {
+  const labels = await page.getByRole('menu').getByRole('menuitem').allTextContents();
+  return labels.filter((label) => [here, insert, editor, chat, agent].includes(label));
+}
+async function folderMenu(page: Page, name = 'project') {
+  await row(page, name).click({ button: 'right' });
+  await expect(page.getByRole('menu', { name: '파일 작업' })).toBeVisible();
+}
+
+test('a folder of a local shell opens a terminal, takes its path and opens the editor', async ({
+  page,
+}) => {
+  await open(page, 'tab=local');
+  await folderMenu(page);
+  expect(await added(page)).toEqual([here, insert, editor, chat]);
+  await item(page, here).click();
+  await folderMenu(page, 'my dir');
+  await item(page, insert).click();
+  await folderMenu(page);
+  await item(page, editor).click();
+  await expect.poll(async () => (await record(page)).edited).toHaveLength(1);
+  const result = await record(page);
+  expect(result.opened).toEqual([['tab-1', { folder: '/home/u/project' }]]);
+  // Quoted for the shell, a space after it and no Enter.
+  expect(result.pasted).toEqual(["'/home/u/my dir' "]);
+  expect(result.shown).toEqual(['tab-1']);
+  expect(result.edited[0]).toMatchObject({
+    targetId: 'default-shell',
+    path: '/home/u/project',
+    program: 'code',
+    args: [],
+  });
+
+  // A file gets none of them.
+  await row(page, 'notes.txt').click({ button: 'right' });
+  await expect(page.getByRole('menu', { name: '파일 작업' })).toBeVisible();
+  expect(await added(page)).toEqual([]);
+});
+
+test('the editor item needs the chosen editor to be one that opens folders', async ({ page }) => {
+  await open(page, 'tab=local&editors=none');
+  await folderMenu(page);
+  expect(await added(page)).toEqual([here, insert, chat]);
+
+  // Installed, but the user chose an editor that only opens files.
+  await page.evaluate(() => localStorage.setItem('dachsterm.editor', 'textedit'));
+  await open(page, 'tab=local');
+  await folderMenu(page);
+  expect(await added(page)).toEqual([here, insert, chat]);
+  await page.evaluate(() => localStorage.removeItem('dachsterm.editor'));
+});
+
+test('the empty part of the list and the address bar act on the folder on screen', async ({
+  page,
+}) => {
+  await open(page, 'tab=local');
+  await expect(row(page, 'project')).toBeVisible();
+  const list = page.locator('.file-list');
+  const box = (await list.boundingBox())!;
+  await list.click({ button: 'right', position: { x: 40, y: box.height - 12 } });
+  const menu = page.getByRole('menu', { name: '현재 폴더' });
+  await expect(menu).toBeVisible();
+  expect(await added(page)).toEqual([here, insert, editor, chat]);
+  // Nothing above the first item, so it draws no line there.
+  await expect(menu.locator('> :first-child')).toHaveRole('menuitem');
+  await item(page, here).click();
+
+  await page.getByRole('navigation', { name: '로컬 경로' }).click({ button: 'right' });
+  await expect(page.getByRole('menu', { name: '주소줄' })).toBeVisible();
+  expect(await added(page)).toEqual([here, insert, editor, chat]);
+  await item(page, insert).click();
+  const result = await record(page);
+  expect(result.opened).toEqual([['tab-1', { folder: '/home/u' }]]);
+  expect(result.pasted).toEqual(['/home/u ']);
+});
+
+test('WSL gets the terminal items only', async ({ page }) => {
+  await open(page, 'tab=wsl');
+  await folderMenu(page);
+  expect(await added(page)).toEqual([here, insert]);
+  await item(page, here).click();
+  expect((await record(page)).opened).toEqual([['tab-1', { folder: '/home/u/project' }]]);
+});
+
+test('an SSH folder opens a new tab there and takes no editor', async ({ page }) => {
+  await open(page, 'tab=ssh');
+  await folderMenu(page);
+  expect(await added(page)).toEqual([here, insert, chat, agent]);
+  await item(page, here).click();
+  await folderMenu(page, 'my dir');
+  await item(page, insert).click();
+  const result = await record(page);
+  expect(result.opened).toEqual([['tab-1', { folder: '/home/u/project' }]]);
+  expect(result.pasted).toEqual(["'/home/u/my dir' "]);
+  // The palette's folder actions read where the file view is from the tab.
+  expect(result.location).toBe('/home/u');
+});
+
+test('a tmux connection takes a path but opens no terminal in a folder', async ({ page }) => {
+  await open(page, 'tab=tmux');
+  await folderMenu(page);
+  expect(await added(page)).toEqual([insert, chat, agent]);
+  await page.keyboard.press('Escape');
+  await page.getByRole('navigation', { name: '원격 경로' }).click({ button: 'right' });
+  await expect(page.getByRole('menu', { name: '주소줄' })).toBeVisible();
+  expect(await added(page)).toEqual([insert, chat, agent]);
+});
+
+test('an FTP tab has no terminal to open or to type into', async ({ page }) => {
+  await open(page, 'tab=ftp');
+  await expect(page.getByText('파일 작업 탭 사용 중')).toBeVisible();
+  await folderMenu(page);
+  expect(await added(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  const list = page.locator('.file-list');
+  const box = (await list.boundingBox())!;
+  await list.click({ button: 'right', position: { x: 40, y: box.height - 12 } });
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});
+
+// A Windows PC's own shells: each reads a typed path its own way.
+test.describe('on Windows', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+  });
+  for (const [tab, quoted] of [
+    ['pwsh', "'C:\\Users\\u\\my dir'"],
+    ['cmd', '"C:\\Users\\u\\my dir"'],
+  ]) {
+    test(`${tab} gets a path quoted its own way, copied or typed`, async ({ page }) => {
+      await open(page, `tab=${tab}`);
+      await row(page, 'my dir').dblclick();
+      const crumbs = page.getByRole('navigation', { name: '로컬 경로' });
+      await expect(crumbs).toHaveAttribute('data-path', 'C:\\Users\\u\\my dir');
+      await crumbs.click({ button: 'right' });
+      await item(page, '터미널용으로 복사').click();
+      await crumbs.click({ button: 'right' });
+      await item(page, insert).click();
+      const result = await record(page);
+      expect(result.copied).toEqual([quoted]);
+      expect(result.pasted).toEqual([`${quoted} `]);
+    });
+  }
+});

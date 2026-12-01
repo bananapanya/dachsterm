@@ -123,6 +123,20 @@ describe('terminal transports', () => {
     ]);
   });
 
+  it('starts a local shell in a folder once, and at home after a reconnect', async () => {
+    const started = localTransport(shell, 'C:\\work\\my dir');
+    expect((await commands(started))[0]).toEqual([
+      'local_open',
+      { id: 'x', targetId: 'pwsh', folder: 'C:\\work\\my dir', cols: 80, rows: 24, onEvent },
+    ]);
+    const again = started.reopen(blankProfile());
+    expect(again.localTarget).toBe(shell);
+    expect((await commands(again))[0][1]).toHaveProperty('folder', undefined);
+    // A tab without a folder keeps its transport.
+    const plain = localTransport(shell);
+    expect(plain.reopen(blankProfile())).toBe(plain);
+  });
+
   it('runs a pod command through the kube terminal commands', async () => {
     expect(await commands(podTransport(launch))).toEqual([
       ['kube_terminal_open', { id: 'x', launch, cols: 80, rows: 24, onEvent }],

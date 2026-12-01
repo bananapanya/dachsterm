@@ -11,7 +11,7 @@ import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { selectionAfterClick, withoutNested, type FileEntry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
-import { FileAction, FileTreeRow, useFileTree } from './fileTree';
+import { FileAction, FileListArea, FileTreeRow, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { useFileDragOut } from './dragOut';
@@ -402,7 +402,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           {error}
         </div>
       )}
-      <div className="file-list" aria-busy={busy} {...drag}>
+      <FileListArea path={listing.path} aria-busy={busy} {...drag}>
         {visible.map((e) => (
           <FileTreeRow
             key={e.name}
@@ -439,7 +439,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                 : '연결 후 파일을 불러옵니다.'}
           </p>
         )}
-      </div>
+      </FileListArea>
       <div className="file-selection">
         <div className="file-selection-info">
           <strong>

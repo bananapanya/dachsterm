@@ -1,6 +1,7 @@
 import { sessionSource } from '../features/terminal/sessionKind';
 import { requestAddressEdit } from '../lib/addressRequest';
-import type { ActionEntry } from './actionCatalog';
+import type { ActionContext, ActionEntry } from './actionCatalog';
+import { insertBlocked, openHereBlocked, type FolderTab } from './folderActions';
 
 /** The palette's way into the address bar of the selected tab's files (FX.1). */
 export const goToPathEntry = {
@@ -17,3 +18,34 @@ export const goToPathEntry = {
     requestAddressEdit(source);
   },
 } as const satisfies ActionEntry;
+
+/** The folder the selected tab's file view is on, or why the action has none to work with. */
+const folderBlocked = (c: ActionContext, tabBlocked: (tab: FolderTab) => string | null) =>
+  !c.selected
+    ? '터미널 탭을 선택하세요.'
+    : (tabBlocked(c.selected) ??
+      (c.selected.fileLocation() ? null : '파일 보기에서 폴더를 연 뒤 다시 실행하세요.'));
+
+/** The folder menu's two terminal items for the folder on screen (FX.2). */
+export const folderEntries = [
+  {
+    id: 'files.terminalHere',
+    title: '현재 폴더에서 터미널 열기',
+    group: '탭',
+    blocked: (c) => folderBlocked(c, openHereBlocked),
+    run: (c) => {
+      const folder = c.selected?.fileLocation();
+      if (c.selected && folder) c.folders.openHere(c.selected, folder);
+    },
+  },
+  {
+    id: 'files.insertFolderPath',
+    title: '현재 폴더 경로를 터미널에 넣기',
+    group: '탭',
+    blocked: (c) => folderBlocked(c, insertBlocked),
+    run: (c) => {
+      const folder = c.selected?.fileLocation();
+      if (c.selected && folder) c.folders.insertPath(c.selected, folder);
+    },
+  },
+] as const satisfies readonly ActionEntry[];

@@ -1,5 +1,5 @@
 import type { TerminalLaunch } from '../../lib/ipc';
-import { startLine } from '../../lib/shell';
+import { cdLine, startLine } from '../../lib/shell';
 import type { TerminalSession } from './session';
 
 /**
@@ -57,25 +57,35 @@ export async function typeAtPrompt(
   }
 }
 
+/** How a new tab starts: a command that runs once, or only the folder its shell starts in. */
+export type TabStart = { launch?: TerminalLaunch; folder?: string };
+
+/** The line a plain shell gets at its first prompt for this start; empty when it gets none. */
+export const firstLine = ({ launch, folder }: TabStart) =>
+  launch ? startLine(launch) : folder ? cdLine(folder) : '';
+
 /**
- * Connects a new tab and starts its command. A tmux session takes it in `connect` and types it
- * only into a session it creates; a plain shell gets it typed at its first prompt.
+ * Connects a new tab and starts it. A tmux session takes a command in `connect` and types it only
+ * into a session it creates; a plain shell gets the line typed at its first prompt. A folder alone
+ * is one `cd` there, and only on an SSH shell the user sees: tmux may attach to a pane where a
+ * program runs, the Kubernetes workspace hides its shell, and other kinds have no shell to type to.
  */
 export async function connectWithLaunch(
   session: TerminalSession,
   secret: string | null,
   remember: boolean,
-  launch?: TerminalLaunch,
+  start: TabStart = {},
 ): Promise<LaunchResult> {
-  if (!launch) {
-    await session.connect(secret, remember);
-    return 'none';
-  }
-  if (session.profile.tmuxSession) {
+  const { launch } = start;
+  const { tmuxSession, workspace } = session.profile;
+  if (launch && tmuxSession) {
     await session.connect(secret, remember, launch);
     return 'sent';
   }
   await session.connect(secret, remember);
+  const typed = launch || (session.kind === 'ssh' && !tmuxSession && workspace !== 'kubernetes');
+  const line = typed ? firstLine(start) : '';
+  if (!line) return 'none';
   const id = session.connectionId;
   return typeAtPrompt(
     {
@@ -84,6 +94,6 @@ export async function connectWithLaunch(
       atPrompt: () => session.directoryHookInstaller.atPrompt(),
       type: (text) => session.send(text),
     },
-    startLine(launch),
+    line,
   );
 }
