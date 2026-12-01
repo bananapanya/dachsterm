@@ -302,6 +302,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "bstr",
+      "version": "1.14.0",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/BurntSushi/bstr",
+      "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
       "name": "bytemuck",
       "version": "1.25.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
@@ -571,6 +579,22 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/crossbeam-rs/crossbeam",
       "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "crossbeam-deque",
+      "version": "0.8.8",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/crossbeam-rs/crossbeam",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "crossbeam-epoch",
+      "version": "0.9.21",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/crossbeam-rs/crossbeam",
+      "licenseTextsFound": 2
     },
     {
       "ecosystem": "cargo",
@@ -1278,6 +1302,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "globset",
+      "version": "0.4.22",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/globset",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "group",
       "version": "0.14.0",
       "license": "MIT/Apache-2.0",
@@ -1538,6 +1570,14 @@
       "version": "1.1.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/rust-url/",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ignore",
+      "version": "0.4.35",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/ignore",
       "licenseTextsFound": 2
     },
     {

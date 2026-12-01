@@ -282,6 +282,7 @@ export function App() {
     profiles: snapshot.profiles,
     sessions: tabs,
     vaultReady: vault.ready,
+    search: { files, folders, showFiles: () => void showSidebar('files') },
   });
   useWindowClose({
     confirm: async () => settleSurvivorBeforeClose() && files.confirmWindowClose(),
@@ -308,7 +309,7 @@ export function App() {
   const activeGame = focusedTab?.kind === 'game' ? focusedTab.id : null;
   const hasPreview = allTabs(workspace.layout.root).some((tab) => tab.kind === 'preview');
   const selected = tabs.find((t) => sessionKey(t) === focusedKey);
-  const owner = selected ?? files.owner(focusedKey);
+  const owner = selected ?? files.owner(focusedKey) ?? tools.owner(focusedKey);
   const agents = useAgentBoard({ tabs, chats, selected, open: workspace.open, fail: setError });
   const activeSession = (group: GroupNode) => tabs.find((t) => sessionKey(t) === group.active);
   // Only panes on screen take part: zoom and a narrow window leave one group in view.
@@ -333,6 +334,7 @@ export function App() {
       folders,
       arranged: focusActiveTerminal,
       tool: tools.open,
+      search: tools.search,
       game: openGame,
       open: {
         local: () => setLocalOpen(true),
@@ -468,11 +470,7 @@ export function App() {
         )}
         <div
           className={`workspace-grid unified-workspace ${sidebarOpen ? '' : 'sidebar-hidden'}`}
-          style={
-            {
-              '--sidebar-width': `${leftWidth}px`,
-            } as React.CSSProperties
-          }
+          style={{ '--sidebar-width': `${leftWidth}px` } as React.CSSProperties}
         >
           {sidebarOpen && (
             <button

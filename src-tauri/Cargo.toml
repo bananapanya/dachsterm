@@ -57,6 +57,9 @@ flate2 = "1.1.10"
 # already in the graph.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
 tar = { version = "=0.4.46", default-features = false }
+# Finding files by name under a folder of this PC (FX.4): the parallel walk that skips what
+# .gitignore and hidden names leave out, as the server search with `rg` does.
+ignore = "=0.4.35"
 md5 = "0.8.1"
 zmodem2 = "0.7.3"
 

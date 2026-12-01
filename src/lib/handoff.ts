@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { Source } from './source';
 
 /**
  * One feature's result handed to another feature as its input. Only IDs and plain data: `lib`
@@ -61,7 +62,9 @@ export type Handoff =
       folder?: string;
       /** Made by the app (`lib/agentDraft.ts`): within 16 KiB, server output in code blocks. */
       draft: { title: string; text: string };
-    };
+    }
+  /** A folder of a tab's files to search under, by file name or by content. Nothing runs yet. */
+  | { kind: 'fileSearch'; source: Source; root: string; mode: 'name' | 'content' };
 
 /** Where an event in a terminal tab points back to. */
 export const sessionTab = (tabId: string, connectionId?: string): Handoff => ({

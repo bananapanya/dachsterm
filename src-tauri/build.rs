@@ -124,6 +124,8 @@ fn main() {
             "archive_cancel",
             "archive_entry_read",
             "archive_entry_export",
+            "file_search_start",
+            "file_search_cancel",
             "file_batch",
             "file_clipboard",
             "sftp_list",

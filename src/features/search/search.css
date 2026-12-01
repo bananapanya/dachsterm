@@ -1,0 +1,155 @@
+/* The search tab: where to search, the words, and the files found. */
+
+.search-pane {
+  --search-control-height: 32px;
+  --search-content-width: 880px;
+  display: flex;
+  /* The cell is a flex row: without this the pane shrinks to its content. */
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  height: 100%;
+  padding: var(--space-md) var(--space-lg);
+  overflow: hidden;
+  background: var(--color-surface-panel);
+  font-size: var(--font-small);
+}
+
+.search-pane > * {
+  max-width: var(--search-content-width);
+}
+
+.search-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.search-place-name {
+  flex: none;
+  max-width: 30%;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-folder {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.search-row input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: var(--search-control-height);
+}
+
+.search-row button,
+.search-more {
+  box-sizing: border-box;
+  height: var(--search-control-height);
+  padding: 0 var(--space-md);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.search-options summary {
+  width: fit-content;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.search-option-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  padding-top: var(--space-xs);
+}
+
+.search-option-list label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+.search-note,
+.search-summary {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  overflow-wrap: anywhere;
+}
+
+.search-summary[data-status='failed'] {
+  color: var(--color-status-error);
+}
+
+.search-results {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  scrollbar-gutter: stable;
+}
+
+.search-hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  min-height: 24px;
+  height: auto;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-small);
+  text-align: left;
+  cursor: default;
+}
+
+.search-hit:hover {
+  background: var(--color-surface-subtle);
+}
+
+.search-hit:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+
+.search-hit-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-hit-folder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-more {
+  align-self: flex-start;
+}

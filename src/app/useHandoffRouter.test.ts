@@ -20,10 +20,35 @@ const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
   portOpenCheck: vi.fn(),
   forwardPort: vi.fn(() => true),
   askAgent: vi.fn(),
+  fileSearch: vi.fn(() => true),
   ...extra,
 });
 
 describe('handoff router', () => {
+  it('opens the search tab on a folder, and refuses what it cannot search', () => {
+    const fileSearch = vi.fn(() => true);
+    const handoff = {
+      kind: 'fileSearch',
+      source: { kind: 'ssh', connectionId: 'c1' },
+      root: '/srv/app',
+      mode: 'name',
+    } as const;
+    routeHandoff(handoff, targets({ fileSearch }), vi.fn());
+    expect(fileSearch).toHaveBeenCalledWith(handoff);
+    const fail = vi.fn();
+    const router = useHandoffRouter(targets({ fileSearch }), fail);
+    router.send({ ...handoff, source: { kind: 'ftp', connectionId: 'f1' } });
+    router.send({ ...handoff, mode: 'content' });
+    expect(fail.mock.calls).toEqual([
+      ['FTP 연결에서는 찾기를 쓸 수 없습니다.'],
+      ['파일 내용 찾기는 아직 쓸 수 없습니다.'],
+    ]);
+    useHandoffRouter(targets({ fileSearch: () => false }), fail).send(handoff);
+    expect(fail).toHaveBeenLastCalledWith('그 파일을 보던 탭이 닫혀 찾기를 열지 못했습니다.');
+    expect(fileSearch).toHaveBeenCalledTimes(1);
+    expect(router.can('fileSearch')).toBe(true);
+  });
+
   it('sends a service target to the service check', () => {
     const serviceCheck = vi.fn();
     const handoff = { kind: 'serviceCheck', target: 'api:443', profileId: 'web' } as const;

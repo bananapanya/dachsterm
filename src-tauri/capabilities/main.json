@@ -87,6 +87,8 @@
     "allow-archive-cancel",
     "allow-archive-entry-read",
     "allow-archive-entry-export",
+    "allow-file-search-start",
+    "allow-file-search-cancel",
     "allow-transfer-discard",
     "allow-local-targets",
     "allow-local-open",

@@ -1,10 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { FileDecorationsContext, type FileDecorations } from '../components/fileDecorations';
 import { FileOpenContext } from '../components/fileOpen';
+import { sessionSource } from '../features/terminal/sessionKind';
 import { useGitFileMarks } from '../features/git/useGitStatus';
 import { SidebarFiles as FileSidebar } from '../features/sftp/SidebarFiles';
 import type { TerminalSession } from '../features/terminal/session';
 import { editExternally } from '../lib/externalEdit';
+import { useHandoff } from '../lib/handoff';
 import { errorText } from '../lib/ipc';
 import { folderMenu, type FolderTerminal } from './folderActions';
 import { editorOpensFolders, useFolderEditors } from './useFolderEditors';
@@ -31,11 +33,13 @@ export function SidebarFiles({
   const session = props.session;
   const localShell = session?.localTarget;
   const editors = useFolderEditors(localShell?.kind === 'shell');
+  const handoff = useHandoff();
+  const canSearch = handoff.can('fileSearch');
   // The tree reports a listing whenever the decorations change, so what only a menu reads stays
   // out of them and they do not change every render.
-  const start = useRef({ startAgent, openChat, terminal, editors });
+  const start = useRef({ startAgent, openChat, terminal, editors, handoff });
   useLayoutEffect(() => {
-    start.current = { startAgent, openChat, terminal, editors };
+    start.current = { startAgent, openChat, terminal, editors, handoff };
   });
   const decorations = useMemo<FileDecorations | null>(
     () =>
@@ -63,10 +67,22 @@ export function SidebarFiles({
                     : undefined,
                 openChat: (folder) => start.current.openChat(folder),
                 startAgent: (folder) => start.current.startAgent(folder),
+                search: canSearch
+                  ? (root) => {
+                      const source = sessionSource(session);
+                      if (source && source.kind !== 'ftp')
+                        start.current.handoff.send({
+                          kind: 'fileSearch',
+                          source,
+                          root,
+                          mode: 'name',
+                        });
+                    }
+                  : undefined,
               }),
           }
         : marks,
-    [marks, session, localShell],
+    [marks, session, localShell, canSearch],
   );
   const opener = session && ((path: string, pinned: boolean) => openFile(session, path, pinned));
   return (

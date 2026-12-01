@@ -20,6 +20,8 @@ export type HandoffTargets = {
   forwardPort(handoff: HandoffOf<'forwardPort'>): boolean;
   /** Puts the draft in a chat there, asking which one when a chat of that place is open. */
   askAgent(handoff: HandoffOf<'askAgent'>): void;
+  /** Opens the search tab on the folder. False when no tab shows those files any more. */
+  fileSearch(handoff: HandoffOf<'fileSearch'>): boolean;
 };
 
 /** Every kind this window receives. A kind added to `Handoff` without a line here fails to build. */
@@ -34,6 +36,7 @@ const routed: Record<HandoffKind, true> = {
   portOpenCheck: true,
   forwardPort: true,
   askAgent: true,
+  fileSearch: true,
 };
 
 const windowGone = '그 창은 이미 닫혔습니다.';
@@ -92,6 +95,14 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
       if (handoff.place.kind === 'ssh' && !saved(handoff.place.profileId))
         throw new UserError(chatGone);
       return to.askAgent(handoff);
+    case 'fileSearch':
+      if (handoff.source.kind === 'ftp')
+        throw new UserError('FTP 연결에서는 찾기를 쓸 수 없습니다.');
+      // The content search comes with FX.5; nothing offers it before then.
+      if (handoff.mode === 'content') throw new UserError('파일 내용 찾기는 아직 쓸 수 없습니다.');
+      if (!to.fileSearch(handoff))
+        throw new UserError('그 파일을 보던 탭이 닫혀 찾기를 열지 못했습니다.');
+      return;
     default: {
       const unknown: never = handoff;
       throw new UserError(`넘겨받을 수 없는 작업입니다: ${String(unknown)}`);
