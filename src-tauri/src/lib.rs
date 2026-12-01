@@ -71,6 +71,8 @@ pub mod storage;
 pub mod telnet;
 mod terminal_output;
 pub mod terminal_start;
+#[cfg(all(debug_assertions, target_os = "macos"))]
+mod test_channel;
 pub mod transfer_queue;
 pub mod tunnels;
 mod updates;
@@ -156,10 +158,18 @@ pub fn run() {
                     "--remote-debugging-port={port} --remote-debugging-address=127.0.0.1"
                 ));
             }
+            // The test channel's window must not take focus from the person at the Mac.
+            #[cfg(target_os = "macos")]
+            if test_channel::port().is_some() {
+                context.config_mut().app.windows[0].focus = false;
+            }
         }
         context
     };
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    let builder = builder.activate_ignoring_other_apps(test_channel::port().is_none());
+    let app = builder
         // Only desktop_bridge uses this. The webview gets no notification permission.
         .plugin(tauri_plugin_notification::init())
         // Only `updates` uses this. The webview gets none of its commands.
@@ -247,6 +257,10 @@ pub fn run() {
             });
             #[cfg(windows)]
             webview_runtime::warn_if_outdated();
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            if let Some(port) = test_channel::port() {
+                test_channel::start(app.handle(), port);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
