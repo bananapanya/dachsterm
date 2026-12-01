@@ -171,3 +171,50 @@ test('a server without a tool and a cancelled trace are stated', async ({ page }
   await expect(trace.locator('.tool-pending')).toHaveText('취소됨');
   await expect(trace.getByRole('status')).toHaveCount(0);
 });
+
+test('a target sent here fills the form and waits for the check button', async ({ page }) => {
+  await page.goto(url);
+  await page.getByLabel('형식').selectOption('banner');
+  await page.evaluate(() =>
+    window.__toolSource.receive({ kind: 'serviceCheck', target: '10.0.0.5:80', profileId: null }),
+  );
+  await expect(page.getByLabel('대상', { exact: true })).toHaveValue('10.0.0.5:80');
+  await expect(page.getByLabel('대상', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('형식')).toHaveValue('auto');
+  await expect(page.getByRole('button', { name: '점검', exact: true })).toBeEnabled();
+  expect(await callsOf(page, 'net_service_check')).toEqual([]);
+
+  await page.getByRole('button', { name: '점검', exact: true }).click();
+  await expect.poll(async () => (await callsOf(page, 'net_service_check')).length).toBe(1);
+  expect((await callsOf(page, 'net_service_check'))[0].args).toMatchObject({
+    source: { kind: 'local' },
+    target: '10.0.0.5:80',
+    format: 'auto',
+  });
+});
+
+test('a target sent with its session connects the source and still checks nothing', async ({
+  page,
+}) => {
+  await page.goto(url);
+  // The page draws after its modules load, and only then is there a tool to receive anything.
+  await expect(page.getByRole('button', { name: '점검', exact: true })).toBeEnabled();
+  await page.evaluate(() =>
+    window.__toolSource.receive({
+      kind: 'serviceCheck',
+      target: 'https://shop.example',
+      profileId: 'web',
+    }),
+  );
+  // The form is filled before the source has logged in.
+  await expect(page.getByLabel('대상', { exact: true })).toHaveValue('https://shop.example');
+  await expect(page.getByRole('radio', { name: '리모트', exact: true })).toBeChecked();
+  await expect(page.getByRole('button', { name: '점검', exact: true })).toBeDisabled();
+  await expect.poll(async () => (await callsOf(page, 'net_connect')).length).toBe(1);
+  expect((await callsOf(page, 'net_connect'))[0].args).toMatchObject({ profileId: 'web' });
+  await page.evaluate(() =>
+    window.__toolSource.emit({ type: 'state', status: 'connected', message: '연결됨' }),
+  );
+  await expect(page.getByRole('button', { name: '점검', exact: true })).toBeEnabled();
+  expect(await callsOf(page, 'net_service_check')).toEqual([]);
+});

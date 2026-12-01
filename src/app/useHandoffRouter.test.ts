@@ -17,6 +17,8 @@ const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
   tunnels: vi.fn(),
   update: vi.fn(),
   installKey: vi.fn(),
+  portOpenCheck: vi.fn(),
+  forwardPort: vi.fn(() => true),
   ...extra,
 });
 
@@ -61,6 +63,44 @@ describe('handoff router', () => {
     expect(serviceCheck).not.toHaveBeenCalled();
   });
 
+  it('sends a host to the port check, from this PC or from a session', () => {
+    const portOpenCheck = vi.fn();
+    const handoff = { kind: 'portOpenCheck', host: 'web.example', profileId: null } as const;
+    routeHandoff(handoff, targets({ profiles: [], portOpenCheck }), vi.fn());
+    routeHandoff({ ...handoff, profileId: 'web' }, targets({ portOpenCheck }), vi.fn());
+    expect(portOpenCheck.mock.calls).toEqual([[handoff], [{ ...handoff, profileId: 'web' }]]);
+    const fail = vi.fn();
+    useHandoffRouter(targets({ portOpenCheck }), fail).send({ ...handoff, profileId: 'gone' });
+    expect(fail).toHaveBeenCalledWith('점검할 세션이 삭제되어 포트 개통을 열지 못했습니다.');
+    expect(portOpenCheck).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a port over a terminal of the session, or says what is missing', () => {
+    const handoff = { kind: 'forwardPort', profileId: 'web', host: 'db.internal', port: 5432 };
+    const forwardPort = vi.fn(() => true);
+    routeHandoff({ ...handoff, kind: 'forwardPort' }, targets({ forwardPort }), vi.fn());
+    expect(forwardPort.mock.calls).toEqual([[handoff]]);
+
+    // The session was deleted: nothing is looked for.
+    const fail = vi.fn();
+    const gone = { ...handoff, kind: 'forwardPort', profileId: 'gone' } as const;
+    expect(() => routeHandoff(gone, targets({ forwardPort }), vi.fn())).toThrow(UserError);
+    useHandoffRouter(targets({ forwardPort }), fail).send(gone);
+    expect(forwardPort).toHaveBeenCalledOnce();
+
+    // Its terminal dropped, or was closed, between the check and the menu.
+    const dropped = vi.fn(() => false);
+    useHandoffRouter(targets({ forwardPort: dropped }), fail).send({
+      ...handoff,
+      kind: 'forwardPort',
+    });
+    expect(dropped).toHaveBeenCalledOnce();
+    expect(fail.mock.calls).toEqual([
+      ['출발지 세션이 삭제되어 포트를 열지 못했습니다.'],
+      [expect.stringContaining('연결된 터미널 탭이 없어 포트를 열지 못했습니다')],
+    ]);
+  });
+
   it('offers handing on only where a router listens', () => {
     let seen: HandoffPort | null = null;
     const Probe = () => {
@@ -73,6 +113,8 @@ describe('handoff router', () => {
     renderToStaticMarkup(createElement(HandoffContext, { value: router }, createElement(Probe)));
     expect(seen!.can('serviceCheck')).toBe(true);
     expect(seen!.can('installKey')).toBe(true);
+    expect(seen!.can('portOpenCheck')).toBe(true);
+    expect(seen!.can('forwardPort')).toBe(true);
   });
 
   it('goes back to where an activity happened, or says it is gone', async () => {

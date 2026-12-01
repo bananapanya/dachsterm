@@ -1,8 +1,11 @@
+import { useEffect, useRef } from 'react';
 import { conclusionText, hopDevice, hopNote, hopTime, methodNote } from './routeTrace';
-import type { Source } from './sourceLink';
+import { sameSource, type Source } from './sourceLink';
 import { useRouteTrace } from './useRouteTrace';
 
-const sameSource = (a: Source, b: Source | null) => JSON.stringify(a) === JSON.stringify(b);
+type Target = { checkedFrom: Source; source: Source | null; host: string; port: number };
+/** Set where the trace stands by itself: what it is about, and how to put it away. */
+type Alone = { about: string; close: () => void };
 
 /** Inside the expanded result, and only runs when asked. */
 export function RouteTraceSection({
@@ -10,18 +13,14 @@ export function RouteTraceSection({
   source,
   host,
   port,
-}: {
-  checkedFrom: Source;
-  source: Source | null;
-  host: string;
-  port: number;
-}) {
+  alone,
+}: Target & { alone?: Alone }) {
   const { state, error, start, stop } = useRouteTrace();
   const usable = sameSource(checkedFrom, source);
   return (
     <div className="service-trace">
       <div className="service-trace-head">
-        <span>경로 추적</span>
+        <span>{alone ? `경로 추적 · ${alone.about}` : '경로 추적'}</span>
         <button
           type="button"
           disabled={!state.running && !usable}
@@ -29,6 +28,11 @@ export function RouteTraceSection({
         >
           {state.running ? '취소' : '실행'}
         </button>
+        {alone && (
+          <button type="button" onClick={alone.close}>
+            닫기
+          </button>
+        )}
       </div>
       {!usable && !state.running && (
         <p className="tool-pending">출발지가 바뀌었습니다. 다시 점검한 뒤 실행하세요.</p>
@@ -70,5 +74,22 @@ export function RouteTraceSection({
       )}
       {state.note && <p className="tool-notice">{state.note}</p>}
     </div>
+  );
+}
+
+/**
+ * The trace a port check's row asked for, above the results. It waits with the focus on its run
+ * button: the row may be far down a long list, and nothing starts until that button is pressed.
+ */
+export function RowTrace({ about, close, ...target }: Target & Alone) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    section.current?.scrollIntoView({ block: 'nearest' });
+    section.current?.querySelector('button')?.focus();
+  }, []);
+  return (
+    <section className="tool-row-trace" aria-label="경로 추적" ref={section}>
+      <RouteTraceSection {...target} alone={{ about, close }} />
+    </section>
   );
 }

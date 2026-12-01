@@ -15,6 +15,9 @@ export type HandoffTargets = {
   tunnels(): void;
   update(): void;
   installKey(handoff: HandoffOf<'installKey'>): void;
+  portOpenCheck(handoff: HandoffOf<'portOpenCheck'>): void;
+  /** Shows the tunnel window on a connected terminal of the session. False when it has none. */
+  forwardPort(handoff: HandoffOf<'forwardPort'>): boolean;
 };
 
 /** Every kind this window receives. A kind added to `Handoff` without a line here fails to build. */
@@ -26,10 +29,14 @@ const routed: Record<HandoffKind, true> = {
   tunnels: true,
   update: true,
   installKey: true,
+  portOpenCheck: true,
+  forwardPort: true,
 };
 
 const windowGone = '그 창은 이미 닫혔습니다.';
 const tabGone = '그 탭은 이미 닫혔습니다.';
+const noTerminal =
+  '이 세션에 연결된 터미널 탭이 없어 포트를 열지 못했습니다. 세션에 연결한 뒤 다시 시도하세요.';
 const noTransfers =
   '이 세션의 탭이 열려 있지 않아 전송 목록을 보여 줄 수 없습니다. 다시 연결하면 파일 보기에 나옵니다.';
 
@@ -42,9 +49,10 @@ function focus(to: HandoffTargets, label: string, gone: string, fail: (m: string
 
 /** Sends one handoff on, or says why it cannot go: a target gone since it was sent is not dropped. */
 export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: string) => void) {
+  const saved = (profileId: string) => to.profiles.some((p) => p.id === profileId);
   switch (handoff.kind) {
     case 'serviceCheck':
-      if (handoff.profileId !== null && !to.profiles.some((p) => p.id === handoff.profileId))
+      if (handoff.profileId !== null && !saved(handoff.profileId))
         throw new UserError('점검할 세션이 삭제되어 서비스 연결을 열지 못했습니다.');
       return to.serviceCheck(handoff);
     case 'tab':
@@ -63,9 +71,18 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
     case 'update':
       return to.update();
     case 'installKey':
-      if (handoff.profileId !== undefined && !to.profiles.some((p) => p.id === handoff.profileId))
+      if (handoff.profileId !== undefined && !saved(handoff.profileId))
         throw new UserError('키를 등록할 세션이 삭제되었습니다.');
       return to.installKey(handoff);
+    case 'portOpenCheck':
+      if (handoff.profileId !== null && !saved(handoff.profileId))
+        throw new UserError('점검할 세션이 삭제되어 포트 개통을 열지 못했습니다.');
+      return to.portOpenCheck(handoff);
+    case 'forwardPort':
+      if (!saved(handoff.profileId))
+        throw new UserError('출발지 세션이 삭제되어 포트를 열지 못했습니다.');
+      if (!to.forwardPort(handoff)) throw new UserError(noTerminal);
+      return;
     default: {
       const unknown: never = handoff;
       throw new UserError(`넘겨받을 수 없는 작업입니다: ${String(unknown)}`);
