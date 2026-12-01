@@ -39,6 +39,7 @@ pub mod local;
 mod local_agent;
 mod local_files;
 mod local_links;
+mod local_start;
 mod login_only;
 #[cfg(target_os = "macos")]
 mod login_path;

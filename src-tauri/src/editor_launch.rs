@@ -164,6 +164,7 @@ mod tests {
             id: "code",
             name: "Visual Studio Code",
             path: "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code".into(),
+            folders: true,
         }]
     }
 

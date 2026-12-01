@@ -83,6 +83,22 @@ test('shows why an item cannot run and leaves it alone', async ({ page }) => {
   await expect(palette(page)).toBeVisible();
 });
 
+test('lists the folder actions, which wait for a terminal tab with files', async ({ page }) => {
+  await openPalette(page);
+  await search(page).fill('현재 폴더');
+  for (const title of ['현재 폴더에서 터미널 열기', '현재 폴더 경로를 터미널에 넣기']) {
+    const option = palette(page).getByRole('option', { name: title });
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
+    await expect(option).toContainText('터미널 탭을 선택하세요.');
+  }
+  // The terminal preview is not a connection, so there is still no folder to act on.
+  await page.keyboard.press('Escape');
+  await openPreview(page);
+  await openPalette(page);
+  await search(page).fill('현재 폴더에서 터미널 열기');
+  await expect(selected(page)).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('opens a settings category and a tool from the palette', async ({ page }) => {
   await openPalette(page);
   await search(page).fill('업데이트');

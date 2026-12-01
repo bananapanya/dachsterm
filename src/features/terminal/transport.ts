@@ -133,8 +133,11 @@ const serialTransport: TerminalTransport = {
   resize: undefined,
 };
 
-/** One of this computer's shells. A Windows shell only takes its hook at launch. */
-export function localTransport(target: LocalTarget): TerminalTransport {
+/**
+ * One of this computer's shells. A Windows shell only takes its hook at launch. `folder` is where
+ * the first shell starts; a reconnect starts at home, as an SSH tab is not sent to its folder twice.
+ */
+export function localTransport(target: LocalTarget, folder?: string): TerminalTransport {
   const transport: TerminalTransport = {
     kind: 'local',
     localTarget: target,
@@ -146,12 +149,12 @@ export function localTransport(target: LocalTarget): TerminalTransport {
     agent: true,
     links: 'local',
     open: ({ id, cols, rows, onEvent }) =>
-      call('local_open', { id, targetId: target.id, cols, rows, onEvent }),
+      call('local_open', { id, targetId: target.id, folder, cols, rows, onEvent }),
     input: (id, data) => call('local_input', { id, data }),
     ack: (id, seq) => call('local_ack', { id, seq }),
     resize: (id, cols, rows) => call('local_resize', { id, cols, rows }),
     close: (id) => call('local_close', { id }),
-    reopen: () => transport,
+    reopen: () => (folder ? localTransport(target) : transport),
   };
   return transport;
 }

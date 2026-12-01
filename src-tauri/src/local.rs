@@ -116,20 +116,6 @@ impl Locals {
             .collect()
     }
 }
-fn shell_command(target: &Target, env: &[(String, String)]) -> CommandBuilder {
-    let mut command = CommandBuilder::new(&target.program);
-    command.args(&target.args);
-    if let Some(home) = dirs::home_dir() {
-        command.cwd(home);
-    }
-    command.env("TERM", "xterm-256color");
-    let (key, value) = crate::terminal_start::COLORTERM;
-    command.env(key, value);
-    for (key, value) in env {
-        command.env(key, value);
-    }
-    command
-}
 fn target(id: &str, name: &str, kind: &str, program: PathBuf, args: &[&str]) -> Target {
     Target {
         id: id.into(),
@@ -284,6 +270,7 @@ pub async fn local_open(
     state: State<'_, AppState>,
     id: String,
     target_id: String,
+    folder: Option<String>,
     cols: u16,
     rows: u16,
     on_event: Channel<Event>,
@@ -303,6 +290,21 @@ pub async fn local_open(
         .get(&target_id)
         .cloned()
         .ok_or("로컬 목록을 새로고침한 뒤 다시 선택하세요.")?;
+    // Checked first: a folder that is gone opens no tab and starts nothing for one.
+    let folder = match folder {
+        Some(folder) => {
+            let target = target.clone();
+            let checked = tauri::async_runtime::spawn_blocking(move || {
+                crate::local_start::folder(&target, &folder)
+            });
+            Some(
+                checked
+                    .await
+                    .map_err(|_| "로컬 터미널 작업에 실패했습니다.")??,
+            )
+        }
+        None => None,
+    };
     let events = on_event.clone();
     let sink: crate::ssh::Sink =
         Arc::new(move |e| events.send(e).map_err(|_| "탭 구독 종료".into()));
@@ -341,7 +343,11 @@ pub async fn local_open(
             .map_err(|_| "로컬 입력 채널을 만들지 못했습니다.")?;
         let mut child = pair
             .slave
-            .spawn_command(shell_command(&target, &env))
+            .spawn_command(crate::local_start::command(
+                &target,
+                &env,
+                folder.as_deref(),
+            ))
             .map_err(|_| "로컬 셸을 실행하지 못했습니다. 설치 상태를 확인하세요.")?;
         drop(pair.slave);
         let (tx, mut rx) = mpsc::channel(16);
@@ -530,7 +536,7 @@ mod tests {
         let mut reader = pair.master.try_clone_reader().unwrap();
         let mut child = pair
             .slave
-            .spawn_command(shell_command(&target, &[]))
+            .spawn_command(crate::local_start::command(&target, &[], None))
             .unwrap();
         // macOS gives no end of file once the shell exits, so the reader stops at the reply.
         let (tx, rx) = std::sync::mpsc::channel();

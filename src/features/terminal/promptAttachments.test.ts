@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   approveClipboard,
   clipboardApproved,
-  dropShell,
   insideRect,
   localDropText,
   posixQuote,
@@ -50,14 +49,6 @@ describe('prompt attachments', () => {
     expect(localDropText(['C:\\dl\\\u2019; calc; \u2018.txt'], 'powershell')).toBe(
       "'C:\\dl\\\u2019\u2019; calc; \u2018\u2018.txt'",
     );
-  });
-
-  it('picks the quoting of the tab it is dropped on', () => {
-    expect(dropShell({ id: 'pwsh', kind: 'shell' }, false)).toBe('powershell');
-    expect(dropShell({ id: 'powershell', kind: 'shell' }, false)).toBe('powershell');
-    expect(dropShell({ id: 'cmd', kind: 'shell' }, false)).toBe('cmd');
-    expect(dropShell({ id: 'wsl:Ubuntu', kind: 'wsl' }, false)).toBe('wsl');
-    expect(dropShell({ id: 'default-shell', kind: 'shell' }, true)).toBe('posix');
   });
 
   it('refuses network paths on every local tab', () => {

@@ -1,8 +1,14 @@
 import { formatBytes } from '../../lib/formatBytes';
-import { useEffect, useMemo, useState, type ButtonHTMLAttributes } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+} from 'react';
 import { FileTypeIcon } from '../../components/FileTypeIcon';
 import { Icon, type IconName } from '../../components/Icon';
-import type { MenuItem } from '../../components/ContextMenu';
+import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
 import { fileMarkLabels, useFileDecorations } from '../../components/fileDecorations';
 import { useFileOpener } from '../../components/fileOpen';
 import { useGitDisplay } from '../../lib/gitDisplay';
@@ -13,6 +19,7 @@ import {
   type FileListView,
   type TreeRow,
 } from './fileList';
+import { isWindowsPath } from './pathSegments';
 import './files.css';
 
 type Tree<T> = {
@@ -178,6 +185,49 @@ export function FileTreeRow<T extends FileEntry>({
           ))}
         {!row.directory && <small>{formatBytes(row.size)}</small>}
       </button>
+    </div>
+  );
+}
+
+/**
+ * The rows of a file panel. A right click on its empty part opens what the app adds for the folder
+ * on screen, the same items a folder row's menu gets.
+ */
+export function FileListArea({
+  path,
+  children,
+  ...list
+}: { path: string } & HTMLAttributes<HTMLDivElement>) {
+  const decorations = useFileDecorations();
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
+  return (
+    <div
+      {...list}
+      className="file-list"
+      onContextMenu={(event) => {
+        // A row opens the panel's own menu for the selection.
+        if ((event.target as HTMLElement).closest('.file-tree-row')) return;
+        const absolute = path.startsWith('/') || isWindowsPath(path);
+        const items = (absolute && decorations?.folderActions?.(path)) || [];
+        if (!items.length) return;
+        event.preventDefault();
+        // The first item's line would have nothing above it here.
+        const [first, ...rest] = items;
+        setMenu({
+          at: { x: event.clientX, y: event.clientY },
+          items: [{ ...first, separated: false }, ...rest],
+        });
+      }}
+    >
+      {children}
+      {menu && (
+        <ContextMenu
+          label="현재 폴더"
+          at={menu.at}
+          items={menu.items}
+          close={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

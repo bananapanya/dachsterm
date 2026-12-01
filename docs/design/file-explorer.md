@@ -70,6 +70,15 @@
 - 인용은 셸에 맞춘다. PowerShell과 명령 프롬프트용 함수를 `lib/shell.ts`에 더하고 단위 테스트한다. 로컬 셸의 종류는 `LocalTarget`에서 읽는다.
 - SSH는 로그인 셸을 모르므로 POSIX 셸과 fish가 같게 읽는 인용을 쓴다: 역슬래시와 `'`는 따옴표 밖에서 `\\`, `\'`로, 나머지는 작은따옴표 안에. 지금의 `posixQuote`(`'…'\''…'`)는 fish에서 연속 역슬래시와 끝 역슬래시가 바뀌어 `cd`가 실패한다(FX.0(5)). 같은 함수를 쓰는 DX.7 `startLine`도 FX.2에서 함께 바꾼다.
 - WSL 폴더를 Windows 편집기로 여는 것과 원격 폴더는 제외다. 원격 파일은 지금처럼 파일 탭이나 파일 단위 외부 편집으로 연다.
+- 구현(FX.2):
+  - 로컬 셸: 시작 폴더 검사와 셸 명령은 `local_start.rs`에 있다(`local.rs`의 `shell_command`를 옮겼다). `local_open`은 폴더를 `local_files::locate`로 확인한 뒤에만 에이전트·PTY를 시작한다. 폴더가 없으면 오류를 돌려주고, 화면은 그 탭을 닫고 앱 오류 줄에 이유를 보인다(`app/tabOpening.ts`의 `startLocal`). 명령 프롬프트는 네트워크 경로(`\\서버\…`)에서 시작하지 못하므로 거부한다. `PWD`는 POSIX 셸에만 넘긴다. 탭을 재접속하면 SSH처럼 홈 폴더에서 새 셸이 시작된다(`localTransport`의 `reopen`).
+  - SSH: `terminal/launch.ts`의 `connectWithLaunch`가 시작 명령(DX.7)과 시작 폴더를 함께 받는다(`TabStart`). 폴더만 있으면 `cd` 한 줄(`lib/shell.ts`의 `cdLine`)을 `typeAtPrompt`로 입력하고, tmux 세션 연결·쿠버네티스 작업 공간(셸이 가려짐)·SSH가 아닌 탭에는 입력하지 않는다. 프롬프트를 찾지 못하면 DX.7의 안내 창에 그 줄을 보인다.
+  - 탭 열기: `App.tsx`의 `openTab(place, opening)` 하나가 저장된 연결과 이 PC 셸을 같은 방식으로 연다. `opening.folder`가 시작 폴더다(`app/tabOpening.ts`의 `TabPlace`·`Opening`). IX.9는 이 함수를 쓴다.
+  - 경로 넣기: `terminal/pathInsert.ts`의 `insertText`를 AT.5의 끌어다 놓기와 함께 쓴다(붙여넣기로 넣고 뒤에 공백 하나, Enter 없음). 파일 보기가 뒤에 있는 탭의 것일 수 있어 그 탭을 먼저 앞으로 가져온다. 연결이 끊겼거나 쿠버네티스 작업 공간이 터미널을 가리고 있으면 넣지 않고 경로를 알림에 보인다.
+  - 메뉴: 어느 탭에 어떤 항목이 나오는지는 `app/folderActions.ts`의 `folderMenu`가 정한다. 쿠버네티스 작업 공간 탭에는 터미널 항목 둘을 내지 않는다(셸이 보이지 않는다). 목록의 빈 곳은 `fileTree.tsx`의 `FileListArea`가, 주소줄은 `AddressBar`가 같은 `folderActions`를 보고 있는 폴더로 부른다. FTP 탭의 파일 보기는 이 항목들을 받지 않는다.
+  - 팔레트: `app/fileActions.ts`의 `folderEntries`. 서버 탭의 파일 보기 위치는 파일 패널이 목록을 알릴 때(`FileDecorations.listed`) 탭에 기억한다(`app/SidebarFiles.tsx`).
+  - 편집기: `editor_list`가 편집기마다 `folders`를 함께 준다. `local_files_edit`는 폴더를 받으면 `folders` 표시가 있는 편집기와 이 PC 셸일 때만 실행하고, 아니면 "이 편집기로는 폴더를 열 수 없습니다."로 거부한다. 표시는 macOS VS Code에만 있다.
+  - 인용: `lib/shell.ts`의 `quotePath(셸, 경로)`. 셸 종류는 `localShell(LocalTarget)`이 정한다(AT.5의 `dropShell`을 옮겼다). 이 PC의 POSIX 셸과 WSL도 로그인 셸을 모르므로 서버와 같은 인용을 쓴다. 주소줄의 `터미널용으로 복사`는 이제 Windows 셸에서도 나온다. AT.5의 끌어다 놓기는 그대로 `posixQuote`를 쓴다(범위 밖).
 
 ## 4. 목록 가독성과 키보드 이동 (FX.3)
 

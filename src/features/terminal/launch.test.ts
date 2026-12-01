@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { typeAtPrompt, type PromptTarget } from './launch';
+import { describe, expect, it, vi } from 'vitest';
+import { connectWithLaunch, firstLine, typeAtPrompt, type PromptTarget } from './launch';
+import type { TerminalSession } from './session';
 
 const times = { connectMs: 200, hookMs: 200, promptMs: 60, stepMs: 5 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -73,5 +74,68 @@ describe('typing a start command at the prompt', () => {
     expect(hook.typed).toEqual([]);
     const login = fakeTab();
     expect(await typeAtPrompt(login.target, 'cli', times)).toBe('noPrompt');
+  });
+});
+
+describe('starting a new tab', () => {
+  function fakeSession(kind: string, profile: object = {}) {
+    const typed: string[] = [];
+    const connect = vi.fn(() => Promise.resolve());
+    const session = {
+      kind,
+      profile,
+      connectionId: 'c1',
+      disposed: false,
+      connect,
+      snapshot: () => ({ status: 'connected' }),
+      directoryHookInstaller: { atPrompt: () => true },
+      send: (text: string) => void typed.push(text),
+    } as unknown as TerminalSession;
+    return { session, typed, connect };
+  }
+  const folder = '/srv/my dir';
+
+  it('types one cd at the first prompt of a plain SSH shell', async () => {
+    const tab = fakeSession('ssh');
+    expect(await connectWithLaunch(tab.session, null, false, { folder })).toBe('typed');
+    expect(tab.typed).toEqual(["cd '/srv/my dir'\r"]);
+    expect(tab.connect).toHaveBeenCalledWith(null, false);
+  });
+
+  it('types nothing for a folder where the shell is tmux, hidden or absent', async () => {
+    for (const tab of [
+      fakeSession('ssh', { tmuxSession: 'main' }),
+      fakeSession('ssh', { workspace: 'kubernetes' }),
+      fakeSession('ftp'),
+      fakeSession('telnet'),
+    ]) {
+      expect(await connectWithLaunch(tab.session, null, false, { folder })).toBe('none');
+      expect(tab.typed).toEqual([]);
+      // tmux gets no command either, so an existing session is attached to as it is.
+      expect(tab.connect).toHaveBeenCalledWith(null, false);
+    }
+  });
+
+  it('still hands a start command to tmux and types it into a plain shell', async () => {
+    const launch = { folder, command: 'cli' };
+    const tmux = fakeSession('ssh', { tmuxSession: 'main' });
+    expect(await connectWithLaunch(tmux.session, 's', true, { launch })).toBe('sent');
+    expect(tmux.connect).toHaveBeenCalledWith('s', true, launch);
+    expect(tmux.typed).toEqual([]);
+    const plain = fakeSession('ssh');
+    expect(await connectWithLaunch(plain.session, null, false, { launch })).toBe('typed');
+    expect(plain.typed).toEqual(["cd '/srv/my dir' && cli\r"]);
+  });
+
+  it('only connects when there is nothing to start', async () => {
+    const tab = fakeSession('ssh');
+    expect(await connectWithLaunch(tab.session, null, false)).toBe('none');
+    expect(tab.typed).toEqual([]);
+  });
+
+  it('names the line to run by hand when no prompt was found', () => {
+    expect(firstLine({ folder })).toBe("cd '/srv/my dir'");
+    expect(firstLine({ launch: { folder, command: 'cli' } })).toBe("cd '/srv/my dir' && cli");
+    expect(firstLine({})).toBe('');
   });
 });

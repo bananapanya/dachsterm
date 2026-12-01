@@ -1,0 +1,166 @@
+// Isolated UI fixture. This is not part of the production entry point.
+import { createRoot } from 'react-dom/client';
+import { folderTerminal } from '../../../src/app/folderActions';
+import type { Opening } from '../../../src/app/tabOpening';
+import type { FileEntry } from '../../../src/features/sftp/fileList';
+import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
+import type { InstalledEditor } from '../../../src/lib/externalEdit';
+import { applyTheme } from '../../../src/themes/adapters/css';
+import { getCurrentTheme } from '../../../src/themes/store';
+import '../../../src/app/styles.css';
+import '../../../src/app/workspace.css';
+
+declare global {
+  interface Window {
+    __folderActions: {
+      /** New tabs asked for: the tab they copy and how they open. */
+      opened: [string, Opening][];
+      /** Text pasted into the tab's terminal. */
+      pasted: string[];
+      shown: string[];
+      notices: string[];
+      copied: string[];
+      chats: string[];
+      agents: string[];
+      /** Arguments of `local_files_edit`. */
+      edited: Record<string, unknown>[];
+      /** What the tab remembers as the folder of its file view. */
+      location: string | null;
+    };
+  }
+}
+const record = (window.__folderActions = {
+  opened: [],
+  pasted: [],
+  shown: [],
+  notices: [],
+  copied: [],
+  chats: [],
+  agents: [],
+  edited: [],
+  location: null,
+} as Window['__folderActions']);
+Object.defineProperty(navigator, 'clipboard', {
+  value: { writeText: async (text: string) => void record.copied.push(text) },
+});
+
+const params = new URLSearchParams(location.search);
+/** `local`, `wsl`, `ssh`, `tmux` or `ftp`; `pwsh` and `cmd` are local shells of a Windows PC. */
+const tab = params.get('tab') ?? 'local';
+const windows = tab === 'pwsh' || tab === 'cmd';
+
+const entry = (name: string, directory: boolean): FileEntry => ({
+  name,
+  directory,
+  symlink: false,
+  size: directory ? null : 12,
+  modified: null,
+  permissions: null,
+});
+const home = windows ? 'C:\\Users\\u' : '/home/u';
+const tree: Record<string, FileEntry[]> = windows
+  ? { [home]: [entry('my dir', true)], [`${home}\\my dir`]: [] }
+  : {
+      '/home/u': [entry('project', true), entry('my dir', true), entry('notes.txt', false)],
+      '/home/u/project': [],
+      '/home/u/my dir': [],
+    };
+function listing(asked: string) {
+  // The backend reports the folder in the system's own form; the panel joins names with `/`.
+  const path = asked === '.' ? home : windows ? asked.replace(/\//g, '\\') : asked;
+  const entries = tree[path];
+  if (!entries) throw '폴더를 열 수 없습니다.';
+  return { path, entries };
+}
+
+const editors: InstalledEditor[] = [
+  { id: 'code', name: 'Visual Studio Code', path: '/Applications/code', folders: true },
+  { id: 'textedit', name: '텍스트 편집기', path: '/System/TextEdit', folders: false },
+];
+
+Object.defineProperty(window, 'isTauri', { value: true });
+Object.defineProperty(window, '__TAURI_INTERNALS__', {
+  value: {
+    // The panels listen for OS file drops on their window.
+    metadata: {
+      currentWindow: { label: 'main' },
+      currentWebview: { label: 'main', windowLabel: 'main' },
+    },
+    transformCallback: () => 0,
+    invoke: async (command: string, args: Record<string, unknown>) => {
+      if (command.startsWith('plugin:event|')) return 0;
+      if (command === 'local_files_home') return home;
+      if (command === 'local_files_list' || command === 'sftp_list')
+        return listing(String(args.path));
+      if (command === 'transfer_list' || command === 'edit_list') return [];
+      if (command === 'file_clipboard') return null;
+      // `?editors=none` is a PC without an editor that opens folders.
+      if (command === 'editor_list')
+        return params.get('editors') === 'none' ? editors.slice(1) : editors;
+      if (command === 'local_files_edit') return void record.edited.push(args);
+      // Git status and anything else: the folder is simply not a repository here.
+      throw `unexpected ${command}`;
+    },
+  },
+});
+
+const targets: Record<string, LocalTarget> = {
+  local: { id: 'default-shell', name: 'zsh', kind: 'shell', follow: 'none' },
+  wsl: { id: 'wsl:Ubuntu', name: 'Ubuntu', kind: 'wsl', follow: 'none' },
+  pwsh: { id: 'pwsh', name: 'PowerShell 7', kind: 'shell', follow: 'none' },
+  cmd: { id: 'cmd', name: '명령 프롬프트', kind: 'shell', follow: 'none' },
+};
+const localTarget = targets[tab];
+const snapshot = { status: 'connected', directory: null };
+// The parts of a terminal tab that the sidebar's file view and the folder actions read.
+const session = {
+  kind: localTarget ? 'local' : tab === 'ftp' ? 'ftp' : 'ssh',
+  tabId: 'tab-1',
+  connectionId: 'connection-1',
+  localTarget,
+  profile: {
+    id: 'p1',
+    name: 'web',
+    host: 'web.example.com',
+    username: 'u',
+    protocol: tab === 'ftp' ? 'ftp' : 'ssh',
+    tmuxSession: tab === 'tmux' ? 'main' : undefined,
+  },
+  subscribe: () => () => {},
+  snapshot: () => snapshot,
+  wantsDirectoryFollow: () => false,
+  canTypeDirectoryHook: false,
+  fileLocation: () => record.location ?? undefined,
+  rememberFileLocation: (path: string) => void (record.location = path),
+  notice: (message: string) => void record.notices.push(message),
+  view: { snapshot: () => ({}) },
+  programStatus: { subscribe: () => () => {}, snapshot: () => undefined },
+  terminal: { paste: (text: string) => void record.pasted.push(text), focus: () => {} },
+} as unknown as TerminalSession;
+
+// Loaded after the stub, since `desktop` is read when the IPC module loads.
+const { SidebarFiles } = await import('../../../src/app/SidebarFiles');
+const { FtpPane } = await import('../../../src/features/sftp/FtpPane');
+applyTheme(getCurrentTheme());
+const terminal = folderTerminal(
+  (from, opening) => void record.opened.push([from.tabId, opening]),
+  (shown) => void record.shown.push(shown.kind === 'session' ? shown.tabId : shown.kind),
+);
+createRoot(document.getElementById('root')!).render(
+  <div style={{ display: 'flex', height: 480 }}>
+    <div className="workspace-sidebar" style={{ width: 320, display: 'flex' }}>
+      <div className="sidebar-file-panel">
+        <SidebarFiles
+          session={session}
+          showConnections={() => {}}
+          startAgent={(folder) => void record.agents.push(folder)}
+          openChat={(folder) => void record.chats.push(folder)}
+          terminal={terminal}
+          openFile={() => {}}
+        />
+      </div>
+    </div>
+    {/* An FTP tab shows its files in the tab itself, outside the sidebar's additions. */}
+    {tab === 'ftp' && <FtpPane session={session} reconnect={() => {}} />}
+  </div>,
+);
