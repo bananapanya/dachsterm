@@ -7,11 +7,12 @@ import {
   WorkspaceGrid,
   type CellState,
 } from './WorkspaceGrid';
-import { useWorkspaceLayout, type Beside } from './useWorkspaceLayout';
+import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { useTabMenu } from './useTabMenu';
-import { useAgentLaunch, type Opening } from './useAgentLaunch';
+import { useAgentLaunch } from './useAgentLaunch';
 import { useAppActions } from './useAppActions';
 import { useHandoffRouter } from './useHandoffRouter';
+import { folderTerminal } from './folderActions';
 import { handoffPlaces } from './handoffPlaces';
 import { useActivitySources } from './useActivitySources';
 import { AuthDialog } from './AuthDialog';
@@ -58,7 +59,6 @@ import { tmuxCloseNotice } from './tmuxNotice';
 import { ResizeHandle } from '../components/ResizeHandle';
 import { SessionTab } from './SessionTab';
 import { capabilities } from '../features/terminal/sessionKind';
-import { localTransport } from '../features/terminal/transport';
 import { SidebarViews } from './SidebarViews';
 import { LocalPicker } from './LocalPicker';
 import { PreviewTab, TerminalPreviewCell } from './TerminalPreviewCell';
@@ -66,16 +66,12 @@ import { Dialog } from '../components/Dialog';
 import { TitleBar } from './TitleBar';
 import { SidebarTabs, type SidebarView } from './SidebarTabs';
 import { ConnectionTree, useFolded } from './ConnectionTree';
-import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
+import { localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
+import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
 import { saveSetting } from '../lib/saveSetting';
 const GamePane = lazy(() => import('../features/games/GamePane'));
 import { games, type GameId } from '../features/games/catalog';
-const sessionRef = (session: TerminalSession): TabRef => ({
-  kind: 'session',
-  tabId: session.tabId,
-});
-const sessionKey = (session: TerminalSession) => tabKey(sessionRef(session));
 export function App() {
   const theme = useTheme();
   const narrow = useNarrowViewport();
@@ -216,21 +212,19 @@ export function App() {
     });
     setTabs((previous) => [...previous, session]);
     workspace.open(sessionRef(session), opening.beside);
-    agent.connect(session, value, remember, opening.launch);
+    agent.connect(session, value, remember, opening);
   }
   const agent = useAgentLaunch((p, launch) => requestConnect(p, undefined, { launch }));
-  function openLocal(target: LocalTarget, beside?: Beside, cluster?: LocalClusterProfile) {
-    const session = new TerminalSession(
-      localTabProfile(target, cluster),
-      theme,
-      () => {},
-      localTransport(target),
-    );
+  function openLocal(target: LocalTarget, at: LocalOpening = {}) {
+    const session = localSession(target, at, theme);
     setTabs((previous) => [...previous, session]);
-    workspace.open(sessionRef(session), beside);
+    workspace.open(sessionRef(session), at.beside);
     setLocalOpen(false);
     closeDrawer();
-    void session.connect(null);
+    void startLocal(session, at.folder, (message) => {
+      closeTab(session);
+      setError(message);
+    });
   }
   function requestConnect(profile: Profile, existing?: TerminalSession, opening?: Opening) {
     if (existing?.kind === 'pod') return void kubeTabs.reconnect(existing);
@@ -271,10 +265,14 @@ export function App() {
     else if (game) closeGame(game.id);
     else if (![reviews, files, tools, chats].some((t) => t.close(key))) workspace.close(key);
   };
-  const splitTab = (t: TerminalSession, beside: Beside) =>
-    t.localTarget
-      ? openLocal(t.localTarget, beside, localClusterOf(t.profile))
-      : requestConnect(savedProfile(t), undefined, { beside });
+  /** A new tab on a saved connection or a shell of this PC; `opening.folder` is where it starts. */
+  const openTab = (place: TabPlace, opening: Opening = {}) =>
+    place.kind === 'local'
+      ? openLocal(place.target, { ...opening, cluster: place.cluster })
+      : requestConnect(place.profile, undefined, opening);
+  const openLike = (t: TerminalSession, opening: Opening) =>
+    openTab(placeOf(t, savedProfile(t)), opening);
+  const folders = folderTerminal(openLike, workspace.open);
   const kubeTabs = useKubeTabs({ workspace, theme, tabs, setTabs, closeTab });
   const reviews = useReviewTabs({ workspace, sessions: tabs, narrow });
   const chats = useChatTabs({ workspace, sessions: tabs, profiles: snapshot.profiles });
@@ -295,7 +293,7 @@ export function App() {
     narrow,
     sessionOf: (key) => tabs.find((t) => sessionKey(t) === key),
     actions: {
-      split: splitTab,
+      split: (t, beside) => openLike(t, { beside }),
       detach: (t) => void detach(t),
       review: (t) => reviews.open(t),
       reconnect: reconnectTab,
@@ -331,7 +329,8 @@ export function App() {
       chats,
       input,
       agents,
-      split: splitTab,
+      split: (t, beside) => openLike(t, { beside }),
+      folders,
       arranged: focusActiveTerminal,
       tool: tools.open,
       game: openGame,
@@ -541,7 +540,7 @@ export function App() {
                       setForm({ ...blankProfile(), groupId: groupId ?? null }),
                     newGroup: (parentId) => setGroup({ id: '', name: '', parentId }),
                     editGroup: setGroup,
-                    openLocal: (target, cluster) => openLocal(target, undefined, cluster),
+                    openLocal: (target, cluster) => openLocal(target, { cluster }),
                     pickLocal: () => setLocalOpen(true),
                     refreshLocal: () => void refreshLocal(),
                   }}
@@ -554,6 +553,7 @@ export function App() {
               showConnections={() => setSidebarView('connections')}
               startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
               openChat={(folder) => owner && chats.openFrom(owner, folder)}
+              terminal={folders}
               openReview={() => owner && reviews.open(owner)}
               files={files}
             />

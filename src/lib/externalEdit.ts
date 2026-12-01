@@ -15,6 +15,15 @@ export type ExternalEdit = {
   connectionLive: boolean;
 };
 
+/** A known editor found on this computer, as `editor_list` reports it. */
+export type InstalledEditor = {
+  id: string;
+  name: string;
+  path: string;
+  /** Given a folder, it opens the folder as a project. */
+  folders: boolean;
+};
+
 export function savedEditor() {
   try {
     return localStorage.getItem('dachsterm.editor') ?? 'code';

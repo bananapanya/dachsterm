@@ -1,17 +1,13 @@
 import { useState } from 'react';
 import { AgentLaunchDialog, AgentNotTypedDialog } from '../features/agents/AgentLaunchDialog';
-import { connectWithLaunch } from '../features/terminal/launch';
+import { connectWithLaunch, firstLine, type TabStart } from '../features/terminal/launch';
 import type { TerminalSession } from '../features/terminal/session';
 import type { Profile, TerminalLaunch } from '../lib/ipc';
-import { startLine } from '../lib/shell';
-import type { Beside } from './useWorkspaceLayout';
-
-/** How a new tab opens: beside a group, and with a start command that runs once. */
-export type Opening = { beside?: Beside; launch?: TerminalLaunch };
 
 /**
  * Starting an agent: the confirmation from the agent presets, then a new terminal tab that runs
- * the command once. The two features meet only here.
+ * the command once. The two features meet only here. A tab that only starts in a folder connects
+ * the same way, and shows the same note when its line could not be typed.
  */
 export function useAgentLaunch(open: (profile: Profile, launch: TerminalLaunch) => void) {
   const [asking, setAsking] = useState<{ profile: Profile; folder?: string } | null>(null);
@@ -19,14 +15,9 @@ export function useAgentLaunch(open: (profile: Profile, launch: TerminalLaunch) 
   return {
     /** Asks first; `folder` comes from the file tree, otherwise the user may type one. */
     ask: (profile: Profile, folder?: string) => setAsking({ profile, folder }),
-    connect(
-      session: TerminalSession,
-      secret: string | null,
-      remember: boolean,
-      launch?: TerminalLaunch,
-    ) {
-      void connectWithLaunch(session, secret, remember, launch).then((result) => {
-        if (result === 'noPrompt' && launch) setMissed({ session, line: startLine(launch) });
+    connect(session: TerminalSession, secret: string | null, remember: boolean, start: TabStart) {
+      void connectWithLaunch(session, secret, remember, start).then((result) => {
+        if (result === 'noPrompt') setMissed({ session, line: firstLine(start) });
       });
     },
     dialogs: (

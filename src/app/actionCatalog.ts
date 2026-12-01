@@ -4,7 +4,8 @@ import type { TerminalSession } from '../features/terminal/session';
 import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
 import { isMac, modKey } from '../lib/platform';
 import type { AppShortcut } from './appShortcuts';
-import { goToPathEntry } from './fileActions';
+import { folderEntries, goToPathEntry } from './fileActions';
+import type { FolderTerminal } from './folderActions';
 import type { SidebarView } from './SidebarTabs';
 import type { Beside, Workspace } from './useWorkspaceLayout';
 import { allTabs, type Preset, type Side } from './workspaceLayout';
@@ -33,6 +34,7 @@ export type ActionContext = {
   input: { shortcut(): void };
   agents: { next(): void };
   split(session: TerminalSession, beside: Beside): void;
+  folders: FolderTerminal;
   /** After the arrange items, which leave focus where the menu or the palette was. */
   arranged(): void;
   tool(id: ToolId): void;
@@ -286,6 +288,7 @@ export const actionCatalog = [
   // No keys below: the tools menu, the tab menu and the palette run these.
   { id: 'view.activity', title: '활동 보기', group: '보기', run: (c) => c.open.activity() },
   goToPathEntry,
+  ...folderEntries,
   { id: 'tool.sshKey', title: toolTitle('sshKey'), group: '도구', run: (c) => c.open.sshKey() },
   { id: 'tool.editor', title: toolTitle('editor'), group: '도구', run: (c) => c.open.editor() },
   ...networkTools.map(networkEntry),

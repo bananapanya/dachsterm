@@ -23,6 +23,16 @@ struct Known {
     name: &'static str,
     root: Root,
     relative: &'static str,
+    /// Given a folder as its argument, it opens the folder as a project.
+    folders: bool,
+}
+
+impl Known {
+    /// Only for an editor that was seen doing so when started the way the app starts it.
+    const fn opens_folders(mut self) -> Known {
+        self.folders = true;
+        self
+    }
 }
 
 const fn known(id: &'static str, name: &'static str, root: Root, relative: &'static str) -> Known {
@@ -31,6 +41,7 @@ const fn known(id: &'static str, name: &'static str, root: Root, relative: &'sta
         name,
         root,
         relative,
+        folders: false,
     }
 }
 
@@ -89,7 +100,8 @@ const MACOS: &[Known] = &[
         "Visual Studio Code",
         Root::Applications,
         "Visual Studio Code.app/Contents/Resources/app/bin/code",
-    ),
+    )
+    .opens_folders(),
     known(
         "cursor",
         "Cursor",
@@ -166,6 +178,7 @@ pub struct Installed {
     pub id: &'static str,
     pub name: &'static str,
     pub path: String,
+    pub folders: bool,
 }
 
 fn installed_in(table: &[Known], roots: impl Fn(Root) -> Vec<PathBuf>) -> Vec<Installed> {
@@ -183,6 +196,7 @@ fn installed_in(table: &[Known], roots: impl Fn(Root) -> Vec<PathBuf>) -> Vec<In
                 id: entry.id,
                 name: entry.name,
                 path: path.to_string_lossy().into_owned(),
+                folders: entry.folders,
             });
         }
     }
@@ -192,6 +206,13 @@ fn installed_in(table: &[Known], roots: impl Fn(Root) -> Vec<PathBuf>) -> Vec<In
 /// The known editors installed here, in display order, one per id.
 pub fn installed() -> Vec<Installed> {
     installed_in(table(), roots)
+}
+
+/// Whether the program, an id or a path, is an editor found here that opens a folder.
+pub fn opens_folders(program: &str) -> bool {
+    installed()
+        .iter()
+        .any(|editor| editor.folders && (editor.id == program || editor.path == program))
 }
 
 /// Returns the installed editor, or the given value for custom paths and unknown names.
@@ -242,6 +263,30 @@ mod tests {
         let subl = found.iter().find(|f| f.id == "subl").unwrap();
         assert!(subl.path.ends_with("sublime_text.exe"));
         assert!(!subl.path.contains("Sublime Text 3"));
+    }
+
+    /// A new mark needs the editor seen opening a folder, so this list changes with a measurement.
+    #[test]
+    fn only_measured_editors_open_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        for table in [WINDOWS, MACOS] {
+            for entry in table {
+                let path = dir.path().join(entry.relative);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(&path, "").unwrap();
+            }
+        }
+        let folders = |table| {
+            installed_in(table, |_| vec![dir.path().to_path_buf()])
+                .into_iter()
+                .filter(|editor| editor.folders)
+                .map(|editor| editor.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(folders(MACOS), ["code"]);
+        assert!(folders(WINDOWS).is_empty());
+        assert!(!opens_folders("vim"));
+        assert!(!opens_folders("/opt/editor/bin/edit"));
     }
 
     #[test]

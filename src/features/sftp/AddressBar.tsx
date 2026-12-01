@@ -9,12 +9,13 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { anchorBelow, ContextMenu, type MenuRequest } from '../../components/ContextMenu';
+import { useFileDecorations } from '../../components/fileDecorations';
 import { useFileOpener } from '../../components/fileOpen';
 import { Icon } from '../../components/Icon';
 import { onAddressEdit } from '../../lib/addressRequest';
 import { errorText } from '../../lib/ipc';
 import { modKey } from '../../lib/platform';
-import { portableQuote } from '../../lib/shell';
+import { quotePath, type LocalShell } from '../../lib/shell';
 import type { Source } from '../../lib/source';
 import { completionSeparator, findEntry, splitLast, tabCompletion } from './pathCompletion';
 import { foldCount, isWindowsPath, joinPath, pathSegments } from './pathSegments';
@@ -34,7 +35,7 @@ export function AddressBar({
   label,
   source,
   place,
-  wsl = false,
+  shell = 'posix',
   path,
   go,
 }: {
@@ -42,13 +43,16 @@ export function AddressBar({
   source: Source;
   /** Whose recent folders these are: a saved session's ID, or a local shell's. */
   place: string;
-  wsl?: boolean;
+  /** The shell of a local tab, which decides how a copied path is quoted. A server is `posix`. */
+  shell?: LocalShell;
   /** The folder on screen. */
   path: string;
   /** Lists a folder, and selects one of its entries when `select` names it. */
   go: (folder: string, select?: string) => unknown;
 }) {
-  const flavor = wsl ? 'wsl' : source.kind === 'local' && isWindowsPath(path) ? 'windows' : 'posix';
+  const local = source.kind === 'local' && isWindowsPath(path);
+  const flavor = shell === 'wsl' ? 'wsl' : local ? 'windows' : 'posix';
+  const decorations = useFileDecorations();
   const absolute = path.startsWith('/') || isWindowsPath(path);
   const open = useFileOpener();
   const completion = useAddressCompletion({ source, flavor, current: path, place });
@@ -237,16 +241,13 @@ export function AddressBar({
           at: { x: event.clientX, y: event.clientY },
           items: [
             { label: '경로 복사', disabled: !absolute, run: () => void copy(path) },
-            // PowerShell and the command prompt quote differently; those come with FX.2.
-            ...(flavor === 'windows'
-              ? []
-              : [
-                  {
-                    label: '터미널용으로 복사',
-                    disabled: !absolute,
-                    run: () => void copy(portableQuote(path)),
-                  },
-                ]),
+            {
+              label: '터미널용으로 복사',
+              disabled: !absolute,
+              run: () => void copy(quotePath(shell, path)),
+            },
+            // What the app adds for a folder, here for the one on screen.
+            ...((absolute && decorations?.folderActions?.(path)) || []),
             { label: '경로 편집', shortcut: modKey('L'), separated: true, run: () => startEdit() },
           ],
         });
