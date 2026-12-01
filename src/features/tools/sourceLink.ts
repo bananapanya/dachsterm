@@ -13,6 +13,10 @@ export function sourceOf(mode: SourceMode, link: LinkState): Source | null {
   return link.id && link.status === 'connected' ? { kind: 'remote', connectionId: link.id } : null;
 }
 
+/** Whether two results, or a result and the choice now, came from the same place. */
+export const sameSource = (a: Source | null, b: Source | null) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 export function filterSessions(profiles: Profile[], query: string) {
   const text = query.trim().toLowerCase();
   return profiles.filter(

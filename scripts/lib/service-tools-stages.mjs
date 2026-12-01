@@ -102,14 +102,15 @@ export async function serviceStages(context, servers) {
   const { region, button, pageOf, openTool, closeTool, login, answerLogin, setStage } = context;
   const { docker, portOf, freePort, submit, rowOf, password, alpinePassword, OPEN, main } = context;
   const pane = () => region(SERVICE);
+  const target = () => pane().getByLabel('대상', { exact: true });
   const line = () => pane().locator('.service-result summary');
   const steps = () => pane().locator('.service-result .service-steps');
   const trace = () => pane().locator('.service-result .service-trace');
   const hops = () => trace().locator('tbody tr');
   const conclusion = () => trace().getByRole('status');
 
-  async function check(target, format = 'auto') {
-    await pane().getByLabel('대상', { exact: true }).fill(target);
+  async function check(value, format = 'auto') {
+    await target().fill(value);
     await pane().locator('.tool-format select').selectOption(format);
     await button(SERVICE, '점검').click();
   }
@@ -286,6 +287,10 @@ export async function serviceStages(context, servers) {
         );
         await rowOf(OPEN, '127.0.0.1', httpPort).click({ button: 'right' });
         await pageOf().getByRole('menuitem', { name: '서비스 연결로 보기' }).click();
+        // Handed over, the target only fills the form. The check is the user's to start.
+        await expect(target()).toHaveValue(`127.0.0.1:${httpPort}`);
+        await expect(line()).toHaveCount(0);
+        await button(SERVICE, '점검').click();
         await expectLine(`이 PC → 127.0.0.1:${httpPort}`, 'HTTP 200');
         await closeTool(SERVICE);
         await closeTool(OPEN);
@@ -298,6 +303,9 @@ export async function serviceStages(context, servers) {
         await rowOf(OPEN, servers.svcIp, 8202).click({ button: 'right' });
         await pageOf().getByRole('menuitem', { name: '서비스 연결로 보기' }).click();
         await answerLogin(SERVICE, alpinePassword);
+        await expect(target()).toHaveValue(`${servers.svcIp}:8202`);
+        await expect(line()).toHaveCount(0);
+        await button(SERVICE, '점검').click();
         await expectLine(`TL8-root → ${servers.svcIp}:8202`, '배너');
         await closeTool(SERVICE);
         await closeTool(OPEN);

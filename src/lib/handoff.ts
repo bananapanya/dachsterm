@@ -37,7 +37,19 @@ export type Handoff =
       keyPath: string;
       /** The saved SSH session to choose first. */
       profileId?: string;
-    };
+    }
+  /** A host to check ports of, put in the port check's target field. */
+  | {
+      kind: 'portOpenCheck';
+      host: string;
+      /** The saved session the check runs from, or null for this PC. */
+      profileId: string | null;
+    }
+  /**
+   * A port a saved session's server can reach, to open on this PC. No connection ID: a network
+   * tool's own connection closes when unused, so the tunnel goes over a terminal of the session.
+   */
+  | { kind: 'forwardPort'; profileId: string; host: string; port: number };
 
 /** Where an event in a terminal tab points back to. */
 export const sessionTab = (tabId: string, connectionId?: string): Handoff => ({

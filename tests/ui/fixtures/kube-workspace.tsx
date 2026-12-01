@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { KubeCopyResult } from '../../../src/features/kube/KubeWorkspace';
+import type { Handoff } from '../../../src/lib/handoff';
 import type { AiRead } from '../../../src/features/kube/aiTypes';
 import type {
   Detail,
@@ -72,6 +73,8 @@ declare global {
       calls: { command: string; args: Record<string, unknown> }[];
       copied: string[];
       terminals: PodTerminalRequest[];
+      /** What a screen handed on, when the page runs with `?handoff` and so has a receiver. */
+      handoffs?: Handoff[];
     };
   }
 }
@@ -198,6 +201,8 @@ state.emitForward = (event) => {
 
 // `lib/ipc` reads `isTauri` once when it loads, so the app code comes after the stub above.
 const { KubeWorkspace } = await import('../../../src/features/kube/KubeWorkspace');
+const { HandoffContext } = await import('../../../src/lib/handoff');
+const { LocalCluster } = await import('../../../src/features/kube/localCluster');
 
 function Harness() {
   const [display, setDisplay] = useState<Exclude<KubeDisplay, 'off'>>('workspace');
@@ -227,4 +232,20 @@ function Harness() {
 }
 
 applyTheme(getCurrentTheme());
-createRoot(document.getElementById('root')!).render(<Harness />);
+state.handoffs = [];
+const params = new URLSearchParams(location.search);
+// `?local` is a cluster from this computer's kubeconfig, which has no session behind it.
+const workspace = (
+  <LocalCluster.Provider value={params.has('local')}>
+    <Harness />
+  </LocalCluster.Provider>
+);
+createRoot(document.getElementById('root')!).render(
+  params.has('handoff') ? (
+    <HandoffContext value={{ send: (handoff) => state.handoffs!.push(handoff), can: () => true }}>
+      {workspace}
+    </HandoffContext>
+  ) : (
+    workspace
+  ),
+);

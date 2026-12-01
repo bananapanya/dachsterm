@@ -377,6 +377,7 @@ export function KubeWorkspace({
             )}
             {phase.name === 'open' && screen === 'ingress' && (
               <IngressView
+                session={session}
                 data={ingress}
                 store={store}
                 filter={ingressFilter}

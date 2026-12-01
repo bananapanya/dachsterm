@@ -1,5 +1,6 @@
 import { useMemo, useState, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
 import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
+import { useHandoff } from '../../lib/handoff';
 import {
   backendPods,
   backendTarget,
@@ -10,6 +11,7 @@ import {
   formatShare,
   hostGroups,
   hostKeyword,
+  serviceTarget,
   trafficNote,
   upstreamKeyword,
   type HostGroup,
@@ -17,6 +19,7 @@ import {
   type IngressData,
   type PathRow,
 } from './ingressModel';
+import { useLocalCluster } from './localCluster';
 import { stateNote, type SnapshotStore } from './polling';
 import { statusMark } from './treeFormat';
 import type { TreeTarget } from './treeReveal';
@@ -110,6 +113,7 @@ function PathLine({
 
 /** Configuration of every Ingress, and per-host traffic when ingress-nginx's metrics can be read. */
 export function IngressView({
+  session,
   data,
   store,
   filter,
@@ -118,6 +122,8 @@ export function IngressView({
   searchController,
   openFlow,
 }: {
+  /** The saved session this cluster is reached through, where a service check starts from. */
+  session: string;
   data: IngressData;
   store: SnapshotStore;
   filter: string;
@@ -128,6 +134,8 @@ export function IngressView({
 }) {
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const handoff = useHandoff();
+  const local = useLocalCluster();
   const groups = useMemo(() => hostGroups(data), [data]);
   const shown = useMemo(
     () => filterHostGroups(groups, filter, problemsOnly),
@@ -157,6 +165,22 @@ export function IngressView({
     disabled: !rows.some((row) => row.rule.service),
     run: () => openFlow(rows),
   });
+
+  // Checked from where the cluster is reached: the server, or this PC for a local kubeconfig.
+  const serviceItems = (group: HostGroup): MenuItem[] => {
+    if (!handoff.can('serviceCheck')) return [];
+    const target = serviceTarget(group);
+    return [
+      {
+        label: '서비스 연결로 보기',
+        disabled: !target,
+        hint: target ? undefined : '점검할 호스트 이름이 하나로 정해져 있지 않습니다.',
+        run: () =>
+          target &&
+          handoff.send({ kind: 'serviceCheck', target, profileId: local ? null : session }),
+      },
+    ];
+  };
 
   const podItems = (row: PathRow): MenuItem[] =>
     backendPods(row, store)
@@ -240,6 +264,7 @@ export function IngressView({
                     openMenu(event, [
                       flowItem(group.paths),
                       ...podItems(troubled(group)),
+                      ...serviceItems(group),
                       ...searchItems(group.host, group.paths),
                     ])
                   }
