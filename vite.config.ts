@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import { packageFolders } from './scripts/vite-package-folders.mjs';
 
 const pdfjs = 'node_modules/pdfjs-dist';
+// Another work tree running its own UI tests sets this, so each tree is served on its own port.
+const port = Number(process.env.DACHSTERM_UI_PORT) || 1420;
 export default defineConfig({
   plugins: [
     react(),
@@ -23,7 +25,7 @@ export default defineConfig({
     ],
   },
   server: {
-    port: 1420,
+    port,
     strictPort: true,
     watch: { ignored: ['**/target/**', '**/src-tauri/**', '**/crates/**', '**/test-results/**'] },
   },
