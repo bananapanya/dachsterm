@@ -154,12 +154,6 @@ main {
   text-align: center;
   padding: var(--space-xxl) var(--space-xl);
 }
-.mascot {
-  width: 156px;
-  height: 156px;
-  object-fit: contain;
-  margin-bottom: var(--space-xl);
-}
 .eyebrow {
   font-size: var(--font-caption);
   letter-spacing: var(--font-tracking-wider);
@@ -286,10 +280,6 @@ small {
   }
   .welcome {
     padding: var(--space-xl) var(--space-md);
-  }
-  .mascot {
-    width: 100px;
-    height: 100px;
   }
   h1 {
     font-size: var(--font-display);
@@ -465,6 +455,7 @@ main {
   font-size: var(--font-small);
 }
 .welcome {
+  container-type: inline-size;
   display: block;
   text-align: left;
   padding: var(--space-xl) clamp(var(--space-xl), 5vw, calc(var(--space-xl) * 3));
@@ -489,6 +480,17 @@ main {
   gap: var(--space-lg);
   padding-bottom: var(--space-xxxl);
 }
+.welcome-dachs {
+  width: clamp(80px, 23%, 140px);
+  height: auto;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+@container (max-width: 350px) {
+  .welcome-dachs {
+    display: none;
+  }
+}
 .welcome-copy {
   min-width: 0;
 }
@@ -509,13 +511,6 @@ main {
   letter-spacing: var(--font-tracking-wider);
   color: var(--color-status-info);
   font-weight: var(--font-weight-semibold);
-}
-.mascot {
-  width: 140px;
-  height: 140px;
-  margin: 0;
-  flex-shrink: 0;
-  filter: drop-shadow(0 12px 14px var(--color-overlay-backdrop));
 }
 .welcome-copy .primary {
   font-size: var(--font-small);
@@ -735,10 +730,6 @@ main {
   .welcome {
     padding: var(--space-xl);
   }
-  .mascot {
-    width: 110px;
-    height: 110px;
-  }
   .welcome-copy h1 {
     font-size: var(--font-display);
   }
@@ -782,21 +773,11 @@ main {
     display: none;
   }
   .welcome-hero {
-    position: relative;
-    display: block;
     padding-bottom: var(--space-xl);
   }
   .welcome-copy {
     position: relative;
     z-index: var(--layer-raised);
-  }
-  .mascot {
-    position: absolute;
-    right: 0;
-    top: -7px;
-    width: 60px;
-    height: 60px;
-    opacity: 0.6;
   }
   .welcome-copy h1 {
     font-size: var(--font-display);

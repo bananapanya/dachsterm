@@ -1,6 +1,6 @@
 import { Icon } from '../components/Icon';
 import { desktop } from '../lib/ipc';
-import full from '../assets/brand/dachshund-full.png';
+import greeting from '../assets/brand/dachs-greeting.webp';
 import { shortcutOf } from './actionCatalog';
 import './palette.css';
 
@@ -35,7 +35,7 @@ export function Welcome({
             모든 기능은 명령 팔레트 <kbd>{shortcutOf('app.palette')}</kbd>에서 찾을 수 있습니다.
           </p>
         </div>
-        <img className="mascot" src={full} alt="장모 크림 닥스훈트 마스코트" />
+        <img className="welcome-dachs" src={greeting} alt="" draggable={false} />
       </div>
       <div className="welcome-section-title">
         <h2>빠르게 시작하기</h2>

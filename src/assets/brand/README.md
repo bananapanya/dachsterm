@@ -6,6 +6,17 @@
 
 `dachs-terminal.png`는 Dachs가 청록색 터미널 전광판을 올려다보는 앱 아이콘 원화다(ImageGen, 2026-12-01). 케이스 오른쪽 아래에 발도장 하나를 음각으로 넣었다. `npm run icons`가 이 원화에서 Windows용 ICO, macOS용 ICNS, 제목 표시줄과 패키지용 PNG를 생성한다.
 
+## 작업 화면의 닥스
+
+`dachs-greeting.webp`와 `dachs-resting.webp`는 전신 원본을 참조해 ImageGen으로 만들고 투명도를 유지한 채 표시 크기에 맞춰 축소했다. 시작 화면에서는 본문 쪽으로 앞발을 건네고, 설정의 업데이트 제목 옆에서는 앞발에 턱을 얹고 쉰다.
+
+두 포즈의 생성 지시문은 다음과 같다.
+
+> Use case: stylized-concept. Create one full-body transparent cutout of the reference long-haired cream dachshund for a small desktop app illustration. Match its watercolor brushwork, golden feathered ears, creamy fur, short legs and proportions. [Pose] Keep the whole silhouette clear with a small transparent margin. No text, props, outline, floor, or shadow.
+
+- Greeting: three-quarter view facing left toward the on-screen text, sitting with one short front paw extended slightly forward and lifted in a natural offer-to-shake pose. Gentle smile.
+- Resting: low horizontal silhouette curled up for a nap with the head resting on the front paws at the left, eyes softly shut and tail tucked around body.
+
 ## 모험 전용 동작 atlas (G.4 / 2026-11-05)
 
 `dachshund-adventure-atlas.png`: 내장 image_gen 도구로 `dachshund-full.png`를 외형·화풍 참조로 생성. 1536×1024 RGBA, 512×512 셀의 3열×2행. 원본 두 파일을 대체하지 않는다. 순서: 서기 / 달리기 A / 달리기 B / 점프 / 물기 / 피격. SVG viewBox로 셀을 표시하고 방향 반전·프레임 전환은 게임 상태에서 계산한다. 실제 alpha 확인(0~254), 외부 파일 경로에 런타임 의존하지 않는다.

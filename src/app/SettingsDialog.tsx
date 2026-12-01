@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import resting from '../assets/brand/dachs-resting.webp';
 import { Dialog } from '../components/Dialog';
 import { Icon, type IconName } from '../components/Icon';
 import { AgentPresetSettings } from '../features/agents/AgentPresetSettings';
@@ -209,7 +210,12 @@ function SettingsWindow({
         aria-labelledby={`settings-tab-${section}`}
       >
         <header className="settings-panel-heading">
-          <h3>{entry.label}</h3>
+          <h3>
+            {entry.label}
+            {section === 'update' && (
+              <img className="settings-resting-dachs" src={resting} alt="" draggable={false} />
+            )}
+          </h3>
           <p>{entry.summary}</p>
         </header>
         <div key={section}>{content[section]}</div>
