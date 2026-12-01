@@ -87,6 +87,13 @@
 - 키보드: `↑↓` 이동, `→` 펼치기, `←` 접기·상위 행, `Enter` 폴더로 들어가기·파일 고정 탭, `Space` 미리보기 탭, `Alt+↑`(macOS는 `Cmd+↑`도) 상위 폴더, `Alt+←/→` 뒤로·앞으로, 글자 입력은 그 이름으로 시작하는 행으로 이동. 삭제는 macOS에서 `Cmd+Backspace`도 받는다(지금은 `Delete`만).
 - 이동 기록은 패널마다 뒤로·앞으로 한 줄(`folderHistory.ts`, 순수 함수, 50개). 마우스의 뒤로·앞으로 버튼도 받는다. 버튼은 더하지 않는다.
 - 행 포커스는 한 행만 탭 순서에 두는 방식으로 바꾼다. 터미널에 포커스가 있을 때는 이 키들이 동작하지 않는다.
+- 구현(FX.3): 두 패널과 FTP 탭이 같은 `fileTree.tsx`의 `FileTreeRow`·`FileListArea`를 쓰므로 세 곳이 같은 키와 모양을 갖는다. 패널은 `useFileTree`에 선택(`selection`), 클릭과 같은 선택(`choose`), 폴더 나열(`go`, 각 패널의 `load`)을 넘기고, 돌려받은 값을 그대로 `FileListArea`의 `tree`로 준다.
+  - 이름: `nameParts.ts`의 `nameParts`(줄기·확장자. 앞의 점은 이름, 확장자 앞의 `.tar`는 확장자에 붙임, 12자를 넘거나 공백이 든 꼬리는 확장자로 보지 않음. 폴더는 나누지 않음)와 `rowTooltip`(전체 이름, 크기, 수정 시각, 권한). 행은 `.file-name-stem`만 `text-overflow`로 줄이고 `.file-name-end`(확장자와 링크 표시 `↗`)는 줄이지 않는다. 툴팁은 패널이 주던 것을 행이 만든다(이 PC 패널에도 알려진 크기와 권한이 보인다).
+  - 넓은 패널: `.files`가 이미 `container-type: inline-size`라서 `files.css`의 `@container (min-width: 420px)`이 `.file-row-modified`(`2026-03-04 15:07` 형식, `modifiedText`)를 보인다. 기본은 `display: none`이라 컨테이너 쿼리가 없는 웹뷰에서는 지금 모양이다. 크기와 시각 칸의 폭은 지역 변수 `--file-size-column`·`--file-modified-column`이다.
+  - 키: 순수 판정은 `treeKeys.ts`(`treeKey`, `panelKey`, `typeAhead`, `mouseStep`), 상태와 연결은 `useTreeKeys.ts`. 목록 키(`↑↓`, `Home`·`End`, `→`·`←`, 글자)는 `FileListArea`가, `Enter`(더블클릭과 같은 동작: 폴더 들어가기, 파일 고정 탭, 탭이 없는 창은 패널의 기존 동작)는 행이 받는다. `Space`는 버튼의 클릭 그대로(미리보기, 폴더는 펼치기)이고 이름을 입력하는 중에는 글자다. 상위·뒤로·앞으로와 마우스 옆 버튼(3·4)은 `.files`의 키·`mousedown`/`mouseup`에서 받으므로 주소줄 조각·작업 버튼에 포커스가 있어도 되고, 입력 칸·`dialog` 안에서는 받지 않는다. 웹뷰 자체의 뒤로 가기(Alt+←, 마우스 버튼)는 막는다. macOS는 `Cmd+↑`과 Finder의 `Cmd+[`·`Cmd+]`도 받는다(마우스 도구가 옆 버튼을 이 키로 보내는 경우가 많다). 삭제는 `fileMenuItems.ts`의 `isDeleteKey`(macOS는 `Cmd+Backspace`도)이고 메뉴의 단축키 표시는 macOS에서 `⌘⌫`이다.
+  - 글자 이동: 1초 안에 이어 친 글자를 한 이름으로 보고, 같은 글자를 반복하면 그 글자로 시작하는 다음 이름으로 간다. 이어 친 글자로 찾는 이름이 없으면 마지막 글자로 새로 찾는다. 이름과 글자를 NFKD·소문자로 맞춰 비교하므로 NFD 이름을 NFC로 찾고, 한글 자모 하나(`ㅎ`)로 그 음절로 시작하는 이름(`한글`)을 찾는다. 조합 중(`isComposing`, keyCode 229)인 키는 쓰지 않는다.
+  - 포커스: `FileListArea`가 탭 순서에 둘 행(`TabStopContext`)을 정한다. 마지막으로 포커스를 받은 행, 없으면 선택된 첫 행, 없으면 첫 행이다. 펼치기 단추는 탭 순서에서 뺐다. 행을 누르면 그 행에 포커스를 준다(WKWebView는 누른 버튼에 포커스를 주지 않는다). 목록에 포커스가 있던 중 폴더가 바뀌어 포커스가 사라지면 새 목록의 그 행으로, 빈 폴더면 목록 자체(`tabindex=-1`)로 옮긴다.
+  - 이동 기록: `folderHistory.ts`(50개)를 `useTreeKeys`가 패널마다 하나 가진다. 패널이 나열한 폴더(백엔드가 돌려준 경로)를 기록하므로 새로 고침은 기록을 늘리지 않는다. 뒤로·앞으로·상위로 간 폴더에서는 떠나온 폴더로 이어지는 행을 고른다(`rowTowards`, 상위는 마지막 이름). 사이드바는 탭을 바꾸면 패널을 새로 만들므로 기록도 탭을 바꾸면 새로 시작한다.
 
 ## 5. 찾기 (FX.4, FX.5)
 

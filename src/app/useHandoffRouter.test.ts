@@ -19,6 +19,7 @@ const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
   installKey: vi.fn(),
   portOpenCheck: vi.fn(),
   forwardPort: vi.fn(() => true),
+  askAgent: vi.fn(),
   fileSearch: vi.fn(() => true),
   ...extra,
 });
@@ -126,6 +127,23 @@ describe('handoff router', () => {
     ]);
   });
 
+  it('sends a draft to the chats of its server or this PC, unless the session is gone', () => {
+    const askAgent = vi.fn();
+    const draft = { title: '실패한 명령', text: '```text\nerror\n```' };
+    const remote = { kind: 'askAgent', place: { kind: 'ssh', profileId: 'web' }, draft } as const;
+    const local = { kind: 'askAgent', place: { kind: 'local' }, folder: '/w', draft } as const;
+    routeHandoff(remote, targets({ askAgent }), vi.fn());
+    routeHandoff(local, targets({ profiles: [], askAgent }), vi.fn());
+    expect(askAgent.mock.calls).toEqual([[remote], [local]]);
+
+    const gone = { ...remote, place: { kind: 'ssh', profileId: 'gone' } } as const;
+    expect(() => routeHandoff(gone, targets({ askAgent }), vi.fn())).toThrow(UserError);
+    const fail = vi.fn();
+    useHandoffRouter(targets({ askAgent }), fail).send(gone);
+    expect(fail).toHaveBeenCalledWith('채팅을 열 세션이 삭제되어 에이전트에게 물을 수 없습니다.');
+    expect(askAgent).toHaveBeenCalledTimes(2);
+  });
+
   it('offers handing on only where a router listens', () => {
     let seen: HandoffPort | null = null;
     const Probe = () => {
@@ -140,6 +158,7 @@ describe('handoff router', () => {
     expect(seen!.can('installKey')).toBe(true);
     expect(seen!.can('portOpenCheck')).toBe(true);
     expect(seen!.can('forwardPort')).toBe(true);
+    expect(seen!.can('askAgent')).toBe(true);
   });
 
   it('goes back to where an activity happened, or says it is gone', async () => {

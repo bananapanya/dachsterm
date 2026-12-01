@@ -18,6 +18,8 @@ export type HandoffTargets = {
   portOpenCheck(handoff: HandoffOf<'portOpenCheck'>): void;
   /** Shows the tunnel window on a connected terminal of the session. False when it has none. */
   forwardPort(handoff: HandoffOf<'forwardPort'>): boolean;
+  /** Puts the draft in a chat there, asking which one when a chat of that place is open. */
+  askAgent(handoff: HandoffOf<'askAgent'>): void;
   /** Opens the search tab on the folder. False when no tab shows those files any more. */
   fileSearch(handoff: HandoffOf<'fileSearch'>): boolean;
 };
@@ -33,6 +35,7 @@ const routed: Record<HandoffKind, true> = {
   installKey: true,
   portOpenCheck: true,
   forwardPort: true,
+  askAgent: true,
   fileSearch: true,
 };
 
@@ -40,6 +43,8 @@ const windowGone = '그 창은 이미 닫혔습니다.';
 const tabGone = '그 탭은 이미 닫혔습니다.';
 const noTerminal =
   '이 세션에 연결된 터미널 탭이 없어 포트를 열지 못했습니다. 세션에 연결한 뒤 다시 시도하세요.';
+/** Also said by the chat tabs, which the tab menu reaches without this router. */
+export const chatGone = '채팅을 열 세션이 삭제되어 에이전트에게 물을 수 없습니다.';
 const noTransfers =
   '이 세션의 탭이 열려 있지 않아 전송 목록을 보여 줄 수 없습니다. 다시 연결하면 파일 보기에 나옵니다.';
 
@@ -86,6 +91,10 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
         throw new UserError('출발지 세션이 삭제되어 포트를 열지 못했습니다.');
       if (!to.forwardPort(handoff)) throw new UserError(noTerminal);
       return;
+    case 'askAgent':
+      if (handoff.place.kind === 'ssh' && !saved(handoff.place.profileId))
+        throw new UserError(chatGone);
+      return to.askAgent(handoff);
     case 'fileSearch':
       if (handoff.source.kind === 'ftp')
         throw new UserError('FTP 연결에서는 찾기를 쓸 수 없습니다.');

@@ -217,6 +217,7 @@ function Harness() {
       update: () => {},
       installKey: () => {},
       forwardPort: () => false,
+      askAgent: () => {},
       ...tools.handoffTargets,
     },
     fail,

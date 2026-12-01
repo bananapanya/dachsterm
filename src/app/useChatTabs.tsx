@@ -23,6 +23,8 @@ import { folderProblem } from '../lib/shell';
 import { chatReportOf, type AgentSource } from './agentStatus';
 import { useChatActivity } from './useActivitySources';
 import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher';
+import { tunnelTerminal } from './tunnelTerminal';
+import { useAskAgent } from './useAskAgent';
 import { PlainTab } from './GroupTabBar';
 import type { ChatShortcuts } from './RecentChats';
 import type { BoardTabs } from './useAgentBoard';
@@ -124,6 +126,7 @@ export function useChatTabs({
     chat.session.open();
     setChats((old) => [...old, chat]);
     workspace.open(refOf(chat));
+    return session;
   };
   const find = (tab: ChatRef) => chats.find((c) => c.id === tab.id);
   /** Closes a chat tab and its agent. False for a key that is not a chat. */
@@ -173,6 +176,20 @@ export function useChatTabs({
     ...launch.recent,
   ].filter((w, i, all) => all.findIndex((o) => sameWorkspace(o, w)) === i);
   const show = (chat: Chat) => workspace.open(refOf(chat));
+  const asker = useAskAgent({
+    chats,
+    profiles,
+    program,
+    // Over SSH the new chat shares a terminal's connection to that server when one is up.
+    open: ({ profile, folder, program: agent }) => {
+      const terminal = profile && tunnelTerminal(sessions, profile);
+      const place: ChatPlace = profile
+        ? { kind: 'ssh', profile, via: terminal ? viaOf(terminal) : undefined }
+        : { kind: 'local', name: '' };
+      return open({ place, folder, program: agent });
+    },
+    show,
+  });
   const tree: ChatShortcuts = {
     ask: setAsking,
     recent: launch.recent.flatMap((w, i) => {
@@ -247,17 +264,21 @@ export function useChatTabs({
     },
     /** What the connection tree offers: a chat from a session, and the recent workspaces. */
     tree,
-    dialog: asking && (
-      <ChatOpenDialog
-        profile={asking}
-        program={program}
-        open={(folder, chosen) => {
-          setAsking(null);
-          open({ place: { kind: 'ssh', profile: asking }, folder, program: chosen });
-        }}
-        close={() => setAsking(null)}
-      />
-    ),
+    /** Takes a draft for a chat's prompt box (`askAgent`). */
+    askAgent: asker.ask,
+    dialog:
+      asker.dialog ??
+      (asking && (
+        <ChatOpenDialog
+          profile={asking}
+          program={program}
+          open={(folder, chosen) => {
+            setAsking(null);
+            open({ place: { kind: 'ssh', profile: asking }, folder, program: chosen });
+          }}
+          close={() => setAsking(null)}
+        />
+      )),
     close,
     /** What the tab menu offers on a chat tab. */
     menu: {
@@ -266,6 +287,7 @@ export function useChatTabs({
         const chat = chats.find((c) => tabKey(refOf(c)) === key);
         if (chat) open(chat.session);
       },
+      ask: asker.ask,
       copy: (key: string) => {
         const chat = chats.find((c) => tabKey(refOf(c)) === key);
         // A failed copy has nowhere better to be said than the chat itself, which shows nothing.

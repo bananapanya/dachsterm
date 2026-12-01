@@ -286,6 +286,22 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 - Mac 실제 앱: 이 PC 셸의 `여기서 터미널 열기`(사용자 설정을 읽는 `zsh -l`, `/tmp` 아래 폴더가 `/private/tmp`로 바뀌지 않는지), 지운 폴더에서 열면 탭 없이 오류만 보이는지, `터미널에 경로 넣기`, 패키지 앱(Finder 실행 `PATH`)에서 `외부 편집기로 폴더 열기`.
 - Windows: `local_start.rs`의 빌드, PowerShell·명령 프롬프트의 시작 폴더, `wsl.exe --cd`, 명령 프롬프트의 네트워크 경로 거부, 실제 셸에서의 PowerShell·명령 프롬프트 인용, Windows OpenSSH 서버의 `cd`. 설계안 §9의 Windows 네이티브 검사는 쓰지 않았다.
 
+## FX.3 목록 가독성과 키보드 이동
+
+구현: `features/sftp/nameParts.ts`(줄기·확장자, 수정 시각 글자, 툴팁), `folderHistory.ts`(이동 기록), `treeKeys.ts`(키 판정, 글자 이동), `useTreeKeys.ts`(한 행 탭 순서, 목록·패널 키, 마우스 옆 버튼, 기록), `fileTree.tsx`의 `FileTreeRow`·`FileListArea`·`useFileTree`, `fileMenuItems.ts`의 `isDeleteKey`·`fileKeys.delete`, `files.css`. 행의 더블클릭 동작은 `onDoubleClick` 대신 `enter`로 받는다(Enter와 같이 쓴다). 순증 금지 `FilePanel.tsx`는 879→879, `LocalFilePanel.tsx`는 397→392, `fileTree.tsx`는 247→287이다. 새 IPC 명령은 없다.
+
+자동 검사(macOS, 2026-12-01, `dev`의 `c68a0d0` 위 미커밋 FX.3 변경. `origin/dev`에 새 커밋이 없어 병합은 변화 없음):
+
+- 단위(vitest): `npm test` 153파일 1,647개 통과. 새 시험 `nameParts.test.ts`(`.tar.gz`, 앞 점 이름, NFD 이름, 공백·긴 꼬리, 툴팁), `folderHistory.test.ts`(기록, 끝에서 멈춤, 앞 기록 버리기, 50개, 떠나온 폴더의 행), `treeKeys.test.ts`(키 판정, macOS 전용 키, 앱의 칸 이동 키와 겹치지 않음, 글자 이동의 순환·좁히기·대소문자·NFD·한글 자모, 상위 행, 마우스 버튼).
+- UI(Playwright, 포트 1435): 새 `tests/ui/file-keys.spec.ts` 15개. 이 PC 패널(로컬 파일 fixture): 탭 순서에 한 행, `↑↓`·`Home`·`End`로 선택과 함께 이동(열지 않음), 클릭한 행에 포커스, `→` 펼치기·안으로, `←` 상위 행·접기, `Space` 미리보기·`Enter` 고정 탭, `Enter`로 폴더 들어가기와 새 목록 첫 행 포커스, `Alt+↑` 상위(떠나온 폴더 선택), `Alt+←/→` 뒤로·앞으로, 마우스 버튼 3·4(합성 이벤트), 빈 폴더에서 목록이 포커스를 지킴, macOS `Cmd+↑`·`Cmd+[`·`Cmd+]`(사용자 에이전트가 Mac일 때만 기대), 파일 찾기 입력·주소줄 입력에서는 `Alt+←/↑`가 동작하지 않음, 글자 이동(대문자, NFD 이름에 `ㅎ`, 이름 중의 `Space`는 폴더를 펼치지 않음, 조합 중 키 무시), `Delete`와 macOS `Cmd+Backspace`의 삭제 확인. 긴 이름의 줄기만 줄임과 `.xlsx`·`.tar.gz` 유지, 앞 점 이름은 나누지 않음, 툴팁(전체 이름·크기·시각), 320px에서 숨은 수정 시각 칸이 560px에서 한 줄로 맞춰 보임. SSH 패널과 FTP 탭(폴더 메뉴 fixture)에서 같은 이동·들어가기·뒤로·글자·`Delete`.
+- 함께 돌린 기존 시험: `local-files`, `address-bar`, `folder-actions`, `file-tab`, `transfer-queue`, `ui-consistency`, `file-preview`, `archive-view`와 새 시험을 합쳐 157개 통과(`--workers=2`). 새 시험을 WebKit 프로젝트로 임시 복사해 돌려 15개 통과. Playwright의 WebKit은 누른 버튼에 포커스를 주므로 "클릭한 행에 포커스" 처리를 빼도 통과했다. 이 처리는 WKWebView 실제 앱에서만 확인된다.
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. Rust는 바꾸지 않았다.
+
+실행하지 않은 것:
+
+- Mac 실제 앱: `Cmd+↑`·`Cmd+[`·`Cmd+]`·`Cmd+Backspace`와 `Option+←/→`(주소줄 편집·이름 바꾸기·`파일 찾기…`에서는 낱말 이동만), 행을 누른 뒤 화살표가 동작하는지(WKWebView의 버튼 포커스), 마우스 옆 버튼이 웹 이벤트로 오는지(오지 않고 마우스 도구가 `Cmd+[`·`Cmd+]`를 보내면 그 키로 동작), 한글 입력 상태에서 글자 이동(포커스가 입력 칸이 아닐 때 입력기가 자모를 그대로 보내는지), NFD 한글 이름, 긴 이름의 줄임과 넓은 사이드바의 수정 시각 칸.
+- Windows 실제 앱: WebView2에서 `Alt+←`와 마우스 뒤로 버튼이 웹뷰의 뒤로 가기를 일으키지 않는지, 한국어 입력기 상태의 글자 이동, 컨테이너 쿼리가 없는 구형 WebView2의 모양. 네이티브 검사 스크립트가 행을 찾는 방식(`.file-row`·`.file-tree-row`의 `hasText`, `data-file-name`, 더블클릭)은 그대로 맞는다. 이름이 두 `span`으로 나뉘어도 글자는 이어지고, 숨은 수정 시각 글자는 `hasText`의 부분 일치를 바꾸지 않는다. 스크립트는 고치지 않았다.
+
 ## FX.6 압축 파일 탐색
 
 구현: `src-tauri/src/archive_view.rs`와 `archive_view/`(`name.rs`, `zip_archive.rs`, `tar_archive.rs`, `local.rs`, `remote.rs`, 시험용 `test_archives.rs`), `archive_helper.py`의 `list`·`read`, `file_read.rs`의 `archive` 종류와 `read_part`, `features/editor/preview/`의 `ArchiveView.tsx`·`ArchiveEntry.tsx`·`archiveModel.ts`·`archiveListing.ts`·`archive.css`, `features/editor/FileViews.tsx`. 명령 `archive_list`, `archive_cancel`, `archive_entry_read`, `archive_entry_export`를 네 곳에 등록했다. 새 의존성은 `zip` 9.9.0(`default-features = false`, `deflate-flate2`)과 `tar` 0.4.46(직접 의존으로 올림)이고, 잠금 파일에 더해진 크레이트는 `zip`, `typed-path` 0.13.0, `constant_time_eq` 0.6.2 셋이다(1절의 13개 중 검색 크레이트 10개는 FX.4 몫).
@@ -337,12 +353,12 @@ Rust 시험이 보는 것(시험용 압축은 시험 안에서 바이트로 만�
 
 구현: Rust `file_search.rs`와 `file_search/`(`local.rs`, `remote.rs`, `parse.rs`), `stops.rs`(FX.6의 중지 레지스트리를 옮김), `archive_view.rs`(`Scans`가 `Stops`를 씀), `lib.rs`의 앱 종료 정리. 화면 `features/search/`(`SearchTab.tsx`, `useFileSearch.ts`, `searchState.ts`, `search.css`), `app/useSearchTab.tsx`·`useToolTabs.tsx`·`folderActions.ts`·`fileActions.ts`·`SidebarFiles.tsx`·`useHandoffRouter.ts`·`useFileTabs.tsx`(`open`의 `beside`), `lib/handoff.ts`(`fileSearch`), `lib/addressRequest.ts`(`requestAddressGo`), `features/sftp/AddressBar.tsx`(`requests`). 명령 `file_search_start`, `file_search_cancel`을 네 곳에 등록했다. 새 의존성은 `ignore` 0.4.35이고 잠금 파일에 더해진 크레이트는 `ignore`, `globset` 0.4.22, `bstr` 1.14.0, `crossbeam-deque` 0.8.8, `crossbeam-epoch` 0.9.21 다섯이다(1절의 13개 중 나머지 `grep-*`·`encoding_rs_io`·`memmap2`는 FX.5 몫). 순증 금지 파일은 `App.tsx` 711→709이고 `FilePanel.tsx`·`LocalFilePanel.tsx`는 고치지 않았다.
 
-자동 검사(macOS, 2026-12-01, `origin/dev` `c68a0d0`에서 갈라진 FX.4 브랜치의 미커밋 변경):
+자동 검사(macOS, 2026-12-01, `origin/dev` `706b06c`(FX.3, IX.5 포함)를 병합한 FX.4 브랜치. 병합에서 Rust와 잠금 파일은 바뀌지 않았다):
 
-- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`(vitest) 151파일 1,633개 통과. 새 시험: `features/search/searchState.test.ts`(순위·깊이 정렬, 끝난 뒤의 이벤트, 중지, 내용 결과 모으기, 상대 경로와 NFD 표시, 폴더 나누기, `.gitignore` 안내, 개수·상한·건너뜀 문구), `app/useHandoffRouter.test.ts`(`fileSearch` 전달, FTP·`content`·닫힌 탭 거부), `app/folderActions.test.ts`(SSH·이 PC·WSL·tmux에만 `이 폴더에서 찾기…`), `app/fileActions.test.ts`(팔레트 항목의 막힘 사유와 실행), `lib/addressRequest.test.ts`(`go` 요청).
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`(vitest) 158파일 1,679개 통과(병합 전 151파일 1,633개). 새 시험: `features/search/searchState.test.ts`(순위·깊이 정렬, 끝난 뒤의 이벤트, 중지, 내용 결과 모으기, 상대 경로와 NFD 표시, 폴더 나누기, `.gitignore` 안내, 개수·상한·건너뜀 문구), `app/useHandoffRouter.test.ts`(`fileSearch` 전달, FTP·`content`·닫힌 탭 거부), `app/folderActions.test.ts`(SSH·이 PC·WSL·tmux에만 `이 폴더에서 찾기…`), `app/fileActions.test.ts`(팔레트 항목의 막힘 사유와 실행), `lib/addressRequest.test.ts`(`go` 요청).
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: `dachsterm` 902개 통과(무시 10), `ssh-probe` 1개 통과. 이 가운데 `file_search` 32개와 `stops` 3개가 새 시험이다(`archive_view`의 레지스트리 시험 1개는 `stops`로 옮겼다).
 - `node scripts/audit-dependencies.mjs`: `0 findings, 1 excepted, 0 exception problems`. `node scripts/generate-notices.mjs`: 562개 구성 요소, 고지 파일 2개 갱신.
-- Playwright(포트 1436): 새 `tests/ui/file-search.spec.ts` 8개와 `folder-actions`(새 시험 1개), `palette`(찾기 항목의 막힘 사유), `tools`, `local-files`, `address-bar` 함께 37개 통과(2026-12-01 첫 실행, `file-search` 8개는 별도 실행에서도 통과).
+- Playwright(포트 1436): 새 `tests/ui/file-search.spec.ts` 8개와 `folder-actions`(새 시험 1개), `palette`(찾기 항목의 막힘 사유), `tools`, `local-files`, `address-bar`, `file-keys`, `file-tab`, `port-tools`, `service-tool`, `archive-view` 함께 154개 통과.
 
 Rust 시험이 보는 것:
 

@@ -34,6 +34,13 @@ const entry = (name: string, directory: boolean): FileEntry => ({
   permissions: null,
 });
 
+/** A file changed on 2026-03-04 15:07 in this computer's zone. */
+const dated = (name: string, size: number): FileEntry => ({
+  ...entry(name, false),
+  size,
+  modified: new Date(2026, 2, 4, 15, 7).getTime() / 1000,
+});
+
 // A folder per path; anything else is missing.
 const deep = '/home/u/project/src/components/very-long-folder-name/deeper';
 const tree: Record<string, FileEntry[]> = {
@@ -50,7 +57,11 @@ const tree: Record<string, FileEntry[]> = {
   '/home/u/my dir': [],
   [`/home/u/${'한글폴더'.normalize('NFD')}`]: [entry('문서.txt'.normalize('NFD'), false)],
   '/home/u/project': [entry('src', true), entry('README.md', false), entry('reports', true)],
-  '/home/u/project/reports': [],
+  '/home/u/project/reports': [
+    dated('report-2026-final-version-for-the-quarterly-review.xlsx', 2048),
+    dated('backup-of-the-whole-site-before-the-migration.tar.gz', 4096),
+    dated('.env.production-settings-for-the-web-servers', 64),
+  ],
   '/home/u/project/src': [entry('components', true), entry('main.ts', false)],
   '/home/u/project/src/components': [entry('very-long-folder-name', true)],
   '/home/u/project/src/components/very-long-folder-name': [entry('deeper', true)],
@@ -71,7 +82,11 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'local_files_home') return '/home/u';
       if (command === 'local_files_list') {
         // The backend reports the folder without a trailing separator.
-        const path = String(args.path).replace(/(.)\/+$/, '$1');
+        // The folder above, as the up button and Alt+Up ask for it.
+        const path = String(args.path)
+          .replace(/(.)\/+$/, '$1')
+          .replace(/\/[^/]+\/\.\.$/, '')
+          .replace(/^$/, '/');
         const entries = tree[path];
         if (!entries) throw '폴더를 열 수 없습니다.';
         return { path, entries };
@@ -91,7 +106,8 @@ const session = {
   snapshot: () => snapshot,
   wantsDirectoryFollow: () => false,
   canTypeDirectoryHook: () => false,
-  fileLocation: () => null,
+  // `?start=` opens another folder than the home folder.
+  fileLocation: () => new URLSearchParams(location.search).get('start'),
   rememberFileLocation: () => {},
 } as unknown as TerminalSession;
 

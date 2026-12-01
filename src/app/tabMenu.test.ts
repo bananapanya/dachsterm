@@ -168,6 +168,16 @@ describe('tabMenuEntries', () => {
     expect(entry(false)?.disabled).toBe(true);
     expect(entry(null)).toBeUndefined();
   });
+  it('puts a terminal selection in a chat where one can open, once text is selected', () => {
+    expect(commands({})).not.toContain('askSelection');
+    const offered = tabMenuEntries({ ...base, selection: false });
+    expect(offered.find((e) => e.command === 'askSelection')).toMatchObject({
+      label: '선택 영역을 채팅에 넣기',
+      disabled: true,
+    });
+    expect(commands({ selection: true }).slice(0, 2)).toEqual(['search', 'askSelection']);
+  });
+
   it('names the state it is in', () => {
     const labels = tabMenuEntries({ ...base, zoomed: true, recording: true }).map((e) => e.label);
     expect(labels).toContain('분할 복원');

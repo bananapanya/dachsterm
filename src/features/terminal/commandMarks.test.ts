@@ -16,14 +16,20 @@ import { saveTerminalPreferences } from './preferences';
 /** Just enough of xterm: a cursor, line text and markers that can be trimmed. */
 function fakeTerminal() {
   const lines = new Map<number, string>();
+  const wrapped = new Set<number>();
   const buffer = {
     type: 'normal',
     baseY: 0,
     cursorY: 0,
     cursorX: 0,
     viewportY: 0,
+    length: 0,
     getLine: (y: number) => ({
-      translateToString: (_trim: boolean, start = 0) => (lines.get(y) ?? '').slice(start),
+      isWrapped: wrapped.has(y),
+      translateToString: (trim: boolean, start = 0) => {
+        const text = (lines.get(y) ?? '').slice(start);
+        return trim ? text.trimEnd() : text;
+      },
     }),
   };
   const markers: { line: number; dispose(): void }[] = [];
@@ -50,7 +56,7 @@ function fakeTerminal() {
       terminal.scrolled.push('bottom');
     },
   };
-  return { terminal, buffer, lines, markers };
+  return { terminal, buffer, lines, wrapped, markers };
 }
 
 function setup(replaying = false) {
@@ -326,6 +332,47 @@ describe('command marks', () => {
     ).toBeNull();
     expect(promptJumpKey(key({ code: 'ArrowUp', shiftKey: true }))).toBeNull();
     expect(promptJumpKey(key({ code: 'ArrowLeft', ctrlKey: true, shiftKey: true }))).toBeNull();
+  });
+
+  it('reads a failed command and its output up to the next prompt', () => {
+    const { marks, at, lines, wrapped, buffer } = setup();
+    const screen = ['$ make', 'cc main.c', 'main.c:3: error  ', '', '$ ls', 'a  b'];
+    screen.forEach((text, y) => lines.set(y, text));
+    buffer.length = screen.length;
+    at(0);
+    marks.handle('A');
+    at(1);
+    marks.handle('C');
+    marks.handle('D;2');
+    at(4);
+    marks.handle('A');
+    expect(marks.failedAt(0)).toEqual({
+      command: '$ make',
+      exit: 2,
+      output: 'cc main.c\nmain.c:3: error',
+    });
+    // Only a failed mark has a command to read.
+    expect(marks.failedAt(4)).toBeNull();
+    buffer.type = 'alternate';
+    expect(marks.failedAt(0)).toBeNull();
+    buffer.type = 'normal';
+
+    // A long command wraps over rows, and the last command reads to the end of the buffer.
+    lines.set(5, '$ very long com');
+    lines.set(6, 'mand --flag');
+    lines.set(7, 'no such flag');
+    wrapped.add(6);
+    buffer.length = 8;
+    // The shell marks the row under the command, so the mark sits on the last wrapped row.
+    at(7);
+    marks.handle('C');
+    marks.handle('D;64');
+    expect(marks.failedLines().at(-1)).toEqual({ line: 6, exit: 64 });
+    expect(marks.failedAt(6)).toEqual({
+      command: '$ very long command --flag',
+      exit: 64,
+      output: 'no such flag',
+    });
   });
 
   it('describes a finished command without its text', () => {
