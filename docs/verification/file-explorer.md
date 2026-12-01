@@ -373,7 +373,7 @@ Rust 시험이 보는 것:
 
 BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`·`-print0`·`-prune`·`-name '.*' ! -name .`을 같은 뜻으로 받아 위 시험이 그대로 통과했다. GNU·BusyBox에서 같은 옵션이 되는지는 3.1절의 FX.0 결과에 기댄다.
 
-팀장이 돌릴 실환경 검사(Docker의 OpenSSH 검사 서버, Debian GNU findutils): `node scripts/run-phase1.mjs --search-only`. 기대 출력:
+실환경 검사(Docker의 OpenSSH 검사 서버, Debian GNU findutils): `node scripts/run-phase1.mjs --search-only`. 병합 뒤 팀장 트리(`dev` `dc446cd`)에서 돌려 종료 코드 0으로 아래 줄이 모두 나왔다:
 
 - `PASS server name search: every word, file name first, Korean and glob characters, hidden files by option`
 - `PASS server name search stops at 5,000 names and leaves no find process`
@@ -384,7 +384,7 @@ BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`�
 
 실행하지 않은 것(대기):
 
-- 실환경: 위 `--search-only`(Docker), BusyBox 서버, fish·csh 로그인 셸 서버, EUC-KR 세션 서버.
+- 실환경: BusyBox 서버, fish·csh 로그인 셸 서버, EUC-KR 세션 서버.
 - 실제 앱: Mac 앱에서 폴더 메뉴 → 찾기 탭 → 결과 열기·`폴더에서 보기`·`터미널에 경로 넣기`, 한글 조합 중 `Enter`와 조합이 끝난 뒤의 검색 시작(WKWebView의 `compositionend`), 큰 폴더(예: `node_modules`가 있는 저장소)에서 숨김·무시 포함 검색의 진행 표시와 중지.
 - Windows: 빌드(`ignore` 계열 크레이트, `remote.rs`의 `creation_flags`), `local.rs`의 Windows 경로(`\` 구분, 드라이브 루트), WSL 배포판 안 실행(`wsl.exe`, FX.0(4)의 속도 비교 포함).
 
@@ -394,10 +394,9 @@ BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`�
 |---|---|---|
 | (1) Windows 빌드 | Windows 전용 | Windows PC, FX.4·FX.6 구현 때 `verify-windows.ps1` |
 | (1) `.app`·DMG 크기 | 패키지를 빌드하지 않음 | FX.4·FX.6 뒤 `npm run tauri -- build --bundles app,dmg` |
-| (3) russh로 닫기, systemd 호스트 | 앱을 빌드하지 않음, 컨테이너에 systemd 없음 | FX.4의 `probe:phase1` 검사 |
-| (3) 일치 없는 `find`의 채널 종료 | 캐시가 데워져 1.5초 안에 끝남 | FX.4 실환경 검사에서 큰 트리로 |
+| (3) systemd 호스트 | 컨테이너에 systemd 없음. russh로 닫기는 FX.4의 `--search-only`에서 확인(FX.4 절) | systemd 서버 |
 | (4) WSL 공유 경로와 배포판 안 실행 | Windows 전용 | Windows PC |
-| (5) 정상 부하에서 앱의 10초 안 첫 프롬프트(fish, Debian) | 측정 중 Docker VM 과부하 | FX.2 실환경 검사 |
+| (5) 정상 부하에서 앱의 10초 안 첫 프롬프트(fish, Debian) | 측정 중 Docker VM 과부하. 실제 앱이 필요하다 | Mac 실제 앱(macos-readiness M.39) |
 | (5) Windows OpenSSH 서버, PowerShell·명령 프롬프트·`wsl --cd` 시작 폴더 | Windows 전용 | Windows PC |
-| (6) Cursor·Windsurf·Zed·Sublime Text·BBEdit·CotEditor, Windows 편집기, 패키지 앱 안의 폴더 열기 | 미설치, Windows 전용, FX.2 전에는 화면에서 부를 수 없음 | FX.2 뒤 macos-readiness M 항목 |
+| (6) Cursor·Windsurf·Zed·Sublime Text·BBEdit·CotEditor, Windows 편집기, 패키지 앱 안의 폴더 열기 | 미설치, Windows 전용 | 설치된 환경, Mac 패키지 앱(macos-readiness M.39) |
 | (8) 주소줄 한글 조합 중 `Enter`·`Tab` | 사람 입력 필요. FX.1 구현됨 | Mac 실제 앱(macos-readiness M.35) |
