@@ -49,7 +49,7 @@ describe('port forward model', () => {
   it('says nothing when the user closed a forward', () => {
     expect(endingNote(forward, { kind: 'closed' })).toBeNull();
     expect(endingNote(forward, { kind: 'exited', message: 'error: lost connection to pod' })).toBe(
-      'svc/web:80 포트가 닫혔습니다. error: lost connection to pod',
+      'svc/web:80 포워딩이 끝났습니다. error: lost connection to pod',
     );
     expect(endingNote(forward, { kind: 'disconnected' })).toContain('연결이 끊겼습니다');
   });

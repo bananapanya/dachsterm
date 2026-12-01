@@ -80,11 +80,13 @@ export function PortForwardDialog({
   };
 
   const ports = read?.kind === 'ready' ? read.ports : [];
-  const title = `${targetLabel(target)} 포트 열기`;
+  const title = `${targetLabel(target)} 포트 포워딩`;
   if (opened)
     return (
       <Dialog key="opened" title={title} size="small" close={close}>
-        <p>내 PC에서 열렸습니다. 쿠버네티스 화면 머리의 ‘열린 포트’에서 다시 찾거나 닫습니다.</p>
+        <p>
+          내 PC로 포워딩했습니다. 쿠버네티스 화면 머리의 ‘포트 포워딩’에서 다시 찾거나 닫습니다.
+        </p>
         <ForwardRow forward={opened} stop={null} />
         <div className="form-actions">
           <button type="button" ref={defaultChoice} onClick={close}>
@@ -97,7 +99,7 @@ export function PortForwardDialog({
     <Dialog
       title={title}
       size="small"
-      description={`${target.namespace} · 내 PC의 127.0.0.1에만 엽니다.`}
+      description={`${target.namespace} · 내 PC의 127.0.0.1로만 포워딩합니다.`}
       close={() => !busy && close()}
     >
       {read === null && !error && <p className="muted">포트를 읽는 중입니다.</p>}
@@ -157,7 +159,7 @@ export function PortForwardDialog({
           취소
         </button>
         <button type="button" className="primary" disabled={!port || busy} onClick={open}>
-          {busy ? '여는 중…' : '열기'}
+          {busy ? '시작하는 중…' : '포워딩 시작'}
         </button>
       </div>
     </Dialog>

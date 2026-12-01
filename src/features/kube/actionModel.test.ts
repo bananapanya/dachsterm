@@ -136,10 +136,10 @@ describe('blocked writes', () => {
   it('offers to open a port only on a service group', () => {
     const ctx = context('');
     const menu = treeRowMenu(group('ns:pf/svc:web'), ctx);
-    menu?.items.find((entry) => entry.label === '포트 열기…')?.run();
+    menu?.items.find((entry) => entry.label === '포트 포워딩…')?.run();
     expect(ctx.openPort).toHaveBeenCalledWith({ namespace: 'pf', kind: 'service', name: 'web' });
     const workload = treeRowMenu(group(workloadGroupId('web', 'Deployment', 'api')), ctx);
-    expect(workload?.items.map((entry) => entry.label)).not.toContain('포트 열기…');
+    expect(workload?.items.map((entry) => entry.label)).not.toContain('포트 포워딩…');
   });
 
   it('gives a node row its own menu, and the section row none', () => {

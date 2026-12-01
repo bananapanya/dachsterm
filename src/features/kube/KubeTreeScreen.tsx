@@ -139,7 +139,7 @@ export function KubeTreeScreen({
                 searchLogs({ kind: 'pod', value: `${item.pod.namespace}/${item.pod.name}` }),
             },
             {
-              label: '포트 열기…',
+              label: '포트 포워딩…',
               run: () =>
                 setForwardTarget({
                   namespace: item.pod.namespace,

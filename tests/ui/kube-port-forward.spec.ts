@@ -74,8 +74,8 @@ async function openFromPod(page: Page) {
     .filter({ has: page.getByText('api-1', { exact: true }) })
     .first()
     .click({ button: 'right' });
-  await page.getByRole('menuitem', { name: /포트 열기/ }).click();
-  return page.getByRole('dialog', { name: 'pod/api-1 포트 열기' });
+  await page.getByRole('menuitem', { name: /포트 포워딩/ }).click();
+  return page.getByRole('dialog', { name: 'pod/api-1 포트 포워딩' });
 }
 
 const header = (page: Page) => page.getByRole('tablist', { name: '쿠버네티스 화면' });
@@ -93,10 +93,10 @@ test('a pod port opens only after the user picks one, and the header lists it', 
     },
     started: { kind: 'open', forward: opened },
   });
-  await expect(header(page).getByRole('button', { name: /열린 포트/ })).toHaveCount(0);
+  await expect(header(page).getByRole('button', { name: /포트 포워딩 \d/ })).toHaveCount(0);
   const dialog = await openFromPod(page);
   await expect(dialog).toContainText('다른 계정도 접속할 수 있습니다');
-  const openButton = dialog.getByRole('button', { name: '열기', exact: true });
+  const openButton = dialog.getByRole('button', { name: '포워딩 시작', exact: true });
   await expect(openButton).toBeDisabled();
   await dialog.getByRole('radio', { name: /8080/ }).check();
   await openButton.click();
@@ -115,16 +115,16 @@ test('a pod port opens only after the user picks one, and the header lists it', 
   ]);
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
 
-  await header(page).getByRole('button', { name: '열린 포트 1' }).click();
-  const list = page.getByRole('dialog', { name: '열린 포트' });
+  await header(page).getByRole('button', { name: '포트 포워딩 1' }).click();
+  const list = page.getByRole('dialog', { name: '포트 포워딩' });
   await expect(list).toContainText('web/pod/api-1:8080');
   await list.getByRole('button', { name: 'pod/api-1:8080 닫기' }).click();
   expect(await calls(page, 'kube_port_forward_stop')).toEqual([
     { request: { scope: 'one', id: 'f1' } },
   ]);
-  await expect(list.getByText('열린 포트가 없습니다.')).toBeVisible();
+  await expect(list.getByText('포워딩 중인 포트가 없습니다.')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(header(page).getByRole('button', { name: /열린 포트/ })).toHaveCount(0);
+  await expect(header(page).getByRole('button', { name: /포트 포워딩 \d/ })).toHaveCount(0);
 });
 
 test('a refusal is explained in the app’s words and nothing opens', async ({ page }) => {
@@ -135,10 +135,10 @@ test('a refusal is explained in the app’s words and nothing opens', async ({ p
   const dialog = await openFromPod(page);
   // One port: already chosen.
   await expect(dialog.getByRole('radio', { name: /8080/ })).toBeChecked();
-  await dialog.getByRole('button', { name: '열기', exact: true }).click();
+  await dialog.getByRole('button', { name: '포워딩 시작', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText('pods/portforward');
   await dialog.getByRole('button', { name: '취소' }).click();
-  await expect(header(page).getByRole('button', { name: /열린 포트/ })).toHaveCount(0);
+  await expect(header(page).getByRole('button', { name: /포트 포워딩 \d/ })).toHaveCount(0);
 });
 
 test('a pod with no declared port takes a typed one', async ({ page }) => {
@@ -146,7 +146,7 @@ test('a pod with no declared port takes a typed one', async ({ page }) => {
   const dialog = await openFromPod(page);
   await expect(dialog).toContainText('선언된 포트가 없습니다');
   await dialog.getByRole('textbox', { name: '포트 번호' }).fill('70000');
-  await expect(dialog.getByRole('button', { name: '열기', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: '포워딩 시작', exact: true })).toBeDisabled();
   await dialog.getByRole('textbox', { name: '포트 번호' }).fill('3000');
   await page.keyboard.press('Enter');
   await expect(dialog).toContainText('127.0.0.1:18080');
@@ -160,9 +160,9 @@ test('a forward that ends on its own leaves a note until dismissed', async ({ pa
     started: { kind: 'open', forward: opened },
   });
   const dialog = await openFromPod(page);
-  await dialog.getByRole('button', { name: '열기', exact: true }).click();
+  await dialog.getByRole('button', { name: '포워딩 시작', exact: true }).click();
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
-  await expect(header(page).getByRole('button', { name: '열린 포트 1' })).toBeVisible();
+  await expect(header(page).getByRole('button', { name: '포트 포워딩 1' })).toBeVisible();
 
   await page.evaluate(() =>
     window.__kube.emitForward?.({
@@ -170,10 +170,10 @@ test('a forward that ends on its own leaves a note until dismissed', async ({ pa
       ending: { kind: 'exited', message: 'error: lost connection to pod' },
     }),
   );
-  await expect(header(page).getByRole('button', { name: /열린 포트/ })).toHaveCount(0);
+  await expect(header(page).getByRole('button', { name: /포트 포워딩 \d/ })).toHaveCount(0);
   const note = header(page).getByRole('status');
-  await expect(note).toContainText('pod/api-1:8080 포트가 닫혔습니다. error: lost connection');
-  await header(page).getByRole('button', { name: '포트 안내 닫기' }).click();
+  await expect(note).toContainText('pod/api-1:8080 포워딩이 끝났습니다. error: lost connection');
+  await header(page).getByRole('button', { name: '포워딩 안내 닫기' }).click();
   await expect(note).toHaveCount(0);
 });
 
@@ -187,8 +187,8 @@ test('a service group offers its ports from the service', async ({ page }) => {
     .filter({ has: page.getByText('api-svc', { exact: true }) })
     .first()
     .click({ button: 'right' });
-  await page.getByRole('menuitem', { name: /포트 열기/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'svc/api-svc 포트 열기' });
+  await page.getByRole('menuitem', { name: /포트 포워딩/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'svc/api-svc 포트 포워딩' });
   await expect(dialog).toContainText('→ 8080');
   const [asked] = await calls(page, 'kube_port_forward_ports');
   expect(asked.target).toEqual({ namespace: 'web', kind: 'service', name: 'api-svc' });

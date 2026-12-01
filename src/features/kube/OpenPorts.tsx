@@ -62,23 +62,23 @@ export function OpenPorts({ forwards }: { forwards: PortForwards }) {
       {ended && (
         <span className="kube-forward-ended" role="status">
           <em className="kube-status-note">{ended}</em>
-          <button type="button" aria-label="포트 안내 닫기" onClick={dismiss}>
+          <button type="button" aria-label="포워딩 안내 닫기" onClick={dismiss}>
             ×
           </button>
         </span>
       )}
       {open.length > 0 && (
         <button type="button" onClick={() => setListing(true)}>
-          열린 포트 {open.length}
+          포트 포워딩 {open.length}
         </button>
       )}
       {listing && (
         <Dialog
-          title="열린 포트"
-          description="내 PC의 127.0.0.1에 열린 쿠버네티스 포트입니다. 저장하지 않으며 탭을 닫으면 함께 닫힙니다."
+          title="포트 포워딩"
+          description="내 PC의 127.0.0.1로 포워딩 중인 쿠버네티스 포트입니다. 저장하지 않으며 탭을 닫으면 함께 닫힙니다."
           close={() => setListing(false)}
         >
-          {open.length === 0 && <p className="dialog-empty">열린 포트가 없습니다.</p>}
+          {open.length === 0 && <p className="dialog-empty">포워딩 중인 포트가 없습니다.</p>}
           {open.map((forward) => (
             <ForwardRow key={forward.id} forward={forward} stop={() => stop(forward.id)} />
           ))}

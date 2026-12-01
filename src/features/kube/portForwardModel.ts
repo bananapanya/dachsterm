@@ -58,8 +58,8 @@ const refusals: Record<ForwardRefusal, string> = {
 /** Why a forward did not open. The words come from the app, never from the cluster. */
 export function startNote(started: Exclude<ForwardStarted, { kind: 'open' }>) {
   if (started.kind === 'refused') return refusals[started.reason];
-  if (started.state.kind === 'timedOut') return 'kubectl이 20초 안에 포트를 열지 못했습니다.';
-  return stateNote(started.state) || '포트를 열지 못했습니다.';
+  if (started.state.kind === 'timedOut') return 'kubectl이 20초 안에 포워딩을 시작하지 못했습니다.';
+  return stateNote(started.state) || '포트 포워딩을 시작하지 못했습니다.';
 }
 
 /** `null` when the user or the tab closed it, which needs no word. */
@@ -69,11 +69,11 @@ export function endingNote(forward: PortForward, ending: ForwardEnding): string 
     case 'closed':
       return null;
     case 'exited':
-      return `${label} 포트가 닫혔습니다. ${ending.message}`;
+      return `${label} 포워딩이 끝났습니다. ${ending.message}`;
     case 'disconnected':
-      return `${label} 포트가 닫혔습니다. 연결이 끊겼습니다.`;
+      return `${label} 포워딩이 끝났습니다. 연결이 끊겼습니다.`;
     case 'lost':
-      return `${label} 포트가 닫혔습니다. ${stateNote(ending.state)}`;
+      return `${label} 포워딩이 끝났습니다. ${stateNote(ending.state)}`;
   }
 }
 

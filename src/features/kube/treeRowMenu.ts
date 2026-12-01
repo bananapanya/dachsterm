@@ -56,7 +56,7 @@ export function treeRowMenu(
   const items: MenuItem[] = [
     ...(watch ? [{ label: '실시간 로그 보기', run: () => watchLogs(watch) }] : []),
     ...(search ? [{ label: '로그 검색', run: () => searchLogs(search) }] : []),
-    ...(service ? [{ label: '포트 열기…', separated: true, run: () => openPort(service) }] : []),
+    ...(service ? [{ label: '포트 포워딩…', separated: true, run: () => openPort(service) }] : []),
   ];
   items.push({ ...copy, separated: items.length > 0 });
   const rollout = rolloutOfGroup(group.id);
