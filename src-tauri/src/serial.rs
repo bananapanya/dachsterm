@@ -224,7 +224,7 @@ async fn run_port(
     store.touch(&p.id)?;
     sink(Event::State {
         status: "connected".into(),
-        message: format!("연결됨 · 시리얼 {} · {}", p.host, settings_text(&p)),
+        message: format!("연결됨 · 시리얼 {} · {}", p.host, settings_text(&p)).into(),
     })?;
     let Receivers {
         mut input, mut ack, ..

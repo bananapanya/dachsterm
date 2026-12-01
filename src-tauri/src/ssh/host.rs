@@ -16,7 +16,7 @@ pub struct Host {
     pub(super) trust: watch::Receiver<Option<bool>>,
     pub(super) trust_request: Arc<Mutex<Option<String>>>,
     pub(super) manager: Arc<Connections>,
-    pub(super) failure: Arc<Mutex<Option<String>>>,
+    pub(super) failure: Arc<Mutex<Option<crate::ui_text::UiText>>>,
     pub(super) waiting: watch::Sender<bool>,
     pub(super) stop: watch::Receiver<bool>,
     pub(super) forward_agent: bool,

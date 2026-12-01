@@ -1,3 +1,4 @@
+import { currentTranslation } from './i18n';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 export type Profile = {
   id: string;
@@ -133,5 +134,5 @@ export const blankProfile = (): Profile => ({
 export class UserError extends Error {}
 export function errorText(error: unknown) {
   if (typeof error === 'string') return error;
-  return error instanceof UserError ? error.message : '작업에 실패했습니다. 다시 시도하세요.';
+  return error instanceof UserError ? error.message : currentTranslation()('common.failed');
 }

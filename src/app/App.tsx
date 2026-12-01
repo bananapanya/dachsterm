@@ -1,3 +1,5 @@
+import { SessionLogin } from '../components/SessionLogin';
+import { useTranslation } from '../lib/i18n';
 import { ShortcutList } from './ShortcutList';
 import { useFullscreen } from './useFullscreen';
 import { Welcome } from './Welcome';
@@ -158,12 +160,12 @@ export function App() {
   const [form, setForm] = useState<Profile | null>(null);
   const [group, setGroup] = useState<Group | null>(null);
   const [remove, setRemove] = useState<Profile | null>(null);
+  const t = useTranslation();
   const [auth, setAuth] = useState<{
     profile: Profile;
     session?: TerminalSession;
     opening?: Opening;
   } | null>(null);
-  const secret = useRef<HTMLInputElement>(null);
   const [tabs, setTabs] = useState<TerminalSession[]>([]);
   const [leftWidth, setLeftWidth] = useState(() =>
     Math.max(200, Math.min(420, Number(localStorage.getItem('dachsterm.leftWidth')) || 240)),
@@ -501,15 +503,15 @@ export function App() {
           <aside
             id="session-sidebar"
             className="sessions connections-view"
-            aria-label="세션 탐색"
+            aria-label={t('tree.browse')}
             hidden={sidebarView !== 'connections'}
           >
             <div className="sidebar-search">
               <input
                 ref={searchInput}
                 type="search"
-                aria-label="세션 검색"
-                placeholder={`연결 검색 · ${modKey('Shift+O')}`}
+                aria-label={t('tree.search')}
+                placeholder={t('tree.searchHint', { shortcut: modKey('Shift+O') })}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -607,7 +609,7 @@ export function App() {
                 ? undefined
                 : {
                     tab: (active, select) => (
-                      <PlainTab title="시작하기" active={active} select={select} />
+                      <PlainTab title={t('welcome.tab')} active={active} select={select} />
                     ),
                     page: (
                       <Welcome
@@ -726,42 +728,14 @@ export function App() {
         />
       )}
       {auth && (
-        <Dialog
-          title={`${auth.profile.name} 인증`}
-          description={`${auth.profile.username && `${auth.profile.username}@`}${auth.profile.host}:${auth.profile.port}`}
-          size="small"
+        <SessionLogin
+          profile={auth.profile}
           close={() => setAuth(null)}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const value = secret.current?.value ?? '';
-              if (secret.current) secret.current.value = '';
-              const remember = new FormData(e.currentTarget).get('rememberSecret') === 'on';
-              connect(auth.profile, value, auth.session, remember, auth.opening);
-              setAuth(null);
-            }}
-          >
-            <label>
-              {auth.profile.auth === 'key' ? 'Passphrase (없으면 비워 두세요)' : '비밀번호'}
-              <input ref={secret} type="password" autoComplete="off" autoFocus maxLength={16384} />
-            </label>
-            <label className="checkbox">
-              <input type="checkbox" name="rememberSecret" />
-              로그인 성공 후 이 세션의 암호 저장
-            </label>
-            <p className="field-help">
-              저장하면 보안 저장소에 두고 다음 접속에 씁니다. OTP와 추가 인증 응답은 저장하지
-              않습니다.
-            </p>
-            <div className="form-actions">
-              <button type="button" onClick={() => setAuth(null)}>
-                취소
-              </button>
-              <button className="primary">연결</button>
-            </div>
-          </form>
-        </Dialog>
+          submit={(value, remember) => {
+            void connect(auth.profile, value, auth.session, remember, auth.opening);
+            setAuth(null);
+          }}
+        />
       )}
       {group && (
         <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />

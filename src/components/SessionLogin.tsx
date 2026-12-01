@@ -1,0 +1,51 @@
+import { useRef } from 'react';
+import { Dialog } from './Dialog';
+import { useTranslation } from '../lib/i18n';
+import type { Profile } from '../lib/ipc';
+
+export function SessionLogin({
+  profile,
+  close,
+  submit,
+}: {
+  profile: Profile;
+  close: () => void;
+  submit: (value: string, remember: boolean) => void;
+}) {
+  const t = useTranslation();
+  const secret = useRef<HTMLInputElement>(null);
+  return (
+    <Dialog
+      title={t('ssh.signIn', { name: profile.name })}
+      description={`${profile.username && `${profile.username}@`}${profile.host}:${profile.port}`}
+      size="small"
+      close={close}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const value = secret.current?.value ?? '';
+          if (secret.current) secret.current.value = '';
+          const remember = new FormData(e.currentTarget).get('rememberSecret') === 'on';
+          submit(value, remember);
+        }}
+      >
+        <label>
+          {profile.auth === 'key' ? t('ssh.passphrase') : t('ssh.password')}
+          <input ref={secret} type="password" autoComplete="off" autoFocus maxLength={16384} />
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" name="rememberSecret" />
+          {t('ssh.remember')}
+        </label>
+        <p className="field-help">{t('ssh.rememberHelp')}</p>
+        <div className="form-actions">
+          <button type="button" onClick={close}>
+            {t('common.cancel')}
+          </button>
+          <button className="primary">{t('ssh.connect')}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

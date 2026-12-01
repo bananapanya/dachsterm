@@ -1,3 +1,4 @@
+import { useTranslation } from '../lib/i18n';
 import {
   useState,
   type CSSProperties,
@@ -95,6 +96,7 @@ export function ConnectionTree({
   toggle: (key: string) => void;
   actions: TreeActions;
 }) {
+  const t = useTranslation();
   const [menu, setMenu] = useState<Menu | null>(null);
   const sections = connectionSections(profiles, groups, query);
   const term = query.trim().toLocaleLowerCase();
@@ -112,22 +114,22 @@ export function ConnectionTree({
     },
   });
   const savedItems = (): MenuItem[] => [
-    { label: '새 연결…', shortcut: modKey('Shift+N'), run: () => actions.newConnection() },
-    { label: '새 그룹…', run: () => actions.newGroup() },
-    { label: '세션 가져오기…', run: () => requestSettings({ section: 'transfer' }) },
+    { label: t('tree.new'), shortcut: modKey('Shift+N'), run: () => actions.newConnection() },
+    { label: t('tree.newGroup'), run: () => actions.newGroup() },
+    { label: t('tree.import'), run: () => requestSettings({ section: 'transfer' }) },
   ];
   const profileItems = (p: Profile): MenuItem[] => [
-    { label: '연결', shortcut: 'Enter', run: () => actions.connect(p) },
+    { label: t('ssh.connect'), shortcut: 'Enter', run: () => actions.connect(p) },
     ...((p.protocol ?? 'ssh') === 'ssh'
       ? [
-          { label: '채팅으로 열기…', run: () => actions.chats.ask(p) },
-          { label: '에이전트 시작…', run: () => actions.startAgent(p) },
+          { label: t('tree.chat'), run: () => actions.chats.ask(p) },
+          { label: t('tree.agent'), run: () => actions.startAgent(p) },
         ]
       : []),
-    { label: '수정…', run: () => actions.edit(p) },
-    { label: p.favorite ? '즐겨찾기 해제' : '즐겨찾기', run: () => actions.toggleFavorite(p) },
-    { label: '복제', run: () => actions.duplicate(p) },
-    { label: '삭제…', danger: true, separated: true, run: () => actions.remove(p) },
+    { label: t('tree.edit'), run: () => actions.edit(p) },
+    { label: p.favorite ? t('tree.unstar') : t('tree.star'), run: () => actions.toggleFavorite(p) },
+    { label: t('tree.duplicate'), run: () => actions.duplicate(p) },
+    { label: t('tree.delete'), danger: true, separated: true, run: () => actions.remove(p) },
   ];
 
   /**
@@ -135,7 +137,9 @@ export function ConnectionTree({
    * group, so they carry their own class: `.profile-card` stays one row per connection.
    */
   const row = (p: Profile, depth: number, section: 'saved' | 'match' | 'favorite' | 'recent') => {
-    const handlers = menuHandlers(`${p.name} 연결 작업`, () => profileItems(p));
+    const handlers = menuHandlers(t('tree.profileActions', { name: p.name }), () =>
+      profileItems(p),
+    );
     const protocol = p.protocol ?? 'ssh';
     const shortcut = section === 'favorite' || section === 'recent';
     return (
@@ -152,7 +156,7 @@ export function ConnectionTree({
             if (handlers.onKeyDown(e)) return;
             if (e.key === 'Enter') actions.connect(p);
           }}
-          title={`${userAtHost(p)}:${p.port}\n더블클릭 또는 Enter로 연결 · 우클릭으로 수정과 삭제`}
+          title={t('tree.rowHint', { address: `${userAtHost(p)}:${p.port}` })}
         >
           <Icon name={p.workspace === 'kubernetes' ? 'kube' : 'server'} size={14} />
           <strong>{p.name}</strong>
@@ -173,7 +177,7 @@ export function ConnectionTree({
     depth: number,
     items?: () => MenuItem[],
   ) => {
-    const handlers = items ? menuHandlers(`${title} 작업`, items) : null;
+    const handlers = items ? menuHandlers(t('tree.actions', { name: title }), items) : null;
     return (
       <div className="tree-head" style={indent(depth)} onContextMenu={handlers?.onContextMenu}>
         <button
@@ -192,9 +196,13 @@ export function ConnectionTree({
         {items && (
           <button
             className="tree-more"
-            aria-label={`${title} 작업`}
+            aria-label={t('tree.actions', { name: title })}
             onClick={(e) =>
-              setMenu({ at: anchorBelow(e.currentTarget), label: `${title} 작업`, items: items() })
+              setMenu({
+                at: anchorBelow(e.currentTarget),
+                label: t('tree.actions', { name: title }),
+                items: items(),
+              })
             }
           >
             <Icon name="more" size={14} />
@@ -221,9 +229,9 @@ export function ConnectionTree({
   const folder = (f: TreeFolder, depth: number): ReactNode => (
     <div key={f.group.id} className="tree-folder" role="group" aria-label={f.group.name}>
       {head(f.group.id, f.group.name, 'folder', null, depth, () => [
-        { label: '이 그룹에 새 연결…', run: () => actions.newConnection(f.group.id) },
-        { label: '하위 그룹…', run: () => actions.newGroup(f.group.id) },
-        { label: '그룹 수정…', separated: true, run: () => actions.editGroup(f.group) },
+        { label: t('tree.newInGroup'), run: () => actions.newConnection(f.group.id) },
+        { label: t('tree.subgroup'), run: () => actions.newGroup(f.group.id) },
+        { label: t('tree.editGroup'), separated: true, run: () => actions.editGroup(f.group) },
       ])}
       {!folded.has(f.group.id) && (
         <>
@@ -235,7 +243,7 @@ export function ConnectionTree({
   );
 
   const clusterShell = local.targets[0];
-  const showCluster = clusterShell && LOCAL_CLUSTER.name.toLocaleLowerCase().includes(term);
+  const showCluster = clusterShell && t('tree.cluster').toLocaleLowerCase().includes(term);
   const localRows = (
     <div className="local-targets">
       {showCluster && (
@@ -243,10 +251,10 @@ export function ConnectionTree({
           className="nav-item local-target"
           style={indent(1)}
           onClick={() => actions.openLocal(clusterShell, LOCAL_CLUSTER)}
-          title="이 컴퓨터의 kubeconfig로 클러스터 열기"
+          title={t('tree.clusterHint')}
         >
           <Icon name="kube" size={14} />
-          <span>{LOCAL_CLUSTER.name}</span>
+          <span>{t('tree.cluster')}</span>
         </button>
       )}
       {locals.map((target) => (
@@ -255,7 +263,7 @@ export function ConnectionTree({
           className="nav-item local-target"
           style={indent(1)}
           onClick={() => actions.openLocal(target)}
-          title={`${target.name} 새 터미널 열기`}
+          title={t('tree.openShell', { name: target.name })}
         >
           <Icon name="terminal" size={14} />
           <span>{target.name}</span>
@@ -264,10 +272,10 @@ export function ConnectionTree({
       ))}
       {localLoading && (
         <p className="tree-note" role="status">
-          로컬 환경 탐색 중…
+          {t('tree.discovering')}
         </p>
       )}
-      {!desktop && <p className="tree-note">데스크톱 앱에서 자동 탐색합니다.</p>}
+      {!desktop && <p className="tree-note">{t('tree.desktopDiscovery')}</p>}
       {local.warning && (
         <p className="tree-note" role="status">
           {local.warning}
@@ -280,11 +288,11 @@ export function ConnectionTree({
   return (
     <div className="conn-tree">
       {searching ? (
-        <section className="tree-section" aria-label="검색 결과">
+        <section className="tree-section" aria-label={t('tree.results')}>
           {(locals.length > 0 || showCluster) && localRows}
           {sections.matches.map((p) => row(p, 1, 'match'))}
           {!locals.length && !showCluster && !sections.matches.length && (
-            <p className="tree-empty">검색 결과가 없습니다.</p>
+            <p className="tree-empty">{t('tree.noResults')}</p>
           )}
         </section>
       ) : (
@@ -292,7 +300,7 @@ export function ConnectionTree({
           {sections.favorites.length > 0 &&
             section(
               'favorites',
-              '즐겨찾기',
+              t('tree.favorites'),
               'star',
               sections.favorites.length,
               sections.favorites.map((p) => row(p, 1, 'favorite')),
@@ -300,7 +308,7 @@ export function ConnectionTree({
           {sections.recent.length > 0 &&
             section(
               'recent',
-              '최근',
+              t('tree.recent'),
               'clock',
               null,
               sections.recent.map((p) => row(p, 1, 'recent')),
@@ -308,26 +316,26 @@ export function ConnectionTree({
           {actions.chats.recent.length > 0 &&
             section(
               'chats',
-              '최근 채팅',
+              t('tree.chats'),
               'chat',
               null,
               <RecentChats rows={actions.chats.recent} />,
             )}
-          {section('local', '로컬', 'terminal', local.targets.length, localRows, () => [
+          {section('local', t('tree.local'), 'terminal', local.targets.length, localRows, () => [
             {
-              label: '로컬 터미널…',
+              label: t('tree.localTerminal'),
               shortcut: modKey('Shift+L'),
               run: actions.pickLocal,
             },
             {
-              label: '목록 새로고침',
+              label: t('tree.refresh'),
               disabled: !desktop || localLoading,
               run: actions.refreshLocal,
             },
           ])}
           {section(
             'saved',
-            '연결',
+            t('tree.connections'),
             'server',
             profiles.length,
             profiles.length || groups.length ? (
@@ -337,9 +345,9 @@ export function ConnectionTree({
               </>
             ) : (
               <div className="tree-empty">
-                <p>저장된 연결이 없습니다.</p>
+                <p>{t('tree.empty')}</p>
                 <button className="link-button" onClick={() => actions.newConnection()}>
-                  새 연결 추가
+                  {t('tree.add')}
                 </button>
                 <ImportOffer />
               </div>

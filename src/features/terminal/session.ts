@@ -116,7 +116,11 @@ export class TerminalSession {
     void call('clipboard_write_text', { text }).catch((e) => this.notice(errorText(e)));
   }
   private listeners = new Set<() => void>();
-  private current: SessionState = { status: 'connecting', message: '연결 준비 중', hostKey: null };
+  private current: SessionState = {
+    status: 'connecting',
+    message: { key: 'ssh.preparing' },
+    hostKey: null,
+  };
   disposed = false;
   private pending = false;
   private readonly input = new InputQueue({
@@ -306,7 +310,7 @@ export class TerminalSession {
         this.update({
           ...this.current,
           authPrompt: event,
-          message: '서버의 추가 인증 응답을 입력하세요.',
+          message: { key: 'ssh.needReply' },
         });
       else if (event.type === 'agentSign' || event.type === 'gitCredential')
         this.agentSign.add(event, id);
@@ -315,7 +319,7 @@ export class TerminalSession {
       else if (event.type === 'hostKey')
         this.update({
           status: 'trust',
-          message: '최초 호스트키 확인이 필요합니다.',
+          message: { key: 'ssh.needTrust' },
           hostKey: event,
         });
       else {
@@ -365,7 +369,7 @@ export class TerminalSession {
         this.update({
           ...this.current,
           hostKey: null,
-          message: accept ? '호스트키를 저장하고 있습니다.' : '연결을 취소하고 있습니다.',
+          message: { key: accept ? 'ssh.savingKey' : 'ssh.cancelling' },
         });
     } catch (e) {
       this.notice(errorText(e));
@@ -390,7 +394,7 @@ export class TerminalSession {
     this.keyboard.reset();
     this.programStatus.reset();
     this.terminal.writeln('\r\n── 새 연결 · 이전 명령은 재실행하지 않습니다 ──\r\n');
-    this.update({ status: 'connecting', message: '재접속 중', hostKey: null });
+    this.update({ status: 'connecting', message: { key: 'ssh.reconnecting' }, hostKey: null });
     await this.connect(secret, remember);
   }
   dispose() {

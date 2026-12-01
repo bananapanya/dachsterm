@@ -402,7 +402,7 @@ pub async fn local_open(
         if on_event
             .send(Event::State {
                 status: "connected".into(),
-                message: format!("로컬 · {}", target.name),
+                message: format!("로컬 · {}", target.name).into(),
             })
             .is_err()
         {

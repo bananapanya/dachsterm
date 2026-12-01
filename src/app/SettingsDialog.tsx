@@ -1,4 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useTranslation,
+  useLocale,
+  setLocale,
+  languages,
+  locales,
+  isLocale,
+  type MessageKey,
+} from '../lib/i18n';
 import { Dialog } from '../components/Dialog';
 import { Icon, type IconName } from '../components/Icon';
 import { AgentPresetSettings } from '../features/agents/AgentPresetSettings';
@@ -21,20 +30,21 @@ import { GitSettingsSection } from './GitSettingsSection';
 import { useNarrowViewport } from './useNarrowViewport';
 import './settingsDialog.css';
 
-type Entry = { id: SettingsSection; label: string; icon: IconName; summary: string };
+type Entry = { id: SettingsSection; label: MessageKey | 'Git'; icon: IconName; summary: string };
 const entries: Entry[] = [
   {
     id: 'appearance',
-    label: '테마',
+    label: 'settings.appearance',
     icon: 'palette',
     summary: '고르는 즉시 화면과 열린 터미널에 적용하고 자동으로 저장합니다.',
   },
   {
     id: 'terminal',
-    label: '터미널',
+    label: 'settings.terminal',
     icon: 'terminal',
     summary: '모든 터미널과 새 창에 바로 적용됩니다. 서버별 설정은 세션 편집에 있습니다.',
   },
+  { id: 'language', label: 'settings.language', icon: 'settings', summary: '' },
   {
     id: 'git',
     label: 'Git',
@@ -44,32 +54,32 @@ const entries: Entry[] = [
   },
   {
     id: 'agents',
-    label: '에이전트',
+    label: 'settings.agents',
     icon: 'snippet',
     summary: 'CLI 에이전트의 시작 명령과 로컬 탭에서 쓸 SSH 키를 정합니다.',
   },
-  { id: 'vault', label: '암호 보관함', icon: 'lock', summary: vaultSummary },
+  { id: 'vault', label: 'settings.vault', icon: 'lock', summary: vaultSummary },
   {
     id: 'sessions',
-    label: '세션 일괄 수정',
+    label: 'settings.sessions',
     icon: 'server',
     summary: '여러 세션의 같은 항목을 한 번에 바꾸고, 자주 쓰는 값은 템플릿으로 저장합니다.',
   },
   {
     id: 'transfer',
-    label: '가져오기·내보내기',
+    label: 'settings.transfer',
     icon: 'download',
     summary: '세션을 파일로 옮기거나 다른 프로그램의 세션 파일을 가져옵니다.',
   },
   {
     id: 'recovery',
-    label: '복구·진단',
+    label: 'settings.recovery',
     icon: 'archive',
     summary: '설정 복구본으로 지운 세션을 되살리고, 문제를 알릴 때 쓸 진단 파일을 저장합니다.',
   },
   {
     id: 'update',
-    label: '업데이트',
+    label: 'settings.update',
     icon: 'download',
     summary: '새 버전을 확인하고 설치합니다. 자동 확인은 여기서 끌 수 있습니다.',
   },
@@ -111,6 +121,9 @@ function SettingsWindow({
   changed: () => void;
   close: () => void;
 }) {
+  const t = useTranslation();
+  const locale = useLocale();
+  const label = (entry: Entry) => (entry.label === 'Git' ? entry.label : t(entry.label));
   const [section, setSection] = useState<SettingsSection>(() => request?.section ?? readSection());
   const narrow = useNarrowViewport();
   const panel = useRef<HTMLElement>(null);
@@ -124,6 +137,24 @@ function SettingsWindow({
   const entry = entries.find((e) => e.id === section)!;
   const content: Record<SettingsSection, ReactNode> = {
     appearance: <ThemePicker />,
+    language: (
+      <label>
+        {t('settings.language')}
+        <select
+          value={locale}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (isLocale(next)) setLocale(next);
+          }}
+        >
+          {locales.map((id) => (
+            <option key={id} value={id} lang={id}>
+              {languages[id].name}
+            </option>
+          ))}
+        </select>
+      </label>
+    ),
     terminal: <TerminalSettingsPanel openGit={() => choose('git')} />,
     git: <GitSettingsSection session={session} repo={request?.repo} />,
     agents: (
@@ -152,11 +183,11 @@ function SettingsWindow({
     update: <UpdateSettings />,
   };
   return (
-    <Dialog title="설정" size="large" className="settings-window" close={close}>
+    <Dialog title={t('settings.title')} size="large" className="settings-window" close={close}>
       <nav
         className="settings-nav"
         role="tablist"
-        aria-label="설정 분류"
+        aria-label={t('settings.categories')}
         aria-orientation={narrow ? 'horizontal' : 'vertical'}
         onKeyDown={(e) => {
           const step = narrow
@@ -188,7 +219,7 @@ function SettingsWindow({
             onClick={() => choose(e.id)}
           >
             <Icon name={e.icon} size={15} />
-            {e.label}
+            {label(e)}
           </button>
         ))}
       </nav>
@@ -200,8 +231,8 @@ function SettingsWindow({
         aria-labelledby={`settings-tab-${section}`}
       >
         <header className="settings-panel-heading">
-          <h3>{entry.label}</h3>
-          <p>{entry.summary}</p>
+          <h3>{label(entry)}</h3>
+          <p>{section === 'language' ? t('settings.languageHelp') : entry.summary}</p>
         </header>
         <div key={section}>{content[section]}</div>
       </section>

@@ -1,6 +1,7 @@
 # DachsTerm 구현 진행 현황
 
 - 마지막 갱신: 2026-12-01
+- **I18N.1 한국어·영어** — 설정 → 언어에서 시작 화면과 저장된 세션의 SSH 로그인 흐름을 전환한다. 다음은 MacBook에서 언어를 바꾼 뒤 지문 확인·인증 거부·재접속을 확인하는 것이다. [검증 기록](verification/localization.md)
 - **SM.1 SSH 서버 관리** — Windows 앱에서 서비스·저널, SFTP 폴더 용량 분석, Docker 컨테이너·로그와 자동 갱신을 실제 OpenSSH로 확인했다. 다음은 MacBook에서 같은 세션의 메뉴·단축키·갱신 확인이다. [검증 기록](verification/server-admin.md)
 - **W.2 사용자명 없이 저장한 SSH 세션은 연결할 때 묻기: 구현·대상 테스트·clippy 통과 / 실제 SSH 접속·앱 빌드·Mac 대기** — [아래 절](#w2--연결할-때-사용자명-묻기-2026-11-18). SSH 세션의 사용자는 비워도 저장되고, 연결하면 사용자명 카드가 먼저 뜬다(경유지 포함, 저장하지 않음). FTP·FTPS는 종전대로 필수다. 가져오기 미리보기는 사용자명 없는 SSH 세션을 막지 않는다. 다음 첫 행동: Docker가 응답하면 사용자명을 비운 세션으로 실제 OpenSSH 접속(암호·키·경유지·ProxyCommand `%r`)을 확인하고, 앱을 빌드해 카드와 암호 대화상자 순서를 본다.
 - **UI.1 배치·글자·컨트롤 일관성: `dev` 병합·Windows ZIP 완료 / 실제 앱·Mac·배율 확인 대기** — [기준](design/ui-consistency.md), [검증·ZIP 해시](verification/ui-consistency.md). 후속 팝업·설정 점검은 터미널 본문 제외: 54상태×4너비×3테마 648조합, UI 598/598, Vitest 1,433/1,433, typecheck·lint·format 통과. 마지막 보관함 간격 보완 12/12도 통과했다. 긴 이름 넘침·제목/컨트롤·설정 스크롤·탭 방향키를 고쳤다. `5f5e6cb` Windows release 빌드·ZIP CRC/EXE 해시 검증 통과. 산출물 `target/release/bundle/DachsTerm_0.5.1_x64_5f5e6cb.zip`. 남은 ID: UI.1 실제 앱/OS 배율·Mac. 다음 첫 행동: 이 ZIP을 실행해 설정·팝업을 실제 Windows 배율에서 확인하고 Mac에서 같은 화면을 확인한다.
@@ -244,6 +245,7 @@
 
 | ID | 작업 | 상태 | 근거 또는 남은 사항 |
 |---|---|---|---|
+| I18N.1 | 번역 키와 SSH 로그인 | Windows 구현·실서버 검증 완료 | [검증](verification/localization.md), Mac 실기기 대기 |
 | UI.1 | UI 배치·글자·컨트롤 일관성 | `dev` 병합·Windows ZIP 완료 | [기준](design/ui-consistency.md)·[검증·ZIP 해시](verification/ui-consistency.md), 실제 앱·Mac/배율 확인 대기 |
 | 0.1 | 도구·Tauri 초기 구성 | 완료 | 기존 Windows 개발 앱·내장 자산 앱 실행/빌드 |
 | 0.2 | 토큰·라이트 테마·마스코트·레이아웃 | 완료 | 1개 테마·토큰 계약, 좁은 창·포커스 검사. Phase 1에서 htop ANSI 배경 대비 보정 |

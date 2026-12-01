@@ -71,6 +71,7 @@ mod terminal_output;
 pub mod terminal_start;
 pub mod transfer_queue;
 pub mod tunnels;
+pub mod ui_text;
 mod updates;
 pub mod vault;
 #[cfg(windows)]

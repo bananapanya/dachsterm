@@ -3,6 +3,7 @@
 //! monitoring — rides on the SSH connection made over this stream.
 use super::{AuthReply, Sink, proxy_command};
 use crate::storage::{Endpoint, MAX_PROXY_FIELD, Profile, Result};
+use crate::ui_text::{MessageKey, UiText};
 use base64::Engine;
 use std::time::Duration;
 use tokio::{
@@ -36,13 +37,13 @@ pub(crate) async fn open(
     secret: Option<Zeroizing<String>>,
     sink: &Sink,
     replies: &mut mpsc::Receiver<AuthReply>,
-) -> Result<Opened> {
+) -> std::result::Result<Opened, UiText> {
     let limit = Duration::from_secs(p.timeout);
     let Some(proxy) = &p.proxy else {
         let stream = timeout(limit, TcpStream::connect((p.host.as_str(), p.port)))
             .await
-            .map_err(|_| "접속 시간이 초과되었습니다.")?
-            .map_err(|_| "서버에 연결할 수 없습니다.")?;
+            .map_err(|_| UiText::key(MessageKey::SSH_CONNECT_TIMEOUT))?
+            .map_err(|_| UiText::key(MessageKey::SSH_UNREACHABLE))?;
         return Ok(Opened {
             stream: Box::new(stream),
             stderr: None,
@@ -80,7 +81,7 @@ pub(crate) async fn open(
         } else {
             http_connect(&mut stream, &p.host, p.port, auth).await?;
         }
-        Ok::<_, String>(Opened {
+        Ok::<_, UiText>(Opened {
             stream: Box::new(stream),
             stderr: None,
         })
@@ -93,13 +94,19 @@ async fn ask(
     proxy: &Endpoint<'_>,
     sink: &Sink,
     replies: &mut mpsc::Receiver<AuthReply>,
-) -> Result<Zeroizing<String>> {
+) -> std::result::Result<Zeroizing<String>, UiText> {
     crate::ssh_auth::ask_one(
         sink,
         replies,
-        "프록시 암호",
-        "이번 연결에만 사용합니다. 저장하려면 세션을 편집하세요.",
-        &format!("{}@{}:{} 암호", proxy.username, proxy.host, proxy.port),
+        UiText::key(MessageKey::SSH_PROXY_TITLE),
+        UiText::key(MessageKey::SSH_SECRET_HELP),
+        UiText::with(
+            MessageKey::SSH_PROXY_PASSWORD,
+            [(
+                "address",
+                format!("{}@{}:{}", proxy.username, proxy.host, proxy.port).into(),
+            )],
+        ),
     )
     .await
 }

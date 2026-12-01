@@ -1,3 +1,4 @@
+import { currentTranslation } from '../../lib/i18n';
 import type { Group, Profile } from '../../lib/ipc';
 import type { ImportSource } from '../../lib/settingsRequest';
 import { needsUsername } from './protocol';
@@ -15,12 +16,6 @@ export type Found = {
   problem: string | null;
 };
 
-const names: Record<ImportSource, [string, string]> = {
-  putty: ['PuTTY', '세션'],
-  bookmarks: ['세션 북마크', ''],
-  openssh: ['OpenSSH config', '호스트'],
-};
-
 /** Something to bring in: sessions, or Include files that may hold some. */
 export const importable = (f: Found) => !f.problem && (f.count > 0 || f.include);
 
@@ -34,12 +29,17 @@ export const previewable = (f: Found) => importable(f) || (!f.problem && f.skipp
 export const inFile = (source: ImportSource) => source !== 'putty';
 
 /** "PuTTY 세션 12개". With Include files, the count is the main file's only. */
-export function foundText(f: Found): string {
-  const [name, unit] = names[f.source];
-  if (f.problem) return `${name} (읽지 못함)`;
-  const include = f.include ? ' + Include 파일' : '';
-  const skipped = f.skipped ? ` · 제외 ${f.skipped}개` : '';
-  return `${[name, unit].filter(Boolean).join(' ')} ${f.count}개${include}${skipped}`;
+export function foundText(f: Found, t = currentTranslation()): string {
+  const names = { putty: 'PuTTY', openssh: 'OpenSSH config', bookmarks: t('tree.bookmarks') };
+  if (f.problem) return t('tree.unreadable', { name: names[f.source] });
+  const keys = {
+    putty: 'tree.puttyCount',
+    openssh: 'tree.opensshCount',
+    bookmarks: 'tree.bookmarksCount',
+  } as const;
+  let source = t(keys[f.source], { count: f.count });
+  if (f.include) source = t('tree.include', { source });
+  return f.skipped ? t('tree.skipped', { source, count: f.skipped }) : source;
 }
 
 /** Already saved: the same place and account, whatever the session is called. */

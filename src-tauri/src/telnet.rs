@@ -104,7 +104,7 @@ pub(crate) async fn run(
     store.touch(&p.id)?;
     sink(Event::State {
         status: "connected".into(),
-        message: format!("연결됨 · Telnet · 암호화 없음 · {place}"),
+        message: format!("연결됨 · Telnet · 암호화 없음 · {place}").into(),
     })?;
     let Receivers {
         mut input, mut ack, ..
@@ -243,7 +243,7 @@ mod tests {
                     }
                 }
                 Event::State { status: s, message } => {
-                    status.push((s.clone(), message));
+                    status.push((s.clone(), message.to_string()));
                     if s == "closed" || s == "error" {
                         break;
                     }

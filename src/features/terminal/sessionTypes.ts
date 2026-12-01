@@ -1,3 +1,4 @@
+import type { UiText } from '../../lib/i18n';
 import type { AuthPrompt, HostKeyRequest } from '../../components/ConnectionCards';
 import type { DirectoryHookStatus } from './directoryHook';
 import type { GuideProgram } from './guideData';
@@ -52,11 +53,11 @@ export type SessionEvent =
   | { type: 'agentNotice'; message: string }
   | InbandNotice
   | HostKeyRequest
-  | { type: 'state'; status: string; message: string }
+  | { type: 'state'; status: string; message: UiText }
   | { type: 'data'; seq: number; bytes: number[] };
 export type SessionState = {
   status: string;
-  message: string;
+  message: UiText;
   hostKey: HostKeyRequest | null;
   authPrompt?: AuthPrompt | null;
   directory?: string | null;

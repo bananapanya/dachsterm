@@ -1,11 +1,18 @@
+import { useTranslation } from '../lib/i18n';
 import { Icon } from '../components/Icon';
 import { modKey } from '../lib/platform';
 import './sidebarTabs.css';
 
 export type SidebarView = 'connections' | 'files' | 'git';
-const views: [SidebarView, string, 'server' | 'folder' | 'branch', string, string?][] = [
-  ['connections', '연결', 'server', 'session-sidebar', 'Shift+B'],
-  ['files', '파일', 'folder', 'file-sidebar', 'Shift+E'],
+const views: [
+  SidebarView,
+  'tree.connections' | 'tree.files' | 'Git',
+  'server' | 'folder' | 'branch',
+  string,
+  string?,
+][] = [
+  ['connections', 'tree.connections', 'server', 'session-sidebar', 'Shift+B'],
+  ['files', 'tree.files', 'folder', 'file-sidebar', 'Shift+E'],
   ['git', 'Git', 'branch', 'git-sidebar'],
 ];
 
@@ -20,12 +27,13 @@ export function SidebarTabs({
   view: SidebarView;
   choose: (view: SidebarView) => void;
 }) {
+  const t = useTranslation();
   return (
     <div className="sidebar-head">
       <div
         className="sidebar-tabs"
         role="tablist"
-        aria-label="사이드바 보기"
+        aria-label={t('tree.views')}
         onKeyDown={(e) => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
           e.preventDefault();
@@ -42,21 +50,24 @@ export function SidebarTabs({
           document.getElementById(`sidebar-tab-${next}`)?.focus();
         }}
       >
-        {views.map(([id, label, icon, panel, keys]) => (
-          <button
-            key={id}
-            id={`sidebar-tab-${id}`}
-            role="tab"
-            title={keys ? `${label} · ${modKey(keys)}` : label}
-            aria-selected={view === id}
-            aria-controls={panel}
-            tabIndex={view === id ? 0 : -1}
-            onClick={() => choose(id)}
-          >
-            <Icon name={icon} size={14} />
-            {label}
-          </button>
-        ))}
+        {views.map(([id, key, icon, panel, keys]) => {
+          const label = key === 'Git' ? key : t(key);
+          return (
+            <button
+              key={id}
+              id={`sidebar-tab-${id}`}
+              role="tab"
+              title={keys ? `${label} · ${modKey(keys)}` : label}
+              aria-selected={view === id}
+              aria-controls={panel}
+              tabIndex={view === id ? 0 : -1}
+              onClick={() => choose(id)}
+            >
+              <Icon name={icon} size={14} />
+              {label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

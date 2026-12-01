@@ -81,7 +81,7 @@ pub fn for_login(p: &Profile, key: &PrivateKey, sink: &Sink) -> Result<Option<Ce
     let notice = |message: String| {
         sink(Event::State {
             status: "authenticating".into(),
-            message,
+            message: message.into(),
         })
     };
     let found = match find(p) {

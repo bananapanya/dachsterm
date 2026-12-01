@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey;
 use crate::{
     AppState,
     ssh::{Event, Input},
@@ -227,10 +228,8 @@ pub async fn connect(
                             let _ = state.store.cleanup_credentials();
                             result.map(|_| ())
                         })();
-                        message.push_str(match saved {
-                            Ok(()) => " · 암호를 보안 저장소에 저장했습니다.",
-                            Err(_) => " · 암호 저장에 실패했습니다. 보관함 잠금·세션 변경 여부를 확인하고 세션 편집에서 다시 저장하세요.",
-                        });
+                        let key = if saved.is_ok() { MessageKey::SSH_SAVED } else { MessageKey::SSH_SAVE_FAILED };
+                        *message = crate::ui_text::UiText::with(key,[("detail",message.clone())]);
                     }
                 } else if matches!(status.as_str(), "closed" | "error") {
                     pending_secret.lock().unwrap().take();

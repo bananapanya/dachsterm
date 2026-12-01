@@ -37,8 +37,8 @@ const probe = (key) => process.env[`DACHSTERM_PROBE_${key}`];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Argon2 in the debug build takes about 1s when idle and over 4s on a busy machine.
 const kdfWait = { timeout: 20000 };
-// Ends a run limited to the agent checks. The cleanup in `finally` still runs.
-const finishedEarly = new Error('agent checks only');
+// Ends a run limited to a selected scenario. The cleanup in `finally` still runs.
+const finishedEarly = new Error('selected scenario completed');
 let app,
   browser,
   page,
@@ -237,6 +237,49 @@ try {
   await form.getByLabel('호스트', { exact: true }).fill('127.0.0.1');
   await form.getByLabel('포트', { exact: true }).fill(probe('PORT'));
   await form.getByLabel('사용자', { exact: true }).fill('probe');
+  if (process.env.DACHSTERM_LANGUAGE_ONLY === '1') {
+    stage = 'localized SSH sign-in';
+    await form.getByRole('button', { name: '저장', exact: true }).click();
+    const settings = await openSettings(page, '언어');
+    await settings.getByRole('combobox').selectOption('en');
+    await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await page.getByRole('searchbox', { name: 'Search sessions' }).fill('OpenSSH');
+    await page.locator('.profile-target').dblclick();
+    const login = page.getByRole('dialog', { name: 'Sign in to OpenSSH 테스트' });
+    await login.getByLabel('Password', { exact: true }).fill('fixture-invalid-input');
+    await login.getByRole('button', { name: 'Connect', exact: true }).click();
+    const trust = page.getByRole('alert', { name: 'Verify new host key' });
+    const fingerprint = docker([
+      'exec',
+      probe('CONTAINER'),
+      'ssh-keygen',
+      '-lf',
+      '/run/probe/host.pub',
+    ]).split(/\s+/)[1];
+    await expect(trust.locator('code')).toHaveText(fingerprint);
+    await trust.getByRole('button', { name: 'Fingerprint verified · Trust and connect' }).click();
+    await expect(pane().locator('.ended-card')).toContainText('Authentication was rejected.');
+    // The stored error should render again when the language changes, without another login.
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('ko');
+    await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
+    await expect(pane().locator('.ended-card')).toContainText('인증이 거부되었습니다.');
+    await (await openSettings(page, '언어')).getByRole('combobox').selectOption('en');
+    await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await pane().getByRole('button', { name: 'Reconnect', exact: true }).click();
+    await login.getByLabel('Password', { exact: true }).fill(probe('PASSWORD'));
+    await login.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect(pane().locator('.connection-message')).toContainText('Connected ·', {
+      timeout: 15000,
+    });
+    await command('stty -echo');
+    await command("printf 'LANG_OK_%s\\n' '한글'");
+    await output('LANG_OK_한글');
+    console.log(
+      'PASS native Korean/English saved session, host key, rejected password, live error translation, reconnect and unchanged PTY output',
+    );
+    throw finishedEarly;
+  }
   await form.getByLabel('비밀번호', { exact: true }).fill(probe('PASSWORD'));
   await form.getByLabel('인증정보 보관', { exact: true }).selectOption('replace');
   await form.locator('summary', { hasText: '고급 옵션' }).click();
@@ -1009,13 +1052,7 @@ try {
       : 'PASS all Phase 1 Windows native integration checks',
   );
 } catch (error) {
-  if (error === finishedEarly)
-    console.log(
-      process.env.DACHSTERM_EDIT_ONLY === '1'
-        ? 'PASS external edit checks only'
-        : 'PASS agent terminal checks only',
-    );
-  else await reportFailure(error);
+  if (error !== finishedEarly) await reportFailure(error);
 } finally {
   if (paused) docker(['unpause', probe('CONTAINER')]);
   if (page) {

@@ -499,7 +499,7 @@ mod tests {
         broker
             .send(Event::State {
                 status: "connected".into(),
-                message: String::new(),
+                message: "".into(),
             })
             .unwrap();
         broker.send(Event::AgentSign(request())).unwrap();

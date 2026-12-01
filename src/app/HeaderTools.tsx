@@ -1,3 +1,4 @@
+import { useTranslation } from '../lib/i18n';
 import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { LazySshKeyDialog } from '../components/NewSshKey';
@@ -128,6 +129,7 @@ export function HeaderActions({
   /** The agent chat launcher, which keeps its own popover. */
   chat: ReactNode;
 }) {
+  const t = useTranslation();
   return (
     <>
       <UpdateBadge />
@@ -146,7 +148,12 @@ export function HeaderActions({
         keys="Shift+/"
         run={() => run({ name: 'help' })}
       />
-      <IconButton icon="settings" label="설정" keys="," run={() => run({ name: 'settings' })} />
+      <IconButton
+        icon="settings"
+        label={t('settings.title')}
+        keys=","
+        run={() => run({ name: 'settings' })}
+      />
     </>
   );
 }

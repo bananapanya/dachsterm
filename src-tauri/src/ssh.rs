@@ -1,5 +1,6 @@
 use crate::storage::{Profile, Result, Store};
 use crate::terminal_output::{Other, pump};
+use crate::ui_text::UiText;
 use russh::{ChannelMsg, Disconnect, client};
 use std::{
     collections::HashMap,
@@ -112,24 +113,20 @@ impl Connections {
             let (m, i, s) = (manager.clone(), id.clone(), sink.clone());
             let work = async {
                 match profile.protocol.as_str() {
-                    "ssh" => run(profile, secret, route, paths, s, channels, m, store, i).await,
+                    "ssh" => {
+                        return run(profile, secret, route, paths, s, channels, m, store, i).await;
+                    }
                     "telnet" => crate::telnet::run(m, i, profile, s, channels, store).await,
                     "serial" => crate::serial::run(m, i, profile, s, channels, store).await,
                     _ => crate::ftp::run(m, i, profile, secret, s, channels.stop, store).await,
                 }
+                .map_err(UiText::from)
             };
             // A stop first removes the server's credential socket, while the connection still exists.
             let stopping = crate::git_credential::stopping(&mut stopped, &manager, &id);
             let result = tokio::select! {biased;_ = stopping=>Ok(()),r=work=>r};
             manager.finish(&id);
-            let (status, message) = match result {
-                Ok(()) => ("closed", "연결이 종료되었습니다.".into()),
-                Err(e) => ("error", e),
-            };
-            let _ = sink(Event::State {
-                status: status.into(),
-                message,
-            });
+            let _ = sink(Event::ended(result));
         });
         Ok(())
     }
@@ -226,7 +223,7 @@ async fn run(
     manager: Arc<Connections>,
     store: Arc<Store>,
     id: String,
-) -> Result<()> {
+) -> std::result::Result<(), UiText> {
     let route = route::open(
         route::Target {
             profile: &p,
@@ -276,10 +273,7 @@ async fn run(
         &p.name,
     );
     store.touch(&p.id)?;
-    sink(Event::State {
-        status: "connected".into(),
-        message: format!("연결됨 · {}", route.description),
-    })?;
+    sink(Event::connected(&route.description))?;
     let (reader, writer) = channel.split();
     let output = async {
         let send = |seq, bytes: Vec<u8>| {
@@ -335,5 +329,5 @@ async fn run(
         session.disconnect(Disconnect::ByApplication, "closed", "en"),
     )
     .await;
-    result
+    result.map_err(UiText::from)
 }

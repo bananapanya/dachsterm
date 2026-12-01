@@ -287,7 +287,7 @@ fn credential_requests_are_not_replayed_to_a_new_window() {
     broker
         .send(Event::State {
             status: "connected".into(),
-            message: String::new(),
+            message: "".into(),
         })
         .unwrap();
     broker

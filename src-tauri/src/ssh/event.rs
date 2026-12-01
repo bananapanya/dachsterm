@@ -1,4 +1,5 @@
 //! What a terminal connection tells its window.
+use crate::ui_text::{MessageKey, UiText};
 use serde::Serialize;
 
 #[derive(Clone, Serialize)]
@@ -9,13 +10,13 @@ pub enum Event {
     },
     AuthPrompt {
         challenge: String,
-        name: String,
-        instructions: String,
+        name: UiText,
+        instructions: UiText,
         prompts: Vec<AuthPrompt>,
     },
     State {
         status: String,
-        message: String,
+        message: UiText,
     },
     HostKey {
         challenge: String,
@@ -40,6 +41,25 @@ pub enum Event {
 }
 #[derive(Clone, Serialize)]
 pub struct AuthPrompt {
-    pub prompt: String,
+    pub prompt: UiText,
     pub echo: bool,
+}
+
+impl Event {
+    pub(crate) fn connected(route: &str) -> Self {
+        Self::State {
+            status: "connected".into(),
+            message: UiText::with(MessageKey::SSH_CONNECTED, [("route", route.into())]),
+        }
+    }
+    pub(crate) fn ended(result: std::result::Result<(), UiText>) -> Self {
+        let (status, message) = match result {
+            Ok(()) => ("closed", UiText::key(MessageKey::SSH_CLOSED)),
+            Err(error) => ("error", error),
+        };
+        Self::State {
+            status: status.into(),
+            message,
+        }
+    }
 }

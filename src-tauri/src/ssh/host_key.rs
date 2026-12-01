@@ -1,14 +1,18 @@
 //! First-connection host key trust, moved out of `ssh.rs` unchanged.
 use super::{Event, Host};
-use crate::{hostkeys, storage::Result};
+use crate::hostkeys;
+use crate::ui_text::{MessageKey, UiText};
 use russh::keys::{HashAlg, PublicKeyOrCertificate};
 use std::time::Duration;
 use tokio::time::timeout;
 
 impl Host {
-    pub(super) async fn verify(&mut self, key: &PublicKeyOrCertificate) -> Result<bool> {
+    pub(super) async fn verify(
+        &mut self,
+        key: &PublicKeyOrCertificate,
+    ) -> std::result::Result<bool, UiText> {
         if key.certificate().is_some() {
-            return Err("호스트 인증서는 아직 지원되지 않습니다.".into());
+            return Err(UiText::key(MessageKey::SSH_HOST_CERTIFICATE));
         }
         let key = &key.public_key();
         if hostkeys::check(&self.paths, &self.profile.host, self.profile.port, key)? {
@@ -26,14 +30,14 @@ impl Host {
         })?;
         tokio::select! {
             biased;
-            _ = self.stop.changed() => return Err("호스트키 확인이 취소되었습니다.".into()),
+            _ = self.stop.changed() => return Err(UiText::key(MessageKey::SSH_TRUST_CANCELLED)),
             result = timeout(Duration::from_secs(120), self.trust.changed()) => {
-                result.map_err(|_| "호스트키 확인 시간이 초과되었습니다.")?.map_err(|_| "호스트키 확인이 취소되었습니다.")?;
+                result.map_err(|_| UiText::key(MessageKey::SSH_TRUST_TIMEOUT))?.map_err(|_| UiText::key(MessageKey::SSH_TRUST_CANCELLED))?;
             }
         }
         self.trust_request.lock().unwrap().take();
         if *self.trust.borrow() != Some(true) {
-            return Err("호스트키 신뢰를 거부했습니다.".into());
+            return Err(UiText::key(MessageKey::SSH_TRUST_DENIED));
         }
         let _ = self.waiting.send(false);
         let _guard = self.manager.host_lock.lock().unwrap();

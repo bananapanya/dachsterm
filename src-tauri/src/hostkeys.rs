@@ -1,5 +1,6 @@
 //! Exact, wildcard, negated and OpenSSH hashed hosts; revoked keys always win.
-use crate::storage::Result;
+
+use crate::ui_text::{MessageKey, UiText};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use hmac::{Hmac, Mac};
 use russh::keys::PublicKey;
@@ -58,7 +59,12 @@ fn matches(patterns: &str, host: &str) -> bool {
     }
     matched
 }
-pub fn check(paths: &[std::path::PathBuf], host: &str, port: u16, key: &PublicKey) -> Result<bool> {
+pub fn check(
+    paths: &[std::path::PathBuf],
+    host: &str,
+    port: u16,
+    key: &PublicKey,
+) -> std::result::Result<bool, UiText> {
     let target = if port == 22 {
         host.to_owned()
     } else {
@@ -70,14 +76,14 @@ pub fn check(paths: &[std::path::PathBuf], host: &str, port: u16, key: &PublicKe
         let file = match std::fs::File::open(path) {
             Ok(v) => v,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(_) => return Err("known_hosts 파일을 읽을 수 없습니다.".into()),
+            Err(_) => return Err(UiText::key(MessageKey::SSH_KNOWN_READ)),
         };
         let mut content = String::new();
         file.take(4 * 1024 * 1024 + 1)
             .read_to_string(&mut content)
-            .map_err(|_| "known_hosts 파일을 읽을 수 없습니다.")?;
+            .map_err(|_| UiText::key(MessageKey::SSH_KNOWN_READ))?;
         if content.len() > 4 * 1024 * 1024 {
-            return Err("known_hosts 파일이 허용 크기를 초과했습니다.".into());
+            return Err(UiText::key(MessageKey::SSH_KNOWN_LARGE));
         }
         for line in content
             .lines()
@@ -93,35 +99,41 @@ pub fn check(paths: &[std::path::PathBuf], host: &str, port: u16, key: &PublicKe
             if !matches(hosts, &target) {
                 continue;
             }
-            let algorithm = words.next().ok_or("known_hosts 형식 오류")?;
-            let data = words.next().ok_or("known_hosts 형식 오류")?;
+            let algorithm = words
+                .next()
+                .ok_or(UiText::key(MessageKey::SSH_KNOWN_FORMAT))?;
+            let data = words
+                .next()
+                .ok_or(UiText::key(MessageKey::SSH_KNOWN_FORMAT))?;
             let recorded = PublicKey::from_openssh(&format!("{algorithm} {data}"))
-                .map_err(|_| "known_hosts 공개키 형식 오류")?;
+                .map_err(|_| UiText::key(MessageKey::SSH_KNOWN_PUBLIC_KEY))?;
             if marker == "@revoked" {
                 if recorded.key_data() == key.key_data() {
-                    return Err("폐기된 호스트키입니다. 연결을 차단했습니다.".into());
+                    return Err(UiText::key(MessageKey::SSH_REVOKED));
                 }
                 continue;
             }
             if !marker.is_empty() {
-                return Err(
-                    "이 대상의 known_hosts 인증서/마커는 지원되지 않습니다. 연결을 차단했습니다."
-                        .into(),
-                );
+                return Err(UiText::key(MessageKey::SSH_KNOWN_MARKER));
             }
             found = true;
             accepted |= recorded.key_data() == key.key_data();
         }
     }
     if found && !accepted {
-        Err("호스트키가 변경되었습니다. 서버 관리자와 known_hosts를 확인하세요. 연결을 차단했습니다.".into())
+        Err(UiText::key(MessageKey::SSH_CHANGED_KEY))
     } else {
         Ok(accepted)
     }
 }
-pub fn remember(path: &Path, host: &str, port: u16, key: &PublicKey) -> Result<()> {
+pub fn remember(
+    path: &Path,
+    host: &str,
+    port: u16,
+    key: &PublicKey,
+) -> std::result::Result<(), UiText> {
     russh::keys::known_hosts::learn_known_hosts_path(host, port, key, path)
-        .map_err(|_| "known_hosts 저장에 실패했습니다.".into())
+        .map_err(|_| UiText::key(MessageKey::SSH_KNOWN_SAVE))
 }
 #[cfg(test)]
 mod tests {

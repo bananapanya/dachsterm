@@ -1,4 +1,31 @@
+// Generate native message key identifiers from the same catalog the UI typechecks.
+fn message_keys() {
+    let catalog = "../src/lib/i18n/ko.json";
+    println!("cargo:rerun-if-changed={catalog}");
+    let source = std::fs::read_to_string(catalog).expect("read Korean message catalog");
+    let entries: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(&source).expect("parse Korean catalog");
+    let mut keys = String::from("impl MessageKey {\n");
+    for key in entries.keys() {
+        let mut ident = String::new();
+        for c in key.chars() {
+            if c == '.' {
+                ident.push('_');
+            } else {
+                if c.is_ascii_uppercase() {
+                    ident.push('_');
+                }
+                ident.push(c.to_ascii_uppercase());
+            }
+        }
+        keys.push_str(&format!("pub const {ident}: Self = Self({key:?});\n"));
+    }
+    keys.push_str("}\n");
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
+    std::fs::write(out.join("message_keys.rs"), keys).expect("write message key identifiers");
+}
 fn main() {
+    message_keys();
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "recovery_list",

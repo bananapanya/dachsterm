@@ -35,7 +35,7 @@ async fn connect(
                     return Ok::<_, String>(());
                 }
                 if status == "error" {
-                    return Err(message);
+                    return Err(message.to_string());
                 }
             }
         }

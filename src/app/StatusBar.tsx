@@ -1,3 +1,4 @@
+import { useTranslation } from '../lib/i18n';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { MonitorBar } from '../features/monitoring/MonitorBar';
 import { ProgramGuide } from '../features/terminal/CommandGuide';
@@ -31,12 +32,14 @@ function where(session: TerminalSession) {
 
 function Target({ session }: { session: TerminalSession }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
+  const t = useTranslation();
+  const detail = t.render(state.message);
   const { profile } = session;
   const place = where(session);
   // A local shell's ready message only repeats its name ("로컬 · Ubuntu"); other states still show.
-  const message = session.kind === 'local' && state.status === 'connected' ? '' : state.message;
+  const message = session.kind === 'local' && state.status === 'connected' ? '' : detail;
   return (
-    <span className="status-target" title={state.message}>
+    <span className="status-target" title={detail}>
       <span
         className={`status-dot ${state.status === 'connected' ? 'online' : state.status}`}
         aria-hidden="true"
@@ -104,6 +107,7 @@ export function StatusBar({
   /** Opens the sidebar's Git view. A detached window has none. */
   showGit?: () => void;
 }) {
+  const t = useTranslation();
   const can = session && capabilities(session);
   return (
     <footer className={`status-bar ${sending ? 'input-sending' : ''}`} aria-label="작업 상태">
@@ -118,7 +122,7 @@ export function StatusBar({
         ) : (
           <span>
             <span className="status-dot" aria-hidden="true" />
-            연결 없음
+            {t('ssh.none')}
           </span>
         )}
       </div>

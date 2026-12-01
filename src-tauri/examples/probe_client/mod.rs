@@ -104,7 +104,10 @@ impl Client {
             if let Event::State { status, message } = self.event().await?
                 && status == "error"
             {
-                assert!(message.contains(expected), "unexpected error category");
+                assert!(
+                    message.to_string().contains(expected),
+                    "unexpected error category"
+                );
                 return Ok(());
             }
         }

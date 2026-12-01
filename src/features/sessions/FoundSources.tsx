@@ -1,3 +1,4 @@
+import { useTranslation } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, desktop, errorText } from '../../lib/ipc';
 import { requestSettings, type ImportSource } from '../../lib/settingsRequest';
@@ -44,13 +45,14 @@ function useFound(enabled: boolean) {
  * something was found, and stays away once dismissed.
  */
 export function ImportOffer() {
+  const t = useTranslation();
   const [hidden, setHidden] = useState(offerDismissed);
   const { found } = useFound(desktop && !hidden);
   const usable = (found ?? []).filter(importable);
   if (hidden || !usable.length) return null;
   return (
-    <div className="import-offer" role="group" aria-label="이 PC에서 찾은 세션">
-      <p>이 PC에서 다른 프로그램의 세션을 찾았습니다. 가져올까요?</p>
+    <div className="import-offer" role="group" aria-label={t('tree.foundTitle')}>
+      <p>{t('tree.foundHelp')}</p>
       {usable.map((f) => (
         <button
           key={f.source}
@@ -58,7 +60,7 @@ export function ImportOffer() {
           title={f.place}
           onClick={() => requestSettings({ section: 'transfer', importFrom: f.source })}
         >
-          {foundText(f)} 가져오기…
+          {t('tree.importFound', { source: foundText(f, t) })}
         </button>
       ))}
       <button
@@ -68,7 +70,7 @@ export function ImportOffer() {
           setHidden(true);
         }}
       >
-        다시 보지 않기
+        {t('tree.dismiss')}
       </button>
     </div>
   );

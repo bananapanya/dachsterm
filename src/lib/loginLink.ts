@@ -1,9 +1,10 @@
+import { currentTranslation, type UiText } from './i18n';
 import { Channel } from '@tauri-apps/api/core';
 import type { AuthPrompt, HostKeyRequest } from '../components/ConnectionCards';
 import { call, errorText, type Profile } from './ipc';
 
 export type LinkEvent =
-  HostKeyRequest | AuthPrompt | { type: 'state'; status: string; message: string };
+  HostKeyRequest | AuthPrompt | { type: 'state'; status: string; message: UiText };
 export type LinkState = {
   /** Sent to the backend as the connection. Null while nothing is open. */
   id: string | null;
@@ -39,7 +40,7 @@ export function applyLinkEvent(state: LinkState, event: LinkEvent): LinkState {
   return {
     ...state,
     status: event.status,
-    message: event.message,
+    message: currentTranslation().render(event.message),
     hostKey: null,
     authPrompt: null,
   };

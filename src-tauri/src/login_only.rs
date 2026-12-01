@@ -1,6 +1,7 @@
 //! An SSH connection that stops after login: no PTY, shell, session log, Git credentials, agent
 //! forwarding or tunnel auto-start. A network tool's remote source (TL.5) holds one until it goes
 //! unused; an agent chat (AC.1) holds one until its tab closes.
+use crate::ui_text::UiText;
 use crate::{
     AppState,
     ssh::{Connections, Event, Sink, route},
@@ -115,11 +116,8 @@ pub fn start(
             )
             .await?;
             route.publish(&connections, &id);
-            sink(Event::State {
-                status: "connected".into(),
-                message: format!("연결됨 · {}", route.description),
-            })?;
-            hold(&route, idle).await
+            sink(Event::connected(&route.description))?;
+            hold(&route, idle).await.map_err(UiText::from)
         };
         let result = tokio::select! {
             biased;
@@ -129,7 +127,7 @@ pub fn start(
         connections.finish(&id);
         ended();
         let (status, message) = match result {
-            Ok(message) => ("closed", message),
+            Ok(message) => ("closed", message.into()),
             Err(message) => ("error", message),
         };
         let _ = sink(Event::State {
