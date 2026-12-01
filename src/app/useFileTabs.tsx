@@ -16,6 +16,7 @@ import type { AppShortcut } from './appShortcuts';
 import { chooseDocument, type PickedDocument } from './documentPicker';
 import { commitDiffTarget, diffTargetOf, sameDiffTarget } from './gitDiffTabs';
 import { PlainTab } from './GroupTabBar';
+import { sessionKey } from './tabOpening';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 import { replacedPreview, type DocumentPlacement, type DocumentRef } from './workspaceTabs';
@@ -200,7 +201,8 @@ export function useFileTabs({
     workspace.openDocument(refOf(file));
     if (pinned) workspace.pinDocument(keyOf(file));
   };
-  const open = (session: TerminalSession, path: string, pinned: boolean) => {
+  /** `beside` is a tab the file must not cover, such as the search tab it was found in. */
+  const open = (session: TerminalSession, path: string, pinned: boolean, beside?: string) => {
     const source = sessionSource(session);
     if (!source) return;
     const existing = openedFile(source, path);
@@ -208,10 +210,8 @@ export function useFileTabs({
     const id = crypto.randomUUID();
     const tab: DocumentRef = { kind: 'file', id, preview: !pinned };
     // An FTP tab is its own file list, which a click must not cover.
-    const placement: DocumentPlacement =
-      session.kind === 'ftp' && !narrow
-        ? { keepVisible: tabKey({ kind: 'session', tabId: session.tabId }) }
-        : {};
+    const kept = beside ?? (session.kind === 'ftp' ? sessionKey(session) : undefined);
+    const placement: DocumentPlacement = kept && !narrow ? { keepVisible: kept } : {};
     show(tab, placement, { id, source, path, name: nameOf(path), owner: ownedBy(session) });
   };
   /** A deliberate choice in the OS picker, so it is pinned rather than a preview. */

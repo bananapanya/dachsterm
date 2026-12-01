@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
 import { useHandoff, type HandoffOf } from '../../lib/handoff';
 import type { Profile } from '../../lib/ipc';
-import { networkTools, type ToolId } from './catalog';
+import { networkTools, type NetworkToolId } from './catalog';
 import { PortOpenTool } from './PortOpenTool';
 import { PortUseTool } from './PortUseTool';
 import { ServiceTool } from './ServiceTool';
@@ -21,7 +21,7 @@ export default function ToolPane({
   vaultReady,
   handoff = null,
 }: {
-  tool: ToolId;
+  tool: NetworkToolId;
   profiles: Profile[];
   live: (profileId: string) => boolean;
   vaultReady: VaultReady;

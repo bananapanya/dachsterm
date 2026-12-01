@@ -1,35 +1,42 @@
 import { lazy, Suspense, useState } from 'react';
-import { networkTools, type ToolId } from '../features/tools/catalog';
+import { networkTools, type NetworkToolId } from '../features/tools/catalog';
 import type { VaultReady } from '../features/tools/useSource';
 import type { TerminalSession } from '../features/terminal/session';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import { PlainTab } from './GroupTabBar';
+import { useSearchTab, type SearchLinks } from './useSearchTab';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 
 const ToolPane = lazy(() => import('../features/tools/ToolPane'));
 type ToolRef = Extract<TabRef, { kind: 'tool' }>;
-const refOf = (id: ToolId): ToolRef => ({ kind: 'tool', id });
+const refOf = (id: NetworkToolId): ToolRef => ({ kind: 'tool', id });
 /** What another feature sent a tool, and the tool whose form it fills. */
 type Received = HandoffOf<'serviceCheck' | 'portOpenCheck'>;
 const toolOf = { serviceCheck: 'service', portOpenCheck: 'portOpen' } as const;
 
-/** Network tool tabs. A tool opens once, and closing its tab lets go of its remote source. */
+/**
+ * Tool tabs: the network tools and the search tab. A tool opens once, and closing a network tool's
+ * tab lets go of its remote source.
+ */
 export function useToolTabs({
   workspace,
   profiles,
   sessions,
   vaultReady,
+  search: searchLinks,
 }: {
   workspace: Workspace;
   profiles: Profile[];
   sessions: TerminalSession[];
   vaultReady: VaultReady;
+  search: SearchLinks;
 }) {
-  const [open, setOpen] = useState<ToolId[]>([]);
-  const [received, setReceived] = useState<Partial<Record<ToolId, Received>>>({});
-  const openTool = (id: ToolId) => {
+  const [open, setOpen] = useState<NetworkToolId[]>([]);
+  const [received, setReceived] = useState<Partial<Record<NetworkToolId, Received>>>({});
+  const search = useSearchTab({ workspace, sessions, links: searchLinks });
+  const openTool = (id: NetworkToolId) => {
     setOpen((old) => (old.includes(id) ? old : [...old, id]));
     workspace.open(refOf(id));
   };
@@ -39,6 +46,7 @@ export function useToolTabs({
     openTool(toolOf[next.kind]);
   };
   const close = (key: string) => {
+    if (search.close(key)) return true;
     const id = open.find((tool) => tabKey(refOf(tool)) === key);
     if (!id) return false;
     // A target handed over belongs to that tab: opened again, it starts empty.
@@ -55,33 +63,45 @@ export function useToolTabs({
         session.kind === 'ssh' &&
         session.snapshot().status === 'connected',
     );
+  const toolTitle = (key: string) =>
+    networkTools.find((tool) => key === tabKey(refOf(tool.id)))?.title;
   return {
-    order: open.map(refOf),
+    order: [...open.map(refOf), ...search.order],
     open: openTool,
+    /** Opens the search tab on a folder, as the palette asks. */
+    search: (place: HandoffOf<'fileSearch'>) => void search.receive(place),
     /** The router's targets that end in a tool tab (`useHandoffRouter`). */
-    handoffTargets: { serviceCheck: receive, portOpenCheck: receive },
+    handoffTargets: { serviceCheck: receive, portOpenCheck: receive, fileSearch: search.receive },
     close,
     /** The words on a tool tab's header, for the palette. */
-    title: (key: string) => networkTools.find((tool) => key === tabKey(refOf(tool.id)))?.title,
-    renderTab: (tab: ToolRef, active: boolean, select: () => void) => (
-      <PlainTab
-        tabKey={tabKey(tab)}
-        title={networkTools.find((tool) => tool.id === tab.id)?.title ?? ''}
-        active={active}
-        select={select}
-        close={() => close(tabKey(tab))}
-      />
-    ),
-    renderCell: (tab: ToolRef, visible: boolean) => (
-      <Suspense fallback={visible ? <p>준비 중…</p> : null}>
-        <ToolPane
-          tool={tab.id}
-          profiles={profiles}
-          live={live}
-          vaultReady={vaultReady}
-          handoff={received[tab.id] ?? null}
+    title: (key: string) => search.title(key) ?? toolTitle(key),
+    /** The terminal a focused tool tab works on, so the sidebar shows its files. */
+    owner: search.owner,
+    renderTab: (tab: ToolRef, active: boolean, select: () => void) =>
+      tab.id === 'search' ? (
+        search.renderTab(active, select)
+      ) : (
+        <PlainTab
+          tabKey={tabKey(tab)}
+          title={toolTitle(tabKey(tab)) ?? ''}
+          active={active}
+          select={select}
+          close={() => close(tabKey(tab))}
         />
-      </Suspense>
-    ),
+      ),
+    renderCell: (tab: ToolRef, visible: boolean) =>
+      tab.id === 'search' ? (
+        search.renderCell(visible)
+      ) : (
+        <Suspense fallback={visible ? <p>준비 중…</p> : null}>
+          <ToolPane
+            tool={tab.id}
+            profiles={profiles}
+            live={live}
+            vaultReady={vaultReady}
+            handoff={received[tab.id] ?? null}
+          />
+        </Suspense>
+      ),
   };
 }

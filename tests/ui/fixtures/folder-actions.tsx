@@ -5,6 +5,7 @@ import type { Opening } from '../../../src/app/tabOpening';
 import type { FileEntry } from '../../../src/features/sftp/fileList';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
 import type { InstalledEditor } from '../../../src/lib/externalEdit';
+import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
@@ -26,6 +27,8 @@ declare global {
       edited: Record<string, unknown>[];
       /** What the tab remembers as the folder of its file view. */
       location: string | null;
+      /** What the folder menus handed on, with `?search` making the search tab a receiver. */
+      handoffs: Handoff[];
     };
   }
 }
@@ -39,6 +42,7 @@ const record = (window.__folderActions = {
   agents: [],
   edited: [],
   location: null,
+  handoffs: [],
 } as Window['__folderActions']);
 Object.defineProperty(navigator, 'clipboard', {
   value: { writeText: async (text: string) => void record.copied.push(text) },
@@ -146,21 +150,28 @@ const terminal = folderTerminal(
   (from, opening) => void record.opened.push([from.tabId, opening]),
   (shown) => void record.shown.push(shown.kind === 'session' ? shown.tabId : shown.kind),
 );
+const searching = params.has('search');
+const handoff = {
+  send: (sent: Handoff) => void record.handoffs.push(sent),
+  can: (kind: Handoff['kind']) => searching && kind === 'fileSearch',
+};
 createRoot(document.getElementById('root')!).render(
-  <div style={{ display: 'flex', height: 480 }}>
-    <div className="workspace-sidebar" style={{ width: 320, display: 'flex' }}>
-      <div className="sidebar-file-panel">
-        <SidebarFiles
-          session={session}
-          showConnections={() => {}}
-          startAgent={(folder) => void record.agents.push(folder)}
-          openChat={(folder) => void record.chats.push(folder)}
-          terminal={terminal}
-          openFile={() => {}}
-        />
+  <HandoffContext value={handoff}>
+    <div style={{ display: 'flex', height: 480 }}>
+      <div className="workspace-sidebar" style={{ width: 320, display: 'flex' }}>
+        <div className="sidebar-file-panel">
+          <SidebarFiles
+            session={session}
+            showConnections={() => {}}
+            startAgent={(folder) => void record.agents.push(folder)}
+            openChat={(folder) => void record.chats.push(folder)}
+            terminal={terminal}
+            openFile={() => {}}
+          />
+        </div>
       </div>
+      {/* An FTP tab shows its files in the tab itself, outside the sidebar's additions. */}
+      {tab === 'ftp' && <FtpPane session={session} reconnect={() => {}} />}
     </div>
-    {/* An FTP tab shows its files in the tab itself, outside the sidebar's additions. */}
-    {tab === 'ftp' && <FtpPane session={session} reconnect={() => {}} />}
-  </div>,
+  </HandoffContext>,
 );

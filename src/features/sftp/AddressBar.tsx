@@ -12,7 +12,7 @@ import { anchorBelow, ContextMenu, type MenuRequest } from '../../components/Con
 import { useFileDecorations } from '../../components/fileDecorations';
 import { useFileOpener } from '../../components/fileOpen';
 import { Icon } from '../../components/Icon';
-import { onAddressEdit } from '../../lib/addressRequest';
+import { onAddressRequest, type AddressRequest } from '../../lib/addressRequest';
 import { errorText } from '../../lib/ipc';
 import { modKey } from '../../lib/platform';
 import { quotePath, type LocalShell } from '../../lib/shell';
@@ -38,6 +38,7 @@ export function AddressBar({
   shell = 'posix',
   path,
   go,
+  requests = true,
 }: {
   label: string;
   source: Source;
@@ -49,6 +50,8 @@ export function AddressBar({
   path: string;
   /** Lists a folder, and selects one of its entries when `select` names it. */
   go: (folder: string, select?: string) => unknown;
+  /** Whether the palette and the search tab can reach this bar; false for a copy elsewhere. */
+  requests?: boolean;
 }) {
   const local = source.kind === 'local' && isWindowsPath(path);
   const flavor = shell === 'wsl' ? 'wsl' : local ? 'windows' : 'posix';
@@ -94,12 +97,17 @@ export function AddressBar({
     setEditing(false);
   }
   const requestEdit = useEffectEvent((later: boolean) => startEdit(later));
+  const request = useEffectEvent((asked: AddressRequest) => {
+    if (asked.kind === 'edit') return requestEdit(true);
+    // A panel that has just appeared lists its first folder from an effect after this one.
+    requestAnimationFrame(() => void go(asked.folder, asked.select));
+  });
   const sourceKey = source.kind === 'local' ? source.targetId : source.connectionId;
   useEffect(
-    () => onAddressEdit(source, () => requestEdit(true)),
+    () => (requests ? onAddressRequest(source, request) : undefined),
     // The source is a new object on every render of the panel; its identity is the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [source.kind, sourceKey],
+    [source.kind, sourceKey, requests],
   );
   useEffect(() => {
     const panel = root.current?.closest('.files');

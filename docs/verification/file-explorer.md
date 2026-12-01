@@ -333,6 +333,45 @@ Rust 시험이 보는 것(시험용 압축은 시험 안에서 바이트로 만�
 - Windows: 빌드(`zip`·`typed-path`·`constant_time_eq`), `cargo test`의 `archive_view` 시험(도우미 시험은 유닉스 전용이라 빠진다), WSL 대상의 압축 파일(`\\wsl$` 경로로 읽는다), 내보낼 때 대상 파일이 다른 프로그램에 열려 있는 경우.
 - 패키지 크기: `.app`·DMG·NSIS를 빌드하지 않았다(1절의 실행 파일 측정값만 있다).
 
+## FX.4 찾기 탭과 이름 찾기
+
+구현: Rust `file_search.rs`와 `file_search/`(`local.rs`, `remote.rs`, `parse.rs`), `stops.rs`(FX.6의 중지 레지스트리를 옮김), `archive_view.rs`(`Scans`가 `Stops`를 씀), `lib.rs`의 앱 종료 정리. 화면 `features/search/`(`SearchTab.tsx`, `useFileSearch.ts`, `searchState.ts`, `search.css`), `app/useSearchTab.tsx`·`useToolTabs.tsx`·`folderActions.ts`·`fileActions.ts`·`SidebarFiles.tsx`·`useHandoffRouter.ts`·`useFileTabs.tsx`(`open`의 `beside`), `lib/handoff.ts`(`fileSearch`), `lib/addressRequest.ts`(`requestAddressGo`), `features/sftp/AddressBar.tsx`(`requests`). 명령 `file_search_start`, `file_search_cancel`을 네 곳에 등록했다. 새 의존성은 `ignore` 0.4.35이고 잠금 파일에 더해진 크레이트는 `ignore`, `globset` 0.4.22, `bstr` 1.14.0, `crossbeam-deque` 0.8.8, `crossbeam-epoch` 0.9.21 다섯이다(1절의 13개 중 나머지 `grep-*`·`encoding_rs_io`·`memmap2`는 FX.5 몫). 순증 금지 파일은 `App.tsx` 711→709이고 `FilePanel.tsx`·`LocalFilePanel.tsx`는 고치지 않았다.
+
+자동 검사(macOS, 2026-12-01, `origin/dev` `c68a0d0`에서 갈라진 FX.4 브랜치의 미커밋 변경):
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`(vitest) 151파일 1,633개 통과. 새 시험: `features/search/searchState.test.ts`(순위·깊이 정렬, 끝난 뒤의 이벤트, 중지, 내용 결과 모으기, 상대 경로와 NFD 표시, 폴더 나누기, `.gitignore` 안내, 개수·상한·건너뜀 문구), `app/useHandoffRouter.test.ts`(`fileSearch` 전달, FTP·`content`·닫힌 탭 거부), `app/folderActions.test.ts`(SSH·이 PC·WSL·tmux에만 `이 폴더에서 찾기…`), `app/fileActions.test.ts`(팔레트 항목의 막힘 사유와 실행), `lib/addressRequest.test.ts`(`go` 요청).
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: `dachsterm` 902개 통과(무시 10), `ssh-probe` 1개 통과. 이 가운데 `file_search` 32개와 `stops` 3개가 새 시험이다(`archive_view`의 레지스트리 시험 1개는 `stops`로 옮겼다).
+- `node scripts/audit-dependencies.mjs`: `0 findings, 1 excepted, 0 exception problems`. `node scripts/generate-notices.mjs`: 562개 구성 요소, 고지 파일 2개 갱신.
+- Playwright(포트 1436): 새 `tests/ui/file-search.spec.ts` 8개와 `folder-actions`(새 시험 1개), `palette`(찾기 항목의 막힘 사유), `tools`, `local-files`, `address-bar` 함께 37개 통과(2026-12-01 첫 실행, `file-search` 8개는 별도 실행에서도 통과).
+
+Rust 시험이 보는 것:
+
+| 항목 | 시험 |
+|---|---|
+| 이름 일치와 순위 | 낱말 모두 포함, 대소문자 무시와 구분, 파일 이름에 있는 낱말 수로 순위, NFD 이름을 NFC 낱말로(반대도), 빈 낱말·너무 많은 낱말 거부 |
+| 이 PC 걷기 | 실제 임시 폴더: 파일 이름 우선, NFD 이름은 경로를 바꾸지 않고 찾음, `.gitignore`(Git 저장소 안)·숨김 폴더·숨김 파일 제외와 옵션으로 포함, 상한 20에서 멈추고 `limited`, 중지된 검색은 이벤트 없음, 없는 폴더·파일 거부, 권한 없는 폴더는 `skipped`(root로 돌면 건너뜀) |
+| 묶어 보내기 | 256개씩, 상한 다음 이름 거부, `done`의 필드 |
+| 원격 출력 파서 | 표식 앞 로그인 출력, 조각 경계에서 잘린 표식과 이름, 이름 속 줄바꿈, 끝에서 잘린 이름 버림, 줄 안의 표식은 표식 아님, 표식 없음·64KiB 넘는 잡음은 셸 없음, 종료 코드 96·97, 끝없는 이름 거부, stderr의 표식 뒤 줄 수, EUC-KR·깨진 UTF-8 이름, 폴더와 이름 잇기 |
+| 명령 줄 | `portable_quote`(빈 값, `'`, 연속·끝 역슬래시, `$()`·백틱·한글), 낱말 속 `*?[\`, 스크립트 한 줄·폴더와 낱말 인용·숨김 제외·`-path` |
+| 이 Mac에서 실제 실행 | 가짜 `wsl.exe`(인자 셋을 버리고 `sh -c <스크립트>`)로 `wsl()` 전체를 이 Mac의 `/bin/sh`와 BSD `find`로 돌림: 순위, `'`·`[a]*?`·역슬래시·한글·공백 폴더, 숨김 포함, `a*b`·`q?`·`[x]` 낱말은 자기 자신만, 없는 폴더는 96. 서버 exec 명령을 `/bin/sh`·`/bin/bash`·`/bin/zsh`가 로그인 셸로 읽어도 같은 이름이 나옴(fish는 이 Mac에 없어 건너뜀). `-print0`을 모르는 가짜 `find`는 97. 래퍼는 출력 없는 `sleep 30`을 표준 입력이 닫히면 5초 안에 끝내고, 명령이 먼저 끝나면 표준 입력이 열려 있어도 그 종료 코드로 끝남 |
+
+BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`·`-print0`·`-prune`·`-name '.*' ! -name .`을 같은 뜻으로 받아 위 시험이 그대로 통과했다. GNU·BusyBox에서 같은 옵션이 되는지는 3.1절의 FX.0 결과에 기댄다.
+
+팀장이 돌릴 실환경 검사(Docker의 OpenSSH 검사 서버, Debian GNU findutils): `node scripts/run-phase1.mjs --search-only`. 기대 출력:
+
+- `PASS server name search: every word, file name first, Korean and glob characters, hidden files by option`
+- `PASS server name search stops at 5,000 names and leaves no find process`
+- `PASS stopped server name search leaves no silent find process (600000 files)`
+- `PASS fixture removed (keys, credentials and remote files destroyed)`
+
+검사 코드는 `src-tauri/examples/search_checks/mod.rs`이고 `npm run probe:phase1` 전체에도 들어 있다. 세 번째 검사는 서버에 빈 파일 60만 개를 Python으로 만들고, 일치가 없는 `find`가 실행 중인 것을 `pgrep`으로 본 뒤 멈추고, 그 낱말이 든 프로세스가 10초 안에 모두 사라지는지 본다. `find`가 멈추기 전에 스스로 끝나면 "find ended before it was stopped"로 실패한다(나무를 키워야 한다는 뜻이다).
+
+실행하지 않은 것(대기):
+
+- 실환경: 위 `--search-only`(Docker), BusyBox 서버, fish·csh 로그인 셸 서버, EUC-KR 세션 서버.
+- 실제 앱: Mac 앱에서 폴더 메뉴 → 찾기 탭 → 결과 열기·`폴더에서 보기`·`터미널에 경로 넣기`, 한글 조합 중 `Enter`와 조합이 끝난 뒤의 검색 시작(WKWebView의 `compositionend`), 큰 폴더(예: `node_modules`가 있는 저장소)에서 숨김·무시 포함 검색의 진행 표시와 중지.
+- Windows: 빌드(`ignore` 계열 크레이트, `remote.rs`의 `creation_flags`), `local.rs`의 Windows 경로(`\` 구분, 드라이브 루트), WSL 배포판 안 실행(`wsl.exe`, FX.0(4)의 속도 비교 포함).
+
 ## 대기 항목과 이유
 
 | 항목 | 이유 | 할 곳 |

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-search-cancel"
+description = "Enables the file_search_cancel command without any pre-configured scope."
+commands.allow = ["file_search_cancel"]
+
+[[permission]]
+identifier = "deny-file-search-cancel"
+description = "Denies the file_search_cancel command without any pre-configured scope."
+commands.deny = ["file_search_cancel"]

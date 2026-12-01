@@ -137,6 +137,18 @@ file_search_cancel { id }
 - 취소: 명령은 언제나 표준 입력 EOF 래퍼 `sh -c '<명령> & p=$!; cat >/dev/null; kill "$p" 2>/dev/null; wait "$p" 2>/dev/null'` 안에서 돌리고, 채널 표준 입력은 열어 둔다. 취소·탭 닫기는 채널을 닫는다. FX.0(3): 래퍼 없이는 출력이 없는 `grep`이 채널을 닫아도(EOF 유무와 무관) 연결이 끊겨도 서버에 남았다(GNU·BusyBox). 래퍼가 있으면 세 방식 모두 1~5초 안에 정리됐다. 출력을 계속 쓰는 프로세스는 래퍼 없이도 다음 쓰기에서 끝났다.
 - 파일 이름은 세션의 인코딩 설정으로 읽는다. 필요한 옵션이 없는 서버(`find -print0`, `xargs -0`도 없음)에서는 이유를 보인다.
 
+구현(FX.4, 이름 찾기까지. 내용 찾기는 FX.5):
+
+- 백엔드: `file_search.rs`(명령, `Mode`·`Options`·`SearchEvent`·`Hit`, 낱말과 순위 `Query`, 묶어 보내기와 상한 `Report`, 레지스트리 `Searches`), `file_search/local.rs`(이 PC), `file_search/remote.rs`(서버와 WSL의 스크립트·인용·실행), `file_search/parse.rs`(출력 읽기). 탭별 중지 레지스트리는 FX.6의 것을 `stops.rs`(`Stop`, `Stops`)로 옮겨 압축 목록과 함께 쓴다. 앱 종료 때 `finish_sessions`가 모든 검색을 멈춘다. `content` 요청은 `failed` 이벤트 "파일 내용 찾기는 아직 쓸 수 없습니다."로, FTP는 "FTP 연결에서는 찾기를 쓸 수 없습니다."로 끝난다.
+- 이벤트: `names { hits: [{ path, rank }] }`(256개씩, 또는 100ms마다), `done { count, limited, skipped, gitignore }`, `failed { message }`. `matches`는 타입만 있다. 사용자가 멈춘 검색은 아무 이벤트도 더 보내지 않는다. `path`는 그 탭의 파일 보기가 쓰는 형태(서버·WSL은 POSIX, 이 PC는 OS 경로)이고, `rank`는 파일 이름에 없고 폴더 이름에만 있는 낱말의 수다. 화면은 `rank`, 경로 깊이, 경로 순으로 정렬한다. `skipped`는 읽지 못한 폴더와 세션 인코딩으로 읽을 수 없는 이름의 수이고(그런 이름은 그 이름으로 열 수 없어 결과에 넣지 않는다), `gitignore`는 `.gitignore`가 적용됐는지다(이 PC에서 포함 옵션을 끄면 참, 서버·WSL은 늘 거짓).
+- 이 PC: `ignore`의 `build_parallel`, `standard_filters`(숨김·`.gitignore`·`.ignore`, Git 저장소 안에서만 `.gitignore`)를 옵션으로 끈다. 링크는 따라가지 않고 일반 파일만 낸다. 걷는 스레드는 상한·중지 표시를 보고 멈춘다.
+- 서버: 명령은 `sh -c <portable_quote(스크립트)>` 한 줄이다(`portable_quote`는 `remote.rs`. csh가 따옴표 안 줄바꿈을 거부하므로 스크립트도 한 줄). 스크립트는 표식 줄을 stdout과 stderr에 쓰고, `cd -- <폴더> || exit 96`, `find . -prune -ipath x -print0 || exit 97`(옵션 확인)을 거쳐 `find . [-name '.*' ! -name . -prune -o] -type f -ipath '*낱말*' … -print0`을 실행한다. 폴더 안에서 `find .`을 돌리는 것은 낱말을 폴더 아래 경로에만 맞추기 위해서다(`find <폴더>`면 폴더 자신의 경로에 든 낱말이 모든 파일에 맞는다). 대소문자 구분은 `-path`다. 취소 래퍼는 FX.0의 것이 아니라 IX.4의 형태(`find`가 먼저 끝나면 스크립트도 끝나고, 표준 입력이 끝나면 `find`를 끝낸다)를 한 줄로 쓴다. FX.0의 래퍼는 `find`가 끝나도 `cat`이 표준 입력을 기다려 채널이 닫히지 않는다. 표식이 오지 않으면 "이 서버에서는 원격 명령을 실행할 수 없습니다.", 96은 "폴더를 열 수 없습니다. 경로와 권한을 확인하세요.", 97은 "이 서버의 find는 이름 찾기에 필요한 -print0이나 -ipath를 지원하지 않아 찾을 수 없습니다."다. 세션 인코딩이 UTF-8이 아니면 명령 전체를 그 인코딩으로 보내고 이름도 그 인코딩으로 읽는다. 상한에 닿으면 채널을 닫는다.
+- WSL: 같은 스크립트를 `wsl.exe --distribution <이름> --exec sh -c <스크립트>`로 실행하고(`git_run::wsl_args`) 표준 입력을 열어 둔다. 프로세스는 `kill_on_drop`이다.
+- 화면: 찾기 탭은 도구 탭(`{ kind: 'tool', id: 'search' }`)이고 `app/useSearchTab.tsx`가 열고 그린다(`useToolTabs`가 부른다). `features/search`는 `SearchTab.tsx`(lazy), `useFileSearch.ts`(명령과 채널, 장소가 바뀌거나 탭이 닫히면 취소), `searchState.ts`(순수 함수), `search.css`다. 찾을 폴더는 파일 보기의 `AddressBar`를 `app` 계층이 만들어 `folderBar`로 넘긴다(`features/search`는 `features/sftp`를 import하지 않는다). 그 주소줄은 `requests={false}`로 팔레트·`폴더에서 보기` 요청을 받지 않는다. 낱말을 넣고 300ms 쉬거나 `Enter`를 누르면 찾는다(한글 조합 중에는 기다린다). 옵션은 이미 찾은 뒤에만 다시 찾게 한다. 장소나 폴더가 바뀌면 결과를 지우고 낱말은 남긴다. 결과는 1,000행씩 그린다.
+- 결과 열기: `useFileTabs`의 `open`에 선택 인자 `beside`(가리지 않을 탭)를 더해 찾기 탭을 가리지 않고 연다. `폴더에서 보기`는 탭의 파일 위치를 그 폴더로 기억시킨 뒤 사이드바 파일 보기를 보이고 `lib/addressRequest.ts`의 `requestAddressGo`로 그 장소의 주소줄에 폴더 이동과 파일 선택을 요청한다(주소줄이 막 나타났으면 패널의 첫 목록 다음 프레임에 이동한다). 찾기 탭에 포커스가 있으면 사이드바와 상태바는 그 장소의 탭을 따른다(`tools.owner`).
+- 입구: 폴더·목록 빈 곳·주소줄 메뉴의 `이 폴더에서 찾기…`(`app/folderActions.ts`, SSH·이 PC·WSL 탭이고 라우터가 `fileSearch`를 받을 때만), 팔레트 `파일 이름으로 찾기…`(`app/fileActions.ts`의 `searchEntry`, 선택한 탭의 파일 위치 기준). 라우터는 FTP와 `content`를 사용자 문구로 거부한다.
+- 알려진 제한: 서버의 `-ipath`는 ASCII만 대소문자를 무시할 수 있고(앱이 다시 거르므로 더 많이 나오지는 않는다), 서버의 NFD 이름은 NFC 낱말로 찾지 못한다.
+
 ## 6. 압축 파일 탐색 (FX.6)
 
 - 파일 탭의 미리보기 종류에 `archive`를 더한다(`features/editor/preview/ArchiveView.tsx`). 압축 파일을 한 번 누르면 다른 파일처럼 미리보기 탭이 열리고, 안의 항목이 트리로 보인다(이름, 크기, 수정 시각). 읽기 전용이다.

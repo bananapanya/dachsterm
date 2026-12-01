@@ -104,6 +104,36 @@ describe('what a folder of a tab can be taken to', () => {
   });
 });
 
+describe('searching under a folder', () => {
+  const searching = (which: FolderTab) => {
+    const { ran, list } = actions();
+    const items = folderMenu(which, '/srv/app', {
+      ...list,
+      search: (path) => ran.push(`search ${path}`),
+    });
+    return { ran, items };
+  };
+
+  it('is offered for a server, a shell of this PC and WSL, after the terminal items', () => {
+    for (const which of [tabs.ssh, tabs.local, tabs.wsl, tabs.tmux]) {
+      const { ran, items } = searching(which);
+      const labels = items.map((item) => item.label);
+      expect(labels).toContain('이 폴더에서 찾기…');
+      expect(labels.indexOf('이 폴더에서 찾기…')).toBeLessThan(
+        labels.includes('여기서 채팅 열기') ? labels.indexOf('여기서 채팅 열기') : labels.length,
+      );
+      items.find((item) => item.label === '이 폴더에서 찾기…')!.run();
+      expect(ran).toEqual(['search /srv/app']);
+    }
+  });
+
+  it('is not offered for FTP, pods and Telnet, nor without a search tab to open', () => {
+    for (const which of [tabs.ftp, tabs.pod, tabs.telnet])
+      expect(searching(which).items.map((item) => item.label)).not.toContain('이 폴더에서 찾기…');
+    expect(labels(tabs.ssh)).not.toContain('이 폴더에서 찾기…');
+  });
+});
+
 describe('from a folder to a terminal', () => {
   afterEach(() => vi.unstubAllGlobals());
 

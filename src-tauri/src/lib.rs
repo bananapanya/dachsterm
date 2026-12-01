@@ -21,6 +21,7 @@ pub mod encoding;
 pub mod file_opener;
 pub mod file_ops;
 mod file_read;
+pub mod file_search;
 mod file_write;
 pub mod ftp;
 pub mod git_apply;
@@ -69,6 +70,7 @@ mod ssh_auth;
 mod ssh_cert;
 pub mod ssh_keygen;
 pub mod ssh_keys;
+mod stops;
 pub mod storage;
 pub mod telnet;
 mod terminal_output;
@@ -118,6 +120,7 @@ pub struct AppState {
 async fn finish_sessions(app: tauri::AppHandle) {
     let state = app.state::<AppState>();
     state.kube_terminals.shutdown();
+    app.state::<file_search::Searches>().cancel_all();
     state.locals.shutdown();
     state.connections.shutdown();
     let forwards = app.state::<kube::PortForwards>().inner().clone();
@@ -237,6 +240,7 @@ pub fn run() {
             app.manage(kube::LogSearches::default());
             app.manage(kube::PortForwards::default());
             app.manage(archive_view::Scans::default());
+            app.manage(file_search::Searches::default());
             app.manage(AppState {
                 instance_lock,
                 locals: Arc::default(),
@@ -430,6 +434,8 @@ pub fn run() {
             archive_view::archive_cancel,
             archive_view::archive_entry_read,
             archive_view::archive_entry_export,
+            file_search::file_search_start,
+            file_search::file_search_cancel,
             file_ops::file_batch,
             file_ops::file_clipboard,
             workspace::sftp_list,

@@ -134,6 +134,36 @@ test('an FTP tab has no terminal to open or to type into', async ({ page }) => {
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
+test('a folder of a server, a local shell or WSL can be searched, an FTP one cannot', async ({
+  page,
+}) => {
+  const search = '이 폴더에서 찾기…';
+  for (const [tab, place] of [
+    ['ssh', { kind: 'ssh', connectionId: 'connection-1' }],
+    ['local', { kind: 'local', targetId: 'default-shell' }],
+    ['wsl', { kind: 'local', targetId: 'wsl:Ubuntu' }],
+  ] as const) {
+    await open(page, `tab=${tab}&search`);
+    await folderMenu(page);
+    await item(page, search).click();
+    // The address bar offers the same for the folder on screen.
+    const bar = page.getByRole('navigation', { name: tab === 'ssh' ? '원격 경로' : '로컬 경로' });
+    await bar.click({ button: 'right' });
+    await item(page, search).click();
+    expect((await record(page)).handoffs).toEqual([
+      { kind: 'fileSearch', source: place, root: '/home/u/project', mode: 'name' },
+      { kind: 'fileSearch', source: place, root: '/home/u', mode: 'name' },
+    ]);
+  }
+  // Without the search tab to receive it, as in a separate window, there is no item.
+  await open(page, 'tab=ssh');
+  await folderMenu(page);
+  await expect(item(page, search)).toHaveCount(0);
+  await open(page, 'tab=ftp&search');
+  await folderMenu(page);
+  await expect(item(page, search)).toHaveCount(0);
+});
+
 // A Windows PC's own shells: each reads a typed path its own way.
 test.describe('on Windows', () => {
   test.use({

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { Source } from './source';
 
 /**
  * One feature's result handed to another feature as its input. Only IDs and plain data: `lib`
@@ -49,7 +50,9 @@ export type Handoff =
    * A port a saved session's server can reach, to open on this PC. No connection ID: a network
    * tool's own connection closes when unused, so the tunnel goes over a terminal of the session.
    */
-  | { kind: 'forwardPort'; profileId: string; host: string; port: number };
+  | { kind: 'forwardPort'; profileId: string; host: string; port: number }
+  /** A folder of a tab's files to search under, by file name or by content. Nothing runs yet. */
+  | { kind: 'fileSearch'; source: Source; root: string; mode: 'name' | 'content' };
 
 /** Where an event in a terminal tab points back to. */
 export const sessionTab = (tabId: string, connectionId?: string): Handoff => ({

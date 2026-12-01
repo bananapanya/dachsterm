@@ -18,6 +18,8 @@ export type HandoffTargets = {
   portOpenCheck(handoff: HandoffOf<'portOpenCheck'>): void;
   /** Shows the tunnel window on a connected terminal of the session. False when it has none. */
   forwardPort(handoff: HandoffOf<'forwardPort'>): boolean;
+  /** Opens the search tab on the folder. False when no tab shows those files any more. */
+  fileSearch(handoff: HandoffOf<'fileSearch'>): boolean;
 };
 
 /** Every kind this window receives. A kind added to `Handoff` without a line here fails to build. */
@@ -31,6 +33,7 @@ const routed: Record<HandoffKind, true> = {
   installKey: true,
   portOpenCheck: true,
   forwardPort: true,
+  fileSearch: true,
 };
 
 const windowGone = '그 창은 이미 닫혔습니다.';
@@ -82,6 +85,14 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
       if (!saved(handoff.profileId))
         throw new UserError('출발지 세션이 삭제되어 포트를 열지 못했습니다.');
       if (!to.forwardPort(handoff)) throw new UserError(noTerminal);
+      return;
+    case 'fileSearch':
+      if (handoff.source.kind === 'ftp')
+        throw new UserError('FTP 연결에서는 찾기를 쓸 수 없습니다.');
+      // The content search comes with FX.5; nothing offers it before then.
+      if (handoff.mode === 'content') throw new UserError('파일 내용 찾기는 아직 쓸 수 없습니다.');
+      if (!to.fileSearch(handoff))
+        throw new UserError('그 파일을 보던 탭이 닫혀 찾기를 열지 못했습니다.');
       return;
     default: {
       const unknown: never = handoff;

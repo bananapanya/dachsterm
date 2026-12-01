@@ -8,17 +8,12 @@ use crate::{
     local_files,
     source::Source,
     ssh::Connections,
+    stops::Stops,
     storage::Result,
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::{HashMap, HashSet},
-    path::PathBuf,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{collections::HashSet, path::PathBuf, time::Duration};
 use tauri::{State, ipc::Channel};
-use tokio::sync::watch;
 
 mod local;
 mod name;
@@ -28,6 +23,7 @@ mod tar_archive;
 mod test_archives;
 mod zip_archive;
 
+pub use crate::stops::Stop;
 pub(crate) use name::format;
 
 /// How many entries a list holds. Past this the list says it was cut.
@@ -142,74 +138,9 @@ impl Collector {
     }
 }
 
-/// Whether the user asked a listing to stop.
-#[derive(Clone)]
-pub struct Stop(watch::Receiver<bool>);
-
-impl Stop {
-    /// For a read nothing can stop.
-    pub fn never() -> Self {
-        Self(watch::Sender::new(false).subscribe())
-    }
-    /// A stop and what asks for it, by sending `true`.
-    pub fn signal() -> (Arc<watch::Sender<bool>>, Self) {
-        let signal = Arc::new(watch::Sender::new(false));
-        let stop = Self(signal.subscribe());
-        (signal, stop)
-    }
-    fn asked(&self) -> bool {
-        *self.0.borrow()
-    }
-    async fn wait(&mut self) {
-        // Without a sender nobody can ask any more.
-        if self.0.wait_for(|asked| *asked).await.is_err() {
-            std::future::pending::<()>().await;
-        }
-    }
-}
-
-/// Listings in progress, so `archive_cancel` can reach one. An entry lasts as long as its listing.
+/// Listings in progress, so `archive_cancel` can reach one. A tab lists one archive at a time.
 #[derive(Default)]
-pub struct Scans(Mutex<HashMap<String, Arc<watch::Sender<bool>>>>);
-
-struct Scan<'a> {
-    scans: &'a Scans,
-    id: String,
-    signal: Arc<watch::Sender<bool>>,
-}
-
-impl Scans {
-    /// A tab lists one archive at a time: starting again stops what it started before.
-    fn begin(&self, id: String) -> (Stop, Scan<'_>) {
-        let (signal, stop) = Stop::signal();
-        if let Some(old) = self.0.lock().unwrap().insert(id.clone(), signal.clone()) {
-            old.send_replace(true);
-        }
-        let scan = Scan {
-            scans: self,
-            id,
-            signal,
-        };
-        (stop, scan)
-    }
-    fn cancel(&self, id: &str) {
-        if let Some(signal) = self.0.lock().unwrap().get(id) {
-            signal.send_replace(true);
-        }
-    }
-}
-
-impl Drop for Scan<'_> {
-    fn drop(&mut self) {
-        let mut scans = self.scans.0.lock().unwrap();
-        if scans
-            .get(&self.id)
-            .is_some_and(|current| Arc::ptr_eq(current, &self.signal))
-        {
-            scans.remove(&self.id);
-        }
-    }
-}
+pub struct Scans(Stops);
 
 fn local_path(state: &AppState, target_id: &str, path: &str) -> Result<PathBuf> {
     let target = state.locals.target(target_id)?;
@@ -303,7 +234,7 @@ pub async fn archive_list(
     if id.is_empty() || id.len() > 64 {
         return Err("압축 파일 요청을 확인하세요.".into());
     }
-    let (stop, _scan) = scans.begin(id);
+    let (stop, _scan) = scans.0.begin(id);
     let progress = move |count| {
         // A closed tab no longer listens; the list itself is still returned to whoever asked.
         let _ = on_progress.send(count);
@@ -319,7 +250,7 @@ pub async fn archive_list(
 /// Stops the listing a tab started. One that has already ended is left alone.
 #[tauri::command]
 pub fn archive_cancel(scans: State<'_, Scans>, id: String) {
-    scans.cancel(&id);
+    scans.0.cancel(&id);
 }
 
 /// Reads one entry as `file_read` reads a file: the same kinds, the same limits.
@@ -450,24 +381,6 @@ mod tests {
         assert!(list.add(file("../x")));
         assert!(list.add(file("../x")));
         assert_eq!(list.listing.entries.len(), 3);
-    }
-
-    #[test]
-    fn starting_again_stops_the_listing_before_it() {
-        let scans = Scans::default();
-        let (first, first_scan) = scans.begin("tab".into());
-        assert!(!first.asked());
-        let (second, second_scan) = scans.begin("tab".into());
-        assert!(first.asked());
-        assert!(!second.asked());
-        // The older listing ending must not take the newer one's entry with it.
-        drop(first_scan);
-        scans.cancel("tab");
-        assert!(second.asked());
-        drop(second_scan);
-        assert!(scans.0.lock().unwrap().is_empty());
-        scans.cancel("tab");
-        assert!(!Stop::never().asked());
     }
 
     #[test]

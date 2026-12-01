@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TerminalSession } from '../features/terminal/session';
 import type { ActionContext } from './actionCatalog';
-import { folderEntries } from './fileActions';
+import { folderEntries, searchEntry } from './fileActions';
 
 const [terminalHere, insertPath] = folderEntries;
 
@@ -51,5 +51,34 @@ describe("the palette's folder actions", () => {
     insertPath.run(c);
     expect(folders.openHere).not.toHaveBeenCalled();
     expect(folders.insertPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("the palette's file name search", () => {
+  const withSearch = (selected?: Partial<TerminalSession>) => {
+    const search = vi.fn();
+    return { search, c: { selected, search } as unknown as ActionContext };
+  };
+
+  it('needs a tab whose files can be searched, on a folder', () => {
+    expect(searchEntry.blocked(withSearch().c)).toBe('터미널 탭을 선택하세요.');
+    const ftp = withSearch(tab({ kind: 'ftp', connectionId: 'f1' }, '/pub')).c;
+    expect(searchEntry.blocked(ftp)).toMatch(/찾을 수 없습니다/);
+    const pod = withSearch(tab({ kind: 'pod' }, '/app')).c;
+    expect(searchEntry.blocked(pod)).toMatch(/찾을 수 없습니다/);
+    const unlisted = withSearch(tab({ connectionId: 'c1' })).c;
+    expect(searchEntry.blocked(unlisted)).toMatch(/파일 보기/);
+    expect(searchEntry.blocked(withSearch(tab({ connectionId: 'c1' }, '/srv')).c)).toBeNull();
+  });
+
+  it("opens the search tab on the selected tab's folder, by name", () => {
+    const { c, search } = withSearch(tab({ connectionId: 'c1' }, '/srv/my dir'));
+    searchEntry.run(c);
+    expect(search).toHaveBeenCalledWith({
+      kind: 'fileSearch',
+      source: { kind: 'ssh', connectionId: 'c1' },
+      root: '/srv/my dir',
+      mode: 'name',
+    });
   });
 });

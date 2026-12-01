@@ -1,10 +1,11 @@
 import { games, type GameId } from '../features/games/catalog';
 import { capabilities } from '../features/terminal/sessionKind';
 import type { TerminalSession } from '../features/terminal/session';
-import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
+import { networkTools, toolActions, type NetworkToolId } from '../features/tools/catalog';
+import type { HandoffOf } from '../lib/handoff';
 import { isMac, modKey } from '../lib/platform';
 import type { AppShortcut } from './appShortcuts';
-import { folderEntries, goToPathEntry } from './fileActions';
+import { folderEntries, goToPathEntry, searchEntry } from './fileActions';
 import type { FolderTerminal } from './folderActions';
 import type { SidebarView } from './SidebarTabs';
 import type { Beside, Workspace } from './useWorkspaceLayout';
@@ -37,7 +38,9 @@ export type ActionContext = {
   folders: FolderTerminal;
   /** After the arrange items, which leave focus where the menu or the palette was. */
   arranged(): void;
-  tool(id: ToolId): void;
+  tool(id: NetworkToolId): void;
+  /** Opens the search tab on a folder (FX.4). */
+  search(place: HandoffOf<'fileSearch'>): void;
   game(id: GameId): void;
   open: Record<
     | 'local'
@@ -289,6 +292,7 @@ export const actionCatalog = [
   { id: 'view.activity', title: '활동 보기', group: '보기', run: (c) => c.open.activity() },
   goToPathEntry,
   ...folderEntries,
+  searchEntry,
   { id: 'tool.sshKey', title: toolTitle('sshKey'), group: '도구', run: (c) => c.open.sshKey() },
   { id: 'tool.editor', title: toolTitle('editor'), group: '도구', run: (c) => c.open.editor() },
   ...networkTools.map(networkEntry),

@@ -15,4 +15,6 @@ export const networkTools = [
 ] as const;
 
 export type ToolActionId = (typeof toolActions)[number]['id'];
-export type ToolId = (typeof networkTools)[number]['id'];
+export type NetworkToolId = (typeof networkTools)[number]['id'];
+/** A tool's workspace tab: a network tool, or finding files (`search`, FX.4). */
+export type ToolId = NetworkToolId | 'search';

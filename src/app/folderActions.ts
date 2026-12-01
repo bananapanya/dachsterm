@@ -60,6 +60,8 @@ export type FolderMenuActions = {
   openInEditor?(path: string): void;
   openChat(path: string): void;
   startAgent(path: string): void;
+  /** Absent where files cannot be searched: FTP, and a window without the search tab. */
+  search?(path: string): void;
 };
 
 /**
@@ -78,6 +80,9 @@ export function folderMenu(tab: FolderTab, path: string, actions: FolderMenuActi
     items.push({ label: '터미널에 경로 넣기', run: () => actions.insertPath(path) });
   if (local && openInEditor)
     items.push({ label: '외부 편집기로 폴더 열기', run: () => openInEditor(path) });
+  const { search } = actions;
+  if (search && (remote || tab.kind === 'local'))
+    items.push({ label: '이 폴더에서 찾기…', run: () => search(path) });
   if (items.length) items[0].separated = true;
   if (remote || local)
     items.push({ label: '여기서 채팅 열기', separated: true, run: () => actions.openChat(path) });

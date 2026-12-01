@@ -6,7 +6,7 @@ import type { Profile } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import type { LinkEvent } from '../../../src/features/tools/sourceLink';
-import type { ToolId } from '../../../src/features/tools/catalog';
+import type { NetworkToolId } from '../../../src/features/tools/catalog';
 import type { CheckEvent, CheckStart } from '../../../src/features/tools/portCheck';
 import type { ListenerReport } from '../../../src/features/tools/portUse';
 import type { ServiceReport } from '../../../src/features/tools/serviceCheck';
@@ -144,7 +144,7 @@ function Pane() {
   state.receive = setReceived;
   return (
     <ToolPane
-      tool={(params.get('tool') ?? 'service') as ToolId}
+      tool={(params.get('tool') ?? 'service') as NetworkToolId}
       profiles={profiles}
       // Only the web server has a terminal tab connected.
       live={(id) => id === 'web'}
