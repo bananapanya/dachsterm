@@ -1,13 +1,10 @@
 import sharp from 'sharp';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 const output = new URL('../src-tauri/icons/', import.meta.url);
+const source = await readFile(new URL('../src/assets/brand/dachs-terminal.png', import.meta.url));
 await mkdir(output, { recursive: true });
 async function png(size) {
-  const source = new URL(
-    `../src/assets/brand/dachshund-${size < 48 ? 'face' : 'full'}.png`,
-    import.meta.url,
-  );
-  return sharp(await readFile(source))
+  return sharp(source)
     .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();
@@ -56,4 +53,4 @@ const icns = Buffer.alloc(8);
 icns.write('icns');
 icns.writeUInt32BE(8 + chunks.reduce((sum, c) => sum + c.length, 0), 4);
 await writeFile(new URL('icon.icns', output), Buffer.concat([icns, ...chunks]));
-console.log('Generated PNG / ICO / ICNS; <48px face, >=48px full body.');
+console.log('Generated DachsTerm PNG / ICO / ICNS icons.');

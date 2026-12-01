@@ -11,6 +11,7 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | 범위 | 마지막 기록 |
 |---|---|
 | macOS CI | 실행 `44676990208`(`d21781c`) 성공. 빌드와 자동 테스트만 |
+| N.2 앱 아이콘 | macOS 27.2.1 arm64, `d56e96d` 위 미커밋 아이콘 변경에서 `npm run icons`와 `npm run tauri -- build --debug --bundles app` 종료 0. Info.plist가 지정한 `Resources/icon.icns`가 생성본과 바이트 단위로 일치했다. Dock 실표시는 미확인 |
 | Mac에서 `bash scripts/verify-macos.sh --package` | `17cc876` + 미커밋 수정 트리에서 종료 0. CG.10(`201b5e1` 위 미커밋 트리)에서는 게임 Vitest 1건이 부하로 시간 초과해, 그 파일을 `--testTimeout=60000`으로 다시 돌린 뒤 나머지 단계 종료 0 |
 | Mac에서 `npm run probe`, `probe:phase1`, `probe:ftp` | `17cc876`에서 모두 종료 0. `probe:phase1`은 큐·NFD·SFTP·터널·모니터링·Git·tmux·Keychain·금고·agent 전달·HTTPS 자격 증명·LFS 단계 포함 |
 | Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | CG 각 브랜치 병합 전 통과. 이후 바뀐 `connect_probe.rs`·`proxy_command.rs`의 Mac 컴파일과 `probe:connect`는 대기 |
