@@ -31,7 +31,7 @@
 | AC.6~AC.8, AC.10, AC.11 | 전역 설정·모델 목록, 실행 그래프, 터미널 탭 서브 표시, 문서·회귀, SSH 키·Git 자격 증명 | 미구현. [설계안](design/agent-chat.md) |
 | AC | 구현분의 실제 앱 왕복·승인·재접속, Windows 네이티브 검사(`test-chat-native.mjs` 없음) | Mac 실기기, 검사 작성. [검증 기록](verification/agent-chat.md) |
 | IX | IX.1(동작 목록 `actionCatalog.ts`, 넘겨주기 `lib/handoff.ts`·`useHandoffRouter.ts`, `runShortcut` 분리)과 IX.2(명령 팔레트 `Ctrl/Cmd+Shift+P`, `CommandPalette.tsx`·`paletteSearch.ts`·`paletteItems.ts`) 구현·`dev` 병합. IX.2는 macOS에서 typecheck·lint·format·build·vitest 1480·Playwright 639 통과, Mac 실제 앱(`tauri dev`)에서 사람이 키·포커스 복귀·한글 조합 중·연결·로컬 셸·스니펫·최근 항목 확인(M.30). IX.0은 (3) 단축키 충돌 없음, (4) `authorized_keys` 스크립트 실제 OpenSSH 통과, (2) port-forward는 래퍼 없이 서버에 kubectl이 남아 표준 입력 EOF 래퍼로 정리하도록 설계 확정, (1) 알림 클릭은 코드 조사만. [검증 기록](verification/integration.md) | IX.2~IX.10 미구현. IX.0(1) 두 OS 알림 클릭, (2) systemd 서버와 russh 채널 닫기(IX.4 구현 때), (3) 실제 앱·한글 조합, (4) Windows 서버는 실기기 대기. IX.1·IX.2의 Windows 실행(WebView2 실제 앱, 물리 IME 조합 중 키)과 IX.2 Mac 패키지 앱 미확인 |
-| FX | 파일 탐색(주소줄, 폴더에서 터미널·편집기 열기, 키보드 이동, 이름·내용 찾기, 압축 탐색). roadmap §6.16과 [설계안](design/file-explorer.md)만 작성했다. 코드와 실측은 없다. 작업 공간별 폴더는 IX.9 설계([기능 통합 설계안](design/integration.md) §6.2)에 더했다 | FX.0~FX.7 미구현. FX.0 실측부터 |
+| FX | 파일 탐색(주소줄, 폴더에서 터미널·편집기 열기, 키보드 이동, 이름·내용 찾기, 압축 탐색). roadmap §6.16과 [설계안](design/file-explorer.md). 작업 공간별 폴더는 IX.9 설계([기능 통합 설계안](design/integration.md) §6.2)에 더했다. FX.0 실측을 Mac에서 마치고 설계안 §3·§5.2·§6을 고쳤다([검증 기록](verification/file-explorer.md)): 후보 크레이트 macOS 빌드·감사 게이트 통과, 실행 파일 +1.2MB. 이 저장소 검색은 기본 0.1초 안·무시 미적용 내용 약 10초. 서버 출력 없는 `grep`은 채널을 닫아도 남아 EOF 래퍼 필수, BusyBox는 `grep -Z`·이진 건너뛰기 없음. fish에서 `posixQuote`가 연속·끝 역슬래시를 바꿔 `cd` 실패(DX.7 `startLine`·`remote_exec::quote`도 해당). macOS ZIP은 UTF-8 이름에 표시가 없어 이름 판정 순서를 바꿈. 코드 변경 없음 | FX.1~FX.7 미구현. FX.0 대기: Windows 빌드·WSL·Windows 셸·Windows OpenSSH 서버·Windows 편집기, russh 채널 닫기, 미설치 Mac 편집기, 정상 부하에서 fish 첫 프롬프트 시간, (8) 한글 조합(FX.1 뒤 사람). **사용자 확인**: `rg` 없는 서버에서 §8 결정 4의 `.gitignore` 제외를 지킬 수 없음(FX.4 전) |
 | AT.8 | `COLORTERM=truecolor`: 로컬·WSL 탭은 환경 변수, SSH 탭은 셸 시작 전 env 요청(응답 요구 없음, 서버 `AcceptEnv`가 받을 때만). 실측: `claude` 2.1.319가 `COLORTERM` 없이는 `38;5`(256색), 있으면 `38;2`(24비트)를 출력. macOS에서 `local::tests::local_shell_sees_truecolor`(실제 PTY, 설정 줄을 빼면 `<>`로 실패함을 확인), `cargo fmt --check`·`clippy -D warnings`·lib 테스트 780 통과(미커밋). `probe:phase1`에 SSH 셸의 `COLORTERM` 확인과 fixture `AcceptEnv COLORTERM`을 넣었으나 실행 못 함: 첫 실행은 첫 연결 직후 원인 미확인 실패, 이후 Docker 데몬 무응답. WSL 전달(`WSLENV`의 `COLORTERM/u`)은 Windows에서 컴파일·실행하지 않음. 파드 탭은 `kubectl exec`가 전달하지 않아 제외, tmux 안은 미확인 | Docker 정상화 뒤 `npm run probe:phase1`, Windows WSL 탭에서 `echo $COLORTERM` |
 | KV.4 | 워크로드·노드 행의 상세 패널(지금은 파드만) | 미구현 |
 | KV.10 | 실제 vLLM·DCGM exporter 메트릭과 처리 정지 판정(지금은 대역 메트릭으로 파서만 검증) | GPU·vLLM 클러스터 |
@@ -64,7 +64,7 @@
 4. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 우선순위: 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, CG ProxyCommand 변경의 clippy·`probe:connect`, 우클릭 붙여넣기, 분리 창 `Cmd+W`.
 5. IX: `dev`에서 `feat/ix3-activity`를 만들어 IX.3(활동 목록과 알림 통합, [설계안](design/integration.md) §2.4)을 시작한다. 세 곳의 `notification_show` 호출을 `lib/activity.ts`로 모으는 것부터 한다. IX.2의 남은 확인은 Windows에서 `npm run tauri -- dev`로 팔레트를 열어 키·IME·연결·스니펫 항목을 보는 것이다.
 6. 사람 확인을 모아 한 번에 한다: UI.1 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, GE.3 `test:drag-out`, Windows 물리 IME.
-7. FX: `dev`에서 `feat/fx0-measure`를 만들어 [설계안](design/file-explorer.md) §7의 FX.0 실측부터 한다. 결과는 `docs/verification/file-explorer.md`에 적고 설계안의 상한과 방법을 고친다.
+7. FX: `dev`에서 `feat/fx1-address-bar`를 만들어 FX.1(주소줄, [설계안](design/file-explorer.md) §2)을 시작한다. 구현 뒤 Mac 실제 앱에서 사람이 주소줄 한글 조합 중 `Enter`·`Tab`을 확인한다(FX.0(8)). FX.4 전에 서버의 `.gitignore` 처리(§5.2의 사용자 확인 항목)를 사용자에게 정해 받는다.
 
 ## 기능 영역별 상태
 
@@ -95,7 +95,7 @@
 | 도구 메뉴 | TL.0~TL.10 | 터널·SSH 키·문서 편집기·네트워크 도구 구현, Windows 실제 앱 검증 | M.21, M.22, 표준 사용자 계정 |
 | 에이전트 채팅 | AC.0~AC.11 | AC.0 실측, AC.1·AC.2·AC.3·AC.5 구현, AC.4·AC.9 일부. Mac 자동 게이트 통과 | AC.3·AC.4·AC.9 나머지, AC.6~AC.8, AC.10, AC.11 |
 | 기능 통합 | IX.0~IX.10 | IX.1·IX.2 구현, IX.0 (2)~(4) 실측 | IX.0 (1), IX.2 Windows, IX.3~IX.10 |
-| 파일 탐색 | FX.0~FX.7 | 설계만 | FX.0~FX.7 |
+| 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, 설계 수정 | FX.0 Windows·사람 대기, FX.1~FX.7 |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
 | UI 일관성 | UI.1 | `dev` 병합, Windows release ZIP | 실제 앱 배율, Mac |
