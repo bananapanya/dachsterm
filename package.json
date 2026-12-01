@@ -59,6 +59,7 @@
     "test:kube-ingress": "node scripts/verify-kube-ingress.mjs",
     "test:kube-actions": "cargo test -p dachsterm --lib --locked real_cluster_actions -- --ignored --nocapture",
     "test:kube-stream": "cargo test -p dachsterm --lib --locked real_cluster_streams -- --ignored --nocapture",
+    "test:kube-forward": "cargo test -p dachsterm --lib --locked real_cluster_forwards -- --ignored --nocapture",
     "test:kube-ai": "cargo test -p dachsterm --lib --locked real_cluster_ai -- --ignored --nocapture"
   },
   "dependencies": {

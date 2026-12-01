@@ -159,8 +159,8 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
   ```
 
   백그라운드 작업의 표준 입력은 `/dev/null`이 되므로 `cat`은 fd 3으로 받은 채널 입력을 읽는다. kubectl이 먼저 끝나면 감시 서브셸만 죽고 `cat`은 남지만, 어디에도 쓰지 않아 채널을 붙잡지 않고 채널이 닫힐 때 EOF로 끝난다. POSIX sh만 쓴다.
-- 앱은 실행 채널에 EOF를 보내지 않는다(`stream_refusable`). 닫기는 실행 future를 버려 채널 CLOSE로 한다. russh 채널로 이것이 지켜지는지 실제 OpenSSH(Debian dash)에서 확인했다([검증 기록](../verification/integration.md#ix4-검증)).
-- kubectl이 스스로 끝나는 경우가 있다: 파드가 사라지거나, 파드의 그 포트에서 아무것도 듣지 않으면 첫 연결 때 끝난다. 실행 채널이 끝나면 종료 코드와 상관없이 닫힌 것으로 보고 임시 터널도 닫는다(1.24는 이때 종료 코드 0).
+- 앱은 실행 채널에 EOF를 보내지 않는다(`stream_refusable`). 닫기는 실행 future를 버려 채널 CLOSE로 한다. russh 채널로 이것이 지켜지는지 실제 OpenSSH(Debian dash)에서 대역 kubectl과 kind의 실제 kubectl로 확인했다([검증 기록](../verification/integration.md#ix4-검증)).
+- kubectl이 스스로 끝나는 경우가 있다: 파드가 사라졌거나 파드의 그 포트에서 아무것도 듣지 않으면 다음 연결 때 그 연결이 실패하며 끝난다. 파드를 지워도 그 전에는 끝나지 않으므로(kind·kubectl 1.37에서 30초 동안 살아 있음) 그동안 화면에는 열린 포트로 남는다. 실행 채널이 끝나면 종료 코드와 상관없이 닫힌 것으로 보고 임시 터널도 닫는다(1.24는 이때 종료 코드 0).
 - 소유와 수명: `src-tauri/src/kube/port_forward.rs`의 등록부(`PortForwards`)가 실행 작업의 중지 신호와 터널 ID를 함께 가진다. 실행 작업이 끝나면(닫기, 연결 끊김, kubectl 종료) 터널을 닫고 등록을 지운 뒤 화면 채널로 `Ended`를 한 번 보낸다. 쿠버네티스 화면(`KubeWorkspace`)이 사라지면 그 연결의 포워딩을 모두 닫는다. 앱 종료 때는 `finish_sessions`가 모두 닫고 정리를 기다린다. 저장하지 않으며 재접속 때 다시 열지 않는다. 최대 16개.
 - 표시: 열린 포트가 있을 때만 쿠버네티스 화면 머리에 `열린 포트 n` 버튼. 누르면 목록 창에서 주소 복사, 브라우저로 열기, 닫기. 사용자가 닫지 않았는데 끝나면 머리에 이유를 한 줄 보이고 `×`로 지운다. `TunnelPanel.tsx`는 순증 금지라 여기에 넣지 않았고, 임시 터널 ID가 `temp-`가 아니라 서버 포트 열기 창의 목록에도 나오지 않는다. 포워딩이 끝날 때 터널은 `Tunnels::stop`으로 닫으므로 IX.3 활동 목록에 따로 남지 않고, SSH 연결이 끊겨 닫힌 경우만 터널 끊김으로 한 줄 남는다.
 - 서비스·파드 포트 목록은 스냅숏에 없다(`KubeService`에 포트 필드 없음). 창을 열 때 그 대상만 `kubectl get <svc|pod> -o json`으로 한 번 읽는다(`kube/forward_ports.rs`). TCP 포트만 보인다. 서비스는 `→ targetPort`, 파드는 컨테이너 이름을 곁에 쓴다.

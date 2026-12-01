@@ -4,7 +4,7 @@
 use super::{
     link_of,
     port_forward::{Target, TargetKind},
-    runner::Kubectl,
+    runner::{Kubectl, Link},
     settings::KubeSettings,
     slots::Slots,
     state::KubeState,
@@ -121,6 +121,11 @@ pub async fn kube_port_forward_ports(
         .acquire_owned()
         .await
         .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+    Ok(read(&link, &kube, &target).await)
+}
+
+/// One `kubectl get` of the target, through the connection or on this computer.
+pub(super) async fn read(link: &Link, kube: &KubeSettings, target: &Target) -> PortsRead {
     let kubectl = Kubectl {
         command: &kube.kubectl,
         kubeconfig: &kube.kubeconfig,
@@ -132,8 +137,8 @@ pub async fn kube_port_forward_ports(
         quote(&target.namespace)
     );
     let command = kubectl.cluster(&kube.context, &args);
-    let runner = link.runner(&kube);
-    Ok(match runner.kubectl_bounded(&command, LIMITS).await {
+    let runner = link.runner(kube);
+    match runner.kubectl_bounded(&command, LIMITS).await {
         Err(state) => PortsRead::Blocked { state },
         Ok(output) => match serde_json::from_slice::<Value>(&output.stdout) {
             Ok(object) => PortsRead::Ready {
@@ -145,7 +150,7 @@ pub async fn kube_port_forward_ports(
                 },
             },
         },
-    })
+    }
 }
 
 #[cfg(test)]

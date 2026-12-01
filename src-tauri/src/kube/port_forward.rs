@@ -479,6 +479,9 @@ pub fn kube_port_forward_stop(forwards: State<'_, PortForwards>, request: StopRe
     forwards.stop(request);
 }
 
+// The kind fixture's helpers are Unix-only.
+#[cfg(all(test, unix))]
+mod cluster_test;
 #[cfg(test)]
 mod fixture_test;
 #[cfg(test)]
