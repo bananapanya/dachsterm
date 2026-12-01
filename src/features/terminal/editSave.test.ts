@@ -213,6 +213,7 @@ describe('OS notification', () => {
     terminal: { textarea: null } as unknown as Terminal,
     profile: { name: '배포 서버' } as never,
     tabId: 't-1-2-3-4' as const,
+    connectionId: 'c1',
     notice: vi.fn(),
   });
   const notifications = () =>

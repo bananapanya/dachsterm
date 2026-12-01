@@ -151,6 +151,7 @@ export class TerminalSession {
       terminal: this.terminal,
       sessionName: () => this.profile.name,
       tabId: this.tabId,
+      connectionId: () => this.connectionId,
       replaying: () => this.replaying,
       notice: (message: string) => this.notice(message),
     };
@@ -185,7 +186,6 @@ export class TerminalSession {
       {
         ...reporter,
         target: () => ({ profileId: this.profile.id || null, tags: this.profile.tags ?? [] }),
-        connectionId: () => this.connectionId,
         send: (data) => this.send(data),
         paused: (highlightPaused) => this.update({ ...this.current, highlightPaused }),
       },

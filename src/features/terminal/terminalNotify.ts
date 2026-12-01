@@ -41,6 +41,7 @@ type NotifierHost = {
   terminal: Terminal;
   sessionName: () => string;
   tabId: string;
+  connectionId: () => string;
   replaying: () => boolean;
   notice: (message: string) => void;
 };
@@ -61,7 +62,7 @@ export function programNotifier(host: NotifierHost, limiter = appNotificationLim
         level: reasonLevels[reason],
         title: notificationTitle(host.sessionName(), reason),
         body: detail,
-        open: sessionTab(host.tabId),
+        open: sessionTab(host.tabId, host.connectionId()),
       },
       {
         owner: host,

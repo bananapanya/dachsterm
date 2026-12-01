@@ -312,7 +312,7 @@ export class Highlighter {
         level: 'attention',
         title: `${this.host.sessionName()} — ${notificationBody(rule.name)}`,
         body,
-        open: sessionTab(this.host.tabId),
+        open: sessionTab(this.host.tabId, this.host.connectionId()),
       },
       {
         owner: this.host,

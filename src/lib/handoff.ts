@@ -14,11 +14,21 @@ export type Handoff =
       profileId: string | null;
     }
   /** Back to a tab of the main window, where an event in the activity list happened. */
-  | { kind: 'tab'; tab: { kind: 'session'; tabId: string } | { kind: 'chat'; id: string } }
+  | {
+      kind: 'tab';
+      tab: { kind: 'session'; tabId: string } | { kind: 'chat'; id: string };
+      /** A terminal's connection: its tab may be in its own window, found through it. */
+      connectionId?: string;
+    }
   /** An independent window, whose tab the main window cannot show. */
   | { kind: 'window'; label: string }
   /** A saved session's transfer queue, in the file view of a tab of that session. */
-  | { kind: 'transfers'; profileId: string }
+  | {
+      kind: 'transfers';
+      profileId: string;
+      /** The transfer's connection: its tab may be in its own window, found through it. */
+      connectionId?: string;
+    }
   | { kind: 'tunnels' }
   | { kind: 'update' }
   | {
@@ -30,9 +40,10 @@ export type Handoff =
     };
 
 /** Where an event in a terminal tab points back to. */
-export const sessionTab = (tabId: string): Handoff => ({
+export const sessionTab = (tabId: string, connectionId?: string): Handoff => ({
   kind: 'tab',
   tab: { kind: 'session', tabId },
+  connectionId,
 });
 
 export type HandoffKind = Handoff['kind'];
