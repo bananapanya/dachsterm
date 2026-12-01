@@ -441,7 +441,7 @@ Rust 시험이 보는 것:
 
 남은 것(팀장·사람):
 
-- 회귀: 전체 게이트(`verify-macos.sh --package`), `npm run probe:phase1` 전체(FX의 찾기·압축 검사가 들어 있다), `npm run probe:folder-cd`. 이 브랜치는 문서만 바꿨다.
+- 회귀(팀장 트리, macOS, 2026-12-01): `bash scripts/verify-macos.sh`가 FX.1~FX.6을 모두 병합한 `0316d2f`에서 통과(vitest 1,704, Playwright 754, cargo test 929, 감사 3종). `npm run probe:phase1` 전체가 `f2e0941`에서 종료 코드 0, `PASS` 74줄(기존 압축·풀기 왕복, 압축 보기 4건, 서버 이름·내용 찾기 6건 포함). `npm run probe:folder-cd`는 `590b4b4`에서 통과. `--package`(`.app` 빌드)는 돌리지 않았다.
 - Mac 실기기: 각 절의 "실행하지 않은 것"에 적은 실제 앱 항목과 아래 대기 표의 M.35·M.39.
 - Windows: 각 절의 Windows 항목과 `verify-windows.ps1 -Native`.
 
