@@ -388,6 +388,48 @@ BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`�
 - 실제 앱: Mac 앱에서 폴더 메뉴 → 찾기 탭 → 결과 열기·`폴더에서 보기`·`터미널에 경로 넣기`, 한글 조합 중 `Enter`와 조합이 끝난 뒤의 검색 시작(WKWebView의 `compositionend`), 큰 폴더(예: `node_modules`가 있는 저장소)에서 숨김·무시 포함 검색의 진행 표시와 중지.
 - Windows: 빌드(`ignore` 계열 크레이트, `remote.rs`의 `creation_flags`), `local.rs`의 Windows 경로(`\` 구분, 드라이브 루트), WSL 배포판 안 실행(`wsl.exe`, FX.0(4)의 속도 비교 포함).
 
+## FX.5 파일 내용 찾기
+
+구현: Rust `file_search/content.rs`·`content_local.rs`·`content_remote.rs`, `parse.rs`의 `Lines`, `local.rs`의 `walk`·`Collect`, `remote.rs`의 `run_ssh`·`run_wsl`·`Output`(FX.4의 걷기와 채널을 나눠 함께 씀), `file_search.rs`의 `Tool`·`FileMatches`·`Options.regex`·`done.lines`. 화면 `features/search/SearchTab.tsx`·`SearchResults.tsx`(새)·`searchState.ts`·`search.css`, `features/editor/lineRequests.ts`(새)·`TextDocument.tsx`·`MonacoEditors.tsx`(`revealLine`)·`FilePane.tsx`, `app/useSearchTab.tsx`·`useFileTabs.tsx`(`open`의 `line`)·`fileActions.ts`(`searchEntries`)·`actionCatalog.ts`·`useHandoffRouter.ts`. 새 IPC 명령은 없다. 새 의존성은 `grep-searcher` 0.1.18과 `grep-regex` 0.1.15이고 잠금 파일에 더해진 크레이트는 `grep-searcher`, `grep-regex`, `grep-matcher` 0.1.10, `encoding_rs_io` 0.1.8, `memmap2` 0.9.12 다섯이다(1절의 나머지). 순증 금지 파일(`App.tsx`, `FilePanel.tsx`)은 고치지 않았다.
+
+자동 검사(macOS, 2026-12-01, `origin/dev` `2e68da4`(IX.8 포함)를 병합한 FX.5 브랜치. 병합에서 Rust와 잠금 파일은 바뀌지 않았다):
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`(vitest) 162파일 1,704개 통과(병합 전 159파일 1,684개). 새 시험: `searchState.test.ts`(파일 묶음의 순서와 다시 온 파일, `tool`, 줄 예산 `shownFiles`, 내용 방식의 `.gitignore` 안내와 개수·상한·건너뜀·BusyBox 문구), `lineRequests.test.ts`, `fileActions.test.ts`(`파일 내용 찾기…`), `useHandoffRouter.test.ts`(`content`를 받음).
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: `dachsterm` 929개 통과(무시 10), `ssh-probe` 1개 통과. 이 가운데 27개가 새 시험이다(`content` 7, `content_local` 9, `content_remote` 7, `parse` 4). FX.4 시험 32개는 걷기·채널을 나눈 뒤에도 그대로 통과했다.
+- `node scripts/audit-dependencies.mjs`: `0 findings, 1 excepted, 0 exception problems`. `node scripts/generate-notices.mjs`: 567개 구성 요소, 고지 파일 2개 갱신(이 Mac에서 CRLF로 써서 LF로 되돌렸다).
+- Playwright(포트 1437): `file-search.spec.ts` 13개(새 5개: 내용 방식의 파일별 묶음·줄 수·안내, 줄로 열기(미리보기·고정, 이미 열린 탭, Markdown 원문 전환, Monaco가 그 줄을 그림), 방식·정규식을 바꾸면 다시 찾기와 틀린 정규식 문구, 상한과 중지, 넘겨받은 `content`), 새 `file-search.webkit.spec.ts` 1개, `palette.spec.ts`(`파일 내용 찾기…`의 막힘 사유)와 `folder-actions`, `file-tab`, `file-preview`, `edit-save`, `git-diff`, `tools`, `server-scope`, `palette.webkit`를 함께 돌려 148개 통과(`--workers=2`). `file-search.spec.ts`를 WebKit 프로젝트로 임시 복사해 돌려 13개 통과.
+- WebKit에서 FX.4의 옵션 체크박스가 폭 0이라 `check()`가 끝나지 않았다(FX.4 시험 `an option chosen after a search…`도 WebKit에서 시간 초과). 라벨에 `checkbox` 클래스를 주기 전에는 새 WebKit 시험이 `Expected: > 0, Received: 0`으로 실패했다.
+
+Rust 시험이 보는 것:
+
+| 항목 | 시험 |
+|---|---|
+| 낱말 | 빈 낱말·줄바꿈·너무 긴 낱말 거부, 앞뒤 공백 유지, 글자 그대로(`a.b(`)와 정규식(`fn \w+\(`), 틀린 정규식 문구, 대소문자(그리스 문자 포함) |
+| 줄 | 줄바꿈·CR 빼기, 한글 240자에서 글자 경계로 자름, 깨진 바이트는 대체 문자, 5MiB 한 줄도 240자 |
+| 보고 | 줄 상한이 파일 안에서 걸리면 남은 줄만 넣고 멈춤, 파일 500개 상한, 줄 256개 묶음, `done`의 필드, `tool` 이벤트 |
+| 이 PC | 실제 임시 폴더: 줄 번호와 CRLF, 정규식·글자 그대로, `.gitignore`(Git 저장소 안)·숨김 파일·폴더와 포함 옵션, NUL이 있는 파일과 20만 바이트 뒤 NUL이 있는 파일은 결과 없음, UTF-16 LE·BE BOM 파일은 찾고 CP949 파일은 못 찾음, 16MiB+1 파일은 건너뛰고 16MiB 파일은 찾음, 파일 520개 중 500개·줄 5,050개 중 5,000개에서 `limited`, 긴 줄 자르기, 중지된 검색은 이벤트 없음, 없는 폴더 거부 |
+| 원격 출력 파서 | 표식 앞 출력, 도구 줄, `rg --null`·GNU `-Z`의 `이름\0줄:내용`이 조각 경계에서 잘린 것, 이름 속 줄바꿈·`:`, `./` 없는 GNU 이름, BusyBox `이름:줄:내용`을 첫 `:숫자:`에서 나눔과 기록이 아닌 줄(`Binary file … matches`) 버림, 30만 바이트 한 줄은 앞부분만 두고 다음 줄을 읽음, 종료 코드 95·96·98과 2(읽지 못한 파일)는 성공, 알 수 없는 도구 이름, 끝없는 이름 |
+| 명령 줄 | 스크립트가 한 줄, 폴더·낱말 인용(`'`, `\`, `-`로 시작), 세 도구의 옵션(숨김 제외·포함, `-F`/`-E`, `-i`) |
+| 이 Mac에서 실제 실행 | 가짜 `wsl.exe`(PATH를 정해 `sh -c <스크립트>`)로 `wsl()` 전체를 돌림. `rg` 15.1.0(`/opt/homebrew/bin`)이 있으면 `rg` 방식: 숨김·`.gitignore`·이진 파일 제외, 포함 옵션, `it's a\b`·`-dash`·`a.b(1)`, 정규식, 틀린 정규식. `rg` 없는 PATH(`/usr/bin:/bin`)에서는 BSD `grep`의 `-Z`가 NUL을 쓰지 않아 BusyBox 방식이 골라지고 BSD `find`·`xargs`·`grep`으로 같은 줄을 찾음(이진 파일의 `Binary file … matches` 줄은 버려짐), 없는 폴더는 96. 줄 5,100개 파일 둘에서 5,000줄로 멈춤. `xargs -0`이 없으면 98(macOS에서만 판정). 로그인 셸 `/bin/sh`·`/bin/bash`·`/bin/zsh`가 `C:\\new\\\\tab 'q' \$HOME` 정규식(파일의 `C:\new\\tab 'q' $HOME`에 맞음) 명령을 읽어도 같은 줄이 나옴(fish는 이 Mac에 없어 건너뜀). 패턴 점검은 통과하고 본 실행에서 아무것도 쓰지 않는 가짜 `rg`(`sleep 30`)를 중지하면 5초 안에 끝남 |
+
+`ended_by_stdin`을 바꾼 이유: 래퍼가 명령 뒤에 붙이던 `</dev/null`이 BusyBox 방식의 파이프라인에서는 `xargs`에 붙어 `xargs`가 파일 목록을 받지 못했다(이 Mac의 BSD 도구로 재현, 결과 0개). 지금은 POSIX 셸이 백그라운드 파이프라인의 첫 명령에 주는 `/dev/null`에 기댄다. FX.4의 래퍼 시험(출력 없는 `sleep 30`이 표준 입력이 닫히면 5초 안에 끝남, 먼저 끝난 명령의 종료 코드)은 그대로 통과했다.
+
+실환경 검사(팀장이 돌릴 것, Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --search-only`. 검사 코드는 `src-tauri/examples/search_checks/content.rs`이고 FX.4 검사 뒤 같은 폴더에서 돈다. 기대하는 줄(서버에 `rg`가 없으면 `(Grep)`, 있으면 `(Rg)`):
+
+- `PASS server name search: …`(FX.4의 세 줄)
+- `PASS server content search (Grep): literal, regex and case, quotes and backslashes, hidden files by option, binary file left out`
+- `PASS server content search stops at 5,000 lines and leaves no grep process`
+- `PASS stopped server content search leaves no silent grep process (600000 files)`
+- `PASS fixture removed (keys, credentials and remote files destroyed)`
+
+세 번째 내용 검사는 FX.4가 만든 빈 파일 60만 개에서 일치가 없는 `grep -rnIZ`(또는 `rg`)가 도는 것을 `pgrep`으로 본 뒤 멈추고, 그 낱말이 든 프로세스가 10초 안에 모두 사라지는지 본다. 도구가 멈추기 전에 끝나면 "grep ended before it was stopped"로, 보이지 않으면 "grep was never seen running"으로 실패한다(나무를 키워야 한다는 뜻이다). 이 검사는 실행하지 않았다(Docker를 띄우지 않음).
+
+실행하지 않은 것(대기):
+
+- 실환경: 위 `--search-only`(GNU `grep` 방식과 실제 OpenSSH의 채널 종료), `rg`가 있는 서버(이 Mac의 `rg` 15.1.0으로만 봄. FX.0의 Debian에는 `rg` 13.0.0이 있었다), BusyBox 서버(이 Mac의 BSD 도구로만 봄. BusyBox `grep -E`가 틀린 정규식에 2로 끝나는지, `tr '\000'`, `xargs -n`), fish·csh 로그인 셸 서버(이 Mac에 fish 없음), EUC-KR 세션 서버.
+- 실제 앱: Mac 앱에서 내용 찾기 → 줄 누르기 → 편집기가 그 줄로 가는지, 한글 조합 중 `Enter`(FX.4와 같은 입력 처리), 큰 폴더에서 숨김·무시 포함 내용 찾기의 진행 표시와 중지(FX.0(2)의 약 10초 규모), WKWebView에서 옵션 체크박스가 보이는지.
+- Windows: 빌드(`grep-*`·`encoding_rs_io`·`memmap2`), `content_local`의 Windows 경로, WSL 배포판 안 실행(`rg`·GNU `grep`).
+
 ## 대기 항목과 이유
 
 | 항목 | 이유 | 할 곳 |
