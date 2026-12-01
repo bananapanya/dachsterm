@@ -6,6 +6,20 @@ export function posixQuote(path: string) {
 }
 
 /**
+ * Quoting that POSIX shells and fish read the same way, for a server whose login shell is unknown.
+ * fish reads `\\` and `\'` inside single quotes as escapes, so those two characters go outside the
+ * quotes as `\\` and `\'`, which both families read as the character itself.
+ */
+export function portableQuote(text: string) {
+  if (/^[A-Za-z0-9_./@%+=:,-]+$/.test(text)) return text;
+  if (!text) return "''";
+  return text
+    .split(/(['\\])/)
+    .map((part) => (part === "'" || part === '\\' ? `\\${part}` : part && `'${part}'`))
+    .join('');
+}
+
+/**
  * The line typed at a shell prompt to start a command in a folder. Bash, Zsh and fish all read it
  * the same way. The folder is absolute, so it can never be taken for an option of `cd`.
  */

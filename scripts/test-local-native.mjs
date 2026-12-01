@@ -231,10 +231,10 @@ async function checkLocalGit(page, command, pane) {
   await expect(status).toHaveText('dx15 ●1', { timeout: 15000 });
   await showSidebarView(page, '파일');
   const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
-  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(inner);
+  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', inner);
   // Git reports a new folder as one untracked entry, so the mark is on the folder's row.
   await command(pane, `Set-Location ..; Write-Output ('GIT' + '_ROOT')`, 'GIT_ROOT');
-  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(repo);
+  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', repo);
   await expect(
     files.getByRole('button', { name: /^src/ }).locator('.file-git-mark'),
   ).toHaveAttribute('data-mark', '?', { timeout: 15000 });
@@ -396,7 +396,7 @@ async function checkDragOut(page, command, pane) {
   try {
     await showSidebarView(page, '파일');
     await command(pane, `Set-Location '${from}'; Write-Output ('DRAG' + '_HERE')`, 'DRAG_HERE');
-    await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(from);
+    await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', from);
     await expect(row('second\\.txt')).toBeVisible({ timeout: 15000 });
 
     await dragToManager('끌어내기 한글\\.txt');
@@ -446,7 +446,7 @@ async function checkDragOut(page, command, pane) {
     );
     await showSidebarView(page, '파일');
     const shown = files.getByLabel('로컬 경로', { exact: true });
-    await expect(shown).toHaveValue(/^\/tmp\//);
+    await expect(shown).toHaveAttribute('data-path', /^\/tmp\//);
     await expect(row('from wsl\\.txt')).toBeVisible({ timeout: 15000 });
     await dragToManager('from wsl\\.txt');
     await waitFor(path.join(into, 'from wsl.txt'), 'wsl');
@@ -492,7 +492,7 @@ async function checkFileTab(page, command, pane) {
   const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   await showSidebarView(page, '파일');
   await command(pane, `Set-Location '${folder}'; Write-Output ('TAB' + '_HERE')`, 'TAB_HERE');
-  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(folder);
+  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', folder);
   const row = (name) => files.locator(`[data-file-name="${name}"]`);
   const tab = (name) => page.getByRole('tab', { name, exact: true });
   const editor = page.locator('.pane-cell:not([hidden]) .file-tab .view-lines').first();
@@ -503,7 +503,7 @@ async function checkFileTab(page, command, pane) {
   await expect(editor).toContainText('한글', { timeout: 30000 });
   await expect(page.getByLabel('파일 정보')).toContainText('CRLF');
   // The sidebar must stay on the connection while its file has the focus.
-  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(folder);
+  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', folder);
   console.log('PASS a click previews a real file in the editor, and the sidebar stays');
 
   await row('README.md').click();
@@ -627,7 +627,10 @@ async function checkFileTab(page, command, pane) {
     'TAB_WSL',
   );
   await showSidebarView(page, '파일');
-  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(/^\/tmp\//);
+  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute(
+    'data-path',
+    /^\/tmp\//,
+  );
   await row('wsl.txt').click();
   await expect(editor).toContainText('리눅스 내용', { timeout: 30000 });
   await expect(page.getByLabel('파일 정보')).toContainText('LF');
@@ -753,7 +756,7 @@ async function checkLocalDrop(page, command, pane) {
   await mkdir(into, { recursive: true });
   await showSidebarView(page, '파일');
   await command(pane, `Set-Location '${into}'; Write-Output ('DROP' + '_HERE')`, 'DROP_HERE');
-  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(into);
+  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', into);
   await emit('tauri://drag-over', {});
   await expect(files).toHaveClass(/drop-over/);
   await emit('tauri://drag-drop', { paths: [dropped] });
@@ -781,7 +784,10 @@ async function checkLocalDrop(page, command, pane) {
   });
   await command(linux, `cd "$(mktemp -d)" && printf 'DROP%s\\n' _WSL`, 'DROP_WSL');
   await showSidebarView(page, '파일');
-  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveValue(/^\/tmp\//);
+  await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute(
+    'data-path',
+    /^\/tmp\//,
+  );
   await emit('tauri://drag-drop', { paths: [dropped] });
   await expect(files.getByRole('button', { name: /끌어 놓기\.txt/ })).toBeVisible({
     timeout: 15000,
@@ -1288,22 +1294,22 @@ try {
   await showSidebarView(page, '파일');
   const localFiles = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   const localPath = localFiles.getByLabel('로컬 경로', { exact: true });
-  await expect(localPath).toHaveValue(/^[A-Z]:\\/i, { timeout: 15000 });
+  await expect(localPath).toHaveAttribute('data-path', /^[A-Z]:\\/i, { timeout: 15000 });
   const scratch = await realpath(await mkdtemp(path.join(directory, 'files-')));
   await mkdir(path.join(scratch, 'inner'));
   await writeFile(path.join(scratch, 'seen.txt'), 'hello');
   await command(pane, `Set-Location '${scratch}'; Write-Output ('CD' + '_ONE')`, 'CD_ONE');
-  await expect(localPath).toHaveValue(scratch);
+  await expect(localPath).toHaveAttribute('data-path', scratch);
   await expect(localFiles.getByRole('button', { name: /seen\.txt/ })).toBeVisible();
   const follow = localFiles.getByLabel('터미널 경로 따라가기', { exact: true });
   await expect(follow).toBeChecked();
   await follow.uncheck();
   await command(pane, "Set-Location inner; Write-Output ('CD' + '_TWO')", 'CD_TWO');
-  await expect(localPath).toHaveValue(scratch);
+  await expect(localPath).toHaveAttribute('data-path', scratch);
   await follow.check();
-  await expect(localPath).toHaveValue(path.join(scratch, 'inner'));
+  await expect(localPath).toHaveAttribute('data-path', path.join(scratch, 'inner'));
   await command(pane, "Set-Location ..; Write-Output ('CD' + '_THREE')", 'CD_THREE');
-  await expect(localPath).toHaveValue(scratch);
+  await expect(localPath).toHaveAttribute('data-path', scratch);
   console.log('PASS PowerShell directory follow, off and on');
   await mkdir('test-results-native', { recursive: true });
   const fileDialog = page.getByRole('dialog');
@@ -1331,7 +1337,7 @@ try {
   await localFiles.getByRole('button', { name: '펼치기: inner', exact: true }).click();
   const nested = localFiles.locator('.file-tree-row').filter({ hasText: 'nested.txt' });
   await expect(nested).toBeVisible();
-  await expect(localPath).toHaveValue(scratch);
+  await expect(localPath).toHaveAttribute('data-path', scratch);
   // Ctrl selects without opening a preview tab over the terminal.
   await nested.locator('.file-row').click({ modifiers: ['Control'] });
   await page.screenshot({ path: path.resolve('test-results-native/local-files.png') });
@@ -1347,7 +1353,7 @@ try {
   await localFiles.getByRole('button', { name: /renamed\.txt/ }).click({ modifiers: ['Control'] });
   await page.keyboard.press('Control+c');
   await localFiles.getByRole('button', { name: /^inner/ }).dblclick();
-  await expect(localPath).toHaveValue(path.join(scratch, 'inner'));
+  await expect(localPath).toHaveAttribute('data-path', path.join(scratch, 'inner'));
   await localFiles.getByRole('button', { name: '붙여넣기', exact: true }).click();
   await expect(localFiles.getByRole('button', { name: /renamed\.txt/ })).toBeVisible();
   expect(await readFile(path.join(scratch, 'inner', 'renamed.txt'), 'utf8')).toBe('hello');
@@ -1409,7 +1415,7 @@ try {
   await command(cmd, 'echo DACHSTERM^CMD_OK', 'DACHSTERMCMD_OK');
   await command(cmd, `cd /d "${scratch}" & echo CMD^_CD`, 'CMD_CD');
   await showSidebarView(page, '파일');
-  await expect(localPath).toHaveValue(scratch);
+  await expect(localPath).toHaveAttribute('data-path', scratch);
   await showSidebarView(page, '연결');
   console.log('PASS cmd directory follow');
   await arrangeTabs(page, '좌우');
@@ -1449,9 +1455,9 @@ try {
     });
     await command(linux, "printf 'DACHSTERM%s\\n' WSL_OK", 'DACHSTERMWSL_OK');
     await showSidebarView(page, '파일');
-    await expect(localPath).toHaveValue(/^\//, { timeout: 15000 });
+    await expect(localPath).toHaveAttribute('data-path', /^\//, { timeout: 15000 });
     await command(linux, "cd /usr/bin; printf 'WSL%s\\n' _CD", 'WSL_CD');
-    await expect(localPath).toHaveValue('/usr/bin');
+    await expect(localPath).toHaveAttribute('data-path', '/usr/bin');
     await expect(localFiles.getByRole('button', { name: /^env/ }).first()).toBeVisible({
       timeout: 15000,
     });

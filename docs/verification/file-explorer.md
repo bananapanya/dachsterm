@@ -242,10 +242,27 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 
 ## 8. 주소줄 한글 조합(WKWebView)
 
-**대기.** 사람이 한글 입력기로 직접 쳐야 하고, 자동 키 입력은 입력기를 거치지 않는다. 주소줄은 FX.1에서 만들어지므로 FX.1 구현 뒤 실제 앱에서 본다.
+**대기.** 사람이 한글 입력기로 직접 쳐야 하고, 자동 키 입력은 입력기를 거치지 않는다. FX.1을 구현했으므로 실제 앱에서 본다(macos-readiness M.35).
 
 - 참고: IX.2 팔레트 검색창(`CommandPalette.tsx`의 `nativeEvent.isComposing` 검사)에서 조합 중 `Enter`가 실행되지 않는 것을 Mac 개발 실행에서 사람이 확인했다(macos-readiness M.30). `Tab`은 확인한 기록이 없다.
 - FX.1에서 볼 것: 조합 중 `Enter`가 이동하지 않고 조합 글자가 남는지, 조합 중 `Tab`이 후보를 채우지 않는지, 조합 직후 `Enter`가 한 번에 이동하는지, `↑↓`가 후보를 고르는지.
+
+## FX.1 주소줄
+
+구현: `features/sftp/AddressBar.tsx`·`addressBar.css`·`useAddressCompletion.ts`·`pathSegments.ts`·`pathCompletion.ts`·`recentFolders.ts`, `lib/addressRequest.ts`, `app/fileActions.ts`(팔레트 `경로로 이동…`), `lib/shell.ts`의 `portableQuote`. `fileTree.tsx`의 `FilePathBar`와 `.path-form` CSS를 지웠다. 두 패널은 순증 없이 바꿨다(`FilePanel.tsx` 880→879, `LocalFilePanel.tsx` 395→395).
+
+자동 검사(macOS, 2026-12-01, `06057b5` 위 미커밋 FX.1 변경. 도중에 `dev`의 `579d5f7`(쿠버네티스 문구)로 빨리 감고 typecheck·lint·format·vitest 1,566·Playwright 665를 다시 돌려 같은 결과):
+
+- `verify-macos.sh --package`의 앞 단계: typecheck, lint, format, vitest 143파일 1,566개, build, Playwright 665개(chromium 전체와 WebKit 전용) 통과. 이 셸에서 `~/.cargo/bin`의 rustup 프록시(`cargo`)가 없어(폴더 수정 시각 같은 날 10:37, 이 작업이 만들지 않음) 스크립트가 `cargo fmt`에서 멈췄다. 나머지 단계는 저장소 고정 도구 모음(1.99.1)을 `PATH`에 두고 따로 실행했다(아래 결과).
+- 새 단위 시험: `pathSegments.test.ts`(POSIX, 드라이브, UNC, 서버의 `/C:/`, NFD, 접기), `pathCompletion.test.ts`(따옴표, `file://`, WSL 변환, `~`, 상대 경로, 나누기, 순위, NFC, `Tab` 공통 접두, 파일 판정), `recentFolders.test.ts`, `lib/shell.test.ts`(`portableQuote`), `lib/addressRequest.test.ts`.
+- 새 UI 시험 `tests/ui/address-bar.spec.ts` 12개(로컬 파일 fixture의 가짜 폴더): 조각 이동, 편집 진입·`Esc`, 후보·`Tab`·`↑↓`·`Enter`, 공통 접두와 숨김, NFC 입력으로 NFD 폴더 찾기, 파일 경로 → 폴더 이동·선택·미리보기, 없는 경로 오류, `~`·상대 경로·`file://`, 최근 폴더, `Ctrl/Cmd+L`, 경로 복사·터미널용 복사, 좁은 폭 접기. 같은 시험을 WebKit 프로젝트로 임시 복사해 돌려 12개 통과(저장소에는 chromium 시험만 둔다).
+
+실행하지 않은 것:
+
+- Windows 실제 앱 검사: `test-native.mjs`, `test-local-native.mjs`, `test-ftp-native.mjs`, `verify-file-save.mjs`, `verify-terminal-basics.mjs`가 경로 입력칸의 값을 읽던 곳을 주소줄의 `data-path`와 `… 경로 편집` 버튼으로 바꿨다. 문법 검사(`node --check`)만 했다. Windows PC에서 `verify-windows.ps1 -Native`로 확인해야 한다.
+- Windows 경로(드라이브·UNC·WSL)는 단위 시험으로만 본다.
+- 실제 SSH·FTP 서버에서의 `~`(로그인 폴더)와 완성: 대역 목록만으로 확인했다.
+- Mac 실제 앱(M.35): (8) 한글 조합.
 
 ## 대기 항목과 이유
 
@@ -259,4 +276,4 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 | (5) 정상 부하에서 앱의 10초 안 첫 프롬프트(fish, Debian) | 측정 중 Docker VM 과부하 | FX.2 실환경 검사 |
 | (5) Windows OpenSSH 서버, PowerShell·명령 프롬프트·`wsl --cd` 시작 폴더 | Windows 전용 | Windows PC |
 | (6) Cursor·Windsurf·Zed·Sublime Text·BBEdit·CotEditor, Windows 편집기, 패키지 앱 안의 폴더 열기 | 미설치, Windows 전용, FX.2 전에는 화면에서 부를 수 없음 | FX.2 뒤 macos-readiness M 항목 |
-| (8) 주소줄 한글 조합 중 `Enter`·`Tab` | 사람 입력 필요, 주소줄은 FX.1에서 생김 | FX.1 뒤 Mac 실제 앱 |
+| (8) 주소줄 한글 조합 중 `Enter`·`Tab` | 사람 입력 필요. FX.1 구현됨 | Mac 실제 앱(macos-readiness M.35) |

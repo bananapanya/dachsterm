@@ -1,12 +1,12 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-11-30
+- 마지막 갱신: 2026-12-01
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
 ## 현재 상태
 
-- **베타 단계.** 계획한 기능 ID는 AC 일부, KV.4 일부, U4 후반, 설계만 있는 FX를 빼고 모두 구현돼 `dev`에 병합됐다. 상용 안정판 승인은 하지 않았다.
+- **베타 단계.** 계획한 기능 ID는 AC 일부, KV.4 일부, U4 후반, FX.1만 구현한 FX를 빼고 모두 구현돼 `dev`에 병합됐다. 상용 안정판 승인은 하지 않았다.
 - **Windows**: 기능별 자동 게이트, 실제 앱(WebView2) 검사, 실제 OpenSSH·FTP/FTPS·kind 환경 검사로 검증했다. 물리 IME, OS 파일 창·드롭, 절전·장시간, 일부 장비·외부 프로그램 확인이 남았다. 최근 Windows 산출물은 UI.1 release ZIP이다.
 - **macOS**: 자동 게이트(`verify-macos.sh --package`)는 통과 기록이 있다. 실기기 결과는 일부뿐이다(CG 패키지 앱, CG.6 업데이트 설치, KV.9·KV.11~KV.13 패키지 앱, AC.3 Codex 채팅, `Cmd+W`, M.16 자동 키 이벤트, M.32 터미널 한글 입력, 실제 앱 조작 2차). 나머지는 M.* 대기다.
 - **배포**: Apache-2.0. 최신 공개 릴리스는 `v0.5.3`(2026-11-30, `release.yml` run 46338076040)이다. 업데이트 서명 키를 교체했다. 첫 키(`8DA0581BD1E94937`)의 원본 파일을 찾지 못해, 새 공개 키(`CE39E478A7CBC83F`)를 담은 0.5.3을 시크릿의 이전 키로 서명해 공개했고(두 플랫폼 서명이 이전 키로 검증되고 Mac 실행 파일에 새 공개 키만 있음을 확인), 그 뒤 저장소 시크릿 `TAURI_SIGNING_PRIVATE_KEY`·`_PASSWORD`를 새 키로 바꿨다. 새 키 원본은 Mac의 `~/.dachsterm-signing/`에 있다. 0.5.4부터 새 키로 서명된다(아직 CI로 확인하지 않음). macOS 앱·DMG는 Developer ID 서명·공증본이다(5.3). 포터블 ZIP은 앱 안 업데이트가 설치 폴더에만 설치하므로 넣지 않는다(사용자 결정). Windows OS 코드 서명은 하지 않는다(사용자 결정). Windows 무료 서명(SignPath)은 포트 확인 도구가 "포트 스캐너 금지" 조건에 걸릴 수 있어 보류했다.
@@ -19,7 +19,7 @@
 | CG.6 | Windows NSIS 실제 업데이트와 `cfg(windows)` 설치 경로(설치 전 세션 정리). Mac 0.5.1(ad hoc) → 0.5.3(Developer ID) 실제 업데이트와 설치 경로의 세션 정리, 이전 Keychain 항목 접근, 관리자 권한 위치 설치. 다음 릴리스(0.5.4)가 새 키로 서명되고 0.5.3이 그것을 받는지 | Windows PC, Mac 실기기, 다음 릴리스. [app-updates](verification/app-updates.md)의 "남은 확인" |
 | 후원 | 저장소 Sponsor 버튼(`.github/FUNDING.yml`), README 후원 절, 설정 → 업데이트의 "후원 페이지 열기"(기존 `url_open`으로 `github.com/sponsors/splatoon-git`)를 `dev`에 넣었다. Playwright 630 통과. 실제 앱에서 브라우저가 열리는지는 확인하지 않았다. GitHub Sponsors 프로필은 2026-11-30 신청해 GitHub 승인 대기 중이라 `main`에 올리지 않았다 | 승인 뒤 `main` 반영과 다음 릴리스(0.5.4, 새 업데이트 키 서명 확인 포함) |
 | 5.3 | Mac Developer ID 서명·공증: `v0.5.2` 릴리스 CI에서 앱 공증 `Accepted`, DMG 공증·티켓, `codesign`·`spctl`·`stapler` 확인 통과. 공개 전 초안의 DMG(격리 속성 부여)·DMG 안 앱·업데이트 파일 안 앱 모두 `spctl` `source=Notarized Developer ID`, `stapler validate` 통과. 사람이 Chrome으로 받은 0.5.3 DMG에서 `/Applications`로 옮겨 실행했다(2026-11-30). 격리 속성(`com.apple.quarantine`, Chrome)이 있는 상태로 Gatekeeper 평가를 거쳐 실행됐고 `spctl` `source=Notarized Developer ID`. "확인 없이 열기"를 거치지 않았다(사용자 "되네"). 첫 실행 창의 정확한 문구는 기록하지 않았다. 남은 것: 서명 앱의 M.29(Keychain 창) 재확인 | Mac 실기기 |
-| 5.2 (M.*) | Mac 실기기 전체 | MacBook에서 `mac-verify`. 항목은 macos-readiness의 M.1~M.33 |
+| 5.2 (M.*) | Mac 실기기 전체 | MacBook에서 `mac-verify`. 항목은 macos-readiness의 M.1~M.35 |
 | 5.1 | 장애·장시간 측정: `blip`·`blackhole`·`suspend-drop`·`quit-graceful`·`quit-kill`, 연결 반복 150회, 2GiB 다운로드, 60분 장시간, 실제 OS 절전·네트워크 전환, 실제 앱 대량 출력 | Docker 데몬 정상 응답(지난 실행에서 무응답) |
 | 5.1 | 사람 조작: Windows 물리 IME(조합·받침·vim·탭 전환·resize, M.32 한글 처리기가 조합에 끼어들지 않는지), OS 파일 선택·드롭, GUI 편집기 왕복, Windows 수동 체크리스트 M1~M10 | 사람 확인. [Windows 체크리스트](verification/windows-release-checklist.md) |
 | 게이트 | `probe:phase1`의 제품 엔진 프로브가 `credential_checks/mod.rs`의 `one card for an LFS push`에서 종료 1. 변경 전 커밋에서도 재현됐고 원인은 조사하지 않았다. 이 지점 뒤 항목은 실행되지 않는다 | 원인 조사, Docker |
@@ -31,7 +31,7 @@
 | AC.6~AC.8, AC.10, AC.11 | 전역 설정·모델 목록, 실행 그래프, 터미널 탭 서브 표시, 문서·회귀, SSH 키·Git 자격 증명 | 미구현. [설계안](design/agent-chat.md) |
 | AC | 구현분의 실제 앱 왕복·승인·재접속, Windows 네이티브 검사(`test-chat-native.mjs` 없음) | Mac 실기기, 검사 작성. [검증 기록](verification/agent-chat.md) |
 | IX | IX.1(동작 목록 `actionCatalog.ts`, 넘겨주기 `lib/handoff.ts`·`useHandoffRouter.ts`, `runShortcut` 분리), IX.2(명령 팔레트 `Ctrl/Cmd+Shift+P`), IX.3(활동 목록 `lib/activity.ts`·`ActivityList.tsx`·`useActivitySources.ts`. 알림 세 곳을 `reportActivity`로 통합, 채팅·전송·터널·업데이트 출처 추가, 터널 종료 이유 `ended`) 구현·`dev` 병합. IX.3은 macOS에서 typecheck·lint·format·build·vitest 1505·cargo test 782 통과, Playwright 643 중 640(실패 3건은 load average 196에서의 시간 초과로, 단독 재실행 통과). IX.2는 Mac 실제 앱(`tauri dev`)에서 사람 확인(M.30). IX.0은 (3)·(4) 통과, (2) 설계 확정, (1) 코드 조사만. [검증 기록](verification/integration.md) IX.7(SSH 키를 세션에 등록: 키 만들기 결과의 `세션에 등록…`, `features/keyInstall/`, `key_install.rs`·`ssh_key_install`) 구현. IX.3 병합 뒤 macOS에서 typecheck·lint·format·vitest 1511·Playwright 647·clippy·cargo test 791, 실제 OpenSSH `run-phase1.mjs --key-install-only`로 추가·중복·Passphrase·시험 접속·전환 뒤 접속 통과. IX.4(쿠버네티스 포트 포워딩: `kube/port_forward.rs`·`forward_ports.rs`, `usePortForwards.ts`·`PortForwardDialog.tsx`·`OpenPorts.tsx`) 구현·`dev` 병합. IX.4는 macOS에서 Rust 794·vitest 1487·Playwright 644(1건 부하 시간 초과 뒤 재실행 통과) 통과(IX.3 병합 전 트리), 실제 OpenSSH(dash)와 제품 russh 경로로 닫기·kubectl 먼저 종료·거부·연결 끊김 때 서버 프로세스와 터널이 정리됨을 확인(`npm run probe:kube-forward`, kubectl은 대역, 병합한 `dev`에서도 통과). kind의 실제 kubectl 1.37로 포트 조회·서비스 열기와 HTTP·닫기·거부 3종·파드 삭제·연결 끊김 통과(`npm run test:kube-forward`). 파드를 지워도 kubectl은 다음 연결이 실패할 때까지 끝나지 않아 그동안 열린 포트로 남는다(설계안 §3·사용자 안내에 적음). IX.0 래퍼는 kubectl이 먼저 끝나면 채널이 닫히지 않아 보강했다. | IX.5·IX.6, IX.8~IX.10 미구현(다른 작업 트리에서 진행 중일 수 있으니 `git worktree list`로 확인). IX.0(1) 두 OS 알림 클릭(클릭으로 탭 이동은 미구현), (2) systemd 서버(russh 채널 닫기는 IX.4에서 확인), (3) 실제 앱·한글 조합, (4) Windows 서버는 실기기 대기. IX.3 실제 앱(M.31: 활동 표시·항목 이동·독립 창 전달·실제 전송·터널 끊김·OS 알림)과 IX.1~IX.3의 Windows 실행 미확인. IX.7은 실제 앱 화면(M.33)·Windows·경유지·OTP 서버 미확인, 전체 `probe:phase1`은 Docker 과부하로 끝까지 못 돌림. IX.4는 systemd 서버·실제 앱(M.34)·Windows 미확인. |
-| FX | 파일 탐색(주소줄, 폴더에서 터미널·편집기 열기, 키보드 이동, 이름·내용 찾기, 압축 탐색). roadmap §6.16과 [설계안](design/file-explorer.md). 작업 공간별 폴더는 IX.9 설계([기능 통합 설계안](design/integration.md) §6.2)에 더했다. FX.0 실측을 Mac에서 마치고 설계안 §3·§5.2·§6을 고쳤다([검증 기록](verification/file-explorer.md)): 후보 크레이트 macOS 빌드·감사 게이트 통과, 실행 파일 +1.2MB. 이 저장소 검색은 기본 0.1초 안·무시 미적용 내용 약 10초. 서버 출력 없는 `grep`은 채널을 닫아도 남아 EOF 래퍼 필수, BusyBox는 `grep -Z`·이진 건너뛰기 없음. fish에서 `posixQuote`가 연속·끝 역슬래시를 바꿔 `cd` 실패(DX.7 `startLine`·`remote_exec::quote`도 해당). macOS ZIP은 UTF-8 이름에 표시가 없어 이름 판정 순서를 바꿈. 코드 변경 없음 | FX.1~FX.7 미구현. FX.0 대기: Windows 빌드·WSL·Windows 셸·Windows OpenSSH 서버·Windows 편집기, russh 채널 닫기, 미설치 Mac 편집기, 정상 부하에서 fish 첫 프롬프트 시간, (8) 한글 조합(FX.1 뒤 사람). **사용자 확인**: `rg` 없는 서버에서 §8 결정 4의 `.gitignore` 제외를 지킬 수 없음(FX.4 전) |
+| FX | 파일 탐색(주소줄, 폴더에서 터미널·편집기 열기, 키보드 이동, 이름·내용 찾기, 압축 탐색). roadmap §6.16과 [설계안](design/file-explorer.md). 작업 공간별 폴더는 IX.9 설계([기능 통합 설계안](design/integration.md) §6.2)에 더했다. FX.0 실측을 Mac에서 마치고 설계안 §3·§5.2·§6을 고쳤다([검증 기록](verification/file-explorer.md)): 후보 크레이트 macOS 빌드·감사 게이트 통과, 실행 파일 +1.2MB. 이 저장소 검색은 기본 0.1초 안·무시 미적용 내용 약 10초. 서버 출력 없는 `grep`은 채널을 닫아도 남아 EOF 래퍼 필수, BusyBox는 `grep -Z`·이진 건너뛰기 없음. fish에서 `posixQuote`가 연속·끝 역슬래시를 바꿔 `cd` 실패(DX.7 `startLine`·`remote_exec::quote`도 해당). macOS ZIP은 UTF-8 이름에 표시가 없어 이름 판정 순서를 바꿈. FX.1 주소줄(`AddressBar.tsx`, 조각 이동·접기, 편집과 후보·`Tab`, `~`·따옴표·`file://`·드라이브·UNC·WSL 경로, 파일 경로는 폴더로 가서 선택·미리보기, 최근 폴더, 경로 복사·터미널용 복사, `Ctrl/Cmd+L`, 팔레트 `경로로 이동…`) 구현: macOS에서 `verify-macos.sh --package`의 모든 단계 통과(vitest 1,566, Playwright 665, cargo test 806, `.app`. `cargo`가 `PATH`에 없어 Rust 단계는 고정 도구 모음으로 따로 실행), 주소줄 UI 시험 12개는 WebKit에서도 통과([검증 기록](verification/file-explorer.md#fx1-주소줄)) | FX.1 검증 대기: Mac 실제 앱 한글 조합(M.35, FX.0(8)), Windows 실제 앱(경로 칸을 읽던 네이티브 검사 5개를 `data-path`로 바꿨고 실행 안 함), Windows 이 PC 셸의 `터미널용으로 복사`(FX.2의 PowerShell·명령 프롬프트 인용과 함께). FX.2~FX.7 미구현. FX.0 대기: Windows 빌드·WSL·Windows 셸·Windows OpenSSH 서버·Windows 편집기, russh 채널 닫기, 미설치 Mac 편집기, 정상 부하에서 fish 첫 프롬프트 시간. **사용자 확인**: `rg` 없는 서버에서 §8 결정 4의 `.gitignore` 제외를 지킬 수 없음(FX.4 전) |
 | AT.8 | `COLORTERM=truecolor`: 로컬·WSL 탭은 환경 변수, SSH 탭은 셸 시작 전 env 요청(응답 요구 없음, 서버 `AcceptEnv`가 받을 때만). 실측: `claude` 2.1.319가 `COLORTERM` 없이는 `38;5`(256색), 있으면 `38;2`(24비트)를 출력. macOS에서 `local::tests::local_shell_sees_truecolor`(실제 PTY, 설정 줄을 빼면 `<>`로 실패함을 확인), `cargo fmt --check`·`clippy -D warnings`·lib 테스트 780 통과(미커밋). `probe:phase1`에 SSH 셸의 `COLORTERM` 확인과 fixture `AcceptEnv COLORTERM`을 넣었으나 실행 못 함: 첫 실행은 첫 연결 직후 원인 미확인 실패, 이후 Docker 데몬 무응답. WSL 전달(`WSLENV`의 `COLORTERM/u`)은 Windows에서 컴파일·실행하지 않음. 파드 탭은 `kubectl exec`가 전달하지 않아 제외, tmux 안은 미확인 | Docker 정상화 뒤 `npm run probe:phase1`, Windows WSL 탭에서 `echo $COLORTERM` |
 | KV.4 | 워크로드·노드 행의 상세 패널(지금은 파드만) | 미구현 |
 | KV.10 | 실제 vLLM·DCGM exporter 메트릭과 처리 정지 판정(지금은 대역 메트릭으로 파서만 검증) | GPU·vLLM 클러스터 |
@@ -64,7 +64,7 @@
 4. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 우선순위: 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, CG ProxyCommand 변경의 clippy·`probe:connect`, 우클릭 붙여넣기, 분리 창 `Cmd+W`.
 5. IX: Mac에서 `npm run tauri -- dev`로 IX.3을 확인한다(M.31): 다른 탭에서 명령 완료·하이라이트 알림을 일으켜 상태바 `활동 n`이 뜨는지, 항목이 그 탭으로 가는지, 팔레트 `활동 보기`. OS 알림 클릭은 패키지 앱에서만 볼 수 있다(IX.0(1)). Windows에서는 같은 항목과 IX.2 팔레트의 키·IME를 본다. IX.7은 실제 앱에서 도구 → SSH 키 만들기 → `세션에 등록…`으로 OpenSSH 세션에 등록하고 인증을 바꿔 접속해 본다(M.33). IX.4는 사람이 Mac `tauri dev`에서 트리 메뉴 `포트 포워딩…` → 브라우저로 열기 → 닫기를 본다(M.34). 클러스터는 `bash scripts/kube-fixture.sh <이름> up`으로 띄운다.
 6. 사람 확인을 모아 한 번에 한다: UI.1 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, GE.3 `test:drag-out`, Windows 물리 IME.
-7. FX: `dev`에서 `feat/fx1-address-bar`를 만들어 FX.1(주소줄, [설계안](design/file-explorer.md) §2)을 시작한다. 구현 뒤 Mac 실제 앱에서 사람이 주소줄 한글 조합 중 `Enter`·`Tab`을 확인한다(FX.0(8)). FX.4 전에 서버의 `.gitignore` 처리(§5.2의 사용자 확인 항목)를 사용자에게 정해 받는다.
+7. FX: 사람이 Mac `tauri dev`나 `.app`에서 파일 패널 주소줄의 한글 조합 중 `Enter`·`Tab`을 확인한다(M.35). Windows PC에서는 `verify-windows.ps1 -Native`로 바뀐 네이티브 검사를 돌린다. 다음 구현은 `dev`에서 `feat/fx2-open-here`(FX.2, [설계안](design/file-explorer.md) §3)나 FX.3·FX.6 중 하나다. FX.4 전에 서버의 `.gitignore` 처리(§5.2의 사용자 확인 항목)를 사용자에게 정해 받는다.
 
 ## 기능 영역별 상태
 
@@ -95,11 +95,11 @@
 | 도구 메뉴 | TL.0~TL.10 | 터널·SSH 키·문서 편집기·네트워크 도구 구현, Windows 실제 앱 검증 | M.21, M.22, 표준 사용자 계정 |
 | 에이전트 채팅 | AC.0~AC.11 | AC.0 실측, AC.1·AC.2·AC.3·AC.5 구현, AC.4·AC.9 일부. Mac 자동 게이트 통과 | AC.3·AC.4·AC.9 나머지, AC.6~AC.8, AC.10, AC.11 |
 | 기능 통합 | IX.0~IX.10 | IX.1~IX.4·IX.7 구현, IX.0 (2)~(4) 실측 | IX.0 (1), IX.2 Windows, IX.3 실제 앱(M.31), IX.7 실제 앱(M.33), IX.4 실제 앱(M.34), IX.5·IX.6, IX.8~IX.10 |
-| 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, 설계 수정 | FX.0 Windows·사람 대기, FX.1~FX.7 |
+| 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, FX.1 구현(검증 대기) | FX.0 Windows 대기, FX.1 사람·Windows 확인, FX.2~FX.7 |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
 | UI 일관성 | UI.1 | `dev` 병합, Windows release ZIP | 실제 앱 배율, Mac |
-| macOS | M.1~M.33 | M.2~M.10 코드 수정·구현, M.26·M.27 수정 | 실기기 확인(macos-readiness) |
+| macOS | M.1~M.35 | M.2~M.10 코드 수정·구현, M.26·M.27 수정 | 실기기 확인(macos-readiness) |
 
 ## 알려진 제한
 

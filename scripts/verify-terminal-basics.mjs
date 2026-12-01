@@ -26,9 +26,13 @@ export async function verifyTerminalBasics({
   // and left the sidebar on connections and the shell elsewhere.
   await showSidebarView(page, '파일');
   await command('cd /home/probe');
-  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveValue('/home/probe', {
-    timeout: 20000,
-  });
+  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveAttribute(
+    'data-path',
+    '/home/probe',
+    {
+      timeout: 20000,
+    },
+  );
   await expect(pane().locator('.xterm-accessibility-tree')).toContainText('probe@');
   expect(await pane().locator('.xterm-accessibility-tree').innerText()).not.toContain(
     '__dachsterm_cwd',
@@ -36,16 +40,19 @@ export async function verifyTerminalBasics({
   await command(`printf 'HISTORY:%s\\n' "$(history | grep -c '__dachsterm[_]cwd')"`);
   await output('HISTORY:0');
   await command('cd /tmp');
-  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveValue('/tmp');
+  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveAttribute('data-path', '/tmp');
   await page.getByLabel('터미널 경로 따라가기', { exact: true }).uncheck();
   await command('cd /home/probe');
   await output('probe@');
-  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveValue('/tmp');
+  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveAttribute('data-path', '/tmp');
   await showSidebarView(page, '연결');
   await showSidebarView(page, '파일');
   await expect(page.getByLabel('터미널 경로 따라가기', { exact: true })).not.toBeChecked();
   await page.getByLabel('터미널 경로 따라가기', { exact: true }).check();
-  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveValue('/home/probe');
+  await expect(page.getByLabel('원격 경로', { exact: true })).toHaveAttribute(
+    'data-path',
+    '/home/probe',
+  );
   // Disable for the existing file tests, which intentionally navigate independently.
   await page.getByLabel('터미널 경로 따라가기', { exact: true }).uncheck();
   await showSidebarView(page, '연결');

@@ -1,0 +1,136 @@
+/* The file panels' address bar: one button per folder, or an input with candidates (FX.1). */
+.address-bar {
+  /* The empty end of the bar that turns it into an input stays at least this wide. */
+  --address-fill: 24px;
+  position: relative;
+  padding: 0 var(--space-sm) var(--space-xxs);
+}
+.address-row {
+  display: flex;
+  gap: var(--space-xxs);
+}
+.address-crumbs,
+.address-edit {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.address-crumbs,
+.address-ruler {
+  display: flex;
+  align-items: center;
+  column-gap: var(--space-hair);
+}
+.address-crumbs {
+  height: var(--control-height);
+  overflow: hidden;
+  padding: 0 var(--space-xxs);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-panel);
+}
+.address-bar .address-segment,
+.address-bar .address-fold {
+  flex-shrink: 0;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  line-height: var(--font-leading-none);
+  white-space: nowrap;
+}
+.address-bar .address-segment[aria-current] {
+  color: var(--color-text-primary);
+}
+.address-bar .address-segment:not([aria-current])::after,
+.address-bar .address-fold::after {
+  content: '›';
+  margin-left: var(--space-xs);
+  color: var(--color-text-secondary);
+}
+.address-bar .address-segment:hover:enabled,
+.address-bar .address-fold:hover:enabled {
+  background: var(--color-action-hover);
+}
+.address-bar .address-fill {
+  flex: 1 0 var(--address-fill);
+  min-width: var(--address-fill);
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: text;
+}
+.address-bar .address-fill:hover:enabled {
+  background: transparent;
+}
+/* Every button at its own width, for folding; never seen. */
+.address-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+.address-edit input {
+  height: var(--control-height);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  border-color: var(--color-border-default);
+}
+.address-bar .address-copy {
+  width: 32px;
+  height: var(--control-height);
+  flex-shrink: 0;
+  padding: 0;
+  border-color: var(--color-border-default);
+  border-radius: var(--radius-small);
+}
+.address-candidates {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: var(--layer-dropdown);
+  max-height: 280px;
+  overflow: auto;
+  margin: var(--space-xxs) 0 0;
+  padding: var(--space-xs);
+  list-style: none;
+  background: var(--color-surface-panel);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow-popup);
+}
+.address-candidates li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs-plus);
+  min-height: 24px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.address-candidates li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.address-candidates li:hover,
+.address-candidates li[aria-selected='true'] {
+  background: var(--color-action-selected);
+}
+.address-problem {
+  margin-top: var(--space-xxs);
+}

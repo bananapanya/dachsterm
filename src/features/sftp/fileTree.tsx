@@ -182,40 +182,6 @@ export function FileTreeRow<T extends FileEntry>({
   );
 }
 
-export function FilePathBar({
-  label,
-  value,
-  busy,
-  change,
-  submit,
-}: {
-  label: string;
-  value: string;
-  busy: boolean;
-  change: (value: string) => void;
-  submit: () => void;
-}) {
-  return (
-    <form
-      className="path-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <input
-        aria-label={label}
-        title={value}
-        value={value}
-        onChange={(e) => change(e.target.value)}
-      />
-      <button aria-label="경로 이동" title="경로 이동" disabled={busy}>
-        <Icon name="arrow" size={15} />
-      </button>
-    </form>
-  );
-}
-
 export function FileAction({
   label,
   icon,
