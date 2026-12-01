@@ -384,3 +384,27 @@ echo "DT_RESULT added"; exit 0
   - 실제 앱(Mac `tauri dev`·패키지 앱, Windows): SSH 탭·그 파일 탭·채팅 탭의 팔레트 묶음과 각 항목이 여는 화면, 트리 표시가 탭·채팅·터널을 열고 닫을 때 바뀌는지(터널은 2초 안), 터널 표시가 그 서버의 터널 창을 여는지, SSH 탭에서 연 네트워크 도구가 로그인 없이 그 서버를 출발지로 고르고 점검은 시작하지 않는지, 파일·검토 탭에서 `Ctrl/Cmd+Shift+A`의 `새 채팅` 위치, 검토 탭에서 사이드바 Git이 그 터미널을 가리키는지. 사람이 확인한다(IX.10의 M 항목).
   - Windows WebView2에서의 표시 배치와 네이티브 검사 전체 실행.
 - 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱 확인이 남아 IX.8은 검증 대기다.
+
+## IX.9 검증
+
+**진행 중이다.** 브랜치 `feat/ix9-workspaces`(작업 폴더 `../dachsterm-ix9`)에서 멈췄고 `dev`에 병합하지 않았다. 설계는 [설계안](../design/integration.md) §6.2, 사용자 결정은 §8의 9~12다. 구현은 세 덩어리로 나눴다: (1) 저장소·IPC, 터미널 탭과 배치, 탭별 폴더, 창 셋, 팔레트·탭 메뉴, 인증 창·금고 대기열 (2) 채팅과 터널 (3) 이름 붙인 폴더.
+
+`e0c391b`의 상태(macOS, 2026-12-01):
+
+- 실행한 것: `npm run typecheck`, `npm run lint`, `npm run format:check` 통과. `npx vitest run src` 163파일 1,712개 통과. `cargo fmt --all`, `cargo check -p dachsterm --locked` 통과. `cargo test -p dachsterm --lib --locked named_workspaces` 7개 통과(마지막 수정 전 실행).
+- 실행하지 않은 것: `npm run build`, Playwright, `cargo clippy`, `cargo test --workspace`, 실제 앱, 실제 OpenSSH.
+- 덩어리 1에서 끝난 것: Rust 저장소와 명령 넷(`storage/named_workspaces.rs`, `named_workspaces.rs`, 네 곳 등록. `user_version`은 4 그대로), 저장 쪽 순수 함수(`app/workspaceSnapshot.ts`와 시험, `lib/workspaceFolders.ts`), 칸에 넣기와 자리 맞추기(`useWorkspaceLayout.ts`의 `side` 없는 `Beside`), 복원용 열기(`tabOpening.ts`의 `opened`·`restored`), 팔레트·탭 메뉴·`App.tsx` 연결(`useNamedWorkspaces.tsx`, `workspaceItems.ts`. `App.tsx` 698줄).
+- 덩어리 1에서 쓰기만 하고 시험이 없는 것: 복원 계획과 배치(`workspaceRestore.ts`), 인증 창 대기열(`useAuthQueue.tsx`)과 금고 재시도 목록(`useVaultGate.tsx`), 창 셋(`WorkspaceSaveDialog.tsx`·`WorkspaceOpenDialog.tsx`·`WorkspaceListDialog.tsx`, `namedWorkspaces.css`).
+- 덩어리 2는 시작하지 않았다: `useNamedWorkspaces.restore`가 채팅 탭을 건너뛰고 확인 창의 선택을 쓰지 않는다. 저장 창에 채팅 출처와 실행 중 터널을 넘기지 않고, 복원 계획의 터널 설정 목록이 빈 배열이다. 그래서 지금은 채팅·터널이 저장되지 않는다.
+- 덩어리 3은 시작하지 않았다: 저장소와 목록 창의 `빼기` 자리만 있고 주소줄 후보, 팔레트 `작업 공간 폴더`, 폴더 메뉴가 없다.
+
+이어서 할 순서:
+
+1. 시험을 쓴다: `workspaceRestore.test.ts`(지워진 세션 건너뛰기와 이름, 빈 칸 없애기, `restoreShape`, `openIn`, `seat`의 도착 순서), `workspaceItems.test.ts`, 인증 창 대기열과 금고 재시도의 재현 시험(겹친 요청이 순서대로 처리됨, 취소하면 다음으로, 금고가 풀리면 모두 실행).
+2. Playwright fixture와 `named-workspace.spec.ts`·`named-workspace.webkit.spec.ts`를 쓰고, 인증 창을 쓰는 기존 spec(`session-form`, `connection-enter`, `agent-sign`)과 `palette`·`workspace` spec을 함께 돌린다.
+3. 덩어리 1의 게이트 전체(cargo 3종 포함)를 통과시키고 커밋한다.
+4. 덩어리 2: `useChatTabs`에 복원과 저장 출처, 저장 창에 채팅과 `runningTunnels`·터널 설정, 세션의 첫 연결 뒤 체크한 터널 켜기와 체크한 채팅 열기, 터널 실패는 활동 목록.
+5. 덩어리 3: `recentFolders.ts`의 후보와 `useAddressCompletion`, `folderActions`·`SidebarFiles` 메뉴, 팔레트 `작업 공간 폴더` 묶음, 목록 창의 폴더 빼기.
+6. `scripts/test-named-workspace-native.mjs`와 `npm run test:named-workspace`, 설계안 §6.2의 "구현(IX.9)" 문단, 이 절을 결과로 고쳐 쓰기, `origin/dev` 병합.
+
+설계와 달라진 점(§6.2에 적을 것): 복원 표시는 `homeOnMissing`이 아니라 `Opening.restored`다. 이 PC 셸의 폴더가 없으면 홈에서 다시 열고, SSH의 `cd` 줄을 입력하지 못하면 안내 창 대신 그 탭에 알린다. 저장 때 빈 칸은 `captureWorkspace`가 직접 빼서 `workspaceLayout.ts`는 바뀌지 않았다.
