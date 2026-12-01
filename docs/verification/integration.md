@@ -287,6 +287,7 @@ echo "DT_RESULT added"; exit 0
   - 키 인증으로 바뀐 세션에 두 번째 Passphrase 키 등록: 등록용 로그인이 지금 키의 Passphrase를 카드로 묻고, 추가·시험 접속 성공, 전환 제안은 "지금 인증 방식은 다른 개인키입니다".
   - 찾아서 고친 결함 3건(`fix/m33-key-install-findings`): (1) Passphrase로 암호화된 OpenSSH 키는 주석이 암호화 구역 안에 있어 등록한 줄에서 주석이 빠졌다. 같은 키의 `.pub` 파일 주석을 쓰게 했다(`ssh_keys::public`, 세션 폼의 키 정보도 같이 나아짐). (2) 확인 창 실행 단계의 서버 질문 카드(`<form>`)가 대화상자 본문의 마지막 form으로 잡혀 카드 버튼 줄이 대화상자 바닥줄 스타일(음수 여백·sticky)을 받아 카드에 가로 스크롤이 생겼다. 카드를 `div`로 감쌌다. (3) IX.7 이전부터 있던 결함: 비밀을 저장하지 않은 세션을 연결 트리에서 `Enter`로 열면 같은 `Enter`가 새로 뜬 인증 창 입력란에서 빈 값으로 제출되어 곧바로 "개인키 또는 Passphrase를 확인하세요"로 실패했다(실제 앱에서 두 번 재현). 행의 `Enter`에서 기본 동작을 막았다. 세 가지 모두 고친 앱으로 다시 확인했다(두 번째 키 줄에 주석 `m33b-check`, 카드 가로 스크롤 없음, `Enter`로 Passphrase 창이 뜨고 기다림).
   - 수정 검증(미커밋 트리, `dev` `e80e371` 기준): 새 테스트는 고치기 전 코드로 실패를 확인했다. `key_install::tests::an_encrypted_key_line_keeps_its_comment`, `ssh_keys` 주석 단언(다른 키의 `.pub`는 쓰지 않음), Playwright `connection-enter.spec.ts`(chromium)·`connection-enter.webkit.spec.ts`(webkit), `key-install.spec.ts`의 카드 단계(가로 넘침 없음·버튼 줄 `position: static`·`auth_reply`). typecheck·lint·format, vitest 143 파일 1567, Playwright 667, fmt·clippy, `cargo test -p dachsterm --lib` 807 통과·10 무시.
+- 결론: §9의 IX.7 완료 기준(스크립트의 중복·권한 Rust 검사, UI 검사, OpenSSH 검사 환경에서 등록 뒤 그 키로 접속)을 모두 통과해 IX.7은 완료다. 아래 미확인 항목은 완료 기준 밖이며 IX.10 회귀에서 본다.
 - 미확인: Windows 실제 앱의 화면 조작과 실행, Mac 패키지 앱에서 Passphrase를 OS 저장소(Keychain)에 저장하는 전환, 경유지가 있는 세션과 OTP 서버의 실제 등록, csh·fish 로그인 셸 서버(IX.0(4)의 대기 그대로), Windows OpenSSH 서버(지원하지 않음 안내만 단위 테스트).
 
 ## IX.4 검증
