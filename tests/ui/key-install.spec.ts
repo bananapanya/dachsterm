@@ -58,6 +58,27 @@ test('nothing touches a server before the user confirms what will be added where
   await expect(dialog.getByRole('status')).toHaveText('서버에 연결하는 중…');
   await page.evaluate(() =>
     window.__keyInstall.emit({
+      type: 'authPrompt',
+      challenge: 'a1',
+      name: '1홉 웹 서버 · 세션 인증',
+      instructions: '이번 연결에만 사용합니다.',
+      prompts: [{ prompt: '비밀번호', echo: false }],
+    }),
+  );
+  const card = dialog.getByRole('form', { name: '서버 추가 인증' });
+  await card.getByLabel('비밀번호', { exact: true }).fill('fixture-only');
+  // The card's buttons stay in the card, not pinned as the dialog's footer.
+  expect(await card.evaluate((form) => form.scrollWidth <= form.clientWidth)).toBe(true);
+  await expect(card.locator('.form-actions')).toHaveCSS('position', 'static');
+  await card.getByRole('button', { name: '인증 응답', exact: true }).click();
+  // The card blanks the answers it sent once the reply is done, so only their count is left.
+  expect((await callsOf(page, 'auth_reply'))[0].args).toEqual({
+    id: install.args.id,
+    challenge: 'a1',
+    responses: [expect.any(String)],
+  });
+  await page.evaluate(() =>
+    window.__keyInstall.emit({
       type: 'hostKey',
       challenge: 'c1',
       host: 'web.example',

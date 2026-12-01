@@ -99,9 +99,20 @@ pub fn public(path: &str) -> Result<Option<Public>> {
             let comment = key.comment().to_string();
             Some((key, comment, true))
         });
-    let Some((key, comment, encrypted)) = found else {
+    let Some((key, mut comment, encrypted)) = found else {
         return Ok(None);
     };
+    // An encrypted OpenSSH file keeps its comment in the encrypted part. The `.pub` file beside
+    // it has the comment in the clear, used only when it holds the same key.
+    if encrypted
+        && comment.is_empty()
+        && let Some(beside) = read_limited(&format!("{path}.pub"), MAX_PUBLIC_FILE)
+            .ok()
+            .and_then(|text| PublicKey::from_openssh(text.trim()).ok())
+            .filter(|beside| beside.key_data() == key.key_data())
+    {
+        comment = beside.comment().to_string();
+    }
     supported(&key.algorithm())?;
     Ok(Some(Public {
         key,
@@ -204,6 +215,13 @@ pub(crate) mod tests {
         let info = super::info(&locked).unwrap();
         assert!(info.encrypted && info.fingerprint.is_some());
         assert_eq!(info.algorithm, "ecdsa-sha2-nistp384");
+        assert_eq!(info.comment, "locked", "from the .pub file beside it");
+        std::fs::copy(format!("{plain}.pub"), format!("{locked}.pub")).unwrap();
+        assert_eq!(
+            super::info(&locked).unwrap().comment,
+            "",
+            "a .pub file of another key is not used"
+        );
         assert_eq!(load(&locked, "wrong").unwrap_err(), LoadError::Decode);
         assert_eq!(
             load(&locked, &phrase)
