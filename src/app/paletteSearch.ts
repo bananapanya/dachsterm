@@ -1,5 +1,6 @@
 /** The palette's headings, in the order an empty search shows them. Every `ActionGroup` is one. */
 export const paletteGroups = [
+  '서버',
   '열린 탭',
   '연결',
   '탭',
@@ -17,6 +18,8 @@ export type PaletteItem = {
   id: string;
   title: string;
   group: PaletteGroup;
+  /** The words over the item's group when they say more than its name, such as which server. */
+  heading?: string;
   /** A second line of words that the search also reads, such as a server's address. */
   detail?: string;
   keys?: string;
@@ -25,7 +28,18 @@ export type PaletteItem = {
   run(): void;
 };
 
-export type PaletteSection = { title: PaletteGroup | '최근'; items: PaletteItem[] };
+export type PaletteSection = {
+  title: PaletteGroup | '최근';
+  /** The heading shown, when the items name one. */
+  label?: string;
+  items: PaletteItem[];
+};
+
+const sectionOf = (title: PaletteGroup, items: PaletteItem[]): PaletteSection => ({
+  title,
+  label: items[0].heading,
+  items,
+});
 
 const recentShown = 5;
 
@@ -38,7 +52,7 @@ const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase();
  */
 export function matchScore(item: PaletteItem, words: string[]) {
   const title = fold(item.title);
-  const rest = fold(`${item.detail ?? ''} ${item.group}`);
+  const rest = fold(`${item.detail ?? ''} ${item.heading ?? item.group}`);
   let score = 0;
   for (const word of words) {
     if (title.includes(word)) score += 2;
@@ -52,9 +66,10 @@ export function matchScore(item: PaletteItem, words: string[]) {
 export const queryWords = (query: string) => fold(query).split(/\s+/).filter(Boolean);
 
 /**
- * The items a query finds, under their headings. With no query the recent picks come first and
- * every heading follows in its usual order. With one, the best match leads, a recent pick wins a
- * tie, and each heading sits where its best item is.
+ * The items a query finds, under their headings. With no query the focused tab's server comes
+ * first, then the recent picks and every other heading in its usual order; a server item stays in
+ * its own heading so that heading always reads the same. With a query, the best match leads, a
+ * recent pick wins a tie, and each heading sits where its best item is.
  */
 export function searchPalette(
   items: readonly PaletteItem[],
@@ -68,13 +83,14 @@ export function searchPalette(
   };
   if (!words.length) {
     const latest = items
-      .filter((item) => recent.includes(item.id))
+      .filter((item) => item.group !== '서버' && recent.includes(item.id))
       .sort((a, b) => recency(a) - recency(b))
       .slice(0, recentShown);
-    const sections: PaletteSection[] = latest.length ? [{ title: '최근', items: latest }] : [];
+    const sections: PaletteSection[] = [];
     for (const group of paletteGroups) {
       const listed = items.filter((item) => item.group === group && !latest.includes(item));
-      if (listed.length) sections.push({ title: group, items: listed });
+      if (listed.length) sections.push(sectionOf(group, listed));
+      if (group === '서버' && latest.length) sections.push({ title: '최근', items: latest });
     }
     return sections;
   }
@@ -86,7 +102,7 @@ export function searchPalette(
   for (const { item } of found) {
     const section = sections.find((s) => s.title === item.group);
     if (section) section.items.push(item);
-    else sections.push({ title: item.group, items: [item] });
+    else sections.push(sectionOf(item.group, [item]));
   }
   return sections;
 }

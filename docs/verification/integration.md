@@ -364,3 +364,23 @@ echo "DT_RESULT added"; exit 0
   - 실제 앱(Mac `tauri dev`·패키지 앱, Windows)에서의 메뉴 조작, 로그인된 CLI 에이전트가 있는 서버에서 초안이 입력창에 들어가고 보낸 뒤 답이 오는지(§9 실환경). 사람이 확인한다.
   - WKWebView에서 로그 줄 우클릭(macOS의 낱말 선택 뒤 그 줄 하나가 잡히는지)과 실패 막대 클릭. Playwright webkit 프로젝트에는 이 경로의 spec이 없다.
 - 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱과 실제 서버 확인이 남아 IX.5는 검증 대기다.
+
+## IX.8 검증
+
+대상: `feat/ix8-server-scope`(`origin/dev` `ed10903`에서 갈라짐, 끝낼 때 다시 받은 `origin/dev`도 `ed10903`이라 병합할 것이 없었다), 커밋 전 작업 트리, macOS(Apple Silicon), 2026-12-01. Rust·IPC·넘겨주기 종류는 바꾸지 않았다. Playwright는 `DACHSTERM_UI_PORT=1438`로 이 트리의 Vite를 띄워 실행했다.
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과.
+- `npm test`(vitest): 161 파일, 1699 테스트 통과. 새 테스트 20건(새 파일 3개).
+  - `src/app/serverScope.test.ts` 9건: SSH 터미널·파일·찾기·검토 탭은 사이드바가 따르는 터미널의 세션, 로컬 셸·파드·FTP·Telnet·시리얼·삭제된 세션·탭 없음은 범위 없음. 채팅 탭은 연결된 같은 서버 탭, 같은 서버의 끊긴 탭, 없으면 없음이고, 세션을 고치기 전 서버에 붙은 탭은 뒤로 미룸. 도구 출발지 기본값은 연결돼 있고 지금 서버에 붙은 탭일 때만. 개수는 배치 순서의 탭·채팅, 실행·시작 중인 저장·임시 터널만(`kube-pf`·멈춤·오류·다른 연결 제외). `nextTab`이 포커스된 탭 다음으로 돌고 없으면 첫 탭.
+  - `src/app/serverItems.test.ts` 6건: 일곱 항목의 ID·제목·순서·묶음 제목, 단축키 없음. 실행은 화면 열기와 넘겨주기만(`portOpen`은 서버 호스트, `fileSearch`는 파일 보기 폴더·`name`, 채팅은 셸 폴더와 함께). 채팅 탭에서는 `파일 보기` 전에 터미널 탭을 앞으로. 터미널 없음·연결 끊김·셸 폴더 모름·파일 보기 폴더 없음·이미 보는 쿠버네티스 화면(작업 공간 고정 세션 포함)의 막힘 문구.
+  - `src/app/chatTarget.test.ts` 3건: 따라갈 터미널의 서버·셸 폴더와 연결 공유, 받은 폴더와 서버 형식이 아닌 폴더, 로컬 셸은 이 PC, 파드와 없음은 이유.
+  - `src/app/paletteSearch.test.ts` 2건: 빈 검색에서 서버 묶음이 `최근`보다 위이고 서버 항목은 `최근`으로 가지 않음, 같은 점수에서 서버 항목이 앞(최근이 있으면 그것이 먼저), 서버 이름 낱말로 찾기.
+- Playwright 전체(`DACHSTERM_UI_PORT=1438 npx playwright test --workers=2`, chromium·webkit): 748 통과(4.5분). 기존 `palette`(+webkit)·`tools`(`로컬`이 기본이고 백엔드에 묻지 않음)·`chat-launcher`·`connection-enter`(+webkit)·`session-manager`·`tunnels`·`review`·`themes`·`ui-consistency`가 그대로 통과. 새 테스트 11건.
+  - `tests/ui/server-scope.spec.ts` 10건(fixture `tests/ui/fixtures/server-scope.tsx`가 실제 `CommandPalette`·`paletteItems`·`ConnectionTree`·`useSessionBadges`를 가짜 세션으로 띄움): SSH 터미널·파일·채팅 탭에서 첫 묶음이 `이 서버 · prod-web`과 일곱 항목, 로컬 셸·파드·FTP 탭에서는 묶음 없음. 끊긴 탭의 `서버 포트 열기…`는 이유와 함께 비활성이고 `Enter`해도 아무것도 부르지 않음. `prod 포트 개통`으로 찾아 `Enter`하면 `portOpenCheck { host, profileId: null }` 하나만 보내고, `서버 포트 열기…`·`파일 이름으로 찾기…`·`채팅으로 열기…`는 창 열기·넘겨주기만. 고른 뒤에도 서버 항목은 제 묶음에 있고 `최근`이 생기지 않음. 트리: 열린 것이 없는 행은 클래스가 `profile-card` 그대로이고 표시가 없음, `prod-web`에 탭 2·채팅 1·터널 1, 다른 서버의 포트 포워딩은 세지 않음, FTP 세션은 탭 1. 탭 표시는 누를 때마다 t1 → t2 → t1, 채팅 표시는 채팅 탭, 터널 표시는 터널의 터미널 탭으로 간 뒤 터널 창. 행에서 `Tab`으로 표시에 닿고 `Enter`로 다음 탭. 200px 사이드바에서 표시가 행 안에 잘리지 않음.
+  - `tests/ui/server-scope.webkit.spec.ts` 1건: WebKit에서 200px 사이드바의 세 표시가 행 버튼 오른쪽 한 줄에 있고, 열린 것이 없는 행은 `display: block` 그대로.
+- 줄 수: `App.tsx` 709 → 706, `ConnectionTree.tsx` 381 → 385, `actionCatalog.ts` 397(고치지 않음), `useChatTabs.tsx` 313 → 300, `useAppActions.tsx` 159 → 178. 새 파일은 모두 110줄 이하.
+- Windows 네이티브 검사의 선택자: `scripts/` 안의 `.profile-card`·`.profile-target`(`test-native.mjs`, `verify-terminal-basics.mjs`, `verify-agent-terminal.mjs`, `native-workspace.mjs`, `lib/kube-native.mjs`, `lib/tool-handoff-stages.mjs` 등)은 행 `<article>`과 그 안의 행 버튼을 이름으로 찾는다. 표시는 `<article>` 안, 행 버튼 밖의 형제라 `.profile-target`의 글자와 `.profile-card`의 수가 바뀌지 않는다. 스크립트는 고치지 않았다.
+- 실행하지 않은 검증:
+  - 실제 앱(Mac `tauri dev`·패키지 앱, Windows): SSH 탭·그 파일 탭·채팅 탭의 팔레트 묶음과 각 항목이 여는 화면, 트리 표시가 탭·채팅·터널을 열고 닫을 때 바뀌는지(터널은 2초 안), 터널 표시가 그 서버의 터널 창을 여는지, SSH 탭에서 연 네트워크 도구가 로그인 없이 그 서버를 출발지로 고르고 점검은 시작하지 않는지, 파일·검토 탭에서 `Ctrl/Cmd+Shift+A`의 `새 채팅` 위치, 검토 탭에서 사이드바 Git이 그 터미널을 가리키는지. 사람이 확인한다(IX.10의 M 항목).
+  - Windows WebView2에서의 표시 배치와 네이티브 검사 전체 실행.
+- 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱 확인이 남아 IX.8은 검증 대기다.

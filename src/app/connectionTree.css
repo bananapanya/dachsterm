@@ -3,6 +3,7 @@
   --tree-row: 26px;
   --tree-indent: 12px;
   --tree-icon: 14px;
+  --session-open-mark: 20px;
   padding: var(--space-xs) var(--space-xs) var(--space-md);
   font-size: var(--font-small);
 }
@@ -82,6 +83,43 @@
   margin: 0;
   border: 0;
   background: transparent;
+}
+/* A session with open tabs, chats or tunnels: the row, then a mark for each kind (IX.8). */
+.conn-tree .with-open {
+  display: flex;
+  align-items: center;
+}
+.conn-tree .with-open > .profile-target,
+.conn-tree .with-open > .profile-shortcut-target {
+  flex: 1;
+  min-width: 0;
+}
+.session-open {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-xxs);
+  margin-right: var(--space-xxs);
+}
+.session-open-mark {
+  display: inline-flex;
+  align-items: center;
+  height: var(--session-open-mark);
+  min-height: 0;
+  gap: var(--space-xxs);
+  padding: 0 var(--space-xs);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+.session-open-mark > span {
+  display: inline-flex;
+}
+.session-open-mark:hover:enabled {
+  background: var(--color-surface-panel);
+  color: var(--color-text-primary);
 }
 .conn-tree .profile-target,
 .conn-tree .profile-shortcut-target,

@@ -95,6 +95,11 @@ export function useReviewTabs({
       const review = reviews.find((r) => tabKey(refOf(r)) === key);
       return review && titleOf(review);
     },
+    /** The terminal a focused review tab came from, so the sidebar and chats follow it. */
+    owner: (key: string) => {
+      const review = reviews.find((r) => tabKey(refOf(r)) === key);
+      return review && sessions.find((t) => t.tabId === review.tabId);
+    },
     renderTab: (tab: ReviewRef, active: boolean, select: () => void) => {
       const review = find(tab);
       return (
