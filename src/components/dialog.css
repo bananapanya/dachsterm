@@ -131,15 +131,18 @@ dialog.dialog-large {
   line-height: var(--space-lg-plus);
 }
 /* Only the footer's buttons: a context menu item also uses .danger, for red text alone. */
-.form-actions > button.danger {
+.form-actions > button.danger:enabled {
   border-color: var(--color-status-error);
   background: var(--color-status-error);
-  color: var(--color-text-on-action);
+  color: var(--color-text-on-status);
 }
 .form-actions > button.danger:hover:enabled {
-  filter: brightness(0.94);
+  background: color-mix(in srgb, var(--color-status-error) 88%, var(--color-text-primary));
 }
-.form-actions > button.danger-quiet {
+.form-actions > button.danger:active:enabled {
+  background: color-mix(in srgb, var(--color-status-error) 76%, var(--color-text-primary));
+}
+.form-actions > button.danger-quiet:enabled {
   border-color: transparent;
   background: transparent;
   color: var(--color-status-error);
