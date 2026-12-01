@@ -8,7 +8,7 @@
 
 - **베타 단계.** 계획한 기능 ID는 AC 일부, KV.4 일부, U4 후반을 빼고 모두 구현돼 `dev`에 병합됐다. 상용 안정판 승인은 하지 않았다.
 - **Windows**: 기능별 자동 게이트, 실제 앱(WebView2) 검사, 실제 OpenSSH·FTP/FTPS·kind 환경 검사로 검증했다. 물리 IME, OS 파일 창·드롭, 절전·장시간, 일부 장비·외부 프로그램 확인이 남았다. 최근 Windows 산출물은 UI.1 release ZIP이다.
-- **macOS**: 자동 게이트(`verify-macos.sh --package`)는 통과 기록이 있다. 실기기 결과는 일부뿐이다(CG 패키지 앱, CG.6 업데이트 설치, KV.9·KV.11~KV.13 패키지 앱, AC.3 Codex 채팅, `Cmd+W`, M.16 자동 키 이벤트, 실제 앱 조작 2차). 나머지는 M.* 대기다.
+- **macOS**: 자동 게이트(`verify-macos.sh --package`)는 통과 기록이 있다. 실기기 결과는 일부뿐이다(CG 패키지 앱, CG.6 업데이트 설치, KV.9·KV.11~KV.13 패키지 앱, AC.3 Codex 채팅, `Cmd+W`, M.16 자동 키 이벤트, M.32 터미널 한글 입력, 실제 앱 조작 2차). 나머지는 M.* 대기다.
 - **배포**: Apache-2.0. 최신 공개 릴리스는 `v0.5.3`(2026-11-30, `release.yml` run 46338076040)이다. 업데이트 서명 키를 교체했다. 첫 키(`8DA0581BD1E94937`)의 원본 파일을 찾지 못해, 새 공개 키(`CE39E478A7CBC83F`)를 담은 0.5.3을 시크릿의 이전 키로 서명해 공개했고(두 플랫폼 서명이 이전 키로 검증되고 Mac 실행 파일에 새 공개 키만 있음을 확인), 그 뒤 저장소 시크릿 `TAURI_SIGNING_PRIVATE_KEY`·`_PASSWORD`를 새 키로 바꿨다. 새 키 원본은 Mac의 `~/.dachsterm-signing/`에 있다. 0.5.4부터 새 키로 서명된다(아직 CI로 확인하지 않음). macOS 앱·DMG는 Developer ID 서명·공증본이다(5.3). 포터블 ZIP은 앱 안 업데이트가 설치 폴더에만 설치하므로 넣지 않는다(사용자 결정). Windows OS 코드 서명은 하지 않는다(사용자 결정). Windows 무료 서명(SignPath)은 포트 확인 도구가 "포트 스캐너 금지" 조건에 걸릴 수 있어 보류했다.
 - **게이트**: `probe:phase1`이 Git 자격 증명 단계에서 실패한 상태로 남아 있다(아래 표). `main` CI는 `4b81c56`에서 Windows(46335850250)·macOS(46335850242) 모두 통과했다. 그 전 `73c3203`은 새로 공개된 RustSec 3건(cookie, curve25519-dalek, url)으로 의존성 감사가 실패해 패치 버전으로 올렸다. `file-tab.spec.ts` 미리보기 테스트는 macOS에서 가끔 5초 제한을 넘기는 불안정 테스트로 남아 있다.
 
@@ -21,7 +21,7 @@
 | 5.3 | Mac Developer ID 서명·공증: `v0.5.2` 릴리스 CI에서 앱 공증 `Accepted`, DMG 공증·티켓, `codesign`·`spctl`·`stapler` 확인 통과. 공개 전 초안의 DMG(격리 속성 부여)·DMG 안 앱·업데이트 파일 안 앱 모두 `spctl` `source=Notarized Developer ID`, `stapler validate` 통과. 사람이 Chrome으로 받은 0.5.3 DMG에서 `/Applications`로 옮겨 실행했다(2026-11-30). 격리 속성(`com.apple.quarantine`, Chrome)이 있는 상태로 Gatekeeper 평가를 거쳐 실행됐고 `spctl` `source=Notarized Developer ID`. "확인 없이 열기"를 거치지 않았다(사용자 "되네"). 첫 실행 창의 정확한 문구는 기록하지 않았다. 남은 것: 서명 앱의 M.29(Keychain 창) 재확인 | Mac 실기기 |
 | 5.2 (M.*) | Mac 실기기 전체 | MacBook에서 `mac-verify`. 항목은 macos-readiness의 M.1~M.29 |
 | 5.1 | 장애·장시간 측정: `blip`·`blackhole`·`suspend-drop`·`quit-graceful`·`quit-kill`, 연결 반복 150회, 2GiB 다운로드, 60분 장시간, 실제 OS 절전·네트워크 전환, 실제 앱 대량 출력 | Docker 데몬 정상 응답(지난 실행에서 무응답) |
-| 5.1 | 사람 조작: Windows 물리 IME(조합·받침·vim·탭 전환·resize), OS 파일 선택·드롭, GUI 편집기 왕복, Windows 수동 체크리스트 M1~M10 | 사람 확인. [Windows 체크리스트](verification/windows-release-checklist.md) |
+| 5.1 | 사람 조작: Windows 물리 IME(조합·받침·vim·탭 전환·resize, M.32 한글 처리기가 조합에 끼어들지 않는지), OS 파일 선택·드롭, GUI 편집기 왕복, Windows 수동 체크리스트 M1~M10 | 사람 확인. [Windows 체크리스트](verification/windows-release-checklist.md) |
 | 게이트 | `probe:phase1`의 제품 엔진 프로브가 `credential_checks/mod.rs`의 `one card for an LFS push`에서 종료 1. 변경 전 커밋에서도 재현됐고 원인은 조사하지 않았다. 이 지점 뒤 항목은 실행되지 않는다 | 원인 조사, Docker |
 | T5 | `test:native` 분할 단계 실패 1건 원인 미확인. FTPS `enter directory` 실패는 이후 재현되지 않았으나 고친 것은 아니다 | [native-test-flakiness](verification/native-test-flakiness.md) |
 | U4 후반 | FTP 탭의 xterm 생성 제거, `session.ts` 밖 세션 종류 추론 7곳 정리, `probe:phase1`·실제 앱 확인 | 미구현 |
