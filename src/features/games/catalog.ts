@@ -6,6 +6,9 @@ export const games = [
   { id: 'snack', title: '닥스의 간식 타임' },
   { id: 'adventure', title: '닥스의 모험' },
   { id: 'survivor', title: '닥스의 서바이버' },
+  { id: 'chess', title: '체스' },
+  { id: 'janggi', title: '장기' },
+  { id: 'othello', title: '오델로' },
 ] as const;
 
 export type GameId = (typeof games)[number]['id'];

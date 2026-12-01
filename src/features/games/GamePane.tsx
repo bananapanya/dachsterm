@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { games, type GameId } from './catalog';
+import { BoardGames } from './boards/BoardGames';
 import {
   MINE_COUNT,
   newMines,
@@ -200,12 +201,20 @@ function MinesGame() {
     </section>
   );
 }
+const classicGames = {
+  blocks: BlocksGame,
+  snake: SnakeGame,
+  tiles: TilesGame,
+  mines: MinesGame,
+  snack: DachsSnackGame,
+  adventure: DachsAdventureGame,
+};
 export default function GamePane({
   game,
   active,
   visible = active,
   leave,
-  registerSurvivorClose,
+  registerSurvivorClose: registerClose,
 }: {
   game: GameId;
   /** The keyboard belongs to this game. A round pauses without it. */
@@ -216,6 +225,8 @@ export default function GamePane({
   registerSurvivorClose?: SurvivorCloseRegistration;
 }) {
   const pane = useRef<HTMLElement>(null);
+  const boardGame = game === 'chess' || game === 'janggi' || game === 'othello';
+  const ClassicGame = !boardGame && game !== 'survivor' ? classicGames[game] : null;
   useEffect(() => {
     if (active && game !== 'survivor')
       pane.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
@@ -245,23 +256,11 @@ export default function GamePane({
           작업으로 돌아가기 <kbd>Esc</kbd>
         </button>
       </div>
-      {game === 'blocks' ? (
-        <BlocksGame active={active} />
-      ) : game === 'snake' ? (
-        <SnakeGame active={active} />
-      ) : game === 'tiles' ? (
-        <TilesGame />
-      ) : game === 'snack' ? (
-        <DachsSnackGame active={active} />
-      ) : game === 'adventure' ? (
-        <DachsAdventureGame active={active} />
-      ) : game === 'survivor' ? (
-        <SurvivorGame active={active} registerClose={registerSurvivorClose} />
-      ) : (
-        <MinesGame />
-      )}
+      {boardGame && <BoardGames game={game} active={active} />}
+      {ClassicGame && <ClassicGame active={active} />}
+      {game === 'survivor' && <SurvivorGame active={active} registerClose={registerClose} />}
       <p className="games-footnote">
-        탭 전환 시 현재 판 유지 · 탭을 닫으면 종료 · 기록은 로컬 저장
+        탭 전환 시 현재 판 유지 · 탭을 닫으면 종료{!boardGame && ' · 기록은 로컬 저장'}
       </p>
     </section>
   );
