@@ -168,3 +168,23 @@ describe('janggi', () => {
     expect(passJanggi(passJanggi(start)).draw).toBe('연속 한 수 쉼');
   });
 });
+
+describe('computer difficulty', () => {
+  it('takes a free rook on normal and chooses immediate mate on hard', () => {
+    const s = given('chess', { 0: 'k', 10: 'K', 17: 'Q', 25: 'r' });
+    const moves = legalMoves(s);
+    expect(computerMove(s, moves, 'normal')).toEqual({ from: 17, to: 25 });
+    const after = playMove(s, computerMove(s, moves, 'hard')!);
+    expect(royalResult(after, legalMoves(after))).toContain('체크메이트');
+  });
+  it('looks past a free soldier to save a chariot on hard', () => {
+    const s = given('janggi', { 13: 'k', 76: 'K', 56: 'R', 39: 'n', 67: 'P', 62: 'P', 53: 'p' });
+    const moves = legalMoves(s);
+    const canTakeChariot = (level: 'normal' | 'hard') => {
+      const after = playMove(s, computerMove(s, moves, level)!);
+      return legalMoves(after).some((m) => after.board[m.to] === 'R');
+    };
+    expect(canTakeChariot('normal')).toBe(true);
+    expect(canTakeChariot('hard')).toBe(false);
+  });
+});

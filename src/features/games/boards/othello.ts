@@ -1,3 +1,4 @@
+import { pickMove, type Difficulty } from './difficulty';
 import { other, type Side } from './geometry';
 
 export interface Othello {
@@ -53,21 +54,31 @@ export function discResult(s: Othello) {
   const result = black === white ? '무승부' : black > white ? '흑 승리' : '백 승리';
   return { black, white, result: s.over ? result : null };
 }
-export function computerPlacement(s: Othello, squares: number[]) {
-  let best: number | undefined,
-    bestScore = -Infinity;
-  for (const sq of squares) {
+const corners = [0, 7, 56, 63];
+
+function discScore(s: Othello, side: Side) {
+  const { black, white } = discResult(s);
+  const material = (black - white) * (side === 'first' ? 1 : -1);
+  if (s.over) return 1000 * Math.sign(material) + material;
+  const opponent = other(side);
+  const balance = corners.reduce(
+    (sum, sq) => sum + Number(s.board[sq] === side) - Number(s.board[sq] === opponent),
+    0,
+  );
+  return 64 * balance + material - 2 * placements(s.board, opponent).length;
+}
+
+export function computerPlacement(
+  s: Othello,
+  squares: number[],
+  difficulty: Difficulty = 'normal',
+) {
+  return pickMove(squares, difficulty, (sq) => {
     const next = placeDisc(s, sq);
-    const { black, white } = discResult(next);
-    const material = (black - white) * (s.turn === 'first' ? 1 : -1);
-    const corner = [0, 7, 56, 63].includes(sq);
-    const score = next.over
-      ? 1000 * Math.sign(material) + material
-      : (corner ? 64 : 0) + material - 2 * placements(next.board, other(s.turn)).length;
-    if (score > bestScore) {
-      bestScore = score;
-      best = sq;
-    }
-  }
-  return best;
+    if (difficulty !== 'hard' || next.over) return discScore(next, s.turn);
+    const replies = placements(next.board, next.turn);
+    const scores = replies.map((reply) => discScore(placeDisc(next, reply), s.turn));
+    // A forced pass gives the same player a second placement.
+    return next.turn === s.turn ? Math.max(...scores) : Math.min(...scores);
+  });
 }

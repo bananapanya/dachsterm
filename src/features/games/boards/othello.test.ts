@@ -47,3 +47,17 @@ it('passes an unplayable turn and ends immediately when neither side can move', 
     }).result,
   ).toBe('무승부');
 });
+
+it('avoids handing the opponent a corner on hard', () => {
+  const s = newOthello();
+  s.board = [...'.B.B.....BBWW.....BBWWWW...WBW.B..WBBBB..W.B.BW...B.............'].map((p) =>
+    p === '.' ? null : p === 'B' ? 'first' : 'second',
+  );
+  const moves = placements(s.board, s.turn);
+  function givesCorner(level: 'normal' | 'hard') {
+    const after = placeDisc(s, computerPlacement(s, moves, level)!);
+    return placements(after.board, after.turn).some((sq) => [0, 7, 56, 63].includes(sq));
+  }
+  expect(givesCorner('normal')).toBe(true);
+  expect(givesCorner('hard')).toBe(false);
+});

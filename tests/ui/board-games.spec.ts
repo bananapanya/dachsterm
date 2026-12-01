@@ -67,6 +67,9 @@ for (const [game, from, to, turn] of [
     await page.goto('/');
     await openGame(page, game);
     const panel = page.getByRole('tabpanel', { name: game, exact: true });
+    const level = panel.getByRole('combobox', { name: '난이도' });
+    await expect(level).toHaveValue('normal');
+    await level.selectOption('hard');
     if (from) await panel.getByRole('button', { name: from, exact: true }).click();
     await panel.getByRole('button', { name: to, exact: true }).click();
     await expect(panel.getByRole('status')).toContainText(turn);
@@ -76,5 +79,14 @@ for (const [game, from, to, turn] of [
         'data-side',
         'second',
       );
+    const board = panel.getByRole('group', { name: game + ' 게임판' });
+    const position = await board.innerHTML();
+    await level.selectOption('easy');
+    await expect(level).toHaveValue('easy');
+    expect(await board.innerHTML()).toBe(position);
+    await panel.getByLabel('대국 상대').selectOption('local');
+    await expect(level).toHaveCount(0);
+    await panel.getByLabel('대국 상대').selectOption('computer');
+    await expect(level).toHaveValue('easy');
   });
 }

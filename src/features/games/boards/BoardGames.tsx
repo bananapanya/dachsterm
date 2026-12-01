@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Board, MatchOptions, useComputerTurn } from './Board';
+import { Board, MatchOptions, useComputerTurn, useMatchOptions } from './Board';
 import { promotions } from './chess';
 import { owner } from './geometry';
 import { formations, facingGenerals, type Formation } from './janggi';
@@ -70,13 +70,13 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [pending, setPending] = useState<Move | null>(null);
   const [last, setLast] = useState<number | null>(null);
-  const [computer, setComputer] = useState(true);
+  const options = useMatchOptions();
   const moves = useMemo(() => legalMoves(state), [state]);
   const result = royalResult(state, moves);
   const turn = sideName(game, state.turn);
   const inCheck = checked(state);
   const facing = !chess && facingGenerals(state.board);
-  const cpu = computer && state.turn === 'second';
+  const cpu = options.computer && state.turn === 'second';
   function commit(move: Move) {
     setState(playMove(state, move));
     setLast(move.to);
@@ -89,7 +89,7 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
     setSelected(null);
   }
   useComputerTurn(active && cpu && !result, state, () => {
-    const best = computerMove(state, moves);
+    const best = computerMove(state, moves, options.difficulty);
     if (best) commit(best);
     else if (!chess) pass();
   });
@@ -134,7 +134,7 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
       .join(' · ');
   return (
     <section className="strategy-match">
-      <MatchOptions computer={computer} setComputer={setComputer} restart={() => reset()} />
+      <MatchOptions {...options} restart={() => reset()} />
       <p className="strategy-status" role="status">
         {status}
       </p>
@@ -227,11 +227,11 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
 }
 function OthelloBoard({ active }: { active: boolean }) {
   const [state, setState] = useState(newOthello);
-  const [computer, setComputer] = useState(true);
+  const options = useMatchOptions();
   const [last, setLast] = useState<number | null>(null);
   const squares = useMemo(() => placements(state.board, state.turn), [state]);
   const { black, white, result } = discResult(state);
-  const cpu = computer && state.turn === 'second';
+  const cpu = options.computer && state.turn === 'second';
   function place(sq: number) {
     const next = placeDisc(state, sq);
     if (next !== state) {
@@ -240,15 +240,14 @@ function OthelloBoard({ active }: { active: boolean }) {
     }
   }
   useComputerTurn(active && cpu && !result, state, () => {
-    const sq = computerPlacement(state, squares);
+    const sq = computerPlacement(state, squares, options.difficulty);
     if (sq !== undefined) place(sq);
   });
   const name = (s: string) => (s === 'first' ? '흑' : '백');
   return (
     <section className="strategy-match">
       <MatchOptions
-        computer={computer}
-        setComputer={setComputer}
+        {...options}
         restart={() => {
           setState(newOthello());
           setLast(null);

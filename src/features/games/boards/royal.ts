@@ -1,3 +1,4 @@
+import { pickMove, type Difficulty } from './difficulty';
 import { chessRanks, chessReach, insufficientMaterial, rookCorners, type Promotion } from './chess';
 import { facingGenerals, janggiRanks, janggiReach, type Formation } from './janggi';
 import { forward, forSide, other, owner, type Side } from './geometry';
@@ -179,36 +180,48 @@ export function royalResult(s: Position, moves: Move[]) {
   return draw ? '무승부 · ' + draw : null;
 }
 
-// A small offline opponent prefers material it can keep and advances toward the center.
-export function computerMove(s: Position, moves: Move[]) {
-  const worth: Record<string, number> = {
-    p: 1,
-    n: 3,
-    b: 3,
-    r: 6,
-    q: 10,
-    k: 12,
-    a: 3,
-    c: 5,
-    '.': 0,
-  };
+const worth: Record<string, number> = {
+  p: 1,
+  n: 3,
+  b: 3,
+  r: 6,
+  q: 10,
+  k: 12,
+  a: 3,
+  c: 5,
+  '.': 0,
+};
+
+function moveScore(s: Position, move: Move) {
   const width = s.game === 'chess' ? 8 : 9;
-  let best: Move | undefined,
-    bestScore = -Infinity;
-  for (const move of moves) {
-    const board = movedBoard(s, move);
-    const piece = board[move.to].toLowerCase();
-    const capture = worth[s.board[move.to].toLowerCase()];
-    let score = 10 * capture;
-    if (attacked({ ...s, board }, move.to, other(s.turn))) score -= 8 * worth[piece];
-    if (checked({ ...s, board }, other(s.turn))) score += 2;
-    if (piece === 'q' && s.board[move.from].toLowerCase() === 'p') score += 80;
-    score -= Math.abs((move.to % width) - (width - 1) / 2) * 0.3;
-    score += (Math.floor(move.to / width) - Math.floor(move.from / width)) * forward(s.turn) * 0.5;
-    if (score > bestScore) {
-      bestScore = score;
-      best = move;
+  const board = movedBoard(s, move);
+  const piece = board[move.to].toLowerCase();
+  const capture = worth[s.board[move.to].toLowerCase()];
+  let score = 10 * capture;
+  if (attacked({ ...s, board }, move.to, other(s.turn))) score -= 8 * worth[piece];
+  if (checked({ ...s, board }, other(s.turn))) score += 2;
+  if (piece === 'q' && s.board[move.from].toLowerCase() === 'p') score += 80;
+  score -= Math.abs((move.to % width) - (width - 1) / 2) * 0.3;
+  score += (Math.floor(move.to / width) - Math.floor(move.from / width)) * forward(s.turn) * 0.5;
+  return score;
+}
+
+export function computerMove(s: Position, moves: Move[], difficulty: Difficulty = 'normal') {
+  return pickMove(moves, difficulty, (move) => {
+    const score = moveScore(s, move);
+    if (difficulty !== 'hard') return score;
+    const next = playMove(s, move);
+    const replies = legalMoves(next);
+    if (!replies.length && checked(next)) return 10000;
+    if (royalResult(next, replies)) return 0;
+    // In janggi the opponent can also pass if not in check.
+    let strongest = next.game === 'janggi' && !checked(next) ? 0 : -Infinity;
+    for (const reply of replies) {
+      const threat = moveScore(next, reply);
+      const after = playMove(next, reply);
+      if (checked(after) && !legalMoves(after).length) return -10000;
+      strongest = Math.max(strongest, threat);
     }
-  }
-  return best;
+    return score - strongest;
+  });
 }

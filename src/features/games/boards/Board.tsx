@@ -1,3 +1,4 @@
+import type { Difficulty } from './difficulty';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 export function useComputerTurn(enabled: boolean, position: object, play: () => void) {
@@ -107,13 +108,19 @@ export function Board({
     </div>
   );
 }
+export function useMatchOptions() {
+  const [computer, setComputer] = useState(true);
+  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
+  return { computer, setComputer, difficulty, setDifficulty };
+}
+
 export function MatchOptions({
   computer,
   setComputer,
+  difficulty,
+  setDifficulty,
   restart,
-}: {
-  computer: boolean;
-  setComputer: (value: boolean) => void;
+}: ReturnType<typeof useMatchOptions> & {
   restart: () => void;
 }) {
   return (
@@ -128,6 +135,16 @@ export function MatchOptions({
           <option value="local">같은 기기 2인</option>
         </select>
       </label>
+      {computer && (
+        <label>
+          난이도{' '}
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
+            <option value="easy">쉬움</option>
+            <option value="normal">보통</option>
+            <option value="hard">어려움</option>
+          </select>
+        </label>
+      )}
       <button onClick={restart}>다시 시작</button>
     </div>
   );
