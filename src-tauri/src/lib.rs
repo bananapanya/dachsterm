@@ -46,6 +46,7 @@ mod macos_menu;
 mod maintenance;
 pub mod monitoring;
 pub mod net_tools;
+mod notification_permission;
 mod prompt_files;
 mod remote_exec;
 mod remote_name;
@@ -287,6 +288,9 @@ pub fn run() {
             desktop_bridge::clipboard_write_text,
             desktop_bridge::url_open,
             desktop_bridge::notification_show,
+            notification_permission::notification_permission,
+            notification_permission::notification_permission_request,
+            notification_permission::notification_settings_open,
             prompt_files::prompt_clipboard_inspect,
             prompt_files::prompt_clipboard_image,
             prompt_files::prompt_files_inspect,
