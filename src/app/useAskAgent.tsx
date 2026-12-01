@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { defaultChoice, Dialog } from '../components/Dialog';
+import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
+import type { ChatProgram } from '../features/chat/chatPlaces';
+import { chatName, type ChatPlace, type ChatSession } from '../features/chat/chatSession';
+import type { HandoffOf } from '../lib/handoff';
+import { UserError, type Profile } from '../lib/ipc';
+import { folderProblem } from '../lib/shell';
+import { chatGone } from './useHandoffRouter';
+import './askAgent.css';
+
+type Ask = HandoffOf<'askAgent'>;
+type Chat = { id: string; session: ChatSession };
+/** Where a new chat opens. `profile` is null for this PC. */
+export type NewChat = { profile: Profile | null; folder: string; program: ChatProgram };
+type Asking = { ask: Ask; profile: Profile | null; step: 'choose' | 'new' };
+
+/** Whether a chat is in the place a draft is meant for: the same saved session, or this PC. */
+export const inPlace = (place: ChatPlace, wanted: Ask['place']) =>
+  wanted.kind === 'local'
+    ? place.kind === 'local'
+    : place.kind === 'ssh' && place.profile.id === wanted.profileId;
+
+/**
+ * Takes a draft for an agent chat (IX.5). With chats of that place open the user picks one of them
+ * or a new chat; otherwise the new chat dialog asks for the agent and folder. The draft goes in the
+ * prompt box, and the user sends it.
+ */
+export function useAskAgent({
+  chats,
+  profiles,
+  program,
+  open,
+  show,
+}: {
+  chats: readonly Chat[];
+  profiles: readonly Profile[];
+  /** The agent picked last in the title bar's chat entry. */
+  program: ChatProgram;
+  open: (chat: NewChat) => ChatSession;
+  show: (chat: Chat) => void;
+}) {
+  const [asking, setAsking] = useState<Asking | null>(null);
+  // A chat that has ended takes no message any more.
+  const there = (ask: Ask) =>
+    chats.filter(
+      (c) => inPlace(c.session.place, ask.place) && c.session.snapshot().phase !== 'ended',
+    );
+  /** Throws `UserError` when the session the draft is for was deleted. */
+  const ask = (handoff: Ask) => {
+    const { place } = handoff;
+    const profile = place.kind === 'ssh' ? profiles.find((p) => p.id === place.profileId) : null;
+    if (profile === undefined) throw new UserError(chatGone);
+    setAsking({ ask: handoff, profile, step: there(handoff).length ? 'choose' : 'new' });
+  };
+  const close = () => setAsking(null);
+  if (!asking) return { ask, dialog: null };
+
+  const { ask: handoff, profile } = asking;
+  const { text, title } = handoff.draft;
+  if (asking.step === 'new') {
+    const folder = handoff.folder ?? '';
+    return {
+      ask,
+      dialog: (
+        <ChatOpenDialog
+          profile={profile}
+          folder={profile && folderProblem(folder) ? '' : folder}
+          program={program}
+          open={(chosen, agent) => {
+            close();
+            open({ profile, folder: chosen, program: agent }).drafts.offer(text);
+          }}
+          close={close}
+        />
+      ),
+    };
+  }
+  const into = (chat: Chat) => {
+    close();
+    show(chat);
+    chat.session.drafts.offer(text);
+  };
+  return {
+    ask,
+    dialog: (
+      <Dialog title="에이전트에게 묻기" description={title} size="small" close={close}>
+        <p className="ask-agent-note">
+          {profile ? profile.name : '이 PC'}의 채팅이 열려 있습니다. 내용을 넣을 채팅을 고르거나 새
+          채팅을 여세요. 내용은 입력창에 들어가고, 보내기는 직접 누릅니다.
+        </p>
+        <ul className="ask-agent-chats" aria-label="내용을 넣을 채팅">
+          {there(handoff).map((chat, i) => (
+            <li key={chat.id}>
+              <button
+                type="button"
+                ref={i === 0 ? defaultChoice : undefined}
+                onClick={() => into(chat)}
+              >
+                <strong>{chatName(chat.session)}</strong>
+                <span>{chat.session.folder || '기본 폴더'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="form-actions">
+          <button type="button" onClick={close}>
+            취소
+          </button>
+          <button type="button" onClick={() => setAsking({ ...asking, step: 'new' })}>
+            새 채팅…
+          </button>
+        </div>
+      </Dialog>
+    ),
+  };
+}

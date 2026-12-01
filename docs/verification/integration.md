@@ -343,3 +343,24 @@ echo "DT_RESULT added"; exit 0
   - 실제 앱(Mac `tauri dev`·패키지 앱, Windows)에서의 메뉴 조작, 실제 SSH 서버를 거친 임시 터널, 실제 클러스터의 인그레스 호스트.
 - 병합 뒤(팀장): `vite.config.ts`의 타입 오류는 `dev` `32d1a52`에서 고쳤고, 그것을 병합한 이 브랜치(`1960e96`)에서 `npm run typecheck`·`npm run build`·`npm run format:check`가 통과했다.
 - 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱과 실제 서버 확인이 남아 IX.6은 검증 대기다.
+
+## IX.5 검증
+
+대상: `feat/ix5-ask-agent`(`origin/dev` `c68a0d0`에서 갈라짐, 끝낼 때 `origin/dev` `d0a35d4`를 병합. 겹치는 파일 없이 fast-forward), 커밋 전 작업 트리, macOS(Apple Silicon), 2026-12-01. Rust는 고치지 않았다. Playwright는 `DACHSTERM_UI_PORT=1434`로 이 트리의 Vite를 띄워 실행했다.
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과(병합 뒤).
+- `npm test`(vitest): 병합 전 154 파일 1637 테스트(이 변경 전 150 파일 1619), 병합 뒤 157 파일 1665 테스트 통과. 새 테스트 18건.
+  - `src/lib/agentDraft.test.ts` 5건: ESC 시퀀스(CSI·OSC)·제어 문자·방향 문자(RLO, LRI/PDI, RLM, ZWSP) 제거와 줄바꿈 정리, 안에 백틱 세 개·네 개짜리 줄이 있어도 더 긴 울타리로 감싸 안에서 블록이 닫히지 않음, 끝을 남기는 자르기(줄 시작·한글 글자 경계), 경고 줄 위치, 16KiB 상한(가장 긴 출력의 앞만 잘리고 `(앞부분 생략…)`이 붙으며 짧은 블록은 그대로, 긴 출력 셋도 4KiB 안으로).
+  - `src/features/chat/chatDraft.test.ts` 3건: 쓰던 글 뒤에 빈 줄 하나로 붙음, 입력창이 그려지기 전의 글은 기다렸다가 한 번만 전달되고 다시 그려진 입력창에 되풀이되지 않음, 먼저 놓은 입력창이 새 입력창을 떼지 않음.
+  - `src/features/terminal/agentDraft.test.ts` 3건: SSH 탭은 그 세션·서버 폴더(서버 형식이 아니면 폴더 없음), 로컬 셸은 이 PC, 파드·Telnet·시리얼·FTP·WSL은 없음. 실패한 명령·선택 영역 초안의 내용과 블록.
+  - `src/features/kube/agentDraft.test.ts` 4건: 문제 초안의 대상·종류·컨테이너 상태·이벤트(최신 순으로 고른 뒤 경고 먼저), 이벤트를 못 읽은 이유, 파드가 아닌 문제에는 컨테이너·이벤트 없음, 원인 초안의 로그 끝 50줄과 상한, 로그 줄 초안의 앞부분 생략.
+  - `src/app/useHandoffRouter.test.ts` 1건: `askAgent`가 SSH·이 PC 위치로 받는 쪽에 가고, 삭제된 세션은 `UserError`. `can('askAgent')`도 본다.
+  - `src/app/tabMenu.test.ts` 1건: `선택 영역을 채팅에 넣기`가 받을 수 있는 탭에만, 선택이 없으면 비활성, `터미널 검색` 바로 뒤.
+  - `src/features/terminal/commandMarks.test.ts` 1건: `failedAt`이 명령 줄과 다음 프롬프트 직전까지의 출력을 읽고, 줄바꿈된 긴 명령을 이어 붙이며, 성공한 줄·대체 화면에서는 없음.
+- Playwright(`DACHSTERM_UI_PORT=1434 npx playwright test <아래 spec> --workers=2`): 병합 전 199 통과(2.4분), 병합 뒤 199 통과(1.8분). 대상은 새 `ask-agent.spec.ts`와 고친 화면의 기존 spec(`chat`, `chat.webkit`, `chat-launcher`, `kube-problems`, `kube-log-search`, `kube-tree`, `kube-workspace`, `connection-enter`(+webkit), `highlight`, `terminal-visibility`, `terminal-hangul`, `terminal-font`, `terminal-contrast`, `inband`, `shortcuts`, `workspace`, `themes`, `dialog-layout`, `ui-consistency`).
+  - `tests/ui/ask-agent.spec.ts` 10건: 열린 채팅이 없으면 `채팅으로 열기`(이 PC 설명, 받은 폴더)가 열리고 새 채팅 입력창에 초안이 들어가 포커스를 받으며 `chat_send` 0회. SSH 위치는 서버 설명이고 서버 형식이 아닌 폴더는 비움, 삭제된 세션은 오류 문구. 열린 채팅이 있으면 `에이전트에게 묻기` 창에 같은 위치의 끝나지 않은 채팅만 나오고(끝난 채팅·다른 서버 채팅 제외) 고르면 쓰던 글 뒤에 붙으며 `chat_send` 0회, `새 채팅…`은 `채팅으로 열기`를 거쳐 새 채팅에 넣음. 터미널 실패 막대는 받는 쪽이 있을 때만 버튼이고 메뉴가 명령 줄·출력(색 코드 제거)을 담은 `askAgent`를 보냄. 쿠버네티스 문제 목록 행·트리의 문제 파드(정상 파드에는 없음)·파드 로그 줄·원인 보기·로그 검색 결과에서 보내는 초안. 받는 쪽이 없거나 이 PC의 kubeconfig 클러스터면 항목 없음.
+- 줄 수: `App.tsx` 711·`KubeTree.tsx` 440·`terminal/session.ts` 400(고치지 않음), `KubeWorkspace.tsx` 397 → 398, `ChatComposer.tsx` 321 → 339, `useChatTabs.tsx` 291 → 313, `KubeTreeScreen.tsx` 277 → 299, `commandMarks.ts` 276 → 309.
+- 실행하지 않은 검증:
+  - 실제 앱(Mac `tauri dev`·패키지 앱, Windows)에서의 메뉴 조작, 로그인된 CLI 에이전트가 있는 서버에서 초안이 입력창에 들어가고 보낸 뒤 답이 오는지(§9 실환경). 사람이 확인한다.
+  - WKWebView에서 로그 줄 우클릭(macOS의 낱말 선택 뒤 그 줄 하나가 잡히는지)과 실패 막대 클릭. Playwright webkit 프로젝트에는 이 경로의 spec이 없다.
+- 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱과 실제 서버 확인이 남아 IX.5는 검증 대기다.

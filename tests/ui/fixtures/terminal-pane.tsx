@@ -8,6 +8,7 @@ import { applyHighlightLibrary } from '../../../src/features/terminal/highlightS
 import type { HighlightRule } from '../../../src/features/terminal/highlightRules';
 import { themes } from '../../../src/themes/registry';
 import type { Profile } from '../../../src/lib/ipc';
+import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
@@ -23,6 +24,8 @@ declare global {
       highlight: (items: HighlightRule[]) => void;
       /** Applies a theme by ID, as the app does when the user picks one. */
       applyTheme: (id: string) => void;
+      /** What the pane handed on, when the page runs with `?handoff` and so has a receiver. */
+      handoffs: Handoff[];
     };
   }
 }
@@ -62,6 +65,7 @@ function Fixture() {
       setActive,
       highlight: (items) => applyHighlightLibrary({ revision: 1, items }),
       applyTheme: (id) => session.applyTheme(themes.find((t) => t.id === id)!),
+      handoffs,
     };
   }, []);
   return (
@@ -77,4 +81,13 @@ function Fixture() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Fixture />);
+const handoffs: Handoff[] = [];
+createRoot(document.getElementById('root')!).render(
+  new URLSearchParams(location.search).has('handoff') ? (
+    <HandoffContext value={{ send: (handoff) => handoffs.push(handoff), can: () => true }}>
+      <Fixture />
+    </HandoffContext>
+  ) : (
+    <Fixture />
+  ),
+);

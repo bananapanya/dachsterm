@@ -358,6 +358,7 @@ export function KubeWorkspace({
                 alerts={alerts}
                 setAlerts={setAlerts}
                 alertError={alertError}
+                scope={{ session, connectionId, kube: phase.settings }}
               />
             )}
             {phase.name === 'open' && screen === 'changes' && (

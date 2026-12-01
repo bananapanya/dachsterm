@@ -26,6 +26,8 @@ import { podViews } from './treePods';
 import type { LogSearchHandle } from './useLogSearch';
 import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, usePanelWidth } from './usePanelWidth';
 import { usePodShell } from './usePodShell';
+import { useAgentAsk } from './useAgentAsk';
+import { logDraft } from './agentDraft';
 import './logSearch.css';
 
 const FOLLOW_TAIL = 500;
@@ -61,6 +63,7 @@ export function LogSearch({
   const [menu, setMenu] = useState<(MenuRequest & { label?: string }) | null>(null);
   const [notice, setNotice] = useState('');
   const { width, change } = usePanelWidth();
+  const ask = useAgentAsk(session);
   const keywordBox = useRef<HTMLInputElement>(null);
   const openShell = usePodShell({
     connectionId,
@@ -151,6 +154,22 @@ export function LogSearch({
               overview: null,
             }),
         },
+        ...(ask
+          ? [
+              {
+                label: '에이전트에게 묻기…',
+                separated: true,
+                run: () =>
+                  ask(
+                    logDraft({
+                      context: kube.context,
+                      source: `${row.namespace}/${row.pod} ${row.container}`,
+                      lines: [rowText(row)],
+                    }),
+                  ),
+              },
+            ]
+          : []),
         {
           label: '이 줄 복사',
           separated: true,

@@ -14,6 +14,7 @@ import { CommandPalette } from './CommandPalette';
 import { paletteItems, type PaletteSources } from './paletteItems';
 import { ShortcutList } from './ShortcutList';
 import { tunnelTerminal } from './tunnelTerminal';
+import type { HandoffTargets } from './useHandoffRouter';
 
 const KeyInstallDialog = lazy(() => import('../features/keyInstall/KeyInstallDialog'));
 
@@ -38,6 +39,8 @@ export function useAppActions({
 }: {
   context: Omit<ActionContext, 'open'> & {
     open: Omit<ActionContext['open'], PanelName | 'activity'>;
+    /** Chats also take drafts handed to them. */
+    chats: Pick<HandoffTargets, 'askAgent'>;
   };
   /** A shortcut the focused content uses itself right now. */
   keptByContent: (shortcut: AppShortcut) => boolean;
@@ -89,6 +92,7 @@ export function useAppActions({
         if (session) setPanel({ kind: 'forwardPort', session, sent: { host, port } });
         return !!session;
       },
+      askAgent: context.chats.askAgent,
     },
     dialogs: (
       <>

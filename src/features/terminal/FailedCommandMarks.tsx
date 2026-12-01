@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { ContextMenu, type MenuRequest } from '../../components/ContextMenu';
+import { useHandoff } from '../../lib/handoff';
+import { askFromTab, asksAgent, failedCommandDraft } from './agentDraft';
 import type { TerminalSession } from './session';
 import { commandMarksOf } from './commandMarks';
 import './commandMarks.css';
@@ -7,11 +10,21 @@ type Shown = { line: number; exit: number; top: number; height: number };
 
 /**
  * A bar at the left of each failed command's line. xterm's decorations need its proposed API,
- * which stays off, so this places its own marks over the screen from the marker lines.
+ * which stays off, so this places its own marks over the screen from the marker lines. Where a
+ * chat can open, a click on a bar offers to ask an agent about that command.
  */
 export function FailedCommandMarks({ session }: { session: TerminalSession }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<Shown[]>([]);
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const handoff = useHandoff();
+  const asking = handoff.can('askAgent') && asksAgent(session);
+  const ask = (line: number) => {
+    const failed = commandMarksOf(session.terminal)?.failedAt(line);
+    const sent = failed && askFromTab(session, failedCommandDraft(failed));
+    if (sent) handoff.send(sent);
+    else session.notice('그 명령의 출력이 더는 화면 기록에 없습니다.');
+  };
   useEffect(() => {
     const { terminal } = session;
     const marks = commandMarksOf(terminal);
@@ -54,16 +67,47 @@ export function FailedCommandMarks({ session }: { session: TerminalSession }) {
       buffer.dispose();
     };
   }, [session]);
+  if (!asking)
+    return (
+      <div className="command-marks" ref={anchor} aria-hidden="true">
+        {shown.map((mark) => (
+          <span
+            key={mark.line}
+            className="command-failed"
+            style={{ top: mark.top, height: mark.height }}
+            title={`실패한 명령 · 종료 코드 ${mark.exit}`}
+          />
+        ))}
+      </div>
+    );
   return (
-    <div className="command-marks" ref={anchor} aria-hidden="true">
+    <div className="command-marks" ref={anchor}>
       {shown.map((mark) => (
-        <span
+        <button
           key={mark.line}
-          className="command-failed"
+          type="button"
+          // The terminal keeps the keyboard; the bars are for the pointer.
+          tabIndex={-1}
+          className="command-failed asks"
           style={{ top: mark.top, height: mark.height }}
           title={`실패한 명령 · 종료 코드 ${mark.exit}`}
+          aria-label={`실패한 명령 · 종료 코드 ${mark.exit}`}
+          onClick={(event) =>
+            setMenu({
+              at: { x: event.clientX, y: event.clientY },
+              items: [{ label: '에이전트에게 묻기…', run: () => ask(mark.line) }],
+            })
+          }
         />
       ))}
+      {menu && (
+        <ContextMenu
+          label="실패한 명령 메뉴"
+          at={menu.at}
+          items={menu.items}
+          close={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

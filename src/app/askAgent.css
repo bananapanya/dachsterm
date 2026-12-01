@@ -1,0 +1,25 @@
+/* Picking the open chat a draft goes into (IX.5). */
+.ask-agent-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.ask-agent-chats {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ask-agent-chats button {
+  justify-content: flex-start;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.ask-agent-chats span {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
