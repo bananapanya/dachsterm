@@ -22,7 +22,7 @@
 | 5.2 (M.*) | Mac 실기기 전체 | MacBook에서 `mac-verify`. 항목은 macos-readiness의 M.1~M.35 |
 | 5.1 | 장애·장시간 측정: `blip`·`blackhole`·`suspend-drop`·`quit-graceful`·`quit-kill`, 연결 반복 150회, 2GiB 다운로드, 60분 장시간, 실제 OS 절전·네트워크 전환, 실제 앱 대량 출력 | Docker 데몬 정상 응답(지난 실행에서 무응답) |
 | 5.1 | 사람 조작: Windows 물리 IME(조합·받침·vim·탭 전환·resize, M.32 한글 처리기가 조합에 끼어들지 않는지), OS 파일 선택·드롭, GUI 편집기 왕복, Windows 수동 체크리스트 M1~M10 | 사람 확인. [Windows 체크리스트](verification/windows-release-checklist.md) |
-| M.9 | Mac 앱 검사 통로: 디버그 빌드에서만 여는 통로로 보이지 않는 창의 실제 앱을 검사해, 사람의 키보드·마우스와 충돌하지 않고 여러 개를 함께 돌린다. 하네스 실측으로 투명 창과 WebKit 억제 해제 방식을 정했다([실측·설계](verification/mac-test-channel.md)) | 단계 1(통로·실제 앱 실측) 진행 중, 2(Playwright 모양 어댑터)·3(스크립트 이식) 대기. 브랜치 `feat/m9-mac-test-channel` |
+| M.9 | Mac 앱 검사 통로: 디버그 빌드에서만 여는 통로로 보이지 않는 창의 실제 앱을 검사해, 사람의 키보드·마우스와 충돌하지 않고 여러 개를 함께 돌린다. 단계 1(통로·투명 창) 완료: `npm run test:mac-channel` 통과, 실제 입력·150초 출력 흐름·두 앱 동시 실행 확인([실측·설계](verification/mac-test-channel.md)) | 단계 2(Playwright 모양 어댑터, 휠, 독립 창)·3(스크립트 이식) 대기. 브랜치 `feat/m9-mac-test-channel` |
 | T5 | `test:native` 분할 단계 실패 1건 원인 미확인. FTPS `enter directory` 실패는 이후 재현되지 않았으나 고친 것은 아니다 | [native-test-flakiness](verification/native-test-flakiness.md) |
 | U4 후반 | FTP 탭의 xterm 생성 제거, `session.ts` 밖 세션 종류 추론 7곳 정리, `probe:phase1`·실제 앱 확인 | 미구현 |
 | S.7 | 서명 승인 카드의 "로그인할 서버의 호스트키"가 검증되지 않은 서버 주장값이다(Low, 승인 우회는 아님). 서명과 session ID 검증 뒤에만 표시해야 한다 | 미수정 |

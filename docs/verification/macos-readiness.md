@@ -28,7 +28,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 | ID | 영향 | 상태 | 내용 | 남은 것 |
 |---|---|---|---|---|
 | M.1 | 높음 | 알려진 제약 | `crates/ssh-probe`의 `ssh2`가 Unix에서 `openssl-sys`를 끌어와, OpenSSL이 없는 Mac에서는 `--workspace` 명령이 실패한다. 앱 빌드는 이 크레이트를 포함하지 않는다. CI 러너에는 OpenSSL이 있어 드러나지 않는다 | `brew install openssl@3`를 전제로 한다. `ssh2` 비교 실증을 유지할지 결정 |
-| M.9 | 중간 | `probe:ftp` 확인 / 검사 통로 구현 중 | `*-native.mjs`는 WebView2 CDP에 의존해 Mac에서 실행할 수 없다. `run-ftp.mjs`의 `--native` 계열은 Mac에서 이유를 밝히고 멈춘다. 디버그 빌드 전용 검사 통로로 보이지 않는 창의 실제 앱을 검사하는 작업을 진행 중이다. 하네스 실측에서 투명 창과 비공개 WebKit 설정 세 가지로 150초 동안 처리량이 유지됐고, 숨김·최소화 창은 화면 갱신이 멈춰 쓸 수 없었다([실측·설계](mac-test-channel.md)) | 단계 1~3(통로, Playwright 모양 어댑터, 스크립트 이식). 입력기 조합·Keychain·파일 대화상자·패키지 앱 항목은 통로 밖이라 수동 확인으로 남는다 |
+| M.9 | 중간 | `probe:ftp` 확인 / 검사 통로 단계 1 확인 | `*-native.mjs`는 WebView2 CDP에 의존해 Mac에서 실행할 수 없다. `run-ftp.mjs`의 `--native` 계열은 Mac에서 이유를 밝히고 멈춘다. 디버그 빌드 전용 검사 통로(`test_channel.rs`, `scripts/lib/mac-channel.mjs`)를 만들었다. `npm run test:mac-channel`로 실제 앱을 투명 창으로 띄워, 포커스를 뺏지 않고 실제 입력(`isTrusted`)으로 입력칸·로컬 터미널을 조작하고 150초 출력 흐름(보이는 창과 같은 2.1~2.4MB/s, rAF 60)과 두 앱 동시 실행을 확인했다(2026-12-01, [실측·설계](mac-test-channel.md)) | 단계 2(Playwright 모양 어댑터, 휠, 독립 창), 단계 3(스크립트 이식). 입력기 조합·Keychain·파일 대화상자·패키지 앱 항목은 통로 밖이라 수동 확인으로 남는다 |
 | M.10 | 중간 | 확인(CI) | `audit-dependencies.mjs`와 `generate-notices.mjs`가 Windows·macOS 의존성 그래프를 합쳐 본다. `verify-macos.sh`와 `macos.yml`에 연결됨. Mac에서 감사 0건 | 없음 |
 | M.11 | 낮음 | 일부 도입 | `playwright.config.ts`에 macOS 전용 WebKit 프로젝트가 있고 `*.webkit.spec.ts`만 실행한다 | 필요한 화면에 WebKit 시험 추가. WKWebView 결과를 대신하지 않는다 |
 
