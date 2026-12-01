@@ -108,7 +108,8 @@ export type AgentDraft = { title: string; text: string };   // text는 앱이 �
 - `app/useHandoffRouter.ts`의 순수 함수 `routeHandoff`가 종류별로 기존 훅을 부른다. 새 종류는 유니온, `routeHandoff`의 switch, 받는 종류 표(`Record<HandoffKind, true>`)에 한 줄씩 더하며, 빠지면 컴파일 오류다.
 - 기존 `ServiceHandoff`(tools/catalog.ts)는 지웠다. 포트 개통 행 메뉴의 `서비스 연결로 보기`는 `serviceCheck`를 보내고, 프로필 객체 대신 ID를 담는다. 받는 서비스 탭은 ID로 프로필을 찾는다.
 - 대상이 사라졌으면(삭제된 프로필, 끊긴 연결) 라우터가 `UserError`로 이유를 알린다. 조용히 무시하지 않는다.
-- 주의: 기존 서비스 연결은 넘겨받은 대상의 출발지가 맞으면 **점검을 바로 시작한다**(`ServiceTool`의 `receive`). §1의 "넘겨받은 쪽은 자동으로 실행하지 않는다"와 다르다. IX.1은 화면을 바꾸지 않는 단계라 그대로 두었고, IX.6에서 값만 채우고 사용자가 `점검`을 누르게 바꾼다.
+- 서비스 연결은 IX.1까지 넘겨받은 대상의 출발지가 맞으면 점검을 바로 시작했다. IX.6에서 §1의 규칙대로 값만 채우고 사용자가 `점검`을 누르게 바꿨다(§5.1).
+- 위 코드 블록은 설계 때의 초안이다. 실제 종류와 필드는 `src/lib/handoff.ts`가 정본이다(`showTab`은 `tab`·`window`가 됐고, `forwardPort`에는 `connectionId`가 없다).
 
 ### 2.4 활동 목록 (IX.3)
 

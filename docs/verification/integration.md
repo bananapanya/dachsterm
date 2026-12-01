@@ -341,4 +341,5 @@ echo "DT_RESULT added"; exit 0
 - 실행하지 않은 검증:
   - Windows 네이티브 검사 `npm run test:port-tools`(와 `test:service-tools`): macOS에서 실행할 수 없고 Docker도 띄우지 않았다. `scripts/lib/service-tools-stages.mjs`의 `port check row to service check` 단계가 넘겨받자마자 점검이 시작되는 데 기대고 있어, 대상이 채워지고 결과가 없음을 본 뒤 `점검`을 누르게 고쳤다. 새 단계 `scripts/lib/tool-handoff-stages.mjs`(터미널이 연결된 뒤 실행)는 닫힌 행의 추적 구역이 시작되지 않은 채 열리는지, 열림 행의 터널 창에서 `터널 열기` 전에는 터널이 없고 누른 뒤 내 PC 포트로 에코가 오는지와 `중지`, 연결 트리의 `포트 개통 확인…`이 대상만 채우는지를 본다. 두 파일 모두 `node --check`·eslint·prettier만 통과한 상태다.
   - 실제 앱(Mac `tauri dev`·패키지 앱, Windows)에서의 메뉴 조작, 실제 SSH 서버를 거친 임시 터널, 실제 클러스터의 인그레스 호스트.
-- 결론: §9의 단위·UI 자동 검사는 통과했다(typecheck·build는 위의 범위 밖 한 줄 때문에 미통과). 실제 앱과 실제 서버 확인이 남아 IX.6은 검증 대기다.
+- 병합 뒤(팀장): `vite.config.ts`의 타입 오류는 `dev` `32d1a52`에서 고쳤고, 그것을 병합한 이 브랜치(`1960e96`)에서 `npm run typecheck`·`npm run build`·`npm run format:check`가 통과했다.
+- 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱과 실제 서버 확인이 남아 IX.6은 검증 대기다.

@@ -278,9 +278,10 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 - 실제 셸 인용: `node scripts/probe-folder-cd.mjs --local`이 이 Mac의 `/bin/bash` 3.2.57과 `/bin/zsh` 5.9를 PTY에서 띄워 `cdLine`이 만든 줄을 프롬프트에 넣고 `$PWD`를 읽는다. 폴더 16개(`공백 있는 폴더`, `it's`, `back\slash`, `$HOME`, `a"b`, 역슬래시 4개, 끝 역슬래시 2개, `` `id` ``, `$(id)`, `*star?`, `#hash`, `-dash`, `semi;colon&`, `~tilde`, `mix '\' of both` 등)가 두 셸에서 모두 통과했다. fish는 이 Mac에 없어 건너뛰었다.
 - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과.
 
+병합 뒤 실행(팀장 트리, `dev` `590b4b4`, Docker): `npm run probe:folder-cd`가 `alpine:3.24`와 `debian:12`의 bash·zsh·fish(셸마다 폴더 16개)에서 종료 코드 0, 마지막 줄 `PASS every folder reached in 6 shell runs`. FX.0(5)에서 실패한 fish의 연속·끝 역슬래시(`two\\\\bs`, `end\\`)도 통과했다.
+
 실행하지 않은 것:
 
-- Docker의 Linux 셸: `npm run probe:folder-cd`(`alpine:3.24`와 `debian:12`에서 bash·zsh·fish, 셸마다 폴더 16개). 기대 결과는 `PASS` 96줄과 마지막 줄 `PASS every folder reached in 6 shell runs`. FX.0(5)에서 실패한 fish의 연속·끝 역슬래시가 여기서 통과해야 한다.
 - 실제 앱과 실제 OpenSSH: SSH 탭의 폴더에서 `여기서 터미널 열기` → 새 탭 첫 프롬프트에 `cd` 한 줄이 한 번 입력되고 그 폴더가 되는지, 프롬프트를 찾지 못하면(`➜  ~ ` 테마 프롬프트 계정) 안내 창에 그 줄이 보이는지, 그 탭을 재접속하면 다시 입력하지 않는지. 프롬프트 대기와 입력 시점은 DX.7의 코드 그대로다.
 - Mac 실제 앱: 이 PC 셸의 `여기서 터미널 열기`(사용자 설정을 읽는 `zsh -l`, `/tmp` 아래 폴더가 `/private/tmp`로 바뀌지 않는지), 지운 폴더에서 열면 탭 없이 오류만 보이는지, `터미널에 경로 넣기`, 패키지 앱(Finder 실행 `PATH`)에서 `외부 편집기로 폴더 열기`.
 - Windows: `local_start.rs`의 빌드, PowerShell·명령 프롬프트의 시작 폴더, `wsl.exe --cd`, 명령 프롬프트의 네트워크 경로 거부, 실제 셸에서의 PowerShell·명령 프롬프트 인용, Windows OpenSSH 서버의 `cd`. 설계안 §9의 Windows 네이티브 검사는 쓰지 않았다.
@@ -318,13 +319,15 @@ Rust 시험이 보는 것(시험용 압축은 시험 안에서 바이트로 만�
 - 표식 줄 앞의 로그인 출력은 건너뛰고, 표식이 없으면 Python 안내를 낸다.
 - 표준 입력을 닫으면(채널 종료에 해당) 아무것도 출력하지 않고 기다리던 도우미가 10초 안에 종료 코드 3으로 끝난다(쓰는 쪽이 없는 FIFO를 여는 중이던 도우미).
 
+병합 뒤 실행(팀장 트리, `0e23a63`, Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --archive-only`가 종료 코드 0. 검사 코드는 `src-tauri/examples/archive_checks/mod.rs`이고 `npm run probe:phase1` 전체에도 들어 있다(전체는 이 커밋에서 돌리지 않았다).
+
+- `PASS server ZIP list and entry read (CP949 and unflagged UTF-8 names, nested archive kept closed)`
+- `PASS server tar.gz list in pieces, AppleDouble hidden, link not followed, entry read and 3MB export byte for byte`
+- `PASS server archive with an escaping name is listed as unopenable and never read`
+- `PASS stopped server listing leaves no helper process`
+
 실행하지 않은 것(대기):
 
-- 실제 OpenSSH 서버: 검사 코드는 `src-tauri/examples/archive_checks/mod.rs`에 두고 `probe:phase1`에 연결했다(컴파일과 clippy만 확인). 실행은 Docker가 필요하다. `node scripts/run-phase1.mjs --archive-only`(이 검사만) 또는 `npm run probe:phase1`(전체). 기대 출력 4줄:
-  - `PASS server ZIP list and entry read (CP949 and unflagged UTF-8 names, nested archive kept closed)`
-  - `PASS server tar.gz list in pieces, AppleDouble hidden, link not followed, entry read and 3MB export byte for byte`
-  - `PASS server archive with an escaping name is listed as unopenable and never read`
-  - `PASS stopped server listing leaves no helper process`
 - 서버 조건: `python3`이 없는 서버의 안내 문구(해석 함수 시험만 했다), fish·csh 로그인 셸 서버, 파이썬 3.6~3.8 서버(도우미의 새 부분은 3.6 문법만 쓰지만 3.9.6과 fixture의 3.11에서만 돈다).
 - 실제 앱: Mac·Windows 앱에서 압축 파일을 눌러 목록·항목·내보내기 저장 대화상자를 보는 것, 수백 MB `tar.gz`의 진행 표시와 중지(FX.0(7)의 2~3초 규모), WKWebView에서 `경로 복사`.
 - Windows: 빌드(`zip`·`typed-path`·`constant_time_eq`), `cargo test`의 `archive_view` 시험(도우미 시험은 유닉스 전용이라 빠진다), WSL 대상의 압축 파일(`\\wsl$` 경로로 읽는다), 내보낼 때 대상 파일이 다른 프로그램에 열려 있는 경우.
