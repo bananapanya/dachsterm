@@ -17,6 +17,7 @@ import { TerminalSearch } from './TerminalSearch';
 import { usePaneView } from './paneView';
 import { capabilities } from './sessionKind';
 import { attachFontSizeWheel } from './fontWheel';
+import { attachHangulInput } from './hangulInput';
 import { afterRendererResumes, throttleTrailing } from './fitThrottle';
 import { PasteConfirm } from './PasteConfirm';
 import { handlePromptJumpKey } from './commandMarks';
@@ -119,6 +120,7 @@ export function TerminalPane({
     element.addEventListener('paste', intercept, true);
     const seen = () => session.programStatus.acknowledge();
     element.addEventListener('focusin', seen);
+    const detachHangul = attachHangulInput(session.terminal, element);
     const detachWheel = attachFontSizeWheel(element, () =>
       session.notice('터미널 설정을 저장하지 못했습니다.'),
     );
@@ -129,6 +131,7 @@ export function TerminalPane({
       element.removeEventListener('paste', intercept, true);
       element.removeEventListener('focusin', seen);
       detachWheel();
+      detachHangul();
     };
   }, [attachImage, session]);
   useEffect(() => {
