@@ -1,5 +1,6 @@
 import { formatBytes } from '../../lib/formatBytes';
 import {
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -15,11 +16,14 @@ import { useGitDisplay } from '../../lib/gitDisplay';
 import {
   childPath,
   flattenTree,
+  type ClickKeys,
   type FileEntry,
   type FileListView,
   type TreeRow,
 } from './fileList';
+import { modifiedText, nameParts, rowTooltip } from './nameParts';
 import { isWindowsPath } from './pathSegments';
+import { TabStopContext, useTreeKeys, type TreeNav } from './useTreeKeys';
 import './files.css';
 
 type Tree<T> = {
@@ -38,6 +42,12 @@ export function useFileTree<T extends FileEntry>(
   listing: Listing<T>,
   view: FileListView,
   list: (path: string) => Promise<{ entries: T[] }>,
+  /** What the keyboard needs from the panel: its selection and how it lists another folder. */
+  panel: {
+    selection: string[];
+    choose(row: T, keys: ClickKeys): void;
+    go(path: string, select?: string): unknown;
+  },
 ) {
   const decorations = useFileDecorations();
   const open = useFileOpener();
@@ -95,6 +105,8 @@ export function useFileTree<T extends FileEntry>(
     }));
   }, [listing.entries, listing.path, tree, view]);
   return {
+    ...panel,
+    path: listing.path,
     rows,
     /** The app's own menu items for one selected folder; none for anything else. */
     folderMenu: (path?: string): MenuItem[] => (path && decorations?.folderActions?.(path)) || [],
@@ -123,20 +135,30 @@ export function FileTreeRow<T extends FileEntry>({
   row,
   selected,
   toggle,
+  enter,
   onClick,
-  onDoubleClick,
+  onKeyDown,
   ...button
 }: {
   row: TreeRow<T> & { path?: string };
   selected: boolean;
   toggle: () => void;
+  /** A double click or Enter on a row that is not a file this window opens in a tab. */
+  enter?: () => void;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const decorations = useFileDecorations();
   const open = useFileOpener();
   const { treeMarks } = useGitDisplay();
+  const stop = useContext(TabStopContext);
   const mark = row.path ? decorations?.mark(row.path) : undefined;
   // A link may lead to a folder, so a click only previews a plain file.
   const file = open && row.path && !row.directory && !row.symlink ? row.path : null;
+  const pin = () => (file ? open?.(file, true) : enter?.());
+  // A folder's dots are part of its name.
+  const { stem, extension } = row.directory
+    ? { stem: row.label, extension: '' }
+    : nameParts(row.label);
+  const end = `${extension}${row.symlink ? ' ↗' : ''}`;
   return (
     <div className="file-tree-row" style={{ '--file-depth': row.depth } as React.CSSProperties}>
       {row.directory ? (
@@ -145,6 +167,8 @@ export function FileTreeRow<T extends FileEntry>({
           className={`file-tree-toggle ${row.expanded ? 'open' : ''}`}
           aria-label={`${row.expanded ? '접기' : '펼치기'}: ${row.label}`}
           aria-expanded={row.expanded}
+          // The arrow keys open and close folders from the row.
+          tabIndex={-1}
           onClick={toggle}
         >
           <Icon name="chevron" size={12} />
@@ -153,26 +177,38 @@ export function FileTreeRow<T extends FileEntry>({
         <span className="file-tree-toggle" />
       )}
       <button
+        title={rowTooltip(row)}
         {...button}
+        tabIndex={stop === undefined ? button.tabIndex : stop === row.name ? 0 : -1}
         onClick={(event) => {
+          // WebKit leaves a clicked button unfocused, and the keys would then go nowhere.
+          event.currentTarget.focus({ preventScroll: true });
           onClick?.(event);
           // A modifier only changes the selection.
           if (event.ctrlKey || event.metaKey || event.shiftKey) return;
           if (row.directory) toggle();
           else if (file) open?.(file, false);
         }}
-        onDoubleClick={(event) => {
-          if (file) open?.(file, true);
-          else onDoubleClick?.(event);
+        onDoubleClick={pin}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          const bare = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+          if (event.key !== 'Enter' || !bare || event.nativeEvent.isComposing) return;
+          // Not the button's own click: Enter does what a double click does.
+          event.preventDefault();
+          pin();
         }}
         data-file-name={row.name}
         className={`file-row ${selected ? 'selected' : ''}`}
         aria-pressed={selected}
       >
         {row.directory ? <Icon name="folder" size={15} /> : <FileTypeIcon name={row.name} />}
-        <span data-git-name={mark && treeMarks !== 'letter' ? mark : undefined}>
-          {row.label}
-          {row.symlink ? ' ↗' : ''}
+        <span
+          className="file-name"
+          data-git-name={mark && treeMarks !== 'letter' ? mark : undefined}
+        >
+          <span className="file-name-stem">{stem}</span>
+          {end && <span className="file-name-end">{end}</span>}
         </span>
         {mark &&
           (treeMarks === 'color' ? (
@@ -184,6 +220,7 @@ export function FileTreeRow<T extends FileEntry>({
             </small>
           ))}
         {!row.directory && <small>{formatBytes(row.size)}</small>}
+        <small className="file-row-modified">{modifiedText(row.modified)}</small>
       </button>
     </div>
   );
@@ -194,15 +231,18 @@ export function FileTreeRow<T extends FileEntry>({
  * on screen, the same items a folder row's menu gets.
  */
 export function FileListArea({
-  path,
+  tree,
   children,
   ...list
-}: { path: string } & HTMLAttributes<HTMLDivElement>) {
+}: { tree: TreeNav } & HTMLAttributes<HTMLDivElement>) {
   const decorations = useFileDecorations();
   const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const keys = useTreeKeys(tree);
+  const path = tree.path;
   return (
     <div
       {...list}
+      {...keys.list}
       className="file-list"
       onContextMenu={(event) => {
         // A row opens the panel's own menu for the selection.
@@ -219,7 +259,7 @@ export function FileListArea({
         });
       }}
     >
-      {children}
+      <TabStopContext.Provider value={keys.stop}>{children}</TabStopContext.Provider>
       {menu && (
         <ContextMenu
           label="현재 폴더"

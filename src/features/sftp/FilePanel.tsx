@@ -15,7 +15,7 @@ import { FileAction, FileListArea, FileTreeRow, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { useFileDragOut } from './dragOut';
-import { copyPathsItem, fileKeys } from './fileMenuItems';
+import { copyPathsItem, fileKeys, isDeleteKey } from './fileMenuItems';
 import { sessionSource } from '../terminal/sessionKind';
 import { operationText } from './fileOperation';
 type FileClipboard = { sourceId: string; operation: 'copy' | 'move'; paths: string[] };
@@ -141,7 +141,8 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
     (folder: string) => call<Listing>('sftp_list', { id, path: folder }),
     [id],
   );
-  const { rows: visible, toggle, folderMenu, fileMenu } = useFileTree(listing, view, listFolder);
+  const tree = useFileTree(listing, view, listFolder, { selection, choose, go: load });
+  const { rows: visible, toggle, folderMenu, fileMenu } = tree;
   const base = listing.path.replace(/\/$/, '');
   const selectedPaths = withoutNested(selection).map((name) => `${base}/${name}`);
   const drag = useFileDragOut(sessionSource(session), (n) => `${base}/${n}`, selection, setError);
@@ -237,7 +238,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         setSelection(visible.map((e) => e.name));
         setSelected(visible[0] ?? null);
       }
-    } else if (event.key === 'Delete' && selection.length) {
+    } else if (isDeleteKey(event) && selection.length) {
       event.preventDefault();
       setOperation('delete');
     } else if (event.key === 'F2' && selection.length === 1 && selected) {
@@ -402,7 +403,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           {error}
         </div>
       )}
-      <FileListArea path={listing.path} aria-busy={busy} {...drag}>
+      <FileListArea tree={tree} aria-busy={busy} {...drag}>
         {visible.map((e) => (
           <FileTreeRow
             key={e.name}
@@ -419,7 +420,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               }
               setContext({ x: event.clientX, y: event.clientY });
             }}
-            onDoubleClick={() => {
+            enter={() => {
               if (e.directory || e.symlink) void load(`${listing.path}/${e.name}`);
               else if (!isFtp) {
                 setSelected(e);
@@ -427,7 +428,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                 setOperation('edit');
               }
             }}
-            title={`${e.modified ? new Date(e.modified * 1000).toLocaleString() : '시각 없음'} · 권한 ${e.permissions?.toString(8).slice(-3) ?? '—'}`}
           />
         ))}
         {!busy && !visible.length && (
@@ -647,7 +647,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
             },
             {
               label: '삭제',
-              shortcut: 'Delete',
+              shortcut: fileKeys.delete,
               separated: true,
               danger: true,
               run: () => setOperation('delete'),

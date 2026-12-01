@@ -63,12 +63,15 @@ export function withoutNested(names: string[]) {
   return names.filter((name) => !names.some((other) => name.startsWith(`${other}/`)));
 }
 
+/** The keys held during a click on a row, which change how it selects. */
+export type ClickKeys = { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean };
+
 export function selectionAfterClick(
   visible: string[],
   selection: string[],
   name: string,
   anchor: string,
-  event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
+  event: ClickKeys,
 ) {
   if (event.shiftKey && anchor) {
     const a = visible.indexOf(anchor);

@@ -282,7 +282,7 @@ function Harness() {
                 row={row(path)}
                 selected={false}
                 toggle={() => (state.toggled ??= []).push(path)}
-                onDoubleClick={() => document.body.setAttribute('data-panel-open', path)}
+                enter={() => document.body.setAttribute('data-panel-open', path)}
               />
             ))}
         </FileOpenContext.Provider>
