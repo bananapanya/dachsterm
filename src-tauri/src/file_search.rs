@@ -1,7 +1,7 @@
 //! Finding files under a folder the user chose: on this computer, in a WSL distribution or on a
 //! server. A search belongs to the tab that started it (`id`). Starting another, the cancel command,
 //! closing the tab, a closed connection and the app quitting each end it. Names come to the tab in
-//! batches, each with a rank the window sorts by.
+//! batches, each with a rank the window sorts by; a content search sends files with their lines.
 use crate::{
     AppState, local_files, source::Source, ssh::Connections, stops::Stops, storage::Result,
 };
@@ -10,9 +10,16 @@ use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 use tauri::{State, ipc::Channel};
 
+mod content;
+mod content_local;
+mod content_remote;
 mod local;
 mod parse;
 mod remote;
+
+pub use content::{
+    ContentReport, FILE_LIMIT, LINE_CHARS, LINE_LIMIT, Pattern, SIZE_LIMIT, remote_content,
+};
 
 pub use crate::stops::Stop;
 
@@ -22,13 +29,13 @@ pub const NAME_LIMIT: usize = 5_000;
 const BATCH: usize = 256;
 /// How long found names may wait for more before they go.
 const BATCH_WAIT: Duration = Duration::from_millis(100);
-const MAX_QUERY: usize = 1_000;
+pub(crate) const MAX_QUERY: usize = 1_000;
 const MAX_WORDS: usize = 16;
 
 pub const FTP: &str = "FTP 연결에서는 찾기를 쓸 수 없습니다.";
-pub const NO_CONTENT: &str = "파일 내용 찾기는 아직 쓸 수 없습니다.";
 pub const NO_WORDS: &str = "찾을 낱말을 넣으세요.";
 pub const NO_FOLDER: &str = "폴더를 열 수 없습니다. 경로와 권한을 확인하세요.";
+pub const BAD_REGEX: &str = "정규식이 올바르지 않습니다.";
 const LONG_QUERY: &str = "찾을 낱말이 너무 깁니다.";
 const BAD_REQUEST: &str = "찾기 요청을 확인하세요.";
 
@@ -36,17 +43,19 @@ const BAD_REQUEST: &str = "찾기 요청을 확인하세요.";
 #[serde(rename_all = "camelCase")]
 pub enum Mode {
     Name,
-    /// Searching inside files (FX.5). Refused until then.
+    /// Searching inside files for text.
     Content,
 }
 
-/// The search's options. The window also sends `regex`, which only the content search reads.
+/// The search's options. Only the content search reads `regex`.
 #[derive(Deserialize, Debug, Default, Clone, Copy)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Options {
     pub case_sensitive: bool,
     /// Hidden files and what `.gitignore` leaves out, which are skipped by default.
     pub include_ignored: bool,
+    /// The content search's text as a regular expression rather than as it is written.
+    pub regex: bool,
 }
 
 /// One file found by name. `path` is in the form the tab's file view uses.
@@ -57,11 +66,28 @@ pub struct Hit {
     pub rank: u8,
 }
 
-/// One line of a file, found by its content.
+/// One line of a file, found by its content. `text` is cut at `LINE_CHARS` characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct LineMatch {
     pub line: u64,
     pub text: String,
+}
+
+/// The lines one file holds the text on, in the form of path the tab's file view uses.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct FileMatches {
+    pub path: String,
+    pub lines: Vec<LineMatch>,
+}
+
+/// What a server's or a WSL distribution's content search runs: `rg` applies `.gitignore`, the
+/// others leave out only hidden names, and BusyBox's `grep` reads binary files as text.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Tool {
+    Rg,
+    Grep,
+    Busybox,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
@@ -74,16 +100,23 @@ pub enum SearchEvent {
     Names {
         hits: Vec<Hit>,
     },
-    /// The lines of one file a content search found. The content search (FX.5) sends it.
+    /// Files a content search found, a few at a time.
     Matches {
-        path: String,
-        lines: Vec<LineMatch>,
+        files: Vec<FileMatches>,
+    },
+    /// The tool a server's content search runs, before what it finds.
+    Tool {
+        tool: Tool,
     },
     Done {
+        /// Names, or files for a content search.
         count: usize,
+        /// The lines a content search found.
+        lines: usize,
         /// The search stopped at its limit.
         limited: bool,
-        /// Folders that could not be read and names that could not be read as text.
+        /// Folders and files that could not be read, names that could not be read as text and,
+        /// in a content search of this computer, files over `SIZE_LIMIT`.
         skipped: usize,
         /// Whether `.gitignore` left files out. A server's `find` knows nothing of it.
         gitignore: bool,
@@ -213,6 +246,7 @@ impl<F: FnMut(SearchEvent)> Report<F> {
         self.flush();
         let done = SearchEvent::Done {
             count: self.count,
+            lines: 0,
             limited: self.limited,
             skipped: self.skipped,
             gitignore,
@@ -264,7 +298,7 @@ async fn search<F: FnMut(SearchEvent) + Send + 'static>(
     send: F,
 ) -> Result<()> {
     if mode == Mode::Content {
-        return Err(NO_CONTENT.into());
+        return content::search(state, source, root, text, options, stop, send).await;
     }
     let query = Query::new(text, options.case_sensitive)?;
     let report = Report::new(NAME_LIMIT, send);
@@ -474,6 +508,7 @@ mod tests {
             events.last(),
             Some(&SearchEvent::Done {
                 count: 300,
+                lines: 0,
                 limited: true,
                 skipped: 2,
                 gitignore: true,
@@ -494,6 +529,7 @@ mod tests {
         assert_eq!(value["hits"][0]["rank"], 1);
         let done = SearchEvent::Done {
             count: 1,
+            lines: 0,
             limited: false,
             skipped: 0,
             gitignore: false,
@@ -502,7 +538,7 @@ mod tests {
         let options: Options =
             serde_json::from_str(r#"{"caseSensitive":true,"includeIgnored":true,"regex":false}"#)
                 .unwrap();
-        assert!(options.case_sensitive && options.include_ignored);
+        assert!(options.case_sensitive && options.include_ignored && !options.regex);
         let mode: Mode = serde_json::from_str(r#""content""#).unwrap();
         assert_eq!(mode, Mode::Content);
     }

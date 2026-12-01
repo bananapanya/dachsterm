@@ -25,7 +25,7 @@ const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
 });
 
 describe('handoff router', () => {
-  it('opens the search tab on a folder, and refuses what it cannot search', () => {
+  it('opens the search tab on a folder, by name or content, and refuses what it cannot search', () => {
     const fileSearch = vi.fn(() => true);
     const handoff = {
       kind: 'fileSearch',
@@ -38,14 +38,12 @@ describe('handoff router', () => {
     const fail = vi.fn();
     const router = useHandoffRouter(targets({ fileSearch }), fail);
     router.send({ ...handoff, source: { kind: 'ftp', connectionId: 'f1' } });
+    expect(fail.mock.calls).toEqual([['FTP 연결에서는 찾기를 쓸 수 없습니다.']]);
     router.send({ ...handoff, mode: 'content' });
-    expect(fail.mock.calls).toEqual([
-      ['FTP 연결에서는 찾기를 쓸 수 없습니다.'],
-      ['파일 내용 찾기는 아직 쓸 수 없습니다.'],
-    ]);
+    expect(fileSearch).toHaveBeenLastCalledWith({ ...handoff, mode: 'content' });
     useHandoffRouter(targets({ fileSearch: () => false }), fail).send(handoff);
     expect(fail).toHaveBeenLastCalledWith('그 파일을 보던 탭이 닫혀 찾기를 열지 못했습니다.');
-    expect(fileSearch).toHaveBeenCalledTimes(1);
+    expect(fileSearch).toHaveBeenCalledTimes(2);
     expect(router.can('fileSearch')).toBe(true);
   });
 

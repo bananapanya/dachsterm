@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TerminalSession } from '../features/terminal/session';
 import type { ActionContext } from './actionCatalog';
-import { folderEntries, searchEntry } from './fileActions';
+import { folderEntries, searchEntries } from './fileActions';
 
 const [terminalHere, insertPath] = folderEntries;
+const [searchEntry, contentEntry] = searchEntries;
 
 function context(selected?: Partial<TerminalSession>) {
   const folders = { openHere: vi.fn(), insertPath: vi.fn() };
@@ -80,5 +81,15 @@ describe("the palette's file name search", () => {
       root: '/srv/my dir',
       mode: 'name',
     });
+  });
+
+  it('opens it by content too, on the same terms', () => {
+    expect(contentEntry.title).toBe('파일 내용 찾기…');
+    const ftp = withSearch(tab({ kind: 'ftp', connectionId: 'f1' }, '/pub')).c;
+    expect(contentEntry.blocked(ftp)).toMatch(/찾을 수 없습니다/);
+    const { c, search } = withSearch(tab({ connectionId: 'c1' }, '/srv'));
+    expect(contentEntry.blocked(c)).toBeNull();
+    contentEntry.run(c);
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ root: '/srv', mode: 'content' }));
   });
 });

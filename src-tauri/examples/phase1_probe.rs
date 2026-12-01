@@ -325,7 +325,7 @@ async fn run() -> Result<()> {
         client.connected(true).await?;
         return archive_checks::run(&manager, &client.id).await;
     }
-    // `run-phase1 --search-only`: finding files by name on the server (FX.4) alone.
+    // `run-phase1 --search-only`: finding files by name and by content on the server (FX.4, FX.5).
     if std::env::var_os("DACHSTERM_PROBE_SEARCH_ONLY").is_some() {
         let p = store.save(base(), None)?;
         let mut client = begin(&manager, &store, &paths, p, env("PASSWORD"))?;

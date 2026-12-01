@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { folderTerminal } from '../../../src/app/folderActions';
 import type { SearchEvent } from '../../../src/features/search/searchState';
+import type { Handoff } from '../../../src/lib/handoff';
 import type { FileEntry } from '../../../src/features/sftp/fileList';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
 import { HandoffContext } from '../../../src/lib/handoff';
@@ -24,6 +25,10 @@ declare global {
       finish(): void;
       /** Files read for a file tab. */
       reads: string[];
+      /** Files the search tab opened, with the line asked for. */
+      opened: { path: string; pinned: boolean; line: number | null }[];
+      /** Hands work over through the router, as the palette does. */
+      send(handoff: Handoff): void;
       pasted: string[];
       shown: string[];
       copied: string[];
@@ -41,6 +46,8 @@ const record = (window.__fileSearch = {
   emit: () => {},
   finish: () => {},
   reads: [],
+  opened: [],
+  send: () => {},
   pasted: [],
   shown: [],
   copied: [],
@@ -116,7 +123,11 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         return listing(String(args.path));
       if (command === 'file_read') {
         record.reads.push(String(args.path));
-        const text = `내용 ${args.path}\n`;
+        // A long file shows whether the tab scrolled to the line asked for.
+        const long = /long\.(ts|md)$/.test(String(args.path));
+        const text = long
+          ? Array.from({ length: 300 }, (_, i) => `줄 ${i + 1}`).join('\n')
+          : `내용 ${args.path}\n`;
         return {
           size: text.length,
           modified: null,
@@ -196,6 +207,13 @@ function Harness() {
   const sessions = [session];
   const fail = (message: string) => void record.failures.push(message);
   const files = useFileTabs({ workspace, sessions, narrow: false, fail });
+  const opener: Pick<typeof files, 'open'> = {
+    open: (...args) => {
+      const [, path, pinned, , line] = args;
+      record.opened.push({ path, pinned, line: line ?? null });
+      files.open(...args);
+    },
+  };
   const folders = folderTerminal(
     () => {},
     (shown) => void record.shown.push(shown.kind === 'session' ? shown.tabId : shown.kind),
@@ -205,7 +223,7 @@ function Harness() {
     profiles: [],
     sessions,
     vaultReady: () => Promise.resolve(true),
-    search: { files, folders, showFiles: () => void record.sidebar++ },
+    search: { files: opener, folders, showFiles: () => void record.sidebar++ },
   });
   const handoff = useHandoffRouter(
     {
@@ -222,6 +240,9 @@ function Harness() {
     },
     fail,
   );
+  useEffect(() => {
+    record.send = handoff.send;
+  });
   const { open: openTab } = workspace;
   useEffect(() => openTab(sessionRef), [openTab]);
   return (

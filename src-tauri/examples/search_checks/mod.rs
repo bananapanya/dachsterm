@@ -1,7 +1,9 @@
 //! Finding files by name on the server (FX.4) against the real OpenSSH fixture: the server's own
 //! `find` walks the folder and the app ranks what comes back. Stopping a search, or reaching its
-//! limit, must leave no `find` behind, including one that prints nothing while it walks.
+//! limit, must leave no `find` behind, including one that prints nothing while it walks. The
+//! content search (FX.5) is checked in `content.rs`, on the same folders.
 use super::*;
+mod content;
 use dachsterm::file_search::{
     self, Ending, Hit, NAME_LIMIT, Options, Query, Report, SearchEvent, Stop,
 };
@@ -203,6 +205,7 @@ pub async fn run(manager: &Arc<Connections>, id: &str) -> Result<()> {
     none_left(manager, id, &format!("[{}]{}", &word[..1], &word[1..])).await?;
     println!("PASS stopped server name search leaves no silent find process ({TREE_FILES} files)");
 
+    content::run(manager, id, &root, &big).await?;
     shell(manager, id, &format!("rm -rf '{root}'")).await?;
     Ok(())
 }

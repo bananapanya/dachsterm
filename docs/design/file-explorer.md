@@ -2,7 +2,7 @@
 
 - 요청: 2026-11-30 사용자. OS 파일 관리자(Finder)가 불편하다: 경로가 늘 보이지 않고, 전체 경로로 바로 이동하거나 복사하기 번거롭고, 이름이 잘리고, 검색이 느리다. 주소창 직접 입력과 자동 완성, 현재 경로에서 터미널·에디터 실행, 압축 파일을 폴더처럼 탐색, 작업 공간별 폴더 관리, 빠른 이름·내용 검색을 원한다.
 - 작업 ID: FX. 사이드바 파일 보기(F.1, GE, FV)를 넓힌다. 작업 공간별 폴더는 IX.9에 넣는다.
-- 상태: FX.0 실측을 Mac에서 마쳤다(2026-11-30, [검증 기록](../verification/file-explorer.md)). 실측에 맞춰 §3·§5.2·§6을 고쳤다. Windows 항목((4), (5)·(6)의 Windows 부분)과 사람 입력 항목((8))은 대기다. FX.1(주소줄), FX.2(폴더에서 넘어가기), FX.3(목록 가독성과 키보드), FX.4(찾기 탭과 이름 찾기), FX.6(압축 파일 탐색)을 구현했다(2026-12-01). FX.5(내용 찾기)와 FX.7은 구현하지 않았다. 각 절의 "구현(…)" 문단이 실제 코드의 모습이다. §8의 결정은 2026-11-30 사용자가 확정했다. 결정 4의 `rg` 없는 서버 처리는 2026-12-01 사용자가 설계 권장안으로 정했다(§5.2).
+- 상태: FX.0 실측을 Mac에서 마쳤다(2026-11-30, [검증 기록](../verification/file-explorer.md)). 실측에 맞춰 §3·§5.2·§6을 고쳤다. Windows 항목((4), (5)·(6)의 Windows 부분)과 사람 입력 항목((8))은 대기다. FX.1(주소줄), FX.2(폴더에서 넘어가기), FX.3(목록 가독성과 키보드), FX.4(찾기 탭과 이름 찾기), FX.6(압축 파일 탐색)을 구현했다(2026-12-01). FX.5(내용 찾기)를 구현했다(2026-12-01, 실환경 검증 대기). FX.7은 구현하지 않았다. 각 절의 "구현(…)" 문단이 실제 코드의 모습이다. §8의 결정은 2026-11-30 사용자가 확정했다. 결정 4의 `rg` 없는 서버 처리는 2026-12-01 사용자가 설계 권장안으로 정했다(§5.2).
 
 ## 1. 목표와 경계
 
@@ -115,7 +115,7 @@ file_search_cancel { id }
 ```
 
 - `Source`는 기존 `lib/source.ts`·`source.rs`의 것이다. `ftp`는 "FTP 연결에서는 찾기를 쓸 수 없습니다."로 거부한다.
-- 이벤트는 판별 유니온이다: `names`(경로 묶음), `matches`(파일 하나의 줄들), `done`(개수, 상한 도달, 건너뛴 수), `failed`(사용자 문구).
+- 이벤트는 판별 유니온이다: `names`(경로 묶음), `matches`(파일과 그 줄들의 묶음), `tool`(서버·WSL 내용 찾기가 쓴 도구), `done`(개수, 줄 수, 상한 도달, 건너뛴 수), `failed`(사용자 문구).
 - 소유와 종료: 검색 하나는 `id`(탭)가 소유한다. 새 검색, 취소 명령, 탭 닫기, 연결 종료, 앱 종료에서 끝난다. 실행 중 목록은 `file_search.rs`의 레지스트리가 가진다.
 - 상한: 이름 결과 5,000개, 내용 결과 파일 500개·줄 5,000개, 줄 표시 240자, 내용 검색 대상 파일 16MiB. 넘으면 멈추고 `done`에 알린다. FX.0(2)에서 바꿀 근거가 나오지 않아 초기값을 그대로 쓴다(이 저장소 무시 미적용 15만 항목에서 16MiB 초과 567개는 빌드 산출물과 `node_modules`).
 - 파일: `file_search.rs`(명령, 타입, 레지스트리), `file_search/local.rs`, `file_search/remote.rs`, `file_search/parse.rs`. 명령은 네 곳(engineering-rules §5)에 등록한다.
@@ -134,27 +134,45 @@ file_search_cancel { id }
 - 실행 채널 하나에서 명령을 실행하고 출력을 흘려 받는다. 폴더와 낱말은 인용해 인자로만 넘기고 명령 줄에 그대로 잇지 않는다. `parse.rs`가 출력을 읽는다.
 - `remote_exec`는 출력 전체를 모으는 한 번짜리 명령이라 맞지 않는다. 흘려 받는 채널을 `file_search/remote.rs`가 따로 가진다.
 - 바깥 인용은 POSIX 셸과 fish가 같게 읽는 방식(§3: 역슬래시와 `'`는 따옴표 밖에서)으로 만든다. 로그인 셸이 fish면 지금의 `remote_exec::quote` 방식은 `\\`가 바뀌고 중첩된 `'`에서 문법 오류가 난다(FX.0(5), 검증 기록 5.2절). 정규식 낱말에는 역슬래시가 흔하다.
-- 도구 판별: 검색마다 같은 채널 명령 앞에서 `command -v rg`와 `grep -Z -e x /dev/null`의 종료 코드(GNU 1, BusyBox 2)를 본다. `--version`은 BusyBox에서 오류라 쓰지 않는다.
+- 도구 판별: 검색마다 같은 채널 명령 앞에서 `command -v rg`를 보고, 없으면 `printf 'x\n' | grep -Z -H -e x`의 출력에 NUL이 있으면 GNU, 없으면 BusyBox 방식이다. FX.0은 `grep -Z -e x /dev/null`의 종료 코드(GNU 1, BusyBox 2)를 봤지만 macOS(BSD) `grep`도 1로 끝나고 `-Z`가 압축 풀기라 NUL을 쓰지 않아 출력을 본다(FX.5). `--version`은 BusyBox에서 오류라 쓰지 않는다.
 - 이름 검색은 어느 서버든 `find`로 한다: `find <폴더> [-name '.*' ! -name . -prune -o] -type f -ipath '*<낱말1>*' -ipath '*<낱말2>*' -print0`. 낱말 안의 `*?[\`는 역슬래시로 막는다. GNU와 BusyBox 1.37에서 같은 옵션이 된다. 앱이 받은 경로로 순위를 다시 매긴다.
 - 내용 검색:
   - `rg`가 있으면 `rg -n --null --no-heading --color never [-F|-i] -e <낱말> -- <폴더>`. 숨김·`.gitignore` 제외가 기본이고 옵션에서 `--hidden --no-ignore`. 이진 파일은 `rg`가 뺀다.
-  - GNU `grep`이면 `grep -rnIZ [-F|-E] [-i] [--exclude-dir='.*'] -e <낱말> -- <폴더>`. 출력은 `파일\0줄:내용`이다. `.gitignore`는 적용하지 못하고 숨김 폴더만 뺀다.
-  - BusyBox면 `find <폴더> [-name '.*' ! -name . -prune -o] -type f -size -16384k -print0 | xargs -0 grep -nH [-F|-E] [-i] -e <낱말> --`. `-Z`가 없어 `파일:줄:내용`을 첫 `:숫자:`에서 나누고, `-I`가 이진 파일을 건너뛰지 않는다. 이름에 줄바꿈이나 `:숫자:`가 든 파일은 잘못 읽힐 수 있고 이진 파일의 줄이 섞일 수 있다(알려진 제한으로 결과 머리에 적는다).
+  - GNU `grep`이면 폴더로 `cd`한 뒤 `grep -rnIZ [-F|-E] [-i] [--exclude-dir='.*' --exclude='.*'] -e <낱말>`(폴더 인자 없이. 폴더를 주면 `--exclude-dir='.*'`가 숨김 이름으로 끝나는 시작 폴더 자체를 뺀다). 출력은 `파일\0줄:내용`이다. `.gitignore`는 적용하지 못하고 숨김 항목만 뺀다.
+  - BusyBox면 `find . [-name '.*' ! -name . -prune -o] -type f -size -16384k -print0 | xargs -0 -n 64 grep -nH [-F|-E] [-i] -e <낱말> --`. `-Z`가 없어 `파일:줄:내용`을 첫 `:숫자:`에서 나누고, `-I`가 이진 파일을 건너뛰지 않는다. 이름에 줄바꿈이나 `:숫자:`가 든 파일은 잘못 읽힐 수 있고 이진 파일의 줄이 섞일 수 있다(알려진 제한으로 결과 머리에 적는다).
   - `rg`가 없는 서버(2026-12-01 사용자 결정, 권장안): `.gitignore`는 적용하지 않고 숨김 항목만 기본으로 뺀다. 이 차이는 옵션 옆에 "이 서버에는 rg가 없어 .gitignore를 적용하지 않습니다."로 적고, 결과 머리의 개수 줄에도 같은 뜻을 짧게 둔다. 앱이 서버의 `.gitignore`를 읽어 해석하는 방식은 쓰지 않는다(규칙 해석이 `git`과 달라질 수 있고 파일마다 추가 읽기가 든다). 이 PC와 `rg`가 있는 서버는 지금처럼 `.gitignore`와 숨김을 모두 뺀다.
 - 취소: 명령은 언제나 표준 입력 EOF 래퍼 `sh -c '<명령> & p=$!; cat >/dev/null; kill "$p" 2>/dev/null; wait "$p" 2>/dev/null'` 안에서 돌리고, 채널 표준 입력은 열어 둔다. 취소·탭 닫기는 채널을 닫는다. FX.0(3): 래퍼 없이는 출력이 없는 `grep`이 채널을 닫아도(EOF 유무와 무관) 연결이 끊겨도 서버에 남았다(GNU·BusyBox). 래퍼가 있으면 세 방식 모두 1~5초 안에 정리됐다. 출력을 계속 쓰는 프로세스는 래퍼 없이도 다음 쓰기에서 끝났다.
 - 파일 이름은 세션의 인코딩 설정으로 읽는다. 필요한 옵션이 없는 서버(`find -print0`, `xargs -0`도 없음)에서는 이유를 보인다.
 
 구현(FX.4, 이름 찾기까지. 내용 찾기는 FX.5):
 
-- 백엔드: `file_search.rs`(명령, `Mode`·`Options`·`SearchEvent`·`Hit`, 낱말과 순위 `Query`, 묶어 보내기와 상한 `Report`, 레지스트리 `Searches`), `file_search/local.rs`(이 PC), `file_search/remote.rs`(서버와 WSL의 스크립트·인용·실행), `file_search/parse.rs`(출력 읽기). 탭별 중지 레지스트리는 FX.6의 것을 `stops.rs`(`Stop`, `Stops`)로 옮겨 압축 목록과 함께 쓴다. 앱 종료 때 `finish_sessions`가 모든 검색을 멈춘다. `content` 요청은 `failed` 이벤트 "파일 내용 찾기는 아직 쓸 수 없습니다."로, FTP는 "FTP 연결에서는 찾기를 쓸 수 없습니다."로 끝난다.
-- 이벤트: `names { hits: [{ path, rank }] }`(256개씩, 또는 100ms마다), `done { count, limited, skipped, gitignore }`, `failed { message }`. `matches`는 타입만 있다. 사용자가 멈춘 검색은 아무 이벤트도 더 보내지 않는다. `path`는 그 탭의 파일 보기가 쓰는 형태(서버·WSL은 POSIX, 이 PC는 OS 경로)이고, `rank`는 파일 이름에 없고 폴더 이름에만 있는 낱말의 수다. 화면은 `rank`, 경로 깊이, 경로 순으로 정렬한다. `skipped`는 읽지 못한 폴더와 세션 인코딩으로 읽을 수 없는 이름의 수이고(그런 이름은 그 이름으로 열 수 없어 결과에 넣지 않는다), `gitignore`는 `.gitignore`가 적용됐는지다(이 PC에서 포함 옵션을 끄면 참, 서버·WSL은 늘 거짓).
+- 백엔드: `file_search.rs`(명령, `Mode`·`Options`·`SearchEvent`·`Hit`, 낱말과 순위 `Query`, 묶어 보내기와 상한 `Report`, 레지스트리 `Searches`), `file_search/local.rs`(이 PC), `file_search/remote.rs`(서버와 WSL의 스크립트·인용·실행), `file_search/parse.rs`(출력 읽기). 탭별 중지 레지스트리는 FX.6의 것을 `stops.rs`(`Stop`, `Stops`)로 옮겨 압축 목록과 함께 쓴다. 앱 종료 때 `finish_sessions`가 모든 검색을 멈춘다. FTP는 "FTP 연결에서는 찾기를 쓸 수 없습니다."로 끝난다(`content` 요청의 거부는 FX.5에서 지웠다).
+- 이벤트: `names { hits: [{ path, rank }] }`(256개씩, 또는 100ms마다), `done { count, limited, skipped, gitignore }`, `failed { message }`. `matches`·`tool`과 `done.lines`는 FX.5가 쓴다. 사용자가 멈춘 검색은 아무 이벤트도 더 보내지 않는다. `path`는 그 탭의 파일 보기가 쓰는 형태(서버·WSL은 POSIX, 이 PC는 OS 경로)이고, `rank`는 파일 이름에 없고 폴더 이름에만 있는 낱말의 수다. 화면은 `rank`, 경로 깊이, 경로 순으로 정렬한다. `skipped`는 읽지 못한 폴더와 세션 인코딩으로 읽을 수 없는 이름의 수이고(그런 이름은 그 이름으로 열 수 없어 결과에 넣지 않는다), `gitignore`는 `.gitignore`가 적용됐는지다(이 PC에서 포함 옵션을 끄면 참, 서버·WSL은 늘 거짓).
 - 이 PC: `ignore`의 `build_parallel`, `standard_filters`(숨김·`.gitignore`·`.ignore`, Git 저장소 안에서만 `.gitignore`)를 옵션으로 끈다. 링크는 따라가지 않고 일반 파일만 낸다. 걷는 스레드는 상한·중지 표시를 보고 멈춘다.
 - 서버: 명령은 `sh -c <portable_quote(스크립트)>` 한 줄이다(`portable_quote`는 `remote.rs`. csh가 따옴표 안 줄바꿈을 거부하므로 스크립트도 한 줄). 스크립트는 표식 줄을 stdout과 stderr에 쓰고, `cd -- <폴더> || exit 96`, `find . -prune -ipath x -print0 || exit 97`(옵션 확인)을 거쳐 `find . [-name '.*' ! -name . -prune -o] -type f -ipath '*낱말*' … -print0`을 실행한다. 폴더 안에서 `find .`을 돌리는 것은 낱말을 폴더 아래 경로에만 맞추기 위해서다(`find <폴더>`면 폴더 자신의 경로에 든 낱말이 모든 파일에 맞는다). 대소문자 구분은 `-path`다. 취소 래퍼는 FX.0의 것이 아니라 IX.4의 형태(`find`가 먼저 끝나면 스크립트도 끝나고, 표준 입력이 끝나면 `find`를 끝낸다)를 한 줄로 쓴다. FX.0의 래퍼는 `find`가 끝나도 `cat`이 표준 입력을 기다려 채널이 닫히지 않는다. 표식이 오지 않으면 "이 서버에서는 원격 명령을 실행할 수 없습니다.", 96은 "폴더를 열 수 없습니다. 경로와 권한을 확인하세요.", 97은 "이 서버의 find는 이름 찾기에 필요한 -print0이나 -ipath를 지원하지 않아 찾을 수 없습니다."다. 세션 인코딩이 UTF-8이 아니면 명령 전체를 그 인코딩으로 보내고 이름도 그 인코딩으로 읽는다. 상한에 닿으면 채널을 닫는다.
 - WSL: 같은 스크립트를 `wsl.exe --distribution <이름> --exec sh -c <스크립트>`로 실행하고(`git_run::wsl_args`) 표준 입력을 열어 둔다. 프로세스는 `kill_on_drop`이다.
 - 화면: 찾기 탭은 도구 탭(`{ kind: 'tool', id: 'search' }`)이고 `app/useSearchTab.tsx`가 열고 그린다(`useToolTabs`가 부른다). `features/search`는 `SearchTab.tsx`(lazy), `useFileSearch.ts`(명령과 채널, 장소가 바뀌거나 탭이 닫히면 취소), `searchState.ts`(순수 함수), `search.css`다. 찾을 폴더는 파일 보기의 `AddressBar`를 `app` 계층이 만들어 `folderBar`로 넘긴다(`features/search`는 `features/sftp`를 import하지 않는다). 그 주소줄은 `requests={false}`로 팔레트·`폴더에서 보기` 요청을 받지 않는다. 낱말을 넣고 300ms 쉬거나 `Enter`를 누르면 찾는다(한글 조합 중에는 기다린다). 옵션은 이미 찾은 뒤에만 다시 찾게 한다. 장소나 폴더가 바뀌면 결과를 지우고 낱말은 남긴다. 결과는 1,000행씩 그린다.
 - 결과 열기: `useFileTabs`의 `open`에 선택 인자 `beside`(가리지 않을 탭)를 더해 찾기 탭을 가리지 않고 연다. `폴더에서 보기`는 탭의 파일 위치를 그 폴더로 기억시킨 뒤 사이드바 파일 보기를 보이고 `lib/addressRequest.ts`의 `requestAddressGo`로 그 장소의 주소줄에 폴더 이동과 파일 선택을 요청한다(주소줄이 막 나타났으면 패널의 첫 목록 다음 프레임에 이동한다). 찾기 탭에 포커스가 있으면 사이드바와 상태바는 그 장소의 탭을 따른다(`tools.owner`).
-- 입구: 폴더·목록 빈 곳·주소줄 메뉴의 `이 폴더에서 찾기…`(`app/folderActions.ts`, SSH·이 PC·WSL 탭이고 라우터가 `fileSearch`를 받을 때만), 팔레트 `파일 이름으로 찾기…`(`app/fileActions.ts`의 `searchEntry`, 선택한 탭의 파일 위치 기준). 라우터는 FTP와 `content`를 사용자 문구로 거부한다.
+- 입구: 폴더·목록 빈 곳·주소줄 메뉴의 `이 폴더에서 찾기…`(`app/folderActions.ts`, SSH·이 PC·WSL 탭이고 라우터가 `fileSearch`를 받을 때만), 팔레트 `파일 이름으로 찾기…`(`app/fileActions.ts`의 `searchEntries`, 선택한 탭의 파일 위치 기준). 라우터는 FTP를 사용자 문구로 거부한다(`content`는 FX.5부터 받는다).
 - 알려진 제한: 서버의 `-ipath`는 ASCII만 대소문자를 무시할 수 있고(앱이 다시 거르므로 더 많이 나오지는 않는다), 서버의 NFD 이름은 NFC 낱말로 찾지 못한다.
+
+구현(FX.5, 내용 찾기):
+
+- 백엔드: `file_search/content.rs`(낱말 `Pattern`, 줄 자르기 `clip`, 묶어 보내기와 상한 `ContentReport`, 장소별 분기 `search`·`remote_content`), `content_local.rs`(이 PC), `content_remote.rs`(서버·WSL 스크립트와 출력을 파일별로 묶기), `parse.rs`의 `Lines`. 걷기는 FX.4의 것을 `local.rs`의 `walk`(찾은 것을 받는 `Collect`)로, 채널은 `remote.rs`의 `run_ssh`·`run_wsl`(출력을 읽는 `Output`)로 나눠 두 검색이 함께 쓴다. 새 IPC 명령은 없다(`mode: 'content'`, `options.regex`).
+- 이벤트: `matches { files: [{ path, lines: [{ line, text }] }] }`(줄 256개마다 또는 100ms마다), 서버·WSL은 도구를 안 직후 `tool { tool: 'rg' | 'grep' | 'busybox' }`, `done`의 `count`는 파일 수이고 `lines`는 줄 수(이름 찾기는 0)다. 상한을 넘는 파일은 남은 줄만큼 넣고 멈춘다. 줄은 240자에서 글자 경계로 자르고 앞 960바이트만 읽는다. 이 PC는 16MiB가 넘는 파일을 읽지 않고 `skipped`에 센다.
+- 낱말: 입력 그대로(앞뒤 공백 포함) 패턴 하나다. 줄바꿈·NUL은 "찾을 글자에 줄바꿈을 넣을 수 없습니다."로 거부한다. 틀린 정규식은 "정규식이 올바르지 않습니다."(이 PC는 `grep-regex`의 빌드 오류, 서버·WSL은 종료 코드 95).
+- 이 PC: `walk`의 스레드마다 `Searcher`(줄 번호, `BinaryDetection::quit(0)`, BOM 감지)와 `RegexMatcher`(글자 그대로는 `fixed_strings`, `line_terminator(\n)`)를 하나씩 갖는다. NUL을 만난 파일은 그 앞에서 찾은 줄도 버린다. BOM이 있는 UTF-16(LE·BE)은 UTF-8로 바꿔 읽는다.
+- 서버·WSL 스크립트(한 줄): 표식 → `cd -- <폴더> || exit 96` → 도구 판별(위) → 도구 이름 한 줄 → 패턴 점검(`printf 'x\n' | <도구> <옵션> -e <낱말>`이 2로 끝나면 `exit 95`. `rg`·`grep` 모두 읽지 못한 파일에도 2로 끝나므로 본 실행의 종료 코드로는 가를 수 없다) → 실행.
+  - `rg -n --null --no-heading --color never --no-config --max-filesize 16M [-F] [-i] [--hidden --no-ignore] -e <낱말> -- .`. `--no-config`는 사용자 설정 파일이 옵션을 바꾸지 않게 한다.
+  - GNU와 BusyBox는 위 명령이다. BusyBox 방식은 먼저 `find -print0`과 `xargs -0`을 점검하고 없으면 98 "이 서버의 find·xargs는 내용 찾기에 필요한 -print0이나 -0을 지원하지 않아 찾을 수 없습니다."다. 이 Mac의 BSD `find`·`xargs`·`grep`도 이 방식으로 맞게 돈다.
+  - 취소 래퍼 `ended_by_stdin`은 명령 뒤에 붙이던 `</dev/null`을 뺐다. 파이프라인이면 `xargs`의 입력까지 `/dev/null`이 되기 때문이다. POSIX 셸은 작업 제어 없이 백그라운드로 돌린 파이프라인의 첫 명령에 `/dev/null`을 주고, `$p`는 마지막 명령(`xargs`)이다. 중지하면 `xargs`가 끝나고 `find`는 다음 쓰기에서 끝나지만, 이미 돌던 `grep` 하나는 자기 파일(64개까지)을 다 읽을 때까지 남을 수 있다.
+  - 출력: 파일 이름은 세션 인코딩, 줄은 UTF-8로 읽는다(깨진 바이트는 대체 문자). 한 파일의 줄은 이어서 오므로 이름이 바뀌면 앞 파일을 넘긴다. 약 1KiB를 넘는 줄은 앞부분만 두고 줄 끝까지 버린다. `done.gitignore`는 이 PC와 `rg`에서 포함 옵션이 꺼져 있을 때 참이다.
+- 화면: `SearchTab.tsx`에 찾는 방식 `이름 | 내용`(`aria-pressed` 단추 둘)과 내용 방식에서만 보이는 옵션 `정규식`. 방식은 `useSearchTab`의 `Opened.mode`에 있고 넘겨받은 모드로 시작한다. 이미 찾았거나 입력 뒤 대기 중일 때만 방식·옵션을 바꾸면 다시 찾는다. 넘겨받을 때마다(같은 폴더라도) 결과를 지우고 낱말은 남긴다. 결과는 `SearchResults.tsx`(`NameResults`, `ContentResults`): 파일 행(이름, 폴더, 줄 수)과 그 아래 줄 행(번호, 앞 공백을 뺀 줄, 고정폭 글꼴). 파일은 이름 결과와 같은 순서(깊이, 경로)이고 1,000줄씩 그린다(`searchState.ts`의 `shownFiles`). 같은 파일이 다시 오면 줄을 더한다. 우클릭은 파일 행·줄 행 모두 이름 결과와 같다.
+  - 안내: 내용 방식의 옵션 옆 문구는 도구가 `grep`·`busybox`일 때만 "이 서버에는 rg가 없어 .gitignore를 적용하지 않습니다."(WSL은 "이 배포판에는 …")이고, 검색이 도구를 알리기 전에는 없다. 개수 줄은 `파일 N개 · 줄 M개`, `상한(파일 500개·줄 5,000개)에서 멈췄습니다`, `읽지 못했거나 너무 큰 파일 N개`, `rg가 없어 .gitignore 미적용`, BusyBox 방식이면 `이진 파일의 줄이 섞일 수 있음`이다.
+  - 줄로 가기: 편집기에 줄로 가는 코드는 없었다. `useFileTabs.open(…, beside, line)`이 탭 ID로 `features/editor/lineRequests.ts`에 줄을 맡기고, `TextDocument`가 편집기가 준비되면 가져가 `EditorHandle.revealLine`(가운데로 스크롤하고 그 줄을 선택, 포커스는 옮기지 않음)을 부른다. 이미 열린 탭이면 바로 간다. Markdown·JSON의 보기 화면에는 줄이 없어 원문으로 바꾼 뒤 가고, 줄을 받고 처음 여는 Markdown은 원문으로 연다. 파일 행은 줄 없이 연다.
+  - 입구: 팔레트 `파일 내용 찾기…`(`fileActions.ts`의 `searchEntries`). 폴더 메뉴 `이 폴더에서 찾기…`와 IX.8의 서버 묶음은 이름 방식 그대로다.
+  - FX.4의 옵션 체크박스가 WebKit에서 폭 0으로 그려져 보이지 않았다(전역 `input { width: 100% }`). 라벨에 기존 `checkbox` 클래스를 줘 고쳤다(`tests/ui/file-search.webkit.spec.ts`).
+- 알려진 제한: CP949 본문은 이 PC에서 찾지 못한다. 서버는 명령을 세션 인코딩으로 보내므로 EUC-KR 세션이면 EUC-KR 본문을 찾지만 줄은 UTF-8로 읽어 깨져 보인다. `rg`가 없는 서버의 정규식은 POSIX ERE(`\d` 없음)라 이 PC·`rg`와 문법이 다르다. GNU `grep` 방식에는 16MiB 상한이 없다. BusyBox 방식은 이름에 줄바꿈이나 `:숫자:`가 든 파일을 잘못 읽고 이진 파일의 줄이 섞인다. 서버 이름의 NFD와 본문의 NFD는 NFC 낱말로 찾지 못한다.
 
 ## 6. 압축 파일 탐색 (FX.6)
 
