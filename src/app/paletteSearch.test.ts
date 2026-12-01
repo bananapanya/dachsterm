@@ -75,6 +75,41 @@ describe('palette search', () => {
   });
 });
 
+describe('the server heading', () => {
+  const server = (id: string, title: string) =>
+    ({
+      ...item(`server:${id}`, title, '서버'),
+      heading: '이 서버 · prod-web',
+    }) satisfies PaletteItem;
+  const withServer = [
+    server('files', '파일 보기'),
+    server('review', '변경 검토'),
+    item('action:tab.review', '변경 검토', '탭'),
+    ...items,
+  ];
+  const sections = (query: string, recent: string[] = []) =>
+    searchPalette(withServer, query, recent).map((s) => [
+      s.label ?? s.title,
+      s.items.map((i) => i.id),
+    ]);
+
+  it('comes first with no query, above the recent picks, and keeps its items to itself', () => {
+    const [first, second] = sections('', ['server:review', 'settings:terminal']);
+    expect(first).toEqual(['이 서버 · prod-web', ['server:files', 'server:review']]);
+    expect(second).toEqual(['최근', ['settings:terminal']]);
+  });
+
+  it('wins a tie with the same words elsewhere, and is found by the server name', () => {
+    expect(sections('변경 검토')).toEqual([
+      ['이 서버 · prod-web', ['server:review']],
+      ['탭', ['action:tab.review']],
+    ]);
+    // A recent pick still breaks a tie first.
+    expect(sections('변경 검토', ['action:tab.review'])[0][0]).toBe('탭');
+    expect(sections('prod 파일')).toEqual([['이 서버 · prod-web', ['server:files']]]);
+  });
+});
+
 describe('palette recent picks', () => {
   afterEach(() => {
     localStorage.clear();

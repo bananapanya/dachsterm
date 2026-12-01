@@ -5,6 +5,7 @@ import type { TerminalSession } from '../features/terminal/session';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import { PlainTab } from './GroupTabBar';
+import { toolStart, type ServerScope } from './serverScope';
 import { useSearchTab, type SearchLinks } from './useSearchTab';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -35,8 +36,12 @@ export function useToolTabs({
 }) {
   const [open, setOpen] = useState<NetworkToolId[]>([]);
   const [received, setReceived] = useState<Partial<Record<NetworkToolId, Received>>>({});
+  /** The session a tool started from when it opened, chosen from the focused tab's server. */
+  const [starts, setStarts] = useState<Partial<Record<NetworkToolId, string | null>>>({});
   const search = useSearchTab({ workspace, sessions, links: searchLinks });
-  const openTool = (id: NetworkToolId) => {
+  /** Opens a tool. A tool opened now starts from the server of `scope`; an open one keeps its own. */
+  const openTool = (id: NetworkToolId, scope?: ServerScope | null) => {
+    if (!open.includes(id)) setStarts((old) => ({ ...old, [id]: toolStart(scope) }));
     setOpen((old) => (old.includes(id) ? old : [...old, id]));
     workspace.open(refOf(id));
   };
@@ -51,6 +56,7 @@ export function useToolTabs({
     if (!id) return false;
     // A target handed over belongs to that tab: opened again, it starts empty.
     setReceived((old) => ({ ...old, [id]: undefined }));
+    setStarts((old) => ({ ...old, [id]: undefined }));
     setOpen((old) => old.filter((tool) => tool !== id));
     workspace.close(key);
     return true;
@@ -100,6 +106,7 @@ export function useToolTabs({
             live={live}
             vaultReady={vaultReady}
             handoff={received[tab.id] ?? null}
+            start={starts[tab.id] ?? null}
           />
         </Suspense>
       ),

@@ -7,6 +7,8 @@ import { requestSettings } from '../lib/settingsRequest';
 import { actionEntries, keyLabel, type ActionContext } from './actionCatalog';
 import type { PaletteItem } from './paletteSearch';
 import type { RecentChat } from './RecentChats';
+import { serverItems, type ServerLinks } from './serverItems';
+import type { ServerScope } from './serverScope';
 import { settingsSections } from './SettingsDialog';
 import { focusActiveTerminal, focusSelectedTab } from './WorkspaceGrid';
 import { allTabs, tabKey, type TabRef } from './workspaceLayout';
@@ -25,6 +27,8 @@ export type PaletteSources = {
   chats: RecentChat[];
   /** Opens the command window on a snippet; the palette itself sends nothing to a terminal. */
   openSnippet(id: string): void;
+  /** The focused tab's server, whose actions head the list. */
+  server?: ServerScope | null;
 };
 
 const address = (p: Profile) => `${p.username ? `${p.username}@` : ''}${p.host}`;
@@ -42,7 +46,10 @@ export function paletteItems(
   context: ActionContext,
   sources: PaletteSources,
   snippets: readonly Snippet[],
+  links?: ServerLinks,
 ): PaletteItem[] {
+  // First in the list, so a server item wins a tie with the same words elsewhere.
+  const server = sources.server && links ? serverItems(sources.server, links) : [];
   const tabs = allTabs(context.workspace.layout.root).flatMap((tab): PaletteItem[] => {
     const title = titleOfTab(tab, sources);
     if (!title) return [];
@@ -103,5 +110,14 @@ export function paletteItems(
     group: '설정',
     run: () => requestSettings({ section: id }),
   }));
-  return [...tabs, ...connections, ...locals, ...actions, ...chats, ...snippetItems, ...settings];
+  return [
+    ...server,
+    ...tabs,
+    ...connections,
+    ...locals,
+    ...actions,
+    ...chats,
+    ...snippetItems,
+    ...settings,
+  ];
 }

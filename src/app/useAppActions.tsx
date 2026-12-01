@@ -5,16 +5,20 @@ import { CommandPanel } from '../features/terminal/CommandPanel';
 import type { TerminalSession } from '../features/terminal/session';
 import { ForwardPortDialog } from '../features/tunnels/ForwardPortDialog';
 import { TunnelPanel } from '../features/tunnels/TunnelPanel';
-import type { HandoffOf } from '../lib/handoff';
+import type { HandoffOf, HandoffPort } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import { actionEntries, actionFor, type ActionContext, type ActionId } from './actionCatalog';
 import { useAppShortcuts, type AppShortcut } from './appShortcuts';
 import { showActivity } from './ActivityList';
 import { CommandPalette } from './CommandPalette';
 import { paletteItems, type PaletteSources } from './paletteItems';
+import type { ChatShortcuts } from './RecentChats';
+import type { ServerLinks } from './serverItems';
 import { ShortcutList } from './ShortcutList';
+import { sessionRef } from './tabOpening';
 import { tunnelTerminal } from './tunnelTerminal';
 import type { HandoffTargets } from './useHandoffRouter';
+import { focusActiveTerminal } from './WorkspaceGrid';
 
 const KeyInstallDialog = lazy(() => import('../features/keyInstall/KeyInstallDialog'));
 
@@ -23,7 +27,7 @@ type Panel =
   | { kind: 'commands'; snippet?: string }
   | { kind: Exclude<PanelName, 'commands'> }
   | HandoffOf<'installKey'>
-  | { kind: 'forwardPort'; session: TerminalSession; sent: { host: string; port: number } };
+  | { kind: 'forwardPort'; session: TerminalSession; sent?: { host: string; port: number } };
 
 /**
  * Runs the app actions from their keys, the title bar and the palette, and holds the panels only
@@ -39,8 +43,8 @@ export function useAppActions({
 }: {
   context: Omit<ActionContext, 'open'> & {
     open: Omit<ActionContext['open'], PanelName | 'activity'>;
-    /** Chats also take drafts handed to them. */
-    chats: Pick<HandoffTargets, 'askAgent'>;
+    /** Chats also take drafts handed to them, and open on a server after asking for a folder. */
+    chats: Pick<HandoffTargets, 'askAgent'> & { tree: Pick<ChatShortcuts, 'ask'> };
   };
   /** A shortcut the focused content uses itself right now. */
   keptByContent: (shortcut: AppShortcut) => boolean;
@@ -79,6 +83,20 @@ export function useAppActions({
   useAppShortcuts(keptByContent, run, closeTab);
   const close = () => setPanel(null);
   const { selected } = context;
+  /** Where the palette's server items go (IX.8). */
+  const serverLinks = (handoff: HandoffPort): ServerLinks => ({
+    focused: (terminal) => terminal === selected,
+    showTab: (terminal) => {
+      context.workspace.open(sessionRef(terminal));
+      focusActiveTerminal();
+    },
+    showFiles: () => context.sidebar.show('files'),
+    search: context.search,
+    chat: context.chats.tree.ask,
+    review: context.reviews.open,
+    forwardPort: (session) => setPanel({ kind: 'forwardPort', session }),
+    portOpen: (host) => handoff.send({ kind: 'portOpenCheck', host, profileId: null }),
+  });
   return {
     run,
     runAction,
@@ -98,7 +116,7 @@ export function useAppActions({
       <>
         {panel?.kind === 'palette' && (
           <CommandPalette
-            items={(snippets) =>
+            items={(snippets, handoff) =>
               paletteItems(
                 full,
                 {
@@ -106,6 +124,7 @@ export function useAppActions({
                   openSnippet: (snippet) => setPanel({ kind: 'commands', snippet }),
                 },
                 snippets,
+                serverLinks(handoff),
               )
             }
             close={close}

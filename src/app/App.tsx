@@ -62,7 +62,9 @@ import { capabilities } from '../features/terminal/sessionKind';
 import { SidebarViews } from './SidebarViews';
 import { LocalPicker } from './LocalPicker';
 import { PreviewTab, TerminalPreviewCell } from './TerminalPreviewCell';
-import { Dialog } from '../components/Dialog';
+import { RemoveSessionDialog } from './RemoveSessionDialog';
+import { serverScope } from './serverScope';
+import { useSessionBadges } from './SessionBadges';
 import { TitleBar } from './TitleBar';
 import { SidebarTabs, type SidebarView } from './SidebarTabs';
 import { ConnectionTree, useFolded } from './ConnectionTree';
@@ -275,7 +277,6 @@ export function App() {
   const folders = folderTerminal(openLike, workspace.open);
   const kubeTabs = useKubeTabs({ workspace, theme, tabs, setTabs, closeTab });
   const reviews = useReviewTabs({ workspace, sessions: tabs, narrow });
-  const chats = useChatTabs({ workspace, sessions: tabs, profiles: snapshot.profiles });
   const files = useFileTabs({ workspace, sessions: tabs, narrow, fail: setError });
   const tools = useToolTabs({
     workspace,
@@ -284,6 +285,19 @@ export function App() {
     vaultReady: vault.ready,
     search: { files, folders, showFiles: () => void showSidebar('files') },
   });
+  const focusedKey = workspace.focusedGroup.active;
+  const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);
+  const activeGame = focusedTab?.kind === 'game' ? focusedTab.id : null;
+  const hasPreview = allTabs(workspace.layout.root).some((tab) => tab.kind === 'preview');
+  const selected = tabs.find((t) => sessionKey(t) === focusedKey);
+  const owner = selected ?? [files, tools, reviews].map((t) => t.owner(focusedKey)).find(Boolean);
+  const chats = useChatTabs({
+    workspace,
+    sessions: tabs,
+    profiles: snapshot.profiles,
+    follow: owner,
+  });
+  const scope = serverScope(owner, chats.focusedProfile, tabs, snapshot.profiles);
   useWindowClose({
     confirm: async () => settleSurvivorBeforeClose() && files.confirmWindowClose(),
     blocked: () => !settleSurvivorBeforeClose() || files.hasUnsaved(),
@@ -304,12 +318,6 @@ export function App() {
       arranged: focusActiveTerminal,
     },
   });
-  const focusedKey = workspace.focusedGroup.active;
-  const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);
-  const activeGame = focusedTab?.kind === 'game' ? focusedTab.id : null;
-  const hasPreview = allTabs(workspace.layout.root).some((tab) => tab.kind === 'preview');
-  const selected = tabs.find((t) => sessionKey(t) === focusedKey);
-  const owner = selected ?? files.owner(focusedKey) ?? tools.owner(focusedKey);
   const agents = useAgentBoard({ tabs, chats, selected, open: workspace.open, fail: setError });
   const activeSession = (group: GroupNode) => tabs.find((t) => sessionKey(t) === group.active);
   // Only panes on screen take part: zoom and a narrow window leave one group in view.
@@ -333,7 +341,7 @@ export function App() {
       split: (t, beside) => openLike(t, { beside }),
       folders,
       arranged: focusActiveTerminal,
-      tool: tools.open,
+      tool: (id) => tools.open(id, scope),
       search: tools.search,
       game: openGame,
       open: {
@@ -355,6 +363,7 @@ export function App() {
       sessions: tabs,
       tabTitle: (key) => [reviews, files, tools, chats].map((t) => t.title(key)).find(Boolean),
       chats: chats.tree.recent,
+      server: scope,
     }),
   });
   const handoff = useHandoffRouter(
@@ -371,6 +380,8 @@ export function App() {
     setError,
   );
   useActivitySources(tabs);
+  const tunnels = () => actions.runAction('tool.tunnels');
+  const badges = useSessionBadges({ workspace, tabs, chats: chats.places, closeDrawer, tunnels });
   const renderTab = (tab: TabRef, group: GroupNode) => {
     const key = tabKey(tab);
     const active = group.active === key;
@@ -541,6 +552,7 @@ export function App() {
                     openLocal: (target, cluster) => openLocal(target, { cluster }),
                     pickLocal: () => setLocalOpen(true),
                     refreshLocal: () => void refreshLocal(),
+                    badges,
                   }}
                 />
               </div>
@@ -682,26 +694,11 @@ export function App() {
           <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />
         )}
         {remove && (
-          <Dialog title="세션 삭제" size="small" close={() => setRemove(null)}>
-            <p>
-              <strong>{remove.name}</strong> 세션과 보안 저장소의 인증정보를 지웁니다. 열린 연결은
-              유지됩니다. 지우기 전에 복구본을 만들어 두며, 설정 › 복구·진단에서 다시 추가할 수
-              있습니다.
-            </p>
-            <div className="form-actions">
-              <button onClick={() => setRemove(null)}>취소</button>
-              <button
-                className="danger"
-                onClick={() =>
-                  void action('delete_session', { id: remove.id }).then((ok) => {
-                    if (ok) setRemove(null);
-                  })
-                }
-              >
-                세션 삭제
-              </button>
-            </div>
-          </Dialog>
+          <RemoveSessionDialog
+            profile={remove}
+            remove={() => action('delete_session', { id: remove.id })}
+            close={() => setRemove(null)}
+          />
         )}
       </div>
     </HandoffContext>

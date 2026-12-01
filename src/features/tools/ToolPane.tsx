@@ -20,6 +20,7 @@ export default function ToolPane({
   live,
   vaultReady,
   handoff = null,
+  start = null,
 }: {
   tool: NetworkToolId;
   profiles: Profile[];
@@ -27,6 +28,11 @@ export default function ToolPane({
   vaultReady: VaultReady;
   /** Set when something was sent to this tool. It takes the source and fills the form. */
   handoff?: Received | null;
+  /**
+   * The saved session the tab starts from, chosen when it opened. Only the source is chosen:
+   * nothing runs, and a value handed over or the user's own choice comes first.
+   */
+  start?: string | null;
 }) {
   const source = useSource(vaultReady);
   const handoffs = useHandoff();
@@ -46,6 +52,14 @@ export default function ToolPane({
   useEffect(() => {
     if (handoff) adopt(handoff);
   }, [handoff]);
+  // Once, as the tab appears: a later change of the focused tab never moves an open tool.
+  const begin = useEffectEvent(() => {
+    const profile = !handoff && profiles.find((p) => p.id === start);
+    if (!profile) return;
+    source.chooseRemote();
+    source.pick(profile);
+  });
+  useEffect(() => begin(), []);
   return (
     <section className="tool-pane" aria-label={title}>
       <h2>{title}</h2>

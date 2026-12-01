@@ -360,6 +360,15 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 - 검토 탭을 `owner`에 넣는다. §2.5의 규칙을 같은 연결을 가진 탭에 고르게 적용한다.
 - 사용자에게 물을 것: 없다. §1·§8과 이 절의 방향 안에서 모두 정했다.
 
+구현(IX.8):
+
+- 파일은 위 구조대로다(세기 함수 이름은 `openOf`). `ServerScope`에는 `followed`(그 터미널이 사이드바가 이미 따르는 탭인지)를 더해 `파일 보기`가 채팅 탭에서만 터미널 탭을 앞으로 가져온다. 채팅 탭의 범위는 연결된 같은 서버 탭, 같은 서버의 끊긴 탭, 그 세션의 아무 탭 순으로 고른다. 같은 서버 판정은 `tunnelTerminal.ts`의 `onSavedServer`로 꺼내 함께 쓴다.
+- 도구 출발지 기본값(`toolStart`)은 그 터미널이 연결돼 있고 **세션에 지금 적힌 서버에 붙어 있을 때만** 쓴다. 세션을 고치기 전 서버에 붙은 탭이면 백엔드가 그 연결을 함께 쓰지 않아 새 로그인이 되므로 `로컬`로 둔다. `ToolPane`은 처음 그려질 때 한 번만 `start`를 읽고, 넘겨받은 값이 있으면 읽지 않는다.
+- 팔레트: 묶음 제목은 `PaletteItem.heading`과 `PaletteSection.label`로 보이고, 검색은 `group` 대신 `heading`을 보조 낱말로 읽는다. `PaletteSources.server`와 `paletteItems`의 `links`는 선택이라 기존 호출과 테스트는 그대로다. `포트 개통 확인…`은 `CommandPalette`가 `useHandoff()`로 받은 포트로 보낸다.
+- 트리 표시: `SessionBadges.tsx`의 `useSessionBadges`가 행마다 표시를 만든다. 열린 것이 없으면 `null`이라 그 행의 DOM·클래스는 고치기 전과 같고, 있으면 `<article>`에 `with-open`이 붙어 flex가 된다. 버튼 이름은 같은 세션이 즐겨찾기·최근에도 나와 구별되도록 세션 이름을 앞에 붙였다(`prod-web 열린 탭 2개, 다음 탭으로 이동`). 누른 뒤 포커스는 그대로 표시에 두어 다시 누르면 다음 탭으로 가고, 좁은 창(700px 이하)에서만 사이드바를 닫고 탭으로 포커스를 옮긴다.
+- 채팅: `ChatShortcuts.ask`가 선택 인자 `folder`를 받아 `ChatOpenDialog`의 시작 폴더로 넘긴다. 연결 트리의 `채팅으로 열기…`는 지금처럼 폴더 없이 부른다.
+- 줄 수: `App.tsx` 709 → 706(세션 삭제 창을 `RemoveSessionDialog.tsx`로 옮김. 문구·버튼·닫는 흐름은 그대로), `ConnectionTree.tsx` 381 → 385, `useChatTabs.tsx` 313 → 300. `actionCatalog.ts`는 고치지 않았다.
+
 ### 6.2 이름 있는 작업 공간 (IX.9)
 
 - 저장: 탭 목록(세션 ID 또는 로컬 셸, 종류, 칸 위치), 배치 모양, 함께 켤 저장된 터널. 이름을 붙여 SQLite에 둔다(`storage.rs`에 메서드 추가).

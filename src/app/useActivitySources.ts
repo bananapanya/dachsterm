@@ -16,6 +16,7 @@ import { tunnelEvents, type TunnelEvent } from '../features/tunnels/tunnelActivi
 import { useUpdateStatus } from '../features/updates/updateState';
 import { listenToWindows, recordActivity, reportActivity } from '../lib/activity';
 import { call, desktop } from '../lib/ipc';
+import { runningTunnels } from './runningTunnels';
 
 /** The switch for OS notifications of program states also covers the app's other events. */
 const osAllowed = () => terminalPreferences().osNotifications;
@@ -98,6 +99,7 @@ function useBackgroundActivity(sessions: readonly TerminalSession[]) {
           call<TunnelStatus[]>('tunnel_list'),
         ]);
         if (!alive) return;
+        runningTunnels.set(running);
         const t = transferEvents(transfers, queue);
         transfers = t.memory;
         t.events.forEach((event) => reportTransfer(event, current.current));

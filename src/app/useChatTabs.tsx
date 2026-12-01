@@ -10,7 +10,6 @@ import {
   withoutRecent,
   withRecent,
   type ChatLaunch,
-  type ChatProgram,
   type ChatWorkspace,
 } from '../features/chat/chatPlaces';
 import { ChatSession, chatName, placeTitle, type ChatPlace } from '../features/chat/chatSession';
@@ -19,47 +18,25 @@ import { chatTranscript } from '../features/chat/chatText';
 import type { TerminalSession } from '../features/terminal/session';
 import { StatusBadge } from '../features/terminal/StatusBadge';
 import { call, type Profile } from '../lib/ipc';
-import { folderProblem } from '../lib/shell';
 import { chatReportOf, type AgentSource } from './agentStatus';
+import { targetOf, viaOf, type ChatTarget } from './chatTarget';
 import { useChatActivity } from './useActivitySources';
 import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher';
 import { tunnelTerminal } from './tunnelTerminal';
 import { useAskAgent } from './useAskAgent';
 import { PlainTab } from './GroupTabBar';
 import type { ChatShortcuts } from './RecentChats';
+import type { ChatPlace as OpenChat } from './serverScope';
 import type { BoardTabs } from './useAgentBoard';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 
 type ChatRef = Extract<TabRef, { kind: 'chat' }>;
 type Chat = { id: string; session: ChatSession };
-type Target = { place: ChatPlace; folder: string; program: ChatProgram };
+type Target = ChatTarget;
 
 const refOf = (chat: Chat): ChatRef => ({ kind: 'chat', id: chat.id });
 const rowKey = (id: string) => `chat:${id}`;
-
-/** The terminal's connection while it is up, for a chat to share instead of logging in again. */
-const viaOf = (terminal: TerminalSession) => () =>
-  !terminal.disposed && terminal.snapshot().status === 'connected' ? terminal.connectionId : null;
-
-/** A chat where a terminal tab is: its server and shell folder, or this PC for a local shell. */
-function targetOf(
-  terminal: TerminalSession | undefined,
-  program: ChatProgram,
-  folder?: string,
-): Target | string {
-  if (!terminal) return '따라갈 터미널 탭이 없습니다. 터미널 탭을 고르거나 위치를 고정하세요.';
-  const at = folder ?? terminal.snapshot().directory ?? '';
-  const kind = terminal.kind;
-  if (kind === 'local' && terminal.localTarget?.kind === 'shell')
-    return { place: { kind: 'local', name: terminal.localTarget.name }, folder: at, program };
-  if (kind !== 'ssh') return '이 탭에서는 채팅을 열 수 없습니다. SSH나 로컬 셸 탭을 고르세요.';
-  return {
-    place: { kind: 'ssh', profile: terminal.profile, via: viaOf(terminal) },
-    folder: folderProblem(at) ? '' : at,
-    program,
-  };
-}
 
 const workspaceOf = ({ place, folder, program }: Target): ChatWorkspace =>
   place.kind === 'ssh'
@@ -101,13 +78,16 @@ export function useChatTabs({
   workspace,
   sessions,
   profiles,
+  follow,
 }: {
   workspace: Workspace;
   sessions: readonly TerminalSession[];
   profiles: readonly Profile[];
+  /** The terminal a new chat follows: the one the sidebar shows for the focused tab. */
+  follow: TerminalSession | undefined;
 }) {
   const [chats, setChats] = useState<Chat[]>([]);
-  const [asking, setAsking] = useState<Profile | null>(null);
+  const [asking, setAsking] = useState<{ profile: Profile; folder?: string } | null>(null);
   const [launching, setLaunching] = useState(false);
   const [saved, setSaved] = useState<ChatLaunch>(readLaunch);
   const ids = useMemo(() => new Set(profiles.map((p) => p.id)), [profiles]);
@@ -140,10 +120,12 @@ export function useChatTabs({
   };
   const focusedKey = workspace.focusedGroup.active;
   const focusedChat = chats.find((c) => tabKey(refOf(c)) === focusedKey);
+  const focusedPlace = focusedChat?.session.place;
+  const places = chats.map((c): OpenChat => ({
+    tab: refOf(c),
+    profileId: c.session.place.kind === 'ssh' ? c.session.place.profile.id : null,
+  }));
   useChatActivity(chats, focusedChat?.id);
-  const focusedTerminal = sessions.find(
-    (t) => tabKey({ kind: 'session', tabId: t.tabId }) === focusedKey,
-  );
   /** A saved workspace as a place to open in. Null when its session was deleted. */
   const resolve = (w: ChatWorkspace): Target | null => {
     const { folder, program } = w;
@@ -162,7 +144,7 @@ export function useChatTabs({
   // With a chat in focus, following means beside it: the same place and folder.
   const followed: Target | string = focusedChat
     ? { place: focusedChat.session.place, folder: focusedChat.session.folder, program }
-    : targetOf(focusedTerminal, program);
+    : targetOf(follow, program);
   const fixed = launch.mode === 'fixed' && launch.fixed ? resolve(launch.fixed) : null;
   // The agent is the one picked in the launcher, wherever the chat opens.
   const target: Target | string = fixed ? { ...fixed, program } : followed;
@@ -191,7 +173,7 @@ export function useChatTabs({
     show,
   });
   const tree: ChatShortcuts = {
-    ask: setAsking,
+    ask: (profile, folder) => setAsking({ profile, folder }),
     recent: launch.recent.flatMap((w, i) => {
       const at = resolve(w);
       const described = describe(w);
@@ -233,6 +215,10 @@ export function useChatTabs({
       return chat && chatName(chat.session);
     },
     board,
+    /** Every chat tab with its saved session, or null for this PC. */
+    places,
+    /** The saved session of the focused chat tab, whose server the palette offers. */
+    focusedProfile: focusedPlace?.kind === 'ssh' ? focusedPlace.profile.id : null,
     /** Opens or closes the title bar's chat popover. */
     toggleLauncher: () => setLaunching((v) => !v),
     launcher: (
@@ -270,11 +256,12 @@ export function useChatTabs({
       asker.dialog ??
       (asking && (
         <ChatOpenDialog
-          profile={asking}
+          profile={asking.profile}
+          folder={asking.folder}
           program={program}
           open={(folder, chosen) => {
             setAsking(null);
-            open({ place: { kind: 'ssh', profile: asking }, folder, program: chosen });
+            open({ place: { kind: 'ssh', profile: asking.profile }, folder, program: chosen });
           }}
           close={() => setAsking(null)}
         />

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Library, Snippet } from '../features/terminal/snippets';
+import { useHandoff, type HandoffPort } from '../lib/handoff';
 import { call, desktop } from '../lib/ipc';
 import { readRecent, rememberRecent, searchPalette, type PaletteItem } from './paletteSearch';
 import './palette.css';
@@ -13,7 +14,7 @@ export function CommandPalette({
   close,
 }: {
   /** What can be run now, built again from the snippets once they are read. */
-  items: (snippets: readonly Snippet[]) => PaletteItem[];
+  items: (snippets: readonly Snippet[], handoff: HandoffPort) => PaletteItem[];
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,6 +25,7 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const [snippets, setSnippets] = useState<readonly Snippet[]>([]);
   const [recent] = useState(readRecent);
+  const handoff = useHandoff();
   useLayoutEffect(() => {
     const element = dialog.current!;
     const previousFocus = document.activeElement;
@@ -42,7 +44,7 @@ export function CommandPalette({
       () => {},
     );
   }, []);
-  const sections = searchPalette(items(snippets), query, recent);
+  const sections = searchPalette(items(snippets, handoff), query, recent);
   const found = sections.flatMap((section) => section.items);
   const current = Math.min(active, found.length - 1);
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -120,7 +122,7 @@ export function CommandPalette({
             className="palette-section"
           >
             <div id={`${id}-heading-${s}`} className="palette-heading" role="presentation">
-              {section.title}
+              {section.label ?? section.title}
             </div>
             {section.items.map((item, i) => {
               const at = starts[s] + i;
