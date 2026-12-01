@@ -46,3 +46,31 @@ test('open forms and game controls follow the language without losing user input
   await language.selectOption('ko');
   await expect(page.getByRole('group', { name: '스네이크 게임판' })).toBeVisible();
 });
+
+test('English board games keep legal moves, difficulty and formation identifiers', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('dachsterm.locale', 'en'));
+  await page.goto('/');
+  const game = async (name: string) => {
+    await page.locator('details.toolbar-menu summary', { hasText: 'Tools' }).click();
+    await page
+      .getByRole('navigation', { name: 'Games', exact: true })
+      .getByRole('button', { name, exact: true })
+      .click();
+    return page.getByRole('tabpanel', { name, exact: true });
+  };
+  const chess = await game('Chess');
+  await chess.getByLabel('Difficulty').selectOption({ label: 'Hard' });
+  await chess.getByLabel('Opponent').selectOption('local');
+  await chess.getByRole('button', { name: 'e2 White Pawn', exact: true }).click();
+  await chess.getByRole('button', { name: /^e4 .*Legal move$/ }).click();
+  await expect(chess.getByRole('status')).toHaveText('Black to move');
+  const janggi = await game('Janggi');
+  await janggi
+    .getByLabel('Cho formation')
+    .selectOption({ label: 'Elephant · Horse · Horse · Elephant' });
+  await expect(janggi.getByLabel('Cho formation')).toHaveValue('상마마상');
+  const othello = await game('Othello');
+  await expect(othello.getByRole('status')).toContainText('Black to move');
+});

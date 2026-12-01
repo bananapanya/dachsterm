@@ -34,7 +34,25 @@ export const games = [
   {
     id: 'survivor',
     get title() {
-      return tr('games.catalog.dachsSurvivor');
+      return tr('games.survivorGame.dachsSurvivor');
+    },
+  },
+  {
+    id: 'chess',
+    get title() {
+      return tr('games.board.chess');
+    },
+  },
+  {
+    id: 'janggi',
+    get title() {
+      return tr('games.board.janggi');
+    },
+  },
+  {
+    id: 'othello',
+    get title() {
+      return tr('games.board.othello');
     },
   },
 ] as const;

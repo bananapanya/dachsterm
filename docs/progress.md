@@ -1,7 +1,8 @@
 # DachsTerm 구현 진행 현황
 
-- 마지막 갱신: 2026-12-01
-- **I18N.2 앱 전체 영어화** — 작업 화면과 네이티브 오류, 게임 문구를 공용 번역 키에 연결했다. Windows에서 실제 OpenSSH 로그인·오류·재접속을 확인했다. 통합 브랜치에 추가된 보드게임 문구를 반영하고 같은 검증을 다시 실행한다. [검증 기록](verification/localization.md)
+- 마지막 갱신: 2026-12-02
+- **I18N.2 앱 전체 영어화** — 설정 → 언어에서 전체 작업 화면, 게임과 앱 오류를 영어로 전환한다. 통합 브랜치의 체스·장기·오셀로와 난이도도 포함한다. Windows 앱과 실제 OpenSSH로 확인했다. 다음은 MacBook에서 메뉴·권한 안내·언어 전환을 확인하는 것이다. [검증 기록](verification/localization.md)
+- **G.9 체스·장기·오델로** — 컴퓨터 난이도 3단계를 추가했다. 게임 단위 검사 220/220, 보드게임 UI 5/5, Windows 앱에서 세 게임의 어려움 응수·난이도 변경 후 판 유지 확인. 기존 미니게임 CSS 테마 검사 실패 1건은 직전 기록에 남아 있다. 다음은 MacBook에서 난이도 선택·응수와 키보드 착수 확인이다. [검증 기록](verification/board-games.md)
 - **I18N.1 한국어·영어** — 설정 → 언어에서 시작 화면과 저장된 세션의 SSH 로그인 흐름을 전환한다. 다음은 MacBook에서 언어를 바꾼 뒤 지문 확인·인증 거부·재접속을 확인하는 것이다. [검증 기록](verification/localization.md)
 - **SM.1 SSH 서버 관리** — Windows 앱에서 서비스·저널, SFTP 폴더 용량 분석, Docker 컨테이너·로그와 자동 갱신을 실제 OpenSSH로 확인했다. 다음은 MacBook에서 같은 세션의 메뉴·단축키·갱신 확인이다. [검증 기록](verification/server-admin.md)
 - **W.2 사용자명 없이 저장한 SSH 세션은 연결할 때 묻기: 구현·대상 테스트·clippy 통과 / 실제 SSH 접속·앱 빌드·Mac 대기** — [아래 절](#w2--연결할-때-사용자명-묻기-2026-11-18). SSH 세션의 사용자는 비워도 저장되고, 연결하면 사용자명 카드가 먼저 뜬다(경유지 포함, 저장하지 않음). FTP·FTPS는 종전대로 필수다. 가져오기 미리보기는 사용자명 없는 SSH 세션을 막지 않는다. 다음 첫 행동: Docker가 응답하면 사용자명을 비운 세션으로 실제 OpenSSH 접속(암호·키·경유지·ProxyCommand `%r`)을 확인하고, 앱을 빌드해 카드와 암호 대화상자 순서를 본다.
@@ -211,7 +212,7 @@
 - **G.2 게임 작업 영역 통합 구현·Windows 기능 검증 완료**: 사이드바 목록→중앙 작업 탭, 단색 터미널 스타일, 현재 판 보존/자동 정지/Esc 복귀. 최신 게임 UI 5개·WebView2 4종·실제 SSH 연결 유지/입력 격리 단계 통과. 당시 전체 native 회귀는 split layout에서 실패했으나 후속 U.1의 실제 SSH 전체 회귀가 split 포함 통과했다. Mac은 대기, 후속 W.3의 0.5.1 설치본에 포함했다. 하단 G.2/U.1 기록 참조.
 - 추가 테마 요청 **T.1**: 기존 크림색 기본값을 보존한 12개 테마·선택/저장 UI 구현 완료. Windows WebView2 전환/앱 재시작 복원 통과. 실제 SSH 분리 창의 연결 중 테마 동기화도 통과. Mac 테마 검증은 대기. 이 작업의 파일/검증/다음 행동은 아래 T.1과 [테마 검증 기록](verification/themes.md)을 우선 참조한다. 다른 Phase의 진행 상태는 유지한다.
 - 범위 정본: [roadmap.md](roadmap.md), 작업 단위: roadmap §4.0.
-- 별도 추가 작업 **G.1 기본 미니게임 4종**: 구현·규칙/UI·Windows WebView2 검사 완료. Mac 실기기 검증은 대기. 이 작업은 아래 기존 Phase 검증 상태와 별도로 관리하며 문서 하단 G.1 기록을 참조한다.
+- **G.1 기본 미니게임 4종** — 블록 보관·연속 회전 입력·2048 이동/합체·지뢰 주변 열기를 구현하고 Windows 실제 앱에서 게임 탭과 로컬 PTY 입력 격리를 확인했다. 다음은 MacBook에서 키보드·포인터 조작과 탭 복귀 확인이다. [검증 기록](verification/classic-games.md)
 - 요청 범위: **남은 Phase 전체(2.1~5.3), 디자인/UI 개선 및 기존 검증 대기 항목**. 2026-11-04 요청으로 범위 확대.
 - 현재 상태: **0.5.1 Windows 구현·자동 통합 검증·NSIS 설치/실행/제거 완료**. 데이터 복구/진단·로컬 PTY·게임 통합·테마·분할 포커스 수정을 포함한다. **보안 감사 잔여·서명·수동 OS 검사로 공개 안정판 승인은 보류한다. 전체 Phase5/v1.0 완료가 아니다.**
 - 최종 실제 통과: OpenSSH 엔진/5분 반복 연결, Windows WebView2 전체 SSH 회귀·복구 UI, FTP/FTPS/CP949 엔진+WebView2, Rust 앱23개+실증1개·프런트엔드29개·UI20개, typecheck/lint/format/clippy, NSIS 설치본 교체/재설치/실행/제거. 상세 명령은 마지막 W 기록 참조.
@@ -246,7 +247,8 @@
 
 | ID | 작업 | 상태 | 근거 또는 남은 사항 |
 |---|---|---|---|
-| I18N.2 | 앱 전체 영어화 | Windows 실제 SSH 검증, 보드게임 통합 중 | [검증](verification/localization.md), Mac 실기기 대기 |
+| I18N.2 | 앱 전체 영어화 | Windows 구현·실제 SSH 검증 완료 | [검증](verification/localization.md), Mac 실기기 대기 |
+| G.9 | 체스·장기·오델로 | 난이도 3단계·Windows 앱 확인 | [검증](verification/board-games.md), Mac 실기기 대기 |
 | I18N.1 | 번역 키와 SSH 로그인 | Windows 구현·실서버 검증 완료 | [검증](verification/localization.md), Mac 실기기 대기 |
 | UI.1 | UI 배치·글자·컨트롤 일관성 | `dev` 병합·Windows ZIP 완료 | [기준](design/ui-consistency.md)·[검증·ZIP 해시](verification/ui-consistency.md), 실제 앱·Mac/배율 확인 대기 |
 | 0.1 | 도구·Tauri 초기 구성 | 완료 | 기존 Windows 개발 앱·내장 자산 앱 실행/빌드 |
@@ -335,6 +337,8 @@
 - 현재 SQLite schema2로 올려 인코딩·설정이 추가된 DB를 이전 앱이 쓰지 않게 했다. v1 자동 이행 확인 필요.
 
 ## G.1 — 기본 미니게임 4종 (2026-11-04)
+
+2026-12-01 조작·판독성 개선의 변경 파일, 실행 명령과 남은 Mac 검사는 [기본 미니게임 검증 기록](verification/classic-games.md)에 있다.
 
 - 사용자 요청: MobaXterm처럼 테트리스부터 여러 기본 게임을 앱에 탑재. 이 세션은 G.1만 구현하며 기존 Phase/추가 파일 기능의 완료 상태를 대체하지 않는다.
 - 구현: `src/features/games/engines.ts`의 블록 퍼즐·스네이크·2048·지뢰찾기 규칙, `GamesDialog.tsx`와 `games.css`의 선택 화면·조작·점수/기록·도움말. `src/app/App.tsx` 상단 게임 버튼과 lazy import, 닫기 후 포커스 복귀. `Dialog.tsx` 선택적 className, `Icon.tsx` 게임 아이콘.

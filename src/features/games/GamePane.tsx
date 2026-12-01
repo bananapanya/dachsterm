@@ -1,154 +1,20 @@
 import { MinesGame } from './MinesGame';
 import { richText, tr } from '../../lib/i18n';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { games, type GameId } from './catalog';
-import {
-  BLOCK_SHAPES,
-  ghostPiece,
-  moveBlocks,
-  moveTiles,
-  newBlocks,
-  newSnake,
-  newTiles,
-  stepSnake,
-  turnSnake,
-  type BlockAction,
-  type Direction,
-} from './engines';
+import { BoardGames } from './boards/BoardGames';
+import { newSnake, stepSnake, turnSnake, type Direction } from './engines';
+import { BlocksGame } from './BlocksGame';
+import { TilesGame } from './TilesGame';
+import { directions, useBoardSwipe, useClock } from './classicControls';
 import { DirectionPad } from './DirectionPad';
 import { useBest, useRound, Stats, RoundControls, phaseText } from './shared';
 import { DachsSnackGame } from './DachsGames';
 import { DachsAdventureGame } from './AdventureGame';
 import { SurvivorGame, type SurvivorCloseRegistration } from './survivor/SurvivorGame';
 import './games.css';
+import './classicGames.css';
 
-const directions: Record<string, Direction> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-};
-
-function useClock(running: boolean, delay: number, tick: () => void) {
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(tick, delay);
-    return () => window.clearInterval(timer);
-  }, [running, delay, tick]);
-}
-function BlocksGame({ active }: { active: boolean }) {
-  const [state, setState] = useState(newBlocks);
-  const { board, ...round } = useRound(active);
-  const best = useBest('blocks', state.score);
-  const playing = round.phase === 'playing' && !state.over;
-  const tick = useCallback(() => setState((s) => moveBlocks(s, 'tick')), []);
-  useClock(playing, Math.max(100, 700 - Math.floor(state.lines / 10) * 65), tick);
-  const move = (action: BlockAction) => {
-    if (playing) setState((s) => moveBlocks(s, action));
-    board.current?.focus();
-  };
-  const cells = state.board.map((row) => [...row]);
-  const ghost = ghostPiece(state);
-  if (!state.over) {
-    ghost.cells.forEach((row, y) =>
-      row.forEach((cell, x) => {
-        if (cell) cells[ghost.y + y][ghost.x + x] = -1;
-      }),
-    );
-    state.piece.cells.forEach((row, y) =>
-      row.forEach((cell, x) => {
-        if (cell) cells[state.piece.y + y][state.piece.x + x] = cell;
-      }),
-    );
-  }
-  return (
-    <section
-      className="game-play"
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) round.pause();
-      }}
-    >
-      <Stats score={state.score} best={best}>
-        <div>
-          <span>{tr('games.gamePane.lineLevel')}</span>
-          <strong>
-            {state.lines} / {1 + Math.floor(state.lines / 10)}
-          </strong>
-        </div>
-      </Stats>
-      <div className="game-stage">
-        <div
-          className="game-board blocks-board"
-          ref={board}
-          tabIndex={0}
-          role="group"
-          aria-label={tr('games.gamePane.blockPuzzleGameBoard')}
-          onKeyDown={(e) => {
-            if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
-            const action: Record<string, BlockAction> = {
-              ArrowLeft: 'left',
-              ArrowRight: 'right',
-              ArrowDown: 'down',
-              ArrowUp: 'rotate',
-              ' ': 'drop',
-            };
-            if (action[e.key]) {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!e.repeat || e.key !== ' ') move(action[e.key]);
-            }
-            if (e.key.toLowerCase() === 'p') {
-              e.preventDefault();
-              round.pause();
-            }
-          }}
-        >
-          {cells.flatMap((row, y) =>
-            row.map((cell, x) => <span key={`${x}-${y}`} className={`block-cell block-${cell}`} />),
-          )}
-        </div>
-        <aside className="game-guide">
-          <h3>{tr('games.gamePane.nextBlock')}</h3>
-          <div
-            className="next-block"
-            style={{ '--columns': BLOCK_SHAPES[state.bag[0] ?? 0][0].length } as CSSProperties}
-            aria-label={
-              state.bag.length
-                ? tr('games.gamePane.nextBlockPreview')
-                : tr('games.gamePane.randomlySelectFromNextGroup')
-            }
-          >
-            {state.bag.length ? (
-              BLOCK_SHAPES[state.bag[0]]
-                .flat()
-                .map((cell, i) => <span key={i} className={`block-cell block-${cell}`} />)
-            ) : (
-              <span>?</span>
-            )}
-          </div>
-          <p>
-            {tr('games.gamePane.move')}
-            <br />
-            {tr('games.gamePane.rotateMoveDown')}
-            <br />
-            {tr('games.gamePane.spaceToDropImmediately')}
-            <br />
-            {tr('games.gamePane.pToPause')}
-          </p>
-          <DirectionPad
-            verticalLabel={tr('games.gamePane.rotateBlock')}
-            move={(d) => move(d === 'up' ? 'rotate' : d)}
-          />
-          <button onClick={() => move('drop')}>{tr('games.gamePane.dropImmediately')}</button>
-        </aside>
-      </div>
-      <p className="game-status" role="status">
-        {phaseText(round.phase, state.over)}
-      </p>
-      <RoundControls round={round} over={state.over} restart={() => setState(newBlocks())} />
-    </section>
-  );
-}
 function SnakeGame({ active }: { active: boolean }) {
   const [state, setState] = useState(newSnake);
   const { board, ...round } = useRound(active);
@@ -160,9 +26,11 @@ function SnakeGame({ active }: { active: boolean }) {
     if (playing) setState((s) => turnSnake(s, direction));
     board.current?.focus();
   };
+  const swipe = useBoardSwipe(move);
+  const segments = new Map(state.body.map((p, i) => [p.y * 16 + p.x, i]));
   return (
     <section
-      className="game-play"
+      className="game-play classic-play"
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) round.pause();
       }}
@@ -170,7 +38,9 @@ function SnakeGame({ active }: { active: boolean }) {
       <Stats score={state.score} best={best} />
       <div className="game-stage">
         <div
+          {...swipe}
           className="game-board snake-board"
+          data-direction={state.direction}
           ref={board}
           tabIndex={0}
           role="group"
@@ -191,21 +61,27 @@ function SnakeGame({ active }: { active: boolean }) {
           {Array.from({ length: 256 }, (_, i) => {
             const x = i % 16,
               y = Math.floor(i / 16);
-            const snake = state.body.findIndex((p) => p.x === x && p.y === y);
+            const segment = segments.get(i);
             const food = state.food?.x === x && state.food?.y === y;
+            const previous = segment !== undefined && segment > 0 ? state.body[segment - 1] : null;
             return (
               <span
                 key={i}
-                className={`snake-cell ${snake === 0 ? 'snake-head' : snake > 0 ? 'snake-body' : food ? 'snake-food' : ''}`}
+                className={`snake-cell ${segment === 0 ? 'snake-head' : previous ? 'snake-body' : food ? 'snake-food' : ''}`}
               >
-                {snake === 0 ? '•' : food ? '◆' : ''}
+                {previous && (
+                  <i
+                    className="snake-link"
+                    style={{ left: `${(previous.x - x) * 50}%`, top: `${(previous.y - y) * 50}%` }}
+                  />
+                )}
               </span>
             );
           })}
         </div>
         <aside className="game-guide">
           <h3>{tr('games.gamePane.controls')}</h3>
-          <p>{tr('games.gamePane.useArrowKeysToMove')}</p>
+          <p>{tr('games.board.snakeInstructions')}</p>
           <p>{tr('games.gamePane.food10PointsPTo')}</p>
           <DirectionPad move={move} />
         </aside>
@@ -217,85 +93,20 @@ function SnakeGame({ active }: { active: boolean }) {
     </section>
   );
 }
-function TilesGame() {
-  const [state, setState] = useState(newTiles);
-  const board = useRef<HTMLDivElement>(null);
-  const best = useBest('tiles', state.score);
-  const move = (direction: Direction) => {
-    setState((s) => moveTiles(s, direction));
-    board.current?.focus();
-  };
-  return (
-    <section className="game-play">
-      <Stats score={state.score} best={best} />
-      <div className="game-stage">
-        <div
-          ref={board}
-          className="game-board tiles-board"
-          tabIndex={0}
-          role="group"
-          aria-label={tr('games.gamePane.2048GameBoard')}
-          onKeyDown={(e) => {
-            if (
-              e.target === e.currentTarget &&
-              directions[e.key] &&
-              !e.ctrlKey &&
-              !e.metaKey &&
-              !e.altKey
-            ) {
-              e.preventDefault();
-              e.stopPropagation();
-              move(directions[e.key]);
-            }
-          }}
-        >
-          {state.cells.map((n, i) => (
-            <span
-              key={i}
-              className={`number-tile tile-${n ? Math.min(Math.log2(n), 4) : 0}`}
-              aria-label={tr('games.gamePane.x', {
-                value1: Math.floor(i / 4) + 1,
-                value2: (i % 4) + 1,
-                value3: n || tr('games.gamePane.emptyCell'),
-              })}
-            >
-              {n || ''}
-            </span>
-          ))}
-        </div>
-        <aside className="game-guide">
-          <h3>{tr('games.gamePane.controls')}</h3>
-          <p>{tr('games.gamePane.clickTheBoardAndUse')}</p>
-          <p>{tr('games.gamePane.keepChallengingAfterCreating2048')}</p>
-          <DirectionPad move={move} />
-        </aside>
-      </div>
-      <p className="game-status" role="status">
-        {state.over
-          ? tr('games.gamePane.noMoreMovesAvailableTry')
-          : state.won
-            ? tr('games.gamePane.2048AchievedChallengeHigherNumbers')
-            : tr('games.gamePane.useArrowKeysOrDirection')}
-      </p>
-      <div className="game-actions">
-        <button
-          onClick={() => {
-            setState(newTiles());
-            board.current?.focus();
-          }}
-        >
-          {tr('games.gamePane.restart')}
-        </button>
-      </div>
-    </section>
-  );
-}
+const classicGames = {
+  blocks: BlocksGame,
+  snake: SnakeGame,
+  tiles: TilesGame,
+  mines: MinesGame,
+  snack: DachsSnackGame,
+  adventure: DachsAdventureGame,
+};
 export default function GamePane({
   game,
   active,
   visible = active,
   leave,
-  registerSurvivorClose,
+  registerSurvivorClose: registerClose,
 }: {
   game: GameId;
   /** The keyboard belongs to this game. A round pauses without it. */
@@ -306,6 +117,8 @@ export default function GamePane({
   registerSurvivorClose?: SurvivorCloseRegistration;
 }) {
   const pane = useRef<HTMLElement>(null);
+  const boardGame = game === 'chess' || game === 'janggi' || game === 'othello';
+  const ClassicGame = !boardGame && game !== 'survivor' ? classicGames[game] : null;
   useEffect(() => {
     if (active && game !== 'survivor')
       pane.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
@@ -313,7 +126,7 @@ export default function GamePane({
   return (
     <section
       ref={pane}
-      className="game-terminal"
+      className={`game-terminal ${['blocks', 'snake', 'tiles', 'mines'].includes(game) ? 'classic-terminal' : ''}`}
       role="tabpanel"
       id={`game-panel-${game}`}
       aria-labelledby={`game-tab-${game}`}
@@ -335,22 +148,14 @@ export default function GamePane({
           {richText('games.gamePane.goBackToTasks', { value1: <kbd>Esc</kbd> })}
         </button>
       </div>
-      {game === 'blocks' ? (
-        <BlocksGame active={active} />
-      ) : game === 'snake' ? (
-        <SnakeGame active={active} />
-      ) : game === 'tiles' ? (
-        <TilesGame />
-      ) : game === 'snack' ? (
-        <DachsSnackGame active={active} />
-      ) : game === 'adventure' ? (
-        <DachsAdventureGame active={active} />
-      ) : game === 'survivor' ? (
-        <SurvivorGame active={active} registerClose={registerSurvivorClose} />
-      ) : (
-        <MinesGame />
-      )}
-      <p className="games-footnote">{tr('games.gamePane.keepCurrentGameStateWhen')}</p>
+      {boardGame && <BoardGames game={game} active={active} />}
+      {ClassicGame && <ClassicGame active={active} />}
+      {game === 'survivor' && <SurvivorGame active={active} registerClose={registerClose} />}
+      <p className="games-footnote">
+        {richText('games.board.tabLifetime', {
+          records: !boardGame && tr('games.board.recordsSaved'),
+        })}
+      </p>
     </section>
   );
 }

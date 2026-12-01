@@ -1,6 +1,7 @@
 import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { MINE_COUNT, newMines, playMines } from './engines';
+import { directions } from './classicControls';
 import { Stats, useBest } from './shared';
 export function MinesGame() {
   const [state, setState] = useState(newMines);
@@ -9,7 +10,7 @@ export function MinesGame() {
   const best = useBest('mines', state.won ? state.moves : 0, true);
   const flags = state.cells.filter((c) => c.flag).length;
   return (
-    <section className="game-play">
+    <section className="game-play classic-play">
       <Stats
         score={state.moves}
         best={best}
@@ -34,20 +35,28 @@ export function MinesGame() {
               key={i}
               tabIndex={focusedCell === i ? 0 : -1}
               onFocus={() => setFocusedCell(i)}
-              className={`mine-cell ${cell.open ? 'opened' : ''} ${cell.open && cell.mine ? 'exploded' : ''}`}
-              aria-disabled={state.over || cell.open}
+              data-count={cell.open ? cell.adjacent : undefined}
+              data-flagged={cell.flag || undefined}
+              className={`mine-cell ${cell.open ? 'opened' : ''} ${state.hit === i ? 'exploded' : ''}`}
+              aria-disabled={state.over || (cell.open && (!cell.adjacent || flagMode))}
               aria-label={tr('games.gamePane.x', {
-                value1: Math.floor(i / 9) + 1,
-                value2: (i % 9) + 1,
-                value3: cell.open
-                  ? cell.mine
-                    ? tr('games.gamePane.mine')
-                    : cell.adjacent
-                      ? tr('games.gamePane.minesAround', { adjacent: cell.adjacent })
-                      : tr('games.gamePane.emptyCell')
-                  : cell.flag
-                    ? tr('games.gamePane.flag')
-                    : tr('games.gamePane.closed'),
+                value1: String(Math.floor(i / 9) + 1),
+                value2: String((i % 9) + 1),
+                value3: String(
+                  cell.open
+                    ? cell.mine
+                      ? state.hit === i
+                        ? tr('games.board.triggeredMine')
+                        : tr('games.gamePane.mine')
+                      : cell.adjacent
+                        ? tr('games.gamePane.minesAround', { adjacent: String(cell.adjacent) })
+                        : tr('games.gamePane.emptyCell')
+                    : cell.flag
+                      ? state.over && !cell.mine
+                        ? tr('games.board.incorrectFlag')
+                        : tr('games.gamePane.flag')
+                      : tr('games.gamePane.closed'),
+                ),
               })}
               onClick={(e) => setState((s) => playMines(s, i, flagMode || e.shiftKey))}
               onContextMenu={(e) => {
@@ -59,7 +68,7 @@ export function MinesGame() {
                   e.preventDefault();
                   setState((s) => playMines(s, i, true));
                 }
-                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                if (directions[e.key]) {
                   e.preventDefault();
                   const x = i % 9,
                     y = Math.floor(i / 9);
@@ -75,7 +84,15 @@ export function MinesGame() {
                 }
               }}
             >
-              {cell.open ? (cell.mine ? '✹' : cell.adjacent || '') : cell.flag ? '⚑' : ''}
+              {cell.open
+                ? cell.mine
+                  ? '✹'
+                  : cell.adjacent || ''
+                : cell.flag
+                  ? state.over && !cell.mine
+                    ? '×'
+                    : '⚑'
+                  : ''}
             </button>
           ))}
         </div>
@@ -89,9 +106,10 @@ export function MinesGame() {
             <br />
             {tr('games.gamePane.arrowKeysMoveCell')}
           </p>
+          <p>{tr('games.board.chordInstructions')}</p>
           <button aria-pressed={flagMode} onClick={() => setFlagMode((v) => !v)}>
             {richText('games.gamePane.flagMode', {
-              value1: flagMode ? tr('games.gamePane.on') : tr('games.gamePane.off'),
+              value1: flagMode ? tr('games.survivorGame.on') : tr('games.survivorGame.off'),
             })}
           </button>
         </aside>
@@ -110,7 +128,7 @@ export function MinesGame() {
             setFlagMode(false);
           }}
         >
-          {tr('games.gamePane.restart')}
+          {tr('games.survivorGame.restart')}
         </button>
       </div>
     </section>

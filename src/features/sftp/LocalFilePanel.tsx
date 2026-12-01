@@ -8,7 +8,7 @@ import { savedEditor, savedEditorArgs } from '../../lib/externalEdit';
 import { revealItem } from '../../lib/revealItem';
 import { copyPathsItem, fileKeys } from './fileMenuItems';
 import type { LocalTarget, TerminalSession } from '../terminal/session';
-import { childPath, selectionAfterClick, withoutNested, type FileEntry } from './fileList';
+import { childPath, selectionAfterClick, withoutNested } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
 import { FileAction, FilePathBar, FileTreeRow, formatBytes, useFileTree } from './fileTree';
 import { FollowControl, useDirectoryFollow } from './follow';

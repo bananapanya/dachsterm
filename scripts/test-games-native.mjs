@@ -65,6 +65,9 @@ try {
   const dialog = page.locator('.game-terminal:visible');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await dialog.getByRole('button', { name: '게임 시작', exact: true }).click();
+  await page.keyboard.press('c');
+  await expect(dialog.getByRole('button', { name: '블록 보관', exact: true })).toBeDisabled();
+  await expect(dialog.locator('[aria-label="보관 블록 미리보기"]')).toBeVisible();
   await page.keyboard.press('Space');
   await expect
     .poll(async () => Number(await dialog.getByTestId('game-score').textContent()))

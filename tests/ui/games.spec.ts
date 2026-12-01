@@ -11,8 +11,14 @@ for (const width of [1280, 560, 360]) {
     await dialog.getByRole('button', { name: '게임 시작', exact: true }).click();
     const blocks = dialog.getByRole('group', { name: '블록 퍼즐 게임판', exact: true });
     await expect(blocks).toBeFocused();
+    await page.keyboard.press('c');
+    const hold = dialog.getByRole('button', { name: '블록 보관', exact: true });
+    await expect(hold).toBeDisabled();
+    await expect(dialog.locator('[aria-label="보관 블록 미리보기"]')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '블록 회전' })).toBeVisible();
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Space');
+    await expect(hold).toBeEnabled();
     await expect
       .poll(async () => Number(await dialog.getByTestId('game-score').textContent()))
       .toBeGreaterThan(0);
@@ -134,4 +140,81 @@ test('game uses terminal theme tokens without resetting its board', async ({ pag
   });
   expect(colors).toBe(true);
   await page.screenshot({ path: 'test-results/games-dark.png' });
+});
+
+test('2048 swipe merges both tiles, preserves board focus and respects reduced motion', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.evaluate(() => {
+    Math.random = () => 0;
+  });
+  await openGame(page, '2048');
+  const board = page.getByRole('group', { name: '2048 게임판' });
+  const bounds = (await board.boundingBox())!;
+  const x = bounds.x + bounds.width * 0.75;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - bounds.width / 2, y);
+  await page.mouse.up();
+  await expect(board).toBeFocused();
+  await expect(board.locator('.number-tile').first()).toHaveText('4');
+  await expect(page.getByTestId('game-score')).toHaveText('4');
+  await expect(board.locator('[data-effect="merge"]')).toHaveCSS('animation-name', 'none');
+  await expect(board.locator('.tile-travel').first()).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(board.locator('[data-effect="merge"]')).toHaveCSS('animation-name', 'tile-pop');
+  await board.press('ArrowRight');
+  await expect(board.locator('.number-tile').nth(3)).toHaveText('2');
+  await expect(
+    page.getByRole('tabpanel', { name: '2048', exact: true }).getByRole('status'),
+  ).toContainText('2수');
+});
+
+test('snake keeps both corners entered between ticks and freezes during pause', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openGame(page, '스네이크');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  const panel = page.getByRole('tabpanel', { name: '스네이크', exact: true });
+  const board = panel.getByRole('group', { name: '스네이크 게임판' });
+  await panel.getByRole('button', { name: '게임 시작' }).click();
+  await board.press('ArrowUp');
+  await board.press('ArrowLeft');
+  await page.clock.runFor(200);
+  await expect(board).toHaveAttribute('data-direction', 'up');
+  await page.clock.runFor(200);
+  await expect(board).toHaveAttribute('data-direction', 'left');
+  await board.press('p');
+  const head = board.locator('.snake-head');
+  const position = await head.boundingBox();
+  await page.clock.runFor(1000);
+  expect(await head.boundingBox()).toEqual(position);
+});
+
+test('minesweeper opens a numbered cell’s neighbors with keyboard flags and Enter', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    Math.random = () => 0.25;
+  });
+  await openGame(page, '지뢰찾기');
+  const panel = page.getByRole('tabpanel', { name: '지뢰찾기', exact: true });
+  const cells = panel.getByRole('group', { name: '지뢰찾기 게임판' }).getByRole('button');
+  await cells.nth(40).click();
+  const number = cells.nth(30);
+  await expect(number).toHaveAccessibleName('4행 4열 주변 지뢰 1개');
+  await number.press('Enter');
+  await expect(panel.getByTestId('game-score')).toHaveText('1');
+  await cells.nth(38).press('f');
+  await expect(cells.nth(20)).toHaveAccessibleName('3행 3열 닫힘');
+  await number.press('Enter');
+  await expect(cells.nth(20)).not.toHaveAccessibleName('3행 3열 닫힘');
+  await expect(panel.getByTestId('game-score')).toHaveText('2');
 });
