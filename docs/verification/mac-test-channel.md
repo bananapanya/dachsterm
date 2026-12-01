@@ -47,7 +47,10 @@ Mac 실제 앱 검사를 화면·키보드·마우스를 차지하지 않고 돌
 - **창**: 투명, 마우스 통과, Dock·`Cmd+Tab`에 나오지 않는 보조 앱, 시작 시 활성화하지 않음(`activate_ignoring_other_apps(false)`, 창 `focus: false`), 위의 세 가지 완화. `DACHSTERM_TEST_VISIBLE=1`이면 불투명하게 맨 앞에 띄운다(활성화는 하지 않음).
 - **창을 다시 올리는 이유**: 앱이 활성화되지 않으면 창이 사람의 창들 뒤에 열린다. WebKit은 그 시점에 이미 페이지를 가려짐(hidden, rAF 0)으로 판정했고, 가림 감지를 꺼도 창이 다시 올라올 때까지 판정을 바꾸지 않는다. 그래서 감지를 끈 뒤 `orderOut` → `orderBack`(보이는 모드는 `orderFrontRegardless`)으로 다시 올린다.
 - **`GET /status`**: 적용된 완화와 창 상태(보임, OS 가림 판정, 투명도, 위치). 검사가 시작할 때 완화가 모두 적용됐는지 확인한다.
-- **남은 설계(단계 2)**: `scripts/lib/native-app.mjs`의 `launchNativeApp`이 macOS에서는 이 통로에 붙어 Playwright `page`와 같은 모양의 객체를 돌려준다. 로케이터(`getByRole` 등)와 `expect`의 의미를 맞추는 것이 가장 큰 일이다. 독립 창(`windows.rs`)도 투명·완화를 적용해야 한다(지금은 주 창만).
+- **Playwright 모양 페이지(단계 2)**: `launchNativeApp`(`scripts/lib/native-app.mjs`)이 macOS에서는 `mac-page.mjs`의 `launchMacPage`로 같은 모양(`{ app, browser, page, stop }`)을 돌려준다. 앱 창마다 페이지 하나이고 `browser.contexts()[0].pages()`가 창 목록을 따른다(`GET /windows`를 250ms마다). 독립 창(`windows.rs`)도 만들어질 때 같은 투명·완화를 적용한다.
+  - **로케이터**: 선택자 문자열은 Playwright 클라이언트(`locatorUtils`)와 똑같이 만들고, 요소 찾기·상태 확인·클릭 지점 확인·`fill`·`selectOption`·`expect` 판정은 playwright-core에 들어 있는 Playwright의 페이지 주입 스크립트(`InjectedScript`)를 그대로 설치해 쓴다(`mac-injected.mjs`). 그래서 `getByRole`의 접근성 이름 계산, strict mode, 동작 가능 상태(보임·사용 가능·안정)가 WebView2 검사와 같다.
+  - **`expect`**: `@playwright/test`의 `expect`는 대상의 `_apiName === 'Locator'`만 보고 판정을 `locator._expect(식, 옵션)`에 맡긴다. 같은 계약을 구현해 `expect` 전체를 그대로 쓴다(재시도, 시간 초과, `not`, 요소가 없을 때의 판정은 Playwright 서버 코드와 같게).
+  - **대신하지 않는 것**: CDP 세션(`context().newCDPSession`)은 오류를 낸다. `page.goto`도 없다. 마우스 휠은 실제 이벤트가 아니라 페이지 안에서 wheel 이벤트를 보내고 스크롤하는 근사치다. `page.on('pageerror'|'console')`은 첫 폴링(250ms) 뒤부터 잡는다. 페이지 주소는 `tauri://localhost/`라 Windows의 `http://tauri.localhost`를 찾는 스크립트는 고쳐야 한다.
 
 통로로 대신할 수 없는 것: 한글 입력기 조합, Keychain 승인 창, OS 파일 대화상자, Finder 끌어놓기, OS 알림, 패키지(릴리스) 앱 전용 항목(Finder 실행 `PATH`, 서명, 설치). 이것들은 지금처럼 화면 조작이나 사람 확인으로 남는다. 통로의 키는 입력기를 거치지 않는다. 선택된 입력 소스가 한글 2벌식일 때도 영문·기호가 그대로 들어갔다(아래 실측).
 
@@ -63,12 +66,31 @@ Mac 실제 앱 검사를 화면·키보드·마우스를 차지하지 않고 돌
 - **동시 실행**: 150초 실행과 60초 실행 두 앱을 함께 돌려 둘 다 통과했다(데이터 폴더·포트 분리).
 - **화면 캡처**: 2560×1640 PNG에 마지막 출력과 zsh 프롬프트가 그려져 있음.
 - 처음 실행에서 찾아 고친 것: 마우스가 도착하지 않음(웹뷰 메서드 직접 호출로 해결), 창이 사람 창 뒤에 열려 rAF 0이라 터미널이 그려지지 않음(창 다시 올리기로 해결), 부하에서 키가 처리되기 전에 값을 읽음(입력 완료 대기로 해결).
-- 확인하지 않은 것: 독립 창, 오른쪽 클릭 메뉴, 끌기, 스크롤(휠 이벤트 경로 없음), 한글 입력 소스에서 한글 문자 입력, 다른 macOS 버전.
+- 확인하지 않은 것: 끌기, 스크롤(휠 이벤트 경로 없음), 한글 입력 소스에서 한글 문자 입력, 다른 macOS 버전.
+
+## 단계 2 실측
+
+`npm run test:mac-page`(`scripts/test-mac-page-native.mjs`). 2026-12-01, macOS 27.2.1 arm64, `feat/m9-mac-test-channel` 미커밋 트리의 debug 빌드. 투명 창, 포커스 유지. 9개 항목 통과:
+
+- `getByRole('searchbox')`의 `fill`·`clear`와 `toHaveValue`.
+- 여러 요소에 맞는 로케이터가 strict mode 위반으로 실패하고, 없는 요소는 시간 초과로 실패한다(`expect`가 거짓 통과하지 않음).
+- `ControlOrMeta+Shift+L` → 대화상자 `toBeVisible` → 버튼 클릭 → `toBeHidden` → xterm에 입력한 명령의 출력 `toContainText`.
+- 공용 도우미 `expectPtyMatchesTerminal`로 PTY 크기와 그려진 터미널 크기가 같고, `setViewportSize`로 창을 줄이면 PTY 열 수가 줄어든다.
+- 설정 창(`openTerminalSettings`)의 `selectOption`, `setChecked`, `toBeChecked`, 닫은 뒤 `toHaveCount(0)`.
+- 공용 도우미 `arrangeTabs`(탭 머리 오른쪽 클릭 메뉴)로 두 로컬 탭이 좌우로 놓임.
+- `page.screenshot({ clip })`로 창 일부 캡처.
+- `page.on('pageerror')`가 잡히지 않은 오류를 받음.
+- `page.reload()` 뒤 주입 스크립트가 다시 설치되고 로케이터가 동작함.
+
+이때 찾은 것:
+
+- `native-workspace.mjs`의 `expectPtyMatchesTerminal`이 크기 표식을 담은 첫 줄로 입력한 명령 줄을 잡아 `reported`가 `null`이 됐다. 명령 줄에도 표식이 있기 때문이다. 크기가 든 줄(`표식+숫자x숫자_END`)을 찾도록 고쳤다. 이 도우미를 쓰는 Windows `test-native`는 progress TW에 "실행하지 않음"으로 남아 있어 그동안 드러나지 않은 것으로 보인다.
+- 로컬 탭은 앱 설계상 새 창으로 분리할 수 없어(`sessionKind.ts`), 독립 창 페이지는 SSH·Telnet 탭이 있는 단계 3에서 확인한다.
 
 ## 단계
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | 통로(코드 실행·키·마우스·화면)와 보이지 않는 창. 실제 앱에서 포커스를 뺏지 않는지, 왕복 시간, 150초 로컬 터미널 처리량, 입력이 xterm과 입력칸에 실제 입력으로 들어가는지 | 완료(위 실측) |
-| 2 | `launchNativeApp`의 macOS 경로와 Playwright 모양 어댑터(로케이터, `expect`, 키보드·마우스, 화면 캡처), 휠, 독립 창 | 대기 |
+| 2 | `launchNativeApp`의 macOS 경로와 Playwright 모양 어댑터(로케이터, `expect`, 키보드·마우스, 화면 캡처) | 완료(위 실측). 독립 창 페이지는 단계 3, 실제 휠 이벤트는 미구현 |
 | 3 | Docker가 필요 없는 스크립트부터 이식하고 Mac 실행을 `verify-macos.sh` 또는 npm 스크립트에 연결 | 대기 |

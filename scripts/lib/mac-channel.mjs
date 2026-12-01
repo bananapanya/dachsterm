@@ -6,6 +6,10 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { installBody } from './mac-injected.mjs';
+
+/** An error thrown in the page, such as a strict mode violation. */
+export class PageError extends Error {}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -60,7 +64,14 @@ const shifted = {
   '>': '.',
   '?': '/',
 };
-const modifierNames = { Shift: 'shift', Control: 'control', Alt: 'option', Meta: 'command' };
+/** Playwright's modifier names; `ControlOrMeta` is Command on macOS, as Playwright maps it. */
+export const modifierNames = {
+  Shift: 'shift',
+  Control: 'control',
+  Alt: 'option',
+  Meta: 'command',
+  ControlOrMeta: 'command',
+};
 
 /** One key as AppKit would deliver it: key code, characters, and characters without modifiers. */
 export function keyEvent(key, modifiers = []) {
@@ -109,19 +120,45 @@ export class MacChannel {
     return this.request('/status');
   }
 
-  /** Runs `fn(arg)` in the page like Playwright's `page.evaluate`; the result must be JSON. */
-  async evaluate(fn, arg, timeoutMs) {
-    const source = typeof fn === 'function' ? fn.toString() : `() => (${fn})`;
+  /** Runs a function body in the page; it returns `{ value }`, `{ error }` or `{ needsInstall }`. */
+  async call(source, args, timeoutMs) {
+    // WebKit's `stack` has only the frames, so the message goes first.
     const body = `try {
-      const value = await (${source})(${arg === undefined ? '' : JSON.stringify(arg)});
+      const value = await (${source})(${args});
       return JSON.stringify({ value: value === undefined ? null : value });
     } catch (error) {
-      return JSON.stringify({ error: String((error && error.stack) || error) });
+      if (error === 'needsInstall') return JSON.stringify({ needsInstall: true });
+      const text = error instanceof Error ? error.message + '\\n' + error.stack : String(error);
+      return JSON.stringify({ error: text });
     }`;
     const reply = await this.request('/eval', { body, timeoutMs });
     if (!reply.ok) throw new Error(`evaluate: ${reply.error}`);
-    const result = JSON.parse(reply.value);
+    return JSON.parse(reply.value);
+  }
+
+  /** Runs `fn(arg)` in the page like Playwright's `page.evaluate`; the result must be JSON. */
+  async evaluate(fn, arg, timeoutMs) {
+    const source = typeof fn === 'function' ? fn.toString() : `() => (${fn})`;
+    const result = await this.call(source, arg === undefined ? '' : JSON.stringify(arg), timeoutMs);
     if ('error' in result) throw new Error(`evaluate: ${result.error}`);
+    return result.value;
+  }
+
+  /**
+   * Runs `fn(pw, helpers, arg)` with Playwright's in-page script (scripts/lib/mac-injected.mjs),
+   * installing it first when the page does not have it yet (a new page or a reload).
+   */
+  async run(fn, arg, timeoutMs) {
+    const prelude = `const pw = window.__dachstermPw; if (!pw) throw 'needsInstall';`;
+    const source = `async (arg) => { ${prelude} return (${fn})(pw, window.__dachstermHelpers, arg); }`;
+    const args = arg === undefined ? 'undefined' : JSON.stringify(arg);
+    let result = await this.call(source, args, timeoutMs);
+    if (result.needsInstall) {
+      const installed = await this.request('/eval', { body: installBody(), timeoutMs: 30000 });
+      if (!installed.ok) throw new Error(`installing the in-page script: ${installed.error}`);
+      result = await this.call(source, args, timeoutMs);
+    }
+    if ('error' in result) throw new PageError(result.error);
     return result.value;
   }
 
@@ -154,17 +191,18 @@ export class MacChannel {
     }
   }
 
-  async press(chord) {
+  /** One key with its modifiers; `held` are modifiers already down (`keyboard.down('Shift')`). */
+  async press(chord, held = []) {
     const { key, modifiers } = parseChord(chord);
-    const event = keyEvent(key, modifiers);
+    const event = keyEvent(key, [...new Set([...held, ...modifiers])]);
     const before = (await this.inputCounts()).keyup;
     await this.request('/key', { ...event, down: true });
     await this.request('/key', { ...event, down: false });
     await this.handled('keyup', before);
   }
 
-  async type(text) {
-    for (const char of text) await this.press(char === ' ' ? 'Space' : char);
+  async type(text, held = []) {
+    for (const char of text) await this.press(char === ' ' ? 'Space' : char, held);
   }
 
   async mouse(kind, x, y, options = {}) {

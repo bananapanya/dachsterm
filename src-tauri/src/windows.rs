@@ -141,7 +141,14 @@ pub async fn detach_terminal(
             builder
         }
     };
+    // Test runs keep every window out of the person's way (debug builds only).
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    let builder = builder.focused(crate::test_channel::port().is_none());
     let result = builder.build();
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    if let (Ok(window), Some(_)) = (&result, crate::test_channel::port()) {
+        crate::test_channel::prepare(window);
+    }
     if let Err(error) = result {
         state.detached.lock().unwrap().remove(&id);
         return Err(format!("독립 창을 열 수 없습니다: {error}"));

@@ -16,6 +16,8 @@
 //! - `POST /mouse {label?, kind, button, x, y, clickCount, modifiers}`; x and y are CSS pixels
 //!   from the web view's top left.
 //! - `POST /screenshot {label?}`: the web view as PNG.
+//! - `GET /windows`: labels of the open windows. `POST /resize {label?, width, height}`: the
+//!   web view's size in CSS pixels.
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
@@ -66,25 +68,7 @@ pub fn start(app: &AppHandle, port: u16) {
     APPLIED.lock().unwrap().push("app-nap");
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.with_webview(|platform| {
-            // SAFETY: wry hands out its live WKWebView and NSWindow on the main thread.
-            let web = unsafe { &*platform.inner().cast::<WKWebView>() };
-            let window = unsafe { &*platform.ns_window().cast::<NSWindow>() };
-            keep_running(web);
-            if !visible() {
-                window.setAlphaValue(0.0);
-                window.setIgnoresMouseEvents(true);
-            }
-            // The window opened behind the person's windows and WebKit already judged the page
-            // hidden; it judges again only when the window is ordered in. The transparent window
-            // stays at the back, a visible one comes to the front without activating the app.
-            window.orderOut(None);
-            if visible() {
-                window.orderFrontRegardless();
-            } else {
-                window.orderBack(None);
-            }
-        });
+        prepare(&window);
     }
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(listener) => listener,
@@ -103,32 +87,62 @@ pub fn start(app: &AppHandle, port: u16) {
     });
 }
 
+/// Makes a window transparent and keeps its page running: the main window at start, and
+/// detached terminal windows when they open (`windows.rs`).
+pub fn prepare(window: &tauri::WebviewWindow) {
+    let _ = window.with_webview(|platform| {
+        // SAFETY: wry hands out its live WKWebView and NSWindow on the main thread.
+        let web = unsafe { &*platform.inner().cast::<WKWebView>() };
+        let window = unsafe { &*platform.ns_window().cast::<NSWindow>() };
+        keep_running(web);
+        if !visible() {
+            window.setAlphaValue(0.0);
+            window.setIgnoresMouseEvents(true);
+        }
+        // The window opened behind the person's windows and WebKit already judged the page
+        // hidden; it judges again only when the window is ordered in. The transparent window
+        // stays at the back, a visible one comes to the front without activating the app.
+        window.orderOut(None);
+        if visible() {
+            window.orderFrontRegardless();
+        } else {
+            window.orderBack(None);
+        }
+    });
+}
+
 /// WebKit stops timers and painting for pages it thinks nobody sees. These private settings keep
 /// the page running in a transparent window; they take effect after the web view exists.
 fn keep_running(web: &WKWebView) {
-    let mut applied = APPLIED.lock().unwrap();
+    let mut names = Vec::new();
     // SAFETY: each private selector is checked before it is sent and takes one BOOL.
     unsafe {
         if web.respondsToSelector(sel!(_setWindowOcclusionDetectionEnabled:)) {
             let _: () = msg_send![web, _setWindowOcclusionDetectionEnabled: false];
-            applied.push("occlusion");
+            names.push("occlusion");
         }
         let preferences = web.configuration().preferences();
         if preferences.respondsToSelector(sel!(_setHiddenPageDOMTimerThrottlingEnabled:)) {
             let _: () = msg_send![&*preferences, _setHiddenPageDOMTimerThrottlingEnabled: false];
-            applied.push("hidden-timers");
+            names.push("hidden-timers");
         }
         if preferences.respondsToSelector(sel!(_setHiddenPageDOMTimerThrottlingAutoIncreases:)) {
             let _: () =
                 msg_send![&*preferences, _setHiddenPageDOMTimerThrottlingAutoIncreases: false];
-            applied.push("hidden-timers-increase");
+            names.push("hidden-timers-increase");
         }
         if preferences.respondsToSelector(sel!(_setPageVisibilityBasedProcessSuppressionEnabled:)) {
             let _: () = msg_send![
                 &*preferences,
                 _setPageVisibilityBasedProcessSuppressionEnabled: false
             ];
-            applied.push("process-suppression");
+            names.push("process-suppression");
+        }
+    }
+    let mut applied = APPLIED.lock().unwrap();
+    for name in names {
+        if !applied.contains(&name) {
+            applied.push(name);
         }
     }
 }
@@ -222,6 +236,12 @@ struct Mouse {
     modifiers: Vec<String>,
 }
 
+#[derive(Deserialize)]
+struct Resize {
+    width: f64,
+    height: f64,
+}
+
 fn one() -> isize {
     1
 }
@@ -252,6 +272,10 @@ fn route(app: &AppHandle, path: &str, body: Value) -> Outcome {
             }))));
             },
         );
+    }
+    if path == "/windows" {
+        let labels: Vec<String> = app.webview_windows().into_keys().collect();
+        return Ok(Reply::Json(json!({ "labels": labels })));
     }
     let label = body
         .get("label")
@@ -287,6 +311,16 @@ fn route(app: &AppHandle, path: &str, body: Value) -> Outcome {
                     let _ = reply.try_send(mouse(web, window, &request));
                 },
             )
+        }
+        "/resize" => {
+            let request: Resize = parse(body)?;
+            let window = app
+                .get_webview_window(&label)
+                .ok_or_else(|| format!("no window {label}"))?;
+            window
+                .set_size(tauri::LogicalSize::new(request.width, request.height))
+                .map_err(|e| e.to_string())?;
+            Ok(Reply::Json(json!({ "ok": true })))
         }
         "/screenshot" => on_web_view(app, &label, Duration::from_secs(10), |web, _, reply| {
             snapshot(web, reply)
