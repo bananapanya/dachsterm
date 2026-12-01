@@ -1,0 +1,396 @@
+/* The four terminal games share a single-ink score strip and play surface. */
+.classic-terminal {
+  --ink: var(--terminal-foreground);
+  --paper: var(--terminal-background);
+  --well: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  --rim: color-mix(in srgb, var(--ink) 19%, var(--paper));
+}
+.classic-terminal > * {
+  max-width: 700px;
+  margin-inline: auto;
+}
+.classic-terminal .game-terminal-heading {
+  margin-top: var(--space-sm);
+}
+.classic-terminal .game-terminal-heading > span {
+  font-size: var(--font-title);
+  font-weight: var(--font-weight-bold);
+}
+.classic-terminal .game-terminal-heading small {
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-normal);
+}
+.classic-play {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(160px, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: 'stats stats' 'board guide' 'board status' 'board actions';
+  gap: var(--space-md) var(--space-xl);
+  align-items: start;
+}
+.classic-play .game-stage {
+  display: contents;
+}
+.classic-play .game-stats {
+  grid-area: stats;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: var(--space-lg) 0 var(--space-xs);
+  padding: var(--space-md) 0;
+  border-block: 1px solid var(--rim);
+  background: var(--well);
+  border-radius: var(--radius-small);
+}
+.classic-play .game-stats > div {
+  display: grid;
+  gap: var(--space-xs);
+  padding-inline: var(--space-lg);
+}
+.classic-play .game-stats > div + div {
+  border-left: 1px solid var(--rim);
+}
+.classic-play .game-stats strong {
+  font-size: var(--font-title);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+.classic-play .game-board {
+  grid-area: board;
+  justify-self: center;
+  width: 100%;
+  max-width: 400px;
+  padding: var(--space-sm);
+  border: 1px solid var(--game-line);
+  border-radius: var(--radius-medium);
+  background: var(--well);
+}
+.game-guide {
+  grid-area: guide;
+  line-height: var(--font-leading-loose);
+}
+.game-guide h3 {
+  font-size: var(--font-body);
+  margin: 0;
+}
+.game-guide p {
+  margin: var(--space-sm) 0 var(--space-md);
+}
+.classic-play .game-status {
+  grid-area: status;
+  align-self: end;
+  margin: 0;
+}
+.classic-play .game-actions {
+  grid-area: actions;
+}
+.classic-play button {
+  border-radius: var(--radius-small);
+}
+.classic-play button:disabled {
+  opacity: 0.5;
+}
+.classic-play .game-actions > :first-child {
+  color: var(--paper);
+  background: var(--ink);
+}
+.classic-play .game-actions > :first-child:hover:enabled {
+  color: var(--paper);
+  background: color-mix(in srgb, var(--ink) 84%, var(--paper));
+}
+.classic-play .blocks-board {
+  width: min(100%, clamp(155px, 29vh, 252px));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 1px;
+}
+.block-cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+}
+.blocks-board .block-0 {
+  background: radial-gradient(var(--rim) 1px, transparent 1.25px) center / 100% 100%;
+}
+.block-cell:not(.block-0):not(.block--1) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 74%, var(--paper)), var(--ink));
+  border: 1px solid var(--ink);
+  box-shadow: inset 1px 1px var(--game-line);
+}
+.block--1 {
+  border: 1px dashed var(--game-line);
+}
+.piece-rack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.piece-preview h3 {
+  margin-bottom: var(--space-xs);
+}
+.piece-well {
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius-small);
+  background: var(--well);
+}
+.next-block {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 12px);
+  gap: 1px;
+}
+.game-guide > button {
+  margin: 0 var(--space-xs) var(--space-xs) 0;
+}
+.game-direction-pad {
+  display: grid;
+  justify-content: start;
+  gap: var(--space-xs);
+  margin-block: var(--space-md);
+}
+.game-direction-pad > div {
+  display: flex;
+  gap: var(--space-xs);
+}
+.game-direction-pad > button {
+  justify-self: center;
+}
+.game-direction-pad button {
+  width: 40px;
+  min-height: 36px;
+  padding: 0;
+  touch-action: manipulation;
+}
+.snake-board,
+.tiles-board {
+  user-select: none;
+  touch-action: none;
+}
+.snake-board {
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+}
+.snake-cell {
+  position: relative;
+  aspect-ratio: 1;
+  background: radial-gradient(var(--rim) 1px, transparent 1.25px) center / 100% 100%;
+}
+.snake-body::before,
+.snake-head::before,
+.snake-link {
+  content: '';
+  position: absolute;
+  inset: 10%;
+  border-radius: 40%;
+  background: var(--ink);
+}
+.snake-link {
+  width: 80%;
+  height: 80%;
+  margin: 10%;
+}
+.snake-head {
+  z-index: 1;
+}
+.snake-head::before {
+  inset: 3%;
+  border-radius: 38% 54% 54% 38%;
+  background:
+    radial-gradient(circle at 66% 28%, var(--paper) 10%, transparent 12%),
+    radial-gradient(circle at 66% 72%, var(--paper) 10%, transparent 12%), var(--ink);
+}
+.snake-board[data-direction='up'] .snake-head {
+  transform: rotate(-90deg);
+}
+.snake-board[data-direction='down'] .snake-head {
+  transform: rotate(90deg);
+}
+.snake-board[data-direction='left'] .snake-head {
+  transform: rotate(180deg);
+}
+.snake-food::before,
+.snake-food::after {
+  content: '';
+  position: absolute;
+  background: var(--ink);
+}
+.snake-food::before {
+  inset: 27% 14% 8%;
+  border-radius: 45% 45% 55% 55%;
+  background: radial-gradient(circle at 32% 29%, var(--paper) 10%, transparent 12%), var(--ink);
+}
+.snake-food::after {
+  inset: 5% 28% 66% 50%;
+  border-radius: 90% 0;
+}
+.tiles-board {
+  --tile-gap: 5px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--tile-gap);
+}
+.number-tile {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius-small);
+  background: var(--rim);
+}
+.tile-face {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: clamp(1rem, 3.2vw, 1.75rem);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+.tile-0 {
+  background: transparent;
+}
+.tile-1 {
+  box-shadow: inset 0 0 0 1px var(--rim);
+}
+.tile-2 {
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+.tile-3 {
+  background: color-mix(in srgb, var(--ink) 22%, var(--paper));
+}
+.tile-4 {
+  background: color-mix(in srgb, var(--ink) 32%, var(--paper));
+}
+.tile-5,
+.tile-6,
+.tile-7,
+.tile-8 {
+  background: var(--ink);
+  color: var(--paper);
+}
+.tile-6 {
+  box-shadow: inset 0 -3px var(--game-line);
+}
+.tile-7,
+.tile-8 {
+  outline: 1px solid var(--paper);
+  outline-offset: -4px;
+}
+.tile-travel {
+  display: none;
+  pointer-events: none;
+  font-style: normal;
+}
+.tile-travel::before {
+  content: attr(data-value);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tile-travel {
+    display: grid;
+    z-index: 1;
+    animation: tile-slide 110ms ease-out both;
+  }
+  .tile-face[data-effect='slide'] {
+    animation: tile-arrive 110ms step-end both;
+  }
+  .tile-face[data-effect='merge'],
+  .tile-face[data-effect='spawn'] {
+    animation: tile-pop 155ms 110ms ease-out backwards;
+  }
+  @keyframes tile-slide {
+    from {
+      transform: translate(
+        calc(var(--dx) * (100% + var(--tile-gap))),
+        calc(var(--dy) * (100% + var(--tile-gap)))
+      );
+    }
+    99% {
+      opacity: 1;
+    }
+    to {
+      transform: none;
+      opacity: 0;
+    }
+  }
+  @keyframes tile-arrive {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes tile-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    60% {
+      transform: scale(1.06);
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.mines-board {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 2px;
+}
+.classic-play .mine-cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--rim);
+  border-bottom: 2px solid var(--game-line);
+  background: var(--paper);
+  font-size: var(--font-large);
+  font-weight: var(--font-weight-bold);
+}
+.classic-play .mine-cell.opened {
+  background: var(--well);
+  border: 1px solid transparent;
+}
+.classic-play .mine-cell[data-count='1'] {
+  font-weight: var(--font-weight-normal);
+}
+.classic-play .mine-cell[data-flagged='true'] {
+  border-color: var(--game-line);
+}
+.classic-play .mine-cell.exploded {
+  background: var(--ink);
+  color: var(--paper);
+}
+@container (max-width: 510px) {
+  .classic-play {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'stats' 'board' 'status' 'actions' 'guide';
+  }
+  .classic-play .game-stats {
+    margin-top: var(--space-sm);
+    gap: 0;
+  }
+  .classic-play .game-stats > div {
+    padding-inline: var(--space-sm);
+    align-content: start;
+  }
+  .classic-play .game-stats strong {
+    font-size: var(--font-heading);
+  }
+  .classic-play .game-board {
+    max-width: 320px;
+  }
+  .classic-play .game-guide {
+    border-top: 1px solid var(--rim);
+    padding-top: var(--space-md);
+  }
+  .game-direction-pad {
+    display: flex;
+    gap: var(--space-xs);
+    margin-block: var(--space-sm);
+  }
+  .game-direction-pad button {
+    min-height: 40px;
+  }
+}

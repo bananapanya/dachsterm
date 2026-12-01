@@ -8,7 +8,11 @@ export function DirectionPad({
   verticalLabel?: string;
 }) {
   return (
-    <div className="game-direction-pad" aria-label="방향 조작">
+    <div
+      className="game-direction-pad"
+      aria-label="방향 조작"
+      onMouseDown={(event) => event.preventDefault()}
+    >
       <button aria-label={verticalLabel} onClick={() => move('up')}>
         ↑
       </button>
