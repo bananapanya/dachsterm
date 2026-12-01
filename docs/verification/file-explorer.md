@@ -264,6 +264,51 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 - 실제 SSH·FTP 서버에서의 `~`(로그인 폴더)와 완성: 대역 목록만으로 확인했다.
 - Mac 실제 앱(M.35): (8) 한글 조합.
 
+## FX.6 압축 파일 탐색
+
+구현: `src-tauri/src/archive_view.rs`와 `archive_view/`(`name.rs`, `zip_archive.rs`, `tar_archive.rs`, `local.rs`, `remote.rs`, 시험용 `test_archives.rs`), `archive_helper.py`의 `list`·`read`, `file_read.rs`의 `archive` 종류와 `read_part`, `features/editor/preview/`의 `ArchiveView.tsx`·`ArchiveEntry.tsx`·`archiveModel.ts`·`archiveListing.ts`·`archive.css`, `features/editor/FileViews.tsx`. 명령 `archive_list`, `archive_cancel`, `archive_entry_read`, `archive_entry_export`를 네 곳에 등록했다. 새 의존성은 `zip` 9.9.0(`default-features = false`, `deflate-flate2`)과 `tar` 0.4.46(직접 의존으로 올림)이고, 잠금 파일에 더해진 크레이트는 `zip`, `typed-path` 0.13.0, `constant_time_eq` 0.6.2 셋이다(1절의 13개 중 검색 크레이트 10개는 FX.4 몫).
+
+자동 검사(macOS, 2026-12-01, `origin/dev` `2116d03`을 병합한 `70161fa`. 그 뒤 더한 것은 이 기록과 Rust 시험의 단언 한 건이고, Rust 게이트는 그 뒤에 다시 돌렸다):
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` 통과. `npm test`(vitest) 147파일 1,589개 통과.
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked` 860개 통과(무시 10). 이 가운데 `archive_view` 50개, `file_read`의 압축 종류 1개가 새 시험이다.
+- `node scripts/audit-dependencies.mjs`: `0 findings, 1 excepted, 0 exception problems`. `node scripts/generate-notices.mjs`: 557개 구성 요소, 고지 파일 2개 갱신.
+- Playwright(포트 1433): 새 `tests/ui/archive-view.spec.ts` 12개 통과. 함께 돌린 `file-preview`, `file-tab`, `git-diff`까지 103개, `local-files`, `edit-save`, `ui-consistency` 45개 통과.
+
+Rust 시험이 보는 것(시험용 압축은 시험 안에서 바이트로 만든다. 큰 fixture는 없다):
+
+| 항목 | 시험 |
+|---|---|
+| 항목 이름 검사 | 절대 경로, `..`, 콜론, 역슬래시, NUL, 깨진 UTF-8, 4,096자 초과를 거부. ZIP·tar에서 그런 항목은 `unsafe`로 목록에 남고 읽기는 "찾을 수 없습니다"로 거부 |
+| ZIP 이름 | 표시 없는 CP949, 표시 없는 UTF-8(macOS 방식), 표시 있는 UTF-8, 둘 다 아닌 바이트의 CP437 |
+| 선언 크기 | 실제보다 작게 선언(30만 바이트를 10·16바이트로): 선언 크기에서 끊기거나 손상으로 거부. 실제보다 크게 선언: 손상으로 거부, 내보내기는 원래 파일을 그대로 둠. 4GiB 선언: 읽지 않고 `tooLarge` |
+| 링크·특수 항목 | ZIP(유닉스 모드), tar(심볼릭·하드 링크, FIFO)를 목록에만 두고 읽기 거부 |
+| 항목 수 상한 | ZIP·tar 목록이 상한에서 끊기고 `truncated`, tar는 500개마다 진행 보고 |
+| tar·tar.gz | 목록, 항목 읽기, GNU 긴 이름, 잘린 gzip은 손상, 중지 표시는 "중지했습니다" |
+| macOS 부속 항목 | ZIP의 `__MACOSX/` 숨김(하위 폴더의 같은 이름은 보임), tar의 AppleDouble `._`는 첫 4바이트로 판정해 숨기고 사용자가 만든 `._이름`은 보이고 읽힘 |
+| 그 밖 | 암호 표시 ZIP 거부, 지원하지 않는 압축 방식, 같은 이름 두 번, 압축 안의 압축은 바이너리, 2MiB 넘는 글의 `large`, 인코딩 지정, 내보내기(전부 쓰거나 아무것도 안 바꿈) |
+
+서버 도우미(`archive_helper.py`): 이 Mac의 `python3` 3.9.6으로 실제 실행해 Rust 쪽과 견줬다(`archive_view::remote::tests`, 유닉스 전용 8개). 서버가 받는 것과 같은 명령 줄과 표준 입력을 주고, 출력은 SSH 경로와 같은 해석 함수로 읽는다.
+
+- 같은 ZIP·tar·tar.gz·빈 ZIP에서 도우미의 목록과 이 PC 목록이 항목 단위로 같다(이름 인코딩 4종, 열 수 없는 이름 3종, 링크·FIFO, 숨김, 중복 이름, 긴 이름 포함).
+- 항목 읽기 결과가 같고, 거부 문구가 같다(없는 항목, 링크·폴더, 숨긴 항목, 암호, 없는 파일, 손상).
+- 선언 크기가 틀린 ZIP은 손상으로, 4GiB 선언은 읽지 않고 `tooLarge`로 끝난다.
+- 내보내기: 20만 바이트 항목이 바이트 단위로 같고, 중간에 끊기면 기존 파일을 바꾸지 않는다.
+- 표식 줄 앞의 로그인 출력은 건너뛰고, 표식이 없으면 Python 안내를 낸다.
+- 표준 입력을 닫으면(채널 종료에 해당) 아무것도 출력하지 않고 기다리던 도우미가 10초 안에 종료 코드 3으로 끝난다(쓰는 쪽이 없는 FIFO를 여는 중이던 도우미).
+
+실행하지 않은 것(대기):
+
+- 실제 OpenSSH 서버: 검사 코드는 `src-tauri/examples/archive_checks/mod.rs`에 두고 `probe:phase1`에 연결했다(컴파일과 clippy만 확인). 실행은 Docker가 필요하다. `node scripts/run-phase1.mjs --archive-only`(이 검사만) 또는 `npm run probe:phase1`(전체). 기대 출력 4줄:
+  - `PASS server ZIP list and entry read (CP949 and unflagged UTF-8 names, nested archive kept closed)`
+  - `PASS server tar.gz list in pieces, AppleDouble hidden, link not followed, entry read and 3MB export byte for byte`
+  - `PASS server archive with an escaping name is listed as unopenable and never read`
+  - `PASS stopped server listing leaves no helper process`
+- 서버 조건: `python3`이 없는 서버의 안내 문구(해석 함수 시험만 했다), fish·csh 로그인 셸 서버, 파이썬 3.6~3.8 서버(도우미의 새 부분은 3.6 문법만 쓰지만 3.9.6과 fixture의 3.11에서만 돈다).
+- 실제 앱: Mac·Windows 앱에서 압축 파일을 눌러 목록·항목·내보내기 저장 대화상자를 보는 것, 수백 MB `tar.gz`의 진행 표시와 중지(FX.0(7)의 2~3초 규모), WKWebView에서 `경로 복사`.
+- Windows: 빌드(`zip`·`typed-path`·`constant_time_eq`), `cargo test`의 `archive_view` 시험(도우미 시험은 유닉스 전용이라 빠진다), WSL 대상의 압축 파일(`\\wsl$` 경로로 읽는다), 내보낼 때 대상 파일이 다른 프로그램에 열려 있는 경우.
+- 패키지 크기: `.app`·DMG·NSIS를 빌드하지 않았다(1절의 실행 파일 측정값만 있다).
+
 ## 대기 항목과 이유
 
 | 항목 | 이유 | 할 곳 |

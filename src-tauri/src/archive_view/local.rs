@@ -328,6 +328,13 @@ mod tests {
             Ok(result) => assert!(text_of(result.content).len() <= 16),
             Err(message) => assert_eq!(message, DAMAGED),
         }
+        // Fewer bytes than declared are not shown as if they were the whole entry.
+        let short = folder.with(
+            "short.zip",
+            &zip(&[ZipEntry::file("short.txt", b"tiny").declaring(4096)]),
+        );
+        let result = read(&short, "short.txt", &ReadOptions::default());
+        assert_eq!(result.err().as_deref(), Some(DAMAGED));
     }
 
     #[test]
