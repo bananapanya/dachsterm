@@ -264,7 +264,12 @@ echo "DT_RESULT added"; exit 0
 - `npx vitest run`: 135 파일, 1505 테스트 통과. 새 테스트: `src/lib/activity.test.ts`(상한 200, 반복 합치기, 읽음, 변경 알림, 본문 정리, OS 알림 조건과 빈도 제한, 다른 창 메시지 검증), `transferActivity.test.ts`(첫 읽기 무시, 실패 1회, 큐가 빌 때 완료 한 번, 일시정지 대기), `tunnelActivity.test.ts`(시작 실패, 스스로 끝남과 사용자 중지 구분), `chatActivity.test.ts`(대기 시작 1회, 턴 완료), `useHandoffRouter.test.ts` 2건(돌아갈 곳별 분기, 사라진 탭·창). 기존 `terminalNotify`·`useProblemAlerts` 테스트에 목록 기록 확인을 더했다.
 - `npx playwright test`: chromium·webkit 프로젝트 643건 중 640 통과, 3건 실패(`dialog-layout.spec.ts` 설정·팝업 목록 2건, `kube-tree.spec.ts` 시간 경과 1건). 실행 중 이 Mac의 load average가 170~196이었다(다른 작업 트리 넷이 동시에 빌드·검사). 실패한 파일만 다시 돌리면 `dialog-layout` 설정·팝업 목록 24/24(`--repeat-each=2`), `kube-tree`·`kube-problems` 135/135(`--repeat-each=3`) 통과. 새 테스트 `tests/ui/activity.spec.ts` 4건(`--repeat-each=5`로 20/20, 읽지 않은 항목이 있을 때만 표시, 최신순·항목 선택 시 넘겨주기와 읽음, 팔레트로 빈 목록 열기·비우기·바깥 클릭, 실제 앱 화면의 팔레트 `활동 보기`).
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `cargo test --workspace --locked`: 782 통과, 8 무시. 새 테스트 `tunnels::tests` 2건(종료 이유 우선순위, 직렬화 이름).
-- 미확인: 실제 앱(WKWebView·WebView2)에서 활동 표시와 항목 이동, 독립 창 사건의 주 창 전달, 실제 전송·터널 끊김의 기록, 바뀐 경로의 OS 알림 표시(M.31). OS 알림을 눌렀을 때 탭으로 가는 처리는 넣지 않았다(IX.0(1) 대기).
+- Mac 패키지 앱(M.31, 2026-12-01, 에이전트 자동 조작): debug `.app`을 최소 `PATH`와 격리 데이터 폴더로 띄우고 `connect:fixture`의 OpenSSH(127.0.0.1:42222)에 키로 접속해 확인했다. `dev` `c3bd9de`에서 활동 표시와 탭 이동, 앱 뒤에서의 기록, 팔레트, 독립 창 기록의 전달과 창 이동, 실제 SFTP 업로드 완료, 터널 시작 실패와 연결 끊김, 터널 창 이동, 모두 읽음·비우기·`Esc`가 의도대로였다.
+  - 찾은 결함(수정): 탭을 독립 창으로 옮기면 그 탭이 주 창에서 빠져, 옮기기 전 항목은 "그 탭은 이미 닫혔습니다"를, 그 세션의 전송 항목은 "탭이 열려 있지 않아… 다시 연결하면"을 띄웠다. 넘겨주기 `tab`·`transfers`에 연결 ID를 담아, 주 창에 탭이 없으면 `terminal-<연결 ID>` 창을 앞으로 가져오게 했다(`useHandoffRouter.ts`). `useHandoffRouter.test.ts`에 재현 1건. `3c4fcfa` 위 수정 트리의 `.app`에서 두 항목 모두 독립 창이 앞으로 오고 오류가 없음을 확인했다.
+  - 수정 뒤 게이트(같은 트리, 미커밋): typecheck·lint·prettier 통과, `npx vitest run` 143 파일 1567 통과, `tests/ui/activity.spec.ts` 4/4.
+  - OS 알림은 앱 앞·뒤 모두 배너가 뜨지 않았고 시스템 설정 알림 목록에 앱이 없다(macos-readiness M.36). 그래서 OS 알림 표시와 클릭(IX.0(1))은 여전히 대기다.
+  - IX.3 밖에서 함께 본 것: 독립 창은 분리 전 출력을 다시 그릴 때 셸 훅 주입 명령(`DachsTermHook…`)을 그대로 보여 준다(주 창은 `directoryHook.ts`의 필터로 숨기지만 `windows.rs`의 재생 버퍼에는 원래 출력이 남는다). 독립 창의 파일 보기는 업로드가 끝나도 목록을 다시 읽지 않았고, 연결이 독립 창에 있으면 주 창 터널 창은 "먼저 연결하세요"라고 한다. 같은 이유로 그 세션의 전송 항목 제목에 세션 이름이 빠진다.
+- 미확인: Windows 실제 앱, 하이라이트 규칙·쿠버네티스 문제·채팅·업데이트 출처와 전송 실패 항목의 실제 앱 동작, OS 알림 표시와 클릭.
 
 ## IX.7 검증
 

@@ -24,6 +24,7 @@ describe('deciding to notify', () => {
         terminal: { textarea } as unknown as Terminal,
         sessionName: () => 'prod',
         tabId: 't1',
+        connectionId: () => 'c1',
         replaying: () => replay.active,
         notice: vi.fn(),
       },
@@ -82,7 +83,7 @@ describe('deciding to notify', () => {
       title: 'prod — 입력 대기',
       body: 'why',
       read: true,
-      open: { kind: 'tab', tab: { kind: 'session', tabId: 't1' } },
+      open: { kind: 'tab', tab: { kind: 'session', tabId: 't1' }, connectionId: 'c1' },
     });
     expect(latest).toMatchObject({ level: 'error', title: 'prod — 오류', read: false });
   });

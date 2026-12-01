@@ -23,6 +23,7 @@ function setup() {
     terminal: { textarea: null } as unknown as Terminal,
     profile,
     tabId: 't1',
+    connectionId: 'c1',
     notice: () => {},
   });
   const session = {

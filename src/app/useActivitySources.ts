@@ -28,7 +28,11 @@ const titled = (name: string | undefined, what: string) => (name ? `${name} — 
 function reportTransfer(event: TransferEvent, sessions: readonly TerminalSession[]) {
   const first = event.kind === 'failed' ? event.transfer : event.transfers[0];
   const name = sessions.find((s) => s.profile.id === first.profileId)?.profile.name;
-  const open = { kind: 'transfers', profileId: first.profileId } as const;
+  const open = {
+    kind: 'transfers',
+    profileId: first.profileId,
+    connectionId: first.connectionId,
+  } as const;
   if (event.kind === 'failed')
     return reportActivity(
       {

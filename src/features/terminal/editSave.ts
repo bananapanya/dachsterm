@@ -136,7 +136,10 @@ export function editForPane(
 const editDetail = (edit: ExternalEdit) =>
   `${edit.status === 'conflict' ? '서버 파일 변경 확인' : '업로드 확인'} · ${editFileName(edit)}`;
 
-type NotifyHost = Pick<TerminalSession, 'terminal' | 'profile' | 'tabId' | 'notice'>;
+type NotifyHost = Pick<
+  TerminalSession,
+  'terminal' | 'profile' | 'tabId' | 'connectionId' | 'notice'
+>;
 
 /** Only when the app is in the background; in front, the card itself is what the user sees. */
 export function editNotifier(session: NotifyHost) {
@@ -144,6 +147,7 @@ export function editNotifier(session: NotifyHost) {
     terminal: session.terminal,
     sessionName: () => session.profile.name,
     tabId: session.tabId,
+    connectionId: () => session.connectionId,
     replaying: () => false,
     notice: (message) => session.notice(message),
   });

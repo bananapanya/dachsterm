@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { HandoffContext, useHandoff, type HandoffPort } from '../lib/handoff';
+import { HandoffContext, sessionTab, useHandoff, type HandoffPort } from '../lib/handoff';
 import { blankProfile, UserError } from '../lib/ipc';
 import { routeHandoff, useHandoffRouter, type HandoffTargets } from './useHandoffRouter';
 
@@ -91,6 +91,22 @@ describe('handoff router', () => {
       ['그 탭은 이미 닫혔습니다.'],
       [expect.stringContaining('전송 목록을 보여 줄 수 없습니다')],
     ]);
+  });
+
+  it('finds a tab or transfer moved to its own window through its connection', async () => {
+    const fail = vi.fn();
+    const focusWindow = vi.fn((label: string) => Promise.resolve(label === 'terminal-c1'));
+    const router = useHandoffRouter(
+      targets({ showTab: () => false, showTransfers: () => false, focusWindow }),
+      fail,
+    );
+    router.send(sessionTab('t1', 'c1'));
+    router.send(sessionTab('t2', 'c2'));
+    router.send({ kind: 'transfers', profileId: 'web', connectionId: 'c1' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(focusWindow.mock.calls).toEqual([['terminal-c1'], ['terminal-c2'], ['terminal-c1']]);
+    expect(fail.mock.calls).toEqual([['그 탭은 이미 닫혔습니다.']]);
   });
 
   it('reports a closed window once the lookup answers', async () => {

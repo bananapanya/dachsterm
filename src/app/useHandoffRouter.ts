@@ -1,5 +1,6 @@
 import type { Handoff, HandoffKind, HandoffOf, HandoffPort } from '../lib/handoff';
 import { errorText, UserError, type Profile } from '../lib/ipc';
+import { terminalWindowLabel } from '../lib/windowLabel';
 
 /** The hooks a handoff ends in. Each kind goes to one of them. */
 export type HandoffTargets = {
@@ -28,6 +29,16 @@ const routed: Record<HandoffKind, true> = {
 };
 
 const windowGone = '그 창은 이미 닫혔습니다.';
+const tabGone = '그 탭은 이미 닫혔습니다.';
+const noTransfers =
+  '이 세션의 탭이 열려 있지 않아 전송 목록을 보여 줄 수 없습니다. 다시 연결하면 파일 보기에 나옵니다.';
+
+function focus(to: HandoffTargets, label: string, gone: string, fail: (m: string) => void) {
+  void to.focusWindow(label).then(
+    (shown) => shown || fail(gone),
+    (e: unknown) => fail(errorText(e)),
+  );
+}
 
 /** Sends one handoff on, or says why it cannot go: a target gone since it was sent is not dropped. */
 export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: string) => void) {
@@ -37,19 +48,16 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
         throw new UserError('점검할 세션이 삭제되어 서비스 연결을 열지 못했습니다.');
       return to.serviceCheck(handoff);
     case 'tab':
-      if (!to.showTab(handoff.tab)) throw new UserError('그 탭은 이미 닫혔습니다.');
-      return;
+      if (to.showTab(handoff.tab)) return;
+      // The tab may have moved to its own window, which is named after the connection.
+      if (!handoff.connectionId) throw new UserError(tabGone);
+      return focus(to, terminalWindowLabel(handoff.connectionId), tabGone, fail);
     case 'window':
-      return void to.focusWindow(handoff.label).then(
-        (shown) => shown || fail(windowGone),
-        (e: unknown) => fail(errorText(e)),
-      );
+      return focus(to, handoff.label, windowGone, fail);
     case 'transfers':
-      if (!to.showTransfers(handoff.profileId))
-        throw new UserError(
-          '이 세션의 탭이 열려 있지 않아 전송 목록을 보여 줄 수 없습니다. 다시 연결하면 파일 보기에 나옵니다.',
-        );
-      return;
+      if (to.showTransfers(handoff.profileId)) return;
+      if (!handoff.connectionId) throw new UserError(noTransfers);
+      return focus(to, terminalWindowLabel(handoff.connectionId), noTransfers, fail);
     case 'tunnels':
       return to.tunnels();
     case 'update':

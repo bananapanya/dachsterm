@@ -99,6 +99,7 @@ describe('the queue', () => {
       terminal: { textarea } as unknown as Terminal,
       profile: { name: 'prod' },
       tabId: 't1',
+      connectionId: 'c1',
       notice,
     });
   beforeEach(() => {
