@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-named-workspace-get"
+description = "Enables the named_workspace_get command without any pre-configured scope."
+commands.allow = ["named_workspace_get"]
+
+[[permission]]
+identifier = "deny-named-workspace-get"
+description = "Denies the named_workspace_get command without any pre-configured scope."
+commands.deny = ["named_workspace_get"]

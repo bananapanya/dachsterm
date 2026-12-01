@@ -36,6 +36,8 @@ export type TabActions = {
   };
   /** After the window's tabs were laid out again, to put focus back on a terminal. */
   arranged: () => void;
+  /** Named workspaces: save the window's layout, or open the list of saved ones. */
+  workspaces: (which: 'save' | 'list') => void;
 };
 
 /** The tab header menu, shared by right-click, Shift+F10, the menu key and the ⋯ button. */
@@ -115,6 +117,8 @@ export function useTabMenu({
         if (session) session.view.set({ kube: !session.view.snapshot().kube, kubeTerminal: false });
       },
       ...arrange(),
+      saveWorkspace: () => actions.workspaces('save'),
+      openWorkspace: () => actions.workspaces('list'),
       closeOthers: () =>
         group.tabs.map(tabKey).forEach((other) => {
           if (other !== key) actions.close(other);

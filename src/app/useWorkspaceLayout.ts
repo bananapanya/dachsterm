@@ -22,14 +22,17 @@ import {
   selectTab,
   serialize,
   type Layout,
+  type LayoutNode,
   type Preset,
   type Side,
   type Size,
   type TabRef,
 } from './workspaceLayout';
+import { openIn, restoreShape, seat, type Slot } from './workspaceRestore';
 
 const STORAGE_KEY = 'dachsterm.layout';
-export type Beside = { groupId: string; side: Side };
+/** Beside a group in a new one, or with no `side` into that group (a restored workspace). */
+export type Beside = { groupId: string; side?: Side };
 
 function readSaved() {
   try {
@@ -60,9 +63,19 @@ export function useWorkspaceLayout() {
       /** Opens a tab, or with `beside` puts it in a new group next to that one. */
       open: (tab: TabRef, beside?: Beside) => {
         if (!beside) return setLayout((l) => openTab(l, tab));
+        const { groupId, side } = beside;
+        if (!side) return setLayout((l) => openIn(l, tab, groupId));
         setZoomRequested(false);
-        setLayout((l) => openBeside(l, tab, beside.groupId, beside.side));
+        setLayout((l) => openBeside(l, tab, groupId, side));
       },
+      /** A saved workspace's shape; the tabs already open move to its first group. */
+      restore: (root: LayoutNode, focused: string) => {
+        setZoomRequested(false);
+        setLayout((l) => restoreShape(l, root, focused));
+      },
+      /** A restored tab that has just opened goes to its saved place. */
+      seat: (key: string, slot: Slot, orders: ReadonlyMap<string, number>) =>
+        setLayout((l) => seat(l, key, slot, orders)),
       /** A file opened by a click: a preview unless pinned, in the group `placement` allows. */
       openDocument: (tab: DocumentRef, placement?: DocumentPlacement) => {
         if (placement?.keepVisible) setZoomRequested(false);

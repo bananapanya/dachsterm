@@ -3,6 +3,7 @@ export const paletteGroups = [
   '서버',
   '열린 탭',
   '연결',
+  '작업 공간',
   '탭',
   '보기',
   '도구',

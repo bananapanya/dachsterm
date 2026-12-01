@@ -1,0 +1,36 @@
+/* Named workspaces (IX.9): the save, open and list windows. */
+.named-workspace h3 {
+  margin: var(--space-sm) 0 var(--space-xxs);
+  font-size: var(--font-body);
+  font-weight: var(--font-weight-semibold);
+}
+.named-workspace-list {
+  --named-workspace-list-height: 12em;
+  margin: 0;
+  padding-left: var(--space-md);
+  max-height: var(--named-workspace-list-height);
+  overflow: auto;
+  color: var(--color-text-secondary);
+}
+.named-workspace-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
+}
+.named-workspace fieldset {
+  margin: var(--space-sm) 0;
+  padding: 0;
+  border: 0;
+}
+.named-workspace legend {
+  padding: 0;
+  margin-bottom: var(--space-xxs);
+  font-weight: var(--font-weight-semibold);
+}
+.named-workspace-entry small {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}

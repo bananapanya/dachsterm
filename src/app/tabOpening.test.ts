@@ -23,19 +23,35 @@ describe('starting a local tab', () => {
   const session = (status: string) =>
     ({
       connect: vi.fn(() => Promise.resolve()),
+      reconnect: vi.fn(() => Promise.resolve()),
+      notice: vi.fn(),
+      profile: blankProfile(),
       snapshot: () => ({ status, message: '폴더를 찾을 수 없습니다.' }),
-    }) as unknown as TerminalSession;
+    }) as unknown as TerminalSession & { reconnect: ReturnType<typeof vi.fn> };
 
   it('reports a tab that could not start in its folder, so no tab is left', async () => {
     const failed = vi.fn();
-    await startLocal(session('error'), '/gone', failed);
+    await startLocal(session('error'), { folder: '/gone' }, failed);
     expect(failed).toHaveBeenCalledWith('폴더를 찾을 수 없습니다.');
   });
 
   it('leaves a started tab, and a failed tab without a folder, as they are', async () => {
     const failed = vi.fn();
-    await startLocal(session('connected'), '/there', failed);
-    await startLocal(session('error'), undefined, failed);
+    await startLocal(session('connected'), { folder: '/there' }, failed);
+    await startLocal(session('error'), {}, failed);
     expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('starts a restored tab again in the home folder when its folder is gone, and says so', async () => {
+    const failed = vi.fn();
+    const opened = vi.fn();
+    const tab = session('error');
+    await startLocal(tab, { folder: '/gone', restored: true, opened }, failed);
+    expect(failed).not.toHaveBeenCalled();
+    expect(opened).toHaveBeenCalledWith(tab);
+    expect(tab.reconnect).toHaveBeenCalledWith(null, tab.profile);
+    expect(tab.notice).toHaveBeenCalledWith(
+      '저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다. (폴더를 찾을 수 없습니다.)',
+    );
   });
 });

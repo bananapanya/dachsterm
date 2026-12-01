@@ -5,14 +5,17 @@ import { call, errorText } from '../lib/ipc';
 /** Holds back anything that needs a saved secret until the vault is unlocked. */
 export function useVaultGate(fail: (message: string) => void) {
   const [open, setOpen] = useState(false);
-  /** What runs once the vault unlocks. */
-  const [pending, setPending] = useState<(() => void) | null>(null);
+  /**
+   * What runs once the vault unlocks, in the order it asked. Every waiting connection runs: one
+   * that asked later used to replace the earlier one, whose tab then never opened.
+   */
+  const [pending, setPending] = useState<(() => void)[]>([]);
   /** False when the vault has to unlock first; `retry` then runs once it has. */
   const ready = async (retry: () => void) => {
     try {
       const status = await call<VaultStatus>('vault_status');
       if (!status.enabled || status.unlocked) return true;
-      setPending(() => retry);
+      setPending((old) => [...old, retry]);
       setOpen(true);
     } catch (e) {
       fail(errorText(e));
@@ -23,9 +26,9 @@ export function useVaultGate(fail: (message: string) => void) {
     <VaultDialog
       close={() => {
         setOpen(false);
-        setPending(null);
+        setPending([]);
       }}
-      unlocked={pending ?? undefined}
+      unlocked={pending.length ? () => pending.forEach((retry) => retry()) : undefined}
     />
   );
   return { ready, dialog };

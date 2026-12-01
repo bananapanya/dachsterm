@@ -18,7 +18,16 @@ export const sessionKey = (session: TerminalSession) => tabKey(sessionRef(sessio
  * folder. A shell of this PC is started in the folder. An SSH shell gets one `cd` typed at its
  * first prompt, and a connection that uses a tmux session ignores the folder.
  */
-export type Opening = TabStart & { beside?: Beside };
+export type Opening = TabStart & {
+  beside?: Beside;
+  /** Called once the tab exists, before it connects. */
+  opened?: (session: TerminalSession) => void;
+  /**
+   * Opened by a saved workspace (IX.9): a shell of this PC whose folder is gone starts in the home
+   * folder instead of leaving no tab, and a folder line that could not be typed is told in the tab.
+   */
+  restored?: true;
+};
 export type LocalOpening = Opening & { cluster?: LocalClusterProfile };
 
 /** What a terminal tab opens on: one of this PC's shells, or a saved connection. */
@@ -43,14 +52,19 @@ export const localSession = (target: LocalTarget, at: LocalOpening, theme: Theme
 
 /**
  * Starts a local tab. One that was to start in a folder leaves no tab behind when it cannot,
- * for example because the folder is gone: `failed` gets the reason and closes the tab.
+ * for example because the folder is gone: `failed` gets the reason and closes the tab. A restored
+ * tab starts again in the home folder and says why in the tab.
  */
 export async function startLocal(
   session: TerminalSession,
-  folder: string | undefined,
+  at: LocalOpening,
   failed: (message: string) => void,
 ) {
+  at.opened?.(session);
   await session.connect(null);
   const { status, message } = session.snapshot();
-  if (folder && status === 'error') failed(message);
+  if (!at.folder || status !== 'error') return;
+  if (!at.restored) return failed(message);
+  await session.reconnect(null, session.profile);
+  session.notice(`저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다. (${message})`);
 }

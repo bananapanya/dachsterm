@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { LazySshKeyDialog } from '../components/NewSshKey';
 import { CommandPanel } from '../features/terminal/CommandPanel';
@@ -17,6 +17,8 @@ import type { ServerLinks } from './serverItems';
 import { ShortcutList } from './ShortcutList';
 import { sessionRef } from './tabOpening';
 import { tunnelTerminal } from './tunnelTerminal';
+import { useNamedWorkspaces, type NamedWorkspaceSources } from './useNamedWorkspaces';
+import { workspaceItems } from './workspaceItems';
 import type { HandoffTargets } from './useHandoffRouter';
 import { focusActiveTerminal } from './WorkspaceGrid';
 
@@ -40,6 +42,7 @@ export function useAppActions({
   sessions,
   store: { profiles, refresh },
   palette,
+  tabs,
 }: {
   context: Omit<ActionContext, 'open'> & {
     open: Omit<ActionContext['open'], PanelName | 'activity'>;
@@ -55,8 +58,16 @@ export function useAppActions({
   store: { profiles: Profile[]; refresh: () => Promise<void> };
   /** Read only while the palette is open. */
   palette: () => Omit<PaletteSources, 'openSnippet'>;
+  /** How named workspaces open their tabs again. */
+  tabs: Pick<NamedWorkspaceSources, 'openTab' | 'locals' | 'workspace'>;
 }) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  const named = useNamedWorkspaces({ ...tabs, sessions, profiles });
+  const { refresh: refreshNamed } = named;
+  useEffect(() => {
+    // The palette lists the saved workspaces as they are when it opens.
+    if (panel?.kind === 'palette') void refreshNamed();
+  }, [panel?.kind, refreshNamed]);
   const show = (kind: Exclude<PanelName, 'commands'>) => () => setPanel({ kind });
   const full: ActionContext = {
     ...context,
@@ -100,6 +111,8 @@ export function useAppActions({
   return {
     run,
     runAction,
+    /** The tab menu's two workspace items. */
+    workspaces: (which: 'save' | 'list') => (which === 'save' ? named.save() : named.list()),
     /** The router's targets this hook has: the saved sessions, and the handoffs ending in a panel. */
     handoffTargets: {
       profiles,
@@ -114,6 +127,7 @@ export function useAppActions({
     },
     dialogs: (
       <>
+        {named.dialogs}
         {panel?.kind === 'palette' && (
           <CommandPalette
             items={(snippets, handoff) =>
@@ -122,6 +136,7 @@ export function useAppActions({
                 {
                   ...palette(),
                   openSnippet: (snippet) => setPanel({ kind: 'commands', snippet }),
+                  workspaces: workspaceItems(named),
                 },
                 snippets,
                 serverLinks(handoff),

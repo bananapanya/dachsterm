@@ -48,6 +48,7 @@ mod login_path;
 mod macos_menu;
 mod maintenance;
 pub mod monitoring;
+mod named_workspaces;
 pub mod net_tools;
 mod notification_permission;
 mod prompt_files;
@@ -365,6 +366,10 @@ pub fn run() {
             git_credential::commands::git_credential_shell,
             git_credential::commands::git_credentials_saved,
             git_credential::commands::git_credential_forget,
+            named_workspaces::named_workspace_list,
+            named_workspaces::named_workspace_get,
+            named_workspaces::named_workspace_save,
+            named_workspaces::named_workspace_delete,
             broadcast::broadcast_status,
             broadcast::broadcast_set,
             vault::vault_status,

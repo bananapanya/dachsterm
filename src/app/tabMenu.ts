@@ -23,6 +23,8 @@ export type TabCommand =
   | 'kube'
   | 'newChat'
   | 'copyChat'
+  | 'saveWorkspace'
+  | 'openWorkspace'
   | Preset;
 export type TabMenuState = {
   /** What the tab's session supports, or null for a game or the preview. */
@@ -123,16 +125,20 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       // The workspace does not move to another window yet (design §3.1).
       disabled: state.connection !== 'live' || state.kube === 'close' || state.kube === 'fixed',
     });
-  // The whole window at once: for two tabs or more, or to gather one tab out of a split.
-  const arrange: TabMenuEntry[] =
-    (state.tabCount < 2 && state.groupCount < 2) || state.narrow
+  // The whole window at once: for two tabs or more, or to gather one tab out of a split. Named
+  // workspaces save or open the whole window too, and work with one tab or a narrow window.
+  const arrange: TabMenuEntry[] = [
+    ...((state.tabCount < 2 && state.groupCount < 2) || state.narrow
       ? []
-      : [
+      : ([
           { command: 'columns', label: titleOf('layout.columns') },
           { command: 'rows', label: titleOf('layout.rows') },
           { command: 'grid', label: titleOf('layout.grid') },
           { command: 'single', label: titleOf('layout.single'), disabled: state.groupCount < 2 },
-        ];
+        ] satisfies TabMenuEntry[])),
+    { command: 'saveWorkspace', label: '작업 공간으로 저장…' },
+    { command: 'openWorkspace', label: '작업 공간 열기…' },
+  ];
   const life: TabMenuEntry[] = [];
   if (state.connection === 'live') life.push({ command: 'disconnect', label: '연결 종료' });
   if (state.connection === 'ended') life.push({ command: 'reconnect', label: '재접속' });
