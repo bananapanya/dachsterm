@@ -246,3 +246,4 @@
 - **게이트:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과, `cargo test -p dachsterm --lib --locked chat::` 52 통과(무시 5: 실제 CLI 검사).
 - **대기:** 채팅의 Git 자격 증명(HTTPS) 전달 실측(이 단계는 agent 서명만 본다), 로그인한 실제 `claude`·`codex`가 서버에서 `SSH_AUTH_SOCK`을 자식 명령에 넘기는지, BusyBox 서버, Mac 실기기.
 - **대기:** 중첩 서브(서브가 시작한 서브)의 실제 모양, Codex 서브 스레드(`collabAgentToolCall`) 실측, AC.8 훅(대화형 `claude`에 훅 설정이 필요해 이 PC 전역 설정을 바꾸지 않는다는 조건으로 하지 않음).
+- **마지막 회귀(Windows, `32cd001` 위 문서만 미커밋):** `npm run typecheck`, `npm run lint`, `npm run format:check` 통과. `npx vitest run src` 171파일 통과·1 건너뜀, 1751 통과·1 건너뜀. Playwright `chat`, `chat-restore`, `chat-window`, `chat-run-graph`, `chat-launcher`, `chat-settings`, `ask-agent`, `chat-sign` 32 통과.
