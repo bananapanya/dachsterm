@@ -15,6 +15,7 @@ mod outlet;
 mod program;
 mod runner;
 mod sockets;
+mod tree;
 pub mod window;
 
 use crate::{
@@ -216,13 +217,6 @@ pub async fn chat_disconnect(state: State<'_, AppState>, id: String) -> Result<(
     Ok(())
 }
 
-/// The agent's reader and its first lines, or why the start settings cannot be used.
-fn prepare(program: Program, start: &StartSettings) -> Result<(program::Reader, Vec<String>)> {
-    let mut reader = program.reader();
-    let opening = reader.opening(start)?;
-    Ok((reader, opening))
-}
-
 /// What the chat history keeps of a chat that started.
 fn record(id: &str, profile: Option<String>, program: Program, folder: &str) -> ChatRecord {
     ChatRecord {
@@ -254,7 +248,7 @@ pub async fn chat_start(
     }
     let program = Program::of(&program)?;
     let start = start.unwrap_or_default();
-    let (reader, opening) = prepare(program, &start)?;
+    let (reader, opening) = program.prepare(&start, true)?;
     if let Some(problem) = runner::folder_problem(&folder) {
         return Err(problem.into());
     }
@@ -336,7 +330,7 @@ pub async fn chat_start_local(
     }
     let program = Program::of(&program)?;
     let start = start.unwrap_or_default();
-    let (reader, opening) = prepare(program, &start)?;
+    let (reader, opening) = program.prepare(&start, false)?;
     if state.chats.entries.lock().unwrap().contains_key(&id) {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     }

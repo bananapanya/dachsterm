@@ -542,6 +542,7 @@ pub fn run() {
             }
         } else if let tauri::RunEvent::Exit = event {
             app.state::<AppState>().locals.shutdown();
+            app.state::<AppState>().chats.shutdown();
             app.state::<AppState>().connections.shutdown();
             desktop_files::clear_fetched(&app.state::<AppState>().directory);
         }

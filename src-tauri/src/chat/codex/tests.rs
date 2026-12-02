@@ -267,6 +267,45 @@ fn a_command_its_approval_and_a_refusal() {
 }
 
 #[test]
+fn a_command_failing_in_a_server_sandbox_says_once_what_to_do() {
+    let failed = |id: &str| {
+        let command = json!({ "type": "commandExecution", "id": id, "command": "ls", "status": "failed", "aggregatedOutput": "bwrap: No permissions to create a new namespace", "exitCode": 1 });
+        item("item/completed", "th1", command)
+    };
+    let guidance = |events: &[ChatEvent]| {
+        events
+            .iter()
+            .filter(|e| matches!(e, ChatEvent::Problem { text } if text.contains("bwrap")))
+            .count()
+    };
+    // On this PC the guidance never comes; on a server it comes with the first failure only.
+    let mut local = started();
+    local.read(THREAD);
+    assert_eq!(guidance(&local.read(&failed("e1"))), 0);
+    let mut server = started();
+    server.on_server();
+    server.read(THREAD);
+    let ran = json!({ "type": "commandExecution", "id": "e0", "command": "true", "status": "completed", "aggregatedOutput": "", "exitCode": 0 });
+    assert_eq!(
+        guidance(&server.read(&item("item/completed", "th1", ran))),
+        0
+    );
+    let first = server.read(&failed("e1"));
+    assert!(matches!(
+        first[0],
+        ChatEvent::ToolFinished { ok: false, .. }
+    ));
+    assert_eq!(guidance(&first), 1);
+    assert_eq!(guidance(&server.read(&failed("e2"))), 0);
+    // Without a sandbox a failure is the command's own.
+    let mut bypass = started();
+    bypass.on_server();
+    bypass.set_mode("bypassPermissions").unwrap();
+    bypass.read(THREAD);
+    assert_eq!(guidance(&bypass.read(&failed("e1"))), 0);
+}
+
+#[test]
 fn a_file_change_names_its_files_on_the_card() {
     let mut reader = started();
     reader.read(THREAD);
@@ -434,6 +473,46 @@ fn a_shell_wrapper_is_taken_off_only_when_it_is_one() {
     assert_eq!(unwrapped("ls -la"), "ls -la");
 }
 
+/// What the real CLI sent, by kind only: a failure message carries no conversation or account.
+fn kinds(seen: &[ChatEvent]) -> Vec<String> {
+    seen.iter()
+        .map(|e| serde_json::to_value(e).unwrap()["kind"].to_string())
+        .collect()
+}
+
+/// Every process of this PC with its parent. Test-only, so PowerShell is fine.
+#[cfg(windows)]
+fn processes() -> Vec<(u32, u32)> {
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    let shell = format!(r"{system}\System32\WindowsPowerShell\v1.0\powershell.exe");
+    let list = "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId)\" }";
+    let out = std::process::Command::new(shell)
+        .args(["-NoProfile", "-Command", list])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| {
+            let (pid, parent) = l.trim().split_once(' ')?;
+            Some((pid.parse().ok()?, parent.parse().ok()?))
+        })
+        .collect()
+}
+
+/// `root` and every process below it, by the parent IDs Windows keeps.
+#[cfg(windows)]
+fn descendants(root: u32) -> Vec<u32> {
+    let pairs = processes();
+    let mut found = vec![root];
+    let mut at = 0;
+    while at < found.len() {
+        let parent = found[at];
+        found.extend(pairs.iter().filter(|p| p.1 == parent).map(|p| p.0));
+        at += 1;
+    }
+    found
+}
+
 /// Events of the real CLI until one matches, or none within the time a small turn takes.
 async fn until(
     events: &mut tokio::sync::mpsc::UnboundedReceiver<ChatEvent>,
@@ -448,15 +527,18 @@ async fn until(
                 return;
             }
         }
-        panic!("the agent stopped: {seen:?}");
+        panic!("the agent stopped: {:?}", kinds(seen));
     };
-    tokio::time::timeout(std::time::Duration::from_secs(180), wait)
-        .await
-        .unwrap_or_else(|_| panic!("no answer in time: {seen:?}"));
+    let waited = tokio::time::timeout(std::time::Duration::from_secs(180), wait).await;
+    if waited.is_err() {
+        panic!("no answer in time: {:?}", kinds(seen));
+    }
 }
 
 /// The real CLI through the pipes a chat on this PC uses: the opening sent at once, a turn, its
-/// end. It spends one small turn of the logged-in account.
+/// end, and on Windows nothing of the agent's process tree left after the stop (AC.3). It spends
+/// one small turn of the logged-in account. `DACHSTERM_REAL_CODEX` names another launcher to run,
+/// such as npm's `codex.cmd`.
 #[tokio::test]
 #[ignore = "needs codex installed and logged in; cargo test real_codex -- --ignored"]
 async fn real_codex_round_trip() {
@@ -468,7 +550,10 @@ async fn real_codex_round_trip() {
     let folder =
         std::env::temp_dir().join(format!("dachsterm-codex-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&folder).unwrap();
-    let program = local::locate(PROGRAM).unwrap();
+    let program = match std::env::var_os("DACHSTERM_REAL_CODEX") {
+        Some(path) => std::path::PathBuf::from(path),
+        None => local::locate(PROGRAM).unwrap(),
+    };
     let (agent, stdout, _stderr) = local::start(&program, &arguments(), &folder).unwrap();
     let reader = Arc::new(Mutex::new(Reader::default()));
     let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
@@ -490,12 +575,29 @@ async fn real_codex_round_trip() {
         matches!(e, ChatEvent::Capabilities { .. })
     })
     .await;
+    // The model list may answer before the thread does (codex-cli 0.155.1 on Windows).
+    if !seen.iter().any(|e| matches!(e, ChatEvent::Started { .. })) {
+        until(&mut events, &mut seen, |e| {
+            matches!(e, ChatEvent::Started { .. })
+        })
+        .await;
+    }
     assert!(
         seen.iter()
-            .any(|e| matches!(e, ChatEvent::Started { session, .. } if !session.is_empty()))
+            .any(|e| matches!(e, ChatEvent::Started { session, .. } if !session.is_empty())),
+        "{:?}",
+        kinds(&seen)
     );
     let line = {
         let mut reader = reader.lock().unwrap();
+        // Codex's own default may be a model this account cannot use; the list holds those it can.
+        let offered = seen.iter().find_map(|e| match e {
+            ChatEvent::Capabilities { models, .. } => models.first().map(|m| m.value.clone()),
+            _ => None,
+        });
+        reader
+            .set_model(&offered.expect("the account offers no model"))
+            .unwrap();
         reader.set_effort("low").unwrap();
         reader
             .user_message("Reply with exactly one word: pong. Do not run any tools.")
@@ -506,17 +608,38 @@ async fn real_codex_round_trip() {
         matches!(e, ChatEvent::TurnFinished { .. })
     })
     .await;
+    #[cfg(windows)]
+    let tree = descendants(agent.id().unwrap());
     agent.stop();
     reading.abort();
+    #[cfg(windows)]
+    {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        let left: Vec<u32> = processes()
+            .into_iter()
+            .map(|p| p.0)
+            .filter(|p| tree.contains(p))
+            .collect();
+        assert!(tree.len() > 1, "the agent started nothing of its own");
+        assert!(
+            left.is_empty(),
+            "{} of {} processes left",
+            left.len(),
+            tree.len()
+        );
+        eprintln!("process tree of {} ended", tree.len());
+    }
     let _ = std::fs::remove_dir_all(&folder);
     assert!(
         seen.iter()
             .any(|e| matches!(e, ChatEvent::TurnFinished { ok: true, .. })),
-        "{seen:?}"
+        "{:?}",
+        kinds(&seen)
     );
     assert!(
         seen.iter()
             .any(|e| matches!(e, ChatEvent::Text { text } if text.to_lowercase().contains("pong"))),
-        "{seen:?}"
+        "{:?}",
+        kinds(&seen)
     );
 }

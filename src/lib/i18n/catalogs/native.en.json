@@ -453,6 +453,7 @@
   "native.items.notExecuted": "Not executed.",
   "native.items.permission": "Permissions",
   "native.items.question": "Question",
+  "native.items.sandboxMayBeUnavailable": "The command failed. If its output shows a bwrap or namespace error, Codex's sandbox cannot run on this server. Change the permission mode to 'Skip permission check', or ask the server administrator to allow user namespaces and bubblewrap.",
   "native.jobs.checkIsAlreadyRunning": "Already running check.",
   "native.kube.failedToChangeOperatingMode": "Could not change the operating mode.",
   "native.kube.failedToCheckOperatingMode": "Could not verify the operating mode.",

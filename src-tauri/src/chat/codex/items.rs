@@ -146,7 +146,9 @@ impl Reader {
                     }
                     _ => output,
                 };
-                finished(ok, output)
+                let mut events = finished(ok, output);
+                events.extend(self.sandbox_guidance(ok || status == "declined"));
+                events
             }
             "fileChange" => {
                 self.changes.remove(&id);
@@ -175,6 +177,20 @@ impl Reader {
             "subAgentActivity" => self.agent_activity(item),
             _ => vec![],
         }
+    }
+
+    /// The first command that fails in a sandbox on a server says what to do when the sandbox is
+    /// the cause (design §2.2): a Linux server without user namespaces cannot run Codex's `bwrap`,
+    /// and every command then fails. Whether it was the cause is in the output, which the user
+    /// reads; the guidance itself is decided by the failure and the mode only.
+    fn sandbox_guidance(&mut self, ran: bool) -> Option<ChatEvent> {
+        if ran || self.guided || !self.server || !self.mode.sandboxed() {
+            return None;
+        }
+        self.guided = true;
+        Some(ChatEvent::Problem {
+            text: Msg::NATIVE_ITEMS_SANDBOX_MAY_BE_UNAVAILABLE.to_string(),
+        })
     }
 
     /// The threads a collaboration call started, so their activity can be shown under it.

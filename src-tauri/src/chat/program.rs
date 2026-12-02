@@ -40,6 +40,24 @@ impl Program {
             Self::Codex => Reader::Codex(Box::default()),
         }
     }
+    /// The agent's reader and its first lines, or why the start settings cannot be used. `server`:
+    /// the agent runs on an SSH server.
+    pub fn prepare(self, start: &StartSettings, server: bool) -> Result<(Reader, Vec<String>)> {
+        let mut reader = match server {
+            true => self.server_reader(),
+            false => self.reader(),
+        };
+        let opening = reader.opening(start)?;
+        Ok((reader, opening))
+    }
+    /// The reader of an agent on an SSH server, where Codex may lack its sandbox (AC.3).
+    pub fn server_reader(self) -> Reader {
+        let mut reader = self.reader();
+        if let Reader::Codex(codex) = &mut reader {
+            codex.on_server();
+        }
+        reader
+    }
 }
 
 /// What a new chat starts with (AC.6): the user's defaults for the program, or what the start

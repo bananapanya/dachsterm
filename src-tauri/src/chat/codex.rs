@@ -53,6 +53,10 @@ impl Mode {
             Self::Bypass => "bypassPermissions",
         }
     }
+    /// Whether the agent's commands run in a sandbox.
+    fn sandboxed(self) -> bool {
+        self != Self::Bypass
+    }
     /// The thread's sandbox, for a mode chosen before the conversation started (AC.6).
     fn sandbox_mode(self) -> &'static str {
         match self {
@@ -142,6 +146,10 @@ pub struct Reader {
     sent: Sent,
     /// The thread the conversation continues instead of starting one (AC.9).
     resume: Option<String>,
+    /// The agent runs on an SSH server, where a Linux sandbox may be unusable (AC.3).
+    server: bool,
+    /// The sandbox guidance was given; it comes once a chat.
+    guided: bool,
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -303,6 +311,11 @@ impl Reader {
 
     pub fn usage_message(&mut self) -> String {
         self.request(Asked::Limits, "account/rateLimits/read", Value::Null)
+    }
+
+    /// The agent runs on an SSH server (AC.3).
+    pub fn on_server(&mut self) {
+        self.server = true;
     }
 
     /// The model for the next turns. Codex lists models by plain names.

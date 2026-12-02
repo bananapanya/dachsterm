@@ -68,11 +68,12 @@ pub async fn chat_reopen(
         offset: AtomicU64::new(0),
     };
     let store = state.store.clone();
-    let Some(chat) =
-        state
-            .chats
-            .insert(&id, Agent::Remote(remote), program.reader(), store.clone())
-    else {
+    let Some(chat) = state.chats.insert(
+        &id,
+        Agent::Remote(remote),
+        program.server_reader(),
+        store.clone(),
+    ) else {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
     let connections = state.connections.clone();
