@@ -179,7 +179,7 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
   | 인자 | 네트워크 도구 | 채팅 |
   |---|---|---|
   | 유휴 종료 | 5분 | 없음(탭이 닫힐 때까지) |
-  | 에이전트 전달 | 끔 | 프로필 설정(AC.11 전까지 끔) |
+  | 에이전트 전달 | 끔 | 프로필 설정(Git 자격 증명 전달 포함, AC.11) |
   | 터미널 연결 재사용 | 함 | 하지 않음. 터미널을 닫아도 채팅이 끊기지 않게 한다 |
 
 - 연결 ID는 터미널과 같은 `Connections`의 32개 상한을 쓴다. 채팅 탭 하나가 연결 하나다.
@@ -207,12 +207,12 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
 
 - 실행 폴더에 `agent.sock`, `git.sock` 링크를 두고 CLI에는 이 고정 경로를 환경 변수로 준다. 붙을 때마다 그 채널의 소켓으로 `ln -sfn`한다.
 - 끊긴 동안 서명 요청은 실패한다. 다시 붙으면 다음 요청부터 성공한다. 실측해서 기록한다.
-- AC.1에서는 전달하지 않는다. 채팅 안의 `git push`는 AC.11 전까지 실패할 수 있으며 화면에 그 이유를 표시한다.
+- 구현(AC.11): Git 링크는 서버 `$HOME`이 소켓 경로 규칙에 맞을 때만 만든다. agent는 채널마다 요청해야 하므로 붙기의 읽기 채널에서 요청한다. 서명·자격 증명 카드는 채팅 탭에 뜨고, 터미널 연결을 함께 쓰는 채팅은 그 터미널 탭에 뜬다. 독립 창으로 옮긴 채팅의 자체 로그인 요청은 카드가 뜨지 않고 시간 제한으로 거절된다(후속).
 
 ### 9.4 저장
 
-- 채팅 기록: `chats(id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, program TEXT NOT NULL, folder TEXT NOT NULL, title TEXT NOT NULL, created_at INTEGER NOT NULL)`. `PRAGMA user_version` 4→5 이행을 `storage.rs`에 추가한다. 대화 내용은 저장하지 않는다. 서버 로그와 CLI 대화 기록이 원본이다. AC.1은 열린 탭에서만 쓰고, 앱 재시작 후 목록은 AC.9다.
-- 세션별 열기 방식: 프로필 JSON에 `open_as`(`terminal` 기본, `chat`)를 `serde(default)`로 더한다. 이관 형식 v2는 `additionalProperties: false`라서 이 값은 내보내지 않는다. 기기마다의 표시 선호로 다룬다.
+- 채팅 기록(AC.9 구현): `storage/chats.rs`의 `chats(id, profile_id, program, folder, session, runner, stop, hidden, created_at, used_at)`. 이 PC 채팅도 이어가도록 `profile_id`는 NULL을 허용하고(세션 삭제 시 CASCADE), `title`은 두지 않고 프로필 이름·폴더로 만든다. `PRAGMA user_version` 4→5. 대화 내용은 저장하지 않는다. 서버 로그와 CLI 대화 기록이 원본이다.
+- 세션별 열기 방식: 프로필 JSON에 `openAs`(`terminal`, `chat`, 없으면 전역 설정)를 `serde(default)`로 더한다(AC.6). 이관 형식 v2는 `additionalProperties: false`라서 이 값은 내보내지 않는다. 기기마다의 표시 선호로 다룬다.
 - 전역 기본값: `dachsterm.chatDefaults`(localStorage, 읽을 때 검증). 프리셋과 같은 방식이다.
 
 ### 9.5 화면

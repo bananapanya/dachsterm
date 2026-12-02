@@ -14,6 +14,19 @@ const RECALL =
 const NOTE =
   'Create a file named note.txt containing the word hi in the current folder by running a shell command. If it is refused, do not try again and just reply refused.';
 
+const AGAIN =
+  'I changed my mind. Run that shell command now to create note.txt; I will allow it this time.';
+
+/** Opens the title bar's chat popover. */
+async function openPopover(page) {
+  const icon = page.getByRole('button', { name: '에이전트 채팅', exact: true });
+  await expect(icon).toBeVisible({ timeout: 30_000 });
+  await icon.click();
+  const popover = page.getByRole('region', { name: '에이전트 채팅', exact: true });
+  await expect(popover).toBeVisible();
+  return popover;
+}
+
 /** Opens a new chat of `program` in `folder` from the title bar, as the launcher's fixed place. */
 async function openChat(page, program, folder) {
   const place = { kind: 'local', folder, program };
@@ -29,7 +42,7 @@ async function openChat(page, program, folder) {
         JSON.stringify({
           openAs: 'terminal',
           start: {
-            claude: { mode: '', model: 'haiku', effort: '' },
+            claude: { mode: 'default', model: 'haiku', effort: '' },
             codex: { mode: '', model: '', effort: '' },
           },
         }),
@@ -38,11 +51,7 @@ async function openChat(page, program, folder) {
     { place },
   );
   await page.reload();
-  await expect(page.getByRole('button', { name: '에이전트 채팅', exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
-  await page.keyboard.press('ControlOrMeta+Shift+KeyA');
-  const popover = page.getByRole('region', { name: '에이전트 채팅', exact: true });
+  const popover = await openPopover(page);
   await popover.getByRole('radio', { name: program }).check();
   await popover.getByRole('button', { name: /새 채팅/ }).click();
   const pane = page.locator('.chat-pane').last();
@@ -85,7 +94,9 @@ async function replied(pane, word, from) {
 
 export async function checkLocalChats({ page, directory, relaunch }) {
   const folder = await mkdtemp(path.join(directory, 'chat-'));
-  for (const program of ['claude', 'codex']) {
+  // Set to skip the round trips once they passed, so a rerun of a later step spends no turns on them.
+  const skip = process.env.DACHSTERM_CHAT_SKIP_ROUND_TRIPS === '1';
+  for (const program of skip ? [] : ['claude', 'codex']) {
     const pane = await openChat(page, program, folder);
     await usableModel(page, pane, program);
     const from = await send(pane, PONG);
@@ -98,11 +109,12 @@ export async function checkLocalChats({ page, directory, relaunch }) {
   const note = path.join(folder, 'note.txt');
   let pane = await openChat(page, 'claude', folder);
   await send(pane, NOTE);
-  const card = pane.getByRole('listitem', { name: /승인 요청/ });
+  const card = pane.getByRole('group', { name: /승인 요청/ });
   await card.getByRole('button', { name: '거부', exact: true }).click({ timeout: TURN });
   await settled(pane);
   expect(existsSync(note)).toBe(false);
-  await send(pane, NOTE);
+  // The same request again would be answered from the refusal above, so it is asked anew.
+  await send(pane, AGAIN);
   await card.getByRole('button', { name: '이번만 허용' }).click({ timeout: TURN });
   await settled(pane);
   await expect.poll(() => existsSync(note), { timeout: 30_000 }).toBe(true);
@@ -127,13 +139,15 @@ export async function checkLocalChats({ page, directory, relaunch }) {
   await settled(moved);
   console.log('PASS claude: the chat moved to its own window with its conversation and answers');
   // Closing the window ends the chat; it stays in the list of past chats.
-  await detached.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close', {}));
+  await detached
+    .evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close', {}))
+    // The window closes under the evaluation, which then reports its page as gone.
+    .catch(() => {});
   await expect.poll(() => pages().length, { timeout: 30_000 }).toBe(count);
 
   // AC.9: after a restart the past chat is continued by a new agent that remembers it.
   page = await relaunch();
-  await page.keyboard.press('ControlOrMeta+Shift+KeyA');
-  const popover = page.getByRole('region', { name: '에이전트 채팅', exact: true });
+  const popover = await openPopover(page);
   const past = popover.getByRole('list', { name: '지난 채팅' });
   await expect(past.getByRole('button').first()).toBeVisible({ timeout: 30_000 });
   await past.getByRole('button').first().click();
@@ -143,14 +157,7 @@ export async function checkLocalChats({ page, directory, relaunch }) {
   await replied(pane, 'dachs', asked);
   await settled(pane);
   console.log('PASS claude: after a restart the past chat continues and remembers');
-
-  // AC.9: between turns the conversation is handed to a terminal running the agent's own screen.
-  await chooseTabMenu(page, '터미널로 열기');
-  const terminal = page.locator('.terminal-pane:not([hidden])').last();
-  await expect(terminal.locator('.xterm-accessibility-tree')).toContainText('--resume', {
-    timeout: 30_000,
-  });
-  console.log('PASS claude: "open in terminal" runs the session in a terminal tab');
+  // "Open in terminal" is for chats on a server only, so it is not checked here.
   await chooseTabMenu(page, '탭 닫기');
   return page;
 }

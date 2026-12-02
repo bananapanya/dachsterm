@@ -230,4 +230,11 @@
   - `codex_approvals`(AC.5, 권한 `readOnly`): 같은 결과. 23.77초. 처음 문구("거절되면 다시 시도하지 말 것")로는 Codex가 샌드박스 안에서 명령을 실행해 실패한 것을 거절로 보고 승인을 요청하지 않아 두 번 시간 초과(240초)했다. 샌드박스 밖 실행을 요청하라는 문구로 바꾼 뒤 통과. 앱 동작 문제가 아니라 모델이 승인을 요청할지 스스로 정하는 `on-request` 정책 때문이다.
   - `claude_subagent`(AC.7): 서브 시작 `agentStarted`(부모 없음, 호출 ID 있음)와 `agentFinished`가 도구 호출 사이에 옴. 7.19초. "Task 도구"라고만 쓴 첫 문구에서는 `haiku`가 도구를 부르지 않아 실패했고 현재 이름 `Agent`를 쓴 문구로 통과.
 - **게이트:** `cargo fmt --all --check`, `cargo clippy -p dachsterm --all-targets --locked -- -D warnings` 통과(미커밋 트리).
+- **실제 앱(Windows WebView2, `43ba550`로 빌드한 `target/debug/dachsterm.exe`, 스크립트만 미커밋):** `npm run test:chat-native`(`node scripts/test-local-native.mjs --chat-only`, `scripts/verify-chat-native.mjs`). 제목 줄 팝오버의 고정 위치(이 PC, 임시 폴더)로 연다.
+  - 왕복(AC.3·AC.6): `claude`(설정 기본 모델 `haiku`)와 `codex`(모델 메뉴의 첫 모델) 모두 `pong` 답을 받음.
+  - 승인(AC.5, `claude` 권한 `default`): **거부**하면 `note.txt`가 생기지 않고, 다시 요청해 **이번만 허용**하면 생김.
+  - 독립 창(AC.4): 탭 우클릭 **새 창으로 분리** → 새 창에 앞 대화가 보이고 새 턴의 답을 받음. 창을 닫으면 채팅이 끝남.
+  - 재시작(AC.9): 앱을 끄고 같은 데이터 폴더로 다시 켠 뒤 팝오버 **지난 채팅**의 첫 항목을 열어 새 에이전트가 같은 세션을 잇고, 분리 창에서 받은 답을 기억함.
+  - 실행 횟수: 4회. 1회차는 팝오버를 단축키로 여는 단계가 실패(아이콘 클릭으로 바꿈), 2회차는 승인 카드 선택자(`group`)를 고친 뒤 허용 단계에서 같은 대화의 앞선 거부를 보고 모델이 다시 시도하지 않아 실패(두 번째 요청 문구를 바꿈), 3회차는 분리 창을 닫는 호출이 창과 함께 끝나 오류로 보고됨(무시하도록 고침), 4회차 통과. 왕복은 1·2회차에서 통과해 3·4회차는 `DACHSTERM_CHAT_SKIP_ROUND_TRIPS=1`로 건너뜀.
+  - **터미널로 열기**는 서버 채팅 전용이라 이 PC 검사에 넣지 않았다.
 - **대기:** 중첩 서브(서브가 시작한 서브)의 실제 모양, Codex 서브 스레드(`collabAgentToolCall`) 실측, AC.8 훅(대화형 `claude`에 훅 설정이 필요해 이 PC 전역 설정을 바꾸지 않는다는 조건으로 하지 않음).
