@@ -392,7 +392,7 @@ echo "DT_RESULT added"; exit 0
 - 정적 검사: `npm run typecheck`, `npm run lint`, `npm run format:check`는 마지막 병합(`30f4a87`) 뒤에 통과했다. `cargo fmt --all --check`는 `a2657cc`에서 통과했다.
 - Rust:
   - `cargo test -p dachsterm --lib --locked named_workspaces`는 7개 통과다. 덩어리 1, `a2657cc`, `30f4a87`(네이티브 번역 목록이 바뀐 병합)에서 실행했다.
-  - `cargo clippy --workspace --all-targets --locked -- -D warnings`는 덩어리 1의 Rust 오류를 `native.namedWorkspaces.*` 키로 옮긴 뒤 한 번 통과했다. 그 뒤 IX.9의 Rust는 바뀌지 않았다. 두 병합이 가져온 `dev`의 Rust로는 다시 돌리지 않았다.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings`는 덩어리 1의 Rust 오류를 `native.namedWorkspaces.*` 키로 옮긴 뒤 한 번 통과했다. 그 뒤 IX.9의 Rust는 바뀌지 않았다. 두 병합이 가져온 `dev`의 Rust로는 브랜치에서 다시 돌리지 않았고, `dev`에 병합한 뒤 그 트리에서 clippy와 `cargo test named_workspaces` 7개가 통과했다.
 - vitest(바꾼 파일만):
   - 덩어리 1: 7파일 44개. `workspaceRestore.test.ts`의 기대값 하나가 틀려서(보이던 탭을 건너뛰면 남은 첫 탭이 보임) 고친 뒤 9개 통과했다.
     - 새 시험 `workspaceRestore.test.ts` 9개: 지워진 세션 건너뛰기와 이름, 빈 칸 없애기, `restoreShape`, `openIn`, `seat`의 도착 순서.
@@ -413,7 +413,7 @@ echo "DT_RESULT added"; exit 0
     - (1) Windows PowerShell 탭 둘을 좌우로 열고 오른쪽을 폴더로 옮긴 뒤 탭 메뉴로 저장했다. `named_workspace_get`이 `split`/`row`, 오른쪽 탭의 `folder`, `focused: 1`을 돌려줬고 셸 출력은 저장되지 않았다.
     - (2) 앱을 다시 켜면 아무 탭도 열리지 않았다. 팔레트로 열자 확인 창에 `열 탭 2개`가 나오고 두 탭이 좌우로 열렸으며, 오른쪽 탭은 그 폴더에서 시작했다.
     - (3) 폴더를 지우고 다시 열면 그 탭이 홈에서 시작하고 "저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다."를 표시했다.
-  - 세 단계가 끝난 뒤 임시 폴더 정리 `rmSync`가 `ENOTEMPTY`로 실패해 종료 코드는 1이었다. WebView2가 앱이 끝난 뒤에도 잠시 프로필 폴더를 쥐고 있어서다. 다른 네이티브 검사처럼 `maxRetries: 10, retryDelay: 200`을 넣었지만, 고친 스크립트는 다시 실행하지 않았다.
+  - 세 단계가 끝난 뒤 임시 폴더 정리 `rmSync`가 `ENOTEMPTY`로 실패해 종료 코드는 1이었다. WebView2가 앱이 끝난 뒤에도 잠시 프로필 폴더를 쥐고 있어서다. 다른 네이티브 검사처럼 `maxRetries: 10, retryDelay: 200`을 넣었다. 고친 스크립트(`56d97cf`)를 같은 디버그 앱(`a2657cc` 빌드)으로 한 번 더 돌려 세 단계 PASS와 종료 코드 0을 확인했다(2026-12-02).
   - 이 스크립트는 `verify-windows.ps1 -Native`의 `test-workspace-native` 다음에 연결했다.
 - 줄 수: `App.tsx` 711(dev) → 704. 나머지는 설계안 "구현(IX.9)" 문단에 있다.
 - 실행하지 않은 검증:
