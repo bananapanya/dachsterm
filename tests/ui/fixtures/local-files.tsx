@@ -4,6 +4,7 @@ import { FileDecorationsContext } from '../../../src/components/fileDecorations'
 import { FileOpenContext } from '../../../src/components/fileOpen';
 import type { FileEntry } from '../../../src/features/sftp/fileList';
 import type { TerminalSession } from '../../../src/features/terminal/session';
+import { workspaceFolders } from '../../../src/lib/workspaceFolders';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
@@ -114,6 +115,14 @@ const session = {
 // Loaded after the stub, since `desktop` is read when the IPC module loads.
 const { LocalFilePanel } = await import('../../../src/features/sftp/LocalFilePanel');
 applyTheme(getCurrentTheme());
+// `?named=` opens a named workspace with that folder of this shell, for the address bar's list.
+const named = new URLSearchParams(location.search).get('named');
+if (named)
+  workspaceFolders.set({
+    id: 'w1',
+    name: '운영',
+    folders: [{ name: '로그', place: { kind: 'local', targetId: 'default-shell' }, path: named }],
+  });
 // `?width=` narrows the panel, for the address bar's folding.
 const width = Number(new URLSearchParams(location.search).get('width') ?? 320);
 createRoot(document.getElementById('root')!).render(

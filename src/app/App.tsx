@@ -16,7 +16,7 @@ import { useHandoffRouter } from './useHandoffRouter';
 import { folderTerminal } from './folderActions';
 import { handoffPlaces } from './handoffPlaces';
 import { useActivitySources } from './useActivitySources';
-import { AuthDialog } from './AuthDialog';
+import { useAuthQueue } from './useAuthQueue';
 import { HandoffContext } from '../lib/handoff';
 import { shortcutOf } from './actionCatalog';
 import { useWindowClose } from './useWindowClose';
@@ -159,11 +159,9 @@ export function App() {
   const [group, setGroup] = useState<Group | null>(null);
   const [remove, setRemove] = useState<Profile | null>(null);
   const t = useTranslation();
-  const [auth, setAuth] = useState<{
-    profile: Profile;
-    session?: TerminalSession;
-    opening?: Opening;
-  } | null>(null);
+  const auth = useAuthQueue(({ profile, session, opening }, value, remember) =>
+    connect(profile, value, session, remember, opening),
+  );
   const [tabs, setTabs] = useState<TerminalSession[]>([]);
   const [leftWidth, setLeftWidth] = useState(() =>
     Math.max(200, Math.min(420, Number(localStorage.getItem('dachsterm.leftWidth')) || 240)),
@@ -225,7 +223,7 @@ export function App() {
     workspace.open(sessionRef(session), at.beside);
     setLocalOpen(false);
     closeDrawer();
-    void startLocal(session, at.folder, (message) => {
+    void startLocal(session, at, (message) => {
       closeTab(session);
       setError(message);
     });
@@ -235,7 +233,7 @@ export function App() {
     if (existing?.kind === 'local') return void existing.reconnect(null, profile);
     if (profile.hasSecret || ['agent', 'interactive'].includes(profile.auth))
       connect(profile, null, existing, false, opening);
-    else setAuth({ profile, session: existing, opening });
+    else auth.ask({ profile, session: existing, opening });
   }
   async function detach(session: TerminalSession) {
     try {
@@ -319,6 +317,7 @@ export function App() {
       files,
       chat: chats.menu,
       arranged: focusActiveTerminal,
+      workspaces: (which) => actions.workspaces(which),
     },
   });
   const agents = useAgentBoard({ tabs, chats, selected, open: workspace.open, fail: setError });
@@ -359,6 +358,7 @@ export function App() {
     closeTab: tabMenu.closeFocused,
     sessions: tabs,
     store: { profiles: snapshot.profiles, refresh },
+    tabs: { openTab, locals: localCatalog.targets, workspace, chats },
     palette: () => ({
       profiles: snapshot.profiles,
       connect: (p) => requestConnect(p),
@@ -570,6 +570,7 @@ export function App() {
               terminal={folders}
               openReview={() => owner && reviews.open(owner)}
               analyzeFolder={(path) => owner && tools.server(owner, path)}
+              workspaceFolder={actions.workspaceFolder}
               files={files}
             />
           </div>
@@ -686,15 +687,7 @@ export function App() {
             }}
           />
         )}
-        {auth && (
-          <AuthDialog
-            profile={auth.profile}
-            connect={(value, remember) =>
-              connect(auth.profile, value, auth.session, remember, auth.opening)
-            }
-            close={() => setAuth(null)}
-          />
-        )}
+        {auth.dialog}
         {group && (
           <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />
         )}

@@ -45,6 +45,25 @@ function read() {
 
 export const recentFolders = (place: string) => read()[place] ?? [];
 
+/**
+ * What an empty address bar offers: the open workspace's named folders of this place first, as
+ * "name · path", then the recent folders. A path shows once, and the folder on screen not at all.
+ */
+export function folderChoices(
+  named: readonly { name: string; path: string }[],
+  recent: readonly string[],
+  current: string,
+) {
+  const seen = new Set([current]);
+  const once = (path: string) => !seen.has(path) && !!seen.add(path);
+  return [
+    ...named
+      .filter((f) => once(f.path))
+      .map((f) => ({ label: `${f.name} · ${f.path}`, text: f.path })),
+    ...recent.filter(once).map((folder) => ({ label: folder, text: folder })),
+  ];
+}
+
 export function rememberFolder(place: string, folder: string) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(withRecent(read(), place, folder)));

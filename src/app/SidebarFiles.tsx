@@ -9,7 +9,7 @@ import type { TerminalSession } from '../features/terminal/session';
 import { editExternally } from '../lib/externalEdit';
 import { useHandoff } from '../lib/handoff';
 import { errorText } from '../lib/ipc';
-import { folderMenu, type FolderTerminal } from './folderActions';
+import { folderMenu, type FolderMenuActions, type FolderTerminal } from './folderActions';
 import { editorOpensFolders, useFolderEditors } from './useFolderEditors';
 
 /**
@@ -19,6 +19,7 @@ import { editorOpensFolders, useFolderEditors } from './useFolderEditors';
  */
 export function SidebarFiles({
   analyzeFolder,
+  workspaceFolder,
   startAgent,
   openChat,
   terminal,
@@ -26,6 +27,8 @@ export function SidebarFiles({
   ...props
 }: ComponentProps<typeof FileSidebar> & {
   analyzeFolder: (path: string) => void;
+  /** Absent where named workspaces are not kept. */
+  workspaceFolder?: (session: TerminalSession) => FolderMenuActions['workspaceFolder'];
   startAgent: (folder: string) => void;
   /** Opens a chat whose agent works in this folder (AC.1). */
   openChat: (folder: string) => void;
@@ -40,9 +43,18 @@ export function SidebarFiles({
   const canSearch = handoff.can('fileSearch');
   // The tree reports a listing whenever the decorations change, so what only a menu reads stays
   // out of them and they do not change every render.
-  const start = useRef({ startAgent, openChat, analyzeFolder, terminal, editors, handoff });
+  const links = {
+    startAgent,
+    openChat,
+    analyzeFolder,
+    workspaceFolder,
+    terminal,
+    editors,
+    handoff,
+  };
+  const start = useRef(links);
   useLayoutEffect(() => {
-    start.current = { startAgent, openChat, analyzeFolder, terminal, editors, handoff };
+    start.current = links;
   });
   const decorations = useMemo<FileDecorations | null>(
     () =>
@@ -82,6 +94,8 @@ export function SidebarFiles({
                         });
                     }
                   : undefined,
+                // Read when the menu opens: a workspace may have opened since the listing.
+                workspaceFolder: start.current.workspaceFolder?.(session),
               }).concat(
                 // Disk use is measured over the SSH connection, so only a server's folders offer it.
                 session.kind === 'ssh'

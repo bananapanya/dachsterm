@@ -29,7 +29,7 @@ import { PlainTab } from './GroupTabBar';
 import type { ChatShortcuts } from './RecentChats';
 import type { ChatPlace as OpenChat } from './serverScope';
 import type { BoardTabs } from './useAgentBoard';
-import type { Workspace } from './useWorkspaceLayout';
+import type { Beside, Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 
 type ChatRef = Extract<TabRef, { kind: 'chat' }>;
@@ -97,16 +97,19 @@ export function useChatTabs({
     setSaved(next);
     saveLaunch(next);
   };
-  /** Opens a chat whose agent works in `folder`; empty means the login or home folder. */
-  const open = (target: Target) => {
+  /**
+   * Opens a chat whose agent works in `folder`; empty means the login or home folder. `beside`
+   * puts it in that group, as a restored workspace does.
+   */
+  const open = (target: Target, beside?: Beside, id: string = crypto.randomUUID()) => {
     const { place, folder, program } = target;
     const session = new ChatSession(place, folder, program);
-    const chat: Chat = { id: crypto.randomUUID(), session };
+    const chat: Chat = { id, session };
     if (place.kind === 'ssh') rememberFolder(place.profile.id, folder);
     setLaunch(withRecent(launch, workspaceOf(target)));
     chat.session.open();
     setChats((old) => [...old, chat]);
-    workspace.open(refOf(chat));
+    workspace.open(refOf(chat), beside);
     return session;
   };
   const find = (tab: ChatRef) => chats.find((c) => c.id === tab.id);
@@ -269,6 +272,17 @@ export function useChatTabs({
         />
       )),
     close,
+    /** A chat tab as a saved workspace keeps it: place, folder, agent and header (IX.9). */
+    savedOf: (id: string) => {
+      const chat = chats.find((c) => c.id === id);
+      return chat && { ...workspaceOf(chat.session), label: chatName(chat.session) };
+    },
+    /** A saved workspace's chat, as a new conversation in one group. Gives its tab key. */
+    restore: (target: Target, beside: Beside) => {
+      const id = crypto.randomUUID();
+      open(target, beside, id);
+      return tabKey({ kind: 'chat', id });
+    },
     /** What the tab menu offers on a chat tab. */
     menu: {
       owns: (key: string) => chats.some((c) => tabKey(refOf(c)) === key),

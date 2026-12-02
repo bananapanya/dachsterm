@@ -249,7 +249,7 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 
 ## 6. 서버 범위와 작업 공간 (IX.8, IX.9)
 
-두 ID는 앞 단계가 쓰이는 모습을 본 뒤 설계를 보강하고 시작한다. IX.8은 아래 §6.1에 구현할 수 있는 수준으로 보강했다. IX.9는 아직 방향만 둔다.
+두 ID는 앞 단계가 쓰이는 모습을 본 뒤 설계를 보강하고 시작한다. IX.8은 §6.1에, IX.9는 §6.2에 구현할 수 있는 수준으로 보강했다.
 
 ### 6.1 서버 범위 (IX.8)
 
@@ -371,11 +371,191 @@ export function reportActivity(entry: NewEntry, options: { os: boolean; owner: o
 
 ### 6.2 이름 있는 작업 공간 (IX.9)
 
-- 저장: 탭 목록(세션 ID 또는 로컬 셸, 종류, 칸 위치), 배치 모양, 함께 켤 저장된 터널. 이름을 붙여 SQLite에 둔다(`storage.rs`에 메서드 추가).
+- 저장: 탭 목록(세션 ID 또는 로컬 셸, 종류, 칸 위치), 배치 모양, 함께 켤 저장된 터널. 이름을 붙여 SQLite에 둔다(`storage.rs`가 상한에 닿아 하위 모듈에 메서드를 둔다).
 - 복원: 탭을 열고 접속한다. 인증·OTP·호스트 키 확인은 평소대로 묻는다. 명령을 다시 실행하지 않고, 채팅은 새 대화로 연다. 삭제된 세션은 건너뛰고 몇 개를 건너뛰었는지 알린다.
 - 폴더(2026-11-30 사용자 요청 "작업 공간별 폴더 관리"): 탭마다 저장할 때의 파일 보기 폴더를 함께 저장하고, 복원할 때 FX.2의 시작 폴더로 연다(이 PC 셸은 그 폴더에서 시작, SSH는 첫 프롬프트의 `cd` 한 줄. "명령을 다시 실행하지 않는다"의 유일한 예외이며 tmux 세션 연결에는 적용하지 않는다). 작업 공간에 이름 붙인 폴더 목록(위치와 경로)도 두고, 작업 공간이 열려 있는 동안 주소줄의 후보와 팔레트에 낸다. 폴더가 사라졌으면 로그인 폴더에서 열고 알린다. 세부는 [파일 탐색 설계안](file-explorer.md) §3을 따른다.
 - 입구는 팔레트(`작업 공간 열기`, `지금 배치를 작업 공간으로 저장`)와 탭 메뉴의 배치 묶음이다.
 - 세션 교환 형식에는 넣지 않는다. 시작할 때 자동 복원하지 않는다(§8 결정 7).
+
+지금 코드(설계 보강 때 확인):
+
+- 배치: `workspaceLayout.ts`의 `Layout { root, focused }`에서 칸(`GroupNode.id`)과 탭 키가 모두 실행 중 값이다. 터미널 탭의 `tabId`, 채팅 탭의 `id`, 칸 `id`는 `crypto.randomUUID()`라 재시작하면 뜻이 없다. `serialize`는 모양과 비율만 `dachsterm.layout`에 두고(재시작 때 빈 칸으로 되살림), `openTab`은 빈 칸부터 채운 뒤 포커스된 칸에 넣는다. 정한 칸에 넣는 함수는 없다.
+- 탭 종류: 터미널 탭(`TerminalSession`)의 종류는 `kind`(`ssh`·`ftp`·`telnet`·`serial`·`local`·`pod`)다. 저장된 연결은 `profile.id`(세션 ID, UUID v4)로, 이 PC 셸은 `localTarget.id`로 다시 열 수 있다. 로컬 셸 ID는 `local_targets`가 고정 문자열로 만든다: macOS `default-shell`, Windows `pwsh`·`powershell`·`cmd`·`wsl:<배포판>`. 그 프로그램이 이 PC에 있을 때만 목록에 나온다. 이 PC 클러스터 탭은 로컬 탭에 `LOCAL_CLUSTER` 프로필을 씌운 것이라 `profile.id`가 `local-cluster`이고 셸은 `localTarget`에 있다. 쿠버네티스 작업 공간은 세션 설정으로 고정된 것(`workspace: 'kubernetes'`)과 탭 메뉴로 그때 연 것(`view.kube`, 연결된 뒤에만)이 있다. 파드 셸은 그 작업 공간의 연결과 파드에 묶여 있다. 채팅 탭(`ChatWorkspace { kind, profileId?, folder, program }`)은 `open`하는 순간 에이전트 프로그램을 시작하고, 시작하지 않은 채팅 탭 상태는 없다. SSH 채팅은 열 때 연결된 같은 서버 터미널이 있어야 그 연결을 함께 쓴다(`via`). 파일·비교·검토·도구(네트워크 도구, 찾기)·게임·미리보기 탭은 내용이 실행 중 상태(연결, 저장하지 않은 편집, 결과)에 묶여 있다. 독립 창으로 옮긴 탭은 주 창의 `tabs`에서 빠진다.
+- 탭 열기: FX.2의 `openTab(place, opening)`(`App.tsx`)이 저장된 연결과 이 PC 셸을 연다. `opening.folder`는 이 PC 셸이면 그 폴더에서 시작하고(폴더가 없으면 `startLocal`이 탭을 닫고 앱 오류 줄에 이유를 보인다), SSH면 첫 프롬프트에 `cd` 한 줄이다(`connectWithLaunch`. tmux 세션 연결·쿠버네티스 작업 공간·SSH가 아닌 탭은 무시). `opening.beside`는 칸 옆에 새 칸을 만들고, `connect`·`openLocal`이 그대로 `workspace.open`에 넘긴다. 저장된 비밀이 없는 비밀번호·키 인증은 `requestConnect`가 인증 창(`auth` 상태 하나)을 띄우고, 저장된 비밀이 있는데 금고가 잠겼으면 `useVaultGate`가 재시도 하나(`pending`)를 맡는다. **둘 다 하나만 기억해서 둘째 요청이 첫째를 덮고, 덮인 탭은 열리지 않는다.** 호스트 키 확인과 OTP는 탭마다의 카드라 여러 탭이 동시에 물어도 겹치지 않는다.
+- 폴더: `session.fileLocation()`은 그 탭의 파일 보기가 마지막으로 나열한 폴더다(서버는 `SidebarFiles`가, 이 PC는 `LocalFilePanel`이 기억한다). 파일 보기를 연 적이 없으면 없다. 셸이 알려 준 현재 폴더는 `snapshot().directory`다.
+- 터널: 저장된 터널 설정은 `settings` 표의 `tunnels` 키에 JSON 배열(`Config { id: UUID, profileId, name, kind, port, host, targetPort, autoStart }`, 128개까지)로 있다. `autoStart`인 설정은 그 세션이 연결될 때 백엔드가 이미 켠다(`commands.rs`). 켜려면 연결된 SSH 연결 ID가 있어야 하고(`tunnel_start { id: connectionId, config }`), 실행 중 터널 ID는 `<연결>:<설정 ID>`(임시 `temp-…`, IX.4 `kube-pf-…`)다. 세션을 지우면 그 세션의 설정도 지워지고(`Store::delete`), 세션 파일을 가져오면 설정 ID를 새로 매긴다.
+- 저장소: `PRAGMA user_version`은 4이고 그보다 크면 열지 않는다. `Store::open`이 한 트랜잭션에서 `CREATE TABLE IF NOT EXISTS`와 버전별 `ALTER`를 한 뒤 4로 쓴다. `storage.rs`는 시험 제외 584줄이고 하위 모듈(`storage/git_credentials.rs` 등)에 메서드를 나눠 둔다. 복구본(`maintenance::snapshot`)은 세션 내보내기 묶음(세션·그룹·터널·템플릿)이고, 되살리면 세션을 새 ID로 더한다.
+- 주소줄: 입력이 비면 `recentFolders(place)`(위치는 세션 ID 또는 로컬 셸 ID, `dachsterm.files.recent`)를 후보로 낸다(`useAddressCompletion`). 폴더 행·목록 빈 곳·주소줄 메뉴의 앱 항목은 `app/folderActions.ts`의 `folderMenu`를 `SidebarFiles`가 준다. 팔레트와 찾기 탭의 폴더 이동은 `lib/addressRequest.ts`의 `requestAddressGo(source, folder)`다.
+- 팔레트: 동적 항목은 `paletteItems.ts`가 만들고, `CommandPalette`가 열릴 때 `snippet_list`를 한 번 읽는다. `actionCatalog.ts`는 397줄이다.
+
+설계(IX.9):
+
+저장하는 것:
+
+| 탭 | 저장 | 열 때 |
+|---|---|---|
+| SSH 세션 탭 | 세션 ID, 이름, 폴더 | `openTab({ kind: 'saved' }, { folder })`. 폴더는 첫 프롬프트의 `cd` 한 줄 |
+| 세션 설정으로 고정된 쿠버네티스 작업 공간 | 세션 ID, 이름. 폴더 없음 | 같은 경로. 세션 설정이 화면을 연다 |
+| 탭 메뉴로 쿠버네티스 화면을 연 SSH 탭 | SSH 세션 탭으로 저장. 화면은 저장하지 않음 | 터미널로 연다 |
+| FTP·Telnet·시리얼 세션 탭 | 세션 ID, 이름. 폴더 없음 | 같은 경로. 시리얼은 같은 세션 탭이 이미 열려 있으면 건너뛴다(장치 하나는 탭 하나) |
+| 이 PC 셸·WSL 탭 | 로컬 셸 ID, 이름, 폴더 | `openTab({ kind: 'local' }, { folder })`. 그 폴더에서 시작 |
+| 이 PC 클러스터 탭 | 로컬 셸 ID, `cluster`. 폴더 없음 | `LOCAL_CLUSTER`로 연다 |
+| 채팅 탭 | 위치(세션 ID 또는 이 PC), 폴더, 프로그램 | 확인 창에서 고르면 새 대화로 연다 |
+| 파드 셸, 파일·비교, 변경 검토, 네트워크 도구·찾기, 게임, 미리보기 | 저장하지 않음. 저장 창에 종류별 개수를 보인다 | — |
+| 독립 창의 탭 | 주 창이 모르므로 저장하지 않음 | — |
+
+- 탭 메뉴로 연 쿠버네티스 화면은 저장하지 않는다. 연결된 뒤에만 열 수 있고(`kubeMenu`) 열면 서버에서 kubectl 읽기가 시작된다. 그 화면을 늘 쓰는 서버는 세션 설정으로 고정하는 길이 있다.
+- 탭 폴더는 `fileLocation()`, 없으면 셸이 알려 준 폴더(`snapshot().directory`)이고 둘 다 없으면 저장하지 않는다(로그인·홈 폴더에서 연다). tmux 세션 연결, 고정된 쿠버네티스 작업 공간, FTP·Telnet·시리얼은 폴더를 저장하지 않는다. 제어 문자가 든 경로는 저장하지 않는다.
+- 배치: 칸 순서, 칸 안 순서, 칸마다 보이는 탭, 포커스된 칸, 나눈 비율을 저장한다. 저장할 탭이 없는 칸은 빼고(`workspaceLayout.ts`의 `removeNode`를 내보내 쓴다) 확대와 사이드바 상태는 저장하지 않는다. 탭 키와 칸 ID는 저장하지 않고 위치(칸 번호와 칸 안 순서)로 저장해 열 때 새로 매긴다.
+- 터널 설정은 `Store::tunnel_configs()`로 읽는데, 이 함수는 손상된 설정을 빈 목록으로 읽는다(기존 동작, 범위 밖). 그때는 작업 공간에 터널이 없는 것으로 저장되는 것을 막지 못한다.
+- 터널: 저장할 때 실행 중(`running`·`starting`)인 저장된 터널 중 연결이 저장하는 SSH 탭의 것이고 `autoStart`가 꺼진 설정의 ID다. 임시 터널과 `kube-pf-`는 설정이 없어 뺀다. `autoStart` 설정은 탭이 연결되면 어차피 켜지므로 저장 창에 "연결 시 자동 시작"으로 보이기만 한다.
+- 비밀은 어떤 형태로도 저장하지 않는다. 세션 ID·로컬 셸 ID·터널 설정 ID·경로·이름·프로그램 ID뿐이고 새 비밀 참조를 만들지 않는다. 입력한 명령, 스크롤백, 채팅 대화, 셸 환경도 저장하지 않는다.
+
+저장 모양(`v: 1`). TS 타입은 `app/workspaceSnapshot.ts`에, Rust는 `storage/named_workspaces.rs`가 같은 모양을 `deny_unknown_fields`로 읽는다.
+
+```ts
+type SavedWorkspace = {
+  v: 1;
+  root: SavedNode;
+  focused: number;                 // 칸 번호(깊이 우선 순서)
+  tunnels: string[];               // 터널 설정 ID
+  folders: NamedFolder[];
+};
+type SavedNode =
+  | { type: 'group'; tabs: SavedTab[]; active: number }   // 보이는 탭의 순서 번호
+  | { type: 'split'; dir: 'row' | 'column'; sizes: number[]; children: SavedNode[] };
+type SavedTab =
+  | { kind: 'saved'; profileId: string; label: string; folder?: string }
+  | { kind: 'local'; targetId: string; label: string; cluster?: true; folder?: string }
+  | { kind: 'chat'; place: { kind: 'ssh'; profileId: string } | { kind: 'local' };
+      label: string; folder: string; program: string };
+type FolderPlace = { kind: 'saved'; profileId: string } | { kind: 'local'; targetId: string };
+type NamedFolder = { name: string; place: FolderPlace; path: string };
+```
+
+- 상한: 작업 공간 50개, 이름 1~60자(NFC, 앞뒤 공백 제거, 제어 문자 없음), 탭 64개, 칸 64개, 깊이 8(`parseSaved`와 같다), 모든 칸에 탭 1개 이상, `sizes`는 유한한 양수이고 자식 수와 같음, 자식 2개 이상, `active`·`focused`는 범위 안, 이름 붙인 폴더 50개(이름 1~60자, 같은 위치·경로는 한 번), 경로 4,096바이트, `label` 100자, 직렬화한 `data` 64KiB.
+- `label`은 저장할 때의 탭 이름이다. 세션이 지워진 뒤에도 무엇을 건너뛰는지 이름으로 알리기 위해서다.
+
+SQLite와 Rust:
+
+```sql
+CREATE TABLE IF NOT EXISTS named_workspaces(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, data TEXT NOT NULL, updated INTEGER NOT NULL);
+```
+
+- `Store::open`의 같은 트랜잭션에서 `CREATE TABLE IF NOT EXISTS`로 표를 만들고 `user_version`은 4 그대로 둔다(2026-12-01 팀장 검토). 표 하나를 더하는 것은 이전 앱이 모르는 표를 무시하면 되는 호환 변경이고, 버전을 올리면 이미 배포된 0.5.3이 같은 데이터 폴더를 열지 못한다. 나중에 이 표의 열을 바꿔야 하면 그때 버전을 올린다. 표는 `storage/named_workspaces.rs`의 `create(&tx)`가 만들고 `storage.rs`는 `mod` 한 줄과 호출 한 줄만 바뀐다.
+- 작업 공간 하나가 행 하나이고 탭·배치는 `data` 한 칸의 JSON이다. 탭·칸을 따로 표로 두면 배치 나무를 다시 조립해야 하고, 저장·덮어쓰기는 늘 통째다. `settings`의 키 하나(터널·Git 자격 증명 방식)로 두지 않는 것은 이름 중복 검사와 행 하나 지우기를 SQL로 하고, 손상이 그 행에만 머물게 하기 위해서다.
+- 읽기(`get`)는 `data`를 읽은 뒤 저장 때와 같은 검사(`validate`)를 거친다. 읽지 못하거나 검사에 걸리면 빈 값이 아니라 "작업 공간 '<이름>'의 데이터가 손상되었습니다. 삭제한 뒤 다시 저장하세요."로 오류를 올린다(engineering-rules §6). `v`가 1보다 크면 "더 새로운 버전에서 저장한 작업 공간입니다. 앱을 업데이트하세요."이고 내려 읽지 않는다. 목록(`list`)은 `id`·`name`·`updated` 열만 읽으므로 손상된 행도 목록에 남아 지울 수 있다.
+- 삭제된 세션을 가리키는 행: 세션을 지울 때 작업 공간을 고치지 않고, 열 때 건너뛰고 알린다. 세션 ID는 UUID v4라 다른 세션을 가리키게 되지 않는다. 세션 파일을 가져오거나 복구본을 되살린 세션은 새 ID라 같은 식으로 건너뛴다. 덮어써 저장하면 그때의 탭으로 바뀐다.
+- 쓰기(`save`, `delete`)는 `AppState.mutation`을 잡는다. `maintenance::snapshot`은 찍지 않는다: 복구본은 세션 교환 형식이라 작업 공간이 들어가지 않고, 복구본을 되살려도 이 표는 바뀌지 않는다. 그 대신 덮어쓰기와 삭제는 확인을 거친다.
+- 같은 이름: `save`가 다른 ID의 같은 이름을 먼저 조회해 "같은 이름의 작업 공간이 있습니다."로 거부한다(UNIQUE 위반 문구로 분기하지 않는다). 화면이 NFC로 맞춰 보내고, 대소문자는 구별한다.
+
+IPC(`src-tauri/src/named_workspaces.rs`. 모두 `async` + `spawn_blocking`, engineering-rules §5의 네 곳에 등록):
+
+| 명령 | 인자 | 응답 |
+|---|---|---|
+| `named_workspace_list` | — | `NamedWorkspaceEntry[]` = `{ id, name, updated }`, 이름 순 |
+| `named_workspace_get` | `id` | `NamedWorkspace` = 항목 + `data: SavedWorkspace` |
+| `named_workspace_save` | `id: string \| null`, `name`, `data` | `NamedWorkspaceEntry`. `id`가 없으면 새로 만들고(50개 상한), 있으면 그 행의 이름과 데이터를 바꾼다(없는 ID는 오류) |
+| `named_workspace_delete` | `id` | 없음. 없는 ID도 성공 |
+
+- 이름 바꾸기와 이름 붙인 폴더 더하기·빼기는 `get` 뒤에 고친 값으로 `save`한다. 작업 공간을 고치는 곳은 주 창 하나뿐이라 두 호출 사이의 경합은 없다. 명령 이름은 SFTP 명령이 있는 `workspace.rs`와 섞이지 않게 `named_workspace_`로 시작한다. 응답 타입은 `app/workspaceSnapshot.ts`에만 선언한다.
+
+저장 절차(`지금 배치를 작업 공간으로 저장…`):
+
+1. `captureWorkspace(layout, tabs, chats, tunnels, configs)`(순수)가 위 표대로 `SavedWorkspace`와 저장하지 않는 탭의 종류별 개수를 만든다. 터널 후보는 `runningTunnels.snapshot()`과 창을 열 때 한 번 읽는 `tunnel_configs`다. 채팅의 위치·폴더·프로그램은 `useChatTabs`의 새 `savedOf(key)`가 준다.
+2. 창 `작업 공간으로 저장`: `이름`(지금 작업 공간이 있으면 그 이름), 저장할 탭(이름 · 폴더), "저장하지 않는 탭: 파일 2개 · 게임 1개", 함께 켤 터널(이름 · `내 PC 8080 → db:5432`, 하나씩 체크, 기본 켬), 안내 "비밀번호와 입력한 명령은 저장하지 않습니다. 열 때 평소처럼 인증을 묻습니다." 버튼 `저장`·`취소`.
+3. 같은 이름이 목록에 있으면 바로 저장하지 않고 창 안에 "같은 이름의 작업 공간이 있습니다. 덮어쓰면 탭과 배치가 바뀌고 이름 붙인 폴더는 남습니다."를 보이며 버튼이 `덮어쓰기`로 바뀐다. 덮어쓰기는 그 ID로 저장하고 그 작업 공간의 폴더 목록을 이어 받는다.
+4. 저장한 작업 공간이 "지금 작업 공간"이 된다.
+
+여는 절차:
+
+1. 팔레트의 작업 공간 항목이나 목록 창의 `열기`가 `named_workspace_get`을 부르고, `restorePlan(saved, profiles, locals, tabs, configs)`(순수)가 계획을 만든다: 칸 모양(새 칸 ID), 칸마다 열 탭, 건너뛸 것과 그 이름(지워진 세션, 이 PC에 없는 셸, 이미 열린 시리얼 세션, 지워졌거나 그 세션 탭이 계획에 없는 터널, 알 수 없는 채팅 프로그램). 탭이 모두 빠진 칸은 없애고 포커스 번호를 다시 매긴다.
+2. 확인 창 `작업 공간 열기 · <이름>`: 열 탭, 건너뛸 것("삭제된 세션 2개(prod-old, db-legacy)는 건너뜁니다."), 열린 탭이 있으면 "지금 열린 탭 3개는 닫지 않고 첫 칸에 둡니다.", 채팅이 있으면 `채팅 2개를 새 대화로 시작`(체크 기본 끔, 대화 내용은 되살리지 않는다고 적음), 함께 켤 터널(하나씩 체크, 기본 켬, "연결되면 켭니다"), 안내 "인증·OTP·호스트 키 확인은 평소대로 묻습니다. 명령은 다시 실행하지 않고, SSH 탭에는 첫 프롬프트에 저장한 폴더로 가는 `cd` 한 줄만 입력합니다." 버튼 `열기`(기본 포커스)·`취소`. 열 것이 없으면 `열기`는 이유와 함께 비활성이다. 건너뛴 것은 이 창이 알린다(열기 전에 보이는 것이 맞고, 나중에 다시 찾을 일이 아니라 활동 목록에 넣지 않는다).
+3. `열기`: 배치를 먼저 잡는다(`workspace.restore`, 순수 `restoreShape`). 탭이 하나도 없으면 저장한 모양으로 바꾸고, 열린 탭이 있으면 그 탭들을 모두 첫 칸 뒤쪽에 둔 채 바꾼다. 포커스는 저장한 칸이다. 탭을 닫지 않으므로 연결은 그대로이고, 셀은 평탄한 목록이라 다시 마운트되지 않는다.
+4. 탭을 저장 순서(칸 깊이 우선, 칸 안 순서)로 한꺼번에 연다. 각 탭은 `openTab(place, { folder, beside: { groupId }, opened })`다. `Beside`에 `side`가 없으면 그 칸에 넣는다(`useWorkspaceLayout.open`의 새 분기, 순수 `openIn`: 칸 끝에 넣고, 칸이 비었을 때만 보이는 탭으로 하며, 포커스를 옮기지 않는다. 칸이 사라졌으면 지금의 `openTab`). `connect`·`openLocal`이 `beside`를 이미 그대로 넘기므로 `App.tsx`의 연결 경로를 고치지 않는다.
+5. 인증 창과 금고 창은 차례로 나온다. `App.tsx`의 인증 창 상태를 대기열로 바꾸고(`app/useAuthQueue.tsx`, 앞의 창이 연결이나 취소로 끝나면 다음), `useVaultGate`의 재시도를 목록으로 바꿔 금고가 풀리면 모두 실행한다. 지금 두 요청이 겹칠 때 앞의 탭이 열리지 않는 문제도 함께 고쳐진다. 호스트 키·OTP는 지금처럼 탭마다의 카드다. 동시 접속 수는 따로 제한하지 않는다(탭 상한 64).
+6. 칸 안 순서와 보이는 탭: 인증 창을 거친 탭은 늦게 열린다. 탭이 생기면(`opening.opened(session)`. `useAgentLaunch.connect`와 `startLocal`이 부른다) `workspace.seat`(순수 `seat`)가 그 칸의 복원한 탭을 저장 순서로 앞에 모으고, 저장한 보이는 탭이면 보이게 한다. 사용자가 그사이 다른 칸으로 옮긴 탭은 건드리지 않는다.
+7. 실패한 탭: 접속 실패는 지금처럼 그 탭이 오류 상태로 남고 `재접속`이 있다. 인증 창에서 `취소`하면 탭이 생기지 않는다(연결 트리에서 취소할 때와 같다).
+8. 폴더: 이 PC 셸의 폴더가 없으면 FX.2는 탭을 열지 않지만, 복원은 방향대로 `opening.homeOnMissing`을 주어 `startLocal`이 탭을 닫지 않고 홈 폴더에서 다시 시작(`localTransport`의 `reopen`)한 뒤 그 탭의 알림 줄에 "저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다. (<이유>)"를 보인다. SSH는 셸이 `cd` 실패를 출력하고 로그인 폴더에 남는다. 그 오류 줄이 알림이고 앱이 서버에 폴더를 미리 묻지 않는다. 세션 설정이 저장 뒤 tmux로 바뀌었으면 `connectWithLaunch`가 폴더를 무시한다.
+9. 터널과 채팅은 그 세션의 복원한 터미널 탭이 처음 연결될 때까지 기다린다(세션 `subscribe`). 연결되면 체크한 터널을 `tunnel_start { id: connectionId, config }`로 켜고, 실패하면 활동 목록에 한 줄(출처 `tunnel`, 오류, 그 탭으로 가기) 남긴다. 고른 채팅은 그때 열려 그 연결을 함께 쓴다(`useChatTabs`의 새 `restore(w, beside)`). 그 터미널이 연결되지 못하고 오류·닫힘이 되면 채팅은 자기 연결로 연다(지금 `채팅으로 열기`와 같다). 이 PC 채팅과 같은 세션의 터미널이 계획에 없는 채팅은 바로 연다.
+10. 진행 중인 복원은 하나만 기억한다. 다른 작업 공간을 열면 앞 복원의 남은 대기(늦게 열린 탭의 자리 맞추기, 켜지 않은 터널, 열지 않은 채팅)는 버린다.
+
+이름 붙인 폴더:
+
+- "지금 작업 공간"은 이 실행에서 마지막으로 열거나 저장한 작업 공간이다. 탭 구성이 바뀌어도 유지되고, 다른 작업 공간을 열거나 저장하면 바뀌며, 지우면 없어진다. 재시작하면 없다(자동 복원하지 않으므로 지금 작업 공간도 되살리지 않는다). `lib/workspaceFolders.ts`의 작은 저장소(`current`, `set`, `subscribe`, `of(place)`)가 이름과 폴더 목록을 들고 `features/sftp`와 `app`이 함께 읽는다.
+- 위치는 SSH 세션(세션 ID) 또는 이 PC 셸·WSL(로컬 셸 ID)이다. 주소줄 최근 폴더의 위치 키와 같다. FTP 탭은 폴더 메뉴를 받지 않아 넣지 않는다.
+- 더하기·빼기: 지금 작업 공간이 있을 때 폴더 행·목록 빈 곳·주소줄 우클릭에 `작업 공간 폴더로 추가…`(`FolderMenuActions`의 선택 동작). 창 `작업 공간 폴더 추가`에 `이름`(폴더 이름으로 채움), 위치와 경로, `추가`·`취소`. 이미 든 폴더면 같은 자리에 `작업 공간 폴더에서 빼기`. 폴더가 사라져 메뉴로 닿지 못할 때를 위해 목록 창에서도 `빼기`로 지운다.
+- 주소줄 후보: 입력이 비었을 때 그 위치의 이름 붙인 폴더를 최근 폴더보다 앞에 낸다(`이름 · 경로`, 고르면 경로). 최근 폴더와 겹치는 경로는 한 번만 낸다. 순수 함수 `folderChoices(named, recent, current)`를 `recentFolders.ts`에 둔다. `features/sftp`는 `lib` 저장소만 읽는다.
+- 팔레트: 묶음 `작업 공간 폴더`, 묶음 제목 `작업 공간 폴더 · <이름>`, 항목 제목은 폴더 이름, 보조 문구는 위치 이름과 경로다. 고르면 그 위치의 탭(포커스된 탭이 그 위치면 그 탭, 아니면 탭 순서의 첫 탭)으로 가서 파일 보기를 열고 `requestAddressGo`로 그 폴더로 간다. 그 위치의 탭이 없으면 막힘 "이 위치에 열린 탭이 없습니다. 탭을 연 뒤 다시 실행하세요." 폴더가 사라졌으면 파일 보기의 기존 오류 표시가 알린다.
+
+화면과 입구:
+
+- 팔레트(`app/workspaceItems.ts`의 동적 항목, 묶음 `작업 공간`): `지금 배치를 작업 공간으로 저장…`(`workspace.save`. 저장할 탭이 없으면 막힘 "저장할 터미널·채팅 탭이 없습니다."), `작업 공간 열기…`(`workspace.list`, 목록 창), 저장한 작업 공간마다 `workspace:<ID>`(제목은 이름, 보조 문구 "작업 공간 열기", 고르면 확인 창). 목록은 팔레트가 열릴 때 `named_workspace_list`를 한 번 읽는다(스니펫과 같다). 최근 목록에는 이 ID가 그대로 남는다.
+- 탭 메뉴: 배치 묶음 끝에 `작업 공간으로 저장…`, `작업 공간 열기…`. 배치 네 항목이 숨는 경우(탭 하나, 좁은 창)에도 이 둘은 나온다.
+- 목록 창 `작업 공간`: 이름 순 목록(이름, 저장 시각), 고른 항목의 탭·폴더 수와 폴더 목록(`빼기`), 버튼 `열기`(확인 창으로), `이름 바꾸기…`(창 안에서 입력이 되고 같은 이름은 거부), `삭제…`(확인 "'<이름>' 작업 공간을 삭제할까요? 열린 탭은 닫히지 않습니다."). 없으면 "저장한 작업 공간이 없습니다. 탭 메뉴나 팔레트의 `지금 배치를 작업 공간으로 저장…`으로 저장하세요." 손상된 항목을 고르면 `get`의 오류 문구를 보이고 `삭제…`만 쓸 수 있다.
+- 입력 칸(작업 공간 이름, 폴더 이름)의 `Enter`는 한글 조합 중(`isComposing`)이면 제출하지 않는다. 문구는 기존 대화상자처럼 `…합니다`·`…하세요`다. CSS는 `app/namedWorkspaces.css`이고 체크박스는 기존 `checkbox` 클래스를 써 WebKit에서 폭 0으로 그려지지 않게 한다(FX.5에서 겪은 문제).
+
+구조:
+
+- 새 파일:
+  - `app/workspaceSnapshot.ts`: 저장 모양과 응답 타입, `captureWorkspace`. 순수.
+  - `app/workspaceRestore.ts`: `restorePlan`, `restoreShape`, `openIn`, `seat`. 순수.
+  - `app/useNamedWorkspaces.tsx`: 지금 작업 공간, 창들의 상태, 복원 실행(탭 열기, 늦게 열린 탭 자리 맞추기, 터널·채팅 대기), 폴더 더하기·빼기. `useAppActions`가 부르고 창은 `dialogs`에 들어간다.
+  - `app/WorkspaceSaveDialog.tsx`, `app/WorkspaceOpenDialog.tsx`, `app/WorkspaceListDialog.tsx`, `app/WorkspaceFolderDialog.tsx`, `app/namedWorkspaces.css`.
+  - `app/workspaceItems.ts`(팔레트 항목), `app/useAuthQueue.tsx`(인증 창 대기열).
+  - `lib/workspaceFolders.ts`: 지금 작업 공간의 이름 붙인 폴더 저장소.
+  - `src-tauri/src/storage/named_workspaces.rs`(타입, 검사, `Store` 메서드, 표 만들기), `src-tauri/src/named_workspaces.rs`(명령 넷).
+- 고칠 파일과 줄 수:
+  - `App.tsx`(706, 순증 금지): 인증 창 상태와 창(약 14줄)을 `useAuthQueue`로 옮기고, `useAppActions`에 `openTab`과 로컬 셸 목록을, 탭 메뉴에 작업 공간 두 동작을 넘긴다. `startLocal`에는 `at.folder` 대신 `at`을 넘긴다(줄 수 그대로). 약 700줄.
+  - `workspaceLayout.ts`(389): `removeNode`에 `export`만. `useWorkspaceLayout.ts`(121): `Beside`의 `side`를 선택으로, `open`의 `side` 없는 분기, `restore`, `seat`. 약 135. `tabOpening.ts`(56): `Opening.opened`·`homeOnMissing`, `startLocal(session, at, failed)`. 약 70. `useAgentLaunch.tsx`(47): `opened` 부르기. `useVaultGate.tsx`(32): 재시도 목록.
+  - `useAppActions.tsx`(178): `useNamedWorkspaces`, 팔레트 출처, 창. 약 195. `paletteItems.ts`(123), `paletteSearch.ts`(136, 묶음 둘), `CommandPalette.tsx`(154, 목록 읽기): 각각 10줄 안.
+  - `tabMenu.ts`(148)·`useTabMenu.tsx`(157): 두 항목. 약 160·162.
+  - `useChatTabs.tsx`(300): `restore`, `savedOf`. 약 315.
+  - `folderActions.ts`(91)·`SidebarFiles.tsx`(95): 폴더 메뉴 두 항목. `features/sftp/useAddressCompletion.ts`(143)·`recentFolders.ts`(54): 후보.
+  - `storage.rs`(584): 약 588. `lib.rs`(523): `mod`와 명령 넷, 약 528. `build.rs`, `capabilities/main.json`.
+- `actionCatalog.ts`(397), `AddressBar.tsx`(388), `terminal/session.ts`(400), `KubeTree.tsx`는 고치지 않는다. 새 넘겨주기 종류는 없다.
+- 규모: 새 코드 약 1,800줄(시험 제외), 시험 약 900줄. 끊을 곳은 셋이다: (1) 저장소·IPC, 터미널 탭과 배치, 탭별 폴더, 세 창, 팔레트·탭 메뉴, 인증 창·금고 대기열 (2) 채팅과 터널 (3) 이름 붙인 폴더(주소줄, 팔레트, 폴더 메뉴).
+
+검증:
+
+- vitest: `workspaceSnapshot.test.ts`(종류별 저장과 제외 개수, 이 PC 클러스터, 폴더 고르기 — `fileLocation` 우선, 셸 폴더, tmux·고정 쿠버네티스·FTP·Telnet·시리얼은 없음, 제어 문자 경로 제외 — 빈 칸 빼기와 비율, 터널 고르기 — 실행 중만, 저장하는 탭의 연결만, `autoStart`·임시·`kube-pf` 제외), `workspaceRestore.test.ts`(지워진 세션·없는 셸·열린 시리얼·지워진 터널·알 수 없는 프로그램 건너뛰기와 이름, 모두 빠진 칸 없애기와 포커스 번호, `restoreShape`의 열린 탭 유무, `openIn`의 빈 칸·포커스 유지·사라진 칸, `seat`의 여러 도착 순서와 보이는 탭·옮겨진 탭), `workspaceItems.test.ts`(항목 ID, 막힘 문구, 폴더 항목이 그 위치 탭으로 가는지), `recentFolders.test.ts`의 `folderChoices`, `folderActions.test.ts`(지금 작업 공간이 있을 때만, 이미 든 폴더는 빼기), `tabMenu.test.ts`(두 항목이 탭 하나·좁은 창에서도 나옴), `tabOpening.test.ts`(폴더가 없는 로컬 탭이 `homeOnMissing`이면 닫히지 않고 다시 시작).
+- Rust(`storage/named_workspaces.rs`): 버전 4 데이터베이스가 표를 얻고 5가 됨, 6은 열지 않음(기존 `user_version=9` 시험의 기대값을 고침), 저장·읽기 왕복, 같은 이름 거부(새로 만들기·이름 바꾸기), 없는 ID 바꾸기 거부, 50개 상한, 알 수 없는 필드·`v: 2`·깊이·칸 수·빈 칸·`sizes`·탭 수·길이 상한, 손상된 `data` 행은 `get`이 오류이고 `list`·`delete`는 됨.
+- Playwright: fixture `tests/ui/fixtures/named-workspace.tsx`가 실제 창들을 가짜 목록·계획으로 띄운다(`named-workspace.spec.ts`): 저장 창의 목록·제외 개수·터널 체크·같은 이름 → `덮어쓰기`·조합 중 `Enter`, 확인 창의 건너뜀 문구·열린 탭 안내·채팅 기본 끔·터널 기본 켬·열 것이 없을 때 비활성, 목록 창의 이름 바꾸기·삭제 확인·빈 상태·손상된 항목. 주소줄 후보는 `address-bar.spec.ts`에 저장소 값을 넣어 이름 붙인 폴더가 최근 폴더보다 앞에 오는지 더한다. `named-workspace.webkit.spec.ts`로 체크박스와 창 배치 한 장면. 기존 `palette.spec.ts`·`folder-actions.spec.ts`·`shortcuts.spec.ts`·`workspace.spec.ts`가 계속 통과해야 한다.
+- 실제 앱(Docker 없이): `scripts/test-named-workspace-native.mjs`가 `scripts/lib/native-app.mjs`로 앱을 띄운다(Windows WebView2, macOS 검사 통로). 격리한 데이터 폴더에서 이 PC 셸 탭 둘을 나란히 두고 하나는 임시 폴더에서 연 뒤 저장 → 앱 다시 시작 → 열기: 칸 둘, 셸의 현재 폴더, 그 폴더를 지운 뒤 열면 홈에서 열리고 알림. `npm run test:named-workspace`와 `verify-windows.ps1 -Native`에 잇는다.
+- 실환경(실제 OpenSSH, Docker는 팀장이 돌린다): 비밀번호를 저장하지 않은 SSH 탭 둘과 tmux 세션 연결 하나를 저장했다가 열어 인증 창이 차례로 두 번 뜨는지, 저장한 폴더로 `cd` 한 줄만 입력되는지, tmux 탭에는 입력이 없는지, 지운 세션이 건너뛰어지는지, 저장한 터널이 연결 뒤 켜지는지. `run-phase1.mjs --native`의 OpenSSH 검사 환경에 단계로 더한다(Windows). `probe:phase1`(Rust 엔진 검사)로 볼 것은 없다: 복원은 프런트엔드가 기존 명령을 부르는 일이고 `cd` 입력은 FX.0(5)·FX.2에서 실측했다.
+- 사람 확인(Mac 실제 앱, IX.10에서 macos-readiness M 항목으로): 저장·열기·목록 창, 한글 이름 조합 중 `Enter`, 인증 창이 차례로 뜨는지, 여러 탭의 호스트 키 카드, 터널이 연결 뒤 켜지는지, 채팅 체크, 주소줄 후보와 팔레트 폴더 이동, 열린 탭이 첫 칸으로 모이는지. Windows 실제 앱에서 같은 항목과 PowerShell·명령 프롬프트·WSL의 시작 폴더.
+
+정한 것과 이유(§1·§8과 위 방향 안):
+
+- 터미널·채팅 탭만 저장한다. 나머지는 내용이 실행 중 상태라 빈 화면으로 다시 여는 값이 작다.
+- 탭 키와 칸 ID는 저장하지 않고 위치로 저장한다. 실행 중 UUID라 다음 실행에서 뜻이 없다.
+- 열 때 확인 창을 거친다. 여러 연결을 한꺼번에 열기 전에 건너뛸 것, 켤 터널, 시작할 채팅이 보여야 한다.
+- 열린 탭은 닫지 않는다. 닫기는 되돌릴 수 없고(연결, 저장하지 않은 편집, 게임 정산) 작업 공간 열기를 기존 작업에 더하는 데도 쓸 수 있다.
+- 칸에 넣는 방법은 `Beside`의 `side` 없는 형태로 한다. `App.tsx`가 이미 `beside`를 그대로 넘긴다.
+- 이 PC 셸의 폴더가 없으면 홈에서 연다. FX.2의 "탭을 열지 않는다"는 사용자가 지금 그 폴더를 골랐을 때의 규칙이고, 복원은 방향대로 탭을 남긴다. SSH 폴더 실패는 셸의 오류 줄로 알린다. 미리 묻자면 연결(SFTP)이 늘고 그사이에 바뀔 수도 있다.
+- 세션 삭제 때 작업 공간을 고치지 않고, 복구본을 찍지 않는다(위 SQLite 절).
+- 지금 작업 공간은 메모리에만 둔다. 재시작 뒤 되살리지 않는다(§8 결정 7).
+- 이름 붙인 폴더의 팔레트 항목은 그 위치의 탭이 없으면 막는다. 새 연결을 그 폴더에서 여는 것은 `여기서 터미널 열기`라는 다른 동작이다.
+- 인증 창·금고 재시도 대기열은 복원에 필요하고, 지금 두 요청이 겹치면 앞의 탭이 열리지 않는 문제도 고친다.
+
+사용자 결정(2026-12-01, §8 결정 9~12):
+
+1. 작업 공간을 열 때 지금 열린 탭은 닫지 않고 더한다. 열린 탭은 복원한 배치의 첫 칸 뒤쪽에 두고 확인 창에 그렇게 적는다.
+2. 함께 켤 터널은 확인 창에서 체크한 채로 보인다. 켜는 것은 그 탭이 연결된 뒤다.
+3. 채팅은 확인 창의 체크를 끈 채로 보인다. 체크해야만 새 대화로 시작한다.
+4. 팔레트에서 고른 이름 붙인 폴더의 위치에 탭이 없으면 막고 이유를 보인다.
+
+구현(IX.9):
+
+- 파일은 위 구조대로이고 몇 개를 더 나눴다. `app/workspaceWaits.ts`(연결을 기다리는 채팅·터널: `afterConnect`, `RestoreWaits`), `app/useWorkspaceFolders.tsx`(이름 붙인 폴더 더하기·빼기, 폴더 메뉴 항목, 팔레트 항목), `app/workspaceFolderItems.ts`(순수: 위치 판정, 그 위치의 탭 고르기, 팔레트 항목), `app/namedWorkspaceCalls.ts`(`named_workspace_get`·`save` 호출 둘), `app/WorkspaceFolderDialog.tsx`.
+- 복원 표시: `homeOnMissing` 대신 `Opening.restored`다. 이 PC 셸의 폴더가 없으면 `startLocal`이 탭을 닫지 않고 `reconnect`(폴더 없는 `localTransport`의 `reopen`)로 홈에서 다시 연 뒤 그 탭의 상태 문구에 "저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다. (<이유>)"를 둔다. SSH의 `cd` 줄을 첫 프롬프트를 찾지 못해 입력하지 못하면 안내 창(`AgentNotTypedDialog`) 대신 그 탭의 상태 문구로 알린다. 여러 탭이 한꺼번에 열리므로 창이 겹치지 않게 했다.
+- 저장 때 빈 칸은 `captureWorkspace`가 직접 빼므로 `workspaceLayout.ts`는 바꾸지 않았다(`removeNode`를 내보내지 않음).
+- 저장하지 않는 탭 종류에 SM.1의 `서버 관리` 탭을 더했다.
+- 채팅과 터널(덩어리 2): 저장 창은 `useChatTabs.savedOf`(위치·폴더·프로그램·탭 이름)와 창을 열 때 한 번 읽는 `tunnel_configs`, `runningTunnels.snapshot()`으로 후보를 만든다. 열 때 고른 채팅 중 같은 세션의 SSH 터미널 탭이 계획에 있는 것과 고른 터널은 그 세션의 복원한 탭 중 **먼저 연결된 탭**을 기다린다(탭이 둘이면 어느 쪽이든). 연결되면 터널을 `tunnel_start`로 켜고 채팅을 그 연결과 함께(`viaOf`) 연다. 그 탭이 오류·닫힘이 되면 채팅은 자기 연결로 열고, 터널은 연결이 있어야 하므로 재접속을 기다린다. 인증 창에서 모두 취소해 그 세션의 탭이 하나도 생기지 않으면 그 세션의 채팅·터널은 열지 않는다. 채팅 탭도 `seat`로 저장 순서 자리에 앉는다. 다른 작업 공간을 열면 `RestoreWaits.stop`이 남은 대기와 구독을 버린다.
+- 이름 붙인 폴더(덩어리 3): 폴더 메뉴의 항목은 지금 작업 공간이 있고 탭이 SSH이거나 `localTarget`이 있을 때만 맨 끝(구분선 뒤)에 붙는다. 메뉴를 열 때 지금 작업 공간을 읽으므로(`SidebarFiles`의 `workspaceFolder`) 파일 목록이 다시 그려지지 않아도 맞다. 추가 창은 이름(경로의 끝 부분), 작업 공간 이름, 위치와 경로를 보이고 50개를 넘으면 창 안에 이유를 보인다. 빼기와 목록 창의 `빼기`는 같은 `removeFolder`(읽은 뒤 다시 저장)이고, 고친 작업 공간이 지금 작업 공간이면 저장소(`workspaceFolders`)도 바꾼다. 주소줄은 `folderChoices`로 이름 붙인 폴더를 `이름 · 경로`로 앞에 두고 같은 경로의 최근 폴더와 화면의 폴더는 빼며, 다른 패널과 같은 저장소 하나를 읽는다. 팔레트 묶음은 `작업 공간 폴더`이고 항목 ID는 `workspace-folder:<종류>:<위치>:<경로>`다. 고르면 그 탭을 앞으로 하고 사이드바 파일 보기를 연 뒤 `requestAddressGo`를 보낸다.
+- 문구: 창·탭 메뉴·팔레트·알림의 문구는 `app.*.json`(`app.workspace*`, `app.tabMenu.*Workspace`, `app.folderActions.*WorkspaceFolder`, `app.useNamedWorkspaces.tunnelFailed` 등) ko·en에 같은 키로 있고, 저장소 오류는 `native.namedWorkspaces.*`다. 팔레트 묶음은 I18N.3의 식별자 방식대로 `workspace`, `workspaceFolder`이고 제목은 `app.paletteSearch.workspace`·`workspaceFolder`다.
+- 줄 수: `App.tsx` 711(dev) → 704(인증 창 상태·창을 `useAuthQueue`로 옮김), `useChatTabs.tsx` 302 → 316, `useAppActions.tsx` 179 → 206, `useNamedWorkspaces.tsx` 256, `folderActions.ts` 99 → 124, `SidebarFiles.tsx` 108 → 122. 새 파일은 모두 260줄 이하다.
 
 ## 7. 작업 ID와 순서
 
@@ -416,6 +596,12 @@ IX.0 → IX.1 → IX.2 → IX.3 순서로 하고, IX.4~IX.7은 서로 독립이�
 | 6 | 채팅으로 넘길 때 열리는 곳 | 같은 서버의 채팅이 열려 있으면 고르게 하고, 없으면 새 채팅 |
 | 7 | 작업 공간(IX.9)을 범위에 둘지, 시작할 때 자동 복원할지 | 범위에 두되 마지막에 하고, 자동 복원은 하지 않는다 |
 | 8 | 팔레트의 한글 초성 검색 | 첫 구현에서 뺀다 |
+| 9 | 작업 공간을 열 때 열린 탭을 닫을지(IX.9) | 닫지 않고 더한다. 열린 탭은 복원한 배치의 첫 칸 뒤쪽 |
+| 10 | 함께 켤 터널의 확인 창 기본값(IX.9) | 체크한 채로 보인다. 켜는 것은 탭이 연결된 뒤 |
+| 11 | 채팅의 확인 창 기본값(IX.9) | 체크를 끈 채로 보인다. 체크해야 새 대화로 시작 |
+| 12 | 이름 붙인 폴더의 위치에 탭이 없을 때(IX.9) | 막고 이유를 보인다 |
+
+9~12는 2026-12-01 IX.9 설계 보강 때 사용자가 확정했다.
 
 ## 9. 검증
 

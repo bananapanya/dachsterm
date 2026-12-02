@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { AgentLaunchDialog, AgentNotTypedDialog } from '../features/agents/AgentLaunchDialog';
-import { connectWithLaunch, firstLine, type TabStart } from '../features/terminal/launch';
+import { connectWithLaunch, firstLine } from '../features/terminal/launch';
 import type { TerminalSession } from '../features/terminal/session';
 import type { Profile, TerminalLaunch } from '../lib/ipc';
+import { tr } from '../lib/i18n';
+import type { Opening } from './tabOpening';
 
 /**
  * Starting an agent: the confirmation from the agent presets, then a new terminal tab that runs
@@ -15,9 +17,14 @@ export function useAgentLaunch(open: (profile: Profile, launch: TerminalLaunch) 
   return {
     /** Asks first; `folder` comes from the file tree, otherwise the user may type one. */
     ask: (profile: Profile, folder?: string) => setAsking({ profile, folder }),
-    connect(session: TerminalSession, secret: string | null, remember: boolean, start: TabStart) {
+    connect(session: TerminalSession, secret: string | null, remember: boolean, start: Opening) {
+      start.opened?.(session);
       void connectWithLaunch(session, secret, remember, start).then((result) => {
-        if (result === 'noPrompt') setMissed({ session, line: firstLine(start) });
+        if (result !== 'noPrompt') return;
+        const line = firstLine(start);
+        // A restored workspace opens many tabs at once; each says it in its own tab instead.
+        if (start.restored) session.notice(tr('app.useAgentLaunch.notTypedRestored', { line }));
+        else setMissed({ session, line });
       });
     },
     dialogs: (

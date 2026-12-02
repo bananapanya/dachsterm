@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { call } from '../../lib/ipc';
 import type { Source } from '../../lib/source';
+import { workspaceFolders } from '../../lib/workspaceFolders';
 import type { FileEntry } from './fileList';
 import {
   cleanInput,
@@ -11,7 +12,7 @@ import {
   wantsHome,
 } from './pathCompletion';
 import type { PathFlavor } from './pathSegments';
-import { recentFolders } from './recentFolders';
+import { folderChoices, recentFolders } from './recentFolders';
 
 type Listing = { path: string; entries: FileEntry[] };
 /** One line of the list under the input. `text` is the whole input once it is chosen. */
@@ -86,9 +87,7 @@ export function useAddressCompletion({
   async function suggest(text: string) {
     latest.current = text;
     if (!text.trim()) {
-      const items = recentFolders(place)
-        .filter((folder) => folder !== current)
-        .map((folder) => ({ label: folder, text: folder }));
+      const items = folderChoices(workspaceFolders.of(place), recentFolders(place), current);
       return setSuggestion({ head: '', partial: '', items });
     }
     const split = splitInput(text, flavor);

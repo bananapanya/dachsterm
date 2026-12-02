@@ -384,3 +384,45 @@ echo "DT_RESULT added"; exit 0
   - 실제 앱(Mac `tauri dev`·패키지 앱, Windows): SSH 탭·그 파일 탭·채팅 탭의 팔레트 묶음과 각 항목이 여는 화면, 트리 표시가 탭·채팅·터널을 열고 닫을 때 바뀌는지(터널은 2초 안), 터널 표시가 그 서버의 터널 창을 여는지, SSH 탭에서 연 네트워크 도구가 로그인 없이 그 서버를 출발지로 고르고 점검은 시작하지 않는지, 파일·검토 탭에서 `Ctrl/Cmd+Shift+A`의 `새 채팅` 위치, 검토 탭에서 사이드바 Git이 그 터미널을 가리키는지. 사람이 확인한다(IX.10의 M 항목).
   - Windows WebView2에서의 표시 배치와 네이티브 검사 전체 실행.
 - 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱 확인이 남아 IX.8은 검증 대기다.
+
+## IX.9 검증
+
+대상: 브랜치 `feat/ix9-workspaces`(작업 폴더 `../dachsterm-ix9`), Windows 11 x64, 2026-12-02. `dev`에는 병합하지 않았다. 끝낼 때 `dev`(`0966300`, I18N.3 편집기·쿠버네티스·네이티브 오류까지)를 다시 병합했다. 설계는 [설계안](../design/integration.md) §6.2와 그 "구현(IX.9)" 문단, 사용자 결정은 §8의 9~12다. 구현은 세 덩어리다: (1) 저장소·IPC, 터미널 탭과 배치, 탭별 폴더, 창 셋, 팔레트·탭 메뉴, 인증 창·금고 대기열 (2) 채팅과 터널 (3) 이름 붙인 폴더. Playwright는 `DACHSTERM_UI_PORT=1431`, chromium으로 실행했다.
+
+- 정적 검사: `npm run typecheck`, `npm run lint`, `npm run format:check`는 마지막 병합(`30f4a87`) 뒤에 통과했다. `cargo fmt --all --check`는 `a2657cc`에서 통과했다.
+- Rust:
+  - `cargo test -p dachsterm --lib --locked named_workspaces`는 7개 통과다. 덩어리 1, `a2657cc`, `30f4a87`(네이티브 번역 목록이 바뀐 병합)에서 실행했다.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings`는 덩어리 1의 Rust 오류를 `native.namedWorkspaces.*` 키로 옮긴 뒤 한 번 통과했다. 그 뒤 IX.9의 Rust는 바뀌지 않았다. 두 병합이 가져온 `dev`의 Rust로는 다시 돌리지 않았다.
+- vitest(바꾼 파일만):
+  - 덩어리 1: 7파일 44개. `workspaceRestore.test.ts`의 기대값 하나가 틀려서(보이던 탭을 건너뛰면 남은 첫 탭이 보임) 고친 뒤 9개 통과했다.
+    - 새 시험 `workspaceRestore.test.ts` 9개: 지워진 세션 건너뛰기와 이름, 빈 칸 없애기, `restoreShape`, `openIn`, `seat`의 도착 순서.
+    - 새 시험 `workspaceItems.test.ts` 2개.
+    - 새 시험 `useAuthQueue.test.tsx`(jsdom): 겹친 인증 요청이 순서대로 처리되고 취소하면 다음으로 넘어감. 금고가 풀리면 대기한 열기를 모두 실행하고, 취소·끄기에서는 버림.
+  - 덩어리 2: `workspaceWaits.test.ts` 5개 통과. 같은 세션의 SSH 탭이 계획에 있는 채팅만 기다림, 먼저 연결된 탭으로 터널·채팅을 염, 오류·닫힘이면 채팅은 자기 연결로 열고 터널은 계속 기다림, `stop`.
+  - 덩어리 3: 6파일 41개 통과(`workspaceFolderItems`, `folderActions`, `recentFolders`, `workspaceWaits`, i18n, `paletteSearch`).
+  - 첫 병합(`a2657cc`) 뒤: 10파일 59개 통과. 팔레트 묶음이 ID로 바뀌어 `workspace`·`workspaceFolder`로 옮긴 부분을 포함한다.
+  - 둘째 병합 뒤: `src/lib/i18n` 2파일 4개, `hangulLiterals.test.mjs` 2개 통과. IX.9 코드에 한국어 문자열이 남지 않았다.
+- Playwright:
+  - 덩어리 1: `named-workspace.spec.ts` 12개 통과. 인증 창을 쓰는 `session-form`·`connection-enter`·`agent-sign`과 `workspace` spec은 합쳐 30개 통과.
+  - 덩어리 3: `named-workspace`(폴더 창 포함), `address-bar`(이름 붙인 폴더가 최근 폴더보다 앞), `folder-actions`, `palette`, `file-search`가 56개 통과.
+  - 첫 병합 뒤: `named-workspace`, `palette`, `folder-actions`, `address-bar`가 43개 통과.
+  - fixture `tests/ui/fixtures/named-workspace.html|tsx`는 저장·열기·목록·폴더 창을 실제 컴포넌트로 띄운다.
+- 실제 앱(Windows, 이 PC 셸만):
+  - `npm run tauri -- build --debug --no-bundle`가 `a2657cc`에서 성공했다. 프런트엔드 빌드를 포함한다.
+  - `npm run test:named-workspace`(`scripts/test-named-workspace-native.mjs`)를 한 번 실행했다. 세 단계가 `PASS`였다.
+    - (1) Windows PowerShell 탭 둘을 좌우로 열고 오른쪽을 폴더로 옮긴 뒤 탭 메뉴로 저장했다. `named_workspace_get`이 `split`/`row`, 오른쪽 탭의 `folder`, `focused: 1`을 돌려줬고 셸 출력은 저장되지 않았다.
+    - (2) 앱을 다시 켜면 아무 탭도 열리지 않았다. 팔레트로 열자 확인 창에 `열 탭 2개`가 나오고 두 탭이 좌우로 열렸으며, 오른쪽 탭은 그 폴더에서 시작했다.
+    - (3) 폴더를 지우고 다시 열면 그 탭이 홈에서 시작하고 "저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다."를 표시했다.
+  - 세 단계가 끝난 뒤 임시 폴더 정리 `rmSync`가 `ENOTEMPTY`로 실패해 종료 코드는 1이었다. WebView2가 앱이 끝난 뒤에도 잠시 프로필 폴더를 쥐고 있어서다. 다른 네이티브 검사처럼 `maxRetries: 10, retryDelay: 200`을 넣었지만, 고친 스크립트는 다시 실행하지 않았다.
+  - 이 스크립트는 `verify-windows.ps1 -Native`의 `test-workspace-native` 다음에 연결했다.
+- 줄 수: `App.tsx` 711(dev) → 704. 나머지는 설계안 "구현(IX.9)" 문단에 있다.
+- 실행하지 않은 검증:
+  - 실제 OpenSSH(Docker 엔진이 꺼져 있음). 확인할 것:
+    - SSH 탭 복원과 `cd` 입력, 인증 창이 여러 개 겹칠 때의 순서와 취소.
+    - 금고가 잠긴 상태에서 연 뒤 풀기.
+    - 연결 뒤 체크한 터널 켜기와 실패 시 활동 목록.
+    - 같은 연결을 쓰는 채팅 열기, tmux 세션, 이름 붙인 폴더를 SSH 탭에서 팔레트로 열기.
+  - `named-workspace.webkit.spec.ts`: macOS에서만 실행한다.
+  - Mac 실기기: WKWebView 창 셋, 이 PC 셸 복원, `Cmd` 단축키.
+  - 고친 네이티브 스크립트의 재실행.
+- 결론: 단위·UI 자동 검사와 이 PC 셸의 실제 앱 저장·복원은 통과했다. 실제 SSH·터널·채팅 복원과 Mac 확인이 남아 IX.9는 검증 대기다.

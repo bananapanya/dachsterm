@@ -17,7 +17,14 @@ const base: TabMenuState = {
   tabCount: 1,
   narrow: false,
 };
-const arrangeCommands: string[] = ['columns', 'rows', 'grid', 'single'];
+const arrangeCommands: string[] = [
+  'columns',
+  'rows',
+  'grid',
+  'single',
+  'saveWorkspace',
+  'openWorkspace',
+];
 const all = (state: Partial<TabMenuState>) =>
   tabMenuEntries({ ...base, ...state }).map((entry) => entry.command);
 /** The menu without the window-wide arrange items, which every kind of tab shares. */
@@ -57,6 +64,8 @@ describe('tabMenuEntries', () => {
       'rows',
       'grid',
       'single',
+      'saveWorkspace',
+      'openWorkspace',
       'disconnect',
       'close',
       'closeOthers',
@@ -153,13 +162,28 @@ describe('tabMenuEntries', () => {
       '모든 탭 상하',
       '모든 탭 2 × 2',
       '모든 탭 하나로',
+      '작업 공간으로 저장…',
+      '작업 공간 열기…',
     ]);
     expect(arrange[0].separated).toBe(true);
     expect(all({ tabCount: 3, narrow: true })).not.toContain('columns');
     expect(all({ tabCount: 1, groupCount: 1 })).not.toContain('columns');
     // One tab left in a split can still be gathered into one group.
     expect(all({ tabCount: 1, groupCount: 2 })).toContain('single');
-    expect(tabMenuEntries({ ...base, tabCount: 2, groupCount: 1 }).at(-4)?.disabled).toBe(true);
+    expect(tabMenuEntries({ ...base, tabCount: 2, groupCount: 1 }).at(-6)?.disabled).toBe(true);
+  });
+  it('offers saving and opening a named workspace with one tab and in a narrow window too', () => {
+    for (const state of [
+      { tabCount: 1, groupCount: 1 },
+      { tabCount: 3, narrow: true },
+    ]) {
+      const entries = tabMenuEntries({ ...base, ...state });
+      const named = entries.filter((e) => e.command.endsWith('Workspace'));
+      expect(named.map((e) => [e.command, e.label, !!e.separated])).toEqual([
+        ['saveWorkspace', '작업 공간으로 저장…', true],
+        ['openWorkspace', '작업 공간 열기…', false],
+      ]);
+    }
   });
   it('offers the change review on SSH tabs, disabled until the shell folder is known', () => {
     const entry = (review: boolean | null) =>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-named-workspace-delete"
+description = "Enables the named_workspace_delete command without any pre-configured scope."
+commands.allow = ["named_workspace_delete"]
+
+[[permission]]
+identifier = "deny-named-workspace-delete"
+description = "Denies the named_workspace_delete command without any pre-configured scope."
+commands.deny = ["named_workspace_delete"]

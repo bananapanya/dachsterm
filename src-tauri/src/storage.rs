@@ -5,6 +5,7 @@ use std::{path::Path, sync::Mutex};
 use uuid::Uuid;
 mod git_credentials;
 mod login;
+pub mod named_workspaces;
 mod proxy;
 mod serial;
 pub use git_credentials::GitCredential;
@@ -298,6 +299,7 @@ impl Store {
                 tx.execute_batch("ALTER TABLE groups ADD COLUMN parent_id TEXT REFERENCES groups(id) ON DELETE SET NULL; ALTER TABLE groups ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;").map_err(db_error)?;
             }
         }
+        named_workspaces::create(&tx)?;
         tx.execute_batch("PRAGMA user_version=4;")
             .map_err(db_error)?;
         tx.commit().map_err(db_error)?;

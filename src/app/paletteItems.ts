@@ -30,6 +30,8 @@ export type PaletteSources = {
   openSnippet(id: string): void;
   /** The focused tab's server, whose actions head the list. */
   server?: ServerScope | null;
+  /** Named workspaces: saving, the list window and each saved one (IX.9). */
+  workspaces?: PaletteItem[];
 };
 
 const address = (p: Profile) => `${p.username ? `${p.username}@` : ''}${p.host}`;
@@ -116,6 +118,7 @@ export function paletteItems(
     ...tabs,
     ...connections,
     ...locals,
+    ...(sources.workspaces ?? []),
     ...actions,
     ...chats,
     ...snippetItems,
