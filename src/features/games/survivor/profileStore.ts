@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../../lib/i18n';
 import {
   PROFILE_KEY,
   checkpointAdvances,
@@ -23,8 +24,13 @@ export type ProfileEnvironment = {
   now: () => number;
   uuid: () => string;
 };
-const SAVE_ERROR =
-  '저장하지 못했습니다. 변경을 적용하지 않았습니다. 저장 재시도로 다시 시도해 주세요.';
+function buildSaveError() {
+  return tr('games.profileStore.failedToSaveChangesNot');
+}
+let SAVE_ERROR = buildSaveError();
+onLocaleChange(() => {
+  SAVE_ERROR = buildSaveError();
+});
 
 export function browserProfileEnvironment(): ProfileEnvironment {
   return {
@@ -91,8 +97,8 @@ export class SurvivorProfileStore {
           mode: 'blocked',
           error:
             result.error === 'future'
-              ? '더 새로운 버전의 저장 데이터입니다. 기존 저장은 보존되며 임시 플레이만 가능합니다.'
-              : '저장 데이터가 손상되어 변경할 수 없습니다. 기존 저장은 보존되며 임시 플레이만 가능합니다.',
+              ? tr('games.profileStore.thisIsTheNewVersion')
+              : tr('games.profileStore.yourSaveDataIsCorrupted'),
         });
         return false;
       }
@@ -102,7 +108,7 @@ export class SurvivorProfileStore {
     } catch {
       this.publish({
         mode: 'temporary',
-        error: '저장소에 접근할 수 없습니다. 임시 플레이의 보상과 기록은 저장되지 않습니다.',
+        error: tr('games.profileStore.unableToAccessTheStorage'),
       });
       return false;
     }
@@ -121,7 +127,7 @@ export class SurvivorProfileStore {
         }
         this.publish({
           mode: 'blocked',
-          error: '다른 곳에서 저장이 변경되었습니다. 현재 결과를 유지하고 쉼터를 다시 열어 주세요.',
+          error: tr('games.profileStore.anotherInstanceHasModifiedYour'),
         });
       } else this.load();
     });
@@ -131,8 +137,7 @@ export class SurvivorProfileStore {
         if (this.state.mode !== 'blocked')
           this.publish({
             mode: 'temporary',
-            error:
-              '이 환경은 저장 소유권을 지원하지 않습니다. 임시 플레이의 보상과 기록은 저장되지 않습니다.',
+            error: tr('games.profileStore.thisEnvironmentDoesNotSupport'),
           });
         return;
       }
@@ -152,8 +157,7 @@ export class SurvivorProfileStore {
       if (!this.closed)
         this.publish({
           mode: 'temporary',
-          error:
-            '저장 소유권을 확보하지 못했습니다. 임시 플레이의 보상과 기록은 저장되지 않습니다.',
+          error: tr('games.profileStore.failedToSecureSaveOwnership'),
         });
     } finally {
       this.connecting = false;
@@ -173,14 +177,14 @@ export class SurvivorProfileStore {
       return false;
     next.revision = this.state.profile.revision + 1;
     if (!isSurvivorProfile(next)) {
-      this.publish({ error: '유효하지 않은 변경입니다. 기존 저장을 유지합니다.' });
+      this.publish({ error: tr('games.profileStore.invalidChangeOriginalSaveIs') });
       return false;
     }
     try {
       if (this.env.storage.getItem(PROFILE_KEY) !== this.raw) {
         this.publish({
           mode: 'blocked',
-          error: '다른 곳에서 저장이 변경되어 덮어쓰기를 중단했습니다.',
+          error: tr('games.profileStore.anotherInstanceHasModifiedYourSave'),
         });
         return false;
       }

@@ -2,6 +2,7 @@
 //! between WebView2 and WKWebView, and a webview has no way to open the system browser, so these
 //! go through checked Rust commands instead of opening plugin permissions to the webview.
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::error::Error;
 
 const MAX_CLIPBOARD_BYTES: usize = 1024 * 1024;
@@ -11,7 +12,7 @@ const MAX_NOTIFICATION_BODY_BYTES: usize = 1024;
 
 /// Only plain web links. Rejects `file:`, UNC paths and links that hide a host behind user info.
 fn check_url(url: &str) -> Result<()> {
-    let invalid = || "이 링크는 열 수 없습니다.".to_string();
+    let invalid = || Msg::NATIVE_DESKTOP_BRIDGE_THIS_LINK_CANNOT_BE_OPENED.to_string();
     if url.len() > MAX_URL_BYTES || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return Err(invalid());
     }
@@ -29,13 +30,13 @@ fn check_url(url: &str) -> Result<()> {
 #[tauri::command]
 pub async fn clipboard_write_text(text: String) -> Result<()> {
     if text.len() > MAX_CLIPBOARD_BYTES {
-        return Err("복사할 내용이 1MiB를 넘습니다.".into());
+        return Err(Msg::NATIVE_DESKTOP_BRIDGE_CONTENT_TO_COPY_EXCEEDS1MIB.into());
     }
     // Callers are user copies and OSC 52, which is limited to the focused pane in integrations.ts.
     tauri::async_runtime::spawn_blocking(move || {
         arboard::Clipboard::new()
             .and_then(|mut clipboard| clipboard.set_text(text))
-            .map_err(|_| "클립보드에 복사하지 못했습니다. 다시 시도하세요.".to_string())
+            .map_err(|_| Msg::NATIVE_DESKTOP_BRIDGE_FAILED_TO_COPY_TO_CLIPBOARD.to_string())
     })
     .await
     .map_err(|error| {
@@ -49,7 +50,8 @@ pub async fn clipboard_write_text(text: String) -> Result<()> {
 pub async fn url_open(url: String) -> Result<()> {
     check_url(&url)?;
     tauri::async_runtime::spawn_blocking(move || {
-        open::that_detached(&url).map_err(|_| "브라우저를 열지 못했습니다.".to_string())
+        open::that_detached(&url)
+            .map_err(|_| Msg::NATIVE_DESKTOP_BRIDGE_UNABLE_TO_OPEN_BROWSER.to_string())
     })
     .await
     .map_err(|error| {
@@ -65,7 +67,7 @@ fn check_notification(title: &str, body: &str) -> Result<()> {
         || title.len() > MAX_NOTIFICATION_TITLE_BYTES
         || body.len() > MAX_NOTIFICATION_BODY_BYTES
     {
-        return Err("알림 내용이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_DESKTOP_BRIDGE_NOTIFICATION_CONTENT_IS_INVALID.into());
     }
     Ok(())
 }
@@ -83,7 +85,7 @@ pub async fn notification_show(app: tauri::AppHandle, title: String, body: Strin
         };
         builder
             .show()
-            .map_err(|_| "OS 알림을 표시하지 못했습니다. OS 알림 설정을 확인하세요.".to_string())
+            .map_err(|_| Msg::NATIVE_DESKTOP_BRIDGE_UNABLE_TO_DISPLAY_OS_NOTIFICATION.to_string())
     })
     .await
     .map_err(|error| {

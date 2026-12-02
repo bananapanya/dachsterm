@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { IngressController } from './ingressTypes';
 import type { KubeState } from './kubeModel';
 import { stateNote } from './polling';
@@ -135,12 +136,37 @@ export type ScopeKind = 'all' | 'namespace' | 'workload' | 'service' | 'pod' | '
 export type SearchScope = { kind: ScopeKind; value: string };
 export const allScope: SearchScope = { kind: 'all', value: '' };
 export const scopeKinds: { id: ScopeKind; label: string }[] = [
-  { id: 'all', label: '전체' },
+  {
+    id: 'all',
+    get label() {
+      return tr('kube.logSearchModel.all');
+    },
+  },
   { id: 'namespace', label: 'namespace' },
-  { id: 'workload', label: '워크로드' },
-  { id: 'service', label: '서비스' },
-  { id: 'pod', label: '파드' },
-  { id: 'controller', label: '인그레스 컨트롤러' },
+  {
+    id: 'workload',
+    get label() {
+      return tr('kube.logSearchModel.workload');
+    },
+  },
+  {
+    id: 'service',
+    get label() {
+      return tr('kube.logSearchModel.service');
+    },
+  },
+  {
+    id: 'pod',
+    get label() {
+      return tr('kube.logSearchModel.pod');
+    },
+  },
+  {
+    id: 'controller',
+    get label() {
+      return tr('kube.logSearchModel.ingressController');
+    },
+  },
 ];
 
 const workloadValue = (pod: KubePod) => {
@@ -336,25 +362,37 @@ export function truncationNotes(state: SearchResult): string[] {
   const notes: string[] = [];
   if (state.truncatedJobs > 0)
     notes.push(
-      `파드 ${count(state.truncatedJobs)}개가 파드당 ${MAX_LINES_PER_POD}줄 상한에 걸렸습니다.`,
+      tr('kube.logSearchModel.podReachedLineLimitPer', {
+        value1: count(state.truncatedJobs),
+        MAX_LINES_PER_POD,
+      }),
     );
-  if (state.outcome === 'totalLimit') notes.push(`전체 ${MAX_LINES_TOTAL}줄 상한에 걸렸습니다.`);
-  if (state.outcome === 'timedOut') notes.push('전체 시간 60초 상한에 걸렸습니다.');
+  if (state.outcome === 'totalLimit')
+    notes.push(tr('kube.logSearchModel.allReachedTheTotalLine', { MAX_LINES_TOTAL }));
+  if (state.outcome === 'timedOut') notes.push(tr('kube.logSearchModel.totalTimeLimitOf60'));
   if (state.omittedPods > 0)
-    notes.push(`파드 ${MAX_PODS}개 상한으로 ${count(state.omittedPods)}개는 검색하지 않았습니다.`);
+    notes.push(
+      tr('kube.logSearchModel.podReachedLimitPodsWere', {
+        MAX_PODS,
+        value2: count(state.omittedPods),
+      }),
+    );
   if (state.unstarted > 0 && state.outcome !== 'cancelled')
-    notes.push(`${count(state.unstarted)}개 대상은 시작하지 못했습니다.`);
+    notes.push(
+      tr('kube.logSearchModel.targetPodsFailedToStart', { value1: count(state.unstarted) }),
+    );
   return notes;
 }
 
 export function statusText(state: SearchResult) {
   const progress = `${count(state.jobsDone)}/${count(state.jobs)}`;
-  const lines = `${count(state.rows.length)}줄`;
-  if (state.phase === 'running') return `검색 중 ${progress} · ${lines}`;
+  const lines = tr('kube.logSearchModel.lines', { value1: count(state.rows.length) });
+  if (state.phase === 'running') return tr('kube.logSearchModel.searching', { progress, lines });
   if (state.phase === 'idle') return '';
-  if (state.outcome === 'cancelled') return `취소됨 ${progress} · ${lines}`;
-  return `검색 완료 ${progress} · ${lines}`;
+  if (state.outcome === 'cancelled')
+    return tr('kube.logSearchModel.cancelled', { progress, lines });
+  return tr('kube.logSearchModel.searchCompleted', { progress, lines });
 }
 
 export const failureText = ({ source, note }: SearchFailure) =>
-  `${source.pod}/${source.container}${source.previous ? ' (이전 인스턴스)' : ''}: ${note}`;
+  `${source.pod}/${source.container}${source.previous ? tr('kube.logSearchModel.previousInstance') : ''}: ${note}`;

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { clockTime, type BoardLine } from './logBoardModel';
 import { highlightParts } from './logSearchModel';
@@ -126,7 +127,7 @@ export function LogLines({
             body.current?.focus();
           }}
         >
-          최신 로그로
+          {tr('kube.logLines.latestLogs')}
         </button>
       )}
     </div>

@@ -21,6 +21,7 @@ const env = {
 };
 if (process.argv.includes('--jumps')) env.DACHSTERM_PROBE_JUMPS = '1';
 if (process.argv.includes('--agent-only')) env.DACHSTERM_AGENT_ONLY = '1';
+if (process.argv.includes('--language-only')) env.DACHSTERM_LANGUAGE_ONLY = '1';
 if (process.argv.includes('--edit-only')) env.DACHSTERM_EDIT_ONLY = '1';
 if (process.argv.includes('--credentials-only')) env.DACHSTERM_PROBE_CREDENTIALS_ONLY = '1';
 const keyInstallOnly = process.argv.includes('--key-install-only');

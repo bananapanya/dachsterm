@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import {
   ContextMenu,
@@ -29,18 +30,42 @@ export type Transfer = {
 };
 type Item = { name: string; status: string; size: number; directory: boolean; message?: string };
 const labels: Record<string, string> = {
-  queued: '대기',
-  scanning: '탐색 중',
-  running: '전송 중',
-  paused: '일시정지',
-  failed: '실패',
-  completed: '완료',
-  cancelled: '취소',
-  discarding: '정리 중',
-  pending: '대기',
-  transferring: '전송 중',
-  committing: '완료 확인 중',
-  skipped: '건너뜀',
+  get queued() {
+    return tr('sftp.transferQueue.waiting');
+  },
+  get scanning() {
+    return tr('sftp.transferQueue.exploring');
+  },
+  get running() {
+    return tr('sftp.transferQueue.transferring');
+  },
+  get paused() {
+    return tr('sftp.transferQueue.pause');
+  },
+  get failed() {
+    return tr('sftp.transferQueue.failed');
+  },
+  get completed() {
+    return tr('sftp.transferQueue.completed');
+  },
+  get cancelled() {
+    return tr('common.cancel');
+  },
+  get discarding() {
+    return tr('sftp.transferQueue.processing');
+  },
+  get pending() {
+    return tr('sftp.transferQueue.waiting');
+  },
+  get transferring() {
+    return tr('sftp.transferQueue.transferring');
+  },
+  get committing() {
+    return tr('sftp.transferQueue.verifyingCompletion');
+  },
+  get skipped() {
+    return tr('sftp.transferQueue.skipping');
+  },
 };
 const resumable = (t: Transfer) => ['paused', 'failed', 'cancelled'].includes(t.status);
 const pausable = (t: Transfer) => ['queued', 'scanning', 'running'].includes(t.status);
@@ -79,21 +104,21 @@ function Results({ id, count }: { id: string; count: number }) {
           <li key={item.name}>
             <span title={item.name}>{item.name}</span>
             <small>
-              {labels[item.status] ?? item.status} · {item.directory ? '폴더' : size(item.size)}{' '}
-              {item.message}
+              {labels[item.status] ?? item.status} ·{' '}
+              {item.directory ? tr('common.folder') : size(item.size)} {item.message}
             </small>
           </li>
         ))}
       </ul>
       <div className="file-toolbar">
         <button disabled={offset === 0} onClick={() => setOffset(offset - 100)}>
-          이전 결과
+          {tr('sftp.transferQueue.previousResult')}
         </button>
         <span>
           {offset + 1}–{Math.min(offset + 100, count)} / {count}
         </span>
         <button disabled={offset + 100 >= count} onClick={() => setOffset(offset + 100)}>
-          다음 결과
+          {tr('sftp.transferQueue.nextResult')}
         </button>
       </div>
     </div>
@@ -118,39 +143,51 @@ export function TransferQueue({
   const chosen = transfers.filter((t) => selected.includes(t.id));
   const control = (action: string, values: Transfer[]) =>
     void run('transfer_control', { ids: values.map((t) => t.id), action, connectionId, profileId });
-  const verb = (t: Transfer) => (t.direction === 'upload' ? '보내기' : '받기');
+  const verb = (t: Transfer) =>
+    t.direction === 'upload' ? tr('sftp.transferQueue.send') : tr('sftp.transferQueue.receive');
   // The one action a row shows; everything else is in its menu.
   const main = (t: Transfer) =>
     pausable(t)
-      ? { label: '일시 중지', run: () => control('pause', [t]) }
+      ? { label: tr('sftp.transferQueue.paused'), run: () => control('pause', [t]) }
       : resumable(t)
-        ? { label: `확인 후 이어서 ${verb(t)}`, run: () => control('resume', [t]) }
+        ? {
+            label: tr('sftp.transferQueue.confirmAndContinue', { value1: verb(t) }),
+            run: () => control('resume', [t]),
+          }
         : null;
   const items = (t: Transfer): MenuItem[] => [
-    { label: '맨 앞으로', disabled: t.status !== 'queued', run: () => control('first', [t]) },
     {
-      label: details === t.id ? '파일별 결과 닫기' : '파일별 결과',
+      label: tr('sftp.transferQueue.moveToFront'),
+      disabled: t.status !== 'queued',
+      run: () => control('first', [t]),
+    },
+    {
+      label:
+        details === t.id
+          ? tr('sftp.transferQueue.closeFileByFileResults')
+          : tr('sftp.transferQueue.fileByFileResults'),
       disabled: !t.files,
       run: () => setDetails(details === t.id ? null : t.id),
     },
     {
-      label: '전송 취소',
+      label: tr('sftp.transferQueue.cancelTransfer'),
       separated: true,
       disabled: !(pausable(t) || resumable(t)),
       run: () => control('cancel', [t]),
     },
     {
-      label: t.status === 'completed' ? '기록 정리' : '부분 파일 삭제',
+      label:
+        t.status === 'completed'
+          ? tr('sftp.transferQueue.cleanupLogs')
+          : tr('sftp.transferQueue.deletePartialFiles'),
       danger: t.status !== 'completed',
       disabled: !(resumable(t) || t.status === 'completed'),
       run: () => discard(t.id),
     },
   ];
   return (
-    <section aria-label="전송 큐" className="transfer-queue">
-      <p className="encoding-note">
-        동시 2개 묶음 · 취소 시 부분 파일·빈 폴더 보존 · 재개는 현재 서버에서 사용자 확인 후 실행
-      </p>
+    <section aria-label={tr('sftp.transferQueue.transferQueue')} className="transfer-queue">
+      <p className="encoding-note">{tr('sftp.transferQueue.groupOf2TransfersPartial')}</p>
       {transfers.length > 0 && (
         <div className="transfer-batch">
           <button
@@ -158,22 +195,24 @@ export function TransferQueue({
               setSelected(chosen.length === transfers.length ? [] : transfers.map((t) => t.id))
             }
           >
-            {chosen.length === transfers.length ? '선택 해제' : '모두 선택'}
+            {chosen.length === transfers.length
+              ? tr('sftp.transferQueue.deselect')
+              : tr('sftp.transferQueue.selectAll')}
           </button>
           {chosen.length > 0 && (
             <>
-              <span>{chosen.length}개 선택</span>
+              <span>{richText('sftp.transferQueue.itemsSelected', { value1: chosen.length })}</span>
               <button
                 disabled={!chosen.some(pausable)}
                 onClick={() => control('pause', chosen.filter(pausable))}
               >
-                선택 일시정지
+                {tr('sftp.transferQueue.pauseSelection')}
               </button>
               <button
                 disabled={!chosen.some(resumable)}
                 onClick={() => control('resume', chosen.filter(resumable))}
               >
-                선택 재개 확인
+                {tr('sftp.transferQueue.confirmResumeSelection')}
               </button>
               <button
                 disabled={!chosen.some((t) => pausable(t) || resumable(t))}
@@ -184,7 +223,7 @@ export function TransferQueue({
                   )
                 }
               >
-                선택 취소
+                {tr('sftp.transferQueue.cancelSelection')}
               </button>
             </>
           )}
@@ -205,7 +244,7 @@ export function TransferQueue({
               <label>
                 <input
                   type="checkbox"
-                  aria-label={`${t.name} 전송 선택`}
+                  aria-label={tr('sftp.transferQueue.selectTransferFor', { name: t.name })}
                   checked={selected.includes(t.id)}
                   onChange={(e) =>
                     setSelected(
@@ -224,7 +263,7 @@ export function TransferQueue({
               {action && <button onClick={action.run}>{action.label}</button>}
               <button
                 className="transfer-more"
-                aria-label={`${t.name} 전송 작업`}
+                aria-label={tr('sftp.transferQueue.transferOperationFor', { name: t.name })}
                 aria-haspopup="menu"
                 onClick={(e) => setMenu({ at: anchorBelow(e.currentTarget), transfer: t })}
                 onKeyDown={(e) => {
@@ -236,15 +275,25 @@ export function TransferQueue({
                 <Icon name="more" size={14} />
               </button>
             </div>
-            <progress aria-label={`${t.name} 전체 진행률`} value={t.done} max={t.total || 1} />
+            <progress
+              aria-label={tr('sftp.transferQueue.overallProgressFor', { name: t.name })}
+              value={t.done}
+              max={t.total || 1}
+            />
             <small>
-              {size(t.done)} / {size(t.total)} · {t.finished ?? 0} 완료 · {t.skipped ?? 0} 건너뜀 /{' '}
-              {t.files ?? 0} 항목 ·{' '}
-              {t.conflict === 'overwrite'
-                ? '묶음 전체 덮어쓰기'
-                : t.conflict === 'rename'
-                  ? '동명 이름 변경'
-                  : '기존 파일 보존'}
+              {richText('sftp.transferQueue.completedSkippedItems', {
+                value1: size(t.done),
+                value2: size(t.total),
+                value3: t.finished ?? 0,
+                value4: t.skipped ?? 0,
+                value5: t.files ?? 0,
+                value6:
+                  t.conflict === 'overwrite'
+                    ? tr('sftp.transferQueue.overwriteEntireGroup')
+                    : t.conflict === 'rename'
+                      ? tr('sftp.transferQueue.renameDuplicateName')
+                      : tr('sftp.transferQueue.preserveOriginalFile'),
+              })}
             </small>
             {t.current && (
               <small className="transfer-current" title={t.current}>
@@ -262,7 +311,7 @@ export function TransferQueue({
       {menu && (
         <ContextMenu
           at={menu.at}
-          label={`${menu.transfer.name} 전송 작업`}
+          label={tr('sftp.transferQueue.transferOperationFor', { name: menu.transfer.name })}
           items={items(menu.transfer)}
           close={() => setMenu(null)}
         />

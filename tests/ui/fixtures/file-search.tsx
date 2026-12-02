@@ -153,7 +153,7 @@ const targets: Record<string, LocalTarget> = {
   wsl: { id: 'wsl:Ubuntu', name: 'Ubuntu', kind: 'wsl', follow: 'none' },
 };
 const localTarget = targets[tab];
-const snapshot = { status: 'connected', directory: null };
+const snapshot = { status: 'connected', directory: null, message: '' };
 // The parts of a terminal tab that the sidebar, the file tabs and the search tab read.
 const session = {
   kind: localTarget ? 'local' : 'ssh',
@@ -253,6 +253,7 @@ function Harness() {
             <SidebarFiles
               session={session}
               showConnections={() => {}}
+              analyzeFolder={() => {}}
               startAgent={() => {}}
               openChat={() => {}}
               terminal={folders}

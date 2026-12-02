@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import type { InstalledEditor } from '../../lib/externalEdit';
@@ -55,9 +56,11 @@ export function EditorPicker({
       .catch((e) => fail(errorText(e)));
   return (
     <fieldset className="editor-picker">
-      <legend>편집기</legend>
-      {!installed && <p className="editor-note">설치된 편집기를 찾는 중…</p>}
-      <div className="editor-options" role="radiogroup" aria-label="편집기">
+      <legend>{tr('sftp.editorPicker.editor')}</legend>
+      {!installed && (
+        <p className="editor-note">{tr('sftp.editorPicker.searchingForInstalledEditor')}</p>
+      )}
+      <div className="editor-options" role="radiogroup" aria-label={tr('sftp.editorPicker.editor')}>
         {installed?.map((editor) => (
           <label key={editor.id} className="editor-option" title={editor.path}>
             <input
@@ -82,7 +85,7 @@ export function EditorPicker({
               <Icon name="file" size={14} />
             </span>
             <span className="editor-text">
-              <strong>직접 고른 프로그램</strong>
+              <strong>{tr('sftp.editorPicker.selectedProgram')}</strong>
               <small>{shortPath(value)}</small>
             </span>
           </label>
@@ -92,15 +95,15 @@ export function EditorPicker({
             <Icon name="folder" size={14} />
           </span>
           <span className="editor-text">
-            <strong>다른 프로그램…</strong>
-            <small>실행 파일 선택</small>
+            <strong>{tr('sftp.editorPicker.anotherProgram')}</strong>
+            <small>{tr('sftp.editorPicker.selectExecutable')}</small>
           </span>
         </button>
       </div>
       <details className="editor-typed">
-        <summary>경로 직접 입력</summary>
+        <summary>{tr('sftp.editorPicker.enterPathDirectly')}</summary>
         <input
-          aria-label="프로그램 경로"
+          aria-label={tr('sftp.editorPicker.programPath')}
           spellCheck={false}
           placeholder={isMac ? '/Applications/…' : 'C:\\Program Files\\…\\editor.exe'}
           value={value}
@@ -109,7 +112,9 @@ export function EditorPicker({
       </details>
       {installed?.length === 0 && (
         <p className="editor-note">
-          {error || '알려진 편집기를 찾지 못했습니다.'} 다른 프로그램…으로 실행 파일을 고르세요.
+          {richText('sftp.editorPicker.selectAnExecutableFileTo', {
+            value1: error || tr('sftp.editorPicker.couldNotFindTheSpecified'),
+          })}
         </p>
       )}
     </fieldset>

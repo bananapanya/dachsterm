@@ -17,6 +17,7 @@ export type AppShortcut =
   | { name: 'files' }
   | { name: 'inputScope' }
   | { name: 'splitRight' }
+  | { name: 'server' }
   | { name: 'review' }
   | { name: 'commands' }
   | { name: 'tunnels' }

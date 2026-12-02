@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 export type Biome = 'forest' | 'ruins' | 'cave' | 'snow';
 export type EnemyKind = 'spike' | 'hopper' | 'bat' | 'boar';
 export type Platform = {
@@ -32,17 +33,41 @@ export type Level = {
   chunks: { x: number; kind: string }[];
 };
 export const BIOMES: { id: Biome; name: string; hint: string }[] = [
-  { id: 'forest', name: '바람숲', hint: '통통 버섯과 뛰는 슬라임 · 적 머리를 밟으면 다시 점프!' },
-  { id: 'ruins', name: '물길 유적', hint: '이동 발판을 타고, 손잡이를 Space로 물어 문을 여세요.' },
+  {
+    id: 'forest',
+    get name() {
+      return tr('games.adventureLevels.windForest');
+    },
+    get hint() {
+      return tr('games.adventureLevels.jumpingSlimeWithBigMushrooms');
+    },
+  },
+  {
+    id: 'ruins',
+    get name() {
+      return tr('games.adventureLevels.waterPathRuins');
+    },
+    get hint() {
+      return tr('games.adventureLevels.stepOnTheMovingPlatform');
+    },
+  },
   {
     id: 'cave',
-    name: '수정 동굴',
-    hint: '증기가 잦아들 때 통과하세요. 금 간 발판은 곧 무너집니다.',
+    get name() {
+      return tr('games.adventureLevels.mudCave');
+    },
+    get hint() {
+      return tr('games.adventureLevels.passWhenTheSteamSubsides');
+    },
   },
   {
     id: 'snow',
-    name: '눈바람 고개',
-    hint: '얼음에서는 제동이 느려요. 돌진 멧돼지의 ! 표시를 살피세요.',
+    get name() {
+      return tr('games.adventureLevels.snowWindPass');
+    },
+    get hint() {
+      return tr('games.adventureLevels.slowerMovementOnIceWatch');
+    },
   },
 ];
 export function seededRandom(seed: number) {
@@ -72,15 +97,27 @@ export function generateLevel(seed: number, index = 0): Level {
     seed: seed >>> 0,
     index: safeIndex,
     biome: biome.id,
-    name: biome.name,
-    hint: biome.hint,
+    get name() {
+      return biome.name;
+    },
+    get hint() {
+      return biome.hint;
+    },
     end: 4780,
     goal: 4640,
     arena: {
       start: 3650,
       end: 4460,
       bossX: 4170,
-      name: ['이끼숲 수호자', '유적의 파수꾼', '수정 갑각왕', '서리 엄니왕'][safeIndex % 4],
+      get name() {
+        const names = [
+          'games.adventureLevels.mossForestGuardian',
+          'games.adventureLevels.guardianOfTheRuins',
+          'games.adventureLevels.theShellKing',
+          'games.adventureLevels.frostKing',
+        ] as const;
+        return tr(names[safeIndex % names.length]);
+      },
     },
     gaps: [],
     spikes: [],

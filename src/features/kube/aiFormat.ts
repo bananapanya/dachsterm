@@ -1,11 +1,20 @@
+import { tr } from '../../lib/i18n';
 import type { ScrapeStatus } from './aiTypes';
 
 export const statusText: Record<ScrapeStatus, string> = {
   ok: '',
-  forbidden: '권한 없음 (pods/proxy 또는 엔드포인트 인증)',
-  unreachable: '조회 불가 (포트·경로·네트워크)',
-  noSupported: '지원하는 메트릭 없음',
-  invalidTarget: '허용되지 않는 메트릭 포트·경로',
+  get forbidden() {
+    return tr('kube.aiFormat.unauthorizedPodsProxyOrEndpoint');
+  },
+  get unreachable() {
+    return tr('kube.aiFormat.notAccessiblePortPathNetwork');
+  },
+  get noSupported() {
+    return tr('kube.aiFormat.noSupportedMetrics');
+  },
+  get invalidTarget() {
+    return tr('kube.aiFormat.unsupportedMetricPortOrPath');
+  },
 };
 
 /** `1234`, `12.3k`, `4.5M`. Unknown is `-`, never zero. */

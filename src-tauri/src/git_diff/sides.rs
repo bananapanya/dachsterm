@@ -2,6 +2,7 @@
 //! runs no filter or textconv. The working tree is read the way a file tab reads it, so the hash
 //! it returns is the one `file_write` compares when the tab saves.
 use super::{DiffBase, MAX_FILE, base_object, check_path, checked, limits};
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     file_read::{self, Content, ReadOptions},
@@ -126,8 +127,8 @@ fn blob_command(object: &str) -> Vec<String> {
 
 fn failure_text(failure: Failure) -> String {
     match failure {
-        Failure::TimedOut => "diff를 읽는 시간이 초과되었습니다.".into(),
-        Failure::TooLarge => "diff 출력이 너무 커서 읽지 못했습니다.".into(),
+        Failure::TimedOut => Msg::NATIVE_SIDES_READING_DIFF_TOOK_TOO_LONG.into(),
+        Failure::TooLarge => Msg::NATIVE_SIDES_DIFF_OUTPUT_IS_TOO_LARGE.into(),
         Failure::Other(message) => message,
     }
 }
@@ -136,7 +137,10 @@ async fn lookup(host: &GitHost, root: &str, command: Vec<String>) -> Result<Opti
     let output = git_run(host, root, &[command], limits(MAX_LOOKUP_OUTPUT))
         .await
         .map_err(failure_text)?;
-    Ok(parse_entry(&checked(output, "Git 항목을")?))
+    Ok(parse_entry(&checked(
+        output,
+        Msg::NATIVE_SIDES_GIT_ITEM_TO.text(),
+    )?))
 }
 
 async fn blob_side(host: &GitHost, root: &str, name: &str, entry: Option<Entry>) -> Result<Side> {
@@ -145,7 +149,7 @@ async fn blob_side(host: &GitHost, root: &str, name: &str, entry: Option<Entry>)
     };
     if entry.mode == SUBMODULE {
         return Ok(Side::Binary {
-            format: "서브모듈".into(),
+            format: Msg::NATIVE_SIDES_SUBMODULE.into(),
         });
     }
     let command = blob_command(&entry.object);
@@ -153,7 +157,7 @@ async fn blob_side(host: &GitHost, root: &str, name: &str, entry: Option<Entry>)
         Err(Failure::TooLarge) => return Ok(Side::TooLarge),
         other => other.map_err(failure_text)?,
     };
-    let bytes = checked(output, "diff를")?;
+    let bytes = checked(output, Msg::NATIVE_SIDES_DIFF_TO.text())?;
     let content = file_read::content_of(name, &bytes)
         .await
         .map_err(|e| e.to_string())?;

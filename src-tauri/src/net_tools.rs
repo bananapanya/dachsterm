@@ -1,5 +1,6 @@
 //! Network tools (TL). `link` is the connection a remote source runs over and `dial` the one TCP
 //! connection a tool makes through it or from this PC.
+use crate::ui_text::MessageKey as Msg;
 mod dial;
 mod fallback;
 mod jobs;
@@ -54,11 +55,11 @@ pub async fn net_connect(
     on_event: Channel<Event>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
-        return Err("잘못된 연결 ID".into());
+        return Err(Msg::NATIVE_NET_TOOLS_INVALID_CONNECTION_ID.into());
     }
     let state = app.state::<AppState>();
     if state.closing.load(Ordering::SeqCst) {
-        return Err("앱이 종료 중입니다.".into());
+        return Err(Msg::NATIVE_NET_TOOLS_APPLICATION_IS_CLOSING.into());
     }
     let connections = state.connections.clone();
     if connections.net.handle(&connections, &id).is_ok() {
@@ -67,11 +68,11 @@ pub async fn net_connect(
     let sink: Sink = Arc::new(move |event| {
         on_event
             .send(event)
-            .map_err(|_| "도구 구독이 종료되었습니다.".into())
+            .map_err(|_| Msg::NATIVE_NET_TOOLS_TOOL_SUBSCRIPTION_HAS_EXPIRED.into())
     });
     let profile = login_only::saved_profile(&app, profile_id).await?;
     if profile.protocol != "ssh" {
-        return Err("SSH 세션만 출발지로 쓸 수 있습니다.".into());
+        return Err(Msg::NATIVE_NET_TOOLS_ONLY_SSH_SESSIONS_CAN_BE.into());
     }
     if let Some(terminal) = link::reusable(&connections, &profile) {
         connections.net.reuse(&connections, id, terminal, sink);
@@ -101,7 +102,7 @@ pub async fn net_port_check(
     on_event: Channel<port_check::Event>,
 ) -> Result<port_check::Start> {
     if Uuid::parse_str(&job_id).is_err() {
-        return Err("잘못된 작업 ID".into());
+        return Err(Msg::NATIVE_NET_TOOLS_INVALID_JOB_ID.into());
     }
     port_check::start(
         state.connections.clone(),
@@ -115,7 +116,7 @@ pub async fn net_port_check(
             events: Arc::new(move |event| {
                 on_event
                     .send(event)
-                    .map_err(|_| "도구 구독이 종료되었습니다.".into())
+                    .map_err(|_| Msg::NATIVE_NET_TOOLS_TOOL_SUBSCRIPTION_HAS_EXPIRED.into())
             }),
         },
     )
@@ -148,7 +149,7 @@ pub async fn net_service_check(
     job_id: String,
 ) -> Result<Option<service_check::Report>> {
     if Uuid::parse_str(&job_id).is_err() {
-        return Err("잘못된 작업 ID".into());
+        return Err(Msg::NATIVE_NET_TOOLS_INVALID_JOB_ID.into());
     }
     service_check::run(state.connections.clone(), source, &target, format, job_id).await
 }
@@ -164,7 +165,7 @@ pub async fn net_trace(
     on_event: Channel<trace::Event>,
 ) -> Result<()> {
     if Uuid::parse_str(&job_id).is_err() {
-        return Err("잘못된 작업 ID".into());
+        return Err(Msg::NATIVE_NET_TOOLS_INVALID_JOB_ID.into());
     }
     trace::start(
         state.connections.clone(),
@@ -176,7 +177,7 @@ pub async fn net_trace(
             events: Arc::new(move |event| {
                 on_event
                     .send(event)
-                    .map_err(|_| "도구 구독이 종료되었습니다.".into())
+                    .map_err(|_| Msg::NATIVE_NET_TOOLS_TOOL_SUBSCRIPTION_HAS_EXPIRED.into())
             }),
         },
     )

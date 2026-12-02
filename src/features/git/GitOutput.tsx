@@ -1,6 +1,17 @@
+import { tr } from '../../lib/i18n';
 import type { GitLogEntry } from './gitWrite';
 
-const resultLabel = { done: '완료', failed: '실패', typed: '터미널에 입력' };
+const resultLabel = {
+  get done() {
+    return tr('git.gitOutput.completed');
+  },
+  get failed() {
+    return tr('git.gitOutput.failed');
+  },
+  get typed() {
+    return tr('git.gitOutput.enterInTerminal');
+  },
+};
 
 /** The last Git commands of this tab, newest first. Shown only once there is one. */
 export function GitOutput({ log }: { log: GitLogEntry[] }) {
@@ -8,9 +19,10 @@ export function GitOutput({ log }: { log: GitLogEntry[] }) {
   return (
     <details className="git-output">
       <summary>
-        출력 <small>{log.length}</small>
+        {tr('git.gitOutput.output')}
+        <small>{log.length}</small>
       </summary>
-      <ol aria-label="실행한 Git 명령">
+      <ol aria-label={tr('git.gitOutput.gitCommandExecuted')}>
         {log.map((entry) => (
           <li key={entry.id} data-result={entry.result}>
             <code>{entry.command}</code>

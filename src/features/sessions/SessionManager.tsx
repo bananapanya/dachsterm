@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import {
   blankProfile,
@@ -28,17 +29,37 @@ export type SessionOptions = Partial<
 > & { groupId?: string };
 export type SessionTemplate = { id: string; name: string; options: SessionOptions };
 const labels: Record<keyof SessionOptions, string> = {
-  port: '포트',
-  auth: '인증 방식',
-  keyPath: '개인키 경로',
-  encoding: '인코딩',
-  timeout: '타임아웃',
+  get port() {
+    return tr('common.port');
+  },
+  get auth() {
+    return tr('sessions.sessionManager.authenticationMethod');
+  },
+  get keyPath() {
+    return tr('sessions.sessionManager.privateKeyPath');
+  },
+  get encoding() {
+    return tr('sessions.sessionManager.encoding');
+  },
+  get timeout() {
+    return tr('sessions.sessionManager.timeout');
+  },
   keepalive: 'KeepAlive',
-  jumpIds: '경유 관계',
-  tags: '태그',
-  favorite: '즐겨찾기',
-  sortOrder: '정렬 순서',
-  groupId: '그룹',
+  get jumpIds() {
+    return tr('sessions.sessionManager.jumpHostRelationship');
+  },
+  get tags() {
+    return tr('sessions.sessionManager.tag');
+  },
+  get favorite() {
+    return tr('tree.favorites');
+  },
+  get sortOrder() {
+    return tr('sessions.sessionManager.sortOrder');
+  },
+  get groupId() {
+    return tr('sessions.sessionManager.group');
+  },
 };
 export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; changed: () => void }) {
   const [query, setQuery] = useState('');
@@ -67,7 +88,7 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
     setBusy(true);
     try {
       const count = await call<number>('session_batch', preview);
-      setMessage(`${count}개 변경 완료 · 변경 전 복구본 저장됨`);
+      setMessage(tr('sessions.sessionManager.changesCompletedBackupSavedBefore', { count }));
       setPreview(null);
       changed();
     } catch (e) {
@@ -81,7 +102,11 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
     try {
       await call('template_save', { template, remove });
       setTemplates(await call<SessionTemplate[]>('session_templates'));
-      setMessage(remove ? '템플릿 삭제됨' : '템플릿 저장됨');
+      setMessage(
+        remove
+          ? tr('sessions.sessionManager.templateDeleted')
+          : tr('sessions.sessionManager.templateSaved'),
+      );
     } catch (e) {
       setMessage(errorText(e));
     } finally {
@@ -89,15 +114,18 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
     }
   }
   return (
-    <section className="settings-data session-manager" aria-label="고급 세션 관리">
+    <section
+      className="settings-data session-manager"
+      aria-label={tr('sessions.sessionManager.advancedSessionManagement')}
+    >
       <section className="dialog-section">
-        <h3>1. 바꿀 세션 고르기</h3>
-        <p>공백으로 조건을 함께 검색합니다. 예: tag:운영 host:db group:서울</p>
+        <h3>{tr('sessions.sessionManager.1SelectSessionToModify')}</h3>
+        <p>{tr('sessions.sessionManager.searchConditionsWithSpaceExample')}</p>
         <div className="manager-search">
           <input
             type="search"
-            aria-label="관리 대상 검색"
-            placeholder="이름·호스트, tag:, group:, user:"
+            aria-label={tr('sessions.sessionManager.targetResourceSearch')}
+            placeholder={tr('sessions.sessionManager.nameHostTagGroupUser')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -108,7 +136,7 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
               setPreview(null);
             }}
           >
-            검색 결과 전체 선택
+            {tr('sessions.sessionManager.selectAllSearchResults')}
           </button>
           <button
             onClick={() => {
@@ -116,7 +144,7 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
               setPreview(null);
             }}
           >
-            선택 해제
+            {tr('sessions.sessionManager.deselect')}
           </button>
         </div>
         <div className="transfer-rows manager-rows">
@@ -140,17 +168,24 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
               </span>
             </label>
           ))}
-          {!visible.length && <p className="dialog-empty">조건에 맞는 세션이 없습니다.</p>}
+          {!visible.length && (
+            <p className="dialog-empty">
+              {tr('sessions.sessionManager.noSessionsMatchTheCriteria')}
+            </p>
+          )}
         </div>
         <p className="field-help">
-          {selected.length}개 선택 · 검색 결과 {visible.length}개
+          {richText('sessions.sessionManager.selectedItemsSearchResults', {
+            value1: selected.length,
+            value2: visible.length,
+          })}
         </p>
       </section>
       <section className="dialog-section">
-        <h3>2. 바꿀 항목</h3>
-        <p>체크한 항목만 바꿉니다. 암호 같은 비밀정보는 복제하지 않습니다.</p>
+        <h3>{tr('sessions.sessionManager.2ItemToChange')}</h3>
+        <p>{tr('sessions.sessionManager.onlySelectedItemsWillBe')}</p>
         <label className="manager-template">
-          템플릿 불러오기
+          {tr('sessions.sessionManager.loadTemplate')}
           <select
             value=""
             onChange={(e) => {
@@ -161,7 +196,7 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
               }
             }}
           >
-            <option value="">템플릿 선택</option>
+            <option value="">{tr('sessions.sessionManager.selectTemplate')}</option>
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -192,7 +227,7 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
                     }
                   }}
                 />
-                {labels[key]} 변경
+                {richText('sessions.sessionManager.changed', { value1: labels[key] })}
               </label>
               {options[key] !== undefined &&
                 options[key] !== null &&
@@ -204,11 +239,11 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
                   />
                 ) : key === 'groupId' ? (
                   <select
-                    aria-label="일괄 그룹"
+                    aria-label={tr('sessions.sessionManager.batchGroup')}
                     value={options.groupId}
                     onChange={(e) => field(key, e.target.value)}
                   >
-                    <option value="">그룹 없음</option>
+                    <option value="">{tr('sessions.sessionManager.noGroup')}</option>
                     {snapshot.groups.map((g) => (
                       <option key={g.id} value={g.id}>
                         {groupPath(g.id, snapshot.groups)}
@@ -217,7 +252,7 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
                   </select>
                 ) : key === 'auth' ? (
                   <select
-                    aria-label="일괄 인증"
+                    aria-label={tr('sessions.sessionManager.batchAuthentication')}
                     value={options.auth}
                     onChange={(e) => field(key, e.target.value as Profile['auth'])}
                   >
@@ -228,16 +263,16 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
                 ) : key === 'favorite' ? (
                   <label className="checkbox">
                     <input
-                      aria-label="일괄 즐겨찾기"
+                      aria-label={tr('sessions.sessionManager.batchFavorite')}
                       type="checkbox"
                       checked={options.favorite}
                       onChange={(e) => field(key, e.target.checked)}
                     />
-                    즐겨찾기로 표시
+                    {tr('sessions.sessionManager.markAsFavorite')}
                   </label>
                 ) : (
                   <input
-                    aria-label={`일괄 ${labels[key]}`}
+                    aria-label={tr('sessions.sessionManager.batch', { value1: labels[key] })}
                     type={
                       ['port', 'timeout', 'keepalive', 'sortOrder'].includes(key)
                         ? 'number'
@@ -267,27 +302,29 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
         </div>
         <div className="manager-save">
           <input
-            aria-label="이 설정을 템플릿으로 저장"
+            aria-label={tr('sessions.sessionManager.saveThisSettingAsA')}
             value={name}
             maxLength={200}
-            placeholder="템플릿 이름"
+            placeholder={tr('sessions.sessionManager.templateName')}
             onChange={(e) => setName(e.target.value)}
           />
           <button
             disabled={busy || !name.trim() || !Object.keys(options).length}
             onClick={() => void saveTemplate({ id: crypto.randomUUID(), name, options })}
           >
-            새 템플릿 저장
+            {tr('sessions.sessionManager.saveNewTemplate')}
           </button>
         </div>
         {templates.length > 0 && (
           <details className="manager-templates">
-            <summary>저장된 템플릿 {templates.length}개</summary>
+            <summary>
+              {richText('sessions.sessionManager.savedTemplates', { value1: templates.length })}
+            </summary>
             {templates.map((t) => (
               <div key={t.id}>
                 <span>{t.name}</span>
                 <button disabled={busy} onClick={() => void saveTemplate(t, true)}>
-                  삭제
+                  {tr('common.delete')}
                 </button>
               </div>
             ))}
@@ -295,11 +332,8 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
         )}
       </section>
       <section className="dialog-section">
-        <h3>3. 확인 후 적용</h3>
-        <p>
-          경유·포트·인증·키 설정은 다음 접속부터 적용됩니다. 저장 암호가 있는 세션의 인증 대상
-          변경은 개별 편집에서 하세요.
-        </p>
+        <h3>{tr('sessions.sessionManager.3ConfirmAndApply')}</h3>
+        <p>{tr('sessions.sessionManager.jumpHostPortAuthenticationAnd')}</p>
         <div>
           <button
             className="primary"
@@ -311,12 +345,16 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
               })
             }
           >
-            변경 미리보기
+            {tr('sessions.sessionManager.previewChanges')}
           </button>
         </div>
         {preview && (
           <div className="transfer-preview">
-            <h4>{preview.expected.length}개 세션 변경 확인</h4>
+            <h4>
+              {richText('sessions.sessionManager.sessionChangesConfirmed', {
+                value1: preview.expected.length,
+              })}
+            </h4>
             {preview.expected.map((p) => (
               <div key={p.id}>
                 <strong>
@@ -335,9 +373,9 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
               </div>
             ))}
             <div className="manager-apply">
-              <button onClick={() => setPreview(null)}>취소</button>
+              <button onClick={() => setPreview(null)}>{tr('common.cancel')}</button>
               <button className="primary" disabled={busy} onClick={() => void apply()}>
-                복구본 생성 후 일괄 적용
+                {tr('sessions.sessionManager.createBackupAndApplyIn')}
               </button>
             </div>
           </div>

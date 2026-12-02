@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import type { LocalCatalog } from '../features/terminal/sessionTypes';
 import { call, UserError } from '../lib/ipc';
 import type { Source } from '../lib/source';
@@ -13,6 +14,6 @@ export async function chooseDocument(): Promise<PickedDocument | null> {
   const { targets } = await call<LocalCatalog>('local_targets');
   // Any shell of this PC reads the same files, and a WSL target would expect a Linux path.
   const shell = targets.find((target) => target.kind !== 'wsl');
-  if (!shell) throw new UserError('이 PC의 로컬 셸을 찾지 못해 파일을 열 수 없습니다.');
+  if (!shell) throw new UserError(tr('app.documentPicker.couldNotFindTheLocal'));
   return { source: { kind: 'local', targetId: shell.id }, path };
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { ChatState } from './chatState';
 
 /**
@@ -19,7 +20,10 @@ export function chatSummary(state: ChatState): ChatSummary | null {
   if (asked?.kind === 'approval') {
     const question = asked.questions.length > 0;
     const what = question ? asked.questions[0].question : `${asked.tool} ${asked.summary}`;
-    const away = state.phase === 'disconnected' ? ' (연결 끊김, 다시 연결해 답하기)' : '';
+    const away =
+      state.phase === 'disconnected'
+        ? tr('chat.chatStatus.connectionLostReconnectingToRespond')
+        : '';
     return {
       state: 'blocked',
       kind: question ? 'question' : 'permission',

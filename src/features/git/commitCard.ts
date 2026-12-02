@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { DiffFile } from './gitDiff';
 
 const coAuthor = /^co-authored-by:\s*(.*?)\s*(?:<[^>]*>)?\s*$/i;
@@ -16,14 +17,16 @@ export function commitMessage(message: string) {
 /** `time` is seconds since the epoch. */
 export function relativeTime(time: number, now = Date.now()) {
   const minutes = Math.floor((now / 1000 - time) / 60);
-  if (minutes < 1) return '방금';
-  if (minutes < 60) return `${minutes}분 전`;
+  if (minutes < 1) return tr('git.commitCard.justNow');
+  if (minutes < 60) return tr('git.commitCard.minutesAgo', { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}시간 전`;
+  if (hours < 24) return tr('git.commitCard.hoursAgo', { hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}일 전`;
+  if (days < 30) return tr('git.commitCard.daysAgo', { days });
   const months = Math.floor(days / 30);
-  return months < 12 ? `${months}개월 전` : `${Math.floor(days / 365)}년 전`;
+  return months < 12
+    ? tr('git.commitCard.monthsAgo', { months })
+    : tr('git.commitCard.yearsAgo', { value1: Math.floor(days / 365) });
 }
 
 /** A binary file has no line counts and adds none to the total. */

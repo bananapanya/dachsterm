@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { formatBytes } from '../../lib/formatBytes';
 import {
   useContext,
@@ -119,8 +120,14 @@ export function useFileTree<T extends FileEntry>(
       external?: () => void,
       byDefault?: () => void,
     ): MenuItem[] => [
-      ...(open ? [{ label: '열기', disabled: !path, run: () => path && open(path, true) }] : []),
-      { label: '외부 편집기로 열기', disabled: !path || !external, run: () => external?.() },
+      ...(open
+        ? [{ label: tr('common.open'), disabled: !path, run: () => path && open(path, true) }]
+        : []),
+      {
+        label: tr('sftp.fileTree.openInExternalEditor'),
+        disabled: !path || !external,
+        run: () => external?.(),
+      },
       { label: '기본 프로그램으로 열기', disabled: !path || !byDefault, run: () => byDefault?.() },
     ],
     toggle(folder: string) {
@@ -165,7 +172,7 @@ export function FileTreeRow<T extends FileEntry>({
         <button
           type="button"
           className={`file-tree-toggle ${row.expanded ? 'open' : ''}`}
-          aria-label={`${row.expanded ? '접기' : '펼치기'}: ${row.label}`}
+          aria-label={`${row.expanded ? tr('sftp.fileTree.collapse') : tr('sftp.fileTree.expand')}: ${row.label}`}
           aria-expanded={row.expanded}
           // The arrow keys open and close folders from the row.
           tabIndex={-1}

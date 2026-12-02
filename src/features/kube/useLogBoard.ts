@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { Channel } from '@tauri-apps/api/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
@@ -95,7 +96,10 @@ export function useLogBoard(
           if (source)
             ends[source.key] = {
               failed: event.state.kind !== 'ready',
-              note: event.state.kind === 'ready' ? '로그가 끝났습니다.' : stateNote(event.state),
+              note:
+                event.state.kind === 'ready'
+                  ? tr('kube.useLogBoard.logsEnded')
+                  : stateNote(event.state),
             };
         } else if (event.type === 'finished') {
           setPhase('ended');

@@ -4,7 +4,10 @@ use super::{
     AuthReply, Connections, Event, Host, Receivers, Sink,
     first_hop::{self, Transport},
 };
-use crate::storage::{Profile, Result};
+use crate::storage::Profile;
+use crate::ui_text::MessageKey as Msg;
+use crate::ui_text::{MessageKey, UiText};
+type Result<T> = std::result::Result<T, UiText>;
 use russh::{Disconnect, client, keys::HashAlg};
 use std::{
     path::PathBuf,
@@ -114,7 +117,7 @@ pub(crate) async fn open(
     let x11 = crate::x11::Forward::new(p, sink.clone())?;
     sink(Event::State {
         status: "connecting".into(),
-        message: "서버에 연결하고 있습니다.".into(),
+        message: UiText::key(MessageKey::SSH_CONNECTING),
     })?;
     let mut description = crate::routes::describe(hops.iter().map(|(h, _)| h).chain([p]));
     // Only the first connection's proxy is used: the later hops are reached through the earlier.
@@ -125,13 +128,26 @@ pub(crate) async fn open(
     route.push((p.clone(), secret));
     let mut owned: Vec<SessionGuard> = Vec::new();
     for (index, (mut hop, secret)) in route.into_iter().enumerate() {
-        let label = format!("{}홉 {} ({}:{})", index + 1, hop.name, hop.host, hop.port);
+        let label = UiText::with(
+            MessageKey::SSH_HOP,
+            [
+                ("index", (index + 1).to_string().into()),
+                (
+                    "target",
+                    format!("{} ({}:{})", hop.name, hop.host, hop.port).into(),
+                ),
+            ],
+        );
         let base_sink = sink.clone();
         let context = label.clone();
         let hop_sink: Sink = Arc::new(move |mut event| {
             match &mut event {
-                Event::State { message, .. } => *message = format!("{context} · {message}"),
-                Event::AuthPrompt { name, .. } => *name = format!("{context} · {name}"),
+                Event::State { message, .. } | Event::AuthPrompt { name: message, .. } => {
+                    *message = UiText::with(
+                        MessageKey::SSH_AT_HOP,
+                        [("hop", context.clone()), ("detail", message.clone())],
+                    );
+                }
                 _ => {}
             }
             base_sink(event)
@@ -141,11 +157,22 @@ pub(crate) async fn open(
         if hop.username.is_empty() {
             hop.username = crate::ssh_auth::hop_username(last, &hop_sink, &mut channels.replies)
                 .await
-                .map_err(|e| format!("{label} 실패 · {e}"))?;
+                .map_err(|e| {
+                    UiText::with(
+                        MessageKey::SSH_HOP_FAILED,
+                        [("hop", label.clone()), ("detail", e)],
+                    )
+                })?;
         }
         sink(Event::State {
             status: "connecting".into(),
-            message: format!("{description} · {label} 연결 중"),
+            message: UiText::with(
+                MessageKey::SSH_HOP_CONNECTING,
+                [
+                    ("route", description.clone().into()),
+                    ("hop", label.clone()),
+                ],
+            ),
         })?;
         manager.control(id)?.trust.send_replace(None);
         let mut stderr = None;
@@ -162,8 +189,8 @@ pub(crate) async fn open(
                         ),
                     )
                     .await
-                    .map_err(|_| "경유 채널 시간 초과")?
-                    .map_err(|_| "경유 채널을 열 수 없습니다. 포워딩 허용과 목적지를 확인하세요.")?
+                    .map_err(|_| Msg::NATIVE_ROUTE_JUMP_HOST_CONNECTION_TIMEOUT.text())?
+                    .map_err(|_| Msg::NATIVE_ROUTE_CANNOT_OPEN_JUMP_CHANNEL_CHECK.text())?
                     .into_stream(),
                 )
             } else {
@@ -209,19 +236,26 @@ pub(crate) async fn open(
             Ok(session) => session,
             // What a proxy command printed is usually the reason (`not found`, a refusal).
             Err(e) => {
-                let detail = match &stderr {
-                    Some(stderr) => stderr
-                        .text()
-                        .await
-                        .map(|t| format!(" · 명령 표준 오류: {t}")),
-                    None => None,
-                };
-                return Err(format!("{label} 실패 · {e}{}", detail.unwrap_or_default()));
+                let mut detail = e;
+                if let Some(stderr) = &stderr
+                    && let Some(text) = stderr.text().await
+                {
+                    detail = UiText::with(
+                        MessageKey::SSH_STDERR,
+                        [("detail", detail), ("stderr", text.into())],
+                    );
+                }
+                return Err(UiText::with(
+                    MessageKey::SSH_HOP_FAILED,
+                    [("hop", label), ("detail", detail)],
+                ));
             }
         };
         owned.push(work);
     }
-    let session = owned.pop().ok_or("경유 경로가 비어 있습니다.")?;
+    let session = owned
+        .pop()
+        .ok_or(Msg::NATIVE_ROUTE_JUMP_PATH_IS_EMPTY.text())?;
     Ok(Route {
         session,
         hops: owned,
@@ -291,7 +325,7 @@ async fn authenticate_hop(
         tokio::select! {
             result = &mut handshake => break result,
             _ = waiting.changed() => {},
-            _ = tokio::time::sleep(Duration::from_secs(p.timeout)), if !*waiting.borrow() => return Err("SSH 협상 시간이 초과되었습니다.".into()),
+            _ = tokio::time::sleep(Duration::from_secs(p.timeout)), if !*waiting.borrow() => return Err(UiText::key(MessageKey::SSH_START_TIMEOUT)),
         }
     };
     let mut session = SessionGuard(Some(Arc::new(connected.map_err(|_| {
@@ -299,27 +333,30 @@ async fn authenticate_hop(
             .lock()
             .unwrap()
             .take()
-            .unwrap_or("SSH 협상에 실패했습니다.".into())
+            .unwrap_or_else(|| UiText::key(MessageKey::SSH_HANDSHAKE_FAILED))
     })?)));
     sink(Event::State {
         status: "authenticating".into(),
-        message: "인증 중입니다.".into(),
+        message: UiText::key(MessageKey::SSH_AUTHENTICATING),
     })?;
     let authentication = async {
         if p.auth == "interactive" {
             session
                 .authenticate_none(&p.username)
                 .await
-                .map_err(|_| "인증 협상 실패".to_string())
+                .map_err(|_| UiText::key(MessageKey::SSH_NEGOTIATION_FAILED))
         } else if p.auth == "agent" {
             crate::ssh_auth::agent(&mut session, &p.username, &p.agent_source).await
         } else if p.auth == "password" {
             session
                 .authenticate_password(&p.username, secret.as_str())
                 .await
-                .map_err(|_| "비밀번호 인증에 실패했습니다.".to_string())
+                .map_err(|_| UiText::key(MessageKey::SSH_PASSWORD_FAILED))
         } else {
-            let key = crate::ssh_keys::load(&p.key_path, &secret)?;
+            let key = crate::ssh_keys::load(&p.key_path, &secret).map_err(|e| match e {
+                crate::ssh_keys::LoadError::Decode => UiText::key(MessageKey::SSH_DECODE_KEY),
+                crate::ssh_keys::LoadError::File(detail) => detail.into(),
+            })?;
             if forward_agent {
                 crate::agent_keys::keep_login(manager, id, &key);
             }
@@ -329,7 +366,7 @@ async fn authenticate_hop(
     };
     let auth = timeout(Duration::from_secs(p.timeout), authentication)
         .await
-        .map_err(|_| "인증 시간이 초과되었습니다.")??;
+        .map_err(|_| UiText::key(MessageKey::SSH_AUTH_TIMEOUT))??;
     drop(secret);
     let partial = matches!(&auth, russh::client::AuthResult::Failure { partial_success: true, remaining_methods } if remaining_methods.contains(&russh::MethodKind::KeyboardInteractive));
     let accepted = if p.auth == "interactive" && !auth.success() || partial {
@@ -338,7 +375,7 @@ async fn authenticate_hop(
         auth.success()
     };
     if !accepted {
-        return Err("인증이 거부되었습니다. 사용자와 인증정보를 확인하세요.".into());
+        return Err(UiText::key(MessageKey::SSH_DENIED));
     }
     Ok(session)
 }

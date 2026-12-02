@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { call, errorText, type ForwardKey } from '../../lib/ipc';
 
@@ -21,7 +22,7 @@ export function useLocalAgent() {
       setStatus(errorText(e)),
     );
   }, []);
-  function save(next: LocalAgent, tabs: '로컬' | 'WSL') {
+  function save(next: LocalAgent, tabs: string) {
     setValue(next);
     const turn = ++latest.current;
     queue.current = queue.current.then(() =>
@@ -33,7 +34,7 @@ export function useLocalAgent() {
         (saved) => {
           if (turn !== latest.current) return;
           setValue(saved);
-          setStatus(`저장했습니다. 새로 여는 ${tabs} 탭부터 적용됩니다.`);
+          setStatus(tr('agents.useLocalAgent.savedWillTakeEffectStarting', { tabs }));
         },
         (e: unknown) => setStatus(errorText(e)),
       ),

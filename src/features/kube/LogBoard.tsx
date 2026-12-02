@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { ResizeHandle } from '../../components/ResizeHandle';
@@ -50,12 +51,20 @@ function Pane({
         )}
         <strong title={title}>{title}</strong>
         {detail && <span title={detail}>{detail}</span>}
-        {errors > 0 && <em title="오류로 보이는 줄">오류 {errors.toLocaleString('en-US')}</em>}
+        {errors > 0 && (
+          <em title={tr('kube.logBoard.lineAppearingAsAnError')}>
+            {richText('kube.logBoard.error', { value1: errors.toLocaleString('en-US') })}
+          </em>
+        )}
         <div className="kube-board-pane-actions">
           {actions}
           <button
-            aria-label={zoomed ? `${title} 원래 크기` : `${title} 크게 보기`}
-            title={zoomed ? '원래 크기' : '크게 보기'}
+            aria-label={
+              zoomed
+                ? tr('kube.logBoard.originalSize', { title })
+                : tr('kube.logBoard.zoomIn', { title })
+            }
+            title={zoomed ? tr('kube.logBoard.originalSize2') : tr('kube.logBoard.zoomView')}
             onClick={toggleZoom}
           >
             <Icon name={zoomed ? 'collapse' : 'expand'} size={13} />
@@ -129,8 +138,12 @@ export function LogBoard({
 
   const ingressPane = () => (
     <Pane
-      title="인그레스 컨트롤러"
-      detail={ingressEntry?.filter ? `${ingressEntry.filter} 요청만` : '모든 요청'}
+      title={tr('kube.logBoard.ingressController')}
+      detail={
+        ingressEntry?.filter
+          ? tr('kube.logBoard.requestOnly', { filter: ingressEntry.filter })
+          : tr('kube.logBoard.allRequests')
+      }
       tone={null}
       errors={ingress.reduce((sum, source) => sum + board.store.errorCount(source.key), 0)}
       zoomed={zoom === 'ingress'}
@@ -139,15 +152,15 @@ export function LogBoard({
         ingressEntry?.filter ? (
           <button
             className="text"
-            title="컨트롤러의 모든 요청을 봅니다"
+            title={tr('kube.logBoard.viewAllRequestsFromThe')}
             onClick={() => board.clearFilter(ingressEntry.id)}
           >
-            전체 요청
+            {tr('kube.logBoard.allRequests2')}
           </button>
         ) : undefined
       }
     >
-      {logs('ingress', '인그레스 컨트롤러 로그', ingressLines, ingress.length > 1)}
+      {logs('ingress', tr('kube.logBoard.ingressControllerLogs'), ingressLines, ingress.length > 1)}
     </Pane>
   );
   const sourcePane = (source: BoardSource) => {
@@ -164,28 +177,28 @@ export function LogBoard({
         toggleZoom={() => toggleZoom(source.key)}
         actions={
           <button
-            aria-label={`${source.pod} 빼기`}
-            title="보드에서 빼기"
+            aria-label={tr('kube.logBoard.minimize', { pod: source.pod })}
+            title={tr('kube.logBoard.removeFromBoard')}
             onClick={() => board.excludeSource(source.key)}
           >
             <Icon name="close" size={13} />
           </button>
         }
       >
-        {logs(source.key, `${source.pod} 로그`, lines(source.key), false)}
+        {logs(source.key, tr('kube.logBoard.logs', { pod: source.pod }), lines(source.key), false)}
       </Pane>
     );
   };
   const mergedPane = () => (
     <Pane
-      title="합친 로그"
-      detail={`${sources.length}개 시간순`}
+      title={tr('kube.logBoard.combinedLogs')}
+      detail={tr('kube.logBoard.entriesByTime', { value1: sources.length })}
       tone={null}
       errors={sources.reduce((sum, source) => sum + board.store.errorCount(source.key), 0)}
       zoomed={false}
       toggleZoom={() => setLayout('split')}
     >
-      {logs('merged', '합친 로그', mergedAll, true)}
+      {logs('merged', tr('kube.logBoard.combinedLogs'), mergedAll, true)}
     </Pane>
   );
 
@@ -211,7 +224,7 @@ export function LogBoard({
                 min={80}
                 max={900}
                 onChange={(ingressHeight) => board.setPrefs({ ingressHeight })}
-                label="인그레스 로그 높이"
+                label={tr('kube.logBoard.ingressLogsHeight')}
               />
             )}
           </>
@@ -224,10 +237,10 @@ export function LogBoard({
   const statusText =
     board.phase === 'live'
       ? pausedAt !== null
-        ? '일시정지'
-        : `실시간 ${sources.length}개`
+        ? tr('kube.logBoard.pause')
+        : tr('kube.logBoard.realTimeEntries', { value1: sources.length })
       : board.phase === 'ended'
-        ? '중지됨'
+        ? tr('kube.logBoard.stopped')
         : '';
   const picker = (
     <LogBoardPicker
@@ -241,27 +254,24 @@ export function LogBoard({
 
   if (!entries.length)
     return (
-      <div className="kube-board" role="tabpanel" aria-label="실시간 로그">
+      <div className="kube-board" role="tabpanel" aria-label={tr('kube.logBoard.realTimeLogs')}>
         <div className="kube-board-start">
-          <h2>보고 싶은 대상을 고르세요</h2>
-          <p>
-            서비스나 노드를 고르면 파드마다 로그가 나란히 흐릅니다. 인그레스 화면에서 호스트를
-            우클릭하면 컨트롤러 로그와 뒤쪽 파드를 함께 엽니다.
-          </p>
+          <h2>{tr('kube.logBoard.selectTheItemsYoudLike')}</h2>
+          <p>{tr('kube.logBoard.logsForEachPodAre')}</p>
           {picker}
         </div>
       </div>
     );
 
   return (
-    <div className="kube-board" role="tabpanel" aria-label="실시간 로그">
+    <div className="kube-board" role="tabpanel" aria-label={tr('kube.logBoard.realTimeLogs')}>
       <div className="kube-board-tools">
         <div className="kube-board-chips">
           {entries.map((entry) => (
             <span key={entry.id} className="kube-board-chip">
               {entry.label}
               <button
-                aria-label={`${entry.label} 빼기`}
+                aria-label={tr('kube.logBoard.minimize2', { label: entry.label })}
                 onClick={() => board.removeEntry(entry.id)}
               >
                 <Icon name="close" size={11} />
@@ -273,7 +283,8 @@ export function LogBoard({
             aria-expanded={picking}
             onClick={() => setPicking((now) => !now)}
           >
-            <Icon name="plus" size={12} /> 추가
+            <Icon name="plus" size={12} />
+            {tr('kube.logBoard.add')}
           </button>
           {picking && (
             <div
@@ -288,8 +299,8 @@ export function LogBoard({
         </div>
         <input
           type="search"
-          aria-label="로그 필터"
-          placeholder="필터: 공백은 AND, !단어는 제외"
+          aria-label={tr('kube.logBoard.logFilter')}
+          placeholder={tr('kube.logBoard.filterBlankIsAndWord')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -299,50 +310,60 @@ export function LogBoard({
             checked={errorsOnly}
             onChange={(event) => setErrorsOnly(event.target.checked)}
           />
-          경고·오류만
+          {tr('kube.logBoard.onlyWarningsAndErrors')}
         </label>
-        <div className="kube-board-segment" role="group" aria-label="보기 방식">
+        <div className="kube-board-segment" role="group" aria-label={tr('kube.logBoard.viewMode')}>
           <button aria-pressed={layout === 'split'} onClick={() => setLayout('split')}>
-            나눠 보기
+            {tr('kube.logBoard.splitView')}
           </button>
           <button aria-pressed={layout === 'merged'} onClick={() => setLayout('merged')}>
-            합쳐 보기
+            {tr('kube.logBoard.combineView')}
           </button>
         </div>
         <div className="kube-board-buttons">
           <button
-            aria-label="글자 작게"
-            title="글자 작게"
+            aria-label={tr('kube.logBoard.smallerFont')}
+            title={tr('kube.logBoard.smallerFont')}
             disabled={prefs.fontSize <= FONT_SIZES.min}
             onClick={() => board.setPrefs({ fontSize: prefs.fontSize - 1 })}
           >
-            가-
+            {tr('kube.logBoard.g')}
           </button>
           <button
-            aria-label="글자 크게"
-            title="글자 크게"
+            aria-label={tr('kube.logBoard.largerFont')}
+            title={tr('kube.logBoard.largerFont')}
             disabled={prefs.fontSize >= FONT_SIZES.max}
             onClick={() => board.setPrefs({ fontSize: prefs.fontSize + 1 })}
           >
-            가+
+            {tr('kube.logBoard.g2')}
           </button>
           <button
-            aria-label="줄바꿈"
-            title="줄바꿈"
+            aria-label={tr('kube.logBoard.lineEndings')}
+            title={tr('kube.logBoard.lineEndings')}
             aria-pressed={prefs.wrap}
             onClick={() => board.setPrefs({ wrap: !prefs.wrap })}
           >
             <Icon name="wrapLines" size={14} />
           </button>
           <button
-            aria-label={pausedAt === null ? '일시정지' : '이어서 보기'}
-            title={pausedAt === null ? '화면 멈추기 (로그는 계속 받습니다)' : '이어서 보기'}
+            aria-label={
+              pausedAt === null ? tr('kube.logBoard.pause') : tr('kube.logBoard.continueViewing')
+            }
+            title={
+              pausedAt === null
+                ? tr('kube.logBoard.pauseViewLogsContinueTo')
+                : tr('kube.logBoard.continueViewing')
+            }
             aria-pressed={pausedAt !== null}
             onClick={() => setPausedAt((now) => (now === null ? board.store.lastSeq : null))}
           >
             <Icon name={pausedAt === null ? 'pause' : 'play'} size={14} />
           </button>
-          <button aria-label="지우기" title="화면 지우기" onClick={board.clearLines}>
+          <button
+            aria-label={tr('kube.logBoard.clear')}
+            title={tr('kube.logBoard.clearView')}
+            onClick={board.clearLines}
+          >
             <Icon name="trash" size={14} />
           </button>
         </div>
@@ -350,7 +371,7 @@ export function LogBoard({
           {statusText}
           {board.phase === 'ended' && (
             <button className="text" onClick={board.restart}>
-              다시 연결
+              {tr('kube.logBoard.reconnect')}
             </button>
           )}
         </span>
@@ -360,19 +381,24 @@ export function LogBoard({
           {board.error && <span>{board.error}</span>}
           {board.omitted > 0 && (
             <span>
-              한 번에 {MAX_BOARD_SOURCES}개까지 따라갑니다. {board.omitted}개는 제외했습니다.
+              {richText('kube.logBoard.followsUpToItemsExcluded', {
+                MAX_BOARD_SOURCES,
+                omitted: board.omitted,
+              })}
             </span>
           )}
           {board.dropped > 0 && (
             <span>
-              로그가 너무 빨라 {board.dropped.toLocaleString('en-US')}줄을 건너뛰었습니다.
+              {richText('kube.logBoard.logsWereTooFastSkipped', {
+                value1: board.dropped.toLocaleString('en-US'),
+              })}
             </span>
           )}
         </div>
       )}
       <div className="kube-board-body">
         {sources.length === 0 ? (
-          <p className="kube-board-hint">이 대상에서 실행 중인 파드를 찾지 못했습니다.</p>
+          <p className="kube-board-hint">{tr('kube.logBoard.couldNotFindARunning')}</p>
         ) : (
           content()
         )}

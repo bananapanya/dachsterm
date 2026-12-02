@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useMemo, useState } from 'react';
 import type { IngressController } from './ingressTypes';
 import { scopeEntry, type BoardEntry, type BoardScope } from './logBoardModel';
@@ -17,13 +18,16 @@ function groupsOf(pods: KubePod[], services: KubeService[], controllers: Ingress
   const nodes = [...new Set(pods.map((pod) => pod.node).filter(Boolean))].sort();
   const groups: Group[] = [
     {
-      label: '인그레스',
+      label: tr('kube.logBoardPicker.ingress'),
       scopes: controllers.length ? [{ kind: 'controller', value: '' }] : [],
     },
-    { label: '서비스', scopes: of('service', pods, services) },
-    { label: '워크로드', scopes: of('workload', pods, services) },
-    { label: '노드', scopes: nodes.map((value) => ({ kind: 'node', value })) },
-    { label: '파드', scopes: of('pod', pods, services) },
+    { label: tr('kube.logBoardPicker.service'), scopes: of('service', pods, services) },
+    { label: tr('kube.logBoardPicker.workload'), scopes: of('workload', pods, services) },
+    {
+      label: tr('kube.logBoardPicker.node'),
+      scopes: nodes.map((value) => ({ kind: 'node', value })),
+    },
+    { label: tr('kube.logBoardPicker.pod'), scopes: of('pod', pods, services) },
   ];
   return groups.filter((group) => group.scopes.length > 0);
 }
@@ -60,13 +64,15 @@ export function LogBoardPicker({
       <input
         type="search"
         autoFocus
-        aria-label="따라갈 대상 찾기"
-        placeholder="서비스, 노드, 파드 이름"
+        aria-label={tr('kube.logBoardPicker.findingTargetToFollow')}
+        placeholder={tr('kube.logBoardPicker.serviceNodePodNames')}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
       <div className="kube-board-picker-list">
-        {visible.length === 0 && <p className="kube-board-hint">맞는 대상이 없습니다.</p>}
+        {visible.length === 0 && (
+          <p className="kube-board-hint">{tr('kube.logBoardPicker.noMatchingTargetsFound')}</p>
+        )}
         {visible.map((group) => (
           <section key={group.label} aria-label={group.label}>
             <h4>{group.label}</h4>
@@ -76,7 +82,7 @@ export function LogBoardPicker({
               return (
                 <button key={entry.id} disabled={added} onClick={() => add(entry)}>
                   <span>{scope.value || entry.label}</span>
-                  {added && <small>추가됨</small>}
+                  {added && <small>{tr('kube.logBoardPicker.added')}</small>}
                 </button>
               );
             })}

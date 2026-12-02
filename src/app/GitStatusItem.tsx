@@ -1,10 +1,18 @@
+import { richText, tr } from '../lib/i18n';
 import { Icon } from '../components/Icon';
 import { gitSentence, gitStatusText, gitTooltip } from '../features/git/gitStatus';
 import { useGitStatus } from '../features/git/useGitStatus';
 import type { TerminalSession } from '../features/terminal/session';
 import { useGitDisplay } from '../lib/gitDisplay';
 
-const stopReasons = { timeout: '시간 초과', tooLarge: '출력이 너무 큼' };
+const stopReasons = {
+  get timeout() {
+    return tr('app.gitStatusItem.timeout');
+  },
+  get tooLarge() {
+    return tr('app.gitStatusItem.outputIsTooLarge');
+  },
+};
 
 /**
  * The branch and change count of the folder the focused tab's shell is in (SSH, local, WSL). Shown only when
@@ -31,8 +39,11 @@ export function GitStatusItem({
       <button
         type="button"
         className="status-git"
-        title={`${gitTooltip(view.repo)}\n클릭하면 ${showGit ? 'Git 보기를 엽니다' : '새로 고칩니다'}`}
-        aria-label={`${gitSentence(view.repo)}. ${showGit ? 'Git 보기 열기' : '새로 고침'}`}
+        title={tr('app.gitStatusItem.clickTo', {
+          value1: gitTooltip(view.repo),
+          value2: showGit ? tr('app.gitStatusItem.openGitView') : tr('app.gitStatusItem.refresh'),
+        })}
+        aria-label={`${gitSentence(view.repo)}. ${showGit ? tr('app.gitStatusItem.openGitView2') : tr('app.gitStatusItem.refresh2')}`}
         onClick={() => {
           showGit?.();
           refresh();
@@ -45,14 +56,20 @@ export function GitStatusItem({
       <button
         type="button"
         className="status-git"
-        title={`Git 자동 조회를 멈췄습니다 (${stopReasons[view.stopped]}). 클릭하면 다시 조회합니다`}
+        title={tr('app.gitStatusItem.stoppedAutoCheckingGitStatus', {
+          value1: stopReasons[view.stopped],
+        })}
         onClick={refresh}
       >
-        {icon}
-        Git 조회 멈춤
+        {richText('app.gitStatusItem.pauseGitFetch', { icon })}
       </button>
     ) : !git.auto ? (
-      <button type="button" className="status-git" title="Git 상태 조회" onClick={refresh}>
+      <button
+        type="button"
+        className="status-git"
+        title={tr('app.gitStatusItem.checkGitStatus')}
+        onClick={refresh}
+      >
         {icon}
         Git
       </button>

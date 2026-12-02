@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import type { TerminalLaunch } from './ipc';
 
 /** POSIX single quoting. Plain paths stay as they are so the typed text reads naturally. */
@@ -73,7 +74,7 @@ export function startLine({ folder, command }: TerminalLaunch) {
  */
 export function folderProblem(folder: string): string | null {
   if (!folder) return null;
-  if (!folder.startsWith('/')) return '서버 폴더는 /로 시작하는 경로로 입력하세요.';
-  if (/\p{Cc}/u.test(folder) || folder.length > 4096) return '폴더 경로를 확인하세요.';
+  if (!folder.startsWith('/')) return tr('lib.shell.serverFolderPathMustStart');
+  if (/\p{Cc}/u.test(folder) || folder.length > 4096) return tr('lib.shell.checkFolderPath');
   return null;
 }

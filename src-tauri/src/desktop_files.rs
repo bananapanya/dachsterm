@@ -1,6 +1,7 @@
 //! Handing files to this computer's desktop: a native drag out of a file panel, and showing an
 //! item in the file manager. Server files are fetched to a private folder first, because the
 //! desktop only takes paths of this computer.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, editor, ftp, local_files, sftp, source::Source, ssh::Connections, storage::Result,
     transfer_queue,
@@ -20,8 +21,7 @@ const FOLDER: &str = "drag-out";
 const REMOTE_LIMIT: u64 = 10 * 1024 * 1024;
 const PATH_LIMIT: usize = 1000;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
-const USE_DOWNLOAD: &str =
-    "서버 파일은 합쳐서 10MiB까지 끌어낼 수 있습니다. 폴더나 큰 파일은 다운로드를 쓰세요.";
+const USE_DOWNLOAD: Msg = Msg::NATIVE_DESKTOP_FILES_SERVER_FILES_CAN_BE_COMBINED;
 
 type Fetched = Vec<(String, Vec<u8>)>;
 
@@ -64,13 +64,13 @@ pub fn clear_fetched(app_data: &Path) {
 fn same_parent(paths: &[PathBuf]) -> Result<()> {
     let parent = paths.first().and_then(|p| p.parent());
     if parent.is_none() || paths.iter().any(|p| p.parent() != parent) {
-        return Err("같은 폴더의 항목만 함께 끌어낼 수 있습니다.".into());
+        return Err(Msg::NATIVE_DESKTOP_FILES_ONLY_ITEMS_FROM_THE_SAME.into());
     }
     Ok(())
 }
 fn existing(paths: &[PathBuf]) -> Result<()> {
     if paths.iter().any(|p| std::fs::symlink_metadata(p).is_err()) {
-        return Err("경로를 찾을 수 없습니다.".into());
+        return Err(Msg::NATIVE_DESKTOP_FILES_PATH_NOT_FOUND.into());
     }
     Ok(())
 }
@@ -83,14 +83,17 @@ fn remote_folder(paths: &[String]) -> Result<(&str, Vec<&str>)> {
         let (parent, name) = path
             .trim_end_matches('/')
             .rsplit_once('/')
-            .ok_or("서버 경로를 확인하세요.")?;
+            .ok_or(Msg::NATIVE_DESKTOP_FILES_CHECK_THE_SERVER_PATH.text())?;
         let parent = if parent.is_empty() { "/" } else { parent };
         if *folder.get_or_insert(parent) != parent {
-            return Err("같은 폴더의 항목만 함께 끌어낼 수 있습니다.".into());
+            return Err(Msg::NATIVE_DESKTOP_FILES_ONLY_ITEMS_FROM_THE_SAME.into());
         }
         names.push(name);
     }
-    Ok((folder.ok_or("서버 경로를 확인하세요.")?, names))
+    Ok((
+        folder.ok_or(Msg::NATIVE_DESKTOP_FILES_CHECK_THE_SERVER_PATH.text())?,
+        names,
+    ))
 }
 /// Checks the listing before anything is fetched. A link may lead to a folder of any size.
 fn within_limit(entries: &[sftp::Entry], names: &[&str]) -> Result<()> {
@@ -100,7 +103,7 @@ fn within_limit(entries: &[sftp::Entry], names: &[&str]) -> Result<()> {
         let entry = entries
             .iter()
             .find(|e| e.name == *name)
-            .ok_or("경로를 찾을 수 없습니다.")?;
+            .ok_or(Msg::NATIVE_DESKTOP_FILES_PATH_NOT_FOUND.text())?;
         if entry.directory || entry.symlink {
             return Err(USE_DOWNLOAD.into());
         }
@@ -141,7 +144,7 @@ async fn read_sftp(connections: &Connections, id: &str, paths: &[String]) -> Res
     Ok(files)
 }
 async fn read_ftp(session: &ftp::Session, paths: &[String]) -> Result<Fetched> {
-    const FAILED: &str = "FTP 서버에서 파일을 받지 못했습니다.";
+    const FAILED: Msg = Msg::NATIVE_DESKTOP_FILES_FAILED_TO_DOWNLOAD_FILE_FROM;
     let (folder, names) = remote_folder(paths)?;
     for path in paths {
         ftp::path(path)?;
@@ -196,7 +199,7 @@ async fn stored(
 ) -> Result<Vec<PathBuf>> {
     let files = tokio::time::timeout(FETCH_TIMEOUT, fetch)
         .await
-        .map_err(|_| "서버에서 파일을 받는 시간이 초과되었습니다. 다운로드를 쓰세요.")??;
+        .map_err(|_| Msg::NATIVE_DESKTOP_FILES_DOWNLOAD_FROM_SERVER_TIMED_OUT.text())??;
     let root = state.directory.join(FOLDER);
     let private = !state.drag_outs.folder_private.load(Ordering::Relaxed);
     let paths = local_files::blocking(move || store(&root, private, files)).await?;
@@ -217,7 +220,7 @@ pub async fn files_drag_prepare(
     paths: Vec<String>,
 ) -> Result<String> {
     if paths.is_empty() || paths.len() > PATH_LIMIT {
-        return Err("끌어낼 항목을 확인하세요.".into());
+        return Err(Msg::NATIVE_DESKTOP_FILES_CHECK_THE_SELECTED_ITEMS.into());
     }
     let prepared = match source {
         Source::Local { target_id } => {
@@ -254,7 +257,7 @@ pub async fn files_drag_out(
     let paths = state
         .drag_outs
         .take(&id)
-        .ok_or("끌어낼 항목을 다시 선택하세요.")?;
+        .ok_or(Msg::NATIVE_DESKTOP_FILES_PLEASE_SELECT_THE_ITEMS_AGAIN.text())?;
     start_drag(window, paths).await
 }
 
@@ -284,25 +287,29 @@ async fn start_drag(window: tauri::Window, paths: Vec<PathBuf>) -> Result<()> {
                 drag::Options::default(),
             );
             if started.is_err() {
-                finish(Err("끌어내기를 시작하지 못했습니다.".into()));
+                finish(Err(
+                    Msg::NATIVE_DESKTOP_FILES_FAILED_TO_START_DOWNLOAD.into()
+                ));
             }
         })
-        .map_err(|_| "끌어내기를 시작하지 못했습니다.")?;
+        .map_err(|_| Msg::NATIVE_DESKTOP_FILES_FAILED_TO_START_DOWNLOAD.text())?;
     match tokio::time::timeout(ENDS_WITHIN, ended).await {
-        Ok(result) => result.map_err(|_| "끌어내기가 중단되었습니다.")?,
+        Ok(result) => {
+            result.map_err(|_| Msg::NATIVE_DESKTOP_FILES_DOWNLOAD_WAS_INTERRUPTED.text())?
+        }
         Err(_) => Ok(()),
     }
 }
 #[cfg(not(any(windows, target_os = "macos")))]
 async fn start_drag(_window: tauri::Window, _paths: Vec<PathBuf>) -> Result<()> {
-    Err("이 OS에서는 끌어내기를 지원하지 않습니다.".into())
+    Err(Msg::NATIVE_DESKTOP_FILES_DRAG_AND_DROP_IS_NOT.into())
 }
 
 /// Opens the file manager with the item selected. Only files of this computer can be shown.
 #[tauri::command]
 pub async fn files_reveal(state: State<'_, AppState>, source: Source, path: String) -> Result<()> {
     let Source::Local { target_id } = source else {
-        return Err("서버 파일은 이 컴퓨터의 파일 관리자에서 볼 수 없습니다.".into());
+        return Err(Msg::NATIVE_DESKTOP_FILES_THE_SERVER_FILE_IS_NOT.into());
     };
     let native = local_files::native_path(&state.locals.target(&target_id)?, &path)?;
     local_files::blocking(move || {
@@ -317,7 +324,7 @@ pub async fn files_reveal(state: State<'_, AppState>, source: Source, path: Stri
 fn select_argument(path: &Path) -> Result<std::ffi::OsString> {
     let text = path.as_os_str();
     if text.to_string_lossy().contains('"') {
-        return Err("이 파일 이름은 탐색기에서 선택할 수 없습니다.".into());
+        return Err(Msg::NATIVE_DESKTOP_FILES_THIS_FILE_NAME_CANNOT_BE.into());
     }
     let mut argument = std::ffi::OsString::from("/select,\"");
     argument.push(text);
@@ -327,13 +334,14 @@ fn select_argument(path: &Path) -> Result<std::ffi::OsString> {
 #[cfg(windows)]
 fn show_in_file_manager(path: &Path) -> Result<()> {
     use std::os::windows::process::CommandExt;
-    let system = std::env::var_os("SystemRoot").ok_or("Windows 경로를 찾지 못했습니다.")?;
+    let system = std::env::var_os("SystemRoot")
+        .ok_or(Msg::NATIVE_DESKTOP_FILES_COULD_NOT_FIND_WINDOWS_PATH.text())?;
     // explorer.exe reports failure even when the window opens, so only starting it is checked.
     std::process::Command::new(PathBuf::from(system).join("explorer.exe"))
         .raw_arg(select_argument(path)?)
         .spawn()
         .map(drop)
-        .map_err(|_| "탐색기를 실행할 수 없습니다.".to_string())
+        .map_err(|_| Msg::NATIVE_DESKTOP_FILES_UNABLE_TO_LAUNCH_THE_FILE.to_string())
 }
 #[cfg(target_os = "macos")]
 fn show_in_file_manager(path: &Path) -> Result<()> {
@@ -341,15 +349,15 @@ fn show_in_file_manager(path: &Path) -> Result<()> {
         .arg("-R")
         .arg(path)
         .status()
-        .map_err(|_| "Finder를 실행할 수 없습니다.")?;
+        .map_err(|_| Msg::NATIVE_DESKTOP_FILES_UNABLE_TO_LAUNCH_FINDER.text())?;
     if !shown.success() {
-        return Err("Finder에서 항목을 보여 주지 못했습니다.".into());
+        return Err(Msg::NATIVE_DESKTOP_FILES_FAILED_TO_DISPLAY_ITEMS_IN.into());
     }
     Ok(())
 }
 #[cfg(not(any(windows, target_os = "macos")))]
 fn show_in_file_manager(_path: &Path) -> Result<()> {
-    Err("이 OS에서는 파일 관리자 열기를 지원하지 않습니다.".into())
+    Err(Msg::NATIVE_DESKTOP_FILES_FILE_MANAGER_ACCESS_IS_NOT.into())
 }
 
 #[cfg(test)]

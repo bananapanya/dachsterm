@@ -8,6 +8,7 @@
 
 /// The page's build target (Vite's default, Chromium 111) and the newest style it needs
 /// (`color-mix`). Raise it together with either.
+use crate::ui_text::MessageKey as Msg;
 const MINIMUM: u32 = 111;
 
 /// The runtime's major version, when it is older than the page needs.
@@ -23,10 +24,11 @@ pub fn warn_if_outdated() {
     };
     std::thread::spawn(move || {
         rfd::MessageDialog::new()
-            .set_title("WebView2 런타임 업데이트 필요")
-            .set_description(format!(
-                "이 PC의 Microsoft Edge WebView2 런타임은 {major} 버전입니다. DachsTerm은 {MINIMUM} 이상에 맞춰 만들어져, 지금 버전에서는 화면 배치나 일부 기능이 어긋날 수 있습니다.\n\nWindows 업데이트를 하거나 Microsoft의 WebView2 런타임 설치 프로그램으로 업데이트한 뒤 다시 실행하세요. 인터넷이 없는 PC는 다른 PC에서 받은 오프라인 설치 프로그램(Evergreen Standalone Installer)을 쓸 수 있습니다."
-            ))
+            .set_title(Msg::NATIVE_WEBVIEW_RUNTIME_WEBVIEW2_RUNTIME_UPDATE_REQUIRED.text())
+            .set_description(
+                Msg::NATIVE_WEBVIEW_RUNTIME_THE_MICROSOFT_EDGE_WEBVIEW2_RUNTIME
+                    .format(&[("major", &major), ("MINIMUM", &MINIMUM)]),
+            )
             .set_level(rfd::MessageLevel::Warning)
             .show();
     });

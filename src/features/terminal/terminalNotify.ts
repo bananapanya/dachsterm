@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Terminal } from '@xterm/xterm';
 import { reportActivity, type ActivityLevel } from '../../lib/activity';
 import { sessionTab } from '../../lib/handoff';
@@ -7,12 +8,24 @@ import { terminalPreferences } from './preferences';
 export type AttentionReason = 'blocked' | 'done' | 'error' | 'bell' | 'message' | 'command';
 
 const reasonLabels: Record<AttentionReason, string> = {
-  blocked: '입력 대기',
-  done: '완료',
-  error: '오류',
-  bell: '알림',
-  message: '알림',
-  command: '명령 완료',
+  get blocked() {
+    return tr('terminal.terminalNotify.inputWaiting');
+  },
+  get done() {
+    return tr('terminal.terminalNotify.completed');
+  },
+  get error() {
+    return tr('terminal.terminalNotify.error');
+  },
+  get bell() {
+    return tr('terminal.terminalNotify.alert');
+  },
+  get message() {
+    return tr('terminal.terminalNotify.alert');
+  },
+  get command() {
+    return tr('terminal.terminalNotify.commandComplete');
+  },
 };
 const reasonLevels: Record<AttentionReason, ActivityLevel> = {
   blocked: 'attention',

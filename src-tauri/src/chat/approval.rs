@@ -3,6 +3,7 @@
 //! input: allowed as it is, allowed with the user's answers to a question, or refused.
 //! Shapes measured with claude 2.1.319 (docs/verification/agent-chat.md).
 use super::event::{ChatEvent, Question, QuestionOption};
+use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -77,7 +78,9 @@ pub fn answer_message(request_id: &str, input: &Value, decision: Decision) -> St
             }
             json!({ "behavior": "allow", "updatedInput": input })
         }
-        Decision::Deny => json!({ "behavior": "deny", "message": "사용자가 거부했습니다." }),
+        Decision::Deny => {
+            json!({ "behavior": "deny", "message": Msg::NATIVE_APPROVAL_THE_USER_REJECTED_THE_ACTION.text() })
+        }
     };
     json!({
         "type": "control_response",

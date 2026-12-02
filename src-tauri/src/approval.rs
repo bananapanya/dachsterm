@@ -2,6 +2,7 @@
 //! answered by the ID of that tab: a remote connection (its cards follow the terminal window it
 //! moved to, `Broker`) or a local tab (always in the main window). Cards are never kept for a new
 //! window: an unanswered one ends as a refusal.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     agent_forward::Agent,
@@ -29,7 +30,7 @@ impl Notify for Direct {
     }
 }
 
-const ENDED: &str = "서명 요청이 이미 끝났습니다.";
+const ENDED: Msg = Msg::NATIVE_APPROVAL_SIGNATURE_REQUEST_HAS_ALREADY_BEEN;
 /// Local tabs are not moved to another window.
 const LOCAL_WINDOW: &str = "main";
 
@@ -48,7 +49,7 @@ impl Owner {
         }
         let control = state.locals.control(id).map_err(|_| ENDED)?;
         if label != LOCAL_WINDOW {
-            return Err("다른 창이 이 터미널을 소유하고 있습니다.".into());
+            return Err(Msg::NATIVE_APPROVAL_ANOTHER_WINDOW_CURRENTLY_OWNS_THIS.into());
         }
         Ok(Self::Local(control))
     }

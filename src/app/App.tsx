@@ -1,3 +1,4 @@
+import { tr, useTranslation } from '../lib/i18n';
 import { useFullscreen } from './useFullscreen';
 import { Welcome } from './Welcome';
 import { PlainTab } from './GroupTabBar';
@@ -157,6 +158,7 @@ export function App() {
   const [form, setForm] = useState<Profile | null>(null);
   const [group, setGroup] = useState<Group | null>(null);
   const [remove, setRemove] = useState<Profile | null>(null);
+  const t = useTranslation();
   const auth = useAuthQueue(({ profile, session, opening }, value, remember) =>
     connect(profile, value, session, remember, opening),
   );
@@ -309,6 +311,7 @@ export function App() {
       split: (t, beside) => openLike(t, { beside }),
       detach: (t) => void detach(t),
       review: (t) => reviews.open(t),
+      server: tools.server,
       reconnect: reconnectTab,
       close: closeKey,
       files,
@@ -334,6 +337,7 @@ export function App() {
       fullscreen: { toggle: () => void toggleFullscreen() },
       sidebar: { toggle: toggleSidebar, show: (view, search) => void showSidebar(view, search) },
       reviews,
+      servers: { open: tools.server },
       chats,
       input,
       agents,
@@ -400,7 +404,7 @@ export function App() {
       );
     }
     if (tab.kind === 'review') return reviews.renderTab(tab, active, select);
-    if (tab.kind === 'tool') return tools.renderTab(tab, active, select);
+    if (tab.kind === 'tool' || tab.kind === 'server') return tools.renderTab(tab, active, select);
     if (tab.kind === 'file' || tab.kind === 'diff') return files.renderTab(tab, active, select);
     if (tab.kind === 'chat') return chats.renderTab(tab, active, select);
     if (tab.kind === 'preview')
@@ -420,12 +424,12 @@ export function App() {
   const renderCell = (tab: TabRef, { visible, focused }: CellState) => {
     if (tab.kind === 'review') return reviews.renderCell(tab);
     if (tab.kind === 'chat') return chats.renderCell(tab);
-    if (tab.kind === 'tool') return tools.renderCell(tab, visible);
+    if (tab.kind === 'tool' || tab.kind === 'server') return tools.renderCell(tab, visible);
     if (tab.kind === 'file' || tab.kind === 'diff') return files.renderCell(tab);
     if (tab.kind === 'preview') return <TerminalPreviewCell theme={theme} />;
     if (tab.kind === 'game')
       return (
-        <Suspense fallback={visible ? <p>준비 중…</p> : null}>
+        <Suspense fallback={visible ? <p>{tr('app.app.preparing')}</p> : null}>
           <GamePane
             game={tab.id}
             visible={visible}
@@ -454,11 +458,11 @@ export function App() {
     <HandoffContext value={handoff}>
       <div className={`app-shell ${fullscreen ? 'terminal-fullscreen' : ''}`}>
         <a className="skip-link" href="#workspace">
-          작업 영역으로 이동
+          {tr('app.app.moveToWorkspace')}
         </a>
         {fullscreen && (!tabs.length || activeGame) && (
           <button className="fullscreen-exit" onClick={() => void toggleFullscreen()}>
-            전체화면 종료 · F11
+            {tr('app.app.exitFullscreenF11')}
           </button>
         )}
         <TitleBar fail={setError} end={<HeaderActions run={actions.run} chat={chats.launcher} />}>
@@ -474,7 +478,7 @@ export function App() {
         {error && (
           <div className="app-error" role="alert">
             {error}
-            <button onClick={() => setError('')} aria-label="오류 닫기">
+            <button onClick={() => setError('')} aria-label={tr('app.app.closeError')}>
               ×
             </button>
           </div>
@@ -486,7 +490,7 @@ export function App() {
           {sidebarOpen && (
             <button
               className="sidebar-backdrop"
-              aria-label="사이드바 닫기"
+              aria-label={tr('app.app.closeSidebar')}
               onClick={() => setSidebarOpen(false)}
             />
           )}
@@ -510,15 +514,15 @@ export function App() {
             <aside
               id="session-sidebar"
               className="sessions connections-view"
-              aria-label="세션 탐색"
+              aria-label={t('tree.browse')}
               hidden={sidebarView !== 'connections'}
             >
               <div className="sidebar-search">
                 <input
                   ref={searchInput}
                   type="search"
-                  aria-label="세션 검색"
-                  placeholder={`연결 검색 · ${shortcutOf('connection.search')}`}
+                  aria-label={t('tree.search')}
+                  placeholder={t('tree.searchHint', { shortcut: shortcutOf('connection.search') })}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -565,6 +569,7 @@ export function App() {
               openChat={(folder) => owner && chats.openFrom(owner, folder)}
               terminal={folders}
               openReview={() => owner && reviews.open(owner)}
+              analyzeFolder={(path) => owner && tools.server(owner, path)}
               files={files}
             />
           </div>
@@ -574,7 +579,7 @@ export function App() {
               min={200}
               max={420}
               onChange={setLeftWidth}
-              label="사이드바 너비"
+              label={tr('app.app.sidebarWidth')}
             />
           )}
           <main id="workspace" tabIndex={-1} inert={narrow && sidebarOpen && !fullscreen}>
@@ -617,7 +622,7 @@ export function App() {
                   ? undefined
                   : {
                       tab: (active, select) => (
-                        <PlainTab title="시작하기" active={active} select={select} />
+                        <PlainTab title={t('welcome.tab')} active={active} select={select} />
                       ),
                       page: (
                         <Welcome

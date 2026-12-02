@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { formatBytes } from '../../lib/formatBytes';
 import { promptFolder, type PendingAttachment } from './promptAttachments';
@@ -17,8 +18,12 @@ export function PromptAttachConfirm({
 }) {
   const [remember, setRemember] = useState(false);
   return (
-    <div className="trust-card paste-confirm" role="alert" aria-label="서버로 파일 보내기 확인">
-      <p>이 파일을 서버로 보내고 경로를 입력합니다. Enter는 누르지 않습니다.</p>
+    <div
+      className="trust-card paste-confirm"
+      role="alert"
+      aria-label={tr('terminal.promptAttachConfirm.confirmFileUploadToServer')}
+    >
+      <p>{tr('terminal.promptAttachConfirm.sendThisFileToThe')}</p>
       <ul className="attach-items">
         {attachment.items.map((item, index) => (
           <li key={index}>
@@ -27,7 +32,10 @@ export function PromptAttachConfirm({
         ))}
       </ul>
       <p className="paste-counts">
-        서버 {server} · 저장 위치 <code>{promptFolder}</code>
+        {richText('terminal.promptAttachConfirm.serverSaveLocation', {
+          server,
+          value2: <code>{promptFolder}</code>,
+        })}
       </p>
       {attachment.kind === 'clipboard' && (
         <label className="checkbox">
@@ -36,13 +44,13 @@ export function PromptAttachConfirm({
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
           />
-          이 연결에서는 다시 묻지 않음
+          {tr('terminal.promptAttachConfirm.doNotAskAgainFor')}
         </label>
       )}
       <div className="form-actions">
-        <button onClick={cancel}>취소</button>
+        <button onClick={cancel}>{tr('common.cancel')}</button>
         <button className="primary" onClick={() => confirm(remember)}>
-          서버로 보내기
+          {tr('terminal.promptAttachConfirm.sendToServer')}
         </button>
       </div>
     </div>

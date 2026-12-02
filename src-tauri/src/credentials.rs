@@ -1,23 +1,24 @@
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use zeroize::Zeroizing;
 fn entry(id: &str) -> Result<keyring::Entry> {
     keyring::Entry::new("app.dachsterm.desktop", id)
-        .map_err(|_| "OS 보안 저장소를 사용할 수 없습니다. 저장 없이 연결할 수 있습니다.".into())
+        .map_err(|_| Msg::NATIVE_CREDENTIALS_CANNOT_USE_OS_SECURITY_VAULT.into())
 }
 pub fn get(id: &str) -> Result<Zeroizing<String>> {
     entry(id)?
         .get_password()
         .map(Zeroizing::new)
-        .map_err(|_| "저장된 인증정보를 읽을 수 없습니다. 다시 입력하세요.".into())
+        .map_err(|_| Msg::NATIVE_CREDENTIALS_UNABLE_TO_READ_SAVED_CREDENTIALS.into())
 }
 pub fn set(id: &str, value: &str) -> Result<()> {
     entry(id)?
         .set_password(value)
-        .map_err(|_| "OS 보안 저장소 저장 실패. 비밀정보는 파일에 저장되지 않았습니다.".into())
+        .map_err(|_| Msg::NATIVE_CREDENTIALS_FAILED_TO_SAVE_TO_OS.into())
 }
 pub fn delete(id: &str) -> Result<()> {
     match entry(id)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(_) => Err("OS 보안 저장소 삭제 실패. 다시 시도하세요.".into()),
+        Err(_) => Err(Msg::NATIVE_CREDENTIALS_FAILED_TO_DELETE_FROM_OS.into()),
     }
 }

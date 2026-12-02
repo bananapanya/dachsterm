@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { call, errorText, type ForwardKey } from '../lib/ipc';
 import { ContextMenu, anchorBelow, isMenuKey, type MenuPoint } from './ContextMenu';
@@ -54,7 +55,7 @@ export function KeyFileList({
   const open = (at: MenuPoint, key: ForwardKey) => setMenu({ at, key });
   return (
     <div className="key-files">
-      <ul aria-label="추가 키">
+      <ul aria-label={tr('components.keyFileList.addKey')}>
         {keys.map((key) => {
           const name = fileName(key.path);
           return (
@@ -70,13 +71,13 @@ export function KeyFileList({
                 <strong>{name}</strong>
                 <small>
                   {keyDetail(infos[key.path])}
-                  {key.secretRef ? ' · Passphrase 저장됨' : ''}
+                  {key.secretRef ? tr('components.keyFileList.passphraseSaved') : ''}
                 </small>
               </span>
               <button
                 type="button"
                 className="key-file-more"
-                aria-label={`${name} 작업`}
+                aria-label={tr('components.keyFileList.workspace', { name })}
                 aria-haspopup="menu"
                 onClick={(e) => open(anchorBelow(e.currentTarget), key)}
                 onKeyDown={(e) => {
@@ -93,7 +94,7 @@ export function KeyFileList({
       </ul>
       <div className="key-file-add">
         <label>
-          추가할 키 파일 경로
+          {tr('components.keyFileList.workspace2')}
           <input
             value={path}
             disabled={keys.length >= MAX_FORWARD_KEYS}
@@ -111,7 +112,7 @@ export function KeyFileList({
           disabled={!path.trim() || keys.length >= MAX_FORWARD_KEYS}
           onClick={() => void add()}
         >
-          추가
+          {tr('common.add')}
         </button>
         <NewSshKeyButton
           disabled={keys.length >= MAX_FORWARD_KEYS}
@@ -126,11 +127,11 @@ export function KeyFileList({
       {menu && (
         <ContextMenu
           at={menu.at}
-          label={`${fileName(menu.key.path)} 작업`}
+          label={tr('components.keyFileList.workspace3', { value1: fileName(menu.key.path) })}
           close={() => setMenu(null)}
           items={[
             {
-              label: '빼기',
+              label: tr('components.keyFileList.remove'),
               danger: true,
               run: () => {
                 change(keys.filter((key) => key.path !== menu.key.path));

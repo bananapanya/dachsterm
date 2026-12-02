@@ -1,12 +1,19 @@
+import { tr } from '../../lib/i18n';
 import { useSyncExternalStore } from 'react';
 import type { ProgramStatus } from './programStatus';
 import { programStateLabels, type ProgramSummary } from './programStatus';
 import './agent.css';
 
 const kindLabels: Record<NonNullable<ProgramSummary['kind']>, string> = {
-  permission: '승인 필요',
-  question: '답변 필요',
-  auth: '인증 필요',
+  get permission() {
+    return tr('terminal.statusBadge.approvalRequired');
+  },
+  get question() {
+    return tr('terminal.statusBadge.responseRequired');
+  },
+  get auth() {
+    return tr('terminal.statusBadge.authenticationRequired');
+  },
 };
 
 export const useProgramSummary = (status: ProgramStatus) =>

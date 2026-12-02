@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { ContextMenu, type MenuPoint, type MenuRequest } from '../components/ContextMenu';
 import { kubeMenu } from '../features/kube/kubeModel';
@@ -18,6 +19,7 @@ export type TabActions = {
   split: (session: TerminalSession, beside: Beside) => void;
   detach: (session: TerminalSession) => void;
   /** Opens the change review of the session's repository beside it. */
+  server: (session: TerminalSession) => void;
   review: (session: TerminalSession) => void;
   reconnect: (session: TerminalSession) => void;
   /** Closes any tab by its key, with the checks each kind needs. */
@@ -95,9 +97,10 @@ export function useTabMenu({
       sendBreak: () =>
         session &&
         void call('terminal_send_break', { id: session.connectionId }).then(
-          () => session.notice('Break를 보냈습니다.'),
+          () => session.notice(tr('app.useTabMenu.breakSent')),
           (e) => session.notice(errorText(e)),
         ),
+      server: () => session && actions.server(session),
       review: () => session && actions.review(session),
       splitRight: () => session && actions.split(session, { groupId: group.id, side: 'right' }),
       splitDown: () => session && actions.split(session, { groupId: group.id, side: 'bottom' }),
@@ -133,6 +136,7 @@ export function useTabMenu({
           : null,
       reload: actions.files.reloadable(key),
       chat: actions.chat.owns(key),
+      server: session?.kind === 'ssh' && status === 'connected',
       review: reviewable(session),
       connection: !session ? null : ['closed', 'error'].includes(status!) ? 'ended' : 'live',
       recording: !!session && isRecording(logStatusOf(session.connectionId)),
@@ -149,7 +153,12 @@ export function useTabMenu({
     });
   };
   const element = menu && (
-    <ContextMenu label="탭 메뉴" at={menu.at} items={menu.items} close={() => setMenu(null)} />
+    <ContextMenu
+      label={tr('app.useTabMenu.tabMenu')}
+      at={menu.at}
+      items={menu.items}
+      close={() => setMenu(null)}
+    />
   );
   /** The tab menu's Close for the focused tab, for Command+W. False when no tab is open. */
   const closeFocused = () => {

@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { stateNote } from './polling';
 import type {
   MetricSeries,
@@ -95,11 +96,21 @@ export type Verdict = { kind: VerdictKind; since: number };
 
 /** Every one says "suspected": metrics alone cannot prove the cause (design KV.9). */
 export const verdictLabels: Record<VerdictKind, string> = {
-  stuck: '반환 안 됨 의심',
-  stalled: '처리 정지 의심',
-  saturated: '워커 포화 의심',
-  connections: '연결 미반환 의심',
-  leak: '누수 의심',
+  get stuck() {
+    return tr('kube.workers.suspiciousResponseNotReturned');
+  },
+  get stalled() {
+    return tr('kube.workers.suspiciousProcessingStopped');
+  },
+  get saturated() {
+    return tr('kube.workers.suspiciousWorkerSaturation');
+  },
+  get connections() {
+    return tr('kube.workers.suspiciousConnectionNotReturned');
+  },
+  get leak() {
+    return tr('kube.workers.suspiciousLeakDetected');
+  },
 };
 const verdictOrder: VerdictKind[] = ['stuck', 'stalled', 'saturated', 'connections', 'leak'];
 
@@ -180,15 +191,27 @@ export const addProbePoint = (points: ProbePoint[], point: ProbePoint) =>
   [...points, point].slice(-MAX_PROBE_POINTS);
 
 const absentText: Record<NoMetricsReason, string> = {
-  notFound: '메트릭 없음 (404)',
-  refused: '메트릭 없음 (연결 거부)',
-  notPrometheus: '메트릭 없음 (형식이 다름)',
+  get notFound() {
+    return tr('kube.workers.metricsMissing404');
+  },
+  get refused() {
+    return tr('kube.workers.metricsMissingConnectionRefused');
+  },
+  get notPrometheus() {
+    return tr('kube.workers.metricsMissingWrongFormat');
+  },
 };
-export const NO_METRIC_CHOSEN = '지정한 메트릭이 응답에 없음';
+function buildNoMetricChosen() {
+  return tr('kube.workers.specifiedMetricNotFoundIn');
+}
+export let NO_METRIC_CHOSEN = buildNoMetricChosen();
+onLocaleChange(() => {
+  NO_METRIC_CHOSEN = buildNoMetricChosen();
+});
 
 /** Empty when the read gave series. */
 export function metricReadNote(read: MetricsRead): string {
-  if (read.state.kind === 'forbidden') return '권한 없음 (pods/proxy)';
+  if (read.state.kind === 'forbidden') return tr('kube.workers.permissionDeniedPodsProxy');
   if (read.state.kind !== 'ready') return stateNote(read.state);
   return read.data?.kind === 'absent' ? absentText[read.data.reason] : '';
 }
@@ -198,12 +221,12 @@ export function probeReadNote(read: ProbeRead): string {
     case 'ready':
       return '';
     case 'noShell':
-      return '이 컨테이너에서는 읽을 수 없음';
+      return tr('kube.workers.notReadableInThisContainer');
     case 'notRunning':
-      return '컨테이너가 실행 중이 아님';
+      return tr('kube.workers.containerIsNotRunning');
     case 'blocked':
       return read.state.kind === 'forbidden'
-        ? 'pods/exec 권한이 없어 읽을 수 없음'
+        ? tr('kube.workers.cannotReadDueToLack')
         : stateNote(read.state);
   }
 }
@@ -271,11 +294,18 @@ function usageText(watch: WorkerWatch, fresh: PodWatchState[]) {
     const busy = latest.reduce((sum, point) => sum + point.busy, 0);
     const known = latest.every((point) => point.total !== null);
     return known
-      ? `사용 ${busy}/${latest.reduce((sum, point) => sum + (point.total ?? 0), 0)}`
-      : `사용 ${busy}`;
+      ? tr('kube.workers.using', {
+          busy,
+          value2: latest.reduce((sum, point) => sum + (point.total ?? 0), 0),
+        })
+      : tr('kube.workers.using2', { busy });
   }
   const latest = fresh.flatMap((state) => state.probes.slice(-1));
-  return latest.length ? `프로세스 ${latest.reduce((sum, point) => sum + point.processes, 0)}` : '';
+  return latest.length
+    ? tr('kube.workers.process', {
+        value1: latest.reduce((sum, point) => sum + point.processes, 0),
+      })
+    : '';
 }
 
 /**
@@ -315,7 +345,9 @@ export function summarize(
       state.probes.at(-1)?.at ?? 0,
     ]),
   );
-  const note = !pods.length ? '실행 중인 파드 없음' : (noted[0] ?? (usage ? '' : '수집 중'));
+  const note = !pods.length
+    ? tr('kube.workers.noRunningPods')
+    : (noted[0] ?? (usage ? '' : tr('kube.workers.collecting')));
   return {
     key: watch.key,
     namespace: watch.namespace,
@@ -332,7 +364,7 @@ export const verdictLine = (verdict: Verdict, now: number) => {
   const minutes = Math.floor((now - verdict.since) / 60_000);
   const lasting = ['stuck', 'stalled', 'saturated'].includes(verdict.kind);
   return lasting && minutes >= 1
-    ? `${verdictLabels[verdict.kind]} · ${minutes}분째`
+    ? tr('kube.workers.thMinute', { value1: verdictLabels[verdict.kind], minutes })
     : verdictLabels[verdict.kind];
 };
 

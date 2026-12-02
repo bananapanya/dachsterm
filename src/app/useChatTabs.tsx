@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { rememberFolder } from '../features/chat/chatFolders';
 import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
@@ -137,7 +138,8 @@ export function useChatTabs({
     const target = resolve(w);
     if (!target) return null;
     const { place } = target;
-    const home = place.kind === 'ssh' ? '로그인 폴더' : '홈 폴더';
+    const home =
+      place.kind === 'ssh' ? tr('app.useChatTabs.loginFolder') : tr('app.useChatTabs.homeFolder');
     return { title: placeTitle(place), detail: w.folder || home, program: w.program };
   };
   const { program } = launch;
@@ -151,7 +153,7 @@ export function useChatTabs({
   const shown: LaunchTarget =
     typeof target === 'string'
       ? { reason: target }
-      : (describe(workspaceOf(target)) ?? { reason: '세션을 찾을 수 없습니다.' });
+      : (describe(workspaceOf(target)) ?? { reason: tr('app.useChatTabs.sessionNotFound') });
   const choices = [
     ...(typeof followed === 'string' ? [] : [workspaceOf(followed)]),
     ...(launch.fixed ? [launch.fixed] : []),

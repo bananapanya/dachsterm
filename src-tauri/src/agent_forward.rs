@@ -4,6 +4,7 @@
 //! signature waits for the user's answer in the app. Keys come from the app itself
 //! (`agent_keys`, DX.11) and from this PC's SSH agent; `agent_relay` answers each request. The
 //! approval state here is also a local tab's (DX.13).
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     agent_filter,
     agent_keys::{AppKeys, Ask, Reply, Source},
@@ -28,8 +29,7 @@ use zeroize::Zeroizing;
 
 pub const MAX_CHANNELS: usize = 8;
 const ALLOW_FOR: Duration = Duration::from_secs(600);
-const NO_KEYS: &str =
-    "전달할 키가 없습니다. 세션 고급 옵션에서 키를 고르거나 이 PC의 SSH agent에 키를 등록하세요.";
+const NO_KEYS: Msg = Msg::NATIVE_AGENT_FORWARD_NO_KEY_PROVIDED_SELECT_A;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,7 +100,7 @@ impl Agent {
     /// An answer that needs no key from the card. A request waiting for a Passphrase uses `answer`.
     pub fn reply(&self, request: &str, decision: Decision) -> Result<()> {
         if decision != Decision::Deny && self.unlock_of(request)?.is_some() {
-            return Err("이 키는 Passphrase가 필요합니다.".into());
+            return Err(Msg::NATIVE_AGENT_FORWARD_THIS_KEY_REQUIRES_A_PASSPHRASE.into());
         }
         self.send(
             request,
@@ -116,7 +116,7 @@ impl Agent {
             .lock()
             .unwrap()
             .remove(request)
-            .ok_or("서명 요청이 이미 끝났습니다.")?;
+            .ok_or(Msg::NATIVE_AGENT_FORWARD_SIGNATURE_REQUEST_HAS_ALREADY_BEEN.text())?;
         let _ = pending.sender.send(answer);
         Ok(())
     }
@@ -126,7 +126,7 @@ impl Agent {
             .lock()
             .unwrap()
             .get(request)
-            .ok_or("서명 요청이 이미 끝났습니다.")?
+            .ok_or(Msg::NATIVE_AGENT_FORWARD_SIGNATURE_REQUEST_HAS_ALREADY_BEEN.text())?
             .unlock
             .clone())
     }
@@ -151,7 +151,7 @@ impl Agent {
         };
         let key = spawn_blocking(move || ssh_keys::load(&unlock.path, &passphrase))
             .await
-            .map_err(|_| "개인키를 해독하지 못했습니다.")?;
+            .map_err(|_| Msg::NATIVE_AGENT_FORWARD_FAILED_TO_DECRYPT_THE_PRIVATE.text())?;
         match key {
             Ok(key) => {
                 self.send(
@@ -245,7 +245,7 @@ pub async fn request(channel: &mut Channel<client::Msg>, manager: &Connections, 
         control.agent.notice_once(
             &control.agent.notified,
             &*control.broker,
-            "서버가 키 전달을 허용하지 않아 이 연결에서는 사용할 수 없습니다.",
+            Msg::NATIVE_AGENT_FORWARD_THE_SERVER_DOES_NOT_ALLOW.text(),
         );
     }
 }
@@ -297,7 +297,7 @@ pub fn open(
         if relay.system.is_none() && relay.app_identities().await.is_empty() {
             relay
                 .agent
-                .notice_once(&relay.agent.notified, &*relay.events, NO_KEYS);
+                .notice_once(&relay.agent.notified, &*relay.events, NO_KEYS.text());
             return;
         }
         reply.accept().await;
@@ -499,7 +499,7 @@ mod tests {
         broker
             .send(Event::State {
                 status: "connected".into(),
-                message: String::new(),
+                message: "".into(),
             })
             .unwrap();
         broker.send(Event::AgentSign(request())).unwrap();

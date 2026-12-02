@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /** OSC 52 clipboard writes from a program. Reading is refused, so nothing can leave the PC. */
 const maxDecodedBytes = 1024 * 1024;
 const maxEncodedLength = Math.ceil(maxDecodedBytes / 3) * 4;
@@ -28,6 +29,6 @@ export function osc52Notice(text: string) {
   // Any line break runs the text when it is pasted at a prompt, a trailing one included.
   const breaks = text.match(/\r\n|\r|\n/g)?.length ?? 0;
   return breaks > 0
-    ? `프로그램이 클립보드를 바꿨습니다(${chars}자, 줄바꿈 ${breaks}개). 붙여넣기 전에 내용을 확인하세요.`
-    : `프로그램이 클립보드를 바꿨습니다(${chars}자).`;
+    ? tr('terminal.osc52.theProgramChangedTheClipboard', { chars, breaks })
+    : tr('terminal.osc52.theProgramChangedTheClipboardCharacters', { chars });
 }

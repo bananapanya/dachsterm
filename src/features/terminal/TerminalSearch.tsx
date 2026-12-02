@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import type { TerminalSession } from './session';
 
@@ -10,10 +11,14 @@ export function TerminalSearch({ session }: { session: TerminalSession }) {
     session.terminal.focus();
   };
   return (
-    <div className="terminal-search" role="search" aria-label="터미널 출력 검색">
+    <div
+      className="terminal-search"
+      role="search"
+      aria-label={tr('terminal.terminalSearch.searchTerminalOutput')}
+    >
       <input
-        aria-label="터미널 검색"
-        placeholder="터미널 검색"
+        aria-label={tr('terminal.terminalSearch.searchTerminal')}
+        placeholder={tr('terminal.terminalSearch.searchTerminal')}
         autoFocus
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -30,21 +35,25 @@ export function TerminalSearch({ session }: { session: TerminalSession }) {
       />
       <button
         disabled={!query}
-        title="이전 검색 결과 · Shift+Enter"
+        title={tr('terminal.terminalSearch.previousSearchResultShiftEnter')}
         onClick={() => session.search.findPrevious(query)}
-        aria-label="이전 검색 결과"
+        aria-label={tr('terminal.terminalSearch.previousSearchResult')}
       >
         ↑
       </button>
       <button
         disabled={!query}
-        title="다음 검색 결과 · Enter"
+        title={tr('terminal.terminalSearch.nextSearchResultEnter')}
         onClick={() => session.search.findNext(query)}
-        aria-label="다음 검색 결과"
+        aria-label={tr('terminal.terminalSearch.nextSearchResult')}
       >
         ↓
       </button>
-      <button title="닫기 · Esc" aria-label="검색 닫기" onClick={close}>
+      <button
+        title={tr('terminal.terminalSearch.closeEsc')}
+        aria-label={tr('terminal.terminalSearch.closeSearch')}
+        onClick={close}
+      >
         ×
       </button>
     </div>

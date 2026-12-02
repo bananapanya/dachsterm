@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import type { Profile, TerminalLaunch } from '../../lib/ipc';
@@ -37,8 +38,8 @@ export function AgentLaunchDialog({
   const danger = isDangerousCommand(preset.command);
   return (
     <Dialog
-      title="에이전트 시작"
-      description={`${profile.name} · 새 탭에서 새 연결로 시작합니다`}
+      title={tr('agents.agentLaunchDialog.agentStart')}
+      description={tr('agents.agentLaunchDialog.startInANewTab', { name: profile.name })}
       close={close}
     >
       <form
@@ -50,16 +51,16 @@ export function AgentLaunchDialog({
       >
         {fixedFolder !== undefined ? (
           <div className="agent-launch-folder">
-            <span>폴더</span>
+            <span>{tr('common.folder')}</span>
             <code>{fixedFolder}</code>
             {folderError && <span className="field-help agent-launch-error">{folderError}</span>}
           </div>
         ) : (
           <label>
-            폴더
+            {tr('common.folder')}
             <input
               value={typedFolder}
-              placeholder="비우면 로그인 폴더"
+              placeholder={tr('agents.agentLaunchDialog.clearToUseLoginFolder')}
               spellCheck={false}
               maxLength={4096}
               aria-invalid={!!folderError}
@@ -69,34 +70,41 @@ export function AgentLaunchDialog({
           </label>
         )}
         <label>
-          프리셋
+          {tr('agents.agentLaunchDialog.preset')}
           <select value={index} onChange={(e) => setIndex(Number(e.target.value))}>
             {presets.map((p, i) => (
               <option key={i} value={i}>
-                {isDangerousCommand(p.command) ? `${p.name} (위험)` : p.name}
+                {isDangerousCommand(p.command)
+                  ? tr('agents.agentLaunchDialog.dangerous', { name: p.name })
+                  : p.name}
               </option>
             ))}
           </select>
         </label>
         {needsName(preset) && (
           <label>
-            이름
+            {tr('common.name')}
             <input
               value={name}
               autoFocus
               spellCheck={false}
               maxLength={64}
-              placeholder="예: fix-login"
+              placeholder={tr('agents.agentLaunchDialog.exampleFixLogin')}
               aria-invalid={!!name && !!nameProblem(name)}
               onChange={(e) => setName(e.target.value.trim())}
             />
             <span className={`field-help${name && nameProblem(name) ? ' agent-launch-error' : ''}`}>
-              {(name && nameProblem(name)) || '명령의 {name} 자리에 들어갑니다.'}
+              {(name && nameProblem(name)) ||
+                tr('agents.agentLaunchDialog.insertsIntoThePositionOf')}
             </span>
           </label>
         )}
         <div className={`agent-launch-command${danger ? ' danger' : ''}`}>
-          <span id="agent-launch-command">{tmux ? '실행할 명령' : '입력할 줄'}</span>
+          <span id="agent-launch-command">
+            {tmux
+              ? tr('agents.agentLaunchDialog.commandToExecute')
+              : tr('agents.agentLaunchDialog.inputLine')}
+          </span>
           <pre aria-labelledby="agent-launch-command">
             {launch ? (tmux ? launch.command : startLine(launch)) : preset.command}
           </pre>
@@ -107,17 +115,21 @@ export function AgentLaunchDialog({
           )}
         </div>
         <p className="field-help">
-          {tmux
-            ? `tmux 세션(${tmux})을 새로 만들 때만 ${folder ? '이 폴더에서 ' : ''}실행합니다. 세션이 이미 있으면 붙기만 하고 실행하지 않습니다. 서버에 tmux가 없으면 일반 셸만 엽니다.`
-            : '셸 프롬프트가 나타나면 한 번 입력하고 Enter를 누릅니다. 10초 안에 프롬프트를 찾지 못하면 입력하지 않고 명령을 보여 줍니다.'}{' '}
-          재접속하면 다시 실행하지 않습니다.
+          {richText('agents.agentLaunchDialog.reconnectingWillNotRestartThe', {
+            value1: tmux
+              ? tr('agents.agentLaunchDialog.executesOnlyWhenCreatingA', {
+                  tmux,
+                  value2: folder ? tr('agents.agentLaunchDialog.fromThisFolder') : '',
+                })
+              : tr('agents.agentLaunchDialog.enterOnceWhenTheShell'),
+          })}
         </p>
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button className="primary" disabled={!launch}>
-            시작
+            {tr('common.start')}
           </button>
         </div>
       </form>
@@ -138,15 +150,17 @@ export function AgentNotTypedDialog({
   close: () => void;
 }) {
   return (
-    <Dialog title="명령을 입력하지 않았습니다" description={sessionName} size="small" close={close}>
-      <p>
-        10초 안에 셸 프롬프트를 찾지 못해 아무것도 입력하지 않았습니다. 프롬프트가 보이면 아래 줄을
-        붙여넣어 실행하세요.
-      </p>
+    <Dialog
+      title={tr('agents.agentLaunchDialog.noCommandEntered')}
+      description={sessionName}
+      size="small"
+      close={close}
+    >
+      <p>{tr('agents.agentLaunchDialog.couldNotFindAShell')}</p>
       <pre className="agent-launch-line">{line}</pre>
       <div className="form-actions">
         <button type="button" onClick={close}>
-          닫기
+          {tr('common.close')}
         </button>
         <button
           type="button"
@@ -157,7 +171,7 @@ export function AgentNotTypedDialog({
             close();
           }}
         >
-          복사
+          {tr('common.copy')}
         </button>
       </div>
     </Dialog>

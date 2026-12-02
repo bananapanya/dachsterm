@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import type {
   ChatAgent,
   ChatChoice,
@@ -106,13 +107,21 @@ function settle(state: ChatState): ChatState {
   };
 }
 
-const endings: Record<Extract<ChatEvent, { kind: 'ended' }>['reason'], [string, 'info' | 'error']> =
-  {
-    exited: ['에이전트가 종료되었습니다.', 'error'],
+function buildEndings(): Record<
+  Extract<ChatEvent, { kind: 'ended' }>['reason'],
+  [string, 'info' | 'error']
+> {
+  return {
+    exited: [tr('chat.chatState.agentTerminated'), 'error'],
     // Only a server's chat loses its connection, and it is not over then (`withDisconnected`).
-    disconnected: ['연결이 끊어졌습니다.', 'info'],
-    unreadable: ['에이전트 출력을 읽지 못했습니다.', 'error'],
+    disconnected: [tr('chat.chatState.connectionLost'), 'info'],
+    unreadable: [tr('chat.chatState.failedToReadAgentOutput'), 'error'],
   };
+}
+let endings = buildEndings();
+onLocaleChange(() => {
+  endings = buildEndings();
+});
 
 /** `now` stamps thinking, so its length can be shown. */
 export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.now()): ChatState {
@@ -263,8 +272,12 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
         stopping: false,
       };
       if (event.ok) return next;
-      if (state.stopping) return withNotice(next, 'info', '중지했습니다.');
-      return withNotice(next, 'error', `작업이 실패했습니다. ${event.detail ?? ''}`.trim());
+      if (state.stopping) return withNotice(next, 'info', tr('chat.chatState.stopped'));
+      return withNotice(
+        next,
+        'error',
+        tr('chat.chatState.operationFailed', { value1: event.detail ?? '' }).trim(),
+      );
     }
     case 'ended': {
       if (event.reason === 'disconnected') return withDisconnected(state);
@@ -304,7 +317,7 @@ export function withDisconnected(state: ChatState): ChatState {
   return withNotice(
     { ...state, phase: 'disconnected', stopping: false },
     'info',
-    '연결이 끊어졌습니다. 서버에서는 작업이 계속되며, 다시 연결하면 이어서 봅니다.',
+    tr('chat.chatState.connectionLostTheOperationWill'),
   );
 }
 
@@ -315,7 +328,7 @@ export function withDisconnected(state: ChatState): ChatState {
 export function withReattached(state: ChatState, wasWorking: boolean): ChatState {
   if (state.phase !== 'disconnected') return state;
   const phase = wasWorking || waitsForUser(state) ? 'working' : 'ready';
-  return withNotice({ ...state, phase }, 'info', '다시 연결했습니다.');
+  return withNotice({ ...state, phase }, 'info', tr('chat.chatState.reconnected'));
 }
 
 /** Marks an approval as answered: allowed, refused, or allowed with a question's answer. */

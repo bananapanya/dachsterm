@@ -2,6 +2,7 @@
 //! picked file that is gone or does not run is reported as it is and never replaced by the found
 //! one, since the user chose it for a reason. WSL and servers use the git on their own `PATH`.
 use super::failure_text;
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     git_credential::find_git_program,
@@ -18,7 +19,7 @@ use std::{
 use tauri::Manager;
 
 const KEY: &str = "git-program";
-const CORRUPT: &str = "저장한 Git 위치를 읽지 못했습니다. 자동 찾기로 되돌리거나 다시 지정하세요.";
+const CORRUPT: Msg = Msg::NATIVE_PROGRAM_FAILED_TO_READ_SAVED_GIT;
 const LIMITS: Limits = Limits {
     timeout: Duration::from_secs(5),
     max_output: 64 * 1024,
@@ -95,14 +96,12 @@ pub struct GitProgramInfo {
 /// Runs the file once. A picked file need not be called `git`, so its answer decides.
 async fn probe(path: &Path) -> Result<String> {
     if mac_stub(path) {
-        return Err(
-            "명령줄 도구가 설치되어 있지 않아 /usr/bin/git을 실행할 수 없습니다. 터미널에서 \
-             xcode-select --install을 실행한 뒤 다시 시도하세요."
-                .into(),
-        );
+        return Err(Msg::NATIVE_PROGRAM_COMMAND_LINE_TOOL_IS_NOT.into());
     }
     if !tokio::fs::metadata(path).await.is_ok_and(|m| m.is_file()) {
-        return Err(format!("지정한 Git 파일이 없습니다: {}", path.display()));
+        return Err(
+            Msg::NATIVE_PROGRAM_NO_GIT_FILE_SPECIFIED.format(&[("value1", &(path.display()))])
+        );
     }
     let host = GitHost::Native(Some(path.to_path_buf()));
     let folder = std::env::temp_dir().to_string_lossy().into_owned();
@@ -114,7 +113,7 @@ async fn probe(path: &Path) -> Result<String> {
     if output.exit == Some(0) && version.starts_with("git version") {
         Ok(version.to_string())
     } else {
-        Err(format!("Git이 아닙니다: {}", path.display()))
+        Err(Msg::NATIVE_PROGRAM_NOT_A_GIT_REPOSITORY.format(&[("value1", &(path.display()))]))
     }
 }
 
@@ -161,9 +160,10 @@ pub async fn git_program_info() -> Result<GitProgramInfo> {
 /// Only asks which file: `git_program_set` checks and saves it.
 #[tauri::command]
 pub async fn git_program_pick() -> Result<Option<String>> {
-    let mut dialog = rfd::AsyncFileDialog::new().set_title("Git 실행 파일 선택");
+    let mut dialog =
+        rfd::AsyncFileDialog::new().set_title(Msg::NATIVE_PROGRAM_SELECT_GIT_EXECUTABLE.text());
     if cfg!(windows) {
-        dialog = dialog.add_filter("Git 실행 파일", &["exe"]);
+        dialog = dialog.add_filter(Msg::NATIVE_PROGRAM_GIT_EXECUTABLE.text(), &["exe"]);
     }
     Ok(dialog.pick_file().await.map(|file| text(file.path())))
 }
@@ -180,7 +180,7 @@ pub async fn git_program_set(
         Some(path) => {
             let path = PathBuf::from(path);
             if !path.is_absolute() {
-                return Err("Git 실행 파일은 전체 경로로 지정하세요.".into());
+                return Err(Msg::NATIVE_PROGRAM_GIT_EXECUTABLE_PATH_MUST_BE.into());
             }
             probe(&path).await?;
             Choice::Picked(path)
@@ -190,14 +190,14 @@ pub async fn git_program_set(
         Choice::Picked(path) => serde_json::to_string(&text(path)),
         _ => serde_json::to_string(&None::<String>),
     }
-    .map_err(|_| "Git 위치를 저장하지 못했습니다.")?;
+    .map_err(|_| Msg::NATIVE_PROGRAM_FAILED_TO_SAVE_GIT_LOCATION.text())?;
     tokio::task::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let _guard = state.mutation.lock().unwrap();
         state.store.set_setting(KEY, &value)
     })
     .await
-    .map_err(|_| "Git 위치를 저장하지 못했습니다.")??;
+    .map_err(|_| Msg::NATIVE_PROGRAM_FAILED_TO_SAVE_GIT_LOCATION.text())??;
     *CHOICE.write().unwrap() = next;
     Ok(info().await)
 }

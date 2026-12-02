@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { TreeRow } from './tree';
 import { formatAge, formatCpu, formatMemory, resourceCell, usedOfTotal } from './treeFormat';
 import type { Health } from './treePods';
@@ -26,10 +27,10 @@ export function cellsOf(row: TreeRow, metrics: boolean, now: number): Cells {
       const { section } = row;
       return {
         ...quiet,
-        label: '노드',
+        label: tr('kube.treeCells.node'),
         tags: [],
         health: section.health,
-        status: `${section.ready}/${section.total} 준비`,
+        status: tr('kube.treeCells.ready', { ready: section.ready, total: section.total }),
         ready: '',
         cpu: blank,
         memory: blank,
@@ -43,7 +44,7 @@ export function cellsOf(row: TreeRow, metrics: boolean, now: number): Cells {
         tags: [],
         health: view.health,
         status: view.status,
-        ready: `파드 ${view.pods}`,
+        ready: tr('kube.treeCells.pod', { pods: view.pods }),
         cpu: usedOfTotal(view.cpu, view.node.cpuAllocatable, formatCpu),
         memory: usedOfTotal(view.memory, view.node.memoryAllocatable, formatMemory),
       };

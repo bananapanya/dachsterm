@@ -1,3 +1,5 @@
+import { AdventureRoundStatus } from './AdventureRoundStatus';
+import { richText, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DachsSprite } from './DachsSprite';
 import { RoundControls, Stats, useBest, useRound, useBoardWidth, useFrame } from './shared';
@@ -57,6 +59,10 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
     );
   }, []);
   useFrame(playing, tick);
+  const releaseDirection = (event: { pointerId: number }) => {
+    pointers.current.delete(event.pointerId);
+    syncDirection();
+  };
   const syncDirection = () => {
     const directions = [...pointers.current.values()];
     input.current.direction =
@@ -129,11 +135,11 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
         <span>
           {String(level.index + 1).padStart(2, '0')} / {level.name}
         </span>
-        <span>랜덤 모험 · 시드 {level.seed}</span>
+        <span>{richText('games.adventureGame.randomAdventureSeed', { seed: level.seed })}</span>
       </div>
       <details className="adventure-map-options">
-        <summary>맵 선택 · 시드로 다시 플레이</summary>
-        <p>같은 시드와 구간은 같은 맵입니다. 새 맵/구간 선택은 점수와 체력을 초기화합니다.</p>
+        <summary>{tr('games.adventureGame.mapSelectionReplayWithSeed')}</summary>
+        <p>{tr('games.adventureGame.sameSeedAndSectionResults')}</p>
         <div className="game-actions">
           {BIOMES.map((b, i) => (
             <button
@@ -154,9 +160,9 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
           }}
         >
           <label>
-            맵 시드{' '}
+            {tr('games.adventureGame.mapSeed')}{' '}
             <input
-              aria-label="맵 시드"
+              aria-label={tr('games.adventureGame.mapSeed')}
               inputMode="numeric"
               pattern="[0-9]{1,10}"
               required
@@ -168,24 +174,27 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
           <button
             disabled={playing || !/^\d{1,10}$/.test(seedText) || Number(seedText) > 4294967295}
           >
-            시드로 생성
+            {tr('games.adventureGame.generateWithSeed')}
           </button>
           <button type="button" disabled={playing} onClick={() => loadMap(randomAdventureSeed())}>
-            새 랜덤 맵
+            {tr('games.adventureGame.newRandomMap')}
           </button>
         </form>
-        {playing && <p>맵을 바꾸려면 일시정지하세요.</p>}
+        {playing && <p>{tr('games.adventureGame.pauseToChangeTheMap')}</p>}
       </details>
-      <Stats score={state.score} best={best} bestLabel="최장 거리 (m)">
+      <Stats score={state.score} best={best} bestLabel={tr('games.adventureGame.maximumDistanceM')}>
         <div>
-          <span>체력</span>
-          <strong data-testid="adventure-health" aria-label={`체력 ${state.health} / 5`}>
+          <span>{tr('games.adventureGame.health')}</span>
+          <strong
+            data-testid="adventure-health"
+            aria-label={tr('games.adventureGame.hp5', { health: state.health })}
+          >
             {'♥'.repeat(state.health)}
             {'♡'.repeat(5 - state.health)}
           </strong>
         </div>
         <div>
-          <span>진행</span>
+          <span>{tr('games.adventureGame.progress')}</span>
           <strong>
             {Math.min(100, Math.floor(((state.furthest - 100) / (level.goal - 100)) * 100))}%
           </strong>
@@ -196,7 +205,7 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
         className="game-board dachs-board adventure-board"
         tabIndex={0}
         role="group"
-        aria-label="닥스의 모험 게임판"
+        aria-label={tr('games.adventureGame.dachssAdventureGame')}
         data-seed={level.seed}
         data-level={level.index}
         data-x={Math.round(state.x)}
@@ -286,7 +295,7 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
         <svg
           viewBox={`0 0 ${width} ${ADVENTURE_HEIGHT}`}
           role="img"
-          aria-label="좌우로 탐험하며 발판과 협곡을 뛰어넘고, 물기와 밟기로 적을 물리쳐 다음 구간에 도착하세요"
+          aria-label={tr('games.adventureGame.exploreLeftAndRightJump')}
         >
           <g
             className="adventure-impact-camera"
@@ -308,7 +317,7 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
                     className="adventure-treat"
                     transform={`translate(${p.x},${FLOOR - p.y + Math.sin(state.elapsed * 3 + p.id) * 3}) rotate(-25)`}
                   >
-                    <title>간식 +25점</title>
+                    <title>{tr('games.adventureGame.snack25Points')}</title>
                     <path d="M-9 -4H9 M-9 4H9" strokeWidth="5" />
                     {[-11, 11].map((x) => (
                       <g key={x}>
@@ -388,17 +397,17 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
                     e.kind === 'switch') && (
                     <text y="-14" textAnchor="middle">
                       {e.kind === 'boss'
-                        ? '명중!'
+                        ? tr('games.adventureGame.hit')
                         : e.kind === 'victory'
-                          ? '수호자 격파 +500'
+                          ? tr('games.adventureGame.defeatGuardian500')
                           : e.kind === 'hit'
-                            ? '팍!'
+                            ? tr('games.adventureGame.pak')
                             : e.kind === 'rest'
-                              ? '쉼터 도착'
+                              ? tr('games.adventureGame.reachedShelter')
                               : e.kind === 'stomp'
-                                ? '밟기 +75'
+                                ? tr('games.adventureGame.stomp75')
                                 : e.kind === 'switch'
-                                  ? '문 열림'
+                                  ? tr('games.adventureGame.doorOpens')
                                   : '+25'}
                     </text>
                   )}
@@ -414,7 +423,8 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
             <g className="adventure-boss-hud" transform={`translate(${width / 2 - 145},38)`}>
               <rect x="-12" y="-18" width="314" height="73" rx="8" className="boss-panel" />
               <text x="145" y="0" textAnchor="middle">
-                {level.arena.name} {state.boss.health === 0 ? '· 격파!' : '· BOSS'}
+                {level.arena.name}{' '}
+                {state.boss.health === 0 ? tr('games.adventureGame.defeated') : '· BOSS'}
               </text>
               <rect y="10" width="290" height="7" rx="3" className="boss-health-track" />
               <rect
@@ -426,14 +436,14 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
               />
               <text x="145" y="39" textAnchor="middle">
                 {state.boss.health === 0
-                  ? '출구 개방 →'
+                  ? tr('games.adventureGame.exitOpened')
                   : state.boss.mode === 'windup'
                     ? state.boss.cycle % 2 === 0
-                      ? '돌진 예고! 점프로 피하세요'
-                      : '도약 예고! 착지 지점을 피하세요'
+                      ? tr('games.adventureGame.chargeWarningJumpToAvoid')
+                      : tr('games.adventureGame.leapWarningAvoidTheLanding')
                     : state.boss.mode === 'recover'
-                      ? '빈틈! Space 물기 · 머리 밟기 2 피해'
-                      : 'Space 물기 · 머리 밟기 2 피해'}
+                      ? tr('games.adventureGame.vulnerabilitySpaceKickHeadStomp')
+                      : tr('games.adventureGame.spaceKickHeadStompDeals')}
               </text>
             </g>
           )}
@@ -442,42 +452,46 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
               <rect x={width / 2 - 168} y="102" width="336" height="118" rx="8" />
               <text x={width / 2} y="141" textAnchor="middle" className="adventure-overlay-title">
                 {state.won
-                  ? `${level.name} 통과!`
+                  ? tr('games.adventureGame.passed', { name: level.name })
                   : state.over
-                    ? '잠깐 쉬었다 다시 모험해요'
+                    ? tr('games.adventureGame.takeABreakAndContinue')
                     : round.phase === 'paused'
-                      ? '모험을 잠시 멈췄어요'
+                      ? tr('games.adventureGame.adventurePausedTemporarily')
                       : level.name}
               </text>
               <text x={width / 2} y="171" textAnchor="middle">
                 {state.over
-                  ? `간식과 전투 점수 ${state.score}점`
-                  : '← → 이동 · ↑ 점프 · Space 물기 · ↓ 밟기'}
+                  ? tr('games.adventureGame.snackAndBattleScorePoints', { score: state.score })
+                  : tr('games.adventureGame.moveJumpSpaceWaterStep')}
               </text>
               <text x={width / 2} y="195" textAnchor="middle">
                 {state.won
-                  ? 'SPACE  다음 스테이지로 출발'
+                  ? tr('games.adventureGame.spaceStartNextStage')
                   : state.over
-                    ? 'SPACE  마지막 쉼터에서 재도전'
+                    ? tr('games.adventureGame.spaceRetryFromLastShelter')
                     : round.phase === 'paused'
-                      ? 'SPACE / P  계속하기'
-                      : 'SPACE  모험 시작'}
+                      ? tr('games.adventureGame.spacePContinue')
+                      : tr('games.adventureGame.spaceStartAdventure')}
               </text>
             </g>
           )}
         </svg>
       </div>
       <p className="dachs-help">
-        ← → / A D 이동 · ↑ / W 점프 · Space 물기 · 공중 ↓ / S 밟기 · P 정지/재개 · M 소리
+        {tr('games.adventureGame.aDMoveWJump')}
         <br />
-        {level.hint} 적 위로 내려오면 자동 밟기 +75점 · 쉼터에서 체력 +1
+        {richText('games.adventureGame.enemiesBelowAutoStep75', { hint: level.hint })}
       </p>
       <div className="game-actions dachs-touch-controls adventure-controls">
         {([-1, 1] as const).map((direction) => (
           <button
             key={direction}
             disabled={!playing}
-            aria-label={direction < 0 ? '왼쪽으로' : '오른쪽으로'}
+            aria-label={
+              direction < 0
+                ? tr('games.adventureGame.moveLeft')
+                : tr('games.adventureGame.moveRight')
+            }
             onPointerDown={(e) => {
               e.preventDefault();
               board.current?.focus();
@@ -485,18 +499,9 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
               pointers.current.set(e.pointerId, direction);
               syncDirection();
             }}
-            onPointerUp={(e) => {
-              pointers.current.delete(e.pointerId);
-              syncDirection();
-            }}
-            onPointerCancel={(e) => {
-              pointers.current.delete(e.pointerId);
-              syncDirection();
-            }}
-            onLostPointerCapture={(e) => {
-              pointers.current.delete(e.pointerId);
-              syncDirection();
-            }}
+            onPointerUp={releaseDirection}
+            onPointerCancel={releaseDirection}
+            onLostPointerCapture={releaseDirection}
             onClick={(e) => {
               if (e.detail === 0 && playing) {
                 setState((s) => stepAdventure(s, 0.05, { direction }));
@@ -504,7 +509,9 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
               }
             }}
           >
-            {direction < 0 ? '← 이동' : '이동 →'}
+            {direction < 0
+              ? tr('games.adventureGame.moveLeft2')
+              : tr('games.adventureGame.moveRight2')}
           </button>
         ))}
         {(['jump', 'bite', 'stomp'] as const).map((kind) => (
@@ -519,27 +526,15 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
               if (e.detail === 0) action(kind);
             }}
           >
-            {kind === 'jump' ? '↑ 점프' : kind === 'bite' ? 'Space 물기' : '↓ 밟기'}
+            {kind === 'jump'
+              ? tr('games.adventureGame.jumpUp')
+              : kind === 'bite'
+                ? tr('games.adventureGame.waterAttack')
+                : tr('games.adventureGame.stepDown')}
           </button>
         ))}
       </div>
-      <p className="game-status" role="status">
-        {state.won
-          ? `구간 완료! ${level.name} · ${state.score}점 · Space 다음 스테이지`
-          : state.over
-            ? '게임 종료 · Space로 마지막 쉼터에서 재도전'
-            : round.phase === 'ready'
-              ? 'Space를 눌러 모험을 시작하세요.'
-              : round.phase === 'paused'
-                ? '일시정지 · Space / P 계속하기'
-                : '플레이 중'}
-      </p>
-      {state.won && (
-        <button className="adventure-next" onClick={continueGame}>
-          다음 구간 → {BIOMES[(level.index + 1) % BIOMES.length].name}
-        </button>
-      )}
-      {state.over && !state.won && <button onClick={continueGame}>Space 쉼터에서 재도전</button>}
+      <AdventureRoundStatus state={state} phase={round.phase} continueGame={continueGame} />
       <button
         className="adventure-sound"
         aria-pressed={!sound.muted}
@@ -548,7 +543,9 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
           board.current?.focus();
         }}
       >
-        효과음 {sound.muted ? '꺼짐' : '켜짐'} · M
+        {richText('games.adventureGame.soundEffectM', {
+          value1: sound.muted ? tr('games.adventureGame.off') : tr('games.adventureGame.on'),
+        })}
       </button>
       <RoundControls
         round={{

@@ -1,4 +1,5 @@
 //! Pod shell and log tabs. Never members of the shell broadcast or snippet targets.
+use crate::ui_text::MessageKey as Msg;
 mod launch;
 use crate::{
     AppState,
@@ -44,7 +45,7 @@ impl Terminals {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or("쿠버네티스 터미널 탭이 종료되었습니다.".into())
+            .ok_or(Msg::NATIVE_TERMINAL_KUBERNETES_TERMINAL_TAB_CLOSED.into())
     }
 }
 // Closing on drop also covers cancellation/timeouts before the PTY task is installed.
@@ -85,9 +86,9 @@ pub async fn kube_terminal_open(
     rows: u16,
     on_event: Channel<Event>,
 ) -> Result<()> {
-    uuid::Uuid::parse_str(&id).map_err(|_| "터미널 ID 오류")?;
+    uuid::Uuid::parse_str(&id).map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_ID_ERROR.text())?;
     if !(2..=1000).contains(&cols) || !(1..=1000).contains(&rows) {
-        return Err("PTY 크기 오류".into());
+        return Err(Msg::NATIVE_TERMINAL_PTY_SIZE_ERROR.into());
     }
     let (tx, rx) = mpsc::channel(32);
     let (stop, stopped) = watch::channel(false);
@@ -99,7 +100,7 @@ pub async fn kube_terminal_open(
             || entries.len() >= 16
             || entries.contains_key(&id)
         {
-            return Err("쿠버네티스 터미널 탭 상한(16개) 또는 앱 종료 중입니다.".into());
+            return Err(Msg::NATIVE_TERMINAL_KUBERNETES_TERMINAL_TAB_LIMIT16.into());
         }
         entries.insert(
             id.clone(),
@@ -184,10 +185,12 @@ async fn start_ssh(
         Ok::<_, russh::Error>(c.0.take().unwrap())
     })
     .await
-    .map_err(|_| "터미널을 여는 시간이 초과되었습니다.")?
+    .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_OPEN_TIMEOUT.text())?
     .map_err(|error| match error {
-        russh::Error::ChannelOpenFailure(_) => "서버의 동시 세션 한도(MaxSessions)에 걸려 터미널을 열 수 없습니다. 다른 탭이나 파일 전송을 줄이고 다시 시도하세요.",
-        _ => "터미널을 열지 못했습니다.",
+        russh::Error::ChannelOpenFailure(_) => {
+            Msg::NATIVE_TERMINAL_UNABLE_TO_OPEN_TERMINAL_DUE.text()
+        }
+        _ => Msg::NATIVE_TERMINAL_FAILED_TO_OPEN_TERMINAL.text(),
     })?;
     let manager = state.kube_terminals.clone();
     tokio::spawn(async move {
@@ -196,7 +199,7 @@ async fn start_ssh(
         let output = async {
             let send = |seq, bytes| {
                 sink.send(Event::Data { seq, bytes })
-                    .map_err(|_| "출력 구독 종료".to_string())
+                    .map_err(|_| Msg::NATIVE_TERMINAL_OUTPUT_SUBSCRIPTION_ENDED.to_string())
             };
             let other = |m| match m {
                 russh::ChannelMsg::ExitStatus { exit_status } if exit_status != 0 => {
@@ -204,8 +207,14 @@ async fn start_ssh(
                 }
                 _ => crate::terminal_output::Other::Ignore,
             };
-            crate::terminal_output::pump(&mut reader, &mut ack, send, other, "출력 ACK 시간 초과")
-                .await
+            crate::terminal_output::pump(
+                &mut reader,
+                &mut ack,
+                send,
+                other,
+                Msg::NATIVE_TERMINAL_OUTPUT_ACK_TIMEOUT.text(),
+            )
+            .await
         };
         let input = async {
             while let Some(v) = rx.recv().await {
@@ -213,7 +222,7 @@ async fn start_ssh(
                     Input::Data(b) => writer.data(&b[..]).await,
                     Input::Resize(c, r) => writer.window_change(c, r, 0, 0).await,
                 }
-                .map_err(|_| "터미널 입력 실패")?;
+                .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_INPUT_FAILED.text())?;
             }
             Ok::<_, String>(())
         };
@@ -256,15 +265,15 @@ async fn start_local(
                 pixel_width: 0,
                 pixel_height: 0,
             })
-            .map_err(|_| "터미널 PTY 생성 실패")?;
+            .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_PTY_CREATION_FAILED.text())?;
         let mut reader = pair
             .master
             .try_clone_reader()
-            .map_err(|_| "터미널 읽기 생성 실패")?;
+            .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_READ_CREATION_FAILED.text())?;
         let mut writer = pair
             .master
             .take_writer()
-            .map_err(|_| "터미널 입력 생성 실패")?;
+            .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_INPUT_CREATION_FAILED.text())?;
         let mut cmd = portable_pty::CommandBuilder::new(program);
         cmd.args(args);
         cmd.env("TERM", "xterm-256color");
@@ -272,7 +281,7 @@ async fn start_local(
         let mut child = pair
             .slave
             .spawn_command(cmd)
-            .map_err(|_| "kubectl 실행 실패")?;
+            .map_err(|_| Msg::NATIVE_TERMINAL_KUBECTL_EXECUTION_FAILED.text())?;
         drop(pair.slave);
         let mut killer = child.clone_killer();
         let finished = Arc::new(AtomicBool::new(false));
@@ -373,19 +382,19 @@ async fn start_local(
         Ok(())
     })
     .await
-    .map_err(|_| "터미널 PTY 작업 실패")?
+    .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_PTY_OPERATION_FAILED.text())?
 }
 #[tauri::command]
 pub fn kube_terminal_input(state: State<AppState>, id: String, data: String) -> Result<()> {
     if data.len() > 16384 {
-        return Err("터미널 입력 상한 초과".into());
+        return Err(Msg::NATIVE_TERMINAL_TERMINAL_INPUT_EXCEEDED_MAXIMUM_LIMIT.into());
     }
     state
         .kube_terminals
         .control(&id)?
         .input
         .try_send(Input::Data(data.into_bytes()))
-        .map_err(|_| "터미널 입력 대기열 초과".into())
+        .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_INPUT_QUEUE_OVERFLOW.into())
 }
 #[tauri::command]
 pub fn kube_terminal_resize(
@@ -395,14 +404,14 @@ pub fn kube_terminal_resize(
     rows: u16,
 ) -> Result<()> {
     if !(2..=1000).contains(&cols) || !(1..=1000).contains(&rows) {
-        return Err("PTY 크기 오류".into());
+        return Err(Msg::NATIVE_TERMINAL_PTY_SIZE_ERROR.into());
     }
     state
         .kube_terminals
         .control(&id)?
         .input
         .try_send(Input::Resize(cols.into(), rows.into()))
-        .map_err(|_| "터미널 resize 대기열 초과".into())
+        .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_RESIZE_QUEUE_OVERFLOW.into())
 }
 #[tauri::command]
 pub fn kube_terminal_ack(state: State<AppState>, id: String, seq: u64) -> Result<()> {

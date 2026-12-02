@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { IDecoration, IDisposable, IMarker, Terminal } from '@xterm/xterm';
 import { call } from '../../lib/ipc';
 import { reportActivity } from '../../lib/activity';
@@ -207,7 +208,7 @@ export class Highlighter {
       if (result.kind === 'timeout') this.stopped(result.rule);
       else if (result.kind === 'unavailable') {
         this.unavailable = true;
-        this.host.notice('이 화면에서 하이라이트 검사를 시작하지 못했습니다.');
+        this.host.notice(tr('terminal.highlighter.couldNotStartHighlightInspection'));
       } else this.apply(rules, lines, result.matches, anchor, carried);
     } finally {
       anchor.dispose();
@@ -224,8 +225,8 @@ export class Highlighter {
     const name = id ? stopHighlightRule(id) : '';
     this.host.notice(
       name
-        ? `하이라이트 규칙 '${name}'의 검사가 너무 오래 걸려 껐습니다. 패턴을 고친 뒤 다시 켜세요.`
-        : '하이라이트 검사가 너무 오래 걸려 이번 출력은 건너뛰었습니다.',
+        ? tr('terminal.highlighter.highlightRuleTookTooLong', { name })
+        : tr('terminal.highlighter.highlightInspectionTookTooLong'),
     );
     if (!id) return;
     const items = highlightLibrary().items.map((rule) =>
@@ -305,7 +306,7 @@ export class Highlighter {
 
   private notify(rule: HighlightRule, line: string) {
     const body = notificationBody(line.trim());
-    this.host.notice(`하이라이트 '${rule.name}': ${body}`);
+    this.host.notice(tr('terminal.highlighter.highlight', { name: rule.name, body }));
     reportActivity(
       {
         source: 'highlight',
@@ -331,11 +332,13 @@ export class Highlighter {
     // Typing reaches every pane of a multi-input group, and a trigger answers one tab only.
     const status = await call<BroadcastStatus>('broadcast_status').catch(() => null);
     if (!status || (status.selected.length > 1 && status.selected.includes(id))) {
-      this.host.notice(`트리거 '${rule.name}'는 동시 입력 중이라 입력을 보내지 않았습니다.`);
+      this.host.notice(
+        tr('terminal.highlighter.triggerIsCurrentlyInSimultaneous', { name: rule.name }),
+      );
       return;
     }
     if (id !== this.host.connectionId() || this.host.replaying()) return;
     this.host.send(triggerInput(text));
-    this.host.notice(`트리거 입력: ${rule.name}`);
+    this.host.notice(tr('terminal.highlighter.triggerInput', { name: rule.name }));
   }
 }

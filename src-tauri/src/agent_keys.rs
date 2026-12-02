@@ -2,6 +2,7 @@
 //! server sees, and signatures. Private keys never leave the app; the server only gets
 //! signatures, each approved on the card (`agent_forward`). The system agent's keys are merged in
 //! and still signed by the system agent.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     agent_forward::{Decision, KeyOwner, Unlock},
@@ -321,7 +322,7 @@ pub async fn agent_sign_reply(
     Ok(Reply::Done {
         notice: saving
             .await
-            .map_err(|_| "Passphrase를 저장하지 못했습니다.".to_string())
+            .map_err(|_| Msg::NATIVE_AGENT_KEYS_FAILED_TO_SAVE_THE_PASSPHRASE.to_string())
             .and_then(|saved| saved)
             .err(),
     })

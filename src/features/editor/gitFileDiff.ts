@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { subscribeGitChanges } from '../../lib/gitChanges';
 import { call, errorText } from '../../lib/ipc';
@@ -40,17 +41,21 @@ const shortHash = (hash: string) => hash.slice(0, 7);
 
 export function sideLabels(compare: DiffCompare): [string, string] {
   if (compare.kind === 'commit')
-    return [compare.parent ? shortHash(compare.parent) : '없음', shortHash(compare.hash)];
-  if (compare.kind === 'headIndex') return ['HEAD', '인덱스'];
-  if (compare.kind === 'indexWorktree') return ['인덱스', '작업 트리'];
-  return ['없음', '작업 트리'];
+    return [
+      compare.parent ? shortHash(compare.parent) : tr('common.none'),
+      shortHash(compare.hash),
+    ];
+  if (compare.kind === 'headIndex') return ['HEAD', tr('editor.gitFileDiff.index')];
+  if (compare.kind === 'indexWorktree')
+    return [tr('editor.gitFileDiff.index'), tr('editor.gitFileDiff.workspaceTree')];
+  return [tr('common.none'), tr('editor.gitFileDiff.workspaceTree')];
 }
 
 export function diffTabTitle(name: string, compare: DiffCompare) {
   if (compare.kind === 'commit') return `${name} (${shortHash(compare.hash)})`;
   if (compare.kind === 'headIndex') return `${name} ↔ HEAD`;
-  if (compare.kind === 'indexWorktree') return `${name} ↔ 인덱스`;
-  return `${name} (새 파일)`;
+  if (compare.kind === 'indexWorktree') return tr('editor.gitFileDiff.index2', { name });
+  return tr('editor.gitFileDiff.newFile', { name });
 }
 
 /** Only the working tree can be edited, and saved over. */

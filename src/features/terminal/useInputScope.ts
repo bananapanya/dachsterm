@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { errorText } from '../../lib/ipc';
 import { setBroadcast, useBroadcastStatus } from './broadcastStatus';
@@ -15,7 +16,13 @@ import {
 
 /** How long the status bar keeps saying why the input went back to one pane. */
 export const NOTICE_MS = 5000;
-const tooFew = '보이는 터미널 창이 2개 이상이어야 합니다';
+function buildTooFew() {
+  return tr('terminal.useInputScope.atLeastTwoTerminalWindows');
+}
+let tooFew = buildTooFew();
+onLocaleChange(() => {
+  tooFew = buildTooFew();
+});
 
 /**
  * Input scope for the panes on screen. `visible` lists the connection of each visible pane in

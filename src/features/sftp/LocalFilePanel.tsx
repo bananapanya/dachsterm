@@ -1,3 +1,5 @@
+import type { BatchOutcome as Outcome, ClickKeys, FileListing as Listing } from './fileList';
+import { tr } from '../../lib/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { useFileDrop } from '../../lib/fileDrop';
@@ -9,15 +11,12 @@ import { isMac } from '../../lib/platform';
 import { localShell } from '../../lib/shell';
 import type { LocalTarget, TerminalSession } from '../terminal/session';
 import { childPath, selectionAfterClick, withoutNested } from './fileList';
-import type { ClickKeys, FileEntry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
 import { FileAction, FileListArea, FileTreeRow, formatBytes, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { LocalFileDialog, saveEditor, type LocalFileOperation } from './LocalFileDialog';
 
-type Listing = { path: string; entries: FileEntry[] };
-type Outcome = { completed: string[]; errors: string[] };
 type Clipboard = { targetId: string; operation: 'copy' | 'move'; paths: string[] };
 
 // The panel remounts per tab, and pasting into another tab's folder must still work.
@@ -215,7 +214,7 @@ export function LocalFilePanel({
     <aside
       ref={panel}
       className={`files ${dropOver ? 'drop-over' : ''}`}
-      aria-label="로컬 파일 탐색"
+      aria-label={tr('sftp.localFilePanel.localFileExplorer')}
       onKeyDown={fileKey}
     >
       <div className="file-header" title={target.name}>
@@ -224,34 +223,42 @@ export function LocalFilePanel({
         <span className="protocol">{target.kind === 'wsl' ? 'WSL' : 'LOCAL'}</span>
       </div>
       <AddressBar
-        label="로컬 경로"
+        label={tr('sftp.localFilePanel.localPath')}
         source={source}
         place={targetId}
         shell={localShell(target, isMac)}
         path={listing.path}
         go={load}
       />
-      <div className="file-actions" role="group" aria-label="파일 작업">
+      <div
+        className="file-actions"
+        role="group"
+        aria-label={tr('sftp.localFilePanel.fileOperation')}
+      >
         <FileAction
-          label="상위 폴더"
+          label={tr('sftp.localFilePanel.parentFolder')}
           icon="up"
           onClick={() => void load(childPath(listing.path, '..'))}
         />
-        <FileAction label="파일 새로 고침" icon="refresh" onClick={() => void load(listing.path)} />
+        <FileAction
+          label={tr('sftp.localFilePanel.refreshFiles')}
+          icon="refresh"
+          onClick={() => void load(listing.path)}
+        />
         <span className="file-actions-gap" />
         <FileAction
-          label="폴더"
+          label={tr('common.folder')}
           icon="folderPlus"
           onClick={() => ask({ kind: 'mkdir', value: '' })}
         />
         <FileAction
-          label="새 파일"
+          label={tr('sftp.localFilePanel.newFile')}
           icon="filePlus"
           onClick={() => ask({ kind: 'newfile', value: '' })}
         />
         <span className="file-actions-gap" />
         <FileAction
-          label="붙여넣기"
+          label={tr('common.paste')}
           icon="paste"
           disabled={!clipboard}
           onClick={() => void paste()}
@@ -259,15 +266,19 @@ export function LocalFilePanel({
       </div>
       <div className="file-filter">
         <input
-          aria-label="파일 이름 검색"
-          placeholder="파일 찾기…"
+          aria-label={tr('sftp.localFilePanel.searchByFilename')}
+          placeholder={tr('sftp.localFilePanel.findFile')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-        <select aria-label="파일 정렬" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="name">이름순</option>
-          <option value="date">최근 수정순</option>
-          <option value="size">큰 파일순</option>
+        <select
+          aria-label={tr('sftp.localFilePanel.sortFiles')}
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="name">{tr('sftp.localFilePanel.byName')}</option>
+          <option value="date">{tr('sftp.localFilePanel.byLastModified')}</option>
+          <option value="size">{tr('sftp.localFilePanel.byFileSize')}</option>
         </select>
       </div>
       <div className="file-options">
@@ -278,7 +289,7 @@ export function LocalFilePanel({
             checked={showHidden}
             onChange={(e) => setShowHidden(e.target.checked)}
           />
-          숨김 파일 표시
+          {tr('sftp.localFilePanel.hideFile')}
         </label>
       </div>
       {error && !operation && (
@@ -311,8 +322,8 @@ export function LocalFilePanel({
         {!busy && !rows.length && (
           <p className="muted file-list-empty">
             {filter && listing.entries.length
-              ? '검색 결과가 없습니다.'
-              : '이 폴더는 비어 있습니다.'}
+              ? tr('tree.noResults')
+              : tr('sftp.localFilePanel.thisFolderIsEmpty')}
           </p>
         )}
       </FileListArea>
@@ -320,20 +331,28 @@ export function LocalFilePanel({
         <div className="file-selection-info">
           <strong>
             {selected?.label ??
-              (selection.length ? `${selection.length}개 선택` : '파일을 선택하세요')}
+              (selection.length
+                ? tr('sftp.localFilePanel.itemsSelected', { value1: selection.length })
+                : tr('sftp.localFilePanel.selectAFile'))}
           </strong>
           {editable && <small>{formatBytes(selected.size)}</small>}
         </div>
       </div>
       {context && (
         <ContextMenu
-          label="파일 작업"
+          label={tr('sftp.localFilePanel.fileOperation')}
           at={context}
           close={() => setContext(null)}
           items={[
             // WSL files live inside Linux, so taking a copy to this computer is a download.
             ...(target.kind === 'wsl'
-              ? [{ label: '다운로드…', disabled: !selection.length, run: () => void download() }]
+              ? [
+                  {
+                    label: tr('sftp.localFilePanel.download'),
+                    disabled: !selection.length,
+                    run: () => void download(),
+                  },
+                ]
               : []),
             ...fileMenu(
               editable ? selectedPaths[0] : undefined,
@@ -345,20 +364,24 @@ export function LocalFilePanel({
             ),
             revealItem(source, selection.length === 1 ? selectedPaths[0] : undefined, setError),
             {
-              label: '이름 바꾸기',
+              label: tr('sftp.localFilePanel.rename'),
               shortcut: 'F2',
               disabled: !selected,
               run: () => selected && ask({ kind: 'rename', value: selected.name }),
             },
             {
-              label: '복사',
+              label: tr('common.copy'),
               shortcut: fileKeys.copy,
               separated: true,
               run: () => remember('copy'),
             },
-            { label: '잘라내기', shortcut: fileKeys.cut, run: () => remember('move') },
             {
-              label: '붙여넣기',
+              label: tr('common.cut'),
+              shortcut: fileKeys.cut,
+              run: () => remember('move'),
+            },
+            {
+              label: tr('common.paste'),
               shortcut: fileKeys.paste,
               disabled: !clipboard,
               run: () => void paste(),
@@ -367,7 +390,7 @@ export function LocalFilePanel({
             // What the app adds for a folder, such as a chat here (AC.1). WSL gets none yet.
             ...folderMenu(selected?.directory ? selectedPaths[0] : undefined),
             {
-              label: '삭제',
+              label: tr('common.delete'),
               shortcut: fileKeys.delete,
               separated: true,
               danger: true,

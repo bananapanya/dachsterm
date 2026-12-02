@@ -2,6 +2,7 @@
 //! other Git query (GE.7). It adds the switches that keep a repository's own settings from
 //! starting a program (external diff, textconv) or changing the format the app parses (prefixes,
 //! colour, relative paths). Diff text is returned to the window only and never logged.
+use crate::ui_text::MessageKey as Msg;
 mod parse;
 pub mod sides;
 #[cfg(test)]
@@ -157,7 +158,7 @@ pub(crate) fn check_ref(reference: &str) -> Result<()> {
             && !reference.contains("/.")
     });
     if !valid {
-        return Err("비교할 브랜치 이름이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_GIT_DIFF_THE_BRANCH_NAME_FOR_COMPARISON.into());
     }
     Ok(())
 }
@@ -170,7 +171,7 @@ fn check_path(path: &str) -> Result<()> {
         && !path.contains('\0')
         && path.split('/').all(|part| part != "..");
     if !valid {
-        return Err("diff를 볼 파일 경로가 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_GIT_DIFF_THE_FILE_PATH_FOR_VIEWING.into());
     }
     Ok(())
 }
@@ -184,8 +185,8 @@ fn limits(max_output: usize) -> Limits {
 
 fn base_missing(exit: Option<u32>) -> Failure {
     Failure::Other(match exit {
-        Some(2) => "저장소 폴더에 들어갈 수 없습니다.".to_string(),
-        _ => "비교할 브랜치를 찾을 수 없습니다. 목록을 새로 고치세요.".to_string(),
+        Some(2) => Msg::NATIVE_GIT_DIFF_CANNOT_ACCESS_THE_REPOSITORY_FOLDER.to_string(),
+        _ => Msg::NATIVE_GIT_DIFF_COULD_NOT_FIND_THE_BRANCH.to_string(),
     })
 }
 
@@ -264,9 +265,9 @@ pub(crate) fn checked(output: Output, what: &str) -> Result<Vec<u8>> {
     }
     let detail = first_line(&output.stderr);
     Err(match output.exit {
-        Some(2) => "저장소 폴더에 들어갈 수 없습니다.".to_string(),
-        _ if detail.is_empty() => format!("{what} 읽을 수 없습니다."),
-        _ => format!("{what} 읽을 수 없습니다. {detail}"),
+        Some(2) => Msg::NATIVE_GIT_DIFF_CANNOT_ACCESS_THE_REPOSITORY_FOLDER.to_string(),
+        _ if detail.is_empty() => Msg::NATIVE_GIT_DIFF_CANNOT_BE_READ.format(&[("what", &what)]),
+        _ => Msg::NATIVE_GIT_DIFF_CANNOT_BE_READ2.format(&[("what", &what), ("detail", &detail)]),
     })
 }
 
@@ -289,8 +290,8 @@ pub async fn refs(host: &GitHost, folder: &str) -> Result<GitRefs> {
         ]),
     ];
     let output = git_run(host, folder, &commands, limits(MAX_REFS_OUTPUT)).await?;
-    let stdout = checked(output, "Git 저장소를")?;
-    parse_refs(&stdout).ok_or_else(|| "Git 저장소 정보를 읽을 수 없습니다.".into())
+    let stdout = checked(output, Msg::NATIVE_GIT_DIFF_GIT_REPOSITORY.text())?;
+    parse_refs(&stdout).ok_or_else(|| Msg::NATIVE_GIT_DIFF_FAILED_TO_READ_GIT_REPOSITORY.into())
 }
 
 async fn list_output(
@@ -300,7 +301,7 @@ async fn list_output(
 ) -> std::result::Result<Vec<u8>, Failure> {
     let object = base_object(host, root, base).await?;
     let output = git_run(host, root, &list_commands(&object), limits(MAX_LIST_OUTPUT)).await?;
-    checked(output, "변경 파일 목록을").map_err(Failure::Other)
+    checked(output, Msg::NATIVE_GIT_DIFF_LIST_OF_CHANGED_FILES.text()).map_err(Failure::Other)
 }
 
 pub async fn list(host: &GitHost, root: &str, base: &DiffBase) -> Result<DiffList> {
@@ -353,7 +354,7 @@ async fn file_output(
     if untracked && output.exit == Some(1) {
         output.exit = Some(0);
     }
-    checked(output, "diff를").map_err(Failure::Other)
+    checked(output, Msg::NATIVE_GIT_DIFF_DIFF_TO.text()).map_err(Failure::Other)
 }
 
 pub async fn file(host: &GitHost, request: FileRequest<'_>) -> Result<FileDiff> {
@@ -363,7 +364,8 @@ pub async fn file(host: &GitHost, request: FileRequest<'_>) -> Result<FileDiff> 
         check_path(old)?;
     }
     match file_output(host, &request).await {
-        Ok(stdout) => parse_file(&stdout).ok_or_else(|| "diff 출력을 읽을 수 없습니다.".into()),
+        Ok(stdout) => parse_file(&stdout)
+            .ok_or_else(|| Msg::NATIVE_GIT_DIFF_FAILED_TO_READ_DIFF_OUTPUT.into()),
         Err(Failure::TimedOut) => Ok(FileDiff::TimedOut),
         Err(Failure::TooLarge) => Ok(FileDiff::TooLarge { size: None }),
         Err(Failure::Other(message)) => Err(message),

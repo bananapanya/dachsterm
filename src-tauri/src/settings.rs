@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     storage::{Group, Profile, Result, Store, db_error},
@@ -34,20 +35,21 @@ pub fn tunnel_configs(state: State<AppState>) -> Result<Vec<Config>> {
 pub fn tunnel_save(state: State<AppState>, configs: Vec<Config>) -> Result<()> {
     let _guard = state.mutation.lock().unwrap();
     if configs.len() > 128 {
-        return Err("터널 설정은 128개까지 저장할 수 있습니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_TUNNEL_SETTINGS_CAN_STORE_UP.into());
     }
     let mut ids = std::collections::HashSet::new();
     for c in &configs {
         c.validate()?;
         state.store.profile(&c.profile_id)?;
         if !ids.insert(&c.id) {
-            return Err("중복 터널 ID".into());
+            return Err(Msg::NATIVE_SETTINGS_DUPLICATE_TUNNEL_ID.into());
         }
     }
     crate::maintenance::snapshot(&state.store, &state.directory)?;
     state.store.set_setting(
         "tunnels",
-        &serde_json::to_string(&configs).map_err(|_| "설정 직렬화 실패")?,
+        &serde_json::to_string(&configs)
+            .map_err(|_| Msg::NATIVE_SETTINGS_SETTINGS_SERIALIZATION_FAILED.text())?,
     )
 }
 #[tauri::command]
@@ -57,7 +59,7 @@ pub async fn tunnel_start(
     config: Config,
 ) -> Result<String> {
     if state.connections.control(&id)?.profile.id != config.profile_id {
-        return Err("터널 세션 대상 불일치".into());
+        return Err(Msg::NATIVE_SETTINGS_MISMATCHED_TUNNEL_SESSION_TARGET.into());
     }
     state
         .tunnels
@@ -133,18 +135,18 @@ pub fn export(store: &Store) -> Result<Vec<u8>> {
         groups: snapshot.groups,
         tunnels,
     })
-    .map_err(|_| "내보내기 실패")?;
+    .map_err(|_| Msg::NATIVE_SETTINGS_EXPORT_FAILED.text())?;
     if data.len() > crate::maintenance::MAX_CONFIG_BYTES {
-        return Err("설정 백업은 2MiB 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_CONFIGURATION_BACKUP_MUST_BE_UNDER.into());
     }
     Ok(data)
 }
 pub fn import(store: &Store, data: &[u8]) -> Result<usize> {
     if data.len() > crate::maintenance::MAX_CONFIG_BYTES {
-        return Err("설정 파일은 2MiB 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_SETTINGS_FILE_MUST_BE_UNDER.into());
     }
     let mut bundle: Bundle = serde_json::from_slice(data)
-        .map_err(|_| "설정 스키마 오류 · 비밀정보와 알 수 없는 필드는 허용하지 않습니다.")?;
+        .map_err(|_| Msg::NATIVE_SETTINGS_CONFIGURATION_SCHEMA_ERROR_SECRET_INFORMATION.text())?;
     validate_bundle(&bundle)?;
     apply_bundle(store, &mut bundle, &[])
 }
@@ -158,10 +160,10 @@ pub(crate) fn validate_bundle(bundle: &Bundle) -> Result<()> {
         || bundle.groups.len() > 100
         || bundle.tunnels.len() > 128
     {
-        return Err("설정 버전 또는 항목 수 오류".into());
+        return Err(Msg::NATIVE_SETTINGS_CONFIGURATION_VERSION_OR_ITEM_COUNT.into());
     }
     if bundle.templates.len() > 100 {
-        return Err("템플릿 수 제한".into());
+        return Err(Msg::NATIVE_SETTINGS_TEMPLATE_COUNT_LIMIT.into());
     }
     if bundle.version < 3
         && (!bundle.templates.is_empty()
@@ -174,7 +176,7 @@ pub(crate) fn validate_bundle(bundle: &Bundle) -> Result<()> {
                 .iter()
                 .any(|p| !p.jump_ids.is_empty() || !p.tags.is_empty() || p.sort_order != 0))
     {
-        return Err("계층·태그·템플릿·경유 설정에는 JSON v3이 필요합니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_HIERARCHICAL_STRUCTURE_TAGS_TEMPLATES_AND.into());
     }
     if bundle.version < 4
         && bundle
@@ -182,17 +184,17 @@ pub(crate) fn validate_bundle(bundle: &Bundle) -> Result<()> {
             .iter()
             .any(|p| p.proxy.is_some() || !p.cert_path.is_empty() || p.agent_source != "system")
     {
-        return Err("프록시·인증서·Pageant 설정에는 JSON v4가 필요합니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_PROXY_CERTIFICATE_AND_PAGEANT_SETTINGS.into());
     }
     if bundle.version < 4 && bundle.profiles.iter().any(|p| p.terminal_only()) {
-        return Err("Telnet·시리얼 세션에는 JSON v4가 필요합니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_TELNET_AND_SERIAL_SESSIONS_REQUIRE.into());
     }
     crate::session_management::validate_groups(&bundle.groups)?;
     crate::routes::validate(&bundle.profiles)?;
     let mut template_ids = std::collections::HashSet::new();
     for t in &bundle.templates {
         if !template_ids.insert(&t.id) {
-            return Err("중복 템플릿 ID".into());
+            return Err(Msg::NATIVE_SETTINGS_DUPLICATE_TEMPLATE_ID.into());
         }
         t.validate(&bundle.profiles, &bundle.groups)?;
     }
@@ -206,7 +208,7 @@ pub(crate) fn validate_bundle(bundle: &Bundle) -> Result<()> {
             || g.name.len() > 100
             || !groups.insert(&g.id)
         {
-            return Err("그룹 데이터 오류".into());
+            return Err(Msg::NATIVE_SETTINGS_GROUP_DATA_ERROR.into());
         }
     }
     for p in &bundle.profiles {
@@ -218,7 +220,7 @@ pub(crate) fn validate_bundle(bundle: &Bundle) -> Result<()> {
             || !profiles.insert(&p.id)
             || p.group_id.as_ref().is_some_and(|id| !groups.contains(id))
         {
-            return Err("세션 ID·비밀정보·그룹 참조 오류".into());
+            return Err(Msg::NATIVE_SETTINGS_SESSION_ID_CREDENTIALS_OR_GROUP.into());
         }
     }
     for c in &bundle.tunnels {
@@ -232,7 +234,7 @@ pub(crate) fn validate_bundle(bundle: &Bundle) -> Result<()> {
                 .iter()
                 .any(|p| p.id == c.profile_id && p.protocol == "ssh")
         {
-            return Err("터널 ID 또는 SSH 세션 참조 오류".into());
+            return Err(Msg::NATIVE_SETTINGS_TUNNEL_ID_OR_SSH_SESSION.into());
         }
     }
     Ok(())
@@ -260,9 +262,9 @@ pub(crate) fn check_import_paths(bundle: &Bundle) -> Result<()> {
     let template =
         (bundle.templates.iter()).find(|t| t.options.key_path.as_deref().is_some_and(network_path));
     match profile.map(|p| &p.name).or(template.map(|t| &t.name)) {
-        Some(name) => Err(format!(
-            "'{name}'의 키·인증서 파일이 네트워크 경로라 가져올 수 없습니다. 이 PC의 경로로 바꾼 뒤 가져오세요."
-        )),
+        Some(name) => {
+            Err(Msg::NATIVE_SETTINGS_THE_KEY_OR_CERTIFICATE_FILE.format(&[("name", &name)]))
+        }
         None => Ok(()),
     }
 }
@@ -281,7 +283,7 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
     validate_bundle(bundle)?;
     let existing = store.list()?;
     if existing.groups.len() + bundle.groups.len() > 100 {
-        return Err("전체 그룹은 100개까지 보관할 수 있습니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_YOU_CAN_STORE_UP_TO.into());
     }
     let mut merge_ids = std::collections::HashSet::new();
     let mut target_ids = std::collections::HashSet::new();
@@ -290,15 +292,15 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
             .profiles
             .iter()
             .find(|p| p.id == m.expected.id)
-            .ok_or("병합 대상이 없습니다.")?;
+            .ok_or(Msg::NATIVE_SETTINGS_NO_MERGE_TARGET_FOUND.text())?;
         if serde_json::to_value(target).ok() != serde_json::to_value(&m.expected).ok() {
-            return Err("병합 대상이 변경되었습니다. 미리보기를 다시 여세요.".into());
+            return Err(Msg::NATIVE_SETTINGS_MERGE_TARGET_HAS_CHANGED_PLEASE.into());
         }
         let source = bundle
             .profiles
             .iter()
             .find(|p| p.id == m.source_id)
-            .ok_or("병합 원본이 없습니다.")?;
+            .ok_or(Msg::NATIVE_SETTINGS_NO_MERGE_SOURCE_FOUND.text())?;
         if !merge_ids.insert(&m.source_id)
             || !target_ids.insert(&m.expected.id)
             || source.host != target.host
@@ -309,7 +311,7 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
             || source.key_path != target.key_path
             || source.tls_ca_path != target.tls_ca_path
         {
-            return Err("병합은 동일 프로토콜·호스트·포트·계정·인증·키·CA 대상만 가능합니다. 다른 대상은 새로 추가하세요.".into());
+            return Err(Msg::NATIVE_SETTINGS_MERGING_IS_ONLY_ALLOWED_BETWEEN.into());
         }
     }
     let mut profile_ids = std::collections::HashMap::new();
@@ -321,7 +323,7 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
                 .insert(g.id.clone(), uuid::Uuid::new_v4().to_string())
                 .is_some()
         {
-            return Err("그룹 데이터 오류".into());
+            return Err(Msg::NATIVE_SETTINGS_GROUP_DATA_ERROR.into());
         }
     }
     for p in &bundle.profiles {
@@ -331,13 +333,13 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
                 .insert(p.id.clone(), uuid::Uuid::new_v4().to_string())
                 .is_some()
         {
-            return Err("세션 데이터 오류".into());
+            return Err(Msg::NATIVE_SETTINGS_SESSION_DATA_ERROR.into());
         }
         if p.group_id
             .as_ref()
             .is_some_and(|id| !group_ids.contains_key(id))
         {
-            return Err("그룹 참조 오류".into());
+            return Err(Msg::NATIVE_SETTINGS_GROUP_REFERENCE_ERROR.into());
         }
     }
     for m in merges {
@@ -357,14 +359,14 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
             .iter()
             .any(|old| old.id == p.id && old.has_secret && old.jump_ids != p.jump_ids)
         {
-            return Err("저장 암호가 있는 세션의 경유 관계는 병합으로 변경할 수 없습니다. 새 세션으로 추가하세요.".into());
+            return Err(Msg::NATIVE_SETTINGS_THE_RELATIONSHIP_BETWEEN_SESSIONS_WITH.into());
         }
         combined.retain(|old| old.id != p.id);
         combined.push(p);
     }
     crate::routes::validate(&combined)?;
     if combined.len() > 500 {
-        return Err("전체 세션은 500개까지 보관할 수 있습니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_YOU_CAN_STORE_UP_TO500.into());
     }
     let mut all_templates = crate::session_management::templates(store)?;
     for t in &bundle.templates {
@@ -381,21 +383,21 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
         all_templates.push(t);
     }
     if all_templates.len() > 100 {
-        return Err("전체 템플릿 수 제한".into());
+        return Err(Msg::NATIVE_SETTINGS_TEMPLATE_COUNT_LIMIT2.into());
     }
     let mut configs = store.tunnel_configs()?;
     for c in &mut bundle.tunnels {
         c.validate()?;
         c.profile_id = profile_ids
             .get(&c.profile_id)
-            .ok_or("터널 세션 참조 오류")?
+            .ok_or(Msg::NATIVE_SETTINGS_TUNNEL_SESSION_REFERENCE_ERROR.text())?
             .clone();
         c.id = uuid::Uuid::new_v4().to_string();
         c.auto_start = false;
     }
     configs.append(&mut bundle.tunnels);
     if configs.len() > 128 {
-        return Err("전체 터널 설정 수 제한".into());
+        return Err(Msg::NATIVE_SETTINGS_TOTAL_TUNNEL_CONFIGURATION_LIMIT.into());
     }
     let mut db = store.0.lock().unwrap();
     let tx = db.transaction().map_err(db_error)?;
@@ -450,14 +452,14 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
             "INSERT INTO profiles(id,data,group_id) VALUES(?1,?2,?3) ON CONFLICT(id) DO UPDATE SET data=?2,group_id=?3",
             params![
                 p.id,
-                serde_json::to_string(&p).map_err(|_| "세션 직렬화 오류")?,
+                serde_json::to_string(&p).map_err(|_| Msg::NATIVE_SETTINGS_SESSION_SERIALIZATION_ERROR.text())?,
                 p.group_id
             ],
         )
         .map_err(db_error)?;
     }
-    tx.execute("INSERT INTO settings(key,value) VALUES('tunnels',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[serde_json::to_string(&configs).map_err(|_|"설정 직렬화 실패")?]).map_err(db_error)?;
-    tx.execute("INSERT INTO settings(key,value) VALUES('session_templates',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[serde_json::to_string(&all_templates).map_err(|_|"템플릿 직렬화 오류")?]).map_err(db_error)?;
+    tx.execute("INSERT INTO settings(key,value) VALUES('tunnels',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[serde_json::to_string(&configs).map_err(|_|Msg::NATIVE_SETTINGS_SETTINGS_SERIALIZATION_FAILED.text())?]).map_err(db_error)?;
+    tx.execute("INSERT INTO settings(key,value) VALUES('session_templates',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[serde_json::to_string(&all_templates).map_err(|_|Msg::NATIVE_SETTINGS_TEMPLATE_SERIALIZATION_ERROR.text())?]).map_err(db_error)?;
     tx.commit().map_err(db_error)?;
     Ok(count)
 }

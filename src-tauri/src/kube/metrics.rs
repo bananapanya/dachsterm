@@ -6,6 +6,7 @@ use super::{
     snapshot::shown,
     state::{KubeState, NoMetrics, ProxyRead, classify, classify_proxy},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{Limits, quote},
     storage::Result,
@@ -83,7 +84,7 @@ pub(super) fn is_metrics_path(path: &str) -> bool {
 
 fn check_pod_names(namespace: &str, pod: &str) -> Result<()> {
     if namespace.is_empty() {
-        return Err("파드의 namespace가 필요합니다.".into());
+        return Err(Msg::NATIVE_METRICS_POD_NAMESPACE_IS_REQUIRED.into());
     }
     check_namespace(namespace)?;
     check_pod(pod)
@@ -111,18 +112,15 @@ impl MetricsTarget {
             } => {
                 check_pod_names(namespace, pod)?;
                 if *port == 0 {
-                    return Err("포트 번호가 올바르지 않습니다.".into());
+                    return Err(Msg::NATIVE_METRICS_PORT_NUMBER_IS_INVALID.into());
                 }
                 if !is_metrics_path(path) {
-                    return Err(
-                        "메트릭 경로는 /metrics처럼 metrics나 prometheus로 끝나는 경로만 쓸 수 있습니다."
-                            .into(),
-                    );
+                    return Err(Msg::NATIVE_METRICS_METRIC_PATH_MUST_END_WITH.into());
                 }
                 if only.as_ref().is_some_and(|names| {
                     names.len() > MAX_ONLY || names.iter().any(|n| n.len() > MAX_METRIC_NAME)
                 }) {
-                    return Err("메트릭 지정이 너무 많습니다.".into());
+                    return Err(Msg::NATIVE_METRICS_TOO_MANY_METRIC_SPECIFICATIONS.into());
                 }
                 Ok(())
             }
@@ -406,7 +404,7 @@ async fn read_candidates(
         ),
         Err(_) => (
             KubeState::Unknown {
-                message: "파드 정보를 해석하지 못했습니다.".into(),
+                message: Msg::NATIVE_METRICS_FAILED_TO_PARSE_POD_INFORMATION.into(),
             },
             None,
         ),

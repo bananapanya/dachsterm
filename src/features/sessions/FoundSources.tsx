@@ -1,3 +1,5 @@
+import { tr } from '../../lib/i18n';
+import { useTranslation } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, desktop, errorText } from '../../lib/ipc';
 import { requestSettings, type ImportSource } from '../../lib/settingsRequest';
@@ -44,13 +46,14 @@ function useFound(enabled: boolean) {
  * something was found, and stays away once dismissed.
  */
 export function ImportOffer() {
+  const t = useTranslation();
   const [hidden, setHidden] = useState(offerDismissed);
   const { found } = useFound(desktop && !hidden);
   const usable = (found ?? []).filter(importable);
   if (hidden || !usable.length) return null;
   return (
-    <div className="import-offer" role="group" aria-label="이 PC에서 찾은 세션">
-      <p>이 PC에서 다른 프로그램의 세션을 찾았습니다. 가져올까요?</p>
+    <div className="import-offer" role="group" aria-label={t('tree.foundTitle')}>
+      <p>{t('tree.foundHelp')}</p>
       {usable.map((f) => (
         <button
           key={f.source}
@@ -58,7 +61,7 @@ export function ImportOffer() {
           title={f.place}
           onClick={() => requestSettings({ section: 'transfer', importFrom: f.source })}
         >
-          {foundText(f)} 가져오기…
+          {t('tree.importFound', { source: foundText(f, t) })}
         </button>
       ))}
       <button
@@ -68,7 +71,7 @@ export function ImportOffer() {
           setHidden(true);
         }}
       >
-        다시 보지 않기
+        {t('tree.dismiss')}
       </button>
     </div>
   );
@@ -91,9 +94,9 @@ export function FoundList({
   if (!desktop) return null;
   return (
     <fieldset className="found-sources">
-      <legend>이 PC에서 찾은 설정</legend>
+      <legend>{tr('sessions.foundSources.settingsFoundOnThisPc')}</legend>
       {found === null ? (
-        <p className="muted">찾는 중…</p>
+        <p className="muted">{tr('sessions.foundSources.searching')}</p>
       ) : found.length ? (
         found.map((f) => (
           <div className="found-source" key={f.source}>
@@ -105,26 +108,24 @@ export function FoundList({
               {inFile(f.source) && (
                 <button
                   disabled={busy}
-                  title="다른 위치에 있는 같은 종류의 파일을 골라 가져옵니다"
+                  title={tr('sessions.foundSources.selectAFileOfThe')}
                   onClick={() => pick(f.source)}
                 >
-                  다른 파일…
+                  {tr('sessions.foundSources.anotherFile')}
                 </button>
               )}
               <button disabled={busy || !previewable(f)} onClick={() => preview(f.source)}>
-                미리보기
+                {tr('sessions.foundSources.preview')}
               </button>
             </div>
           </div>
         ))
       ) : (
-        <p className="muted">
-          PuTTY 레지스트리, 세션 북마크 파일, ~/.ssh/config에서 세션을 찾지 못했습니다.
-        </p>
+        <p className="muted">{tr('sessions.foundSources.couldNotFindTheSession')}</p>
       )}
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} onClick={refresh}>
-        다시 찾기
+        {tr('sessions.foundSources.findAgain')}
       </button>
     </fieldset>
   );

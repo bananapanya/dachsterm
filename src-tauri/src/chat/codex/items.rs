@@ -1,6 +1,7 @@
 //! Codex thread items and the requests that wait for the user, as chat events.
 use super::{MAX_DETAIL, MAX_OUTPUT, MAX_SUMMARY, Reader, cut, text};
 use crate::chat::event::{ChatEvent, Question, QuestionOption};
+use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
 
 /// A shell command as the agent wrote it: `/bin/zsh -lc '<command>'` comes back as `<command>`.
@@ -127,9 +128,9 @@ impl Reader {
                 let exit = item["exitCode"].as_i64();
                 let ok = status == "completed" && exit.unwrap_or(0) == 0;
                 let output = match (status, exit) {
-                    ("declined", _) => "실행하지 않았습니다.".to_string(),
+                    ("declined", _) => Msg::NATIVE_ITEMS_NOT_EXECUTED.to_string(),
                     (_, Some(code)) if code != 0 && output.is_empty() => {
-                        format!("종료 코드 {code}")
+                        Msg::NATIVE_ITEMS_EXIT_CODE.format(&[("code", &code)])
                     }
                     _ => output,
                 };
@@ -145,7 +146,7 @@ impl Reader {
                     .collect::<Vec<_>>()
                     .join("\n");
                 let output = match status {
-                    "declined" => "바꾸지 않았습니다.".to_string(),
+                    "declined" => Msg::NATIVE_ITEMS_NOT_CHANGED.to_string(),
                     _ => cut(&diff, MAX_OUTPUT),
                 };
                 finished(status == "completed", output)
@@ -226,7 +227,7 @@ impl Reader {
             "item/permissions/requestApproval" => {
                 input["permissions"] = params["permissions"].clone();
                 (
-                    "권한".to_string(),
+                    Msg::NATIVE_ITEMS_PERMISSION.to_string(),
                     line_of(params["cwd"].as_str().unwrap_or_default()),
                     reason,
                     vec![],
@@ -235,7 +236,7 @@ impl Reader {
             "item/tool/requestUserInput" => {
                 input["questions"] = params["questions"].clone();
                 (
-                    "질문".to_string(),
+                    Msg::NATIVE_ITEMS_QUESTION.to_string(),
                     String::new(),
                     String::new(),
                     questions(&params["questions"]),

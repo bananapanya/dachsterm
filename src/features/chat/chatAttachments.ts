@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /**
  * Files and clipboard images waiting in the composer. Nothing is uploaded or saved until the
  * message is sent, so removing a chip costs nothing.
@@ -25,7 +26,10 @@ export function addFiles(list: ChatAttachment[], paths: string[], items: AttachI
 export function withAttachments(text: string, paths: string[]) {
   if (!paths.length) return text;
   const list = paths.map((path) => `- ${path}`).join('\n');
-  return `${text.trim() ? `${text.trim()}\n\n` : ''}첨부한 파일:\n${list}`;
+  return tr('chat.chatAttachments.attachedFile', {
+    value1: text.trim() ? `${text.trim()}\n\n` : '',
+    list,
+  });
 }
 
 export function sizeText(bytes: number) {

@@ -1,4 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  tr,
+  useTranslation,
+  useLocale,
+  setLocale,
+  languages,
+  locales,
+  isLocale,
+  type MessageKey,
+} from '../lib/i18n';
 import resting from '../assets/brand/dachs-resting.webp';
 import { Dialog } from '../components/Dialog';
 import { Icon, type IconName } from '../components/Icon';
@@ -23,62 +33,82 @@ import { GitSettingsSection } from './GitSettingsSection';
 import { useNarrowViewport } from './useNarrowViewport';
 import './settingsDialog.css';
 
-type Entry = { id: SettingsSection; label: string; icon: IconName; summary: string };
+type Entry = { id: SettingsSection; label: MessageKey | 'Git'; icon: IconName; summary: string };
 const entries: Entry[] = [
   {
     id: 'appearance',
-    label: '테마',
+    label: 'settings.appearance',
     icon: 'palette',
-    summary: '고르는 즉시 화면과 열린 터미널에 적용하고 자동으로 저장합니다.',
+    get summary() {
+      return tr('app.settingsDialog.appliesToTheCurrentWindow');
+    },
   },
   {
     id: 'terminal',
-    label: '터미널',
+    label: 'settings.terminal',
     icon: 'terminal',
-    summary: '모든 터미널과 새 창에 바로 적용됩니다. 서버별 설정은 세션 편집에 있습니다.',
+    get summary() {
+      return tr('app.settingsDialog.appliesInstantlyToAllTerminals');
+    },
   },
+  { id: 'language', label: 'settings.language', icon: 'settings', summary: '' },
   {
     id: 'git',
     label: 'Git',
     icon: 'branch',
-    summary:
-      '이 PC의 Git 위치, 앱 안의 Git 표시, 각 대상의 git config, HTTPS 자격 증명을 정합니다.',
+    get summary() {
+      return tr('app.settingsDialog.setsGitLocationsOnThis');
+    },
   },
   {
     id: 'agents',
-    label: '에이전트',
+    label: 'settings.agents',
     icon: 'snippet',
-    summary: 'CLI 에이전트의 시작 명령과 로컬 탭에서 쓸 SSH 키를 정합니다.',
+    get summary() {
+      return tr('app.settingsDialog.configuresTheStartCommandFor');
+    },
   },
-  { id: 'vault', label: '암호 보관함', icon: 'lock', summary: vaultSummary },
+  { id: 'vault', label: 'settings.vault', icon: 'lock', summary: vaultSummary },
   {
     id: 'sessions',
-    label: '세션 일괄 수정',
+    label: 'settings.sessions',
     icon: 'server',
-    summary: '여러 세션의 같은 항목을 한 번에 바꾸고, 자주 쓰는 값은 템플릿으로 저장합니다.',
+    get summary() {
+      return tr('app.settingsDialog.changeTheSameItemAcross');
+    },
   },
   {
     id: 'transfer',
-    label: '가져오기·내보내기',
+    label: 'settings.transfer',
     icon: 'download',
-    summary: '세션을 파일로 옮기거나 다른 프로그램의 세션 파일을 가져옵니다.',
+    get summary() {
+      return tr('app.settingsDialog.exportSessionToAFile');
+    },
   },
   {
     id: 'recovery',
-    label: '복구·진단',
+    label: 'settings.recovery',
     icon: 'archive',
-    summary: '설정 복구본으로 지운 세션을 되살리고, 문제를 알릴 때 쓸 진단 파일을 저장합니다.',
+    get summary() {
+      return tr('app.settingsDialog.restoreDeletedSessionsFromA');
+    },
   },
   {
     id: 'update',
-    label: '업데이트',
+    label: 'settings.update',
     icon: 'download',
     summary: '새 버전을 확인하고 설치합니다. 자동 확인 끄기와 후원 페이지도 여기에 있습니다.',
   },
 ];
 
-/** The categories in the order the window lists them, for the palette. */
-export const settingsSections: readonly Pick<Entry, 'id' | 'label'>[] = entries;
+/** The categories in the order the window lists them, for the palette, labelled in the current language. */
+export const settingsSections: readonly { id: SettingsSection; readonly label: string }[] =
+  entries.map(({ id, label }) => ({
+    id,
+    get label() {
+      return label === 'Git' ? label : tr(label);
+    },
+  }));
 
 const storageKey = 'dachsterm.settings.section';
 function readSection(): SettingsSection {
@@ -116,6 +146,9 @@ function SettingsWindow({
   changed: () => void;
   close: () => void;
 }) {
+  const t = useTranslation();
+  const locale = useLocale();
+  const label = (entry: Entry) => (entry.label === 'Git' ? entry.label : t(entry.label));
   const [section, setSection] = useState<SettingsSection>(() => request?.section ?? readSection());
   const narrow = useNarrowViewport();
   const panel = useRef<HTMLElement>(null);
@@ -129,6 +162,24 @@ function SettingsWindow({
   const entry = entries.find((e) => e.id === section)!;
   const content: Record<SettingsSection, ReactNode> = {
     appearance: <ThemePicker />,
+    language: (
+      <label>
+        {t('settings.language')}
+        <select
+          value={locale}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (isLocale(next)) setLocale(next);
+          }}
+        >
+          {locales.map((id) => (
+            <option key={id} value={id} lang={id}>
+              {languages[id].name}
+            </option>
+          ))}
+        </select>
+      </label>
+    ),
     terminal: <TerminalSettingsPanel openGit={() => choose('git')} />,
     git: <GitSettingsSection session={session} repo={request?.repo} />,
     agents: (
@@ -136,11 +187,11 @@ function SettingsWindow({
         <AgentPresetSettings />
         <LocalAgentSettings />
         <p className="field-help">
-          HTTPS Git 자격 증명은{' '}
+          {tr('app.settingsDialog.httpsGitCredentialsAreManaged')}{' '}
           <button type="button" className="link-button" onClick={() => choose('git')}>
-            설정 → Git
+            {tr('app.settingsDialog.settingsGit')}
           </button>
-          에서 관리합니다.
+          {tr('app.settingsDialog.managedHere')}
         </p>
       </>
     ),
@@ -162,11 +213,11 @@ function SettingsWindow({
     ),
   };
   return (
-    <Dialog title="설정" size="large" className="settings-window" close={close}>
+    <Dialog title={t('settings.title')} size="large" className="settings-window" close={close}>
       <nav
         className="settings-nav"
         role="tablist"
-        aria-label="설정 분류"
+        aria-label={t('settings.categories')}
         aria-orientation={narrow ? 'horizontal' : 'vertical'}
         onKeyDown={(e) => {
           const step = narrow
@@ -198,7 +249,7 @@ function SettingsWindow({
             onClick={() => choose(e.id)}
           >
             <Icon name={e.icon} size={15} />
-            {e.label}
+            {label(e)}
           </button>
         ))}
       </nav>
@@ -211,12 +262,12 @@ function SettingsWindow({
       >
         <header className="settings-panel-heading">
           <h3>
-            {entry.label}
+            {label(entry)}
             {section === 'update' && (
               <img className="settings-resting-dachs" src={resting} alt="" draggable={false} />
             )}
           </h3>
-          <p>{entry.summary}</p>
+          <p>{section === 'language' ? t('settings.languageHelp') : entry.summary}</p>
         </header>
         <div key={section}>{content[section]}</div>
       </section>

@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { createContext, useContext } from 'react';
 import type { MenuItem } from './ContextMenu';
 
@@ -14,12 +15,24 @@ export type FileDecorations = {
   folderActions?(path: string): MenuItem[];
 };
 export const fileMarkLabels: Record<FileMark, string> = {
-  M: '수정',
-  A: '추가',
-  D: '삭제',
-  '?': '추적 안 함',
-  U: '충돌',
-  folder: '하위 변경 있음',
+  get M() {
+    return tr('components.fileDecorations.edit');
+  },
+  get A() {
+    return tr('common.add');
+  },
+  get D() {
+    return tr('common.delete');
+  },
+  get '?'() {
+    return tr('components.fileDecorations.notTracked');
+  },
+  get U() {
+    return tr('components.fileDecorations.conflict');
+  },
+  get folder() {
+    return tr('components.fileDecorations.childChangesDetected');
+  },
 };
 export const FileDecorationsContext = createContext<FileDecorations | null>(null);
 export const useFileDecorations = () => useContext(FileDecorationsContext);

@@ -2,6 +2,7 @@
 //! here, so the commands in `chat.rs` stay the same for both.
 use super::{approval::Decision, claude, codex, event::ChatEvent};
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,7 +16,7 @@ impl Program {
         match name {
             claude::PROGRAM => Ok(Self::Claude),
             codex::PROGRAM => Ok(Self::Codex),
-            _ => Err("알 수 없는 에이전트 프로그램입니다.".into()),
+            _ => Err(Msg::NATIVE_PROGRAM_UNKNOWN_AGENT_PROGRAM.into()),
         }
     }
     /// The command name, as the user installed it.
@@ -119,7 +120,7 @@ impl Reader {
         match self {
             Self::Claude(_) => claude::effort_message(level)
                 .map(Change::Line)
-                .ok_or_else(|| "알 수 없는 노력 수준입니다.".into()),
+                .ok_or_else(|| Msg::NATIVE_PROGRAM_UNKNOWN_EFFORT_LEVEL.into()),
             Self::Codex(reader) => Ok(Change::Event(reader.set_effort(level)?)),
         }
     }
@@ -128,7 +129,7 @@ impl Reader {
         match self {
             Self::Claude(_) => claude::mode_message(mode)
                 .map(Change::Line)
-                .ok_or_else(|| "알 수 없는 권한 모드입니다.".into()),
+                .ok_or_else(|| Msg::NATIVE_PROGRAM_UNKNOWN_PERMISSION_MODE.into()),
             Self::Codex(reader) => Ok(Change::Event(reader.set_mode(mode)?)),
         }
     }
@@ -136,7 +137,7 @@ impl Reader {
     pub fn ultracode(&mut self, on: bool) -> Result<Change> {
         match self {
             Self::Claude(_) => Ok(Change::Line(claude::ultracode_message(on))),
-            Self::Codex(_) => Err("이 에이전트에서는 쓸 수 없습니다.".into()),
+            Self::Codex(_) => Err(Msg::NATIVE_PROGRAM_CANNOT_USE_THIS_AGENT.into()),
         }
     }
 

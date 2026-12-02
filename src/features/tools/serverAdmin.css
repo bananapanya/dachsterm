@@ -1,0 +1,34 @@
+.server-admin nav,
+.server-admin form,
+.server-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.server-admin label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.server-admin button[aria-pressed='true'] {
+  font-weight: var(--font-weight-semibold);
+  border-color: var(--color-focus-ring);
+}
+.tool-pane.server-admin select[size] {
+  height: auto;
+  min-height: 4em;
+  padding: var(--space-xs);
+}
+.server-admin pre,
+.server-admin option {
+  font-family: var(--font-mono);
+}
+.server-admin pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.server-admin .server-open {
+  align-self: flex-start;
+}

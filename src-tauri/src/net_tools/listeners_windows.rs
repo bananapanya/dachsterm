@@ -3,6 +3,7 @@
 //! rights, unlike opening each process (TL.0: 28/28 names against 14/28 paths).
 use super::listeners::{Listener, Process, Protocol};
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::{
     collections::HashMap,
     ffi::c_void,
@@ -23,7 +24,7 @@ use windows_sys::Win32::{
     },
 };
 
-const FAILED: &str = "포트 목록을 읽지 못했습니다.";
+const FAILED: Msg = Msg::NATIVE_LISTENERS_WINDOWS_FAILED_TO_READ_PORT_LIST;
 
 /// Asks with a growing buffer: the table can get longer between the size query and the read.
 /// `u32` keeps the alignment the table's rows need.

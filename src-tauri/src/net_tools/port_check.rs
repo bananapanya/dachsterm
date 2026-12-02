@@ -6,6 +6,7 @@ use super::{
     limited::{Run, run_limited},
     targets::{self, Plan},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{ssh::Connections, storage::Result};
 use serde::Serialize;
 use std::{
@@ -216,7 +217,9 @@ pub fn settled(result: std::result::Result<(), Failure>) -> Verdict {
         Err(Failure::Unreachable) => Verdict::of(Outcome::Unreachable),
         Err(Failure::Unknown(detail)) => Verdict::unknown(detail),
         Err(Failure::ConnectFailed) => Verdict::of(Outcome::ClosedOrUnreachable),
-        Err(Failure::Prohibited) => Verdict::unknown("서버가 이 연결을 금지했습니다."),
+        Err(Failure::Prohibited) => {
+            Verdict::unknown(Msg::NATIVE_PORT_CHECK_THE_SERVER_DENIED_THIS_CONNECTION.text())
+        }
     }
 }
 
@@ -225,9 +228,15 @@ pub fn explained(reason: ServerReason) -> Verdict {
         ServerReason::Refused => Verdict::of(Outcome::Closed),
         ServerReason::NoRoute => Verdict::of(Outcome::Unreachable),
         ServerReason::TimedOut => Verdict::of(Outcome::NoResponse),
-        ServerReason::NameFailed => Verdict::unknown("서버에서 이름을 해석하지 못했습니다."),
-        ServerReason::NotStarted => Verdict::unknown("서버가 연결을 시작하지 못했습니다."),
-        ServerReason::Unrecognized => Verdict::unknown("서버가 알 수 없는 이유를 보냈습니다."),
+        ServerReason::NameFailed => {
+            Verdict::unknown(Msg::NATIVE_PORT_CHECK_SERVER_FAILED_TO_RESOLVE_THE.text())
+        }
+        ServerReason::NotStarted => {
+            Verdict::unknown(Msg::NATIVE_PORT_CHECK_THE_SERVER_FAILED_TO_ESTABLISH.text())
+        }
+        ServerReason::Unrecognized => {
+            Verdict::unknown(Msg::NATIVE_PORT_CHECK_THE_SERVER_SENT_AN_UNKNOWN.text())
+        }
     }
 }
 
@@ -363,7 +372,7 @@ async fn fall_back(job: &Job, remote: &RemoteDialer, prohibited: Vec<Attempt>) -
         Ok(Some(tool)) => tool,
         Ok(None) => {
             let verdict =
-                Verdict::unknown("서버가 포워딩을 금지했고 대신 확인할 bash, nc도 없습니다.");
+                Verdict::unknown(Msg::NATIVE_PORT_CHECK_THE_SERVER_BLOCKED_FORWARDING_AND.text());
             for attempt in &prohibited {
                 job.report.result(attempt, verdict.clone(), Method::Direct);
             }
@@ -422,16 +431,16 @@ async fn remote(
     let mut message = None;
     if !run.unstarted.is_empty() {
         let reason = if gate.exhausted() {
-            "서버가 연결을 더 시작하지 못해 시도하지 않았습니다."
+            Msg::NATIVE_PORT_CHECK_THE_SERVER_FAILED_TO_ESTABLISH_THE.text()
         } else {
-            "출발지 연결이 끊어져 시도하지 못했습니다."
+            Msg::NATIVE_PORT_CHECK_THE_SOURCE_CONNECTION_WAS_TERMINATED.text()
         };
         for attempt in &run.unstarted {
             job.report
                 .result(attempt, Verdict::unknown(reason), Method::Direct);
         }
         if gate.exhausted() {
-            let text = "서버가 연결을 더 시작하지 못함(자원 부족 또는 경로 없음)";
+            let text = Msg::NATIVE_PORT_CHECK_THE_SERVER_FAILED_TO_ESTABLISH_THE_CONNECTION.text();
             job.report.send(Event::Notice {
                 message: text.into(),
             });
@@ -476,7 +485,7 @@ pub fn start(connections: Arc<Connections>, request: Request) -> Result<Start> {
         events,
     } = request;
     if !(1..=30).contains(&timeout_seconds) {
-        return Err("시간 초과는 1~30초입니다.".into());
+        return Err(Msg::NATIVE_PORT_CHECK_TIMEOUT_IS_BETWEEN1_AND.into());
     }
     let plan = targets::plan(&targets, &ports)?;
     if plan.hosts.len() > 1 && !confirmed {
@@ -542,9 +551,9 @@ fn cancel_cleanup(connections: &Arc<Connections>, link: &str, dialer: &RemoteDia
     let left = dialer.gate().unresolved(UNRESOLVED_LIMIT);
     if connections.net.owns(link) {
         connections.net.close(connections, link);
-        format!("서버에 남은 시도 {left}개를 정리하려고 출발지 연결을 닫았습니다.")
+        Msg::NATIVE_PORT_CHECK_THE_SOURCE_CONNECTION_WAS_CLOSED.format(&[("left", &left)])
     } else {
-        format!("서버에 남은 시도 {left}개는 서버가 응답할 때까지 유지됩니다.")
+        Msg::NATIVE_PORT_CHECK_REMAINING_ATTEMPTS_WILL_BE_HELD.format(&[("left", &left)])
     }
 }
 

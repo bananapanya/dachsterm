@@ -1,0 +1,15 @@
+{
+  "monitoring.monitorBar.allExcludingLo": "All (excluding lo)",
+  "monitoring.monitorBar.availableGb": "Available {value1} GB",
+  "monitoring.monitorBar.closeMonitoringDetails": "Close Monitoring Details",
+  "monitoring.monitorBar.collection": "Collection",
+  "monitoring.monitorBar.collectionDisabled": "Data collection stopped",
+  "monitoring.monitorBar.connecting": "Measuring...",
+  "monitoring.monitorBar.interval": "Interval",
+  "monitoring.monitorBar.measurementPreparationInProgress": "Measurement preparation in progress",
+  "monitoring.monitorBar.oldValue": " · Old value",
+  "monitoring.monitorBar.oldValue2": "Old value",
+  "monitoring.monitorBar.seconds": "{n} seconds",
+  "monitoring.monitorBar.serverMonitorDisk": "{host} Server monitor · ↓ {value2} · ↑ {value3} · DISK {value4}",
+  "monitoring.monitorBar.serverMonitoringDetails": "Server Monitoring Details"
+}

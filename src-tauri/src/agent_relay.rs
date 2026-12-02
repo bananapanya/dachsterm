@@ -3,6 +3,7 @@
 //! this PC's SSH agent; signing with an app key always waits for the card. A server also needs the
 //! card for this PC's agent, but a local program could reach that agent before this app existed,
 //! so a local tab passes those requests on without one.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     agent_filter::{self, FAILURE, Purpose, Verdict},
     agent_forward::{Agent, Decision, KeyOwner, SignRequest, Unlock},
@@ -33,8 +34,8 @@ const PASSPHRASE_TIME: Duration = Duration::from_secs(120);
 const LOCAL_TIME: Duration = Duration::from_secs(120);
 /// `SSH_AGENT_SUCCESS`, length-prefixed.
 const SUCCESS: [u8; 5] = [0, 0, 0, 1, 6];
-const SHA1_REFUSED: &str = "RSA 키의 SHA-1 서명 요청을 거부했습니다. 서버의 SSH 클라이언트가 rsa-sha2-256/512를 쓰도록 업데이트하세요.";
-const SHA1_REFUSED_LOCAL: &str = "RSA 키의 SHA-1 서명 요청을 거부했습니다. 이 PC의 SSH 클라이언트가 rsa-sha2-256/512를 쓰도록 업데이트하세요.";
+const SHA1_REFUSED: Msg = Msg::NATIVE_AGENT_RELAY_REFUSED_RSA_KEY_SHA1;
+const SHA1_REFUSED_LOCAL: Msg = Msg::NATIVE_AGENT_RELAY_REFUSED_RSA_KEY_SHA1_SIGNATURE;
 
 pub type LocalStream = Box<dyn AgentStream + Send + Unpin>;
 
@@ -57,16 +58,16 @@ pub async fn open(source: &str) -> crate::storage::Result<LocalStream> {
             .map(AgentClient::into_inner)
             .map_err(|_| crate::ssh_auth::PAGEANT_MISSING.into());
         #[cfg(not(windows))]
-        return Err("Pageant는 Windows에서만 쓸 수 있습니다.".into());
+        return Err(Msg::NATIVE_AGENT_RELAY_PAGEANT_IS_ONLY_AVAILABLE_ON.into());
     }
     #[cfg(windows)]
     let client = AgentClient::connect_named_pipe(crate::ssh_auth::agent_pipe())
         .await
-        .map_err(|_| "Windows OpenSSH 인증 에이전트에 연결할 수 없습니다. ssh-agent 서비스와 ssh-add 등록을 확인하세요.");
+        .map_err(|_| Msg::NATIVE_AGENT_RELAY_CANNOT_CONNECT_TO_WINDOWS_OPENSSH.text());
     #[cfg(unix)]
     let client = AgentClient::connect_env()
         .await
-        .map_err(|_| "SSH_AUTH_SOCK 인증 에이전트에 연결할 수 없습니다.");
+        .map_err(|_| Msg::NATIVE_AGENT_RELAY_CANNOT_CONNECT_TO_SSH_AUTH.text());
     Ok(client.map(AgentClient::into_inner)?)
 }
 
@@ -153,7 +154,7 @@ impl Relay {
                 SHA1_REFUSED
             };
             self.agent
-                .notice_once(&self.agent.sha1_notified, &*self.events, message);
+                .notice_once(&self.agent.sha1_notified, &*self.events, message.text());
             return FAILURE.to_vec();
         }
         let held = match &identity.origin {

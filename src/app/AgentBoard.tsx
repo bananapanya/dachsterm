@@ -1,3 +1,4 @@
+import { richText, tr } from '../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { programStateLabels } from '../features/terminal/programStatus';
 import { shortcutOf } from './actionCatalog';
@@ -17,7 +18,9 @@ function Row({ row, now, choose }: { row: AgentRow; now: number; choose: () => v
       >
         <span className={`program-status ${row.state}`}>{programStateLabels[row.state]}</span>
         <strong className="agent-row-name">{row.name}</strong>
-        {row.window && <small className="agent-row-window">독립 창</small>}
+        {row.window && (
+          <small className="agent-row-window">{tr('app.agentBoard.independentWindow')}</small>
+        )}
         <span className="agent-row-git">{row.git}</span>
         <span className="agent-row-time">{elapsedText(now - row.since)}</span>
       </button>
@@ -65,7 +68,7 @@ export function AgentBoard({ board }: { board: AgentBoardState }) {
       }}
     >
       {shown && (
-        <section className="agent-board-popover" aria-label="에이전트 현황">
+        <section className="agent-board-popover" aria-label={tr('app.agentBoard.agentStatus')}>
           <ul>
             {rows.map((row) => (
               <Row
@@ -79,7 +82,9 @@ export function AgentBoard({ board }: { board: AgentBoardState }) {
               />
             ))}
           </ul>
-          <p className="agent-board-hint">다음 입력 대기로 이동 · {shortcutOf('chat.nextAgent')}</p>
+          <p className="agent-board-hint">
+            {richText('app.agentBoard.moveToNextInput', { value1: shortcutOf('chat.nextAgent') })}
+          </p>
         </section>
       )}
       <button
@@ -87,8 +92,8 @@ export function AgentBoard({ board }: { board: AgentBoardState }) {
         type="button"
         className="agent-board-toggle"
         aria-expanded={shown}
-        aria-label={`에이전트 현황 · ${summary}`}
-        title="탭별 프로그램 상태"
+        aria-label={tr('app.agentBoard.agentStatus2', { summary })}
+        title={tr('app.agentBoard.programStatusByTab')}
         onClick={() => {
           setNow(Date.now());
           setOpen((v) => !v);

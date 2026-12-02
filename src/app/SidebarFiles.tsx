@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useLayoutEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { FileDecorationsContext, type FileDecorations } from '../components/fileDecorations';
 import { FileOpenContext } from '../components/fileOpen';
@@ -17,12 +18,14 @@ import { editorOpensFolders, useFolderEditors } from './useFolderEditors';
  * The file panels never see Git, terminals or agents themselves.
  */
 export function SidebarFiles({
+  analyzeFolder,
   startAgent,
   openChat,
   terminal,
   openFile,
   ...props
 }: ComponentProps<typeof FileSidebar> & {
+  analyzeFolder: (path: string) => void;
   startAgent: (folder: string) => void;
   /** Opens a chat whose agent works in this folder (AC.1). */
   openChat: (folder: string) => void;
@@ -37,9 +40,9 @@ export function SidebarFiles({
   const canSearch = handoff.can('fileSearch');
   // The tree reports a listing whenever the decorations change, so what only a menu reads stays
   // out of them and they do not change every render.
-  const start = useRef({ startAgent, openChat, terminal, editors, handoff });
+  const start = useRef({ startAgent, openChat, analyzeFolder, terminal, editors, handoff });
   useLayoutEffect(() => {
-    start.current = { startAgent, openChat, terminal, editors, handoff };
+    start.current = { startAgent, openChat, analyzeFolder, terminal, editors, handoff };
   });
   const decorations = useMemo<FileDecorations | null>(
     () =>
@@ -79,7 +82,17 @@ export function SidebarFiles({
                         });
                     }
                   : undefined,
-              }),
+              }).concat(
+                // Disk use is measured over the SSH connection, so only a server's folders offer it.
+                session.kind === 'ssh'
+                  ? [
+                      {
+                        label: tr('app.sidebarFiles.folderSizeAnalysis'),
+                        run: () => start.current.analyzeFolder(path),
+                      },
+                    ]
+                  : [],
+              ),
           }
         : marks,
     [marks, session, localShell, canSearch],

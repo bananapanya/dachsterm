@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { Icon } from '../../components/Icon';
@@ -40,15 +41,15 @@ function SessionSelect({
       }}
     >
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
-        {selected?.name ?? '세션 선택'}
+        {selected?.name ?? tr('tools.sourcePicker.sessionSelection')}
         <Icon name="chevron" size={12} />
       </button>
       {open && (
         <div className="tool-session-list">
           <input
             type="search"
-            aria-label="세션 검색"
-            placeholder="이름·주소·계정"
+            aria-label={tr('tree.search')}
+            placeholder={tr('tools.sourcePicker.nameAddressAccount')}
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -66,10 +67,14 @@ function SessionSelect({
               <span>
                 {userAtHost(profile)}:{profile.port}
               </span>
-              <small>{live(profile.id) ? '연결됨' : '미연결'}</small>
+              <small>
+                {live(profile.id)
+                  ? tr('tools.sourcePicker.connected')
+                  : tr('tools.sourcePicker.notConnected')}
+              </small>
             </button>
           ))}
-          {!shown.length && <p>찾은 SSH 세션이 없습니다.</p>}
+          {!shown.length && <p>{tr('tools.sourcePicker.noSshSessionsFound')}</p>}
         </div>
       )}
     </div>
@@ -92,7 +97,7 @@ export function SourcePicker({
   return (
     <>
       <fieldset className="tool-source">
-        <legend>출발지</legend>
+        <legend>{tr('tools.sourcePicker.origin')}</legend>
         <label>
           <input
             type="radio"
@@ -100,7 +105,7 @@ export function SourcePicker({
             checked={mode === 'local'}
             onChange={source.chooseLocal}
           />
-          로컬
+          {tr('tree.local')}
         </label>
         <label>
           <input
@@ -109,7 +114,7 @@ export function SourcePicker({
             checked={mode === 'remote'}
             onChange={source.chooseRemote}
           />
-          리모트
+          {tr('tools.sourcePicker.remote')}
         </label>
         {mode === 'remote' && (
           <SessionSelect
@@ -124,7 +129,9 @@ export function SourcePicker({
             {link.message}
           </span>
         )}
-        {mode === 'remote' && ended && <button onClick={source.retry}>다시 연결</button>}
+        {mode === 'remote' && ended && (
+          <button onClick={source.retry}>{tr('tools.sourcePicker.reconnect')}</button>
+        )}
       </fieldset>
       {link.hostKey && <HostKeyCard request={link.hostKey} answer={source.trust} />}
       {link.authPrompt && (

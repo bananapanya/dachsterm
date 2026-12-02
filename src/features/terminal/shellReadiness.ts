@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { commandMarksOf } from './commandMarks';
 import type { TerminalSession } from './session';
 
@@ -17,20 +18,26 @@ export type ShellFacts = {
   promptHasText: boolean;
 };
 
-const busy = { state: 'blocked', text: '터미널이 사용 중입니다.' } as const;
+const busy = {
+  state: 'blocked',
+  get text() {
+    return tr('terminal.shellReadiness.terminalIsInUse');
+  },
+} as const;
 
 /**
  * Whether a command can be typed in a shell now. tmux draws its own screen and keeps the prompt to
  * itself, so a tmux tab always looks full-screen and never reports a prompt.
  */
 export function shellReadiness(facts: ShellFacts): TerminalReadiness {
-  if (!facts.connected) return { state: 'blocked', text: '터미널이 연결되어 있지 않습니다.' };
+  if (!facts.connected)
+    return { state: 'blocked', text: tr('terminal.shellReadiness.terminalIsNotConnected') };
   if (facts.tmux) return { state: 'ask' };
   if (facts.fullScreen) return busy;
   if (!facts.reportsPrompts) return { state: 'ask' };
   if (!facts.promptWaiting) return busy;
   if (facts.promptHasText)
-    return { state: 'blocked', text: '터미널 프롬프트에 입력 중인 글자가 있습니다.' };
+    return { state: 'blocked', text: tr('terminal.shellReadiness.thereIsTextCurrentlyBeing') };
   return { state: 'ready' };
 }
 

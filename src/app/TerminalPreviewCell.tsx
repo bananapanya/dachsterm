@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import { PlainTab } from './GroupTabBar';
 
@@ -9,8 +10,10 @@ const TerminalPreview = lazy(() =>
 export function TerminalPreviewCell({ theme }: ComponentProps<typeof TerminalPreview>) {
   return (
     <div className="preview-wrap">
-      <div className="preview-notice">색상과 한글 렌더링 미리보기 · SSH 연결 없음</div>
-      <Suspense fallback={<p>터미널 준비 중…</p>}>
+      <div className="preview-notice">
+        {tr('app.terminalPreviewCell.colorAndKoreanRenderingPreview')}
+      </div>
+      <Suspense fallback={<p>{tr('app.terminalPreviewCell.preparingTerminal')}</p>}>
         <TerminalPreview theme={theme} />
       </Suspense>
     </div>
@@ -32,7 +35,7 @@ export function PreviewTab({
   return (
     <PlainTab
       tabKey={tabKey}
-      title="터미널 미리보기"
+      title={tr('app.terminalPreviewCell.terminalPreview')}
       active={active}
       select={select}
       close={() => close(tabKey)}

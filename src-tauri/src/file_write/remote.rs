@@ -1,6 +1,7 @@
 //! Saving to a server. SFTP replaces the file in one step (`atomic_replace`). FTP has no such step,
 //! so it moves the old file aside first, as uploads that overwrite do (`transfer_queue.rs`).
 use super::{NOT_A_FILE, NOT_WRITABLE, Outcome, TIMED_OUT, WRITE_TIMEOUT, conflict, saved};
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     editor::atomic_replace,
     file_read::{file_name, parent_of},
@@ -18,8 +19,8 @@ use tokio::{io::AsyncWriteExt, time::timeout};
 
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
-const FTP_FAILED: &str = "FTP 서버에 파일을 저장하지 못했습니다. 권한과 연결 상태를 확인하세요.";
-const FTP_LINK: &str = "FTP의 링크는 저장할 수 없습니다. 링크가 가리키는 파일을 여세요.";
+const FTP_FAILED: Msg = Msg::NATIVE_REMOTE_FAILED_TO_SAVE_FILE_TO;
+const FTP_LINK: Msg = Msg::NATIVE_REMOTE_CANNOT_SAVE_FTP_LINK_PLEASE;
 
 fn stage_name(target: &str) -> String {
     format!("{target}.dachsterm-{}.part", uuid::Uuid::new_v4())
@@ -43,7 +44,7 @@ async fn sftp_target(
         let real = session
             .canonicalize(path)
             .await
-            .map_err(|_| "링크가 가리키는 파일을 찾지 못해 저장하지 않았습니다.")?;
+            .map_err(|_| Msg::NATIVE_REMOTE_COULD_NOT_LOCATE_THE_FILE.text())?;
         sftp::path(&real)?;
         real
     } else {
@@ -208,7 +209,7 @@ async fn ftp_stage(stream: &mut ftp::Stream, temp: &str, wire: &[u8]) -> Result<
     if let Ok(size) = stream.size(temp).await
         && size as u64 != wire.len() as u64
     {
-        return Err("FTP 업로드 크기가 맞지 않아 저장하지 않았습니다.".into());
+        return Err(Msg::NATIVE_REMOTE_UPLOAD_SIZE_DOES_NOT_MATCH.into());
     }
     Ok(())
 }
@@ -243,24 +244,27 @@ async fn ftp_commit(
     let backup = format!("{target}.dachsterm-{}.backup", uuid::Uuid::new_v4());
     match timeout(STEP_TIMEOUT, stream.rename(target, &backup)).await {
         Ok(Ok(())) => {}
-        _ => return Err("FTP 기존 파일을 옮기지 못했습니다 · 기존 파일은 유지됩니다.".into()),
+        _ => {
+            return Err(Msg::NATIVE_REMOTE_FAILED_TO_MOVE_EXISTING_FILE.into());
+        }
     }
     if !matches!(
         timeout(STEP_TIMEOUT, stream.rename(temp, target)).await,
         Ok(Ok(()))
     ) {
         return match timeout(STEP_TIMEOUT, stream.rename(backup.as_str(), target)).await {
-            Ok(Ok(())) => Err("FTP 교체 실패 · 기존 파일은 복원했습니다.".into()),
-            _ => Err(format!(
-                "FTP 교체 실패 · 기존 파일이 {backup}에 남아 있습니다."
-            )),
+            Ok(Ok(())) => Err(Msg::NATIVE_REMOTE_FILE_REPLACEMENT_FAILED_EXISTING_FILE.into()),
+            _ => Err(
+                Msg::NATIVE_REMOTE_FILE_REPLACEMENT_FAILED_EXISTING_FILE_REMAINS
+                    .format(&[("backup", &backup)]),
+            ),
         };
     }
     Ok(match timeout(STEP_TIMEOUT, stream.rm(&backup)).await {
         Ok(Ok(())) => None,
-        _ => Some(format!(
-            "저장했지만 기존 파일 백업 {backup}을 지우지 못했습니다."
-        )),
+        _ => {
+            Some(Msg::NATIVE_REMOTE_SAVED_SUCCESSFULLY_BUT_FAILED_TO.format(&[("backup", &backup)]))
+        }
     })
 }
 

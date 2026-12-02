@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Group, Profile } from '../../lib/ipc';
 
 export function groupPath(id: string | null | undefined, groups: Group[]): string {
@@ -57,14 +58,14 @@ export function matchesSession(p: Profile, query: string, groups: Group[]) {
     });
 }
 export function routeNames(p: Profile, profiles: Profile[], seen = new Set<string>()): string[] {
-  if (seen.has(p.id)) return ['순환 참조'];
+  if (seen.has(p.id)) return [tr('sessions.model.circularReference')];
   seen.add(p.id);
   return [
     ...(p.jumpIds ?? []).flatMap((id) => {
       const hop = profiles.find((p) => p.id === id);
-      return hop ? routeNames(hop, profiles, seen) : ['없는 경유지'];
+      return hop ? routeNames(hop, profiles, seen) : [tr('sessions.model.noJumpHost')];
     }),
-    `${p.name || '최종 서버'} (${p.host}:${p.port})`,
+    `${p.name || tr('sessions.model.finalServer')} (${p.host}:${p.port})`,
   ];
 }
 export function importSelection<

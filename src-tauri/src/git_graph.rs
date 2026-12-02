@@ -1,5 +1,6 @@
 //! The Git view's read-only commit graph (GE.14), on top of `git_run`, so the three kinds of tab
 //! run the same commands with the same safety settings. Nothing here changes a repository.
+use crate::ui_text::MessageKey as Msg;
 #[cfg(test)]
 mod tests;
 
@@ -117,7 +118,7 @@ pub(crate) fn check_hash(hash: &str) -> Result<()> {
     let valid = matches!(hash.len(), 40 | 64)
         && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
     if !valid {
-        return Err("커밋 해시가 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_GIT_GRAPH_THE_COMMIT_HASH_IS_INVALID.into());
     }
     Ok(())
 }
@@ -305,7 +306,7 @@ async fn read_graph(
         return Ok(unavailable(host, &output));
     }
     parse_log(&output.stdout, limit)
-        .ok_or_else(|| Failure::Other("Git 이력을 읽을 수 없습니다.".into()))
+        .ok_or_else(|| Failure::Other(Msg::NATIVE_GIT_GRAPH_UNABLE_TO_READ_GIT_HISTORY.into()))
 }
 
 /// The newest `limit` commits (at most `MAX_COMMITS`) the scope reaches.
@@ -380,7 +381,7 @@ async fn read_files(
         Err(Failure::TimedOut | Failure::TooLarge) => return Ok((Vec::new(), true)),
         Err(Failure::Other(message)) => return Err(message),
     };
-    let stdout = checked(output, "바뀐 파일 목록을")?;
+    let stdout = checked(output, Msg::NATIVE_GIT_GRAPH_LIST_OF_CHANGED_FILES.text())?;
     match parse_list(&stdout) {
         DiffList::Files { files, truncated } => Ok((files, truncated)),
         DiffList::Stopped { .. } => Ok((Vec::new(), true)),
@@ -392,13 +393,17 @@ pub async fn detail(host: &GitHost, folder: &str, hash: &str) -> Result<CommitDe
     let limits = limits(MAX_DETAIL_OUTPUT);
     let output = match git_run(host, folder, &[detail_command(hash)], limits).await {
         Ok(output) => output,
-        Err(Failure::TimedOut) => return Err("커밋을 읽는 시간이 초과되었습니다.".into()),
-        Err(Failure::TooLarge) => return Err("커밋 메시지가 너무 커서 표시할 수 없습니다.".into()),
+        Err(Failure::TimedOut) => {
+            return Err(Msg::NATIVE_GIT_GRAPH_READING_COMMIT_TOOK_TOO_LONG.into());
+        }
+        Err(Failure::TooLarge) => {
+            return Err(Msg::NATIVE_GIT_GRAPH_COMMIT_MESSAGE_IS_TOO_LARGE.into());
+        }
         Err(Failure::Other(message)) => return Err(message),
     };
-    let stdout = checked(output, "커밋을")?;
-    let (head, message) =
-        parse_detail(&stdout).ok_or_else(|| "커밋 정보를 읽을 수 없습니다.".to_string())?;
+    let stdout = checked(output, Msg::NATIVE_GIT_GRAPH_COMMIT.text())?;
+    let (head, message) = parse_detail(&stdout)
+        .ok_or_else(|| Msg::NATIVE_GIT_GRAPH_FAILED_TO_READ_COMMIT_INFORMATION.to_string())?;
     let parent = head.parents.first().map(String::as_str);
     let (files, truncated) = read_files(host, folder, parent, hash).await?;
     Ok(CommitDetail {

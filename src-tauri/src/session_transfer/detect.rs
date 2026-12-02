@@ -6,6 +6,7 @@
 //! What is read goes through the same inert parsers either way.
 use super::{Preview, approval::Reviewed, decode, parse};
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
@@ -33,7 +34,7 @@ impl Source {
 pub(super) fn label(format: &str) -> Option<&'static str> {
     match format {
         "putty" => Some("PuTTY"),
-        "mobaxterm" => Some("세션 북마크"),
+        "mobaxterm" => Some(Msg::TREE_BOOKMARKS.text()),
         "openssh" => Some("OpenSSH"),
         _ => None,
     }
@@ -64,13 +65,13 @@ struct Counted {
 }
 
 const PUTTY_KEY: &str = r"Software\SimonTatham\PuTTY\Sessions";
-const GONE: &str = "이 PC에서 그 설정을 더 이상 찾을 수 없습니다. 목록을 새로 고치세요.";
+const GONE: Msg = Msg::NATIVE_DETECT_THE_SETTINGS_FOR_THIS_PC;
 
 #[tauri::command]
 pub async fn config_detect() -> Result<Vec<Found>> {
     tokio::task::spawn_blocking(|| Source::ALL.into_iter().filter_map(found).collect())
         .await
-        .map_err(|_| "다른 프로그램의 세션 설정을 찾지 못했습니다.".into())
+        .map_err(|_| Msg::NATIVE_DETECT_COULD_NOT_FIND_SESSION_SETTINGS.into())
 }
 
 /// The preview of a source `config_detect` listed, read again now.
@@ -78,7 +79,7 @@ pub async fn config_detect() -> Result<Vec<Found>> {
 pub async fn config_preview_found(source: Source) -> Result<Reviewed> {
     tokio::task::spawn_blocking(move || preview_found(source))
         .await
-        .map_err(|_| "세션 설정을 읽지 못했습니다.".to_string())?
+        .map_err(|_| Msg::NATIVE_DETECT_FAILED_TO_READ_SESSION_SETTINGS.to_string())?
 }
 
 /// The preview of a file the user picks in the system dialog. With `like`, the dialog opens where
@@ -90,11 +91,14 @@ pub async fn config_preview(
     encoding: String,
     like: Option<Source>,
 ) -> Result<Option<Reviewed>> {
-    let failed = |_| "세션 설정을 읽지 못했습니다.".to_string();
+    let failed = |_| Msg::NATIVE_DETECT_FAILED_TO_READ_SESSION_SETTINGS.to_string();
     let mut dialog = rfd::AsyncFileDialog::new()
-        .set_title("가져올 세션 설정 선택")
-        .add_filter("세션 설정", &["json", "reg", "mxtsessions", "ini", "conf"])
-        .add_filter("모든 파일 (OpenSSH config)", &["*"]);
+        .set_title(Msg::NATIVE_DETECT_SELECT_SESSION_SETTINGS_TO_IMPORT.text())
+        .add_filter(
+            Msg::NATIVE_DETECT_SESSION_SETTINGS.text(),
+            &["json", "reg", "mxtsessions", "ini", "conf"],
+        )
+        .add_filter(Msg::NATIVE_DETECT_ALL_FILES_OPENSSH_CONFIG.text(), &["*"]);
     let near = tokio::task::spawn_blocking(move || like.and_then(locate));
     if let Some(folder) = near
         .await
@@ -134,7 +138,7 @@ fn preview_data(path: &Path, data: &[u8], format: &str, encoding: &str) -> Resul
         let mut preview = Preview::new();
         preview.include_plan = Some(crate::config_includes::plan(path, encoding)?);
         preview.source = label("openssh");
-        preview.warn("Include 파일 내용을 읽기 전에 목록에서 허용할 파일을 선택하세요. 선택한 파일의 폴더를 루트로 사용하며 상대 경로만 지원합니다. 파일·명령은 실행하지 않습니다.");
+        preview.warn(Msg::NATIVE_DETECT_SELECT_FILES_TO_ALLOW_FROM.text());
         return Ok(super::approval::review(preview));
     }
     parse(data, format, encoding).map(super::approval::review)
@@ -168,7 +172,7 @@ fn found(source: Source) -> Option<Found> {
             include: false,
         };
         (
-            format!(r"레지스트리 HKEY_CURRENT_USER\{PUTTY_KEY}"),
+            Msg::NATIVE_DETECT_REGISTRY_HKEY_CURRENT_USER.format(&[("PUTTY_KEY", &PUTTY_KEY)]),
             putty_registry(PUTTY_KEY).map(|p| p.map(counted)),
         )
     } else {
@@ -280,7 +284,7 @@ fn putty_registry(path: &str) -> Result<Option<Preview>> {
     if result.bundle.profiles.is_empty() && result.skipped == 0 {
         return Ok(None);
     }
-    result.warn("PuTTY 레지스트리: 기본 접속·OpenSSH 키 경로·인증서 경로·루프백 L/R/D 터널·SOCKS5/HTTP 프록시를 변환합니다. PPK·그 밖의 프록시·명령·신뢰·암호는 이전하지 않습니다.");
+    result.warn(Msg::NATIVE_DETECT_PUTTY_REGISTRY_CONVERTS_DEFAULT_CONNECTION.text());
     super::finish(result, "putty").map(Some)
 }
 /// PuTTY keeps its sessions in the registry on Windows only; elsewhere they are in files the user

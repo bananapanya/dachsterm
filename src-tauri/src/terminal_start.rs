@@ -1,5 +1,6 @@
 //! How an SSH terminal starts. A tmux session starts through `exec` and never by typing at a
 //! prompt, so reattaching can never put text into a running program.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     remote_exec::{self, Limits, quote},
@@ -24,19 +25,19 @@ pub struct Launch {
 impl Launch {
     pub fn check(&self, profile: &Profile) -> Result<()> {
         if profile.tmux_session.is_empty() {
-            return Err("시작 명령은 tmux 세션을 쓰는 SSH 연결에서만 보낼 수 있습니다.".into());
+            return Err(Msg::NATIVE_TERMINAL_START_START_COMMAND_CAN_ONLY_BE.into());
         }
         if !(self.folder.is_empty() || self.folder.starts_with('/'))
             || self.folder.len() > MAX_LAUNCH_BYTES
         {
-            return Err("시작 폴더는 /로 시작하는 서버 경로로 입력하세요.".into());
+            return Err(Msg::NATIVE_TERMINAL_START_START_FOLDER_MUST_BEGIN_WITH.into());
         }
         if self.command.trim().is_empty() || self.command.len() > MAX_LAUNCH_BYTES {
-            return Err("시작 명령을 4096바이트 안에서 입력하세요.".into());
+            return Err(Msg::NATIVE_TERMINAL_START_START_COMMAND_MUST_BE_UNDER.into());
         }
         // A line break would run part of the command early, and tmux would read other controls.
         if (self.folder.chars().chain(self.command.chars())).any(char::is_control) {
-            return Err("시작 명령과 폴더에는 줄바꿈이나 제어 문자를 넣을 수 없습니다.".into());
+            return Err(Msg::NATIVE_TERMINAL_START_YOU_CANNOT_INCLUDE_LINE_BREAKS.into());
         }
         crate::encoding::encode(
             &format!("{}{}", self.folder, self.command),
@@ -64,7 +65,7 @@ pub fn check_name(name: &str) -> Result<()> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
     {
-        return Err("tmux 세션 이름은 영문, 숫자, _, - 로 64바이트까지 입력하세요.".into());
+        return Err(Msg::NATIVE_TERMINAL_START_TMUX_SESSION_NAME_MUST_CONTAIN.into());
     }
     Ok(())
 }
@@ -183,9 +184,9 @@ pub async fn begin(
 
 pub fn lost_message(profile: &Profile) -> &'static str {
     if profile.tmux_session.is_empty() {
-        "서버 연결이 끊어졌습니다. 재접속하면 새 셸이 열립니다."
+        Msg::NATIVE_TERMINAL_START_SERVER_CONNECTION_LOST_RECONNECTING_WILL.text()
     } else {
-        "서버 연결이 끊어졌습니다. 재접속하면 같은 tmux 세션에 다시 연결합니다."
+        Msg::NATIVE_TERMINAL_START_SERVER_CONNECTION_LOST_RECONNECTING_WILL_REATTACH.text()
     }
 }
 

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Terminal } from '@xterm/xterm';
 import { useSyncExternalStore } from 'react';
 import type { ProgramSummary } from './programStatus';
@@ -37,7 +38,9 @@ type Host = {
 };
 
 const waitingDetail = (item: { type: PendingApproval['type'] }) =>
-  item.type === 'gitCredential' ? 'Git 자격 증명 승인 요청' : '키 서명 승인 요청';
+  item.type === 'gitCredential'
+    ? tr('terminal.agentSign.requestGitSignatureApproval')
+    : tr('terminal.agentSign.requestKeySignatureApproval');
 
 /**
  * Requests waiting for the user, oldest first. The backend refuses a request by itself after
@@ -146,11 +149,13 @@ export class AgentSignQueue {
 export function credentialProblem(username: string, password: string) {
   // eslint-disable-next-line no-control-regex
   const control = /[\u0000-\u001f\u007f-\u009f]/;
-  if (!username || !password) return '사용자 이름과 토큰을 입력하세요.';
+  if (!username || !password) return tr('terminal.agentSign.enterUsernameAndToken');
   if (control.test(username) || control.test(password))
-    return '사용자 이름과 토큰을 한 줄로 입력하세요.';
-  if (new TextEncoder().encode(username).length > 256) return '사용자 이름이 너무 깁니다.';
-  if (new TextEncoder().encode(password).length > 16384) return '토큰이 너무 깁니다.';
+    return tr('terminal.agentSign.enterUsernameAndTokenOn');
+  if (new TextEncoder().encode(username).length > 256)
+    return tr('terminal.agentSign.usernameIsTooLong');
+  if (new TextEncoder().encode(password).length > 16384)
+    return tr('terminal.agentSign.tokenIsTooLong');
   return null;
 }
 
@@ -174,30 +179,40 @@ export function useSignWaiting(queue: AgentSignQueue, owner: string) {
 }
 
 export const signSource = (request: AgentSignRequest) =>
-  request.source === 'app' ? '이 앱의 키 파일' : '이 PC의 SSH agent';
+  request.source === 'app'
+    ? tr('terminal.agentSign.thisAppsKeyFile')
+    : tr('terminal.agentSign.thisPcsSshAgent');
 
 export const passphraseReason = {
-  needed: '암호화된 키 파일입니다. Passphrase를 입력하세요.',
-  wrong: 'Passphrase가 맞지 않습니다. 다시 입력하세요.',
-  stored: '저장된 Passphrase를 읽지 못했습니다(암호 보관함 잠김 등). 직접 입력하세요.',
+  get needed() {
+    return tr('terminal.agentSign.encryptedKeyFileEnterPassphrase');
+  },
+  get wrong() {
+    return tr('terminal.agentSign.incorrectPassphrasePleaseReEnter');
+  },
+  get stored() {
+    return tr('terminal.agentSign.failedToReadSavedPassphrase');
+  },
 } as const;
 
 /** A local tab (DX.13) asks from a program on this PC, not from a server. */
 export const signText = (request: AgentSignRequest) =>
   request.local
     ? {
-        title: '이 탭의 프로그램이 앱의 키로 서명하려고 합니다',
-        where: '탭',
-        allow: '이 탭에서 10분 허용',
+        title: tr('terminal.agentSign.thisTabsProgramIsTrying'),
+        where: tr('terminal.agentSign.tab'),
+        allow: tr('terminal.agentSign.allowFor10MinutesIn'),
       }
     : {
-        title: '서버가 이 PC의 키로 서명하려고 합니다',
-        where: '세션',
-        allow: '이 연결에서 10분 허용',
+        title: tr('terminal.agentSign.serverIsTryingToSign'),
+        where: tr('terminal.agentSign.session'),
+        allow: tr('terminal.agentSign.allowFor10MinutesInThis'),
       };
 
 export function signPurpose(request: AgentSignRequest) {
-  if (request.loginUser !== null) return `다른 SSH 서버 로그인 · 사용자 ${request.loginUser}`;
-  if (request.namespace !== null) return `데이터 서명 · 용도 ${request.namespace}`;
-  return '용도를 알 수 없는 서명';
+  if (request.loginUser !== null)
+    return tr('terminal.agentSign.loginToAnotherSshServer', { loginUser: request.loginUser });
+  if (request.namespace !== null)
+    return tr('terminal.agentSign.dataSigningPurpose', { namespace: request.namespace });
+  return tr('terminal.agentSign.unknownSignaturePurpose');
 }

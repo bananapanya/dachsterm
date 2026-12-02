@@ -31,6 +31,8 @@ export type ActionContext = {
   fullscreen: { toggle(): void };
   sidebar: { toggle(): void; show(view: SidebarView, focusSearch?: boolean): void };
   reviews: { open(session: TerminalSession): void };
+  /** Opens the server management tab of a connected SSH terminal (SM.1). */
+  servers: { open(session: TerminalSession): void };
   chats: { toggleLauncher(): void };
   input: { shortcut(): void };
   agents: { next(): void };
@@ -245,6 +247,18 @@ export const actionCatalog = [
       c.selected && c.split(c.selected, { groupId: c.workspace.focusedGroup.id, side: 'right' }),
   },
   {
+    id: 'tab.server',
+    title: '서버 관리 (SSH 탭)',
+    group: '탭',
+    shortcut: { name: 'server' },
+    keys: { code: 'KeyJ', shift: true },
+    blocked: (c) =>
+      c.selected?.kind === 'ssh' && c.selected.snapshot().status === 'connected'
+        ? null
+        : '연결된 SSH 탭을 선택하세요.',
+    run: (c) => c.selected && c.servers.open(c.selected),
+  },
+  {
     id: 'tab.review',
     title: '변경 검토 (SSH 탭)',
     group: '탭',
@@ -378,6 +392,7 @@ export function shortcutRows(): ShortcutRow[] {
     ...(
       [
         'tab.splitRight',
+        'tab.server',
         'tab.review',
         'terminal.inputScope',
         'chat.nextAgent',

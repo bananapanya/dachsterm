@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Dialog } from '../components/Dialog';
+import { useTranslation } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 
 /** Asks for the password or passphrase of a connection that has none saved. */
@@ -12,10 +13,11 @@ export function AuthDialog({
   connect(value: string, remember: boolean): void;
   close(): void;
 }) {
+  const t = useTranslation();
   const secret = useRef<HTMLInputElement>(null);
   return (
     <Dialog
-      title={`${profile.name} 인증`}
+      title={t('ssh.signIn', { name: profile.name })}
       description={`${profile.username && `${profile.username}@`}${profile.host}:${profile.port}`}
       size="small"
       close={close}
@@ -31,21 +33,19 @@ export function AuthDialog({
         }}
       >
         <label>
-          {profile.auth === 'key' ? 'Passphrase (없으면 비워 두세요)' : '비밀번호'}
+          {profile.auth === 'key' ? t('ssh.passphrase') : t('ssh.password')}
           <input ref={secret} type="password" autoComplete="off" autoFocus maxLength={16384} />
         </label>
         <label className="checkbox">
           <input type="checkbox" name="rememberSecret" />
-          로그인 성공 후 이 세션의 암호 저장
+          {t('ssh.remember')}
         </label>
-        <p className="field-help">
-          저장하면 보안 저장소에 두고 다음 접속에 씁니다. OTP와 추가 인증 응답은 저장하지 않습니다.
-        </p>
+        <p className="field-help">{t('ssh.rememberHelp')}</p>
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {t('common.cancel')}
           </button>
-          <button className="primary">연결</button>
+          <button className="primary">{t('ssh.connect')}</button>
         </div>
       </form>
     </Dialog>

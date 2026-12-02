@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect } from 'react';
 import { Icon } from '../../components/Icon';
 import { requestSettings } from '../../lib/settingsRequest';
@@ -22,14 +23,17 @@ export function UpdateBadge() {
   const percent = phase.state === 'downloading' ? progressPercent(phase) : null;
   const text =
     phase.state === 'installing'
-      ? `${version} 설치 중`
+      ? tr('updates.updateBadge.installing', { version })
       : phase.state === 'downloading'
-        ? `${version} 받는 중${percent === null ? '' : ` ${percent}%`}`
-        : `새 버전 ${version}`;
+        ? tr('updates.updateBadge.downloading', {
+            version,
+            value2: percent === null ? '' : ` ${percent}%`,
+          })
+        : tr('updates.updateBadge.newVersion', { version });
   return (
     <button
       className="update-badge"
-      title="설정 → 업데이트에서 설치합니다"
+      title={tr('updates.updateBadge.installFromSettingsUpdate')}
       onClick={() => requestSettings({ section: 'update' })}
     >
       <Icon name="download" size={14} />

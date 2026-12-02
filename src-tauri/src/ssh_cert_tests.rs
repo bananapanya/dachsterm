@@ -101,7 +101,7 @@ fn a_named_certificate_stops_the_login_and_a_stale_one_beside_the_key_is_skipped
     let seen = notices.clone();
     let sink: Sink = Arc::new(move |e| {
         if let Event::State { message, .. } = e {
-            seen.lock().unwrap().push(message);
+            seen.lock().unwrap().push(message.to_string());
         }
         Ok(())
     });

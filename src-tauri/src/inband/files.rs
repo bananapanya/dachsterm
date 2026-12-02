@@ -2,6 +2,7 @@
 //! files the user picked to send. A server's file name is reduced to a plain name in that
 //! folder, never overwrites a file, and a file left half-written is removed.
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::path::{Path, PathBuf};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
@@ -96,10 +97,14 @@ impl Download {
                     return Ok(Incoming { file, name, path });
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(_) => return Err(format!("{name}을 저장 폴더에 만들 수 없습니다.")),
+                Err(_) => {
+                    return Err(
+                        Msg::NATIVE_FILES_COULD_NOT_CREATE_FOLDER.format(&[("name", &name)])
+                    );
+                }
             }
         }
-        Err(format!("{base}과 같은 이름의 파일이 너무 많습니다."))
+        Err(Msg::NATIVE_FILES_TOO_MANY_FILES_WITH_THE.format(&[("base", &base)]))
     }
 
     /// The file finished; it is no longer removed on a stop.
@@ -127,7 +132,7 @@ impl Incoming {
         self.file
             .write_all(data)
             .await
-            .map_err(|_| format!("{}에 쓰지 못했습니다.", self.name))
+            .map_err(|_| Msg::NATIVE_FILES_FAILED_TO_WRITE_TO.format(&[("name", &self.name)]))
     }
 
     /// Flushes the file and gives its name.
@@ -135,7 +140,7 @@ impl Incoming {
         self.file
             .flush()
             .await
-            .map_err(|_| format!("{}에 쓰지 못했습니다.", self.name))?;
+            .map_err(|_| Msg::NATIVE_FILES_FAILED_TO_WRITE_TO.format(&[("name", &self.name)]))?;
         download.complete(&self.path);
         Ok(self.name)
     }
@@ -173,15 +178,13 @@ impl Upload {
             .unwrap_or_else(|| "file".into());
         let file = tokio::fs::File::open(&path)
             .await
-            .map_err(|_| format!("{name}을 열 수 없습니다."))?;
+            .map_err(|_| Msg::NATIVE_FILES_CANNOT_OPEN.format(&[("name", &name)]))?;
         let meta = file
             .metadata()
             .await
-            .map_err(|_| format!("{name}을 읽을 수 없습니다."))?;
+            .map_err(|_| Msg::NATIVE_FILES_CANNOT_READ.format(&[("name", &name)]))?;
         if !meta.is_file() {
-            return Err(format!(
-                "{name}은 파일이 아닙니다. 폴더는 보낼 수 없습니다."
-            ));
+            return Err(Msg::NATIVE_FILES_IS_NOT_A_FILE_FOLDERS.format(&[("name", &name)]));
         }
         Ok(Some(Outgoing {
             file,
@@ -207,7 +210,7 @@ impl Outgoing {
             .file
             .read(&mut buffer)
             .await
-            .map_err(|_| format!("{}을 읽을 수 없습니다.", self.name))?;
+            .map_err(|_| Msg::NATIVE_FILES_CANNOT_READ.format(&[("name", &self.name)]))?;
         buffer.truncate(n);
         Ok(buffer)
     }
@@ -217,7 +220,7 @@ impl Outgoing {
         self.file
             .seek(std::io::SeekFrom::Start(offset))
             .await
-            .map_err(|_| format!("{}을 읽을 수 없습니다.", self.name))?;
+            .map_err(|_| Msg::NATIVE_FILES_CANNOT_READ.format(&[("name", &self.name)]))?;
         self.read(max).await
     }
 }

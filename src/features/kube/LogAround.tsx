@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { call, type KubeSettings } from '../../lib/ipc';
 import type { PodLogs } from './detailTypes';
@@ -62,26 +63,34 @@ export function LogAround({
     <section
       className="kube-panel kube-around"
       style={style}
-      aria-label="주변 로그"
+      aria-label={tr('kube.logAround.nearbyLogs')}
       onKeyDown={onKeyDown}
     >
       <div className="kube-panel-head">
         <strong title={`${row.namespace}/${row.pod}`}>{row.pod}</strong>
         <span className="kube-panel-namespace">
           {row.container}
-          {row.previous ? ' · 이전 인스턴스' : ''}
+          {row.previous ? tr('kube.logAround.previousInstance') : ''}
         </span>
-        <button aria-label="패널 닫기" title="닫기 (Esc)" onClick={close}>
+        <button
+          aria-label={tr('kube.logAround.closePanel')}
+          title={tr('kube.logAround.closeEsc')}
+          onClick={close}
+        >
           ×
         </button>
       </div>
       <div className="kube-panel-note" role="status">
-        {read.loading && '주변 로그를 읽는 중…'}
+        {read.loading && tr('kube.logAround.readingNearbyLogs')}
         {failed}
-        {shown && shown.marked < 0 && !failed && '이 줄을 찾지 못해 가까운 시각의 줄을 표시합니다.'}
-        {read.data?.truncated && ' 로그가 커서 일부만 읽었습니다.'}
+        {shown && shown.marked < 0 && !failed && tr('kube.logAround.displaysTheNearestLogLine')}
+        {read.data?.truncated && tr('kube.logAround.logsWereReadOnlyPartially')}
       </div>
-      <div className="kube-around-lines" tabIndex={0} aria-label="주변 로그 내용">
+      <div
+        className="kube-around-lines"
+        tabIndex={0}
+        aria-label={tr('kube.logAround.nearbyLogContent')}
+      >
         {shown?.lines.map((line, at) => (
           <div
             key={at}

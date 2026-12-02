@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { call, desktop, errorText } from '../../lib/ipc';
 import type { ExternalEdit } from '../../lib/externalEdit';
@@ -134,7 +135,7 @@ export function editForPane(
 }
 
 const editDetail = (edit: ExternalEdit) =>
-  `${edit.status === 'conflict' ? '서버 파일 변경 확인' : '업로드 확인'} · ${editFileName(edit)}`;
+  `${edit.status === 'conflict' ? tr('terminal.editSave.checkServerFileChanges') : tr('terminal.editSave.uploadConfirmation')} · ${editFileName(edit)}`;
 
 type NotifyHost = Pick<
   TerminalSession,

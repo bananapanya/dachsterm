@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { ContextMenu, anchorBelow, isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { Icon } from '../../components/Icon';
@@ -52,15 +53,15 @@ export function TunnelCard({
   const failed = instances.find((s) => s.status === 'error');
   const blocked = busy || !!statusError;
   const state = statusError
-    ? '확인 불가'
+    ? tr('tunnels.tunnelCard.unreachable')
     : live.some((s) => s.status === 'starting')
-      ? '시작 중'
+      ? tr('tunnels.tunnelCard.starting')
       : live.length
-        ? '실행 중'
+        ? tr('tunnels.tunnelCard.running')
         : failed
-          ? '시작 실패'
-          : '중지됨';
-  const label = `${c.name} 작업`;
+          ? tr('tunnels.tunnelCard.startFailed')
+          : tr('tunnels.tunnelCard.stopped');
+  const label = tr('tunnels.tunnelCard.workspace', { name: c.name });
   return (
     <article
       className="tunnel-card"
@@ -80,19 +81,21 @@ export function TunnelCard({
             }
           >
             {state}
-            {live.length > 1 ? ` · ${live.length}개 연결` : ''}
+            {live.length > 1 ? tr('tunnels.tunnelCard.connections', { value1: live.length }) : ''}
           </span>
-          {c.autoStart && <span className="tunnel-tag">자동 시작</span>}
+          {c.autoStart && <span className="tunnel-tag">{tr('tunnels.tunnelCard.autoStart')}</span>}
         </div>
         <p className="tunnel-route">
-          {c.kind === 'remote' ? 'SSH 서버' : '내 PC'}{' '}
-          <code>127.0.0.1:{live[0]?.port || c.port || '자동'}</code>
+          {c.kind === 'remote' ? tr('tunnels.tunnelCard.sshServer') : tr('tunnels.tunnelCard.myPc')}{' '}
+          <code>127.0.0.1:{live[0]?.port || c.port || tr('tunnels.tunnelCard.auto')}</code>
           <span aria-hidden="true"> → </span>
           {c.kind === 'dynamic' ? (
-            'SSH 서버 → 앱에서 지정한 목적지'
+            tr('tunnels.tunnelCard.sshServerDestinationSpecifiedIn')
           ) : (
             <>
-              {c.kind === 'remote' ? '내 PC 쪽' : '서버 쪽'}{' '}
+              {c.kind === 'remote'
+                ? tr('tunnels.tunnelCard.myPcSide')
+                : tr('tunnels.tunnelCard.serverSide')}{' '}
               <code>
                 {c.host}:{c.targetPort}
               </code>
@@ -100,27 +103,37 @@ export function TunnelCard({
           )}
         </p>
         <small>
-          {tunnelKinds.find((k) => k.id === c.kind)?.name} · SSH: {profileName ?? '삭제된 세션'}
+          {tunnelKinds.find((k) => k.id === c.kind)?.name} · SSH:{' '}
+          {profileName ?? tr('tunnels.tunnelCard.deletedSession')}
         </small>
         {!live.length && !candidates.length && (
-          <small>시작하려면 ‘{profileName ?? '해당 SSH 세션'}’에 먼저 연결하세요.</small>
+          <small>
+            {richText('tunnels.tunnelCard.connectToFirstToStart', {
+              value1: profileName ?? tr('tunnels.tunnelCard.sshSession'),
+            })}
+          </small>
         )}
         {!live.length && failed && <small className="error">{failed.message}</small>}
         {candidates.length > 1 && !live.length && (
           <label className="tunnel-connection">
-            실행할 SSH 연결
+            {tr('tunnels.tunnelCard.executeSshConnection')}
             <select value={chosen?.connectionId ?? ''} onChange={(e) => choose(e.target.value)}>
               {candidates.map((s, i) => (
                 <option key={s.connectionId} value={s.connectionId}>
-                  {s.profile.name} · 연결 {i + 1}
-                  {s === current ? ' (현재 탭)' : ''}
+                  {richText('tunnels.tunnelCard.connected', {
+                    name: s.profile.name,
+                    value2: i + 1,
+                    value3: s === current ? tr('tunnels.tunnelCard.currentTab') : '',
+                  })}
                 </option>
               ))}
             </select>
           </label>
         )}
         {live.length > 1 && (
-          <small>중지하면 이 설정으로 실행 중인 {live.length}개 터널을 모두 멈춥니다.</small>
+          <small>
+            {richText('tunnels.tunnelCard.stoppingWillCloseAllCurrently', { value1: live.length })}
+          </small>
         )}
       </div>
       <div className="tunnel-card-controls">
@@ -129,13 +142,13 @@ export function TunnelCard({
           disabled={blocked || (!live.length && !chosen)}
           onClick={() => run(live)}
         >
-          {live.length ? '중지' : '시작'}
+          {live.length ? tr('common.stop') : tr('common.start')}
         </button>
         <button
           className="tunnel-more"
           aria-label={label}
           aria-haspopup="menu"
-          title="수정 · 자동 시작 · 삭제"
+          title={tr('tunnels.tunnelCard.editAutoStartDelete')}
           onClick={(e) => setMenu(anchorBelow(e.currentTarget))}
           onKeyDown={(e) => {
             if (!isMenuKey(e)) return;
@@ -148,17 +161,17 @@ export function TunnelCard({
       </div>
       {deleting && (
         <div className="tunnel-delete">
-          <span>‘{c.name}’ 설정을 삭제할까요?</span>
+          <span>{richText('tunnels.tunnelCard.deleteConfiguration', { name: c.name })}</span>
           <div className="tunnel-row-actions">
             <button disabled={busy} onClick={cancelDelete}>
-              취소
+              {tr('common.cancel')}
             </button>
             <button
               className="danger-action"
               disabled={blocked || !!live.length}
               onClick={confirmDelete}
             >
-              삭제 확인
+              {tr('tunnels.tunnelCard.confirmDeletion')}
             </button>
           </div>
         </div>
@@ -169,14 +182,16 @@ export function TunnelCard({
           label={label}
           close={() => setMenu(null)}
           items={[
-            { label: '수정…', disabled: blocked || !!live.length, run: edit },
+            { label: tr('tree.edit'), disabled: blocked || !!live.length, run: edit },
             {
-              label: c.autoStart ? '연결 시 자동 시작 끄기' : '연결 시 자동 시작 켜기',
+              label: c.autoStart
+                ? tr('tunnels.tunnelCard.disableAutoStartOnConnection')
+                : tr('tunnels.tunnelCard.enableAutoStartOnConnection'),
               disabled: blocked,
               run: () => setAutoStart(!c.autoStart),
             },
             {
-              label: '삭제…',
+              label: tr('tree.delete'),
               separated: true,
               danger: true,
               disabled: blocked || !!live.length,

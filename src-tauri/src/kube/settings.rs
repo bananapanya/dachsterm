@@ -1,6 +1,7 @@
 //! What a session stores about its cluster. Paths and names only: a kubeconfig's contents never
 //! reach the app (design §6).
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,7 +51,7 @@ pub const MAX_NAME: usize = 512;
 
 pub fn check_context(name: &str) -> Result<()> {
     if name.is_empty() || name.len() > MAX_NAME || name.chars().any(char::is_control) {
-        return Err("context 이름이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_INVALID_CONTEXT_NAME.into());
     }
     Ok(())
 }
@@ -66,7 +67,7 @@ pub fn check_namespace(name: &str) -> Result<()> {
     if valid {
         Ok(())
     } else {
-        Err("namespace 이름이 올바르지 않습니다.".into())
+        Err(Msg::NATIVE_SETTINGS_INVALID_NAMESPACE_NAME.into())
     }
 }
 
@@ -80,19 +81,19 @@ pub fn check_pod(name: &str) -> Result<()> {
     if valid {
         Ok(())
     } else {
-        Err("파드 이름이 올바르지 않습니다.".into())
+        Err(Msg::NATIVE_SETTINGS_INVALID_POD_NAME.into())
     }
 }
 
 /// A node name is a DNS subdomain, the same rule as a pod's.
 pub fn check_node(name: &str) -> Result<()> {
-    check_pod(name).map_err(|_| "노드 이름이 올바르지 않습니다.".to_string())
+    check_pod(name).map_err(|_| Msg::NATIVE_SETTINGS_INVALID_NODE_NAME.to_string())
 }
 
 /// A DNS label, the same rule as a namespace except that it cannot be empty.
 pub fn check_container(name: &str) -> Result<()> {
     if name.is_empty() || check_namespace(name).is_err() {
-        return Err("컨테이너 이름이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_SETTINGS_INVALID_CONTAINER_NAME.into());
     }
     Ok(())
 }
@@ -124,15 +125,11 @@ fn plain_word(word: &str) -> bool {
 pub fn check_kubectl(command: &str) -> Result<()> {
     let words: Vec<&str> = command.split(' ').collect();
     if command.len() > 4096 || words.len() > 2 || !words.iter().all(|word| plain_word(word)) {
-        return Err(
-            "kubectl 명령은 경로나 두 단어까지 쓸 수 있고 셸 특수 문자는 넣을 수 없습니다.".into(),
-        );
+        return Err(Msg::NATIVE_SETTINGS_KUBECTL_COMMAND_MAY_CONTAIN_ONLY.into());
     }
     let program = words[0].rsplit('/').next().unwrap_or_default();
     if matches!(program, "sudo" | "doas" | "su" | "pkexec") {
-        return Err(
-            "앱은 sudo를 실행하지 않습니다. 접속한 계정으로 동작하는 명령을 넣으세요.".into(),
-        );
+        return Err(Msg::NATIVE_SETTINGS_THE_APP_DOES_NOT_RUN.into());
     }
     Ok(())
 }
@@ -144,7 +141,7 @@ pub fn check_kubeconfig(path: &str) -> Result<()> {
             .split(':')
             .all(|entry| path.is_empty() || entry.starts_with('/'))
     {
-        return Err("kubeconfig는 서버의 절대 경로로 넣으세요.".into());
+        return Err(Msg::NATIVE_SETTINGS_KUBECONFIG_MUST_BE_PROVIDED_AS.into());
     }
     Ok(())
 }
@@ -152,7 +149,7 @@ pub fn check_kubeconfig(path: &str) -> Result<()> {
 /// An absolute path to something named kubectl: the path decides what runs on this computer, and
 /// it comes from the screen with every call. Spaces are fine, because no shell reads it.
 pub fn check_local_kubectl(path: &str) -> Result<()> {
-    let bad = || "kubectl 실행 파일의 절대 경로를 넣으세요.".to_string();
+    let bad = || Msg::NATIVE_SETTINGS_PROVIDE_THE_ABSOLUTE_PATH_TO.to_string();
     let file = std::path::Path::new(path);
     if path.len() > 4096 || path.chars().any(char::is_control) || !file.is_absolute() {
         return Err(bad());
@@ -178,7 +175,7 @@ pub fn check_local_kubeconfig(paths: &str) -> Result<()> {
             .split(LOCAL_CONFIG_SEPARATOR)
             .all(|entry| paths.is_empty() || std::path::Path::new(entry).is_absolute())
     {
-        return Err("kubeconfig는 이 컴퓨터의 절대 경로로 넣으세요.".into());
+        return Err(Msg::NATIVE_SETTINGS_PLEASE_ENTER_THE_FULL_PATH.into());
     }
     Ok(())
 }

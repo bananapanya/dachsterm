@@ -1,6 +1,7 @@
 //! OpenSSH user certificates for a login key file (CG.3). A server refuses an expired or
 //! mismatched certificate without saying why (CG.0), so the app checks the pair, the validity
 //! period and the principals before it tries one.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     ssh::{Event, Sink},
     storage::{Profile, Result},
@@ -30,12 +31,12 @@ pub fn find(p: &Profile) -> Result<Option<Found>> {
     let mut text = String::new();
     std::fs::File::open(&path)
         .and_then(|f| f.take(MAX_FILE + 1).read_to_string(&mut text))
-        .map_err(|_| "인증서 파일을 읽을 수 없습니다.")?;
+        .map_err(|_| Msg::NATIVE_SSH_CERT_CANNOT_READ_CERTIFICATE_FILE.text())?;
     if text.len() as u64 > MAX_FILE {
-        return Err("인증서 파일이 너무 큽니다.".into());
+        return Err(Msg::NATIVE_SSH_CERT_CERTIFICATE_FILE_IS_TOO_LARGE.into());
     }
     let cert = Certificate::from_openssh(text.trim())
-        .map_err(|_| "OpenSSH 인증서 파일 형식이 아닙니다.")?;
+        .map_err(|_| Msg::NATIVE_SSH_CERT_INVALID_OPENSSH_CERTIFICATE_FILE_FORMAT.text())?;
     Ok(Some(Found { cert, named }))
 }
 
@@ -43,32 +44,28 @@ pub fn find(p: &Profile) -> Result<Option<Found>> {
 /// with a warning when the principals do not list the user: the server decides that one.
 pub fn check(cert: &Certificate, key: &PrivateKey, user: &str, now: u64) -> Result<Option<String>> {
     if cert.cert_type() != CertType::User {
-        return Err("사용자 인증서가 아닙니다(호스트 인증서).".into());
+        return Err(Msg::NATIVE_SSH_CERT_CERTIFICATE_IS_NOT_A_USER.into());
     }
     if cert.public_key() != key.public_key().key_data() {
-        return Err("인증서가 개인키와 짝이 맞지 않습니다. 인증서 파일을 확인하세요.".into());
+        return Err(Msg::NATIVE_SSH_CERT_CERTIFICATE_DOES_NOT_MATCH_PRIVATE.into());
     }
     if now < cert.valid_after() {
-        return Err(format!(
-            "인증서 유효 기간이 아직 시작되지 않았습니다(시작 {}).",
-            utc(cert.valid_after())
-        ));
+        return Err(Msg::NATIVE_SSH_CERT_CERTIFICATE_VALIDITY_PERIOD_HAS_NOT
+            .format(&[("value1", &(utc(cert.valid_after())))]));
     }
     if now >= cert.valid_before() {
-        return Err(format!(
-            "인증서가 만료되었습니다(만료 {}).",
-            utc(cert.valid_before())
-        ));
+        return Err(Msg::NATIVE_SSH_CERT_CERTIFICATE_HAS_EXPIRED_EXPIRES
+            .format(&[("value1", &(utc(cert.valid_before())))]));
     }
     let principals = cert.valid_principals();
     if principals.is_empty() || principals.iter().any(|p| p == user) {
         return Ok(None);
     }
     let listed: Vec<&str> = principals.iter().take(5).map(String::as_str).collect();
-    Ok(Some(format!(
-        "인증서 주체({})에 사용자 '{user}'가 없어 서버가 거부할 수 있습니다.",
-        listed.join(", ")
-    )))
+    Ok(Some(
+        Msg::NATIVE_SSH_CERT_THE_CERTIFICATE_SUBJECT_DOES_NOT
+            .format(&[("value1", &(listed.join(", "))), ("user", &user)]),
+    ))
 }
 
 /// The certificate to log in with. A certificate the user named stops the login when it cannot
@@ -81,13 +78,13 @@ pub fn for_login(p: &Profile, key: &PrivateKey, sink: &Sink) -> Result<Option<Ce
     let notice = |message: String| {
         sink(Event::State {
             status: "authenticating".into(),
-            message,
+            message: message.into(),
         })
     };
     let found = match find(p) {
         Ok(found) => found,
         Err(e) if p.cert_path.is_empty() => {
-            notice(format!("{e} 인증서 없이 키로 로그인합니다."))?;
+            notice(Msg::NATIVE_SSH_CERT_LOG_IN_USING_A_KEY.format(&[("e", &e)]))?;
             None
         }
         Err(e) => return Err(e),
@@ -104,7 +101,7 @@ pub fn for_login(p: &Profile, key: &PrivateKey, sink: &Sink) -> Result<Option<Ce
         }
         Err(e) if named => Err(e),
         Err(e) => {
-            notice(format!("{e} 인증서 없이 키로 로그인합니다."))?;
+            notice(Msg::NATIVE_SSH_CERT_LOG_IN_USING_A_KEY.format(&[("e", &e)]))?;
             Ok(None)
         }
     }

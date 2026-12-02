@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { DiffFile } from './gitDiff';
 
 /** Replies of `git_graph` and `git_commit_detail` (`git_graph.rs`). */
@@ -78,8 +79,12 @@ export const graphPage = 100;
 export const graphMax = 1000;
 
 export const graphStopped = {
-  timeout: '이력이 길어 조회를 멈췄습니다.',
-  tooLarge: '이력이 너무 커서 조회를 멈췄습니다.',
+  get timeout() {
+    return tr('git.commitGraphModel.historyLoadingStoppedDueTo');
+  },
+  get tooLarge() {
+    return tr('git.commitGraphModel.historyLoadingStoppedDueToBeing');
+  },
 };
 
 /** Part of a lane inside one row. Columns count from the left; `color` is never reused for a lane. */

@@ -1,6 +1,7 @@
 //! Login settings in other tools' files (CG.3): a certificate for the key file, and Pageant.
 use super::Preview;
 use crate::storage::Profile;
+use crate::ui_text::MessageKey as Msg;
 
 /// A certificate path for a session that logs in with a key file. Paths that need expanding
 /// are left for the user, like `IdentityFile`'s.
@@ -9,9 +10,9 @@ pub(super) fn certificate(out: &mut Preview, p: &mut Profile, path: &str) {
         return;
     }
     if p.auth != "key" {
-        out.warn("개인키 파일이 없는 세션의 인증서 경로는 가져오지 않았습니다.");
+        out.warn(Msg::NATIVE_LOGIN_CERTIFICATE_PATH_FOR_SESSIONS_WITHOUT.text());
     } else if path.contains(['%', '$', '~']) {
-        out.warn("환경변수·홈·토큰 인증서 경로는 적용 전 다시 지정하세요.");
+        out.warn(Msg::NATIVE_LOGIN_ENVIRONMENT_VARIABLES_HOME_DIRECTORY_AND.text());
     } else {
         p.cert_path = path.into();
     }
@@ -26,13 +27,13 @@ pub(super) fn openssh<'a>(out: &mut Preview, p: &mut Profile, get: impl Fn(&str)
         get("forwardx11").to_ascii_lowercase().as_str(),
         "yes" | "true"
     ) {
-        out.warn("ForwardX11은 켜지 않았습니다. 필요한 세션은 고급 옵션에서 X11 포워딩을 켜세요.");
+        out.warn(Msg::NATIVE_LOGIN_X11_FORWARDING_IS_DISABLED_ENABLE.text());
     }
     if get("identityagent")
         .to_ascii_lowercase()
         .contains("pageant")
     {
-        out.warn("IdentityAgent의 Pageant 지정은 가져오지 않습니다. Windows에서 세션의 인증 에이전트를 Pageant로 고르세요.");
+        out.warn(Msg::NATIVE_LOGIN_IDENTITYAGENTS_PAGEANT_SPECIFICATION_IS_NOT.text());
     }
 }
 
@@ -45,7 +46,7 @@ pub(super) fn pageant_elsewhere(out: &mut Preview) {
             .iter()
             .any(|p| p.agent_source == "pageant")
     {
-        out.warn("Pageant를 쓰는 세션은 Windows에서만 연결할 수 있습니다.");
+        out.warn(Msg::NATIVE_LOGIN_SESSIONS_USING_PAGEANT_CAN_ONLY.text());
     }
 }
 

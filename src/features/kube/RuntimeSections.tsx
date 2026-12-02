@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import type { ReactNode } from 'react';
 import { stateNote } from './polling';
 import {
@@ -48,7 +49,11 @@ function Stat({
       <dt>{label}</dt>
       <dd>
         {value ?? '-'}
-        {growth > 0 && <small title="직전 수집보다 늘었습니다">+{growth}</small>}
+        {growth > 0 && (
+          <small title={tr('kube.runtimeSections.increasedFromPreviousCollection')}>
+            +{growth}
+          </small>
+        )}
       </dd>
     </div>
   );
@@ -58,19 +63,18 @@ export function ThreadsSection({ read, loading }: { read: MetricsRead | null; lo
   const forbidden = read?.state.kind === 'forbidden';
   const containers = read?.data?.kind === 'threads' ? read.data.containers : null;
   return (
-    <RuntimePanel label="컨테이너 스레드">
-      {loading && <p className="kube-rt-note">노드 메트릭을 읽는 중…</p>}
+    <RuntimePanel label={tr('kube.runtimeSections.containerThread')}>
+      {loading && <p className="kube-rt-note">{tr('kube.runtimeSections.readingNodeMetrics')}</p>}
       {forbidden && (
         <p className="kube-rt-note" role="status">
-          nodes/proxy 권한이 없어 노드 메트릭을 읽을 수 없습니다. 아래 수집으로 프로세스별 스레드를
-          읽습니다.
+          {tr('kube.runtimeSections.cannotReadNodeMetricsDue')}
         </p>
       )}
       {read && !forbidden && read.state.kind !== 'ready' && (
         <p className="kube-rt-note">{stateNote(read.state)}</p>
       )}
       {containers?.length === 0 && (
-        <p className="kube-rt-note">노드 메트릭에 이 파드의 스레드 수가 없습니다.</p>
+        <p className="kube-rt-note">{tr('kube.runtimeSections.noThreadCountForThis')}</p>
       )}
       {containers && containers.length > 0 && (
         <dl className="kube-rt-stats">
@@ -87,18 +91,18 @@ export function ProcessesSection({ runtime }: { runtime: Runtime }) {
   const groups = groupProcesses(runtime.processes);
   return (
     <div>
-      <h4>프로세스·워커</h4>
+      <h4>{tr('kube.runtimeSections.processesWorkers')}</h4>
       <table className="kube-table">
         <thead>
           <tr>
-            <th>이름</th>
-            <th className="num">수</th>
-            <th className="num">스레드</th>
+            <th>{tr('common.name')}</th>
+            <th className="num">{tr('kube.runtimeSections.count')}</th>
+            <th className="num">{tr('kube.runtimeSections.threads')}</th>
             <th className="num">FD</th>
-            <th className="num" title="프로세스 하나가 FD 한도를 가장 많이 쓴 비율">
-              한도
+            <th className="num" title={tr('kube.runtimeSections.ratioOfAProcessUsing')}>
+              {tr('kube.runtimeSections.limit')}
             </th>
-            <th className="num">실행 시간</th>
+            <th className="num">{tr('kube.runtimeSections.executionTime')}</th>
           </tr>
         </thead>
         <tbody>
@@ -113,7 +117,14 @@ export function ProcessesSection({ runtime }: { runtime: Runtime }) {
                 <td className="num">{group.fds ?? '-'}</td>
                 <td
                   className="num"
-                  title={fullest ? `프로세스당 최대 ${fullest.fds} / ${fullest.limit}` : undefined}
+                  title={
+                    fullest
+                      ? tr('kube.runtimeSections.maximumPerProcess', {
+                          fds: fullest.fds,
+                          limit: fullest.limit,
+                        })
+                      : undefined
+                  }
                 >
                   {fullest ? percentOf(fullest.fds, fullest.limit) : '-'}
                 </td>
@@ -123,17 +134,23 @@ export function ProcessesSection({ runtime }: { runtime: Runtime }) {
           })}
         </tbody>
       </table>
-      {runtime.truncated && <p className="kube-rt-note">프로세스가 많아 일부만 읽었습니다.</p>}
+      {runtime.truncated && (
+        <p className="kube-rt-note">{tr('kube.runtimeSections.tooManyProcessesOnlyA')}</p>
+      )}
       <details className="kube-rt-each">
-        <summary>프로세스별 보기 {runtime.processes.length}개</summary>
+        <summary>
+          {richText('kube.runtimeSections.processViewEntries', {
+            value1: runtime.processes.length,
+          })}
+        </summary>
         <div className="kube-rt-scroll">
           <table className="kube-table">
             <thead>
               <tr>
                 <th className="num">PID</th>
-                <th>이름</th>
-                <th>상태</th>
-                <th className="num">스레드</th>
+                <th>{tr('common.name')}</th>
+                <th>{tr('kube.runtimeSections.status')}</th>
+                <th className="num">{tr('kube.runtimeSections.threads')}</th>
                 <th className="num">FD</th>
               </tr>
             </thead>
@@ -173,7 +190,7 @@ export function ConnectionsSection({
   const { listen, counters } = current;
   return (
     <div>
-      <h4>TCP 연결</h4>
+      <h4>{tr('kube.runtimeSections.tcpConnections')}</h4>
       <dl className="kube-rt-stats">
         {tcpRows(current.tcp).map(([name, value]) => (
           <Stat
@@ -184,14 +201,16 @@ export function ConnectionsSection({
           />
         ))}
       </dl>
-      <h4>LISTEN 포트</h4>
-      {listen.length === 0 && <p className="kube-rt-note">열린 포트가 없습니다.</p>}
+      <h4>{tr('kube.runtimeSections.listenPorts')}</h4>
+      {listen.length === 0 && (
+        <p className="kube-rt-note">{tr('kube.runtimeSections.noOpenPorts')}</p>
+      )}
       {listen.length > 0 && (
         <table className="kube-table">
           <thead>
             <tr>
-              <th>포트</th>
-              <th className="num">대기 큐</th>
+              <th>{tr('common.port')}</th>
+              <th className="num">{tr('kube.runtimeSections.waitingQueue')}</th>
             </tr>
           </thead>
           <tbody>
@@ -209,15 +228,19 @@ export function ConnectionsSection({
           </tbody>
         </table>
       )}
-      <h4>누적</h4>
+      <h4>{tr('kube.runtimeSections.cumulative')}</h4>
       <dl className="kube-rt-stats">
         <Stat
-          label="SYN 큐 넘침"
+          label={tr('kube.runtimeSections.synQueueOverflow')}
           value={counters.listenOverflows}
           growth={growth.listenOverflows}
         />
-        <Stat label="드롭" value={counters.listenDrops} growth={growth.listenDrops} />
-        <Stat label="재전송" value={counters.retransmitted} />
+        <Stat
+          label={tr('kube.runtimeSections.drop')}
+          value={counters.listenDrops}
+          growth={growth.listenDrops}
+        />
+        <Stat label={tr('kube.runtimeSections.retry')} value={counters.retransmitted} />
       </dl>
     </div>
   );

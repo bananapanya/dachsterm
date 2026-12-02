@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { ChatSession } from './chatSession';
 import type { ChatState } from './chatState';
@@ -53,7 +54,7 @@ type Props = { session: ChatSession; chat: ChatState; close: () => void };
 export function ModelPanel({ session, chat, close }: Props) {
   const levels = effortLevels(chat);
   return (
-    <Popover label="모델" close={close}>
+    <Popover label={tr('chat.chatPanels.model')} close={close}>
       {chat.offers.models.map((m) => (
         <button
           key={m.value}
@@ -72,9 +73,7 @@ export function ModelPanel({ session, chat, close }: Props) {
         <label className="chat-switch">
           <span>
             <b>Ultracode</b>
-            <span className="chat-detail">
-              모든 작업에 여러 에이전트 흐름을 씁니다. 이 세션에만 적용됩니다.
-            </span>
+            <span className="chat-detail">{tr('chat.chatPanels.applyAgentWorkflowsToAll')}</span>
           </span>
           <input
             type="checkbox"
@@ -86,8 +85,8 @@ export function ModelPanel({ session, chat, close }: Props) {
         </label>
       )}
       {levels.length > 0 && (
-        <div className="chat-effort" role="group" aria-label="노력 수준">
-          <span>노력</span>
+        <div className="chat-effort" role="group" aria-label={tr('chat.chatPanels.effortLevel')}>
+          <span>{tr('chat.chatPanels.effort')}</span>
           {levels.map((level) => (
             <button
               key={level}
@@ -106,7 +105,7 @@ export function ModelPanel({ session, chat, close }: Props) {
 
 export function ModePanel({ session, chat, close }: Props) {
   return (
-    <Popover label="권한 모드" close={close}>
+    <Popover label={tr('chat.chatPanels.permissionMode')} close={close}>
       {modesOf(session.program).map((mode) => (
         <button
           key={mode.value}
@@ -120,13 +119,11 @@ export function ModePanel({ session, chat, close }: Props) {
             void session.setMode(mode.value);
           }}
         >
-          <b>{mode.risky ? `${mode.label} (위험)` : mode.label}</b>
+          <b>{mode.risky ? tr('chat.chatPanels.dangerous', { label: mode.label }) : mode.label}</b>
           <span className="chat-detail">{mode.detail}</span>
         </button>
       ))}
-      <p className="chat-popover-note">
-        SSH 키 서명과 Git 자격 증명은 어느 모드에서도 앱의 승인을 따릅니다.
-      </p>
+      <p className="chat-popover-note">{tr('chat.chatPanels.sshKeySignaturesAndGit')}</p>
     </Popover>
   );
 }
@@ -141,10 +138,10 @@ function Bar({ percent }: { percent: number }) {
 
 export function UsagePanel({ chat, close }: Omit<Props, 'session'>) {
   return (
-    <Popover label="계정과 사용량" close={close}>
+    <Popover label={tr('chat.chatPanels.accountUsage')} close={close}>
       {chat.account && (
         <p className="chat-popover-title">
-          {chat.account.plan || 'API 키'}
+          {chat.account.plan || tr('chat.chatPanels.apiKey')}
           {chat.account.email && <span className="chat-detail"> · {chat.account.email}</span>}
         </p>
       )}
@@ -159,9 +156,13 @@ export function UsagePanel({ chat, close }: Omit<Props, 'session'>) {
         ))}
         {chat.usage && (
           <li>
-            <span>이 채팅</span>
+            <span>{tr('chat.chatPanels.thisChat')}</span>
             <span>
-              {costText(chat.usage.cost)} · +{chat.usage.added} −{chat.usage.removed}줄
+              {richText('chat.chatPanels.lines', {
+                value1: costText(chat.usage.cost),
+                added: chat.usage.added,
+                removed: chat.usage.removed,
+              })}
             </span>
           </li>
         )}
@@ -174,9 +175,13 @@ export function ContextPanel({ chat, close }: Omit<Props, 'session'>) {
   if (!chat.context) return null;
   const { used, max, percentage, parts } = chat.context;
   return (
-    <Popover label="컨텍스트" close={close}>
+    <Popover label={tr('chat.chatPanels.context')} close={close}>
       <p className="chat-popover-title">
-        컨텍스트 {tokenText(used)} / {tokenText(max)} ({percentage}%)
+        {richText('chat.chatPanels.context2', {
+          value1: tokenText(used),
+          value2: tokenText(max),
+          percentage,
+        })}
       </p>
       <ul className="chat-parts">
         {parts.map((part) => (
@@ -188,16 +193,16 @@ export function ContextPanel({ chat, close }: Omit<Props, 'session'>) {
       </ul>
       {chat.lastTurn && (
         <>
-          <p className="chat-popover-title">지난 턴</p>
+          <p className="chat-popover-title">{tr('chat.chatPanels.lastTurn')}</p>
           <ul className="chat-parts">
             <li>
-              <span>캐시 읽기 · 쓰기</span>
+              <span>{tr('chat.chatPanels.cacheReadWrite')}</span>
               <span>
                 {tokenText(chat.lastTurn.cacheRead)} · {tokenText(chat.lastTurn.cacheWrite)}
               </span>
             </li>
             <li>
-              <span>입력 · 출력</span>
+              <span>{tr('chat.chatPanels.inputOutput')}</span>
               <span>
                 {tokenText(chat.lastTurn.input)} · {tokenText(chat.lastTurn.output)}
               </span>
@@ -209,11 +214,21 @@ export function ContextPanel({ chat, close }: Omit<Props, 'session'>) {
   );
 }
 
-const agentStates = { running: '실행 중', done: '완료', failed: '실패' } as const;
+const agentStates = {
+  get running() {
+    return tr('chat.chatPanels.running');
+  },
+  get done() {
+    return tr('chat.chatPanels.completed');
+  },
+  get failed() {
+    return tr('chat.chatPanels.failed');
+  },
+} as const;
 
 export function AgentsPanel({ chat, close }: Omit<Props, 'session'>) {
   return (
-    <Popover label="서브에이전트" close={close}>
+    <Popover label={tr('chat.chatPanels.subAgents')} close={close}>
       {chat.agents.length ? (
         <ul className="chat-parts">
           {chat.agents.map((agent) => (
@@ -227,8 +242,9 @@ export function AgentsPanel({ chat, close }: Omit<Props, 'session'>) {
         </ul>
       ) : (
         <p className="chat-popover-note">
-          아직 서브에이전트가 없습니다. 쓸 수 있는 에이전트:{' '}
-          {chat.offers.agents.map((a) => a.label).join(', ') || '없음'}
+          {richText('chat.chatPanels.noSubAgentAvailableAvailable', {
+            value1: chat.offers.agents.map((a) => a.label).join(', ') || tr('common.none'),
+          })}
         </p>
       )}
     </Popover>

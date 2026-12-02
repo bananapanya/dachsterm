@@ -4,6 +4,7 @@ use super::{
     dial::ServerReason,
     port_check::{Outcome, Verdict},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{self, Limits},
     ssh::Host,
@@ -61,10 +62,12 @@ fn read(tool: Tool, exit: Option<u32>, stderr: &str) -> Verdict {
             ServerReason::Refused => Verdict::of(Outcome::Closed),
             ServerReason::NoRoute => Verdict::of(Outcome::Unreachable),
             ServerReason::TimedOut => Verdict::of(Outcome::NoResponse),
-            ServerReason::NameFailed => Verdict::unknown("서버에서 이름을 해석하지 못했습니다."),
-            _ => Verdict::unknown("서버의 명령이 이유를 알리지 않았습니다."),
+            ServerReason::NameFailed => {
+                Verdict::unknown(Msg::NATIVE_FALLBACK_SERVER_FAILED_TO_RESOLVE_THE.text())
+            }
+            _ => Verdict::unknown(Msg::NATIVE_FALLBACK_SERVER_COMMAND_DID_NOT_PROVIDE.text()),
         },
-        _ => Verdict::unknown("서버의 명령이 예상과 다르게 끝났습니다."),
+        _ => Verdict::unknown(Msg::NATIVE_FALLBACK_SERVER_COMMAND_ENDED_UNEXPECTEDLY.text()),
     }
 }
 

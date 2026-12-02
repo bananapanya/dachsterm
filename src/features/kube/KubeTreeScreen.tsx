@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import {
   useCallback,
   useLayoutEffect,
@@ -122,7 +123,7 @@ export function KubeTreeScreen({
     const scope = { ...view, context: kube.context, namespace: kube.namespace };
     const text = treeText(shown.current, scope, workers.cells);
     call('clipboard_write_text', { text }).then(
-      () => setNotice('보이는 트리를 복사했습니다.'),
+      () => setNotice(tr('kube.kubeTreeScreen.treeCopiedSuccessfully')),
       (e: unknown) => setNotice(errorText(e)),
     );
   };
@@ -141,19 +142,31 @@ export function KubeTreeScreen({
         return setMenu({
           at: at ?? { x: 0, y: 0 },
           items: [
-            { label: '로그', shortcut: 'Enter', run: () => handle('logs', item) },
-            { label: '셸', shortcut: 's', run: () => handle('shell', item, at) },
-            { label: '이벤트', shortcut: 'e', run: () => handle('events', item) },
-            { label: '상세', run: () => handle('detail', item) },
-            { label: '런타임', run: () => showPanel(item, 'runtime') },
             {
-              label: '실시간 로그에 추가',
+              label: tr('kube.kubeTreeScreen.logs'),
+              shortcut: 'Enter',
+              run: () => handle('logs', item),
+            },
+            {
+              label: tr('kube.kubeTreeScreen.shell'),
+              shortcut: 's',
+              run: () => handle('shell', item, at),
+            },
+            {
+              label: tr('kube.kubeTreeScreen.event'),
+              shortcut: 'e',
+              run: () => handle('events', item),
+            },
+            { label: tr('kube.kubeTreeScreen.details'), run: () => handle('detail', item) },
+            { label: tr('kube.kubeTreeScreen.runtime'), run: () => showPanel(item, 'runtime') },
+            {
+              label: tr('kube.kubeTreeScreen.addToRealTimeLogs'),
               separated: true,
               run: () =>
                 watchLogs({ kind: 'pod', value: `${item.pod.namespace}/${item.pod.name}` }),
             },
             {
-              label: '로그 검색',
+              label: tr('kube.kubeTreeScreen.logSearch'),
               run: () =>
                 searchLogs({ kind: 'pod', value: `${item.pod.namespace}/${item.pod.name}` }),
             },
@@ -169,7 +182,7 @@ export function KubeTreeScreen({
             ...(ask && item.problem
               ? [{ label: '에이전트에게 묻기…', run: () => askAbout(item) }]
               : []),
-            { label: '보이는 트리 복사', separated: true, run: copyTree },
+            { label: tr('kube.kubeTreeScreen.copyVisibleTree'), separated: true, run: copyTree },
             actionItem(planDelete(item.pod), blocked, setPlan),
           ],
         });
@@ -209,7 +222,7 @@ export function KubeTreeScreen({
       {notice && (
         <div className="kube-notice" role="alert">
           <span>{notice}</span>
-          <button aria-label="안내 닫기" onClick={() => setNotice('')}>
+          <button aria-label={tr('kube.kubeTreeScreen.closeGuide')} onClick={() => setNotice('')}>
             ×
           </button>
         </div>
@@ -238,7 +251,7 @@ export function KubeTreeScreen({
               reverse
               onChange={change}
               onReset={() => change(PANEL_DEFAULT_WIDTH)}
-              label="로그 패널 크기"
+              label={tr('kube.kubeTreeScreen.logPanelSize')}
             />
             <KubePodPanel
               key={`${panel.namespace}/${panel.name}`}
@@ -260,7 +273,7 @@ export function KubeTreeScreen({
       </div>
       {menu && (
         <ContextMenu
-          label={menu.label ?? '파드 메뉴'}
+          label={menu.label ?? tr('kube.kubeTreeScreen.podMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

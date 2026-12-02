@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { lazy, Suspense, useState, type ComponentProps } from 'react';
 import type { GeneratedKey } from './SshKeyDialog';
 
@@ -25,11 +26,11 @@ export function NewSshKeyButton({
     <>
       <button
         type="button"
-        title="새 SSH 키 만들기"
+        title={tr('components.newSshKey.generateNewSshKey')}
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        새 키…
+        {tr('components.newSshKey.newKey')}
       </button>
       {open && <LazySshKeyDialog close={() => setOpen(false)} created={created} />}
     </>

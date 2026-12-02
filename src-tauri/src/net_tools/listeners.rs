@@ -1,6 +1,7 @@
 //! Port list (TL.7): which ports are in use where the tool runs. Commands are fixed strings that
 //! take no user input, and nothing asks for root.
 use super::listener_parse as parse;
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     remote_exec::{self, Limits},
     ssh::Host,
@@ -129,14 +130,14 @@ pub async fn remote(handle: &client::Handle<Host>) -> Result<Report> {
     }
     let output = remote_exec::run(handle, OTHER, LIMITS).await?;
     read_other(&String::from_utf8_lossy(&output.stdout))
-        .ok_or("이 서버에서는 포트 목록을 읽을 수 없습니다.".into())
+        .ok_or(Msg::NATIVE_LISTENERS_CANNOT_READ_PORT_LIST_ON.into())
 }
 
 #[cfg(windows)]
 pub async fn local() -> Result<Report> {
     let listeners = tauri::async_runtime::spawn_blocking(super::listeners_windows::list)
         .await
-        .map_err(|_| "포트 목록을 읽지 못했습니다.".to_string())??;
+        .map_err(|_| Msg::NATIVE_LISTENERS_FAILED_TO_READ_PORT_LIST.to_string())??;
     Ok(Report {
         method: Method::WindowsApi,
         listeners,
@@ -154,8 +155,8 @@ pub async fn local() -> Result<Report> {
             .output(),
     )
     .await
-    .map_err(|_| "포트 목록을 읽는 시간이 초과되었습니다.".to_string())?
-    .map_err(|_| "포트 목록을 읽지 못했습니다.".to_string())?;
+    .map_err(|_| Msg::NATIVE_LISTENERS_PORT_LIST_READ_TIMEOUT.to_string())?
+    .map_err(|_| Msg::NATIVE_LISTENERS_FAILED_TO_READ_PORT_LIST.to_string())?;
     let sockets = parse::lsof(&String::from_utf8_lossy(&output.stdout));
     Ok(Report {
         method: Method::MacLsof,
@@ -165,7 +166,7 @@ pub async fn local() -> Result<Report> {
 
 #[cfg(not(any(windows, target_os = "macos")))]
 pub async fn local() -> Result<Report> {
-    Err("이 운영체제에서는 포트 목록을 읽을 수 없습니다.".into())
+    Err(Msg::NATIVE_LISTENERS_CANNOT_READ_PORT_LIST_ON_THIS.into())
 }
 
 #[cfg(test)]

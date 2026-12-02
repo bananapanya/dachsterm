@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 mod agent_filter;
 pub mod agent_forward;
 pub mod agent_keys;
@@ -58,6 +59,7 @@ mod remote_ports;
 pub mod routes;
 mod rsa_auth;
 pub mod serial;
+mod server_admin;
 pub mod session_log;
 mod session_management;
 mod session_transfer;
@@ -80,6 +82,7 @@ pub mod terminal_start;
 mod test_channel;
 pub mod transfer_queue;
 pub mod tunnels;
+pub mod ui_text;
 mod updates;
 pub mod vault;
 #[cfg(windows)]
@@ -140,11 +143,14 @@ async fn finish_sessions(app: tauri::AppHandle) {
     let logs = connections.logs.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || {
         if !logs.shutdown() {
-            rfd::MessageDialog::new().set_title("세션 로그 저장 시간 초과")
-                .set_description("로그 저장이 3초 안에 끝나지 않았습니다. 종료 후 로그의 마지막 출력이 누락될 수 있습니다. 저장 장치 상태와 로그 파일을 확인하세요.")
-                .set_level(rfd::MessageLevel::Warning).show();
+            rfd::MessageDialog::new()
+                .set_title(Msg::NATIVE_LIB_SESSION_LOG_STORAGE_TIMEOUT.text())
+                .set_description(Msg::NATIVE_LIB_LOG_STORAGE_DID_NOT_COMPLETE.text())
+                .set_level(rfd::MessageLevel::Warning)
+                .show();
         }
-    }).await;
+    })
+    .await;
 }
 pub fn run() {
     #[cfg(target_os = "macos")]
@@ -181,8 +187,6 @@ pub fn run() {
         // Only `updates` uses this. The webview gets none of its commands.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            #[cfg(target_os = "macos")]
-            app.set_menu(macos_menu::build(app.handle())?)?;
             let directory = app.path().app_data_dir()?;
             // Integration tests isolate all local state; release builds ignore this variable.
             #[cfg(debug_assertions)]
@@ -200,6 +204,9 @@ pub fn run() {
                 storage::Store::open(&directory.join("sessions.sqlite3"))
                     .map_err(std::io::Error::other)?,
             );
+            ui_text::load_locale(&store);
+            #[cfg(target_os = "macos")]
+            app.set_menu(macos_menu::build(app.handle())?)?;
             git_config::program::load(&store);
             let transfers = Arc::new(sftp::Transfers::default());
             transfers
@@ -272,6 +279,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ui_text::ui_set_locale,
             session_log::log_status,
             session_log::log_pick,
             session_log::log_start,
@@ -318,6 +326,7 @@ pub fn run() {
             prompt_files::prompt_files_inspect,
             prompt_files::prompt_files_upload,
             remote_ports::remote_ports,
+            server_admin::server_inspect,
             terminal_start::tmux_current_path,
             git_status::git_status,
             git_status::local::local_git_status,
@@ -474,9 +483,11 @@ pub fn run() {
     let app = match app {
         Ok(app) => app,
         Err(_) => {
-            rfd::MessageDialog::new().set_title("DachsTerm 시작 실패")
-                .set_description("앱을 시작할 수 없습니다. 이미 실행 중인 DachsTerm을 먼저 확인하세요. 계속 실패하면 앱 데이터 폴더의 sessions.sqlite3와 recovery 폴더를 보존하고 복구 절차를 확인하세요. 원본 데이터는 자동 초기화하지 않습니다.")
-                .set_level(rfd::MessageLevel::Error).show();
+            rfd::MessageDialog::new()
+                .set_title(Msg::NATIVE_LIB_DACHSTERM_STARTUP_FAILED.text())
+                .set_description(Msg::NATIVE_LIB_UNABLE_TO_START_THE_APP.text())
+                .set_level(rfd::MessageLevel::Error)
+                .show();
             std::process::exit(1);
         }
     };

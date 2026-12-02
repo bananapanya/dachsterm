@@ -1,6 +1,7 @@
 //! Making an Ed25519 key pair from the tools menu (TL.3). The private key file is owner-only
 //! before any secret reaches it, and no step replaces a file that was already there.
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use russh::keys::{Algorithm, HashAlg, PrivateKey, key::safe_rng, ssh_key::LineEnding};
 use serde::Serialize;
 use std::{
@@ -14,8 +15,8 @@ const MAX_NAME: usize = 128;
 const MAX_COMMENT: usize = 256;
 const MAX_PASSPHRASE: usize = 16384;
 const MAX_FOLDER: usize = 4096;
-const WRITE_FAILED: &str = "키 파일을 쓰지 못했습니다.";
-const EXISTS: &str = "같은 이름의 키 파일이 있습니다. 기존 파일은 덮어쓰지 않으니 이름을 바꾸세요.";
+const WRITE_FAILED: Msg = Msg::NATIVE_SSH_KEYGEN_FAILED_TO_WRITE_THE_KEY;
+const EXISTS: Msg = Msg::NATIVE_SSH_KEYGEN_A_KEY_FILE_WITH_THE;
 
 /// What the finished dialog shows. The private key never leaves its file.
 #[derive(Debug, Serialize)]
@@ -36,18 +37,18 @@ pub struct KeyDefaults {
 fn check_name(name: &str) -> Result<()> {
     let allowed = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
     if name.is_empty() || name.len() > MAX_NAME || !name.chars().all(allowed) {
-        return Err("파일 이름은 영문, 숫자, . _ - 만 쓸 수 있습니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYGEN_FILE_NAMES_MAY_ONLY_CONTAIN.into());
     }
     // `key.pub` would leave `key.pub.pub`, and a key named like another key's public half.
     if name.starts_with('.') || name.ends_with('.') || name.ends_with(".pub") {
-        return Err("파일 이름은 점으로 시작하거나 끝날 수 없고 .pub로 끝날 수 없습니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYGEN_FILE_NAMES_CANNOT_START_OR.into());
     }
     crate::transfer_queue::component(name)
 }
 
 fn check_comment(comment: &str) -> Result<()> {
     if comment.chars().count() > MAX_COMMENT || comment.chars().any(char::is_control) {
-        return Err("주석을 확인하세요.".into());
+        return Err(Msg::NATIVE_SSH_KEYGEN_CHECK_THE_COMMENT.into());
     }
     Ok(())
 }
@@ -65,15 +66,16 @@ fn ready_folder(folder: &str) -> Result<PathBuf> {
         || folder.chars().any(char::is_control)
         || !path.is_absolute()
     {
-        return Err("저장 폴더를 확인하세요.".into());
+        return Err(Msg::NATIVE_SSH_KEYGEN_CHECK_THE_SAVE_FOLDER.into());
     }
     if path.is_dir() {
         return Ok(path.to_path_buf());
     }
     if default_folder().as_deref() != Some(path) {
-        return Err("저장 폴더가 없습니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYGEN_THE_SAVE_FOLDER_DOES_NOT.into());
     }
-    create_owner_folder(path).map_err(|_| "저장 폴더를 만들지 못했습니다.".to_string())?;
+    create_owner_folder(path)
+        .map_err(|_| Msg::NATIVE_SSH_KEYGEN_FAILED_TO_CREATE_THE_SAVE.to_string())?;
     Ok(path.to_path_buf())
 }
 
@@ -209,17 +211,19 @@ fn write_pair(private: &Path, public: &Path, secret: &str, line: &str) -> Result
     drop(file);
     let finished = written.and_then(|()| write_public(public, line));
     if finished.is_err() && std::fs::remove_file(private).is_err() {
-        return Err(format!(
-            "{WRITE_FAILED} 만들다 만 개인키를 지우지 못했습니다: {}",
-            private.display()
-        ));
+        return Err(
+            Msg::NATIVE_SSH_KEYGEN_COULD_NOT_DELETE_THE_PRIVATE.format(&[
+                ("WRITE_FAILED", &WRITE_FAILED),
+                ("value2", &(private.display())),
+            ]),
+        );
     }
     finished
 }
 
 /// The file text (encrypted when there is a Passphrase), the public line and its fingerprint.
 fn make_key(comment: &str, passphrase: &str) -> Result<(Zeroizing<String>, String, String)> {
-    const FAILED: &str = "SSH 키를 만들지 못했습니다.";
+    const FAILED: Msg = Msg::NATIVE_SSH_KEYGEN_FAILED_TO_GENERATE_THE_SSH;
     let mut key = PrivateKey::random(&mut safe_rng(), Algorithm::Ed25519).map_err(|_| FAILED)?;
     key.set_comment(comment);
     let public = key.public_key().to_openssh().map_err(|_| FAILED)?;
@@ -237,7 +241,7 @@ pub fn generate(name: &str, comment: &str, passphrase: &str, folder: &str) -> Re
     check_name(name)?;
     check_comment(comment)?;
     if passphrase.len() > MAX_PASSPHRASE {
-        return Err("Passphrase가 너무 깁니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYGEN_THE_PASSPHRASE_IS_TOO_LONG.into());
     }
     let folder = ready_folder(folder)?;
     let private = folder.join(name);
@@ -293,20 +297,20 @@ pub async fn ssh_key_defaults() -> Result<KeyDefaults> {
     tauri::async_runtime::spawn_blocking(|| {
         Ok(KeyDefaults {
             folder: default_folder()
-                .ok_or("사용자 폴더를 찾을 수 없습니다.")?
+                .ok_or(Msg::NATIVE_SSH_KEYGEN_COULD_NOT_FIND_THE_USER.text())?
                 .to_string_lossy()
                 .into_owned(),
             comment: default_comment(),
         })
     })
     .await
-    .map_err(|_| "SSH 키 기본값을 읽지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_SSH_KEYGEN_FAILED_TO_READ_THE_SSH.to_string())?
 }
 
 #[tauri::command]
 pub async fn ssh_key_pick_folder() -> Result<Option<String>> {
     Ok(rfd::AsyncFileDialog::new()
-        .set_title("SSH 키를 저장할 폴더")
+        .set_title(Msg::NATIVE_SSH_KEYGEN_FOLDER_TO_SAVE_THE_SSH.text())
         .pick_folder()
         .await
         .map(|folder| folder.path().to_string_lossy().into_owned()))
@@ -322,7 +326,7 @@ pub async fn ssh_key_generate(
     let passphrase = Zeroizing::new(passphrase);
     tauri::async_runtime::spawn_blocking(move || generate(&name, &comment, &passphrase, &folder))
         .await
-        .map_err(|_| "SSH 키를 만들지 못했습니다.".to_string())?
+        .map_err(|_| Msg::NATIVE_SSH_KEYGEN_FAILED_TO_GENERATE_THE_SSH.to_string())?
 }
 
 #[cfg(test)]
@@ -413,7 +417,7 @@ mod tests {
             std::fs::write(&path, "kept").unwrap();
             assert_eq!(
                 generate("taken", "", "", &folder(&dir)).unwrap_err(),
-                EXISTS
+                EXISTS.text()
             );
             assert_eq!(std::fs::read_to_string(&path).unwrap(), "kept");
             assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
@@ -429,7 +433,7 @@ mod tests {
         let public = dir.path().join("late.pub");
         std::fs::write(&public, "kept").unwrap();
         let error = write_pair(&private, &public, "secret", "line").unwrap_err();
-        assert_eq!(error, EXISTS);
+        assert_eq!(error, EXISTS.text());
         assert!(!private.exists());
         assert_eq!(std::fs::read_to_string(&public).unwrap(), "kept");
     }

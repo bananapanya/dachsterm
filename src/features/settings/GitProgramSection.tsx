@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { isMac } from '../../lib/platform';
@@ -39,51 +40,61 @@ export function GitProgramSection() {
   const inUse = info?.chosen ?? info?.found;
   const missing = info && !inUse && !info.problem;
   return (
-    <section className="dialog-section git-program" aria-label="Git 위치">
-      <h3>Git 위치 (이 PC)</h3>
-      <p>WSL과 서버는 각자의 PATH에 있는 git을 씁니다.</p>
+    <section
+      className="dialog-section git-program"
+      aria-label={tr('settings.gitProgramSection.gitLocation')}
+    >
+      <h3>{tr('settings.gitProgramSection.gitLocationOnThisPc')}</h3>
+      <p>{tr('settings.gitProgramSection.wslAndServerUseGit')}</p>
       {info && (
         <dl className="git-program-facts">
-          <dt>사용 중</dt>
+          <dt>{tr('settings.gitProgramSection.inUse')}</dt>
           <dd>
-            {inUse ? <code>{inUse}</code> : '없음'}
-            {info.chosen ? ' (직접 지정)' : inUse ? ' (자동으로 찾음)' : ''}
+            {inUse ? <code>{inUse}</code> : tr('common.none')}
+            {info.chosen
+              ? tr('settings.gitProgramSection.specifyDirectly')
+              : inUse
+                ? tr('settings.gitProgramSection.autoDetected')
+                : ''}
           </dd>
           {info.version && (
             <>
-              <dt>버전</dt>
+              <dt>{tr('settings.gitProgramSection.version')}</dt>
               <dd>{info.version}</dd>
             </>
           )}
           {info.chosen && (
             <>
-              <dt>자동으로 찾은 경로</dt>
-              <dd>{info.found ? <code>{info.found}</code> : '없음'}</dd>
+              <dt>{tr('settings.gitProgramSection.autoDetectedPath')}</dt>
+              <dd>{info.found ? <code>{info.found}</code> : tr('common.none')}</dd>
             </>
           )}
         </dl>
       )}
       {missing && (
         <p>
-          이 PC에서 git을 찾지 못했습니다.{' '}
-          {isMac ? (
-            <>
-              터미널에서 <code>xcode-select --install</code>로 명령줄 도구를 설치하세요.
-            </>
-          ) : (
-            'Git for Windows를 설치한 뒤 다시 여세요.'
-          )}
+          {richText('settings.gitProgramSection.gitNotFoundOnThis', {
+            value1: isMac ? (
+              <>
+                {richText('settings.gitProgramSection.installCommandLineToolsFor', {
+                  value1: <code>xcode-select --install</code>,
+                })}
+              </>
+            ) : (
+              tr('settings.gitProgramSection.installGitForWindowsAnd')
+            ),
+          })}
         </p>
       )}
       {info?.problem && <p role="alert">{info.problem}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="git-config-actions">
         <button type="button" disabled={busy} onClick={() => void pick()}>
-          파일 선택…
+          {tr('settings.gitProgramSection.selectFile')}
         </button>
         {info?.chosen && (
           <button type="button" disabled={busy} onClick={() => void set(null)}>
-            자동 찾기로 되돌리기
+            {tr('settings.gitProgramSection.revertToAutoDetection')}
           </button>
         )}
       </div>

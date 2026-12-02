@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { call, errorText } from '../lib/ipc';
 import { renderMarkdown } from '../lib/markdown';
@@ -50,15 +51,19 @@ export default function MarkdownPreview({
         }}
       />
       {asking !== null && (
-        <Dialog title="브라우저로 열까요?" size="small" close={() => setAsking(null)}>
+        <Dialog
+          title={tr('components.markdownPreview.openInBrowser')}
+          size="small"
+          close={() => setAsking(null)}
+        >
           <p className="markdown-open-url">{asking}</p>
           {error && <p role="alert">{error}</p>}
           <div className="form-actions">
             <button autoFocus onClick={() => setAsking(null)}>
-              취소
+              {tr('common.cancel')}
             </button>
             <button className="primary" onClick={() => void open(asking)}>
-              열기
+              {tr('common.open')}
             </button>
           </div>
         </Dialog>

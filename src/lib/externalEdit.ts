@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { call, UserError } from './ipc';
 import type { Source } from './source';
 
@@ -78,7 +79,7 @@ export function editExternally(source: Source, profileId: string, path: string) 
       args,
       uploadMode: savedUploadMode(),
     });
-  return Promise.reject(new UserError('FTP 파일은 외부 편집기로 열 수 없습니다.'));
+  return Promise.reject(new UserError(tr('lib.externalEdit.ftpFilesCannotBeOpened')));
 }
 
 /** Whether a file from this source can go to the program this computer has for its type. */

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { fileMarkLabels, type FileMark } from '../../components/fileDecorations';
 import type { GitDisplay } from '../../lib/gitDisplay';
 
@@ -145,7 +146,7 @@ export class GitScheduler {
       return;
     }
     // Not a repository: quiet, except when the user asked.
-    if (manual) this.error = result.detail || 'Git 저장소가 아닙니다.';
+    if (manual) this.error = result.detail || tr('git.gitStatus.notAGitRepository');
   }
   /** What a folder shows: its repository, also when only a parent folder was asked about. */
   view(folder: string | null | undefined): GitView {
@@ -176,7 +177,7 @@ export class GitScheduler {
 }
 
 export const branchLabel = (repo: GitRepo) =>
-  repo.branch ?? `(${repo.oid ? repo.oid.slice(0, 7) : '분리됨'})`;
+  repo.branch ?? `(${repo.oid ? repo.oid.slice(0, 7) : tr('git.gitStatus.detached')})`;
 
 /** A query's branch in the shell hook's spelling: a name, `@` and 7 hex digits, or nothing. */
 export const hookBranch = (repo: GitRepo) =>
@@ -200,23 +201,31 @@ export function gitStatusText(repo: GitRepo, detail: GitDisplay['detail'] = 'cha
 
 /** A whole sentence for screen readers and tab tooltips. */
 export const gitSentence = (repo: GitRepo) =>
-  `Git ${branchLabel(repo)}, ${repo.entries.length ? `변경 ${changeCount(repo)}개` : '변경 없음'}`;
+  `Git ${branchLabel(repo)}, ${repo.entries.length ? tr('git.gitStatus.changes', { value1: changeCount(repo) }) : tr('git.gitStatus.noChanges')}`;
 
 export function gitTooltip(repo: GitRepo) {
   const upstream = repo.upstream
-    ? `${repo.upstream} 대비 앞섬 ${repo.ahead} · 뒤처짐 ${repo.behind}`
-    : '업스트림 없음';
+    ? tr('git.gitStatus.aheadOfBehind', {
+        upstream: repo.upstream,
+        ahead: repo.ahead,
+        behind: repo.behind,
+      })
+    : tr('git.gitStatus.noUpstream');
   const counts = (['M', 'A', 'D', '?', 'U'] as const)
     .map((mark) => [mark, repo.entries.filter((e) => e.mark === mark).length] as const)
     .filter(([, n]) => n)
     .map(([mark, n]) => `${fileMarkLabels[mark]} ${n}`)
     .join(' · ');
   return [
-    `저장소 ${repo.root}`,
-    `브랜치 ${branchLabel(repo)} · ${upstream}`,
+    tr('git.gitStatus.repository', { root: repo.root }),
+    tr('git.gitStatus.branch', { value1: branchLabel(repo), upstream }),
     repo.entries.length
-      ? `변경 ${changeCount(repo)}개${counts ? ` (${counts})` : ''}${repo.truncated ? ' · 많음' : ''}`
-      : '변경 없음',
+      ? tr('git.gitStatus.changes2', {
+          value1: changeCount(repo),
+          value2: counts ? ` (${counts})` : '',
+          value3: repo.truncated ? tr('git.gitStatus.many') : '',
+        })
+      : tr('git.gitStatus.noChanges'),
   ].join('\n');
 }
 

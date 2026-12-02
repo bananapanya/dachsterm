@@ -2,6 +2,7 @@
 //! Each runs through `git_run` with its safe settings, and paths are read literally after `--`.
 //! Fetch, pull and push have no command here: the window types them in the tab's terminal, where
 //! password and host key questions can be answered and the key and credential cards work.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     git_run::{GitHost, NO_GIT, args, git_run},
@@ -91,7 +92,7 @@ pub enum GitApplyResult {
 
 fn check_paths(paths: &[String]) -> Result<()> {
     if paths.is_empty() || paths.len() > MAX_ENTRIES {
-        return Err("Git 작업의 파일 목록이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_GIT_APPLY_GIT_FILE_LIST_IS_INVALID.into());
     }
     let bad = |path: &String| {
         path.is_empty()
@@ -101,7 +102,7 @@ fn check_paths(paths: &[String]) -> Result<()> {
             || path.split('/').any(|part| part == "..")
     };
     if paths.iter().any(bad) {
-        return Err("저장소 안의 파일 경로가 아닙니다.".into());
+        return Err(Msg::NATIVE_GIT_APPLY_PATH_IS_NOT_WITHIN_THE.into());
     }
     Ok(())
 }
@@ -114,14 +115,14 @@ fn check_name(name: &str) -> Result<()> {
         || name.starts_with('-')
         || name.chars().any(|c| c.is_control() || c.is_whitespace())
     {
-        return Err("Git 이름이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_GIT_APPLY_GIT_NAME_IS_INVALID.into());
     }
     Ok(())
 }
 
 fn check_text(text: &str, what: &str) -> Result<()> {
     if text.len() > MAX_TEXT || text.contains('\0') {
-        return Err(format!("{what}가 너무 길거나 올바르지 않습니다."));
+        return Err(Msg::NATIVE_GIT_APPLY_THE_VALUE_IS_TOO_LONG.format(&[("what", &what)]));
     }
     Ok(())
 }
@@ -176,7 +177,7 @@ fn unstage(paths: Option<&[String]>) -> Result<Vec<Vec<String>>> {
 }
 
 fn commit(message: &str, amend: bool) -> Result<Vec<Vec<String>>> {
-    check_text(message, "커밋 메시지")?;
+    check_text(message, Msg::NATIVE_GIT_APPLY_COMMIT_MESSAGE.text())?;
     let mut command = without_paths(["commit", "-q"]);
     if amend {
         command.push("--amend".into());
@@ -186,7 +187,7 @@ fn commit(message: &str, amend: bool) -> Result<Vec<Vec<String>>> {
     } else if amend {
         command.push("--no-edit".into());
     } else {
-        return Err("커밋 메시지를 입력하세요.".into());
+        return Err(Msg::NATIVE_GIT_APPLY_ENTER_COMMIT_MESSAGE.into());
     }
     Ok(vec![command])
 }
@@ -204,13 +205,13 @@ fn discard(paths: &[String], untracked: &[String]) -> Result<Vec<Vec<String>>> {
         commands.extend(with_paths(&args(["clean", "-f", "-q"]), untracked));
     }
     if commands.is_empty() {
-        return Err("Git 작업의 파일 목록이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_GIT_APPLY_GIT_FILE_LIST_IS_INVALID.into());
     }
     Ok(commands)
 }
 
 fn stash_push(message: &str, include_untracked: bool) -> Result<Vec<Vec<String>>> {
-    check_text(message, "stash 설명")?;
+    check_text(message, Msg::NATIVE_GIT_APPLY_STASH_DESCRIPTION.text())?;
     let mut command = without_paths(["stash", "push", "-q"]);
     if include_untracked {
         command.push("--include-untracked".into());
@@ -223,7 +224,7 @@ fn stash_push(message: &str, include_untracked: bool) -> Result<Vec<Vec<String>>
 
 fn tag(name: &str, message: &str) -> Result<Vec<Vec<String>>> {
     check_name(name)?;
-    check_text(message, "태그 설명")?;
+    check_text(message, Msg::NATIVE_GIT_APPLY_TAG_DESCRIPTION.text())?;
     let mut command = args(["tag"]);
     if !message.trim().is_empty() {
         command.extend(["-a".to_string(), "-m".to_string(), message.to_string()]);

@@ -2,6 +2,7 @@
 //! instead of a terminal. Over SSH the connection stops after login (`login_only`) and the agent
 //! runs detached on the server (`runner`); on this PC it is a child process (`local`). Either way
 //! its output reaches the tab as `ChatEvent`s. The agent is `claude` or `codex` (`program`).
+use crate::ui_text::MessageKey as Msg;
 mod approval;
 pub mod attach;
 mod claude;
@@ -75,7 +76,7 @@ impl Chats {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or_else(|| "채팅이 시작되지 않았습니다.".into())
+            .ok_or_else(|| Msg::NATIVE_CHAT_CHAT_SESSION_NOT_STARTED.into())
     }
     /// Records a started chat, or gives back `None` if another start for this ID won the race.
     fn insert(&self, id: &str, agent: Agent, program: Program) -> Option<Arc<Chat>> {
@@ -133,20 +134,20 @@ pub async fn chat_open(
     on_event: Channel<Event>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
-        return Err("잘못된 연결 ID".into());
+        return Err(Msg::NATIVE_CHAT_INVALID_CONNECTION_ID.into());
     }
     let state = app.state::<AppState>();
     if state.closing.load(Ordering::SeqCst) {
-        return Err("앱이 종료 중입니다.".into());
+        return Err(Msg::NATIVE_CHAT_APPLICATION_IS_CLOSING.into());
     }
     let profile = login_only::saved_profile(&app, profile_id).await?;
     if profile.protocol != "ssh" {
-        return Err("SSH 세션만 채팅으로 열 수 있습니다.".into());
+        return Err(Msg::NATIVE_CHAT_CHAT_SESSIONS_CAN_ONLY_BE.into());
     }
     let sink: Sink = Arc::new(move |event| {
         on_event
             .send(event)
-            .map_err(|_| "채팅 구독이 종료되었습니다.".into())
+            .map_err(|_| Msg::NATIVE_CHAT_CHAT_SUBSCRIPTION_HAS_ENDED.into())
     });
     let request = login_only::request(&app, id.clone(), profile, sink).await?;
     let links = state.chats.links.clone();
@@ -185,7 +186,7 @@ pub async fn chat_start(
     on_event: Channel<ChatEvent>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
-        return Err("잘못된 채팅 ID".into());
+        return Err(Msg::NATIVE_CHAT_INVALID_CHAT_ID.into());
     }
     let program = Program::of(&program)?;
     if let Some(problem) = runner::folder_problem(&folder) {
@@ -193,7 +194,7 @@ pub async fn chat_start(
     }
     let handle = state.connections.handle(&connection)?;
     if state.chats.entries.lock().unwrap().contains_key(&id) {
-        return Err("이미 시작한 채팅입니다.".into());
+        return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     }
     let path = runner::locate(&handle, program.name()).await?;
     let name = Uuid::new_v4().simple().to_string();
@@ -206,7 +207,7 @@ pub async fn chat_start(
     };
     let Some(chat) = state.chats.insert(&id, Agent::Remote(remote), program) else {
         let _ = runner::stop(&handle, &name).await;
-        return Err("이미 시작한 채팅입니다.".into());
+        return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
     state.chats.attach(&chat, handle, on_event);
     open_conversation(&state, &id).await
@@ -223,7 +224,7 @@ pub async fn chat_attach(
 ) -> Result<()> {
     let chat = state.chats.get(&id)?;
     let Agent::Remote(remote) = &chat.agent else {
-        return Err("서버 채팅이 아닙니다.".into());
+        return Err(Msg::NATIVE_CHAT_THIS_IS_NOT_A_SERVER.into());
     };
     let handle = state.connections.handle(&connection)?;
     *remote.connection.lock().unwrap() = connection;
@@ -241,11 +242,11 @@ pub async fn chat_start_local(
     on_event: Channel<ChatEvent>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
-        return Err("잘못된 채팅 ID".into());
+        return Err(Msg::NATIVE_CHAT_INVALID_CHAT_ID.into());
     }
     let program = Program::of(&program)?;
     if state.chats.entries.lock().unwrap().contains_key(&id) {
-        return Err("이미 시작한 채팅입니다.".into());
+        return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     }
     let (agent, stdout, stderr) = tauri::async_runtime::spawn_blocking(move || {
         let folder = local::folder(&folder)?;
@@ -253,12 +254,12 @@ pub async fn chat_start_local(
         local::start(&path, &program.arguments(), &folder)
     })
     .await
-    .map_err(|_| "에이전트를 실행할 수 없습니다.".to_string())??;
+    .map_err(|_| Msg::NATIVE_CHAT_UNABLE_TO_START_AGENT.to_string())??;
     let Some(chat) = state
         .chats
         .insert(&id, Agent::Local(Box::new(agent)), program)
     else {
-        return Err("이미 시작한 채팅입니다.".into());
+        return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
     *chat.events.lock().unwrap() = Some(on_event.clone());
     let task = tauri::async_runtime::spawn(read_local(stdout, stderr, chat.clone(), on_event));
@@ -279,12 +280,12 @@ async fn open_conversation(state: &AppState, id: &str) -> Result<()> {
 #[tauri::command]
 pub async fn chat_send(state: State<'_, AppState>, id: String, text: String) -> Result<()> {
     if text.trim().is_empty() {
-        return Err("보낼 내용을 입력하세요.".into());
+        return Err(Msg::NATIVE_CHAT_PLEASE_ENTER_THE_MESSAGE_CONTENT.into());
     }
     change(&state, &id, |agent| {
         let line = agent.user_message(&text)?;
         if line.len() > runner::MAX_MESSAGE {
-            return Err("메시지가 너무 깁니다.".into());
+            return Err(Msg::NATIVE_CHAT_MESSAGE_IS_TOO_LARGE.into());
         }
         Ok(Change::Line(line))
     })
@@ -348,7 +349,7 @@ pub async fn chat_answer(
         .lock()
         .unwrap()
         .remove(&request)
-        .ok_or("이미 답했거나 끝난 요청입니다.")?;
+        .ok_or(Msg::NATIVE_CHAT_THIS_REQUEST_HAS_ALREADY_BEEN.text())?;
     let decision = match (allow, answers) {
         (false, _) => approval::Decision::Deny,
         (true, Some(answers)) => approval::Decision::Answer(answers),
@@ -400,7 +401,7 @@ async fn write(state: &AppState, chat: &Chat, line: &str) -> Result<()> {
             let handle = state
                 .connections
                 .handle(&connection)
-                .map_err(|_| "서버와 연결이 끊어졌습니다. 다시 연결한 뒤 보내세요.".to_string())?;
+                .map_err(|_| Msg::NATIVE_CHAT_CONNECTION_TO_THE_SERVER_WAS.to_string())?;
             runner::send(&handle, &remote.runner, line).await
         }
         Agent::Local(agent) => agent.send(line).await,

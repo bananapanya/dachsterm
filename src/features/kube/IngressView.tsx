@@ -1,3 +1,4 @@
+import { useLocalizedMemo, richText, tr } from '../../lib/i18n';
 import { useMemo, useState, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
 import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
 import { useHandoff } from '../../lib/handoff';
@@ -29,17 +30,25 @@ const MAX_POD_ITEMS = 8;
 
 const BACKEND_TEXT: Record<PathRow['rule']['backend'], string> = {
   ok: '',
-  noService: '서비스 없음',
-  noReady: '준비 0',
-  external: '외부',
-  unchecked: '미확인',
+  get noService() {
+    return tr('kube.ingressView.noService');
+  },
+  get noReady() {
+    return tr('kube.ingressView.preparing0');
+  },
+  get external() {
+    return tr('kube.ingressView.external');
+  },
+  get unchecked() {
+    return tr('kube.ingressView.unverified');
+  },
 };
 
 const basisTitle = (rate: HostRate | null) =>
   rate?.basis === 'recent'
-    ? '지난 조회 이후'
+    ? tr('kube.ingressView.sinceLastQuery')
     : rate?.basis === 'total'
-      ? '컨트롤러 시작 이후 누적'
+      ? tr('kube.ingressView.cumulativeSinceControllerStartup')
       : '';
 
 function HostRow({
@@ -85,15 +94,22 @@ function PathLine({
   onMenu: (event: MouseEvent) => void;
 }) {
   const { rule } = row;
-  const backend = rule.service ? `${rule.service}:${rule.port}` : '리소스 백엔드';
+  const backend = rule.service
+    ? `${rule.service}:${rule.port}`
+    : tr('kube.ingressView.resourceBackend');
   const readiness =
     rule.backend === 'ok'
-      ? `준비 ${rule.readyEndpoints}${rule.notReadyEndpoints ? ` (대기 ${rule.notReadyEndpoints})` : ''}`
+      ? tr('kube.ingressView.preparing', {
+          readyEndpoints: rule.readyEndpoints,
+          value2: rule.notReadyEndpoints
+            ? tr('kube.ingressView.waiting', { notReadyEndpoints: rule.notReadyEndpoints })
+            : '',
+        })
       : BACKEND_TEXT[rule.backend];
   return (
     <button className="kube-ingress-row path" onClick={onClick} onContextMenu={onMenu}>
       <span className="kube-ingress-name" title={rule.pathType}>
-        {rule.isDefault ? '(기본 백엔드)' : rule.path || '/'}
+        {rule.isDefault ? tr('kube.ingressView.defaultBackend') : rule.path || '/'}
       </span>
       <span className="kube-ingress-name" title={backend}>
         → {backend}
@@ -102,9 +118,9 @@ function PathLine({
       <span className="kube-ingress-name" title={`${row.namespace}/${row.ingress}`}>
         {row.namespace}/{row.ingress}
       </span>
-      <span>{row.className || '클래스 없음'}</span>
+      <span>{row.className || tr('kube.ingressView.noClass')}</span>
       <span className="kube-ingress-name" title={row.addresses.join(', ')}>
-        {row.addresses.join(', ') || '주소 없음'}
+        {row.addresses.join(', ') || tr('kube.ingressView.noAddress')}
       </span>
       <span>{row.tls ? 'TLS' : ''}</span>
     </button>
@@ -136,7 +152,7 @@ export function IngressView({
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const handoff = useHandoff();
   const local = useLocalCluster();
-  const groups = useMemo(() => hostGroups(data), [data]);
+  const groups = useLocalizedMemo(() => hostGroups(data), [data]);
   const shown = useMemo(
     () => filterHostGroups(groups, filter, problemsOnly),
     [groups, filter, problemsOnly],
@@ -146,7 +162,9 @@ export function IngressView({
   // The default access log has no host in it, only the upstream name, so both are offered.
   const searchItems = (host: string, rows: PathRow[]): MenuItem[] => [
     {
-      label: `컨트롤러 로그 검색: ${host || '호스트 없음'}`,
+      label: tr('kube.ingressView.controllerLogSearch', {
+        value1: host || tr('kube.ingressView.noHost'),
+      }),
       separated: true,
       disabled: !hasController || !host,
       run: () => searchController(hostKeyword(host)),
@@ -154,14 +172,14 @@ export function IngressView({
     ...[...new Set(rows.filter((row) => row.rule.service).map(upstreamKeyword))]
       .slice(0, MAX_POD_ITEMS)
       .map((keyword) => ({
-        label: `컨트롤러 로그 검색: ${keyword}`,
+        label: tr('kube.ingressView.controllerLogSearch2', { keyword }),
         disabled: !hasController,
         run: () => searchController(keyword),
       })),
   ];
 
   const flowItem = (rows: PathRow[]): MenuItem => ({
-    label: '요청 흐름 실시간 보기',
+    label: tr('kube.ingressView.realTimeRequestFlowView'),
     disabled: !rows.some((row) => row.rule.service),
     run: () => openFlow(rows),
   });
@@ -186,7 +204,7 @@ export function IngressView({
     backendPods(row, store)
       .slice(0, MAX_POD_ITEMS)
       .map((pod) => ({
-        label: `파드로 이동: ${pod.name}`,
+        label: tr('kube.ingressView.goToPod', { name: pod.name }),
         run: () => reveal({ type: 'pod', namespace: pod.namespace, name: pod.name }),
       }));
 
@@ -203,17 +221,17 @@ export function IngressView({
 
   if (data.ingresses === null)
     return (
-      <div className="kube-ingress" role="tabpanel" aria-label="인그레스">
-        <p className="kube-tree-empty">{failure || '조회 중…'}</p>
+      <div className="kube-ingress" role="tabpanel" aria-label={tr('kube.ingressView.ingress')}>
+        <p className="kube-tree-empty">{failure || tr('kube.ingressView.loading')}</p>
       </div>
     );
   return (
-    <div className="kube-ingress" role="tabpanel" aria-label="인그레스">
+    <div className="kube-ingress" role="tabpanel" aria-label={tr('kube.ingressView.ingress')}>
       <div className="kube-ingress-tools">
         <input
           type="search"
-          aria-label="인그레스 필터"
-          placeholder="호스트, 경로, 백엔드 필터"
+          aria-label={tr('kube.ingressView.ingressFilter')}
+          placeholder={tr('kube.ingressView.hostPathBackendFilter')}
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         />
@@ -223,10 +241,12 @@ export function IngressView({
             checked={problemsOnly}
             onChange={(event) => setProblemsOnly(event.target.checked)}
           />
-          문제만
+          {tr('kube.ingressView.onlyIssues')}
         </label>
         {failure && (
-          <span className="kube-ingress-stale">마지막으로 받은 데이터입니다. {failure}</span>
+          <span className="kube-ingress-stale">
+            {richText('kube.ingressView.lastReceivedData', { failure })}
+          </span>
         )}
       </div>
       {note && (
@@ -241,20 +261,22 @@ export function IngressView({
       ))}
       {shown.length === 0 ? (
         <p className="kube-tree-empty">
-          {groups.length ? '조건에 맞는 항목이 없습니다.' : '인그레스가 없습니다.'}
+          {groups.length
+            ? tr('kube.ingressView.noItemsMatchTheCriteria')
+            : tr('kube.ingressView.noIngressFound')}
         </p>
       ) : (
         <div className="kube-ingress-table">
           <div className="kube-ingress-row host head" aria-hidden="true">
-            <span>호스트</span>
-            <span>요청/s</span>
+            <span>{tr('common.host')}</span>
+            <span>{tr('kube.ingressView.requestsS')}</span>
             <span>2xx</span>
             <span>4xx</span>
             <span>5xx</span>
-            <span>평균 지연</span>
-            <span>문제</span>
+            <span>{tr('kube.ingressView.averageLatency')}</span>
+            <span>{tr('kube.ingressView.issue')}</span>
           </div>
-          <ul className="kube-ingress-list" aria-label="호스트">
+          <ul className="kube-ingress-list" aria-label={tr('common.host')}>
             {shown.map((group) => (
               <li key={group.label}>
                 <HostRow
@@ -272,10 +294,10 @@ export function IngressView({
                 {group.paths.some((row) => row.rule.service) && (
                   <button
                     className="kube-ingress-flow"
-                    title="컨트롤러 로그와 뒤쪽 파드 로그를 함께 봅니다"
+                    title={tr('kube.ingressView.viewControllerLogsAndBackend')}
                     onClick={() => openFlow(group.paths)}
                   >
-                    요청 흐름
+                    {tr('kube.ingressView.requestFlow')}
                   </button>
                 )}
                 <ul>
@@ -302,7 +324,7 @@ export function IngressView({
       )}
       {menu && (
         <ContextMenu
-          label="인그레스 메뉴"
+          label={tr('kube.ingressView.ingressMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

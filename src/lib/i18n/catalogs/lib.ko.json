@@ -1,0 +1,11 @@
+{
+  "lib.externalEdit.ftpFilesCannotBeOpened": "FTP 파일은 외부 편집기로 열 수 없습니다.",
+  "lib.ipc.actualConnectionAndStorageAre": "실제 연결과 저장은 DachsTerm 데스크톱 앱에서 사용할 수 있습니다.",
+  "lib.loginLink.enterTheServersAuthenticationResponse": "서버의 인증 응답을 입력하세요.",
+  "lib.markdown.hiddenImage": "표시하지 않은 이미지 · {value1}",
+  "lib.markdown.remoteImage": "원격 이미지 · {value1}",
+  "lib.revealItem.viewInExplorer": "탐색기에서 보기",
+  "lib.revealItem.viewInFinder": "Finder에서 보기",
+  "lib.shell.checkFolderPath": "폴더 경로를 확인하세요.",
+  "lib.shell.serverFolderPathMustStart": "서버 폴더는 /로 시작하는 경로로 입력하세요."
+}

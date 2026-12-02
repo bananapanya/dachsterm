@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { nameToken } from './presets';
 
 /**
@@ -14,41 +15,109 @@ export type AgentProgram = {
 };
 export type AgentChoice = { program: string; mode: string; start: string };
 
-const plainMode: AgentOption = { id: 'default', label: '기본', args: [] };
-const newStart: AgentOption = { id: 'new', label: '새로', args: [] };
+const plainMode: AgentOption = {
+  id: 'default',
+  get label() {
+    return tr('agents.agentOptions.default');
+  },
+  args: [],
+};
+const newStart: AgentOption = {
+  id: 'new',
+  get label() {
+    return tr('agents.agentOptions.new');
+  },
+  args: [],
+};
 
 export const agentPrograms: readonly AgentProgram[] = [
   {
     command: 'claude',
     modes: [
       plainMode,
-      { id: 'accept-edits', label: '편집 자동 승인', args: ['--permission-mode', 'acceptEdits'] },
-      { id: 'plan', label: '계획', args: ['--permission-mode', 'plan'] },
-      { id: 'skip', label: '권한 확인 생략 (위험)', args: ['--dangerously-skip-permissions'] },
+      {
+        id: 'accept-edits',
+        get label() {
+          return tr('agents.agentOptions.editAutoApprove');
+        },
+        args: ['--permission-mode', 'acceptEdits'],
+      },
+      {
+        id: 'plan',
+        get label() {
+          return tr('agents.agentOptions.plan');
+        },
+        args: ['--permission-mode', 'plan'],
+      },
+      {
+        id: 'skip',
+        get label() {
+          return tr('agents.agentOptions.skipPermissionCheckRisk');
+        },
+        args: ['--dangerously-skip-permissions'],
+      },
     ],
     starts: [
       newStart,
-      { id: 'continue', label: '이어서', args: ['--continue'] },
-      { id: 'pick', label: '세션 선택', args: ['--resume'] },
-      { id: 'worktree', label: '새 worktree', args: ['--worktree', nameToken] },
+      {
+        id: 'continue',
+        get label() {
+          return tr('agents.agentOptions.continue');
+        },
+        args: ['--continue'],
+      },
+      {
+        id: 'pick',
+        get label() {
+          return tr('agents.agentOptions.sessionSelection');
+        },
+        args: ['--resume'],
+      },
+      {
+        id: 'worktree',
+        get label() {
+          return tr('agents.agentOptions.newWorktree');
+        },
+        args: ['--worktree', nameToken],
+      },
     ],
   },
   {
     command: 'codex',
     modes: [
       plainMode,
-      { id: 'auto', label: '자동', args: ['--approve-for-me'] },
+      {
+        id: 'auto',
+        get label() {
+          return tr('agents.agentOptions.auto');
+        },
+        args: ['--approve-for-me'],
+      },
       {
         id: 'bypass',
-        label: '승인·샌드박스 생략 (위험)',
+        get label() {
+          return tr('agents.agentOptions.skipApprovalAndSandboxRisk');
+        },
         args: ['--dangerously-bypass-approvals-and-sandbox'],
       },
     ],
     // `resume` is a subcommand, so it comes first; it takes the mode options after it.
     starts: [
       newStart,
-      { id: 'continue', label: '이어서', args: ['resume', '--last'] },
-      { id: 'pick', label: '세션 선택', args: ['resume'] },
+      {
+        id: 'continue',
+        get label() {
+          return tr('agents.agentOptions.continue');
+        },
+        args: ['resume', '--last'],
+      },
+      {
+        id: 'pick',
+        get label() {
+          return tr('agents.agentOptions.sessionSelection');
+        },
+        args: ['resume'],
+      },
     ],
   },
 ];
@@ -93,5 +162,10 @@ export function isDangerousCommand(command: string): boolean {
     .some((word) => dangerWord.test(word));
 }
 
-export const dangerWarning =
-  '권한 확인을 건너뛰어 에이전트가 묻지 않고 파일을 바꾸고 명령을 실행합니다. SSH 키 서명과 Git 자격 증명은 이 모드에서도 앱의 승인을 따릅니다.';
+function buildDangerWarning() {
+  return tr('agents.agentOptions.skipPermissionCheckSoThe');
+}
+export let dangerWarning = buildDangerWarning();
+onLocaleChange(() => {
+  dangerWarning = buildDangerWarning();
+});

@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import {
   agentPrograms,
@@ -68,7 +69,7 @@ function PresetRowEditor({
   remove: () => void;
   removable: boolean;
 }) {
-  const rowLabel = `프리셋 ${index + 1}`;
+  const rowLabel = tr('agents.agentPresetSettings.presets', { value1: index + 1 });
   const invalid = !!presetProblem(preset);
   const choice = preset.typed ? null : parseAgentCommand(preset.command);
   const program = choice && programOf(choice.program);
@@ -78,20 +79,20 @@ function PresetRowEditor({
   return (
     <div className="agent-preset-row">
       <label>
-        이름
+        {tr('common.name')}
         <input
           value={preset.name}
           maxLength={40}
-          aria-label={`${rowLabel} 이름`}
+          aria-label={tr('agents.agentPresetSettings.name2', { rowLabel })}
           aria-invalid={invalid}
           onChange={(e) => edit({ name: e.target.value })}
         />
       </label>
       <label>
-        프로그램
+        {tr('agents.agentPresetSettings.application')}
         <select
           value={choice?.program ?? typedProgram}
-          aria-label={`${rowLabel} 프로그램`}
+          aria-label={tr('agents.agentPresetSettings.program', { rowLabel })}
           onChange={(e) =>
             edit(
               e.target.value === typedProgram
@@ -113,20 +114,20 @@ function PresetRowEditor({
               {p.command}
             </option>
           ))}
-          <option value={typedProgram}>직접 입력</option>
+          <option value={typedProgram}>{tr('agents.agentPresetSettings.enterManually')}</option>
         </select>
       </label>
       {choice && program && (
         <>
           <OptionSelect
-            label="모드"
+            label={tr('agents.agentPresetSettings.mode')}
             rowLabel={rowLabel}
             value={choice.mode}
             options={program.modes}
             choose={(mode) => update({ mode })}
           />
           <OptionSelect
-            label="시작 방식"
+            label={tr('agents.agentPresetSettings.startMethod')}
             rowLabel={rowLabel}
             value={choice.start}
             options={program.starts}
@@ -135,13 +136,13 @@ function PresetRowEditor({
         </>
       )}
       <label className="agent-preset-command">
-        명령
+        {tr('agents.agentPresetSettings.command')}
         <input
           className="command"
           value={preset.command}
           maxLength={1000}
           spellCheck={false}
-          aria-label={`${rowLabel} 명령`}
+          aria-label={tr('agents.agentPresetSettings.command2', { rowLabel })}
           aria-invalid={invalid}
           onChange={(e) => edit({ command: e.target.value })}
         />
@@ -151,12 +152,12 @@ function PresetRowEditor({
       )}
       <button
         type="button"
-        aria-label={`${rowLabel} 삭제`}
-        title="삭제"
+        aria-label={tr('agents.agentPresetSettings.delete', { rowLabel })}
+        title={tr('common.delete')}
         disabled={!removable}
         onClick={remove}
       >
-        삭제
+        {tr('common.delete')}
       </button>
     </div>
   );
@@ -174,15 +175,16 @@ export function AgentPresetSettings() {
     setPresets(next);
     const invalid = next.map(presetProblem).find(Boolean);
     if (invalid) setStatus('');
-    else setStatus(writeAgentPresets(next) ? '' : '프리셋을 저장하지 못했습니다.');
+    else
+      setStatus(writeAgentPresets(next) ? '' : tr('agents.agentPresetSettings.failedToSavePreset'));
   };
   return (
-    <section className="dialog-section" aria-label="시작 프리셋">
-      <h3>시작 프리셋</h3>
+    <section className="dialog-section" aria-label={tr('agents.agentPresetSettings.startPreset')}>
+      <h3>{tr('agents.agentPresetSettings.startPreset')}</h3>
       <p>
-        파일 트리의 폴더나 연결을 우클릭해 에이전트를 시작할 때 고르는 명령입니다. 프로그램과 모드를
-        고르면 명령이 만들어지고, 명령 칸에서 직접 고칠 수도 있습니다. 명령의{' '}
-        <code>{'{name}'}</code>은 시작할 때 입력하는 이름(영문, 숫자, ., _, -)으로 바뀝니다.
+        {richText('agents.agentPresetSettings.thisCommandIsSelectedWhen', {
+          value1: <code>{'{name}'}</code>,
+        })}
       </p>
       <div className="agent-presets">
         {presets.map((preset, index) => (
@@ -196,7 +198,9 @@ export function AgentPresetSettings() {
           />
         ))}
       </div>
-      {problem && <p role="alert">{problem} 고칠 때까지 저장하지 않습니다.</p>}
+      {problem && (
+        <p role="alert">{richText('agents.agentPresetSettings.doNotSaveUntilIs', { problem })}</p>
+      )}
       {status && <p role="alert">{status}</p>}
       <div className="agent-preset-actions">
         <button
@@ -204,10 +208,10 @@ export function AgentPresetSettings() {
           disabled={presets.length >= maxPresets}
           onClick={() => setPresets([...presets, { name: '', command: agentPrograms[0].command }])}
         >
-          프리셋 추가
+          {tr('agents.agentPresetSettings.addPreset')}
         </button>
         <button type="button" onClick={() => change([...defaultAgentPresets])}>
-          기본값으로 되돌리기
+          {tr('agents.agentPresetSettings.resetToDefault')}
         </button>
       </div>
     </section>

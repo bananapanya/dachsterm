@@ -2,6 +2,7 @@
 //! administrator rights and its status codes do not depend on the Windows language (TL.0).
 use super::trace_parse::Hop;
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::{ffi::c_void, net::Ipv4Addr, ptr};
 use tokio::sync::watch;
 use windows_sys::Win32::{
@@ -113,7 +114,7 @@ pub fn trace(
     // SAFETY: takes no arguments and the handle is checked before use.
     let handle = unsafe { IcmpCreateFile() };
     if handle == INVALID_HANDLE_VALUE {
-        return Err("이 PC에서 ICMP를 사용할 수 없습니다.".into());
+        return Err(Msg::NATIVE_TRACE_WINDOWS_ICMP_IS_NOT_AVAILABLE_ON.into());
     }
     let handle = Handle(handle);
     for ttl in 1..=max_hops {

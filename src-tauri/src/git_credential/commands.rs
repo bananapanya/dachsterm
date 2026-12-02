@@ -4,6 +4,7 @@ use super::{
     approval::{Answer, ENDED, Forward, INPUT_TIME},
     local, protocol,
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     approval::Owner,
@@ -57,7 +58,7 @@ async fn reply(
         if !protocol::usable_value(&typed.username, local::MAX_USERNAME)
             || !protocol::usable_value(&typed.password, local::MAX_PASSWORD)
         {
-            return Err("사용자 이름과 토큰을 한 줄로 입력하세요.".into());
+            return Err(Msg::NATIVE_COMMANDS_ENTER_USERNAME_AND_TOKEN_ON.into());
         }
         let decision = if decision == Decision::Input {
             Decision::Once
@@ -153,7 +154,7 @@ pub async fn git_credential_reply(
     Ok(Reply::Done {
         notice: saving
             .await
-            .map_err(|_| "자격 증명을 저장하지 못했습니다.".to_string())
+            .map_err(|_| Msg::NATIVE_COMMANDS_FAILED_TO_SAVE_AUTHENTICATION_CREDENTIALS.to_string())
             .and_then(|saved| saved)
             .err(),
     })
@@ -202,7 +203,7 @@ pub async fn git_credentials_saved(app: tauri::AppHandle) -> Result<Vec<Saved>> 
             .collect())
     })
     .await
-    .map_err(|_| "저장한 자격 증명을 읽지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_COMMANDS_FAILED_TO_READ_SAVED_AUTHENTICATION.to_string())?
 }
 
 /// Removes one; the OS store entry follows through the journal, as for a deleted session.
@@ -223,5 +224,5 @@ pub async fn git_credential_forget(
         Ok(())
     })
     .await
-    .map_err(|_| "자격 증명을 지우지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_COMMANDS_FAILED_TO_REMOVE_AUTHENTICATION_CREDENTIALS.to_string())?
 }

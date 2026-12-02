@@ -1,0 +1,183 @@
+.strategy-match {
+  max-width: 700px;
+  margin-top: var(--space-lg);
+}
+.strategy-options,
+.strategy-status,
+.strategy-guide fieldset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+}
+.strategy-options select,
+.strategy-guide select {
+  color: var(--terminal-foreground);
+  background: var(--terminal-background);
+  border: var(--border-width-default) solid var(--game-line);
+  padding: var(--space-xs);
+  font: inherit;
+}
+.strategy-options > button {
+  margin-left: auto;
+}
+.strategy-status {
+  margin: var(--space-lg) 0 var(--space-sm);
+  font-weight: var(--font-weight-semibold);
+}
+.strategy-status span {
+  font-weight: var(--font-weight-normal);
+}
+.strategy-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(140px, 1fr);
+  align-items: start;
+  gap: var(--space-lg);
+}
+.strategy-guide {
+  line-height: var(--font-leading-normal);
+}
+.strategy-guide p {
+  margin: 0 0 var(--space-md);
+}
+.strategy-guide details,
+.strategy-guide fieldset {
+  margin: 0 0 var(--space-md);
+}
+.strategy-guide summary {
+  cursor: pointer;
+}
+.strategy-guide details p {
+  margin-top: var(--space-sm);
+}
+.strategy-guide fieldset {
+  padding: var(--space-sm);
+  border: var(--border-width-default) solid var(--game-line);
+}
+.strategy-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  border: var(--border-width-default) solid var(--game-line);
+  background: var(--terminal-background);
+}
+.strategy-match .strategy-board > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: var(--terminal-foreground);
+  line-height: var(--font-leading-none);
+  touch-action: manipulation;
+}
+.strategy-chess button[data-shade='1'] {
+  background: color-mix(in srgb, var(--terminal-foreground) 20%, var(--terminal-background));
+}
+.strategy-board button[data-last] {
+  box-shadow: inset 0 0 0 var(--border-width-focus) var(--game-line);
+}
+.strategy-board button[aria-pressed='true'],
+.strategy-board button:focus-visible {
+  outline: var(--border-width-focus) solid var(--terminal-blue);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+.strategy-board button[data-target]::after {
+  content: '';
+  position: absolute;
+  width: 19%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-full);
+  background: var(--terminal-foreground);
+  opacity: 0.55;
+}
+.strategy-board button[data-target]:has(.strategy-piece)::after {
+  inset: var(--space-xxs);
+  width: auto;
+  border: var(--border-width-focus) dashed var(--terminal-foreground);
+  background: transparent;
+  border-radius: 0;
+}
+.strategy-chess .strategy-piece {
+  font-family: 'Segoe UI Symbol', 'Apple Symbols', var(--font-ui);
+  font-size: var(--font-title);
+}
+.strategy-janggi {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+.janggi-lines {
+  position: absolute;
+  inset: 5% calc(100% / 18);
+  border-right: var(--border-width-default) solid var(--game-line);
+  border-bottom: var(--border-width-default) solid var(--game-line);
+  background-image:
+    linear-gradient(
+      to right,
+      var(--game-line) var(--border-width-default),
+      transparent var(--border-width-default)
+    ),
+    linear-gradient(
+      to bottom,
+      var(--game-line) var(--border-width-default),
+      transparent var(--border-width-default)
+    );
+  background-size: 12.5% calc(100% / 9);
+}
+.janggi-lines i {
+  position: absolute;
+  top: 0;
+  left: 37.5%;
+  width: 25%;
+  height: calc(200% / 9);
+  background:
+    linear-gradient(45deg, transparent 49%, var(--game-line) 50%, transparent 51%),
+    linear-gradient(-45deg, transparent 49%, var(--game-line) 50%, transparent 51%);
+}
+.janggi-lines i + i {
+  top: auto;
+  bottom: 0;
+}
+.strategy-janggi .strategy-piece,
+.strategy-othello .strategy-piece {
+  position: absolute;
+  inset: 9%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  border: var(--border-width-default) solid currentColor;
+  background: var(--terminal-background);
+}
+.strategy-janggi .strategy-piece {
+  color: var(--terminal-blue);
+  font-size: var(--font-large);
+  font-weight: var(--font-weight-bold);
+}
+.strategy-janggi .strategy-piece[data-side='second'] {
+  color: var(--terminal-red);
+  border-style: double;
+}
+.strategy-board.strategy-othello > button {
+  background: color-mix(in srgb, var(--terminal-green) 18%, var(--terminal-background));
+  border: var(--border-width-default) solid var(--game-line);
+}
+.strategy-othello .strategy-piece {
+  inset: 13%;
+  font-size: 0;
+  border-color: var(--game-line);
+  background: var(--terminal-black);
+}
+.strategy-othello .strategy-piece[data-side='second'] {
+  background: var(--color-text-on-action);
+  background: light-dark(var(--terminal-background), var(--terminal-foreground));
+}
+@container (max-width: 560px) {
+  .strategy-stage {
+    grid-template-columns: minmax(0, 420px);
+  }
+  .strategy-chess .strategy-piece {
+    font-size: var(--font-display);
+  }
+}

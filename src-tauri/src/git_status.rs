@@ -1,6 +1,7 @@
 //! Read-only Git status of one folder (DX.5), with the query of a local or WSL tab in `local`
 //! (DX.15) and the sidebar Git view's fuller listing in `view` (GE.7). All of them run Git through
 //! `git_read`, so its program-free settings apply to every query.
+use crate::ui_text::MessageKey as Msg;
 pub mod local;
 pub mod view;
 
@@ -74,7 +75,7 @@ pub enum GitStatus {
 /// shell argument cannot carry is refused.
 pub(crate) fn check_folder(folder: &str) -> Result<()> {
     if !folder.starts_with('/') || folder.len() > 4096 || folder.contains('\0') {
-        return Err("Git 저장소 폴더가 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_GIT_STATUS_INVALID_GIT_REPOSITORY_FOLDER.into());
     }
     Ok(())
 }
@@ -268,7 +269,8 @@ fn outcome(output: &Output, spelled: Option<&str>) -> Result<GitStatus> {
             detail: first_line(&output.stderr),
         });
     }
-    parse(&output.stdout, spelled).ok_or_else(|| "Git 상태 출력을 읽을 수 없습니다.".into())
+    parse(&output.stdout, spelled)
+        .ok_or_else(|| Msg::NATIVE_GIT_STATUS_FAILED_TO_READ_GIT_STATUS.into())
 }
 
 #[tauri::command]

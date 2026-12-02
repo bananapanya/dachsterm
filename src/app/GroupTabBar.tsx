@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import {
   Fragment,
   useEffect,
@@ -52,7 +53,7 @@ export function PlainTab({
         aria-controls={controls}
         aria-selected={active}
         title={hint}
-        aria-label={dirty ? `${title} 저장 안 됨` : undefined}
+        aria-label={dirty ? tr('app.groupTabBar.saveFailed', { title }) : undefined}
         onClick={select}
         onDoubleClick={onDoubleClick}
       >
@@ -65,7 +66,7 @@ export function PlainTab({
         {badge}
       </button>
       {close && (
-        <button aria-label={`${title} 탭 닫기`} onClick={close}>
+        <button aria-label={tr('app.groupTabBar.tabClose', { title })} onClick={close}>
           ×
         </button>
       )}
@@ -116,7 +117,7 @@ export function GroupTabBar({
       className={`tab-strip ${focused ? 'focused-group' : ''}`}
       ref={strip}
       role="tablist"
-      aria-label="터미널 탭"
+      aria-label={tr('app.groupTabBar.terminalTab')}
       data-group-id={group.id}
       data-focused-group={focused}
       style={style}
@@ -168,16 +169,20 @@ export function GroupTabBar({
       {openMenu && group.active && (
         <button
           className="tab-menu-button"
-          aria-label="탭 메뉴"
+          aria-label={tr('app.groupTabBar.tabMenu')}
           aria-haspopup="menu"
-          title="탭 메뉴 · Shift+F10"
+          title={tr('app.groupTabBar.tabMenuShiftF10')}
           onClick={(e) => openMenu(group.active, anchorBelow(e.currentTarget))}
         >
           ⋯
         </button>
       )}
       {nextGroup && (
-        <button className="next-group" aria-label="다음 칸" onClick={nextGroup}>
+        <button
+          className="next-group"
+          aria-label={tr('app.groupTabBar.nextItem')}
+          onClick={nextGroup}
+        >
           ⇥
         </button>
       )}

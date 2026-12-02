@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { Dialog } from '../../components/Dialog';
 import { EditorPicker } from './EditorPicker';
 import { operationText } from './fileOperation';
@@ -43,7 +44,7 @@ export function LocalFileDialog({
       >
         {operation.kind === 'delete' ? (
           <>
-            <p>폴더 안의 내용까지 모두 지웁니다. 휴지통을 거치지 않으며 되돌릴 수 없습니다.</p>
+            <p>{tr('sftp.localFileDialog.deletesEverythingInsideTheFolder')}</p>
             <ul className="delete-list">
               {selection.map((name) => (
                 <li key={name}>{name}</li>
@@ -58,7 +59,7 @@ export function LocalFileDialog({
           />
         ) : (
           <label>
-            이름 또는 경로
+            {tr('sftp.localFileDialog.nameOrPath')}
             <input
               required
               value={operation.value}
@@ -69,10 +70,10 @@ export function LocalFileDialog({
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button className={text.danger ? 'danger' : 'primary'}>
-            {operation.kind === 'edit' ? '열기' : text.action}
+            {operation.kind === 'edit' ? tr('common.open') : text.action}
           </button>
         </div>
       </form>

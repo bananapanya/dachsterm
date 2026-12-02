@@ -1,13 +1,39 @@
+import { richText, tr } from '../../lib/i18n';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { MAX_PODS, scopeKinds, type ScopeKind } from './logSearchModel';
 import type { SearchForm } from './useLogSearch';
 
 const SINCE_CHOICES = [
-  { id: '15m', label: '최근 15분' },
-  { id: '1h', label: '최근 1시간' },
-  { id: '6h', label: '최근 6시간' },
-  { id: '24h', label: '최근 24시간' },
-  { id: 'custom', label: '직접 입력' },
+  {
+    id: '15m',
+    get label() {
+      return tr('kube.logSearchForm.last15Minutes');
+    },
+  },
+  {
+    id: '1h',
+    get label() {
+      return tr('kube.logSearchForm.last1Hour');
+    },
+  },
+  {
+    id: '6h',
+    get label() {
+      return tr('kube.logSearchForm.last6Hours');
+    },
+  },
+  {
+    id: '24h',
+    get label() {
+      return tr('kube.logSearchForm.last24Hours');
+    },
+  },
+  {
+    id: 'custom',
+    get label() {
+      return tr('kube.logSearchForm.enterManually');
+    },
+  },
 ];
 const AROUND_CHOICES = [5, 10, 20, 50];
 
@@ -40,7 +66,7 @@ export function LogSearchForm({
     <>
       <div className="kube-search-tools">
         <select
-          aria-label="범위 종류"
+          aria-label={tr('kube.logSearchForm.rangeType')}
           value={form.scope.kind}
           onChange={(event) => setKind(event.target.value as ScopeKind)}
         >
@@ -54,10 +80,10 @@ export function LogSearchForm({
           <>
             <input
               type="search"
-              aria-label="범위"
+              aria-label={tr('kube.logSearchForm.range')}
               list={`kube-search-scope-${session}`}
               value={form.scope.value}
-              placeholder="이름을 입력하거나 고르세요"
+              placeholder={tr('kube.logSearchForm.enterOrSelectAName')}
               onChange={(event) => {
                 const value = event.target.value;
                 setForm((now) => ({ ...now, scope: { ...now.scope, value } }));
@@ -71,7 +97,7 @@ export function LogSearchForm({
           </>
         )}
         <select
-          aria-label="시간"
+          aria-label={tr('kube.logSearchForm.time')}
           value={form.since}
           onChange={(event) => {
             const value = event.target.value;
@@ -87,8 +113,8 @@ export function LogSearchForm({
         {form.since === 'custom' && (
           <input
             type="text"
-            aria-label="시간 직접 입력"
-            placeholder="예: 2h30m"
+            aria-label={tr('kube.logSearchForm.enterTimeDirectly')}
+            placeholder={tr('kube.logSearchForm.example2h30m')}
             value={form.customSince}
             onChange={(event) => {
               const value = event.target.value;
@@ -100,8 +126,8 @@ export function LogSearchForm({
           ref={keywordBox}
           type="search"
           className="kube-search-keywords"
-          aria-label="키워드"
-          placeholder="키워드: 공백은 AND, !단어는 제외, 대소문자 무시"
+          aria-label={tr('kube.logSearchForm.keyword')}
+          placeholder={tr('kube.logSearchForm.keywordSpaceIsAndWord')}
           value={form.query}
           onChange={(event) => {
             const value = event.target.value;
@@ -112,10 +138,10 @@ export function LogSearchForm({
           }}
         />
         {running ? (
-          <button onClick={cancel}>취소</button>
+          <button onClick={cancel}>{tr('common.cancel')}</button>
         ) : (
           <button className="primary" disabled={!ready} onClick={run}>
-            검색
+            {tr('kube.logSearchForm.search')}
           </button>
         )}
       </div>
@@ -129,7 +155,7 @@ export function LogSearchForm({
               setForm((now) => ({ ...now, allContainers: checked }));
             }}
           />
-          컨테이너 전체
+          {tr('kube.logSearchForm.containerEntire')}
         </label>
         <label className="kube-tree-problems">
           <input
@@ -140,12 +166,12 @@ export function LogSearchForm({
               setForm((now) => ({ ...now, previous: checked }));
             }}
           />
-          이전 인스턴스 포함
+          {tr('kube.logSearchForm.includePreviousInstance')}
         </label>
         <label className="kube-tree-problems">
-          주변 줄 수
+          {tr('kube.logSearchForm.adjacentLines')}
           <select
-            aria-label="주변 줄 수"
+            aria-label={tr('kube.logSearchForm.adjacentLines')}
             value={form.around}
             onChange={(event) => {
               const value = Number(event.target.value);
@@ -154,7 +180,7 @@ export function LogSearchForm({
           >
             {AROUND_CHOICES.map((value) => (
               <option key={value} value={value}>
-                앞뒤 {value}줄
+                {richText('kube.logSearchForm.previousAndNextLines', { value })}
               </option>
             ))}
           </select>
@@ -168,11 +194,15 @@ export function LogSearchForm({
               setForm((now) => ({ ...now, byPod: checked }));
             }}
           />
-          파드별 묶기
+          {tr('kube.logSearchForm.groupByPod')}
         </label>
         <span className="kube-tree-summary">
-          대상 파드 {targetCount.toLocaleString('en-US')}개
-          {targetCount > MAX_PODS && ` (앞의 ${MAX_PODS}개만 검색)`}
+          {richText('kube.logSearchForm.targetPods', {
+            value1: targetCount.toLocaleString('en-US'),
+            value2:
+              targetCount > MAX_PODS &&
+              tr('kube.logSearchForm.searchOnlyThePreviousEntries', { MAX_PODS }),
+          })}
         </span>
       </div>
     </>

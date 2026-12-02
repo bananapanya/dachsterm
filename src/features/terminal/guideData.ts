@@ -1,3 +1,5 @@
+import { exampleCommand } from './commandPlaceholders';
+import { onLocaleChange, tr } from '../../lib/i18n';
 export type GuideProgram = 'vi' | 'vim' | 'less' | 'tail' | 'cat';
 export function programMetadata(value: string): GuideProgram | null | undefined {
   if (value === 'DachsTerm;end') return null;
@@ -6,210 +8,532 @@ export function programMetadata(value: string): GuideProgram | null | undefined 
 }
 export type CommandExample = { group: string; title: string; command: string; note?: string };
 export const commands: CommandExample[] = [
-  { group: '파일/폴더', title: '현재 경로', command: 'pwd' },
-  { group: '파일/폴더', title: '숨김 파일 포함 목록', command: 'ls -lah' },
-  { group: '파일/폴더', title: '폴더 이동', command: "cd -- '경로'" },
-  { group: '파일/폴더', title: '폴더 만들기', command: "mkdir -p -- '경로'" },
-  { group: '파일/폴더', title: '파일 복사 · 덮어쓰기 확인', command: "cp -i -- '원본' '대상'" },
-  { group: '파일/폴더', title: '파일 이동 · 덮어쓰기 확인', command: "mv -i -- '원본' '대상'" },
   {
-    group: '파일/폴더',
-    title: '파일명 찾기',
-    command: "find . -type f -name '*파일명*'",
-    note: '현재 폴더 아래만 검색합니다. *는 파일명 패턴입니다.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.currentPath');
+    },
+    command: 'pwd',
   },
   {
-    group: '파일/폴더',
-    title: '대소문자 무시 파일명 찾기',
-    command: "find . -type f -iname '*파일명*'",
-    note: 'GNU find 기준 · 현재 폴더 아래만 검색합니다.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.listWithHiddenFilesIncluded');
+    },
+    command: 'ls -lah',
   },
   {
-    group: '파일/폴더',
-    title: '실행 파일 위치',
-    command: 'command -v 프로그램명',
-    note: 'PATH에서 찾습니다. 출력 없음은 미설치 또는 PATH 밖일 수 있습니다. 셸 내장/함수/별칭은 파일 경로가 아닐 수 있습니다. 설정·데이터를 포함한 전체 설치 경로는 아닙니다.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.moveFolder');
+    },
+    get command() {
+      return exampleCommand("cd -- '{path}'");
+    },
   },
   {
-    group: '파일/폴더',
-    title: '관련 바이너리·매뉴얼 위치',
-    command: 'whereis 프로그램명',
-    note: 'Linux whereis 기준. 알려진 경로를 검색하며 모든 설정/데이터 위치를 보장하지 않습니다.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.createFolder');
+    },
+    get command() {
+      return exampleCommand("mkdir -p -- '{path}'");
+    },
   },
   {
-    group: '파일/폴더',
-    title: '링크의 실제 경로',
-    command: "readlink -f -- '경로'",
-    note: 'GNU coreutils 기준. 다른 OS에서는 옵션이 다를 수 있습니다.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.copyFileOverwriteConfirmation');
+    },
+    get command() {
+      return exampleCommand("cp -i -- '{source}' '{destination}'");
+    },
   },
   {
-    group: '내용/로그',
-    title: '파일 전체 출력',
-    command: "cat -- '파일명'",
-    note: '출력 후 종료합니다. 많은 내용은 less로 탐색하세요.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.moveFileOverwriteConfirmation');
+    },
+    get command() {
+      return exampleCommand("mv -i -- '{source}' '{destination}'");
+    },
   },
   {
-    group: '내용/로그',
-    title: '페이지 단위 탐색',
-    command: "less -- '파일명'",
-    note: '/검색어 후 Enter · n 다음 · q 종료',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.findFileByName');
+    },
+    get command() {
+      return exampleCommand("find . -type f -name '*{filename}*'");
+    },
+    get note() {
+      return tr('terminal.guideData.searchesOnlyWithinTheCurrent');
+    },
   },
-  { group: '내용/로그', title: '마지막 100줄', command: "tail -n 100 -- '파일명'" },
   {
-    group: '내용/로그',
-    title: '실시간 보기',
-    command: "tail -f -- '파일명'",
-    note: 'Ctrl+C 종료. -f는 열린 파일을 추적합니다.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.caseInsensitiveFileNameSearch');
+    },
+    get command() {
+      return exampleCommand("find . -type f -iname '*{filename}*'");
+    },
+    get note() {
+      return tr('terminal.guideData.gnuFindBasedSearchesOnly');
+    },
   },
   {
-    group: '내용/로그',
-    title: '로그 교체도 따라가기',
-    command: "tail -F -- '파일명'",
-    note: 'GNU tail 기준. 이름으로 재시도해 로그 회전/교체를 따라갑니다. Ctrl+C 종료.',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.executableFileLocation');
+    },
+    get command() {
+      return exampleCommand('command -v {program}');
+    },
+    get note() {
+      return tr('terminal.guideData.searchesInPathNoOutput');
+    },
   },
-  { group: '용량/메모리', title: '디스크 여유 공간', command: 'df -h' },
-  { group: '용량/메모리', title: '폴더 사용량', command: "du -sh -- '경로'" },
-  { group: '용량/메모리', title: '메모리 상태', command: 'free -h', note: 'Linux procps 기준' },
-  { group: '용량/메모리', title: '가동 시간과 부하', command: 'uptime' },
   {
-    group: '프로세스',
-    title: '프로세스 목록',
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.locationsOfRelatedBinariesAnd');
+    },
+    get command() {
+      return exampleCommand('whereis {program}');
+    },
+    get note() {
+      return tr('terminal.guideData.basedOnLinuxWhereisSearches');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.fileFolder');
+    },
+    get title() {
+      return tr('terminal.guideData.actualPathOfALink');
+    },
+    get command() {
+      return exampleCommand("readlink -f -- '{path}'");
+    },
+    get note() {
+      return tr('terminal.guideData.basedOnGnuCoreutilsOptions');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.contentsLogs');
+    },
+    get title() {
+      return tr('terminal.guideData.printEntireFile');
+    },
+    get command() {
+      return exampleCommand("cat -- '{filename}'");
+    },
+    get note() {
+      return tr('terminal.guideData.exitAfterPrintingForLarge');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.contentsLogs');
+    },
+    get title() {
+      return tr('terminal.guideData.pageByPageNavigation');
+    },
+    get command() {
+      return exampleCommand("less -- '{filename}'");
+    },
+    get note() {
+      return tr('terminal.guideData.searchWithSearchTermAnd');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.contentsLogs');
+    },
+    get title() {
+      return tr('terminal.guideData.last100Lines');
+    },
+    get command() {
+      return exampleCommand("tail -n 100 -- '{filename}'");
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.contentsLogs');
+    },
+    get title() {
+      return tr('terminal.guideData.realTimeViewing');
+    },
+    get command() {
+      return exampleCommand("tail -f -- '{filename}'");
+    },
+    get note() {
+      return tr('terminal.guideData.pressCtrlCToExit');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.contentsLogs');
+    },
+    get title() {
+      return tr('terminal.guideData.followLogRotation');
+    },
+    get command() {
+      return exampleCommand("tail -F -- '{filename}'");
+    },
+    get note() {
+      return tr('terminal.guideData.basedOnGnuTailRetry');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.diskUsageMemory');
+    },
+    get title() {
+      return tr('terminal.guideData.availableDiskSpace');
+    },
+    command: 'df -h',
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.diskUsageMemory');
+    },
+    get title() {
+      return tr('terminal.guideData.folderUsage');
+    },
+    get command() {
+      return exampleCommand("du -sh -- '{path}'");
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.diskUsageMemory');
+    },
+    get title() {
+      return tr('terminal.guideData.memoryStatus');
+    },
+    command: 'free -h',
+    get note() {
+      return tr('terminal.guideData.basedOnLinuxProcps');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.diskUsageMemory');
+    },
+    get title() {
+      return tr('terminal.guideData.uptimeAndLoadAverage');
+    },
+    command: 'uptime',
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.processes');
+    },
+    get title() {
+      return tr('terminal.guideData.processList');
+    },
     command: 'ps aux',
-    note: '명령 인자에 비밀이 있을 수 있으므로 공유 전 확인하세요.',
+    get note() {
+      return tr('terminal.guideData.beCautiousCommandArgumentsMay');
+    },
   },
   {
-    group: '프로세스',
-    title: '실시간 프로세스',
+    get group() {
+      return tr('terminal.guideData.processes');
+    },
+    get title() {
+      return tr('terminal.guideData.realTimeProcess');
+    },
     command: 'top',
-    note: 'q 종료. top은 별도의 조작 방식을 사용합니다.',
+    get note() {
+      return tr('terminal.guideData.qToQuitTopUses');
+    },
   },
   {
-    group: '프로세스',
-    title: '프로세스 이름 찾기',
-    command: "pgrep -a -x -- '프로그램명'",
-    note: 'Linux procps 기준. -x는 이름 전체 일치입니다.',
+    get group() {
+      return tr('terminal.guideData.processes');
+    },
+    get title() {
+      return tr('terminal.guideData.findProcessName');
+    },
+    get command() {
+      return exampleCommand("pgrep -a -x -- '{program}'");
+    },
+    get note() {
+      return tr('terminal.guideData.basedOnLinuxProcpsX');
+    },
   },
   {
-    group: '네트워크',
-    title: '인터페이스 주소',
+    get group() {
+      return tr('terminal.guideData.network');
+    },
+    get title() {
+      return tr('terminal.guideData.interfaceAddress');
+    },
     command: 'ip -brief address',
-    note: 'Linux iproute2 기준',
+    get note() {
+      return tr('terminal.guideData.basedOnLinuxIproute2');
+    },
   },
   {
-    group: '네트워크',
-    title: '열린 TCP/UDP 포트',
+    get group() {
+      return tr('terminal.guideData.network');
+    },
+    get title() {
+      return tr('terminal.guideData.openTcpUdpPorts');
+    },
     command: 'ss -lntu',
-    note: 'Linux iproute2 기준',
+    get note() {
+      return tr('terminal.guideData.basedOnLinuxIproute2');
+    },
   },
   {
-    group: '네트워크',
-    title: '연결 확인 · 4회',
-    command: 'ping -c 4 호스트',
-    note: 'Linux 기준. ICMP가 차단되면 응답하지 않을 수 있습니다.',
+    get group() {
+      return tr('terminal.guideData.network');
+    },
+    get title() {
+      return tr('terminal.guideData.connectionCheck4Times');
+    },
+    get command() {
+      return exampleCommand('ping -c 4 {host}');
+    },
+    get note() {
+      return tr('terminal.guideData.basedOnLinuxMayNot');
+    },
   },
   {
-    group: '로그 필터',
-    title: '특정 문구 포함 · cat 출력 필터',
-    command: "cat -- '파일명' | grep -F -- '검색어'",
-    note: "파일 하나는 grep -F -- '검색어' '파일명'만으로도 같습니다. -F는 정규식이 아닌 문자 그대로 찾습니다.",
-  },
-  { group: '로그 필터', title: '특정 문구 제외', command: "grep -F -v -- '제외어' '파일명'" },
-  {
-    group: '로그 필터',
-    title: '둘 중 하나 포함 · OR',
-    command: "grep -F -e '문구1' -e '문구2' -- '파일명'",
-    note: '-e를 여러 번 쓰면 하나 이상 일치하는 줄을 보여줍니다.',
-  },
-  {
-    group: '로그 필터',
-    title: '두 문구 모두 포함 · AND',
-    command: "grep -F -- '문구1' '파일명' | grep -F -- '문구2'",
-    note: '첫 필터 결과를 다시 필터해 같은 줄에 두 문구가 모두 있어야 합니다.',
+    get group() {
+      return tr('terminal.guideData.logFilter');
+    },
+    get title() {
+      return tr('terminal.guideData.containsSpecificTextCatOutput');
+    },
+    get command() {
+      return exampleCommand("cat -- '{filename}' | grep -F -- '{searchTerm}'");
+    },
+    get note() {
+      return tr('terminal.guideData.aSingleFileCanBe');
+    },
   },
   {
-    group: '로그 필터',
-    title: '일치 줄 앞뒤 3줄',
-    command: "grep -F -C 3 -- '검색어' '파일명'",
-    note: 'GNU grep 기준. 주변 줄은 검색어가 없어도 표시합니다.',
+    get group() {
+      return tr('terminal.guideData.logFilter');
+    },
+    get title() {
+      return tr('terminal.guideData.excludeSpecificText');
+    },
+    get command() {
+      return exampleCommand("grep -F -v -- '{excludedTerm}' '{filename}'");
+    },
   },
   {
-    group: '로그 필터',
-    title: '실시간 포함 필터',
-    command: "tail -f -- '파일명' | grep --line-buffered -F -- '검색어'",
-    note: 'GNU grep 기준. 줄 단위 출력으로 지연을 줄입니다. Ctrl+C 종료.',
+    get group() {
+      return tr('terminal.guideData.logFilter');
+    },
+    get title() {
+      return tr('terminal.guideData.containsOneOfTwoTerms');
+    },
+    get command() {
+      return exampleCommand("grep -F -e '{pattern1}' -e '{pattern2}' -- '{filename}'");
+    },
+    get note() {
+      return tr('terminal.guideData.usingEMultipleTimesShows');
+    },
   },
   {
-    group: '로그 필터',
-    title: '실시간 두 문구 모두 · AND',
-    command:
-      "tail -F -- '파일명' | grep --line-buffered -F -- '문구1' | grep --line-buffered -F -- '문구2'",
-    note: 'GNU tail/grep 기준. 각 필터에 --line-buffered를 적용합니다. Ctrl+C 종료.',
+    get group() {
+      return tr('terminal.guideData.logFilter');
+    },
+    get title() {
+      return tr('terminal.guideData.containsBothTermsAnd');
+    },
+    get command() {
+      return exampleCommand("grep -F -- '{pattern1}' '{filename}' | grep -F -- '{pattern2}'");
+    },
+    get note() {
+      return tr('terminal.guideData.applyTheFirstFilterResult');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.logFilter');
+    },
+    get title() {
+      return tr('terminal.guideData.linesBeforeAndAfterMatching');
+    },
+    get command() {
+      return exampleCommand("grep -F -C 3 -- '{searchTerm}' '{filename}'");
+    },
+    get note() {
+      return tr('terminal.guideData.basedOnGnuGrepSurrounding');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.logFilter');
+    },
+    get title() {
+      return tr('terminal.guideData.realTimeInclusionFilter');
+    },
+    get command() {
+      return exampleCommand("tail -f -- '{filename}' | grep --line-buffered -F -- '{searchTerm}'");
+    },
+    get note() {
+      return tr('terminal.guideData.gnuGrepBasedLineBy');
+    },
+  },
+  {
+    get group() {
+      return tr('terminal.guideData.logFilter');
+    },
+    get title() {
+      return tr('terminal.guideData.realTimeBothPhrasesAnd');
+    },
+    get command() {
+      return exampleCommand(
+        "tail -F -- '{filename}' | grep --line-buffered -F -- '{pattern1}' | grep --line-buffered -F -- '{pattern2}'",
+      );
+    },
+    get note() {
+      return tr('terminal.guideData.gnuTailGrepBasedApplies');
+    },
   },
   // Git: reading only. Writing to a repository is the user's own typed command.
-  { group: 'Git', title: '변경 상태', command: 'git status' },
-  { group: 'Git', title: '변경 파일과 줄 수', command: 'git diff --stat' },
   {
     group: 'Git',
-    title: '최근 커밋 그래프',
+    get title() {
+      return tr('terminal.guideData.changeStatus');
+    },
+    command: 'git status',
+  },
+  {
+    group: 'Git',
+    get title() {
+      return tr('terminal.guideData.changedFilesAndLines');
+    },
+    command: 'git diff --stat',
+  },
+  {
+    group: 'Git',
+    get title() {
+      return tr('terminal.guideData.recentCommitGraph');
+    },
     command: 'git log --oneline --graph -20',
-    note: '-20을 지우면 전체 기록을 봅니다.',
+    get note() {
+      return tr('terminal.guideData.omitting20ShowsFullHistory');
+    },
   },
   {
     group: 'Git',
-    title: '브랜치와 업스트림',
+    get title() {
+      return tr('terminal.guideData.branchAndUpstream');
+    },
     command: 'git branch -vv',
-    note: '업스트림 대비 앞섬·뒤처짐을 함께 보여줍니다.',
+    get note() {
+      return tr('terminal.guideData.showsBothLeadingAndLagging');
+    },
   },
-  { group: 'Git', title: '보관한 변경(stash) 목록', command: 'git stash list' },
-  { group: 'Git', title: '작업 폴더(worktree) 목록', command: 'git worktree list' },
   {
     group: 'Git',
-    title: 'HEAD 이동 기록',
+    get title() {
+      return tr('terminal.guideData.savedChangesStashList');
+    },
+    command: 'git stash list',
+  },
+  {
+    group: 'Git',
+    get title() {
+      return tr('terminal.guideData.worktreeList');
+    },
+    command: 'git worktree list',
+  },
+  {
+    group: 'Git',
+    get title() {
+      return tr('terminal.guideData.headMovementHistory');
+    },
     command: 'git reflog -20',
-    note: '되돌린 커밋을 찾을 때 씁니다.',
+    get note() {
+      return tr('terminal.guideData.usedToFindRevertedCommits');
+    },
   },
 ];
-export const guideKeys: Record<GuideProgram, [string, string][]> = {
-  vi: [
-    ['명령 모드부터', 'Esc'],
-    ['입력 모드', 'i'],
-    ['이동', '방향키 / h j k l'],
-    ['다음 / 이전 페이지', 'Ctrl+f / Ctrl+b'],
-    ['처음 / 끝 줄', '1G / G'],
-    ['검색', '/검색어 + Enter'],
-    ['다음 / 이전 검색', 'n / N'],
-    ['저장', ':w + Enter'],
-    ['종료', ':q + Enter'],
-    ['저장 후 종료', ':wq + Enter'],
-    ['변경 버리고 종료', ':q! + Enter'],
-  ],
-  vim: [
-    ['명령 모드부터', 'Esc'],
-    ['입력 모드', 'i'],
-    ['이동', '방향키 / h j k l'],
-    ['다음 / 이전 페이지', 'Ctrl+f / Ctrl+b'],
-    ['처음 / 끝 줄', 'gg / G'],
-    ['검색', '/검색어 + Enter'],
-    ['다음 / 이전 검색', 'n / N'],
-    ['저장', ':w + Enter'],
-    ['종료', ':q + Enter'],
-    ['저장 후 종료', ':wq + Enter'],
-    ['변경 버리고 종료', ':q! + Enter'],
-  ],
-  less: [
-    ['다음 / 이전 페이지', 'Space / b'],
-    ['처음 / 끝', 'g / G'],
-    ['검색', '/검색어 + Enter'],
-    ['다음 / 이전 검색', 'n / N'],
-    ['종료', 'q'],
-  ],
-  tail: [
-    ['실시간 보기 종료', 'Ctrl+C'],
-    ['이전 출력 보기', '터미널 스크롤백 · 휠/스크롤바'],
-  ],
-  cat: [
-    ['출력 완료', '자동 종료'],
-    ['많은 내용 탐색', 'less 파일명'],
-    ['이전 출력 보기', '터미널 스크롤백 · 휠/스크롤바'],
-  ],
-};
+function buildGuideKeys(): Record<GuideProgram, [string, string][]> {
+  return {
+    vi: [
+      [tr('terminal.guideData.commandMode'), 'Esc'],
+      [tr('terminal.guideData.inputMode'), 'i'],
+      [tr('terminal.guideData.navigation'), tr('terminal.guideData.arrowKeysHJK')],
+      [tr('terminal.guideData.nextPreviousPage'), 'Ctrl+f / Ctrl+b'],
+      [tr('terminal.guideData.firstLastLine'), '1G / G'],
+      [tr('terminal.guideData.search'), tr('terminal.guideData.searchTermEnter')],
+      [tr('terminal.guideData.nextPreviousSearch'), 'n / N'],
+      [tr('common.save'), ':w + Enter'],
+      [tr('terminal.guideData.disconnect'), ':q + Enter'],
+      [tr('terminal.guideData.saveAndExit'), ':wq + Enter'],
+      [tr('terminal.guideData.discardChangesAndExit'), ':q! + Enter'],
+    ],
+    vim: [
+      [tr('terminal.guideData.commandMode'), 'Esc'],
+      [tr('terminal.guideData.inputMode'), 'i'],
+      [tr('terminal.guideData.navigation'), tr('terminal.guideData.arrowKeysHJK')],
+      [tr('terminal.guideData.nextPreviousPage'), 'Ctrl+f / Ctrl+b'],
+      [tr('terminal.guideData.firstLastLine'), 'gg / G'],
+      [tr('terminal.guideData.search'), tr('terminal.guideData.searchTermEnter')],
+      [tr('terminal.guideData.nextPreviousSearch'), 'n / N'],
+      [tr('common.save'), ':w + Enter'],
+      [tr('terminal.guideData.disconnect'), ':q + Enter'],
+      [tr('terminal.guideData.saveAndExit'), ':wq + Enter'],
+      [tr('terminal.guideData.discardChangesAndExit'), ':q! + Enter'],
+    ],
+    less: [
+      [tr('terminal.guideData.nextPreviousPage'), 'Space / b'],
+      [tr('terminal.guideData.firstLast'), 'g / G'],
+      [tr('terminal.guideData.search'), tr('terminal.guideData.searchTermEnter')],
+      [tr('terminal.guideData.nextPreviousSearch'), 'n / N'],
+      [tr('terminal.guideData.disconnect'), 'q'],
+    ],
+    tail: [
+      [tr('terminal.guideData.disableRealTimeView'), 'Ctrl+C'],
+      [
+        tr('terminal.guideData.previousOutputView'),
+        tr('terminal.guideData.terminalScrollbackWheelScrollbar'),
+      ],
+    ],
+    cat: [
+      [tr('terminal.guideData.outputComplete'), tr('terminal.guideData.autoTerminate')],
+      [tr('terminal.guideData.exploreLargeContent'), exampleCommand('less {filename}')],
+      [
+        tr('terminal.guideData.previousOutputView'),
+        tr('terminal.guideData.terminalScrollbackWheelScrollbar'),
+      ],
+    ],
+  };
+}
+export let guideKeys = buildGuideKeys();
+onLocaleChange(() => {
+  guideKeys = buildGuideKeys();
+});

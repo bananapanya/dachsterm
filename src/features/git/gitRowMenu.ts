@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { MenuItem } from '../../components/ContextMenu';
 import type { GitRow } from './gitViewModel';
 import type { GitActionItem } from './gitWriteMenu';
@@ -15,11 +16,14 @@ export const rowExists = (row: GitRow) => row.readable && row.change !== 'delete
 /** A conflict has no single other side to compare with, so it only opens as a file. */
 export function rowOpenItems(row: GitRow, path: string, openers: RowOpeners): MenuItem[] {
   const file: GitActionItem = {
-    label: '파일 열기',
+    label: tr('git.gitRowMenu.openFile'),
     icon: 'file',
     disabled: !rowExists(row),
     run: () => openers.file(path),
   };
   if (row.group === 'conflict') return [file];
-  return [file, { label: 'diff 열기', disabled: !row.readable, run: () => openers.diff(row) }];
+  return [
+    file,
+    { label: tr('git.gitRowMenu.openDiff'), disabled: !row.readable, run: () => openers.diff(row) },
+  ];
 }

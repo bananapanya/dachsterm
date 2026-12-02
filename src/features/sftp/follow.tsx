@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { TerminalSession } from '../terminal/session';
 
@@ -49,31 +50,31 @@ export function FollowControl({
     <>
       <label>
         <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
-        터미널 경로 따라가기
+        {tr('sftp.follow.followTerminalPath')}
       </label>
       {tmux && follow && (
         <button
-          aria-label="tmux 경로 가져오기"
+          aria-label={tr('sftp.follow.getTmuxPath')}
           disabled={state.status !== 'connected'}
-          title="tmux 활성 패널의 폴더로 이동합니다"
+          title={tr('sftp.follow.movesToFolderInActive')}
           onClick={() => void session.syncTmuxDirectory()}
         >
-          경로 가져오기
+          {tr('sftp.follow.getPath')}
         </button>
       )}
       {unavailable && !tmux && (
         <small className="file-follow-note">
           {session.canTypeDirectoryHook
-            ? '경로 알림 없음 · Bash/Zsh에서 연결 가능'
-            : '이 셸은 경로 알림을 지원하지 않습니다'}
+            ? tr('sftp.follow.pathNotificationOffConnectableFrom')
+            : tr('sftp.follow.thisShellDoesNotSupport')}
           {session.canTypeDirectoryHook && (
             <button
-              aria-label="셸 경로 알림 연결"
+              aria-label={tr('sftp.follow.connectShellPathNotification')}
               disabled={state.status !== 'connected'}
-              title="현재 셸의 프롬프트에 경로 알림을 추가합니다. 설정 파일은 변경하지 않습니다. 명령 실행 중에는 완료 후 누르세요."
+              title={tr('sftp.follow.addsPathNotificationToThe')}
               onClick={() => session.typeDirectoryHook()}
             >
-              연결
+              {tr('tree.connections')}
             </button>
           )}
         </small>

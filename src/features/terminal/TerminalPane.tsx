@@ -1,3 +1,5 @@
+import { tr } from '../../lib/i18n';
+import { useTranslation } from '../../lib/i18n';
 import {
   useCallback,
   useEffect,
@@ -64,6 +66,8 @@ export function TerminalPane({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
+  const t = useTranslation();
+  const detail = t.render(state.message);
   const view = usePaneView(session.view);
   const signs = useSyncExternalStore(session.agentSign.subscribe, session.agentSign.snapshot);
   const editSave = useEditSavePrompt(session);
@@ -122,7 +126,7 @@ export function TerminalPane({
     element.addEventListener('focusin', seen);
     const detachHangul = attachHangulInput(session.terminal, element);
     const detachWheel = attachFontSizeWheel(element, () =>
-      session.notice('터미널 설정을 저장하지 못했습니다.'),
+      session.notice(tr('terminal.terminalPane.failedToSaveTerminalSettings')),
     );
     return () => {
       observer.disconnect();
@@ -225,11 +229,11 @@ export function TerminalPane({
       className="terminal-pane"
       data-connection-id={session.connectionId}
       hidden={!active}
-      aria-label={`${session.profile.name} 터미널`}
+      aria-label={t('ssh.terminal', { name: session.profile.name })}
     >
       {/* The status bar shows the focused pane; this keeps every pane's state for screen readers. */}
       <div className="connection-message sr-only" role="status">
-        {state.message}{' '}
+        {detail}{' '}
         <span className="encoding-badge">{session.profile.encoding?.toUpperCase() ?? 'UTF-8'}</span>
         {session.profile.tmuxSession && (
           <span className="encoding-badge">tmux {session.profile.tmuxSession}</span>
@@ -244,7 +248,7 @@ export function TerminalPane({
         />
       )}
       {ended && !state.hostKey && (
-        <EndedCard message={state.message} reconnect={reconnect} close={close} />
+        <EndedCard message={detail} reconnect={reconnect} close={close} />
       )}
       {state.hostKey && (
         <HostKeyCard request={state.hostKey} answer={(accept) => void session.trust(accept)} />

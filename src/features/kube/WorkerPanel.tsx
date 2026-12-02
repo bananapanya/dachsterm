@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { Fragment } from 'react';
 import type { PodRef } from './detailTypes';
 import { ItemRow } from './DashboardRows';
@@ -18,12 +19,10 @@ export function WorkerPanel({
 }) {
   const { summaries, capped } = useWorkers();
   return (
-    <section className="kube-dash-panel" aria-label="워커">
-      <h3>워커</h3>
+    <section className="kube-dash-panel" aria-label={tr('kube.workerPanel.worker')}>
+      <h3>{tr('kube.workerPanel.worker')}</h3>
       {summaries.length === 0 && (
-        <p className="kube-dash-empty">
-          감시 중인 워크로드가 없습니다. 파드 상세의 런타임 탭에서 켤 수 있습니다.
-        </p>
+        <p className="kube-dash-empty">{tr('kube.workerPanel.noWorkloadsBeingMonitoredEnable')}</p>
       )}
       {summaries.length > 0 && (
         <ul className="kube-dash-list">
@@ -45,7 +44,8 @@ export function WorkerPanel({
                   </span>
                   <span>{summary.usage}</span>
                   <span className="kube-dash-reason" title={summary.note}>
-                    {summary.verdicts.length === 0 && (summary.note || '이상 없음')}
+                    {summary.verdicts.length === 0 &&
+                      (summary.note || tr('kube.workerPanel.noIssues'))}
                   </span>
                 </ItemRow>
               </li>
@@ -69,7 +69,9 @@ export function WorkerPanel({
         </ul>
       )}
       {capped > 0 && (
-        <p className="kube-dash-more">감시 대상 파드가 50개를 넘어 {capped}개는 읽지 않습니다.</p>
+        <p className="kube-dash-more">
+          {richText('kube.workerPanel.monitoringPodCountExceeds50', { capped })}
+        </p>
       )}
     </section>
   );

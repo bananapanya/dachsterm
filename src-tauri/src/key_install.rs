@@ -225,7 +225,9 @@ pub async fn run(request: Request) -> Result<Report> {
             paths: &paths,
             forward_agent: false,
         };
-        let route = route::open(target, &mut channels, sink.clone(), &connections, &id).await?;
+        let route = route::open(target, &mut channels, sink.clone(), &connections, &id)
+            .await
+            .map_err(|e| e.to_string())?;
         sink(Event::State {
             status: "installing".into(),
             message: "공개키를 추가하고 있습니다.".into(),
@@ -266,7 +268,9 @@ pub async fn run(request: Request) -> Result<Report> {
             };
             match route::open(target, &mut channels, sink.clone(), &connections, &id).await {
                 Ok(_) => Test::Passed,
-                Err(message) => Test::Failed { message },
+                Err(message) => Test::Failed {
+                    message: message.to_string(),
+                },
             }
         };
         Ok(Report {

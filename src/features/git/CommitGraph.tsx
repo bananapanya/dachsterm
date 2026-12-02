@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useRef, useState } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
 import type { Source } from '../../lib/source';
@@ -28,8 +29,22 @@ function saveScope(scope: GraphScope) {
 }
 
 const scopeText: Record<GraphScope, { label: string; title: string }> = {
-  auto: { label: '자동', title: '현재 브랜치와 업스트림만 표시 중. 누르면 모든 브랜치를 봅니다' },
-  all: { label: '모두', title: '모든 브랜치와 태그를 표시 중. 누르면 현재 브랜치만 봅니다' },
+  auto: {
+    get label() {
+      return tr('git.commitGraph.auto');
+    },
+    get title() {
+      return tr('git.commitGraph.showingOnlyCurrentBranchAnd');
+    },
+  },
+  all: {
+    get label() {
+      return tr('git.commitGraph.all');
+    },
+    get title() {
+      return tr('git.commitGraph.showingAllBranchesAndTags');
+    },
+  },
 };
 
 export type GitGraphActions = {
@@ -59,16 +74,21 @@ function Body({
   const graph = useCommitGraph({ source, folder, version, scope });
   const { result, error } = graph;
   if (error && !result) return <p className="git-view-note git-view-error">{error}</p>;
-  if (!result) return <p className="git-view-note">조회 중…</p>;
-  if (result.kind === 'empty') return <p className="git-view-note">아직 커밋이 없습니다.</p>;
+  if (!result) return <p className="git-view-note">{tr('git.commitGraph.loading')}</p>;
+  if (result.kind === 'empty')
+    return <p className="git-view-note">{tr('git.commitGraph.noCommitsFound')}</p>;
   if (result.kind === 'notRepo' || result.kind === 'noGit')
-    return <p className="git-view-note">{result.detail || 'Git 이력을 읽을 수 없습니다.'}</p>;
+    return (
+      <p className="git-view-note">
+        {result.detail || tr('git.commitGraph.unableToReadGitHistory')}
+      </p>
+    );
   if (result.kind === 'stopped')
     return (
       <p className="git-view-note">
         {graphStopped[result.reason]}{' '}
         <button type="button" className="git-graph-more" onClick={graph.retry}>
-          다시 조회
+          {tr('git.commitGraph.reload')}
         </button>
       </p>
     );
@@ -84,10 +104,14 @@ function Body({
       {result.hasMore &&
         (graph.canLoadMore ? (
           <button type="button" className="git-graph-more" onClick={graph.loadMore}>
-            더 불러오기
+            {tr('git.commitGraph.loadMore')}
           </button>
         ) : (
-          <p className="git-view-note">최근 {graphMax.toLocaleString()}개까지만 표시합니다.</p>
+          <p className="git-view-note">
+            {richText('git.commitGraph.onlyShowsTheLastItems', {
+              value1: graphMax.toLocaleString(),
+            })}
+          </p>
         ))}
       {error && <p className="git-view-note git-view-error">{error}</p>}
     </>
@@ -145,7 +169,11 @@ export function CommitGraph({
     head?.focus({ preventScroll: true });
   };
   return (
-    <section className="git-graph" data-open={open || undefined} aria-label="그래프">
+    <section
+      className="git-graph"
+      data-open={open || undefined}
+      aria-label={tr('git.commitGraph.graph')}
+    >
       <div className="git-graph-head">
         <button
           type="button"
@@ -156,14 +184,18 @@ export function CommitGraph({
           <span className="git-row-chevron" data-folded={!open || undefined}>
             <Icon name="chevron" size={12} />
           </span>
-          <span className="git-graph-title">그래프</span>
+          <span className="git-graph-title">{tr('git.commitGraph.graph')}</span>
         </button>
         {open && (
-          <div className="git-graph-tools" role="toolbar" aria-label="이력 작업">
+          <div
+            className="git-graph-tools"
+            role="toolbar"
+            aria-label={tr('git.commitGraph.commitHistory')}
+          >
             <button
               type="button"
               className="git-graph-scope"
-              aria-label={`표시 범위 ${text.label}`}
+              aria-label={tr('git.commitGraph.range', { label: text.label })}
               aria-pressed={scope === 'all'}
               data-tip={text.title}
               onClick={() => {
@@ -177,34 +209,32 @@ export function CommitGraph({
             </button>
             <Tool
               icon="target"
-              label="현재 커밋으로 이동"
-              tip="현재 커밋(HEAD)으로 이동"
+              label={tr('git.commitGraph.goToCurrentCommit')}
+              tip={tr('git.commitGraph.goToCurrentCommitHead')}
               run={toHead}
             />
             <Tool
               icon="gitFetch"
               label="fetch"
-              tip={
-                'fetch\n원격의 새 커밋을 받아 옵니다. 작업 파일은 그대로입니다. 터미널에서 실행합니다.'
-              }
+              tip={tr('git.commitGraph.fetchFetchesNewCommitsFrom')}
               run={actions.fetch}
             />
             <Tool
               icon="gitPull"
               label="pull"
-              tip={'pull\n원격 변경을 현재 브랜치에 합칩니다. 터미널에서 실행합니다.'}
+              tip={tr('git.commitGraph.pullPullsRemoteChangesInto')}
               run={actions.pull}
             />
             <Tool
               icon="gitPush"
               label="push"
-              tip={'push\n이 브랜치의 커밋을 원격으로 보냅니다. 터미널에서 실행합니다.'}
+              tip={tr('git.commitGraph.pushPushesCommitsFromThis')}
               run={actions.push}
             />
             <Tool
               icon="refresh"
-              label="이력 새로 고침"
-              tip="이력 새로 고침"
+              label={tr('git.commitGraph.refreshCommitHistory')}
+              tip={tr('git.commitGraph.refreshCommitHistory')}
               run={actions.refresh}
             />
           </div>

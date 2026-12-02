@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
@@ -60,7 +61,7 @@ export function CommitHoverCard({
       ref={ref}
       className="git-commit-card"
       role="group"
-      aria-label="커밋 정보"
+      aria-label={tr('git.commitHoverCard.commitDetails')}
       onPointerEnter={keep}
       onPointerLeave={hide}
     >
@@ -72,16 +73,16 @@ export function CommitHoverCard({
       </p>
       {coAuthors.map((name) => (
         <p key={name} className="git-commit-card-co">
-          {name} <span>공동 작성자</span>
+          {name} <span>{tr('git.commitHoverCard.coAuthor')}</span>
         </p>
       ))}
       <p className="git-commit-card-message">{body}</p>
       {totals && (
         <p className="git-commit-card-stat">
-          파일 {totals.files.toLocaleString()}개 변경
+          {richText('git.commitHoverCard.fileChanged', { value1: totals.files.toLocaleString() })}
           <span data-change="added"> +{totals.added.toLocaleString()}</span>
           <span data-change="deleted"> −{totals.removed.toLocaleString()}</span>
-          {detail?.truncated && ' (일부)'}
+          {detail?.truncated && tr('git.commitHoverCard.partial')}
         </p>
       )}
       {commit.refs.length > 0 && (
@@ -96,8 +97,12 @@ export function CommitHoverCard({
         <button
           type="button"
           className="git-view-tool"
-          aria-label="해시 복사"
-          data-tip={copied ? '복사했습니다' : `전체 해시 복사\n${commit.hash}`}
+          aria-label={tr('git.commitHoverCard.copyHash')}
+          data-tip={
+            copied
+              ? tr('git.commitHoverCard.copied')
+              : tr('git.commitHoverCard.copyFullHash', { hash: commit.hash })
+          }
           onClick={() => {
             copy(commit.hash);
             setCopied(true);

@@ -1,7 +1,9 @@
+import { TunnelFlowFields } from './TunnelFlowFields';
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { call, errorText, userAtHost, type Profile } from '../../lib/ipc';
+import { call, errorText, type Profile } from '../../lib/ipc';
 import type { TerminalSession } from '../terminal/session';
 import { ServerPortsButton } from './ForwardPortDialog';
 import type { TunnelStatus as Status } from './serverPorts';
@@ -96,7 +98,7 @@ export function TunnelPanel({
     const latest = await call<Status[]>('tunnel_list');
     setStatuses(latest);
     if (latest.some((s) => belongsTo(s, config) && isActive(s)))
-      throw '실행 중인 터널을 먼저 중지하세요. 연결 중 자동 시작되었을 수 있습니다.';
+      throw tr('tunnels.tunnelPanel.firstStopTheCurrentlyRunning');
   }
   function newTunnel() {
     setError('');
@@ -105,7 +107,7 @@ export function TunnelPanel({
       id: crypto.randomUUID(),
       profileId:
         sshProfiles.find((p) => p.id === session?.profile.id)?.id ?? sshProfiles[0]?.id ?? '',
-      name: '새 터널',
+      name: tr('tunnels.tunnelPanel.newTunnel'),
       kind: 'local',
       port: 8080,
       host: '127.0.0.1',
@@ -116,31 +118,31 @@ export function TunnelPanel({
   const ready = sessions.filter(
     (s) => !s.localTarget && s.profile.protocol === 'ssh' && s.snapshot().status === 'connected',
   );
-  const selectedProfile = sshProfiles.find((p) => p.id === draft?.profileId);
   const editing = configs.some((c) => c.id === draft?.id);
   const draftRunning = draft && statuses.some((s) => belongsTo(s, draft) && isActive(s));
-  const remote = draft?.kind === 'remote';
-  const dynamic = draft?.kind === 'dynamic';
   return (
     <Dialog
-      title="SSH 터널"
-      description="서버의 서비스를 내 PC에서, 내 PC의 서비스를 서버에서 쓰도록 잇습니다. 창을 닫아도 실행 중인 터널은 유지됩니다."
+      title={tr('tunnels.tunnelPanel.sshTunnel')}
+      description={tr('tunnels.tunnelPanel.connectYourServersServicesFrom')}
       className="tunnel-dialog"
       close={() => {
         if (!busyRef.current) close();
       }}
     >
       {error && <p role="alert">{error}</p>}
-      {statusError && <p role="alert">상태를 확인할 수 없습니다. {statusError}</p>}
+      {statusError && (
+        <p role="alert">{richText('tunnels.tunnelPanel.cannotCheckStatus', { statusError })}</p>
+      )}
       <p className="tunnel-notice" role="status">
-        {busy ? '처리 중…' : notice}
+        {busy ? tr('tunnels.tunnelPanel.processing') : notice}
       </p>
       {!draft ? (
         <>
           <div className="tunnel-list-heading">
             <div>
               <h3 ref={focusTarget} tabIndex={-1}>
-                저장된 터널 <span className="count">{configs.length}</span>
+                {tr('tunnels.tunnelPanel.savedTunnels')}
+                <span className="count">{configs.length}</span>
               </h3>
             </div>
             <div className="tunnel-list-actions">
@@ -150,34 +152,32 @@ export function TunnelPanel({
                 disabled={!loaded || busy || !sshProfiles.length}
                 onClick={newTunnel}
               >
-                <Icon name="plus" size={16} />새 터널
+                <Icon name="plus" size={16} />
+                {tr('tunnels.tunnelPanel.newTunnel')}
               </button>
             </div>
           </div>
           {!sshProfiles.length && (
-            <p className="tunnel-hint">
-              연결 목록에서 SSH 서버 세션을 먼저 저장하세요. FTP와 로컬 셸은 터널에 사용할 수
-              없습니다.
-            </p>
+            <p className="tunnel-hint">{tr('tunnels.tunnelPanel.firstSaveTheSshServer')}</p>
           )}
           {!loaded ? (
             <p className="muted">
               {error
-                ? '목록을 불러오지 못했습니다. 창을 다시 열어 재시도하세요.'
-                : '터널 목록 불러오는 중…'}
+                ? tr('tunnels.tunnelPanel.failedToLoadTheList')
+                : tr('tunnels.tunnelPanel.loadingTunnelList')}
             </p>
           ) : !configs.length ? (
             <div className="tunnel-empty">
               <Icon name="tunnel" size={32} />
-              <strong>아직 저장된 터널이 없습니다</strong>
+              <strong>{tr('tunnels.tunnelPanel.noSavedTunnelsAvailable')}</strong>
               <p>
-                서버의 웹·DB 서비스에 접속하거나 내 PC의 서비스를 연결해 보세요.
+                {tr('tunnels.tunnelPanel.tryConnectingToYourServers')}
                 <br />
-                ‘새 터널’에서 연결 방향을 보며 설정할 수 있습니다.
+                {tr('tunnels.tunnelPanel.configureConnectionDirectionInThe')}
               </p>
             </div>
           ) : (
-            <div className="tunnel-list" aria-label="저장된 터널 목록">
+            <div className="tunnel-list" aria-label={tr('tunnels.tunnelPanel.savedTunnelList')}>
               {configs.map((c) => {
                 const candidates = ready.filter((s) => s.profile.id === c.profileId);
                 const chosen =
@@ -206,12 +206,10 @@ export function TunnelPanel({
                       void perform(async () => {
                         if (live.length) {
                           for (const s of live) await call('tunnel_stop', { id: s.id });
-                          setNotice(
-                            '중지 요청을 보냈습니다. 리스너 정리가 끝나면 중지됨으로 표시됩니다.',
-                          );
+                          setNotice(tr('tunnels.tunnelPanel.stopRequestSentTheListener'));
                         } else if (chosen) {
                           await call('tunnel_start', { id: chosen.connectionId, config: c });
-                          setNotice(`${c.name} 터널을 시작했습니다.`);
+                          setNotice(tr('tunnels.tunnelPanel.startedTunnel', { name: c.name }));
                         }
                         setStatuses(await call<Status[]>('tunnel_list'));
                       })
@@ -222,8 +220,8 @@ export function TunnelPanel({
                         await save(configs.map((v) => (v.id === c.id ? { ...v, autoStart } : v)));
                         setNotice(
                           autoStart
-                            ? '다음 SSH 연결·재접속부터 자동으로 시작합니다.'
-                            : '자동 시작을 껐습니다.',
+                            ? tr('tunnels.tunnelPanel.willAutomaticallyStartOnThe')
+                            : tr('tunnels.tunnelPanel.autoStartHasBeenDisabled'),
                         );
                       })
                     }
@@ -234,7 +232,7 @@ export function TunnelPanel({
                         await ensureStopped(c);
                         await save(configs.filter((v) => v.id !== c.id));
                         setDeleting(null);
-                        setNotice('터널 설정을 삭제했습니다.');
+                        setNotice(tr('tunnels.tunnelPanel.deletedTunnelConfiguration'));
                       })
                     }
                   />
@@ -255,23 +253,25 @@ export function TunnelPanel({
                 host: draft.kind === 'dynamic' ? '127.0.0.1' : draft.host.trim(),
                 targetPort: draft.kind === 'dynamic' ? 80 : draft.targetPort,
               };
-              if (!next.name) throw '터널 이름을 입력하세요.';
+              if (!next.name) throw tr('tunnels.tunnelPanel.pleaseEnterATunnelName');
               if (!sshProfiles.some((p) => p.id === next.profileId))
-                throw 'SSH 서버 세션을 선택하세요.';
+                throw tr('tunnels.tunnelPanel.selectAnSshServerSession');
               await save(
                 editing ? configs.map((c) => (c.id === next.id ? next : c)) : [...configs, next],
               );
               setDraft(null);
-              setNotice('설정을 저장했습니다. 목록에서 시작할 수 있습니다.');
+              setNotice(tr('tunnels.tunnelPanel.settingsSavedYouCanNow'));
             });
           }}
         >
           <h3 ref={focusTarget} tabIndex={-1}>
-            {editing ? '터널 수정' : '새 터널 만들기'}
+            {editing
+              ? tr('tunnels.tunnelPanel.editTunnel')
+              : tr('tunnels.tunnelPanel.createNewTunnel')}
           </h3>
           <fieldset className="tunnel-editor-fields" disabled={busy}>
             <fieldset className="tunnel-kind-picker">
-              <legend>1. 어떤 연결이 필요한가요?</legend>
+              <legend>{tr('tunnels.tunnelPanel.1WhatConnectionDoYou')}</legend>
               <div className="tunnel-kind-options">
                 {tunnelKinds.map((kind) => (
                   <label className="tunnel-kind" key={kind.id}>
@@ -291,133 +291,12 @@ export function TunnelPanel({
                 ))}
               </div>
             </fieldset>
-            <section className="tunnel-flow-section" aria-label="터널 연결 흐름">
-              <h4>2. 연결 흐름에 맞춰 입력하세요</h4>
-              <p className="muted">
-                {remote
-                  ? 'SSH 서버에서 포트를 열고, 요청을 내 PC가 접근할 수 있는 서비스로 전달합니다.'
-                  : dynamic
-                    ? '내 PC의 앱에 SOCKS5 프록시를 지정하면 SSH 서버를 통해 접속합니다.'
-                    : '내 PC의 포트에 접속하면 SSH 서버를 통해 목적지 서비스로 연결합니다.'}
-              </p>
-              <div className="tunnel-flow">
-                <div className="tunnel-node">
-                  <div className="tunnel-node-heading">
-                    <Icon name={remote ? 'server' : 'terminal'} />
-                    <strong>{remote ? 'SSH 서버에서 접속' : '내 PC에서 접속'}</strong>
-                  </div>
-                  <small>접속 주소 · 127.0.0.1:{draft.port || '자동 배정'}</small>
-                  <label>
-                    {remote ? 'SSH 서버에서 열 포트' : '내 PC에서 열 포트'}
-                    <input
-                      aria-label="리스닝 포트"
-                      type="number"
-                      min="0"
-                      max="65535"
-                      required
-                      value={draft.port}
-                      onChange={(e) => setDraft({ ...draft, port: Number(e.target.value) })}
-                    />
-                  </label>
-                  <small>0을 입력하면 빈 포트를 자동 배정합니다.</small>
-                </div>
-                <div className="tunnel-flow-arrow" aria-hidden="true">
-                  <Icon name="arrow" />
-                </div>
-                <div className="tunnel-node tunnel-node-ssh">
-                  <div className="tunnel-node-heading">
-                    <Icon name="tunnel" />
-                    <strong>SSH 보안 연결</strong>
-                  </div>
-                  <label>
-                    서버 세션
-                    <select
-                      required
-                      value={draft.profileId}
-                      onChange={(e) => setDraft({ ...draft, profileId: e.target.value })}
-                    >
-                      <option value="" disabled>
-                        SSH 세션 선택
-                      </option>
-                      {sshProfiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <small>
-                    {selectedProfile
-                      ? `${userAtHost(selectedProfile)}:${selectedProfile.port}`
-                      : '저장된 SSH 세션이 필요합니다.'}
-                  </small>
-                  <small>{remote ? 'SSH 서버 → 내 PC' : '내 PC → SSH 서버'}</small>
-                </div>
-                <div className="tunnel-flow-arrow" aria-hidden="true">
-                  <Icon name="arrow" />
-                </div>
-                <div className="tunnel-node">
-                  <div className="tunnel-node-heading">
-                    <Icon name={remote ? 'terminal' : 'server'} />
-                    <strong>
-                      {dynamic
-                        ? '앱에서 정한 목적지'
-                        : remote
-                          ? '내 PC 쪽 서비스'
-                          : '서버 쪽 서비스'}
-                    </strong>
-                  </div>
-                  {dynamic ? (
-                    <>
-                      <p className="muted">
-                        브라우저·앱의 프록시 설정에서 SOCKS5와 왼쪽 접속 주소를 입력하세요.
-                      </p>
-                      <small>
-                        TCP CONNECT 지원. 도메인을 프록시로 보내는 앱 설정을 사용하면 SSH 서버에서
-                        이름을 해석합니다.
-                      </small>
-                    </>
-                  ) : (
-                    <>
-                      <label>
-                        목적지 호스트
-                        <input
-                          required
-                          maxLength={253}
-                          value={draft.host}
-                          onChange={(e) => setDraft({ ...draft, host: e.target.value })}
-                        />
-                      </label>
-                      <label>
-                        목적지 포트
-                        <input
-                          type="number"
-                          min="1"
-                          max="65535"
-                          required
-                          value={draft.targetPort}
-                          onChange={(e) =>
-                            setDraft({ ...draft, targetPort: Number(e.target.value) })
-                          }
-                        />
-                      </label>
-                    </>
-                  )}
-                </div>
-              </div>
-              <p className="tunnel-hint">
-                {remote
-                  ? '목적지 127.0.0.1은 내 PC를 뜻합니다. 열린 포트는 SSH 서버 자신에서만 접속할 수 있으며, 서버가 원격 포워딩을 허용해야 합니다.'
-                  : dynamic
-                    ? '프록시는 내 PC에서만 접속할 수 있습니다. 모든 앱의 네트워크를 자동으로 바꾸지는 않습니다.'
-                    : '목적지 127.0.0.1은 SSH 서버 자신을 뜻합니다. 열린 포트는 내 PC에서만 접속할 수 있습니다.'}
-              </p>
-            </section>
+            <TunnelFlowFields draft={draft} setDraft={setDraft} sshProfiles={sshProfiles} />
             <section className="tunnel-save-section">
-              <h4>3. 목록에 저장할 이름과 시작 방식</h4>
+              <h4>{tr('tunnels.tunnelPanel.nameToSaveInThe')}</h4>
               <div className="form-grid">
                 <label>
-                  이름
+                  {tr('common.name')}
                   <input
                     required
                     maxLength={100}
@@ -431,18 +310,18 @@ export function TunnelPanel({
                     checked={draft.autoStart}
                     onChange={(e) => setDraft({ ...draft, autoStart: e.target.checked })}
                   />
-                  이 세션 연결·재접속 시 자동 시작
+                  {tr('tunnels.tunnelPanel.automaticallyStartThisSessionOn')}
                 </label>
               </div>
             </section>
           </fieldset>
           {draftRunning && (
             <p role="alert" className="error">
-              이 터널이 실행 중입니다. 목록으로 돌아가 중지한 뒤 저장하세요.
+              {tr('tunnels.tunnelPanel.thisTunnelIsRunningGo')}
             </p>
           )}
           <div className="form-actions">
-            <span className="muted">저장 후 목록에서 시작할 수 있습니다.</span>
+            <span className="muted">{tr('tunnels.tunnelPanel.youCanStartItFrom')}</span>
             <button
               type="button"
               disabled={busy}
@@ -451,13 +330,13 @@ export function TunnelPanel({
                 setError('');
               }}
             >
-              취소
+              {tr('common.cancel')}
             </button>
             <button
               className="primary"
               disabled={busy || !!draftRunning || !!statusError || !draft.profileId}
             >
-              {busy ? '저장 중…' : '설정 저장'}
+              {busy ? tr('tunnels.tunnelPanel.saving') : tr('tunnels.tunnelPanel.saveSettings')}
             </button>
           </div>
         </form>

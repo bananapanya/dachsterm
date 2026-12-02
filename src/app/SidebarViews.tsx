@@ -13,6 +13,7 @@ export function SidebarViews({
   showConnections,
   startAgent,
   openChat,
+  analyzeFolder,
   terminal,
   openReview,
   files,
@@ -22,6 +23,7 @@ export function SidebarViews({
   showConnections: () => void;
   startAgent: (folder: string) => void;
   openChat: (folder: string) => void;
+  analyzeFolder: (path: string) => void;
   terminal: FolderTerminal;
   openReview: () => void;
   files: FileTabOpeners;
@@ -40,6 +42,7 @@ export function SidebarViews({
           showConnections={showConnections}
           startAgent={startAgent}
           openChat={openChat}
+          analyzeFolder={analyzeFolder}
           terminal={terminal}
           openFile={files.open}
         />

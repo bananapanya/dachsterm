@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Health } from './treePods';
 
 export const statusMark: Record<Health, string> = { ok: '●', warn: '▲', error: '✕' };
@@ -50,7 +51,7 @@ export function resourceCell(
   metrics: boolean,
 ) {
   const text = (value: number | null) => (value === null ? '-' : format(value));
-  const title = `요청 ${text(request)} · 제한 ${text(limit)}`;
+  const title = tr('kube.treeFormat.requestLimit', { value1: text(request), value2: text(limit) });
   return { text: metrics ? text(use) : `${text(request)} / ${text(limit)}`, title };
 }
 
@@ -61,5 +62,5 @@ export function usedOfTotal(
   format: (value: number) => string,
 ) {
   const text = (value: number | null) => (value === null ? '-' : format(value));
-  return { text: `${text(use)} / ${text(total)}`, title: '사용량 / 할당 가능량' };
+  return { text: `${text(use)} / ${text(total)}`, title: tr('kube.treeFormat.usageAllocation') };
 }

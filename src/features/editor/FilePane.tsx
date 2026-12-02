@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { openByDefault, opensByDefault } from '../../lib/externalEdit';
 import { formatBytes } from '../../lib/formatBytes';
@@ -70,11 +71,14 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
   useEffect(() => () => forgetArchive(id), [id]);
   useEffect(() => () => forgetLine(id), [id]);
   return (
-    <section className="file-tab" aria-label={`파일 ${name}`} data-file-tab={path}>
+    <section
+      className="file-tab"
+      aria-label={tr('editor.filePane.file', { name })}
+      data-file-tab={path}
+    >
       {!live && (
         <p className="file-tab-banner" role="status">
-          연결이 끊겨 읽기 전용입니다. 저장하지 못한 내용은 복사해 두세요. 다시 연결한 뒤 파일을
-          열면 새로 읽습니다.
+          {tr('editor.filePane.connectionLostReadOnlyMode')}
         </p>
       )}
       {opening && (
@@ -84,13 +88,13 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
       )}
       {state.status === 'loading' && (
         <div className="editor-loading" role="status">
-          파일을 읽는 중…
+          {tr('editor.filePane.openingFile')}
         </div>
       )}
       {state.status === 'failed' && (
-        <Notice title="파일을 열 수 없습니다">
+        <Notice title={tr('editor.filePane.cannotOpenFile')}>
           <p role="alert">{state.message}</p>
-          <button onClick={reload}>다시 시도</button>
+          <button onClick={reload}>{tr('editor.filePane.retry')}</button>
         </Notice>
       )}
       {file?.kind === 'text' && textGeneration !== null && (
@@ -133,7 +137,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
         />
       )}
       {file?.kind === 'binary' && (
-        <Notice title="바이너리 파일이라 열지 않았습니다">
+        <Notice title={tr('editor.filePane.thisIsABinaryFile')}>
           <p>
             {file.format} · {size}
           </p>
@@ -141,16 +145,16 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
         </Notice>
       )}
       {file?.kind === 'large' && (
-        <Notice title="크기가 커서 바로 열지 않았습니다">
-          <p>{size} · 2MiB를 넘는 파일은 읽기 전용으로 구문 강조 없이 엽니다.</p>
+        <Notice title={tr('editor.filePane.fileIsTooLargeTo')}>
+          <p>{richText('editor.filePane.filesLargerThan2mibAre', { size })}</p>
           <button className="primary" onClick={openLarge}>
-            크게 열기
+            {tr('editor.filePane.openInLargerView')}
           </button>
         </Notice>
       )}
       {file?.kind === 'tooLarge' && (
-        <Notice title="이 파일은 탭에서 열 수 없습니다">
-          <p>{size} · 탭에서는 32MiB까지 열 수 있습니다. 외부 편집기나 다운로드를 쓰세요.</p>
+        <Notice title={tr('editor.filePane.thisFileCannotBeOpened')}>
+          <p>{richText('editor.filePane.tabsCanOpenUpTo', { size })}</p>
           {/* A server file goes through the same 32MiB fetch, so only a local one can be handed on. */}
           {source.kind === 'local' && open && (
             <button onClick={open}>기본 프로그램으로 열기</button>

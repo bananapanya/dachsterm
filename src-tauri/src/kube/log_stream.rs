@@ -1,6 +1,7 @@
 //! `kube_log_stream`: follows several containers' logs at once for the live log board. All of them
 //! share one SSH channel, because `MaxSessions` (default 10) is also spent on the shell, SFTP and
 //! every other tab, and a board can follow 20 pods. Log text stays in memory (design §6).
+use crate::ui_text::MessageKey as Msg;
 mod local;
 
 use super::{
@@ -95,14 +96,16 @@ pub enum Event {
 
 pub fn check(sources: &[StreamSource]) -> Result<()> {
     if sources.is_empty() {
-        return Err("따라갈 파드가 없습니다.".into());
+        return Err(Msg::NATIVE_LOG_STREAM_NO_POD_TO_FOLLOW.into());
     }
     if sources.len() > MAX_SOURCES {
-        return Err(format!("한 번에 {MAX_SOURCES}개까지 따라갈 수 있습니다."));
+        return Err(
+            Msg::NATIVE_LOG_STREAM_YOU_CAN_FOLLOW_UP_TO.format(&[("MAX_SOURCES", &MAX_SOURCES)])
+        );
     }
     for source in sources {
         if source.namespace.is_empty() {
-            return Err("파드의 namespace가 필요합니다.".into());
+            return Err(Msg::NATIVE_LOG_STREAM_POD_NAMESPACE_IS_REQUIRED.into());
         }
         check_namespace(&source.namespace)?;
         check_pod(&source.pod)?;
@@ -112,11 +115,11 @@ pub fn check(sources: &[StreamSource]) -> Result<()> {
             .as_deref()
             .is_some_and(|time| !is_log_time(time))
         {
-            return Err("잘못된 로그 시각입니다.".into());
+            return Err(Msg::NATIVE_LOG_STREAM_INVALID_LOG_TIMESTAMP.into());
         }
         let filter = source.filter.as_deref().unwrap_or_default();
         if filter.chars().count() > MAX_FILTER_CHARS || filter.chars().any(char::is_control) {
-            return Err("잘못된 로그 필터입니다.".into());
+            return Err(Msg::NATIVE_LOG_STREAM_INVALID_LOG_FILTER.into());
         }
     }
     Ok(())

@@ -2,6 +2,7 @@ import type { TabStart } from '../features/terminal/launch';
 import { TerminalSession, type LocalTarget } from '../features/terminal/session';
 import { localTransport } from '../features/terminal/transport';
 import type { Profile } from '../lib/ipc';
+import { currentTranslation, tr } from '../lib/i18n';
 import type { ThemeDefinition } from '../themes/contract';
 import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
 import type { Beside } from './useWorkspaceLayout';
@@ -64,7 +65,7 @@ export async function startLocal(
   await session.connect(null);
   const { status, message } = session.snapshot();
   if (!at.folder || status !== 'error') return;
-  if (!at.restored) return failed(message);
+  if (!at.restored) return failed(currentTranslation().render(message));
   await session.reconnect(null, session.profile);
-  session.notice(`저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다. (${message})`);
+  session.notice(tr('app.tabOpening.savedFolderOpenedHome', { reason: message }));
 }

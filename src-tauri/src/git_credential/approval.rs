@@ -1,6 +1,7 @@
 //! Waiting for the card and what an answer allows: one card per host, the time limits, the
 //! reuse of an allowed value, and the cut-off for repeated requests.
 use super::{Credential, CredentialRequest, Decision, MAX_CHANNELS, protocol};
+use crate::ui_text::MessageKey as Msg;
 use crate::{approval::Notify as Cards, ssh::Event, storage::Result};
 use std::{
     collections::{HashMap, HashSet},
@@ -24,7 +25,7 @@ pub(super) const ALLOW_FOR: Duration = Duration::from_secs(600);
 pub(super) const BURST: usize = 10;
 pub(super) const BURST_WINDOW: Duration = Duration::from_secs(10);
 pub(super) const BURST_BLOCK: Duration = Duration::from_secs(60);
-pub(super) const ENDED: &str = "자격 증명 요청이 이미 끝났습니다.";
+pub(super) const ENDED: Msg = Msg::NATIVE_APPROVAL_AUTHENTICATION_REQUEST_HAS_ALREADY_BEEN;
 /// Typing a token on the card.
 pub(super) const INPUT_TIME: Duration = Duration::from_secs(120);
 
@@ -249,7 +250,7 @@ impl Forward {
     pub(super) fn begin_fetch(&self, request: &str) -> Result<protocol::Request> {
         self.with(request, |p| {
             if p.fetching {
-                return Err("이미 값을 가져오고 있습니다.".into());
+                return Err(Msg::NATIVE_APPROVAL_VALUE_IS_ALREADY_BEING_RETRIEVED.into());
             }
             p.fetching = true;
             p.deadline = Instant::now() + super::local::FILL_TIME + Duration::from_secs(10);

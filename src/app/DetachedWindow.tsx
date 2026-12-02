@@ -1,3 +1,5 @@
+import { useLocale } from '../lib/i18n';
+import { tr } from '../lib/i18n';
 import { InputScopeControl } from '../features/terminal/InputScope';
 import { useInputScope } from '../features/terminal/useInputScope';
 import { useFullscreen } from './useFullscreen';
@@ -23,6 +25,7 @@ function DetachedProgramStatus({ session }: { session: TerminalSession }) {
   return shown && <StatusBadge summary={shown} />;
 }
 export function DetachedWindow({ id }: { id: string }) {
+  useLocale();
   const theme = useTheme();
   const [session, setSession] = useState<TerminalSession | null>(null);
   const [error, setError] = useState('');
@@ -74,26 +77,35 @@ export function DetachedWindow({ id }: { id: string }) {
   }, [id]);
   return (
     <div className={`app-shell ${fullscreen ? 'terminal-fullscreen' : ''}`}>
-      <TitleBar title={session?.profile.name ?? '터미널 인계 중'} fail={setError}>
+      <TitleBar
+        title={session?.profile.name ?? tr('app.detachedWindow.terminalHandoffInProgress')}
+        fail={setError}
+      >
         {session && <DetachedProgramStatus session={session} />}
-        <ToolbarMenu label="메뉴">
+        <ToolbarMenu label={tr('app.detachedWindow.menu')}>
           <button aria-pressed={filesOpen} onClick={() => setFilesOpen((v) => !v)}>
             <Icon name="folder" size={16} />
-            원격 파일
+            {tr('app.detachedWindow.remoteFiles')}
           </button>
           <button disabled={!session} onClick={() => session?.view.set({ search: true })}>
-            터미널 검색
+            {tr('app.detachedWindow.searchTerminal')}
           </button>
           <button disabled={!session} onClick={() => session?.view.set({ log: true })}>
-            세션 기록
+            {tr('app.detachedWindow.sessionHistory')}
           </button>
-          <button onClick={() => setCommandsOpen(true)}>명령</button>
-          <button onClick={() => setSettingsOpen(true)}>터미널 설정</button>
+          <button onClick={() => setCommandsOpen(true)}>{tr('app.detachedWindow.command')}</button>
+          <button onClick={() => setSettingsOpen(true)}>
+            {tr('app.detachedWindow.terminalSettings')}
+          </button>
           <button onClick={() => void toggleFullscreen()}>
-            {fullscreen ? '전체화면 종료' : '전체화면'}
+            {fullscreen
+              ? tr('app.detachedWindow.exitFullscreen')
+              : tr('app.detachedWindow.fullscreen')}
           </button>
         </ToolbarMenu>
-        <small className="title-note">독립 창 · 닫으면 이 연결 종료</small>
+        <small className="title-note">
+          {tr('app.detachedWindow.independentWindowClosingThisWindow')}
+        </small>
       </TitleBar>
       {error && (
         <p role="alert" className="inline-error">
@@ -106,7 +118,7 @@ export function DetachedWindow({ id }: { id: string }) {
             session={session}
             active
             theme={theme}
-            reconnect={() => setError('연결을 종료한 뒤 기본 창의 세션 목록에서 새로 연결하세요.')}
+            reconnect={() => setError(tr('app.detachedWindow.endTheConnectionAndReconnect'))}
           />
         )}
         {filesOpen && <FilePanel session={session ?? undefined} />}

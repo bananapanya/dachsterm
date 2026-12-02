@@ -1,5 +1,6 @@
 //! A route is owned by one terminal connection; hops are never pooled or forwarded to agents.
 use crate::storage::{Profile, Result};
+use crate::ui_text::MessageKey as Msg;
 use std::collections::HashSet;
 
 pub const MAX_HOPS: usize = 4;
@@ -12,21 +13,21 @@ pub fn resolve(target: &Profile, profiles: &[Profile]) -> Result<Vec<Profile>> {
         out: &mut Vec<Profile>,
     ) -> Result<()> {
         if p.protocol != "ssh" && !p.jump_ids.is_empty() {
-            return Err("SSH 세션만 경유 설정을 사용할 수 있습니다.".into());
+            return Err(Msg::NATIVE_ROUTES_JUMP_HOST_SETTINGS_ARE_AVAILABLE.into());
         }
         if !seen.insert(p.id.clone()) {
-            return Err("경유 경로에 자기 참조·순환·중복 홉이 있습니다.".into());
+            return Err(Msg::NATIVE_ROUTES_THE_JUMP_HOST_PATH_CONTAINS.into());
         }
         if seen.len() > MAX_HOPS + 1 {
-            return Err("점프 호스트는 최종 서버 외 최대 4홉입니다.".into());
+            return Err(Msg::NATIVE_ROUTES_JUMP_HOSTS_CAN_HAVE_A.into());
         }
         for id in &p.jump_ids {
             let hop = all
                 .iter()
                 .find(|h| &h.id == id)
-                .ok_or("경유 프로필이 없습니다.")?;
+                .ok_or(Msg::NATIVE_ROUTES_NO_JUMP_HOST_PROFILE_FOUND.text())?;
             if hop.protocol != "ssh" {
-                return Err("경유지는 SSH 프로필이어야 합니다.".into());
+                return Err(Msg::NATIVE_ROUTES_A_JUMP_HOST_MUST_BE.into());
             }
             visit(hop, all, seen, out)?;
         }

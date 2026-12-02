@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Grouping, TreeRow } from './tree';
 import { groupings } from './tree';
 import { cellsOf } from './treeCells';
@@ -33,7 +34,7 @@ function stamp(at: number) {
 
 function workerText(row: TreeRow, cells: Map<string, WorkerCell>) {
   const cell = cells.get(row.type === 'group' ? row.group.id : '');
-  return cell ? `${cell.text}${cell.suspect ? ' 의심' : ''}` : '';
+  return cell ? `${cell.text}${cell.suspect ? tr('kube.treeText.suspicious') : ''}` : '';
 }
 
 /** Plain text for a chat or an issue: what the tree shows, and which cluster and filter it is. */
@@ -42,22 +43,22 @@ export function treeText(shown: ShownTree, scope: TreeScope, cells: Map<string, 
   const group = groupings.find((item) => item.id === grouping)?.label ?? grouping;
   const facts = [
     `context ${scope.context}`,
-    `namespace ${scope.namespace || '전체'}`,
-    `묶기 ${group}`,
-    ...(scope.query ? [`필터 ${scope.query}`] : []),
-    ...(scope.problemsOnly ? ['문제만'] : []),
+    `namespace ${scope.namespace || tr('kube.treeText.all')}`,
+    tr('kube.treeText.group', { group }),
+    ...(scope.query ? [tr('kube.treeText.filter', { query: scope.query })] : []),
+    ...(scope.problemsOnly ? [tr('kube.treeText.onlyIssues')] : []),
   ];
   const table = [
     [
-      '이름',
-      '상태',
-      '준비',
-      '재시작',
-      metrics ? 'CPU' : 'CPU 요청/제한',
-      metrics ? '메모리' : '메모리 요청/제한',
-      '노드',
-      '워커',
-      '나이',
+      tr('common.name'),
+      tr('kube.treeText.status'),
+      tr('kube.treeText.ready'),
+      tr('kube.treeText.restart'),
+      metrics ? 'CPU' : tr('kube.treeText.cpuRequestLimit'),
+      metrics ? tr('kube.treeText.memory') : tr('kube.treeText.memoryRequestLimit'),
+      tr('kube.treeText.node'),
+      tr('kube.treeText.worker'),
+      tr('kube.treeText.age'),
     ],
     ...rows.map((row) => {
       const cell = cellsOf(row, metrics, collectedAt);

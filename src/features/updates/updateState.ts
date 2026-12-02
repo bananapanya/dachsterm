@@ -1,3 +1,5 @@
+import { getLocale } from '../../lib/i18n';
+import { tr } from '../../lib/i18n';
 import { useSyncExternalStore } from 'react';
 import { call, desktop } from '../../lib/ipc';
 
@@ -45,7 +47,8 @@ export const isBusy = (phase: UpdatePhase) =>
 const megabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
 
 export function progressText(phase: Extract<UpdatePhase, { state: 'downloading' }>) {
-  if (!phase.total) return `${megabytes(phase.received)} MB 받음`;
+  if (!phase.total)
+    return tr('updates.updateState.mbDownloaded', { value1: megabytes(phase.received) });
   return `${megabytes(phase.received)} / ${megabytes(phase.total)} MB`;
 }
 
@@ -57,10 +60,10 @@ export function progressPercent(phase: Extract<UpdatePhase, { state: 'downloadin
 
 export function checkedText(checked: number, now = new Date()) {
   const at = new Date(checked * 1000);
-  const time = at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  const time = at.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
   return at.toDateString() === now.toDateString()
-    ? `오늘 ${time}`
-    : `${at.toLocaleDateString('ko-KR')} ${time}`;
+    ? tr('updates.updateState.today', { time })
+    : `${at.toLocaleDateString(getLocale())} ${time}`;
 }
 
 let current: UpdateStatus | null = null;

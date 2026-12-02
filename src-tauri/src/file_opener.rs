@@ -116,9 +116,11 @@ impl Opener {
         }
     }
 
-    pub const fn failure(&self) -> &'static str {
+    pub fn failure(&self) -> &'static str {
         match self {
-            Self::Editor { .. } => "편집기를 실행할 수 없습니다. 로컬 파일은 보존되었습니다.",
+            Self::Editor { .. } => {
+                crate::ui_text::MessageKey::NATIVE_EDITOR_EDITOR_EXECUTION_FAILED_LOCAL_FILE.text()
+            }
             Self::Default => {
                 "이 파일을 여는 프로그램을 실행할 수 없습니다. 로컬 파일은 보존되었습니다."
             }

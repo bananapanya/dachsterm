@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { KubeSettings } from '../../lib/ipc';
 import { stateNote } from './polling';
 
@@ -82,65 +83,67 @@ export function setupGuide(state: KubeState, local = false): Guide | null {
       return null;
     case 'kubectlMissing':
       return {
-        title: 'kubectl을 찾을 수 없습니다',
+        title: tr('kube.kubeModel.kubectlNotFound'),
         body: local
-          ? 'PATH와 잘 알려진 위치에서 찾지 못했습니다. kubectl 실행 파일의 전체 경로를 입력하세요.'
-          : '셸 환경과 잘 알려진 위치에서 찾지 못했습니다. 이 서버에서 실행할 명령을 직접 입력하세요.',
+          ? tr('kube.kubeModel.notFoundInPathOr')
+          : tr('kube.kubeModel.couldNotFindAShell'),
       };
     case 'configMissing':
       return {
-        title: '쿠버네티스 설정 파일을 찾을 수 없습니다',
+        title: tr('kube.kubeModel.couldNotFindKubernetesConfiguration'),
         body: local
-          ? '이 컴퓨터의 kubeconfig 경로를 입력하세요. 내용은 앱으로 가져오지 않습니다.'
-          : 'kubeconfig의 서버 경로를 입력하세요. 내용은 앱으로 가져오지 않습니다.',
+          ? tr('kube.kubeModel.enterThePathToYour')
+          : tr('kube.kubeModel.enterTheServerPathIn'),
       };
     case 'configUnreadable':
       return {
-        title: '이 계정은 쿠버네티스 설정을 읽을 수 없습니다',
+        title: tr('kube.kubeModel.thisAccountDoesNotHave'),
         body: local
-          ? '파일 권한을 확인하거나 읽을 수 있는 다른 kubeconfig 경로를 입력하세요.'
-          : '터미널에서 이 계정이 쓸 복사본을 만듭니다. sudo 암호는 터미널에 직접 입력하며 앱은 받거나 저장하지 않습니다. root로 접속하는 세션을 쓰는 방법도 있습니다.',
+          ? tr('kube.kubeModel.checkFilePermissionsOrEnter')
+          : tr('kube.kubeModel.createACopyOfThe'),
       };
     case 'authFailed':
       return {
-        title: '클러스터 인증에 실패했습니다',
+        title: tr('kube.kubeModel.clusterAuthenticationFailed'),
         body: local
-          ? 'kubeconfig의 인증 정보가 만료됐을 수 있습니다. 터미널에서 다시 로그인한 뒤 다시 확인하세요.'
-          : '설정 복사본이 낡았을 수 있습니다. 인증서를 갱신했거나 클러스터를 다시 설치했다면 복사본을 다시 만드세요.',
+          ? tr('kube.kubeModel.theAuthenticationInformationInYour')
+          : tr('kube.kubeModel.theConfigurationMayBeOutdated'),
       };
     case 'authPluginFailed':
       return {
-        title: '인증 플러그인을 실행하지 못했습니다',
-        body: `kubeconfig가 부르는 인증 프로그램이 설치되어 있고 터미널의 PATH에 있는지 확인하세요. kubectl 메시지: ${state.message}`,
+        title: tr('kube.kubeModel.failedToExecuteTheAuthentication'),
+        body: tr('kube.kubeModel.theAuthenticationProgramReferencedIn', { message: state.message }),
       };
     case 'forbidden':
       return {
-        title: '이 계정은 일부 항목을 볼 권한이 없습니다',
-        body: '권한이 있는 항목만 표시합니다.',
+        title: tr('kube.kubeModel.thisAccountDoesNotHavePermission'),
+        body: tr('kube.kubeModel.onlyItemsWithAccessPermissions'),
       };
     case 'contextMissing':
       return {
-        title: '저장된 context를 찾을 수 없습니다',
-        body: 'kubeconfig가 바뀌었을 수 있습니다. context를 다시 선택하세요.',
+        title: tr('kube.kubeModel.couldNotFindSavedContext'),
+        body: tr('kube.kubeModel.yourKubeconfigMayHaveChanged'),
       };
     case 'unreachable':
       return {
-        title: '클러스터에 연결할 수 없습니다',
-        body: `${local ? '이 컴퓨터' : '이 서버'}에서 API 서버에 연결하지 못했습니다. 클러스터가 켜져 있는지 확인하세요.`,
+        title: tr('kube.kubeModel.cannotConnectToTheCluster'),
+        body: tr('kube.kubeModel.failedToConnectToThe', {
+          value1: local ? tr('kube.kubeModel.thisComputer') : tr('kube.kubeModel.thisServer'),
+        }),
       };
     case 'channelLimit':
       return {
-        title: '서버의 동시 세션 한도에 걸렸습니다',
-        body: '이 연결에서 이미 많은 작업이 실행 중입니다. 파일 전송이나 다른 탭을 줄이고 다시 확인하세요.',
+        title: tr('kube.kubeModel.reachedTheServersConcurrentSession'),
+        body: tr('kube.kubeModel.manyOperationsAreAlreadyRunning'),
       };
     // Only polling and the pod views report these; setup checks read too little to reach them.
     case 'notFound':
     case 'metricsMissing':
     case 'timedOut':
     case 'tooLarge':
-      return { title: '쿠버네티스 조회가 끝나지 않았습니다', body: stateNote(state) };
+      return { title: tr('kube.kubeModel.kubernetesQueryHasNotCompleted'), body: stateNote(state) };
     case 'unknown':
-      return { title: '쿠버네티스 확인에 실패했습니다', body: state.message };
+      return { title: tr('kube.kubeModel.failedToVerifyKubernetes'), body: state.message };
   }
 }
 
@@ -181,20 +184,55 @@ export type KubeCopyResult = { blocked: string } | { typed: 'run' | 'wait' };
 export function copyResultNote(result: KubeCopyResult) {
   if ('blocked' in result) return result.blocked;
   return result.typed === 'run'
-    ? '터미널에 sudo 암호를 입력한 뒤 다시 확인을 누르세요.'
-    : '터미널에 명령을 넣었습니다. Enter를 누르고 sudo 암호를 입력한 뒤 다시 확인을 누르세요.';
+    ? tr('kube.kubeModel.enterTheSudoPasswordIn')
+    : tr('kube.kubeModel.commandEnteredInTheTerminal');
 }
 
 /** Fixed screens of the workspace, the first screen first. KV.3 and later fill the others. */
 export const kubeScreens = [
-  { id: 'tree', label: '트리' },
-  { id: 'dashboard', label: '대시보드' },
-  { id: 'problems', label: '문제 목록' },
-  { id: 'changes', label: '변화 기록' },
-  { id: 'ingress', label: '인그레스' },
+  {
+    id: 'tree',
+    get label() {
+      return tr('kube.kubeModel.tree');
+    },
+  },
+  {
+    id: 'dashboard',
+    get label() {
+      return tr('kube.kubeModel.dashboard');
+    },
+  },
+  {
+    id: 'problems',
+    get label() {
+      return tr('kube.kubeModel.issueList');
+    },
+  },
+  {
+    id: 'changes',
+    get label() {
+      return tr('kube.kubeModel.changeHistory');
+    },
+  },
+  {
+    id: 'ingress',
+    get label() {
+      return tr('kube.kubeModel.ingress');
+    },
+  },
   { id: 'ai', label: 'vLLM·GPU' },
-  { id: 'board', label: '실시간 로그' },
-  { id: 'logs', label: '로그 검색' },
+  {
+    id: 'board',
+    get label() {
+      return tr('kube.kubeModel.realTimeLogs');
+    },
+  },
+  {
+    id: 'logs',
+    get label() {
+      return tr('kube.kubeModel.logSearch');
+    },
+  },
 ] as const;
 export type KubeScreen = (typeof kubeScreens)[number]['id'];
 

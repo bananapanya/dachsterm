@@ -86,3 +86,6 @@ export function selectionAfterClick(
 /** Local paths may be Windows paths; the backend accepts `/` after any directory form. */
 export const childPath = (directory: string, name: string) =>
   `${directory.replace(/[\\/]+$/, '')}/${name}`;
+
+export type FileListing = { path: string; entries: FileEntry[] };
+export type BatchOutcome = { completed: string[]; errors: string[] };

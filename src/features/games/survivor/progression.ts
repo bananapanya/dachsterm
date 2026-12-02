@@ -1,3 +1,4 @@
+import { tr } from '../../../lib/i18n';
 import {
   ABILITIES,
   ABILITY_IDS,
@@ -83,31 +84,47 @@ function weaponEffects(
     : null;
   const after = weaponParameters(id, rank, evolved, run.player.stats);
   const changes = [
-    effect('피해', before?.damage ?? 0, after.damage),
+    effect(tr('games.progression.damage'), before?.damage ?? 0, after.damage),
     effect(
-      id === 'orbit' ? '회전 주기' : '공격 주기',
+      id === 'orbit'
+        ? tr('games.progression.rotationPeriod')
+        : tr('games.progression.attackPeriod'),
       (before?.cooldownTicks ?? 0) / 60,
       after.cooldownTicks / 60,
-      '초',
+      tr('games.progression.seconds'),
     ),
-    effect('반경', before?.radius ?? 0, after.radius),
-    effect('개수', before?.count ?? 0, after.count),
+    effect(tr('games.progression.radius'), before?.radius ?? 0, after.radius),
+    effect(tr('games.progression.count'), before?.count ?? 0, after.count),
   ];
   if (id === 'bite')
     changes.push(
       effect(
-        '공격 각도',
+        tr('games.progression.attackAngle'),
         ((before?.halfAngle ?? 0) * 360) / Math.PI,
         (after.halfAngle * 360) / Math.PI,
-        '도',
+        tr('games.progression.degrees'),
       ),
     );
-  if (id === 'boomerang') changes.push(effect('최대 거리', before?.range ?? 0, after.range));
+  if (id === 'boomerang')
+    changes.push(effect(tr('games.progression.maximumDistance'), before?.range ?? 0, after.range));
   if (id === 'trail')
     changes.push(
-      effect('지속 시간', (before?.durationTicks ?? 0) / 60, after.durationTicks / 60, '초'),
+      effect(
+        tr('games.progression.duration'),
+        (before?.durationTicks ?? 0) / 60,
+        after.durationTicks / 60,
+        tr('games.progression.seconds'),
+      ),
     );
-  if (after.repeats) changes.push(effect('추가 발동', before?.repeats ?? 0, after.repeats, '회'));
+  if (after.repeats)
+    changes.push(
+      effect(
+        tr('games.progression.additionalActivation'),
+        before?.repeats ?? 0,
+        after.repeats,
+        tr('games.progression.session'),
+      ),
+    );
   return changes.filter((e) => e.before !== e.after);
 }
 
@@ -116,21 +133,41 @@ function abilityEffects(run: SurvivorRun, id: OwnedAbility['id'], rank: number) 
   const before = run.player.stats;
   const after = calculateStats(run.startBonuses, abilities);
   const changes = [
-    effect('최대 HP', before.maxHp, after.maxHp),
+    effect(tr('games.progression.maxHp'), before.maxHp, after.maxHp),
     effect(
-      '현재 HP',
+      tr('games.progression.currentHp'),
       run.player.hp,
       Math.min(after.maxHp, run.player.hp + Math.max(0, after.maxHp - before.maxHp)),
     ),
-    effect('공격력 보너스', before.attackBonus * 100, after.attackBonus * 100, '%'),
-    effect('공격 주기 감소', before.cooldownReduction * 100, after.cooldownReduction * 100, '%'),
-    effect('방어력', before.armor, after.armor),
-    effect('이동 속도', before.moveSpeed, after.moveSpeed),
-    effect('수집 반경', before.pickupRadius, after.pickupRadius),
-    effect('경험치 보너스', before.experienceBonus * 100, after.experienceBonus * 100, '%'),
-    effect('골드 보너스', before.goldBonus * 100, after.goldBonus * 100, '%'),
+    effect(
+      tr('games.progression.attackBonus'),
+      before.attackBonus * 100,
+      after.attackBonus * 100,
+      '%',
+    ),
+    effect(
+      tr('games.progression.attackSpeedReduction'),
+      before.cooldownReduction * 100,
+      after.cooldownReduction * 100,
+      '%',
+    ),
+    effect(tr('games.progression.defense'), before.armor, after.armor),
+    effect(tr('games.progression.movementSpeed'), before.moveSpeed, after.moveSpeed),
+    effect(tr('games.progression.collectionRange'), before.pickupRadius, after.pickupRadius),
+    effect(
+      tr('games.progression.experienceBonus'),
+      before.experienceBonus * 100,
+      after.experienceBonus * 100,
+      '%',
+    ),
+    effect(tr('games.progression.goldBonus'), before.goldBonus * 100, after.goldBonus * 100, '%'),
   ];
-  const cappedLabel = id === 'feet' ? '이동 속도' : id === 'tail' ? '공격 주기 감소' : '';
+  const cappedLabel =
+    id === 'feet'
+      ? tr('games.progression.movementSpeed')
+      : id === 'tail'
+        ? tr('games.progression.attackSpeedReduction')
+        : '';
   return changes.filter((e) => e.before !== e.after || e.label === cappedLabel);
 }
 
@@ -193,7 +230,7 @@ export function eligibleCards(run: SurvivorRun): SurvivorCard[] {
 function reward(run: SurvivorRun, target: 'heal' | 'gold'): SurvivorCard {
   return {
     id: `reward:${target}`,
-    name: target === 'heal' ? '든든한 간식' : '골드 주머니',
+    name: target === 'heal' ? tr('games.progression.sturdyTreat') : tr('games.progression.goldBag'),
     kind: 'reward',
     target,
     fromRank: 0,
@@ -201,7 +238,7 @@ function reward(run: SurvivorRun, target: 'heal' | 'gold'): SurvivorCard {
     effects: [
       target === 'heal'
         ? effect(
-            '현재 HP',
+            tr('games.progression.currentHp'),
             run.player.hp,
             Math.min(
               run.player.stats.maxHp,
@@ -209,7 +246,7 @@ function reward(run: SurvivorRun, target: 'heal' | 'gold'): SurvivorCard {
             ),
           )
         : effect(
-            '이번 판 골드',
+            tr('games.progression.thisRoundsGold'),
             run.gold,
             run.gold + CARD_REWARDS.gold * (1 + run.player.stats.goldBonus),
           ),

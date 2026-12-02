@@ -3,6 +3,8 @@
 //! monitoring — rides on the SSH connection made over this stream.
 use super::{AuthReply, Sink, proxy_command};
 use crate::storage::{Endpoint, MAX_PROXY_FIELD, Profile, Result};
+use crate::ui_text::MessageKey as Msg;
+use crate::ui_text::{MessageKey, UiText};
 use base64::Engine;
 use std::time::Duration;
 use tokio::{
@@ -18,10 +20,10 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Transport for T {}
 
 /// The response header of a CONNECT is small; anything longer is not a proxy we can talk to.
 const MAX_HEADER: usize = 16 * 1024;
-const AUTH_FAILED: &str = "프록시 인증에 실패했습니다. 사용자 이름과 암호를 확인하세요.";
-const AUTH_REQUIRED: &str = "프록시가 인증을 요구합니다.";
-const NOT_ALLOWED: &str = "프록시가 이 목적지를 허용하지 않습니다.";
-const CLOSED: &str = "프록시가 응답 도중 연결을 닫았습니다.";
+const AUTH_FAILED: Msg = Msg::NATIVE_FIRST_HOP_PROXY_AUTHENTICATION_FAILED_PLEASE_CHECK;
+const AUTH_REQUIRED: Msg = Msg::NATIVE_FIRST_HOP_THE_PROXY_REQUIRES_AUTHENTICATION;
+const NOT_ALLOWED: Msg = Msg::NATIVE_FIRST_HOP_THE_PROXY_DOES_NOT_ALLOW;
+const CLOSED: Msg = Msg::NATIVE_FIRST_HOP_THE_PROXY_CLOSED_THE_CONNECTION;
 
 /// The stream an SSH handshake runs on, and a proxy command's standard error to explain a failure.
 pub(crate) struct Opened {
@@ -36,13 +38,13 @@ pub(crate) async fn open(
     secret: Option<Zeroizing<String>>,
     sink: &Sink,
     replies: &mut mpsc::Receiver<AuthReply>,
-) -> Result<Opened> {
+) -> std::result::Result<Opened, UiText> {
     let limit = Duration::from_secs(p.timeout);
     let Some(proxy) = &p.proxy else {
         let stream = timeout(limit, TcpStream::connect((p.host.as_str(), p.port)))
             .await
-            .map_err(|_| "접속 시간이 초과되었습니다.")?
-            .map_err(|_| "서버에 연결할 수 없습니다.")?;
+            .map_err(|_| UiText::key(MessageKey::SSH_CONNECT_TIMEOUT))?
+            .map_err(|_| UiText::key(MessageKey::SSH_UNREACHABLE))?;
         return Ok(Opened {
             stream: Box::new(stream),
             stderr: None,
@@ -62,7 +64,7 @@ pub(crate) async fn open(
         None => Some(ask(&proxy, sink, replies).await?),
     };
     if password.as_ref().is_some_and(|p| p.len() > MAX_PROXY_FIELD) {
-        return Err("프록시 암호는 255바이트 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_FIRST_HOP_PROXY_PASSWORD_MUST_BE_LESS.into());
     }
     let auth = password.as_ref().map(|pw| (proxy.username, pw.as_str()));
     // The profile's one timeout covers the proxy's TCP connection and its negotiation.
@@ -70,36 +72,40 @@ pub(crate) async fn open(
         let mut stream = TcpStream::connect((proxy.host, proxy.port))
             .await
             .map_err(|_| {
-                format!(
-                    "프록시({}:{})에 연결할 수 없습니다.",
-                    proxy.host, proxy.port
-                )
+                Msg::NATIVE_FIRST_HOP_CANNOT_CONNECT_TO_PROXY
+                    .format(&[("host", &proxy.host), ("port", &proxy.port)])
             })?;
         if proxy.socks {
             socks5(&mut stream, &p.host, p.port, auth).await?;
         } else {
             http_connect(&mut stream, &p.host, p.port, auth).await?;
         }
-        Ok::<_, String>(Opened {
+        Ok::<_, UiText>(Opened {
             stream: Box::new(stream),
             stderr: None,
         })
     })
     .await
-    .map_err(|_| "프록시를 거친 접속 시간이 초과되었습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_FIRST_HOP_CONNECTION_TIME_THROUGH_THE_PROXY.to_string())?
 }
 
 async fn ask(
     proxy: &Endpoint<'_>,
     sink: &Sink,
     replies: &mut mpsc::Receiver<AuthReply>,
-) -> Result<Zeroizing<String>> {
+) -> std::result::Result<Zeroizing<String>, UiText> {
     crate::ssh_auth::ask_one(
         sink,
         replies,
-        "프록시 암호",
-        "이번 연결에만 사용합니다. 저장하려면 세션을 편집하세요.",
-        &format!("{}@{}:{} 암호", proxy.username, proxy.host, proxy.port),
+        UiText::key(MessageKey::SSH_PROXY_TITLE),
+        UiText::key(MessageKey::SSH_SECRET_HELP),
+        UiText::with(
+            MessageKey::SSH_PROXY_PASSWORD,
+            [(
+                "address",
+                format!("{}@{}:{}", proxy.username, proxy.host, proxy.port).into(),
+            )],
+        ),
     )
     .await
 }
@@ -148,7 +154,7 @@ pub(crate) async fn http_connect<S: AsyncRead + AsyncWrite + Unpin>(
     let mut head = Vec::new();
     while !(head.ends_with(b"\r\n\r\n") || head.ends_with(b"\n\n")) {
         if head.len() >= MAX_HEADER {
-            return Err("프록시 응답 헤더가 너무 깁니다.".into());
+            return Err(Msg::NATIVE_FIRST_HOP_THE_PROXY_RESPONSE_HEADER_IS.into());
         }
         head.push(stream.read_u8().await.map_err(|_| CLOSED)?);
     }
@@ -159,15 +165,19 @@ pub(crate) async fn http_connect<S: AsyncRead + AsyncWrite + Unpin>(
         (Some(version), Some(code)) if version.starts_with("HTTP/") => code.parse::<u16>().ok(),
         _ => None,
     }
-    .ok_or("HTTP 프록시가 아닌 서버가 응답했습니다.")?;
+    .ok_or(Msg::NATIVE_FIRST_HOP_THE_SERVER_RESPONDED_BUT_IT.text())?;
     match code {
         200..=299 => Ok(()),
         // tinyproxy answers a wrong password with 401 rather than 407 (CG.0).
         401 | 407 if auth.is_some() => Err(AUTH_FAILED.into()),
         401 | 407 => Err(AUTH_REQUIRED.into()),
         403 => Err(NOT_ALLOWED.into()),
-        500..=599 => Err(format!("프록시가 목적지에 연결하지 못했습니다({line}).")),
-        _ => Err(format!("프록시가 연결을 거부했습니다({line}).")),
+        500..=599 => {
+            Err(Msg::NATIVE_FIRST_HOP_FAILED_TO_CONNECT_TO_DESTINATION.format(&[("line", &line)]))
+        }
+        _ => {
+            Err(Msg::NATIVE_FIRST_HOP_THE_PROXY_REJECTED_THE_CONNECTION.format(&[("line", &line)]))
+        }
     }
 }
 
@@ -186,7 +196,7 @@ pub(crate) async fn socks5<S: AsyncRead + AsyncWrite + Unpin>(
     let mut chosen = [0u8; 2];
     stream.read_exact(&mut chosen).await.map_err(|_| CLOSED)?;
     if chosen[0] != 5 {
-        return Err("SOCKS5 프록시가 아닌 서버가 응답했습니다.".into());
+        return Err(Msg::NATIVE_FIRST_HOP_A_SERVER_THAT_IS_NOT.into());
     }
     match (chosen[1], auth) {
         (0, _) => {}
@@ -203,7 +213,9 @@ pub(crate) async fn socks5<S: AsyncRead + AsyncWrite + Unpin>(
             }
         }
         (0xff, None) => return Err(AUTH_REQUIRED.into()),
-        _ => return Err("프록시가 지원하지 않는 인증 방식을 요구합니다.".into()),
+        _ => {
+            return Err(Msg::NATIVE_FIRST_HOP_THE_PROXY_REQUIRES_AN_AUTHENTICATION.into());
+        }
     }
     // A name goes to the proxy unresolved, so names only it can resolve work (CG.0: `target`).
     let mut request = vec![5, 1, 0];
@@ -230,9 +242,10 @@ pub(crate) async fn socks5<S: AsyncRead + AsyncWrite + Unpin>(
         0 => {}
         2 => return Err(NOT_ALLOWED.into()),
         code => {
-            return Err(format!(
-                "프록시가 목적지에 연결하지 못했습니다(SOCKS 코드 {code})."
-            ));
+            return Err(
+                Msg::NATIVE_FIRST_HOP_FAILED_TO_CONNECT_TO_DESTINATION_THROUGH
+                    .format(&[("code", &code)]),
+            );
         }
     }
     // The bound address the reply carries is of no use, but it must be read off the stream.
@@ -240,7 +253,9 @@ pub(crate) async fn socks5<S: AsyncRead + AsyncWrite + Unpin>(
         1 => 4 + 2,
         4 => 16 + 2,
         3 => stream.read_u8().await.map_err(|_| CLOSED)? as usize + 2,
-        _ => return Err("SOCKS5 응답 형식이 올바르지 않습니다.".into()),
+        _ => {
+            return Err(Msg::NATIVE_FIRST_HOP_SOCKS5_RESPONSE_FORMAT_IS_INVALID.into());
+        }
     };
     let mut bound = vec![0u8; rest];
     stream.read_exact(&mut bound).await.map_err(|_| CLOSED)?;

@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 /** A route trace as it arrives. Only says where replies stop, never who blocked anything. */
 export type TraceMethod = 'icmp' | 'tcpPort' | 'udp' | 'tracepath';
 export type TraceHop = {
@@ -61,27 +62,47 @@ export function applyTraceEvent(state: TraceState, event: TraceEvent): TraceStat
 export function conclusionText(conclusion: TraceConclusion): string {
   switch (conclusion.kind) {
     case 'reached':
-      return '대상까지 도달했습니다.';
+      return tr('tools.routeTrace.reachedTheTarget');
     case 'lastResponder':
-      return `마지막 응답 장비는 ${conclusion.address}, 그 다음 구간에서 끊김`;
+      return tr('tools.routeTrace.lastRespondingDeviceWasConnection', {
+        address: conclusion.address,
+      });
     case 'noReply':
-      return '응답한 장비가 없습니다.';
+      return tr('tools.routeTrace.noRespondingDevicesFound');
     case 'unavailable':
-      return '이 서버에서는 경로 추적을 할 수 없습니다';
+      return tr('tools.routeTrace.pathTracingIsNotAvailable');
     case 'failed':
       return conclusion.message;
   }
 }
 
-const REFERENCE_ONLY = '이 포트의 방화벽 정책과는 무관합니다.';
+function buildReferenceOnly() {
+  return tr('tools.routeTrace.irrelevantToFirewallPoliciesFor');
+}
+let REFERENCE_ONLY = buildReferenceOnly();
+onLocaleChange(() => {
+  REFERENCE_ONLY = buildReferenceOnly();
+});
 export const methodNote: Record<TraceMethod, string> = {
-  icmp: `참고용 ICMP입니다. ${REFERENCE_ONLY}`,
-  tcpPort: '점검한 포트로 보낸 TCP입니다.',
-  udp: `참고용 UDP입니다. ${REFERENCE_ONLY}`,
-  tracepath: `참고용 tracepath입니다. ${REFERENCE_ONLY}`,
+  get icmp() {
+    return tr('tools.routeTrace.noteIcmpForReference', { REFERENCE_ONLY });
+  },
+  get tcpPort() {
+    return tr('tools.routeTrace.tcpSentToCheckedPort');
+  },
+  get udp() {
+    return tr('tools.routeTrace.referenceUdp', { REFERENCE_ONLY });
+  },
+  get tracepath() {
+    return tr('tools.routeTrace.referenceTracepath', { REFERENCE_ONLY });
+  },
 };
 
-export const hopDevice = (hop: TraceHop) => hop.address ?? '응답 없음';
+export const hopDevice = (hop: TraceHop) => hop.address ?? tr('tools.routeTrace.noResponse');
 export const hopTime = (hop: TraceHop) => (hop.rttMs === null ? '' : `${hop.rttMs}ms`);
 export const hopNote = (hop: TraceHop) =>
-  hop.reached ? '대상' : hop.unreachable ? '더 갈 경로가 없다고 응답' : '';
+  hop.reached
+    ? tr('tools.routeTrace.target')
+    : hop.unreachable
+      ? tr('tools.routeTrace.noFurtherPathsAvailable')
+      : '';

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useRef, useState, type RefObject } from 'react';
 import { notifyGitChange } from '../../lib/gitChanges';
 import { call, errorText } from '../../lib/ipc';
@@ -127,7 +128,7 @@ export async function readCurrentText(
     });
     return file.kind === 'text'
       ? { kind: 'text', text: file.text }
-      : { kind: 'none', message: '텍스트 파일이 아니어서 비교할 수 없습니다.' };
+      : { kind: 'none', message: tr('editor.fileSave.cannotCompareBecauseThisIs') };
   } catch (reason) {
     return { kind: 'none', message: errorText(reason) };
   }

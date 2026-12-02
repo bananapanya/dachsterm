@@ -1,5 +1,6 @@
 //! Backend of the Kubernetes workspace. Commands validate and
 //! delegate; the work is in the modules below.
+use crate::ui_text::MessageKey as Msg;
 mod action;
 #[cfg(all(test, unix))]
 mod action_cluster_test;
@@ -146,7 +147,7 @@ pub async fn kube_detect(
     let store = state.store.clone();
     let saved = tauri::async_runtime::spawn_blocking(move || saved_settings(&store, &home))
         .await
-        .map_err(|_| "저장된 세션을 읽지 못했습니다.".to_string())??;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_READ_SAVED_SESSION.to_string())??;
     let source = to_source(request, saved, local)?;
     Ok(detect(&link.runner_for(""), source, context.as_deref()).await)
 }
@@ -159,7 +160,7 @@ fn save_settings(store: &Store, home: &Home, mut kube: KubeSettings) -> Result<(
     kube.validate()?;
     let mut profile = store.profile(profile_id)?;
     if profile.workspace != Workspace::Kubernetes {
-        return Err("쿠버네티스 세션에서만 설정을 저장할 수 있습니다.".into());
+        return Err(Msg::NATIVE_KUBE_SETTINGS_CAN_ONLY_BE_SAVED.into());
     }
     kube.operate = profile.kube.as_ref().is_some_and(|old| old.operate);
     profile.kube = Some(kube);
@@ -178,7 +179,7 @@ pub async fn kube_save(app: AppHandle, id: String, kube: KubeSettings) -> Result
         save_settings(&state.store, &home, kube)
     })
     .await
-    .map_err(|_| "세션을 저장하지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_SAVE_SESSION.to_string())?
 }
 
 /// Settings come with the call because a terminal session showing the workspace from its tab menu
@@ -197,7 +198,7 @@ pub async fn kube_snapshot(
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     Ok(collect(&link.runner(&kube), &kube, kind).await)
 }
 
@@ -215,7 +216,7 @@ pub async fn kube_ingress(
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     Ok(ingress::collect(&link.runner(&kube), &kube).await)
 }
 
@@ -228,7 +229,7 @@ pub struct PodRef {
 
 fn check_pod_ref(target: &PodRef) -> Result<()> {
     if target.namespace.is_empty() {
-        return Err("파드의 namespace가 필요합니다.".into());
+        return Err(Msg::NATIVE_KUBE_POD_NAMESPACE_IS_REQUIRED.into());
     }
     check_namespace(&target.namespace)?;
     check_pod(&target.pod)
@@ -250,7 +251,7 @@ pub async fn kube_detail(
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     let target = PodTarget {
         namespace: &target.namespace,
         pod: &target.pod,
@@ -275,13 +276,13 @@ pub async fn kube_logs(
     link.check(&kube)?;
     check_names(&target.namespace, &target.pod, &container)?;
     if since_time.as_deref().is_some_and(|time| !is_log_time(time)) {
-        return Err("로그 시각이 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_KUBE_INVALID_LOG_TIMESTAMP.into());
     }
     let slot = slots.for_connection(&id);
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     let request = LogRequest {
         namespace: &target.namespace,
         pod: &target.pod,
@@ -308,7 +309,7 @@ pub async fn kube_log_search(
     let link = link_of(&state, &id)?;
     link.check(&kube)?;
     if Uuid::parse_str(&search_id).is_err() {
-        return Err("잘못된 검색 ID".into());
+        return Err(Msg::NATIVE_KUBE_INVALID_SEARCH_ID.into());
     }
     let plan = log_search::plan(request)?;
     let registered = searches.begin(search_id);
@@ -332,7 +333,7 @@ pub async fn kube_log_stream(
     let link = link_of(&state, &id)?;
     link.check(&kube)?;
     if Uuid::parse_str(&stream_id).is_err() {
-        return Err("잘못된 스트림 ID".into());
+        return Err(Msg::NATIVE_KUBE_INVALID_STREAM_ID.into());
     }
     log_stream::check(&sources)?;
     let registered = searches.begin(stream_id);
@@ -364,7 +365,7 @@ pub async fn kube_terminal_probe(
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     Ok(shell::probe(
         &link.runner(&kube),
         &kube,
@@ -391,7 +392,7 @@ pub async fn kube_metrics(
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     Ok(metrics::read(&link.runner(&kube), &kube, &target).await)
 }
 
@@ -428,7 +429,7 @@ pub async fn kube_probe(
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     Ok(probe::run(
         &link.runner(&kube),
         &kube,
@@ -448,7 +449,7 @@ pub async fn kube_operate_mode(app: AppHandle, id: String) -> Result<OperateMode
         action::operate_mode(&state.store, &home)
     })
     .await
-    .map_err(|_| "운영 모드를 읽지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_READ_OPERATING_MODE.to_string())?
 }
 
 #[tauri::command]
@@ -460,7 +461,7 @@ pub async fn kube_set_operate_mode(app: AppHandle, id: String, on: bool) -> Resu
         action::set_operate_mode(&state.store, &home, on)
     })
     .await
-    .map_err(|_| "운영 모드를 바꾸지 못했습니다.".to_string())?
+    .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_CHANGE_OPERATING_MODE.to_string())?
 }
 
 /// Takes no settings: `permit` uses what the profile stores. `context` is only what the user saw
@@ -482,12 +483,12 @@ pub async fn kube_action(
         action::permit(&store, &home, &context, &action).map(|kube| (kube, action))
     })
     .await
-    .map_err(|_| "운영 모드를 확인하지 못했습니다.".to_string())??;
+    .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_CHECK_OPERATING_MODE.to_string())??;
     let slot = slots.for_connection(&id);
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "실행을 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_EXECUTION.to_string())?;
     action::run(&link.runner(&kube), &kube, &action).await
 }
 

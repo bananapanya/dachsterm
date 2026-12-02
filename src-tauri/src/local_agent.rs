@@ -3,6 +3,7 @@
 //! folder elsewhere. Programs in the tab find it through `SSH_AUTH_SOCK`. The tab owns the channel
 //! and closes it with itself. Requests are answered like a forwarded server's (`agent_relay`), and
 //! signing with an app key asks on the tab's card.
+use crate::ui_text::MessageKey as Msg;
 #[cfg(windows)]
 pub(crate) mod pipe;
 pub mod settings;
@@ -24,7 +25,7 @@ use tokio::{
     sync::watch,
 };
 
-const OPEN_FAILED: &str = "앱의 SSH 키 통로를 만들지 못했습니다. 설정 › 에이전트에서 로컬 탭 키 제공을 끄면 탭을 열 수 있습니다.";
+const OPEN_FAILED: Msg = Msg::NATIVE_LOCAL_AGENT_FAILED_TO_CREATE_SSH_KEY;
 
 /// One tab's channel. Closing the tab, or dropping this, closes the channel.
 pub struct Tab {
@@ -68,7 +69,7 @@ struct Context {
 pub async fn start(store: Arc<Store>, target: &Target, events: Sink) -> Result<Option<Started>> {
     let settings = tokio::task::spawn_blocking(move || store.local_agent())
         .await
-        .map_err(|_| "설정을 읽지 못했습니다.")??;
+        .map_err(|_| Msg::NATIVE_LOCAL_AGENT_FAILED_TO_READ_SETTINGS.text())??;
     if !settings.enabled {
         return Ok(None);
     }

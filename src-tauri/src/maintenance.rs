@@ -1,4 +1,5 @@
 //! Recovery files contain portable settings only; diagnostics use an explicit allowlist.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, settings,
     storage::{Result, Store},
@@ -22,36 +23,40 @@ pub fn instance_lock(directory: &Path) -> Result<File> {
         .create(true)
         .truncate(false)
         .open(directory.join("instance.lock"))
-        .map_err(|_| "앱 데이터 잠금 파일을 열 수 없습니다.")?;
-    file.try_lock().map_err(|_| "같은 데이터 폴더를 사용하는 DachsTerm이 이미 실행 중입니다. 기존 창을 사용하거나 앱을 종료한 뒤 다시 실행하세요.")?;
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_CANNOT_OPEN_APP_DATA_LOCK.text())?;
+    file.try_lock()
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_ANOTHER_DACHSTERM_INSTANCE_IS_ALREADY.text())?;
     Ok(file)
 }
 
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
-    let parent = path.parent().ok_or("저장 경로 오류")?;
-    let mut pending =
-        tempfile::NamedTempFile::new_in(parent).map_err(|_| "임시 저장 파일 생성 실패")?;
+    let parent = path
+        .parent()
+        .ok_or(Msg::NATIVE_MAINTENANCE_SAVE_PATH_ERROR.text())?;
+    let mut pending = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_CREATE_TEMPORARY_SAVE.text())?;
     pending
         .write_all(bytes)
-        .map_err(|_| "파일 저장 실패 · 기존 파일은 유지됩니다.")?;
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FILE_SAVE_FAILED_ORIGINAL_FILE.text())?;
     pending
         .as_file()
         .sync_all()
-        .map_err(|_| "파일 동기화 실패 · 기존 파일은 유지됩니다.")?;
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FILE_SYNC_FAILED_ORIGINAL_FILE.text())?;
     pending
         .persist(path)
-        .map_err(|_| "파일 교체 실패 · 기존 파일은 유지됩니다.")?;
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FILE_OVERWRITE_FAILED_ORIGINAL_FILE.text())?;
     Ok(())
 }
 
 pub fn read_config(path: &Path) -> Result<Vec<u8>> {
-    let file = File::open(path).map_err(|_| "설정 파일 읽기 실패")?;
+    let file = File::open(path)
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_READ_SETTINGS_FILE.text())?;
     let mut data = Vec::new();
     file.take((MAX_CONFIG_BYTES + 1) as u64)
         .read_to_end(&mut data)
-        .map_err(|_| "설정 파일 읽기 실패")?;
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_READ_SETTINGS_FILE.text())?;
     if data.len() > MAX_CONFIG_BYTES {
-        return Err("설정 파일은 2MiB 이하여야 합니다.".into());
+        return Err(Msg::NATIVE_MAINTENANCE_SETTINGS_FILE_MUST_BE_UNDER.into());
     }
     Ok(data)
 }
@@ -67,11 +72,14 @@ fn files(root: &Path) -> Result<Vec<RecoveryFile>> {
         return Ok(vec![]);
     }
     let mut result = Vec::new();
-    for entry in std::fs::read_dir(root).map_err(|_| "설정 복구본 목록 읽기 실패")? {
-        let entry = entry.map_err(|_| "설정 복구본 목록 읽기 실패")?;
+    for entry in std::fs::read_dir(root)
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_READ_CONFIGURATION_BACKUP.text())?
+    {
+        let entry = entry
+            .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_READ_CONFIGURATION_BACKUP.text())?;
         if !entry
             .file_type()
-            .map_err(|_| "설정 복구본 확인 실패")?
+            .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_VERIFY_CONFIGURATION_BACKUP.text())?
             .is_file()
         {
             continue;
@@ -114,23 +122,24 @@ pub fn snapshot(store: &Store, directory: &Path) -> Result<String> {
         .skip(MAX_SNAPSHOTS - 1)
     {
         std::fs::remove_file(root.join(format!("{}.json", old.id)))
-            .map_err(|_| "오래된 설정 복구본 정리 실패")?;
+            .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_CLEAN_UP_OLD.text())?;
     }
     Ok(id)
 }
 
 fn restore(store: &Store, directory: &Path, id: &str) -> Result<usize> {
-    let parsed = uuid::Uuid::parse_str(id).map_err(|_| "설정 복구본 ID 오류")?;
+    let parsed = uuid::Uuid::parse_str(id)
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_INVALID_CONFIGURATION_BACKUP_ID.text())?;
     if parsed.to_string() != id {
-        return Err("설정 복구본 ID 오류".into());
+        return Err(Msg::NATIVE_MAINTENANCE_INVALID_CONFIGURATION_BACKUP_ID.into());
     }
     let path = directory.join("recovery").join(format!("{id}.json"));
     if !std::fs::symlink_metadata(&path)
-        .map_err(|_| "설정 복구본을 찾을 수 없습니다.")?
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_CONFIGURATION_BACKUP_NOT_FOUND.text())?
         .file_type()
         .is_file()
     {
-        return Err("설정 복구본은 일반 파일이어야 합니다.".into());
+        return Err(Msg::NATIVE_MAINTENANCE_CONFIGURATION_BACKUP_MUST_BE_A.into());
     }
     let data = read_config(&path)?;
     snapshot(store, directory)?;
@@ -204,7 +213,8 @@ pub async fn diagnostics_export(state: State<'_, AppState>) -> Result<bool> {
     report.transfers = state.transfers.list().len();
     report.editors = state.editors.list().len();
     report.tunnels = state.tunnels.list().len();
-    let data = serde_json::to_vec_pretty(&report).map_err(|_| "진단 생성 실패")?;
+    let data = serde_json::to_vec_pretty(&report)
+        .map_err(|_| Msg::NATIVE_MAINTENANCE_FAILED_TO_GENERATE_DIAGNOSIS.text())?;
     let Some(file) = rfd::AsyncFileDialog::new()
         .set_file_name("dachsterm-diagnostics.json")
         .add_filter("JSON", &["json"])

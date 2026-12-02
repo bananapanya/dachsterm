@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { TerminalSession } from '../terminal/session';
 import { call, errorText } from '../../lib/ipc';
@@ -24,8 +25,9 @@ type Monitor = {
   history: Sample[];
 };
 const rate = (n: number | null | undefined) =>
-  n == null ? '측정 중' : `${(n / 1024).toFixed(1)} KB/s`;
-const percent = (n: number | null | undefined) => (n == null ? '측정 중' : `${n.toFixed(1)}%`);
+  n == null ? tr('monitoring.monitorBar.connecting') : `${(n / 1024).toFixed(1)} KB/s`;
+const percent = (n: number | null | undefined) =>
+  n == null ? tr('monitoring.monitorBar.connecting') : `${n.toFixed(1)}%`;
 export function MonitorBar({ session }: { session: TerminalSession }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   const id = session.connectionId;
@@ -96,13 +98,16 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
       }}
     >
       {open && (
-        <section className="monitor-details" aria-label="서버 모니터링 상세">
+        <section
+          className="monitor-details"
+          aria-label={tr('monitoring.monitorBar.serverMonitoringDetails')}
+        >
           <div className="monitor-heading">
             <div>
               <strong>{session.profile.name}</strong>
               <small>
-                {view?.message ?? '측정 준비 중'}
-                {stale ? ' · 오래된 값' : ''}
+                {view?.message ?? tr('monitoring.monitorBar.measurementPreparationInProgress')}
+                {stale ? tr('monitoring.monitorBar.oldValue') : ''}
                 {current ? ` · ${new Date(current.at).toLocaleTimeString()}` : ''}
               </small>
             </div>
@@ -115,10 +120,10 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
                     void configure(e.target.checked, view?.interval ?? 5, view?.interface ?? 'all')
                   }
                 />
-                수집
+                {tr('monitoring.monitorBar.collection')}
               </label>
               <label>
-                주기
+                {tr('monitoring.monitorBar.interval')}
                 <select
                   value={view?.interval ?? 5}
                   onChange={(e) =>
@@ -131,7 +136,7 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
                 >
                   {[2, 5, 10, 30, 60].map((n) => (
                     <option value={n} key={n}>
-                      {n}초
+                      {richText('monitoring.monitorBar.seconds', { n })}
                     </option>
                   ))}
                 </select>
@@ -144,13 +149,16 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
                     void configure(view?.enabled ?? true, view?.interval ?? 5, e.target.value)
                   }
                 >
-                  <option value="all">전체 (lo 제외)</option>
+                  <option value="all">{tr('monitoring.monitorBar.allExcludingLo')}</option>
                   {current?.interfaces.map((i) => (
                     <option key={i}>{i}</option>
                   ))}
                 </select>
               </label>
-              <button aria-label="모니터링 상세 닫기" onClick={() => setOpen(false)}>
+              <button
+                aria-label={tr('monitoring.monitorBar.closeMonitoringDetails')}
+                onClick={() => setOpen(false)}
+              >
                 ×
               </button>
             </div>
@@ -184,9 +192,14 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
             />
           </div>
           <div className="disk-list">
-            <span>Load {current?.load ?? '측정 중'}</span>
+            <span>Load {current?.load ?? tr('monitoring.monitorBar.connecting')}</span>
             {current?.disks.map((d) => (
-              <span key={d.mount} title={`가용 ${(d.available / 1073741824).toFixed(1)} GB`}>
+              <span
+                key={d.mount}
+                title={tr('monitoring.monitorBar.availableGb', {
+                  value1: (d.available / 1073741824).toFixed(1),
+                })}
+              >
                 {d.mount} · {percent(d.total ? (d.used / d.total) * 100 : 0)}
               </span>
             ))}
@@ -197,11 +210,20 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
         className="monitor-bar"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        title={`${session.profile.host} 서버 모니터 · ↓ ${rate(current?.rx)} · ↑ ${rate(current?.tx)} · DISK ${disk ? percent((disk.used / disk.total) * 100) : '—'}`}
+        title={tr('monitoring.monitorBar.serverMonitorDisk', {
+          host: session.profile.host,
+          value2: rate(current?.rx),
+          value3: rate(current?.tx),
+          value4: disk ? percent((disk.used / disk.total) * 100) : '—',
+        })}
       >
         <Icon name="activity" size={13} />
         CPU <b>{percent(current?.cpu)}</b> · RAM <b>{percent(memory)}</b>
-        {stale ? <small>오래된 값</small> : view?.enabled === false && <small>수집 꺼짐</small>}
+        {stale ? (
+          <small>{tr('monitoring.monitorBar.oldValue2')}</small>
+        ) : (
+          view?.enabled === false && <small>{tr('monitoring.monitorBar.collectionDisabled')}</small>
+        )}
       </button>
     </div>
   );

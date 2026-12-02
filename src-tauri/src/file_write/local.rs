@@ -1,5 +1,6 @@
 //! Saving to this computer's disk or into WSL through its network share.
 use super::{NOT_A_FILE, NOT_WRITABLE, Outcome, TIMED_OUT, WRITE_TIMEOUT, conflict, saved};
+use crate::ui_text::MessageKey as Msg;
 use crate::{git_run, local::Target, local_files, remote_exec::quote, storage::Result};
 use std::{
     ffi::OsString,
@@ -12,8 +13,8 @@ use tempfile::TempPath;
 use tokio::{fs, io::AsyncWriteExt};
 
 const WSL_TIMEOUT: Duration = Duration::from_secs(15);
-const NO_PLACE: &str = "저장할 위치에 임시 파일을 만들 수 없습니다. 폴더 권한을 확인하세요.";
-const KEEP_FAILED: &str = "저장 실패 · 기존 파일은 유지됩니다.";
+const NO_PLACE: Msg = Msg::NATIVE_LOCAL_UNABLE_TO_CREATE_TEMPORARY_FILE;
+const KEEP_FAILED: Msg = Msg::NATIVE_LOCAL_SAVE_FAILED_ORIGINAL_FILE_IS;
 
 /// The file a save lands on: a link is followed, so the link itself is not replaced by a plain file.
 struct Destination {
@@ -37,12 +38,12 @@ async fn run_wsl(target: &Target, script: String) -> Result<String> {
     command.creation_flags(0x08000000);
     let output = tokio::time::timeout(WSL_TIMEOUT, command.output())
         .await
-        .map_err(|_| "WSL 응답 시간이 초과되었습니다.")?
-        .map_err(|_| "WSL을 실행하지 못했습니다.")?;
+        .map_err(|_| Msg::NATIVE_LOCAL_WSL_RESPONSE_TIME_EXCEEDED.text())?
+        .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_START_WSL.text())?;
     if !output.status.success() {
-        return Err("WSL에서 파일 정보를 확인하지 못했습니다.".into());
+        return Err(Msg::NATIVE_LOCAL_FAILED_TO_RETRIEVE_FILE_INFORMATION.into());
     }
-    String::from_utf8(output.stdout).map_err(|_| "WSL 경로를 읽지 못했습니다.".into())
+    String::from_utf8(output.stdout).map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_READ_WSL_PATH.into())
 }
 
 /// Prints the mode and the real path of a file that exists, and nothing for one that does not.
@@ -75,7 +76,7 @@ async fn native_destination(native: PathBuf) -> Result<Destination> {
     let native = if link {
         fs::canonicalize(&native)
             .await
-            .map_err(|_| "링크가 가리키는 파일을 찾지 못해 저장하지 않았습니다.")?
+            .map_err(|_| Msg::NATIVE_LOCAL_COULD_NOT_LOCATE_THE_FILE.text())?
     } else {
         native
     };
@@ -87,7 +88,7 @@ async fn existing(path: &Path) -> Result<Option<Metadata>> {
         Ok(metadata) if metadata.is_file() => Ok(Some(metadata)),
         Ok(_) => Err(NOT_A_FILE.into()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(_) => Err("저장 경로를 확인하지 못했습니다.".into()),
+        Err(_) => Err(Msg::NATIVE_LOCAL_COULD_NOT_VERIFY_SAVE_PATH.into()),
     }
 }
 
@@ -95,12 +96,12 @@ async fn read_current(path: &Path) -> Result<Option<Vec<u8>>> {
     let file = match fs::File::open(path).await {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err("저장 직전 파일을 읽지 못했습니다.".into()),
+        Err(_) => return Err(Msg::NATIVE_LOCAL_FAILED_TO_READ_FILE_JUST.into()),
     };
     super::current_bytes(file)
         .await
         .map(Some)
-        .map_err(|_| "저장 직전 파일을 읽지 못했습니다.".into())
+        .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_READ_FILE_JUST.into())
 }
 
 fn stage_path(path: &Path) -> PathBuf {
@@ -136,11 +137,11 @@ async fn replace(temp: TempPath, target: PathBuf, overwrite: bool) -> Result<()>
         } else {
             // Something made in the last moment must not be replaced by a file meant to be new.
             temp.persist_noclobber(&target)
-                .map_err(|_| "같은 이름의 파일이 생겨 저장하지 않았습니다.".to_string())
+                .map_err(|_| Msg::NATIVE_LOCAL_A_FILE_WITH_THE_SAME.to_string())
         }
     })
     .await
-    .map_err(|_| "파일 작업이 중단되었습니다.")?
+    .map_err(|_| Msg::NATIVE_LOCAL_FILE_OPERATION_WAS_INTERRUPTED.text())?
 }
 
 async fn write_at(
@@ -179,7 +180,7 @@ async fn write_at(
         let staged = format!("{parent}/{name}");
         run_wsl(target, format!("chmod {mode} -- {}", quote(&staged)))
             .await
-            .map_err(|_| "WSL 파일 권한을 유지하지 못해 저장하지 않았습니다.")?;
+            .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_PRESERVE_WSL_FILE.text())?;
     }
     replace(temp, native, current.is_some()).await?;
     Ok(saved(wire, None))
@@ -314,7 +315,7 @@ mod tests {
         let folder = folder();
         assert_eq!(
             save(&folder, b"x", Some("abc")).err().as_deref(),
-            Some(NOT_A_FILE)
+            Some(NOT_A_FILE.text())
         );
         let file = folder.join("locked.txt");
         std::fs::write(&file, "before").unwrap();
@@ -323,7 +324,7 @@ mod tests {
         std::fs::set_permissions(&file, permissions.clone()).unwrap();
         assert_eq!(
             save(&file, b"x", Some(&digest(b"before"))).err().as_deref(),
-            Some(NOT_WRITABLE)
+            Some(NOT_WRITABLE.text())
         );
         assert_eq!(std::fs::read(&file).unwrap(), b"before");
         #[allow(clippy::permissions_set_readonly_false)]

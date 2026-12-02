@@ -1,11 +1,14 @@
+import { tr } from '../../lib/i18n';
 import type { MenuItem } from '../../components/ContextMenu';
 import { isMac, modKey } from '../../lib/platform';
 
 /** Menu items both file panels share. */
 export const copyPathsItem = (paths: string[], fail: (message: string) => void): MenuItem => ({
-  label: '전체 경로 복사',
+  label: tr('sftp.fileMenuItems.copyFullPath'),
   run: () =>
-    void navigator.clipboard.writeText(paths.join('\n')).catch(() => fail('경로 복사 실패')),
+    void navigator.clipboard
+      .writeText(paths.join('\n'))
+      .catch(() => fail(tr('sftp.fileMenuItems.failedToCopyPath'))),
 });
 
 export const fileKeys = {

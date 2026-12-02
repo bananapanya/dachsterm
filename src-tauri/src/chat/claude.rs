@@ -2,6 +2,7 @@
 //! shapes change between versions, so everything about them stays in this file and anything
 //! unrecognised is skipped rather than shown.
 use super::event::{Account, ChatEvent, Choice, ContextPart, Edit, Limit};
+use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
@@ -74,7 +75,7 @@ pub fn model_problem(model: &str) -> Option<&'static str> {
         && model
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "._-[]".contains(c));
-    (!fine).then_some("모델 이름을 확인하세요.")
+    (!fine).then_some(Msg::NATIVE_CLAUDE_PLEASE_VERIFY_THE_MODEL_NAME.text())
 }
 
 pub fn model_message(model: &str) -> String {
@@ -286,10 +287,10 @@ fn answer(response: &Value) -> Vec<ChatEvent> {
             ),
         }],
         ("effort" | "mode", true) => vec![ChatEvent::Problem {
-            text: format!(
-                "설정을 바꾸지 못했습니다. {}",
-                cut(response["error"].as_str().unwrap_or_default(), MAX_DETAIL)
-            ),
+            text: Msg::NATIVE_CLAUDE_COULD_NOT_UPDATE_SETTINGS.format(&[(
+                "value1",
+                &(cut(response["error"].as_str().unwrap_or_default(), MAX_DETAIL)),
+            )]),
         }],
         ("context", false) => {
             let parts = body["categories"]
@@ -315,10 +316,10 @@ fn answer(response: &Value) -> Vec<ChatEvent> {
             }]
         }
         ("model", true) => vec![ChatEvent::Problem {
-            text: format!(
-                "모델을 바꾸지 못했습니다. {}",
-                cut(response["error"].as_str().unwrap_or_default(), MAX_DETAIL)
-            ),
+            text: Msg::NATIVE_CLAUDE_COULD_NOT_UPDATE_MODEL.format(&[(
+                "value1",
+                &(cut(response["error"].as_str().unwrap_or_default(), MAX_DETAIL)),
+            )]),
         }],
         _ => vec![],
     }
@@ -435,8 +436,14 @@ impl Reader {
                 .collect(),
             (Some("result"), subtype) => {
                 let failed = value["is_error"].as_bool().unwrap_or(true);
-                let detail =
-                    failed.then(|| cut(text("result").or(subtype).unwrap_or("오류"), MAX_DETAIL));
+                let detail = failed.then(|| {
+                    cut(
+                        text("result")
+                            .or(subtype)
+                            .unwrap_or(Msg::NATIVE_CLAUDE_ERROR.text()),
+                        MAX_DETAIL,
+                    )
+                });
                 let usage = &value["usage"];
                 let count = |key: &str| usage[key].as_u64().unwrap_or_default();
                 vec![

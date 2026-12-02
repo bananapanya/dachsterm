@@ -1,6 +1,7 @@
 //! `ProxyCommand` (CG.2): the first connection of a route runs over a command's standard input
 //! and output. The process belongs to the stream: dropping the stream kills it.
 use crate::storage::{Profile, Result};
+use crate::ui_text::MessageKey as Msg;
 use std::{
     collections::VecDeque,
     pin::Pin,
@@ -129,15 +130,13 @@ pub fn spawn(line: &str) -> Result<(CommandStream, Stderr)> {
         .kill_on_drop(true);
     // Only the program is named: the rest of the line may carry a secret the user put there.
     let mut child = command.spawn().map_err(|_| {
-        format!(
-            "프록시 명령을 실행할 수 없습니다: {}",
-            split_program(line).0
-        )
+        Msg::NATIVE_PROXY_COMMAND_CANNOT_EXECUTE_PROXY_COMMAND
+            .format(&[("value1", &(split_program(line).0))])
     })?;
     let (Some(stdin), Some(stdout), Some(mut err)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
-        return Err("프록시 명령의 입출력을 열 수 없습니다.".into());
+        return Err(Msg::NATIVE_PROXY_COMMAND_UNABLE_TO_OPEN_INPUT_OUTPUT.into());
     };
     let stderr = Stderr::default();
     let tail = stderr.clone();

@@ -114,7 +114,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 
 - 터미널과 차트까지 함께 바뀌는 테마 16종
 - 비밀정보 없는 설정 복구본과 진단 파일
-- 쉴 때 하는 로컬 미니게임 7종(서버에서는 아무것도 실행하지 않는다)
+- 쉴 때 하는 로컬 미니게임 10종(체스·장기·오델로 포함. 서버에서는 아무것도 실행하지 않는다)
 
 ![같은 화면을 네 가지 테마로 표시한 모음. 왼쪽 위부터 DachsTerm Classic, Retro Dark, GitHub White, Catppuccin Mocha.](docs/images/themes.png)
 

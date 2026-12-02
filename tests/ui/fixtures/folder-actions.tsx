@@ -115,7 +115,7 @@ const targets: Record<string, LocalTarget> = {
   cmd: { id: 'cmd', name: '명령 프롬프트', kind: 'shell', follow: 'none' },
 };
 const localTarget = targets[tab];
-const snapshot = { status: 'connected', directory: null };
+const snapshot = { status: 'connected', directory: null, message: '' };
 // The parts of a terminal tab that the sidebar's file view and the folder actions read.
 const session = {
   kind: localTarget ? 'local' : tab === 'ftp' ? 'ftp' : 'ssh',
@@ -163,6 +163,7 @@ createRoot(document.getElementById('root')!).render(
           <SidebarFiles
             session={session}
             showConnections={() => {}}
+            analyzeFolder={() => {}}
             startAgent={(folder) => void record.agents.push(folder)}
             openChat={(folder) => void record.chats.push(folder)}
             terminal={terminal}

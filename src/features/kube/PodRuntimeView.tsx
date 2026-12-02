@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, defaultChoice } from '../../components/Dialog';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
@@ -111,13 +112,17 @@ export function PodRuntimeView({
     <div className="kube-rt">
       <ThreadsSection read={threads.data} loading={threads.loading} />
       <RuntimePanel
-        label="파드 안에서 읽기"
+        label={tr('kube.podRuntimeView.readInsidePod')}
         tools={
           <>
-            {collected && <span className="kube-rt-at">{clockTime(collected.at)} 기준</span>}
+            {collected && (
+              <span className="kube-rt-at">
+                {richText('kube.podRuntimeView.basedOn', { value1: clockTime(collected.at) })}
+              </span>
+            )}
             {containers.length > 1 && (
               <select
-                aria-label="런타임 컨테이너"
+                aria-label={tr('kube.podRuntimeView.runtimeContainer')}
                 value={container}
                 onChange={(event) => setContainer(event.target.value)}
               >
@@ -127,7 +132,7 @@ export function PodRuntimeView({
               </select>
             )}
             <button disabled={busy || !container} onClick={() => withConsent(() => void collect())}>
-              {busy ? '읽는 중…' : '수집'}
+              {busy ? tr('kube.podRuntimeView.reading') : tr('kube.podRuntimeView.collection')}
             </button>
           </>
         }
@@ -138,9 +143,7 @@ export function PodRuntimeView({
           </p>
         )}
         {!collected && !note && (
-          <p className="kube-rt-note">
-            수집을 누르면 프로세스, 열린 파일 수, TCP 연결 상태를 파드 안에서 읽습니다.
-          </p>
+          <p className="kube-rt-note">{tr('kube.podRuntimeView.pressCollectionToReadProcess')}</p>
         )}
         {collected && (
           <div className="kube-rt-columns">
@@ -162,14 +165,19 @@ export function PodRuntimeView({
         />
       </div>
       {pendingConsent && (
-        <Dialog title="런타임 읽기" size="small" close={() => setPendingConsent(null)}>
+        <Dialog
+          title={tr('kube.podRuntimeView.runtimeRead')}
+          size="small"
+          close={() => setPendingConsent(null)}
+        >
           <p>
-            파드 안에서 읽기 명령을 실행합니다. 앱에 고정된 스크립트가 <code>/proc</code>을 읽기만
-            하며 다른 명령은 실행하지 않습니다.
+            {richText('kube.podRuntimeView.executeReadCommandsInsideA', {
+              value1: <code>/proc</code>,
+            })}
           </p>
           <div className="form-actions">
             <button type="button" onClick={() => setPendingConsent(null)}>
-              취소
+              {tr('common.cancel')}
             </button>
             <button
               type="button"
@@ -181,7 +189,7 @@ export function PodRuntimeView({
                 setPendingConsent(null);
               }}
             >
-              실행
+              {tr('kube.podRuntimeView.run')}
             </button>
           </div>
         </Dialog>

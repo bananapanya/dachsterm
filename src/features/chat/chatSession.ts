@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { Channel } from '@tauri-apps/api/core';
 import { call, errorText, userAtHost, type Profile } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
@@ -29,12 +30,15 @@ export type ChatPlace =
 
 /** The tab title and the line under it. */
 export const placeTitle = (place: ChatPlace) =>
-  place.kind === 'ssh' ? place.profile.name : '이 PC';
+  place.kind === 'ssh' ? place.profile.name : tr('chat.chatSession.thisPc');
 export const placeDetail = (place: ChatPlace) =>
   place.kind === 'ssh' ? userAtHost(place.profile) : place.name;
 /** A chat's name in tabs and lists: `claude` is the default and goes unsaid. */
 export const chatName = ({ place, program }: { place: ChatPlace; program: ChatProgram }) =>
-  `채팅 · ${placeTitle(place)}${program === 'claude' ? '' : ` · ${program}`}`;
+  tr('chat.chatSession.chat', {
+    value1: placeTitle(place),
+    value2: program === 'claude' ? '' : ` · ${program}`,
+  });
 
 /**
  * One chat tab (AC.1). Over SSH the agent runs detached on the server and the chat reaches it
@@ -48,7 +52,7 @@ export class ChatSession {
   readonly link = new LoginLink({
     connect: 'chat_open',
     disconnect: 'chat_disconnect',
-    connecting: '서버에 연결하는 중…',
+    connecting: tr('chat.chatSession.connectingToServer'),
   });
   /** Text handed to the prompt box, which the user sends or not. */
   readonly drafts = new DraftBox();
@@ -115,7 +119,7 @@ export class ChatSession {
   /** Gives up a login that asks for something. A chat that was running stays, to try again. */
   cancelLogin = () => {
     this.link.release();
-    if (!this.started) this.set(withLinkEnded(this.state, '로그인을 취소했습니다.'));
+    if (!this.started) this.set(withLinkEnded(this.state, tr('chat.chatSession.loggedOut')));
   };
 
   private follow = () => {

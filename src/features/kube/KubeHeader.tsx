@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { ReactNode } from 'react';
 import type { KubeSettings } from '../../lib/ipc';
 import { kubeScreens, type KubeDisplay, type KubeScreen } from './kubeModel';
@@ -42,7 +43,7 @@ export function KubeHeader({
 }) {
   const local = useLocalCluster();
   return (
-    <div className="kube-header" role="tablist" aria-label="쿠버네티스 화면">
+    <div className="kube-header" role="tablist" aria-label={tr('kube.kubeHeader.kubernetesView')}>
       {kubeScreens
         .filter(({ id }) => id !== 'ai' || aiAvailable)
         .map(({ id, label }) => (
@@ -54,7 +55,11 @@ export function KubeHeader({
           >
             {label}
             {id === 'board' && liveLogs && (
-              <i className="kube-header-live" title="로그를 받는 중" aria-hidden="true" />
+              <i
+                className="kube-header-live"
+                title={tr('kube.kubeHeader.receivingLogs')}
+                aria-hidden="true"
+              />
             )}
             {id === 'problems' && problems > 0 && (
               <span className="kube-header-count">{problems}</span>
@@ -63,13 +68,14 @@ export function KubeHeader({
         ))}
       <span className="kube-header-divider" aria-hidden="true" />
       <button role="tab" aria-selected={display === 'terminal'} onClick={showTerminal}>
-        {local ? '로컬 터미널' : '서버 터미널'}
+        {local ? tr('kube.kubeHeader.localTerminal') : tr('kube.kubeHeader.serverTerminal')}
       </button>
       <span className="kube-status">
         <OpenPorts forwards={forwards} />
         {settings && (
           <>
-            <strong>{settings.context}</strong> · {settings.namespace || '전체'} ·{mode}
+            <strong>{settings.context}</strong> · {settings.namespace || tr('kube.kubeHeader.all')}{' '}
+            ·{mode}
             {age && ` · ${age}`}
             {warning && <em> · {warning}</em>}
           </>
@@ -78,7 +84,7 @@ export function KubeHeader({
           <>
             {setup.note && <span className="kube-status-note">{setup.note}</span>}
             <button disabled={setup.busy} onClick={setup.recheck}>
-              다시 확인
+              {tr('kube.kubeHeader.checkAgain')}
             </button>
           </>
         )}

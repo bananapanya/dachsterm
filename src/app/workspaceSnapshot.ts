@@ -37,6 +37,7 @@ export const unsavedNames = {
   file: '파일',
   review: '변경 검토',
   tool: '도구',
+  server: '서버 관리',
   game: '게임',
   preview: '미리보기',
   chat: '채팅',

@@ -4,11 +4,11 @@
 //! password is never read.
 use super::{Preview, endpoint};
 use crate::storage::Proxy;
+use crate::ui_text::MessageKey as Msg;
 use std::collections::HashMap;
 
-const NOT_NC: &str =
-    "ProxyCommand·HostKeyAlias·KnownHostsCommand·호스트 정규화 조건 세션을 제외했습니다.";
-const SOCKS4: &str = "SOCKS4 프록시는 지원하지 않아 해당 세션을 제외했습니다.";
+const NOT_NC: Msg = Msg::NATIVE_PROXY_EXCLUDED_SESSION_SETTINGS_PROXYCOMMAND_HOSTKEYALIAS;
+const SOCKS4: Msg = Msg::NATIVE_PROXY_SOCKS4_PROXY_IS_NOT_SUPPORTED;
 
 fn proxy(socks: bool, host: String, port: u16, username: String) -> Proxy {
     let secret_ref = None;
@@ -44,7 +44,7 @@ pub(super) fn openssh(
         || !matches!(get("canonicalizehostname"), "" | "no" | "false")
     {
         out.skipped += 1;
-        out.warn(NOT_NC);
+        out.warn(NOT_NC.text());
         return None;
     }
     let command = get("proxycommand");
@@ -52,19 +52,19 @@ pub(super) fn openssh(
         return Some(None);
     }
     if !matches!(get("proxyjump"), "" | "none") {
-        out.warn("ProxyJump와 ProxyCommand가 함께 있는 세션은 OpenSSH처럼 ProxyJump만 씁니다.");
+        out.warn(Msg::NATIVE_PROXY_SESSIONS_CONTAINING_BOTH_PROXYJUMP_AND.text());
         return Some(None);
     }
     let reason = match netcat(&super::words(command).unwrap_or_default()) {
         Ok(proxy) => return Some(Some(proxy)),
-        Err(SOCKS4) => SOCKS4,
+        Err(SOCKS4) => SOCKS4.text(),
         // Anything else runs as written once the user approves it on the preview.
         Err(_) if crate::storage::check_command(command).is_ok() => {
             return Some(Some(Proxy::Command {
                 command: command.into(),
             }));
         }
-        Err(_) => "%h·%p·%r·%n·%% 외의 토큰을 쓰거나 너무 긴 ProxyCommand 세션을 제외했습니다.",
+        Err(_) => Msg::NATIVE_PROXY_EXCLUDED_SESSIONS_USING_TOKENS_OTHER.text(),
     };
     out.skipped += 1;
     out.warn(reason);
@@ -89,7 +89,7 @@ pub(super) fn keyword(w: &mut Vec<String>, line: &str) {
 }
 /// `nc [-X 5|connect] -x host[:port] [-P user] %h %p`: the netcat that ships with macOS and
 /// OpenBSD. Without `-X` it speaks SOCKS5.
-fn netcat(words: &[String]) -> Result<Proxy, &'static str> {
+fn netcat(words: &[String]) -> Result<Proxy, Msg> {
     let (program, args) = words.split_first().ok_or(NOT_NC)?;
     if program.rsplit(['/', '\\']).next() != Some("nc") {
         return Err(NOT_NC);
@@ -146,7 +146,7 @@ pub(super) fn putty<'a>(out: &mut Preview, get: impl Fn(&str) -> &'a str) -> Opt
         "3" => false,
         _ => {
             out.skipped += 1;
-            out.warn("PuTTY의 SOCKS4·Telnet·로컬 명령·SSH 프록시 세션은 제외했습니다.");
+            out.warn(Msg::NATIVE_PROXY_PUTTY_SESSIONS_USING_SOCKS4_TELNET.text());
             return None;
         }
     };
@@ -165,7 +165,7 @@ mod tests {
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(String::from).collect()
     }
-    fn nc(text: &str) -> Result<Proxy, &'static str> {
+    fn nc(text: &str) -> Result<Proxy, Msg> {
         netcat(&words(text))
     }
     #[test]

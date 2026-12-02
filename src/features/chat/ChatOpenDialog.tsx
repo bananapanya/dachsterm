@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useId, useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import type { Profile } from '../../lib/ipc';
@@ -33,12 +34,14 @@ export function ChatOpenDialog({
     ? folderProblem(typed)
     : localFolder(typed)
       ? null
-      : '폴더 경로를 확인하세요.';
+      : tr('lib.shell.checkFolderPath');
   return (
     <Dialog
-      title="채팅으로 열기"
+      title={tr('chat.chatOpenDialog.openInChat')}
       description={
-        profile ? `${profile.name} · 에이전트가 작업할 서버 폴더` : '이 PC · 에이전트가 작업할 폴더'
+        profile
+          ? tr('chat.chatOpenDialog.agentWorkingDirectory', { name: profile.name })
+          : '이 PC · 에이전트가 작업할 폴더'
       }
       size="small"
       close={close}
@@ -51,12 +54,14 @@ export function ChatOpenDialog({
         }}
       >
         <label>
-          폴더
+          {tr('common.folder')}
           <input
             value={folder}
             list={list}
             autoFocus
-            placeholder={profile ? '비우면 로그인 폴더' : '비우면 홈 폴더'}
+            placeholder={
+              profile ? tr('chat.chatOpenDialog.clearToUseLoginFolder') : '비우면 홈 폴더'
+            }
             spellCheck={false}
             maxLength={4096}
             aria-invalid={!!error}
@@ -68,11 +73,11 @@ export function ChatOpenDialog({
             ))}
           </datalist>
           <span className={`field-help${error ? ' chat-open-error' : ''}`}>
-            {error ?? '사이드바 파일 트리에서 폴더를 우클릭해 열 수도 있습니다.'}
+            {error ?? tr('chat.chatOpenDialog.youCanAlsoRightClick')}
           </span>
         </label>
         <label>
-          에이전트
+          {tr('settings.agents')}
           <select value={program} onChange={(e) => setProgram(e.target.value as ChatProgram)}>
             {chatPrograms.map((p) => (
               <option key={p} value={p}>
@@ -81,15 +86,17 @@ export function ChatOpenDialog({
             ))}
           </select>
           <span className="field-help">
-            {profile ? '서버' : '이 PC'}에 설치하고 로그인해 둔 프로그램을 실행합니다.
+            {profile
+              ? tr('chat.chatOpenDialog.runAProgramInstalledOn')
+              : '이 PC에 설치하고 로그인해 둔 프로그램을 실행합니다.'}
           </span>
         </label>
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button className="primary" disabled={!!error}>
-            열기
+            {tr('common.open')}
           </button>
         </div>
       </form>

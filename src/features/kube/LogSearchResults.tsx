@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MenuPoint } from '../../components/ContextMenu';
 import {
@@ -30,7 +31,12 @@ function Row({
     return (
       <div className="kube-search-row group" role="row" style={{ top }}>
         <span role="cell">
-          {item.label} <small>{item.count.toLocaleString('en-US')}줄</small>
+          {item.label}{' '}
+          <small>
+            {richText('kube.logSearchResults.lines', {
+              value1: item.count.toLocaleString('en-US'),
+            })}
+          </small>
         </span>
       </div>
     );
@@ -54,13 +60,13 @@ function Row({
       </span>
       <span role="cell">
         {row.container}
-        {row.previous && <small> 이전</small>}
+        {row.previous && <small>{tr('kube.logSearchResults.previous')}</small>}
       </span>
       <span role="cell" className="kube-search-text" title={row.text}>
         {highlightParts(row.text, words).map((part, at) =>
           part.hit ? <mark key={at}>{part.text}</mark> : <span key={at}>{part.text}</span>,
         )}
-        {row.clipped && <small> …잘림</small>}
+        {row.clipped && <small>{tr('kube.logSearchResults.truncated')}</small>}
       </span>
     </div>
   );
@@ -100,14 +106,18 @@ export function LogSearchResults({
   }, []);
   const range = visibleRange(scroll.top, scroll.height, ROW_HEIGHT, shown.length);
   return (
-    <div className="kube-search-results" role="table" aria-label="로그 검색 결과">
+    <div
+      className="kube-search-results"
+      role="table"
+      aria-label={tr('kube.logSearchResults.logSearchResults')}
+    >
       <div className="kube-search-row head" role="row">
         <span role="columnheader" className="kube-tree-sort" onClick={toggleOrder}>
-          시각 {descending ? '↓' : '↑'}
+          {richText('kube.logSearchResults.timestamp', { value1: descending ? '↓' : '↑' })}
         </span>
-        <span role="columnheader">파드</span>
-        <span role="columnheader">컨테이너</span>
-        <span role="columnheader">내용</span>
+        <span role="columnheader">{tr('kube.logSearchResults.pod')}</span>
+        <span role="columnheader">{tr('kube.logSearchResults.container')}</span>
+        <span role="columnheader">{tr('kube.logSearchResults.content')}</span>
       </div>
       <div
         ref={body}

@@ -1,7 +1,7 @@
-use crate::{
-    ssh::{AuthPrompt, AuthReply, Event, Host, Sink},
-    storage::Result,
-};
+use crate::ssh::{AuthPrompt, AuthReply, Event, Host, Sink};
+use crate::ui_text::MessageKey as Msg;
+use crate::ui_text::{MessageKey, UiText};
+type Result<T> = std::result::Result<T, UiText>;
 use russh::{
     client::{self, KeyboardInteractiveAuthResponse as Response},
     keys::{
@@ -21,19 +21,19 @@ pub async fn hop_secret(
 ) -> Result<zeroize::Zeroizing<String>> {
     let (name, instructions) = if last {
         (
-            "세션 인증",
-            "이번 연결에만 사용합니다. 저장하려면 세션을 편집하세요.",
+            UiText::key(MessageKey::SSH_SESSION_AUTH),
+            UiText::key(MessageKey::SSH_SECRET_HELP),
         )
     } else {
         (
-            "경유지 인증",
-            "이번 연결에만 사용합니다. 저장하려면 해당 경유 프로필을 편집하세요.",
+            UiText::key(MessageKey::SSH_JUMP_AUTH),
+            UiText::key(MessageKey::SSH_JUMP_HELP),
         )
     };
     let prompt = if p.auth == "key" {
-        "Passphrase (없으면 빈 값)"
+        UiText::key(MessageKey::SSH_PASSPHRASE_SHORT)
     } else {
-        "비밀번호"
+        UiText::key(MessageKey::SSH_PASSWORD)
     };
     ask_one(sink, replies, name, instructions, prompt).await
 }
@@ -46,15 +46,23 @@ pub async fn hop_username(
     replies: &mut mpsc::Receiver<AuthReply>,
 ) -> Result<String> {
     let name = if last {
-        "세션 로그인"
+        UiText::key(MessageKey::SSH_LOGIN)
     } else {
-        "경유지 로그인"
+        UiText::key(MessageKey::SSH_JUMP_LOGIN)
     };
-    let instructions = "이 세션은 사용자명 없이 저장되어 있습니다. 이번 연결에만 사용합니다. 저장하려면 세션을 편집하세요.";
-    let answer = ask(sink, replies, name, instructions, "사용자명", true).await?;
+    let instructions = UiText::key(MessageKey::SSH_USER_HELP);
+    let answer = ask(
+        sink,
+        replies,
+        name,
+        instructions,
+        UiText::key(MessageKey::SSH_USERNAME),
+        true,
+    )
+    .await?;
     let user = answer.trim();
     if user.is_empty() || user.len() > 256 || user.chars().any(char::is_control) {
-        return Err("사용자명을 입력해야 연결할 수 있습니다.".into());
+        return Err(UiText::key(MessageKey::SSH_USER_REQUIRED));
     }
     Ok(user.to_string())
 }
@@ -63,9 +71,9 @@ pub async fn hop_username(
 pub async fn ask_one(
     sink: &Sink,
     replies: &mut mpsc::Receiver<AuthReply>,
-    name: &str,
-    instructions: &str,
-    prompt: &str,
+    name: UiText,
+    instructions: UiText,
+    prompt: UiText,
 ) -> Result<zeroize::Zeroizing<String>> {
     ask(sink, replies, name, instructions, prompt, false).await
 }
@@ -74,38 +82,38 @@ pub async fn ask_one(
 async fn ask(
     sink: &Sink,
     replies: &mut mpsc::Receiver<AuthReply>,
-    name: &str,
-    instructions: &str,
-    prompt: &str,
+    name: UiText,
+    instructions: UiText,
+    prompt: UiText,
     echo: bool,
 ) -> Result<zeroize::Zeroizing<String>> {
     let challenge = uuid::Uuid::new_v4().to_string();
     sink(Event::AuthPrompt {
         challenge: challenge.clone(),
-        name: name.into(),
-        instructions: instructions.into(),
-        prompts: vec![AuthPrompt {
-            prompt: prompt.into(),
-            echo,
-        }],
+        name,
+        instructions,
+        prompts: vec![AuthPrompt { prompt, echo }],
     })?;
     timeout(Duration::from_secs(120), async {
         loop {
-            let mut reply = replies.recv().await.ok_or("인증 입력이 취소되었습니다.")?;
+            let mut reply = replies
+                .recv()
+                .await
+                .ok_or(UiText::key(MessageKey::SSH_INPUT_CANCELLED))?;
             if reply.challenge == challenge {
                 if reply.responses.len() != 1 {
-                    return Err("인증 응답 개수 오류".into());
+                    return Err(UiText::key(MessageKey::SSH_INVALID_REPLIES));
                 }
                 return Ok(zeroize::Zeroizing::new(reply.responses.remove(0)));
             }
         }
     })
     .await
-    .map_err(|_| "인증 입력 시간이 초과되었습니다.")?
+    .map_err(|_| UiText::key(MessageKey::SSH_INPUT_TIMEOUT))?
 }
 
 /// Pageant opens without being found; a failed or empty key list is how it shows (CG.0).
-pub const PAGEANT_MISSING: &str = "Pageant가 실행 중이 아니거나 키가 없습니다.";
+pub const PAGEANT_MISSING: Msg = Msg::SSH_AGENT_PAGEANT;
 
 pub async fn agent(
     session: &mut client::Handle<Host>,
@@ -120,18 +128,17 @@ pub async fn agent(
     }
     let identities = agent.request_identities().await.map_err(|_| {
         if pageant {
-            PAGEANT_MISSING
+            UiText::key(MessageKey::SSH_AGENT_PAGEANT)
         } else {
-            "에이전트 키 목록을 읽을 수 없습니다."
+            UiText::key(MessageKey::SSH_AGENT_LIST)
         }
     })?;
     if identities.is_empty() {
         return Err(if pageant {
-            PAGEANT_MISSING
+            UiText::key(MessageKey::SSH_AGENT_PAGEANT)
         } else {
-            "에이전트에 등록된 키가 없습니다. ssh-add로 키를 등록하세요."
-        }
-        .into());
+            UiText::key(MessageKey::SSH_AGENT_EMPTY)
+        });
     }
     let mut last = None;
     // Bound attempts: OpenSSH commonly permits six failures per connection.
@@ -150,7 +157,7 @@ pub async fn agent(
                 session
                     .best_supported_rsa_hash()
                     .await
-                    .map_err(|_| "RSA SHA-2 협상 실패")?
+                    .map_err(|_| UiText::key(MessageKey::SSH_HASH_FAILED))?
                     .flatten()
                     .unwrap_or(HashAlg::Sha512),
             )
@@ -179,7 +186,7 @@ pub async fn agent(
                         .await
                 }
             }
-            .map_err(|_| "에이전트 서명에 실패했습니다. 키 잠금·승인 상태를 확인하세요.")?;
+            .map_err(|_| UiText::key(MessageKey::SSH_AGENT_SIGN))?;
             if result.success()
                 || matches!(
                     result,
@@ -194,7 +201,7 @@ pub async fn agent(
             last = Some(result);
         }
     }
-    last.ok_or("에이전트 인증에 실패했습니다.".into())
+    last.ok_or_else(|| UiText::key(MessageKey::SSH_AGENT_FAILED))
 }
 
 fn partial(result: &client::AuthResult) -> bool {
@@ -225,16 +232,16 @@ pub async fn key(
         return session
             .authenticate_publickey(user, PrivateKeyWithHashAlg::new(Arc::new(key), None))
             .await
-            .map_err(|_| "개인키 인증에 실패했습니다.".into());
+            .map_err(|_| UiText::key(MessageKey::SSH_KEY_FAILED));
     }
     let mut signer = crate::rsa_auth::RsaSigner::new(&key)?;
     let hash = session
         .best_supported_rsa_hash()
         .await
-        .map_err(|_| "RSA SHA-2 협상에 실패했습니다.")?
+        .map_err(|_| UiText::key(MessageKey::SSH_HASH_FAILED))?
         .flatten()
         .unwrap_or(HashAlg::Sha512);
-    let failed = |_| "RSA SHA-2 개인키 인증에 실패했습니다.".to_string();
+    let failed = |_| UiText::key(MessageKey::SSH_RSA_FAILED);
     let result = session
         .authenticate_publickey_with(user, key.public_key().clone(), Some(hash), &mut signer)
         .await
@@ -269,29 +276,28 @@ async fn certificate(
     key: &PrivateKey,
     cert: Certificate,
 ) -> Result<client::AuthResult> {
-    const FAILED: &str = "인증서 인증에 실패했습니다.";
     if !key.algorithm().is_rsa() {
         return session
             .authenticate_openssh_cert(user, Arc::new(key.clone()), cert)
             .await
-            .map_err(|_| FAILED.into());
+            .map_err(|_| UiText::key(MessageKey::SSH_CERT_FAILED));
     }
     let mut signer = crate::rsa_auth::RsaSigner::new(key)?;
     let hash = session
         .best_supported_rsa_hash()
         .await
-        .map_err(|_| "RSA SHA-2 협상에 실패했습니다.")?
+        .map_err(|_| UiText::key(MessageKey::SSH_HASH_FAILED))?
         .flatten()
         .unwrap_or(HashAlg::Sha512);
     let result = session
         .authenticate_certificate_with(user, cert.clone(), Some(hash), &mut signer)
         .await
-        .map_err(|_| FAILED)?;
+        .map_err(|_| UiText::key(MessageKey::SSH_CERT_FAILED))?;
     if hash == HashAlg::Sha512 && !result.success() && !partial(&result) {
         return session
             .authenticate_certificate_with(user, cert, Some(HashAlg::Sha256), &mut signer)
             .await
-            .map_err(|_| FAILED.into());
+            .map_err(|_| UiText::key(MessageKey::SSH_CERT_FAILED));
     }
     Ok(result)
 }
@@ -318,8 +324,8 @@ pub async fn interactive(
         session.authenticate_keyboard_interactive_start(user, None::<String>),
     )
     .await
-    .map_err(|_| "추가 인증 요청 시간 초과")?
-    .map_err(|_| "추가 인증을 시작할 수 없습니다.")?;
+    .map_err(|_| UiText::key(MessageKey::SSH_CHALLENGE_TIMEOUT))?
+    .map_err(|_| UiText::key(MessageKey::SSH_CHALLENGE_FAILED))?;
     for _ in 0..12 {
         match response {
             Response::Success => return Ok(true),
@@ -334,18 +340,18 @@ pub async fn interactive(
                     || instructions.len() > 16384
                     || prompts.iter().any(|p| p.prompt.len() > 4096)
                 {
-                    return Err("서버의 추가 인증 요청이 너무 큽니다.".into());
+                    return Err(UiText::key(MessageKey::SSH_CHALLENGE_LARGE));
                 }
                 let count = prompts.len();
                 let challenge = uuid::Uuid::new_v4().to_string();
                 sink(Event::AuthPrompt {
                     challenge: challenge.clone(),
-                    name,
-                    instructions,
+                    name: name.into(),
+                    instructions: instructions.into(),
                     prompts: prompts
                         .into_iter()
                         .map(|p| AuthPrompt {
-                            prompt: p.prompt,
+                            prompt: p.prompt.into(),
                             echo: p.echo,
                         })
                         .collect(),
@@ -358,34 +364,37 @@ pub async fn interactive(
                         session.authenticate_keyboard_interactive_respond(Vec::new()),
                     )
                     .await
-                    .map_err(|_| "추가 인증 응답 시간 초과")?
-                    .map_err(|_| "추가 인증에 실패했습니다.")?;
+                    .map_err(|_| UiText::key(MessageKey::SSH_REPLY_TIMEOUT))?
+                    .map_err(|_| UiText::key(MessageKey::SSH_REPLY_FAILED))?;
                     continue;
                 }
                 let answer = timeout(Duration::from_secs(120), async {
                     loop {
-                        let reply = replies.recv().await.ok_or("추가 인증이 취소되었습니다.")?;
+                        let reply = replies
+                            .recv()
+                            .await
+                            .ok_or(UiText::key(MessageKey::SSH_REPLY_CANCELLED))?;
                         if reply.challenge == challenge {
-                            break Ok::<_, &str>(reply);
+                            break Ok::<_, UiText>(reply);
                         }
                     }
                 })
                 .await
-                .map_err(|_| "추가 인증 입력 시간이 초과되었습니다.")??;
+                .map_err(|_| UiText::key(MessageKey::SSH_REPLY_INPUT_TIMEOUT))??;
                 if answer.responses.len() != count {
-                    return Err("추가 인증 응답 개수가 다릅니다.".into());
+                    return Err(UiText::key(MessageKey::SSH_REPLY_COUNT));
                 }
                 response = timeout(
                     Duration::from_secs(30),
                     session.authenticate_keyboard_interactive_respond(answer.responses.to_vec()),
                 )
                 .await
-                .map_err(|_| "추가 인증 응답 시간 초과")?
-                .map_err(|_| "추가 인증에 실패했습니다.")?;
+                .map_err(|_| UiText::key(MessageKey::SSH_REPLY_TIMEOUT))?
+                .map_err(|_| UiText::key(MessageKey::SSH_REPLY_FAILED))?;
             }
         }
     }
-    Err("추가 인증 요청 횟수가 초과되었습니다.".into())
+    Err(UiText::key(MessageKey::SSH_CHALLENGE_LIMIT))
 }
 
 #[cfg(test)]

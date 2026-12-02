@@ -28,6 +28,7 @@ const names = {
   files: true,
   inputScope: true,
   splitRight: true,
+  server: true,
   review: true,
   commands: true,
   tunnels: true,

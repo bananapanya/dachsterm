@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { call, blankProfile, type PodTerminalLaunch } from '../lib/ipc';
 import type { Detail, PodOverview } from '../features/kube/detailTypes';
@@ -182,7 +183,7 @@ export function useKubeTabs({
       return;
     }
     if (shell.parent.snapshot().status !== 'connected') {
-      session.notice('이 탭을 연 서버 연결이 끊겼습니다. 서버에 다시 접속한 뒤 파드를 여세요.');
+      session.notice(tr('app.useKubeTabs.theServerConnectionThatOpened'));
       return;
     }
     try {
@@ -190,7 +191,7 @@ export function useKubeTabs({
       const here = { ...launch, connection };
       const target = await nextTarget(here, shell);
       if (!target) {
-        session.notice('같은 워크로드의 준비된 새 파드가 아직 없습니다. 잠시 뒤 다시 누르세요.');
+        session.notice(tr('app.useKubeTabs.noReadyPodIsAvailable'));
         return;
       }
       const container =
@@ -205,7 +206,7 @@ export function useKubeTabs({
       const name = shellTitle(launch.kube.context, target.pod);
       void session.reconnect(null, { ...session.profile, name });
     } catch {
-      session.notice('새 파드를 찾지 못했습니다. 잠시 뒤 다시 누르세요.');
+      session.notice(tr('app.useKubeTabs.couldNotFindANew'));
     }
   }
 

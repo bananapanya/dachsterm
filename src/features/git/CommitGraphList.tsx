@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   anchorBelow,
@@ -181,10 +182,10 @@ export function CommitList({
     commitMenu: (commit, at) =>
       setMenu({
         at: point(at),
-        label: `${commit.subject} 작업`,
+        label: tr('git.commitGraphList.workspace', { subject: commit.subject }),
         items: [
-          { label: '해시 복사', run: () => copy(commit.hash) },
-          { label: '제목 복사', run: () => copy(commit.subject) },
+          { label: tr('git.commitGraphList.copyHash'), run: () => copy(commit.hash) },
+          { label: tr('git.commitGraphList.copyCommitTitle'), run: () => copy(commit.subject) },
         ],
       }),
     hoverStart: show,
@@ -194,15 +195,15 @@ export function CommitList({
     fileMenu: (file, at) =>
       setMenu({
         at: point(at),
-        label: `${file.path} 작업`,
+        label: tr('git.commitGraphList.workspace2', { path: file.path }),
         items: [
           {
-            label: 'diff 고정해서 열기',
+            label: tr('git.commitGraphList.openDiffView'),
             disabled: !file.readable || !openedCommit,
             run: () => openedCommit && openFile(file, originOf(openedCommit), true),
           },
           {
-            label: '경로 복사',
+            label: tr('git.commitGraphList.copyPath'),
             disabled: !file.readable,
             run: () => copy(repoFilePath(folder, file.path)),
           },

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { PathRow } from './ingressModel';
 import { upstreamKeyword } from './ingressModel';
 import type { IngressController } from './ingressTypes';
@@ -71,13 +72,13 @@ export const sourceKey = (namespace: string, pod: string, container: string) =>
 export function scopeEntry(scope: BoardScope): BoardEntry {
   const short = scope.value.split('/').at(-1) ?? scope.value;
   const labels: Record<BoardScope['kind'], string> = {
-    all: '전체 파드',
+    all: tr('kube.logBoardModel.allPods'),
     namespace: `namespace ${scope.value}`,
     workload: short,
-    service: `서비스 ${short}`,
+    service: tr('kube.logBoardModel.service', { short }),
     pod: short,
-    controller: '인그레스 컨트롤러',
-    node: `노드 ${scope.value}`,
+    controller: tr('kube.logBoardModel.ingressController'),
+    node: tr('kube.logBoardModel.node', { value: scope.value }),
   };
   return {
     id: `${scope.kind}:${scope.value}`,

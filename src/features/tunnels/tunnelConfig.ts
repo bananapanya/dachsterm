@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { TunnelStatus as Status } from './serverPorts';
 
 /** A saved tunnel, as `tunnel_configs` returns it. */
@@ -15,21 +16,33 @@ export type TunnelConfig = {
 export const tunnelKinds = [
   {
     id: 'local',
-    name: '로컬 포워딩',
+    get name() {
+      return tr('tunnels.tunnelConfig.localForwarding');
+    },
     code: 'Local · -L',
-    description: '내 PC에서 서버 쪽 서비스에 접속',
+    get description() {
+      return tr('tunnels.tunnelConfig.connectToAServiceOn');
+    },
   },
   {
     id: 'remote',
-    name: '원격 포워딩',
+    get name() {
+      return tr('tunnels.tunnelConfig.remoteForwarding');
+    },
     code: 'Remote · -R',
-    description: 'SSH 서버에서 내 PC 쪽 서비스에 접속',
+    get description() {
+      return tr('tunnels.tunnelConfig.connectToAServiceOnMy');
+    },
   },
   {
     id: 'dynamic',
-    name: 'SOCKS5 프록시',
+    get name() {
+      return tr('tunnels.tunnelConfig.socks5Proxy');
+    },
     code: 'Dynamic · -D',
-    description: '내 앱의 접속을 SSH 서버로 경유',
+    get description() {
+      return tr('tunnels.tunnelConfig.routeYourAppsConnectionThrough');
+    },
   },
 ];
 

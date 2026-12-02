@@ -116,7 +116,7 @@ Tauri 2 앱이다. React는 화면과 터미널 렌더링만 맡고, SSH 연결�
 
 - 모든 호출은 [src/lib/ipc.ts](src/lib/ipc.ts)의 `call<T>('명령', args)`를 거친다. Tauri 밖(`desktop === false`)에서는 거부되므로, Playwright UI 테스트는 백엔드 없이 동작하고 필요한 경우 `tests/ui/fixtures/`의 페이지로 컴포넌트를 띄운다.
 - 명령 이름은 타입으로 검사되지 않는다. 등록 위치는 engineering-rules §5의 체크리스트를 따른다.
-- 백엔드 오류는 `Result<T, String>`의 한국어 문자열로 전달된다. `errorText`는 문자열과 `UserError`만 그대로 표시하고 다른 `Error`는 일반 문구로 바꾼다.
+- 백엔드가 작성한 오류는 공용 번역 키를 사용한다. SSH 상태는 키와 인자를 전달하고, `Result<T, String>` 명령은 현재 표시 언어로 오류를 반환한다. `errorText`는 문자열과 `UserError`만 그대로 표시하고 다른 `Error`는 일반 문구로 바꾼다.
 
 ### 식별자와 터미널 데이터 흐름
 

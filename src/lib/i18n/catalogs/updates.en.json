@@ -1,0 +1,23 @@
+{
+  "updates.updateBadge.downloading": "{version} receiving...{value2}",
+  "updates.updateBadge.installFromSettingsUpdate": "Settings → Install from Update in Updates",
+  "updates.updateBadge.installing": "{version} Installing...",
+  "updates.updateBadge.newVersion": "New version {version}",
+  "updates.updateSettings.autoCheckForNewVersion": "Auto-check for new version",
+  "updates.updateSettings.checkAndInstallTheNew": "Check and install the latest version in the desktop app.",
+  "updates.updateSettings.checkNow": "Check now",
+  "updates.updateSettings.checkingForNewVersion": "Checking for new version…",
+  "updates.updateSettings.currentVersion": "Current version",
+  "updates.updateSettings.downloadAndInstall": "Download and install",
+  "updates.updateSettings.downloadInProgress": "Downloading in progress",
+  "updates.updateSettings.downloading": "{version} Downloading... · {value2}",
+  "updates.updateSettings.enabledWhenTheAppStarts": "Keep enabled to receive new version information once per day from the public deployment location when the app starts. This request does not include session or account information. New versions are downloaded and verified with a deployment signature, and installation occurs only when the user clicks to confirm.",
+  "updates.updateSettings.installationInProgressTheApp": "{version} Installing... The app will restart shortly.",
+  "updates.updateSettings.installingWillCloseAllOpen": "When installed, it will close all open connections and terminals and restart the app. Saved sessions and transfer queues will be preserved.",
+  "updates.updateSettings.latestVersionLastChecked": "Latest version. Last checked {value1}",
+  "updates.updateSettings.loading": "Loading…",
+  "updates.updateSettings.newAvailableVersion": "Available new version: {value1}",
+  "updates.updateSettings.version": "Version",
+  "updates.updateState.mbDownloaded": "{value1} MB received",
+  "updates.updateState.today": "Today {time}"
+}

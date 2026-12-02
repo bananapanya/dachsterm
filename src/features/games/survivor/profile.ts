@@ -1,3 +1,4 @@
+import { tr } from '../../../lib/i18n';
 import { STAGE } from './content';
 import type { SurvivorRun, SurvivorStartOptions } from './types';
 
@@ -5,15 +6,75 @@ export const PROFILE_KEY = 'dachsterm.games.survivor.v1';
 export const GOLD_CAP = 9_999_999;
 export const FIRST_BOSS_GOLD = 30;
 export const UPGRADES = {
-  hp: { name: '든든한 몸', costs: [30, 50, 80, 120, 180], perRank: 5, effect: '최대 HP' },
-  attack: { name: '튼튼한 이빨', costs: [40, 65, 100, 150, 220], perRank: 3, effect: '공격력' },
-  pickup: { name: '간식 탐지', costs: [30, 60, 100], perRank: 10, effect: '수집 반경' },
-  gold: { name: '저금 습관', costs: [50, 90, 150], perRank: 5, effect: '획득 골드' },
+  hp: {
+    get name() {
+      return tr('games.profile.strongBody');
+    },
+    costs: [30, 50, 80, 120, 180],
+    perRank: 5,
+    get effect() {
+      return tr('games.profile.maxHp');
+    },
+  },
+  attack: {
+    get name() {
+      return tr('games.profile.solidTeeth');
+    },
+    costs: [40, 65, 100, 150, 220],
+    perRank: 3,
+    get effect() {
+      return tr('games.profile.attackPower');
+    },
+  },
+  pickup: {
+    get name() {
+      return tr('games.profile.snackDetection');
+    },
+    costs: [30, 60, 100],
+    perRank: 10,
+    get effect() {
+      return tr('games.profile.collectionRange');
+    },
+  },
+  gold: {
+    get name() {
+      return tr('games.profile.savingsHabit');
+    },
+    costs: [50, 90, 150],
+    perRank: 5,
+    get effect() {
+      return tr('games.profile.goldObtained');
+    },
+  },
 } as const;
 export const UNLOCKS = {
-  trail: { name: '발자국 장판', cost: 100, effect: '레벨업 카드에 추가' },
-  acorn: { name: '도토리 소나기', cost: 150, effect: '레벨업 카드에 추가' },
-  reroll: { name: '한 번 더 고민', cost: 150, effect: '다시 뽑기 1 → 2회/판' },
+  trail: {
+    get name() {
+      return tr('games.profile.footprintFloor');
+    },
+    cost: 100,
+    get effect() {
+      return tr('games.profile.addToLevelUpCard');
+    },
+  },
+  acorn: {
+    get name() {
+      return tr('games.profile.squirrelShower');
+    },
+    cost: 150,
+    get effect() {
+      return tr('games.profile.addToLevelUpCard');
+    },
+  },
+  reroll: {
+    get name() {
+      return tr('games.profile.thinkAgain');
+    },
+    cost: 150,
+    get effect() {
+      return tr('games.profile.drawAgain12Times');
+    },
+  },
 } as const;
 export type UpgradeId = keyof typeof UPGRADES;
 export type UnlockId = keyof typeof UNLOCKS;

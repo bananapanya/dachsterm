@@ -1,3 +1,4 @@
+import { initializeNativeLanguage } from './lib/ipc';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { DetachedWindow } from './app/DetachedWindow';
@@ -7,6 +8,7 @@ import './app/workspace.css';
 import { applyTheme } from './themes/adapters/css';
 import { getCurrentTheme } from './themes/store';
 // Apply persisted tokens before the first React paint, including detached windows.
+initializeNativeLanguage();
 applyTheme(getCurrentTheme());
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState, type ReactNode } from 'react';
 import { defaultChoice, Dialog } from '../../components/Dialog';
 
@@ -20,7 +21,7 @@ export function ConfirmDialog({
       {children}
       <div className="form-actions">
         <button ref={defaultChoice} onClick={cancel}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button className="danger" onClick={confirm}>
           {action}
@@ -42,7 +43,7 @@ export function SaveAsDialog({
   const [target, setTarget] = useState(path);
   const value = target.trim();
   return (
-    <Dialog title="다른 이름으로 저장" size="small" close={close}>
+    <Dialog title={tr('editor.fileDialogs.saveAsDifferentName')} size="small" close={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -50,7 +51,7 @@ export function SaveAsDialog({
         }}
       >
         <label>
-          저장할 경로
+          {tr('editor.fileDialogs.savePath')}
           <input
             autoFocus
             value={target}
@@ -60,10 +61,10 @@ export function SaveAsDialog({
         </label>
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button type="submit" className="primary" disabled={!value}>
-            저장
+            {tr('common.save')}
           </button>
         </div>
       </form>
@@ -87,10 +88,13 @@ export function UnsavedDialog({
   discard: () => void;
   cancel: () => void;
 }) {
-  const title = names.length === 1 ? `${names[0]} 저장` : `저장 안 된 파일 ${names.length}개`;
+  const title =
+    names.length === 1
+      ? tr('editor.fileDialogs.save2', { value1: names[0] })
+      : tr('editor.fileDialogs.unsavedFiles', { value1: names.length });
   return (
     <Dialog title={title} size="small" close={cancel}>
-      <p>저장하지 않은 내용이 있습니다. 저장하지 않으면 변경한 내용을 잃습니다.</p>
+      <p>{tr('editor.fileDialogs.unsavedChangesExistIfYou')}</p>
       {names.length > 1 && (
         <ul>
           {names.map((name, index) => (
@@ -98,16 +102,16 @@ export function UnsavedDialog({
           ))}
         </ul>
       )}
-      {!canSave && <p role="status">연결이 끊겼거나 읽기 전용인 파일이 있어 저장할 수 없습니다.</p>}
+      {!canSave && <p role="status">{tr('editor.fileDialogs.connectionLostOrFileIs')}</p>}
       <div className="form-actions">
         <button ref={defaultChoice} onClick={cancel} disabled={busy}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button className="danger" onClick={discard} disabled={busy}>
-          저장 안 함
+          {tr('editor.fileDialogs.notSaved')}
         </button>
         <button className="primary" onClick={save} disabled={busy || !canSave}>
-          {busy ? '저장 중…' : '저장'}
+          {busy ? tr('editor.fileDialogs.saving') : tr('common.save')}
         </button>
       </div>
     </Dialog>

@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{file_opener::Opener, sftp, ssh::Connections, storage::Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -76,7 +77,7 @@ async fn read_remote(s: &russh_sftp::client::SftpSession, path: &str) -> Result<
         .await
         .map_err(sftp::failure)?;
     if data.len() as u64 > LIMIT {
-        return Err("외부 편집은 32MiB 이하 파일만 지원합니다.".into());
+        return Err(Msg::NATIVE_EDITOR_EXTERNAL_EDITING_IS_ONLY_SUPPORTED.into());
     }
     Ok(data)
 }
@@ -84,7 +85,7 @@ fn persist(edit: &Edit) -> Result<()> {
     let manifest = edit
         .local
         .parent()
-        .ok_or("편집 경로 오류")?
+        .ok_or(Msg::NATIVE_EDITOR_EDIT_PATH_ERROR.text())?
         .join("recovery.json");
     let data = serde_json::to_vec(&edit.durable()).map_err(sftp::failure)?;
     crate::maintenance::atomic_write(&manifest, &data)
@@ -117,7 +118,7 @@ pub fn private_directory(path: &Path) -> Result<()> {
                 .chars()
                 .all(|c| c.is_ascii_digit() || c == 'S' || c == '-')
         {
-            return Err("사용자 전용 편집 폴더를 준비할 수 없습니다.".into());
+            return Err(Msg::NATIVE_EDITOR_COULD_NOT_PREPARE_THE_USER.into());
         }
         let status = std::process::Command::new("icacls.exe")
             .arg(path)
@@ -126,7 +127,7 @@ pub fn private_directory(path: &Path) -> Result<()> {
             .output()
             .map_err(sftp::failure)?;
         if !status.status.success() {
-            return Err("편집 폴더 접근 권한 설정 실패".into());
+            return Err(Msg::NATIVE_EDITOR_FAILED_TO_SET_PERMISSIONS_FOR.into());
         }
     }
     Ok(())
@@ -148,8 +149,7 @@ impl Editors {
                         continue;
                     }
                     edit.status = "recovery".into();
-                    edit.message =
-                        "보존된 수정본입니다. 같은 세션에 연결한 뒤 재시도하세요.".into();
+                    edit.message = Msg::NATIVE_EDITOR_A_SAVED_VERSION_IS_AVAILABLE.into();
                     self.entries.lock().unwrap().insert(edit.id.clone(), edit);
                 }
             }
@@ -169,13 +169,13 @@ impl Editors {
         sftp::path(&remote)?;
         let actual = connections.control(&connection)?.profile.clone();
         if actual.id != profile {
-            return Err("편집 세션 대상 불일치".into());
+            return Err(Msg::NATIVE_EDITOR_MISMATCHED_EDIT_SESSION_TARGET.into());
         }
         if self.list().len() >= 32 {
-            return Err("편집 작업은 최대 32개입니다.".into());
+            return Err(Msg::NATIVE_EDITOR_EDITING_OPERATIONS_ARE_LIMITED_TO.into());
         }
         if !opener.valid() {
-            return Err("편집기 실행 설정 오류".into());
+            return Err(Msg::NATIVE_EDITOR_ERROR_IN_EDITOR_EXECUTION_SETTINGS.into());
         }
         let s = sftp::open(connections, &connection).await?;
         let remote = s.canonicalize(&remote).await.map_err(sftp::failure)?;
@@ -187,7 +187,7 @@ impl Editors {
             .rsplit('/')
             .next()
             .filter(|n| !n.is_empty() && !n.contains(['\\', ':']))
-            .ok_or("파일 이름 오류")?;
+            .ok_or(Msg::NATIVE_EDITOR_FILE_NAME_ERROR.text())?;
         let by_type = matches!(opener, Opener::Default);
         // The desktop picks the program from the extension, so there it has to be a plain one.
         let extension = if by_type {
@@ -219,7 +219,7 @@ impl Editors {
             baseline: hash(&bytes),
             uploaded: hash(&local_bytes),
             status: "watching".into(),
-            message: "저장을 감지하면 업로드 여부를 확인합니다.".into(),
+            message: Msg::NATIVE_EDITOR_UPLOAD_STATUS_WILL_BE_CHECKED.into(),
             mode_after_connection: None,
         };
         persist(&edit)?;
@@ -240,7 +240,10 @@ impl Editors {
         let _guard = self.busy.lock().await;
         let (mut edit, mut cancelled) = {
             let entries = self.entries.lock().unwrap();
-            let edit = entries.get(id).cloned().ok_or("편집 작업 없음")?;
+            let edit = entries
+                .get(id)
+                .cloned()
+                .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
             let mut tokens = self.cancel.lock().unwrap();
             let token = tokens
                 .entry(id.into())
@@ -264,7 +267,7 @@ impl Editors {
                     .await
                     .map_err(sftp::failure)?;
                 if bytes.len() as u64 > LIMIT {
-                    return Err("편집 파일이 32MiB를 초과했습니다.".into());
+                    return Err(Msg::NATIVE_EDITOR_THE_EDIT_FILE_EXCEEDS32MIB.into());
                 }
                 Ok(bytes)
             }
@@ -285,9 +288,9 @@ impl Editors {
             if edit.upload_mode != "auto" {
                 edit.status = "pending".into();
                 edit.message = if edit.upload_mode == "ask" {
-                    "로컬 수정본을 서버에 업로드할까요?"
+                    Msg::NATIVE_EDITOR_UPLOAD_THE_LOCAL_VERSION_TO.text()
                 } else {
-                    "로컬 수정본 저장됨 · 수동 업로드 대기"
+                    Msg::NATIVE_EDITOR_LOCAL_VERSION_SAVED_WAITING_FOR.text()
                 }
                 .into();
                 let mut entries = self.entries.lock().unwrap();
@@ -330,7 +333,7 @@ impl Editors {
                 .await
                 .map_err(sftp::failure)?;
             if bytes.len() as u64 > LIMIT {
-                return Err("편집 파일이 32MiB를 초과했습니다.".into());
+                return Err(Msg::NATIVE_EDITOR_THE_EDIT_FILE_EXCEEDS32MIB.into());
             }
             let digest = hash(&bytes);
             if choice == "auto" && digest == edit.uploaded {
@@ -338,7 +341,7 @@ impl Editors {
             }
             let wire = crate::encoding::to_remote(&bytes, &edit.encoding)?;
             let target = if choice == "saveAs" {
-                let p = new_path.ok_or("새 경로 필요")?;
+                let p = new_path.ok_or(Msg::NATIVE_EDITOR_NEW_PATH_REQUIRED.text())?;
                 sftp::path(p)?;
                 p.to_string()
             } else {
@@ -346,7 +349,7 @@ impl Editors {
             };
             if choice == "saveAs" {
                 if s.try_exists(&target).await.map_err(sftp::failure)? {
-                    return Err("다른 이름의 대상 파일이 이미 있습니다.".into());
+                    return Err(Msg::NATIVE_EDITOR_A_TARGET_FILE_WITH_A.into());
                 }
             } else {
                 let remote = read_remote(&s, &target).await?;
@@ -356,7 +359,7 @@ impl Editors {
             }
             if *cancelled.borrow() { return Err("cancelled".into()); }
             let metadata = s.metadata(&target).await.ok();
-            {let mut entries=self.entries.lock().unwrap();if let Some(active)=entries.get_mut(id){active.status="uploading".into();active.message="수정본 업로드 중".into();}}
+            {let mut entries=self.entries.lock().unwrap();if let Some(active)=entries.get_mut(id){active.status="uploading".into();active.message=Msg::NATIVE_EDITOR_UPLOADING_VERSION_UPDATE.into();}}
             let temp = format!("{target}.dachsterm-{}.part", uuid::Uuid::new_v4());
             let upload = async {
                 let mut file = s
@@ -386,7 +389,7 @@ impl Editors {
                     .map_err(sftp::failure)?;
                 }
                 {let mut entries=self.entries.lock().unwrap();if *cancelled.borrow(){return Err("cancelled".into());}
-                if let Some(active)=entries.get_mut(id){active.status="committing".into();active.message="원격 파일 교체 완료 확인 중".into();}}
+                if let Some(active)=entries.get_mut(id){active.status="committing".into();active.message=Msg::NATIVE_EDITOR_CHECKING_REMOTE_FILE_REPLACEMENT_COMPLETION.into();}}
                 if choice == "saveAs" {
                     s.rename(&temp, &target).await.map_err(sftp::failure)?;
                 } else {
@@ -408,7 +411,7 @@ impl Editors {
         match result {
             Ok(()) => {
                 edit.status = "watching".into();
-                edit.message = "저장 감지 중 · 원격 파일 동기화됨".into();
+                edit.message = Msg::NATIVE_EDITOR_SAVING_DETECTED_REMOTE_FILE_SYNCHRONIZED.into();
             }
             Err(ref e) => {
                 edit.status = if e == "cancelled" {
@@ -420,9 +423,9 @@ impl Editors {
                 }
                 .into();
                 edit.message = if e == "cancelled" {
-                    "업로드를 취소했습니다. 로컬 수정본은 보존되었습니다.".into()
+                    Msg::NATIVE_EDITOR_UPLOAD_CANCELED_LOCAL_CHANGES_ARE.into()
                 } else if e == "conflict" {
-                    "서버 파일도 변경되었습니다. 수정본을 보존했습니다.".into()
+                    Msg::NATIVE_EDITOR_SERVER_FILE_WAS_ALSO_MODIFIED.into()
                 } else {
                     e.clone()
                 };
@@ -462,27 +465,31 @@ impl Editors {
     }
     pub fn pause(&self, id: &str) -> Result<()> {
         let mut entries = self.entries.lock().unwrap();
-        let edit = entries.get_mut(id).ok_or("편집 작업 없음")?;
+        let edit = entries
+            .get_mut(id)
+            .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
         if edit.status == "committing" {
-            return Err("원격 교체 완료를 확인하고 있습니다. 완료 후 중지하세요.".into());
+            return Err(Msg::NATIVE_EDITOR_CHECKING_REMOTE_REPLACEMENT_COMPLETION_STOP.into());
         }
         if let Some(cancel) = self.cancel.lock().unwrap().get(id) {
             cancel.send_replace(true);
         }
         if edit.status != "uploading" {
             edit.status = "recovery".into();
-            edit.message = "감지 중지 · 수정본 보존됨".into();
+            edit.message = Msg::NATIVE_EDITOR_DETECTION_STOPPED_CHANGES_PRESERVED.into();
             persist(edit)?;
         }
         Ok(())
     }
     pub async fn set_mode(&self, id: &str, mode: &str) -> Result<()> {
         if !["ask", "auto", "manual"].contains(&mode) {
-            return Err("업로드 방식 오류".into());
+            return Err(Msg::NATIVE_EDITOR_UPLOAD_METHOD_ERROR.into());
         }
         let _guard = self.busy.lock().await;
         let mut entries = self.entries.lock().unwrap();
-        let edit = entries.get_mut(id).ok_or("편집 작업 없음")?;
+        let edit = entries
+            .get_mut(id)
+            .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
         edit.upload_mode = mode.into();
         edit.mode_after_connection = None;
         if edit.status == "pending" {
@@ -498,7 +505,7 @@ impl Editors {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or("편집 작업 없음")?;
+            .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
         let file = tokio::fs::File::open(&edit.local)
             .await
             .map_err(sftp::failure)?;
@@ -508,20 +515,23 @@ impl Editors {
             .await
             .map_err(sftp::failure)?;
         if hash(&bytes) != edit.uploaded {
-            return Err("아직 업로드되지 않은 수정본이 있습니다. 먼저 저장하거나 감지를 중지해 복구본을 보존하세요.".into());
+            return Err(Msg::NATIVE_EDITOR_SOME_LOCAL_CHANGES_HAVENT_BEEN.into());
         }
         if uuid::Uuid::parse_str(id).is_err()
             || edit.local.parent() != Some(root.join(id).as_path())
         {
-            return Err("편집 폴더 범위 오류".into());
+            return Err(Msg::NATIVE_EDITOR_EDIT_FOLDER_RANGE_ERROR.into());
         }
-        let dir = edit.local.parent().ok_or("편집 경로 오류")?;
+        let dir = edit
+            .local
+            .parent()
+            .ok_or(Msg::NATIVE_EDITOR_EDIT_PATH_ERROR.text())?;
         if std::fs::read_dir(dir)
             .map_err(sftp::failure)?
             .flatten()
             .any(|e| e.path() != edit.local && e.file_name() != "recovery.json")
         {
-            return Err("이 폴더에 복구용 파일이 있어 자동 정리하지 않습니다. 감지를 중지하고 복구본을 확인하세요.".into());
+            return Err(Msg::NATIVE_EDITOR_A_BACKUP_FILE_EXISTS_IN.into());
         }
         tokio::fs::remove_file(&edit.local)
             .await
@@ -550,7 +560,7 @@ pub(crate) async fn atomic_replace(
     let raw = russh_sftp::client::RawSftpSession::new(channel.into_stream());
     let version = raw.init().await.map_err(sftp::failure)?;
     if !version.extensions.contains_key("posix-rename@openssh.com") {
-        return Err("서버가 원자적 교체를 지원하지 않습니다. 다른 이름으로 저장하세요.".into());
+        return Err(Msg::NATIVE_EDITOR_SERVER_DOES_NOT_SUPPORT_ATOMIC.into());
     }
     let mut data = Vec::new();
     for p in [old, new] {
@@ -566,6 +576,6 @@ pub(crate) async fn atomic_replace(
     {
         Ok(())
     } else {
-        Err("원자적 파일 교체 실패".into())
+        Err(Msg::NATIVE_EDITOR_ATOMIC_FILE_REPLACEMENT_FAILED.into())
     }
 }

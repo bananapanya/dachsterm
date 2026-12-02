@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /** What a file dialog is called and what its main button says, for each file operation. */
 export type OperationText = {
   title: string;
@@ -15,28 +16,61 @@ export type OperationText = {
 export function operationText(operation: string, count: number): OperationText {
   switch (operation.split(':')[0]) {
     case 'mkdir':
-      return { title: '새 폴더', action: '만들기' };
+      return { title: tr('sftp.fileOperation.newFolder'), action: tr('sftp.fileOperation.create') };
     case 'newfile':
-      return { title: '새 파일', action: '만들기' };
+      return { title: tr('sftp.fileOperation.newFile'), action: tr('sftp.fileOperation.create') };
     case 'rename':
-      return { title: '이름 바꾸기', action: '바꾸기' };
+      return { title: tr('sftp.fileOperation.rename'), action: tr('sftp.fileOperation.change') };
     case 'chmod':
-      return { title: count > 1 ? `${count}개 항목 권한 변경` : '권한 변경', action: '적용' };
+      return {
+        title:
+          count > 1
+            ? tr('sftp.fileOperation.itemsPermissionChanged', { count })
+            : tr('sftp.fileOperation.permissionChanged'),
+        action: tr('sftp.fileOperation.apply'),
+      };
     case 'compress':
-      return { title: '압축', action: '압축' };
+      return {
+        title: tr('sftp.fileOperation.compress'),
+        action: tr('sftp.fileOperation.compress'),
+      };
     case 'extract':
-      return { title: '압축 풀기', action: '풀기' };
+      return {
+        title: tr('sftp.fileOperation.decompress'),
+        action: tr('sftp.fileOperation.extract'),
+      };
     case 'edit':
-      return { title: '외부 편집기', action: '편집 시작' };
+      return {
+        title: tr('sftp.fileOperation.externalEditor'),
+        action: tr('sftp.fileOperation.edit'),
+      };
     case 'delete':
-      return { title: count > 1 ? `${count}개 항목 삭제` : '삭제', action: '삭제', danger: true };
+      return {
+        title: count > 1 ? tr('sftp.fileOperation.itemsDeleted', { count }) : tr('common.delete'),
+        action: tr('common.delete'),
+        danger: true,
+      };
     case 'overwrite':
-      return { title: '원격 파일 덮어쓰기', action: '덮어쓰기', danger: true };
+      return {
+        title: tr('sftp.fileOperation.overwriteRemoteFile'),
+        action: tr('sftp.fileOperation.overwrite'),
+        danger: true,
+      };
     case 'saveAs':
-      return { title: '다른 이름으로 업로드', action: '업로드' };
+      return {
+        title: tr('sftp.fileOperation.uploadWithDifferentName'),
+        action: tr('common.upload'),
+      };
     case 'discard':
-      return { title: '전송 기록 삭제', action: '삭제', danger: true };
+      return {
+        title: tr('sftp.fileOperation.deleteTransferHistory'),
+        action: tr('common.delete'),
+        danger: true,
+      };
     default:
-      return { title: '파일 작업', action: '적용' };
+      return {
+        title: tr('sftp.fileOperation.fileOperation'),
+        action: tr('sftp.fileOperation.apply'),
+      };
   }
 }

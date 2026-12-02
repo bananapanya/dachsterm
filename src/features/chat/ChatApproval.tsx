@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import type { ChatSession } from './chatSession';
 import type { ChatEdit, ChatItem, ChatQuestion } from './chatState';
@@ -7,7 +8,7 @@ import { scopeText } from './chatText';
 export function EditLines({ edit }: { edit: ChatEdit }) {
   const lines = (text: string) => (text ? text.split('\n') : []);
   return (
-    <pre className="chat-diff" aria-label={`${edit.path} 변경`}>
+    <pre className="chat-diff" aria-label={tr('chat.chatApproval.changed', { path: edit.path })}>
       {lines(edit.before).map((line, i) => (
         <span key={`b${i}`} className="del">
           {`- ${line}`}
@@ -25,12 +26,24 @@ export function EditLines({ edit }: { edit: ChatEdit }) {
 type Approval = Extract<ChatItem, { kind: 'approval' }>;
 
 const titles: Record<string, string> = {
-  Bash: '명령을 실행할까요?',
-  Edit: '파일을 바꿀까요?',
-  MultiEdit: '파일을 바꿀까요?',
-  Write: '파일을 쓸까요?',
-  NotebookEdit: '노트북을 바꿀까요?',
-  WebFetch: '이 주소를 읽을까요?',
+  get Bash() {
+    return tr('chat.chatApproval.executeCommand');
+  },
+  get Edit() {
+    return tr('chat.chatApproval.modifyFile');
+  },
+  get MultiEdit() {
+    return tr('chat.chatApproval.modifyFile');
+  },
+  get Write() {
+    return tr('chat.chatApproval.writeFile');
+  },
+  get NotebookEdit() {
+    return tr('chat.chatApproval.changeNotebook');
+  },
+  get WebFetch() {
+    return tr('chat.chatApproval.readThisUrl');
+  },
 };
 
 /** The agent's question tool: one choice per question, more where it allows several. */
@@ -89,14 +102,14 @@ function Questions({
             })
           }
         >
-          답하기
+          {tr('chat.chatApproval.answer')}
         </button>
         <button
           type="button"
           disabled={offline}
           onClick={() => void session.answer(item.request, 'deny')}
         >
-          답하지 않기
+          {tr('chat.chatApproval.decline')}
         </button>
       </div>
     </>
@@ -104,9 +117,15 @@ function Questions({
 }
 
 const settled = {
-  allowed: '허용함',
-  denied: '거부함',
-  expired: '답하기 전에 끝남',
+  get allowed() {
+    return tr('chat.chatApproval.approve');
+  },
+  get denied() {
+    return tr('chat.chatApproval.reject');
+  },
+  get expired() {
+    return tr('chat.chatApproval.endBeforeAnswering');
+  },
 } as const;
 
 /** An approval the agent waits for, or, once answered, one line saying how. */
@@ -126,22 +145,28 @@ export function ApprovalCard({
       <li className={`chat-step quiet approval ${item.status}`}>
         {question
           ? item.status === 'allowed'
-            ? `답함: ${item.answer}`
+            ? tr('chat.chatApproval.answer2', { answer: item.answer })
             : settled[item.status]
-          : `${item.auto ? '자동 허용' : settled[item.status]} · ${item.tool} ${item.summary}`}
+          : `${item.auto ? tr('chat.chatApproval.autoApprove') : settled[item.status]} · ${item.tool} ${item.summary}`}
       </li>
     );
   return (
-    <li className="chat-approval" role="group" aria-label={`${item.tool} 승인 요청`}>
+    <li
+      className="chat-approval"
+      role="group"
+      aria-label={tr('chat.chatApproval.approvalRequestFor', { tool: item.tool })}
+    >
       <p className="chat-approval-title">
-        {question ? '에이전트가 묻습니다' : (titles[item.tool] ?? `${item.tool}을(를) 쓸까요?`)}
+        {question
+          ? tr('chat.chatApproval.agentIsAsking')
+          : (titles[item.tool] ?? tr('chat.chatApproval.use', { tool: item.tool }))}
       </p>
       {!question && item.summary && <code className="chat-approval-what">{item.summary}</code>}
       {item.detail && <p className="chat-approval-detail">{item.detail}</p>}
       {item.edit && <EditLines edit={item.edit} />}
       {offline && (
         <p className="chat-approval-detail">
-          연결이 끊어져 지금은 답할 수 없습니다. 다시 연결하면 이 요청에 이어서 답합니다.
+          {tr('chat.chatApproval.connectionLostCannotRespondNow')}
         </p>
       )}
       {question ? (
@@ -154,7 +179,7 @@ export function ApprovalCard({
             disabled={offline}
             onClick={() => void session.answer(item.request, 'allow')}
           >
-            이번만 허용
+            {tr('chat.chatApproval.approveThisOnce')}
           </button>
           <button
             type="button"
@@ -168,7 +193,7 @@ export function ApprovalCard({
             disabled={offline}
             onClick={() => void session.answer(item.request, 'deny')}
           >
-            거부
+            {tr('ssh.reject')}
           </button>
         </div>
       )}

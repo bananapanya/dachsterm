@@ -1,5 +1,6 @@
 //! Finds kubectl and a kubeconfig once, then checks them. Nothing here reads a kubeconfig's
 //! contents, and every check runs as the account that logged in.
+use crate::ui_text::MessageKey as Msg;
 mod local;
 
 use super::{
@@ -285,7 +286,7 @@ async fn locate(runner: &Runner<'_>, source: &Source) -> Result<Located, KubeSta
     let text = lines(runner, REPORT)
         .await?
         .ok_or_else(|| KubeState::Unknown {
-            message: "이 서버에서는 원격 명령을 실행할 수 없습니다.".into(),
+            message: Msg::NATIVE_DETECT_REMOTE_COMMAND_EXECUTION_IS_NOT.into(),
         })?;
     let plain = parse_environment(&text);
     let known = known_paths(&plain.home);
@@ -368,7 +369,7 @@ async fn fill(
             lines(runner, &access_script(&located.search.paths()))
                 .await?
                 .ok_or_else(|| KubeState::Unknown {
-                    message: "kubeconfig를 확인하지 못했습니다.".into(),
+                    message: Msg::NATIVE_DETECT_UNABLE_TO_VERIFY_KUBECONFIG.into(),
                 })?
         };
         let choice = choose(&located.search, &text);

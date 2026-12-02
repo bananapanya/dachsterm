@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import type { FormEvent, ReactNode } from 'react';
 import { defaultChoice, Dialog } from '../../components/Dialog';
 import { GitBranchPicker } from './GitBranchPicker';
@@ -28,7 +29,7 @@ function Confirm({
       {children}
       <div className="form-actions">
         <button type="button" ref={defaultChoice} onClick={close}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button
           type="button"
@@ -61,8 +62,12 @@ function DiscardDialog({
   const hidden = files.length - maxListed;
   return (
     <Confirm
-      title={deleting ? '추적 안 함 파일 삭제' : '변경 버리기'}
-      action={deleting ? '삭제' : '변경 버리기'}
+      title={
+        deleting
+          ? tr('git.gitWriteDialogs.untrackedFileDeletion')
+          : tr('git.gitWriteDialogs.discardChanges')
+      }
+      action={deleting ? tr('common.delete') : tr('git.gitWriteDialogs.discardChanges')}
       danger
       close={close}
       confirm={() =>
@@ -71,17 +76,29 @@ function DiscardDialog({
     >
       <p>
         {deleting
-          ? `파일 ${files.length.toLocaleString()}개를 지웁니다. Git에 없는 파일이라 되돌릴 수 없습니다.`
-          : `파일 ${files.length.toLocaleString()}개의 스테이지하지 않은 변경을 버립니다. 되돌릴 수 없습니다.`}
+          ? tr('git.gitWriteDialogs.willDeleteFilesCannotRevert', {
+              value1: files.length.toLocaleString(),
+            })
+          : tr('git.gitWriteDialogs.willDiscardUnstagedFileChanges', {
+              value1: files.length.toLocaleString(),
+            })}
       </p>
-      <ul className="git-dialog-files" aria-label="대상 파일" tabIndex={0}>
+      <ul
+        className="git-dialog-files"
+        aria-label={tr('git.gitWriteDialogs.targetFile')}
+        tabIndex={0}
+      >
         {files.slice(0, maxListed).map((file) => (
           <li key={file}>{file}</li>
         ))}
       </ul>
-      {hidden > 0 && <p>외 {hidden.toLocaleString()}개</p>}
-      {!!target.omitted && <p>이름을 읽을 수 없는 파일 {target.omitted}개는 건드리지 않습니다.</p>}
-      {truncated && <p>목록이 잘려 있어 목록에 보이는 파일만 대상입니다.</p>}
+      {hidden > 0 && (
+        <p>{richText('git.gitWriteDialogs.external', { value1: hidden.toLocaleString() })}</p>
+      )}
+      {!!target.omitted && (
+        <p>{richText('git.gitWriteDialogs.doesNotModifyFilesWith', { omitted: target.omitted })}</p>
+      )}
+      {truncated && <p>{tr('git.gitWriteDialogs.listIsSplitOnlyFiles')}</p>}
     </Confirm>
   );
 }
@@ -112,7 +129,7 @@ function FormDialog({
         {children}
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button type="submit" className="primary">
             {action}
@@ -152,30 +169,29 @@ export function GitWriteDialog({
     case 'forcePush':
       return (
         <Confirm
-          title="강제 push"
-          action="강제 push"
+          title={tr('git.gitWriteDialogs.forcePush')}
+          action={tr('git.gitWriteDialogs.forcePush')}
           danger
           close={close}
           confirm={() => void write.runInTerminal(networkCommands.forcePush)}
         >
           <p>
-            <code>{repo.branch}</code>의 원격 기록을 이 PC의 기록으로 덮어씁니다. 다른 사람이 그
-            사이에 올린 내용이 있으면 Git이 거부합니다(<code>--force-with-lease</code>).
+            {richText('git.gitWriteDialogs.overwriteRemoteLogWithLocal', {
+              value1: <code>{repo.branch}</code>,
+              value2: <code>--force-with-lease</code>,
+            })}
           </p>
         </Confirm>
       );
     case 'terminal':
       return (
         <Confirm
-          title="터미널에 입력"
-          action="입력"
+          title={tr('git.gitWriteDialogs.enterInTerminal')}
+          action={tr('git.gitWriteDialogs.input')}
           close={close}
           confirm={() => write.typeCommand(request.command)}
         >
-          <p>
-            이 터미널은 실행 상태를 알려 주지 않습니다. 프로그램이 실행 중이면 그 프로그램이 이
-            글자를 받습니다.
-          </p>
+          <p>{tr('git.gitWriteDialogs.thisTerminalDoesNotProvide')}</p>
           <pre className="git-dialog-command">{request.command}</pre>
         </Confirm>
       );
@@ -184,13 +200,13 @@ export function GitWriteDialog({
     case 'branchCreate':
       return (
         <FormDialog
-          title="새 브랜치"
-          action="만들고 전환"
+          title={tr('git.gitWriteDialogs.createNewBranch')}
+          action={tr('git.gitWriteDialogs.createAndSwitchTo')}
           close={close}
           submit={(form) => void write.apply({ kind: 'branchCreate', name: text(form, 'name') })}
         >
           <label>
-            이름
+            {tr('common.name')}
             <input
               name="name"
               required
@@ -204,8 +220,8 @@ export function GitWriteDialog({
     case 'tag':
       return (
         <FormDialog
-          title="태그"
-          action="태그 만들기"
+          title={tr('git.gitWriteDialogs.tag')}
+          action={tr('git.gitWriteDialogs.createTag')}
           close={close}
           submit={(form) =>
             void write.apply({
@@ -216,11 +232,11 @@ export function GitWriteDialog({
           }
         >
           <label>
-            이름
+            {tr('common.name')}
             <input name="name" required maxLength={255} spellCheck={false} />
           </label>
           <label>
-            설명 (선택)
+            {tr('git.gitWriteDialogs.descriptionOptional')}
             <input name="message" spellCheck={false} />
           </label>
         </FormDialog>
@@ -228,8 +244,8 @@ export function GitWriteDialog({
     case 'stash':
       return (
         <FormDialog
-          title="stash 넣기"
-          action="넣기"
+          title={tr('git.gitWriteDialogs.stashPush')}
+          action={tr('git.gitWriteDialogs.push')}
           close={close}
           submit={(form) =>
             void write.apply({
@@ -240,12 +256,12 @@ export function GitWriteDialog({
           }
         >
           <label>
-            설명 (선택)
+            {tr('git.gitWriteDialogs.descriptionOptional')}
             <input name="message" spellCheck={false} />
           </label>
           <label className="checkbox">
             <input name="untracked" type="checkbox" />
-            추적 안 함 파일 포함
+            {tr('git.gitWriteDialogs.excludeFileFromTracking')}
           </label>
         </FormDialog>
       );

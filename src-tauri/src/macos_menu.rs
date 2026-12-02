@@ -2,6 +2,7 @@
 //! and quit with every connection open, so the key now reaches the page, which closes a tab
 //! (`appShortcuts.ts`). The web view relies on the Edit items for copy and paste, and Quit keeps
 //! Command+Q. Windows has no menu bar, so this has no counterpart there.
+use crate::ui_text::MessageKey as Msg;
 use tauri::{
     AppHandle, Runtime,
     menu::{AboutMetadata, HELP_SUBMENU_ID, Menu, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID},
@@ -23,46 +24,55 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         info.name.clone(),
         true,
         &[
-            &PredefinedMenuItem::about(app, None, Some(about))?,
+            &PredefinedMenuItem::about(app, Some(Msg::NATIVE_MAC_MENU_ABOUT.text()), Some(about))?,
             &separator()?,
-            &PredefinedMenuItem::services(app, None)?,
+            &PredefinedMenuItem::services(app, Some(Msg::NATIVE_MAC_MENU_SERVICES.text()))?,
             &separator()?,
-            &PredefinedMenuItem::hide(app, None)?,
-            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::hide(app, Some(Msg::NATIVE_MAC_MENU_HIDE.text()))?,
+            &PredefinedMenuItem::hide_others(app, Some(Msg::NATIVE_MAC_MENU_HIDE_OTHERS.text()))?,
             &separator()?,
-            &PredefinedMenuItem::quit(app, None)?,
+            &PredefinedMenuItem::quit(app, Some(Msg::NATIVE_MAC_MENU_QUIT.text()))?,
         ],
     )?;
     let edit = Submenu::with_items(
         app,
-        "Edit",
+        Msg::NATIVE_MAC_MENU_EDIT.text(),
         true,
         &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::undo(app, Some(Msg::NATIVE_MAC_MENU_UNDO.text()))?,
+            &PredefinedMenuItem::redo(app, Some(Msg::NATIVE_MAC_MENU_REDO.text()))?,
             &separator()?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
+            &PredefinedMenuItem::cut(app, Some(Msg::NATIVE_MAC_MENU_CUT.text()))?,
+            &PredefinedMenuItem::copy(app, Some(Msg::NATIVE_MAC_MENU_COPY.text()))?,
+            &PredefinedMenuItem::paste(app, Some(Msg::NATIVE_MAC_MENU_PASTE.text()))?,
+            &PredefinedMenuItem::select_all(app, Some(Msg::NATIVE_MAC_MENU_SELECT_ALL.text()))?,
         ],
     )?;
     let view = Submenu::with_items(
         app,
-        "View",
+        Msg::NATIVE_MAC_MENU_VIEW.text(),
         true,
-        &[&PredefinedMenuItem::fullscreen(app, None)?],
+        &[&PredefinedMenuItem::fullscreen(
+            app,
+            Some(Msg::NATIVE_MAC_MENU_FULLSCREEN.text()),
+        )?],
     )?;
     let window = Submenu::with_id_and_items(
         app,
         WINDOW_SUBMENU_ID,
-        "Window",
+        Msg::NATIVE_MAC_MENU_WINDOW.text(),
         true,
         &[
-            &PredefinedMenuItem::minimize(app, None)?,
-            &PredefinedMenuItem::maximize(app, None)?,
+            &PredefinedMenuItem::minimize(app, Some(Msg::NATIVE_MAC_MENU_MINIMIZE.text()))?,
+            &PredefinedMenuItem::maximize(app, Some(Msg::NATIVE_MAC_MENU_MAXIMIZE.text()))?,
         ],
     )?;
-    let help = Submenu::with_id_and_items(app, HELP_SUBMENU_ID, "Help", true, &[])?;
+    let help = Submenu::with_id_and_items(
+        app,
+        HELP_SUBMENU_ID,
+        Msg::NATIVE_MAC_MENU_HELP.text(),
+        true,
+        &[],
+    )?;
     Menu::with_items(app, &[&app_menu, &edit, &view, &window, &help])
 }

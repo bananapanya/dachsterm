@@ -1,3 +1,4 @@
+import { useTranslation, type UiText } from '../lib/i18n';
 import { useRef, useState } from 'react';
 import { errorText } from '../lib/ipc';
 
@@ -12,9 +13,9 @@ export type HostKeyRequest = {
 export type AuthPrompt = {
   type: 'authPrompt';
   challenge: string;
-  name: string;
-  instructions: string;
-  prompts: { prompt: string; echo: boolean }[];
+  name: UiText;
+  instructions: UiText;
+  prompts: { prompt: UiText; echo: boolean }[];
 };
 
 /** Asks whether to trust a server seen for the first time. Terminals and network tools share it. */
@@ -25,18 +26,19 @@ export function HostKeyCard({
   request: HostKeyRequest;
   answer: (accept: boolean) => void;
 }) {
+  const t = useTranslation();
   return (
-    <div className="trust-card" role="alert" aria-label="최초 호스트키 확인">
-      <h2>이 서버를 신뢰하시겠습니까?</h2>
-      <p>서버 관리자가 제공한 지문과 비교하세요. 신뢰하면 이 기기의 known_hosts에 저장됩니다.</p>
+    <div className="trust-card" role="alert" aria-label={t('ssh.verifyKey')}>
+      <h2>{t('ssh.trustTitle')}</h2>
+      <p>{t('ssh.trustHelp')}</p>
       <p>
         {request.host}:{request.port} · {request.algorithm}
       </p>
       <code>{request.fingerprint}</code>
       <div className="form-actions">
-        <button onClick={() => answer(false)}>거부</button>
+        <button onClick={() => answer(false)}>{t('ssh.reject')}</button>
         <button className="primary" onClick={() => answer(true)}>
-          지문 확인 · 신뢰하고 연결
+          {t('ssh.trust')}
         </button>
       </div>
     </div>
@@ -55,6 +57,7 @@ export function AuthPromptCard({
   reply: (responses: string[]) => Promise<unknown>;
   cancel: () => void;
 }) {
+  const t = useTranslation();
   const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,7 +65,7 @@ export function AuthPromptCard({
     <form
       ref={form}
       className="trust-card"
-      aria-label="서버 추가 인증"
+      aria-label={t('ssh.challenge')}
       onSubmit={(event) => {
         event.preventDefault();
         const inputs = Array.from(form.current!.querySelectorAll('input'));
@@ -79,14 +82,14 @@ export function AuthPromptCard({
           .finally(() => responses.fill(''));
       }}
     >
-      <h2>서버 추가 인증</h2>
+      <h2>{t('ssh.challenge')}</h2>
       <p>
-        {host} · {prompt.name}
+        {host} · {t.render(prompt.name)}
       </p>
-      <p style={{ whiteSpace: 'pre-wrap' }}>{prompt.instructions}</p>
+      <p style={{ whiteSpace: 'pre-wrap' }}>{t.render(prompt.instructions)}</p>
       {prompt.prompts.map((item, index) => (
         <label key={index}>
-          {item.prompt || `응답 ${index + 1}`}
+          {t.render(item.prompt) || t('ssh.response', { number: index + 1 })}
           <input
             autoFocus={index === 0}
             type={item.echo ? 'text' : 'password'}
@@ -99,10 +102,10 @@ export function AuthPromptCard({
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" onClick={cancel}>
-          취소 · 연결 종료
+          {t('ssh.abort')}
         </button>
         <button className="primary" disabled={busy}>
-          {busy ? '응답 확인 중' : '인증 응답'}
+          {busy ? t('ssh.verifying') : t('ssh.reply')}
         </button>
       </div>
     </form>

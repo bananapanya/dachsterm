@@ -7,6 +7,7 @@
 //! accepted on its own), and the task then talks the protocol, writing back through the tab's
 //! input. Typing into the tab waits until it ends. Transfers are not part of the persistent
 //! transfer queue: they live only as long as the program on the server that runs them.
+use crate::ui_text::MessageKey as Msg;
 mod detect;
 mod files;
 #[cfg(test)]
@@ -99,7 +100,7 @@ impl Transfers {
     /// Typing would go into the protocol's byte stream, so it waits for the end.
     pub(crate) fn check_input(&self, id: &str) -> Result<()> {
         if self.0.lock().unwrap().contains_key(id) {
-            return Err("터미널 안 파일 전송 중에는 입력할 수 없습니다. 탭의 전송 표시에서 취소할 수 있습니다.".into());
+            return Err(Msg::NATIVE_INBAND_NO_INPUT_ALLOWED_DURING_FILE.into());
         }
         Ok(())
     }
@@ -115,7 +116,7 @@ impl Transfers {
         let map = self.0.lock().unwrap();
         match map.get(id) {
             Some(a) if a.request == request && a.answer.is_some() => Ok(a.direction),
-            _ => Err("이미 답했거나 전송이 끝났습니다.".into()),
+            _ => Err(Msg::NATIVE_INBAND_ALREADY_RESPONDED_OR_TRANSFER_IS.into()),
         }
     }
 
@@ -125,12 +126,15 @@ impl Transfers {
             let active = map
                 .get_mut(id)
                 .filter(|a| a.request == request)
-                .ok_or("이미 답했거나 전송이 끝났습니다.")?;
-            active.answer.take().ok_or("이미 답했습니다.")?
+                .ok_or(Msg::NATIVE_INBAND_ALREADY_RESPONDED_OR_TRANSFER_IS.text())?;
+            active
+                .answer
+                .take()
+                .ok_or(Msg::NATIVE_INBAND_ALREADY_RESPONDED.text())?
         };
         sender
             .send(answer)
-            .map_err(|_| "전송이 이미 끝났습니다.".into())
+            .map_err(|_| Msg::NATIVE_INBAND_TRANSFER_IS_ALREADY_COMPLETE.into())
     }
 
     fn stop(&self, id: &str, request: &str) -> Result<()> {
@@ -138,7 +142,7 @@ impl Transfers {
         let active = map
             .get(id)
             .filter(|a| a.request == request)
-            .ok_or("전송이 이미 끝났습니다.")?;
+            .ok_or(Msg::NATIVE_INBAND_TRANSFER_IS_ALREADY_COMPLETE.text())?;
         let _ = active.stop.send(true);
         Ok(())
     }
@@ -191,7 +195,7 @@ pub(super) trait Wire: Send {
         async move {
             self.read_for(Duration::from_secs(60))
                 .await?
-                .ok_or_else(|| "서버가 응답하지 않아 전송을 멈췄습니다.".to_string())
+                .ok_or_else(|| Msg::NATIVE_INBAND_TRANSFER_STOPPED_BECAUSE_THE_SERVER.to_string())
         }
     }
 }
@@ -225,7 +229,7 @@ struct TaskWire<'a, S: Source> {
 impl<S: Source + Send> Wire for TaskWire<'_, S> {
     async fn read_for(&mut self, limit: Duration) -> Result<Option<Vec<u8>>> {
         if self.ended.is_some() {
-            return Err("연결이 끊겨 전송을 멈췄습니다.".into());
+            return Err(Msg::NATIVE_INBAND_TRANSFER_STOPPED_BECAUSE_THE_CONNECTION.into());
         }
         let deadline = tokio::time::Instant::now() + limit;
         let mut stop = self.stop.clone();
@@ -247,7 +251,7 @@ impl<S: Source + Send> Wire for TaskWire<'_, S> {
                     }
                     Some(ChannelMsg::Close) | Some(ChannelMsg::Eof) | None => {
                         self.ended = Some(ChannelMsg::Close);
-                        return Err("연결이 끊겨 전송을 멈췄습니다.".into());
+                        return Err(Msg::NATIVE_INBAND_TRANSFER_STOPPED_BECAUSE_THE_CONNECTION.into());
                     }
                     Some(other) => {
                         let _ = self.back.send(Back::Message(other)).await;
@@ -264,11 +268,11 @@ impl<S: Source + Send> Wire for TaskWire<'_, S> {
         self.input
             .send(Input::Data(bytes))
             .await
-            .map_err(|_| "연결이 끊겨 전송을 멈췄습니다.".to_string())
+            .map_err(|_| Msg::NATIVE_INBAND_TRANSFER_STOPPED_BECAUSE_THE_CONNECTION.to_string())
     }
 }
 
-const STOPPED: &str = "전송을 취소했습니다.";
+const STOPPED: Msg = Msg::NATIVE_INBAND_TRANSFER_WAS_CANCELLED;
 
 /// Where a connection's transfers report and write.
 #[derive(Clone)]
@@ -436,9 +440,9 @@ async fn run<S: Source + Send + 'static>(
         ended: None,
     };
     let result = if start == Start::TrzszDirectory {
-        refuse(&mut wire, &start, after).await.and(Err(
-            "폴더 받기(trz -d)는 지원하지 않습니다. 파일을 골라 trz로 보내세요.".to_string(),
-        ))
+        refuse(&mut wire, &start, after)
+            .await
+            .and(Err(Msg::NATIVE_INBAND_FOLDER_RECEIVING_TRZ_D_IS.to_string()))
     } else {
         progress.send();
         let choice = tokio::time::timeout(ASK_TIMEOUT, answered).await;
@@ -457,14 +461,17 @@ async fn run<S: Source + Send + 'static>(
                     .await
                     .map(|(names, rest)| {
                         (
-                            format!("파일 {}개를 보냈습니다: {}", names.len(), names.join(", ")),
+                            Msg::NATIVE_INBAND_SENT_FILES.format(&[
+                                ("value1", &(names.len())),
+                                ("value2", &(names.join(", "))),
+                            ]),
                             rest,
                         )
                     })
             }
             _ => refuse(&mut wire, &start, after)
                 .await
-                .and(Err("전송을 거절했습니다.".into())),
+                .and(Err(Msg::NATIVE_INBAND_TRANSFER_WAS_REJECTED.into())),
         }
     };
     if result.is_err() && *wire.stop.borrow() {
@@ -491,12 +498,11 @@ async fn run<S: Source + Send + 'static>(
 }
 
 fn summary_in(names: &[String], folder: &std::path::Path) -> String {
-    format!(
-        "파일 {}개를 {}에 저장했습니다: {}",
-        names.len(),
-        folder.display(),
-        names.join(", ")
-    )
+    Msg::NATIVE_INBAND_SAVED_FILES_TO.format(&[
+        ("value1", &(names.len())),
+        ("value2", &(folder.display())),
+        ("value3", &(names.join(", "))),
+    ])
 }
 
 type Moved = Result<(Vec<String>, Vec<u8>)>;
@@ -515,7 +521,7 @@ async fn transfer_in<W: Wire>(
             let names = trzsz::download(&mut lines, target, progress).await?;
             Ok((names, lines.rest()))
         }
-        _ => Err("받기 요청이 아닙니다.".into()),
+        _ => Err(Msg::NATIVE_INBAND_THIS_IS_NOT_A_RECEIVE.into()),
     }
 }
 
@@ -533,7 +539,7 @@ async fn transfer_out<W: Wire>(
             let names = trzsz::upload(&mut lines, files, progress).await?;
             Ok((names, lines.rest()))
         }
-        _ => Err("보내기 요청이 아닙니다.".into()),
+        _ => Err(Msg::NATIVE_INBAND_THIS_IS_NOT_A_SEND.into()),
     }
 }
 
@@ -567,19 +573,19 @@ pub async fn inband_transfer_answer(
         "accept" => {
             let answer = match transfers.pending(&id, &request)? {
                 Direction::Download => rfd::AsyncFileDialog::new()
-                    .set_title("받은 파일을 저장할 폴더")
+                    .set_title(Msg::NATIVE_INBAND_FOLDER_TO_SAVE_RECEIVED_FILES.text())
                     .pick_folder()
                     .await
                     .map(|f| Answer::Folder(f.path().to_path_buf())),
                 Direction::Upload => rfd::AsyncFileDialog::new()
-                    .set_title("서버로 보낼 파일")
+                    .set_title(Msg::NATIVE_INBAND_FILE_TO_SEND_TO_SERVER.text())
                     .pick_files()
                     .await
                     .map(|f| Answer::Files(f.iter().map(|f| f.path().to_path_buf()).collect())),
             };
             transfers.answer(&id, &request, answer.unwrap_or(Answer::Decline))
         }
-        _ => Err("전송 응답 형식 오류".into()),
+        _ => Err(Msg::NATIVE_INBAND_TRANSMISSION_RESPONSE_FORMAT_ERROR.into()),
     }
 }
 
@@ -862,7 +868,7 @@ mod tests {
         assert!(String::from_utf8_lossy(&screen).contains("Stopped"));
         let last = tab.notices.lock().unwrap().last().cloned().unwrap();
         assert_eq!(last.stage, Stage::Failed);
-        assert_eq!(last.message.as_deref(), Some(STOPPED));
+        assert_eq!(last.message.as_deref(), Some(STOPPED.text()));
         assert_eq!(
             std::fs::read_dir(dir.path()).unwrap().count(),
             0,

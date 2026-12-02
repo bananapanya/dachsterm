@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SnackScene, TreatShape } from './SnackScene';
 import './snack.css';
@@ -93,36 +94,45 @@ export function DachsSnackGame({ active }: { active: boolean }) {
       }}
     >
       <div className="snack-heading">
-        <span>작은 정원의 간식 시간</span>
+        <span>{tr('games.dachsGames.littleGardensTreatTime')}</span>
         <span>
           {state.elapsed < 15
-            ? '01 / 가볍게 냠냠'
+            ? tr('games.dachsGames.01SnackSip')
             : state.elapsed < 30
-              ? '02 / 간식 소나기'
-              : '03 / 마지막 한 입'}
+              ? tr('games.dachsGames.02SnackShower')
+              : tr('games.dachsGames.03FinalBite')}
         </span>
       </div>
       <Stats score={state.score} best={best}>
         <div>
-          <span>남은 시간</span>
-          <strong data-testid="snack-time">{Math.ceil(SNACK_SECONDS - state.elapsed)}초</strong>
+          <span>{tr('games.dachsGames.remainingTime')}</span>
+          <strong data-testid="snack-time">
+            {richText('games.dachsGames.seconds', {
+              value1: Math.ceil(SNACK_SECONDS - state.elapsed),
+            })}
+          </strong>
         </div>
         <div>
-          <span>목숨</span>
-          <strong data-testid="snack-lives" aria-label={`목숨 ${state.lives} / 3`}>
+          <span>{tr('games.dachsGames.lives')}</span>
+          <strong
+            data-testid="snack-lives"
+            aria-label={tr('games.dachsGames.lives3', { lives: state.lives })}
+          >
             {'♥'.repeat(state.lives)}
             {'♡'.repeat(3 - state.lives)}
           </strong>
         </div>
         <div>
-          <span>연속 받기</span>
-          <strong data-testid="snack-combo">{state.combo}개</strong>
+          <span>{tr('games.dachsGames.eatInARow')}</span>
+          <strong data-testid="snack-combo">
+            {richText('games.dachsGames.value', { combo: state.combo })}
+          </strong>
         </div>
       </Stats>
       <div
         className="snack-clock"
         role="progressbar"
-        aria-label="남은 간식 시간"
+        aria-label={tr('games.dachsGames.remainingTreatTime')}
         aria-valuemin={0}
         aria-valuemax={45}
         aria-valuenow={Math.ceil(SNACK_SECONDS - state.elapsed)}
@@ -137,7 +147,7 @@ export function DachsSnackGame({ active }: { active: boolean }) {
         data-facing={state.facing}
         tabIndex={0}
         role="group"
-        aria-label="닥스의 간식 타임 게임판"
+        aria-label={tr('games.dachsGames.dachssTreatTimeGameBoard')}
         onBlur={clear}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -172,27 +182,33 @@ export function DachsSnackGame({ active }: { active: boolean }) {
       >
         <SnackScene state={state} width={width} phase={round.phase} />
       </div>
-      <div className="snack-legend" aria-label="간식 규칙">
+      <div className="snack-legend" aria-label={tr('games.dachsGames.treatRules')}>
         {(['bone', 'star', 'onion'] as const).map((kind) => (
           <span key={kind}>
             <svg viewBox="-25 -26 50 50" aria-hidden="true">
               <TreatShape kind={kind} />
             </svg>
-            {kind === 'bone' ? '간식 +10' : kind === 'star' ? '별 +30' : '양파는 피하기'}
+            {kind === 'bone'
+              ? tr('games.dachsGames.treat10')
+              : kind === 'star'
+                ? tr('games.dachsGames.star30')
+                : tr('games.dachsGames.avoidTheOnion')}
           </span>
         ))}
       </div>
       <p className="dachs-help">
-        ← → / A D / 드래그로 이동 · P 일시정지
+        {tr('games.dachsGames.moveWithADDrag')}
         <br />
-        놓친 간식은 감점 없이 연속 기록만 초기화돼요.
+        {tr('games.dachsGames.forgottenTreatsDontDeductPoints')}
       </p>
       <div className="game-actions dachs-touch-controls">
         {([-1, 1] as const).map((direction) => (
           <button
             key={direction}
             disabled={!playing}
-            aria-label={direction < 0 ? '왼쪽으로' : '오른쪽으로'}
+            aria-label={
+              direction < 0 ? tr('games.dachsGames.moveLeft') : tr('games.dachsGames.moveRight')
+            }
             onPointerDown={(e) => {
               e.preventDefault();
               board.current?.focus();
@@ -219,13 +235,13 @@ export function DachsSnackGame({ active }: { active: boolean }) {
               }
             }}
           >
-            {direction < 0 ? '← 왼쪽' : '오른쪽 →'}
+            {direction < 0 ? tr('games.dachsGames.left') : tr('games.dachsGames.right')}
           </button>
         ))}
       </div>
       <p className="game-status" role="status">
         {state.over && state.lives > 0
-          ? '45초 간식 사냥 완료! 다시 도전해 보세요.'
+          ? tr('games.dachsGames.treatHuntingCompletedIn45')
           : phaseText(round.phase, state.over)}
       </p>
       <RoundControls

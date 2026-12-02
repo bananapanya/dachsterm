@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { VaultDialog } from './VaultDialog';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from '../../components/Dialog';
@@ -78,11 +79,15 @@ export function SessionForm({
   }
   return (
     <Dialog
-      title={initial.id ? '세션 수정' : '새 연결'}
+      title={
+        initial.id
+          ? tr('sessions.sessionForm.sessionEdit')
+          : tr('sessions.sessionForm.newConnection')
+      }
       description={
         initial.id
           ? `${userAtHost(initial)}:${initial.port}`
-          : '서버 주소와 계정을 넣고 저장하거나 바로 연결합니다.'
+          : tr('sessions.sessionForm.enterServerAddressAndAccount')
       }
       close={() => {
         if (!busy) close();
@@ -99,7 +104,7 @@ export function SessionForm({
         <div className="form-grid">
           {templates.length > 0 && (
             <label className="wide">
-              공통 설정 템플릿
+              {tr('sessions.sessionForm.commonSettingsTemplate')}
               <select
                 value=""
                 onChange={(e) => {
@@ -122,7 +127,9 @@ export function SessionForm({
                     advanced.current.open = true;
                 }}
               >
-                <option value="">템플릿 선택 · 암호는 복제하지 않음</option>
+                <option value="">
+                  {tr('sessions.sessionForm.templateSelectionPasswordIsNot')}
+                </option>
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -132,7 +139,7 @@ export function SessionForm({
             </label>
           )}
           <label>
-            이름
+            {tr('common.name')}
             <input
               autoFocus
               required
@@ -169,8 +176,8 @@ export function SessionForm({
             <>
               <label className="wide">
                 {profile.auth === 'key'
-                  ? 'Passphrase (암호화되지 않은 키는 비워 두세요)'
-                  : '비밀번호'}
+                  ? tr('sessions.sessionForm.passphraseLeaveBlankForUnencrypted')
+                  : tr('ssh.password')}
                 <input
                   ref={secret}
                   type="password"
@@ -178,23 +185,29 @@ export function SessionForm({
                   maxLength={16384}
                   placeholder={
                     initial.hasSecret
-                      ? 'OS 저장소에 저장됨 · 새 값 입력 시 대체 가능'
-                      : '이번 연결에만 사용하거나 OS 저장소에 저장'
+                      ? tr('sessions.sessionForm.savedToOsRepositoryCan')
+                      : tr('sessions.sessionForm.useOnlyForThisConnection')
                   }
                 />
               </label>
               <label className="wide">
-                인증정보 보관
+                {tr('sessions.sessionForm.saveAuthenticationInfo')}
                 <select
-                  aria-label="인증정보 보관"
+                  aria-label={tr('sessions.sessionForm.saveAuthenticationInfo')}
                   value={secretAction}
                   onChange={(e) => setSecretAction(e.target.value)}
                 >
                   <option value="keep">
-                    {initial.hasSecret ? '기존 저장 정보 유지' : '저장하지 않음'}
+                    {initial.hasSecret
+                      ? tr('sessions.sessionForm.keepExistingSavedInformation')
+                      : tr('sessions.sessionForm.doNotSave')}
                   </option>
-                  <option value="replace">입력한 값을 암호화 보관</option>
-                  <option value="forget">저장된 인증정보 삭제 · 이번에만 사용</option>
+                  <option value="replace">
+                    {tr('sessions.sessionForm.encryptAndStoreTheEntered')}
+                  </option>
+                  <option value="forget">
+                    {tr('sessions.sessionForm.deleteSavedAuthenticationDetailsUse')}
+                  </option>
                 </select>
               </label>
             </>
@@ -206,17 +219,18 @@ export function SessionForm({
             open={hasConnectionOverrides(initial)}
           >
             <summary>
-              고급 옵션 <small>그룹 · 태그 · 인코딩 · 접속 설정</small>
+              {tr('sessions.sessionForm.advancedOptions')}
+              <small>{tr('sessions.sessionForm.groupTagEncodingConnectionSettings')}</small>
             </summary>
             <div className="form-grid">
               <label>
-                그룹
+                {tr('sessions.sessionForm.group')}
                 <select
-                  aria-label="그룹"
+                  aria-label={tr('sessions.sessionForm.group')}
                   value={profile.groupId ?? ''}
                   onChange={(e) => field('groupId', e.target.value || null)}
                 >
-                  <option value="">그룹 없음</option>
+                  <option value="">{tr('sessions.sessionForm.noGroup')}</option>
                   {groups.map((g) => (
                     <option key={g.id} value={g.id}>
                       {groupPath(g.id, groups)}
@@ -225,7 +239,7 @@ export function SessionForm({
                 </select>
               </label>
               <label>
-                정렬 순서
+                {tr('sessions.sessionForm.sortOrder')}
                 <input
                   type="number"
                   value={profile.sortOrder ?? 0}
@@ -233,7 +247,7 @@ export function SessionForm({
                 />
               </label>
               <label className="wide">
-                태그 (쉼표 구분)
+                {tr('sessions.sessionForm.tagCommaSeparated')}
                 <input value={tags} onChange={(e) => setTags(e.target.value)} />
               </label>
               <label className="checkbox wide">
@@ -242,10 +256,10 @@ export function SessionForm({
                   checked={profile.favorite}
                   onChange={(e) => field('favorite', e.target.checked)}
                 />
-                즐겨찾기
+                {tr('tree.favorites')}
               </label>
               <label>
-                접속 타임아웃 (초)
+                {tr('sessions.sessionForm.connectionTimeoutSeconds')}
                 <input
                   type="number"
                   required
@@ -256,7 +270,7 @@ export function SessionForm({
                 />
               </label>
               <label>
-                KeepAlive (초)
+                {tr('sessions.sessionForm.keepaliveSeconds')}
                 <input
                   type="number"
                   required
@@ -268,33 +282,32 @@ export function SessionForm({
               </label>
               <label className="wide">
                 {profile.protocol === 'ftp' || profile.protocol === 'ftps'
-                  ? 'FTP 파일명·명령 인코딩'
-                  : '터미널 인코딩'}
+                  ? tr('sessions.sessionForm.ftpFilenameAndCommandEncoding')
+                  : tr('sessions.sessionForm.terminalEncoding')}
                 <select
                   value={profile.encoding ?? 'utf-8'}
                   onChange={(e) => field('encoding', e.target.value)}
                 >
-                  <option value="utf-8">UTF-8 (기본)</option>
-                  <option value="euc-kr">CP949 / EUC-KR · 한국어</option>
-                  <option value="shift_jis">Shift_JIS · 일본어</option>
-                  <option value="gbk">GBK · 중국어 간체</option>
-                  <option value="big5">Big5 · 중국어 번체</option>
-                  <option value="windows-1252">Windows-1252 · 서유럽</option>
+                  <option value="utf-8">{tr('sessions.sessionForm.utf8Default')}</option>
+                  <option value="euc-kr">{tr('sessions.sessionForm.cp949EucKrKorean')}</option>
+                  <option value="shift_jis">{tr('sessions.sessionForm.shiftJisJapanese')}</option>
+                  <option value="gbk">{tr('sessions.sessionForm.gbkSimplifiedChinese')}</option>
+                  <option value="big5">{tr('sessions.sessionForm.big5TraditionalChinese')}</option>
+                  <option value="windows-1252">
+                    {tr('sessions.sessionForm.windows1252WesternEurope')}
+                  </option>
                 </select>
-                <small>
-                  서버 로케일과 맞추세요. 송신·수신에 함께 적용되며 변경은 새 연결부터 적용됩니다.
-                  파일 전송 내용은 변환하지 않습니다.
-                </small>
+                <small>{tr('sessions.sessionForm.matchTheServerLocaleApplies')}</small>
               </label>
               {profile.protocol === 'ftps' && (
                 <label className="wide">
-                  추가 CA 인증서 경로 (선택)
+                  {tr('sessions.sessionForm.addCaCertificatePathOptional')}
                   <input
                     value={profile.tlsCaPath ?? ''}
                     onChange={(e) => field('tlsCaPath', e.target.value)}
-                    placeholder="기본값: OS 인증서 검증"
+                    placeholder={tr('sessions.sessionForm.defaultOsCertificateVerification')}
                   />
-                  <small>인증서와 서버 이름을 검증하며 TLS 실패 시 FTP로 전환하지 않습니다.</small>
+                  <small>{tr('sessions.sessionForm.validatesCertificateAndServerName')}</small>
                 </label>
               )}
               {profile.protocol === 'ssh' && <TmuxField profile={profile} field={field} />}
@@ -311,13 +324,10 @@ export function SessionForm({
                 />
               )}
               <div className="wide session-vault">
-                <p className="field-help">
-                  암호는 세션 DB가 아니라 보안 저장소에 둡니다. 마스터 패스워드는 설정 › 암호
-                  보관함에서 정합니다.
-                </p>
+                <p className="field-help">{tr('sessions.sessionForm.passwordsAreStoredInA')}</p>
                 {initial.hasSecret && (
                   <button type="button" onClick={() => setRevealOpen(true)}>
-                    저장된 암호 보기
+                    {tr('sessions.sessionForm.viewSavedPassword')}
                   </button>
                 )}
               </div>
@@ -327,13 +337,13 @@ export function SessionForm({
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" disabled={busy} onClick={close}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button disabled={busy} type="submit" value="save">
-            저장
+            {tr('common.save')}
           </button>
           <button className="primary" disabled={busy} type="submit" value="connect">
-            저장 후 연결
+            {tr('sessions.sessionForm.saveAndConnect')}
           </button>
         </div>
       </form>

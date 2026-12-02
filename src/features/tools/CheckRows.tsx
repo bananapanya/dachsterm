@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { MouseEvent, KeyboardEvent } from 'react';
 import { anchorBelow, isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { outcomeLabel, rowNote, type CheckRow } from './portCheck';
@@ -27,10 +28,10 @@ export function CheckRows({
     <table className="tool-results">
       <thead>
         <tr>
-          <th>결과</th>
-          <th>대상</th>
-          <th>포트</th>
-          <th>근거</th>
+          <th>{tr('tools.checkRows.result')}</th>
+          <th>{tr('tools.checkRows.target')}</th>
+          <th>{tr('common.port')}</th>
+          <th>{tr('tools.checkRows.rationale')}</th>
         </tr>
       </thead>
       <tbody>

@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import { outcomeLabel, type Outcome } from './portCheck';
 
 /** One service check's answer. The backend decides what it means; this only words it. */
@@ -56,35 +57,78 @@ export type ServiceReport = {
 };
 
 export const formatChoices: { id: ServiceFormat; label: string }[] = [
-  { id: 'auto', label: '자동' },
+  {
+    id: 'auto',
+    get label() {
+      return tr('tools.serviceCheck.auto');
+    },
+  },
   { id: 'http', label: 'HTTP' },
   { id: 'https', label: 'HTTPS' },
   { id: 'tls', label: 'TLS' },
-  { id: 'banner', label: 'TCP 배너' },
+  {
+    id: 'banner',
+    get label() {
+      return tr('tools.serviceCheck.tcpBanner');
+    },
+  },
 ];
 
 const trustLabel: Record<Trust, string> = {
-  trusted: '신뢰 OK',
-  selfSigned: '자체 서명(신뢰 안 됨)',
-  unknownIssuer: '발급자를 신뢰할 수 없음',
-  expired: '만료됨',
-  notYetValid: '아직 유효 기간 전',
-  nameMismatch: '이름이 인증서와 다름',
-  invalid: '검증 실패',
-  noRoots: '이 PC의 인증서 저장소를 읽지 못해 판단 불가',
+  get trusted() {
+    return tr('tools.serviceCheck.trustOk');
+  },
+  get selfSigned() {
+    return tr('tools.serviceCheck.selfSignedNotTrusted');
+  },
+  get unknownIssuer() {
+    return tr('tools.serviceCheck.cannotTrustTheIssuer');
+  },
+  get expired() {
+    return tr('tools.serviceCheck.expired');
+  },
+  get notYetValid() {
+    return tr('tools.serviceCheck.validBeforeExpiration');
+  },
+  get nameMismatch() {
+    return tr('tools.serviceCheck.nameDoesNotMatchCertificate');
+  },
+  get invalid() {
+    return tr('tools.serviceCheck.verificationFailed');
+  },
+  get noRoots() {
+    return tr('tools.serviceCheck.unableToReadTheCertificate');
+  },
 };
 
 const tlsFailureLabel: Record<TlsFailure, string> = {
-  notTls: '서버가 TLS로 답하지 않았습니다',
-  unsupported: '서버가 이 앱이 쓰는 TLS 1.2·1.3을 지원하지 않습니다',
-  refused: '서버가 TLS 연결을 거절했습니다',
-  closed: '서버가 연결을 닫았습니다',
-  timedOut: 'TLS 응답 시간 초과',
-  failed: 'TLS 연결을 맺지 못했습니다',
+  get notTls() {
+    return tr('tools.serviceCheck.serverDidNotRespondWith');
+  },
+  get unsupported() {
+    return tr('tools.serviceCheck.theServerDoesNotSupport');
+  },
+  get refused() {
+    return tr('tools.serviceCheck.theServerRejectedTheTls');
+  },
+  get closed() {
+    return tr('tools.serviceCheck.theServerClosedTheConnection');
+  },
+  get timedOut() {
+    return tr('tools.serviceCheck.tlsResponseTimeout');
+  },
+  get failed() {
+    return tr('tools.serviceCheck.failedToEstablishTlsConnection');
+  },
 };
 
-const NOT_IDENTIFIED =
-  '연결은 되었지만 응답으로 서비스를 확인하지 못했습니다. 장비나 프록시가 대신 받았을 수 있습니다.';
+function buildNotIdentified() {
+  return tr('tools.serviceCheck.connectionEstablishedButCouldNot');
+}
+let NOT_IDENTIFIED = buildNotIdentified();
+onLocaleChange(() => {
+  NOT_IDENTIFIED = buildNotIdentified();
+});
 
 const serviceName = (report: ServiceReport): string => {
   const status = report.http ? ` ${report.http.status}` : '';
@@ -96,9 +140,9 @@ const serviceName = (report: ServiceReport): string => {
     case 'tls':
       return 'TLS';
     case 'banner':
-      return '배너';
+      return tr('tools.serviceCheck.banner');
     case 'none':
-      return '서비스 확인 안 됨';
+      return tr('tools.serviceCheck.serviceCheckFailed');
   }
 };
 
@@ -107,7 +151,9 @@ export function serviceSummary(report: ServiceReport): string {
   if (report.outcome !== 'open')
     return [outcomeLabel[report.outcome], report.detail].filter(Boolean).join(' · ');
   const elapsed = report.elapsedMs === null ? '' : `${report.elapsedMs}ms`;
-  return ['연결됨', serviceName(report), elapsed].filter(Boolean).join(' · ');
+  return [tr('tools.serviceCheck.connected'), serviceName(report), elapsed]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 const resolveText = (resolve: Resolve): string | null => {
@@ -116,20 +162,28 @@ const resolveText = (resolve: Resolve): string | null => {
       return `${resolve.addresses.join(', ')} · ${resolve.ms}ms`;
     case 'onServer':
       return resolve.addresses.length
-        ? `${resolve.addresses.join(', ')} · 서버에서 해석(시간 측정 불가)`
-        : '서버에서 해석(시간 측정 불가)';
+        ? tr('tools.serviceCheck.serverInterpretationTimingUnavailable', {
+            value1: resolve.addresses.join(', '),
+          })
+        : tr('tools.serviceCheck.serverInterpretationTimingUnavailable2');
     default:
       return null;
   }
 };
 
 const certificateNames = (info: CertificateInfo) =>
-  [info.names.join(', '), info.moreNames ? `외 ${info.moreNames}개` : ''].filter(Boolean).join(' ');
+  [
+    info.names.join(', '),
+    info.moreNames ? tr('tools.serviceCheck.external', { moreNames: info.moreNames }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
 function tlsText(tls: TlsStep): string {
   const parts = [
     tls.version,
-    tls.certificate && `인증서 ${tls.certificate.notAfter} 만료`,
+    tls.certificate &&
+      tr('tools.serviceCheck.certificateExpired', { notAfter: tls.certificate.notAfter }),
     tls.trust && trustLabel[tls.trust],
     tls.failure && tlsFailureLabel[tls.failure],
   ];
@@ -150,26 +204,30 @@ function replyText(reply: HttpReply): string {
 export function serviceSteps(report: ServiceReport): [string, string][] {
   const rows: [string, string][] = [];
   const resolved = resolveText(report.resolve);
-  if (resolved) rows.push(['이름 해석', resolved]);
+  if (resolved) rows.push([tr('tools.serviceCheck.nameInterpretation'), resolved]);
   rows.push([
-    'TCP 연결',
+    tr('tools.serviceCheck.tcpConnections'),
     report.outcome === 'open'
-      ? `성공${report.connectMs === null ? '' : ` · ${report.connectMs}ms`}`
+      ? tr('tools.serviceCheck.success', {
+          value1: report.connectMs === null ? '' : ` · ${report.connectMs}ms`,
+        })
       : outcomeLabel[report.outcome],
   ]);
   if (report.tls) {
     rows.push(['TLS', tlsText(report.tls)]);
     const info = report.tls.certificate;
     if (info) {
-      if (info.subject) rows.push(['인증서 주체', info.subject]);
-      if (info.issuer) rows.push(['발급자', info.issuer]);
+      if (info.subject) rows.push([tr('tools.serviceCheck.certificateSubject'), info.subject]);
+      if (info.issuer) rows.push([tr('tools.serviceCheck.issuer'), info.issuer]);
       const names = certificateNames(info);
-      if (names) rows.push(['인증서 이름', names]);
+      if (names) rows.push([tr('tools.serviceCheck.certificateName'), names]);
     }
   }
-  if (report.http) rows.push(['응답', replyText(report.http)]);
-  if (report.banner.length) rows.push(['서버가 보낸 내용', report.banner.join('\n')]);
-  if (report.outcome === 'open' && report.service === 'none') rows.push(['판단', NOT_IDENTIFIED]);
+  if (report.http) rows.push([tr('tools.serviceCheck.response'), replyText(report.http)]);
+  if (report.banner.length)
+    rows.push([tr('tools.serviceCheck.contentSentByTheServer'), report.banner.join('\n')]);
+  if (report.outcome === 'open' && report.service === 'none')
+    rows.push([tr('tools.serviceCheck.determine'), NOT_IDENTIFIED]);
   return rows;
 }
 

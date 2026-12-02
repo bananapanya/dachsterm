@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { GameId } from './catalog';
 
@@ -59,8 +60,8 @@ export function useRound(active: boolean) {
 export function Stats({
   score,
   best,
-  label = '점수',
-  bestLabel = '최고 기록',
+  label = tr('games.shared.score'),
+  bestLabel = tr('games.shared.bestScore'),
   children,
 }: {
   score: number;
@@ -103,10 +104,10 @@ export function RoundControls({
           onClick={() => (round.phase === 'playing' ? round.pause() : round.start())}
         >
           {round.phase === 'playing'
-            ? '일시정지'
+            ? tr('games.shared.pause')
             : round.phase === 'paused'
-              ? '계속하기'
-              : '게임 시작'}
+              ? tr('games.shared.resume')
+              : tr('games.shared.startGame')}
         </button>
       )}
       <button
@@ -115,7 +116,7 @@ export function RoundControls({
           round.reset();
         }}
       >
-        다시 시작
+        {tr('games.shared.restart')}
       </button>
     </div>
   );
@@ -123,13 +124,13 @@ export function RoundControls({
 export function phaseText(phase: string, over: boolean, won = false) {
   return over
     ? won
-      ? '성공! 다시 도전해 보세요.'
-      : '게임 종료 · 다시 도전해 보세요.'
+      ? tr('games.shared.successTryAgain')
+      : tr('games.shared.gameOverTryAgain')
     : phase === 'ready'
-      ? '준비되면 게임 시작을 누르세요.'
+      ? tr('games.shared.pressStartGameWhenReady')
       : phase === 'paused'
-        ? '일시정지 · 계속하기를 누르세요.'
-        : '플레이 중';
+        ? tr('games.shared.pauseResume')
+        : tr('games.shared.inProgress');
 }
 
 export function useBoardWidth(board: RefObject<HTMLDivElement | null>) {

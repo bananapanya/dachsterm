@@ -4,6 +4,7 @@
 //! user's card. Unlike a signature, the value itself goes to the server, so each rule here leans
 //! towards refusing: https only, the connection's own path, bounded requests and channels.
 //! WSL tabs (DX.14) bring the same request through the app's own helper and a pipe (`wsl`).
+use crate::ui_text::MessageKey as Msg;
 mod approval;
 pub mod commands;
 mod local;
@@ -35,11 +36,9 @@ const READ_TIME: Duration = Duration::from_secs(15);
 const SETUP_TIME: Duration = Duration::from_secs(10);
 const CLEANUP_TIME: Duration = Duration::from_secs(3);
 
-const REFUSED: &str =
-    "서버가 소켓 전달을 허용하지 않아 이 연결에서는 HTTPS Git 자격 증명을 전달할 수 없습니다.";
-const HTTP_REFUSED: &str =
-    "암호화되지 않은 http 저장소의 자격 증명 요청을 거부했습니다. https 주소를 쓰세요.";
-const BURST_REFUSED: &str = "같은 저장소 서버의 자격 증명 요청이 짧은 시간에 반복되어 1분 동안 거부합니다. 토큰이 맞는지 확인하세요.";
+const REFUSED: Msg = Msg::NATIVE_GIT_CREDENTIAL_THE_SERVER_DOES_NOT_ALLOW;
+const HTTP_REFUSED: Msg = Msg::NATIVE_GIT_CREDENTIAL_REFUSED_TO_REQUEST_CREDENTIALS_FOR;
+const BURST_REFUSED: Msg = Msg::NATIVE_GIT_CREDENTIAL_REPEATED_CREDENTIAL_REQUESTS_TO_THE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -286,11 +285,11 @@ async fn respond(
 ) -> Option<Zeroizing<Vec<u8>>> {
     let request = protocol::parse(bytes).ok()?;
     if request.protocol != "https" {
-        forward.notice_once(&forward.http_notified, cards, HTTP_REFUSED);
+        forward.notice_once(&forward.http_notified, cards, HTTP_REFUSED.text());
         return None;
     }
     if forward.flooding(&request.host) {
-        forward.notice_once(&forward.burst_notified, cards, BURST_REFUSED);
+        forward.notice_once(&forward.burst_notified, cards, BURST_REFUSED.text());
         return None;
     }
     let found = forward.credential(cards, session, request).await?;

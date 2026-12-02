@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /**
  * Start commands for CLI agents. A preset is command text only: the app never runs an agent
  * itself, and worktrees are created and removed by the tool the command starts.
@@ -11,10 +12,30 @@ const maxCommandLength = 1000;
 export const nameToken = '{name}';
 
 export const defaultAgentPresets: readonly AgentPreset[] = [
-  { name: '에이전트', command: 'claude' },
-  { name: '이어서', command: 'claude --continue' },
-  { name: '세션 선택', command: 'claude --resume' },
-  { name: '새 worktree', command: `claude --worktree ${nameToken}` },
+  {
+    get name() {
+      return tr('settings.agents');
+    },
+    command: 'claude',
+  },
+  {
+    get name() {
+      return tr('agents.presets.continue');
+    },
+    command: 'claude --continue',
+  },
+  {
+    get name() {
+      return tr('agents.presets.sessionSelection');
+    },
+    command: 'claude --resume',
+  },
+  {
+    get name() {
+      return tr('agents.presets.newWorktree');
+    },
+    command: `claude --worktree ${nameToken}`,
+  },
 ];
 
 const hasControl = (text: string) => /\p{Cc}/u.test(text);
@@ -23,11 +44,12 @@ const hasControl = (text: string) => /\p{Cc}/u.test(text);
 export function presetProblem(preset: AgentPreset): string | null {
   const name = preset.name.trim();
   const command = preset.command.trim();
-  if (!name || name.length > maxNameLength) return `이름은 1~${maxNameLength}자로 입력하세요.`;
+  if (!name || name.length > maxNameLength)
+    return tr('agents.presets.enterANameBetween1', { maxNameLength });
   if (!command || command.length > maxCommandLength)
-    return `명령은 1~${maxCommandLength}자로 입력하세요.`;
+    return tr('agents.presets.enterACommandBetween1', { maxCommandLength });
   if (hasControl(preset.name) || hasControl(preset.command))
-    return '이름과 명령에는 줄바꿈이나 제어 문자를 넣을 수 없습니다.';
+    return tr('agents.presets.youCannotIncludeLineBreaks');
   return null;
 }
 
@@ -70,9 +92,9 @@ export const needsName = (preset: AgentPreset) => preset.command.includes(nameTo
  * option or as `.`/`..`, and needs no quoting in any shell.
  */
 export function nameProblem(name: string): string | null {
-  if (!name) return '이름을 입력하세요.';
+  if (!name) return tr('agents.presets.enterAName');
   if (name.length > 64 || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name))
-    return '이름은 영문·숫자로 시작하고 영문, 숫자, ., _, - 로 64자까지 입력하세요.';
+    return tr('agents.presets.theNameMustStartWith');
   return null;
 }
 

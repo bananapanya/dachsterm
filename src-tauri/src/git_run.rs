@@ -3,6 +3,7 @@
 //!
 //! Commands in one call run in order, stop at the first failure, and have a NUL byte between their
 //! outputs. A failure is an ordinary `Output` with that command's exit code.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     git_status::check_folder,
     local::{Locals, Target},
@@ -87,9 +88,9 @@ impl GitHost {
     /// What to tell the user when Git could not be found here.
     pub(crate) fn no_git_text(&self) -> &'static str {
         match self {
-            Self::Remote(_) => "서버에 git이 없습니다.",
-            Self::Wsl(_) => "WSL 배포판에 git이 없습니다.",
-            Self::Native(_) => "이 PC에서 git을 찾지 못했습니다.",
+            Self::Remote(_) => Msg::NATIVE_GIT_RUN_NO_GIT_AVAILABLE_ON_SERVER.text(),
+            Self::Wsl(_) => Msg::NATIVE_GIT_RUN_NO_GIT_AVAILABLE_ON_WSL.text(),
+            Self::Native(_) => Msg::NATIVE_GIT_RUN_COULD_NOT_FIND_GIT_ON.text(),
         }
     }
 
@@ -99,7 +100,7 @@ impl GitHost {
             return check_folder(folder);
         }
         if !Path::new(folder).is_absolute() || folder.len() > 4096 || folder.contains('\0') {
-            return Err("Git 저장소 폴더가 올바르지 않습니다.".into());
+            return Err(Msg::NATIVE_GIT_RUN_INVALID_GIT_REPOSITORY_FOLDER.into());
         }
         Ok(())
     }
@@ -180,11 +181,13 @@ async fn process(mut command: Command, max_output: usize) -> std::result::Result
         .kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x08000000);
-    let mut child = command
-        .spawn()
-        .map_err(|e| Failure::Other(format!("Git을 실행하지 못했습니다: {e}")))?;
+    let mut child = command.spawn().map_err(|e| {
+        Failure::Other(Msg::NATIVE_GIT_RUN_FAILED_TO_EXECUTE_GIT.format(&[("e", &e)]))
+    })?;
     let (Some(mut stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
-        return Err(Failure::Other("Git 출력을 읽을 수 없습니다.".into()));
+        return Err(Failure::Other(
+            Msg::NATIVE_GIT_RUN_FAILED_TO_READ_GIT_OUTPUT.into(),
+        ));
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let (read_out, read_err) = tokio::join!(
@@ -194,13 +197,12 @@ async fn process(mut command: Command, max_output: usize) -> std::result::Result
     if out.len() > max_output {
         return Err(Failure::TooLarge);
     }
-    read_out
-        .and(read_err)
-        .map_err(|e| Failure::Other(format!("Git 출력을 읽지 못했습니다: {e}")))?;
-    let status = child
-        .wait()
-        .await
-        .map_err(|e| Failure::Other(format!("Git 종료를 확인하지 못했습니다: {e}")))?;
+    read_out.and(read_err).map_err(|e| {
+        Failure::Other(Msg::NATIVE_GIT_RUN_FAILED_TO_READ_GIT_OUTPUT2.format(&[("e", &e)]))
+    })?;
+    let status = child.wait().await.map_err(|e| {
+        Failure::Other(Msg::NATIVE_GIT_RUN_FAILED_TO_CHECK_GIT_EXIT.format(&[("e", &e)]))
+    })?;
     Ok(Output {
         stdout: out,
         stderr: err,
@@ -222,7 +224,7 @@ async fn native(
         exit: Some(exit),
     };
     if !tokio::fs::metadata(folder).await.is_ok_and(|m| m.is_dir()) {
-        return Ok(failed(2, "폴더에 들어갈 수 없습니다."));
+        return Ok(failed(2, Msg::NATIVE_GIT_RUN_CANNOT_ENTER_FOLDER.text()));
     }
     let mut stdout = Vec::new();
     if let Some(SizeGuard { path, max }) = guard {
@@ -301,8 +303,7 @@ pub async fn git_run(
     run(host, folder, None, commands, limits).await
 }
 
-const FILTER_REFUSED: &str =
-    "이 저장소의 Git 필터 설정을 안전하게 끌 수 없어 자동 조회를 하지 않았습니다.";
+const FILTER_REFUSED: Msg = Msg::NATIVE_GIT_RUN_COULD_NOT_SAFELY_DISABLE_GIT;
 
 /// Every filter setting and where it came from. `--includes` because a repository's config can
 /// pull in another file. `--show-scope` needs Git 2.26; older ones are refused, not guessed at.

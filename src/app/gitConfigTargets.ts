@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import type { GitConfigTarget } from '../features/settings/gitConfigModel';
 import type { LocalCatalog } from '../features/terminal/sessionTypes';
 import type { SettingsRepo } from '../lib/settingsRequest';
@@ -22,7 +23,7 @@ export function gitConfigTargets(
   if (repo)
     targets.push({
       id: repoTargetId,
-      label: `이 저장소 · ${repo.folder}`,
+      label: tr('app.gitConfigTargets.thisRepository', { folder: repo.folder }),
       source: repo.source,
       scope: { kind: 'local', folder: repo.folder },
     });
@@ -31,7 +32,7 @@ export function gitConfigTargets(
   if (shell)
     targets.push({
       id: 'this-pc',
-      label: '이 PC',
+      label: tr('app.gitConfigTargets.thisPc'),
       source: { kind: 'local', targetId: shell.id },
       scope: global,
     });
@@ -46,7 +47,7 @@ export function gitConfigTargets(
   if (server)
     targets.push({
       id: 'server',
-      label: `서버 · ${server.name}`,
+      label: tr('app.gitConfigTargets.server', { name: server.name }),
       source: server.source,
       scope: global,
     });

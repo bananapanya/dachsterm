@@ -97,7 +97,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
 });
 
 // The part of a local shell tab the panel reads. Following the shell's folder is off.
-const snapshot = { status: 'connected', directory: null };
+const snapshot = { status: 'connected', directory: null, message: '' };
 const session = {
   kind: 'local',
   connectionId: 'local-1',

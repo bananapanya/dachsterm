@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { PodTerminalLaunch } from '../../lib/ipc';
 import type { Detail, PodOverview, ShellCheck } from './detailTypes';
 import { stateNote } from './polling';
@@ -19,15 +20,13 @@ export function shellNote(check: ShellCheck): string {
     case 'ready':
       return '';
     case 'noShell':
-      return '이 컨테이너 이미지에는 셸(sh)이 없어 열 수 없습니다. 로그와 이벤트로 확인하세요.';
+      return tr('kube.podShell.cannotOpenShellContainerIs');
     case 'notRunning':
-      return '컨테이너가 실행 중이 아니어서 셸을 열 수 없습니다. 장애 원인에서 종료 사유를 확인하세요.';
+      return tr('kube.podShell.cannotOpenShellServerSession');
     case 'blocked':
-      if (check.state.kind === 'channelLimit')
-        return '서버의 동시 세션 한도(MaxSessions)에 걸려 셸을 열 수 없습니다. 다른 탭이나 파일 전송을 줄이고 다시 시도하세요.';
-      if (check.state.kind === 'forbidden')
-        return '이 계정은 이 파드에 exec 권한(pods/exec)이 없습니다.';
-      return `셸을 열 수 없습니다: ${stateNote(check.state)}`;
+      if (check.state.kind === 'channelLimit') return tr('kube.podShell.thisAccountDoesNotHave');
+      if (check.state.kind === 'forbidden') return tr('kube.podShell.thisAccountDoesNotHaveExec');
+      return tr('kube.podShell.failedToOpenShell', { value1: stateNote(check.state) });
   }
 }
 
@@ -72,11 +71,9 @@ export function shellEndAction(
 }
 
 export function endNotice(lookup: ShellLookup, hasWorkload: boolean): string {
-  if (lookup === 'restarted')
-    return '컨테이너가 다시 시작되어 셸이 끊겼습니다. 재접속을 누르면 새 셸을 엽니다. 이전 명령은 다시 실행하지 않습니다.';
-  if (!hasWorkload)
-    return '파드가 사라졌습니다. 소유 워크로드가 없어 같은 워크로드의 새 파드로 접속할 수 없습니다.';
-  return '파드가 사라졌습니다. 재접속을 누르면 같은 워크로드의 새 파드로 접속합니다. 이전 명령은 다시 실행하지 않습니다.';
+  if (lookup === 'restarted') return tr('kube.podShell.podHasBeenTerminatedNo');
+  if (!hasWorkload) return tr('kube.podShell.podHasBeenTerminatedPress');
+  return tr('kube.podShell.podHasBeenTerminatedNoOwning');
 }
 
 type OldPod = Pick<

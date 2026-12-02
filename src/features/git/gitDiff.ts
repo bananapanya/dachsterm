@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /** Replies of the diff review commands (DX.6, `git_diff.rs`) and how they read. */
 export type DiffBase = { kind: 'workingTree' } | { kind: 'branch'; ref: string };
 export type GitWorktree = { path: string; branch: string | null };
@@ -48,14 +49,30 @@ export const changeMark: Record<DiffChange, string> = {
   untracked: '?',
 };
 export const changeLabel: Record<DiffChange, string> = {
-  modified: '수정',
-  added: '추가',
-  deleted: '삭제',
-  renamed: '이름 변경',
-  copied: '복사',
-  typeChanged: '종류 변경',
-  conflict: '충돌',
-  untracked: '추적 안 함',
+  get modified() {
+    return tr('git.gitDiff.edit');
+  },
+  get added() {
+    return tr('common.add');
+  },
+  get deleted() {
+    return tr('common.delete');
+  },
+  get renamed() {
+    return tr('git.gitDiff.rename');
+  },
+  get copied() {
+    return tr('common.copy');
+  },
+  get typeChanged() {
+    return tr('git.gitDiff.changeType');
+  },
+  get conflict() {
+    return tr('git.gitDiff.conflict');
+  },
+  get untracked() {
+    return tr('git.gitDiff.notTracked');
+  },
 };
 
 /** POSIX single quotes, for a command the user copies into a shell. */

@@ -2,6 +2,7 @@
 //! no session, so this computer's one choice lives in the settings table (design KV.11).
 use super::settings::KubeSettings;
 use crate::storage::{Result, Store};
+use crate::ui_text::MessageKey as Msg;
 
 pub enum Home {
     Profile(String),
@@ -22,12 +23,12 @@ const LOCAL_KEY: &str = "kubeLocalCluster";
 /// Unreadable settings are an error, so a damaged row is not treated as "not set up yet".
 pub fn read_local(store: &Store) -> Result<Option<KubeSettings>> {
     serde_json::from_str(&store.setting(LOCAL_KEY)?)
-        .map_err(|_| "로컬 클러스터 설정을 읽지 못했습니다.".to_string())
+        .map_err(|_| Msg::NATIVE_HOME_FAILED_TO_READ_LOCAL_CLUSTER.to_string())
 }
 
 pub fn write_local(store: &Store, kube: &KubeSettings) -> Result<()> {
-    let text =
-        serde_json::to_string(kube).map_err(|_| "로컬 클러스터 설정을 저장하지 못했습니다.")?;
+    let text = serde_json::to_string(kube)
+        .map_err(|_| Msg::NATIVE_HOME_FAILED_TO_SAVE_LOCAL_CLUSTER.text())?;
     store.set_setting(LOCAL_KEY, &text)
 }
 

@@ -22,7 +22,10 @@ export default ts.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': hooks },
-    rules: hooks.configs.recommended.rules,
+    rules: {
+      ...hooks.configs.recommended.rules,
+      'react-hooks/exhaustive-deps': ['warn', { additionalHooks: '^useLocalizedMemo$' }],
+    },
   },
   {
     // Later work uses features/editor's boundary, so replacing the component stays in one file.

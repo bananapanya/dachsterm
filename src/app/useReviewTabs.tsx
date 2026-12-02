@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { ReviewPane } from '../features/git/ReviewPane';
 import type { Delivery } from '../features/git/review';
@@ -77,7 +78,7 @@ export function useReviewTabs({
     return 'sent';
   };
   const find = (tab: ReviewRef) => reviews.find((r) => r.id === tab.id);
-  const titleOf = (review: Review) => `변경 검토 · ${review.name}`;
+  const titleOf = (review: Review) => tr('app.useReviewTabs.reviewChanges', { name: review.name });
   /** Closes a review tab and forgets its list. False for a key that is not a review. */
   const close = (key: string) => {
     const review = reviews.find((r) => tabKey(refOf(r)) === key);

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { LineRange } from './unifiedDiff';
 
 /** One comment on a line range. The list lives in memory only and is gone when the tab closes. */
@@ -9,11 +10,21 @@ export type ReviewNote = LineRange & { id: string; path: string; text: string };
  */
 export type Delivery = 'sent' | 'closed' | 'changed' | 'disconnected' | 'shared';
 export const deliveryText: Record<Delivery, string> = {
-  sent: '프롬프트에 넣었습니다. 내용을 확인한 뒤 Enter를 누르세요.',
-  closed: '대상 터미널이 닫혀서 넣지 않았습니다. 복사해서 붙여넣으세요.',
-  changed: '대상 터미널이 다시 연결되어 넣지 않았습니다. 복사해서 붙여넣으세요.',
-  disconnected: '대상 터미널의 연결이 끊겨서 넣지 않았습니다. 복사해서 붙여넣으세요.',
-  shared: '대상 터미널이 동시 입력 중이라 넣지 않았습니다. 복사해서 붙여넣으세요.',
+  get sent() {
+    return tr('git.review.promptInsertedPleaseReviewThe');
+  },
+  get closed() {
+    return tr('git.review.targetTerminalIsClosedAnd');
+  },
+  get changed() {
+    return tr('git.review.targetTerminalHasReconnectedAnd');
+  },
+  get disconnected() {
+    return tr('git.review.connectionToTargetTerminalWas');
+  },
+  get shared() {
+    return tr('git.review.targetTerminalIsInSimultaneous');
+  },
 };
 
 /**
@@ -26,7 +37,7 @@ const plain = (text: string) => text.replace(control, ' ').replace(/ {2,}/g, ' '
 
 export function noteLocation(note: Pick<ReviewNote, 'path' | 'side' | 'start' | 'end'>) {
   const lines = note.start === note.end ? `${note.start}` : `${note.start}-${note.end}`;
-  return `${plain(note.path)}:${lines}${note.side === 'old' ? ' (삭제된 줄)' : ''}`;
+  return `${plain(note.path)}:${lines}${note.side === 'old' ? tr('git.review.deletedLine') : ''}`;
 }
 
 /**

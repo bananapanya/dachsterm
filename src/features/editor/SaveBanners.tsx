@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import type { useFileSave } from './fileSave';
 
 /** What a tab that edits a file says about its line breaks and its last save. */
@@ -12,17 +13,17 @@ export function SaveBanners({
     <>
       {mixedLineBreaks && (
         <p className="file-tab-banner" role="status">
-          줄바꿈이 섞여 있습니다. 저장하면 한 가지로 통일됩니다.
+          {tr('editor.saveBanners.mixedLineEndingsWillBe')}
         </p>
       )}
       {saving.saving && (
         <p className="file-tab-banner" role="status">
-          저장하는 중…
+          {tr('editor.saveBanners.saving')}
         </p>
       )}
       {saving.error && (
         <p className="file-tab-banner" role="alert">
-          저장하지 못했습니다. {saving.error}
+          {richText('editor.saveBanners.failedToSave', { error: saving.error })}
         </p>
       )}
       {saving.notice && (

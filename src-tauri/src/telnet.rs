@@ -2,6 +2,7 @@
 //! included, crosses the network in the clear: the app saves no password for it and types no
 //! login, and the tab says so. Output goes through the SSH terminal's pump, so frames, ACKs, the
 //! session log, snippets, multi-input and detached windows behave as they do for SSH.
+use crate::ui_text::MessageKey as Msg;
 mod protocol;
 
 use crate::{
@@ -59,7 +60,7 @@ impl Source for Reader {
 async fn write(socket: &mut tokio::net::tcp::OwnedWriteHalf, bytes: &[u8]) -> Result<()> {
     match timeout(Duration::from_secs(10), socket.write_all(bytes)).await {
         Ok(Ok(())) => Ok(()),
-        _ => Err("Telnet 서버로 입력을 보내지 못했습니다.".into()),
+        _ => Err(Msg::NATIVE_TELNET_FAILED_TO_SEND_INPUT_TO.into()),
     }
 }
 
@@ -77,8 +78,8 @@ pub(crate) async fn run(
         TcpStream::connect((p.host.as_str(), p.port)),
     )
     .await
-    .map_err(|_| format!("Telnet 서버({place}) 연결 시간이 초과되었습니다."))?
-    .map_err(|_| format!("Telnet 서버({place})에 연결할 수 없습니다."))?;
+    .map_err(|_| Msg::NATIVE_TELNET_CONNECTION_TO_TELNET_SERVER_TIMED.format(&[("place", &place)]))?
+    .map_err(|_| Msg::NATIVE_TELNET_UNABLE_TO_CONNECT_TO_TELNET.format(&[("place", &place)]))?;
     // Typing goes out a key at a time; Nagle would hold each key back for an ACK.
     let _ = stream.set_nodelay(true);
     let (socket, mut writer) = stream.into_split();
@@ -104,7 +105,9 @@ pub(crate) async fn run(
     store.touch(&p.id)?;
     sink(Event::State {
         status: "connected".into(),
-        message: format!("연결됨 · Telnet · 암호화 없음 · {place}"),
+        message: Msg::NATIVE_TELNET_CONNECTED_TELNET_UNENCRYPTED
+            .format(&[("place", &place)])
+            .into(),
     })?;
     let Receivers {
         mut input, mut ack, ..
@@ -114,11 +117,11 @@ pub(crate) async fn run(
             manager.logs.data(&id, &bytes);
             sink(Event::Data { seq, bytes })
         };
-        let stalled = "터미널 렌더링 응답이 없어 연결을 종료했습니다.";
+        let stalled = Msg::NATIVE_TELNET_TERMINAL_RENDERING_RESPONSE_TIMEOUT_CONNECTION.text();
         let mut source = crate::inband::Inband::new(reader, manager.inband_context(&id, &sink)?);
         pump(&mut source, &mut ack, send, |_| Other::End, stalled).await?;
         if flooded.load(std::sync::atomic::Ordering::Relaxed) {
-            return Err("Telnet 서버가 옵션 협상을 너무 많이 보내 연결을 종료했습니다.".into());
+            return Err(Msg::NATIVE_TELNET_TELNET_SERVER_SENT_TOO_MANY.into());
         }
         Ok(())
     };
@@ -243,7 +246,7 @@ mod tests {
                     }
                 }
                 Event::State { status: s, message } => {
-                    status.push((s.clone(), message));
+                    status.push((s.clone(), message.to_string()));
                     if s == "closed" || s == "error" {
                         break;
                     }

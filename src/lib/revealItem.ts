@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import type { MenuItem } from '../components/ContextMenu';
 import { call, errorText } from './ipc';
 import { isMac } from './platform';
@@ -9,7 +10,7 @@ export const revealItem = (
   path: string | undefined,
   fail: (message: string) => void,
 ): MenuItem => ({
-  label: isMac ? 'Finder에서 보기' : '탐색기에서 보기',
+  label: isMac ? tr('lib.revealItem.viewInFinder') : tr('lib.revealItem.viewInExplorer'),
   disabled: path === undefined,
   run: () => void call('files_reveal', { source, path }).catch((e) => fail(errorText(e))),
 });

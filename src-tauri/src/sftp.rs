@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{ssh::Connections, storage::Result};
 use russh_sftp::{
     client::SftpSession,
@@ -13,12 +14,12 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 pub fn path(value: &str) -> Result<()> {
     if value.is_empty() || value.len() > 4096 || value.contains('\0') || value.contains('\u{fffd}')
     {
-        return Err("경로가 올바르지 않습니다.".into());
+        return Err(Msg::NATIVE_SFTP_INVALID_PATH.into());
     }
     Ok(())
 }
 pub fn failure(e: impl std::fmt::Display) -> String {
-    format!("SFTP 작업 실패: {e}")
+    Msg::NATIVE_SFTP_SFTP_OPERATION_FAILED.format(&[("e", &e)])
 }
 /// One SFTP request waits while its connection lives. A lost connection is found by keepalive,
 /// which counts unanswered probes rather than elapsed time, and ending it ends the transfers on
@@ -40,7 +41,7 @@ pub async fn open(connections: &Connections, id: &str) -> Result<SftpSession> {
             .map_err(failure)
     })
     .await
-    .map_err(|_| "SFTP 연결 시간 초과")??;
+    .map_err(|_| Msg::NATIVE_SFTP_SFTP_CONNECTION_TIMEOUT.text())??;
     session.set_timeout(REQUEST_BACKSTOP_SECS);
     Ok(session)
 }
@@ -62,34 +63,72 @@ pub struct Listing {
 pub async fn list(connections: &Connections, id: &str, directory: &str) -> Result<Listing> {
     path(directory)?;
     let h = connections.handle(id)?;
-    tokio::time::timeout(Duration::from_secs(20),async {
-        let channel=h.channel_open_session().await.map_err(failure)?;
-        channel.request_subsystem(true,"sftp").await.map_err(failure)?;
-        let raw=russh_sftp::client::RawSftpSession::new(channel.into_stream());raw.init().await.map_err(failure)?;
-        let canonical=raw.realpath(directory).await.map_err(failure)?;
-        let directory=canonical.files.first().ok_or("원격 경로 없음")?.filename.clone();path(&directory)?;
-        let handle=raw.opendir(directory.clone()).await.map_err(failure)?.handle;
-        let mut entries=Vec::new();
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let channel = h.channel_open_session().await.map_err(failure)?;
+        channel
+            .request_subsystem(true, "sftp")
+            .await
+            .map_err(failure)?;
+        let raw = russh_sftp::client::RawSftpSession::new(channel.into_stream());
+        raw.init().await.map_err(failure)?;
+        let canonical = raw.realpath(directory).await.map_err(failure)?;
+        let directory = canonical
+            .files
+            .first()
+            .ok_or(Msg::NATIVE_SFTP_REMOTE_PATH_NOT_FOUND.text())?
+            .filename
+            .clone();
+        path(&directory)?;
+        let handle = raw
+            .opendir(directory.clone())
+            .await
+            .map_err(failure)?
+            .handle;
+        let mut entries = Vec::new();
         loop {
             match raw.readdir(&handle).await {
-                Ok(packet)=>{
+                Ok(packet) => {
                     for file in packet.files {
-                        if matches!(file.filename.as_str(),"."|".."){continue;}
-                        if file.filename.len()>4096 {return Err("파일 이름이 너무 깁니다.".into());}
-                        if file.filename.contains('\u{fffd}') || file.filename.contains('/') {return Err("UTF-8이 아닌 파일 이름이 감지되었습니다. 이 서버의 파일명 인코딩을 UTF-8로 변환한 뒤 사용하세요. 잘못된 이름으로 파일을 변경하지 않습니다.".into());}
-                        let m=file.attrs;
-                        entries.push(Entry{name:file.filename,directory:m.file_type().is_dir(),symlink:m.file_type().is_symlink(),size:m.size,modified:m.mtime,permissions:m.permissions});
-                        if entries.len()>20000{return Err("폴더 항목이 20,000개를 초과했습니다. 하위 폴더 경로로 이동하세요.".into());}
+                        if matches!(file.filename.as_str(), "." | "..") {
+                            continue;
+                        }
+                        if file.filename.len() > 4096 {
+                            return Err(Msg::NATIVE_SFTP_FILE_NAME_IS_TOO_LONG.into());
+                        }
+                        if file.filename.contains('\u{fffd}') || file.filename.contains('/') {
+                            return Err(Msg::NATIVE_SFTP_NON_UTF8_FILENAME_DETECTED.into());
+                        }
+                        let m = file.attrs;
+                        entries.push(Entry {
+                            name: file.filename,
+                            directory: m.file_type().is_dir(),
+                            symlink: m.file_type().is_symlink(),
+                            size: m.size,
+                            modified: m.mtime,
+                            permissions: m.permissions,
+                        });
+                        if entries.len() > 20000 {
+                            return Err(Msg::NATIVE_SFTP_FOLDER_ITEM_EXCEEDS20000.into());
+                        }
                     }
-                },
-                Err(russh_sftp::client::error::Error::Status(status)) if status.status_code==russh_sftp::protocol::StatusCode::Eof=>break,
-                Err(e)=>return Err(failure(e))
+                }
+                Err(russh_sftp::client::error::Error::Status(status))
+                    if status.status_code == russh_sftp::protocol::StatusCode::Eof =>
+                {
+                    break;
+                }
+                Err(e) => return Err(failure(e)),
             }
         }
         raw.close(handle).await.map_err(failure)?;
-        entries.sort_by(|a,b|b.directory.cmp(&a.directory).then(a.name.cmp(&b.name)));
-        Ok(Listing{path:directory,entries})
-    }).await.map_err(|_|"디렉터리 목록 시간 초과")?
+        entries.sort_by(|a, b| b.directory.cmp(&a.directory).then(a.name.cmp(&b.name)));
+        Ok(Listing {
+            path: directory,
+            entries,
+        })
+    })
+    .await
+    .map_err(|_| Msg::NATIVE_SFTP_DIRECTORY_LISTING_TIMEOUT.text())?
 }
 
 pub async fn change(
@@ -125,9 +164,10 @@ pub async fn change(
         "delete" => s.remove_file(target).await,
         "rmdir" => s.remove_dir(target).await,
         "chmod" => {
-            let mode = u32::from_str_radix(value, 8).map_err(|_| "8진수 권한을 입력하세요.")?;
+            let mode = u32::from_str_radix(value, 8)
+                .map_err(|_| Msg::NATIVE_SFTP_ENTER_AN_OCTAL_PERMISSION_VALUE.text())?;
             if mode > 0o777 {
-                return Err("권한은 000~777 범위입니다.".into());
+                return Err(Msg::NATIVE_SFTP_PERMISSIONS_MUST_BE_BETWEEN000.into());
             }
             s.set_metadata(
                 target,
@@ -138,7 +178,7 @@ pub async fn change(
             )
             .await
         }
-        _ => return Err("지원하지 않는 파일 작업".into()),
+        _ => return Err(Msg::NATIVE_SFTP_UNSUPPORTED_FILE_OPERATION.into()),
     }
     .map_err(failure)
 }
@@ -188,7 +228,7 @@ pub(crate) async fn source(s: &SftpSession, plan: &Plan) -> Result<Source> {
     if plan.upload {
         let m = tokio::fs::metadata(&plan.local).await.map_err(failure)?;
         if !m.is_file() {
-            return Err("일반 파일만 전송할 수 있습니다.".into());
+            return Err(Msg::NATIVE_SFTP_ONLY_REGULAR_FILES_CAN_BE.into());
         }
         let modified = m
             .modified()
@@ -204,11 +244,16 @@ pub(crate) async fn source(s: &SftpSession, plan: &Plan) -> Result<Source> {
     } else {
         let m = s.symlink_metadata(&plan.remote).await.map_err(failure)?;
         if !m.file_type().is_file() {
-            return Err("일반 파일만 내려받을 수 있습니다.".into());
+            return Err(Msg::NATIVE_SFTP_ONLY_REGULAR_FILES_CAN_BE_DOWNLOADED.into());
         }
         Ok(Source {
-            size: m.size.ok_or("원격 파일 크기 없음")?,
-            modified: m.mtime.ok_or("원격 수정 시각 없음")?.to_string(),
+            size: m
+                .size
+                .ok_or(Msg::NATIVE_SFTP_REMOTE_FILE_SIZE_NOT_AVAILABLE.text())?,
+            modified: m
+                .mtime
+                .ok_or(Msg::NATIVE_SFTP_REMOTE_MODIFICATION_TIME_NOT_AVAILABLE.text())?
+                .to_string(),
         })
     }
 }
@@ -225,7 +270,7 @@ pub(crate) async fn prefix<A: tokio::io::AsyncRead + Unpin, B: tokio::io::AsyncR
         a.read_exact(&mut x[..n]).await.map_err(failure)?;
         b.read_exact(&mut y[..n]).await.map_err(failure)?;
         if x[..n] != y[..n] {
-            return Err("부분 파일의 내용이 원본과 다릅니다. 이어쓰기를 거부했습니다.".into());
+            return Err(Msg::NATIVE_SFTP_CONTENT_OF_THE_PARTIAL_FILE.into());
         }
         left -= n as u64;
     }
@@ -237,21 +282,25 @@ pub(crate) async fn resumed(
     progress: impl Fn(u64, u64),
     committing: &std::sync::atomic::AtomicBool,
 ) -> Result<()> {
-    let original = plan.source.as_ref().ok_or("원본 정보 없음")?;
+    let original = plan
+        .source
+        .as_ref()
+        .ok_or(Msg::NATIVE_SFTP_ORIGINAL_INFORMATION_NOT_AVAILABLE.text())?;
     let total = original.size;
     let mut buffer = vec![0; 65536];
     if plan.upload {
         if s.symlink_metadata(&plan.remote).await.is_ok() {
-            return Err("대상 파일이 이미 있습니다. 기존 파일에는 이어쓰지 않습니다.".into());
+            return Err(Msg::NATIVE_SFTP_TARGET_FILE_ALREADY_EXISTS_NOT.into());
         }
         let temp = format!("{}.dachsterm-{}.part", plan.remote, plan.view.id);
         let existing = s.symlink_metadata(&temp).await;
         let offset = match existing {
             Ok(m) => {
                 if !m.file_type().is_file() {
-                    return Err("부분 파일이 일반 파일이 아닙니다.".into());
+                    return Err(Msg::NATIVE_SFTP_PARTIAL_FILE_IS_NOT_A.into());
                 }
-                m.size.ok_or("부분 파일 크기 없음")?
+                m.size
+                    .ok_or(Msg::NATIVE_SFTP_PARTIAL_FILE_SIZE_NOT_AVAILABLE.text())?
             }
             Err(russh_sftp::client::error::Error::Status(status))
                 if status.status_code == russh_sftp::protocol::StatusCode::NoSuchFile =>
@@ -261,7 +310,7 @@ pub(crate) async fn resumed(
             Err(e) => return Err(failure(e)),
         };
         if offset > total {
-            return Err("부분 파일이 원본보다 큽니다.".into());
+            return Err(Msg::NATIVE_SFTP_THE_PARTIAL_FILE_IS_LARGER.into());
         }
         let mut input = tokio::fs::File::open(&plan.local).await.map_err(failure)?;
         let exists = s.symlink_metadata(&temp).await.is_ok();
@@ -294,7 +343,7 @@ pub(crate) async fn resumed(
             let amount = (total - done).min(buffer.len() as u64) as usize;
             let n = input.read(&mut buffer[..amount]).await.map_err(failure)?;
             if n == 0 {
-                return Err("전송 중 원본이 짧아졌습니다.".into());
+                return Err(Msg::NATIVE_SFTP_ORIGINAL_FILE_SHORTENED_DURING_TRANSFER.into());
             }
             output.write_all(&buffer[..n]).await.map_err(failure)?;
             done += n as u64;
@@ -302,13 +351,13 @@ pub(crate) async fn resumed(
         }
         output.shutdown().await.map_err(failure)?;
         if &source(s, plan).await? != original {
-            return Err("전송 중 원본 변경 · 부분 파일 보존됨".into());
+            return Err(Msg::NATIVE_SFTP_TRANSFER_IN_PROGRESS_SOURCE_CHANGED.into());
         }
         committing.store(true, std::sync::atomic::Ordering::SeqCst);
         s.rename(&temp, &plan.remote).await.map_err(failure)?;
     } else {
         if tokio::fs::symlink_metadata(&plan.local).await.is_ok() {
-            return Err("로컬 대상이 이미 있습니다. 다른 이름을 선택하세요.".into());
+            return Err(Msg::NATIVE_SFTP_LOCAL_TARGET_ALREADY_EXISTS_PLEASE.into());
         }
         let temp = plan
             .local
@@ -317,7 +366,7 @@ pub(crate) async fn resumed(
         let offset = match &exists {
             Ok(m) => {
                 if !m.is_file() {
-                    return Err("부분 파일이 일반 파일이 아닙니다.".into());
+                    return Err(Msg::NATIVE_SFTP_PARTIAL_FILE_IS_NOT_A.into());
                 }
                 m.len()
             }
@@ -325,7 +374,7 @@ pub(crate) async fn resumed(
             Err(e) => return Err(failure(e)),
         };
         if offset > total {
-            return Err("부분 파일이 원본보다 큽니다.".into());
+            return Err(Msg::NATIVE_SFTP_THE_PARTIAL_FILE_IS_LARGER.into());
         }
         let mut input = s.open(&plan.remote).await.map_err(failure)?;
         if exists.is_ok() {
@@ -352,7 +401,7 @@ pub(crate) async fn resumed(
             let amount = (total - done).min(buffer.len() as u64) as usize;
             let n = input.read(&mut buffer[..amount]).await.map_err(failure)?;
             if n == 0 {
-                return Err("원격 원본이 짧아졌습니다.".into());
+                return Err(Msg::NATIVE_SFTP_REMOTE_ORIGINAL_FILE_SHORTENED.into());
             }
             output.write_all(&buffer[..n]).await.map_err(failure)?;
             done += n as u64;
@@ -361,12 +410,12 @@ pub(crate) async fn resumed(
         output.sync_all().await.map_err(failure)?;
         drop(output);
         if &source(s, plan).await? != original {
-            return Err("전송 중 원격 원본 변경 · 부분 파일 보존됨".into());
+            return Err(Msg::NATIVE_SFTP_TRANSFER_IN_PROGRESS_REMOTE_SOURCE.into());
         }
         committing.store(true, std::sync::atomic::Ordering::SeqCst);
         tokio::fs::hard_link(&temp, &plan.local)
             .await
-            .map_err(|_| "로컬 파일을 덮어쓰지 않고 완료할 수 없습니다.")?;
+            .map_err(|_| Msg::NATIVE_SFTP_CANNOT_COMPLETE_TRANSFER_WITHOUT_OVERWRITING.text())?;
         tokio::fs::remove_file(temp).await.map_err(failure)?;
     }
     Ok(())
@@ -385,7 +434,7 @@ pub async fn transfer(
     let mut done = 0;
     if upload {
         if s.try_exists(remote).await.map_err(failure)? {
-            return Err("대상 파일이 이미 있습니다. 이름을 변경한 후 전송하세요.".into());
+            return Err(Msg::NATIVE_SFTP_DESTINATION_FILE_ALREADY_EXISTS_PLEASE.into());
         }
         let mut source = tokio::fs::File::open(local).await.map_err(failure)?;
         let total = source.metadata().await.map_err(failure)?.len();
@@ -435,7 +484,7 @@ pub async fn transfer(
         // Hard link is an atomic no-replace commit on the same local filesystem.
         tokio::fs::hard_link(local_temp, local)
             .await
-            .map_err(|_| "로컬 대상이 이미 있거나 저장할 수 없습니다.".to_string())?;
+            .map_err(|_| Msg::NATIVE_SFTP_LOCAL_DESTINATION_ALREADY_EXISTS_OR.to_string())?;
         tokio::fs::remove_file(local_temp).await.map_err(failure)?;
     }
     Ok(())

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { anchorBelow, ContextMenu, type MenuRequest } from '../../components/ContextMenu';
 import { call, type KubeSettings } from '../../lib/ipc';
@@ -81,22 +82,24 @@ export function PodCauseView({
         });
       }}
     >
-      <h3>사유</h3>
+      <h3>{tr('kube.podCauseView.reason')}</h3>
       {overview.reason && (
         <p>
           <strong>{overview.reason}</strong> {overview.message}
         </p>
       )}
-      {rows.length === 0 && !overview.reason && <p className="kube-panel-note">문제가 없습니다.</p>}
+      {rows.length === 0 && !overview.reason && (
+        <p className="kube-panel-note">{tr('kube.podCauseView.noIssues')}</p>
+      )}
       {rows.length > 0 && (
         <table className="kube-table">
           <thead>
             <tr>
-              <th>컨테이너</th>
-              <th>지금</th>
-              <th>마지막 종료</th>
-              <th>종료 코드</th>
-              <th>시각</th>
+              <th>{tr('kube.podCauseView.container')}</th>
+              <th>{tr('kube.podCauseView.now')}</th>
+              <th>{tr('kube.podCauseView.lastExit')}</th>
+              <th>{tr('kube.podCauseView.exitCode')}</th>
+              <th>{tr('kube.podCauseView.time')}</th>
             </tr>
           </thead>
           <tbody>
@@ -112,11 +115,11 @@ export function PodCauseView({
           </tbody>
         </table>
       )}
-      <h3>관련 이벤트</h3>
-      {events.loading && <p className="kube-panel-note">이벤트를 읽는 중…</p>}
+      <h3>{tr('kube.podCauseView.relatedEvents')}</h3>
+      {events.loading && <p className="kube-panel-note">{tr('kube.podCauseView.readingEvent')}</p>}
       {eventNote && <p className="kube-panel-note">{eventNote}</p>}
       {!events.loading && !eventNote && eventItems.length === 0 && (
-        <p className="kube-panel-note">이벤트가 없습니다. 이벤트는 기본 1시간만 보관됩니다.</p>
+        <p className="kube-panel-note">{tr('kube.podCauseView.noEventsEventsAreRetained')}</p>
       )}
       <ul className="kube-cause-events">
         {importantEvents(eventItems, CAUSE_EVENTS).map((event, at) => (
@@ -126,14 +129,22 @@ export function PodCauseView({
         ))}
       </ul>
       <h3>
-        {logs.data?.previous === false ? '현재 로그' : '직전 인스턴스 로그'} · {container}
+        {logs.data?.previous === false
+          ? tr('kube.podCauseView.currentLog')
+          : tr('kube.podCauseView.previousInstanceLog')}{' '}
+        · {container}
       </h3>
       <div className="kube-panel-note" role="status">
-        {logs.loading && '로그를 읽는 중…'}
+        {logs.loading && tr('kube.podCauseView.readingLog')}
         {logNote}
-        {logs.data?.previousMissing && '직전 인스턴스가 없어 현재 로그를 표시합니다.'}
+        {logs.data?.previousMissing &&
+          tr('kube.podCauseView.noPreviousInstanceAvailableDisplaying')}
       </div>
-      <pre className="kube-log kube-cause-log" tabIndex={0} aria-label="장애 원인 로그">
+      <pre
+        className="kube-log kube-cause-log"
+        tabIndex={0}
+        aria-label={tr('kube.podCauseView.failureCauseLog')}
+      >
         {logs.data?.text ?? ''}
       </pre>
       {menu && (

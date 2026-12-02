@@ -9,6 +9,7 @@ use super::{
     templates,
 };
 use crate::remote_exec::{Limits, quote};
+use crate::ui_text::MessageKey as Msg;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -237,7 +238,7 @@ pub async fn collect(runner: &Runner<'_>, kube: &KubeSettings, kind: Kind) -> Sn
 
 pub(super) fn malformed() -> KubeState {
     KubeState::Unknown {
-        message: "kubectl 출력 형식이 예상과 다릅니다.".into(),
+        message: Msg::NATIVE_SNAPSHOT_KUBECTL_OUTPUT_FORMAT_DOES_NOT.into(),
     }
 }
 

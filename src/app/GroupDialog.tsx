@@ -1,3 +1,4 @@
+import { richText, tr } from '../lib/i18n';
 import { Dialog } from '../components/Dialog';
 import { groupPath } from '../features/sessions/model';
 import type { Group, Snapshot } from '../lib/ipc';
@@ -15,7 +16,11 @@ export function GroupDialog({
   action: (command: string, args: Record<string, unknown>) => Promise<boolean>;
 }) {
   return (
-    <Dialog title={group.id ? '그룹 수정' : '새 그룹'} size="small" close={() => setGroup(null)}>
+    <Dialog
+      title={group.id ? tr('app.groupDialog.editGroup') : tr('app.groupDialog.newGroup')}
+      size="small"
+      close={() => setGroup(null)}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -32,7 +37,7 @@ export function GroupDialog({
         }}
       >
         <label>
-          그룹 이름
+          {tr('app.groupDialog.groupName')}
           <input
             autoFocus
             required
@@ -42,12 +47,12 @@ export function GroupDialog({
           />
         </label>
         <label>
-          상위 그룹
+          {tr('app.groupDialog.parentGroup')}
           <select
             value={group.parentId ?? ''}
             onChange={(e) => setGroup({ ...group, parentId: e.target.value || null })}
           >
-            <option value="">최상위</option>
+            <option value="">{tr('app.groupDialog.topLevel')}</option>
             {snapshot.groups
               .filter((g) => g.id !== group.id)
               .map((g) => (
@@ -58,7 +63,7 @@ export function GroupDialog({
           </select>
         </label>
         <label>
-          정렬 순서
+          {tr('app.groupDialog.sortOrder')}
           <input
             type="number"
             value={group.sortOrder ?? 0}
@@ -67,9 +72,10 @@ export function GroupDialog({
         </label>
         {group.id && (
           <p className="field-help">
-            삭제하면 직속 세션 {snapshot.profiles.filter((p) => p.groupId === group.id).length}
-            개와 하위 그룹 {snapshot.groups.filter((g) => g.parentId === group.id).length}개를
-            최상위로 옮깁니다. 열린 연결은 유지됩니다.
+            {richText('app.groupDialog.deletingWillMoveTheDirect', {
+              value1: snapshot.profiles.filter((p) => p.groupId === group.id).length,
+              value2: snapshot.groups.filter((g) => g.parentId === group.id).length,
+            })}
           </p>
         )}
         <div className="form-actions">
@@ -83,13 +89,13 @@ export function GroupDialog({
                 })
               }
             >
-              그룹 삭제
+              {tr('app.groupDialog.deleteGroup')}
             </button>
           )}
           <button type="button" onClick={() => setGroup(null)}>
-            취소
+            {tr('common.cancel')}
           </button>
-          <button className="primary">저장</button>
+          <button className="primary">{tr('common.save')}</button>
         </div>
       </form>
     </Dialog>

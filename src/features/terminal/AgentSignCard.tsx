@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import {
   passphraseReason,
@@ -50,32 +51,36 @@ export function AgentSignCard({
       setUnlocking({ decision: value.decision, reason: reply.reason });
   }
   return (
-    <div className="trust-card agent-sign-card" role="alertdialog" aria-label="키 서명 요청">
+    <div
+      className="trust-card agent-sign-card"
+      role="alertdialog"
+      aria-label={tr('terminal.agentSignCard.keySignatureRequest')}
+    >
       <h2>{text.title}</h2>
-      <p>직접 실행한 작업(git push 등)이 보낸 요청인지 확인하세요. 모르는 요청이면 거부하세요.</p>
+      <p>{tr('terminal.agentSignCard.verifyWhetherThisRequestWas')}</p>
       <dl>
         <dt>{text.where}</dt>
         <dd>{request.session}</dd>
-        <dt>용도</dt>
+        <dt>{tr('terminal.agentSignCard.purpose')}</dt>
         <dd>{signPurpose(request)}</dd>
         {request.hostKey && (
           <>
-            <dt>로그인할 서버의 호스트키</dt>
+            <dt>{tr('terminal.agentSignCard.hostKeyOfTheServer')}</dt>
             <dd>
               <code>{request.hostKey}</code>
             </dd>
           </>
         )}
-        <dt>키</dt>
-        <dd>{request.key || '이름 없는 키'}</dd>
-        <dt>키 출처</dt>
+        <dt>{tr('terminal.agentSignCard.key')}</dt>
+        <dd>{request.key || tr('terminal.agentSignCard.keyWithoutAName')}</dd>
+        <dt>{tr('terminal.agentSignCard.keySource')}</dt>
         <dd>{signSource(request)}</dd>
-        <dt>지문</dt>
+        <dt>{tr('terminal.agentSignCard.fingerprint')}</dt>
         <dd>
           <code>{request.fingerprint}</code>
         </dd>
       </dl>
-      <p role="timer">{left}초 안에 답하지 않으면 거부합니다.</p>
+      <p role="timer">{richText('terminal.agentSignCard.rejectsIfNoResponseWithin', { left })}</p>
       {unlocking ? (
         <form
           className="agent-sign-unlock"
@@ -102,21 +107,21 @@ export function AgentSignCard({
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
-            이 PC에 저장
+            {tr('terminal.agentSignCard.saveToThisPc')}
           </label>
           <div className="form-actions">
             <button type="button" disabled={busy} onClick={() => void send({ decision: 'deny' })}>
-              거부
+              {tr('ssh.reject')}
             </button>
             <button type="submit" className="primary" disabled={busy || !passphrase}>
-              확인
+              {tr('terminal.agentSignCard.ok')}
             </button>
           </div>
         </form>
       ) : (
         <div className="form-actions">
           <button disabled={busy} onClick={() => void send({ decision: 'deny' })}>
-            거부
+            {tr('ssh.reject')}
           </button>
           <button disabled={busy} onClick={() => void send({ decision: 'connection' })}>
             {text.allow}
@@ -126,7 +131,7 @@ export function AgentSignCard({
             disabled={busy}
             onClick={() => void send({ decision: 'once' })}
           >
-            이번만 허용
+            {tr('terminal.agentSignCard.approveThisOnce')}
           </button>
         </div>
       )}

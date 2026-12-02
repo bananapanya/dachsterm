@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { IMarker, Terminal } from '@xterm/xterm';
 import { terminalPreferences } from './preferences';
 
@@ -54,15 +55,21 @@ export const isLongCommand = (ms: number, thresholdSeconds: number) =>
 
 export function commandDuration(ms: number) {
   const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${seconds}초`;
+  if (seconds < 60) return tr('terminal.commandMarks.seconds', { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}분 ${seconds % 60}초`;
-  return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`;
+  if (minutes < 60)
+    return tr('terminal.commandMarks.minutesSeconds', { minutes, value2: seconds % 60 });
+  return tr('terminal.commandMarks.hoursMinutes', {
+    value1: Math.floor(minutes / 60),
+    value2: minutes % 60,
+  });
 }
 
 /** The notification body. It never holds the command, which the app does not know. */
 export const commandNotice = (exit: number, ms: number) =>
-  exit === 0 ? `${commandDuration(ms)} 걸림` : `종료 코드 ${exit} · ${commandDuration(ms)}`;
+  exit === 0
+    ? tr('terminal.commandMarks.delay', { value1: commandDuration(ms) })
+    : tr('terminal.commandMarks.exitCode', { exit, value2: commandDuration(ms) });
 
 /** The line a jump moves to: the prompt above the top of the view, or the next one below it. */
 export function promptTarget(lines: number[], top: number, direction: -1 | 1) {

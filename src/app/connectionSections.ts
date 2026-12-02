@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { matchesSession } from '../features/sessions/model';
 import { blankProfile, type Group, type Profile } from '../lib/ipc';
 
@@ -7,7 +8,9 @@ import { blankProfile, type Group, type Profile } from '../lib/ipc';
  */
 export const LOCAL_CLUSTER = {
   id: 'local-cluster',
-  name: '로컬 클러스터',
+  get name() {
+    return tr('tree.cluster');
+  },
   workspace: 'kubernetes',
 } as const;
 export type LocalClusterProfile = typeof LOCAL_CLUSTER;

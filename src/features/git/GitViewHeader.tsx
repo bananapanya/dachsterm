@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { Icon } from '../../components/Icon';
 import { branchLabel } from './gitStatus';
 import type { GitViewRepo } from './gitViewModel';
@@ -17,7 +18,12 @@ export function GitViewHeader({
   busy: boolean;
 }) {
   const upstream =
-    repo?.upstream && `${repo.upstream} 대비 앞섬 ${repo.ahead} · 뒤처짐 ${repo.behind}`;
+    repo?.upstream &&
+    tr('git.gitViewHeader.aheadOfBehind', {
+      upstream: repo.upstream,
+      ahead: repo.ahead,
+      behind: repo.behind,
+    });
   return (
     <div className="git-view-head">
       <span className="git-view-branch-area">
@@ -26,7 +32,7 @@ export function GitViewHeader({
             <button
               type="button"
               className="git-view-branch"
-              data-tip={`브랜치 전환\n${repo.root}`}
+              data-tip={tr('git.gitViewHeader.switchBranch', { root: repo.root })}
               disabled={busy}
               onClick={switchBranch}
             >
@@ -47,8 +53,8 @@ export function GitViewHeader({
       <button
         type="button"
         className="git-view-tool"
-        aria-label="Git 새로 고침"
-        data-tip="Git 상태와 이력 새로 고침"
+        aria-label={tr('git.gitViewHeader.refreshGit')}
+        data-tip={tr('git.gitViewHeader.refreshGitStatusAndHistory')}
         onClick={refresh}
       >
         <Icon name="refresh" size={14} />
@@ -56,8 +62,8 @@ export function GitViewHeader({
       <button
         type="button"
         className="git-view-tool"
-        aria-label="Git 더 보기"
-        data-tip="더 보기: 브랜치, 태그, stash, 강제 push 등"
+        aria-label={tr('git.gitViewHeader.viewMoreGitDetails')}
+        data-tip={tr('git.gitViewHeader.moreBranchesTagsStashForce')}
         onClick={(e) => more(e.currentTarget)}
       >
         <Icon name="more" size={14} />

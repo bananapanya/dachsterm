@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalizedMemo, tr } from '../../lib/i18n';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
 import type { PodRef } from './detailTypes';
 import { IngressView } from './IngressView';
@@ -233,7 +234,7 @@ export function KubeWorkspace({
     alerts,
   );
   const alertError = useProblemAlerts(issues, alerts, sessionName, onScreen, tabId);
-  const sections = useMemo(() => problemSections(store), [store]);
+  const sections = useLocalizedMemo(() => problemSections(store), [store]);
   const workers = useWorkerWatch(connectionId, settings, onScreen, store.pods.data, session);
   // Only the screens that use it: the costliest poll here (KV.8). The board needs controller names.
   const ingress = useKubeIngress(
@@ -265,7 +266,10 @@ export function KubeWorkspace({
   );
   const fresh = freshness(store, now);
   const warning =
-    fresh.warning ?? (phase.name === 'open' && phase.offline ? '클러스터 연결 불가' : null);
+    fresh.warning ??
+    (phase.name === 'open' && phase.offline
+      ? tr('kube.kubeWorkspace.cannotConnectToCluster')
+      : null);
   return (
     <div className={`kube-workspace ${display === 'terminal' ? 'on-terminal' : ''}`}>
       <KubeHeader
@@ -287,7 +291,7 @@ export function KubeWorkspace({
         <WorkersContext.Provider value={workers}>
           <div className="kube-body">
             {phase.name === 'detecting' && (
-              <p className="kube-detecting">클러스터를 확인하는 중…</p>
+              <p className="kube-detecting">{tr('kube.kubeWorkspace.checkingCluster')}</p>
             )}
             {detection && (
               <KubeSetup

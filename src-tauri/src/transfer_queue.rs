@@ -1,4 +1,5 @@
 //! Bounded, persistent transfer scheduler. Authentication stays in Connections.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     local_links::{linked, refuse_links},
     sftp::{self, Plan, Source, Transfer},
@@ -8,7 +9,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -82,57 +83,12 @@ fn policy(value: &str) -> Result<()> {
     if matches!(value, "skip" | "rename" | "overwrite" | "error") {
         Ok(())
     } else {
-        Err("잘못된 충돌 정책".into())
+        Err(Msg::NATIVE_TRANSFER_QUEUE_INVALID_CONFLICT_POLICY.into())
     }
 }
-pub fn component(name: &str) -> Result<()> {
-    if name.is_empty()
-        || name.len() > 255
-        || matches!(name, "." | "..")
-        || name.chars().any(|c| c.is_control() || "/\\:".contains(c))
-    {
-        return Err("안전하지 않은 파일 이름 · 경로 이탈을 차단했습니다.".into());
-    }
-    #[cfg(windows)]
-    {
-        let base = name.split('.').next().unwrap_or("").to_ascii_uppercase();
-        if name.ends_with([' ', '.'])
-            || name.contains(['<', '>', '"', '|', '?', '*'])
-            || matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-            || (base.len() == 4
-                && (base.starts_with("COM") || base.starts_with("LPT"))
-                && base.as_bytes()[3].is_ascii_digit())
-        {
-            return Err("Windows에서 안전하게 저장할 수 없는 파일 이름입니다.".into());
-        }
-    }
-    Ok(())
-}
-fn remote_path(value: &str) -> Result<()> {
-    sftp::path(value)?;
-    if !value.starts_with('/')
-        || value != "/" && value.split('/').skip(1).any(|p| component(p).is_err())
-    {
-        return Err("정규화된 원격 절대 경로가 필요합니다.".into());
-    }
-    Ok(())
-}
-fn local_path(value: &Path) -> Result<()> {
-    if !value.is_absolute()
-        || value.as_os_str().len() > 4096
-        || value
-            .components()
-            .any(|c| matches!(c, Component::ParentDir | Component::CurDir))
-    {
-        return Err("정규화된 로컬 절대 경로가 필요합니다.".into());
-    }
-    for c in value.components() {
-        if let Component::Normal(n) = c {
-            component(n.to_str().ok_or("UTF-8 파일 이름이 필요합니다.")?)?;
-        }
-    }
-    Ok(())
-}
+mod paths;
+pub use paths::component;
+use paths::{local_path, remote_path};
 async fn local_guard(path: &Path) -> Result<()> {
     local_path(path)?;
     refuse_links(path).await
@@ -167,12 +123,12 @@ impl Transfers {
     fn persist(&self, r: &Record) -> Result<()> {
         let value = serde_json::to_string(r).map_err(sftp::failure)?;
         if value.len() > MAX_RECORD {
-            return Err("전송 기록이 16MiB 상한을 초과했습니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_LOG_HAS_EXCEEDED_THE.into());
         }
         if let Some(store) = self.store.lock().unwrap().as_ref() {
             let size:i64=store.0.lock().unwrap().query_row("SELECT COALESCE(SUM(length(CAST(value AS BLOB))),0) FROM settings WHERE key LIKE 'queue:%' AND key!=?",[format!("queue:{}",r.root.view.id)],|r|r.get(0)).map_err(crate::storage::db_error)?;
             if size as usize + value.len() > MAX_TOTAL_RECORD {
-                return Err("전송 큐 기록은 전체 64MiB까지입니다. 완료 기록을 정리하세요.".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_QUEUE_LOG_IS_CAPPED.into());
             }
             store.set_setting(&format!("queue:{}", r.root.view.id), &value)?;
         }
@@ -183,7 +139,7 @@ impl Transfers {
             let db = store.0.lock().unwrap();
             let size:i64=db.query_row("SELECT COALESCE(SUM(length(CAST(value AS BLOB))),0) FROM settings WHERE key LIKE 'queue:%' OR key LIKE 'transfer:%'",[],|r|r.get(0)).map_err(crate::storage::db_error)?;
             if size as usize > MAX_TOTAL_RECORD {
-                return Err("복구 큐 기록이 64MiB 상한을 초과했습니다.".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_LOG_HAS_EXCEEDED.into());
             }
             let mut query=db.prepare("SELECT key,value FROM settings s WHERE key LIKE 'queue:%' OR (key LIKE 'transfer:%' AND NOT EXISTS (SELECT 1 FROM settings q WHERE q.key='queue:' || substr(s.key,10))) ORDER BY key LIMIT 101").map_err(crate::storage::db_error)?;
             query
@@ -193,17 +149,18 @@ impl Transfers {
                 .map_err(crate::storage::db_error)?
         };
         if values.len() > MAX_JOBS {
-            return Err("복구 큐가 100개 상한을 초과했습니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_HAS_EXCEEDED_THE.into());
         }
         let mut recovered = Vec::new();
         let mut total = 0;
         for (key, value) in values {
             if value.len() > MAX_RECORD {
-                return Err("전송 복구 기록 크기 초과".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_RESTORE_LOG_SIZE_EXCEEDED.into());
             }
             let mut r: Record = if key.starts_with("transfer:") {
-                let p: Plan = serde_json::from_str(&value)
-                    .map_err(|_| "이전 전송 기록을 해석할 수 없습니다.")?;
+                let p: Plan = serde_json::from_str(&value).map_err(|_| {
+                    Msg::NATIVE_TRANSFER_QUEUE_UNABLE_TO_INTERPRET_PREVIOUS_TRANSFER.text()
+                })?;
                 Record {
                     version: 1,
                     root: p.clone(),
@@ -223,17 +180,19 @@ impl Transfers {
                     legacy: true,
                 }
             } else {
-                serde_json::from_str(&value).map_err(|_| "전송 큐 기록을 해석할 수 없습니다.")?
+                serde_json::from_str(&value).map_err(|_| {
+                    Msg::NATIVE_TRANSFER_QUEUE_UNABLE_TO_INTERPRET_TRANSFER_QUEUE.text()
+                })?
             };
             validate_record(&r)?;
             total += r.nodes.len();
             if total > MAX_ALL_NODES {
-                return Err("복구 큐 항목 상한 초과".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_ITEM_LIMIT_EXCEEDED.into());
             }
             if !terminal(&r.root.view.status) && r.root.view.status != "cancelled" {
                 r.root.view.status = "paused".into();
                 r.root.view.message =
-                    "재시작 복구 · 같은 서버에 다시 연결하고 재개를 눌러 확인하세요.".into();
+                    Msg::NATIVE_TRANSFER_QUEUE_RESTART_RECOVERY_CLICK_RETRY_TO.into();
             }
             recovered.push(Job {
                 record: r,
@@ -244,7 +203,7 @@ impl Transfers {
         }
         let mut state = self.state.lock().unwrap();
         if !state.jobs.is_empty() {
-            return Err("실행 중 큐에는 복구할 수 없습니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_CANNOT_RECOVER_WHILE_A_TRANSFER.into());
         }
         *self.store.lock().unwrap() = Some(store.clone());
         // Persist the migration before deleting each old record.
@@ -277,7 +236,7 @@ impl Transfers {
             .jobs
             .iter()
             .find(|j| j.record.root.view.id == id)
-            .ok_or("전송 작업 없음")?
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.text())?
             .record;
         Ok(r.nodes
             .iter()
@@ -331,12 +290,12 @@ impl Transfers {
         policy(conflict)?;
         connections.ready(&connection)?;
         if roots.is_empty() || roots.len() > MAX_JOBS {
-            return Err("선택은 1~100개입니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_SELECTION_IS_BETWEEN1_AND.into());
         }
         let c = connections.control(&connection)?;
         let mut state = self.state.lock().unwrap();
         if state.jobs.len() + roots.len() > MAX_JOBS {
-            return Err("큐는 최대 100개입니다. 완료/취소 기록을 정리하세요.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_THE_QUEUE_HOLDS_A_MAXIMUM.into());
         }
         let mut created = Vec::new();
         let mut keys: Vec<String> = state
@@ -359,7 +318,7 @@ impl Transfers {
                     direction: if upload { "upload" } else { "download" }.into(),
                     status: "queued".into(),
                     conflict: conflict.into(),
-                    message: "대기 · 부분 파일과 생성한 빈 폴더는 취소해도 보존됩니다.".into(),
+                    message: Msg::NATIVE_TRANSFER_QUEUE_WAITING_PARTIAL_FILES_AND_EMPTY.into(),
                     ..Default::default()
                 },
                 local,
@@ -371,8 +330,7 @@ impl Transfers {
             let key = target_key(&p);
             if keys.iter().any(|k| overlaps(k, &key)) {
                 return Err(
-                    "다른 미완료 작업과 목적지가 겹칩니다. 먼저 완료하거나 기록을 정리하세요."
-                        .into(),
+                    Msg::NATIVE_TRANSFER_QUEUE_OVERLAPS_WITH_OTHER_INCOMPLETE_TRANSFERS.into(),
                 );
             }
             keys.push(key);
@@ -419,12 +377,12 @@ impl Transfers {
     pub fn control(&self, ids: &[String], action: &str) -> Result<()> {
         if ids.is_empty() || ids.len() > MAX_JOBS || !matches!(action, "pause" | "cancel" | "first")
         {
-            return Err("잘못된 큐 작업".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_INVALID_QUEUE_OPERATION.into());
         }
         let mut s = self.state.lock().unwrap();
         for id in ids {
             if !s.jobs.iter().any(|j| &j.record.root.view.id == id) {
-                return Err("전송 작업 없음".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.into());
             }
         }
         for id in ids {
@@ -435,7 +393,7 @@ impl Transfers {
                     .position(|j| &j.record.root.view.id == id)
                     .unwrap();
                 if s.jobs[index].record.root.view.status != "queued" {
-                    return Err("대기 작업만 순서를 바꿀 수 있습니다.".into());
+                    return Err(Msg::NATIVE_TRANSFER_QUEUE_ONLY_WAITING_TASKS_CAN_BE.into());
                 }
                 let mut ordered: Vec<_> = (0..s.jobs.len()).collect();
                 ordered.sort_by_key(|&i| s.jobs[i].record.order);
@@ -465,7 +423,7 @@ impl Transfers {
                 continue;
             }
             if j.record.root.view.status == "discarding" {
-                return Err("부분 파일 정리 중입니다.".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_CLEANING_UP_PARTIAL_FILES.into());
             }
             let status = if action == "pause" {
                 "paused"
@@ -479,7 +437,7 @@ impl Transfers {
                 let mut r = j.record.clone();
                 r.root.view.status = status.into();
                 r.root.view.message =
-                    "부분 파일·생성한 빈 폴더 보존 · 재시도 또는 부분 파일 삭제 가능".into();
+                    Msg::NATIVE_TRANSFER_QUEUE_PARTIAL_FILES_AND_EMPTY_FOLDERS.into();
                 self.persist(&r)?;
                 j.record = r;
             }
@@ -498,19 +456,19 @@ impl Transfers {
             .jobs
             .iter_mut()
             .find(|j| j.record.root.view.id == id)
-            .ok_or("전송 작업 없음")?;
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.text())?;
         if !matches!(
             j.record.root.view.status.as_str(),
             "paused" | "failed" | "cancelled"
         ) {
-            return Err("재개할 수 없는 상태입니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_CANNOT_RESUME_IN_THIS_STATE.into());
         }
         let connection = connection.unwrap_or_else(|| j.record.root.view.connection_id.clone());
         check_connection(&connections, &j.record.root, &connection, &profile)?;
         let mut r = j.record.clone();
         r.root.view.connection_id = connection;
         r.root.view.status = "queued".into();
-        r.root.view.message = "사용자 확인 · 재개 대기".into();
+        r.root.view.message = Msg::NATIVE_TRANSFER_QUEUE_USER_CONFIRMATION_RESUMING_PENDING.into();
         self.persist(&r)?;
         j.record = r;
         j.requested.clear();
@@ -559,11 +517,11 @@ impl Transfers {
             .jobs
             .iter_mut()
             .find(|j| j.record.root.view.id == id)
-            .ok_or("전송 작업 없음")?;
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.text())?;
         let mut r = j.record.clone();
         edit(&mut r);
         if other + r.nodes.len() > MAX_ALL_NODES {
-            return Err("전체 큐 항목은 20,000개까지입니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_THE_TOTAL_NUMBER_OF_QUEUE.into());
         }
         self.persist(&r)?;
         j.record = r;
@@ -577,7 +535,7 @@ impl Transfers {
             .iter()
             .find(|j| j.record.root.view.id == id)
             .map(|j| j.record.clone())
-            .ok_or("전송 작업 없음".into())
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.into())
     }
     async fn worker(
         self: Arc<Self>,
@@ -598,10 +556,10 @@ impl Transfers {
                 _=cancelled.changed()=>{
                     // FTP finishes/aborts its data command; final rename is allowed to settle.
                     if committing.load(std::sync::atomic::Ordering::SeqCst) || c.profile.protocol!="ssh" {
-                        tokio::time::timeout(Duration::from_secs(20),&mut work).await.unwrap_or_else(|_|Err("중단 · 응답 시간 초과 · 부분 파일 보존".into()))
-                    }else{Err("일시 중지 · 부분 파일 보존".into())}
+                        tokio::time::timeout(Duration::from_secs(20),&mut work).await.unwrap_or_else(|_|Err(Msg::NATIVE_TRANSFER_QUEUE_INTERRUPTED_RESPONSE_TIMEOUT_PARTIAL_FILES.into()))
+                    }else{Err(Msg::NATIVE_TRANSFER_QUEUE_PAUSED_PARTIAL_FILES_ARE_PRESERVED.into())}
                 },
-                _=stopped.changed()=>Err("연결 종료 · 부분 파일 보존".into())
+                _=stopped.changed()=>Err(Msg::NATIVE_TRANSFER_QUEUE_CONNECTION_CLOSED_PARTIAL_FILES_ARE.into())
             }
         }.await;
         {
@@ -623,12 +581,14 @@ impl Transfers {
                 {
                     n.error = error.clone();
                 }
-                j.record.root.view.message = result
-                    .err()
-                    .unwrap_or_else(|| "전송 완료 · 완료 항목은 다시 전송하지 않습니다.".into());
+                j.record.root.view.message = result.err().unwrap_or_else(|| {
+                    Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_COMPLETED_COMPLETED_ITEMS_WILL.into()
+                });
                 if let Err(e) = self.persist(&j.record) {
                     j.record.root.view.status = "failed".into();
-                    j.record.root.view.message = format!("복구 기록 저장 실패: {e}");
+                    j.record.root.view.message =
+                        Msg::NATIVE_TRANSFER_QUEUE_FAILED_TO_SAVE_RECOVERY_RECORD
+                            .format(&[("e", &e)]);
                 }
             }
             s.active.remove(&id);
@@ -643,23 +603,25 @@ fn check_connection(c: &Connections, p: &Plan, id: &str, profile: &str) -> Resul
         || profile != p.view.profile_id
         || crate::editor::destination(&c1.profile) != p.destination
     {
-        return Err("처음 전송한 서버 세션에 연결하세요.".into());
+        return Err(Msg::NATIVE_TRANSFER_QUEUE_CONNECT_TO_YOUR_FIRST_TRANSFER.into());
     }
     c.ready(id)
 }
 fn validate_record(r: &Record) -> Result<()> {
     if r.version != 1 || r.nodes.len() > MAX_NODES {
-        return Err("지원하지 않는 전송 큐 기록".into());
+        return Err(Msg::NATIVE_TRANSFER_QUEUE_UNSUPPORTED_TRANSFER_QUEUE_RECORD.into());
     }
     policy(&r.policy)?;
     remote_path(&r.root.remote)?;
     local_path(&r.root.local)?;
-    uuid::Uuid::parse_str(&r.root.view.id).map_err(|_| "전송 ID 오류")?;
+    uuid::Uuid::parse_str(&r.root.view.id)
+        .map_err(|_| Msg::NATIVE_TRANSFER_QUEUE_INVALID_TRANSFER_ID.text())?;
     let mut ids = HashSet::new();
     for n in &r.nodes {
-        uuid::Uuid::parse_str(&n.plan.view.id).map_err(|_| "항목 ID 오류")?;
+        uuid::Uuid::parse_str(&n.plan.view.id)
+            .map_err(|_| Msg::NATIVE_TRANSFER_QUEUE_INVALID_ITEM_ID.text())?;
         if !ids.insert(&n.plan.view.id) {
-            return Err("중복 항목 ID".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_DUPLICATE_ITEM_ID.into());
         }
         remote_path(&n.remote)?;
         local_path(&n.local)?;
@@ -675,14 +637,18 @@ fn validate_record(r: &Record) -> Result<()> {
             || n.plan.destination != r.root.destination
             || n.plan.view.profile_id != r.root.view.profile_id
         {
-            return Err("복구 항목의 경로 또는 서버 정보가 일치하지 않습니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_THE_PATH_OR_SERVER_INFORMATION.into());
         }
-        let local_base = r.root.local.parent().ok_or("로컬 부모 경로 없음")?;
+        let local_base = r
+            .root
+            .local
+            .parent()
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_LOCAL_PARENT_PATH.text())?;
         let remote_base = r
             .root
             .remote
             .rsplit_once('/')
-            .ok_or("원격 부모 경로 없음")?
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_REMOTE_PARENT_PATH.text())?
             .0;
         if !n.local.starts_with(local_base)
             || !n
@@ -690,7 +656,7 @@ fn validate_record(r: &Record) -> Result<()> {
                 .strip_prefix(remote_base)
                 .is_some_and(|s| s.starts_with('/'))
         {
-            return Err("복구 경로가 선택한 폴더를 벗어납니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_RECOVERY_PATH_EXCEEDS_THE_SELECTED.into());
         }
     }
     Ok(())
@@ -749,8 +715,15 @@ impl<'a> Backend<'a> {
                         || !(m.file_type().is_file() || m.file_type().is_dir()),
                     source: if m.file_type().is_file() {
                         Some(Source {
-                            size: m.size.ok_or("파일 크기 없음")?,
-                            modified: m.mtime.ok_or("수정 시각 없음")?.to_string(),
+                            size: m
+                                .size
+                                .ok_or(Msg::NATIVE_TRANSFER_QUEUE_FILE_SIZE_IS_MISSING.text())?,
+                            modified: m
+                                .mtime
+                                .ok_or(
+                                    Msg::NATIVE_TRANSFER_QUEUE_MODIFICATION_TIME_IS_MISSING.text(),
+                                )?
+                                .to_string(),
                         })
                     } else {
                         None
@@ -764,11 +737,13 @@ impl<'a> Backend<'a> {
                 Err(e) => Err(sftp::failure(e)),
             }
         } else {
-            let (parent, name) = path.rsplit_once('/').ok_or("원격 경로 오류")?;
+            let (parent, name) = path
+                .rsplit_once('/')
+                .ok_or(Msg::NATIVE_TRANSFER_QUEUE_REMOTE_PATH_ERROR.text())?;
             let parent = if parent.is_empty() { "/" } else { parent };
             let listing = self.listing(parent).await?;
             if listing.path.trim_end_matches('/') != parent.trim_end_matches('/') {
-                return Err("FTP 경로가 링크 또는 다른 경로로 해석되었습니다.".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_FTP_PATH_IS_INTERPRETED_AS.into());
             }
             if let Some(e) = listing.entries.into_iter().find(|e| e.name == name) {
                 let source = if !e.directory && !e.symlink {
@@ -777,7 +752,9 @@ impl<'a> Backend<'a> {
                     let modified = ftp
                         .mdtm(path)
                         .await
-                        .map_err(|_| "FTP 전송에는 SIZE/MDTM 지원이 필요합니다.")?
+                        .map_err(|_| {
+                            Msg::NATIVE_TRANSFER_QUEUE_FTP_TRANSFER_REQUIRES_SIZE_MDTM.text()
+                        })?
                         .to_string();
                     let _ = ftp.quit().await;
                     Some(Source { size, modified })
@@ -807,7 +784,9 @@ impl<'a> Backend<'a> {
             current.push('/');
             current.push_str(part);
             match self.remote_meta(&current).await? {
-                Some(m) if m.link => return Err("원격 링크를 따라가지 않습니다.".into()),
+                Some(m) if m.link => {
+                    return Err(Msg::NATIVE_TRANSFER_QUEUE_CANNOT_FOLLOW_REMOTE_LINK.into());
+                }
                 Some(_) => {}
                 None => break,
             }
@@ -849,7 +828,7 @@ impl<'a> Backend<'a> {
             self.remote_guard(&path, false).await?;
             if let Some(m) = self.remote_meta(&path).await? {
                 if m.directory || m.link {
-                    return Err("부분 파일이 일반 파일이 아닙니다.".into());
+                    return Err(Msg::NATIVE_TRANSFER_QUEUE_PARTIAL_FILE_IS_NOT_A.into());
                 }
                 if let Some(s) = &self.sftp {
                     s.remove_file(path).await.map_err(sftp::failure)?;
@@ -867,7 +846,7 @@ impl<'a> Backend<'a> {
             local_guard(&path).await?;
             if let Some(m) = local_meta(&path).await? {
                 if m.directory || m.link {
-                    return Err("부분 파일이 일반 파일이 아닙니다.".into());
+                    return Err(Msg::NATIVE_TRANSFER_QUEUE_PARTIAL_FILE_IS_NOT_A.into());
                 }
                 tokio::fs::remove_file(path).await.map_err(sftp::failure)?;
             }
@@ -878,9 +857,12 @@ impl<'a> Backend<'a> {
     // never by treating size equality as proof of completion.
     async fn equal_destination(&self, p: &Plan, remote: &str, local: &Path) -> Result<bool> {
         use tokio::io::AsyncReadExt;
-        let original = p.source.as_ref().ok_or("원본 기록 없음")?;
+        let original = p
+            .source
+            .as_ref()
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_ORIGINAL_RECORD_MISSING.text())?;
         if &self.source(p).await? != original {
-            return Err("원본이 변경되어 복구를 중단했습니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_SOURCE_HAS_BEEN_MODIFIED_RECOVERY.into());
         }
         let target = if p.upload {
             self.remote_meta(remote).await?
@@ -929,7 +911,7 @@ impl<'a> Backend<'a> {
             if m.as_ref().is_some_and(|m| m.link || m.directory)
                 || m.as_ref().is_some_and(|m| m.source != n.target)
             {
-                return Err("덮어쓰기 백업이 변경되었습니다. 자동 정리를 중단합니다.".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_OVERWRITE_BACKUP_HAS_BEEN_MODIFIED.into());
             }
             m.is_some()
         } else {
@@ -939,7 +921,7 @@ impl<'a> Backend<'a> {
             || !(target.as_ref().and_then(|m| m.source.as_ref()) == n.target.as_ref()
                 || target.is_none() && recovering_backup)
         {
-            return Err("전송 중 대상이 변경되었습니다. 부분 파일을 보존했습니다.".into());
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_DESTINATION_HAS_BEEN_CHANGED_DURING.into());
         }
         if n.plan.upload {
             if let Some(s) = &self.sftp {
@@ -954,7 +936,7 @@ impl<'a> Backend<'a> {
                     let raw = russh_sftp::client::RawSftpSession::new(channel.into_stream());
                     let version = raw.init().await.map_err(sftp::failure)?;
                     if !version.extensions.contains_key("posix-rename@openssh.com") {
-                        return Err("서버가 안전한 덮어쓰기(posix-rename)를 지원하지 않습니다. 이름 변경을 사용하세요.".into());
+                        return Err(Msg::NATIVE_TRANSFER_QUEUE_SERVER_DOES_NOT_SUPPORT_SAFE.into());
                     }
                     let mut data = Vec::new();
                     for path in [&n.plan.remote, &n.remote] {
@@ -968,7 +950,12 @@ impl<'a> Backend<'a> {
                     {
                         russh_sftp::protocol::Packet::Status(s)
                             if s.status_code == russh_sftp::protocol::StatusCode::Ok => {}
-                        _ => return Err("SFTP 덮어쓰기 실패 · 부분 파일 보존".into()),
+                        _ => {
+                            return Err(
+                                Msg::NATIVE_TRANSFER_QUEUE_SFTP_OVERWRITE_FAILED_PARTIAL_FILES
+                                    .into(),
+                            );
+                        }
                     }
                 } else {
                     s.rename(&n.plan.remote, &n.remote)
@@ -978,20 +965,20 @@ impl<'a> Backend<'a> {
             } else {
                 let mut ftp = self.ftp.as_ref().unwrap().open().await?;
                 if n.target.is_some() && !recovering_backup {
-                    ftp.rename(&n.remote, &backup)
-                        .await
-                        .map_err(|_| "FTP 기존 파일 백업 실패 · 기존 파일 보존")?;
+                    ftp.rename(&n.remote, &backup).await.map_err(|_| {
+                        Msg::NATIVE_TRANSFER_QUEUE_FTP_EXISTING_FILE_BACKUP_FAILED.text()
+                    })?;
                 }
                 if ftp.rename(&n.plan.remote, &n.remote).await.is_err() {
                     if n.target.is_some() {
                         let _ = ftp.rename(&backup, &n.remote).await;
                     }
-                    return Err("FTP 교체 실패 · 부분 파일/기존 파일 백업 보존 · 같은 서버에서 재시도하세요.".into());
+                    return Err(Msg::NATIVE_TRANSFER_QUEUE_FTP_REPLACE_FAILED_PARTIAL_AND.into());
                 }
                 if n.target.is_some() {
-                    ftp.rm(&backup).await.map_err(
-                        |_| "전송 완료 후 기존 파일 백업 정리 실패 · 재개하면 확인 후 정리합니다.",
-                    )?;
+                    ftp.rm(&backup).await.map_err(|_| {
+                        Msg::NATIVE_TRANSFER_QUEUE_EXISTING_FILE_BACKUP_CLEANUP_FAILED.text()
+                    })?;
                 }
                 let _ = ftp.quit().await;
             }
@@ -1017,19 +1004,17 @@ impl<'a> Backend<'a> {
         self.remote_guard(&backup, true).await?;
         if let Some(m) = self.remote_meta(&backup).await? {
             if m.directory || m.link || m.source != n.target {
-                return Err("기존 파일 백업이 변경되어 자동 정리를 중단합니다.".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_EXISTING_FILE_BACKUP_HAS_BEEN.into());
             }
             let mut ftp = self.ftp.as_ref().unwrap().open().await?;
             if completed {
                 ftp.rm(&backup).await.map_err(sftp::failure)?;
             } else if self.remote_meta(&n.remote).await?.is_none() {
-                ftp.rename(&backup, &n.remote)
-                    .await
-                    .map_err(|_| "기존 파일 백업 복원 실패 · 큐와 백업을 보존합니다.")?;
+                ftp.rename(&backup, &n.remote).await.map_err(|_| {
+                    Msg::NATIVE_TRANSFER_QUEUE_EXISTING_FILE_BACKUP_RESTORE_FAILED.text()
+                })?;
             } else {
-                return Err(
-                    "기존 파일 백업이 남아 있습니다. 먼저 재개하여 교체 결과를 확인하세요.".into(),
-                );
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_EXISTING_FILE_BACKUP_REMAINS_FIRST.into());
             }
             let _ = ftp.quit().await;
         }
@@ -1049,7 +1034,7 @@ async fn local_meta(path: &Path) -> Result<Option<Metadata>> {
 }
 fn check_cancel(rx: &watch::Receiver<bool>) -> Result<()> {
     if *rx.borrow() {
-        Err("중단 · 부분 파일과 생성한 빈 폴더 보존".into())
+        Err(Msg::NATIVE_TRANSFER_QUEUE_INTERRUPTED_PARTIAL_FILES_AND_CREATED.into())
     } else {
         Ok(())
     }
@@ -1081,7 +1066,7 @@ impl Transfers {
         while let Some((local, remote, depth)) = stack.pop() {
             check_cancel(rx)?;
             if depth > MAX_DEPTH || nodes.len() + stack.len() >= MAX_NODES {
-                return Err("폴더 탐색 상한: 10,000개 항목 / 깊이 64".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_FOLDER_EXPLORATION_LIMIT_REACHED10.into());
             }
             local_guard(&local).await?;
             b.remote_guard(&remote, !r.root.upload).await?;
@@ -1090,11 +1075,9 @@ impl Transfers {
             } else {
                 b.remote_meta(&remote).await?
             }
-            .ok_or("전송 원본이 없습니다.")?;
+            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_SOURCE_FOR_TRANSFER.text())?;
             if meta.link {
-                return Err(
-                    "링크·junction·특수 파일은 전송하지 않습니다. 선택에서 제외하세요.".into(),
-                );
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_LINKS_JUNCTIONS_AND_SPECIAL_FILES.into());
             }
             let mut p = r.root.clone();
             p.local = local.clone();
@@ -1111,11 +1094,13 @@ impl Transfers {
             };
             let key = target_key(&p);
             if !names.insert(key) {
-                return Err("중복 목적지 또는 대소문자 충돌을 발견했습니다.".into());
+                return Err(
+                    Msg::NATIVE_TRANSFER_QUEUE_DUPLICATE_DESTINATION_OR_CASE_SENSITIVE.into(),
+                );
             }
             budget += local.as_os_str().len() + remote.len() + 512;
             if budget > 4 * 1024 * 1024 {
-                return Err("폴더 탐색 경로 메모리 상한 4MiB".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_FOLDER_EXPLORATION_PATH_MEMORY_LIMIT.into());
             }
             let mut n = Node {
                 plan: p,
@@ -1136,12 +1121,15 @@ impl Transfers {
                     while let Some(e) = dir.next_entry().await.map_err(sftp::failure)? {
                         check_cancel(rx)?;
                         if nodes.len() + stack.len() + children.len() >= MAX_NODES {
-                            return Err("폴더 탐색 항목 상한 10,000".into());
+                            return Err(
+                                Msg::NATIVE_TRANSFER_QUEUE_FOLDER_EXPLORATION_ITEM_LIMIT_REACHED
+                                    .into(),
+                            );
                         }
                         let name = e
                             .file_name()
                             .into_string()
-                            .map_err(|_| "UTF-8 파일 이름이 필요합니다.")?;
+                            .map_err(|_| Msg::NATIVE_TRANSFER_QUEUE_UTF8_FILE_NAMES_ARE.text())?;
                         component(&name)?;
                         children.push(name);
                     }
@@ -1155,7 +1143,9 @@ impl Transfers {
                         .collect()
                 };
                 if nodes.len() + stack.len() + children.len() > MAX_NODES {
-                    return Err("폴더 탐색 항목 상한 10,000".into());
+                    return Err(
+                        Msg::NATIVE_TRANSFER_QUEUE_FOLDER_EXPLORATION_ITEM_LIMIT_REACHED.into(),
+                    );
                 }
                 let named = crate::remote_name::child_names(r.root.upload, children)?;
                 for (name, sent) in named.into_iter().rev() {
@@ -1188,7 +1178,7 @@ impl Transfers {
                 .iter()
                 .filter_map(|n| n.plan.source.as_ref())
                 .try_fold(0u64, |a, s| a.checked_add(s.size))
-                .ok_or("전체 파일 크기 범위 초과")?;
+                .ok_or(Msg::NATIVE_TRANSFER_QUEUE_TOTAL_FILE_SIZE_EXCEEDS_RANGE.text())?;
             self.update(id, |r| {
                 r.nodes = nodes;
                 r.scanned = true;
@@ -1225,7 +1215,9 @@ impl Transfers {
             if !n.prepared {
                 let target = b.target(&n).await?;
                 if target.as_ref().is_some_and(|m| m.link) {
-                    return Err("대상 링크는 변경하지 않습니다.".into());
+                    return Err(
+                        Msg::NATIVE_TRANSFER_QUEUE_DESTINATION_LINK_REMAINS_UNCHANGED.into(),
+                    );
                 }
                 if let Some(m) = target {
                     if n.directory && m.directory { /* merge, preserve existing contents */
@@ -1253,7 +1245,7 @@ impl Transfers {
                                 .local
                                 .file_name()
                                 .and_then(|s| s.to_str())
-                                .ok_or("파일 이름 오류")?;
+                                .ok_or(Msg::NATIVE_TRANSFER_QUEUE_FILE_NAME_ERROR.text())?;
                             n.local = n.local.with_file_name(format!("{name}{suffix}"));
                         }
                         // Rebase destination descendants without changing their source paths.
@@ -1274,13 +1266,16 @@ impl Transfers {
                         staging(&mut n, r.legacy);
                         if b.target(&n).await?.is_some() {
                             return Err(
-                                "자동 변경 이름도 이미 있습니다. 대상 이름을 바꾸세요.".into()
+                                Msg::NATIVE_TRANSFER_QUEUE_AUTO_GENERATED_NAME_ALREADY_EXISTS
+                                    .into(),
                             );
                         }
                     } else if r.policy == "overwrite" && !n.directory && !m.directory {
                         n.target = m.source;
                     } else {
-                        return Err("대상 항목이 이미 있거나 파일/폴더 종류가 다릅니다.".into());
+                        return Err(
+                            Msg::NATIVE_TRANSFER_QUEUE_DESTINATION_ITEM_ALREADY_EXISTS_OR.into(),
+                        );
                     }
                 }
                 n.prepared = true;
@@ -1291,7 +1286,11 @@ impl Transfers {
                 match b.target(&n).await? {
                     Some(m) if m.directory && !m.link => {}
                     None => b.mkdir(&n).await?,
-                    _ => return Err("대상 폴더가 변경되었습니다.".into()),
+                    _ => {
+                        return Err(
+                            Msg::NATIVE_TRANSFER_QUEUE_DESTINATION_FOLDER_HAS_BEEN_CHANGED.into(),
+                        );
+                    }
                 }
             } else {
                 if n.plan.source.is_none() {
@@ -1299,9 +1298,7 @@ impl Transfers {
                     self.update(id, |r| r.nodes[index] = n.clone())?;
                 }
                 if b.source(&n.plan).await? != *n.plan.source.as_ref().unwrap() {
-                    return Err(
-                        "원본의 크기 또는 수정 시각이 변경되어 이어쓰기를 중단했습니다.".into(),
-                    );
+                    return Err(Msg::NATIVE_TRANSFER_QUEUE_SOURCE_SIZE_OR_MODIFICATION_TIME.into());
                 }
                 let final_recovered = n.state == "committing"
                     && b.equal_destination(&n.plan, &n.remote, &n.local).await?;
@@ -1412,9 +1409,9 @@ impl Transfers {
                 .jobs
                 .iter_mut()
                 .find(|j| j.record.root.view.id == id)
-                .ok_or("전송 작업 없음")?;
+                .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.text())?;
             if active(&j.record.root.view.status) || j.record.root.view.status == "queued" {
-                return Err("먼저 전송을 일시 중지하세요.".into());
+                return Err(Msg::NATIVE_TRANSFER_QUEUE_FIRST_PAUSE_THE_TRANSFER.into());
             }
             let r = j.record.clone();
             j.record.root.view.status = "discarding".into();

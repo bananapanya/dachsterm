@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /** Rules for opening a server's own port on this PC through a temporary tunnel. */
 import { call } from '../../lib/ipc';
 
@@ -71,14 +72,14 @@ export async function openTemporaryTunnel(
   );
   if (running) return running.port;
   const id = `temp-${crypto.randomUUID()}`;
-  let failure: unknown = '내 PC에서 쓸 수 있는 포트를 찾지 못했습니다.';
+  let failure: unknown = tr('tunnels.serverPorts.couldNotFindAPort');
   for (let attempt = 0; attempt < portAttempts; attempt++) {
     const port = target.port + attempt;
     if (port > 65535) break;
     const config = {
       id,
       profileId,
-      name: `서버 포트 ${target.port}`,
+      name: tr('tunnels.serverPorts.serverPort', { port: target.port }),
       kind: 'local',
       port,
       host: target.host,

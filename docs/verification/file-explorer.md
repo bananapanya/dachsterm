@@ -414,7 +414,7 @@ Rust 시험이 보는 것:
 
 `ended_by_stdin`을 바꾼 이유: 래퍼가 명령 뒤에 붙이던 `</dev/null`이 BusyBox 방식의 파이프라인에서는 `xargs`에 붙어 `xargs`가 파일 목록을 받지 못했다(이 Mac의 BSD 도구로 재현, 결과 0개). 지금은 POSIX 셸이 백그라운드 파이프라인의 첫 명령에 주는 `/dev/null`에 기댄다. FX.4의 래퍼 시험(출력 없는 `sleep 30`이 표준 입력이 닫히면 5초 안에 끝남, 먼저 끝난 명령의 종료 코드)은 그대로 통과했다.
 
-실환경 검사(팀장이 돌릴 것, Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --search-only`. 검사 코드는 `src-tauri/examples/search_checks/content.rs`이고 FX.4 검사 뒤 같은 폴더에서 돈다. 기대하는 줄(서버에 `rg`가 없으면 `(Grep)`, 있으면 `(Rg)`):
+실환경 검사(Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --search-only`. 병합 뒤 팀장 트리(`dev` `0316d2f`)에서 돌려 종료 코드 0으로 FX.4의 세 줄과 아래 내용 검사 세 줄이 `(Grep)`으로 모두 나왔다(검사 서버에 `rg` 없음). 공용 래퍼에서 `</dev/null`을 뺀 뒤의 FX.4 이름 검사도 이 실행에서 통과했다. 검사 코드는 `src-tauri/examples/search_checks/content.rs`이고 FX.4 검사 뒤 같은 폴더에서 돈다. 기대하는 줄(서버에 `rg`가 없으면 `(Grep)`, 있으면 `(Rg)`):
 
 - `PASS server name search: …`(FX.4의 세 줄)
 - `PASS server content search (Grep): literal, regex and case, quotes and backslashes, hidden files by option, binary file left out`
@@ -426,16 +426,31 @@ Rust 시험이 보는 것:
 
 실행하지 않은 것(대기):
 
-- 실환경: 위 `--search-only`(GNU `grep` 방식과 실제 OpenSSH의 채널 종료), `rg`가 있는 서버(이 Mac의 `rg` 15.1.0으로만 봄. FX.0의 Debian에는 `rg` 13.0.0이 있었다), BusyBox 서버(이 Mac의 BSD 도구로만 봄. BusyBox `grep -E`가 틀린 정규식에 2로 끝나는지, `tr '\000'`, `xargs -n`), fish·csh 로그인 셸 서버(이 Mac에 fish 없음), EUC-KR 세션 서버.
+- 실환경: `rg`가 있는 서버(이 Mac의 `rg` 15.1.0으로만 봄. FX.0의 Debian에는 `rg` 13.0.0이 있었다), BusyBox 서버(이 Mac의 BSD 도구로만 봄. BusyBox `grep -E`가 틀린 정규식에 2로 끝나는지, `tr '\000'`, `xargs -n`), fish·csh 로그인 셸 서버(이 Mac에 fish 없음), EUC-KR 세션 서버.
 - 실제 앱: Mac 앱에서 내용 찾기 → 줄 누르기 → 편집기가 그 줄로 가는지, 한글 조합 중 `Enter`(FX.4와 같은 입력 처리), 큰 폴더에서 숨김·무시 포함 내용 찾기의 진행 표시와 중지(FX.0(2)의 약 10초 규모), WKWebView에서 옵션 체크박스가 보이는지.
 - Windows: 빌드(`grep-*`·`encoding_rs_io`·`memmap2`), `content_local`의 Windows 경로, WSL 배포판 안 실행(`rg`·GNU `grep`).
+
+## FX.7 문서와 회귀
+
+문서(2026-12-01, `origin/dev` `f2e0941`에서 갈라진 브랜치): FX.1~FX.6을 [사용 안내서](../user-guide.md)에 반영했다. 화면 문구는 `src/`와 Rust의 사용자 문구 상수에서 옮겼다.
+
+- 고친 절: `화면 구성과 단축키`(명령 팔레트·주소줄 키 행, 파일 동작 안내), `파일 탐색과 전송`의 `탐색기`(주소줄, 긴 이름·툴팁·수정 시각 칸, `파일 찾기…`는 불러온 목록만 거름, FTP 탭), `터미널 경로 따라가기`(마지막 문장), `압축과 해제`(안 보기로 가는 안내), `파일 탭과 편집`의 `열기와 표시`, `외부 편집`(폴더 열기 안내).
+- 새 절: `주소줄`, `목록 키보드`, `폴더에서 터미널·편집기로`, `찾기`(`서버와 WSL에서 찾기` 포함), `압축 파일 안 보기`.
+- 안내서의 내부 링크 91개가 모두 실제 제목의 앵커와 맞는지 스크립트로 확인했다.
+- 명령 팔레트 자체와 활동 보기, 서버 범위 묶음(IX.8)의 설명은 안내서에 없다. 팔레트는 단축키 행과 FX 항목 이름만 적었다(IX.10 몫).
+
+남은 것(팀장·사람):
+
+- 회귀(팀장 트리, macOS, 2026-12-01): `bash scripts/verify-macos.sh`가 FX.1~FX.6을 모두 병합한 `0316d2f`에서 통과(vitest 1,704, Playwright 754, cargo test 929, 감사 3종). `npm run probe:phase1` 전체가 `f2e0941`에서 종료 코드 0, `PASS` 74줄(기존 압축·풀기 왕복, 압축 보기 4건, 서버 이름·내용 찾기 6건 포함). `npm run probe:folder-cd`는 `590b4b4`에서 통과. `--package`(`.app` 빌드)는 돌리지 않았다.
+- Mac 실기기: 각 절의 "실행하지 않은 것"에 적은 실제 앱 항목과 아래 대기 표의 M.35·M.39.
+- Windows: 각 절의 Windows 항목과 `verify-windows.ps1 -Native`.
 
 ## 대기 항목과 이유
 
 | 항목 | 이유 | 할 곳 |
 |---|---|---|
-| (1) Windows 빌드 | Windows 전용 | Windows PC, FX.4·FX.6 구현 때 `verify-windows.ps1` |
-| (1) `.app`·DMG 크기 | 패키지를 빌드하지 않음 | FX.4·FX.6 뒤 `npm run tauri -- build --bundles app,dmg` |
+| (1) Windows 빌드 | Windows 전용. FX.4~FX.6의 새 크레이트가 모두 들어갔다 | Windows PC의 `verify-windows.ps1` |
+| (1) `.app`·DMG 크기 | 패키지를 빌드하지 않음 | `npm run tauri -- build --bundles app,dmg`(FX.7 회귀) |
 | (3) systemd 호스트 | 컨테이너에 systemd 없음. russh로 닫기는 FX.4의 `--search-only`에서 확인(FX.4 절) | systemd 서버 |
 | (4) WSL 공유 경로와 배포판 안 실행 | Windows 전용 | Windows PC |
 | (5) 정상 부하에서 앱의 10초 안 첫 프롬프트(fish, Debian) | 측정 중 Docker VM 과부하. 실제 앱이 필요하다 | Mac 실제 앱(macos-readiness M.39) |

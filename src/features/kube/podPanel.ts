@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { ContainerDetail, PodEvent, PodOverview } from './detailTypes';
 import { ownerOf } from './tree';
 
@@ -6,13 +7,43 @@ export type PodPanelTab =
 export type PodPanelTarget = { namespace: string; name: string; tab: PodPanelTab };
 
 const tabLabels: { id: PodPanelTab; label: string }[] = [
-  { id: 'logs', label: '로그' },
-  { id: 'cause', label: '장애 원인' },
-  { id: 'overview', label: '개요' },
-  { id: 'runtime', label: '런타임' },
-  { id: 'events', label: '이벤트' },
+  {
+    id: 'logs',
+    get label() {
+      return tr('kube.podPanel.logs');
+    },
+  },
+  {
+    id: 'cause',
+    get label() {
+      return tr('kube.podPanel.failureCause');
+    },
+  },
+  {
+    id: 'overview',
+    get label() {
+      return tr('kube.podPanel.overview');
+    },
+  },
+  {
+    id: 'runtime',
+    get label() {
+      return tr('kube.podPanel.runtime');
+    },
+  },
+  {
+    id: 'events',
+    get label() {
+      return tr('kube.podPanel.event');
+    },
+  },
   { id: 'yaml', label: 'YAML' },
-  { id: 'relations', label: '관계' },
+  {
+    id: 'relations',
+    get label() {
+      return tr('kube.podPanel.relationship');
+    },
+  },
 ];
 
 export const panelTabs = (problem: boolean) =>
@@ -67,7 +98,13 @@ function causeRow(c: ContainerDetail): CauseRow {
   return {
     container: c.name,
     current:
-      c.state === 'waiting' ? c.reason : ended ? '종료됨' : c.state === 'running' ? '실행 중' : '',
+      c.state === 'waiting'
+        ? c.reason
+        : ended
+          ? tr('kube.podPanel.terminated')
+          : c.state === 'running'
+            ? tr('kube.podPanel.running')
+            : '',
     reason: last?.reason ?? (ended ? c.reason : ''),
     exitCode: last?.exitCode ?? (ended ? c.exitCode : null),
     time: last?.finishedAt ?? (ended ? c.finishedAt : ''),

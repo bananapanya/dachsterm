@@ -1,0 +1,85 @@
+import baseKo from './ko.json' with { type: 'json' };
+import baseEn from './en.json' with { type: 'json' };
+import agentsKo from './catalogs/agents.ko.json' with { type: 'json' };
+import agentsEn from './catalogs/agents.en.json' with { type: 'json' };
+import appKo from './catalogs/app.ko.json' with { type: 'json' };
+import appEn from './catalogs/app.en.json' with { type: 'json' };
+import chatKo from './catalogs/chat.ko.json' with { type: 'json' };
+import chatEn from './catalogs/chat.en.json' with { type: 'json' };
+import componentsKo from './catalogs/components.ko.json' with { type: 'json' };
+import componentsEn from './catalogs/components.en.json' with { type: 'json' };
+import editorKo from './catalogs/editor.ko.json' with { type: 'json' };
+import editorEn from './catalogs/editor.en.json' with { type: 'json' };
+import gamesKo from './catalogs/games.ko.json' with { type: 'json' };
+import gamesEn from './catalogs/games.en.json' with { type: 'json' };
+import gitKo from './catalogs/git.ko.json' with { type: 'json' };
+import gitEn from './catalogs/git.en.json' with { type: 'json' };
+import kubeKo from './catalogs/kube.ko.json' with { type: 'json' };
+import kubeEn from './catalogs/kube.en.json' with { type: 'json' };
+import libKo from './catalogs/lib.ko.json' with { type: 'json' };
+import libEn from './catalogs/lib.en.json' with { type: 'json' };
+import monitoringKo from './catalogs/monitoring.ko.json' with { type: 'json' };
+import monitoringEn from './catalogs/monitoring.en.json' with { type: 'json' };
+import nativeKo from './catalogs/native.ko.json' with { type: 'json' };
+import nativeEn from './catalogs/native.en.json' with { type: 'json' };
+import sessionsKo from './catalogs/sessions.ko.json' with { type: 'json' };
+import sessionsEn from './catalogs/sessions.en.json' with { type: 'json' };
+import settingsKo from './catalogs/settings.ko.json' with { type: 'json' };
+import settingsEn from './catalogs/settings.en.json' with { type: 'json' };
+import sftpKo from './catalogs/sftp.ko.json' with { type: 'json' };
+import sftpEn from './catalogs/sftp.en.json' with { type: 'json' };
+import terminalKo from './catalogs/terminal.ko.json' with { type: 'json' };
+import terminalEn from './catalogs/terminal.en.json' with { type: 'json' };
+import themesKo from './catalogs/themes.ko.json' with { type: 'json' };
+import themesEn from './catalogs/themes.en.json' with { type: 'json' };
+import toolsKo from './catalogs/tools.ko.json' with { type: 'json' };
+import toolsEn from './catalogs/tools.en.json' with { type: 'json' };
+import tunnelsKo from './catalogs/tunnels.ko.json' with { type: 'json' };
+import tunnelsEn from './catalogs/tunnels.en.json' with { type: 'json' };
+import updatesKo from './catalogs/updates.ko.json' with { type: 'json' };
+import updatesEn from './catalogs/updates.en.json' with { type: 'json' };
+
+export const ko = {
+  ...baseKo,
+  ...agentsKo,
+  ...appKo,
+  ...chatKo,
+  ...componentsKo,
+  ...editorKo,
+  ...gamesKo,
+  ...gitKo,
+  ...kubeKo,
+  ...libKo,
+  ...monitoringKo,
+  ...nativeKo,
+  ...sessionsKo,
+  ...settingsKo,
+  ...sftpKo,
+  ...terminalKo,
+  ...themesKo,
+  ...toolsKo,
+  ...tunnelsKo,
+  ...updatesKo,
+};
+export const en = {
+  ...baseEn,
+  ...agentsEn,
+  ...appEn,
+  ...chatEn,
+  ...componentsEn,
+  ...editorEn,
+  ...gamesEn,
+  ...gitEn,
+  ...kubeEn,
+  ...libEn,
+  ...monitoringEn,
+  ...nativeEn,
+  ...sessionsEn,
+  ...settingsEn,
+  ...sftpEn,
+  ...terminalEn,
+  ...themesEn,
+  ...toolsEn,
+  ...tunnelsEn,
+  ...updatesEn,
+};

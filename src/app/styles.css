@@ -1080,6 +1080,8 @@ main {
 }
 /* Menus sit at the left of the title bar, so they open to the right. */
 .toolbar-menu-items {
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
   position: absolute;
   left: 0;
   top: calc(100% + 4px);

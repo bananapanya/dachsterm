@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { TerminalDecoder } from '../../lib/encoding';
 import { DirectoryHookInstaller } from './directoryHook';
 import { terminalDisplay, terminalPreferences } from './preferences';
@@ -116,7 +117,11 @@ export class TerminalSession {
     void call('clipboard_write_text', { text }).catch((e) => this.notice(errorText(e)));
   }
   private listeners = new Set<() => void>();
-  private current: SessionState = { status: 'connecting', message: '연결 준비 중', hostKey: null };
+  private current: SessionState = {
+    status: 'connecting',
+    message: { key: 'ssh.preparing' },
+    hostKey: null,
+  };
   disposed = false;
   private pending = false;
   private readonly input = new InputQueue({
@@ -171,7 +176,7 @@ export class TerminalSession {
             replaying: () => this.replaying,
             copy: (text) => this.copyText(text),
             notice: (message) => this.notice(message),
-            tmuxMissing: () => this.notice('서버에 tmux가 없어 일반 셸로 시작했습니다.'),
+            tmuxMissing: () => this.notice(tr('terminal.session.tmuxIsNotAvailableOn')),
             attention: programNotifier(reporter),
           },
       respond: (data) => this.send(data),
@@ -297,7 +302,7 @@ export class TerminalSession {
         this.highlighter.output(event.bytes.length);
         const text = decoder.push(event.bytes);
         if (text.includes('\uFFFD'))
-          this.notice('일부 문자가 대체 표시되었습니다. 세션 인코딩과 서버 로케일을 확인하세요.');
+          this.notice(tr('terminal.session.someCharactersHaveBeenReplaced'));
         this.terminal.write(this.directoryHookInstaller.filter.push(text), () => {
           this.directoryHookInstaller.noteOutput();
           void this.transport.ack(id, event.seq).catch(() => {});
@@ -306,7 +311,7 @@ export class TerminalSession {
         this.update({
           ...this.current,
           authPrompt: event,
-          message: '서버의 추가 인증 응답을 입력하세요.',
+          message: { key: 'ssh.needReply' },
         });
       else if (event.type === 'agentSign' || event.type === 'gitCredential')
         this.agentSign.add(event, id);
@@ -315,7 +320,7 @@ export class TerminalSession {
       else if (event.type === 'hostKey')
         this.update({
           status: 'trust',
-          message: '최초 호스트키 확인이 필요합니다.',
+          message: { key: 'ssh.needTrust' },
           hostKey: event,
         });
       else {
@@ -365,7 +370,7 @@ export class TerminalSession {
         this.update({
           ...this.current,
           hostKey: null,
-          message: accept ? '호스트키를 저장하고 있습니다.' : '연결을 취소하고 있습니다.',
+          message: { key: accept ? 'ssh.savingKey' : 'ssh.cancelling' },
         });
     } catch (e) {
       this.notice(errorText(e));
@@ -389,8 +394,8 @@ export class TerminalSession {
     this.terminal.reset();
     this.keyboard.reset();
     this.programStatus.reset();
-    this.terminal.writeln('\r\n── 새 연결 · 이전 명령은 재실행하지 않습니다 ──\r\n');
-    this.update({ status: 'connecting', message: '재접속 중', hostKey: null });
+    this.terminal.writeln(tr('terminal.session.newConnectionPreviousCommandsWill'));
+    this.update({ status: 'connecting', message: { key: 'ssh.reconnecting' }, hostKey: null });
     await this.connect(secret, remember);
   }
   dispose() {

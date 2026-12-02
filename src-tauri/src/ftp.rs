@@ -1,10 +1,7 @@
-use crate::{
-    sftp::{Entry, Listing},
-    storage::{Profile, Result},
-};
+use crate::storage::{Profile, Result};
+use crate::ui_text::MessageKey as Msg;
 use std::{sync::Arc, time::Duration};
 use suppaftp::{
-    Status,
     tokio::{AsyncRustlsConnector, AsyncRustlsFtpStream},
     types::FileType,
 };
@@ -34,12 +31,16 @@ fn protocol_failure(error: suppaftp::FtpError) -> String {
 }
 fn protocol_details(error: &suppaftp::FtpError) -> String {
     let category = match error {
-        suppaftp::FtpError::ConnectionError(e) => format!("연결 {:?}", e.kind()),
-        suppaftp::FtpError::UnexpectedResponse(r) => format!("서버 응답 {}", r.status as u32),
+        suppaftp::FtpError::ConnectionError(e) => {
+            Msg::NATIVE_FTP_CONNECTION.format(&[("value1", &format_args!("{:?}", e.kind()))])
+        }
+        suppaftp::FtpError::UnexpectedResponse(r) => {
+            Msg::NATIVE_FTP_SERVER_RESPONSE.format(&[("value1", &(r.status as u32))])
+        }
         suppaftp::FtpError::SecureError(_) => "TLS".into(),
-        _ => "프로토콜".into(),
+        _ => Msg::NATIVE_FTP_PROTOCOL.into(),
     };
-    format!("FTP 작업 실패 ({category}). 서버 지원 명령·접근 권한·연결 상태를 확인하세요.")
+    Msg::NATIVE_FTP_FTP_OPERATION_FAILED_PLEASE_CHECK.format(&[("category", &category)])
 }
 fn failure(error: impl std::error::Error + 'static) -> String {
     let error = &error as &dyn std::error::Error;
@@ -47,46 +48,90 @@ fn failure(error: impl std::error::Error + 'static) -> String {
         return protocol_details(error);
     }
     if let Some(error) = error.downcast_ref::<std::io::Error>() {
-        return format!("FTP 입출력 실패 ({:?})", error.kind());
+        return Msg::NATIVE_FTP_FTP_INPUT_OUTPUT_FAILED
+            .format(&[("value1", &format_args!("{:?}", error.kind()))]);
     }
-    "FTP 작업 실패. 연결 상태를 확인하세요.".into()
+    Msg::NATIVE_FTP_FTP_OPERATION_FAILED_PLEASE_CHECK_CONNECTION.into()
 }
 pub fn path(value: &str) -> Result<()> {
     crate::sftp::path(value)?;
     if value.contains(['\r', '\n']) {
-        return Err("FTP 경로에는 줄바꿈을 사용할 수 없습니다.".into());
+        return Err(Msg::NATIVE_FTP_FTP_PATHS_CANNOT_CONTAIN_LINE.into());
     }
     Ok(())
 }
 impl Session {
     pub async fn open(&self) -> Result<Stream> {
-        tokio::time::timeout(Duration::from_secs(self.profile.timeout),async {
-            let mut ftp=Stream::connect((self.profile.host.as_str(),self.profile.port)).await.map_err(failure)?;
+        tokio::time::timeout(Duration::from_secs(self.profile.timeout), async {
+            let mut ftp = Stream::connect((self.profile.host.as_str(), self.profile.port))
+                .await
+                .map_err(failure)?;
             ftp.set_passive_nat_workaround(true); // Data peer must be the control peer, never the supplied PASV host.
-            if self.profile.protocol=="ftps" {
-                let mut roots=suppaftp::tokio_rustls::rustls::RootCertStore::empty();
-                let native=tokio::task::spawn_blocking(rustls_native_certs::load_native_certs).await.map_err(failure)?;
+            if self.profile.protocol == "ftps" {
+                let mut roots = suppaftp::tokio_rustls::rustls::RootCertStore::empty();
+                let native = tokio::task::spawn_blocking(rustls_native_certs::load_native_certs)
+                    .await
+                    .map_err(failure)?;
                 roots.add_parsable_certificates(native.certs);
-                if !self.profile.tls_ca_path.is_empty(){
-                    let file=tokio::fs::File::open(&self.profile.tls_ca_path).await.map_err(|_|"TLS CA 파일을 읽을 수 없습니다.")?;
-                    let mut cert=Vec::new();file.take(1024*1024+1).read_to_end(&mut cert).await.map_err(failure)?;
-                    if cert.len()>1024*1024{return Err("TLS CA 파일이 너무 큽니다.".into());}
-                    use suppaftp::tokio_rustls::rustls::pki_types::{CertificateDer, pem::PemObject};
-                    let certificates=CertificateDer::pem_slice_iter(&cert).collect::<std::result::Result<Vec<_>,_>>().map_err(|_|"TLS CA 인증서 형식 오류")?;
-                    if certificates.is_empty(){return Err("TLS CA 인증서가 없습니다.".into());}
-                    for certificate in certificates {roots.add(certificate).map_err(|_|"TLS CA 인증서 형식 오류")?;}
+                if !self.profile.tls_ca_path.is_empty() {
+                    let file = tokio::fs::File::open(&self.profile.tls_ca_path)
+                        .await
+                        .map_err(|_| Msg::NATIVE_FTP_UNABLE_TO_READ_TLS_CA.text())?;
+                    let mut cert = Vec::new();
+                    file.take(1024 * 1024 + 1)
+                        .read_to_end(&mut cert)
+                        .await
+                        .map_err(failure)?;
+                    if cert.len() > 1024 * 1024 {
+                        return Err(Msg::NATIVE_FTP_TLS_CA_FILE_IS_TOO.into());
+                    }
+                    use suppaftp::tokio_rustls::rustls::pki_types::{
+                        CertificateDer, pem::PemObject,
+                    };
+                    let certificates = CertificateDer::pem_slice_iter(&cert)
+                        .collect::<std::result::Result<Vec<_>, _>>()
+                        .map_err(|_| Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_FORMAT_ERROR.text())?;
+                    if certificates.is_empty() {
+                        return Err(Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_IS_MISSING.into());
+                    }
+                    for certificate in certificates {
+                        roots
+                            .add(certificate)
+                            .map_err(|_| Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_FORMAT_ERROR.text())?;
+                    }
                 }
-                if roots.is_empty(){return Err("신뢰할 TLS CA 인증서를 불러오지 못했습니다.".into());}
-                let config=suppaftp::tokio_rustls::rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
-                let connector=suppaftp::tokio_rustls::TlsConnector::from(Arc::new(config));
-                ftp=ftp.into_secure(AsyncRustlsConnector::from(connector),&self.profile.host).await.map_err(|_|"FTPS 인증서 또는 TLS 연결 검증 실패. 암호화되지 않은 연결로 전환하지 않습니다.")?;
+                if roots.is_empty() {
+                    return Err(Msg::NATIVE_FTP_FAILED_TO_LOAD_TRUSTED_TLS.into());
+                }
+                let config = suppaftp::tokio_rustls::rustls::ClientConfig::builder()
+                    .with_root_certificates(roots)
+                    .with_no_client_auth();
+                let connector = suppaftp::tokio_rustls::TlsConnector::from(Arc::new(config));
+                ftp = ftp
+                    .into_secure(AsyncRustlsConnector::from(connector), &self.profile.host)
+                    .await
+                    .map_err(|_| Msg::NATIVE_FTP_FTPS_CERTIFICATE_OR_TLS_CONNECTION.text())?;
             }
-            ftp.set_encoding(Encoding(self.profile.encoding.clone())).await;
-            ftp.login(self.profile.username.as_str(),self.secret.as_str()).await.map_err(|_|"FTP 인증이 거부되었습니다.")?;
+            ftp.set_encoding(Encoding(self.profile.encoding.clone()))
+                .await;
+            ftp.login(self.profile.username.as_str(), self.secret.as_str())
+                .await
+                .map_err(|_| Msg::NATIVE_FTP_FTP_AUTHENTICATION_WAS_REJECTED.text())?;
             ftp.transfer_type(FileType::Binary).await.map_err(failure)?;
-            let _=ftp.opts("UTF8",Some(if self.profile.encoding=="utf-8"{"ON"}else{"OFF"})).await;
+            let _ = ftp
+                .opts(
+                    "UTF8",
+                    Some(if self.profile.encoding == "utf-8" {
+                        "ON"
+                    } else {
+                        "OFF"
+                    }),
+                )
+                .await;
             Ok(ftp)
-        }).await.map_err(|_|"FTP 연결 시간이 초과되었습니다.")?
+        })
+        .await
+        .map_err(|_| Msg::NATIVE_FTP_FTP_CONNECTION_TIMED_OUT.text())?
     }
 }
 pub async fn run(
@@ -108,164 +153,22 @@ pub async fn run(
     sink(crate::ssh::Event::State {
         status: "connected".into(),
         message: if profile.protocol == "ftps" {
-            "FTPS 연결됨 · TLS 보호"
+            Msg::NATIVE_FTP_FTPS_CONNECTED_TLS_PROTECTED.text()
         } else {
-            "FTP 연결됨 · 암호화되지 않은 연결"
+            Msg::NATIVE_FTP_FTP_CONNECTED_UNENCRYPTED_CONNECTION.text()
         }
         .into(),
     })?;
     loop {
         tokio::select! {_=stop.changed()=>break,_=tokio::time::sleep(Duration::from_secs(profile.keepalive))=>{
-            tokio::time::timeout(Duration::from_secs(profile.timeout),ftp.noop()).await.map_err(|_|"FTP 연결 응답 없음")?.map_err(failure)?;
+            tokio::time::timeout(Duration::from_secs(profile.timeout),ftp.noop()).await.map_err(|_|Msg::NATIVE_FTP_NO_RESPONSE_FROM_FTP_SERVER.text())?.map_err(failure)?;
         }}
     }
     let _ = tokio::time::timeout(Duration::from_secs(2), ftp.quit()).await;
     Ok(())
 }
-async fn lines(ftp: &mut Stream, command: &str, encoding: &str) -> Result<Vec<String>> {
-    let (_, mut stream) = ftp
-        .custom_data_command(command, &[Status::AboutToSend, Status::AlreadyOpen])
-        .await
-        .map_err(failure)?;
-    let mut bytes = Vec::new();
-    (&mut stream)
-        .take(4 * 1024 * 1024 + 1)
-        .read_to_end(&mut bytes)
-        .await
-        .map_err(failure)?;
-    if bytes.len() > 4 * 1024 * 1024 {
-        return Err("FTP 목록이 4MiB를 초과했습니다.".into());
-    }
-    stream.finish().await.map_err(failure)?;
-    let text = Encoding(encoding.into());
-    let text = suppaftp::Encoding::decode(&text, &bytes);
-    if text.contains('\u{fffd}') {
-        return Err("파일명 인코딩이 맞지 않습니다. 세션 인코딩을 변경하세요.".into());
-    }
-    let lines: Vec<_> = text.lines().map(str::to_owned).collect();
-    if lines.len() > 20000 {
-        return Err("폴더 항목은 20,000개까지 표시합니다.".into());
-    }
-    Ok(lines)
-}
-pub async fn list(session: &Session, directory: &str) -> Result<Listing> {
-    path(directory)?;
-    tokio::time::timeout(Duration::from_secs(30), async {
-        let mut ftp = session.open().await?;
-        ftp.cwd(directory).await.map_err(failure)?;
-        let base = ftp.pwd().await.map_err(failure)?;
-        path(&base)?;
-        let (lines, mlsd) = match lines(&mut ftp, "MLSD", &session.profile.encoding).await {
-            Ok(lines) => (lines, true),
-            Err(_) => (
-                lines(&mut ftp, "LIST", &session.profile.encoding).await?,
-                false,
-            ),
-        };
-        let mut entries = Vec::new();
-        for line in lines {
-            if line.to_ascii_lowercase().contains("type=cdir;")
-                || line.to_ascii_lowercase().contains("type=pdir;")
-            {
-                continue;
-            }
-            let file = if mlsd {
-                suppaftp::list::ListParser::parse_mlsd(&line)
-            } else {
-                line.parse()
-            }
-            .map_err(|_| "FTP 목록 형식을 해석할 수 없습니다.")?;
-            if matches!(file.name(), "." | "..") {
-                continue;
-            }
-            path(file.name())?;
-            if file.name().contains('/') {
-                return Err("FTP 항목 이름에 경로가 포함되어 있습니다.".into());
-            }
-            let permissions = if mlsd {
-                line.split(';')
-                    .find_map(|p| p.strip_prefix("unix.mode="))
-                    .and_then(|p| u32::from_str_radix(p, 8).ok())
-            } else {
-                None
-            };
-            entries.push(Entry {
-                name: file.name().into(),
-                directory: file.is_directory(),
-                symlink: file.is_symlink(),
-                size: Some(file.size() as u64),
-                modified: file
-                    .modified()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .ok()
-                    .and_then(|d| u32::try_from(d.as_secs()).ok()),
-                permissions,
-            });
-        }
-        let _ = ftp.quit().await;
-        entries.sort_by(|a, b| b.directory.cmp(&a.directory).then(a.name.cmp(&b.name)));
-        Ok(Listing {
-            path: base,
-            entries,
-        })
-    })
-    .await
-    .map_err(|_| "FTP 목록 조회 시간이 초과되었습니다.")?
-}
-pub async fn exists(ftp: &mut Stream, target: &str, encoding: &str) -> Result<bool> {
-    path(target)?;
-    let (directory, name) = target
-        .rsplit_once('/')
-        .ok_or("FTP 절대 경로가 필요합니다.")?;
-    let directory = if directory.is_empty() { "/" } else { directory };
-    let names = tokio::time::timeout(
-        Duration::from_secs(30),
-        lines(ftp, &format!("NLST {directory}"), encoding),
-    )
-    .await
-    .map_err(|_| "FTP 대상 확인 시간이 초과되었습니다.")??;
-    Ok(names.iter().any(|p| p.rsplit('/').next() == Some(name)))
-}
-
-pub async fn change(session: &Session, operation: &str, target: &str, value: &str) -> Result<()> {
-    path(target)?;
-    let mut ftp = session.open().await?;
-    match operation {
-        "mkdir" => ftp.mkdir(target).await.map_err(failure)?,
-        "rename" => {
-            path(value)?;
-            if exists(&mut ftp, value, &session.profile.encoding).await? {
-                return Err("대상 항목이 이미 있습니다.".into());
-            }
-            ftp.rename(target, value).await.map_err(failure)?;
-        }
-        "delete" => ftp.rm(target).await.map_err(failure)?,
-        "rmdir" => ftp.rmdir(target).await.map_err(failure)?,
-        "chmod" => {
-            let mode = u32::from_str_radix(value, 8).map_err(|_| "8진수 권한을 입력하세요.")?;
-            if mode > 0o777 {
-                return Err("권한은 000~777 범위입니다.".into());
-            }
-            ftp.site(format!("CHMOD {mode:o} {target}"))
-                .await
-                .map_err(failure)?;
-        }
-        "newfile" => {
-            if exists(&mut ftp, target, &session.profile.encoding).await? {
-                return Err("대상 파일이 이미 있습니다.".into());
-            }
-            ftp.put_with_stream(target)
-                .await
-                .map_err(failure)?
-                .finish()
-                .await
-                .map_err(failure)?;
-        }
-        _ => return Err("FTP에서 지원하지 않는 파일 작업".into()),
-    };
-    let _ = ftp.quit().await;
-    Ok(())
-}
+mod listing;
+pub use listing::{change, exists, list};
 
 pub(crate) async fn transfer_source(
     session: &Session,
@@ -274,7 +177,7 @@ pub(crate) async fn transfer_source(
     if plan.upload {
         let metadata = tokio::fs::metadata(&plan.local).await.map_err(failure)?;
         if !metadata.is_file() {
-            return Err("일반 파일만 전송할 수 있습니다.".into());
+            return Err(Msg::NATIVE_FTP_ONLY_REGULAR_FILES_CAN_BE.into());
         }
         Ok(crate::sftp::Source {
             size: metadata.len(),
@@ -293,7 +196,7 @@ pub(crate) async fn transfer_source(
         let modified = ftp
             .mdtm(&plan.remote)
             .await
-            .map_err(|_| "FTP 이어받기는 SIZE와 MDTM 지원이 필요합니다.")?
+            .map_err(|_| Msg::NATIVE_FTP_FTP_RESUME_REQUIRES_SUPPORT_FOR.text())?
             .to_string();
         let _ = ftp.quit().await;
         Ok(crate::sftp::Source { size, modified })
@@ -307,14 +210,17 @@ pub(crate) async fn transfer(
     cancelled: watch::Receiver<bool>,
 ) -> Result<()> {
     use tokio::io::{AsyncSeekExt, AsyncWriteExt};
-    let original = plan.source.as_ref().ok_or("전송 원본 정보 없음")?;
+    let original = plan
+        .source
+        .as_ref()
+        .ok_or(Msg::NATIVE_FTP_NO_SOURCE_INFORMATION_AVAILABLE.text())?;
     let total = original.size;
     let mut ftp = session.open().await?;
     path(&plan.remote)?;
     let mut buffer = vec![0; 65536];
     if plan.upload {
         if exists(&mut ftp, &plan.remote, &session.profile.encoding).await? {
-            return Err("FTP 대상 파일이 이미 있습니다. 기존 파일에는 이어쓰지 않습니다.".into());
+            return Err(Msg::NATIVE_FTP_THE_TARGET_FILE_ALREADY_EXISTS_THE.into());
         }
         let temp = format!("{}.dachsterm-{}.part", plan.remote, plan.view.id);
         let offset = if exists(&mut ftp, &temp, &session.profile.encoding).await? {
@@ -323,27 +229,29 @@ pub(crate) async fn transfer(
             0
         };
         if offset > total {
-            return Err("부분 파일이 원본보다 큽니다.".into());
+            return Err(Msg::NATIVE_FTP_THE_PARTIAL_FILE_IS_LARGER.into());
         }
         let mut input = tokio::fs::File::open(&plan.local).await.map_err(failure)?;
         if offset > 0 {
             let mut check = ftp.retr_as_stream(&temp).await.map_err(failure)?;
             crate::sftp::prefix(&mut input, &mut check, offset).await?;
-            if check
-                .read(&mut buffer[..1])
-                .await
-                .map_err(|e| format!("FTP 부분 파일 EOF 확인 실패: {:?}", e.kind()))?
-                != 0
+            if check.read(&mut buffer[..1]).await.map_err(|e| {
+                Msg::NATIVE_FTP_FTP_PARTIAL_FILE_EOF_CHECK
+                    .format(&[("value1", &format_args!("{:?}", e.kind()))])
+            })? != 0
             {
-                return Err("부분 파일 크기가 검증 중 변경되었습니다.".into());
+                return Err(Msg::NATIVE_FTP_THE_PARTIAL_FILE_SIZE_HAS.into());
             }
             tokio::time::timeout(Duration::from_secs(15), check.finish())
                 .await
-                .map_err(|_| "FTP 부분 파일 검증 완료 응답 시간 초과")?
+                .map_err(|_| Msg::NATIVE_FTP_FTP_PARTIAL_FILE_VERIFICATION_RESPONSE.text())?
                 .map_err(protocol_failure)?;
-            ftp.resume_transfer(usize::try_from(offset).map_err(|_| "FTP 오프셋 범위 오류")?)
-                .await
-                .map_err(|_| "FTP 서버가 REST 이어보내기를 지원하지 않습니다.")?;
+            ftp.resume_transfer(
+                usize::try_from(offset)
+                    .map_err(|_| Msg::NATIVE_FTP_FTP_OFFSET_RANGE_ERROR.text())?,
+            )
+            .await
+            .map_err(|_| Msg::NATIVE_FTP_THE_FTP_SERVER_DOES_NOT.text())?;
         }
         let mut output = ftp.put_with_stream(&temp).await.map_err(failure)?;
         let mut done = offset;
@@ -355,7 +263,7 @@ pub(crate) async fn transfer(
             let amount = (total - done).min(buffer.len() as u64) as usize;
             let n = input.read(&mut buffer[..amount]).await.map_err(failure)?;
             if n == 0 {
-                return Err("원본이 짧아져 전송을 중단했습니다.".into());
+                return Err(Msg::NATIVE_FTP_THE_SOURCE_HAS_SHORTENED_TRANSFER.into());
             }
             output.write_all(&buffer[..n]).await.map_err(failure)?;
             done += n as u64;
@@ -363,25 +271,25 @@ pub(crate) async fn transfer(
         }
         tokio::time::timeout(Duration::from_secs(15), output.finish())
             .await
-            .map_err(|_| "FTP 업로드 완료 응답 시간 초과 · 부분 파일 보존됨")?
+            .map_err(|_| Msg::NATIVE_FTP_FTP_UPLOAD_COMPLETED_RESPONSE_TIMEOUT.text())?
             .map_err(protocol_failure)?;
         if *cancelled.borrow() {
-            return Err("일시 중지 · FTP 부분 파일 보존됨".into());
+            return Err(Msg::NATIVE_FTP_PAUSED_FTP_PARTIAL_FILE_PRESERVED.into());
         }
         if &transfer_source(session, plan).await? != original {
-            return Err("전송 중 원본 변경 · 부분 파일 보존됨".into());
+            return Err(Msg::NATIVE_FTP_TRANSFER_IN_PROGRESS_SOURCE_CHANGED.into());
         }
         if ftp.size(&temp).await.map_err(failure)? as u64 != total {
-            return Err("서버가 이어보내기 오프셋을 처리하지 못했습니다. 부분 파일을 삭제하고 다시 보내세요.".into());
+            return Err(Msg::NATIVE_FTP_SERVER_FAILED_TO_HANDLE_RESUME.into());
         }
         if exists(&mut ftp, &plan.remote, &session.profile.encoding).await? {
-            return Err("전송 중 대상 파일이 생겼습니다. 부분 파일을 보존했습니다.".into());
+            return Err(Msg::NATIVE_FTP_DESTINATION_FILE_HAS_BEEN_CREATED.into());
         }
         committing.store(true, std::sync::atomic::Ordering::SeqCst);
         ftp.rename(&temp, &plan.remote).await.map_err(failure)?;
     } else {
         if tokio::fs::symlink_metadata(&plan.local).await.is_ok() {
-            return Err("로컬 대상이 이미 있습니다.".into());
+            return Err(Msg::NATIVE_FTP_LOCAL_DESTINATION_ALREADY_EXISTS.into());
         }
         let temp = plan
             .local
@@ -390,28 +298,30 @@ pub(crate) async fn transfer(
         let offset = match &metadata {
             Ok(m) => {
                 if !m.is_file() {
-                    return Err("부분 파일이 일반 파일이 아닙니다.".into());
+                    return Err(Msg::NATIVE_FTP_PARTIAL_FILE_IS_NOT_A.into());
                 }
                 m.len()
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
-            Err(e) => return Err(format!("FTP 로컬 파일 확인 실패 ({:?})", e.kind())),
+            Err(e) => {
+                return Err(Msg::NATIVE_FTP_LOCAL_FILE_CHECK_FAILED
+                    .format(&[("value1", &format_args!("{:?}", e.kind()))]));
+            }
         };
         if offset > total {
-            return Err("부분 파일이 원본보다 큽니다.".into());
+            return Err(Msg::NATIVE_FTP_THE_PARTIAL_FILE_IS_LARGER.into());
         }
         if offset > 0 {
             let mut partial = tokio::fs::File::open(&temp).await.map_err(failure)?;
             let mut check = ftp.retr_as_stream(&plan.remote).await.map_err(failure)?;
             crate::sftp::prefix(&mut partial, &mut check, offset).await?;
             if offset == total {
-                if check
-                    .read(&mut buffer[..1])
-                    .await
-                    .map_err(|e| format!("FTP 부분 파일 EOF 확인 실패: {:?}", e.kind()))?
-                    != 0
+                if check.read(&mut buffer[..1]).await.map_err(|e| {
+                    Msg::NATIVE_FTP_FTP_PARTIAL_FILE_EOF_CHECK
+                        .format(&[("value1", &format_args!("{:?}", e.kind()))])
+                })? != 0
                 {
-                    return Err("원격 파일 크기가 변경되었습니다.".into());
+                    return Err(Msg::NATIVE_FTP_REMOTE_FILE_SIZE_HAS_CHANGED.into());
                 }
                 check.finish().await.map_err(failure)?;
             } else {
@@ -422,9 +332,12 @@ pub(crate) async fn transfer(
                 drop(ftp);
                 ftp = session.open().await?;
             }
-            ftp.resume_transfer(usize::try_from(offset).map_err(|_| "FTP 오프셋 범위 오류")?)
-                .await
-                .map_err(|_| "FTP 서버가 REST 이어받기를 지원하지 않습니다.")?;
+            ftp.resume_transfer(
+                usize::try_from(offset)
+                    .map_err(|_| Msg::NATIVE_FTP_FTP_OFFSET_RANGE_ERROR.text())?,
+            )
+            .await
+            .map_err(|_| Msg::NATIVE_FTP_FTP_SERVER_DOES_NOT_SUPPORT.text())?;
         }
         let mut input = ftp.retr_as_stream(&plan.remote).await.map_err(failure)?;
         let mut options = tokio::fs::OpenOptions::new();
@@ -450,7 +363,7 @@ pub(crate) async fn transfer(
             let amount = (total - done).min(buffer.len() as u64) as usize;
             let n = input.read(&mut buffer[..amount]).await.map_err(failure)?;
             if n == 0 {
-                return Err("FTP 원본이 짧아졌습니다.".into());
+                return Err(Msg::NATIVE_FTP_FTP_SOURCE_HAS_SHORTENED.into());
             }
             output.write_all(&buffer[..n]).await.map_err(failure)?;
             done += n as u64;
@@ -459,21 +372,21 @@ pub(crate) async fn transfer(
         if *cancelled.borrow() {
             let _ = tokio::time::timeout(Duration::from_secs(10), ftp.abort(input)).await;
             output.sync_all().await.map_err(failure)?;
-            return Err("일시 중지 · FTP 부분 파일 보존됨".into());
+            return Err(Msg::NATIVE_FTP_PAUSED_FTP_PARTIAL_FILE_PRESERVED.into());
         }
         if input.read(&mut buffer[..1]).await.map_err(failure)? != 0 {
-            return Err("FTP 원본 크기 또는 재개 오프셋이 맞지 않습니다.".into());
+            return Err(Msg::NATIVE_FTP_FTP_SOURCE_SIZE_OR_RESUME.into());
         }
         input.finish().await.map_err(failure)?;
         output.sync_all().await.map_err(failure)?;
         drop(output);
         if &transfer_source(session, plan).await? != original {
-            return Err("FTP 원본이 변경되었습니다. 부분 파일을 보존했습니다.".into());
+            return Err(Msg::NATIVE_FTP_FTP_SOURCE_HAS_CHANGED_PARTIAL.into());
         }
         committing.store(true, std::sync::atomic::Ordering::SeqCst);
         tokio::fs::hard_link(&temp, &plan.local)
             .await
-            .map_err(|_| "로컬 대상을 덮어쓰지 않고 완료할 수 없습니다.")?;
+            .map_err(|_| Msg::NATIVE_FTP_CANNOT_COMPLETE_TRANSFER_WITHOUT_OVERWRITING.text())?;
         tokio::fs::remove_file(temp).await.map_err(failure)?;
     }
     let _ = ftp.quit().await;
@@ -492,7 +405,7 @@ pub async fn batch(
         errors: Vec::new(),
     };
     if paths.is_empty() || paths.len() > 1000 || !["copy", "move", "delete"].contains(&operation) {
-        return Err("FTP 파일 작업 설정 오류".into());
+        return Err(Msg::NATIVE_FTP_FTP_FILE_OPERATION_ERROR.into());
     }
     let mut ftp = session.open().await?;
     ftp.cwd(directory).await.map_err(failure)?;
@@ -504,21 +417,21 @@ pub async fn batch(
             let (parent, name) = source
                 .trim_end_matches('/')
                 .rsplit_once('/')
-                .ok_or("절대 경로가 필요합니다.")?;
+                .ok_or(Msg::NATIVE_FTP_ABSOLUTE_PATH_IS_REQUIRED.text())?;
             if name.is_empty() || matches!(name, "." | "..") {
-                return Err("루트 항목을 변경할 수 없습니다.".into());
+                return Err(Msg::NATIVE_FTP_CANNOT_MODIFY_ROOT_ITEM.into());
             }
             let listing = list(session, if parent.is_empty() { "/" } else { parent }).await?;
             let first = listing
                 .entries
                 .into_iter()
                 .find(|e| e.name == name)
-                .ok_or("원본 항목이 없습니다.")?;
+                .ok_or(Msg::NATIVE_FTP_SOURCE_ITEM_DOES_NOT_EXIST.text())?;
             let source = format!("{}/{}", listing.path.trim_end_matches('/'), name);
             let mut target = format!("{}/{}", base.trim_end_matches('/'), name);
             if operation == "copy" && target == source {
                 for n in 1..1000 {
-                    let candidate = format!("{target} 복사 {n}");
+                    let candidate = Msg::NATIVE_FTP_COPY.format(&[("target", &target), ("n", &n)]);
                     if !exists(&mut ftp, &candidate, &session.profile.encoding).await? {
                         target = candidate;
                         break;
@@ -528,11 +441,11 @@ pub async fn batch(
             if operation != "delete"
                 && (target == source || target.starts_with(&format!("{source}/")))
             {
-                return Err("원본 또는 하위 폴더에 붙여넣을 수 없습니다.".into());
+                return Err(Msg::NATIVE_FTP_CANNOT_PASTE_INTO_SOURCE_OR.into());
             }
             if operation == "move" {
                 if exists(&mut ftp, &target, &session.profile.encoding).await? {
-                    return Err("대상 항목이 이미 있습니다.".into());
+                    return Err(Msg::NATIVE_FTP_THE_TARGET_ITEM_ALREADY_EXISTS.into());
                 }
                 ftp.rename(&source, &target).await.map_err(failure)?;
                 return Ok(());
@@ -541,12 +454,12 @@ pub async fn batch(
             let mut nodes = Vec::new();
             while let Some((source, relative, entry)) = queue.pop() {
                 if nodes.len() + queue.len() > 20000 || relative.matches('/').count() > 64 {
-                    return Err("파일 작업은 20,000개/64단계까지 가능합니다.".into());
+                    return Err(Msg::NATIVE_FTP_FILE_OPERATIONS_ARE_LIMITED_TO.into());
                 }
                 if entry.directory && !entry.symlink {
                     let children = list(session, &source).await?;
                     if children.path.trim_end_matches('/') != source.trim_end_matches('/') {
-                        return Err("FTP 폴더가 다른 경로로 변경되었습니다.".into());
+                        return Err(Msg::NATIVE_FTP_FTP_FOLDER_PATH_HAS_BEEN.into());
                     }
                     for child in children.entries {
                         let child_path = format!("{source}/{}", child.name);
@@ -572,10 +485,10 @@ pub async fn batch(
                 return Ok(());
             }
             if nodes.iter().any(|(_, _, e)| e.symlink) {
-                return Err("FTP 심볼릭 링크 복사는 지원하지 않습니다.".into());
+                return Err(Msg::NATIVE_FTP_FTP_SYMBOLIC_LINK_COPYING_IS.into());
             }
             if exists(&mut ftp, &target, &session.profile.encoding).await? {
-                return Err("대상 항목이 이미 있습니다.".into());
+                return Err(Msg::NATIVE_FTP_THE_TARGET_ITEM_ALREADY_EXISTS.into());
             }
             let staging = format!("{target}.dachsterm-{}.part", uuid::Uuid::new_v4());
             let mut created = Vec::new();
@@ -601,13 +514,13 @@ pub async fn batch(
                         output.flush().await.map_err(failure)?;
                         output.finish().await.map_err(failure)?;
                         if Some(count) != entry.size {
-                            return Err("복사 중 FTP 원본 크기가 변경되었습니다.".into());
+                            return Err(Msg::NATIVE_FTP_FTP_SOURCE_SIZE_CHANGED_DURING.into());
                         }
                         let _ = reader.quit().await;
                     }
                 }
                 if exists(&mut ftp, &target, &session.profile.encoding).await? {
-                    return Err("복사 중 대상 항목이 생겼습니다.".into());
+                    return Err(Msg::NATIVE_FTP_A_NEW_DESTINATION_ITEM_APPEARED.into());
                 }
                 ftp.rename(&staging, &target).await.map_err(failure)?;
                 Ok(())

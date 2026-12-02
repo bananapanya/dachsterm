@@ -1,9 +1,11 @@
+import { tr } from './i18n';
+import { currentTranslation, type UiText } from './i18n';
 import { Channel } from '@tauri-apps/api/core';
 import type { AuthPrompt, HostKeyRequest } from '../components/ConnectionCards';
 import { call, errorText, type Profile } from './ipc';
 
 export type LinkEvent =
-  HostKeyRequest | AuthPrompt | { type: 'state'; status: string; message: string };
+  HostKeyRequest | AuthPrompt | { type: 'state'; status: string; message: UiText };
 export type LinkState = {
   /** Sent to the backend as the connection. Null while nothing is open. */
   id: string | null;
@@ -29,17 +31,21 @@ export function applyLinkEvent(state: LinkState, event: LinkEvent): LinkState {
     return {
       ...state,
       status: 'trust',
-      message: '최초 호스트키 확인이 필요합니다.',
+      message: tr('ssh.needTrust'),
       hostKey: event,
       // The question before this one has been answered, or the server would not have got here.
       authPrompt: null,
     };
   if (event.type === 'authPrompt')
-    return { ...state, authPrompt: event, message: '서버의 인증 응답을 입력하세요.' };
+    return {
+      ...state,
+      authPrompt: event,
+      message: tr('lib.loginLink.enterTheServersAuthenticationResponse'),
+    };
   return {
     ...state,
     status: event.status,
-    message: event.message,
+    message: currentTranslation().render(event.message),
     hostKey: null,
     authPrompt: null,
   };
@@ -113,7 +119,7 @@ export class LoginLink {
         this.set({
           ...this.state,
           hostKey: null,
-          message: accept ? '호스트키를 저장하고 있습니다.' : '연결을 취소하고 있습니다.',
+          message: accept ? tr('ssh.savingKey') : tr('ssh.cancelling'),
         });
     } catch (e) {
       this.report(id, e);

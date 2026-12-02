@@ -4,6 +4,7 @@ import { ToolbarMenu } from '../components/ToolbarMenu';
 import { games, type GameId } from '../features/games/catalog';
 import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
 import { UpdateBadge } from '../features/updates/UpdateBadge';
+import { tr, useTranslation } from '../lib/i18n';
 import { desktop } from '../lib/ipc';
 import { shortcutOf, type ActionId } from './actionCatalog';
 import type { AppShortcut } from './appShortcuts';
@@ -60,21 +61,21 @@ export function HeaderMenus({
     <>
       <IconButton
         icon="sidebar"
-        label="사이드바"
+        label={tr('app.headerTools.sidebar')}
         keys="view.sidebar"
         pressed={sidebarOpen}
         controls="workspace-sidebar"
         run={toggleSidebar}
       />
-      <ToolbarMenu label="도구">
+      <ToolbarMenu label={tr('app.headerTools.tools')}>
         {toolActions.map((tool) => (
           <button key={tool.id} onClick={() => run(`tool.${tool.id}`)}>
             <Icon name={tool.icon} size={14} />
             {tool.title}
           </button>
         ))}
-        <span className="menu-label">네트워크</span>
-        <nav aria-label="네트워크 도구 목록">
+        <span className="menu-label">{tr('app.headerTools.network')}</span>
+        <nav aria-label={tr('app.headerTools.networkToolsList')}>
           {networkTools.map((tool) => (
             <button
               key={tool.id}
@@ -86,8 +87,8 @@ export function HeaderMenus({
             </button>
           ))}
         </nav>
-        <span className="menu-label">게임</span>
-        <nav aria-label="게임 목록">
+        <span className="menu-label">{tr('app.headerTools.games')}</span>
+        <nav aria-label={tr('app.headerTools.gameList')}>
           {games.map((game) => (
             <button
               key={game.id}
@@ -101,8 +102,8 @@ export function HeaderMenus({
         </nav>
         {!desktop && (
           <>
-            <span className="menu-label">개발 실행</span>
-            <button onClick={preview}>터미널 미리보기</button>
+            <span className="menu-label">{tr('app.headerTools.developmentRun')}</span>
+            <button onClick={preview}>{tr('app.headerTools.terminalPreview')}</button>
           </>
         )}
       </ToolbarMenu>
@@ -119,32 +120,33 @@ export function HeaderActions({
   /** The agent chat launcher, which keeps its own popover. */
   chat: ReactNode;
 }) {
+  const t = useTranslation();
   return (
     <>
       <UpdateBadge />
       {chat}
       <IconButton
         icon="snippet"
-        label="명령"
+        label={tr('app.headerTools.command')}
         keys="tool.commands"
         run={() => run({ name: 'commands' })}
       />
       <IconButton
         icon="tunnel"
-        label="터널"
+        label={tr('app.headerTools.tunnels')}
         keys="tool.tunnels"
         run={() => run({ name: 'tunnels' })}
       />
       <span className="header-divider" aria-hidden="true" />
       <IconButton
         icon="keyboard"
-        label="키보드 단축키"
+        label={tr('app.headerTools.keyboardShortcuts')}
         keys="app.help"
         run={() => run({ name: 'help' })}
       />
       <IconButton
         icon="settings"
-        label="설정"
+        label={t('settings.title')}
         keys="app.settings"
         run={() => run({ name: 'settings' })}
       />

@@ -1,4 +1,5 @@
 //! Refuses local paths that pass through a user-created link or junction.
+use crate::ui_text::MessageKey as Msg;
 use crate::{sftp, storage::Result};
 use std::path::Path;
 
@@ -36,7 +37,7 @@ pub async fn refuse_links(path: &Path) -> Result<()> {
             Ok(m) if linked(&m) => {
                 let target = tokio::fs::read_link(p).await;
                 if !target.is_ok_and(|t| is_system_link(SYSTEM_LINKS, p, &t)) {
-                    return Err("링크 또는 junction 경로를 따라가지 않습니다.".into());
+                    return Err(Msg::NATIVE_LOCAL_LINKS_CANNOT_FOLLOW_LINK_OR_JUNCTION.into());
                 }
             }
             Ok(_) => {}

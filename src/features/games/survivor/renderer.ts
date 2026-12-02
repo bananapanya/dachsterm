@@ -1,3 +1,4 @@
+import { tr } from '../../../lib/i18n';
 import atlasUrl from '../../../assets/brand/dachshund-adventure-atlas.png';
 import type { ThemeDefinition } from '../../../themes/contract';
 import { canvasFont } from './canvasFont';
@@ -281,7 +282,11 @@ export function drawSurvivor(
   ctx.fillStyle = t.foreground;
   ctx.textAlign = 'left';
   ctx.font = canvasFont(theme, 'body', true);
-  ctx.fillText(`${region.chapter + 1}지역 · ${region.name}`, 27, VIEW.height - 38);
+  ctx.fillText(
+    tr('games.renderer.region', { value1: region.chapter + 1, name: region.name }),
+    27,
+    VIEW.height - 38,
+  );
   ctx.font = canvasFont(theme, 'caption');
   ctx.fillText(region.subtitle, 27, VIEW.height - 22);
   ctx.restore();
@@ -298,6 +303,6 @@ export function drawSurvivor(
     ctx.fillStyle = t.red;
     ctx.font = canvasFont(theme, 'large', true);
     ctx.textAlign = 'center';
-    ctx.fillText('◆ 보스', x, y);
+    ctx.fillText(tr('games.renderer.boss'), x, y);
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import { useHandoff, type HandoffOf } from '../../lib/handoff';
 import type { Profile } from '../../lib/ipc';
@@ -38,7 +39,9 @@ export default function ToolPane({
   const handoffs = useHandoff();
   const title = networkTools.find((item) => item.id === tool)!.title;
   const sourceName =
-    source.source?.kind === 'local' ? '이 PC' : (source.link.profile?.name ?? '선택한 세션');
+    source.source?.kind === 'local'
+      ? tr('tools.toolPane.thisPc')
+      : (source.link.profile?.name ?? tr('tools.toolPane.selectedSession'));
   const remote = source.mode === 'remote' ? source.link.profile : null;
   const adopt = useEffectEvent((next: Received) => {
     const profile = profiles.find((p) => p.id === next.profileId);

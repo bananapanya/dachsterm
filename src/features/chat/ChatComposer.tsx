@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useFileDrop } from '../../lib/fileDrop';
 import { call, errorText } from '../../lib/ipc';
@@ -97,7 +98,9 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
   const known = !!chat.account;
   const commands = dismissed === draft ? [] : commandMatches(chat, draft).slice(0, 8);
   const running = chat.agents.filter((a) => a.status === 'running').length;
-  const agentsText = running ? `에이전트 ${running}개 실행 중` : `에이전트 ${chat.agents.length}`;
+  const agentsText = running
+    ? tr('chat.chatComposer.agentRunning', { running })
+    : tr('chat.chatComposer.agent', { value1: chat.agents.length });
   const risky = modeOf(chat.permissionMode)?.risky;
   const shortLimit = chat.limits.find((l) => l.name === 'five_hour') ?? chat.limits[0];
   const toggle = (next: Panel) => setPanel((open) => (open === next ? null : next));
@@ -140,7 +143,11 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
       }}
     >
       {commands.length > 0 && (
-        <ul className="chat-popover chat-commands" role="listbox" aria-label="명령">
+        <ul
+          className="chat-popover chat-commands"
+          role="listbox"
+          aria-label={tr('chat.chatComposer.command')}
+        >
           {commands.map((c, i) => (
             <li
               key={c.value}
@@ -164,7 +171,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
       {panel === 'context' && <ContextPanel chat={chat} close={close} />}
       {panel === 'agents' && <AgentsPanel chat={chat} close={close} />}
       {(attachments.length > 0 || attachError) && (
-        <ul className="chat-attachments" aria-label="첨부">
+        <ul className="chat-attachments" aria-label={tr('chat.chatComposer.attach')}>
           {attachments.map((a) => (
             <li key={a.id}>
               <span className="chat-attachment-name">{a.name}</span>
@@ -172,7 +179,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
               <button
                 type="button"
                 className="chat-icon"
-                aria-label={`첨부 빼기: ${a.name}`}
+                aria-label={tr('chat.chatComposer.removeAttachment', { name: a.name })}
                 onClick={() => setAttachments((list) => list.filter((x) => x !== a))}
               >
                 ×
@@ -188,18 +195,18 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
       )}
       <textarea
         ref={box}
-        aria-label="프롬프트"
+        aria-label={tr('chat.chatComposer.prompt')}
         rows={2}
         value={draft}
         disabled={ended}
         placeholder={
           ended
-            ? '이 채팅은 끝났습니다.'
+            ? tr('chat.chatComposer.thisChatHasEnded')
             : offline
-              ? '연결이 끊어졌습니다. 다시 연결하면 보낼 수 있습니다'
+              ? tr('chat.chatComposer.connectionLostReconnectToSend')
               : working
-                ? '이어서 지시하기. 작업 중에도 보낼 수 있습니다'
-                : '에이전트에게 맡길 일을 적어 주세요. / 로 명령'
+                ? tr('chat.chatComposer.continueInstructionCanBeSent')
+                : tr('chat.chatComposer.tellTheDachsWhatTo')
         }
         aria-expanded={commands.length > 0}
         onChange={(e) => {
@@ -245,8 +252,8 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         <button
           type="button"
           className="chat-icon"
-          aria-label="파일 첨부"
-          title="파일 첨부 · 끌어다 놓기 · 이미지 붙여넣기"
+          aria-label={tr('chat.chatComposer.fileAttachment')}
+          title={tr('chat.chatComposer.fileAttachmentDragAndDrop')}
           disabled={ended}
           onClick={() =>
             void call<string[]>('chat_pick_files').then(addPaths, (e) =>
@@ -259,8 +266,8 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         <button
           type="button"
           className="chat-icon"
-          aria-label="명령"
-          title="명령 (/)"
+          aria-label={tr('chat.chatComposer.command')}
+          title={tr('chat.chatComposer.command2')}
           disabled={ended || !chat.offers.commands.length}
           onClick={() => {
             setDraft('/');
@@ -275,7 +282,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         {chat.permissionMode &&
           chip(
             'mode',
-            `권한 모드 ${modeLabel(chat.permissionMode)}`,
+            tr('chat.chatComposer.permissionMode', { value1: modeLabel(chat.permissionMode) }),
             <span className={risky ? 'chat-risky' : undefined}>
               {modeLabel(chat.permissionMode)}
             </span>,
@@ -283,13 +290,16 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         {shortLimit &&
           chip(
             'usage',
-            `사용량 ${limitLabel(shortLimit.name)} ${Math.round(shortLimit.percent)}%`,
+            tr('chat.chatComposer.usage', {
+              value1: limitLabel(shortLimit.name),
+              value2: Math.round(shortLimit.percent),
+            }),
             `${limitLabel(shortLimit.name)} ${Math.round(shortLimit.percent)}%`,
           )}
         {chat.context &&
           chip(
             'context',
-            `컨텍스트 ${chat.context.percentage}% 사용`,
+            tr('chat.chatComposer.contextUsed', { percentage: chat.context.percentage }),
             <>
               <ContextRing percentage={chat.context.percentage} />
               {chat.context.percentage}%
@@ -298,7 +308,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         {(chat.model || chat.chosen) &&
           chip(
             'model',
-            `모델 ${modelLabel(chat)}`,
+            tr('chat.chatComposer.model', { value1: modelLabel(chat) }),
             [
               modelLabel(chat),
               chat.effort && effortLabel(chat.effort),
@@ -311,8 +321,8 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           <button
             type="button"
             className="primary chat-send"
-            aria-label="작업 중지"
-            title="작업 중지"
+            aria-label={tr('chat.chatComposer.stopTask')}
+            title={tr('chat.chatComposer.stopTask')}
             disabled={chat.stopping}
             onClick={() => void session.interrupt()}
           >
@@ -324,8 +334,8 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           <button
             type="submit"
             className="primary chat-send"
-            aria-label="보내기"
-            title="보내기 (Enter)"
+            aria-label={tr('chat.chatComposer.send')}
+            title={tr('chat.chatComposer.sendEnter')}
             disabled={!canSend(chat) || empty}
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">

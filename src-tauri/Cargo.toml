@@ -6,6 +6,7 @@ license = "Apache-2.0"
 default-run = "dachsterm"
 
 [build-dependencies]
+serde_json = "1"
 tauri-build = { version = "=2.7.4", features = [] }
 
 [dependencies]

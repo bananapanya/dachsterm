@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ContextMenu, type MenuRequest } from '../../components/ContextMenu';
 import { useHandoff } from '../../lib/handoff';
@@ -75,7 +76,7 @@ export function FailedCommandMarks({ session }: { session: TerminalSession }) {
             key={mark.line}
             className="command-failed"
             style={{ top: mark.top, height: mark.height }}
-            title={`실패한 명령 · 종료 코드 ${mark.exit}`}
+            title={tr('terminal.failedCommandMarks.failedCommandExitCode', { exit: mark.exit })}
           />
         ))}
       </div>
@@ -90,8 +91,8 @@ export function FailedCommandMarks({ session }: { session: TerminalSession }) {
           tabIndex={-1}
           className="command-failed asks"
           style={{ top: mark.top, height: mark.height }}
-          title={`실패한 명령 · 종료 코드 ${mark.exit}`}
-          aria-label={`실패한 명령 · 종료 코드 ${mark.exit}`}
+          title={tr('terminal.failedCommandMarks.failedCommandExitCode', { exit: mark.exit })}
+          aria-label={tr('terminal.failedCommandMarks.failedCommandExitCode', { exit: mark.exit })}
           onClick={(event) =>
             setMenu({
               at: { x: event.clientX, y: event.clientY },

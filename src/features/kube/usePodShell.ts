@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useRef } from 'react';
 import type { MenuPoint, MenuRequest } from '../../components/ContextMenu';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
@@ -55,7 +56,7 @@ export function usePodShell({
     try {
       const detail = await readDetail(connectionId, kube, pod, 'overview');
       if (detail.state.kind !== 'ready' || detail.data?.kind !== 'overview') {
-        notify(`셸을 열 수 없습니다: ${stateNote(detail.state)}`);
+        notify(tr('kube.usePodShell.failedToOpenShell', { value1: stateNote(detail.state) }));
         return;
       }
       const overview = detail.data;

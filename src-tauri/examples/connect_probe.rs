@@ -131,6 +131,7 @@ impl Run<'_> {
                 Event::AuthPrompt {
                     challenge, name, ..
                 } => {
+                    let name = name.to_string();
                     let answer = if name.contains("프록시") {
                         self.fx.proxy.clone()
                     } else {
@@ -147,15 +148,18 @@ impl Run<'_> {
                         .await
                         .map_err(|e| e.to_string())?;
                 }
-                Event::State { status, message } if status == "error" => return Err(message),
+                Event::State { status, message } if status == "error" => {
+                    return Err(message.to_string());
+                }
                 // Notices other than the routine one, such as a certificate warning.
                 Event::State { status, message }
-                    if status == "authenticating" && !message.ends_with("인증 중입니다.") =>
+                    if status == "authenticating"
+                        && !message.to_string().ends_with("인증 중입니다.") =>
                 {
-                    prompts.push(message)
+                    prompts.push(message.to_string())
                 }
                 Event::State { status, message } if status == "connected" => {
-                    return Ok((message, prompts));
+                    return Ok((message.to_string(), prompts));
                 }
                 _ => {}
             }
@@ -584,8 +588,10 @@ async fn certificates(run: &Run<'_>) -> Result<()> {
     let error = loop {
         match c.event().await? {
             Event::HostKey { .. } => c.manager.control(&c.id)?.trust.send(Some(true))?,
-            Event::State { status, message } if status == "authenticating" => notices.push(message),
-            Event::State { status, message } if status == "error" => break message,
+            Event::State { status, message } if status == "authenticating" => {
+                notices.push(message.to_string())
+            }
+            Event::State { status, message } if status == "error" => break message.to_string(),
             Event::State { status, .. } if status == "connected" => panic!("logged in"),
             _ => {}
         }

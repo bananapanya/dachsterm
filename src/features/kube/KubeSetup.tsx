@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { setupGuide, setupStep, type DetectRequest, type Detection } from './kubeModel';
 import { useLocalCluster } from './localCluster';
@@ -29,13 +30,13 @@ export function KubeSetup({
   return (
     <div className="kube-setup">
       <div className="kube-setup-card">
-        <h2>{guide?.title ?? '쿠버네티스 연결 설정'}</h2>
+        <h2>{guide?.title ?? tr('kube.kubeSetup.kubernetesConnectionSettings')}</h2>
         {guide && <p>{guide.body}</p>}
         <dl className="kube-setup-found">
           <dt>kubectl</dt>
-          <dd>{detection.kubectl || '찾지 못함'}</dd>
+          <dd>{detection.kubectl || tr('kube.kubeSetup.notFound')}</dd>
           <dt>kubeconfig</dt>
-          <dd>{detection.kubeconfig || '찾지 못함'}</dd>
+          <dd>{detection.kubeconfig || tr('kube.kubeSetup.notFound')}</dd>
         </dl>
         {step === 'choose' && (
           <ContextForm detection={detection} busy={busy} choose={chooseContext} start={start} />
@@ -47,15 +48,15 @@ export function KubeSetup({
               disabled={busy || !detection.copyCommand}
               onClick={() => detection.copyCommand && copy(detection.copyCommand)}
             >
-              터미널에서 설정 복사
+              {tr('kube.kubeSetup.copySettingFromTerminal')}
             </button>
             <button disabled={busy} onClick={() => recheck({ mode: 'scan' })}>
-              다시 확인
+              {tr('kube.kubeSetup.checkAgain')}
             </button>
           </div>
         )}
         {step === 'copy' && !detection.copyCommand && (
-          <p className="muted">복사할 원본을 찾지 못했습니다. 관리자에게 설정 파일을 받으세요.</p>
+          <p className="muted">{tr('kube.kubeSetup.couldNotFindSourceTo')}</p>
         )}
         {step === 'manual' && (
           <ManualForm key={detection.kubectl} detection={detection} busy={busy} recheck={recheck} />
@@ -63,7 +64,7 @@ export function KubeSetup({
         {step === 'retry' && (
           <div className="form-actions">
             <button disabled={busy} onClick={() => recheck({ mode: 'scan' })}>
-              다시 확인
+              {tr('kube.kubeSetup.checkAgain')}
             </button>
           </div>
         )}
@@ -120,10 +121,10 @@ function ContextForm({
             value={namespace}
             maxLength={63}
             pattern="[a-z0-9]([\-a-z0-9]*[a-z0-9])?"
-            placeholder="비워 두면 전체"
+            placeholder={tr('kube.kubeSetup.leaveBlankForAll')}
             onChange={(event) => setNamespace(event.target.value)}
           />
-          <small>이 계정은 namespace 목록을 볼 수 없어 직접 입력합니다.</small>
+          <small>{tr('kube.kubeSetup.thisAccountDoesNotHave')}</small>
         </label>
       ) : (
         <label>
@@ -134,7 +135,7 @@ function ContextForm({
             disabled={busy}
             onChange={(event) => setNamespace(event.target.value)}
           >
-            <option value="">전체</option>
+            <option value="">{tr('kube.kubeSetup.all')}</option>
             {detection.namespaces.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -145,7 +146,7 @@ function ContextForm({
       )}
       <div className="form-actions">
         <button className="primary" disabled={busy} type="submit">
-          시작
+          {tr('common.start')}
         </button>
       </div>
     </form>
@@ -173,34 +174,36 @@ function ManualForm({
       }}
     >
       <label>
-        kubectl 명령
+        {tr('kube.kubeSetup.kubectlCommand')}
         <input
-          aria-label="kubectl 명령"
+          aria-label={tr('kube.kubeSetup.kubectlCommand')}
           required
           value={kubectl}
           maxLength={4096}
           placeholder={
-            local ? 'kubectl 실행 파일의 전체 경로' : '/usr/local/bin/kubectl 또는 microk8s kubectl'
+            local
+              ? tr('kube.kubeSetup.usrLocalBinKubectlOr')
+              : tr('kube.kubeSetup.usrLocalBinKubectlOrMicrok8s')
           }
           onChange={(event) => setKubectl(event.target.value)}
         />
       </label>
       <label>
-        kubeconfig 경로
+        {tr('kube.kubeSetup.kubeconfigPath')}
         <input
-          aria-label="kubeconfig 경로"
+          aria-label={tr('kube.kubeSetup.kubeconfigPath')}
           value={kubeconfig}
           maxLength={4096}
-          placeholder="명령이 자체 설정을 쓰면 비워 두세요"
+          placeholder={tr('kube.kubeSetup.leaveBlankIfTheCommand')}
           onChange={(event) => setKubeconfig(event.target.value)}
         />
       </label>
       <div className="form-actions">
         <button type="button" disabled={busy} onClick={() => recheck({ mode: 'scan' })}>
-          다시 찾기
+          {tr('kube.kubeSetup.findAgain')}
         </button>
         <button className="primary" disabled={busy} type="submit">
-          확인
+          {tr('kube.kubeSetup.ok')}
         </button>
       </div>
     </form>

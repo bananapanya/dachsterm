@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { Icon, type IconName } from '../../components/Icon';
@@ -13,13 +14,21 @@ import {
 } from './gitWrite';
 import type { GitWrite } from './useGitWrite';
 
-const headings = { local: '로컬', remote: '원격' };
+const headings = {
+  get local() {
+    return tr('tree.local');
+  },
+  get remote() {
+    return tr('git.gitBranchPicker.remote');
+  },
+};
 const icons: Record<BranchPick['kind'], IconName> = {
   create: 'plus',
   local: 'branch',
   remote: 'cloud',
 };
-const hint = (pick: BranchPick) => (pick.kind === 'remote' ? '터미널에서 추적 브랜치 만들기' : '');
+const hint = (pick: BranchPick) =>
+  pick.kind === 'remote' ? tr('git.gitBranchPicker.createBranchInTerminal') : '';
 
 /** Switching branches as a quick pick: type to narrow, arrows to move, Enter to go. */
 export function GitBranchPicker({
@@ -74,7 +83,7 @@ export function GitBranchPicker({
     }
     const command = trackCommand(pick.name);
     if (command) void write.runInTerminal(command);
-    else write.note('이 브랜치 이름은 터미널에 안전하게 입력할 수 없습니다. 직접 입력하세요.');
+    else write.note(tr('git.gitBranchPicker.theBranchNameCannotBe'));
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
@@ -91,8 +100,10 @@ export function GitBranchPicker({
   const optionId = (index: number) => `${id}-${index}`;
   return (
     <Dialog
-      title="브랜치 전환"
-      description={repo.branch ? `현재 브랜치: ${repo.branch}` : undefined}
+      title={tr('git.gitBranchPicker.switchBranch')}
+      description={
+        repo.branch ? tr('git.gitBranchPicker.currentBranch', { branch: repo.branch }) : undefined
+      }
       size="small"
       className="git-branch-picker"
       close={close}
@@ -100,11 +111,11 @@ export function GitBranchPicker({
       {error && <p role="alert">{error}</p>}
       <input
         role="combobox"
-        aria-label="브랜치 찾기"
+        aria-label={tr('git.gitBranchPicker.findBranch')}
         aria-expanded
         aria-controls={`${id}-list`}
         aria-activedescendant={picks[at] ? optionId(at) : undefined}
-        placeholder="브랜치 찾기, 또는 새 이름 입력"
+        placeholder={tr('git.gitBranchPicker.findBranchOrEnterNew')}
         spellCheck={false}
         value={filter}
         onChange={(event) => {
@@ -115,12 +126,14 @@ export function GitBranchPicker({
         }}
         onKeyDown={onKey}
       />
-      {!refs && !error && <p className="git-branch-picker-note">불러오는 중…</p>}
+      {!refs && !error && (
+        <p className="git-branch-picker-note">{tr('git.gitBranchPicker.loading')}</p>
+      )}
       <ul
         id={`${id}-list`}
         ref={list}
         role="listbox"
-        aria-label="브랜치"
+        aria-label={tr('git.gitBranchPicker.branch')}
         className="git-branch-picker-list"
       >
         {picks.map((pick, index) => {
@@ -146,8 +159,8 @@ export function GitBranchPicker({
                 <span className="git-branch-picker-name">
                   {pick.kind === 'create'
                     ? filter.trim()
-                      ? `새 브랜치 만들기: ${filter.trim()}`
-                      : '새 브랜치 만들기…'
+                      ? tr('git.gitBranchPicker.createNewBranch', { value1: filter.trim() })
+                      : tr('git.gitBranchPicker.createNewBranch2')
                     : pick.name}
                 </span>
                 {hint(pick) && <small>{hint(pick)}</small>}
@@ -157,7 +170,7 @@ export function GitBranchPicker({
         })}
       </ul>
       {refs && picks.length === 1 && filter.trim() === '' && (
-        <p className="git-branch-picker-note">전환할 브랜치가 없습니다.</p>
+        <p className="git-branch-picker-note">{tr('git.gitBranchPicker.noBranchToSwitchTo')}</p>
       )}
     </Dialog>
   );

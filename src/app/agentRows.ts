@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { programStateLabels, type ProgramSummary } from '../features/terminal/programStatus';
 import { detachedWindowLabel } from '../lib/windowLabel';
 
@@ -55,10 +56,12 @@ export function boardCounts(rows: readonly AgentRow[]) {
 
 export function elapsedText(ms: number) {
   const minutes = Math.floor(Math.max(0, ms) / 60_000);
-  if (minutes < 1) return '1분 미만';
-  if (minutes < 60) return `${minutes}분`;
+  if (minutes < 1) return tr('app.agentRows.lessThan1Minute');
+  if (minutes < 60) return tr('app.agentRows.minute', { minutes });
   const hours = Math.floor(minutes / 60);
-  return minutes % 60 ? `${hours}시간 ${minutes % 60}분` : `${hours}시간`;
+  return minutes % 60
+    ? tr('app.agentRows.hoursMinutes', { hours, value2: minutes % 60 })
+    : tr('app.agentRows.hours', { hours });
 }
 
 /** The waiting row after the current one in list order, wrapping around. Null when none waits. */

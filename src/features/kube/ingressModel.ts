@@ -1,3 +1,4 @@
+import { onLocaleChange, tr } from '../../lib/i18n';
 import type {
   HostTraffic,
   IngressController,
@@ -183,7 +184,13 @@ export type HostGroup = {
   rate: HostRate | null;
 };
 
-const CATCH_ALL = '(호스트 없음)';
+function buildCatchAll() {
+  return tr('kube.ingressModel.noHost');
+}
+let CATCH_ALL = buildCatchAll();
+onLocaleChange(() => {
+  CATCH_ALL = buildCatchAll();
+});
 
 const coversHost = (pattern: string, host: string) =>
   pattern === host ||
@@ -192,12 +199,23 @@ const coversHost = (pattern: string, host: string) =>
 function pathProblems(item: KubeIngress, rule: IngressRule, tls: KubeIngress['tls']) {
   const list: { text: string; health: Health }[] = [];
   if (rule.backend === 'noService')
-    list.push({ text: `백엔드 없음: ${rule.service}`, health: 'error' });
+    list.push({
+      text: tr('kube.ingressModel.noBackendAvailable', { service: rule.service }),
+      health: 'error',
+    });
   if (rule.backend === 'noReady')
-    list.push({ text: `백엔드 준비 0: ${rule.service}`, health: 'error' });
-  if (!item.addresses.length) list.push({ text: '주소 미할당', health: 'warn' });
+    list.push({
+      text: tr('kube.ingressModel.backendReady0', { service: rule.service }),
+      health: 'error',
+    });
+  if (!item.addresses.length)
+    list.push({ text: tr('kube.ingressModel.noAddressAssigned'), health: 'warn' });
   for (const entry of tls)
-    if (entry.missing) list.push({ text: `TLS Secret 없음: ${entry.secret}`, health: 'warn' });
+    if (entry.missing)
+      list.push({
+        text: tr('kube.ingressModel.tlsSecretNotFound', { secret: entry.secret }),
+        health: 'warn',
+      });
   return list;
 }
 
@@ -321,19 +339,27 @@ export function trafficNote(data: IngressData): string {
     case 'notRead':
       return '';
     case 'noController':
-      return 'ingress-nginx 컨트롤러가 없어 구성 점검만 표시합니다.';
+      return tr('kube.ingressModel.ingressNginxControllerIsNot');
     case 'controllersUnknown':
-      return `컨트롤러 파드를 조회하지 못했습니다: ${stateNote(traffic.state)}`;
+      return tr('kube.ingressModel.failedToRetrieveControllerPod', {
+        value1: stateNote(traffic.state),
+      });
     case 'off':
-      return '컨트롤러 메트릭이 꺼져 있어 구성 점검만 표시합니다. --enable-metrics=true로 켤 수 있습니다.';
+      return tr('kube.ingressModel.controllerMetricsAreDisabledShowing');
     case 'proxyForbidden':
-      return 'pods/proxy 권한이 없어 트래픽을 표시하지 못합니다.';
+      return tr('kube.ingressModel.insufficientPodsProxyPermissionsTo');
     case 'failed':
-      return `컨트롤러 메트릭을 읽지 못했습니다: ${stateNote(traffic.state)}`;
+      return tr('kube.ingressModel.failedToReadControllerMetrics', {
+        value1: stateNote(traffic.state),
+      });
     case 'ready':
-      if (data.trafficNote) return `지난 조회의 트래픽입니다: ${data.trafficNote}`;
+      if (data.trafficNote)
+        return tr('kube.ingressModel.trafficFromPreviousCheck', { trafficNote: data.trafficNote });
       return traffic.read < traffic.controllers
-        ? `컨트롤러 ${traffic.controllers}개 중 ${traffic.read}개만 읽었습니다.`
+        ? tr('kube.ingressModel.controllerReadOutOfControllers', {
+            controllers: traffic.controllers,
+            read: traffic.read,
+          })
         : '';
   }
 }
@@ -343,8 +369,8 @@ export function checkNotes(data: IngressData): string[] {
   const note = (what: string, state: KubeState) =>
     state.kind === 'ready' ? [] : [`${what}: ${stateNote(state)}`];
   return [
-    ...note('백엔드를 확인하지 못했습니다', data.servicesState),
-    ...note('TLS Secret을 확인하지 못했습니다', data.secretsState),
+    ...note(tr('kube.ingressModel.failedToVerifyBackend'), data.servicesState),
+    ...note(tr('kube.ingressModel.couldNotVerifyTlsSecret'), data.secretsState),
   ];
 }
 

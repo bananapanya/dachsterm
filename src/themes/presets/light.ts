@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { ThemeDefinition } from '../contract';
 import { foundations } from '../foundations';
 const surface = { app: '#F7F2E7', panel: '#FFFCF5', subtle: '#FBF7EE', header: '#F1EADB' };
@@ -12,7 +13,9 @@ const status = { success: '#376F45', info: '#286F6D', warning: '#A24E0C', error:
 export const lightTheme = {
   id: 'pms-retro-light',
   name: 'DachsTerm Classic',
-  description: '지금의 따뜻한 크림색 · 기본 테마',
+  get description() {
+    return tr('themes.light.currentWarmCreamColorDefault');
+  },
   category: '기본',
   colorScheme: 'light',
   foundations,

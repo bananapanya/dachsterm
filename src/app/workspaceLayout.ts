@@ -9,6 +9,7 @@ export type TabRef =
   | { kind: 'session'; tabId: string }
   | { kind: 'game'; id: GameId }
   | { kind: 'tool'; id: ToolId }
+  | { kind: 'server'; id: string }
   | { kind: 'preview' }
   | { kind: 'review'; id: string }
   | { kind: 'chat'; id: string }

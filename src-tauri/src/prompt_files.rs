@@ -3,6 +3,7 @@
 //!
 //! This does not use the transfer queue. The queue's lasting resume and conflict handling do not
 //! fit "attach this to the prompt now", and after a restart there is no prompt left to type into.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     sftp::{Entry, failure},
@@ -30,8 +31,7 @@ const KEEP_SECONDS: u64 = 7 * 24 * 60 * 60;
 const FILE_TIMEOUT: Duration = Duration::from_secs(60);
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(10);
 const CLIPBOARD_NAME: &str = "clipboard.png";
-const TOO_LARGE: &str =
-    "파일당 20MiB, 한 번에 10개까지 보낼 수 있습니다. 더 큰 파일은 파일 패널을 사용하세요.";
+const TOO_LARGE: Msg = Msg::NATIVE_PROMPT_FILES_20MIB_PER_FILE_UP_TO;
 
 fn name_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')
@@ -113,9 +113,11 @@ async fn check_local(path: &Path, upload: bool) -> Result<u64> {
     let name = file_name(path);
     let meta = tokio::fs::symlink_metadata(path)
         .await
-        .map_err(|_| format!("{name}: 파일을 읽을 수 없습니다."))?;
+        .map_err(|_| Msg::NATIVE_PROMPT_FILES_CANNOT_READ_THE_FILE.format(&[("name", &name)]))?;
     if !meta.is_file() {
-        return Err(format!("{name}: 폴더와 심볼릭 링크는 보낼 수 없습니다."));
+        return Err(
+            Msg::NATIVE_PROMPT_FILES_FOLDERS_AND_SYMBOLIC_LINKS_CANNOT.format(&[("name", &name)])
+        );
     }
     if upload && meta.len() > MAX_FILE_BYTES {
         return Err(format!("{name}: {TOO_LARGE}"));
@@ -128,12 +130,12 @@ async fn read_local(path: &Path) -> Result<Vec<u8>> {
     check_local(path, true).await?;
     let file = tokio::fs::File::open(path)
         .await
-        .map_err(|_| format!("{name}: 파일을 읽을 수 없습니다."))?;
+        .map_err(|_| Msg::NATIVE_PROMPT_FILES_CANNOT_READ_THE_FILE.format(&[("name", &name)]))?;
     let mut data = Vec::new();
     file.take(MAX_FILE_BYTES + 1)
         .read_to_end(&mut data)
         .await
-        .map_err(|_| format!("{name}: 파일을 읽을 수 없습니다."))?;
+        .map_err(|_| Msg::NATIVE_PROMPT_FILES_CANNOT_READ_THE_FILE.format(&[("name", &name)]))?;
     if data.len() as u64 > MAX_FILE_BYTES {
         return Err(format!("{name}: {TOO_LARGE}"));
     }
@@ -147,7 +149,7 @@ async fn private_directory(session: &SftpSession, path: &str) -> Result<()> {
     }
     let meta = session.symlink_metadata(path).await.map_err(failure)?;
     if !meta.is_dir() {
-        return Err("서버의 첨부 폴더가 일반 폴더가 아니어서 업로드하지 않았습니다.".into());
+        return Err(Msg::NATIVE_PROMPT_FILES_SERVER_ATTACHMENT_FOLDER_IS_NOT.into());
     }
     let attributes = FileAttributes {
         permissions: Some(0o700),
@@ -219,7 +221,7 @@ async fn write_new(session: &SftpSession, target: &str, data: &[u8]) -> Result<(
     };
     let result = tokio::time::timeout(FILE_TIMEOUT, write)
         .await
-        .unwrap_or_else(|_| Err("업로드 시간이 초과되었습니다.".into()));
+        .unwrap_or_else(|_| Err(Msg::NATIVE_PROMPT_FILES_UPLOAD_TIMEOUT.into()));
     if result.is_err() {
         let _ = session.remove_file(target).await;
     }
@@ -256,11 +258,11 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T> {
     tauri::async_runtime::spawn_blocking(read)
         .await
-        .map_err(|_| "클립보드를 읽지 못했습니다.".to_string())?
+        .map_err(|_| Msg::NATIVE_PROMPT_FILES_FAILED_TO_READ_CLIPBOARD.to_string())?
 }
 
 fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
-    let failed = |_| "클립보드 이미지를 변환하지 못했습니다.".to_string();
+    let failed = |_| Msg::NATIVE_PROMPT_FILES_FAILED_TO_CONVERT_CLIPBOARD_IMAGE.to_string();
     let mut output = Vec::new();
     let mut encoder = png::Encoder::new(&mut output, width, height);
     encoder.set_color(png::ColorType::Rgba);
@@ -272,15 +274,15 @@ fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub(crate) fn clipboard_png() -> Result<Option<Vec<u8>>> {
-    let mut clipboard =
-        arboard::Clipboard::new().map_err(|_| "클립보드를 읽지 못했습니다.".to_string())?;
+    let mut clipboard = arboard::Clipboard::new()
+        .map_err(|_| Msg::NATIVE_PROMPT_FILES_FAILED_TO_READ_CLIPBOARD.to_string())?;
     let image = match clipboard.get_image() {
         Ok(image) => image,
         // Anything else on the clipboard simply means there is no image to attach.
         Err(_) => return Ok(None),
     };
     if image.width.saturating_mul(image.height) > MAX_IMAGE_PIXELS {
-        return Err("클립보드 이미지가 너무 큽니다. 파일로 저장해 보내세요.".into());
+        return Err(Msg::NATIVE_PROMPT_FILES_CLIPBOARD_IMAGE_IS_TOO_LARGE.into());
     }
     let (width, height) = (image.width as u32, image.height as u32);
     let png = encode_png(width, height, &image.bytes)?;
@@ -339,9 +341,11 @@ pub async fn prompt_clipboard_image(
     let png = blocking(clipboard_png)
         .await?
         .filter(|png| digest(png) == expected)
-        .ok_or("확인한 뒤 클립보드 내용이 바뀌어 보내지 않았습니다. 다시 붙여넣으세요.")?;
+        .ok_or(Msg::NATIVE_PROMPT_FILES_THE_CLIPBOARD_CONTENT_HAS_CHANGED.text())?;
     let mut paths = upload(&state.connections, &id, vec![(CLIPBOARD_NAME.into(), png)]).await?;
-    paths.pop().ok_or("업로드 결과가 없습니다.".into())
+    paths
+        .pop()
+        .ok_or(Msg::NATIVE_PROMPT_FILES_NO_UPLOAD_RESULT.into())
 }
 
 /// Local tabs only type the path, so the upload limits apply only when `upload` is set.

@@ -1,3 +1,4 @@
+import { useTranslation } from '../lib/i18n';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import './dialog.css';
@@ -35,6 +36,7 @@ export function Dialog({
   close: () => void;
   className?: string;
 }) {
+  const t = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useLayoutEffect(() => {
@@ -67,7 +69,12 @@ export function Dialog({
           <h2>{title}</h2>
           {description && <p id={`${id}-description`}>{description}</p>}
         </div>
-        <button type="button" className="dialog-close" aria-label="대화상자 닫기" onClick={close}>
+        <button
+          type="button"
+          className="dialog-close"
+          aria-label={t('common.closeDialog')}
+          onClick={close}
+        >
           <Icon name="close" size={16} />
         </button>
       </header>

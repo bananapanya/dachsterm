@@ -1,6 +1,7 @@
 //! The sidebar Git view's listing (GE.7): the same query as the status bar's, but with staged and
 //! unstaged sides apart and untracked files one by one instead of as folders.
 use super::{MAX_ENTRIES, Record, StopReason, first_line, scan, status_commands};
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     git_diff::{Change, change},
@@ -104,7 +105,7 @@ fn parse(stdout: &[u8], spelled: Option<&str>) -> Option<GitViewResult> {
 fn outcome(host: &GitHost, output: &Output, folder: &str) -> Result<GitViewResult> {
     match output.exit {
         Some(0) => parse(&output.stdout, host.spells_folder().then_some(folder))
-            .ok_or_else(|| "Git 상태 출력을 읽을 수 없습니다.".into()),
+            .ok_or_else(|| Msg::NATIVE_VIEW_FAILED_TO_READ_GIT_STATUS.into()),
         Some(NO_GIT) => Ok(GitViewResult::NoGit {
             detail: host.no_git_text().into(),
         }),

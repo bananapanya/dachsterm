@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 // Facts about a text file's contents, shown in the status bar and used by its views.
 
 export type LineEnding = 'LF' | 'CRLF' | '혼합' | '없음';
@@ -36,8 +37,8 @@ export function indentation(text: string): string {
     if (step) steps.set(step, (steps.get(step) ?? 0) + 1);
     previous = width;
   }
-  if (tabs > spaces) return '탭';
-  if (!spaces) return '없음';
+  if (tabs > spaces) return tr('editor.fileText.tab');
+  if (!spaces) return tr('common.none');
   let best = 0;
   let count = 0;
   for (const [step, seen] of steps) {
@@ -46,7 +47,7 @@ export function indentation(text: string): string {
       count = seen;
     }
   }
-  return `공백 ${best}`;
+  return tr('editor.fileText.whitespace', { best });
 }
 
 export const textFacts = (text: string): TextFacts => ({

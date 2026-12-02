@@ -7,6 +7,7 @@ use super::{
     claude::cut,
     event::{Account, ChatEvent, Choice, Limit},
 };
+use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
@@ -139,10 +140,14 @@ fn limit(window: &Value) -> Option<Limit> {
     let name = match window["windowDurationMins"].as_u64() {
         Some(300) => "five_hour".to_string(),
         Some(10080) => "seven_day".to_string(),
-        Some(minutes) if minutes % 1440 == 0 => format!("{}일", minutes / 1440),
-        Some(minutes) if minutes % 60 == 0 => format!("{}시간", minutes / 60),
-        Some(minutes) => format!("{minutes}분"),
-        None => "사용량".to_string(),
+        Some(minutes) if minutes % 1440 == 0 => {
+            Msg::NATIVE_CODEX_DAYS.format(&[("value1", &(minutes / 1440))])
+        }
+        Some(minutes) if minutes % 60 == 0 => {
+            Msg::NATIVE_CODEX_HOURS.format(&[("value1", &(minutes / 60))])
+        }
+        Some(minutes) => Msg::NATIVE_CODEX_MINUTE.format(&[("minutes", &minutes)]),
+        None => Msg::NATIVE_CODEX_USAGE.to_string(),
     };
     Some(Limit {
         name,
@@ -249,7 +254,7 @@ impl Reader {
         let thread = self
             .thread
             .clone()
-            .ok_or("에이전트가 아직 시작하는 중입니다. 잠시 뒤 다시 보내세요.")?;
+            .ok_or(Msg::NATIVE_CODEX_AGENT_IS_STILL_STARTING_PLEASE.text())?;
         let mut params = self.mode.settings();
         params["threadId"] = json!(thread);
         params["input"] = json!([{ "type": "text", "text": message, "text_elements": [] }]);
@@ -281,7 +286,7 @@ impl Reader {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
         if !fine {
-            return Err("모델 이름을 확인하세요.");
+            return Err(Msg::NATIVE_CODEX_PLEASE_VERIFY_THE_MODEL_NAME.text());
         }
         self.chosen = Some(model.to_string());
         Ok(())
@@ -289,7 +294,7 @@ impl Reader {
 
     pub fn set_effort(&mut self, level: &str) -> Result<ChatEvent, &'static str> {
         if level.is_empty() || level.len() > 16 || !level.chars().all(|c| c.is_ascii_lowercase()) {
-            return Err("알 수 없는 노력 수준입니다.");
+            return Err(Msg::NATIVE_CODEX_UNKNOWN_EFFORT_LEVEL.text());
         }
         self.effort = Some(level.to_string());
         Ok(ChatEvent::Effort {
@@ -298,7 +303,7 @@ impl Reader {
     }
 
     pub fn set_mode(&mut self, mode: &str) -> Result<ChatEvent, &'static str> {
-        self.mode = Mode::of(mode).ok_or("알 수 없는 권한 모드입니다.")?;
+        self.mode = Mode::of(mode).ok_or(Msg::NATIVE_CODEX_UNKNOWN_PERMISSION_MODE.text())?;
         Ok(ChatEvent::Mode {
             mode: self.mode.name().into(),
         })
@@ -326,20 +331,26 @@ impl Reader {
             return vec![];
         };
         if let Some(error) = value.get("error") {
-            let message = cut(error["message"].as_str().unwrap_or("오류"), MAX_DETAIL);
+            let message = cut(
+                error["message"]
+                    .as_str()
+                    .unwrap_or(Msg::NATIVE_CODEX_ERROR.text()),
+                MAX_DETAIL,
+            );
             return match asked {
                 Asked::Thread => vec![ChatEvent::Problem {
-                    text: format!("대화를 시작하지 못했습니다. {message}"),
+                    text: Msg::NATIVE_CODEX_COULD_NOT_START_CONVERSATION
+                        .format(&[("message", &message)]),
                 }],
                 Asked::Turn { steering: false } => vec![ChatEvent::TurnFinished {
                     ok: false,
                     detail: Some(message),
                 }],
                 Asked::Turn { steering: true } => vec![ChatEvent::Problem {
-                    text: format!("메시지를 전하지 못했습니다. {message}"),
+                    text: Msg::NATIVE_CODEX_COULD_NOT_SEND_MESSAGE.format(&[("message", &message)]),
                 }],
                 Asked::Interrupt => vec![ChatEvent::Problem {
-                    text: format!("중지하지 못했습니다. {message}"),
+                    text: Msg::NATIVE_CODEX_COULD_NOT_STOP.format(&[("message", &message)]),
                 }],
                 // The chat works without these; their indicators stay empty.
                 Asked::Initialize | Asked::Account | Asked::Models | Asked::Limits => vec![],
@@ -430,9 +441,11 @@ impl Reader {
                 };
                 let detail = match turn["status"].as_str() {
                     Some("completed") => None,
-                    Some("interrupted") => Some("중지되었습니다.".to_string()),
+                    Some("interrupted") => Some(Msg::NATIVE_CODEX_STOPPED.to_string()),
                     _ => Some(cut(
-                        turn["error"]["message"].as_str().unwrap_or("실패했습니다."),
+                        turn["error"]["message"]
+                            .as_str()
+                            .unwrap_or(Msg::NATIVE_CODEX_FAILED.text()),
                         MAX_DETAIL,
                     )),
                 };

@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type {
   MetricCandidate,
   MetricSeries,
@@ -55,12 +56,24 @@ export const isNearLimit = (used: number, limit: number) => limit > 0 && used / 
 export const percentOf = (used: number, limit: number) => `${Math.round((used / limit) * 100)}%`;
 
 const STATE_LABELS: Record<string, string> = {
-  R: '실행',
-  S: '대기',
-  D: 'I/O 대기',
-  Z: '좀비',
-  T: '정지',
-  I: '유휴',
+  get R() {
+    return tr('kube.runtimeModel.run');
+  },
+  get S() {
+    return tr('kube.runtimeModel.waiting');
+  },
+  get D() {
+    return tr('kube.runtimeModel.iOWait');
+  },
+  get Z() {
+    return tr('kube.runtimeModel.zombie');
+  },
+  get T() {
+    return tr('kube.runtimeModel.stopped');
+  },
+  get I() {
+    return tr('kube.runtimeModel.idle');
+  },
 };
 
 /** Linux's one-letter process state in words; a letter we do not know is shown as it came. */
@@ -155,9 +168,15 @@ export function shownMetricRows(rows: MetricRow[], query: string, pins: string[]
 
 export type RoleName = 'busy' | 'total' | 'completed';
 export const roleLabels: Record<RoleName, string> = {
-  busy: '사용 중',
-  total: '전체',
-  completed: '완료 수',
+  get busy() {
+    return tr('kube.runtimeModel.inUse');
+  },
+  get total() {
+    return tr('kube.runtimeModel.all');
+  },
+  get completed() {
+    return tr('kube.runtimeModel.completedCount');
+  },
 };
 export const roleNames = Object.keys(roleLabels) as RoleName[];
 
@@ -178,8 +197,8 @@ export const formatMetric = (value: number) =>
 
 export function formatAgeSeconds(seconds: number | null) {
   if (seconds === null) return '';
-  if (seconds < 60) return `${seconds}초`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}분`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}시간`;
-  return `${Math.floor(seconds / 86400)}일`;
+  if (seconds < 60) return tr('kube.runtimeModel.seconds', { seconds });
+  if (seconds < 3600) return tr('kube.runtimeModel.minute', { value1: Math.floor(seconds / 60) });
+  if (seconds < 86400) return tr('kube.runtimeModel.hours', { value1: Math.floor(seconds / 3600) });
+  return tr('kube.runtimeModel.days', { value1: Math.floor(seconds / 86400) });
 }

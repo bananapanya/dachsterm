@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 /**
  * OSC 7501 Program Status Protocol, revision 0.4. A program reports what it is doing and the tab
  * shows it. Report contents come from the server, so they are checked in full before any record
@@ -168,8 +169,16 @@ export class ProgramStatus {
 }
 
 export const programStateLabels: Record<ProgramSummary['state'], string> = {
-  working: '작업 중',
-  blocked: '입력 대기',
-  done: '완료',
-  error: '오류',
+  get working() {
+    return tr('terminal.programStatus.processing');
+  },
+  get blocked() {
+    return tr('terminal.programStatus.inputWaiting');
+  },
+  get done() {
+    return tr('terminal.programStatus.completed');
+  },
+  get error() {
+    return tr('terminal.programStatus.error');
+  },
 };

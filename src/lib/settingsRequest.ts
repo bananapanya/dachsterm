@@ -2,6 +2,7 @@ import type { Source } from './source';
 
 export type SettingsSection =
   | 'appearance'
+  | 'language'
   | 'terminal'
   | 'git'
   | 'agents'

@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { ADVENTURE_FLOOR as FLOOR, platformAvailable, type Adventure } from './adventureEngine';
 import { groundSegments, platformPosition, ventPhase, type Biome } from './adventureLevels';
 
@@ -209,7 +210,9 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
         <g key={g.x} className="adventure-gap">
           <path d={`M${g.x + 4} 344q15 -9 30 0t30 0t30 0t30 0t30 0`} />
           <text x={g.x + g.width / 2} y="333" textAnchor="middle">
-            {level.biome === 'ruins' ? '물길' : '낭떠러지'}
+            {level.biome === 'ruins'
+              ? tr('games.adventureWorld.waterPath')
+              : tr('games.adventureWorld.cliffside')}
           </text>
         </g>
       ))}
@@ -256,7 +259,7 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
       })}
       {level.spikes.map((s) => (
         <g className="adventure-spikes" key={s.x}>
-          <title>가시 · 점프로 피하세요</title>
+          <title>{tr('games.adventureWorld.avoidThornsAndJump')}</title>
           {Array.from({ length: Math.ceil(s.width / 15) }, (_, i) => (
             <path key={i} d={`M${s.x + i * 15} ${FLOOR}l7 -22 8 22Z`} />
           ))}
@@ -264,11 +267,11 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
       ))}
       {level.springs.map((x) => (
         <g key={x} className="adventure-spring" transform={`translate(${x},${FLOOR})`}>
-          <title>통통 버섯 · 밟으면 높이 점프</title>
+          <title>{tr('games.adventureWorld.roundMushroomStepToJump')}</title>
           <path d="M-8 0V-13H8V0 M-25 -12Q-23 -42 0 -42Q23 -42 25 -12Z" />
           <path d="M-7 -23l7 -8 7 8M0 -31v15" />
           <text y="-52" textAnchor="middle">
-            통통!
+            {tr('games.adventureWorld.plop')}
           </text>
         </g>
       ))}
@@ -277,7 +280,7 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
           <rect x={p.x} y="298" width={p.width} height="10" />
           <path d={`M${p.x + 20} 305l35 -7m35 7 35 -7m35 7 35 -7m35 7 35 -7`} />
           <text x={p.x + p.width / 2} y="325" textAnchor="middle">
-            미끄러운 얼음
+            {tr('games.adventureWorld.slipperyIce')}
           </text>
         </g>
       ))}
@@ -290,7 +293,7 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
             transform={`translate(${p.x},300)`}
             data-vent={phase}
           >
-            <title>증기 분출구 · 예고 뒤 분출</title>
+            <title>{tr('games.adventureWorld.steamVentEruptsAfterWarning')}</title>
             <path d="M-25 0l6 -9h38l6 9Z" />
             <text y="-20" textAnchor="middle">
               {phase === 'warning' ? '!' : phase === 'quiet' ? '···' : ''}
@@ -310,7 +313,9 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
             <path d="M0 0V-45M-12 0H12" />
             <circle cy="-48" r="10" />
             <text y="-72" textAnchor="middle">
-              {state.switches.includes(g.id) ? '열림 ✓' : 'Space로 물기'}
+              {state.switches.includes(g.id)
+                ? tr('games.adventureWorld.opened')
+                : tr('games.adventureWorld.jumpWithSpace')}
             </text>
           </g>
           <path className="adventure-wire" d={`M${g.switchX} 298H${g.x}`} />
@@ -331,7 +336,9 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
         >
           <path d="M0 0V-85M0 -85L40 -70 0 -55" />
           <text y="-98" textAnchor="middle">
-            {state.checkpoint >= x ? '저장 완료' : '쉼터'}
+            {state.checkpoint >= x
+              ? tr('games.adventureWorld.saveComplete')
+              : tr('games.adventureWorld.shelter')}
           </text>
         </g>
       ))}
@@ -366,79 +373,13 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
       <g className="adventure-home" transform={`translate(${level.goal},${FLOOR})`}>
         <path d="M-40 0V-90Q0 -135 40 -90V0M-25 0V-87Q0 -110 25 -87V0" />
         <text y="-135" textAnchor="middle">
-          {state.boss.health > 0 ? '수호자를 물리치세요' : 'NEXT →'}
+          {state.boss.health > 0 ? tr('games.adventureWorld.defeatTheGuardian') : 'NEXT →'}
         </text>
       </g>
     </>
   );
 }
-export function AdventureBossView({ state }: { state: Adventure }) {
-  const b = state.boss;
-  if (b.health === 0) return null;
-  return (
-    <g className={`adventure-boss ${state.level.biome} ${b.mode}`} data-mode={b.mode}>
-      <ellipse className="adventure-shadow" cx={b.x} cy="303" rx={65 - b.y / 8} ry="8" />
-      {b.mode === 'windup' && (
-        <path className="boss-danger-zone" d={`M${b.x} 298h${b.direction * 290}`} />
-      )}
-      <g transform={`translate(${b.x},${FLOOR - b.y}) scale(${b.direction},1)`}>
-        <g
-          className="boss-body"
-          opacity={b.shield > 0 && Math.floor(state.elapsed * 24) % 2 ? 0.5 : 1}
-        >
-          <path className="boss-leg" d="M-42 -15l-7 14h20l7 -14M21 -15l8 14h20l-7 -17" />
-          <path
-            className="boss-shell"
-            d="M-60 -15q-10 -48 29 -62q50 -21 81 25l16 10v25Q0 8 -60 -15Z"
-          />
-          <path
-            className="boss-armor"
-            d="M-54 -43l18 -18 23 4 22 -12 23 15 -7 18 -22 4 -15 -8 -23 12Z"
-          />
-          {state.level.biome === 'forest' ? (
-            <path
-              className="boss-crown"
-              d="M-42 -65q-20 -30 -2 -37l15 20q10 -34 25 -25l-2 25q31 -23 39 -9l-17 20Z"
-            />
-          ) : state.level.biome === 'ruins' ? (
-            <path className="boss-crown" d="M-43 -67v-23h17v9h18v-18H9v22h18v-9h14v27Z" />
-          ) : state.level.biome === 'cave' ? (
-            <path
-              className="boss-crown"
-              d="M-45 -64l-9 -27 13 -17 14 35 8 -41 19 8 9 27 20 -24 15 22 -17 20Z"
-            />
-          ) : (
-            <path
-              className="boss-crown"
-              d="M-41 -64l-10 -28 20 11 10 -24 16 24 16 -21 10 28 21 -11 -7 24Z"
-            />
-          )}
-          <path className="boss-face" d="M30 -53q25 -4 30 16l17 3v20H39L24 -28Z" />
-          <path className="boss-tusk" d="M48 -17q15 -3 13 -20q16 24 -9 28" />
-          <path className="boss-eye" d="M42 -39l10 3" />
-          <path
-            className="boss-detail"
-            d="M-48 -22l16 -5m4 10 16 -5m1 -25 10 10 12 -10M-21 -61l4 15"
-          />
-        </g>
-        {b.mode === 'windup' && (
-          <text y="-120" textAnchor="middle" className="boss-warning">
-            !
-          </text>
-        )}
-        {b.mode === 'recover' && (
-          <g className="boss-dizzy">
-            <path d="M-20 -101h8m-4 -4v8M13 -98h8m-4 -4v8" />
-            <ellipse cy="-98" rx="35" ry="8" />
-          </g>
-        )}
-        {b.mode === 'charge' && (
-          <path className="boss-speed" d="M-76 -17h-25M-80 -33h-36M-71 -49h-20" />
-        )}
-      </g>
-    </g>
-  );
-}
+export { AdventureBossView } from './AdventureBossView';
 export function AdventureEnemies({ state }: { state: Adventure }) {
   return (
     <>
@@ -452,14 +393,16 @@ export function AdventureEnemies({ state }: { state: Adventure }) {
             transform={`translate(${e.x},${FLOOR - e.y}) scale(${e.direction},1)`}
           >
             <title>
-              {e.kind === 'spike'
-                ? '가시 몬스터'
-                : e.kind === 'hopper'
-                  ? '점프 슬라임'
-                  : e.kind === 'bat'
-                    ? '동굴 박쥐'
-                    : '돌진 멧돼지'}{' '}
-              · 물기 50점 / 밟기 75점
+              {richText('games.adventureWorld.wetness50PointsStep75', {
+                value1:
+                  e.kind === 'spike'
+                    ? tr('games.adventureWorld.thornMonster')
+                    : e.kind === 'hopper'
+                      ? tr('games.adventureWorld.jumpSlime')
+                      : e.kind === 'bat'
+                        ? tr('games.adventureWorld.caveBat')
+                        : tr('games.adventureWorld.chargeTheWildBoar'),
+              })}
             </title>
             {e.kind === 'spike' ? (
               <>

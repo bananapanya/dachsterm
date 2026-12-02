@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { createTheme } from './create';
 
 // Palettes follow their references, adjusted where needed to meet the contrast tests.
@@ -6,7 +7,9 @@ export const whiteTheme = createTheme({
   name: 'GitHub White',
   category: '화이트',
   colorScheme: 'light',
-  description: '선명한 화이트와 차분한 블루',
+  get description() {
+    return tr('themes.collection.brightWhiteWithCalmBlue');
+  },
   surfaces: ['#F6F8FA', '#FFFFFF', '#F6F8FA', '#EAEEF2'],
   text: ['#1F2328', '#525B66'],
   borders: ['#D1D9E0', '#DFE4E9', '#7C858F'],
@@ -41,7 +44,9 @@ export const darkTheme = createTheme({
   name: 'GitHub Dark',
   category: '다크',
   colorScheme: 'dark',
-  description: '흑연색 작업 공간과 또렷한 블루',
+  get description() {
+    return tr('themes.collection.aDeepBlackWorkspaceWith');
+  },
   surfaces: ['#010409', '#0D1117', '#10151C', '#161B22'],
   text: ['#E6EDF3', '#9DA7B3'],
   borders: ['#30363D', '#252B32', '#717D8A'],
@@ -76,7 +81,9 @@ export const draculaTheme = createTheme({
   name: 'Dracula',
   category: '다크',
   colorScheme: 'dark',
-  description: '보랏빛 밤과 생생한 핑크·민트',
+  get description() {
+    return tr('themes.collection.purpleNightWithVibrantPink');
+  },
   surfaces: ['#21222C', '#282A36', '#242631', '#303341'],
   text: ['#F8F8F2', '#B7BED8'],
   borders: ['#44475A', '#3C3E4F', '#858BA8'],
@@ -111,7 +118,9 @@ export const nordTheme = createTheme({
   name: 'Nord',
   category: '다크',
   colorScheme: 'dark',
-  description: '북유럽의 푸른 회색과 서리빛 포인트',
+  get description() {
+    return tr('themes.collection.northernEuropeanTealWithFrosty');
+  },
   surfaces: ['#242933', '#2E3440', '#292F3A', '#343C49'],
   text: ['#ECEFF4', '#C2CBD8'],
   borders: ['#4C566A', '#434C5D', '#8794AA'],
@@ -146,7 +155,9 @@ export const catppuccinTheme = createTheme({
   name: 'Catppuccin Mocha',
   category: '다크',
   colorScheme: 'dark',
-  description: '부드러운 모카빛과 라벤더 파스텔',
+  get description() {
+    return tr('themes.collection.softMochaWithLavenderPastel');
+  },
   surfaces: ['#11111B', '#1E1E2E', '#181825', '#272738'],
   text: ['#CDD6F4', '#BAC2DE'],
   borders: ['#45475A', '#393B4D', '#7F849C'],
@@ -181,7 +192,9 @@ export const gruvboxLightTheme = createTheme({
   name: 'Gruvbox Light',
   category: '레트로',
   colorScheme: 'light',
-  description: '빈티지 종이색과 올리브·벽돌색',
+  get description() {
+    return tr('themes.collection.vintagePaperLookWithOlive');
+  },
   surfaces: ['#F2E5BC', '#FBF1C7', '#F4E8BF', '#EBDDB2'],
   text: ['#3C3836', '#5E5449'],
   borders: ['#BDAE93', '#D0C2A3', '#89755B'],
@@ -217,7 +230,9 @@ export const gruvboxDarkTheme = createTheme({
   name: 'Gruvbox Dark',
   category: '레트로',
   colorScheme: 'dark',
-  description: '따뜻한 숯빛과 머스터드·오렌지',
+  get description() {
+    return tr('themes.collection.warmCharcoalWithMustardAnd');
+  },
   surfaces: ['#1D2021', '#282828', '#242424', '#32302F'],
   text: ['#EBDBB2', '#CBBCA2'],
   borders: ['#504945', '#443F3C', '#928374'],
@@ -252,7 +267,9 @@ export const solarizedLightTheme = createTheme({
   name: 'Solarized Light',
   category: '화이트',
   colorScheme: 'light',
-  description: '아이보리 바탕과 청록색 잉크',
+  get description() {
+    return tr('themes.collection.ivoryBackgroundWithEmeraldInk');
+  },
   surfaces: ['#EEE8D5', '#FDF6E3', '#F5EFDC', '#EEE8D5'],
   text: ['#073642', '#4D6066'],
   borders: ['#C6C5B4', '#D6D4C2', '#79857B'],
@@ -288,7 +305,9 @@ export const solarizedDarkTheme = createTheme({
   name: 'Solarized Dark',
   category: '터미널',
   colorScheme: 'dark',
-  description: '깊은 청록색과 절제된 터미널 색상',
+  get description() {
+    return tr('themes.collection.deepTealWithRefinedTerminal');
+  },
   surfaces: ['#00212B', '#002B36', '#002630', '#073642'],
   text: ['#EEE8D5', '#B0C2BF'],
   borders: ['#28505B', '#1C4550', '#658A91'],
@@ -323,7 +342,9 @@ export const greenTheme = createTheme({
   name: 'Terminal Green',
   category: '터미널',
   colorScheme: 'dark',
-  description: '검은 화면 위 초록 인광 · 클래식 콘솔',
+  get description() {
+    return tr('themes.collection.greenGlowOnBlackScreen');
+  },
   surfaces: ['#050A07', '#08110B', '#0B170F', '#102016'],
   text: ['#B8F7CA', '#8EC59F'],
   borders: ['#254B32', '#1C3A26', '#528562'],
@@ -359,7 +380,9 @@ export const amberTheme = createTheme({
   name: 'Terminal Amber',
   category: '터미널',
   colorScheme: 'dark',
-  description: '오래된 모니터의 호박빛 · 따뜻한 콘솔',
+  get description() {
+    return tr('themes.collection.orangishHueOfAnOld');
+  },
   surfaces: ['#100B05', '#181006', '#1C1409', '#251B0E'],
   text: ['#FFDCA0', '#D3B580'],
   borders: ['#514029', '#40321E', '#947749'],

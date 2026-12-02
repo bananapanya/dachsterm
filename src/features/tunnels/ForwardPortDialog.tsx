@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { call, errorText } from '../../lib/ipc';
@@ -84,8 +85,12 @@ export function ForwardPortDialog({
   const sentOpen = running.some((t) => t.host === sent?.host && t.targetPort === sent.port);
   return (
     <Dialog
-      title="서버 포트 열기"
-      description={`${session.profile.name}${sent ? '에서 닿는' : '의'} 포트를 내 PC의 127.0.0.1로 잇습니다. 저장하지 않으며 연결이 끝나면 함께 닫힙니다.`}
+      title={tr('tunnels.forwardPortDialog.openServerPort')}
+      description={
+        sent
+          ? `${session.profile.name}에서 닿는 포트를 내 PC의 127.0.0.1로 잇습니다. 저장하지 않으며 연결이 끝나면 함께 닫힙니다.`
+          : tr('tunnels.forwardPortDialog.connectsSPortTo127', { name: session.profile.name })
+      }
       className="forward-port-dialog"
       close={close}
     >
@@ -98,7 +103,7 @@ export function ForwardPortDialog({
             disabled={busy}
             onClick={() => void open(target, { url: link })}
           >
-            터널 열고 브라우저로 열기
+            {tr('tunnels.forwardPortDialog.openTunnelAndOpenIn')}
           </button>
         </div>
       )}
@@ -117,15 +122,19 @@ export function ForwardPortDialog({
         </div>
       )}
       {running.length > 0 && (
-        <section aria-label="실행 중인 임시 터널">
-          <h3>실행 중</h3>
+        <section aria-label={tr('tunnels.forwardPortDialog.runningTemporaryTunnel')}>
+          <h3>{tr('tunnels.forwardPortDialog.running')}</h3>
           {running.map((tunnel) => (
             <div className="forward-port-row" key={tunnel.id}>
               <span>
-                내 PC <code>127.0.0.1:{tunnel.port}</code> → 서버{' '}
-                <code>
-                  {tunnel.host}:{tunnel.targetPort}
-                </code>
+                {richText('tunnels.forwardPortDialog.myPcServer', {
+                  value1: <code>127.0.0.1:{tunnel.port}</code>,
+                  value2: (
+                    <code>
+                      {tunnel.host}:{tunnel.targetPort}
+                    </code>
+                  ),
+                })}
               </span>
               <button
                 onClick={() =>
@@ -134,31 +143,35 @@ export function ForwardPortDialog({
                   )
                 }
               >
-                브라우저로 열기
+                {tr('tunnels.forwardPortDialog.openInBrowser')}
               </button>
-              <button onClick={() => void stop(tunnel)}>중지</button>
+              <button onClick={() => void stop(tunnel)}>{tr('common.stop')}</button>
             </div>
           ))}
         </section>
       )}
-      <section aria-label="서버에서 대기 중인 포트">
+      <section aria-label={tr('tunnels.forwardPortDialog.portWaitingOnServer')}>
         <div className="forward-port-heading">
-          <h3>서버에서 대기 중인 포트</h3>
+          <h3>{tr('tunnels.forwardPortDialog.portWaitingOnServer')}</h3>
           <label className="checkbox">
             <input
               type="checkbox"
               checked={showSystem}
               onChange={(e) => setShowSystem(e.target.checked)}
             />
-            1024 미만도 표시
+            {tr('tunnels.forwardPortDialog.showPortsLessThan1024')}
           </label>
           <button disabled={busy} onClick={() => void refresh()}>
-            새로고침
+            {tr('common.refresh')}
           </button>
         </div>
         {portError && <p role="alert">{portError}</p>}
-        {!portError && !listed && <p className="muted">포트 목록을 읽는 중입니다.</p>}
-        {listed?.length === 0 && <p className="dialog-empty">표시할 포트가 없습니다.</p>}
+        {!portError && !listed && (
+          <p className="muted">{tr('tunnels.forwardPortDialog.readingPortList')}</p>
+        )}
+        {listed?.length === 0 && (
+          <p className="dialog-empty">{tr('tunnels.forwardPortDialog.noPortsToDisplay')}</p>
+        )}
         {listed?.map((port) => (
           <div className="forward-port-row" key={`${port.host}:${port.port}`}>
             <span>
@@ -168,10 +181,10 @@ export function ForwardPortDialog({
             </span>
             <button
               disabled={busy}
-              aria-label={`포트 ${port.port} 열기`}
+              aria-label={tr('tunnels.forwardPortDialog.openPort', { port: port.port })}
               onClick={() => void open({ host: connectHost(port.host), port: port.port })}
             >
-              열기
+              {tr('common.open')}
             </button>
           </div>
         ))}
@@ -194,10 +207,10 @@ export function ServerPortsButton({
     <>
       <button
         disabled={!session}
-        title={session ? undefined : 'SSH 서버에 먼저 연결하세요'}
+        title={session ? undefined : tr('tunnels.forwardPortDialog.connectToSshServerFirst')}
         onClick={() => setOpen(true)}
       >
-        서버 포트 보기
+        {tr('tunnels.forwardPortDialog.viewServerPort')}
       </button>
       {open && session && <ForwardPortDialog session={session} close={() => setOpen(false)} />}
     </>

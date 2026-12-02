@@ -1,11 +1,60 @@
+import { tr } from '../../lib/i18n';
 export const games = [
-  { id: 'blocks', title: '블록 퍼즐' },
-  { id: 'snake', title: '스네이크' },
+  {
+    id: 'blocks',
+    get title() {
+      return tr('games.catalog.blockPuzzle');
+    },
+  },
+  {
+    id: 'snake',
+    get title() {
+      return tr('games.catalog.snake');
+    },
+  },
   { id: 'tiles', title: '2048' },
-  { id: 'mines', title: '지뢰찾기' },
-  { id: 'snack', title: '닥스의 간식 타임' },
-  { id: 'adventure', title: '닥스의 모험' },
-  { id: 'survivor', title: '닥스의 서바이버' },
+  {
+    id: 'mines',
+    get title() {
+      return tr('games.catalog.minesweeper');
+    },
+  },
+  {
+    id: 'snack',
+    get title() {
+      return tr('games.catalog.dachssSnackTime');
+    },
+  },
+  {
+    id: 'adventure',
+    get title() {
+      return tr('games.catalog.dachssAdventure');
+    },
+  },
+  {
+    id: 'survivor',
+    get title() {
+      return tr('games.survivorGame.dachsSurvivor');
+    },
+  },
+  {
+    id: 'chess',
+    get title() {
+      return tr('games.board.chess');
+    },
+  },
+  {
+    id: 'janggi',
+    get title() {
+      return tr('games.board.janggi');
+    },
+  },
+  {
+    id: 'othello',
+    get title() {
+      return tr('games.board.othello');
+    },
+  },
 ] as const;
 
 export type GameId = (typeof games)[number]['id'];

@@ -1,3 +1,4 @@
+import { richText, tr } from '../../lib/i18n';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   ContextMenu,
@@ -145,11 +146,13 @@ export function PodMetricsView({
       at,
       items: [
         ...roleNames.map((role) => ({
-          label: `${roleLabels[role]}(으)로 지정`,
+          label: tr('kube.podMetricsView.setTo', { value1: roleLabels[role] }),
           run: () => setRoles((now) => ({ ...now, [role]: row.selector })),
         })),
         {
-          label: pins.includes(row.selector) ? '고정 해제' : '위에 고정',
+          label: pins.includes(row.selector)
+            ? tr('kube.podMetricsView.unpin')
+            : tr('kube.podMetricsView.pinToTop'),
           separated: true,
           run: () => workers.togglePin(workloadKey, row.selector),
         },
@@ -160,7 +163,7 @@ export function PodMetricsView({
     event.preventDefault();
     const number = parsePort(port);
     if (number === null) {
-      setPortNote('포트 번호를 확인하세요.');
+      setPortNote(tr('kube.podMetricsView.pleaseCheckThePortNumber'));
       return;
     }
     read({ port: number, path: path.trim(), https: false });
@@ -203,16 +206,24 @@ export function PodMetricsView({
   return (
     <>
       <RuntimePanel
-        label="앱 메트릭"
-        tools={shown && <span className="kube-rt-at">전체 {total}개</span>}
+        label={tr('kube.podMetricsView.appMetrics')}
+        tools={
+          shown && (
+            <span className="kube-rt-at">
+              {richText('kube.podMetricsView.totalItems', { total })}
+            </span>
+          )
+        }
       >
-        {checked === null && !listNote && <p className="kube-rt-note">후보를 확인하는 중…</p>}
+        {checked === null && !listNote && (
+          <p className="kube-rt-note">{tr('kube.podMetricsView.checkingCandidateMetrics')}</p>
+        )}
         {listNote && <p className="kube-rt-note">{listNote}</p>}
         {checked?.length === 0 && !listNote && (
-          <p className="kube-rt-note">선언된 포트가 없습니다. 아래에 직접 입력하세요.</p>
+          <p className="kube-rt-note">{tr('kube.podMetricsView.noDeclaredPortPleaseEnter')}</p>
         )}
         {checked && checked.length > 0 && (
-          <ul className="kube-rt-sources" aria-label="메트릭 후보">
+          <ul className="kube-rt-sources" aria-label={tr('kube.podMetricsView.metricCandidates')}>
             {checked.map(({ candidate, note, count }) => {
               const label = candidateLabel(candidate);
               return (
@@ -223,7 +234,11 @@ export function PodMetricsView({
                     onClick={() => read(candidate)}
                   >
                     <b>{label}</b>
-                    <span>{count !== null ? `지표 ${count}개` : note || '확인 중…'}</span>
+                    <span>
+                      {count !== null
+                        ? tr('kube.podMetricsView.metrics', { count })
+                        : note || tr('kube.podMetricsView.verifying')}
+                    </span>
                     {candidate.annotated && <small>annotation</small>}
                   </button>
                 </li>
@@ -232,26 +247,26 @@ export function PodMetricsView({
           </ul>
         )}
         <form className="kube-rt-form" onSubmit={submitManual}>
-          <span className="kube-rt-label">직접 입력</span>
+          <span className="kube-rt-label">{tr('kube.podMetricsView.enterManually')}</span>
           <input
             className="port"
-            aria-label="메트릭 포트"
+            aria-label={tr('kube.podMetricsView.metricPort')}
             inputMode="numeric"
-            placeholder="포트"
+            placeholder={tr('common.port')}
             value={port}
             onChange={(event) => setPort(event.target.value)}
           />
           <input
             className="path"
-            aria-label="메트릭 경로"
+            aria-label={tr('kube.podMetricsView.metricPath')}
             value={path}
             onChange={(event) => setPath(event.target.value)}
           />
           <button type="submit" disabled={reading}>
-            읽기
+            {tr('kube.podMetricsView.read')}
           </button>
         </form>
-        {reading && <p className="kube-rt-note">메트릭을 읽는 중…</p>}
+        {reading && <p className="kube-rt-note">{tr('kube.podMetricsView.readingMetrics')}</p>}
         {readNote && (
           <p className="kube-rt-note" role="status">
             {readNote}
@@ -262,12 +277,12 @@ export function PodMetricsView({
             <input
               className="kube-rt-filter"
               type="search"
-              aria-label="메트릭 필터"
-              placeholder="필터: 공백은 AND, !단어는 제외"
+              aria-label={tr('kube.podMetricsView.metricFilter')}
+              placeholder={tr('kube.podMetricsView.filterBlankIsAndWord')}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <ul className="kube-rt-series" aria-label="메트릭 목록">
+            <ul className="kube-rt-series" aria-label={tr('kube.podMetricsView.metricsList')}>
               {shown.rows.map((row) => (
                 <li key={row.selector}>
                   <button
@@ -286,7 +301,11 @@ export function PodMetricsView({
                       {pins.includes(row.selector) && '★ '}
                       {row.name}
                       {row.labels && <small>{`{${row.labels}}`}</small>}
-                      {row.series > 1 && <small> 합계 {row.series}개</small>}
+                      {row.series > 1 && (
+                        <small>
+                          {richText('kube.podMetricsView.sumItems', { series: row.series })}
+                        </small>
+                      )}
                     </span>
                     <span>{formatMetric(row.value)}</span>
                   </button>
@@ -294,14 +313,18 @@ export function PodMetricsView({
               ))}
             </ul>
             {shown.more > 0 && (
-              <p className="kube-rt-note">외 {shown.more}개는 필터로 좁혀서 보세요.</p>
+              <p className="kube-rt-note">
+                {richText('kube.podMetricsView.outsideOfItemsAreFiltered', { more: shown.more })}
+              </p>
             )}
-            <p className="kube-rt-note">우클릭으로 사용 중, 전체, 완료 수를 지정합니다.</p>
+            <p className="kube-rt-note">{tr('kube.podMetricsView.rightClickToSetStatus')}</p>
           </>
         )}
       </RuntimePanel>
-      <RuntimePanel label="워커 감시">
-        {!owner && <p className="kube-rt-note">워크로드에 속한 파드만 감시할 수 있습니다.</p>}
+      <RuntimePanel label={tr('kube.podMetricsView.workerMonitoring')}>
+        {!owner && (
+          <p className="kube-rt-note">{tr('kube.podMetricsView.onlyPodsBelongingToWorkloads')}</p>
+        )}
         {owner && (
           <>
             <dl className="kube-rt-roles">
@@ -309,28 +332,25 @@ export function PodMetricsView({
                 <div key={role}>
                   <dt>{roleLabels[role]}</dt>
                   <dd className={roles[role] ? undefined : 'unset'}>
-                    {roles[role] ?? '지정 안 됨'}
+                    {roles[role] ?? tr('kube.podMetricsView.notSpecified')}
                   </dd>
                 </div>
               ))}
             </dl>
-            <p className="kube-rt-note">
-              사용 중·전체·완료 수를 지정하면 반환 판정이 켜집니다. 메트릭이 없으면 프로브만으로도
-              감시할 수 있습니다.
-            </p>
+            <p className="kube-rt-note">{tr('kube.podMetricsView.whenActiveTotalOrCompleted')}</p>
             <div className="kube-rt-form">
               <label className="kube-rt-check">
-                기준
+                {tr('kube.podMetricsView.base')}
                 <input
                   className="minutes"
-                  aria-label="판정 기준(분)"
+                  aria-label={tr('kube.podMetricsView.healthCheckIntervalMinutes')}
                   type="number"
                   min={MIN_MINUTES}
                   max={MAX_MINUTES}
                   value={minutes}
                   onChange={(event) => setMinutes(event.target.value)}
                 />
-                분
+                {tr('kube.podMetricsView.minutes')}
               </label>
               <label className="kube-rt-check">
                 <input
@@ -338,21 +358,27 @@ export function PodMetricsView({
                   checked={repeatProbe}
                   onChange={(event) => setRepeatProbe(event.target.checked)}
                 />
-                프로브도 30초마다 반복
+                {tr('kube.podMetricsView.probesRunEvery30Seconds')}
               </label>
             </div>
             <div className="kube-rt-form">
               <button className="primary" disabled={!canWatch} onClick={startWatch}>
-                {watch ? '감시 설정 저장' : '워커 감시 켜기'}
+                {watch
+                  ? tr('kube.podMetricsView.saveMonitoringSettings')
+                  : tr('kube.podMetricsView.enableWorkerMonitoring')}
               </button>
-              {watch && <button onClick={() => workers.removeWatch(workloadKey)}>감시 끄기</button>}
+              {watch && (
+                <button onClick={() => workers.removeWatch(workloadKey)}>
+                  {tr('kube.podMetricsView.disableMonitoring')}
+                </button>
+              )}
             </div>
           </>
         )}
       </RuntimePanel>
       {menu && (
         <ContextMenu
-          label="메트릭 메뉴"
+          label={tr('kube.podMetricsView.metricsMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

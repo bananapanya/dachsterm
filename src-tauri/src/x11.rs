@@ -2,6 +2,7 @@
 //! The server gets a random cookie; each X11 channel it opens must present that cookie, which is
 //! swapped for this PC's real one (or none) before the bytes reach the local display. Only a
 //! connection that asked for forwarding has a `Forward`, so any other X11 channel is refused.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     ssh::{Event, Sink},
     storage::{Profile, Result},
@@ -18,7 +19,7 @@ use std::{
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 const PROTOCOL: &str = "MIT-MAGIC-COOKIE-1";
-const NO_SERVER: &str = "X 서버(XQuartz, VcXsrv 등)를 먼저 실행하세요.";
+const NO_SERVER: Msg = Msg::NATIVE_X11_PLEASE_START_THE_X_SERVER;
 /// An X11 setup packet's name and cookie are short; anything longer is not one.
 const MAX_AUTH: usize = 1024;
 
@@ -189,9 +190,8 @@ impl Forward {
         }
         let Some(display) = display_of(p).as_deref().and_then(parse_display) else {
             let _ = sink(Event::AgentNotice {
-                message: format!(
-                    "X11 포워딩을 하지 않습니다. 표시할 곳(DISPLAY)이 없습니다. {NO_SERVER}"
-                ),
+                message: Msg::NATIVE_X11_X11_FORWARDING_IS_DISABLED_NO
+                    .format(&[("NO_SERVER", &NO_SERVER)]),
             });
             return Ok(None);
         };
@@ -225,7 +225,7 @@ impl Forward {
             }
         });
         if sent.is_err() || !matches!(reply.await, Ok(true)) {
-            self.tell("서버가 X11 포워딩을 거부했습니다. 서버의 X11Forwarding 설정과 xauth 설치를 확인하세요.".into());
+            self.tell(Msg::NATIVE_X11_THE_SERVER_REJECTED_X11_FORWARDING.into());
         }
     }
     /// A channel the server opened for an X client: checked, then relayed to the local display.

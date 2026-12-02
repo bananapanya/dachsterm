@@ -1,3 +1,4 @@
+import { useTranslation } from '../lib/i18n';
 import { useState } from 'react';
 import {
   anchorBelow,
@@ -40,15 +41,16 @@ export type ChatShortcuts = {
  * finding the folder again. The ✕ only takes the row off the list.
  */
 export function RecentChats({ rows }: { rows: RecentChat[] }) {
+  const t = useTranslation();
   const [menu, setMenu] = useState<{ at: MenuPoint; row: RecentChat } | null>(null);
   const items = (row: RecentChat): MenuItem[] => [
-    { label: row.open ? '열린 채팅으로 이동' : '채팅 열기', shortcut: 'Enter', run: row.go },
-    ...(row.open ? [{ label: '새 채팅 열기', run: row.again }] : []),
-    { label: '목록에서 제거', separated: true, run: row.forget },
+    { label: row.open ? t('tree.goChat') : t('tree.openChat'), shortcut: 'Enter', run: row.go },
+    ...(row.open ? [{ label: t('tree.newChat'), run: row.again }] : []),
+    { label: t('tree.forgetChat'), separated: true, run: row.forget },
   ];
   return (
     <>
-      <ul className="recent-chats" aria-label="최근 채팅">
+      <ul className="recent-chats" aria-label={t('tree.chats')}>
         {rows.map((row) => (
           <li key={row.key} className="recent-chat">
             <button
@@ -63,18 +65,24 @@ export function RecentChats({ rows }: { rows: RecentChat[] }) {
                 e.preventDefault();
                 setMenu({ at: anchorBelow(e.currentTarget), row });
               }}
-              title={`${row.program} · ${row.title} · ${row.detail}\n${row.open ? '클릭하면 열린 채팅으로 이동' : '클릭하면 이 폴더에서 채팅 열기'} · 우클릭으로 더 보기`}
+              title={t(row.open ? 'tree.chatGoHint' : 'tree.chatOpenHint', {
+                place: `${row.program} · ${row.title} · ${row.detail}`,
+              })}
             >
               <Icon name="chat" size={14} />
               <strong>{row.title}</strong>
               <span className="row-detail">{row.detail}</span>
               <small className="recent-chat-program">{row.program}</small>
-              {row.open && <small className="recent-chat-open">열림</small>}
+              {row.open && <small className="recent-chat-open">{t('tree.chatOpen')}</small>}
             </button>
             <button
               className="recent-chat-forget"
-              aria-label={`${row.title} ${row.detail} ${row.program} 최근 채팅에서 제거`}
-              title="목록에서 제거"
+              aria-label={t('tree.chatRemove', {
+                name: row.title,
+                detail: row.detail,
+                program: row.program,
+              })}
+              title={t('tree.forgetChat')}
               onClick={row.forget}
             >
               <Icon name="close" size={12} />
@@ -84,7 +92,7 @@ export function RecentChats({ rows }: { rows: RecentChat[] }) {
       </ul>
       {menu && (
         <ContextMenu
-          label={`${menu.row.title} 채팅 작업`}
+          label={t('tree.chatActions', { name: menu.row.title })}
           at={menu.at}
           items={items(menu.row)}
           close={() => setMenu(null)}

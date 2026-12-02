@@ -1,5 +1,6 @@
 //! What each kind of saved connection can do once it is open. SSH carries files and a shell,
 //! FTP only files, and Telnet and serial only a terminal (CG.4, CG.5).
+use crate::ui_text::MessageKey as Msg;
 use crate::{ssh::Connections, storage::Result};
 use std::sync::Arc;
 
@@ -10,7 +11,7 @@ impl Connections {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or("FTP 연결이 종료되었습니다.".into())
+            .ok_or(Msg::NATIVE_CONNECTION_READY_FTP_CONNECTION_HAS_BEEN_TERMINATED.into())
     }
 
     /// Files can be listed and moved over this connection: SFTP or FTP.
@@ -18,7 +19,7 @@ impl Connections {
         match self.control(id)?.profile.protocol.as_str() {
             "ssh" => self.handle(id).map(|_| ()),
             "ftp" | "ftps" => self.ftp_session(id).map(|_| ()),
-            _ => Err("이 연결에는 파일 패널이 없습니다.".into()),
+            _ => Err(Msg::NATIVE_CONNECTION_READY_THIS_CONNECTION_DOES_NOT_HAVE.into()),
         }
     }
 
@@ -28,7 +29,7 @@ impl Connections {
         if self.handle(id).is_ok() || self.streaming.lock().unwrap().contains(id) {
             Ok(())
         } else {
-            Err("연결이 준비되지 않았습니다.".into())
+            Err(Msg::NATIVE_CONNECTION_READY_CONNECTION_IS_NOT_READY.into())
         }
     }
 

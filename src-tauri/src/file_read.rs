@@ -1,5 +1,6 @@
 //! Reading one file for a file tab, from any source. The bytes go through the same steps whatever
 //! the source: look at the start, decide what the file is, then read only as much as that allows.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, archive_view, encoding, ftp, local_files, sftp, source::Source, storage::Result,
 };
@@ -24,8 +25,8 @@ const TEXT_LIMIT: u64 = 2 * 1024 * 1024;
 pub(crate) const LIMIT: u64 = 32 * 1024 * 1024;
 const HEAD: u64 = 8 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(120);
-const NOT_A_FILE: &str = "파일이 아니어서 열 수 없습니다.";
-const FTP_FAILED: &str = "FTP 서버에서 파일을 읽지 못했습니다.";
+const NOT_A_FILE: Msg = Msg::NATIVE_FILE_READ_UNABLE_TO_OPEN_FILE_NOT;
+const FTP_FAILED: Msg = Msg::NATIVE_FILE_READ_FAILED_TO_READ_FILE_FROM;
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -279,18 +280,18 @@ pub(crate) fn file_name(path: &str, windows: bool) -> &str {
 async fn read_native(native: PathBuf, request: Request<'_>) -> Result<FileRead> {
     let metadata = tokio::fs::metadata(&native)
         .await
-        .map_err(|_| "경로를 찾을 수 없습니다.")?;
+        .map_err(|_| Msg::NATIVE_FILE_READ_PATH_NOT_FOUND.text())?;
     // A device or pipe never ends, and a folder has no bytes to show.
     if !metadata.is_file() {
         return Err(NOT_A_FILE.into());
     }
     let file = tokio::fs::File::open(&native)
         .await
-        .map_err(|_| "파일을 열 수 없습니다. 권한을 확인하세요.")?;
+        .map_err(|_| Msg::NATIVE_FILE_READ_UNABLE_TO_OPEN_FILE_PLEASE.text())?;
     let size = Some(metadata.len());
     let loaded = load(file, Request { size, ..request })
         .await
-        .map_err(|_| "파일을 읽지 못했습니다.")?;
+        .map_err(|_| Msg::NATIVE_FILE_READ_FAILED_TO_READ_FILE.text())?;
     Ok(FileRead {
         size,
         modified: modified_seconds(&metadata),
@@ -333,7 +334,7 @@ pub(crate) fn parent_of(path: &str) -> Result<&str> {
     let (parent, _) = path
         .trim_end_matches('/')
         .rsplit_once('/')
-        .ok_or("서버 경로를 확인하세요.")?;
+        .ok_or(Msg::NATIVE_FILE_READ_CHECK_THE_SERVER_PATH.text())?;
     Ok(if parent.is_empty() { "/" } else { parent })
 }
 
@@ -345,7 +346,7 @@ async fn read_ftp(session: &ftp::Session, path: &str, request: Request<'_>) -> R
         .entries
         .iter()
         .find(|entry| entry.name == request.name)
-        .ok_or("경로를 찾을 수 없습니다.")?;
+        .ok_or(Msg::NATIVE_FILE_READ_PATH_NOT_FOUND.text())?;
     if entry.directory {
         return Err(NOT_A_FILE.into());
     }
@@ -412,7 +413,7 @@ pub(crate) async fn read(
     };
     tokio::time::timeout(READ_TIMEOUT, reading)
         .await
-        .map_err(|_| "파일을 읽는 시간이 초과되었습니다.")?
+        .map_err(|_| Msg::NATIVE_FILE_READ_READING_FILE_TOOK_TOO_LONG.text())?
 }
 
 #[cfg(test)]
@@ -617,7 +618,7 @@ mod tests {
         let refused = run(read_part("a.txt", &b"x"[..], 1, None, &bad));
         assert_eq!(
             refused.err().as_deref(),
-            Some("지원하지 않는 인코딩입니다.")
+            Some(Msg::NATIVE_ENCODING_UNSUPPORTED_ENCODING.text())
         );
     }
 
@@ -638,7 +639,7 @@ mod tests {
         assert!(result.modified.is_some());
         assert_eq!(text_of(&result.content), "내용");
         let refused = run(read_native(folder.clone(), local_request("x", false)));
-        assert_eq!(refused.err().as_deref(), Some(NOT_A_FILE));
+        assert_eq!(refused.err().as_deref(), Some(NOT_A_FILE.text()));
         let missing = run(read_native(
             folder.join("없음"),
             local_request("없음", false),

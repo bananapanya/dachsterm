@@ -3,6 +3,7 @@
 //! Settings › Agents. As with a session's keys (DX.11), a saved Passphrase is only a reference that
 //! the backend sets from the card; this module never receives one. WSL tabs' HTTPS Git credentials
 //! (DX.14) are one more choice here.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     storage::{ForwardKey, Result, Store, check_forward_keys, db_error},
@@ -14,8 +15,7 @@ use tokio::task::spawn_blocking;
 const ENABLED: &str = "localAgent";
 pub(crate) const KEYS: &str = "localAgentKeys";
 const WSL_GIT_CREDENTIALS: &str = "wslGitCredentials";
-const CORRUPT: &str =
-    "로컬 탭 키 제공 설정이 손상되었습니다. 설정 › 에이전트에서 키 목록을 다시 저장하세요.";
+const CORRUPT: Msg = Msg::NATIVE_SETTINGS_LOCAL_TAB_KEY_CONFIGURATION_IS;
 const UPSERT: &str = "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -33,7 +33,8 @@ impl LocalAgent {
 }
 
 pub(crate) fn keys_value(keys: &[ForwardKey]) -> Result<String> {
-    serde_json::to_string(keys).map_err(|_| "설정 직렬화 실패".into())
+    serde_json::to_string(keys)
+        .map_err(|_| Msg::NATIVE_SETTINGS_SETTINGS_SERIALIZATION_FAILED.into())
 }
 
 impl Store {
@@ -109,7 +110,7 @@ impl Store {
             .keys
             .iter_mut()
             .find(|k| k.path == path)
-            .ok_or("로컬 탭의 키 목록이 바뀌어 Passphrase를 저장하지 않았습니다.")?;
+            .ok_or(Msg::NATIVE_SETTINGS_LOCAL_TAB_KEY_LIST_HAS.text())?;
         let previous = key.secret_ref.replace(reference.into());
         let value = keys_value(&settings.keys)?;
         let mut db = self.0.lock().unwrap();
@@ -122,7 +123,7 @@ impl Store {
             drop(tx);
             db.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [reference])
                 .map_err(db_error)?;
-            return Err("Passphrase를 저장하지 못했습니다. 다시 시도하세요.".into());
+            return Err(Msg::NATIVE_SETTINGS_FAILED_TO_SAVE_PASSPHRASE_PLEASE.into());
         }
         if let Some(previous) = previous {
             tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [previous])
@@ -138,7 +139,7 @@ pub async fn local_agent_settings(state: tauri::State<'_, AppState>) -> Result<L
     let store = state.store.clone();
     spawn_blocking(move || store.local_agent())
         .await
-        .map_err(|_| "설정을 읽지 못했습니다.")?
+        .map_err(|_| Msg::NATIVE_SETTINGS_FAILED_TO_READ_SETTINGS.text())?
 }
 
 /// Applies to local tabs opened afterwards. A tab already open keeps the agent and the credential
@@ -159,7 +160,7 @@ pub async fn local_agent_save(
             .save_local_agent(enabled, keys, wsl_git_credentials)
     })
     .await
-    .map_err(|_| "설정을 저장하지 못했습니다.")?
+    .map_err(|_| Msg::NATIVE_SETTINGS_FAILED_TO_SAVE_SETTINGS.text())?
 }
 
 #[cfg(test)]

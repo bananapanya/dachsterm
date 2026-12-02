@@ -5,6 +5,7 @@
 use super::files::{Download, Upload};
 use super::{Progress, Wire};
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use std::io::{Read, Write};
@@ -24,12 +25,12 @@ fn encode(bytes: &[u8]) -> String {
 fn decode(text: &str) -> Result<Vec<u8>> {
     let packed = STANDARD
         .decode(text.trim())
-        .map_err(|_| "trzsz 응답 형식 오류".to_string())?;
+        .map_err(|_| Msg::NATIVE_TRZSZ_TRZSZ_RESPONSE_FORMAT_ERROR.to_string())?;
     let mut out = Vec::new();
     ZlibDecoder::new(&packed[..])
         .take(MAX_LINE as u64)
         .read_to_end(&mut out)
-        .map_err(|_| "trzsz 응답 형식 오류".to_string())?;
+        .map_err(|_| Msg::NATIVE_TRZSZ_TRZSZ_RESPONSE_FORMAT_ERROR.to_string())?;
     Ok(out)
 }
 
@@ -78,7 +79,7 @@ impl<'a, W: Wire> Lines<'a, W> {
                     .to_string());
             }
             if self.buffer.len() > MAX_LINE {
-                return Err("trzsz 응답이 너무 깁니다.".into());
+                return Err(Msg::NATIVE_TRZSZ_TRZSZ_RESPONSE_IS_TOO_LARGE.into());
             }
             let more = self.wire.read().await?;
             self.buffer.extend(more);
@@ -98,10 +99,10 @@ impl<'a, W: Wire> Lines<'a, W> {
                 let why = decode(&line[at + fail.len()..])
                     .map(|b| String::from_utf8_lossy(&b).into_owned())
                     .unwrap_or_default();
-                return Err(format!("서버의 trzsz가 중단했습니다: {why}"));
+                return Err(Msg::NATIVE_TRZSZ_SERVERS_TRZSZ_WAS_TERMINATED.format(&[("why", &why)]));
             }
         }
-        Err(format!("trzsz 응답 순서 오류({typ} 기대)"))
+        Err(Msg::NATIVE_TRZSZ_TRZSZ_RESPONSE_ORDER_ERROR_EXPECTED.format(&[("typ", &typ)]))
     }
 
     async fn number(&mut self, typ: &str) -> Result<u64> {
@@ -109,7 +110,7 @@ impl<'a, W: Wire> Lines<'a, W> {
             .await?
             .trim()
             .parse()
-            .map_err(|_| "trzsz 숫자 형식 오류".to_string())
+            .map_err(|_| Msg::NATIVE_TRZSZ_TRZSZ_NUMERIC_FORMAT_ERROR.to_string())
     }
 
     async fn bytes(&mut self, typ: &str) -> Result<Vec<u8>> {
@@ -124,7 +125,7 @@ impl<'a, W: Wire> Lines<'a, W> {
 
     async fn check(&mut self, expected: u64) -> Result<()> {
         if self.number("SUCC").await? != expected {
-            return Err("trzsz 확인 값이 맞지 않습니다.".into());
+            return Err(Msg::NATIVE_TRZSZ_TRZSZ_CHECKSUM_DOES_NOT_MATCH.into());
         }
         Ok(())
     }
@@ -173,7 +174,9 @@ pub(super) async fn download<W: Wire>(
         }
         let digest = lines.bytes("MD5").await?;
         if digest != md5.finalize().0 {
-            return Err(format!("{}의 MD5가 맞지 않습니다.", file.name()));
+            return Err(
+                Msg::NATIVE_TRZSZ_MD5_OF_DOES_NOT_MATCH.format(&[("value1", &(file.name()))])
+            );
         }
         lines.send("SUCC", &encode(&digest)).await?;
         saved.push(file.finish(target).await?);
@@ -220,12 +223,15 @@ pub(super) async fn upload<W: Wire>(
             progress.step(step);
         }
         if step != size {
-            return Err(format!("{}의 크기가 전송 중에 바뀌었습니다.", file.name()));
+            return Err(Msg::NATIVE_TRZSZ_SIZE_OF_CHANGED_DURING_TRANSFER
+                .format(&[("value1", &(file.name()))]));
         }
         let digest = md5.finalize().0;
         lines.send("MD5", &encode(&digest)).await?;
         if lines.bytes("SUCC").await? != digest {
-            return Err(format!("{}의 MD5 확인이 맞지 않습니다.", file.name()));
+            return Err(
+                Msg::NATIVE_TRZSZ_MD5_CHECK_OF_DOES_NOT.format(&[("value1", &(file.name()))])
+            );
         }
         sent.push(remote);
     }

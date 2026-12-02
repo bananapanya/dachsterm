@@ -2,6 +2,7 @@
 //! that cannot be written stops the save before anything is touched, stage the bytes beside the file
 //! under the `.dachsterm-*` name, compare the file with what the user read at the last moment, and
 //! only then replace it.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, encoding,
     file_read::{LIMIT, digest},
@@ -17,9 +18,9 @@ mod local;
 mod remote;
 
 const WRITE_TIMEOUT: Duration = Duration::from_secs(120);
-const TIMED_OUT: &str = "파일을 저장하는 시간이 초과되었습니다.";
-const NOT_A_FILE: &str = "파일이 아니어서 저장할 수 없습니다.";
-const NOT_WRITABLE: &str = "이 파일을 쓸 권한이 없습니다.";
+const TIMED_OUT: Msg = Msg::NATIVE_FILE_WRITE_SAVING_TOOK_LONGER_THAN_EXPECTED;
+const NOT_A_FILE: Msg = Msg::NATIVE_FILE_WRITE_NOT_A_VALID_FILE_CANNOT;
+const NOT_WRITABLE: Msg = Msg::NATIVE_FILE_WRITE_INSUFFICIENT_WRITE_PERMISSION_FOR_THIS;
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(
@@ -75,7 +76,7 @@ pub async fn file_write(
     let wire = encoding::encode_text(&content, &encoding)?;
     drop(content);
     if wire.len() as u64 > LIMIT {
-        return Err("탭에서는 32MiB까지 저장할 수 있습니다.".into());
+        return Err(Msg::NATIVE_FILE_WRITE_TABS_CAN_STORE_UP_TO.into());
     }
     let base = base_hash.as_deref();
     match &source {

@@ -1,3 +1,4 @@
+use crate::ui_text::MessageKey as Msg;
 use crate::{AppState, sftp, ssh::Connections, storage::Result};
 use russh_sftp::{
     client::SftpSession,
@@ -20,9 +21,9 @@ async fn normalized(s: &SftpSession, path: &str) -> Result<String> {
     let (parent, name) = path
         .trim_end_matches('/')
         .rsplit_once('/')
-        .ok_or("절대 경로를 사용하세요.")?;
+        .ok_or(Msg::NATIVE_FILE_OPS_USE_AN_ABSOLUTE_PATH.text())?;
     if name.is_empty() || matches!(name, "." | "..") {
-        return Err("루트 또는 상대 경로 항목은 변경할 수 없습니다.".into());
+        return Err(Msg::NATIVE_FILE_OPS_ROOT_OR_RELATIVE_PATH_ITEMS.into());
     }
     let base = s
         .canonicalize(if parent.is_empty() { "/" } else { parent })
@@ -41,13 +42,13 @@ async fn tree(
     let mut nodes = Vec::new();
     while let Some((path, relative)) = queue.pop() {
         if nodes.len() + queue.len() > 20000 || relative.matches('/').count() > 64 {
-            return Err("파일 작업은 20,000개/64단계까지 가능합니다.".into());
+            return Err(Msg::NATIVE_FILE_OPS_FILE_OPERATIONS_ARE_LIMITED_TO.into());
         }
         let attrs = s.symlink_metadata(&path).await.map_err(sftp::failure)?;
         if attrs.file_type().is_dir() {
             let listing = sftp::list(connections, id, &path).await?;
             if listing.path.trim_end_matches('/') != path.trim_end_matches('/') {
-                return Err("폴더가 다른 경로로 변경되었습니다.".into());
+                return Err(Msg::NATIVE_FILE_OPS_THE_FOLDER_HAS_BEEN_MOVED.into());
             }
             for entry in listing.entries {
                 let name = entry.name;
@@ -77,7 +78,7 @@ async fn remove(s: &SftpSession, nodes: &[Node]) -> Result<()> {
             .await
             .map_err(sftp::failure)?;
         if now.file_type().is_dir() != node.attrs.file_type().is_dir() {
-            return Err("파일 종류가 바뀌어 삭제를 중지했습니다.".into());
+            return Err(Msg::NATIVE_FILE_OPS_FILE_TYPE_HAS_CHANGED_DELETION.into());
         }
         if node.attrs.file_type().is_dir() {
             s.remove_dir(&node.path).await
@@ -98,12 +99,10 @@ async fn copy(
         .iter()
         .any(|n| !n.attrs.file_type().is_dir() && !n.attrs.file_type().is_file())
     {
-        return Err(
-            "심볼릭 링크·장치 파일 복사는 지원하지 않습니다. 일반 파일과 폴더를 선택하세요.".into(),
-        );
+        return Err(Msg::NATIVE_FILE_OPS_SYMBOLIC_LINKS_AND_DEVICE_FILES.into());
     }
     if dest.symlink_metadata(target).await.is_ok() {
-        return Err("대상 항목이 이미 있습니다.".into());
+        return Err(Msg::NATIVE_FILE_OPS_THE_TARGET_ITEM_ALREADY_EXISTS.into());
     }
     let staging = format!("{target}.dachsterm-{}.part", uuid::Uuid::new_v4());
     let mut created: Vec<(String, bool)> = Vec::new();
@@ -122,7 +121,7 @@ async fn copy(
                 || current.size != node.attrs.size
                 || current.mtime != node.attrs.mtime
             {
-                return Err("복사 중 원본이 변경되었습니다.".into());
+                return Err(Msg::NATIVE_FILE_OPS_THE_SOURCE_WAS_MODIFIED_DURING.into());
             }
             if node.attrs.file_type().is_dir() {
                 dest.create_dir(&path).await.map_err(sftp::failure)?;
@@ -163,7 +162,7 @@ async fn copy(
                     || after.size != node.attrs.size
                     || after.mtime != node.attrs.mtime
                 {
-                    return Err("복사 중 원본 내용이 변경되었습니다.".into());
+                    return Err(Msg::NATIVE_FILE_OPS_THE_SOURCE_CONTENT_WAS_MODIFIED.into());
                 }
             }
         }
@@ -205,19 +204,19 @@ pub async fn batch(
 ) -> Result<Outcome> {
     if connections.control(id)?.profile.protocol != "ssh" {
         if source_id != id {
-            return Err("FTP 복사·이동은 같은 연결에서 지원합니다.".into());
+            return Err(Msg::NATIVE_FILE_OPS_FTP_COPY_AND_MOVE_OPERATIONS.into());
         }
         return crate::ftp::batch(&*connections.ftp_session(id)?, operation, paths, directory)
             .await;
     }
     if paths.is_empty() || paths.len() > 1000 {
-        return Err("1~1,000개 항목을 선택하세요.".into());
+        return Err(Msg::NATIVE_FILE_OPS_SELECT_BETWEEN1_AND1.into());
     }
     if !["copy", "move", "delete"].contains(&operation) {
-        return Err("지원하지 않는 파일 작업".into());
+        return Err(Msg::NATIVE_FILE_OPS_UNSUPPORTED_FILE_OPERATION.into());
     }
     if operation == "move" && source_id != id {
-        return Err("다른 연결로는 복사 후 원본을 확인하고 삭제하세요.".into());
+        return Err(Msg::NATIVE_FILE_OPS_COPY_TO_A_DIFFERENT_CONNECTION.into());
     }
     let source = sftp::open(connections, source_id).await?;
     let dest = sftp::open(connections, id).await?;
@@ -232,11 +231,15 @@ pub async fn batch(
     for path in paths {
         let result: Result<()> = async {
             let path = normalized(&source, path).await?;
-            let name = path.rsplit('/').next().ok_or("항목 이름 오류")?;
+            let name = path
+                .rsplit('/')
+                .next()
+                .ok_or(Msg::NATIVE_FILE_OPS_ITEM_NAME_ERROR.text())?;
             let mut target = format!("{}/{name}", base.trim_end_matches('/'));
             if operation == "copy" && same_server && target == path {
                 for n in 1..1000 {
-                    let candidate = format!("{target} 복사 {n}");
+                    let candidate =
+                        Msg::NATIVE_FILE_OPS_COPY.format(&[("target", &target), ("n", &n)]);
                     if dest.symlink_metadata(&candidate).await.is_err() {
                         target = candidate;
                         break;
@@ -247,11 +250,11 @@ pub async fn batch(
                 && same_server
                 && (target == path || target.starts_with(&format!("{path}/")))
             {
-                return Err("원본 자신이나 하위 폴더에는 붙여넣을 수 없습니다.".into());
+                return Err(Msg::NATIVE_FILE_OPS_YOU_CANNOT_PASTE_INTO_THE.into());
             }
             if operation == "move" {
                 if dest.symlink_metadata(&target).await.is_ok() {
-                    return Err("대상 이름이 이미 있습니다.".into());
+                    return Err(Msg::NATIVE_FILE_OPS_DESTINATION_NAME_ALREADY_EXISTS.into());
                 }
                 source.rename(&path, &target).await.map_err(sftp::failure)
             } else {
@@ -282,7 +285,7 @@ pub async fn file_batch(
 ) -> Result<Outcome> {
     let control = state.connections.control(&id)?;
     let mut stop = control.stop.subscribe();
-    tokio::select! {biased;_=stop.changed()=>Err("연결이 종료되어 파일 작업을 중지했습니다. 완료된 항목과 부분 파일을 확인하세요.".into()),result=batch(&state.connections,&id,&source_id,&operation,&paths,&directory)=>result}
+    tokio::select! {biased;_=stop.changed()=>Err(Msg::NATIVE_FILE_OPS_CONNECTION_TERMINATED_FILE_OPERATIONS_HAVE.into()),result=batch(&state.connections,&id,&source_id,&operation,&paths,&directory)=>result}
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -303,12 +306,12 @@ pub fn file_clipboard(
         "get" => {}
         "clear" => *clipboard = None,
         "set" => {
-            let value = value.ok_or("클립보드 항목 없음")?;
+            let value = value.ok_or(Msg::NATIVE_FILE_OPS_NO_CLIPBOARD_ITEMS_AVAILABLE.text())?;
             if !["copy", "move"].contains(&value.operation.as_str())
                 || value.paths.is_empty()
                 || value.paths.len() > 1000
             {
-                return Err("복사할 항목을 확인하세요.".into());
+                return Err(Msg::NATIVE_FILE_OPS_PLEASE_VERIFY_THE_ITEMS_TO.into());
             }
             state.connections.control(&value.source_id)?;
             for path in &value.paths {
@@ -316,7 +319,7 @@ pub fn file_clipboard(
             }
             *clipboard = Some(value);
         }
-        _ => return Err("클립보드 작업 오류".into()),
+        _ => return Err(Msg::NATIVE_FILE_OPS_CLIPBOARD_OPERATION_ERROR.into()),
     }
     Ok(clipboard.clone())
 }

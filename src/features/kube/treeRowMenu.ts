@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { MenuItem } from '../../components/ContextMenu';
 import {
   nodeNameOfGroup,
@@ -44,9 +45,12 @@ export function treeRowMenu(
   context: RowMenuContext,
 ): { label: string; items: MenuItem[] } | null {
   const { nodes, blocked, ask, watchLogs, searchLogs, copyTree, openPort } = context;
-  const copy = { label: '보이는 트리 복사', run: copyTree };
+  const copy = { label: tr('kube.treeRowMenu.copyVisibleTree'), run: copyTree };
   if (row.type === 'node')
-    return { label: '노드 메뉴', items: [copy, actionItem(planNode(row.view.node), blocked, ask)] };
+    return {
+      label: tr('kube.treeRowMenu.nodeMenu'),
+      items: [copy, actionItem(planNode(row.view.node), blocked, ask)],
+    };
   if (row.type !== 'group') return null;
 
   const { group } = row;
@@ -54,8 +58,10 @@ export function treeRowMenu(
   const search = scopeOfGroup(group.id);
   const service = serviceOfGroup(group.id);
   const items: MenuItem[] = [
-    ...(watch ? [{ label: '실시간 로그 보기', run: () => watchLogs(watch) }] : []),
-    ...(search ? [{ label: '로그 검색', run: () => searchLogs(search) }] : []),
+    ...(watch
+      ? [{ label: tr('kube.treeRowMenu.realTimeLogView'), run: () => watchLogs(watch) }]
+      : []),
+    ...(search ? [{ label: tr('kube.treeRowMenu.logSearch'), run: () => searchLogs(search) }] : []),
     ...(service ? [{ label: '포트 포워딩…', separated: true, run: () => openPort(service) }] : []),
   ];
   items.push({ ...copy, separated: items.length > 0 });
@@ -63,5 +69,5 @@ export function treeRowMenu(
   if (rollout) items.push(actionItem(planRollout(rollout, group.count), blocked, ask));
   const node = nodes?.find((item) => item.name === nodeNameOfGroup(group.id));
   if (node) items.push(actionItem(planNode(node), blocked, ask));
-  return { label: '그룹 메뉴', items };
+  return { label: tr('kube.treeRowMenu.groupMenu'), items };
 }
