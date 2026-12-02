@@ -73,8 +73,9 @@ const sshCommands = {
 };
 
 /**
- * A saved connection. FTP and FTPS tabs also open through `connect`, but have no shell: the size,
- * the hook and program helpers apply to SSH only. Telnet has a terminal and nothing else.
+ * A saved connection. FTP and FTPS tabs also open through `connect`, but have no shell and no
+ * terminal (the tab shows files): the size, the hook and program helpers apply to SSH only.
+ * Telnet has a terminal and nothing else.
  */
 export function remoteTransport(profile: Pick<Profile, 'protocol'>): TerminalTransport {
   if (profile.protocol === 'telnet') return telnetTransport;
@@ -84,9 +85,9 @@ export function remoteTransport(profile: Pick<Profile, 'protocol'>): TerminalTra
       ...sshCommands,
       kind: 'ftp',
       directory: 'none',
-      typedHook: true,
-      gitCredentials: true,
-      programGuide: true,
+      typedHook: false,
+      gitCredentials: false,
+      programGuide: false,
       windowsPaths: false,
       agent: false,
       links: null,

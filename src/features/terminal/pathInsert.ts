@@ -1,6 +1,7 @@
 import { isMac } from '../../lib/platform';
 import { localShell, quotePath } from '../../lib/shell';
 import type { TerminalSession } from './session';
+import { localTargetOf } from './sessionKind';
 
 /**
  * Puts text at a tab's cursor as a paste, followed by a space and never by Enter, so the user
@@ -14,5 +15,7 @@ export function insertText(session: TerminalSession, text: string) {
 }
 
 /** A path of the tab's own files, written for the shell the tab runs. */
-export const quotedPath = (session: Pick<TerminalSession, 'localTarget'>, path: string) =>
-  quotePath(session.localTarget ? localShell(session.localTarget, isMac) : 'posix', path);
+export function quotedPath(session: Pick<TerminalSession, 'kind' | 'localTarget'>, path: string) {
+  const local = localTargetOf(session);
+  return quotePath(local ? localShell(local, isMac) : 'posix', path);
+}

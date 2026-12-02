@@ -147,7 +147,9 @@ describe('terminal transports', () => {
     ]);
   });
 
-  it('keeps what each tab supported before transports', () => {
+  // What each tab supported before transports, except that FTP, which has no shell or terminal,
+  // no longer claims the typed hook, the Git helper or program guides (U4).
+  it('keeps what each tab supports', () => {
     const row = (t: TerminalTransport) => [
       t.kind,
       t.directory,
@@ -168,7 +170,7 @@ describe('terminal transports', () => {
       ].map(row),
     ).toEqual([
       ['ssh', 'remote', true, true, true, false, true, 'remote'],
-      ['ftp', 'none', true, true, true, false, false, null],
+      ['ftp', 'none', false, false, false, false, false, null],
       ['local', 'launch', false, false, true, true, true, 'local'],
       ['local', 'typed', true, false, true, false, true, 'local'],
       ['pod', 'none', false, false, false, false, false, null],

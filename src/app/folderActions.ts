@@ -1,6 +1,7 @@
 import type { MenuItem } from '../components/ContextMenu';
 import { insertText, quotedPath } from '../features/terminal/pathInsert';
 import type { TerminalSession } from '../features/terminal/session';
+import { localTargetOf } from '../features/terminal/sessionKind';
 import type { Profile } from '../lib/ipc';
 import { showsWorkspace } from './inputPanes';
 import type { Opening } from './tabOpening';
@@ -71,7 +72,7 @@ export type FolderMenuActions = {
  */
 export function folderMenu(tab: FolderTab, path: string, actions: FolderMenuActions): MenuItem[] {
   const remote = tab.kind === 'ssh';
-  const local = tab.localTarget?.kind === 'shell';
+  const local = localTargetOf(tab)?.kind === 'shell';
   const { openInEditor } = actions;
   const items: MenuItem[] = [];
   if (!openHereBlocked(tab))

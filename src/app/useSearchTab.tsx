@@ -3,7 +3,7 @@ import { folderOf, type SearchMode } from '../features/search/searchState';
 import type { HitActions, SearchPlace } from '../features/search/SearchTab';
 import { AddressBar } from '../features/sftp/AddressBar';
 import type { TerminalSession } from '../features/terminal/session';
-import { sessionSource } from '../features/terminal/sessionKind';
+import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
 import { requestAddressGo } from '../lib/addressRequest';
 import type { HandoffOf } from '../lib/handoff';
 import { isMac } from '../lib/platform';
@@ -83,7 +83,7 @@ export function useSearchTab({
     const focused = workspace.focusedGroup.active;
     const from = candidates.find((s) => sessionKey(s) === focused) ?? candidates[0];
     if (!from) return false;
-    const target = from.localTarget;
+    const target = localTargetOf(from);
     setOpened((old) => ({
       source,
       root,

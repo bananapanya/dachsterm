@@ -1,25 +1,20 @@
 import { tr } from '../../lib/i18n';
 import { TerminalDecoder } from '../../lib/encoding';
 import { DirectoryHookInstaller } from './directoryHook';
-import { terminalDisplay, terminalPreferences } from './preferences';
+import { terminalPreferences } from './preferences';
 import { shellHook } from './shellHook';
-import { attachTerminalIntegrations } from './integrations';
-import { attachTerminalLinks } from './terminalLinks';
-import { programNotifier } from './terminalNotify';
 import { KittyKeyboard, modifiedEnter } from './kittyKeyboard';
 import { ProgramStatus } from './programStatus';
 import { PaneView } from './paneView';
 import { AgentSignQueue } from './agentSign';
 import { InputQueue } from './inputQueue';
-import { Highlighter } from './highlighter';
 import { InbandTransfer } from './inbandTransfer';
+import { capabilities } from './sessionKind';
+import { createScreen, type TerminalScreen } from './terminalScreen';
 import type { SessionEvent as Event, SessionState } from './sessionTypes';
 export type { LocalCatalog, LocalTarget, SessionState } from './sessionTypes';
 import { podTransport, remoteTransport, type TerminalTransport } from './transport';
 import { Channel } from '@tauri-apps/api/core';
-import { Terminal } from '@xterm/xterm';
-import { FitAddon } from '@xterm/addon-fit';
-import { SearchAddon } from '@xterm/addon-search';
 import {
   call,
   errorText,
@@ -27,11 +22,7 @@ import {
   type Profile,
   type TerminalLaunch,
 } from '../../lib/ipc';
-import {
-  terminalColorOptions,
-  terminalFontFamily,
-  terminalTheme,
-} from '../../themes/adapters/xterm';
+import { terminalFontFamily, terminalTheme } from '../../themes/adapters/xterm';
 import type { ThemeDefinition } from '../../themes/contract';
 export class TerminalSession {
   followDirectory?: boolean;
@@ -97,15 +88,57 @@ export class TerminalSession {
   }
   readonly tabId = crypto.randomUUID();
   connectionId: string = crypto.randomUUID();
-  readonly terminal: Terminal;
-  readonly fit = new FitAddon();
-  readonly search = new SearchAddon();
+  private screen?: TerminalScreen;
   private readonly keyboard = new KittyKeyboard();
   readonly programStatus = new ProgramStatus();
   readonly agentSign = new AgentSignQueue(this);
   readonly view = new PaneView();
-  readonly highlighter: Highlighter;
   readonly inband = new InbandTransfer(this);
+  /**
+   * The xterm and what reads it, made on first use. A tab of a kind without a terminal (FTP) is
+   * never asked for it, so it never makes one.
+   */
+  private drawn() {
+    this.screen ??= createScreen(this.theme, {
+      transport: () => this.transport,
+      keyboard: this.keyboard,
+      programStatus: this.programStatus,
+      tabId: this.tabId,
+      sessionName: () => this.profile.name,
+      connectionId: () => this.connectionId,
+      replaying: () => this.replaying,
+      target: () => ({ profileId: this.profile.id || null, tags: this.profile.tags ?? [] }),
+      notice: (message) => this.notice(message),
+      copy: (text) => this.copyText(text),
+      send: (data) => this.send(data),
+      directory: (path) => this.setDirectory(path),
+      program: (guideProgram) => {
+        const guideRun = (this.current.guideRun ?? 0) + 1;
+        if (this.transport.programGuide) this.update({ ...this.current, guideProgram, guideRun });
+      },
+      show: (patch) => this.update({ ...this.current, ...patch }),
+      resized: (cols, rows) => {
+        if (this.current.status === 'connected') this.resizeRemote(this.connectionId, cols, rows);
+      },
+    });
+    return this.screen;
+  }
+  /** Draws now when the transport's kind has a terminal, so output has somewhere to go. */
+  private drawIfTerminal() {
+    if (capabilities(this.transport).terminal) this.drawn();
+  }
+  get terminal() {
+    return this.drawn().terminal;
+  }
+  get fit() {
+    return this.drawn().fit;
+  }
+  get search() {
+    return this.drawn().search;
+  }
+  get highlighter() {
+    return this.drawn().highlighter;
+  }
   enterSequence(event: KeyboardEvent) {
     const flags = this.keyboard.flags(this.terminal.buffer.active.type);
     return modifiedEnter(event, flags, this.keyboard.otherKeys);
@@ -134,72 +167,13 @@ export class TerminalSession {
   private transport: TerminalTransport;
   constructor(
     public profile: Profile,
-    theme: ThemeDefinition,
+    private theme: ThemeDefinition,
     readonly onConnected: () => void,
     /** How the tab reaches its shell. A saved connection's when absent. */
     transport?: TerminalTransport,
   ) {
     this.transport = transport ?? remoteTransport(profile);
-    this.terminal = new Terminal({
-      ...terminalColorOptions(theme),
-      fontFamily: terminalFontFamily(theme),
-      ...terminalDisplay(),
-      cursorBlink: true,
-      screenReaderMode: true,
-      // Decorations, which highlight rules color matches with, are a proposed API in xterm 6.
-      allowProposedApi: true,
-    });
-    this.terminal.loadAddon(this.fit);
-    this.terminal.loadAddon(this.search);
-    // What the program notices and the highlight rules need to report an event to the user.
-    const reporter = {
-      terminal: this.terminal,
-      sessionName: () => this.profile.name,
-      tabId: this.tabId,
-      connectionId: () => this.connectionId,
-      replaying: () => this.replaying,
-      notice: (message: string) => this.notice(message),
-    };
-    attachTerminalIntegrations(this.terminal, {
-      windowsPaths: this.transport.windowsPaths,
-      directory: (path) => this.setDirectory(path),
-      // Kept while the guide is off too, so turning it on shows a program already running.
-      program: (guideProgram) => {
-        const guideRun = (this.current.guideRun ?? 0) + 1;
-        if (this.transport.programGuide) this.update({ ...this.current, guideProgram, guideRun });
-      },
-      agent: !this.transport.agent
-        ? undefined
-        : {
-            keyboard: this.keyboard,
-            status: this.programStatus,
-            replaying: () => this.replaying,
-            copy: (text) => this.copyText(text),
-            notice: (message) => this.notice(message),
-            tmuxMissing: () => this.notice(tr('terminal.session.tmuxIsNotAvailableOn')),
-            attention: programNotifier(reporter),
-          },
-      respond: (data) => this.send(data),
-    });
-    if (this.transport.links)
-      attachTerminalLinks(this.terminal, {
-        remote: () => this.transport.links === 'remote',
-        server: (serverLink) => this.update({ ...this.current, serverLink }),
-        notice: (message) => this.notice(message),
-      });
-    this.highlighter = new Highlighter(
-      {
-        ...reporter,
-        target: () => ({ profileId: this.profile.id || null, tags: this.profile.tags ?? [] }),
-        send: (data) => this.send(data),
-        paused: (highlightPaused) => this.update({ ...this.current, highlightPaused }),
-      },
-      theme,
-    );
-    this.terminal.onData((data) => this.send(data));
-    this.terminal.onResize(({ cols, rows }) => {
-      if (this.current.status === 'connected') this.resizeRemote(this.connectionId, cols, rows);
-    });
+    this.drawIfTerminal();
   }
   get kind() {
     return this.transport.kind;
@@ -247,6 +221,7 @@ export class TerminalSession {
     this.update({ ...this.current, message });
   }
   applyTheme(theme: ThemeDefinition) {
+    this.theme = theme;
     this.terminal.options.theme = terminalTheme(theme);
     this.terminal.options.fontFamily = terminalFontFamily(theme);
     this.highlighter.setTheme(theme);
@@ -263,6 +238,8 @@ export class TerminalSession {
     const id = this.connectionId;
     this.channel = new Channel<Event>();
     this.bindEvents(this.channel, id);
+    // A tab without a terminal sends xterm's default size, which its transport does not use.
+    const { cols, rows } = this.screen?.terminal ?? { cols: 80, rows: 24 };
     try {
       await this.transport.open({
         id,
@@ -270,8 +247,8 @@ export class TerminalSession {
         secret,
         remember,
         launch,
-        cols: this.terminal.cols,
-        rows: this.terminal.rows,
+        cols,
+        rows,
         onEvent: this.channel,
       });
     } catch (e) {
@@ -335,7 +312,8 @@ export class TerminalSession {
         if (event.status === 'closed' || event.status === 'error')
           this.programStatus.programEnded();
         if (event.status === 'connected') {
-          this.resizeRemote(id, this.terminal.cols, this.terminal.rows);
+          const screen = this.screen?.terminal;
+          if (screen) this.resizeRemote(id, screen.cols, screen.rows);
           this.onConnected();
           void this.loadGitHook(id).then(() => {
             if (this.autoDirectoryHook && this.wantsShellHook())
@@ -357,8 +335,8 @@ export class TerminalSession {
     this.disposed = true;
     this.directoryHookInstaller.cancel();
     this.input.clear();
-    this.highlighter.dispose();
-    this.terminal.dispose();
+    this.screen?.highlighter.dispose();
+    this.screen?.terminal.dispose();
     this.listeners.clear();
   }
   async trust(accept: boolean) {
@@ -389,12 +367,14 @@ export class TerminalSession {
     this.connectionId = crypto.randomUUID();
     this.profile = profile;
     this.transport = this.transport.reopen(profile);
+    // An edited saved connection may now be SSH where it was FTP.
+    this.drawIfTerminal();
     this.input.clear();
     this.directoryHookInstaller.cancel();
-    this.terminal.reset();
+    this.screen?.terminal.reset();
     this.keyboard.reset();
     this.programStatus.reset();
-    this.terminal.writeln(tr('terminal.session.newConnectionPreviousCommandsWill'));
+    this.screen?.terminal.writeln(tr('terminal.session.newConnectionPreviousCommandsWill'));
     this.update({ status: 'connecting', message: { key: 'ssh.reconnecting' }, hostKey: null });
     await this.connect(secret, remember);
   }

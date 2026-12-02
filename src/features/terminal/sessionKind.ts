@@ -90,6 +90,13 @@ const table: Record<SessionKind, SessionCapabilities> = {
 
 export const capabilities = (session: SessionLike) => table[session.kind];
 
+/**
+ * This PC's shell a local tab runs, and nothing for any other kind. Code outside the session asks
+ * this rather than whether `localTarget` happens to be set, so the kind decides (U4).
+ */
+export const localTargetOf = <T extends LocalTarget>(session: SessionLike & { localTarget?: T }) =>
+  session.kind === 'local' ? session.localTarget : undefined;
+
 /** What commands that work on any tab are told about this one. A pod tab has no files of its own. */
 export function sessionSource(
   session: SessionLike & { connectionId: string; localTarget?: Pick<LocalTarget, 'id'> },

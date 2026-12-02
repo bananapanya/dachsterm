@@ -143,6 +143,7 @@ describe('from a folder to a terminal', () => {
     const focus = vi.fn();
     const session = {
       tabId: 't1',
+      kind: localTarget ? 'local' : 'ssh',
       localTarget,
       profile: {},
       snapshot: () => ({ status }),
