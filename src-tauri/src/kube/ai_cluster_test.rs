@@ -105,6 +105,37 @@ roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view }
 subjects: [{ kind: ServiceAccount, name: kv10-limited, namespace: kv10-ai }]
 "#;
 
+/// The cluster's kubeconfig for this computer. On Windows `kind` lives in the WSL distro that
+/// `npm run kube:fixture` uses; the address it writes is published on this computer too.
+fn host_kubeconfig(name: &str) -> std::process::Output {
+    let mut command = if cfg!(windows) {
+        let mut wsl = Command::new("wsl");
+        wsl.args(["-d", "Ubuntu-24.04", "--exec", "bash", "-c"])
+            .arg(r#""$HOME/.local/bin/kind" get kubeconfig --name "$1""#)
+            .arg("kind");
+        wsl
+    } else {
+        let mut kind = Command::new("kind");
+        kind.args(["get", "kubeconfig", "--name"]);
+        kind
+    };
+    command.arg(name).output().unwrap()
+}
+
+/// This computer's kubectl, as an absolute path.
+fn host_kubectl() -> String {
+    let found = if cfg!(windows) {
+        Command::new("where.exe").arg("kubectl").output()
+    } else {
+        Command::new("sh")
+            .args(["-c", "command -v kubectl"])
+            .output()
+    };
+    let found = found.unwrap();
+    let text = String::from_utf8_lossy(&found.stdout);
+    text.lines().next().unwrap_or_default().trim().into()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs scripts/kube-fixture.sh; run with npm run test:kube-ai"]
 async fn real_cluster_ai_reads_only_detected_endpoints() {
@@ -228,20 +259,13 @@ async fn real_cluster_ai_reads_only_detected_endpoints() {
 
     // The same read from this computer's kubectl, with no connection at all (KV.11).
     let config = dir.path().join("local-kubeconfig");
-    let written = Command::new("kind")
-        .args(["get", "kubeconfig", "--name", &cluster.name])
-        .output()
-        .unwrap();
+    let written = host_kubeconfig(&cluster.name);
     assert!(written.status.success(), "kind wrote no kubeconfig");
     std::fs::write(&config, written.stdout).unwrap();
-    let found = Command::new("sh")
-        .args(["-c", "command -v kubectl"])
-        .output()
-        .unwrap();
     let local = KubeSettings {
         context: context.clone(),
         namespace: String::new(),
-        kubectl: String::from_utf8_lossy(&found.stdout).trim().into(),
+        kubectl: host_kubectl(),
         kubeconfig: config.to_string_lossy().into_owned(),
         operate: false,
     };

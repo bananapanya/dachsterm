@@ -118,6 +118,10 @@ function watchKubectl() {
 #!/bin/sh
 log=${LOG}
 what=$(printf '%s ' "$@" | grep -oE '(get|top) [a-z,]+' | head -1)
+# The ingress poll's controller lookup (KV.8) is a pod read by label, not the tree's pod poll.
+case " $* " in *' -l '*) what="$what -l" ;; esac
+# vLLM detection (KV.10) runs in the separate watch slots, not the three polling slots.
+case "$*" in *podtree.io/monitor*) what="$what watch" ;; esac
 printf '%s start %s %s\\n' "$(cut -d' ' -f1 /proc/uptime)" "$$" "$what" >> "$log"
 /opt/kube/bin/kubectl.real "$@"
 code=$?
@@ -200,8 +204,9 @@ try {
   await expect(area('전체 자원')).not.toContainText(/사용 \d/);
   await expect(area('현황')).toContainText('1/1 준비');
   await expect(area('자원 상위')).toContainText('요청량 기준입니다.');
-  await expect(area('인그레스')).toContainText('아직 준비 중입니다.');
-  await expect(area('워커')).toContainText('아직 준비 중입니다.');
+  // The fixture has no ingress and no watched workload (KV.8, KV.9 filled these areas).
+  await expect(area('인그레스')).toContainText('문제 없음', { timeout: 40_000 });
+  await expect(area('워커')).toContainText('감시 중인 워크로드가 없습니다.');
   await page.screenshot({
     path: path.resolve('test-results-native', 'kube-dashboard-requests.png'),
   });
@@ -210,7 +215,10 @@ try {
   stage = 'dashboard with live usage';
   fixture('metrics-on');
   await expect(area('전체 자원')).toContainText(/사용 \d/, { timeout: 150_000 });
-  await expect(area('전체 자원').getByRole('img', { name: /CPU 추세/ })).toBeVisible();
+  // The trend needs a second node usage sample (KV.13), which comes 15 seconds after the first.
+  await expect(area('전체 자원').getByRole('img', { name: /CPU 추세/ })).toBeVisible({
+    timeout: 40_000,
+  });
   await expect(area('자원 상위')).not.toContainText('요청량 기준입니다.', { timeout: 40_000 });
   await expect(area('자원 상위').locator('.kube-dash-row').first()).toContainText(/\d/, {
     timeout: 40_000,
@@ -266,15 +274,20 @@ try {
     'get persistentvolumeclaims',
     'get jobs',
     'get horizontalpodautoscalers',
+    // The dashboard's ingress area polls the ingress screen's reads while it is shown (KV.8).
+    'get ingresses',
+    'get pods -l',
+    // Not the dashboard's: the workspace looks for vLLM pods while it is on screen (KV.10).
+    'get pods watch',
   ]);
   const extra = whileOpen.filter((entry) => entry.what && !polled.has(entry.what));
-  assert.deepEqual(extra, [], 'the dashboard ran only the kinds the tree polls');
+  assert.deepEqual(extra, [], 'the dashboard ran only the tree polls and its ingress area');
   const podRuns = whileOpen.filter((e) => e.event === 'start' && e.what === 'get pods');
   const podGaps = podRuns.slice(1).map((entry, at) => entry.time - podRuns[at].time);
   assert(podGaps.length >= 2, 'pods kept being polled');
   assert(Math.min(...podGaps) >= 4.5, `pods wait about 5 seconds, gap ${Math.min(...podGaps)}`);
   await treeTab().click();
-  pass('the server saw only the polled kinds, at the same pace, while the dashboard was open');
+  pass('the server saw only the polled kinds and the ingress area, pods at the same pace');
 
   if (dashboardOnly) throw new ChecksDone();
   fixture('metrics-off');
@@ -345,17 +358,21 @@ try {
   stage = 'polling measured on the server';
   await sleep(21_000);
   const log = kubectlLog();
-  const concurrent = () => {
+  const concurrent = (counted) => {
     let running = 0;
     let peak = 0;
-    // Only the app's polling: this script's own kubectl calls have no `get` or `top` to name.
-    for (const entry of log.filter((e) => e.what)) {
+    for (const entry of log.filter(counted)) {
       running += entry.event === 'start' ? 1 : -1;
       peak = Math.max(peak, running);
     }
     return peak;
   };
-  assert(concurrent() <= 3, `at most 3 kubectl at once, saw ${concurrent()}`);
+  // Only the app's polling slots: this script's own kubectl calls have no `get` or `top` to name,
+  // and the watch slots (KV.9, KV.10) have their own limit.
+  const polling = (e) => e.what && !e.what.endsWith(' watch');
+  const pollingPeak = concurrent(polling);
+  console.log(`MEASURE peak with the watch slots: ${concurrent((e) => e.what)} at once`);
+  assert(pollingPeak <= 3, `at most 3 polling kubectl at once, saw ${pollingPeak}`);
   const podStarts = log.filter((e) => e.event === 'start' && e.what === 'get pods');
   const gaps = podStarts.slice(1).map((entry, at) => entry.time - podStarts[at].time);
   assert(gaps.length >= 3, 'pods were polled repeatedly');
@@ -369,7 +386,7 @@ try {
   };
   ['get pods', 'get nodes', 'top pods', 'top nodes'].forEach(inFlightPerKind);
   console.log(
-    `MEASURE polling: ${log.length / 2} kubectl runs, peak ${concurrent()} at once, pod gaps ${gaps.map((g) => g.toFixed(1)).join(', ')} s`,
+    `MEASURE polling: ${log.length / 2} kubectl runs, peak ${pollingPeak} at once, pod gaps ${gaps.map((g) => g.toFixed(1)).join(', ')} s`,
   );
   pass('the server saw at most 3 kubectl at once and pods spaced by 5 seconds');
 

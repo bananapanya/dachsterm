@@ -32,8 +32,11 @@
 | `npx playwright test tests/ui/kube-object-panel.spec.ts` | 4 통과 (메뉴로 워크로드 패널·파드 탭에서 파드 패널로 이동·`Esc`, `E`와 더블클릭, 노드 패널의 cordon·taint·자원·요청 비율, 사라진 대상 문구) |
 | 기존 spec 7개(`kube-tree`·`kube-actions`·`kube-log-search`·`kube-dashboard`·`kube-port-forward`·`kube-board`·`kube-workers`) | 93 중 89 통과. 실패 4건은 같은 PC에서 clippy가 돌던 동안 화면이 5초 안에 뜨지 않은 시간 초과였고, 그 4건만 `--workers=1`로 다시 돌려 통과 |
 
-### 실환경 검사: 대기
+### 실환경 검사 (Windows, 브랜치 `verify/windows-kube`)
 
-- kind 클러스터·실제 OpenSSH·실제 앱: **실행하지 않음.** 이 Windows PC의 Docker Desktop이 꺼져 있고, WSL `Ubuntu-24.04`의 `docker`는 Docker Desktop 연동 실행 파일뿐이라(`The command 'docker' could not be found in this WSL 2 distro`) `npm run kube:fixture`를 올릴 수 없었다. 앱 디버그 빌드도 하지 않았다.
-- `scripts/verify-kube-detail.mjs`에 `workload and node panels` 단계를 더했다(워크로드 메뉴 `상세`의 롤아웃 완료·selector·이미지, 파드 탭에서 파드 패널로, `E`의 `ScalingReplicaSet` 이벤트, YAML `kind: Deployment`, 노드 더블클릭의 `KubeletReady`, namespace 한정 안내와 파드). **한 번도 실행하지 않은 단계다.** 같은 스크립트의 앞 단계 `context menu, events and detail`은 파드 메뉴 항목을 여섯 개로 기대하지만 지금 메뉴는 더 길어(실시간 로그·포트 포워딩·트리 복사·파드 삭제) 다음 실행에서 먼저 고쳐야 할 수 있다.
-- 남은 확인: kind에서 `npm run test:kube-detail`(Windows), RBAC로 `-A` 파드·이벤트 조회가 막힌 계정의 노드 패널, CronJob이 만든 Job, StatefulSet `partition`·`OnDelete` 실제 상태, Mac 실기기(WKWebView에서 패널·우클릭·더블클릭).
+`npm run test:kube-detail`을 kind(`dachsterm-kv4`)와 실제 OpenSSH, 실제 앱(WebView2)으로 실행했다. 앱은 `7d1c243`의 제품 코드로 빌드했고(`npm run tauri -- build --debug --no-bundle`), 스크립트는 `cdab03e`의 것이다.
+
+- 결과: PASS 14, 실패 0. 새 단계 `workload and node panels`는 첫 실행에서 통과했다(`PASS a workload and a node open their own panels with real rollout, pods and events`). `MEASURE MaxSessions: refused after 9 shell tabs`.
+- 실행 전 고친 테스트 드리프트(`cdab03e`): 앞 단계의 파드 메뉴 기대를 여섯 항목에서 지금 메뉴의 열 항목(로그·셸·이벤트·상세·런타임·실시간 로그에 추가·로그 검색·포트 포워딩…·보이는 트리 복사·파드 삭제)으로 바꿨다. 문제 없는 Running 파드라 `에이전트에게 묻기…`는 없고 `파드 삭제`는 조회 모드에서 꺼져 있다.
+- 영어 표시 확인은 `npm run test:kube-app`의 마지막 단계가 맡는다([kube-real-cluster](kube-real-cluster.md)). 그 단계가 워크로드·노드 패널의 시각이 OS 로캘(`오전`)로 나오는 것을 찾았고 `190679e`에서 `podPanel.ts`의 `formatTime`을 표시 언어로 고쳤다(재현 테스트 `podPanel.test.ts` `formatTime`).
+- 남은 확인: RBAC로 `-A` 파드·이벤트 조회가 막힌 계정의 노드 패널, CronJob이 만든 Job, StatefulSet `partition`·`OnDelete` 실제 상태(지금 fixture에 없다), Mac 실기기(WKWebView에서 패널·우클릭·더블클릭).

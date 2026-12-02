@@ -417,7 +417,7 @@ pub async fn collect(
     assemble(&detected, scraped, elapsed(started))
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 impl VllmPod {
     pub(super) fn status(&self) -> ScrapeStatus {
         self.status
@@ -430,7 +430,7 @@ impl VllmPod {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 impl AiRead {
     pub(super) fn pod_named(&self, name: &str) -> Option<&VllmPod> {
         self.pods.iter().find(|item| item.pod == name)

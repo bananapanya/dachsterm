@@ -127,6 +127,15 @@ pub fn classify_shell(exit: Option<u32>, stderr: &[u8]) -> ShellCheck {
     {
         return ShellCheck::NoShell;
     }
+    // Like `classify_forward`: the words around the permission differ by version. The kind
+    // fixture's kubectl says `error: unable to upgrade connection: pods "x" is forbidden: ...`
+    // without `Error from server (Forbidden)`, so the resource it names decides.
+    if last_line(&String::from_utf8_lossy(stderr)).contains("cannot create resource \"pods/exec\"")
+    {
+        return ShellCheck::Blocked {
+            state: KubeState::Forbidden,
+        };
+    }
     let state = classify(exit, stderr);
     let KubeState::Unknown { message } = &state else {
         return match state {
@@ -367,12 +376,18 @@ mod tests {
             ShellCheck::NoShell
         );
         let forbidden = "Error from server (Forbidden): pods \"a\" is forbidden: User \"p\" cannot create resource \"pods/exec\" in API group \"\" in the namespace \"n\"";
-        assert_eq!(
-            classify_shell(Some(1), forbidden.as_bytes()),
-            ShellCheck::Blocked {
-                state: KubeState::Forbidden
-            }
-        );
+        // What the kind fixture's kubectl printed for an account without `pods/exec` (KV.9 check
+        // on Windows, 2026-12-02).
+        let upgrade = "error: unable to upgrade connection: pods \"stuck-1\" is forbidden: User \"system:serviceaccount:kv9-workers:limited\" cannot create resource \"pods/exec\" in API group \"\" in the namespace \"kv9-workers\"";
+        for line in [forbidden, upgrade] {
+            assert_eq!(
+                classify_shell(Some(1), line.as_bytes()),
+                ShellCheck::Blocked {
+                    state: KubeState::Forbidden
+                },
+                "{line}"
+            );
+        }
     }
 
     /// The lines are what real kubectl printed in KV.0.

@@ -192,13 +192,18 @@ try {
     stage = 'context menu, events and detail';
     await namedPod('web').click({ button: 'right' });
     const menu = page.getByRole('menu', { name: '파드 메뉴' });
+    // A running pod with no problem: no `에이전트에게 묻기…`, and the delete stays disabled here.
     await expect(menu.getByRole('menuitem')).toHaveText([
-      /로그/,
-      /셸/,
-      /이벤트/,
-      /상세/,
-      /런타임/,
-      /로그 검색/,
+      /^로그/,
+      /^셸/,
+      /^이벤트/,
+      /^상세/,
+      /^런타임/,
+      /^실시간 로그에 추가/,
+      /^로그 검색/,
+      /^포트 포워딩…/,
+      /^보이는 트리 복사/,
+      /^파드 삭제/,
     ]);
     await menu.getByRole('menuitem', { name: /이벤트/ }).click();
     await expect(panel().getByRole('tab', { name: '이벤트', exact: true })).toHaveAttribute(

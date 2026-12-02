@@ -496,7 +496,6 @@ mod tests {
 
     /// The real script, shell, kubectl and API server, on the fixture's jump host. `docker exec -i`
     /// stands in for the SSH channel: closing either ends the script's stdin the same way.
-    #[cfg(unix)]
     #[test]
     #[ignore = "needs scripts/kube-fixture.sh; run with npm run test:kube-stream"]
     fn real_cluster_streams_every_source_and_stops_when_the_channel_closes() {
