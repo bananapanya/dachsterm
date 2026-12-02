@@ -44,11 +44,12 @@ try {
 if (report.error || !report.vulnerabilities || !report.warnings)
   throw new Error('Audit database or scan unavailable');
 const all = [...report.vulnerabilities.list, ...Object.values(report.warnings).flat()];
+// A yanked crate is a warning with no advisory; it is named by its kind and still blocks.
 const alerts = all.map((a) => ({
-  id: a.advisory.id,
+  id: a.advisory?.id ?? a.kind,
   package: a.package.name,
   version: a.package.version,
-  title: a.advisory.title,
+  title: a.advisory?.title ?? `${a.kind} crate`,
   kind: a.kind ?? 'vulnerability',
 }));
 const shipped = alerts.filter((a) => packages.has(`${a.package}@${a.version}`));
