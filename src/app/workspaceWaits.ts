@@ -3,7 +3,9 @@ import type { TunnelConfig } from '../features/tunnels/tunnelConfig';
 import type { PlannedTab, RestorePlan } from './workspaceRestore';
 
 export type PlannedChat = Extract<PlannedTab, { kind: 'chat' }>;
-type Watched = Pick<TerminalSession, 'profile' | 'snapshot' | 'subscribe' | 'disposed'>;
+type Watched = Pick<TerminalSession, 'profile' | 'subscribe' | 'disposed'> & {
+  snapshot(): { status: string };
+};
 /** What waits for a restored terminal of one saved session to connect. */
 type Waiting = { tunnels: TunnelConfig[]; chats: PlannedChat[] };
 

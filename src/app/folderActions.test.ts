@@ -44,6 +44,45 @@ function actions(editor = true) {
 const labels = (which: FolderTab, editor = true) =>
   folderMenu(which, '/srv/app', actions(editor).list).map((item) => item.label);
 
+describe('named workspace folders in the menu', () => {
+  const named = (has: boolean) => {
+    const ran: string[] = [];
+    const list: FolderMenuActions = {
+      ...actions().list,
+      workspaceFolder: {
+        has: () => has,
+        add: (path) => void ran.push(`add ${path}`),
+        remove: (path) => void ran.push(`remove ${path}`),
+      },
+    };
+    return { ran, list };
+  };
+
+  it('adds a folder of a server or a shell of this PC while a workspace is open', () => {
+    for (const which of [tabs.ssh, tabs.local, tabs.wsl, tabs.tmux]) {
+      const { ran, list } = named(false);
+      const items = folderMenu(which, '/srv/app', list);
+      const last = items.at(-1)!;
+      expect(last).toMatchObject({ label: '작업 공간 폴더로 추가…', separated: true });
+      last.run();
+      expect(ran).toEqual(['add /srv/app']);
+    }
+  });
+
+  it('drops a folder that is named already, and offers nothing without a workspace or place', () => {
+    const { ran, list } = named(true);
+    const item = folderMenu(tabs.ssh, '/srv/app', list).at(-1)!;
+    expect(item.label).toBe('작업 공간 폴더에서 빼기');
+    item.run();
+    expect(ran).toEqual(['remove /srv/app']);
+    for (const which of [tabs.ftp, tabs.pod, tabs.telnet])
+      expect(folderMenu(which, '/srv/app', list).map((i) => i.label)).not.toContain(
+        '작업 공간 폴더에서 빼기',
+      );
+    expect(labels(tabs.ssh)).not.toContain('작업 공간 폴더로 추가…');
+  });
+});
+
 describe('what a folder of a tab can be taken to', () => {
   it('opens a terminal, takes the path and opens the editor for a shell of this PC', () => {
     expect(labels(tabs.local)).toEqual([

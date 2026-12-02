@@ -1,4 +1,5 @@
 import type { MenuItem } from '../components/ContextMenu';
+import { tr } from '../lib/i18n';
 import { insertText, quotedPath } from '../features/terminal/pathInsert';
 import type { TerminalSession } from '../features/terminal/session';
 import type { Profile } from '../lib/ipc';
@@ -62,6 +63,15 @@ export type FolderMenuActions = {
   startAgent(path: string): void;
   /** Absent where files cannot be searched: FTP, and a window without the search tab. */
   search?(path: string): void;
+  /**
+   * Absent with no named workspace open now (IX.9). `has` says the folder is one of its named
+   * folders already, which the menu then offers to drop instead.
+   */
+  workspaceFolder?: {
+    has(path: string): boolean;
+    add(path: string): void;
+    remove(path: string): void;
+  };
 };
 
 /**
@@ -87,5 +97,21 @@ export function folderMenu(tab: FolderTab, path: string, actions: FolderMenuActi
   if (remote || local)
     items.push({ label: '여기서 채팅 열기', separated: true, run: () => actions.openChat(path) });
   if (remote) items.push({ label: '에이전트 시작…', run: () => actions.startAgent(path) });
+  // A named folder's place is a saved session or a shell of this PC, as the recent folders use.
+  const named = actions.workspaceFolder;
+  if (named && (remote || tab.localTarget))
+    items.push(
+      named.has(path)
+        ? {
+            label: tr('app.folderActions.removeWorkspaceFolder'),
+            separated: true,
+            run: () => named.remove(path),
+          }
+        : {
+            label: tr('app.folderActions.addWorkspaceFolder'),
+            separated: true,
+            run: () => named.add(path),
+          },
+    );
   return items;
 }

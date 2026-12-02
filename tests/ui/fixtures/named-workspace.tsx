@@ -1,6 +1,7 @@
 // Isolated UI fixture. This is not part of the production entry point.
 import { useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { WorkspaceFolderDialog } from '../../../src/app/WorkspaceFolderDialog';
 import { WorkspaceListDialog } from '../../../src/app/WorkspaceListDialog';
 import { WorkspaceOpenDialog, type OpenChoice } from '../../../src/app/WorkspaceOpenDialog';
 import { restorePlan } from '../../../src/app/workspaceRestore';
@@ -31,6 +32,14 @@ export type NamedWorkspaceFixture =
       locals: LocalTarget[];
       configs: TunnelConfig[];
       existing: number;
+    }
+  | {
+      view: 'folder';
+      workspace: string;
+      place: string;
+      path: string;
+      /** The error adding gives, when it fails. */
+      fail?: string;
     }
   | {
       view: 'list';
@@ -130,6 +139,19 @@ function Fixture() {
       />
     );
   }
+  if (fixture.view === 'folder')
+    return (
+      <WorkspaceFolderDialog
+        workspace={fixture.workspace}
+        place={fixture.place}
+        path={fixture.path}
+        add={async (name) => {
+          record('addFolder', name);
+          if (fixture.fail) throw new UserError(fixture.fail);
+        }}
+        close={close}
+      />
+    );
   return <List fixture={fixture} />;
 }
 

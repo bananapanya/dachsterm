@@ -122,6 +122,21 @@ test('an empty input lists the recent folders', async ({ page }) => {
   await expect(crumbs(page)).toHaveAttribute('data-path', '/home/u');
 });
 
+test("the open workspace's named folders come before the recent ones", async ({ page }) => {
+  const recent = { 'default-shell': ['/home/u/my dir', '/home/u/project'] };
+  await page.evaluate((value) => {
+    localStorage.setItem('dachsterm.files.recent', JSON.stringify(value));
+  }, recent);
+  await page.goto('/tests/ui/fixtures/local-files.html?named=/home/u/project');
+  await expect(crumbs(page)).toHaveAttribute('data-path', '/home/u');
+  await edit(page);
+  await input(page).fill('');
+  // The recent project folder is the named one, so it shows once, under its name.
+  await expect(candidates(page)).toHaveText(['로그 · /home/u/project', '/home/u/my dir']);
+  await candidates(page).first().click();
+  await expect(crumbs(page)).toHaveAttribute('data-path', '/home/u/project');
+});
+
 test('Ctrl or Command with L edits while the file panel has focus', async ({ page }) => {
   await page.getByLabel('파일 이름 검색').focus();
   await page.keyboard.press('ControlOrMeta+KeyL');

@@ -570,6 +570,7 @@ export function App() {
               terminal={folders}
               openReview={() => owner && reviews.open(owner)}
               analyzeFolder={(path) => owner && tools.server(owner, path)}
+              workspaceFolder={actions.workspaceFolder}
               files={files}
             />
           </div>

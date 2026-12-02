@@ -19,6 +19,8 @@ import { sessionRef } from './tabOpening';
 import { tunnelTerminal } from './tunnelTerminal';
 import { useNamedWorkspaces, type NamedWorkspaceSources } from './useNamedWorkspaces';
 import { workspaceItems } from './workspaceItems';
+import { sessionSource } from '../features/terminal/sessionKind';
+import { requestAddressGo } from '../lib/addressRequest';
 import type { HandoffTargets } from './useHandoffRouter';
 import { focusActiveTerminal } from './WorkspaceGrid';
 
@@ -113,6 +115,8 @@ export function useAppActions({
     runAction,
     /** The tab menu's two workspace items. */
     workspaces: (which: 'save' | 'list') => (which === 'save' ? named.save() : named.list()),
+    /** What a folder's menu offers for the open workspace's named folders. */
+    workspaceFolder: named.folderMenu,
     /** The router's targets this hook has: the saved sessions, and the handoffs ending in a panel. */
     handoffTargets: {
       profiles,
@@ -136,7 +140,15 @@ export function useAppActions({
                 {
                   ...palette(),
                   openSnippet: (snippet) => setPanel({ kind: 'commands', snippet }),
-                  workspaces: workspaceItems(named),
+                  workspaces: [
+                    ...workspaceItems(named),
+                    ...named.folderItems((tab, folder) => {
+                      context.workspace.open(sessionRef(tab));
+                      context.sidebar.show('files');
+                      const source = sessionSource(tab);
+                      if (source) requestAddressGo(source, folder.path);
+                    }),
+                  ],
                 },
                 snippets,
                 serverLinks(handoff),

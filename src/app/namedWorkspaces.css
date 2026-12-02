@@ -34,3 +34,16 @@
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
 }
+.named-workspace-place {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-xxs) var(--space-sm);
+  margin: var(--space-sm) 0;
+}
+.named-workspace-place dt {
+  color: var(--color-text-secondary);
+}
+.named-workspace-place dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

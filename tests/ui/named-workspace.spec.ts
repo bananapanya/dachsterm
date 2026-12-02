@@ -326,3 +326,42 @@ test.describe('list window', () => {
     expect(await calls(page)).toEqual([['remove', 'w2']]);
   });
 });
+
+test.describe('workspace folder window', () => {
+  const folder = (more: { path?: string; fail?: string } = {}): NamedWorkspaceFixture => ({
+    view: 'folder',
+    workspace: '운영',
+    place: 'prod-web',
+    path: '/srv/app/logs',
+    ...more,
+  });
+
+  test('names the folder after its last part and adds it', async ({ page }) => {
+    await show(page, folder());
+    const dialog = page.getByRole('dialog', { name: '작업 공간 폴더 추가' });
+    await expect(dialog).toContainText('작업 공간 · 운영');
+    await expect(dialog).toContainText('위치prod-web');
+    await expect(dialog).toContainText('경로/srv/app/logs');
+    const name = dialog.getByLabel('이름');
+    await expect(name).toHaveValue('logs');
+    await expect(name).toBeFocused();
+    await name.fill('  앱 로그 ');
+    await name.press('Enter');
+    expect(await calls(page)).toEqual([['addFolder', '앱 로그']]);
+    expect(await page.evaluate(() => window.__namedWorkspaceClosed)).toBe(true);
+  });
+
+  test('keeps the window with the reason when the name or the save fails', async ({ page }) => {
+    await show(page, folder({ path: 'C:\\work', fail: '작업 공간을 찾을 수 없습니다.' }));
+    const dialog = page.getByRole('dialog', { name: '작업 공간 폴더 추가' });
+    const name = dialog.getByLabel('이름');
+    await expect(name).toHaveValue('work');
+    await name.fill('');
+    await dialog.getByRole('button', { name: '추가' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('이름은 1~60자로 입력하세요.');
+    await name.fill('작업');
+    await dialog.getByRole('button', { name: '추가' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('작업 공간을 찾을 수 없습니다.');
+    expect(await page.evaluate(() => window.__namedWorkspaceClosed)).toBe(false);
+  });
+});

@@ -9,6 +9,7 @@ import { call, desktop, errorText, type Profile } from '../lib/ipc';
 import { workspaceFolders } from '../lib/workspaceFolders';
 import { viaOf, type ChatTarget } from './chatTarget';
 import { LOCAL_CLUSTER } from './connectionSections';
+import { getWorkspace as get, saveWorkspace as save } from './namedWorkspaceCalls';
 import { runningTunnels } from './runningTunnels';
 import { sessionKey, type Opening, type TabPlace } from './tabOpening';
 import type { Beside, Workspace } from './useWorkspaceLayout';
@@ -17,6 +18,7 @@ import { WorkspaceListDialog } from './WorkspaceListDialog';
 import { WorkspaceOpenDialog, type OpenChoice } from './WorkspaceOpenDialog';
 import { restorePlan, type PlannedTab, type RestorePlan, type Slot } from './workspaceRestore';
 import { WorkspaceSaveDialog } from './WorkspaceSaveDialog';
+import { useWorkspaceFolders } from './useWorkspaceFolders';
 import { afterConnect, RestoreWaits, type PlannedChat } from './workspaceWaits';
 import {
   captureWorkspace,
@@ -55,9 +57,6 @@ export type NamedWorkspaceSources = {
  */
 type Restore = { orders: Map<string, number>; waits: RestoreWaits<TerminalSession> };
 
-const get = (id: string) => call<NamedWorkspace>('named_workspace_get', { id });
-const save = (id: string | null, name: string, data: SavedWorkspace) =>
-  call<NamedWorkspaceEntry>('named_workspace_save', { id, name, data });
 /** Saved tunnels, read when a window opens. Unreadable ones leave the tunnels out, not the rest. */
 const tunnelConfigs = () =>
   desktop ? call<TunnelConfig[]>('tunnel_configs').catch(() => []) : Promise.resolve([]);
@@ -97,6 +96,13 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
     if (list) setEntries(list);
     return list ?? [];
   }, []);
+  const folders = useWorkspaceFolders({
+    workspace,
+    sessions,
+    profiles,
+    locals,
+    changed: () => void refresh(),
+  });
   const capture = (configs: readonly TunnelConfig[] = []) =>
     captureWorkspace(
       workspace.layout,
@@ -180,9 +186,10 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
   };
 
   const close = () => setShown(null);
-  const dialogs = shown && (
+  const dialogs = (
     <>
-      {shown.kind === 'save' && (
+      {folders.dialog}
+      {shown?.kind === 'save' && (
         <WorkspaceSaveDialog
           capture={shown.capture}
           entries={entries}
@@ -193,7 +200,7 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
           close={close}
         />
       )}
-      {shown.kind === 'list' && (
+      {shown?.kind === 'list' && (
         <WorkspaceListDialog
           entries={entries}
           load={get}
@@ -209,10 +216,11 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
             if (workspaceFolders.snapshot()?.id === id) workspaceFolders.set(null);
             await refresh();
           }}
+          removeFolder={folders.removeFolder}
           close={close}
         />
       )}
-      {shown.kind === 'open' && (
+      {shown?.kind === 'open' && (
         <WorkspaceOpenDialog
           name={shown.name}
           plan={shown.plan}
@@ -239,6 +247,10 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
     },
     list: () => void refresh().then(() => setShown({ kind: 'list' })),
     open: (entry: NamedWorkspaceEntry) => void openSaved(entry.id, entry.name),
+    /** A tab's folder menu items for the open workspace's named folders. */
+    folderMenu: folders.menuOf,
+    /** The palette's named folder items, which `go` takes to a tab's file view. */
+    folderItems: folders.items,
     dialogs,
   };
 }

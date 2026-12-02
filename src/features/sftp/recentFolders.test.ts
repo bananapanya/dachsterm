@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRecent, withRecent } from './recentFolders';
+import { folderChoices, parseRecent, withRecent } from './recentFolders';
 
 describe('recent folders', () => {
   it('keeps only well-formed saved values', () => {
@@ -27,5 +27,22 @@ describe('recent folders', () => {
     expect(Object.keys(store)).toHaveLength(50);
     expect(store).not.toHaveProperty('p0');
     expect(Object.keys(store).at(-1)).toBe('p1');
+  });
+});
+
+describe('what an empty address bar offers', () => {
+  it("puts the workspace's named folders before the recent ones, each path once", () => {
+    const named = [
+      { name: '로그', path: '/var/log' },
+      { name: '앱', path: '/srv/app' },
+      { name: '지금', path: '/home/me' },
+    ];
+    expect(folderChoices(named, ['/srv/app', '/tmp', '/home/me', '/etc'], '/home/me')).toEqual([
+      { label: '로그 · /var/log', text: '/var/log' },
+      { label: '앱 · /srv/app', text: '/srv/app' },
+      { label: '/tmp', text: '/tmp' },
+      { label: '/etc', text: '/etc' },
+    ]);
+    expect(folderChoices([], ['/tmp'], '/')).toEqual([{ label: '/tmp', text: '/tmp' }]);
   });
 });
