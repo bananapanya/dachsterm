@@ -122,6 +122,18 @@ export const agentPrograms: readonly AgentProgram[] = [
   },
 ];
 
+/**
+ * `claude`'s model aliases from its `--help`, with the effort levels its chat takes
+ * (`chat/claude.rs` `EFFORTS`), for the chat settings' defaults (AC.6). A chat itself lists the
+ * models the agent reports; `codex` names its own only there.
+ */
+const claudeEfforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const claudeChatModels = ['opus', 'sonnet', 'haiku', 'fable'].map((alias) => ({
+  value: alias,
+  label: alias,
+  levels: claudeEfforts,
+}));
+
 export const programOf = (command: string) => agentPrograms.find((p) => p.command === command);
 
 const lineOf = (program: AgentProgram, start: AgentOption, mode: AgentOption) =>

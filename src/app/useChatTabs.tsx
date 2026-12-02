@@ -3,10 +3,11 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { rememberFolder } from '../features/chat/chatFolders';
 import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
 import { ChatPane } from '../features/chat/ChatPane';
+import { opensAsChat, startOfChat, useChatDefaults } from '../features/chat/chatDefaults';
 import {
-  readLaunch,
   sameWorkspace,
   saveLaunch,
+  useLaunch,
   withoutMissing,
   withoutRecent,
   withRecent,
@@ -90,17 +91,18 @@ export function useChatTabs({
   const [chats, setChats] = useState<Chat[]>([]);
   const [asking, setAsking] = useState<{ profile: Profile; folder?: string } | null>(null);
   const [launching, setLaunching] = useState(false);
-  const [saved, setSaved] = useState<ChatLaunch>(readLaunch);
+  const saved = useLaunch();
+  const defaults = useChatDefaults();
   const ids = useMemo(() => new Set(profiles.map((p) => p.id)), [profiles]);
   const launch = useMemo(() => withoutMissing(saved, ids), [saved, ids]);
-  const setLaunch = (next: ChatLaunch) => {
-    setSaved(next);
-    saveLaunch(next);
-  };
-  /** Opens a chat whose agent works in `folder`; empty means the login or home folder. */
-  const open = (target: Target) => {
+  const setLaunch = (next: ChatLaunch) => saveLaunch(next);
+  /**
+   * Opens a chat whose agent works in `folder`; empty means the login or home folder. It starts
+   * with the settings' defaults for its agent, or the mode the start screen chose (AC.6).
+   */
+  const open = (target: Target, mode?: string) => {
     const { place, folder, program } = target;
-    const session = new ChatSession(place, folder, program);
+    const session = new ChatSession(place, folder, program, startOfChat(program, mode));
     const chat: Chat = { id: crypto.randomUUID(), session };
     if (place.kind === 'ssh') rememberFolder(place.profile.id, folder);
     setLaunch(withRecent(launch, workspaceOf(target)));
@@ -176,6 +178,7 @@ export function useChatTabs({
   });
   const tree: ChatShortcuts = {
     ask: (profile, folder) => setAsking({ profile, folder }),
+    opens: (profile) => opensAsChat(profile, defaults),
     recent: launch.recent.flatMap((w, i) => {
       const at = resolve(w);
       const described = describe(w);
@@ -261,9 +264,12 @@ export function useChatTabs({
           profile={asking.profile}
           folder={asking.folder}
           program={program}
-          open={(folder, chosen) => {
+          open={(folder, chosen, mode) => {
             setAsking(null);
-            open({ place: { kind: 'ssh', profile: asking.profile }, folder, program: chosen });
+            open(
+              { place: { kind: 'ssh', profile: asking.profile }, folder, program: chosen },
+              mode,
+            );
           }}
           close={() => setAsking(null)}
         />

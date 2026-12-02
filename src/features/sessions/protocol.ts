@@ -63,6 +63,7 @@ export function switchProtocol(p: Profile, protocol: Protocol): Profile {
     forwardGitCredentials: ssh && p.forwardGitCredentials,
     forwardX11: ssh && p.forwardX11,
     workspace: ssh ? p.workspace : 'terminal',
+    openAs: ssh ? p.openAs : null,
     proxy: ssh ? p.proxy : null,
     serial: serial ? (p.serial ?? defaultSerial) : null,
   };

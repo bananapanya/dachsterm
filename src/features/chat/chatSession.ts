@@ -3,6 +3,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { call, errorText, userAtHost, type Profile } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
 import { withAttachments, type ChatAttachment } from './chatAttachments';
+import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
 import type { ChatProgram } from './chatPlaces';
 import {
@@ -74,6 +75,8 @@ export class ChatSession {
     readonly place: ChatPlace,
     readonly folder = '',
     readonly program: ChatProgram = 'claude',
+    /** The mode, model and effort it starts with (AC.6). */
+    readonly startWith: ChatStart = plainStart,
   ) {
     this.link.subscribe(this.follow);
   }
@@ -158,6 +161,8 @@ export class ChatSession {
       if (this.reading !== token) return;
       if (event.kind === 'ended' && event.reason === 'disconnected') return this.lost();
       this.set(applyChatEvent(this.state, event));
+      // Codex names its models only in a chat; the settings offer the last list (AC.6).
+      if (event.kind === 'capabilities' && this.program === 'codex') rememberModels(event.models);
       if (
         event.kind === 'approvalAsked' &&
         !event.questions.length &&
@@ -177,8 +182,8 @@ export class ChatSession {
     // Taken before the channel, which cannot be made outside the desktop app.
     const token = this.reading + 1;
     try {
-      const { id, folder, program } = this;
-      const args = { id, folder, program, onEvent: this.channel() };
+      const { id, folder, program, startWith: start } = this;
+      const args = { id, folder, program, start, onEvent: this.channel() };
       if (connection) await call('chat_start', { ...args, connection });
       else await call('chat_start_local', args);
       this.started = true;

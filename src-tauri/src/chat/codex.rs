@@ -52,6 +52,14 @@ impl Mode {
             Self::Bypass => "bypassPermissions",
         }
     }
+    /// The thread's sandbox, for a mode chosen before the conversation started (AC.6).
+    fn sandbox_mode(self) -> &'static str {
+        match self {
+            Self::Default | Self::Auto => "workspace-write",
+            Self::ReadOnly => "read-only",
+            Self::Bypass => "danger-full-access",
+        }
+    }
     /// `turn/start` overrides, which hold for that turn and the ones after it.
     fn settings(self) -> Value {
         let workspace = json!({
@@ -238,7 +246,7 @@ impl Reader {
         let thread = json!({
             "approvalPolicy": mode["approvalPolicy"],
             "approvalsReviewer": mode["approvalsReviewer"],
-            "sandbox": "workspace-write",
+            "sandbox": self.mode.sandbox_mode(),
         });
         vec![
             self.request(Asked::Initialize, "initialize", client),
@@ -362,16 +370,19 @@ impl Reader {
                 let session = text(&result["thread"], "id");
                 self.thread = Some(session.clone());
                 self.model = text(result, "model");
+                // A model or effort chosen at the start goes with the first turn, before any output.
+                let model = self.chosen.clone().unwrap_or_else(|| self.model.clone());
                 let mut events = vec![
-                    ChatEvent::Started {
-                        session,
-                        model: self.model.clone(),
-                    },
+                    ChatEvent::Started { session, model },
                     ChatEvent::Mode {
                         mode: self.mode.name().into(),
                     },
                 ];
-                if let Some(level) = result["reasoningEffort"].as_str() {
+                if let Some(level) = self
+                    .effort
+                    .as_deref()
+                    .or(result["reasoningEffort"].as_str())
+                {
                     events.push(ChatEvent::Effort {
                         level: level.into(),
                     });

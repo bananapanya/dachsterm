@@ -5,10 +5,12 @@ use std::{path::Path, sync::Mutex};
 use uuid::Uuid;
 mod git_credentials;
 mod login;
+mod open_as;
 mod proxy;
 mod serial;
 pub use git_credentials::GitCredential;
 pub use login::AGENT_SOURCES;
+pub use open_as::OpenAs;
 pub use proxy::{Endpoint, MAX_COMMAND, MAX_PROXY_FIELD, Proxy, check_command, command_program};
 pub(crate) use serial::native_device;
 pub use serial::{Flow, Parity, SerialSettings};
@@ -89,6 +91,9 @@ pub struct Profile {
     /// Empty uses `DISPLAY` (macOS) or `localhost:0.0` (Windows).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub x11_display: String,
+    /// Terminal or chat on double-click (AC.6). Absent follows the app-wide setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_as: Option<OpenAs>,
 }
 /// A host name or address without spaces, separators or brackets.
 pub(crate) fn valid_host(host: &str) -> bool {
@@ -171,6 +176,7 @@ impl Profile {
             serial: None,
             forward_x11: false,
             x11_display: String::new(),
+            open_as: None,
         }
     }
     /// Stored Passphrase references of the forwarded key files.
@@ -194,6 +200,7 @@ impl Profile {
         self.check_proxy()?;
         self.check_login()?;
         self.check_serial()?;
+        self.check_open_as()?;
         if self.protocol != "ssh" && (!self.workspace.is_terminal() || self.kube.is_some()) {
             return Err(Msg::NATIVE_STORAGE_KUBERNETES_VIEW_IS_ONLY_AVAILABLE.into());
         }
@@ -612,6 +619,7 @@ pub(crate) mod tests {
             serial: None,
             forward_x11: false,
             x11_display: String::new(),
+            open_as: None,
         }
     }
     #[test]

@@ -18,7 +18,7 @@ use crate::{
     storage::Result,
 };
 pub use event::{ChatEvent, EndReason};
-use program::{Change, Program};
+use program::{Change, Program, StartSettings};
 use russh::client;
 use std::{
     collections::{HashMap, HashSet},
@@ -79,7 +79,7 @@ impl Chats {
             .ok_or_else(|| Msg::NATIVE_CHAT_CHAT_SESSION_NOT_STARTED.into())
     }
     /// Records a started chat, or gives back `None` if another start for this ID won the race.
-    fn insert(&self, id: &str, agent: Agent, program: Program) -> Option<Arc<Chat>> {
+    fn insert(&self, id: &str, agent: Agent, reader: program::Reader) -> Option<Arc<Chat>> {
         let mut entries = self.entries.lock().unwrap();
         if entries.contains_key(id) {
             return None;
@@ -88,7 +88,7 @@ impl Chats {
             agent,
             sending: Default::default(),
             reading: Mutex::new(None),
-            reader: Mutex::new(program.reader()),
+            reader: Mutex::new(reader),
             events: Mutex::default(),
             asking: Mutex::default(),
         });
@@ -174,8 +174,18 @@ pub async fn chat_disconnect(state: State<'_, AppState>, id: String) -> Result<(
     Ok(())
 }
 
+/// The agent's reader and its first lines, or why the start settings cannot be used.
+fn prepare(
+    program: Program,
+    start: Option<StartSettings>,
+) -> Result<(program::Reader, Vec<String>)> {
+    let mut reader = program.reader();
+    let opening = reader.opening(&start.unwrap_or_default())?;
+    Ok((reader, opening))
+}
+
 /// Starts `program` in `folder` (empty: the login folder) through SSH connection `connection`,
-/// the chat's own or a terminal's.
+/// the chat's own or a terminal's, with the permission mode, model and effort of `start`.
 #[tauri::command]
 pub async fn chat_start(
     state: State<'_, AppState>,
@@ -183,12 +193,14 @@ pub async fn chat_start(
     connection: String,
     folder: String,
     program: String,
+    start: Option<StartSettings>,
     on_event: Channel<ChatEvent>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
         return Err(Msg::NATIVE_CHAT_INVALID_CHAT_ID.into());
     }
     let program = Program::of(&program)?;
+    let (reader, opening) = prepare(program, start)?;
     if let Some(problem) = runner::folder_problem(&folder) {
         return Err(problem.into());
     }
@@ -205,12 +217,12 @@ pub async fn chat_start(
         connection: Mutex::new(connection),
         offset: AtomicU64::new(0),
     };
-    let Some(chat) = state.chats.insert(&id, Agent::Remote(remote), program) else {
+    let Some(chat) = state.chats.insert(&id, Agent::Remote(remote), reader) else {
         let _ = runner::stop(&handle, &name).await;
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
     state.chats.attach(&chat, handle, on_event);
-    open_conversation(&state, &id).await
+    open_conversation(&state, &id, opening).await
 }
 
 /// Reads on through `connection` after the chat's connection was lost. Output the agent wrote in
@@ -239,12 +251,14 @@ pub async fn chat_start_local(
     id: String,
     folder: String,
     program: String,
+    start: Option<StartSettings>,
     on_event: Channel<ChatEvent>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
         return Err(Msg::NATIVE_CHAT_INVALID_CHAT_ID.into());
     }
     let program = Program::of(&program)?;
+    let (reader, opening) = prepare(program, start)?;
     if state.chats.entries.lock().unwrap().contains_key(&id) {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     }
@@ -257,19 +271,18 @@ pub async fn chat_start_local(
     .map_err(|_| Msg::NATIVE_CHAT_UNABLE_TO_START_AGENT.to_string())??;
     let Some(chat) = state
         .chats
-        .insert(&id, Agent::Local(Box::new(agent)), program)
+        .insert(&id, Agent::Local(Box::new(agent)), reader)
     else {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
     *chat.events.lock().unwrap() = Some(on_event.clone());
     let task = tauri::async_runtime::spawn(read_local(stdout, stderr, chat.clone(), on_event));
     *chat.reading.lock().unwrap() = Some(task);
-    open_conversation(&state, &id).await
+    open_conversation(&state, &id, opening).await
 }
 
 /// What the agent is told first: what it offers, and for Codex the conversation itself.
-async fn open_conversation(state: &AppState, id: &str) -> Result<()> {
-    let opening = state.chats.get(id)?.reader.lock().unwrap().opening();
+async fn open_conversation(state: &AppState, id: &str, opening: Vec<String>) -> Result<()> {
     for line in opening {
         deliver(state, id, &line).await?;
     }

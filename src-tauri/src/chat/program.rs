@@ -3,6 +3,7 @@
 use super::{approval::Decision, claude, codex, event::ChatEvent};
 use crate::storage::Result;
 use crate::ui_text::MessageKey as Msg;
+use serde::Deserialize;
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +42,19 @@ impl Program {
     }
 }
 
+/// What a new chat starts with (AC.6): the user's defaults for the program, or what the start
+/// screen chose. Empty leaves the agent's own setting.
+#[derive(Deserialize, Default, Debug, Clone)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StartSettings {
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub effort: String,
+}
+
 /// What a request from the chat comes to: a line for the agent, an event the chat shows at once
 /// because the agent takes the setting only with the next turn, or nothing to do.
 pub enum Change {
@@ -64,11 +78,23 @@ impl Reader {
         }
     }
 
-    /// The lines that start the conversation once the agent runs.
-    pub fn opening(&mut self) -> Vec<String> {
+    /// The lines that start the conversation once the agent runs, with `start` applied before the
+    /// first message. A value the agent does not take is refused before anything runs.
+    pub fn opening(&mut self, start: &StartSettings) -> Result<Vec<String>> {
         match self {
-            Self::Claude(_) => vec![claude::initialize_message(), claude::settings_message()],
-            Self::Codex(reader) => reader.opening(),
+            Self::Claude(_) => claude::opening(start),
+            Self::Codex(reader) => {
+                if !start.mode.is_empty() {
+                    reader.set_mode(&start.mode)?;
+                }
+                if !start.model.is_empty() {
+                    reader.set_model(&start.model)?;
+                }
+                if !start.effort.is_empty() {
+                    reader.set_effort(&start.effort)?;
+                }
+                Ok(reader.opening())
+            }
         }
     }
 
@@ -147,5 +173,97 @@ impl Reader {
             Self::Claude(_) => super::approval::answer_message(request, input, decision),
             Self::Codex(_) => codex::answer_message(input, decision),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn start(mode: &str, model: &str, effort: &str) -> StartSettings {
+        StartSettings {
+            mode: mode.into(),
+            model: model.into(),
+            effort: effort.into(),
+        }
+    }
+    fn json(line: &str) -> Value {
+        serde_json::from_str(line).unwrap()
+    }
+
+    #[test]
+    fn claude_start_settings_go_between_initialize_and_reading_the_settings() {
+        let lines = Program::Claude
+            .reader()
+            .opening(&start("plan", "sonnet", "high"))
+            .unwrap();
+        let asked: Vec<Value> = lines
+            .iter()
+            .map(|l| json(l)["request"]["subtype"].clone())
+            .collect();
+        assert_eq!(
+            asked,
+            [
+                "initialize",
+                "set_model",
+                "apply_flag_settings",
+                "set_permission_mode",
+                "get_settings"
+            ]
+        );
+        assert_eq!(json(&lines[3])["request"]["mode"], "plan");
+        for plain in [StartSettings::default(), start("default", "", "")] {
+            assert_eq!(Program::Claude.reader().opening(&plain).unwrap().len(), 2);
+        }
+        for bad in [
+            start("yolo", "", ""),
+            start("", "a b", ""),
+            start("", "", "ultra"),
+        ] {
+            assert!(Program::Claude.reader().opening(&bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn codex_start_settings_reach_the_thread_and_the_first_turn() {
+        let mut reader = Program::Codex.reader();
+        let lines = reader.opening(&start("readOnly", "gpt-y", "low")).unwrap();
+        let thread = json(&lines[2]);
+        assert_eq!(thread["method"], "thread/start");
+        assert_eq!(thread["params"]["sandbox"], "read-only");
+        let events = reader.read(
+            r#"{"id":2,"result":{"thread":{"id":"th1"},"model":"gpt-x","reasoningEffort":"high"}}"#,
+        );
+        assert_eq!(
+            events,
+            [
+                ChatEvent::Started {
+                    session: "th1".into(),
+                    model: "gpt-y".into()
+                },
+                ChatEvent::Mode {
+                    mode: "readOnly".into()
+                },
+                ChatEvent::Effort {
+                    level: "low".into()
+                },
+            ]
+        );
+        let turn = json(&reader.user_message("hi").unwrap());
+        assert_eq!(turn["params"]["model"], "gpt-y");
+        assert_eq!(turn["params"]["effort"], "low");
+        assert_eq!(turn["params"]["sandboxPolicy"]["type"], "readOnly");
+        assert!(
+            Program::Codex
+                .reader()
+                .opening(&start("acceptEdits", "", ""))
+                .is_err(),
+            "codex has no edit-only mode"
+        );
+        let bypass = Program::Codex
+            .reader()
+            .opening(&start("bypassPermissions", "", ""))
+            .unwrap();
+        assert_eq!(json(&bypass[2])["params"]["approvalPolicy"], "never");
     }
 }

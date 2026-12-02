@@ -195,6 +195,7 @@ fn base() -> Profile {
         serial: None,
         forward_x11: false,
         x11_display: String::new(),
+        open_as: None,
     }
 }
 fn stress_seconds() -> u64 {

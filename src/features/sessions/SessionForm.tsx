@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { JumpEditor } from './JumpEditor';
 import { TmuxField } from './TmuxField';
+import { OpenAsField } from './OpenAsField';
 import { WorkspaceField } from './WorkspaceField';
 import { AgentForwardField } from './AgentForwardField';
 import { X11Field } from './X11Field';
@@ -213,6 +214,7 @@ export function SessionForm({
             </>
           )}
           {profile.protocol === 'ssh' && <WorkspaceField profile={profile} field={field} />}
+          {profile.protocol === 'ssh' && <OpenAsField profile={profile} field={field} />}
           <details
             ref={advanced}
             className="wide session-advanced"

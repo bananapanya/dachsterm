@@ -14,6 +14,8 @@ import { Dialog } from '../components/Dialog';
 import { Icon, type IconName } from '../components/Icon';
 import { AgentPresetSettings } from '../features/agents/AgentPresetSettings';
 import { LocalAgentSettings } from '../features/agents/LocalAgentSettings';
+import { claudeChatModels } from '../features/agents/agentOptions';
+import { ChatDefaultsSettings } from '../features/chat/ChatDefaultsSettings';
 import { MaintenancePanel } from '../features/settings/MaintenancePanel';
 import { SessionManager } from '../features/sessions/SessionManager';
 import { SessionTransfer } from '../features/sessions/SessionTransfer';
@@ -184,6 +186,7 @@ function SettingsWindow({
     git: <GitSettingsSection session={session} repo={request?.repo} />,
     agents: (
       <>
+        <ChatDefaultsSettings claudeModels={claudeChatModels} />
         <AgentPresetSettings />
         <LocalAgentSettings />
         <p className="field-help">

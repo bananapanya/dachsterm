@@ -129,6 +129,31 @@ pub fn ultracode_message(on: bool) -> String {
     })
 }
 
+/// The first lines: what the agent offers, then the start settings, then the effective settings,
+/// read last so the effort shown is the one the start set.
+pub fn opening(start: &super::program::StartSettings) -> Result<Vec<String>, String> {
+    let mut lines = vec![initialize_message()];
+    if !start.model.is_empty() {
+        if let Some(problem) = model_problem(&start.model) {
+            return Err(problem.into());
+        }
+        lines.push(model_message(&start.model));
+    }
+    if !start.effort.is_empty() {
+        lines.push(
+            effort_message(&start.effort).ok_or(Msg::NATIVE_PROGRAM_UNKNOWN_EFFORT_LEVEL.text())?,
+        );
+    }
+    // The agent starts in its default mode; the line is only needed for another one.
+    if !start.mode.is_empty() && start.mode != "default" {
+        lines.push(
+            mode_message(&start.mode).ok_or(Msg::NATIVE_PROGRAM_UNKNOWN_PERMISSION_MODE.text())?,
+        );
+    }
+    lines.push(settings_message());
+    Ok(lines)
+}
+
 pub fn usage_message() -> String {
     control("usage", json!({ "subtype": "get_usage" }))
 }

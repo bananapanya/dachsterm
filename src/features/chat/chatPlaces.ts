@@ -1,4 +1,5 @@
 import { folderProblem } from '../../lib/shell';
+import { storedValue } from '../../lib/storedValue';
 
 /** The agent CLIs a chat runs, by their command names (design §1). */
 export type ChatProgram = 'claude' | 'codex';
@@ -77,13 +78,11 @@ export function readLaunch(): ChatLaunch {
   }
 }
 
-export function saveLaunch(launch: ChatLaunch) {
-  try {
-    localStorage.setItem(chatLaunchKey, JSON.stringify(launch));
-  } catch {
-    // The choice still holds until the app closes.
-  }
-}
+/** Shared by the title bar's entry and the settings screen, which both set the agent. */
+const launchStore = storedValue(chatLaunchKey, readLaunch);
+export const currentLaunch = launchStore.get;
+export const useLaunch = launchStore.use;
+export const saveLaunch = launchStore.set;
 
 /** Puts `opened` first among the recent workspaces. */
 export const withRecent = (launch: ChatLaunch, opened: ChatWorkspace): ChatLaunch => ({

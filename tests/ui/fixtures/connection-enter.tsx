@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AuthDialog } from '../../../src/app/AuthDialog';
+import { opensAsChat } from '../../../src/features/chat/chatDefaults';
 import { ConnectionTree, type TreeActions } from '../../../src/app/ConnectionTree';
 import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
 import { blankProfile, type Profile } from '../../../src/lib/ipc';
@@ -16,6 +17,8 @@ interface ConnectionEnterFixture {
   connects: { typed: boolean }[];
   /** What the tree handed on, when the page runs with `?handoff` and so has a receiver. */
   handoffs: Handoff[];
+  /** The sessions opened as chats, by ID. */
+  chats: string[];
 }
 declare global {
   interface Window {
@@ -23,7 +26,7 @@ declare global {
   }
 }
 
-const state: ConnectionEnterFixture = { connects: [], handoffs: [] };
+const state: ConnectionEnterFixture = { connects: [], handoffs: [], chats: [] };
 window.__connectionEnter = state;
 const profile: Profile = {
   ...blankProfile(),
@@ -34,6 +37,14 @@ const profile: Profile = {
   auth: 'key',
   keyPath: '/keys/id_locked',
 };
+/** A session set to open as a chat whatever the app-wide setting (AC.6). */
+const chatty: Profile = {
+  ...profile,
+  id: 'chatty',
+  name: '채팅 세션',
+  auth: 'password',
+  openAs: 'chat',
+};
 const ignore = () => {};
 
 function Fixture() {
@@ -41,7 +52,7 @@ function Fixture() {
   const actions: TreeActions = {
     connect: setAsking,
     startAgent: ignore,
-    chats: { ask: ignore, recent: [] },
+    chats: { ask: (p) => state.chats.push(p.id), opens: (p) => opensAsChat(p), recent: [] },
     edit: ignore,
     toggleFavorite: ignore,
     duplicate: ignore,
@@ -56,7 +67,7 @@ function Fixture() {
   return (
     <>
       <ConnectionTree
-        profiles={[profile]}
+        profiles={[profile, chatty]}
         groups={[]}
         query=""
         local={{ targets: [], warning: null }}

@@ -969,6 +969,7 @@
   "native.state.kubectlExitedWithCode": "kubectl exited with exit code {code}.",
   "native.state.unableToDetermineKubectlExit": "Cannot determine kubectl exit status.",
   "native.state.unableToExecuteKubectl": "Cannot execute kubectl.",
+  "native.storage.chatIsOnlyAvailableForSsh": "Opening as a chat is only available for SSH sessions.",
   "native.storage.databaseCreatedInTheNew": "This is a database created in the new version. Please update the app.",
   "native.storage.failedToPerformSessionDatabase": "Failed to perform session database operation.",
   "native.storage.failedToSavePassphrasePlease": "Could not save the passphrase. Please try again.",

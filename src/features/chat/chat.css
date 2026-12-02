@@ -403,6 +403,15 @@
 .chat-open-error {
   color: var(--color-status-error);
 }
+.chat-risky-note {
+  color: var(--color-status-warning);
+}
+/* A note among the settings' rows, set off like a row. */
+.chat-setting-note {
+  margin: 0;
+  padding: var(--space-xs) var(--space-md);
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+}
 
 .chat-popover > button.risky b,
 .chat-risky {

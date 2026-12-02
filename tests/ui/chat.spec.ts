@@ -414,7 +414,11 @@ test('a codex chat starts codex and offers its own modes and efforts', async ({ 
   const started = await page.evaluate(() =>
     window.__chat.calls.find((c) => c.command === 'chat_start_local'),
   );
-  expect(started?.args).toMatchObject({ program: 'codex', folder: '/Users/me/work/app' });
+  expect(started?.args).toMatchObject({
+    program: 'codex',
+    folder: '/Users/me/work/app',
+    start: { mode: '', model: '', effort: '' },
+  });
   await expect(page.locator('.chat-head')).toContainText('codex · zsh · 기본 셸');
   await emit(page, [
     { kind: 'started', session: 'th1', model: 'gpt-x' },
@@ -442,6 +446,10 @@ test('a codex chat starts codex and offers its own modes and efforts', async ({ 
     },
   ]);
   const calls = () => page.evaluate(() => window.__chat.calls.map((c) => c.command));
+  // The settings offer the models codex listed, since it names them only in a chat (AC.6).
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('dachsterm.chatModels') ?? '[]')),
+  ).toEqual([{ value: 'gpt-x', label: 'GPT-X', levels: ['low', 'high', 'ultra'] }]);
 
   await page.getByRole('button', { name: '모델 GPT-X' }).click();
   const efforts = page.getByRole('group', { name: '노력 수준' });

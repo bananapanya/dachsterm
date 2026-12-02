@@ -148,7 +148,7 @@ function Page() {
             actions={{
               connect: () => {},
               startAgent: () => {},
-              chats: { ask: () => {}, recent: [] },
+              chats: { ask: () => {}, opens: () => false, recent: [] },
               edit: () => {},
               toggleFavorite: () => {},
               duplicate: () => {},
