@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { Icon } from '../../components/Icon';
 import type { TerminalSession } from '../terminal/session';
+import { localTargetOf } from '../terminal/sessionKind';
 import { FilePanel } from './FilePanel';
 import { LocalFilePanel } from './LocalFilePanel';
 
@@ -12,10 +13,9 @@ export function SidebarFiles({
   session?: TerminalSession;
   showConnections: () => void;
 }) {
-  if (session?.localTarget)
-    return (
-      <LocalFilePanel key={session.connectionId} session={session} target={session.localTarget} />
-    );
+  const local = session && localTargetOf(session);
+  if (session && local)
+    return <LocalFilePanel key={session.connectionId} session={session} target={local} />;
   if (session?.kind === 'telnet' || session?.kind === 'serial')
     return (
       <div className="file-empty">
@@ -24,7 +24,7 @@ export function SidebarFiles({
         <p>{tr('sftp.sidebarFiles.telnetSerialConnectionsDoNot')}</p>
       </div>
     );
-  if (session && session.profile.protocol !== 'ssh')
+  if (session?.kind === 'ftp')
     return (
       <div className="file-empty">
         <Icon name="folder" size={32} />
@@ -33,5 +33,6 @@ export function SidebarFiles({
         <button onClick={showConnections}>{tr('sftp.sidebarFiles.viewConnectionList')}</button>
       </div>
     );
-  return <FilePanel session={session?.podTerminal ? undefined : session} />;
+  // A pod tab has no files of its own (`sessionSource`).
+  return <FilePanel session={session?.kind === 'pod' ? undefined : session} />;
 }

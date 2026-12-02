@@ -1,5 +1,6 @@
 import type { TabStart } from '../features/terminal/launch';
 import { TerminalSession, type LocalTarget } from '../features/terminal/session';
+import { localTargetOf } from '../features/terminal/sessionKind';
 import { localTransport } from '../features/terminal/transport';
 import type { Profile } from '../lib/ipc';
 import { currentTranslation } from '../lib/i18n';
@@ -28,10 +29,12 @@ export type TabPlace =
   | { kind: 'saved'; profile: Profile };
 
 /** What a tab was opened on, to open the same again. `saved` is its connection as saved now. */
-export const placeOf = (session: TerminalSession, saved: Profile): TabPlace =>
-  session.localTarget
-    ? { kind: 'local', target: session.localTarget, cluster: localClusterOf(session.profile) }
+export function placeOf(session: TerminalSession, saved: Profile): TabPlace {
+  const target = localTargetOf(session);
+  return target
+    ? { kind: 'local', target, cluster: localClusterOf(session.profile) }
     : { kind: 'saved', profile: saved };
+}
 
 /** A tab on one of this PC's shells, not started yet. */
 export const localSession = (target: LocalTarget, at: LocalOpening, theme: ThemeDefinition) =>

@@ -54,7 +54,7 @@ function KubeOrTerminal({ openPodTerminal, ...props }: KubeProps) {
   return (
     <div className="session-pane">
       {display !== 'off' && (
-        <LocalCluster.Provider value={!!session.localTarget}>
+        <LocalCluster.Provider value={session.kind === 'local'}>
           <KubeWorkspace
             key={session.connectionId}
             connectionId={session.connectionId}

@@ -4,6 +4,7 @@ import { call, errorText } from '../../lib/ipc';
 import { commandMarksOf } from '../terminal/commandMarks';
 import { terminalPreferences, useTerminalPreferences } from '../terminal/preferences';
 import type { TerminalSession } from '../terminal/session';
+import { localTargetOf } from '../terminal/sessionKind';
 import {
   GitScheduler,
   gitPath,
@@ -25,7 +26,7 @@ class GitStatusStore {
     this.scheduler = new GitScheduler({
       query: async (folder) => {
         const id = session.connectionId;
-        const target = session.localTarget;
+        const target = localTargetOf(session);
         const askedAt = Date.now();
         const untrackedFiles = gitDisplay().untracked === 'files';
         const result = await (target

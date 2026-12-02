@@ -165,6 +165,15 @@ test('status failure and another connection running block unsafe edits', async (
   await expect(row.getByRole('button', { name: '시작', exact: true })).toBeDisabled();
 });
 
+test('server ports go over an SSH tab, never a pod tab of the same session', async ({ page }) => {
+  await page.goto('/tests/ui/fixtures/tunnels.html');
+  await expect(page.getByRole('button', { name: '서버 포트 보기', exact: true })).toBeEnabled();
+  await page.goto('/tests/ui/fixtures/tunnels.html?pod');
+  const ports = page.getByRole('button', { name: '서버 포트 보기', exact: true });
+  await expect(ports).toBeDisabled();
+  await expect(ports).toHaveAttribute('title', 'SSH 서버에 먼저 연결하세요');
+});
+
 test('a port handed over waits in the window and opens only when its button is pressed', async ({
   page,
 }) => {

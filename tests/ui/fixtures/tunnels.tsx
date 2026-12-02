@@ -113,9 +113,20 @@ state.disconnect = () => {
   connectionState = 'closed';
   listeners.forEach((fn) => fn());
 };
+// A connected pod shell of the same saved session: its profile says SSH, its kind does not.
+const pod = {
+  kind: 'pod',
+  profile,
+  connectionId: 'pod-1',
+  snapshot: () => ({ status: 'connected' }),
+  subscribe: () => () => {},
+} as unknown as TerminalSession;
 applyTheme(getCurrentTheme());
+const params = new URLSearchParams(location.search);
 // `?sent=host:port` shows the window a port handed over from a port check opens in.
-const sent = new URLSearchParams(location.search).get('sent')?.split(':');
+const sent = params.get('sent')?.split(':');
+// `?pod` opens the window with only a pod tab connected.
+const onlyPod = params.has('pod');
 createRoot(document.getElementById('root')!).render(
   sent ? (
     <ForwardPortDialog
@@ -125,8 +136,8 @@ createRoot(document.getElementById('root')!).render(
     />
   ) : (
     <TunnelPanel
-      sessions={[session]}
-      session={session}
+      sessions={onlyPod ? [pod] : [session]}
+      session={onlyPod ? undefined : session}
       profiles={[profile, { ...profile, id: 'ftp', name: 'FTP 제외', protocol: 'ftp' }]}
       close={() => {}}
     />

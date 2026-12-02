@@ -212,7 +212,7 @@ export function App() {
     }
     const session = new TerminalSession(profile, theme, () => {
       void refresh();
-      if (profile.protocol === 'ssh') revealFiles();
+      if (session.kind === 'ssh') revealFiles();
     });
     setTabs((previous) => [...previous, session]);
     workspace.open(sessionRef(session), opening.beside);
