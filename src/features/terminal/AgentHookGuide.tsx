@@ -12,6 +12,7 @@ export function AgentHookGuide({ notice }: { notice: (message: string) => void }
     <details className="agent-hook-guide">
       <summary>{tr('terminal.agentHookGuide.displayCliAgentStatusInside')}</summary>
       <p className="muted">{tr('terminal.agentHookGuide.theCliAgentInsideTmux')}</p>
+      <p className="muted">{tr('terminal.agentHookGuide.subagentHooks')}</p>
       <pre tabIndex={0}>{agentHookExample}</pre>
       <button type="button" onClick={() => copy(agentHookExample)}>
         {tr('terminal.agentHookGuide.copyHookExample')}

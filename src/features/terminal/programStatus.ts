@@ -1,4 +1,6 @@
 import { tr } from '../../lib/i18n';
+import { validId } from './programIds';
+import { TerminalSubagents } from './subagents';
 /**
  * OSC 7501 Program Status Protocol, revision 0.4. A program reports what it is doing and the tab
  * shows it. Report contents come from the server, so they are checked in full before any record
@@ -32,12 +34,6 @@ const maxDetail = 200;
 const textLimits = { msg: { encoded: 2732, decoded: 2048 }, title: { encoded: 256, decoded: 192 } };
 const priority: Exclude<ProgramState, 'idle'>[] = ['blocked', 'error', 'working', 'done'];
 const hiddenCharacters = /[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g;
-
-function validId(id: string) {
-  if (id.length > 128) return false;
-  const segments = id.split('/');
-  return segments.length <= 8 && segments.every((s) => /^[A-Za-z0-9_.+-]{1,32}$/.test(s));
-}
 
 /** Null means the report is invalid. The protocol discards an invalid report as a whole. */
 function decodeText(encoded: string, limit: { encoded: number; decoded: number }) {
@@ -108,6 +104,8 @@ export class ProgramStatus {
   private seen = new Set<string>();
   private summary: ProgramSummary | null = null;
   private listeners = new Set<() => void>();
+  /** The program's subagents as its hooks report them (AC.8). They end with the program. */
+  readonly subagents = new TerminalSubagents();
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -153,6 +151,7 @@ export class ProgramStatus {
   programEnded() {
     for (const [id, record] of this.records)
       if (record.state === 'working' || record.state === 'blocked') this.records.delete(id);
+    this.subagents.clear();
     this.changed();
   }
   /** The user is back. A program waiting for them keeps showing until it reports otherwise. */
@@ -164,6 +163,7 @@ export class ProgramStatus {
   reset() {
     this.records.clear();
     this.seen.clear();
+    this.subagents.clear();
     this.changed();
   }
 }

@@ -102,6 +102,27 @@ describe('terminal integrations', () => {
     expect(status.snapshot()?.state).toBe('error');
   });
 
+  it('follows subagents a hook reports, and keeps a bad report from reaching anything else', async () => {
+    const { status, write, attention } = setup();
+    await write('\x1b]777;DachsTerm;agent;start;agent-1;Explore\x07');
+    await write('\x1b]777;DachsTerm;agent;start;agent-2;Plan\x07');
+    await write('\x1b]777;DachsTerm;agent;stop;agent-1;Explore\x07');
+    expect(status.subagents.snapshot().map((a) => [a.id, a.running])).toEqual([
+      ['agent-1', false],
+      ['agent-2', true],
+    ]);
+    await write('\x1b]777;DachsTerm;agent;start;a b;x\x07');
+    expect(status.subagents.snapshot()).toHaveLength(2);
+    expect(attention).not.toHaveBeenCalled();
+    // The shell prompt after the agent exits ends them.
+    await write('\x1b]133;A\x07');
+    expect(status.subagents.snapshot()).toEqual([]);
+    saveTerminalPreferences({ programStatus: false });
+    await write('\x1b]777;DachsTerm;agent;start;agent-3;Explore\x07');
+    expect(status.subagents.snapshot()).toEqual([]);
+    saveTerminalPreferences({ programStatus: true });
+  });
+
   it('ignores a hook status while the setting is off', async () => {
     const { status, write } = setup();
     saveTerminalPreferences({ programStatus: false });

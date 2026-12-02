@@ -6,6 +6,7 @@ import {
   StatusBadge,
   useProgramSummary,
 } from '../features/terminal/StatusBadge';
+import { SubagentBadge, subagentCountText, useSubagents } from '../features/terminal/SubagentBadge';
 import { isRecording, useLogStatus } from '../features/terminal/logStatus';
 import { useSignWaiting } from '../features/terminal/agentSign';
 import { capabilities } from '../features/terminal/sessionKind';
@@ -52,6 +53,7 @@ export function SessionTab({
 }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   const summary = useProgramSummary(session.programStatus);
+  const subagents = useSubagents(session.programStatus);
   const log = useLogStatus(capabilities(session).log ? session.connectionId : null);
   // Opening the tab counts as seeing a result, whichever way the user got here. A result arriving
   // on the open tab stays until the user acts, since they may be looking at another window.
@@ -70,6 +72,7 @@ export function SessionTab({
   const label = [
     session.profile.name,
     program && programSummaryText(program),
+    subagentCountText(subagents),
     repo && gitSentence(repo),
   ].filter(Boolean);
   return (
@@ -89,6 +92,7 @@ export function SessionTab({
         )}
         {session.profile.name}
         {program ? <StatusBadge summary={program} /> : <ConnectionMark status={state.status} />}
+        {state.status === 'connected' && <SubagentBadge list={subagents} />}
         {isRecording(log) && (
           <small className="tab-rec" title={tr('app.sessionTab.sessionLogging')}>
             REC

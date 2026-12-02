@@ -48,7 +48,7 @@ function setup() {
   const report = (body: string) => act(() => programStatus.report(body));
   // A connected tab shows a dot and names its state for screen readers; a program shows its badge.
   const label = () => host.querySelector('[role=tab] small, [role=tab] .sr-only')?.textContent;
-  return { programStatus, agentSign, render, report, label };
+  return { programStatus, agentSign, render, report, label, host };
 }
 const roots: Root[] = [];
 
@@ -84,6 +84,26 @@ describe('session tab status', () => {
     await report('state=blocked');
     await render(true);
     expect(label()).toBe('입력 대기');
+  });
+
+  it('counts running subagents while there are any, and names them in its tooltip (AC.8)', async () => {
+    const { programStatus, render, host } = setup();
+    await render(false);
+    const signal = (action: 'start' | 'stop', id: string) =>
+      act(() => programStatus.subagents.signal({ action, id, type: 'Explore' }));
+    await signal('start', 'a');
+    await signal('start', 'b');
+    await signal('stop', 'a');
+    const shown = () => host.querySelector<HTMLElement>('.program-subagents');
+    expect(shown()?.textContent).toBe('서브 1');
+    expect(host.querySelector('[role=tab]')?.getAttribute('aria-label')).toBe('server 서브 1');
+    await act(() => shown()!.dispatchEvent(new Event('pointerover', { bubbles: true })));
+    expect(shown()?.title.split('\n')).toEqual([
+      expect.stringMatching(/^Explore · 실행 중 · /),
+      expect.stringMatching(/^Explore · 끝남 · /),
+    ]);
+    await signal('stop', 'b');
+    expect(shown()).toBeNull();
   });
 
   it('shows a sign request on its own connection as waiting for the user', async () => {
