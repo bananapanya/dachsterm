@@ -37,6 +37,7 @@ import {
 import { checkGitDiff } from './verify-git-diff.mjs';
 import { checkDocumentEditor } from './verify-document-editor.mjs';
 import { checkFilePreview, fileOpener } from './verify-file-preview.mjs';
+import { checkLocalChats } from './verify-chat-native.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 // `--agent-only` runs only the DX.13 local agent steps after the first PowerShell tab,
@@ -46,7 +47,10 @@ if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.
 // `--file-tab-only` only the GE.5 file tab steps, `--git-settings-only` only the GE.10
 // Settings → Git steps, `--git-diff-only` only the GE.8 diff tab steps, and
 // `--document-editor-only` only the TL.4 steps, which open no terminal at all, and
-// `--file-preview-only` only the FV previews of pictures and documents.
+// `--file-preview-only` only the FV previews of pictures and documents. `--chat-only` runs
+// only the agent chats on this PC with the real, logged-in claude and codex (AC), which spend a
+// few small turns of those accounts.
+const chatOnly = process.argv.includes('--chat-only');
 const filePreviewOnly = process.argv.includes('--file-preview-only');
 const documentEditorOnly = process.argv.includes('--document-editor-only');
 const agentOnly = process.argv.includes('--agent-only');
@@ -1210,6 +1214,15 @@ try {
   const page = await launch();
   if (documentEditorOnly) {
     await checkDocumentEditor(page, directory, app.pid);
+    throw finished;
+  }
+  if (chatOnly) {
+    // The restart keeps the app data folder, so the chat history is there again.
+    const relaunch = async () => {
+      await shutdown();
+      return launch();
+    };
+    await checkLocalChats({ page, directory, relaunch });
     throw finished;
   }
   await expect(

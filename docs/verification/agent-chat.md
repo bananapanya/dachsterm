@@ -219,3 +219,15 @@
 - **실측으로 고친 검사:** 0.155.1에서는 `model/list` 응답이 `thread/start`보다 먼저 와 `Capabilities`가 `Started`보다 앞설 수 있어 두 이벤트를 순서 없이 기다리게 했다. 이 계정에서는 Codex가 고른 기본 모델이 "ChatGPT 계정으로 쓸 수 없는 모델"로 거절돼(턴 `ok:false`) 검사는 `model/list`가 준 첫 모델로 턴을 보낸다. 앱에서도 Codex 설정의 기본 모델을 쓸 수 없는 계정이면 첫 턴이 그 오류로 끝나며, 사용자가 모델 메뉴에서 고르면 된다.
 - **게이트(Windows, 미커밋 트리):** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과, `cargo test -p dachsterm --lib --locked chat::` 51 통과(무시 1, 새 2건: 서버 샌드박스 안내, 프로세스 트리 종료). `tree.rs`의 macOS 경로는 같은 툴체인(1.99.1)으로 이 파일과 `tokio`만 담은 임시 크레이트를 `cargo check --tests --target aarch64-apple-darwin`으로 검사해 통과(앱 전체는 objc 빌드 스크립트 때문에 Windows에서 교차 검사 불가). `npx vitest run src/lib/i18n` 2 통과, `npm run typecheck` 통과.
 - **대기:** SSH 서버의 Codex 왕복과 샌드박스 안내 실측(서버 컨테이너 안에 로그인한 `codex`가 필요한데 사용자 로그인 정보를 컨테이너로 옮기지 않는다는 조건 때문에 진행하지 않음), macOS에서 프로세스 그룹 종료 실측과 `tree` 테스트 실행(Mac 실기기·macOS 게이트).
+
+## 실제 CLI 검사 묶음 (2026-12-03, `43ba550` 위 `feat/ac10-docs`)
+
+- **검사:** `src-tauri/src/chat/live_tests.rs`(모두 `#[ignore]`). 앱과 같은 `Program::prepare`·`arguments`·`local::start`·리더로 로그인한 CLI를 이 PC에서 띄운다. `npm run probe:chat-live`(`cargo test -p dachsterm --lib --locked chat::live_tests -- --ignored --test-threads=1 --nocapture`)로 돈다. 실패 메시지는 이벤트 종류만 출력하고 대화 내용은 남기지 않는다. 실행 파일은 `local::locate`가 찾고 `DACHSTERM_REAL_CLAUDE`·`DACHSTERM_REAL_CODEX`로 바꿀 수 있다. 기존 `codex/tests.rs`의 실제 Codex 검사는 이 파일로 옮겼다.
+- **결과(Windows, `claude` 2.1.114, `codex-cli` 0.155.1, 동작마다 짧은 왕복 1회):**
+  - `claude_round_trip_and_resume`(AC.6·AC.9): 모델 목록 3개, `haiku`로 한 턴, 정지 뒤 프로세스 트리 7개 종료, `--resume`으로 같은 세션 ID를 이어 앞 턴의 답을 기억함. 8.93초.
+  - `codex_round_trip_and_resume`(AC.3·AC.6·AC.9): 모델 목록 6개, 첫 모델로 한 턴, 트리 4개 종료, `thread/resume`으로 같은 스레드를 이어 앞 턴을 기억함. 18.90초.
+  - `claude_approvals`(AC.5, 권한 `default`): 거절하면 파일이 생기지 않고, **이번만 허용**하면 생김. 12.28초.
+  - `codex_approvals`(AC.5, 권한 `readOnly`): 같은 결과. 23.77초. 처음 문구("거절되면 다시 시도하지 말 것")로는 Codex가 샌드박스 안에서 명령을 실행해 실패한 것을 거절로 보고 승인을 요청하지 않아 두 번 시간 초과(240초)했다. 샌드박스 밖 실행을 요청하라는 문구로 바꾼 뒤 통과. 앱 동작 문제가 아니라 모델이 승인을 요청할지 스스로 정하는 `on-request` 정책 때문이다.
+  - `claude_subagent`(AC.7): 서브 시작 `agentStarted`(부모 없음, 호출 ID 있음)와 `agentFinished`가 도구 호출 사이에 옴. 7.19초. "Task 도구"라고만 쓴 첫 문구에서는 `haiku`가 도구를 부르지 않아 실패했고 현재 이름 `Agent`를 쓴 문구로 통과.
+- **게이트:** `cargo fmt --all --check`, `cargo clippy -p dachsterm --all-targets --locked -- -D warnings` 통과(미커밋 트리).
+- **대기:** 중첩 서브(서브가 시작한 서브)의 실제 모양, Codex 서브 스레드(`collabAgentToolCall`) 실측, AC.8 훅(대화형 `claude`에 훅 설정이 필요해 이 PC 전역 설정을 바꾸지 않는다는 조건으로 하지 않음).

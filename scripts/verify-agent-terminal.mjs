@@ -14,6 +14,7 @@ import {
 } from './native-workspace.mjs';
 import { checkServerDragFetch } from './native-drag-fetch.mjs';
 import { checkGitConfigTarget } from './verify-git-settings.mjs';
+import { checkChatForwarding } from './verify-chat-native.mjs';
 
 const promptFolder = '/home/probe/.cache/dachsterm/prompt';
 const tmuxName = 'dachs-native';
@@ -488,6 +489,20 @@ export async function verifyAgentTerminal({
   const forwardProfile = (await invoke('sessions')).profiles.find((p) => p.name === forwardName);
   assert.equal(forwardProfile.forwardAgent, true);
   await page.getByRole('button', { name: `${forwardName} 탭 닫기`, exact: true }).click();
+  // AC.11: the same session opened as a chat on a login of its own, with no terminal to share.
+  setStage('AC.11 chat agent forwarding');
+  await checkChatForwarding({
+    page,
+    docker,
+    container,
+    profile: forwardName,
+    work,
+    push: (n) =>
+      `cd ${work} && echo ${n} > f && git add f && git commit -qm c${n} && ` +
+      `GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ` +
+      `-o BatchMode=yes -o LogLevel=ERROR' git push -q ssh://probe@127.0.0.1${work}.git HEAD:refs/heads/main`,
+  });
+  assert.equal(shell(`git --git-dir ${work}.git log -1 --format=%s main`), 'c4');
   await invoke('delete_session', { id: forwardProfile.id });
   await page.locator('.tab-strip').getByRole('tab').first().click();
   console.log('PASS native refusal makes git push fail and leaves the remote unchanged');

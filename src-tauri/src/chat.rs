@@ -10,6 +10,8 @@ mod codex;
 mod event;
 mod graph;
 pub mod history;
+#[cfg(test)]
+mod live_tests;
 mod local;
 mod outlet;
 mod program;
