@@ -68,12 +68,23 @@ async function usableModel(page, pane, program) {
   await page.getByRole('dialog', { name: '모델' }).getByRole('button').first().click();
 }
 
+/**
+ * Types `text` and sends it once the chat takes messages: the field is open while the agent is
+ * still starting, and Enter does nothing until it has.
+ */
+async function submit(prompt, text) {
+  await prompt.fill(text);
+  await expect(async () => {
+    await prompt.press('Enter');
+    await expect(prompt).toHaveValue('', { timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
 /** Sends `text` and waits until the agent is ready for the next message. */
 async function send(pane, text) {
   const prompt = pane.getByRole('textbox', { name: '프롬프트' });
   const before = await pane.getByRole('list', { name: '대화' }).locator(':scope > li').count();
-  await prompt.fill(text);
-  await prompt.press('Enter');
+  await submit(prompt, text);
   await expect
     .poll(() => pane.getByRole('list', { name: '대화' }).locator(':scope > li').count())
     .toBeGreaterThan(before);
@@ -207,7 +218,8 @@ export async function checkChatForwarding({ page, docker, container, profile, wo
     await card.click({ button: 'right' });
     await page.getByRole('menuitem', { name: '채팅으로 열기…' }).click();
     const dialog = page.getByRole('dialog', { name: '채팅으로 열기' });
-    await dialog.getByLabel('폴더').fill(work);
+    // The folder is the dialog's only text field; its label also holds the help text.
+    await dialog.locator('input').fill(work);
     await dialog.getByRole('button', { name: '열기', exact: true }).click();
     const pane = page.locator('.chat-pane').last();
     const prompt = pane.getByRole('textbox', { name: '프롬프트' });
@@ -216,9 +228,26 @@ export async function checkChatForwarding({ page, docker, container, profile, wo
     const said = (word) =>
       expect(pane.getByRole('list', { name: '대화' })).toContainText(word, { timeout: 30_000 });
 
-    await prompt.fill(push(3));
-    await prompt.press('Enter');
-    await expect(sign).toContainText(profile, { timeout: 30_000 });
+    await submit(prompt, push(3));
+    await expect(sign)
+      .toContainText(profile, { timeout: 30_000 })
+      .catch(async (error) => {
+        // What the chat shows and where the runner's agent link points; no keys are in either.
+        console.error('chat:', (await pane.innerText()).slice(-1500));
+        console.error(
+          'sign cards in the window:',
+          await page.getByRole('alertdialog', { name: '키 서명 요청', exact: true }).count(),
+        );
+        console.error(asProbe('ps -o pid,ppid,stat,args -u probe; true'));
+        console.error(
+          asProbe(
+            `cd ~/.cache/dachsterm/chat/* && ls -la && grep -o '"type": *"[a-z_]*"' out.jsonl; ` +
+              'for p in $(pgrep -u probe -f .local/bin/claude); do ' +
+              `tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(SSH_AUTH_SOCK|GIT_CONFIG_PARAMETERS)='; done; true`,
+          ),
+        );
+        throw error;
+      });
     await sign.getByRole('button', { name: '이번만 허용', exact: true }).click();
     await said('RESULT_OK');
     await expect(sign).toHaveCount(0);
@@ -237,8 +266,7 @@ export async function checkChatForwarding({ page, docker, container, profile, wo
     await expect(again).toBeVisible({ timeout: 30_000 });
     await again.click();
     await expect(prompt).toBeEnabled({ timeout: 60_000 });
-    await prompt.fill(push(4));
-    await prompt.press('Enter');
+    await submit(prompt, push(4));
     await expect(sign).toContainText(profile, { timeout: 30_000 });
     await sign.getByRole('button', { name: '이번만 허용', exact: true }).click();
     await expect(pane.getByRole('list', { name: '대화' }).getByText('RESULT_OK')).toHaveCount(2, {

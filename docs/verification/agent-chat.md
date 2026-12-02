@@ -237,4 +237,12 @@
   - 재시작(AC.9): 앱을 끄고 같은 데이터 폴더로 다시 켠 뒤 팝오버 **지난 채팅**의 첫 항목을 열어 새 에이전트가 같은 세션을 잇고, 분리 창에서 받은 답을 기억함.
   - 실행 횟수: 4회. 1회차는 팝오버를 단축키로 여는 단계가 실패(아이콘 클릭으로 바꿈), 2회차는 승인 카드 선택자(`group`)를 고친 뒤 허용 단계에서 같은 대화의 앞선 거부를 보고 모델이 다시 시도하지 않아 실패(두 번째 요청 문구를 바꿈), 3회차는 분리 창을 닫는 호출이 창과 함께 끝나 오류로 보고됨(무시하도록 고침), 4회차 통과. 왕복은 1·2회차에서 통과해 3·4회차는 `DACHSTERM_CHAT_SKIP_ROUND_TRIPS=1`로 건너뜀.
   - **터미널로 열기**는 서버 채팅 전용이라 이 PC 검사에 넣지 않았다.
+- **AC.11 앱 경로(Windows WebView2, 실제 OpenSSH 픽스처, 가짜 `claude`):** `node scripts/run-phase1.mjs --native --agent-only --reuse-build`의 `AC.11 chat agent forwarding` 단계(`verify-agent-terminal.mjs` → `checkChatForwarding`). 설계 §9.6대로 서버의 `~/.local/bin/claude`를 stream-json을 말하고 메시지를 셸 명령으로 실행하는 대역(python)으로 두고 끝나면 지운다. SSH·러너·agent 전달은 실제다. agent 전달을 켠 세션을 연결 트리 **채팅으로 열기…**(자체 로그인, 터미널 공유 없음)로 열고:
+  - 채팅의 `git push`(ssh 원격, `BatchMode`) → 채팅 탭에 **키 서명 요청** 카드 → **이번만 허용** → 푸시 성공. 러너의 `agent.sock`이 붙기 채널의 `SSH_AUTH_SOCK`을 가리키고 에이전트 환경의 `SSH_AUTH_SOCK`이 이 링크임을 진단 출력으로 확인.
+  - 채팅 연결의 `sshd`만 끊고 **다시 연결** → 링크가 새 소켓으로 바뀌어 다음 푸시도 카드 허용 뒤 성공, 원격 마지막 커밋 `c4`.
+  - 결과: 위 묶음 전체 `PASS` 51줄, 종료 코드 0(이 커밋의 코드로 다시 빌드한 앱).
+- **실측으로 찾은 버그(수정):** 연결의 `sshd`가 끝나면 붙기 채널은 오류 없이 닫혀(종료 상태 없음) 채팅이 "에이전트가 종료되었습니다"로 끝나고 다시 연결을 내지 않았다(서버의 에이전트는 살아 있음). 붙기 스크립트는 항상 종료 상태를 남기므로, 종료 상태 없이 닫힌 채널은 연결 끊김(`Attached::Lost` → `EndReason::Disconnected`)으로 본다(`runner.rs`, 단위 테스트 `a_channel_closed_without_an_exit_status_lost_its_connection`). AC.1부터 있던 동작이다.
+- **검사 쪽 수정:** 입력창은 에이전트가 시작하는 동안에도 열려 있고 그동안 Enter는 무시되므로, 검사는 입력창이 비워질 때까지 Enter를 다시 누른다. 실패하면 화면 글자, 러너 폴더, 에이전트의 `SSH_AUTH_SOCK`·`GIT_CONFIG_PARAMETERS`, 프로세스 목록을 출력한다(`test-native.mjs`가 `AC.` 단계의 오류 문구를 숨기지 않게 함). 실행 횟수 6회: 1회차 오류 숨김, 2회차 폴더 칸 선택자, 3·4회차 진단(메시지가 보내지지 않음), 5회차 위 버그, 6회차 통과.
+- **게이트:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과, `cargo test -p dachsterm --lib --locked chat::` 52 통과(무시 5: 실제 CLI 검사).
+- **대기:** 채팅의 Git 자격 증명(HTTPS) 전달 실측(이 단계는 agent 서명만 본다), 로그인한 실제 `claude`·`codex`가 서버에서 `SSH_AUTH_SOCK`을 자식 명령에 넘기는지, BusyBox 서버, Mac 실기기.
 - **대기:** 중첩 서브(서브가 시작한 서브)의 실제 모양, Codex 서브 스레드(`collabAgentToolCall`) 실측, AC.8 훅(대화형 `claude`에 훅 설정이 필요해 이 PC 전역 설정을 바꾸지 않는다는 조건으로 하지 않음).

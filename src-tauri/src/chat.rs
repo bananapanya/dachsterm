@@ -574,6 +574,7 @@ async fn read(handle: Arc<client::Handle<Host>>, connections: Arc<Connections>, 
         Ok(runner::Attached::Exited) => {
             (EndReason::Exited, runner::last_error(&handle, runner).await)
         }
+        Ok(runner::Attached::Lost) => (EndReason::Disconnected, None),
         Err(_) if handle.is_closed() => (EndReason::Disconnected, None),
         Err(message) => (EndReason::Unreadable, Some(message)),
     };

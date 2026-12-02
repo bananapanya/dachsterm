@@ -257,8 +257,19 @@ pub async fn stop(handle: &Handle, id: &str) -> Result<()> {
 pub enum Attached {
     /// The agent exited.
     Exited,
+    /// The channel closed without the script's exit status: its connection was lost.
+    Lost,
     /// The reader stopped it, for example because the chat was closed.
     Stopped,
+}
+
+/// The script exits only once the agent has, or with `GONE` if it already had; either way the
+/// server reports its status. A channel that closed without one went down with its connection.
+fn ended(exit: Option<u32>) -> Attached {
+    match exit {
+        Some(_) => Attached::Exited,
+        None => Attached::Lost,
+    }
 }
 
 /// Reads complete output lines from `offset`. `offset` moves past each line as it is handed on,
@@ -297,8 +308,7 @@ pub async fn attach(
     }
     match result {
         Ok(_) if stopped => Ok(Attached::Stopped),
-        // The script ends only once the agent has exited, or with `GONE` if it already had.
-        Ok(_) => Ok(Attached::Exited),
+        Ok(streamed) => Ok(ended(streamed.exit)),
         Err(Refusable::ChannelRefused) => {
             Err(Msg::NATIVE_RUNNER_COULD_NOT_OPEN_REMOTE_COMMAND.into())
         }
@@ -343,6 +353,14 @@ mod tests {
     use super::*;
 
     const ID: &str = "0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn a_channel_closed_without_an_exit_status_lost_its_connection() {
+        // Ending the connection's sshd closed the reading channel cleanly; the chat said its agent
+        // had exited and offered no reconnect, though the agent was still running.
+        assert!(matches!(ended(None), Attached::Lost));
+        assert!(matches!(ended(Some(0)), Attached::Exited));
+    }
 
     #[test]
     fn accepts_only_app_made_ids() {

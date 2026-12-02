@@ -1113,6 +1113,7 @@ async function reportFailure(error) {
     stage.startsWith('split layout') ||
     stage.startsWith('file ') ||
     stage.startsWith('AT.') ||
+    stage.startsWith('AC.') ||
     stage.startsWith('DX.4') ||
     stage.startsWith('external editor') ||
     stage === 'selective multi input' ||
