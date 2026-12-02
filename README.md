@@ -23,7 +23,7 @@
   <a href="#개발">개발</a>
 </p>
 
-<p align="center"><sub>A local SSH, SFTP and FTP desktop client for Windows 11 and macOS, built with Tauri and Rust. The UI is in Korean.</sub></p>
+<p align="center"><sub>A local SSH, SFTP and FTP desktop client for Windows 11 and macOS, built with Tauri and Rust. The UI is in Korean and English.</sub></p>
 
 ![SSH 서버 web-01에 접속한 DachsTerm. 왼쪽 파일 트리가 터미널의 현재 폴더를 따라가며 Git 변경 표시를 보여 주고, 화면은 Git 이력을 띄운 터미널과 htop을 띄운 터미널로 좌우 분할돼 있다.](docs/images/workspace.png)
 
@@ -39,7 +39,7 @@ DachsTerm은 서버 작업에 필요한 도구를 한 앱에 모은 무료 SSH �
 - **비밀은 OS에 맡긴다.** 비밀번호와 Passphrase는 Windows 자격 증명 관리자와 macOS 키체인에 보관하고 앱의 DB에는 참조만 둔다.
 
 > [!NOTE]
-> **0.x 베타다.** 화면은 한국어만 제공한다. Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/splatoon-git/dachsterm-workspace/issues)로 알려 주면 좋다.
+> **0.x 베타다.** 화면은 한국어와 영어를 제공한다(**설정 → 언어**). Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/splatoon-git/dachsterm-workspace/issues)로 알려 주면 좋다.
 
 ## 설치
 
@@ -64,7 +64,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 3. 접속하면 사이드바가 **파일**로 바뀌고 터미널의 현재 폴더를 따라가는 파일 트리가 열린다.
 4. 탭을 우클릭해 화면을 좌우, 상하, 2×2로 나눈다. **입력** 목록에서 여러 터미널에 동시에 입력할 범위를 고른다.
 
-서버 없이 써 보려면 **로컬 터미널**(`Ctrl+Shift+L`)을 연다. 전체 단축키는 `Ctrl+Shift+/`로 본다.
+서버 없이 써 보려면 **로컬 터미널**(`Ctrl+Shift+L`)을 연다. 동작, 연결, 열린 탭, 설정은 명령 팔레트(`Ctrl+Shift+P`)에서 이름으로 찾아 실행하고, 전체 단축키는 `Ctrl+Shift+/`로 본다.
 
 ## 주요 기능
 
@@ -83,13 +83,16 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 - 서버에서 이 PC의 키로 `git push`하는 SSH 키 전달, HTTPS Git 자격 증명 전달(창 안에서 승인한 요청만 처리)
 - X11 포워딩(이 PC에서 실행 중인 X 서버로 전달)
 - 그룹, 태그, 템플릿, 일괄 수정. PuTTY `.reg`, 세션 북마크 파일(`.mxtsessions`, `.ini`), OpenSSH `config` 가져오기
-- Ed25519 SSH 키 만들기
+- Ed25519 SSH 키 만들기와 저장된 세션의 서버에 공개키 등록(확인 창을 거친 뒤 한 줄 추가, 새 키로 시험 접속)
 
 **파일**
 
 - SFTP·FTP·FTPS 탐색기, 폴더 단위 업로드·다운로드, 탐색기·Finder와 끌어다 놓기
+- 경로를 직접 입력하고 후보와 최근 폴더를 고르는 주소줄
+- 하위 폴더 전체에서 파일 이름과 내용 찾기(이 PC, WSL, SSH 서버)
 - 앱을 다시 시작해도 이어서 보내는 전송 큐
 - 파일 탭에서 구문 강조 편집과 diff. 그림, PDF, Word, Excel, PowerPoint, 한글(hwp·hwpx) 미리보기
+- ZIP·JAR·WAR·TAR·TAR.GZ를 풀지 않고 안의 항목 보기와 내보내기
 - **기본 프로그램으로 열기**와 외부 편집기로 원격 파일 편집. 저장하면 감지해 업로드하고 충돌을 확인
 - 서버에서 ZIP·TAR·TAR.GZ 압축과 해제
 
@@ -108,13 +111,22 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 - Local, Remote, SOCKS5 터널(루프백 전용)과 서버의 개발 서버 포트를 브라우저로 여는 임시 터널
 - 포트 개통, 포트 사용 여부, TLS 인증서를 포함한 서비스 연결, 경로 추적 점검(이 PC 또는 SSH 서버에서)
 - 서버에 아무것도 설치하지 않는 Linux CPU·RAM·NET·DISK 모니터링
-- [쿠버네티스 작업 화면](docs/user-guide.md#쿠버네티스-작업-화면): 트리, 대시보드, 로그, 파드 셸. 기본은 쓰기를 막은 조회 모드
+- SSH 서버 관리 탭(`Ctrl+Shift+J`): systemd 서비스와 저널, 폴더별 디스크 사용량, Docker 컨테이너와 로그
+- [쿠버네티스 작업 화면](docs/user-guide.md#쿠버네티스-작업-화면): 트리, 대시보드, 로그, 파드 셸, 포트 포워딩. 기본은 쓰기를 막은 조회 모드
+- 도구 사이 넘겨주기: 포트 개통 결과에서 경로 추적·내 PC로 포트 열기, 인그레스 호스트에서 서비스 연결 점검. 값만 채우고 실행은 직접 누른다
+
+**작업 공간**
+
+- [명령 팔레트](docs/user-guide.md#명령-팔레트)(`Ctrl+Shift+P`): 동작, 연결, 열린 탭, 스니펫, 설정을 이름으로 찾아 실행. 지금 탭의 서버에 대한 동작을 맨 위에 모은다
+- 연결 목록의 세션마다 열린 탭·채팅·터널 수 표시
+- 다른 곳을 보는 동안 생긴 알림을 모아 두었다가 그 탭으로 데려가는 [활동 목록](docs/user-guide.md#활동-목록)
 
 **그 밖에**
 
+- 한국어·영어 화면
 - 터미널과 차트까지 함께 바뀌는 테마 16종
 - 비밀정보 없는 설정 복구본과 진단 파일
-- 쉴 때 하는 로컬 미니게임 10종(체스·장기·오델로 포함. 서버에서는 아무것도 실행하지 않는다)
+- 쉴 때 하는 로컬 미니게임 10종(컴퓨터 난이도 3단계의 체스·장기·오델로 포함. 서버에서는 아무것도 실행하지 않는다)
 
 ![같은 화면을 네 가지 테마로 표시한 모음. 왼쪽 위부터 DachsTerm Classic, Retro Dark, GitHub White, Catppuccin Mocha.](docs/images/themes.png)
 
@@ -128,14 +140,18 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 | 세션 저장 | 지원 | 지원 | 지원(암호 저장·자동 로그인 없음) |
 | OS 보안 저장소·마스터 패스워드 | 지원 | 지원 | 해당 없음 |
 | 목록·파일 관리·권한 | 지원 | 지원(SITE CHMOD는 서버 지원 필요) | 미지원 |
+| 주소줄 | 지원 | 지원 | 미지원 |
+| 하위 폴더 전체에서 이름·내용 찾기 | 지원(서버의 `find`·`grep`, 있으면 `rg`) | 미지원 | 미지원 |
 | 업로드·다운로드·일시 중지·재개 | 지원 | REST/SIZE/MDTM 지원 서버 | 미지원 |
 | 원격 복사·이동·삭제 | 지원 | 같은 연결 안에서 지원 | 미지원 |
 | 파일 탭 보기·편집·미리보기 | 지원 | 지원 | 미지원 |
 | 기본 프로그램으로 열기·외부 편집 | 지원 | 미지원 | 미지원 |
 | 압축·압축 해제 | Linux/Python3 서버 | 미지원 | 미지원 |
+| 압축 파일 안 보기 | Python3 서버 | 미지원 | 미지원 |
 | 터미널·동시 입력·창 분리·터미널 안 전송 | 지원 | 미지원 | 지원 |
 | 점프 호스트·프록시·터널·모니터링·X11 | 지원 | 미지원 | 미지원 |
-
+| 명령 팔레트의 `이 서버` 묶음 | 지원 | 미지원 | 미지원 |
+| 연결 목록의 열린 탭 수 표시 | 지원(채팅·터널 수 포함) | 지원 | 지원 |
 **지원하지 않는 것**: 내장 X 서버, RDP/VNC, 매크로, 클라우드 동기화, FIDO2 키 직접 접근, GSSAPI/Kerberos, 호스트 CA 인증서, SOCKS4 프록시, implicit FTPS, Active FTP, FXP, SOCKS5 터널의 UDP/BIND, 터널의 공개 인터페이스 바인딩.
 
 </details>
