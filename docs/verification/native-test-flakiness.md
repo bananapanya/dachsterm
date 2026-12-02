@@ -35,6 +35,18 @@
 - `run-phase1.mjs`의 `test-native.mjs` 300초 제한은 그대로 두었다. 포화 상태에서 모든 단계가 PASS한 뒤 이 제한에 걸린 적이 있다(평상시 약 120초).
 - 같은 `launch()`를 가진 다른 네이티브 스크립트에는 WebView2 대기를 넣지 않았다. 공용 헬퍼(T2)에서 함께 처리한다.
 
+## 2026-12-03 Windows 재실행 (`verify/windows-native`)
+
+같은 PC에서 다른 작업 트리의 kind 클러스터 검증과 cargo 빌드가 함께 돌던 부하 상태다. 상세는 [Windows 검증 기록](windows-2026-12-02.md).
+
+| 실행 | 결과 |
+|---|---|
+| `run-phase1.mjs --native --reuse-build` 1회째 | `bad authentication`(틀린 암호의 거부 문구 대기) 실패 |
+| 2회째 | `DX.9 prompt jump` 실패. 앞 회차에서 실패한 단계는 통과 |
+| 3회째 | PASS 77줄, 전체 통과 |
+
+두 실패 모두 다른 회차에서 같은 단계가 통과했고 소스 변경이 없어 부하로 분류했다. 스크립트 대기는 늘리지 않았다. 같은 부하에서 `test:port-tools`의 `local port list`(20초)와 Playwright `kube-log-search.spec.ts:337`(5초)도 한 번씩 시간 초과 후 단독 재실행에 통과했다.
+
 ## 실패 시 진단
 
 실패하면 스택의 줄 번호 전체와 앱의 알림·연결 상태 문구를 출력한다. CP949와 분할 단계는 스크린샷도 남긴다. 금고 단계는 암호가 보일 수 있어 스크린샷을 남기지 않는다.

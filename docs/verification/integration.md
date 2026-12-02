@@ -343,6 +343,7 @@ echo "DT_RESULT added"; exit 0
   - 실제 앱(Mac `tauri dev`·패키지 앱, Windows)에서의 메뉴 조작, 실제 SSH 서버를 거친 임시 터널, 실제 클러스터의 인그레스 호스트.
 - 병합 뒤(팀장): `vite.config.ts`의 타입 오류는 `dev` `32d1a52`에서 고쳤고, 그것을 병합한 이 브랜치(`1960e96`)에서 `npm run typecheck`·`npm run build`·`npm run format:check`가 통과했다.
 - 결론: §9의 단위·UI 자동 검사는 통과했다. 실제 앱과 실제 서버 확인이 남아 IX.6은 검증 대기다.
+- Windows 네이티브(2026-12-03, `verify/windows-native`, [기록](windows-2026-12-02.md)): `npm run test:port-tools`의 `tool-handoff-stages`가 실제 앱과 Docker OpenSSH로 통과했다. 닫힌 행의 `경로 추적으로 보기`는 시작 전 상태로 열리고, 열림 행의 `이 포트를 내 PC로 열기`는 `터널 열기` 전에는 터널이 없고 누르면 연결된 SSH 탭으로 임시 로컬 터널을 만들어 내 PC 포트로 에코가 오며 `중지`로 닫힌다. 연결 트리의 `포트 개통 확인…`은 대상만 채운다. 같은 실행에서 `local port list` 단계가 20초 대기를 넘어 한 번 실패했고(다른 작업 트리의 빌드와 겹친 부하), 그 단계부터 다시 돌린 `--list-only` 7개와 `test:service-tools` 18개가 통과했다. 실제 클러스터의 인그레스 호스트는 쿠버네티스 검증 몫으로 남는다.
 
 ## IX.5 검증
 
@@ -426,3 +427,11 @@ echo "DT_RESULT added"; exit 0
   - Mac 실기기: WKWebView 창 셋, 이 PC 셸 복원, `Cmd` 단축키.
   - 고친 네이티브 스크립트의 재실행.
 - 결론: 단위·UI 자동 검사와 이 PC 셸의 실제 앱 저장·복원은 통과했다. 실제 SSH·터널·채팅 복원과 Mac 확인이 남아 IX.9는 검증 대기다.
+- 실제 SSH(Windows, 2026-12-03, `verify/windows-native` `2e4d4ae`, [기록](windows-2026-12-02.md)): 새 검사 `npm run test:named-workspace:ssh`(`scripts/verify-named-workspace-ssh.mjs`, `verify-windows.ps1 -Native`에 연결)가 Docker OpenSSH로 7단계 통과했다.
+  - SSH 탭 복원: 공백이 든 서버 폴더와 실행 중 터널을 저장하고 다시 열면 그 폴더에서 연결되고, 체크한 터널이 새 연결로 켜진다.
+  - 이름 붙인 폴더(`/etc`)를 SSH 탭에서 팔레트로 열면 파일 보기가 그 폴더로 간다.
+  - 터널 포트를 다른 프로세스가 쥐고 있으면 활동 목록에 터널을 켜지 못했다는 항목이 남고 탭은 연결된다.
+  - 암호를 저장하지 않은 두 세션: A의 인증 창만 뜨고 B는 기다리며, A를 취소하면 B의 창이 뜨고 연결된다.
+  - tmux 탭은 폴더를 저장하지 않고 같은 tmux 세션에 다시 붙는다(앞에서 남긴 표식이 화면에 있음).
+  - 금고를 잠근 뒤 두 탭 작업 공간을 열면 금고 창 하나만 뜨고 탭은 열리지 않으며, 풀면 두 탭이 모두 연결된다.
+  - 채팅 복원은 이 검증에서 뺐다(사람 확인으로 남음). Mac 확인도 남는다.
