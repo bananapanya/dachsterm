@@ -3,6 +3,7 @@ import { AgentLaunchDialog, AgentNotTypedDialog } from '../features/agents/Agent
 import { connectWithLaunch, firstLine } from '../features/terminal/launch';
 import type { TerminalSession } from '../features/terminal/session';
 import type { Profile, TerminalLaunch } from '../lib/ipc';
+import { tr } from '../lib/i18n';
 import type { Opening } from './tabOpening';
 
 /**
@@ -22,7 +23,7 @@ export function useAgentLaunch(open: (profile: Profile, launch: TerminalLaunch) 
         if (result !== 'noPrompt') return;
         const line = firstLine(start);
         // A restored workspace opens many tabs at once; each says it in its own tab instead.
-        if (start.restored) session.notice(`첫 프롬프트를 찾지 못해 입력하지 않았습니다: ${line}`);
+        if (start.restored) session.notice(tr('app.useAgentLaunch.notTypedRestored', { line }));
         else setMissed({ session, line });
       });
     },

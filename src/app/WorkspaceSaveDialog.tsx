@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Dialog } from '../components/Dialog';
+import { tr, useTranslation } from '../lib/i18n';
 import { errorText } from '../lib/ipc';
 import {
   cleanName,
@@ -17,10 +18,11 @@ export const composingEnter = (event: KeyboardEvent) => {
   if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
 };
 
-export const tabLine = (tab: SavedTab) =>
-  tab.kind === 'chat'
-    ? `채팅 · ${tab.label}${tab.folder ? ` · ${tab.folder}` : ''}`
-    : `${tab.label}${tab.folder ? ` · ${tab.folder}` : ''}`;
+export const tabLine = (tab: SavedTab) => {
+  const label =
+    tab.kind === 'chat' ? tr('app.workspaceSaveDialog.chatLine', { label: tab.label }) : tab.label;
+  return `${label}${tab.folder ? ` · ${tab.folder}` : ''}`;
+};
 
 /**
  * "Save the layout as a workspace": the name, what is kept and what is not, and the running saved
@@ -40,6 +42,7 @@ export function WorkspaceSaveDialog({
   save: (name: string, replace: NamedWorkspaceEntry | null, tunnels: string[]) => Promise<void>;
   close: () => void;
 }) {
+  const t = useTranslation();
   const [name, setName] = useState(initialName);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
@@ -62,7 +65,12 @@ export function WorkspaceSaveDialog({
     }
   };
   return (
-    <Dialog title="작업 공간으로 저장" size="medium" close={close} className="named-workspace">
+    <Dialog
+      title={t('app.workspaceSaveDialog.title')}
+      size="medium"
+      close={close}
+      className="named-workspace"
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -71,7 +79,7 @@ export function WorkspaceSaveDialog({
       >
         {error && <p role="alert">{error}</p>}
         <label>
-          이름
+          {t('common.name')}
           <input
             value={name}
             autoFocus
@@ -84,10 +92,10 @@ export function WorkspaceSaveDialog({
             }}
           />
         </label>
-        {tooLong && <p className="field-help">이름은 60자까지 쓸 수 있습니다.</p>}
+        {tooLong && <p className="field-help">{t('app.workspaceSaveDialog.nameTooLong')}</p>}
         {capture.data ? (
-          <section aria-label="저장할 탭">
-            <h3>저장할 탭 {capture.tabs.length}개</h3>
+          <section aria-label={t('app.workspaceSaveDialog.tabsToSave')}>
+            <h3>{t('app.workspaceSaveDialog.tabsToSaveCount', { count: capture.tabs.length })}</h3>
             <ul className="named-workspace-list">
               {capture.tabs.map((tab, i) => (
                 <li key={i}>{tabLine(tab)}</li>
@@ -95,12 +103,14 @@ export function WorkspaceSaveDialog({
             </ul>
           </section>
         ) : (
-          <p role="alert">저장할 터미널·채팅 탭이 없습니다.</p>
+          <p role="alert">{t('app.workspaceSnapshot.nothingToSave')}</p>
         )}
-        {unsaved && <p className="field-help">{unsaved} — 터미널·채팅 탭만 저장합니다.</p>}
+        {unsaved && (
+          <p className="field-help">{t('app.workspaceSaveDialog.onlyTerminals', { unsaved })}</p>
+        )}
         {capture.tunnels.length > 0 && (
           <fieldset>
-            <legend>함께 켤 터널</legend>
+            <legend>{t('app.workspaceSaveDialog.tunnels')}</legend>
             {capture.tunnels.map(({ config, label }) => (
               <label className="checkbox" key={config.id}>
                 <input
@@ -120,23 +130,19 @@ export function WorkspaceSaveDialog({
         )}
         {capture.autoStart.length > 0 && (
           <p className="field-help">
-            연결 시 자동 시작: {capture.autoStart.map((t) => t.label).join(', ')}
+            {t('app.workspaceSaveDialog.autoStart', {
+              names: capture.autoStart.map((c) => c.label).join(', '),
+            })}
           </p>
         )}
-        <p className="field-help">
-          비밀번호와 입력한 명령은 저장하지 않습니다. 열 때 평소처럼 인증을 묻습니다.
-        </p>
-        {same && confirm && (
-          <p role="alert">
-            같은 이름의 작업 공간이 있습니다. 덮어쓰면 탭과 배치가 바뀌고 이름 붙인 폴더는 남습니다.
-          </p>
-        )}
+        <p className="field-help">{t('app.workspaceSaveDialog.noSecrets')}</p>
+        {same && confirm && <p role="alert">{t('app.workspaceSaveDialog.sameName')}</p>}
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {t('common.cancel')}
           </button>
           <button className="primary" disabled={!capture.data || !clean || tooLong || busy}>
-            {same && confirm ? '덮어쓰기' : '저장'}
+            {same && confirm ? t('app.workspaceSaveDialog.overwrite') : t('common.save')}
           </button>
         </div>
       </form>

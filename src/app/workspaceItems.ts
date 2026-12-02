@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import type { PaletteItem } from './paletteSearch';
 import type { NamedWorkspaceEntry } from './workspaceSnapshot';
 
@@ -15,17 +16,22 @@ export function workspaceItems(links: WorkspaceLinks): PaletteItem[] {
   return [
     {
       id: 'workspace.save',
-      title: '지금 배치를 작업 공간으로 저장…',
+      title: tr('app.workspaceItems.save'),
       group: '작업 공간',
       blocked: links.saveBlocked(),
       run: links.save,
     },
-    { id: 'workspace.list', title: '작업 공간 열기…', group: '작업 공간', run: links.list },
+    {
+      id: 'workspace.list',
+      title: tr('app.workspaceItems.list'),
+      group: '작업 공간',
+      run: links.list,
+    },
     ...links.entries.map((entry): PaletteItem => ({
       id: `workspace:${entry.id}`,
       title: entry.name,
       group: '작업 공간',
-      detail: '작업 공간 열기',
+      detail: tr('app.workspaceItems.open'),
       run: () => links.open(entry),
     })),
   ];

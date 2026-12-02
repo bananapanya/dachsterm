@@ -5,6 +5,7 @@
 //! whole. Adding this table changes no existing one, so the schema version stays: an older app
 //! ignores a table it does not know. A change to this table's columns raises the version.
 use super::{Result, Store, db_error};
+use crate::ui_text::MessageKey as Msg;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -132,7 +133,8 @@ pub struct Workspace {
     pub data: Data,
 }
 
-const INVALID: &str = "작업 공간 형식이 올바르지 않습니다.";
+const INVALID: Msg = Msg::NATIVE_NAMED_WORKSPACES_INVALID;
+const NEWER: Msg = Msg::NATIVE_NAMED_WORKSPACES_NEWER_VERSION;
 
 fn plain(text: &str, max: usize) -> bool {
     !text.is_empty() && text.len() <= max && !text.chars().any(char::is_control)
@@ -145,7 +147,7 @@ fn path(text: &str) -> bool {
 pub fn checked_name(name: &str) -> Result<String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {
-        return Err("이름은 1~60자로 입력하세요.".into());
+        return Err(Msg::NATIVE_NAMED_WORKSPACES_NAME_LENGTH.into());
     }
     Ok(name.into())
 }
@@ -213,7 +215,7 @@ fn check_node(node: &Node, depth: usize, groups: &mut usize, tabs: &mut usize) -
 /// Everything a saved workspace must hold, checked on save and again on every read.
 pub fn validate(data: &Data) -> Result<()> {
     if data.v > FORMAT {
-        return Err("더 새로운 버전에서 저장한 작업 공간입니다. 앱을 업데이트하세요.".into());
+        return Err(NEWER.into());
     }
     let (mut groups, mut tabs) = (0, 0);
     let folders_ok = data.folders.len() <= MAX_FOLDERS
@@ -243,9 +245,11 @@ pub fn validate(data: &Data) -> Result<()> {
     if !ok {
         return Err(INVALID.into());
     }
-    let size = serde_json::to_string(data).map_err(|_| INVALID)?.len();
+    let size = serde_json::to_string(data)
+        .map_err(|_| INVALID.text())?
+        .len();
     if size > MAX_DATA {
-        return Err("작업 공간이 너무 큽니다. 탭이나 폴더를 줄여 주세요.".into());
+        return Err(Msg::NATIVE_NAMED_WORKSPACES_TOO_LARGE.into());
     }
     Ok(())
 }
@@ -253,9 +257,9 @@ pub fn validate(data: &Data) -> Result<()> {
 /// Reads what the app sent. Unknown fields are refused, so nothing beyond the format is kept.
 pub fn parse(value: serde_json::Value) -> Result<Data> {
     if value["v"].as_u64().is_some_and(|v| v > u64::from(FORMAT)) {
-        return Err("더 새로운 버전에서 저장한 작업 공간입니다. 앱을 업데이트하세요.".into());
+        return Err(NEWER.into());
     }
-    let data: Data = serde_json::from_value(value).map_err(|_| INVALID)?;
+    let data: Data = serde_json::from_value(value).map_err(|_| INVALID.text())?;
     validate(&data)?;
     Ok(data)
 }
@@ -304,12 +308,11 @@ impl Store {
             )
             .optional()
             .map_err(db_error)?;
-        let (name, data, updated) = row.ok_or("작업 공간을 찾을 수 없습니다.")?;
-        let damaged =
-            || format!("작업 공간 '{name}'의 데이터가 손상되었습니다. 삭제한 뒤 다시 저장하세요.");
+        let (name, data, updated) = row.ok_or(Msg::NATIVE_NAMED_WORKSPACES_NOT_FOUND.text())?;
+        let damaged = || Msg::NATIVE_NAMED_WORKSPACES_DAMAGED.format(&[("name", &name)]);
         let value: serde_json::Value = serde_json::from_str(&data).map_err(|_| damaged())?;
         if value["v"].as_u64().is_some_and(|v| v > u64::from(FORMAT)) {
-            return Err("더 새로운 버전에서 저장한 작업 공간입니다. 앱을 업데이트하세요.".into());
+            return Err(NEWER.into());
         }
         let data: Data = serde_json::from_value(value).map_err(|_| damaged())?;
         validate(&data).map_err(|_| damaged())?;
@@ -326,7 +329,7 @@ impl Store {
     pub fn save_named_workspace(&self, id: Option<&str>, name: &str, data: &Data) -> Result<Entry> {
         let name = checked_name(name)?;
         validate(data)?;
-        let text = serde_json::to_string(data).map_err(|_| INVALID)?;
+        let text = serde_json::to_string(data).map_err(|_| INVALID.text())?;
         let mut db = self.0.lock().unwrap();
         let tx = db.transaction().map_err(db_error)?;
         let same: Option<String> = tx
@@ -338,7 +341,7 @@ impl Store {
             .optional()
             .map_err(db_error)?;
         if same.is_some_and(|other| Some(other.as_str()) != id) {
-            return Err("같은 이름의 작업 공간이 있습니다.".into());
+            return Err(Msg::NATIVE_NAMED_WORKSPACES_SAME_NAME.into());
         }
         let id = match id {
             Some(id) => {
@@ -349,7 +352,7 @@ impl Store {
                     )
                     .map_err(db_error)?;
                 if changed == 0 {
-                    return Err("작업 공간을 찾을 수 없습니다.".into());
+                    return Err(Msg::NATIVE_NAMED_WORKSPACES_NOT_FOUND.into());
                 }
                 id.to_string()
             }
@@ -358,7 +361,7 @@ impl Store {
                     .query_row("SELECT count(*) FROM named_workspaces", [], |r| r.get(0))
                     .map_err(db_error)?;
                 if count >= MAX_WORKSPACES {
-                    return Err("작업 공간은 최대 50개입니다. 쓰지 않는 것을 지우세요.".into());
+                    return Err(Msg::NATIVE_NAMED_WORKSPACES_AT_MOST50.into());
                 }
                 let id = uuid::Uuid::new_v4().to_string();
                 tx.execute(
@@ -474,7 +477,7 @@ mod tests {
             with(|v| v["folders"] = json!([v["folders"][0].clone(), v["folders"][0].clone()])),
         ];
         for value in bad {
-            assert_eq!(parse(value).unwrap_err(), INVALID);
+            assert_eq!(parse(value).unwrap_err(), INVALID.text());
         }
     }
 

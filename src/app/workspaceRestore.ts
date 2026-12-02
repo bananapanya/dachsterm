@@ -1,6 +1,7 @@
 import { chatPrograms, type ChatProgram } from '../features/chat/chatPlaces';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { TunnelConfig } from '../features/tunnels/tunnelConfig';
+import { tr, type MessageKey } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 import {
   allTabs,
@@ -215,17 +216,22 @@ export function seat(
 }
 
 const names = (list: string[]) =>
-  list.length > 3 ? `${list.slice(0, 3).join(', ')} 외 ${list.length - 3}개` : list.join(', ');
+  list.length > 3
+    ? tr('app.workspaceRestore.namesMore', {
+        names: list.slice(0, 3).join(', '),
+        count: list.length - 3,
+      })
+    : list.join(', ');
 
 /** What the confirmation window says a plan leaves out, one sentence each. */
 export function skippedLines(s: Skipped): string[] {
   const lines: string[] = [];
-  const line = (list: string[], what: string) =>
-    list.length && lines.push(`${what} ${list.length}개(${names(list)})는 건너뜁니다.`);
-  line(s.deleted, '삭제된 세션');
-  line(s.shells, '이 PC에 없는 셸');
-  line(s.serial, '이미 열린 시리얼 세션');
-  line(s.programs, '알 수 없는 채팅 프로그램');
-  if (s.tunnels) lines.push(`지워졌거나 세션 탭이 없는 터널 ${s.tunnels}개는 켜지 않습니다.`);
+  const line = (list: string[], key: MessageKey) =>
+    list.length && lines.push(tr(key, { count: list.length, names: names(list) }));
+  line(s.deleted, 'app.workspaceRestore.skipDeleted');
+  line(s.shells, 'app.workspaceRestore.skipShells');
+  line(s.serial, 'app.workspaceRestore.skipSerial');
+  line(s.programs, 'app.workspaceRestore.skipPrograms');
+  if (s.tunnels) lines.push(tr('app.workspaceRestore.skipTunnels', { count: s.tunnels }));
   return lines;
 }

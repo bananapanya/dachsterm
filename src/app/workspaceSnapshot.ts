@@ -2,6 +2,7 @@ import type { ChatWorkspace } from '../features/chat/chatPlaces';
 import type { TerminalSession } from '../features/terminal/session';
 import type { TunnelStatus } from '../features/tunnels/serverPorts';
 import { belongsTo, isActive, type TunnelConfig } from '../features/tunnels/tunnelConfig';
+import { tr, type MessageKey } from '../lib/i18n';
 import type { NamedFolder } from '../lib/workspaceFolders';
 import { localClusterOf } from './connectionSections';
 import { tabKey, type GroupNode, type Layout, type LayoutNode } from './workspaceLayout';
@@ -33,15 +34,15 @@ export type NamedWorkspace = NamedWorkspaceEntry & { data: SavedWorkspace };
 
 /** Tabs a workspace does not keep, by what the save window calls them. */
 export const unsavedNames = {
-  pod: '파드 셸',
-  file: '파일',
-  review: '변경 검토',
-  tool: '도구',
-  server: '서버 관리',
-  game: '게임',
-  preview: '미리보기',
-  chat: '채팅',
-} as const;
+  pod: 'app.workspaceSnapshot.kindPod',
+  file: 'app.workspaceSnapshot.kindFile',
+  review: 'app.workspaceSnapshot.kindReview',
+  tool: 'app.workspaceSnapshot.kindTool',
+  server: 'app.workspaceSnapshot.kindServer',
+  game: 'app.workspaceSnapshot.kindGame',
+  preview: 'app.workspaceSnapshot.kindPreview',
+  chat: 'app.workspaceSnapshot.kindChat',
+} as const satisfies Record<string, MessageKey>;
 export type UnsavedKind = keyof typeof unsavedNames;
 
 export const MAX_LABEL = 100;
@@ -79,7 +80,8 @@ export type Capture = {
 
 // Mirrors the backend's check (Rust `char::is_control`): such a path never reaches a typed `cd`.
 const hasControl = (text: string) => /\p{Cc}/u.test(text);
-export const shortLabel = (text: string) => [...text].slice(0, MAX_LABEL).join('') || '탭';
+export const shortLabel = (text: string) =>
+  [...text].slice(0, MAX_LABEL).join('') || tr('app.workspaceSnapshot.tab');
 
 /** The folder a terminal tab should open in again, or none for its login or home folder. */
 export function folderOf(session: SessionLike): string | undefined {
@@ -214,9 +216,14 @@ export function captureWorkspace(
 export function unsavedText({ unsaved, overflow }: Pick<Capture, 'unsaved' | 'overflow'>) {
   const kinds = (Object.keys(unsavedNames) as UnsavedKind[])
     .filter((kind) => unsaved[kind])
-    .map((kind) => `${unsavedNames[kind]} ${unsaved[kind]}개`);
-  if (overflow) kinds.push(`64개를 넘는 탭 ${overflow}개`);
-  return kinds.length ? `저장하지 않는 탭: ${kinds.join(' · ')}` : '';
+    .map((kind) =>
+      tr('app.workspaceSnapshot.kindCount', {
+        kind: { key: unsavedNames[kind] },
+        count: unsaved[kind]!,
+      }),
+    );
+  if (overflow) kinds.push(tr('app.workspaceSnapshot.overflow', { count: overflow }));
+  return kinds.length ? tr('app.workspaceSnapshot.notSaved', { list: kinds.join(' · ') }) : '';
 }
 
 /** A name as the backend keeps it, and as names are compared. */
@@ -226,4 +233,13 @@ export const cleanName = (name: string) => name.normalize('NFC').trim();
 export const tunnelRoute = (c: Pick<TunnelConfig, 'kind' | 'port' | 'host' | 'targetPort'>) =>
   c.kind === 'dynamic'
     ? `SOCKS5 ${c.port}`
-    : `${c.kind === 'remote' ? '서버' : '내 PC'} ${c.port} → ${c.host}:${c.targetPort}`;
+    : tr(
+        c.kind === 'remote'
+          ? 'app.workspaceSnapshot.routeRemote'
+          : 'app.workspaceSnapshot.routeLocal',
+        {
+          port: c.port,
+          host: c.host,
+          target: c.targetPort,
+        },
+      );

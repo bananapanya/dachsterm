@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { TerminalSession } from '../features/terminal/session';
+import { tr } from '../lib/i18n';
 import { call, desktop, errorText, type Profile } from '../lib/ipc';
 import { workspaceFolders } from '../lib/workspaceFolders';
 import { LOCAL_CLUSTER } from './connectionSections';
@@ -171,7 +172,7 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
     refresh,
     current,
     /** Why there is nothing to save, or null. */
-    saveBlocked: () => (capture().data ? null : '저장할 터미널·채팅 탭이 없습니다.'),
+    saveBlocked: () => (capture().data ? null : tr('app.workspaceSnapshot.nothingToSave')),
     save: () => {
       void refresh();
       setShown({ kind: 'save', capture: capture() });

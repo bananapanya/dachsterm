@@ -6,11 +6,12 @@ use crate::{
         Result,
         named_workspaces::{Entry, Workspace, parse},
     },
+    ui_text::MessageKey as Msg,
 };
 use tauri::{AppHandle, Manager};
 use tokio::task::spawn_blocking;
 
-const FAILED: &str = "작업 공간 작업을 끝내지 못했습니다.";
+const FAILED: Msg = Msg::NATIVE_NAMED_WORKSPACES_FAILED;
 
 #[tauri::command]
 pub async fn named_workspace_list(app: AppHandle) -> Result<Vec<Entry>> {

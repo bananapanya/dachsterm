@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '../components/Dialog';
+import { getLocale, useTranslation } from '../lib/i18n';
 import { errorText } from '../lib/ipc';
 import type { NamedFolder } from '../lib/workspaceFolders';
 import { composingEnter } from './WorkspaceSaveDialog';
@@ -15,7 +16,10 @@ import './namedWorkspaces.css';
 const countTabs = (node: SavedNode): number =>
   node.type === 'group' ? node.tabs.length : node.children.reduce((n, c) => n + countTabs(c), 0);
 const when = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(seconds * 1000).toLocaleString(getLocale() === 'en' ? 'en-US' : 'ko-KR', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 
 type Mode = 'view' | 'rename' | 'remove';
 
@@ -38,6 +42,7 @@ export function WorkspaceListDialog({
   removeFolder?: (id: string, folder: NamedFolder) => Promise<void>;
   close: () => void;
 }) {
+  const t = useTranslation();
   const [picked, setChosen] = useState(entries[0]?.id ?? '');
   // A deleted workspace leaves the list; the first one is chosen then.
   const chosen = entries.some((e) => e.id === picked) ? picked : (entries[0]?.id ?? '');
@@ -65,21 +70,27 @@ export function WorkspaceListDialog({
   const loaded = typeof detail === 'object' && detail?.id === chosen ? detail : null;
   if (!entries.length)
     return (
-      <Dialog title="작업 공간" size="small" close={close}>
+      <Dialog title={t('app.workspaceListDialog.title')} size="small" close={close}>
         <p>
-          저장한 작업 공간이 없습니다. 탭 메뉴나 팔레트의 <q>지금 배치를 작업 공간으로 저장…</q>
-          으로 저장하세요.
+          {t.parts('app.workspaceListDialog.empty', {
+            save: <q>{t('app.workspaceItems.save')}</q>,
+          })}
         </p>
         <div className="form-actions">
-          <button onClick={close}>닫기</button>
+          <button onClick={close}>{t('common.close')}</button>
         </div>
       </Dialog>
     );
   return (
-    <Dialog title="작업 공간" size="medium" close={close} className="named-workspace">
+    <Dialog
+      title={t('app.workspaceListDialog.title')}
+      size="medium"
+      close={close}
+      className="named-workspace"
+    >
       {error && <p role="alert">{error}</p>}
       <fieldset>
-        <legend>저장한 작업 공간</legend>
+        <legend>{t('app.workspaceListDialog.saved')}</legend>
         {entries.map((e) => (
           <label className="checkbox named-workspace-entry" key={e.id}>
             <input
@@ -99,9 +110,12 @@ export function WorkspaceListDialog({
       </fieldset>
       {typeof detail === 'string' && <p role="alert">{detail}</p>}
       {loaded && (
-        <section aria-label="작업 공간 내용">
+        <section aria-label={t('app.workspaceListDialog.contents')}>
           <p className="field-help">
-            탭 {countTabs(loaded.data.root)}개 · 이름 붙인 폴더 {loaded.data.folders.length}개
+            {t('app.workspaceListDialog.counts', {
+              tabs: countTabs(loaded.data.root),
+              folders: loaded.data.folders.length,
+            })}
           </p>
           {removeFolder && loaded.data.folders.length > 0 && (
             <ul className="named-workspace-list">
@@ -113,9 +127,11 @@ export function WorkspaceListDialog({
                   <button
                     type="button"
                     onClick={() => void act(removeFolder(loaded.id, folder))}
-                    aria-label={`${folder.name} 폴더 빼기`}
+                    aria-label={t('app.workspaceListDialog.removeFolderLabel', {
+                      name: folder.name,
+                    })}
                   >
-                    빼기
+                    {t('app.workspaceListDialog.removeFolder')}
                   </button>
                 </li>
               ))}
@@ -129,12 +145,12 @@ export function WorkspaceListDialog({
             e.preventDefault();
             const clean = cleanName(name);
             if (!clean || [...clean].length > MAX_NAME)
-              return setError('이름은 1~60자로 입력하세요.');
+              return setError(t('app.workspaceListDialog.nameLength'));
             void act(rename(entry.id, clean));
           }}
         >
           <label>
-            새 이름
+            {t('app.workspaceListDialog.newName')}
             <input
               value={name}
               autoFocus
@@ -144,21 +160,19 @@ export function WorkspaceListDialog({
           </label>
           <div className="form-actions">
             <button type="button" onClick={() => setMode('view')}>
-              취소
+              {t('common.cancel')}
             </button>
-            <button className="primary">이름 바꾸기</button>
+            <button className="primary">{t('app.workspaceListDialog.rename')}</button>
           </div>
         </form>
       )}
       {mode === 'remove' && entry && (
         <>
-          <p role="alert">
-            &apos;{entry.name}&apos; 작업 공간을 삭제할까요? 열린 탭은 닫히지 않습니다.
-          </p>
+          <p role="alert">{t('app.workspaceListDialog.deleteConfirm', { name: entry.name })}</p>
           <div className="form-actions">
-            <button onClick={() => setMode('view')}>취소</button>
+            <button onClick={() => setMode('view')}>{t('common.cancel')}</button>
             <button className="danger" onClick={() => void act(remove(entry.id))}>
-              삭제
+              {t('common.delete')}
             </button>
           </div>
         </>
@@ -173,13 +187,13 @@ export function WorkspaceListDialog({
             }}
             disabled={!loaded}
           >
-            이름 바꾸기…
+            {t('app.workspaceListDialog.renameMenu')}
           </button>
           <button onClick={() => setMode('remove')} disabled={!entry}>
-            삭제…
+            {t('app.workspaceListDialog.deleteMenu')}
           </button>
           <button className="primary" onClick={() => open(chosen)} disabled={!loaded}>
-            열기
+            {t('common.open')}
           </button>
         </div>
       )}

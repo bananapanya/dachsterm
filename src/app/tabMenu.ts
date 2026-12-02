@@ -159,8 +159,8 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
           { command: 'grid', label: titleOf('layout.grid') },
           { command: 'single', label: titleOf('layout.single'), disabled: state.groupCount < 2 },
         ] satisfies TabMenuEntry[])),
-    { command: 'saveWorkspace', label: '작업 공간으로 저장…' },
-    { command: 'openWorkspace', label: '작업 공간 열기…' },
+    { command: 'saveWorkspace', label: tr('app.tabMenu.saveAsWorkspace') },
+    { command: 'openWorkspace', label: tr('app.tabMenu.openWorkspace') },
   ];
   const life: TabMenuEntry[] = [];
   if (state.connection === 'live')

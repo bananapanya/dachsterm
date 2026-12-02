@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { defaultChoice, Dialog } from '../components/Dialog';
+import { useTranslation } from '../lib/i18n';
 import { composingEnter } from './WorkspaceSaveDialog';
 import { skippedLines, type PlannedTab, type RestorePlan } from './workspaceRestore';
 import { tunnelRoute } from './workspaceSnapshot';
@@ -32,15 +33,16 @@ export function WorkspaceOpenDialog({
   open: (choice: OpenChoice) => void;
   close: () => void;
 }) {
+  const t = useTranslation();
   const [chats, setChats] = useState(false);
   const [tunnels, setTunnels] = useState(() => new Set(plan?.tunnels.map((t) => t.id)));
   if (!plan)
     return (
-      <Dialog title={`작업 공간 열기 · ${name}`} size="small" close={close}>
+      <Dialog title={t('app.workspaceOpenDialog.title', { name })} size="small" close={close}>
         <p role="alert">{problem}</p>
         <div className="form-actions">
           <button ref={defaultChoice} onClick={close}>
-            닫기
+            {t('common.close')}
           </button>
         </div>
       </Dialog>
@@ -50,7 +52,7 @@ export function WorkspaceOpenDialog({
   const nothing = !terminals.length && !(chats && chatTabs.length);
   return (
     <Dialog
-      title={`작업 공간 열기 · ${name}`}
+      title={t('app.workspaceOpenDialog.title', { name })}
       size="medium"
       close={close}
       className="named-workspace"
@@ -64,8 +66,8 @@ export function WorkspaceOpenDialog({
           open({ chats, tunnels: [...tunnels] });
         }}
       >
-        <section aria-label="열 탭">
-          <h3>열 탭 {terminals.length}개</h3>
+        <section aria-label={t('app.workspaceOpenDialog.tabsToOpen')}>
+          <h3>{t('app.workspaceOpenDialog.tabsToOpenCount', { count: terminals.length })}</h3>
           <ul className="named-workspace-list">
             {terminals.map((tab, i) => (
               <li key={i}>{line(tab)}</li>
@@ -78,18 +80,17 @@ export function WorkspaceOpenDialog({
           </p>
         ))}
         {existing > 0 && (
-          <p className="field-help">지금 열린 탭 {existing}개는 닫지 않고 첫 칸에 둡니다.</p>
+          <p className="field-help">{t('app.workspaceOpenDialog.existing', { count: existing })}</p>
         )}
         {chatTabs.length > 0 && (
           <label className="checkbox">
             <input type="checkbox" checked={chats} onChange={(e) => setChats(e.target.checked)} />
-            채팅 {chatTabs.length}개를 새 대화로 시작 (에이전트 프로그램을 시작합니다. 대화 내용은
-            되살리지 않습니다.)
+            {t('app.workspaceOpenDialog.chats', { count: chatTabs.length })}
           </label>
         )}
         {plan.tunnels.length > 0 && (
           <fieldset>
-            <legend>함께 켤 터널 · 연결되면 켭니다</legend>
+            <legend>{t('app.workspaceOpenDialog.tunnels')}</legend>
             {plan.tunnels.map((config) => (
               <label className="checkbox" key={config.id}>
                 <input
@@ -108,16 +109,15 @@ export function WorkspaceOpenDialog({
           </fieldset>
         )}
         <p className="field-help">
-          인증·OTP·호스트 키 확인은 평소대로 묻습니다. 명령은 다시 실행하지 않고, SSH 탭에는 첫
-          프롬프트에 저장한 폴더로 가는 <code>cd</code> 한 줄만 입력합니다.
+          {t.parts('app.workspaceOpenDialog.note', { cd: <code>cd</code> })}
         </p>
-        {nothing && <p role="alert">열 탭이 없습니다. 건너뛴 것만 남았습니다.</p>}
+        {nothing && <p role="alert">{t('app.workspaceOpenDialog.nothing')}</p>}
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {t('common.cancel')}
           </button>
           <button className="primary" ref={defaultChoice} disabled={nothing}>
-            열기
+            {t('common.open')}
           </button>
         </div>
       </form>
