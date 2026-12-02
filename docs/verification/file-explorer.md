@@ -388,7 +388,7 @@ BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`�
 - 실제 앱: Mac 앱에서 폴더 메뉴 → 찾기 탭 → 결과 열기·`폴더에서 보기`·`터미널에 경로 넣기`, 한글 조합 중 `Enter`와 조합이 끝난 뒤의 검색 시작(WKWebView의 `compositionend`), 큰 폴더(예: `node_modules`가 있는 저장소)에서 숨김·무시 포함 검색의 진행 표시와 중지.
 - Windows: 빌드(`ignore` 계열 크레이트, `remote.rs`의 `creation_flags`), `local.rs`의 Windows 경로(`\` 구분, 드라이브 루트), WSL 배포판 안 실행(`wsl.exe`, FX.0(4)의 속도 비교 포함).
 
-Windows 전체 실행(2026-12-03, `verify/windows-native`, [기록](windows-2026-12-02.md)): Windows 빌드와 `cargo test`(`file_search` 포함)는 통과했고, `node scripts/run-phase1.mjs --search-only`도 FX.4·FX.5 검사가 모두 PASS다. 그러나 `npm run probe:phase1` 전체(와 `test:native`의 `phase1_probe`)에서는 처음 두 이름 찾기 PASS 뒤 세 번째 검사가 빈 파일 60만 개를 만드는 동안 약 16초 만에 SSH 연결이 닫혀 `연결이 준비되지 않았습니다.`로 실패한다. 다섯 번 모두 같은 자리였다. 새 연결 하나로 도는 `--search-only`와 달리 전체 실행은 앞의 큐·작업 공간 서비스(터널·모니터링)·압축 보기 검사를 거친 연결을 쓴다. 원인은 열린 결함으로 기록에 남겼다.
+Windows 전체 실행(2026-12-03, `verify/windows-native`, [기록](windows-2026-12-02.md)): Windows 빌드와 `cargo test`(`file_search` 포함)는 통과했고, `node scripts/run-phase1.mjs --search-only`도 FX.4·FX.5 검사가 모두 PASS다. 그러나 `npm run probe:phase1` 전체(와 `test:native`의 `phase1_probe`)에서는 처음 두 이름 찾기 PASS 뒤 세 번째 검사가 빈 파일 60만 개를 만드는 동안 약 16초 만에 SSH 연결이 닫혀 `연결이 준비되지 않았습니다.`로 실패한다. 다섯 번 모두 같은 자리였다. 새 연결 하나로 도는 `--search-only`와 달리 전체 실행은 앞의 큐·작업 공간 서비스(터널·모니터링)·압축 보기 검사를 거친 연결을 쓴다. 원인은 제품이 아니라 검사였다: 그동안 아무도 읽지 않은 `first` 터미널의 화면 ACK가 30초 없어 앱이 그 연결을 끝냈다(접속 30초 뒤 실패). `fix/phase1-probe-windows`에서 검사를 고친 뒤 `npm run probe:phase1` 전체가 종료 코드 0으로 통과했다([기록](windows-2026-12-02.md#결함-b-후속-2026-12-03)).
 
 ## FX.5 파일 내용 찾기
 

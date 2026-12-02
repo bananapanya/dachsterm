@@ -269,9 +269,10 @@ pub async fn run(
                     let _ = manager.control(&client.id).map(|c| c.ack.send(seq));
                 }
                 Event::State { status, message } if status == "closed" || status == "error" => {
-                    return Err(
-                        format!("an earlier connection ended during {step}: {message}").into(),
-                    );
+                    // The app's own status text; the probe's last line hides error payloads.
+                    let text = format!("an earlier connection ended during {step}: {message}");
+                    eprintln!("FAIL {text}");
+                    return Err(text.into());
                 }
                 _ => {}
             }
