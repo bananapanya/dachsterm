@@ -15,6 +15,7 @@ import type { TunnelStatus } from '../features/tunnels/serverPorts';
 import { tunnelEvents, type TunnelEvent } from '../features/tunnels/tunnelActivity';
 import { useUpdateStatus } from '../features/updates/updateState';
 import { listenToWindows, recordActivity, reportActivity } from '../lib/activity';
+import { tr } from '../lib/i18n';
 import { call, desktop } from '../lib/ipc';
 import { runningTunnels } from './runningTunnels';
 
@@ -39,7 +40,7 @@ function reportTransfer(event: TransferEvent, sessions: readonly TerminalSession
       {
         source: 'transfer',
         level: 'error',
-        title: titled(name, '전송 실패'),
+        title: titled(name, tr('app.useActivitySources.transferFailed')),
         body: [first.name, first.message].filter(Boolean).join(' · '),
         open,
       },
@@ -50,7 +51,7 @@ function reportTransfer(event: TransferEvent, sessions: readonly TerminalSession
     {
       source: 'transfer',
       level: 'info',
-      title: titled(name, '전송 완료'),
+      title: titled(name, tr('app.useActivitySources.transferDone')),
       body: finishedText(event.transfers),
       open,
     },
@@ -69,7 +70,14 @@ function reportTunnel({ kind, tunnel }: TunnelEvent, sessions: readonly Terminal
     {
       source: 'tunnel',
       level: kind === 'failed' ? 'error' : 'attention',
-      title: titled(tunnel.name, kind === 'failed' ? '터널 시작 실패' : '터널 끊김'),
+      title: titled(
+        tunnel.name,
+        tr(
+          kind === 'failed'
+            ? 'app.useActivitySources.tunnelFailed'
+            : 'app.useActivitySources.tunnelLost',
+        ),
+      ),
       body: tunnel.message,
       open: { kind: 'tunnels' },
     },
@@ -131,8 +139,8 @@ function useUpdateActivity() {
       {
         source: 'update',
         level: 'info',
-        title: `새 버전 ${version}`,
-        body: '설정 → 업데이트에서 설치합니다.',
+        title: tr('app.useActivitySources.newVersion', { version }),
+        body: tr('app.useActivitySources.installFromSettings'),
         open: { kind: 'update' },
       },
       false,

@@ -41,7 +41,7 @@ export function ChatOpenDialog({
       description={
         profile
           ? tr('chat.chatOpenDialog.agentWorkingDirectory', { name: profile.name })
-          : '이 PC · 에이전트가 작업할 폴더'
+          : tr('chat.chatOpenDialog.localWorkingDirectory')
       }
       size="small"
       close={close}
@@ -60,7 +60,9 @@ export function ChatOpenDialog({
             list={list}
             autoFocus
             placeholder={
-              profile ? tr('chat.chatOpenDialog.clearToUseLoginFolder') : '비우면 홈 폴더'
+              profile
+                ? tr('chat.chatOpenDialog.clearToUseLoginFolder')
+                : tr('chat.chatOpenDialog.clearToUseHomeFolder')
             }
             spellCheck={false}
             maxLength={4096}
@@ -88,7 +90,7 @@ export function ChatOpenDialog({
           <span className="field-help">
             {profile
               ? tr('chat.chatOpenDialog.runAProgramInstalledOn')
-              : '이 PC에 설치하고 로그인해 둔 프로그램을 실행합니다.'}
+              : tr('chat.chatOpenDialog.runAProgramInstalledLocally')}
           </span>
         </label>
         <div className="form-actions">

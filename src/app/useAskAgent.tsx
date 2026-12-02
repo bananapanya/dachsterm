@@ -4,6 +4,7 @@ import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
 import type { ChatProgram } from '../features/chat/chatPlaces';
 import { chatName, type ChatPlace, type ChatSession } from '../features/chat/chatSession';
 import type { HandoffOf } from '../lib/handoff';
+import { tr } from '../lib/i18n';
 import { UserError, type Profile } from '../lib/ipc';
 import { folderProblem } from '../lib/shell';
 import { chatGone } from './useHandoffRouter';
@@ -50,7 +51,7 @@ export function useAskAgent({
   const ask = (handoff: Ask) => {
     const { place } = handoff;
     const profile = place.kind === 'ssh' ? profiles.find((p) => p.id === place.profileId) : null;
-    if (profile === undefined) throw new UserError(chatGone);
+    if (profile === undefined) throw new UserError(chatGone());
     setAsking({ ask: handoff, profile, step: there(handoff).length ? 'choose' : 'new' });
   };
   const close = () => setAsking(null);
@@ -84,12 +85,13 @@ export function useAskAgent({
   return {
     ask,
     dialog: (
-      <Dialog title="에이전트에게 묻기" description={title} size="small" close={close}>
+      <Dialog title={tr('app.useAskAgent.title')} description={title} size="small" close={close}>
         <p className="ask-agent-note">
-          {profile ? profile.name : '이 PC'}의 채팅이 열려 있습니다. 내용을 넣을 채팅을 고르거나 새
-          채팅을 여세요. 내용은 입력창에 들어가고, 보내기는 직접 누릅니다.
+          {tr('app.useAskAgent.note', {
+            place: profile ? profile.name : tr('app.useAskAgent.thisPc'),
+          })}
         </p>
-        <ul className="ask-agent-chats" aria-label="내용을 넣을 채팅">
+        <ul className="ask-agent-chats" aria-label={tr('app.useAskAgent.chats')}>
           {there(handoff).map((chat, i) => (
             <li key={chat.id}>
               <button
@@ -98,17 +100,17 @@ export function useAskAgent({
                 onClick={() => into(chat)}
               >
                 <strong>{chatName(chat.session)}</strong>
-                <span>{chat.session.folder || '기본 폴더'}</span>
+                <span>{chat.session.folder || tr('app.chatLauncher.defaultFolder')}</span>
               </button>
             </li>
           ))}
         </ul>
         <div className="form-actions">
           <button type="button" onClick={close}>
-            취소
+            {tr('common.cancel')}
           </button>
           <button type="button" onClick={() => setAsking({ ...asking, step: 'new' })}>
-            새 채팅…
+            {tr('app.useAskAgent.newChat')}
           </button>
         </div>
       </Dialog>

@@ -36,3 +36,21 @@
 - `npx playwright test tests/ui/language.spec.ts --workers=1` Chromium 3개 통과. 다른 창에 열린 세션 폼의 한글 입력과 진행 중인 게임을 보존하면서 언어를 바꿨다. 영어로 체스 기물 이동, 장기 차림 변경, 오셀로 차례 안내를 확인했다.
 - `npm run test:ui -- --workers=2 --retries=1` 전체 Chromium 623개에서 622개는 첫 실행에 통과했다. 세션 설정 가져오기 미리보기 1개는 그룹을 찾는 5초 대기에서 시간 초과 후 재시도에 통과했다. 이어 해당 시나리오만 단독으로 3회 반복해 모두 통과했다.
 - Mac 실기기 확인 대기. MacBook에서 빌드한 뒤 메뉴 막대의 Edit/편집 전환, 로컬 네트워크 권한 문구, 실제 SSH 접속과 분리한 터미널 창을 확인한다.
+
+## I18N.3 (앱·기능 화면)
+
+I18N.2 뒤에 `dev`에 들어온 IX 통합(동작 카탈로그·명령 팔레트·활동 목록·작업 넘기기·서버 범위·에이전트에게 묻기)과 FX 파일 탐색(주소줄·찾기 탭·열기 방식), 키 등록 화면의 한국어 고정 문구를 목록으로 옮겼다. 범위는 `src/` 아래 테스트가 아닌 `.ts/.tsx` 중 편집기(`features/editor`)와 쿠버네티스(`features/kube`)를 뺀 부분이다. 편집기·쿠버네티스·네이티브 목록과 Rust는 I18N.3의 다른 작업이 맡는다.
+
+- 모듈 수준 문구는 읽을 때마다 `tr()`을 부르는 getter로 둔다. 동작 카탈로그는 `src/app/actionEntry.ts`의 `titled(키, 항목)`이 `title` getter를 붙이고, 도구·게임처럼 다른 목록의 getter를 쓰는 제목은 함수로 넘긴다. 이전 코드는 `networkTools`·`games`의 getter를 모듈 로드 때 구조 분해해 첫 언어로 굳었다. 차단 이유와 단축키 목록은 호출 시점에 번역한다. 표시 문구를 담던 지도(`levelLabels`, `forwardBlockHint`, 키 등록 결과·인증 이름)는 키를 담고 쓰는 곳에서 번역한다.
+- 팔레트 묶음과 `ActionGroup`은 한국어 문자열 대신 영문 ID(`server`, `openTabs`, `connection`, `tab`, `view`, `tools`, `chat`, `snippets`, `settings`, `game`, `recent`)를 쓰고, `paletteGroupLabel`이 현재 언어의 제목을 만든다. 검색은 제목·설명과 함께 이 제목을 읽으므로 한국어에서는 기존과 같은 결과가, 영어에서는 영어 제목과 묶음 이름이 검색된다. 이 때문에 `paletteSearch.test.ts`·`serverItems.test.ts`는 입력 묶음 값만 ID로 바꿨고 기대 문구는 그대로다.
+- 키 203개를 추가했고(`keyInstall`·`search` 목록 신설, 나머지는 `app`·`sftp`·`terminal`·`tools`·`tunnels`·`chat`·`updates`·`components`·`lib`와 기본 목록), I18N.2가 남겨 둔 키 75개를 다시 썼다(단축키 목록, 탭 배치 4개, 로컬 셸·세션 삭제·도움말 대화상자, `tree.*`, `common.*` 등). 병합 뒤 쓰이지 않는 키 14개(`welcome.mascot`, `sftp.filePanel.noVisual`·`permissions`, `sftp.fileTree.navigateToPath`, `games.gamePane.*` 9개·`games.catalog.dachsSurvivor`)를 지웠다. 두 언어 모두 4,840개 키다. 다시 쓰는 키 중 기계 번역 티가 나던 영어 57개를 고쳤고, 업데이트 설명과 OS 알림 설정 문구는 바뀐 한국어 원문에 맞춰 한국어도 고쳤다.
+- 에이전트에게 넘기는 초안(실패한 명령·선택 영역)과 그 안의 안내 문장도 현재 언어로 만든다. 명령 줄과 출력, 파일·폴더 이름, 서버 메시지는 인자로 원문 그대로 넣는다.
+- `AddressBar.tsx`가 400줄을 넘게 되어 경로 후보 목록을 `AddressCandidates.tsx`로 분리했다. `actionCatalog.ts`는 동작 형식을 `actionEntry.ts`로 옮겨 412줄에서 346줄이 됐다.
+- `src/lib/i18n/hangulLiterals.test.mjs`를 추가했다. TypeScript 구문 트리에서 문자열·템플릿·JSX 글자·정규식에 한글이 있는 파일을 찾고, 주석은 읽지 않는다. 의도적으로 한글을 두는 파일 11개(언어 이름, 한글 입력 패턴, 명령 예제 자리표시어, 비밀번호 프롬프트, 장기 차림 ID, 테마 분류 ID)는 이유와 함께 허용 목록에 있고, 허용 목록에서 한글이 사라지면 그 항목도 지우라고 실패한다. `features/editor/`와 `features/kube/`는 다른 작업이 끝날 때까지 `pending`으로 빼 두었다.
+
+### Windows 검증 (2026-12-02, 작업 브랜치 미커밋 소스)
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check` 통과.
+- `npx vitest run src`: 167개 파일 1,732개 중 1,731개 통과, 새 한글 검사 1개가 전체 실행 부하에서 5초 제한을 넘었다. 한글이 없는 파일은 구문 분석을 건너뛰고 제한을 60초로 올린 뒤 `npx vitest run src/lib/i18n/hangulLiterals.test.mjs` 2개 통과. 영어에서 동작 제목·차단 이유·단축키 목록이 바뀌고 한국어로 돌아오는 검사(`actionCatalog.test.ts`), 영어 팔레트 제목·묶음·검색 검사(`paletteSearch.test.ts`)를 추가했다.
+- `DACHSTERM_UI_PORT=1432`로 Chromium 23개 사양(palette, shortcuts, activity, address-bar, ask-agent, file-keys, file-search, folder-actions, key-install, ssh-key, language, navigation, port-tools, server-scope, tools, tunnels, updates, chat-launcher, session-manager, workspace, status-bar, local-files, connection-enter) 162개 통과. 이어 `language.spec.ts`에 영어 명령 팔레트에서 묶음 제목을 보고 `keyboard shortcuts`로 찾아 단축키 목록을 열어 한글이 없는지 보는 시나리오를 추가하고 그 파일 4개 통과.
+- 실행하지 않음: Rust 변경이 없어 `cargo` 게이트와 네이티브 검사(`test:native`)는 돌리지 않았다. WebKit 사양(`*.webkit.spec.ts`)은 macOS에서만 돈다. Mac 실기기 확인은 I18N.2와 함께 대기다.

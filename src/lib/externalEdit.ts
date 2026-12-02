@@ -101,9 +101,11 @@ export function openByDefault(source: Source, profileId: string | undefined, pat
     });
   return Promise.reject(
     new UserError(
-      source.kind === 'ftp'
-        ? 'FTP 파일은 다운로드한 뒤 여세요.'
-        : '연결이 끊겨 파일을 가져올 수 없습니다.',
+      tr(
+        source.kind === 'ftp'
+          ? 'lib.externalEdit.downloadFtpFirst'
+          : 'lib.externalEdit.disconnected',
+      ),
     ),
   );
 }

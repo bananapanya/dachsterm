@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation, type MessageKey } from '../../lib/i18n';
 import { call, errorText, type Profile } from '../../lib/ipc';
 import {
   canSwitch,
@@ -12,11 +13,11 @@ import {
 /** Stable, so it focuses the button once and not on every render. */
 const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();
 
-const authNames: Record<Profile['auth'], string> = {
-  password: '비밀번호',
-  key: '다른 개인키',
-  agent: 'SSH agent',
-  interactive: '서버 질문',
+const authNames: Record<Profile['auth'], MessageKey> = {
+  password: 'ssh.password',
+  key: 'keyInstall.otherKey',
+  agent: 'keyInstall.agent',
+  interactive: 'keyInstall.interactive',
 };
 
 /**
@@ -40,6 +41,7 @@ export function KeyInstallResult({
   saved: () => Promise<void>;
   close: () => void;
 }) {
+  const t = useTranslation();
   const [savePassphrase, setSavePassphrase] = useState(false);
   const [busy, setBusy] = useState(false);
   const [switched, setSwitched] = useState(false);
@@ -73,14 +75,11 @@ export function KeyInstallResult({
           </p>
         ))}
         {trial && <p>{trial}</p>}
-        {switched && <p>이 세션의 인증을 이 키로 바꿨습니다.</p>}
+        {switched && <p>{t('keyInstall.switched')}</p>}
       </div>
       {offer && (
         <div className="key-install-switch">
-          <p>
-            이 세션의 지금 인증 방식은 {authNames[profile.auth]}입니다. 이 키로 로그인하게 바꿀 수
-            있습니다.
-          </p>
+          <p>{t('keyInstall.switchOffer', { auth: t(authNames[profile.auth]) })}</p>
           {!!passphrase() && (
             <label className="checkbox">
               <input
@@ -88,18 +87,18 @@ export function KeyInstallResult({
                 checked={savePassphrase}
                 onChange={(e) => setSavePassphrase(e.target.checked)}
               />
-              Passphrase도 저장
+              {t('keyInstall.savePassphrase')}
             </label>
           )}
           <button type="button" disabled={busy} onClick={() => void switchLogin()}>
-            이 세션의 인증을 이 키로 바꾸기
+            {t('keyInstall.switch')}
           </button>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" className="primary" ref={focusOnMount} onClick={close}>
-          닫기
+          {t('common.close')}
         </button>
       </div>
     </>

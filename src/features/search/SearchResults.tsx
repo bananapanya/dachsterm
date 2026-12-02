@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { FileTypeIcon } from '../../components/FileTypeIcon';
+import { tr, type MessageKey } from '../../lib/i18n';
 import { shownFiles, shownParts, type FileMatches, type NameHit } from './searchState';
 
 /** Opens a found file: a preview on a click, pinned on a double click, at a line when given. */
@@ -12,12 +13,11 @@ const menuAt = (menu: Menu, path: string) => (event: MouseEvent) => {
   menu(path, { x: event.clientX, y: event.clientY });
 };
 
-function More({ hidden, unit, more }: { hidden: number; unit: string; more: () => void }) {
+function More({ hidden, text, more }: { hidden: number; text: MessageKey; more: () => void }) {
   if (hidden <= 0) return null;
   return (
     <button type="button" className="search-more" onClick={more}>
-      나머지 {unit}
-      {hidden.toLocaleString('ko-KR')}개 중 더 보기
+      {tr(text, { count: hidden.toLocaleString('ko-KR') })}
     </button>
   );
 }
@@ -41,7 +41,7 @@ export function NameResults({
   if (!names.length) return null;
   return (
     <>
-      <ul className="search-results" aria-label="찾은 파일">
+      <ul className="search-results" aria-label={tr('search.foundFiles')}>
         {names.slice(0, shown).map((hit) => {
           const { folder, name } = shownParts(root, hit.path);
           return (
@@ -63,7 +63,7 @@ export function NameResults({
           );
         })}
       </ul>
-      <More hidden={names.length - shown} unit="" more={more} />
+      <More hidden={names.length - shown} text="search.moreItems" more={more} />
     </>
   );
 }
@@ -88,7 +88,7 @@ export function ContentResults({
   const { shown: drawn, hidden } = shownFiles(files, shown);
   return (
     <>
-      <ul className="search-results" aria-label="찾은 내용">
+      <ul className="search-results" aria-label={tr('search.foundContent')}>
         {drawn.map((file) => {
           const { folder, name } = shownParts(root, file.path);
           const all = files.find((one) => one.path === file.path)?.lines.length ?? 0;
@@ -108,7 +108,7 @@ export function ContentResults({
                 <span className="search-hit-folder">{folder}</span>
                 <span className="search-line-count">{all.toLocaleString('ko-KR')}</span>
               </button>
-              <ul className="search-lines" aria-label={`${name}에서 찾은 줄`}>
+              <ul className="search-lines" aria-label={tr('search.linesIn', { name })}>
                 {file.lines.map((hit, index) => (
                   <li key={`${hit.line}:${index}`}>
                     <button
@@ -130,7 +130,7 @@ export function ContentResults({
           );
         })}
       </ul>
-      <More hidden={hidden} unit="줄 " more={more} />
+      <More hidden={hidden} text="search.moreLines" more={more} />
     </>
   );
 }

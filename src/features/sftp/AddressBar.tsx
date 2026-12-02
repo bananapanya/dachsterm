@@ -13,10 +13,12 @@ import { useFileDecorations } from '../../components/fileDecorations';
 import { useFileOpener } from '../../components/fileOpen';
 import { Icon } from '../../components/Icon';
 import { onAddressRequest, type AddressRequest } from '../../lib/addressRequest';
+import { tr, useTranslation } from '../../lib/i18n';
 import { errorText } from '../../lib/ipc';
 import { modKey } from '../../lib/platform';
 import { quotePath, type LocalShell } from '../../lib/shell';
 import type { Source } from '../../lib/source';
+import { AddressCandidates } from './AddressCandidates';
 import { completionSeparator, findEntry, splitLast, tabCompletion } from './pathCompletion';
 import { foldCount, isWindowsPath, joinPath, pathSegments } from './pathSegments';
 import { rememberFolder } from './recentFolders';
@@ -60,6 +62,7 @@ export function AddressBar({
   const open = useFileOpener();
   const completion = useAddressCompletion({ source, flavor, current: path, place });
   const { items } = completion.suggestion;
+  const t = useTranslation();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [active, setActive] = useState(-1);
@@ -179,7 +182,7 @@ export function AddressBar({
         // What was listed while typing may be stale, so a name it lacks is looked up again.
         let found = await find(false);
         if (found && !found.entry) found = await find(true);
-        if (found && !found.entry) return setProblem('경로를 찾을 수 없습니다.');
+        if (found && !found.entry) return setProblem(tr('sftp.addressBar.notFound'));
         const entry = found?.entry;
         // A link may lead to a folder, so only a plain file opens as a file.
         if (entry && !entry.directory && !entry.symlink) {
@@ -234,7 +237,7 @@ export function AddressBar({
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      setProblem('경로를 복사하지 못했습니다.');
+      setProblem(tr('sftp.addressBar.copyFailed'));
     }
   }
   const shown = segments.slice(folded);
@@ -248,15 +251,24 @@ export function AddressBar({
         setMenu({
           at: { x: event.clientX, y: event.clientY },
           items: [
-            { label: '경로 복사', disabled: !absolute, run: () => void copy(path) },
             {
-              label: '터미널용으로 복사',
+              label: t('sftp.addressBar.copyPath'),
+              disabled: !absolute,
+              run: () => void copy(path),
+            },
+            {
+              label: t('sftp.addressBar.copyForTerminal'),
               disabled: !absolute,
               run: () => void copy(quotePath(shell, path)),
             },
             // What the app adds for a folder, here for the one on screen.
             ...((absolute && decorations?.folderActions?.(path)) || []),
-            { label: '경로 편집', shortcut: modKey('L'), separated: true, run: () => startEdit() },
+            {
+              label: t('sftp.addressBar.editPath'),
+              shortcut: modKey('L'),
+              separated: true,
+              run: () => startEdit(),
+            },
           ],
         });
       }}
@@ -281,27 +293,12 @@ export function AddressBar({
               onKeyDown={key}
               onBlur={() => stopEdit(false)}
             />
-            {items.length > 0 && (
-              <ul id={listId} role="listbox" aria-label="경로 후보" className="address-candidates">
-                {items.map((item, i) => (
-                  <li
-                    key={item.text}
-                    id={`${listId}-${i}`}
-                    role="option"
-                    aria-selected={i === active}
-                    // The input keeps focus, or leaving it would end the edit.
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => void submit(item.text)}
-                  >
-                    <Icon
-                      name={item.entry && !item.entry.directory ? 'file' : 'folder'}
-                      size={13}
-                    />
-                    <span>{item.label}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <AddressCandidates
+              id={listId}
+              items={items}
+              active={active}
+              pick={(text) => void submit(text)}
+            />
           </div>
         ) : (
           <nav
@@ -315,7 +312,7 @@ export function AddressBar({
               <button
                 type="button"
                 className="address-fold"
-                aria-label="접힌 경로"
+                aria-label={t('sftp.addressBar.folded')}
                 aria-haspopup="menu"
                 onClick={(event) =>
                   setMenu({
@@ -346,7 +343,7 @@ export function AddressBar({
               ref={fill}
               type="button"
               className="address-fill"
-              aria-label={`${label} 편집`}
+              aria-label={t('sftp.addressBar.editLabel', { label })}
               onClick={() => startEdit()}
             />
           </nav>
@@ -354,8 +351,8 @@ export function AddressBar({
         <button
           type="button"
           className="address-copy"
-          aria-label="경로 복사"
-          title="경로 복사"
+          aria-label={t('sftp.addressBar.copyPath')}
+          title={t('sftp.addressBar.copyPath')}
           disabled={!absolute}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => void copy(path)}
@@ -381,7 +378,12 @@ export function AddressBar({
         </div>
       )}
       {menu && (
-        <ContextMenu label="주소줄" at={menu.at} items={menu.items} close={() => setMenu(null)} />
+        <ContextMenu
+          label={t('sftp.addressBar.menu')}
+          at={menu.at}
+          items={menu.items}
+          close={() => setMenu(null)}
+        />
       )}
     </div>
   );

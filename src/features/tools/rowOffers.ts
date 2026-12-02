@@ -1,12 +1,13 @@
+import type { MessageKey } from '../../lib/i18n';
 import type { CheckRow } from './portCheck';
 import { sameSource, type Source } from './sourceLink';
 
 /** Why an open port cannot be opened on this PC right now. */
 export type ForwardBlock = 'forbidden' | 'noTerminal';
 
-export const forwardBlockHint: Record<ForwardBlock, string> = {
-  forbidden: '서버가 포워딩을 금지해 터널을 열 수 없습니다.',
-  noTerminal: '이 세션의 터미널 탭이 연결돼 있어야 합니다.',
+export const forwardBlockHint: Record<ForwardBlock, MessageKey> = {
+  forbidden: 'tools.rowOffers.forbidden',
+  noTerminal: 'tools.rowOffers.noTerminal',
 };
 
 /**

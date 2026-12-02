@@ -1,3 +1,5 @@
+import { tr } from '../../lib/i18n';
+
 /** Whether the OS lets the app notify, as `notification_permission` reads it (macOS only). */
 export type OsPermission = 'allowed' | 'denied' | 'notAsked' | 'unknown';
 
@@ -18,17 +20,17 @@ export function permissionNotice(
 ): PermissionNotice | null {
   if (permission === 'denied')
     return {
-      text: 'macOS에서 DachsTerm 알림이 꺼져 있어 OS 알림이 표시되지 않습니다.',
-      action: { kind: 'settings', label: '시스템 설정 열기' },
+      text: tr('terminal.osPermission.denied'),
+      action: { kind: 'settings', label: tr('terminal.osPermission.openSettings') },
     };
   if (permission !== 'notAsked') return null;
   if (asking)
     return {
-      text: 'macOS 알림 배너의 옵션에서 허용을 고르세요. 배너가 사라졌으면 알림 센터에 있습니다.',
+      text: tr('terminal.osPermission.asking'),
       action: null,
     };
   return {
-    text: 'macOS가 아직 DachsTerm 알림 허용을 받지 못했습니다. 허용하기 전에는 알림이 보이지 않을 수 있습니다.',
-    action: { kind: 'request', label: '알림 허용 요청' },
+    text: tr('terminal.osPermission.notAsked'),
+    action: { kind: 'request', label: tr('terminal.osPermission.request') },
   };
 }

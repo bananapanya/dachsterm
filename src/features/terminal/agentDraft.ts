@@ -1,4 +1,5 @@
 import { draftText, type AgentDraft } from '../../lib/agentDraft';
+import { tr } from '../../lib/i18n';
 import type { HandoffOf } from '../../lib/handoff';
 import { folderProblem } from '../../lib/shell';
 import type { FailedCommand } from './commandMarks';
@@ -25,18 +26,24 @@ export function askFromTab(tab: Tab, draft: AgentDraft): HandoffOf<'askAgent'> |
 
 export function failedCommandDraft({ command, exit, output }: FailedCommand): AgentDraft {
   return {
-    title: `실패한 명령 · 종료 코드 ${exit}`,
+    title: tr('terminal.failedCommandMarks.failedCommandExitCode', { exit }),
     text: draftText([
-      `터미널에서 이 명령이 종료 코드 ${exit}로 실패했습니다. 원인과 해결 방법을 알려 주세요.`,
-      { label: '명령 줄', output: command },
-      { label: '출력', output: output || '(출력 없음)' },
+      tr('terminal.agentDraft.failedAsk', { exit }),
+      { label: tr('terminal.agentDraft.commandLine'), output: command },
+      {
+        label: tr('terminal.agentDraft.output'),
+        output: output || tr('terminal.agentDraft.noOutput'),
+      },
     ]),
   };
 }
 
 export function selectionDraft(selected: string): AgentDraft {
   return {
-    title: '터미널 선택 영역',
-    text: draftText(['터미널에서 선택한 내용입니다.', { label: '선택 영역', output: selected }]),
+    title: tr('terminal.agentDraft.selectionTitle'),
+    text: draftText([
+      tr('terminal.agentDraft.selectionIntro'),
+      { label: tr('terminal.agentDraft.selection'), output: selected },
+    ]),
   };
 }
