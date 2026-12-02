@@ -2,9 +2,10 @@
 //! delegate; the work is in the modules below.
 use crate::ui_text::MessageKey as Msg;
 mod action;
-#[cfg(all(test, unix))]
+// The kind fixture is reached with `docker exec`, which Windows has too.
+#[cfg(test)]
 mod action_cluster_test;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod ai_cluster_test;
 mod ai_collect;
 mod ai_detect;
