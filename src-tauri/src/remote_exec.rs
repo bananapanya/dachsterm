@@ -196,7 +196,7 @@ pub async fn run_with_input(
         }
         Refusable::Failure(failure) => failure,
     };
-    let sent = |_| Failure::Other("원격 명령에 입력을 보내지 못했습니다.".into());
+    let sent = |_| Failure::Other(Msg::NATIVE_REMOTE_EXEC_COULD_NOT_SEND_INPUT.into());
     let work = async {
         let (mut open, marker) = start(handle, script, "; ").await.map_err(refused)?;
         let channel = open.0.as_mut().unwrap();

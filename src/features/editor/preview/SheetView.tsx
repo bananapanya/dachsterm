@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
+import { tr } from '../../../lib/i18n';
 import { FileTabBar } from '../TextDocument';
 import { columnName, readWorkbook, sheetLimits, type Sheet } from './sheetModel';
 import type { ViewerProps } from './viewer';
 import './preview.css';
 
-const limits = `${sheetLimits.rows.toLocaleString()}행 ${sheetLimits.columns}열`;
-
 function Grid({ sheet }: { sheet: Sheet }) {
   if (!sheet.rows.length)
     return (
       <p className="preview-note">
-        {sheet.clipped ? '이 시트는 너무 커서 미리 보지 않습니다.' : '빈 시트입니다.'}
+        {tr(sheet.clipped ? 'editor.sheetView.sheetTooLarge' : 'editor.sheetView.emptySheet')}
       </p>
     );
   const columns = Array.from({ length: sheet.columns }, (_, index) => index);
@@ -51,7 +50,7 @@ export default function SheetView({ bytes, path, actions, fail }: ViewerProps) {
         if (alive) setSheets(read);
       },
       () => {
-        if (alive) fail('통합 문서를 읽지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다.');
+        if (alive) fail(tr('editor.sheetView.couldNotReadWorkbook'));
       },
     );
     return () => {
@@ -61,25 +60,28 @@ export default function SheetView({ bytes, path, actions, fail }: ViewerProps) {
   if (!sheets)
     return (
       <div className="editor-loading" role="status">
-        통합 문서를 여는 중…
+        {tr('editor.sheetView.openingWorkbook')}
       </div>
     );
   const sheet = sheets[Math.min(active, sheets.length - 1)];
   return (
     <>
       <FileTabBar path={path}>
-        <span className="preview-count">값만 표시</span>
+        <span className="preview-count">{tr('editor.sheetView.valuesOnly')}</span>
         {actions}
       </FileTabBar>
       {sheet.clipped && sheet.rows.length > 0 && (
         <p className="file-tab-banner" role="status">
-          앞쪽 {limits}까지만 보여 줍니다.
+          {tr('editor.sheetView.showingOnlyTheFirst', {
+            rows: sheetLimits.rows.toLocaleString(),
+            columns: sheetLimits.columns,
+          })}
         </p>
       )}
       <div className="preview-flow">
         <Grid sheet={sheet} />
       </div>
-      <div className="preview-sheets" role="tablist" aria-label="시트">
+      <div className="preview-sheets" role="tablist" aria-label={tr('editor.sheetView.sheets')}>
         {sheets.map((item, index) => (
           <button
             key={index}

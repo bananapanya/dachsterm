@@ -1,5 +1,6 @@
 import type { AgentDraft } from '../../lib/agentDraft';
 import { useHandoff } from '../../lib/handoff';
+import { tr } from '../../lib/i18n';
 import { errorText, type KubeSettings } from '../../lib/ipc';
 import type { DraftEvents } from './agentDraft';
 import type { PodRef } from './detailTypes';
@@ -29,7 +30,7 @@ export async function draftEvents(scope: AskScope, pod: PodRef): Promise<DraftEv
     if (note) return { items: [], note };
     return { items: detail.data?.kind === 'events' ? detail.data.items : [], note: '' };
   } catch (e) {
-    return { items: [], note: `읽지 못했습니다. ${errorText(e)}` };
+    return { items: [], note: tr('kube.useAgentAsk.couldNotRead', { error: errorText(e) }) };
   }
 }
 

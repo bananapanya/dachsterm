@@ -2,6 +2,8 @@
 // 한글 packages are ZIPs, and a small file can declare contents that fill the memory once unpacked,
 // so a preview checks these sizes before a viewer unpacks it.
 
+import { tr } from '../../../lib/i18n';
+
 const END = 0x06054b50;
 const ENTRY = 0x02014b50;
 const ZIP64 = 0xffffffff;
@@ -49,8 +51,8 @@ export function declaredSizes(bytes: Uint8Array): Map<string, number> | null {
 /** Why this package should not be unpacked for a preview, or null when it may be. */
 export function unpackRefusal(bytes: Uint8Array) {
   const sizes = declaredSizes(bytes);
-  if (!sizes) return '문서 묶음을 읽지 못했습니다. 파일이 손상됐을 수 있습니다.';
+  if (!sizes) return tr('editor.zipEntries.couldNotReadPackage');
   let total = 0;
   for (const size of sizes.values()) total += size;
-  return total > unpackLimits.total ? '압축을 풀면 너무 커서 미리 보지 않습니다.' : null;
+  return total > unpackLimits.total ? tr('editor.zipEntries.tooLargeOnceUnpacked') : null;
 }

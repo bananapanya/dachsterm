@@ -1,5 +1,6 @@
 // A spreadsheet as rows of text for a read-only grid. It shows stored values: formulas are not
 // worked out again, and only dates, times and percentages are formatted.
+import { tr } from '../../../lib/i18n';
 import {
   all,
   child,
@@ -190,7 +191,8 @@ export async function readWorkbook(bytes: Uint8Array): Promise<Sheet[]> {
   );
   const sheets: Sheet[] = [];
   for (const sheet of all(workbook, 'sheet')) {
-    const name = sheet.getAttribute('name') ?? `시트 ${sheets.length + 1}`;
+    const name =
+      sheet.getAttribute('name') ?? tr('editor.sheetModel.sheet', { number: sheets.length + 1 });
     const relation = relations.get(relationAttribute(sheet, 'id') ?? '');
     const xml = relation?.type === 'worksheet' ? await partXml(source, relation.target) : null;
     // A chart sheet, or a sheet too large to read, still shows its name.

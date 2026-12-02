@@ -212,7 +212,7 @@ mod tests {
         let (literal, _) = search(&tree, r"id: \d+", options(false, false, false)).unwrap();
         assert!(literal.is_empty());
         let broken = search(&tree, "id: (", options(true, false, false));
-        assert_eq!(broken.err().as_deref(), Some(BAD_REGEX));
+        assert_eq!(broken.err().as_deref(), Some(BAD_REGEX.text()));
     }
 
     #[test]
@@ -343,6 +343,6 @@ mod tests {
         let pattern = Pattern::new("a", Options::default()).unwrap();
         let mut report = ContentReport::new(|_| {});
         let refused = content(&missing, &pattern, false, &Stop::never(), &mut report);
-        assert_eq!(refused.err().as_deref(), Some(NO_FOLDER));
+        assert_eq!(refused.err().as_deref(), Some(NO_FOLDER.text()));
     }
 }

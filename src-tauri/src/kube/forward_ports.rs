@@ -9,6 +9,7 @@ use super::{
     slots::Slots,
     state::KubeState,
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     remote_exec::{Limits, quote},
@@ -120,7 +121,7 @@ pub async fn kube_port_forward_ports(
     let _turn = slot
         .acquire_owned()
         .await
-        .map_err(|_| "조회를 시작하지 못했습니다.".to_string())?;
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
     Ok(read(&link, &kube, &target).await)
 }
 
@@ -146,7 +147,7 @@ pub(super) async fn read(link: &Link, kube: &KubeSettings, target: &Target) -> P
             },
             Err(_) => PortsRead::Blocked {
                 state: KubeState::Unknown {
-                    message: "kubectl 출력 형식이 예상과 다릅니다.".into(),
+                    message: Msg::NATIVE_DETAIL_KUBECTL_OUTPUT_FORMAT_DOES_NOT.into(),
                 },
             },
         },

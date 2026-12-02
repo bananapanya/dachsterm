@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { defaultChoice, Dialog } from '../../components/Dialog';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
+import { tr } from '../../lib/i18n';
 import { useLocalCluster } from './localCluster';
 import {
   firstChoice,
@@ -80,17 +81,15 @@ export function PortForwardDialog({
   };
 
   const ports = read?.kind === 'ready' ? read.ports : [];
-  const title = `${targetLabel(target)} 포트 포워딩`;
+  const title = tr('kube.portForwardDialog.title', { target: targetLabel(target) });
   if (opened)
     return (
       <Dialog key="opened" title={title} size="small" close={close}>
-        <p>
-          내 PC로 포워딩했습니다. 쿠버네티스 화면 머리의 ‘포트 포워딩’에서 다시 찾거나 닫습니다.
-        </p>
+        <p>{tr('kube.portForwardDialog.forwardedToThisPc')}</p>
         <ForwardRow forward={opened} stop={null} />
         <div className="form-actions">
           <button type="button" ref={defaultChoice} onClick={close}>
-            닫기
+            {tr('common.close')}
           </button>
         </div>
       </Dialog>
@@ -99,18 +98,22 @@ export function PortForwardDialog({
     <Dialog
       title={title}
       size="small"
-      description={`${target.namespace} · 내 PC의 127.0.0.1로만 포워딩합니다.`}
+      description={tr('kube.portForwardDialog.onlyToLocalhost', { namespace: target.namespace })}
       close={() => !busy && close()}
     >
-      {read === null && !error && <p className="muted">포트를 읽는 중입니다.</p>}
+      {read === null && !error && (
+        <p className="muted">{tr('kube.portForwardDialog.readingPorts')}</p>
+      )}
       {read?.kind === 'blocked' && (
-        <p className="muted">포트 목록을 읽지 못했습니다. {stateNote(read.state)}</p>
+        <p className="muted">
+          {tr('kube.portForwardDialog.couldNotReadPorts', { reason: stateNote(read.state) })}
+        </p>
       )}
       {read?.kind === 'ready' && ports.length === 0 && (
-        <p className="muted">선언된 포트가 없습니다. 포트 번호를 입력하세요.</p>
+        <p className="muted">{tr('kube.portForwardDialog.noDeclaredPorts')}</p>
       )}
       <fieldset className="kube-forward-ports" disabled={busy}>
-        <legend>포트</legend>
+        <legend>{tr('common.port')}</legend>
         {ports.map((item) => (
           <label key={item.port} className="checkbox">
             <input
@@ -131,11 +134,11 @@ export function PortForwardDialog({
             checked={choice === TYPED}
             onChange={() => setChoice(TYPED)}
           />
-          직접 입력
+          {tr('kube.portForwardDialog.enterManually')}
           <input
             type="text"
             inputMode="numeric"
-            aria-label="포트 번호"
+            aria-label={tr('kube.portForwardDialog.portNumber')}
             value={typed}
             onFocus={() => setChoice(TYPED)}
             onChange={(event) => setTyped(event.target.value)}
@@ -150,16 +153,16 @@ export function PortForwardDialog({
       </fieldset>
       <p className="kube-forward-warning">
         {local
-          ? '이 PC의 kubectl이 포트를 엽니다. 탭을 닫거나 대상 파드가 끝나면 함께 닫힙니다.'
-          : '서버의 127.0.0.1에도 포트가 열리며, 열려 있는 동안 그 서버의 다른 계정도 접속할 수 있습니다. 탭을 닫거나 연결이 끝나면 함께 닫힙니다.'}
+          ? tr('kube.portForwardDialog.kubectlOnThisPc')
+          : tr('kube.portForwardDialog.alsoOpensOnServer')}
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" disabled={busy} onClick={close}>
-          취소
+          {tr('common.cancel')}
         </button>
         <button type="button" className="primary" disabled={!port || busy} onClick={open}>
-          {busy ? '시작하는 중…' : '포워딩 시작'}
+          {tr(busy ? 'kube.portForwardDialog.starting' : 'kube.portForwardDialog.startForwarding')}
         </button>
       </div>
     </Dialog>

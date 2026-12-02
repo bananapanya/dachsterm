@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { call, errorText } from '../../lib/ipc';
+import { tr } from '../../lib/i18n';
 import { localAddress, localUrl, targetLabel, type PortForward } from './portForwardModel';
 import type { PortForwards } from './usePortForwards';
 import './portForward.css';
@@ -25,28 +26,28 @@ export function ForwardRow({
       </span>
       <button
         type="button"
-        aria-label={`${label} 주소 복사`}
+        aria-label={tr('kube.openPorts.copyAddressOf', { label })}
         onClick={() =>
           call('clipboard_write_text', { text: address }).then(
-            () => setNote('복사했습니다'),
+            () => setNote(tr('kube.openPorts.copied')),
             (e: unknown) => setNote(errorText(e)),
           )
         }
       >
-        주소 복사
+        {tr('kube.openPorts.copyAddress')}
       </button>
       <button
         type="button"
-        aria-label={`${label} 브라우저로 열기`}
+        aria-label={tr('kube.openPorts.openInBrowserOf', { label })}
         onClick={() =>
           call('url_open', { url: localUrl(forward) }).catch((e: unknown) => setNote(errorText(e)))
         }
       >
-        브라우저로 열기
+        {tr('kube.openPorts.openInBrowser')}
       </button>
       {stop && (
-        <button type="button" aria-label={`${label} 닫기`} onClick={stop}>
-          닫기
+        <button type="button" aria-label={tr('kube.openPorts.closeOf', { label })} onClick={stop}>
+          {tr('common.close')}
         </button>
       )}
     </div>
@@ -62,23 +63,29 @@ export function OpenPorts({ forwards }: { forwards: PortForwards }) {
       {ended && (
         <span className="kube-forward-ended" role="status">
           <em className="kube-status-note">{ended}</em>
-          <button type="button" aria-label="포워딩 안내 닫기" onClick={dismiss}>
+          <button
+            type="button"
+            aria-label={tr('kube.openPorts.dismissForwardingNotice')}
+            onClick={dismiss}
+          >
             ×
           </button>
         </span>
       )}
       {open.length > 0 && (
         <button type="button" onClick={() => setListing(true)}>
-          포트 포워딩 {open.length}
+          {tr('kube.openPorts.portForwardingCount', { count: open.length })}
         </button>
       )}
       {listing && (
         <Dialog
-          title="포트 포워딩"
-          description="내 PC의 127.0.0.1로 포워딩 중인 쿠버네티스 포트입니다. 저장하지 않으며 탭을 닫으면 함께 닫힙니다."
+          title={tr('kube.openPorts.portForwarding')}
+          description={tr('kube.openPorts.forwardedKubernetesPorts')}
           close={() => setListing(false)}
         >
-          {open.length === 0 && <p className="dialog-empty">포워딩 중인 포트가 없습니다.</p>}
+          {open.length === 0 && (
+            <p className="dialog-empty">{tr('kube.openPorts.noForwardedPorts')}</p>
+          )}
           {open.map((forward) => (
             <ForwardRow key={forward.id} forward={forward} stop={() => stop(forward.id)} />
           ))}

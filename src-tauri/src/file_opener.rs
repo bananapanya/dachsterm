@@ -3,6 +3,7 @@
 //! request comes from the web view, so anything that is not a plain document asks first in a native
 //! dialog. It is the same boundary `editor_launch` keeps for editors (S.11).
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 use std::path::Path;
 
 pub enum Opener {
@@ -38,22 +39,20 @@ fn asks_first(name: &str) -> bool {
 }
 
 fn describe(name: &str) -> String {
-    format!(
-        "아래 파일을 이 컴퓨터에 연결된 프로그램으로 엽니다.\n\n파일: {name}\n\n프로그램이나 스크립트라면 실행됩니다. 믿을 수 있는 파일일 때만 여세요."
-    )
+    Msg::NATIVE_FILE_OPENER_CONFIRM_OPENING.format(&[("name", &name)])
 }
 
 /// Called before a file goes to its default program. Asks outside the web view unless the type
 /// only ever opens in a viewer.
 pub async fn check_default(name: &str) -> Result<()> {
     if name.chars().any(char::is_control) {
-        return Err("이 파일 이름은 기본 프로그램으로 열 수 없습니다.".into());
+        return Err(Msg::NATIVE_FILE_OPENER_NAME_CANNOT_OPEN_IN_DEFAULT.into());
     }
     if !asks_first(name) {
         return Ok(());
     }
     let allowed = rfd::AsyncMessageDialog::new()
-        .set_title("기본 프로그램으로 열기 확인")
+        .set_title(Msg::NATIVE_FILE_OPENER_CONFIRM_OPEN_IN_DEFAULT.text())
         .set_description(describe(name))
         .set_level(rfd::MessageLevel::Warning)
         .set_buttons(rfd::MessageButtons::YesNo)
@@ -63,7 +62,7 @@ pub async fn check_default(name: &str) -> Result<()> {
     if allowed {
         Ok(())
     } else {
-        Err("파일 열기를 취소했습니다.".into())
+        Err(Msg::NATIVE_FILE_OPENER_OPENING_CANCELED.into())
     }
 }
 
@@ -118,12 +117,8 @@ impl Opener {
 
     pub fn failure(&self) -> &'static str {
         match self {
-            Self::Editor { .. } => {
-                crate::ui_text::MessageKey::NATIVE_EDITOR_EDITOR_EXECUTION_FAILED_LOCAL_FILE.text()
-            }
-            Self::Default => {
-                "이 파일을 여는 프로그램을 실행할 수 없습니다. 로컬 파일은 보존되었습니다."
-            }
+            Self::Editor { .. } => Msg::NATIVE_EDITOR_EDITOR_EXECUTION_FAILED_LOCAL_FILE.text(),
+            Self::Default => Msg::NATIVE_FILE_OPENER_CANNOT_START_PROGRAM_LOCAL_FILE_KEPT.text(),
         }
     }
 }

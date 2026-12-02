@@ -1,5 +1,6 @@
 //! What `install.sh` reported. Its last result line names a state and its exit code must agree;
 //! anything else is an answer the app cannot vouch for, and says so instead of guessing.
+use crate::ui_text::MessageKey as Msg;
 use crate::{remote_exec::Output, storage::Result};
 use serde::Serialize;
 
@@ -42,29 +43,24 @@ enum Refusal {
 }
 
 impl Refusal {
-    fn message(self) -> &'static str {
+    fn message(self) -> Msg {
         match self {
-            Self::BadInput => "서버가 공개키 형식을 받아들이지 않았습니다.",
+            Self::BadInput => Msg::NATIVE_KEY_INSTALL_BAD_INPUT,
             Self::UnsupportedOs => UNSUPPORTED,
-            Self::NoAwk => "서버에 awk가 없어 키를 등록할 수 없습니다.",
-            Self::NoHome => "서버의 홈 디렉터리로 이동할 수 없습니다.",
-            Self::SshDirNotDir => "서버의 ~/.ssh가 디렉터리가 아니어서 등록하지 않았습니다.",
-            Self::MkdirFailed => "서버에 ~/.ssh 디렉터리를 만들지 못했습니다.",
-            Self::KeysSymlink => {
-                "서버의 ~/.ssh/authorized_keys가 심볼릭 링크여서 등록하지 않았습니다. 링크가 가리키는 파일에 직접 추가하세요."
-            }
-            Self::KeysNotFile => {
-                "서버의 ~/.ssh/authorized_keys가 일반 파일이 아니어서 등록하지 않았습니다."
-            }
-            Self::KeysUnreadable => "서버의 ~/.ssh/authorized_keys를 읽을 수 없습니다.",
-            Self::KeysNotWritable => "서버의 ~/.ssh/authorized_keys에 쓸 권한이 없습니다.",
-            Self::WriteFailed => "서버의 ~/.ssh/authorized_keys에 쓰지 못했습니다.",
+            Self::NoAwk => Msg::NATIVE_KEY_INSTALL_NO_AWK,
+            Self::NoHome => Msg::NATIVE_KEY_INSTALL_NO_HOME,
+            Self::SshDirNotDir => Msg::NATIVE_KEY_INSTALL_SSH_DIR_NOT_DIR,
+            Self::MkdirFailed => Msg::NATIVE_KEY_INSTALL_MKDIR_FAILED,
+            Self::KeysSymlink => Msg::NATIVE_KEY_INSTALL_KEYS_SYMLINK,
+            Self::KeysNotFile => Msg::NATIVE_KEY_INSTALL_KEYS_NOT_FILE,
+            Self::KeysUnreadable => Msg::NATIVE_KEY_INSTALL_KEYS_UNREADABLE,
+            Self::KeysNotWritable => Msg::NATIVE_KEY_INSTALL_KEYS_NOT_WRITABLE,
+            Self::WriteFailed => Msg::NATIVE_KEY_INSTALL_WRITE_FAILED,
         }
     }
 }
 
-pub const UNSUPPORTED: &str =
-    "이 서버에는 키를 등록할 수 없습니다. POSIX sh가 있는 서버(Linux, macOS, BSD)만 지원합니다.";
+pub const UNSUPPORTED: Msg = Msg::NATIVE_KEY_INSTALL_UNSUPPORTED_SERVER;
 
 enum State {
     Done(Outcome),
@@ -141,9 +137,7 @@ fn unexplained(output: &Output) -> String {
             .as_bytes(),
         200,
     );
-    let mut message =
-        "서버의 응답을 해석하지 못했습니다. 서버의 ~/.ssh/authorized_keys를 직접 확인하세요."
-            .to_string();
+    let mut message = Msg::NATIVE_KEY_INSTALL_UNEXPLAINED_RESPONSE.to_string();
     if !detail.is_empty() {
         message.push_str(&format!(" · {detail}"));
     }
@@ -194,15 +188,15 @@ mod tests {
     #[test]
     fn a_refusal_says_why_nothing_was_written() {
         let error = read(output("DT_RESULT keys_symlink\n", Some(22))).unwrap_err();
-        assert!(error.contains("심볼릭 링크"));
+        assert_eq!(error, Msg::NATIVE_KEY_INSTALL_KEYS_SYMLINK.text());
         let error = read(output("DT_RESULT unsupported_os\n", Some(21))).unwrap_err();
-        assert_eq!(error, UNSUPPORTED);
+        assert_eq!(error, UNSUPPORTED.text());
     }
 
     #[test]
     fn an_answer_that_does_not_add_up_is_not_trusted() {
         // The script was never run under sh: cmd or PowerShell as the login shell.
-        assert_eq!(read(None).unwrap_err(), UNSUPPORTED);
+        assert_eq!(read(None).unwrap_err(), UNSUPPORTED.text());
         // A result whose exit code disagrees, a missing one, and an unknown one.
         for (stdout, exit) in [
             ("DT_RESULT added\n", Some(10)),
@@ -212,7 +206,7 @@ mod tests {
         ] {
             let error = read(output(stdout, exit)).unwrap_err();
             assert!(
-                error.starts_with("서버의 응답을 해석하지 못했습니다."),
+                error.starts_with(Msg::NATIVE_KEY_INSTALL_UNEXPLAINED_RESPONSE.text()),
                 "{error}"
             );
             assert!(error.ends_with("awk: syntax error"), "{error}");

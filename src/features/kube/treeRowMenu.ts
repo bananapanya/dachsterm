@@ -89,7 +89,15 @@ export function treeRowMenu(
       ? [{ label: tr('kube.treeRowMenu.realTimeLogView'), run: () => watchLogs(watch) }]
       : []),
     ...(search ? [{ label: tr('kube.treeRowMenu.logSearch'), run: () => searchLogs(search) }] : []),
-    ...(service ? [{ label: '포트 포워딩…', separated: true, run: () => openPort(service) }] : []),
+    ...(service
+      ? [
+          {
+            label: tr('kube.treeRowMenu.portForwarding'),
+            separated: true,
+            run: () => openPort(service),
+          },
+        ]
+      : []),
   ];
   if (details.length > 0 && tools[0]) tools[0] = { ...tools[0], separated: true };
   const items = [...details, ...tools];

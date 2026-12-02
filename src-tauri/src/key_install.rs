@@ -4,6 +4,7 @@
 //! runs `install.sh`, and it must not be widened to other files.
 mod outcome;
 
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, login_only, remote_exec,
     ssh::{Connections, Event, Secrets, Sink, route},
@@ -73,15 +74,15 @@ struct Key {
 }
 
 fn key_line(path: &str) -> Result<Key> {
-    let public = crate::ssh_keys::public(path)?
-        .ok_or("공개키를 찾을 수 없습니다. 개인키 옆에 .pub 파일이 있는지 확인하세요.")?;
+    let public =
+        crate::ssh_keys::public(path)?.ok_or(Msg::NATIVE_KEY_INSTALL_PUBLIC_KEY_NOT_FOUND)?;
     let text = public
         .key
         .to_openssh()
-        .map_err(|_| "공개키를 읽을 수 없습니다.")?;
+        .map_err(|_| Msg::NATIVE_KEY_INSTALL_CANNOT_READ_PUBLIC_KEY)?;
     let mut fields = text.split_whitespace();
     let (Some(kind), Some(body)) = (fields.next(), fields.next()) else {
-        return Err("공개키를 읽을 수 없습니다.".into());
+        return Err(Msg::NATIVE_KEY_INSTALL_CANNOT_READ_PUBLIC_KEY.into());
     };
     let comment = crate::agent_filter::plain(public.comment.as_bytes());
     let comment = comment.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -90,7 +91,7 @@ fn key_line(path: &str) -> Result<Key> {
         comment => format!("{kind} {body} {comment}"),
     };
     if line.len() > 8192 {
-        return Err("공개키가 너무 깁니다.".into());
+        return Err(Msg::NATIVE_KEY_INSTALL_PUBLIC_KEY_TOO_LONG.into());
     }
     Ok(Key {
         line,
@@ -103,7 +104,7 @@ struct Running;
 impl Running {
     fn take() -> Result<Self> {
         if RUNNING.swap(true, Ordering::SeqCst) {
-            return Err("다른 SSH 키 등록이 진행 중입니다.".into());
+            return Err(Msg::NATIVE_KEY_INSTALL_ANOTHER_INSTALL_RUNNING.into());
         }
         Ok(Self)
     }
@@ -137,23 +138,23 @@ pub async fn ssh_key_install(
 ) -> Result<Report> {
     let passphrase = Zeroizing::new(passphrase.unwrap_or_default());
     if Uuid::parse_str(&id).is_err() {
-        return Err("잘못된 연결 ID".into());
+        return Err(Msg::NATIVE_COMMANDS_INVALID_CONNECTION_ID.into());
     }
     if key_path.trim().is_empty() || key_path.len() > 4096 || key_path.chars().any(char::is_control)
     {
-        return Err("키 파일 경로를 확인하세요.".into());
+        return Err(Msg::NATIVE_SSH_KEYS_CHECK_THE_KEY_FILE_PATH.into());
     }
     if passphrase.len() > 16384 {
-        return Err("Passphrase가 너무 깁니다.".into());
+        return Err(Msg::NATIVE_SSH_KEYGEN_THE_PASSPHRASE_IS_TOO_LONG.into());
     }
     if app.state::<AppState>().closing.load(Ordering::SeqCst) {
-        return Err("앱이 종료 중입니다.".into());
+        return Err(Msg::NATIVE_COMMANDS_APPLICATION_IS_CLOSING.into());
     }
     let profile = login_only::saved_profile(&app, profile_id).await?;
     let sink: Sink = Arc::new(move |event| {
         on_event
             .send(event)
-            .map_err(|_| "키 등록 창이 닫혔습니다.".into())
+            .map_err(|_| Msg::NATIVE_KEY_INSTALL_WINDOW_CLOSED.into())
     });
     let start = login_only::request(&app, id, profile, sink).await?;
     run(Request {
@@ -200,13 +201,13 @@ pub async fn run(request: Request) -> Result<Report> {
         passphrase,
     } = request;
     if profile.protocol != "ssh" {
-        return Err("SSH 세션에만 키를 등록할 수 있습니다.".into());
+        return Err(Msg::NATIVE_KEY_INSTALL_SSH_SESSIONS_ONLY.into());
     }
     let _running = Running::take()?;
     let path = key_path.clone();
     let key = tokio::task::spawn_blocking(move || key_line(&path))
         .await
-        .map_err(|_| "키 파일을 확인하지 못했습니다.".to_string())??;
+        .map_err(|_| Msg::NATIVE_SSH_KEYS_COULD_NOT_VERIFY_THE_KEY.to_string())??;
     let trial_secrets = secrets.clone();
     let (sink, mut channels) = connections.register(&id, &profile, &secrets.hops, sink, &store)?;
     let _registered = Registered(connections.clone(), id.clone());
@@ -230,7 +231,7 @@ pub async fn run(request: Request) -> Result<Report> {
             .map_err(|e| e.to_string())?;
         sink(Event::State {
             status: "installing".into(),
-            message: "공개키를 추가하고 있습니다.".into(),
+            message: Msg::NATIVE_KEY_INSTALL_ADDING_PUBLIC_KEY.into(),
         })?;
         let input = format!("{}\n", key.line);
         let output = remote_exec::run_with_input(
@@ -250,7 +251,7 @@ pub async fn run(request: Request) -> Result<Report> {
         } else {
             sink(Event::State {
                 status: "testing".into(),
-                message: "새 키로 시험 접속하고 있습니다.".into(),
+                message: Msg::NATIVE_KEY_INSTALL_TESTING_NEW_KEY.into(),
             })?;
             // The same route with only the key: a refusal ends it, as no other method is tried.
             let trial = Profile {
@@ -281,7 +282,7 @@ pub async fn run(request: Request) -> Result<Report> {
     };
     tokio::select! {
         biased;
-        _ = stopped.wait_for(|stop| *stop) => Err("SSH 키 등록을 취소했습니다.".into()),
+        _ = stopped.wait_for(|stop| *stop) => Err(Msg::NATIVE_KEY_INSTALL_CANCELED.into()),
         result = work => result,
     }
 }

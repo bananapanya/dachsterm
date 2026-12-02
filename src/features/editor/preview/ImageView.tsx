@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { tr } from '../../../lib/i18n';
 import { FileTabBar } from '../TextDocument';
 import { useRoom, ZoomControls, type PageSize } from './Pages';
 import { scaleOf, type Zoom } from './zoom';
@@ -54,7 +55,7 @@ export function ImageView({
               height: image.naturalHeight || unsized.height,
             })
           }
-          onError={() => fail('이미지를 표시하지 못했습니다. 파일이 손상됐을 수 있습니다.')}
+          onError={() => fail(tr('editor.imageView.couldNotShowImage'))}
         />
       </div>
     </>

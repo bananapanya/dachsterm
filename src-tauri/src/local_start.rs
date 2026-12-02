@@ -1,4 +1,5 @@
 //! Where a local tab's shell starts: the home folder, or a folder of the tab's file panel.
+use crate::ui_text::MessageKey as Msg;
 use crate::{local::Target, local_files, storage::Result};
 use portable_pty::CommandBuilder;
 
@@ -12,10 +13,10 @@ pub(crate) fn folder(target: &Target, value: &str) -> Result<String> {
     let location = local_files::locate(target, value)?;
     // cmd.exe refuses a network path as its folder and starts in the Windows folder instead.
     if target.id == "cmd" && is_network_path(&location.shown) {
-        return Err("명령 프롬프트는 네트워크 경로에서 시작할 수 없습니다.".into());
+        return Err(Msg::NATIVE_LOCAL_START_COMMAND_PROMPT_NETWORK_PATH.into());
     }
     if !location.native.is_dir() {
-        return Err("폴더를 찾을 수 없습니다. 지워졌거나 옮겨졌는지 확인하세요.".into());
+        return Err(Msg::NATIVE_LOCAL_START_FOLDER_NOT_FOUND.into());
     }
     Ok(location.shown)
 }
@@ -119,7 +120,10 @@ mod tests {
         // Refused by its form, before the share is looked up.
         if cfg!(windows) {
             let error = folder(&cmd, r"\\server\share\dir").unwrap_err();
-            assert!(error.contains("명령 프롬프트"), "{error}");
+            assert_eq!(
+                error,
+                Msg::NATIVE_LOCAL_START_COMMAND_PROMPT_NETWORK_PATH.text()
+            );
         }
     }
 

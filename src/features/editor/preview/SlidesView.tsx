@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { tr } from '../../../lib/i18n';
 import { FileTabBar } from '../TextDocument';
 import { readSlides, type Slide, type SlideBlock } from './slidesModel';
 import type { ViewerProps } from './viewer';
@@ -37,8 +38,7 @@ export default function SlidesView({ bytes, path, actions, fail }: ViewerProps) 
         if (alive) setSlides(read);
       },
       () => {
-        if (alive)
-          fail('프레젠테이션을 읽지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다.');
+        if (alive) fail(tr('editor.slidesView.couldNotReadPresentation'));
       },
     );
     return () => {
@@ -48,21 +48,27 @@ export default function SlidesView({ bytes, path, actions, fail }: ViewerProps) 
   if (!slides)
     return (
       <div className="editor-loading" role="status">
-        프레젠테이션을 여는 중…
+        {tr('editor.slidesView.openingPresentation')}
       </div>
     );
   return (
     <>
       <FileTabBar path={path}>
-        <span className="preview-count">슬라이드 {slides.length}장 · 글과 그림만 표시</span>
+        <span className="preview-count">
+          {tr('editor.slidesView.slideCount', { count: slides.length })}
+        </span>
         {actions}
       </FileTabBar>
       <div className="preview-flow preview-slides">
         {slides.map((slide, index) => (
-          <section key={index} className="preview-slide" aria-label={`슬라이드 ${index + 1}`}>
+          <section
+            key={index}
+            className="preview-slide"
+            aria-label={tr('editor.slidesView.slide', { number: index + 1 })}
+          >
             <header>
               <span className="preview-slide-number">{index + 1}</span>
-              <h3>{slide.title || '제목 없음'}</h3>
+              <h3>{slide.title || tr('editor.slidesView.untitled')}</h3>
             </header>
             {slide.blocks.map((block, at) => (
               <Block key={at} block={block} />

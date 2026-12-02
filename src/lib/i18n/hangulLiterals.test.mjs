@@ -18,13 +18,19 @@ const allowed = {
   'src/features/games/boards/janggi.ts': 'janggi formation names, translated by key',
   'src/features/games/boards/royal.ts': 'janggi formation names, translated by key',
   'src/features/games/boards/BoardGames.tsx': 'janggi formation names, translated by key',
+  'src/features/editor/fileText.ts': 'line ending kinds, ids translated by key where shown',
+  'src/features/editor/FileStatusItems.tsx': 'line ending kinds, compared as ids',
+  'src/features/editor/GitDiffPane.tsx': 'line ending kinds, compared as ids',
+  'src/features/editor/TextDocument.tsx': 'line ending kinds, compared as ids',
+  'src/features/kube/treeText.ts': 'a pattern of wide characters',
   'src/themes/contract.ts': 'theme category ids, translated by key in ThemePicker',
   'src/themes/presets/collection.ts': 'theme category ids',
   'src/themes/presets/light.ts': 'theme category ids',
   'src/themes/presets/retro.ts': 'theme category ids',
 };
-/** Folders whose copy moves to the catalogs in a separate step (I18N.3, editor and Kubernetes). */
-const pending = ['src/features/editor/', 'src/features/kube/'];
+/** Folders whose copy has not moved to the catalogs yet. Empty since I18N.3. */
+/** @type {string[]} */
+const pending = [];
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const hangul = /[ㄱ-ㆎ가-힣]/;

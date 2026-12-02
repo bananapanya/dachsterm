@@ -82,8 +82,8 @@ impl Ended {
     fn message(self) -> &'static str {
         match self {
             Self::Stopped => Msg::NATIVE_TUNNELS_TUNNEL_CLOSED_CONNECTION_AND_LISTENER.text(),
-            Self::Disconnected => "SSH 연결이 끊겨 터널을 닫았습니다.",
-            Self::Failed => "리스너가 멈춰 터널을 닫았습니다.",
+            Self::Disconnected => Msg::NATIVE_TUNNELS_SSH_DISCONNECTED_TUNNEL_CLOSED.text(),
+            Self::Failed => Msg::NATIVE_TUNNELS_LISTENER_STOPPED_TUNNEL_CLOSED.text(),
         }
     }
 }

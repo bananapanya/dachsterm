@@ -192,7 +192,7 @@ impl Editors {
         // The desktop picks the program from the extension, so there it has to be a plain one.
         let extension = if by_type {
             crate::file_opener::plain_extension(name)
-                .ok_or("확장자가 없거나 특수문자가 든 파일은 기본 프로그램으로 열 수 없습니다.")?
+                .ok_or(Msg::NATIVE_EDITOR_NO_PLAIN_EXTENSION.text())?
         } else {
             Path::new(name)
                 .extension()

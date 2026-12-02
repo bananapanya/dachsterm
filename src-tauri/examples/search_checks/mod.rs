@@ -131,7 +131,7 @@ pub async fn run(manager: &Arc<Connections>, id: &str) -> Result<()> {
     let failed = search(manager, id, &missing, "a", Options::default()).await;
     assert_eq!(
         failed.err().map(|e| e.to_string()).as_deref(),
-        Some(file_search::NO_FOLDER)
+        Some(file_search::NO_FOLDER.text())
     );
     println!(
         "PASS server name search: every word, file name first, Korean and glob characters, hidden files by option"

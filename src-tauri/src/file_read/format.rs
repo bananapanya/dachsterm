@@ -49,10 +49,10 @@ const ZIP_DOCUMENTS: &[(&str, &str)] = &[
     ("hwpx", "hwpx"),
 ];
 /// Compound files with no viewer here, so the notice can still say what they are.
-const COMPOUND_BINARIES: &[(&str, &str)] = &[
-    ("doc", "Word 97-2003 문서"),
-    ("xls", "Excel 97-2003 문서"),
-    ("ppt", "PowerPoint 97-2003 문서"),
+const COMPOUND_BINARIES: &[(&str, Msg)] = &[
+    ("doc", Msg::NATIVE_FORMAT_WORD972003_DOCUMENT),
+    ("xls", Msg::NATIVE_FORMAT_EXCEL972003_WORKBOOK),
+    ("ppt", Msg::NATIVE_FORMAT_POWER_POINT972003_PRESENTATION),
 ];
 
 fn is_webp(head: &[u8]) -> bool {
@@ -62,7 +62,7 @@ fn has_extension(name: &str, extension: &str) -> bool {
     name.rsplit_once('.')
         .is_some_and(|(_, found)| found.eq_ignore_ascii_case(extension))
 }
-fn by_extension(name: &str, table: &[(&str, &'static str)]) -> Option<&'static str> {
+fn by_extension<T: Copy>(name: &str, table: &[(&str, T)]) -> Option<T> {
     table
         .iter()
         .find(|(extension, _)| has_extension(name, extension))
@@ -82,7 +82,7 @@ fn document(name: &str, head: &[u8]) -> Option<Kind> {
         return if has_extension(name, "hwp") {
             Some(Kind::Document("hwp"))
         } else {
-            by_extension(name, COMPOUND_BINARIES).map(Kind::Binary)
+            by_extension(name, COMPOUND_BINARIES).map(|format| Kind::Binary(format.text()))
         };
     }
     (head.starts_with(HWP3) && has_extension(name, "hwp")).then_some(Kind::Document("hwp"))
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(classify("a.hwp", compound), Kind::Document("hwp"));
         assert_eq!(
             classify("a.doc", compound),
-            Kind::Binary("Word 97-2003 문서")
+            Kind::Binary(Msg::NATIVE_FORMAT_WORD972003_DOCUMENT.text())
         );
         assert_eq!(classify("a.msi", compound), Kind::Binary("바이너리"));
         let old = b"HWP Document File V3.00 \x1a\x01\x02\x03\x04\x05";

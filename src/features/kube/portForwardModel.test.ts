@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLocale } from '../../lib/i18n';
 import {
   endingNote,
   firstChoice,
@@ -52,6 +53,20 @@ describe('port forward model', () => {
       'svc/web:80 포워딩이 끝났습니다. error: lost connection to pod',
     );
     expect(endingNote(forward, { kind: 'disconnected' })).toContain('연결이 끊겼습니다');
+  });
+
+  it('follows the display language and keeps what kubectl said as it is', () => {
+    setLocale('en');
+    try {
+      expect(startNote({ kind: 'refused', reason: 'noSuchPort' })).toBe(
+        'The target does not have that port.',
+      );
+      expect(
+        endingNote(forward, { kind: 'exited', message: 'error: lost connection to pod' }),
+      ).toBe('Forwarding of svc/web:80 ended. error: lost connection to pod');
+    } finally {
+      setLocale('ko');
+    }
   });
 
   it('takes only a whole port number in range', () => {
