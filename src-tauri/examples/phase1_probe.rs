@@ -39,6 +39,33 @@ impl Client {
         }
         Ok(event)
     }
+    /// Runs `work` while this terminal is not being read, acknowledging its output the way a
+    /// window does once it has drawn it. The app ends a terminal whose window acknowledges
+    /// nothing for 30 seconds, so checks that take longer than that on the same connection
+    /// would otherwise end it (they did on a slower Windows PC: 30s after connecting).
+    async fn while_idle<T>(
+        &mut self,
+        work: impl std::future::Future<Output = Result<T>>,
+    ) -> Result<T> {
+        tokio::pin!(work);
+        loop {
+            tokio::select! {
+                result = &mut work => return result,
+                event = self.rx.recv() => match event.ok_or("event stream ended")? {
+                    Event::Data { seq, bytes } => {
+                        self.manager.control(&self.id)?.ack.send(seq)?;
+                        self.bytes.extend(bytes);
+                    }
+                    Event::State { status, message } if status == "closed" || status == "error" => {
+                        // The app's own status text; it never carries what was typed.
+                        eprintln!("FAIL the idle terminal ended: {message}");
+                        return Err("the idle terminal ended".into());
+                    }
+                    _ => {}
+                },
+            }
+        }
+    }
     async fn connected(&mut self, trust: bool) -> Result<()> {
         loop {
             match self.event().await? {
@@ -350,14 +377,22 @@ async fn run() -> Result<()> {
     println!("PASS product first-host rejection / no persistence");
     let mut first = begin(&manager, &store, &paths, p.clone(), env("PASSWORD"))?;
     first.connected(true).await?;
-    queue_checks::run(manager.clone(), &first.id, "/tmp").await?;
-    println!("PASS queue suite cleanup");
-    workspace_checks::files(manager.clone(), &first.id, &store.list()?.profiles[0].id).await?;
-    workspace_checks::services(manager.clone(), &first.id, &p.id).await?;
-    archive_checks::run(&manager, &first.id).await?;
-    search_checks::run(&manager, &first.id).await?;
-    git_checks::run(&manager, &first.id).await?;
-    launch_checks::run(&manager, &store, &paths, &first.id).await?;
+    // These checks open channels of their own on `first`'s connection and take longer than the
+    // 30 seconds the app waits for a terminal's window to draw its output.
+    let id = first.id.clone();
+    first
+        .while_idle(async {
+            queue_checks::run(manager.clone(), &id, "/tmp").await?;
+            println!("PASS queue suite cleanup");
+            workspace_checks::files(manager.clone(), &id, &store.list()?.profiles[0].id).await?;
+            workspace_checks::services(manager.clone(), &id, &p.id).await?;
+            archive_checks::run(&manager, &id).await?;
+            search_checks::run(&manager, &id).await?;
+            git_checks::run(&manager, &id).await?;
+            launch_checks::run(&manager, &store, &paths, &id).await?;
+            Ok(())
+        })
+        .await?;
     first.send("stty -echo; printf '\\nREADY_ONE\\n'\n").await?;
     first.marker("READY_ONE\r\n").await?;
     first
