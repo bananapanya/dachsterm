@@ -31,6 +31,9 @@ import { verifyTunnels } from './verify-tunnels.mjs';
 import { verifyEditSaveCard } from './verify-edit-save-card.mjs';
 import { fileOpener, verifyServerOpenByDefault } from './verify-file-preview.mjs';
 import { verifyFileSave } from './verify-file-save.mjs';
+import { verifyEnglishScreens } from './verify-english-screens.mjs';
+import { checkServerDiff } from './verify-git-diff.mjs';
+import { verifyNamedWorkspaceSsh } from './verify-named-workspace-ssh.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-native-'));
 const screenshots = path.resolve('test-results-native');
 await mkdir(screenshots, { recursive: true });
@@ -289,6 +292,20 @@ try {
     console.log(
       'PASS native Korean/English saved session, host key, rejected password, live error translation, reconnect and unchanged PTY output',
     );
+    await verifyEnglishScreens({
+      page,
+      pane,
+      invoke,
+      command,
+      output,
+      docker,
+      probe,
+      appPid: app.pid,
+      data: ['OpenSSH 테스트', 'LANG_OK_한글', "'한글'"],
+      setStage: (value) => {
+        stage = value;
+      },
+    });
     throw finishedEarly;
   }
   await form.getByLabel('비밀번호', { exact: true }).fill(probe('PASSWORD'));
@@ -328,6 +345,30 @@ try {
       timeout: 20000,
     },
   );
+  const setStage = (value) => {
+    stage = value;
+  };
+  if (process.env.DACHSTERM_NAMED_WORKSPACE_ONLY === '1') {
+    await verifyNamedWorkspaceSsh({
+      page,
+      pane,
+      invoke,
+      command,
+      output,
+      connected,
+      probe,
+      docker,
+      setStage,
+    });
+    throw finishedEarly;
+  }
+  if (process.env.DACHSTERM_GIT_DIFF_ONLY === '1') {
+    const asProbe = (script) =>
+      docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
+    stage = 'GE.8 SSH tab diff';
+    await checkServerDiff({ page, command, output, asProbe });
+    throw finishedEarly;
+  }
   if (process.env.DACHSTERM_EDIT_ONLY === '1') {
     await verifyFileSave({
       page,
@@ -1150,6 +1191,12 @@ async function reportFailure(error) {
     console.error(
       String(error.stack).match(/verify-terminal-basics\.mjs:\d+:\d+/)?.[0] ?? 'S1 failure',
     );
+  if (stage.startsWith('I18N.3') || stage.startsWith('IX.9') || stage.startsWith('GE.8'))
+    console.error(
+      String(error.stack).match(
+        /verify-(english-screens|named-workspace-ssh|git-diff)\.mjs:\d+:\d+/,
+      )?.[0] ?? 'stage failure',
+    );
   process.exitCode = 1;
   // A failure may occur while the master-password reveal is visible. Never capture
   // arbitrary failure UI; only known non-authentication stages are eligible.
@@ -1162,6 +1209,8 @@ async function reportFailure(error) {
       stage.startsWith('split layout') ||
       stage.startsWith('file ') ||
       stage === 'selective multi input' ||
+      stage.startsWith('I18N.3') ||
+      stage.startsWith('GE.8') ||
       stage.startsWith('AT.'))
   )
     await page.screenshot({ path: path.join(screenshots, 'failure.png') }).catch(() => {});
