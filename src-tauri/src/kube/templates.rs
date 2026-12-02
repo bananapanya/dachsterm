@@ -146,6 +146,20 @@ pub const AI_PODS: &str = concat!(
     "\n{{end}}",
 );
 
+/// `kube_object_detail`'s pods of one workload or node: twelve fields. Containers are `ready;restarts|`
+/// from the status and `cpu;memory|` requests from the spec.
+pub const OBJECT_PODS: &str = concat!(
+    "{{range .items}}{{.metadata.namespace}}\t{{.metadata.name}}\t{{.spec.nodeName}}\t",
+    "{{.status.phase}}\t{{with .status.reason}}{{urlquery .}}{{end}}\t",
+    "{{.metadata.creationTimestamp}}\t{{.metadata.deletionTimestamp}}\t",
+    "{{range .metadata.ownerReferences}}{{.kind}}/{{.name}},{{end}}\t",
+    "{{with .metadata.labels}}{{index . \"pod-template-hash\"}}{{end}}\t",
+    "{{len .spec.containers}}\t",
+    "{{range .status.containerStatuses}}{{.ready}};{{.restartCount}}|{{end}}\t",
+    "{{range .spec.containers}}",
+    "{{with .resources.requests}}{{.cpu}};{{.memory}}{{else}};{{end}}|{{end}}\n{{end}}",
+);
+
 /// `kube_detail`'s events for one pod: Normal and Warning alike, unlike `EVENTS` above.
 pub const POD_EVENTS: &str = concat!(
     "{{range .items}}{{.type}}\t",

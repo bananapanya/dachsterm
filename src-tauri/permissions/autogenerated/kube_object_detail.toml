@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-kube-object-detail"
+description = "Enables the kube_object_detail command without any pre-configured scope."
+commands.allow = ["kube_object_detail"]
+
+[[permission]]
+identifier = "deny-kube-object-detail"
+description = "Denies the kube_object_detail command without any pre-configured scope."
+commands.deny = ["kube_object_detail"]

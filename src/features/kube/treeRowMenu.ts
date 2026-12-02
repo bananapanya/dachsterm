@@ -9,6 +9,8 @@ import {
 } from './actionModel';
 import { boardScopeOfGroup, type BoardScope } from './logBoardModel';
 import { scopeOfGroup, type SearchScope } from './logSearchModel';
+import { objectOfRow, type ObjectPanelTab } from './objectPanel';
+import type { ObjectRef } from './objectTypes';
 import { serviceOfGroup, type ForwardTarget } from './portForwardModel';
 import type { KubeNode } from './snapshotTypes';
 import type { TreeRow } from './tree';
@@ -29,6 +31,11 @@ export function actionItem(
   };
 }
 
+/** What a row other than a pod asks of the screen: its menu, or its panel (KV.4). */
+export type RowRequest =
+  | { kind: 'menu'; at?: { x: number; y: number } }
+  | { kind: 'detail'; tab: Extract<ObjectPanelTab, 'overview' | 'events'> };
+
 export type RowMenuContext = {
   nodes: KubeNode[] | null;
   blocked: string;
@@ -37,7 +44,22 @@ export type RowMenuContext = {
   searchLogs: (scope: SearchScope) => void;
   copyTree: () => void;
   openPort: (target: ForwardTarget) => void;
+  openDetail: (object: ObjectRef, tab: ObjectPanelTab) => void;
 };
+
+/** `상세` and `이벤트` for a workload or node, as a pod's menu has them. */
+function detailItems(row: TreeRow, openDetail: RowMenuContext['openDetail']): MenuItem[] {
+  const object = objectOfRow(row);
+  if (!object) return [];
+  return [
+    { label: tr('kube.treeRowMenu.details'), run: () => openDetail(object, 'overview') },
+    {
+      label: tr('kube.treeRowMenu.events'),
+      shortcut: 'e',
+      run: () => openDetail(object, 'events'),
+    },
+  ];
+}
 
 /** What a row other than a pod offers. Pods have the longer menu in `KubeTreeScreen`. */
 export function treeRowMenu(
@@ -45,11 +67,16 @@ export function treeRowMenu(
   context: RowMenuContext,
 ): { label: string; items: MenuItem[] } | null {
   const { nodes, blocked, ask, watchLogs, searchLogs, copyTree, openPort } = context;
-  const copy = { label: tr('kube.treeRowMenu.copyVisibleTree'), run: copyTree };
+  const details = detailItems(row, context.openDetail);
+  const copy = {
+    label: tr('kube.treeRowMenu.copyVisibleTree'),
+    separated: details.length > 0,
+    run: copyTree,
+  };
   if (row.type === 'node')
     return {
       label: tr('kube.treeRowMenu.nodeMenu'),
-      items: [copy, actionItem(planNode(row.view.node), blocked, ask)],
+      items: [...details, copy, actionItem(planNode(row.view.node), blocked, ask)],
     };
   if (row.type !== 'group') return null;
 
@@ -57,13 +84,15 @@ export function treeRowMenu(
   const watch = boardScopeOfGroup(group.id);
   const search = scopeOfGroup(group.id);
   const service = serviceOfGroup(group.id);
-  const items: MenuItem[] = [
+  const tools: MenuItem[] = [
     ...(watch
       ? [{ label: tr('kube.treeRowMenu.realTimeLogView'), run: () => watchLogs(watch) }]
       : []),
     ...(search ? [{ label: tr('kube.treeRowMenu.logSearch'), run: () => searchLogs(search) }] : []),
     ...(service ? [{ label: '포트 포워딩…', separated: true, run: () => openPort(service) }] : []),
   ];
+  if (details.length > 0 && tools[0]) tools[0] = { ...tools[0], separated: true };
+  const items = [...details, ...tools];
   items.push({ ...copy, separated: items.length > 0 });
   const rollout = rolloutOfGroup(group.id);
   if (rollout) items.push(actionItem(planRollout(rollout, group.count), blocked, ask));

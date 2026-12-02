@@ -216,6 +216,36 @@ try {
     await expect(panel()).toHaveCount(0);
     pass('the context menu has the four actions and the detail tabs show real data');
 
+    stage = 'workload and node panels';
+    await podRow('Deployment/web').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /상세/ }).click();
+    await expect(panel().getByRole('tablist', { name: '워크로드 상세' })).toBeVisible();
+    await expect(panel()).toContainText('롤아웃 완료');
+    await expect(panel()).toContainText('app=web');
+    await expect(panel()).toContainText(BUSYBOX);
+    await panel().getByRole('tab', { name: '파드', exact: true }).click();
+    await panel().getByRole('button', { name: web, exact: true }).click();
+    await expect(panel().getByRole('tablist', { name: '파드 상세' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await podRow('Deployment/web').click();
+    await page.keyboard.press('e');
+    await expect(panel().getByText('ScalingReplicaSet').first()).toBeVisible();
+    await panel().getByRole('tab', { name: 'YAML', exact: true }).click();
+    await expect(panel().getByLabel('YAML', { exact: true })).toContainText('kind: Deployment');
+    await page.keyboard.press('Escape');
+    await tree().getByRole('treeitem').first().locator('.kube-tree-fold').click();
+    const node = inServer(`${K} -n ${namespace} get pod ${web} -o jsonpath='{.spec.nodeName}'`);
+    await podRow(node.trim()).dblclick();
+    await expect(panel().getByRole('tablist', { name: '노드 상세' })).toBeVisible();
+    await expect(panel()).toContainText('KubeletReady');
+    await panel().getByRole('tab', { name: '파드', exact: true }).click();
+    // The session is limited to this namespace, so the node lists only its pods.
+    await expect(panel()).toContainText(`${namespace} namespace의 파드만`);
+    await expect(panel().getByRole('button', { name: web, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel()).toHaveCount(0);
+    pass('a workload and a node open their own panels with real rollout, pods and events');
+
     stage = 'previous logs of a restarted pod';
     await podRow('restarted').click({ button: 'right' });
     await menu.getByRole('menuitem', { name: /상세/ }).click();

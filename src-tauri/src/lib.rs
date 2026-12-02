@@ -347,6 +347,7 @@ pub fn run() {
             kube::kube_save,
             kube::kube_snapshot,
             kube::kube_detail,
+            kube::kube_object_detail,
             kube::kube_ingress,
             kube::kube_logs,
             kube::kube_log_search,

@@ -1,0 +1,26 @@
+/* The panel beside the tree for a workload or node row (KV.4). The rest comes from kubePanel.css. */
+.kube-panel-kind {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+.kube-object-link {
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-action-primary);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.kube-object-link:hover,
+.kube-object-link:focus-visible {
+  text-decoration: underline;
+}
+.kube-info .kube-object-summary {
+  margin: 0 0 var(--space-sm);
+}
+.kube-object-taints {
+  font-family: var(--font-mono);
+}

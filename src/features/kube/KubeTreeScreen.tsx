@@ -13,18 +13,26 @@ import { call, errorText, type KubeSettings } from '../../lib/ipc';
 import { planDelete, blockedReason, type ActionPlan } from './actionModel';
 import { problemDraft } from './agentDraft';
 import { KubeActionDialog } from './KubeActionDialog';
+import { KubeObjectPanel } from './KubeObjectPanel';
 import { KubePodPanel } from './KubePodPanel';
 import { KubeTree, type PodAction } from './KubeTree';
 import type { PodRef } from './detailTypes';
 import type { BoardScope } from './logBoardModel';
 import type { SearchScope } from './logSearchModel';
-import { detailTab, type PodPanelTarget } from './podPanel';
+import {
+  objectOfRow,
+  podRowHealth,
+  type ObjectPanelTab,
+  type ObjectPanelTarget,
+} from './objectPanel';
+import type { ObjectRef } from './objectTypes';
+import { detailTab, type PodPanelTab, type PodPanelTarget } from './podPanel';
 import type { PodTerminalRequest } from './podShell';
 import { PortForwardDialog } from './PortForwardDialog';
 import type { ForwardTarget } from './portForwardModel';
 import type { SnapshotStore } from './polling';
 import type { TreeRow, TreeView } from './tree';
-import { actionItem, treeRowMenu } from './treeRowMenu';
+import { actionItem, treeRowMenu, type RowRequest } from './treeRowMenu';
 import { treeText, type ShownTree } from './treeText';
 import type { PodView } from './treePods';
 import {
@@ -40,7 +48,16 @@ import { usePodShell } from './usePodShell';
 import type { PortForwards } from './usePortForwards';
 import { useWorkers } from './workerContext';
 
-export type PanelState = (PodPanelTarget & { problem: boolean }) | null;
+/** The panel beside the tree: a pod's, or a workload's or node's (KV.4). */
+export type PanelState =
+  | { kind: 'pod'; pod: PodPanelTarget & { problem: boolean } }
+  | { kind: 'object'; object: ObjectPanelTarget }
+  | null;
+
+export const podPanelState = (pod: PodRef, tab: PodPanelTab, problem = false): PanelState => ({
+  kind: 'pod',
+  pod: { namespace: pod.namespace, name: pod.name, tab, problem },
+});
 
 /** The tree and everything that happens to one of its pods. */
 export function KubeTreeScreen({
@@ -115,7 +132,11 @@ export function KubeTreeScreen({
 
   const showPanel = (item: PodView, tab: PodPanelTarget['tab']) => {
     setNotice('');
-    setPanel({ namespace: item.pod.namespace, name: item.pod.name, tab, problem: item.problem });
+    setPanel(podPanelState(item.pod, tab, item.problem));
+  };
+  const showObject = (object: ObjectRef, tab: ObjectPanelTab) => {
+    setNotice('');
+    setPanel({ kind: 'object', object: { ...object, tab } });
   };
 
   const copyTree = () => {
@@ -188,18 +209,23 @@ export function KubeTreeScreen({
         });
     }
   };
-  const rowMenu = (row: TreeRow, at?: MenuPoint): void => {
-    const nodes = store.nodes.data;
+  const rowMenu = (row: TreeRow, request: RowRequest): void => {
+    if (request.kind === 'detail') {
+      const object = objectOfRow(row);
+      if (object) showObject(object, request.tab);
+      return;
+    }
     const found = treeRowMenu(row, {
-      nodes,
+      nodes: store.nodes.data,
       blocked,
       ask: setPlan,
       watchLogs,
       searchLogs,
       copyTree,
       openPort: setForwardTarget,
+      openDetail: showObject,
     });
-    if (found) setMenu({ ...found, at: at ?? { x: 0, y: 0 } });
+    if (found) setMenu({ ...found, at: request.at ?? { x: 0, y: 0 } });
   };
   // The tree is memoized and redraws only for new data, so it gets one function for its lifetime.
   const latest = useRef({ handle, rowMenu });
@@ -210,13 +236,18 @@ export function KubeTreeScreen({
     (action: PodAction, item: PodView, at?: MenuPoint) => latest.current.handle(action, item, at),
     [],
   );
-  const onRow = useCallback((row: TreeRow, at?: MenuPoint) => latest.current.rowMenu(row, at), []);
+  const onRow = useCallback(
+    (row: TreeRow, request: RowRequest) => latest.current.rowMenu(row, request),
+    [],
+  );
   const closePanel = useCallback(() => {
     setPanel(null);
     setExpanded(false);
     setFocusSignal((n) => n + 1);
   }, [setPanel]);
 
+  const panelStyle = expanded ? undefined : { width: panelWidthStyle(width) };
+  const toggleExpanded = () => setExpanded((now) => !now);
   return (
     <div className="kube-tree-screen">
       {notice && (
@@ -253,21 +284,53 @@ export function KubeTreeScreen({
               onReset={() => change(PANEL_DEFAULT_WIDTH)}
               label={tr('kube.kubeTreeScreen.logPanelSize')}
             />
-            <KubePodPanel
-              key={`${panel.namespace}/${panel.name}`}
-              connectionId={connectionId}
-              kube={kube}
-              session={session}
-              target={panel}
-              store={store}
-              style={expanded ? undefined : { width: panelWidthStyle(width) }}
-              setTab={(tab) => setPanel((now) => (now ? { ...now, tab } : now))}
-              close={closePanel}
-              openTerminal={openTerminal}
-              expanded={expanded}
-              toggleExpanded={() => setExpanded((now) => !now)}
-              watchPod={(pod) => watchLogs({ kind: 'pod', value: `${pod.namespace}/${pod.name}` })}
-            />
+            {panel.kind === 'pod' && (
+              <KubePodPanel
+                key={`${panel.pod.namespace}/${panel.pod.name}`}
+                connectionId={connectionId}
+                kube={kube}
+                session={session}
+                target={panel.pod}
+                store={store}
+                style={panelStyle}
+                setTab={(tab) =>
+                  setPanel((now) =>
+                    now?.kind === 'pod' ? { ...now, pod: { ...now.pod, tab } } : now,
+                  )
+                }
+                close={closePanel}
+                openTerminal={openTerminal}
+                expanded={expanded}
+                toggleExpanded={toggleExpanded}
+                watchPod={(pod) =>
+                  watchLogs({ kind: 'pod', value: `${pod.namespace}/${pod.name}` })
+                }
+              />
+            )}
+            {panel.kind === 'object' && (
+              <KubeObjectPanel
+                key={`${panel.object.kind}/${panel.object.namespace}/${panel.object.name}`}
+                connectionId={connectionId}
+                kube={kube}
+                target={panel.object}
+                store={store}
+                style={panelStyle}
+                setTab={(tab) =>
+                  setPanel((now) =>
+                    now?.kind === 'object' ? { ...now, object: { ...now.object, tab } } : now,
+                  )
+                }
+                close={closePanel}
+                openPod={(row) => {
+                  const problem = podRowHealth(row) !== 'ok';
+                  setPanel(podPanelState(row, detailTab(problem), problem));
+                  // The link that had focus is gone with its panel: the tree takes it, so Esc works.
+                  setFocusSignal((n) => n + 1);
+                }}
+                expanded={expanded}
+                toggleExpanded={toggleExpanded}
+              />
+            )}
           </>
         )}
       </div>
