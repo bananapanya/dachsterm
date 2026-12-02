@@ -26,10 +26,36 @@ npm run tauri -- dev
 | `npm run tauri -- dev` | 네이티브 앱 개발 실행 |
 | `npm run tauri -- build --debug --no-bundle` | 프런트엔드를 내장한 검사용 실행 파일(`target/debug/dachsterm.exe`) |
 | `npm run tauri -- build --bundles nsis` | Windows 실행 파일과 설치 파일(`target/release/bundle/nsis/DachsTerm_<버전>_x64-setup.exe`) |
-| `npm run tauri -- build --bundles app,dmg` | macOS 앱과 DMG(미검증) |
+| `npm run tauri -- build --bundles app,dmg` | macOS 앱과 DMG(ad hoc 서명. 배포 서명은 아래 "macOS 서명과 공증") |
 | `npm run icons` | `src/assets/brand` 원본에서 앱 아이콘 재생성 |
 
-공개 배포에는 Windows 코드 서명과 macOS Developer ID 서명·공증이 필요하고, 별도의 자격증명과 실기기 검증이 있어야 한다. 개인 로컬 빌드와 서명된 공개 배포를 구분한다. OS 코드 서명은 하지 않기로 했다(roadmap §26 CG.6, 사용자 결정).
+macOS 배포본은 Developer ID로 서명하고 공증한다. 평소 빌드는 `tauri.macos.conf.json`의 ad hoc 서명(`"-"`)이고, 배포 빌드만 아래 환경 변수로 서명·공증한다. Windows 코드 서명은 하지 않는다(사용자 결정).
+
+### macOS 서명과 공증
+
+Apple Developer Program(개인, 팀 ID `G7SMGDV27G`)의 두 자격 증명을 쓴다. 둘 다 저장소, 문서, 로그에 두지 않는다.
+
+- **Developer ID Application 인증서**: `Developer ID Application: TaeDong Kim (G7SMGDV27G)`(G2, 2027-12-23 만료). 개인 키는 Mac에서 만들어 로그인 키체인에 넣었고, CI에는 `.p12`로 준다. Apple은 개인 키를 보관하지 않으므로 `.p12`와 암호를 저장소 밖에 백업한다. 잃으면 인증서를 새로 발급한다.
+- **App Store Connect API 키**(공증용): 팀 키 `DachsTerm`, 키 ID `4R5VKKT7YX`. Issuer ID는 App Store Connect → 사용자 및 액세스 → 통합에 있다. `.p8` 파일은 발급할 때 한 번만 받을 수 있다.
+
+로컬에서 서명·공증 빌드:
+
+```text
+APPLE_SIGNING_IDENTITY="Developer ID Application: TaeDong Kim (G7SMGDV27G)"
+APPLE_API_ISSUER=<Issuer ID>  APPLE_API_KEY=4R5VKKT7YX  APPLE_API_KEY_PATH=<.p8 경로>
+npm run tauri -- build --bundles app,dmg
+```
+
+Tauri CLI가 `.app`에 hardened runtime으로 서명하고 공증을 받아 티켓을 붙인 뒤 DMG를 만든다. DMG는 서명만 하므로 따로 공증하고 티켓을 붙인다.
+
+```text
+xcrun notarytool submit <DMG> --wait --key <.p8 경로> --key-id 4R5VKKT7YX --issuer <Issuer ID>
+xcrun stapler staple <DMG>
+```
+
+확인: 앱은 `codesign --verify --deep --strict`, `spctl --assess --type execute`, DMG는 `spctl --assess --type open --context context:primary-signature`. 둘 다 `source=Notarized Developer ID`이고 `xcrun stapler validate`가 통과해야 한다. 공증은 보통 1분 안팎이다(계정의 첫 제출만 며칠 걸렸다).
+
+CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_PRIVATE_KEY`(`.p8` 내용)를 쓰고, 빌드 뒤 DMG 공증과 위 확인을 실행한다. 시크릿이 하나라도 없으면 macOS 빌드가 실패한다.
 
 ### 앱 업데이트 배포
 
@@ -37,19 +63,24 @@ npm run tauri -- dev
 
 업데이트 서명 키(minisign)는 OS 코드 서명과 별개다. 개인 키와 암호는 저장소, 문서, 로그, CI 출력에 두지 않는다. 키를 잃으면 이미 설치된 앱이 새 버전을 받을 수 없으므로 개인 키를 저장소 밖에 백업한다.
 
-1. 최초 1회: `npx tauri signer generate -w <저장소 밖 경로>`로 키를 만들고, `.pub` 파일 내용을 `plugins.updater.pubkey`에 넣어 커밋한다.
-2. `package.json`, `src-tauri/Cargo.toml`, `tauri.conf.json`의 버전을 올린다. `requireSignedVersion`이 켜져 있어 서명에 기록된 버전과 `latest.json`의 버전이 다르면 설치하지 않는다.
-3. 각 OS에서 서명 키를 환경 변수로 주고 업데이트 파일을 함께 빌드한 뒤 모은다.
+키를 바꿀 때는 새 공개 키를 `plugins.updater.pubkey`에 넣은 버전을 **이전 키로 서명해** 한 번 배포한 뒤 저장소 시크릿을 새 키로 바꾼다. 설치된 앱은 자기 안의 공개 키로만 검증하므로, 이 순서를 건너뛰면 이전 버전 사용자는 업데이트를 받지 못한다. 이전 키는 시크릿에만 있어도 CI 배포로 이 순서를 밟을 수 있다.
 
-   ```text
-   TAURI_SIGNING_PRIVATE_KEY=<키 파일 경로 또는 내용>  TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<암호>
-   npm run tauri -- build --bundles app,dmg --config src-tauri/tauri.release.conf.json    macOS
-   npm run tauri -- build --bundles nsis --config src-tauri/tauri.release.conf.json       Windows
-   node scripts/update-release.mjs collect --out release
-   ```
+1. 최초 1회: `npx tauri signer generate -w <저장소 밖 경로>`로 키를 만들고, `.pub` 파일 내용을 `plugins.updater.pubkey`에 넣어 커밋한다. 개인 키 파일 내용과 암호를 저장소 시크릿 `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`로 등록한다(`gh secret set <이름>`은 값을 입력받으므로 명령줄과 기록에 남지 않는다).
+2. `package.json`, `src-tauri/Cargo.toml`, `tauri.conf.json`의 버전을 올려 `main`에 반영한다. `requireSignedVersion`이 켜져 있어 서명에 기록된 버전과 `latest.json`의 버전이 다르면 설치하지 않는다.
+3. 주석 태그를 푸시한다: `git tag -a v<버전> -m "<릴리스 노트>"`, `git push origin v<버전>`. 태그 메시지가 앱 업데이트 화면과 릴리스 페이지의 노트가 된다.
+4. `release.yml`이 태그와 세 매니페스트의 버전이 같은지 확인하고, Windows·macOS에서 설치 파일과 서명된 업데이트 파일을 빌드해 `latest.json`과 함께 **초안 릴리스**로 올린다. 초안은 `releases/latest`에 잡히지 않는다.
+5. 초안의 파일을 내려받아 설치를 확인한 뒤 공개한다(`gh release edit v<버전> --draft=false`). 공개하는 순간 자동 확인을 켠 앱이 업데이트를 받기 시작한다.
 
-4. 두 OS의 `release/` 내용을 한 폴더에 모아 `node scripts/update-release.mjs manifest --out release --notes <릴리스 노트 파일>`로 `latest.json`을 만든다.
-5. `v<버전>` 릴리스에 설치 파일(DMG, NSIS)과 `release/`의 업데이트 파일·`latest.json`을 올린다. 초안이나 사전 릴리스는 `releases/latest`에 잡히지 않는다.
+CI를 쓸 수 없을 때는 같은 일을 손으로 한다. 각 OS에서 서명 키를 환경 변수로 주고 업데이트 파일을 함께 빌드한 뒤 모은다.
+
+```text
+TAURI_SIGNING_PRIVATE_KEY=<키 파일 경로 또는 내용>  TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<암호>
+npm run tauri -- build --bundles app,dmg --config src-tauri/tauri.release.conf.json    macOS
+npm run tauri -- build --bundles nsis --config src-tauri/tauri.release.conf.json       Windows
+node scripts/update-release.mjs collect --out release
+```
+
+두 OS의 `release/` 내용을 한 폴더에 모아 `node scripts/update-release.mjs manifest --out release --notes <릴리스 노트 파일>`로 `latest.json`을 만들고, `v<버전>` 릴리스에 설치 파일(DMG, NSIS)과 `release/`의 업데이트 파일·`latest.json`을 올린다. 초안이나 사전 릴리스는 `releases/latest`에 잡히지 않는다.
 
 서명 없는 앱의 동작: macOS에서 업데이트로 받은 번들은 격리 속성(`com.apple.quarantine`)이 붙지 않아 Gatekeeper 확인 없이 다시 시작했다. 브라우저로 받은 DMG의 첫 실행 확인과 Windows NSIS 업데이트(SmartScreen 포함)는 아직 확인하지 않았다. 결과와 남은 확인은 [업데이트 검증 기록](verification/app-updates.md)에 있다.
 
@@ -149,30 +180,21 @@ docker ps -a --filter label=app.dachsterm.purpose=phase1-probe
 | `src/themes/store.ts`, `useTheme.ts` | 저장, 창 동기화, 기본값 복귀 |
 | `src/themes/ThemePicker.tsx` | 키보드로 선택할 수 있는 미리보기 카드 |
 
-모든 테마의 일반 글자 4.5:1, 포커스·입력 경계 3:1과 ANSI 대비를 테스트한다. 다크 테마의 ANSI black은 TUI 배경 위 검은 글자 용도로 유지한다. 네이티브 검사는 `node scripts/test-themes-native.mjs`다.
+모든 테마의 일반 글자 4.5:1, 포커스·입력 경계 3:1과 ANSI 대비를 테스트한다. 다크 테마의 ANSI black은 TUI 배경 위 검은 글자 용도로 유지한다.
 
 ## 설계와 검증 기록
 
-- **설계**: [docs/design/](design/), [docs/adr/](adr/)
+- **범위와 현재 상태**: [roadmap.md](roadmap.md), [progress.md](progress.md)
+- **설계**: [docs/adr/](adr/), [에이전트 채팅](design/agent-chat.md), [UI 일관성 기준](design/ui-consistency.md)
+- **구조 부채**: [architecture-review.md](architecture-review.md)
 - **세션 교환 형식**: [session-transfer.md](session-transfer.md), [session-format.schema.json](session-format.schema.json)
-- **릴리스**: [Windows 안정화·복구 절차](verification/windows-hardening.md), [수동 검증 체크리스트](verification/windows-release-checklist.md)
+- **macOS**: [준비 상태](verification/macos-readiness.md), [실기기 검증 절차](verification/macos-checklist.md)
+- **릴리스**: [Windows 수동 검증 체크리스트](verification/windows-release-checklist.md), [앱 업데이트](verification/app-updates.md)
+- **네이티브 검사 불안정 원인**: [native-test-flakiness.md](verification/native-test-flakiness.md)
 - **제3자 고지**: [licenses/README.md](../licenses/README.md)
 
-| 영역 | 기록 |
-|---|---|
-| 기반 실증 | [Windows](verification/phase-0-windows.md), [macOS 절차](verification/phase-0-macos.md) |
-| SSH 터미널 | [Windows](verification/phase-1-windows.md), [macOS 절차](verification/phase-1-macos.md) |
-| SFTP·터널·모니터링·안정화 | [Windows](verification/phase-2-5-windows.md), [macOS 절차](verification/phase-2-5-macos.md) |
-| 인증·터미널 기본 동작 | [RSA·agent·MFA](verification/security-terminal-basics.md) |
-| 폴더 전송·영속 큐 | [기록](verification/phase-6-1.md) |
-| 스니펫·명령 모음·조작표 | [기록](verification/phase-6-2-6.md) |
-| 세션 로그 | [기록](verification/phase63-67.md) (PodTree 단계는 KV.12에서 제거) |
-| 점프 호스트·세션 이관 | [기록](verification/phase-6-jump-sessions.md) |
-| 설정 UI | [기록](verification/settings-ui.md) |
-| 테마 | [기록](verification/themes.md) |
-| 제품명 변경 | [기록](verification/rename.md) |
-| 서바이버 게임 | [영구 성장](verification/survivor-profile.md), [UI](verification/survivor-ui.md), [품질](verification/survivor-quality.md), [통합 검증](verification/survivor-validation.md) |
+완료된 작업의 단계별 검증 기록은 git 이력에 있다.
 
 ## 명명
 
-제품명은 **DachsTerm**, 마스코트는 **Dachs**다. 패키지는 `dachsterm`, Windows 실행 파일은 `dachsterm.exe`, 앱 ID와 OS 보안 저장소 서비스명은 `app.dachsterm.desktop`이다. 2026-11-06 개명 이전의 개발 데이터는 이전하거나 호환하지 않고, 자동 삭제하지도 않는다. 과거 검증 기록의 산출물 경로와 해시는 당시 이름을 유지한다.
+제품명은 **DachsTerm**, 마스코트는 **Dachs**다. 패키지는 `dachsterm`, Windows 실행 파일은 `dachsterm.exe`, 앱 ID와 OS 보안 저장소 서비스명은 `app.dachsterm.desktop`이다. 이전 이름으로 만든 개발 데이터는 이전하거나 호환하지 않고, 자동 삭제하지도 않는다.

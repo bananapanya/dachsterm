@@ -1,7 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { RouteTraceSection } from './RouteTraceSection';
-import type { ServiceHandoff } from './catalog';
+import type { HandoffOf } from '../../lib/handoff';
 import {
   formatChoices,
   hostPort,
@@ -20,8 +20,8 @@ export function ServiceTool({
 }: {
   source: Source | null;
   sourceName: string;
-  /** A target sent here from the port check, once its source is in place. */
-  handoff: ServiceHandoff | null;
+  /** A target sent here to be checked. It fills the form and nothing runs. */
+  handoff: HandoffOf<'serviceCheck'> | null;
 }) {
   const [target, setTarget] = useState('');
   const [format, setFormat] = useState<ServiceFormat>('auto');
@@ -30,12 +30,14 @@ export function ServiceTool({
   const run = (text: string, chosen: ServiceFormat) => {
     if (source) void start(source, sourceName, text, chosen);
   };
-  const consumed = useRef<ServiceHandoff | null>(null);
-  const receive = useEffectEvent((next: ServiceHandoff) => {
+  const targetInput = useRef<HTMLInputElement>(null);
+  const consumed = useRef<HandoffOf<'serviceCheck'> | null>(null);
+  const receive = useEffectEvent((next: HandoffOf<'serviceCheck'>) => {
     consumed.current = next;
     setTarget(next.target);
     setFormat('auto');
-    run(next.target, 'auto');
+    // Enter here starts the check, once the user has looked at what was filled in.
+    targetInput.current?.focus();
   });
   useEffect(() => {
     if (handoff && consumed.current !== handoff) receive(handoff);
@@ -53,6 +55,7 @@ export function ServiceTool({
         <label>
           {tr('tools.serviceTool.target')}
           <input
+            ref={targetInput}
             value={target}
             placeholder="api.example.com:443, https://api.example.com/health"
             spellCheck={false}

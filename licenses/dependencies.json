@@ -302,6 +302,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "bstr",
+      "version": "1.14.0",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/BurntSushi/bstr",
+      "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
       "name": "bytemuck",
       "version": "1.25.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
@@ -470,8 +478,16 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "constant_time_eq",
+      "version": "0.6.2",
+      "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
+      "repository": "https://codeberg.org/cesarb/constant_time_eq",
+      "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
       "name": "cookie",
-      "version": "0.18.2",
+      "version": "0.18.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/SergioBenitez/cookie-rs",
       "licenseTextsFound": 2
@@ -566,6 +582,22 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "crossbeam-deque",
+      "version": "0.8.8",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/crossbeam-rs/crossbeam",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "crossbeam-epoch",
+      "version": "0.9.21",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/crossbeam-rs/crossbeam",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "crossbeam-utils",
       "version": "0.8.23",
       "license": "MIT OR Apache-2.0",
@@ -655,7 +687,7 @@
     {
       "ecosystem": "cargo",
       "name": "curve25519-dalek",
-      "version": "5.0.0",
+      "version": "5.1.0",
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek",
       "licenseTextsFound": 1
@@ -950,6 +982,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "encoding_rs_io",
+      "version": "0.1.8",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/BurntSushi/encoding_rs_io",
+      "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
       "name": "encoding_rs",
       "version": "0.8.35",
       "license": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
@@ -1127,7 +1167,7 @@
     {
       "ecosystem": "cargo",
       "name": "form_urlencoded",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/rust-url",
       "licenseTextsFound": 2
@@ -1267,6 +1307,38 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/glob",
       "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "globset",
+      "version": "0.4.22",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/globset",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "grep-matcher",
+      "version": "0.1.10",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/matcher",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "grep-regex",
+      "version": "0.1.15",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/regex",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "grep-searcher",
+      "version": "0.1.18",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/searcher",
+      "licenseTextsFound": 1
     },
     {
       "ecosystem": "cargo",
@@ -1530,6 +1602,14 @@
       "version": "1.1.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/rust-url/",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ignore",
+      "version": "0.4.35",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/ignore",
       "licenseTextsFound": 2
     },
     {
@@ -1806,6 +1886,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "memmap2",
+      "version": "0.9.12",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RazrFalcon/memmap2-rs",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "mime",
       "version": "0.3.17",
       "license": "MIT OR Apache-2.0",
@@ -2055,6 +2143,14 @@
     {
       "ecosystem": "cargo",
       "name": "objc2-quartz-core",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "repository": "https://github.com/madsmtm/objc2",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "objc2-user-notifications",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "repository": "https://github.com/madsmtm/objc2",
@@ -3574,6 +3670,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "typed-path",
+      "version": "0.13.0",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/chipsenkbeil/typed-path",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "typeid",
       "version": "1.0.3",
       "license": "MIT OR Apache-2.0",
@@ -3631,7 +3735,7 @@
     {
       "ecosystem": "cargo",
       "name": "url",
-      "version": "2.5.8",
+      "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/rust-url",
       "licenseTextsFound": 2
@@ -4182,6 +4286,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "zip",
+      "version": "9.9.0",
+      "license": "MIT",
+      "repository": "https://github.com/zip-rs/zip2",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "zlib-rs",
       "version": "0.6.8",
       "license": "Zlib",
@@ -4222,19 +4334,19 @@
     },
     {
       "ecosystem": "npm",
+      "name": "@rhwp/core",
+      "version": "0.9.0",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
       "name": "@tauri-apps/api",
       "version": "2.12.4",
       "license": "Apache-2.0 OR MIT",
       "repository": null,
       "licenseTextsFound": 3
-    },
-    {
-      "ecosystem": "npm",
-      "name": "@types/trusted-types",
-      "version": "2.0.7",
-      "license": "MIT",
-      "repository": null,
-      "licenseTextsFound": 1
     },
     {
       "ecosystem": "npm",
@@ -4262,11 +4374,67 @@
     },
     {
       "ecosystem": "npm",
+      "name": "core-util-is",
+      "version": "1.0.3",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "docx-preview",
+      "version": "0.4.1",
+      "license": "Apache-2.0",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
       "name": "dompurify",
       "version": "3.4.17",
       "license": "(MPL-2.0 OR Apache-2.0)",
       "repository": null,
       "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "npm",
+      "name": "immediate",
+      "version": "3.0.6",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "inherits",
+      "version": "2.0.4",
+      "license": "ISC",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "isarray",
+      "version": "1.0.0",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "jszip",
+      "version": "3.10.2",
+      "license": "(MIT OR GPL-3.0-or-later)",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "lie",
+      "version": "3.3.0",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
     },
     {
       "ecosystem": "npm",
@@ -4280,6 +4448,30 @@
       "ecosystem": "npm",
       "name": "monaco-editor",
       "version": "0.57.0",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "pako",
+      "version": "1.0.11",
+      "license": "(MIT AND Zlib)",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "pdfjs-dist",
+      "version": "6.5.438",
+      "license": "Apache-2.0",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "process-nextick-args",
+      "version": "2.0.1",
       "license": "MIT",
       "repository": null,
       "licenseTextsFound": 1
@@ -4302,8 +4494,48 @@
     },
     {
       "ecosystem": "npm",
+      "name": "readable-stream",
+      "version": "2.3.8",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "safe-buffer",
+      "version": "5.1.2",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
       "name": "scheduler",
       "version": "0.28.0",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "setimmediate",
+      "version": "1.0.5",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "string_decoder",
+      "version": "1.1.1",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
+      "name": "util-deprecate",
+      "version": "1.0.2",
       "license": "MIT",
       "repository": null,
       "licenseTextsFound": 1

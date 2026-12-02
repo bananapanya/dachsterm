@@ -121,7 +121,7 @@ export function LogLines({
       </div>
       {!stuck && (
         <button
-          className="kube-lines-latest"
+          className="primary kube-lines-latest"
           onClick={() => {
             setStuck(true);
             body.current?.focus();

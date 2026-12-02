@@ -1,7 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { createTheme } from './create';
 
-// Requested palettes and the tokens derived from them: docs/verification/themes.md.
+// Requested palettes; the tokens are derived from them and adjusted to meet the contrast tests.
 export const retroLightTheme = createTheme({
   id: 'retro-light',
   name: 'Retro Light',
@@ -12,9 +12,9 @@ export const retroLightTheme = createTheme({
   },
   surfaces: ['#F6EBD5', '#FFF9EE', '#FBF2E2', '#F3E7D2'],
   text: ['#49382F', '#655B54'],
-  borders: ['#CDD2BD', '#7E856B'],
-  primary: '#C96B43',
-  onAction: '#1C100A',
+  borders: ['#CDD2BD', '#DCDECC', '#7E856B'],
+  primary: '#934526',
+  onAction: '#FFF9EE',
   accent: '#D8A64B',
   onAccent: '#2F231D',
   interaction: ['#F8EFDB', '#E5D9C4', '#DBDDCB'],
@@ -50,12 +50,12 @@ export const retroDarkTheme = createTheme({
   },
   surfaces: ['#252822', '#343B30', '#2D3229', '#3F4539'],
   text: ['#F2E4C9', '#C5BFAF'],
-  borders: ['#525648', '#9F9075'],
-  primary: '#E28A51',
+  borders: ['#525648', '#494E41', '#9F9075'],
+  primary: '#F3AD7C',
   onAction: '#252822',
   accent: '#D7AD5C',
   onAccent: '#252822',
-  interaction: ['#454A3E', '#54584A', '#514A3F'],
+  interaction: ['#454A3E', '#484C40', '#484336'],
   status: ['#A3BC80', '#8BBDAD', '#D7AD5C', '#F09E8B'],
   terminalBackground: '#252822',
   ansi: [
@@ -87,10 +87,10 @@ export const retroBlueLightTheme = createTheme({
     return tr('themes.retro.creamPaperToneWithFaded');
   },
   surfaces: ['#F5EBD8', '#FFF9ED', '#FAF2E3', '#EBE3D2'],
-  text: ['#33495B', '#596369'],
-  borders: ['#D5DDE0', '#64829A'],
-  primary: '#527F98',
-  onAction: '#000000',
+  text: ['#33495B', '#535F66'],
+  borders: ['#D5DDE0', '#E2E5E4', '#64829A'],
+  primary: '#365E76',
+  onAction: '#FFF9ED',
   accent: '#D9A65A',
   onAccent: '#1F2F3D',
   interaction: ['#F8EFDD', '#E2DBCC', '#E1E5E4'],
@@ -126,8 +126,8 @@ export const retroBlueDarkTheme = createTheme({
   },
   surfaces: ['#182532', '#263747', '#1F2E3D', '#324250'],
   text: ['#F2E9D8', '#CBCBC8'],
-  borders: ['#47535E', '#7C90A0'],
-  primary: '#78A9C4',
+  borders: ['#47535E', '#3D4B57', '#7C90A0'],
+  primary: '#AACDDF',
   onAction: '#182532',
   accent: '#E6A45F',
   onAccent: '#182532',

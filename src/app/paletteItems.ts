@@ -1,0 +1,123 @@
+import { games } from '../features/games/catalog';
+import type { TerminalSession } from '../features/terminal/session';
+import type { LocalTarget } from '../features/terminal/sessionTypes';
+import type { Snippet } from '../features/terminal/snippets';
+import type { Profile } from '../lib/ipc';
+import { requestSettings } from '../lib/settingsRequest';
+import { actionEntries, keyLabel, type ActionContext } from './actionCatalog';
+import type { PaletteItem } from './paletteSearch';
+import type { RecentChat } from './RecentChats';
+import { serverItems, type ServerLinks } from './serverItems';
+import type { ServerScope } from './serverScope';
+import { settingsSections } from './SettingsDialog';
+import { focusActiveTerminal, focusSelectedTab } from './WorkspaceGrid';
+import { allTabs, tabKey, type TabRef } from './workspaceLayout';
+
+/** What the palette finds beyond the fixed actions, read each time it opens and never polled. */
+export type PaletteSources = {
+  profiles: Profile[];
+  /** The same path as the connection tree's Connect, password prompt included. */
+  connect(profile: Profile): void;
+  locals: LocalTarget[];
+  openLocal(target: LocalTarget): void;
+  /** Terminal tabs, whose header is their session's name. */
+  sessions: TerminalSession[];
+  /** The header of any other tab that a tab hook owns. */
+  tabTitle(key: string): string | undefined;
+  chats: RecentChat[];
+  /** Opens the command window on a snippet; the palette itself sends nothing to a terminal. */
+  openSnippet(id: string): void;
+  /** The focused tab's server, whose actions head the list. */
+  server?: ServerScope | null;
+};
+
+const address = (p: Profile) => `${p.username ? `${p.username}@` : ''}${p.host}`;
+
+function titleOfTab(tab: TabRef, sources: PaletteSources) {
+  if (tab.kind === 'session')
+    return sources.sessions.find((s) => s.tabId === tab.tabId)?.profile.name;
+  if (tab.kind === 'game') return games.find((game) => game.id === tab.id)?.title;
+  if (tab.kind === 'preview') return '터미널 미리보기';
+  return sources.tabTitle(tabKey(tab));
+}
+
+/** Everything the palette can run right now, in the order an empty search lists it. */
+export function paletteItems(
+  context: ActionContext,
+  sources: PaletteSources,
+  snippets: readonly Snippet[],
+  links?: ServerLinks,
+): PaletteItem[] {
+  // First in the list, so a server item wins a tie with the same words elsewhere.
+  const server = sources.server && links ? serverItems(sources.server, links) : [];
+  const tabs = allTabs(context.workspace.layout.root).flatMap((tab): PaletteItem[] => {
+    const title = titleOfTab(tab, sources);
+    if (!title) return [];
+    return [
+      {
+        id: `tab:${tabKey(tab)}`,
+        title,
+        group: '열린 탭',
+        run: () => {
+          context.workspace.open(tab);
+          if (tab.kind === 'session') focusActiveTerminal();
+          else focusSelectedTab();
+        },
+      },
+    ];
+  });
+  const connections = sources.profiles.map((profile): PaletteItem => ({
+    id: `profile:${profile.id}`,
+    title: profile.name,
+    group: '연결',
+    detail: address(profile),
+    run: () => sources.connect(profile),
+  }));
+  const locals = sources.locals.map((target): PaletteItem => ({
+    id: `local:${target.id}`,
+    title: target.name,
+    group: '연결',
+    detail: target.kind === 'wsl' ? 'WSL 배포판' : '로컬 셸',
+    run: () => sources.openLocal(target),
+  }));
+  const actions = actionEntries
+    .filter((entry) => entry.id !== 'app.palette')
+    .map((entry): PaletteItem => ({
+      id: `action:${entry.id}`,
+      title: entry.title,
+      group: entry.group,
+      keys: entry.keys && keyLabel(entry.keys),
+      blocked: entry.blocked?.(context) ?? null,
+      run: () => entry.run(context),
+    }));
+  const chats = sources.chats.map((chat): PaletteItem => ({
+    id: `chat:${chat.key}`,
+    title: chat.title,
+    group: '채팅',
+    detail: chat.detail,
+    run: chat.go,
+  }));
+  const snippetItems = snippets.map((snippet): PaletteItem => ({
+    id: `snippet:${snippet.id}`,
+    title: snippet.name,
+    group: '스니펫',
+    detail: snippet.group || undefined,
+    run: () => sources.openSnippet(snippet.id),
+  }));
+  const settings = settingsSections.map(({ id, label }): PaletteItem => ({
+    id: `settings:${id}`,
+    title: `설정 › ${label}`,
+    group: '설정',
+    run: () => requestSettings({ section: id }),
+  }));
+  return [
+    ...server,
+    ...tabs,
+    ...connections,
+    ...locals,
+    ...actions,
+    ...chats,
+    ...snippetItems,
+    ...settings,
+  ];
+}

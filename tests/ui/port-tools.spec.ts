@@ -179,6 +179,178 @@ test('the row menu copies and checks that row again in place', async ({ page, co
   await expect(page.locator('.tool-summary')).toContainText('2개 중 2개 열림');
 });
 
+test('a row goes to the service check only where something receives it', async ({ page }) => {
+  await page.goto(open);
+  await check(page, '10.0.0.5', '80');
+  await emit(page, [result('10.0.0.5', 80), finished]);
+  const row = page.locator('.tool-results tbody tr').first();
+  await row.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '다시 점검' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '서비스 연결로 보기' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.goto(`${open}&handoff`);
+  await check(page, '10.0.0.5', '80');
+  await emit(page, [result('10.0.0.5', 80), finished]);
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '서비스 연결로 보기' }).click();
+  expect(await page.evaluate(() => window.__toolSource.handoffs)).toEqual([
+    { kind: 'serviceCheck', target: '10.0.0.5:80', profileId: null },
+  ]);
+});
+
+test('a row that is not open leads to a route trace that waits for its button', async ({
+  page,
+}) => {
+  await page.goto(open);
+  await check(page, '10.0.0.5', '22,80');
+  await emit(page, [result('10.0.0.5', 22, 'noResponse'), result('10.0.0.5', 80), finished]);
+  const rows = page.locator('.tool-results tbody tr');
+  await rows.nth(1).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '다시 점검' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '경로 추적으로 보기' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await rows.nth(0).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '경로 추적으로 보기' }).click();
+  const trace = page.getByRole('region', { name: '경로 추적', exact: true });
+  await expect(trace).toContainText('경로 추적 · 이 PC → 10.0.0.5:22');
+  await expect(trace.getByRole('button', { name: '실행', exact: true })).toBeFocused();
+  expect(await callsOf(page, 'net_trace')).toEqual([]);
+
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await callsOf(page, 'net_trace')).length).toBe(1);
+  expect((await callsOf(page, 'net_trace'))[0].args).toMatchObject({
+    source: { kind: 'local' },
+    host: '10.0.0.5',
+    port: 22,
+  });
+  await trace.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(trace).toHaveCount(0);
+  expect((await callsOf(page, 'net_cancel')).length).toBe(1);
+});
+
+test('the trace of a list checked from elsewhere asks for a new check first', async ({ page }) => {
+  await page.goto(open);
+  await check(page, '10.0.0.5', '22');
+  await emit(page, [result('10.0.0.5', 22, 'closed'), finished]);
+  await page.getByRole('radio', { name: '리모트', exact: true }).check();
+  await page.locator('.tool-results tbody tr').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '경로 추적으로 보기' }).click();
+  const trace = page.getByRole('region', { name: '경로 추적', exact: true });
+  await expect(trace).toContainText('출발지가 바뀌었습니다');
+  await expect(trace.getByRole('button', { name: '실행', exact: true })).toBeDisabled();
+
+  // A new check replaces the list the trace was about.
+  await page.getByRole('radio', { name: '로컬', exact: true }).check();
+  await page.getByRole('button', { name: '점검', exact: true }).click();
+  await expect(trace).toHaveCount(0);
+});
+
+async function remoteSource(page: Page, name: string) {
+  await page.getByRole('radio', { name: '리모트', exact: true }).check();
+  await page.getByRole('button', { name: '세션 선택', exact: true }).click();
+  await page.getByRole('button', { name: new RegExp(name) }).click();
+  await page.evaluate(() =>
+    window.__toolSource.emit({ type: 'state', status: 'connected', message: '연결됨' }),
+  );
+}
+const forwardItem = (page: Page) => page.getByRole('menuitem', { name: '이 포트를 내 PC로 열기' });
+
+test('an open port seen from a session is handed on to be opened on this PC', async ({ page }) => {
+  await page.goto(`${open}&handoff`);
+  await check(page, '10.0.0.5', '80');
+  await emit(page, [result('10.0.0.5', 80), finished]);
+  const rows = page.locator('.tool-results tbody tr');
+  // Checked from this PC: there is no server to go through.
+  await rows.first().click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '서비스 연결로 보기' })).toBeVisible();
+  await expect(forwardItem(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await remoteSource(page, '웹 서버');
+  // Still the list from this PC, which says nothing about what the server reaches.
+  await rows.first().click({ button: 'right' });
+  await expect(forwardItem(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await check(page, 'db.internal', '5432,5433,5434');
+  await emit(page, [
+    result('db.internal', 5432),
+    result('db.internal', 5433, 'closed'),
+    { ...result('db.internal', 5434), method: 'bash' } as CheckEvent,
+    finished,
+  ]);
+  await rows.nth(1).click({ button: 'right' });
+  await expect(forwardItem(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await rows.nth(2).click({ button: 'right' });
+  await expect(forwardItem(page)).toBeDisabled();
+  await expect(forwardItem(page)).toContainText('서버가 포워딩을 금지해');
+  await page.keyboard.press('Escape');
+
+  await rows.nth(0).click({ button: 'right' });
+  await forwardItem(page).click();
+  expect(await page.evaluate(() => window.__toolSource.handoffs)).toEqual([
+    { kind: 'forwardPort', profileId: 'web', host: 'db.internal', port: 5432 },
+  ]);
+  expect(await callsOf(page, 'tunnel_start')).toEqual([]);
+});
+
+test('opening a port needs a terminal tab of the session and somewhere to receive it', async ({
+  page,
+}) => {
+  await page.goto(`${open}&handoff`);
+  await remoteSource(page, 'DB 서버');
+  await check(page, '10.0.0.5', '80');
+  await emit(page, [result('10.0.0.5', 80), finished]);
+  const row = page.locator('.tool-results tbody tr').first();
+  await row.click({ button: 'right' });
+  await expect(forwardItem(page)).toBeDisabled();
+  await expect(forwardItem(page)).toContainText('터미널 탭이 연결돼 있어야 합니다');
+  await page.keyboard.press('Escape');
+
+  await page.goto(open);
+  await remoteSource(page, '웹 서버');
+  await check(page, '10.0.0.5', '80');
+  await emit(page, [result('10.0.0.5', 80), finished]);
+  await row.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '다시 점검' })).toBeVisible();
+  await expect(forwardItem(page)).toHaveCount(0);
+});
+
+test('a host sent here fills the target and nothing is checked', async ({ page }) => {
+  await page.goto(open);
+  await page.getByLabel('포트', { exact: true }).fill('22');
+  await page.evaluate(() =>
+    window.__toolSource.receive({ kind: 'portOpenCheck', host: 'web.example', profileId: null }),
+  );
+  await expect(page.getByLabel('대상', { exact: true })).toHaveValue('web.example');
+  await expect(page.getByLabel('포트', { exact: true })).toHaveValue('22');
+  await expect(page.getByLabel('포트', { exact: true })).toBeFocused();
+  await expect(page.getByRole('radio', { name: '로컬', exact: true })).toBeChecked();
+  expect(await callsOf(page, 'net_port_check')).toEqual([]);
+
+  // The check is the user's: Enter in the field that has the focus.
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await callsOf(page, 'net_port_check')).length).toBe(1);
+  expect((await callsOf(page, 'net_port_check'))[0].args).toMatchObject({
+    source: { kind: 'local' },
+    targets: 'web.example',
+    ports: '22',
+  });
+
+  // Sent again with a session to check from: the source follows, and still nothing runs.
+  await page.evaluate(() =>
+    window.__toolSource.receive({ kind: 'portOpenCheck', host: 'db.example', profileId: 'web' }),
+  );
+  await expect(page.getByLabel('대상', { exact: true })).toHaveValue('db.example');
+  await expect(page.getByRole('radio', { name: '리모트', exact: true })).toBeChecked();
+  await expect.poll(async () => (await callsOf(page, 'net_connect')).length).toBe(1);
+  expect((await callsOf(page, 'net_connect'))[0].args).toMatchObject({ profileId: 'web' });
+  expect(await callsOf(page, 'net_port_check')).toHaveLength(1);
+});
+
 test('a remote source must be connected before checking', async ({ page }) => {
   await page.goto(open);
   await page.getByRole('radio', { name: '리모트', exact: true }).check();

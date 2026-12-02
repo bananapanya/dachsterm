@@ -2,3 +2,14 @@
 .terminal-settings-dialog {
   width: min(640px, calc(100vw - 32px));
 }
+
+/* The OS keeps notifications from showing: a row that says so, in the warning colour. */
+div.notification-permission {
+  color: var(--color-status-warning);
+}
+div.notification-permission button {
+  flex-shrink: 0;
+}
+.notification-permission-error {
+  color: var(--color-status-error);
+}

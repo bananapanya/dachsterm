@@ -1,0 +1,23 @@
+.key-install-note {
+  color: var(--color-text-secondary);
+  line-height: var(--font-leading-relaxed);
+}
+.key-install-result p {
+  margin: 0 0 var(--space-sm);
+  line-height: var(--font-leading-relaxed);
+}
+.key-install-warning {
+  color: var(--color-status-warning);
+}
+.key-install-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+}
+.key-install-switch p {
+  margin: 0;
+}

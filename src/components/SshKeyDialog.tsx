@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useHandoff } from '../lib/handoff';
 import { call, errorText } from '../lib/ipc';
 import { Dialog } from './Dialog';
 import './sshKeyDialog.css';
@@ -16,7 +17,16 @@ interface KeyDefaults {
   comment: string;
 }
 
-function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
+function Finished({
+  made,
+  close,
+  install,
+}: {
+  made: GeneratedKey;
+  close: () => void;
+  /** Hands the key to session registration, where something receives it. */
+  install?: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   function copy() {
@@ -28,7 +38,10 @@ function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
   }
   return (
     <>
-      <p>{tr('components.sshKeyDialog.addThePublicKeyBelow')}</p>
+      <p>
+        {tr('components.sshKeyDialog.addThePublicKeyBelow')}
+        {install && ' 세션에 등록하면 저장된 SSH 세션의 서버에 바로 추가합니다.'}
+      </p>
       <dl className="ssh-key-result">
         <dt>{tr('components.sshKeyDialog.saveLocation')}</dt>
         <dd>{made.path}</dd>
@@ -50,6 +63,11 @@ function Finished({ made, close }: { made: GeneratedKey; close: () => void }) {
         <button type="button" onClick={close}>
           {tr('common.close')}
         </button>
+        {install && (
+          <button type="button" onClick={install}>
+            세션에 등록…
+          </button>
+        )}
         <button type="button" className="primary" onClick={copy}>
           {copied
             ? tr('components.sshKeyDialog.copied')
@@ -81,6 +99,7 @@ export default function SshKeyDialog({
   const [made, setMade] = useState<GeneratedKey | null>(null);
   const passphrase = useRef<HTMLInputElement>(null);
   const repeated = useRef<HTMLInputElement>(null);
+  const handoff = useHandoff();
   useEffect(() => {
     let current = true;
     call<KeyDefaults>('ssh_key_defaults').then(
@@ -139,7 +158,16 @@ export default function SshKeyDialog({
       close={leave}
     >
       {made ? (
-        <Finished made={made} close={leave} />
+        <Finished
+          made={made}
+          close={leave}
+          // A key made from the session form goes into that form instead.
+          install={
+            !created && handoff.can('installKey')
+              ? () => handoff.send({ kind: 'installKey', keyPath: made.path })
+              : undefined
+          }
+        />
       ) : (
         <form onSubmit={(event) => void submit(event)}>
           <div className="form-grid">

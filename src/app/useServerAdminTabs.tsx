@@ -49,8 +49,14 @@ export function useServerAdminTabs(workspace: Workspace, sessions: TerminalSessi
     });
     workspace.open(refOf(id));
   }
+  const title = (key: string) => {
+    const target = targets.find((t) => tabKey(refOf(t.id)) === key);
+    return target && tr('app.useServerAdminTabs.serverManagement') + target.name;
+  };
   return {
     open,
+    /** The words on a server tab's header, for the palette. */
+    title,
     order: targets.map((t) => refOf(t.id)),
     close: (key: string) => {
       const target = targets.find((t) => tabKey(refOf(t.id)) === key);
@@ -62,10 +68,7 @@ export function useServerAdminTabs(workspace: Workspace, sessions: TerminalSessi
     renderTab: (tab: ServerRef, active: boolean, select: () => void, close: () => void) => (
       <PlainTab
         tabKey={tabKey(tab)}
-        title={
-          tr('app.useServerAdminTabs.serverManagement') +
-          (targets.find((t) => t.id === tab.id)?.name ?? '')
-        }
+        title={title(tabKey(tab)) ?? ''}
         {...{ active, select, close }}
       />
     ),

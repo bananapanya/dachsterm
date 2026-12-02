@@ -1,8 +1,12 @@
 import { tr } from '../../lib/i18n';
+import { useState } from 'react';
+import { anchorBelow, ContextMenu, type MenuRequest } from '../../components/ContextMenu';
 import { call, type KubeSettings } from '../../lib/ipc';
+import { causeDraft } from './agentDraft';
 import type { PodLogs, PodOverview, PodRef } from './detailTypes';
 import { causeContainer, causeRows, formatTime, importantEvents } from './podPanel';
 import { stateNote } from './polling';
+import { useAgentAsk } from './useAgentAsk';
 import { detailNote, readDetail, useKubeRead } from './useKubeRead';
 
 const CAUSE_TAIL = 100;
@@ -15,13 +19,18 @@ export function PodCauseView({
   target,
   overview,
   tick,
+  session,
 }: {
   connectionId: string;
   kube: KubeSettings;
   target: PodRef;
   overview: PodOverview;
   tick: number;
+  /** The saved session the cluster is reached through, for asking an agent about the pod. */
+  session: string;
 }) {
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const ask = useAgentAsk(session);
   const container = causeContainer(overview);
   const events = useKubeRead(
     () => readDetail(connectionId, kube, target, 'events'),
@@ -46,8 +55,33 @@ export function PodCauseView({
   const eventNote = detailNote(events.data, events.error);
   const logNote =
     logs.error || (logs.data && logs.data.state.kind !== 'ready' ? stateNote(logs.data.state) : '');
+  // What is on screen now goes into the draft; a part still loading is left out.
+  const askAbout = () =>
+    ask?.(
+      causeDraft({
+        context: kube.context,
+        overview,
+        events: events.loading ? null : { items: eventItems, note: eventNote },
+        log:
+          logs.data && !logNote
+            ? { container, previous: logs.data.previous, text: logs.data.text }
+            : null,
+      }),
+    );
   return (
-    <div className="kube-cause">
+    <div
+      className="kube-cause"
+      onContextMenu={(event) => {
+        if (!ask) return;
+        event.preventDefault();
+        // The menu key gives no pointer position.
+        const keyed = !event.clientX && !event.clientY;
+        setMenu({
+          at: keyed ? anchorBelow(event.target as Element) : { x: event.clientX, y: event.clientY },
+          items: [{ label: '에이전트에게 묻기…', run: askAbout }],
+        });
+      }}
+    >
       <h3>{tr('kube.podCauseView.reason')}</h3>
       {overview.reason && (
         <p>
@@ -113,6 +147,14 @@ export function PodCauseView({
       >
         {logs.data?.text ?? ''}
       </pre>
+      {menu && (
+        <ContextMenu
+          label="원인 메뉴"
+          at={menu.at}
+          items={menu.items}
+          close={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

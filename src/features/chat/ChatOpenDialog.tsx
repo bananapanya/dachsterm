@@ -4,31 +4,45 @@ import { Dialog } from '../../components/Dialog';
 import type { Profile } from '../../lib/ipc';
 import { folderProblem } from '../../lib/shell';
 import { recentFolders } from './chatFolders';
-import { chatPrograms, type ChatProgram } from './chatPlaces';
+import { chatPrograms, localFolder, type ChatProgram } from './chatPlaces';
 
-/** Asks where on the server the chat's agent works, offering the session's recent folders. */
+/**
+ * Asks where the chat's agent works: on the server, offering the session's recent folders, or on
+ * this PC when there is no session.
+ */
 export function ChatOpenDialog({
   profile,
+  folder: given,
   program: initial,
   open,
   close,
 }: {
-  profile: Profile;
+  profile: Profile | null;
+  /** The folder to start with, such as the shell's folder of the tab that asked. */
+  folder?: string;
   /** The agent picked last in the title bar's chat entry. */
   program: ChatProgram;
   open: (folder: string, program: ChatProgram) => void;
   close: () => void;
 }) {
-  const [recent] = useState(() => recentFolders(profile.id));
-  const [folder, setFolder] = useState(recent[0] ?? '');
+  const [recent] = useState(() => (profile ? recentFolders(profile.id) : []));
+  const [folder, setFolder] = useState(given ?? recent[0] ?? '');
   const [program, setProgram] = useState(initial);
   const list = useId();
   const typed = folder.trim();
-  const error = folderProblem(typed);
+  const error = profile
+    ? folderProblem(typed)
+    : localFolder(typed)
+      ? null
+      : tr('lib.shell.checkFolderPath');
   return (
     <Dialog
       title={tr('chat.chatOpenDialog.openInChat')}
-      description={tr('chat.chatOpenDialog.agentWorkingDirectory', { name: profile.name })}
+      description={
+        profile
+          ? tr('chat.chatOpenDialog.agentWorkingDirectory', { name: profile.name })
+          : '이 PC · 에이전트가 작업할 폴더'
+      }
       size="small"
       close={close}
     >
@@ -45,7 +59,9 @@ export function ChatOpenDialog({
             value={folder}
             list={list}
             autoFocus
-            placeholder={tr('chat.chatOpenDialog.clearToUseLoginFolder')}
+            placeholder={
+              profile ? tr('chat.chatOpenDialog.clearToUseLoginFolder') : '비우면 홈 폴더'
+            }
             spellCheck={false}
             maxLength={4096}
             aria-invalid={!!error}
@@ -69,7 +85,11 @@ export function ChatOpenDialog({
               </option>
             ))}
           </select>
-          <span className="field-help">{tr('chat.chatOpenDialog.runAProgramInstalledOn')}</span>
+          <span className="field-help">
+            {profile
+              ? tr('chat.chatOpenDialog.runAProgramInstalledOn')
+              : '이 PC에 설치하고 로그인해 둔 프로그램을 실행합니다.'}
+          </span>
         </label>
         <div className="form-actions">
           <button type="button" onClick={close}>

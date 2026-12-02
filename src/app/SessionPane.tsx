@@ -61,6 +61,7 @@ function KubeOrTerminal({ openPodTerminal, ...props }: KubeProps) {
             persist={session.profile.workspace === 'kubernetes'}
             session={session.profile.id}
             sessionName={session.profile.name}
+            tabId={session.tabId}
             visible={active}
             focused={focused ?? false}
             display={display}

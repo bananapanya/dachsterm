@@ -1,0 +1,24 @@
+import { expect, test } from '@playwright/test';
+import { enterAsksForTheSecret } from './connectionEnter';
+import type {} from './fixtures/connection-enter';
+
+test('Enter on a session asks for its secret and waits for it', enterAsksForTheSecret);
+
+test('a session offers a port check of its host only where something receives it', async ({
+  page,
+}) => {
+  const row = page.getByRole('button', { name: /키 세션/ });
+  const item = page.getByRole('menuitem', { name: '포트 개통 확인…' });
+  await page.goto('/tests/ui/fixtures/connection-enter.html');
+  await row.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '에이전트 시작…' })).toBeVisible();
+  await expect(item).toHaveCount(0);
+
+  await page.goto('/tests/ui/fixtures/connection-enter.html?handoff');
+  await row.click({ button: 'right' });
+  await item.click();
+  // The host is checked from this PC, and the tool that receives it starts nothing.
+  expect(await page.evaluate(() => window.__connectionEnter.handoffs)).toEqual([
+    { kind: 'portOpenCheck', host: '127.0.0.1', profileId: null },
+  ]);
+});

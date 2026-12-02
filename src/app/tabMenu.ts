@@ -1,11 +1,12 @@
 import { tr } from '../lib/i18n';
 import type { KubeMenu } from '../features/kube/kubeModel';
 import type { SessionCapabilities } from '../features/terminal/sessionKind';
-import { modKey } from '../lib/platform';
+import { shortcutOf, titleOf } from './actionCatalog';
 import type { Preset } from './workspaceLayout';
 
 export type TabCommand =
   | 'search'
+  | 'askSelection'
   | 'log'
   | 'guide'
   | 'highlight'
@@ -28,6 +29,8 @@ export type TabCommand =
 export type TabMenuState = {
   /** What the tab's session supports, or null for a game or the preview. */
   capabilities: SessionCapabilities | null;
+  /** A terminal whose chat can take its selection: whether text is selected, or null for none. */
+  selection?: boolean | null;
   /** What the menu can do with the Kubernetes workspace, when the session has one. */
   kube?: KubeMenu | null;
   /** A file tab, which can read its file again. */
@@ -67,7 +70,13 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
     view.push({
       command: 'search',
       label: tr('app.tabMenu.searchTerminal'),
-      shortcut: modKey('Shift+F'),
+      shortcut: shortcutOf('terminal.search'),
+    });
+  if (typeof state.selection === 'boolean')
+    view.push({
+      command: 'askSelection',
+      label: '선택 영역을 채팅에 넣기',
+      disabled: !state.selection,
     });
   if (can?.log)
     view.push({
@@ -94,13 +103,13 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
     view.push({
       command: 'server',
       label: tr('app.tabMenu.serverManagement'),
-      shortcut: modKey('Shift+J'),
+      shortcut: shortcutOf('tab.server'),
     });
   if (state.review !== null)
     view.push({
       command: 'review',
       label: tr('app.tabMenu.reviewChanges'),
-      shortcut: modKey('Shift+G'),
+      shortcut: shortcutOf('tab.review'),
       disabled: !state.review,
     });
   if (state.reload) view.push({ command: 'reload', label: tr('app.tabMenu.reloadFile') });
@@ -127,7 +136,7 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
   layout.push({
     command: 'zoom',
     label: state.zoomed ? tr('app.tabMenu.restoreSplit') : tr('app.tabMenu.zoomIn'),
-    shortcut: modKey('Shift+Enter'),
+    shortcut: shortcutOf('view.zoom'),
     disabled: state.groupCount < 2,
   });
   if (can?.detach)
@@ -142,14 +151,10 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
     (state.tabCount < 2 && state.groupCount < 2) || state.narrow
       ? []
       : [
-          { command: 'columns', label: tr('app.tabMenu.splitAllTabsHorizontally') },
-          { command: 'rows', label: tr('app.tabMenu.splitAllTabsVertically') },
-          { command: 'grid', label: tr('app.tabMenu.splitAllTabs2x2') },
-          {
-            command: 'single',
-            label: tr('app.tabMenu.mergeAllTabs'),
-            disabled: state.groupCount < 2,
-          },
+          { command: 'columns', label: titleOf('layout.columns') },
+          { command: 'rows', label: titleOf('layout.rows') },
+          { command: 'grid', label: titleOf('layout.grid') },
+          { command: 'single', label: titleOf('layout.single'), disabled: state.groupCount < 2 },
         ];
   const life: TabMenuEntry[] = [];
   if (state.connection === 'live')

@@ -6,6 +6,7 @@ import { ConflictCard } from './ConflictCard';
 import type { EditorHandle, Indent, LineBreak } from './editorTypes';
 import { ConfirmDialog, SaveAsDialog } from './FileDialogs';
 import { setFileDocument } from './fileDocuments';
+import { hasLineRequest, onLineRequest, takeLine } from './lineRequests';
 import { isJson, isMarkdown, languageOf } from './fileKinds';
 import type { FileRead } from './fileRead';
 import { readCurrentText, useFileSave, type ServerText } from './fileSave';
@@ -102,9 +103,12 @@ export function TextDocument({
 }) {
   const markdown = isMarkdown(name) && !file.large;
   const json = isJson(name) && !file.large;
-  const [view, setView] = useState<'source' | 'rendered'>(markdown ? 'rendered' : 'source');
+  // A file opened at a line, as from a content search, starts on its source.
+  const [view, setView] = useState<'source' | 'rendered'>(() =>
+    markdown && !hasLineRequest(id) ? 'rendered' : 'source',
+  );
   // The editor mounts on first use and then stays, hidden, so the rendered view keeps its undo.
-  const [sourceOpened, setSourceOpened] = useState(!markdown);
+  const [sourceOpened, setSourceOpened] = useState(() => !markdown || hasLineRequest(id));
   const [renderedText, setRenderedText] = useState(file.text);
   const editor = useRef<EditorHandle | null>(null);
   const [ready, setReady] = useState(false);
@@ -160,6 +164,20 @@ export function TextDocument({
     });
   }, [id, dirty, editable]);
   useEffect(() => () => setFileDocument(id, null), [id]);
+  // A line asked for is shown once the editor is ready. A rendered view has no lines, so a request
+  // that comes to one turns the tab to its source first.
+  useEffect(() => {
+    const reveal = () => {
+      const line = ready && view === 'source' ? takeLine(id) : undefined;
+      if (line) editor.current?.revealLine(line);
+    };
+    reveal();
+    return onLineRequest(id, () => {
+      if (view === 'source') return reveal();
+      setSourceOpened(true);
+      setView('source');
+    });
+  }, [id, ready, view]);
 
   const editing = editable && ready;
   useEffect(() => {

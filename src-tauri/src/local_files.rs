@@ -2,7 +2,7 @@
 //! Linux paths, mapped here to the distribution's network share. The SFTP transfer queue and
 //! edit sync do not apply, because these files are already on this computer.
 use crate::ui_text::MessageKey as Msg;
-use crate::{AppState, file_ops::Outcome, local::Target, storage::Result};
+use crate::{AppState, file_opener::Opener, file_ops::Outcome, local::Target, storage::Result};
 use serde::Serialize;
 use std::{
     fs, io,
@@ -29,9 +29,9 @@ pub struct Listing {
     path: String,
     entries: Vec<Entry>,
 }
-struct Location {
-    native: PathBuf,
-    shown: String,
+pub(crate) struct Location {
+    pub(crate) native: PathBuf,
+    pub(crate) shown: String,
 }
 fn failure(e: io::Error) -> String {
     match e.kind() {
@@ -80,7 +80,7 @@ fn this_computer() -> Target {
         env: Vec::new(),
     }
 }
-fn locate(target: &Target, value: &str) -> Result<Location> {
+pub(crate) fn locate(target: &Target, value: &str) -> Result<Location> {
     crate::sftp::path(value)?;
     if let Some(distribution) = target.id.strip_prefix("wsl:") {
         if !value.starts_with('/') {
@@ -428,6 +428,15 @@ pub async fn local_file_pick() -> Result<Option<String>> {
         None => Err(Msg::NATIVE_LOCAL_FILES_CANNOT_OPEN_THIS_FILE.into()),
     }
 }
+/// A folder goes only to a known editor that opens folders, and never from WSL, where a Windows
+/// editor would be given the distribution's network share.
+fn editor_takes(native: &Path, program: &str, wsl: bool) -> Result<()> {
+    if native.is_dir() && (wsl || !crate::editor_location::opens_folders(program)) {
+        return Err("이 편집기로는 폴더를 열 수 없습니다.".into());
+    }
+    Ok(())
+}
+/// Opens a file in the external editor, or a folder in one that opens folders.
 #[tauri::command]
 pub async fn local_files_edit(
     app: tauri::AppHandle,
@@ -437,24 +446,44 @@ pub async fn local_files_edit(
     program: String,
     args: Vec<String>,
 ) -> Result<()> {
-    let location = locate(&state.locals.target(&target_id)?, &path)?;
+    let target = state.locals.target(&target_id)?;
+    let location = locate(&target, &path)?;
+    let (native, editor, wsl) = (
+        location.native.clone(),
+        program.clone(),
+        target.kind == "wsl",
+    );
+    blocking(move || editor_takes(&native, &editor, wsl)).await?;
     crate::editor_launch::check(&app, &program, &args).await?;
     blocking(move || {
-        // Never interpolate a shell command. The file argument is always a separate argument.
-        let mut command = std::process::Command::new(crate::editor_location::resolve(&program));
-        command.args(args).arg(&location.native);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x08000000);
+        Opener::Editor { program, args }
+            .launch(&location.native)
+            .map_err(|_| Msg::NATIVE_LOCAL_FILES_CANNOT_LAUNCH_EDITOR_PLEASE_CHECK.into())
+    })
+    .await
+}
+
+/// Opens a file of this computer in the program the desktop has for its type.
+#[tauri::command]
+pub async fn local_files_open_default(
+    state: State<'_, AppState>,
+    target_id: String,
+    path: String,
+) -> Result<()> {
+    let location = locate(&state.locals.target(&target_id)?, &path)?;
+    let name = location
+        .native
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("이 파일 이름은 기본 프로그램으로 열 수 없습니다.")?;
+    crate::file_opener::check_default(name).await?;
+    blocking(move || {
+        if !location.native.is_file() {
+            return Err("파일을 찾을 수 없습니다.".into());
         }
-        let mut child = command
-            .spawn()
-            .map_err(|_| Msg::NATIVE_LOCAL_FILES_CANNOT_LAUNCH_EDITOR_PLEASE_CHECK.text())?;
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        Ok(())
+        Opener::Default
+            .launch(&location.native)
+            .map_err(|_| "이 파일을 여는 프로그램을 실행할 수 없습니다.".into())
     })
     .await
 }
@@ -580,6 +609,17 @@ mod tests {
         assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
         assert_eq!(fs::read(folder.join("dropped.txt")).unwrap(), b"drop");
         assert!(dropped.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn a_folder_is_not_given_to_an_editor_that_opens_files_only() {
+        let root = scratch("editor-folder");
+        fs::write(root.join("file.txt"), b"").unwrap();
+        assert!(editor_takes(&root.join("file.txt"), "vim", false).is_ok());
+        assert!(editor_takes(&root.join("file.txt"), "vim", true).is_ok());
+        assert!(editor_takes(&root, "vim", false).is_err());
+        // Even an editor that opens folders is not given a WSL folder.
+        assert!(editor_takes(&root, "code", true).is_err());
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

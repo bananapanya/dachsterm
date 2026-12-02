@@ -17,6 +17,7 @@ import {
 import type { AgentSignRequest, GitCredentialRequest } from './sessionTypes';
 
 vi.mock('../../lib/ipc', () => ({
+  desktop: false,
   call: vi.fn(() => Promise.resolve()),
   errorText: (e: unknown) => String(e),
 }));
@@ -97,6 +98,8 @@ describe('the queue', () => {
     new AgentSignQueue({
       terminal: { textarea } as unknown as Terminal,
       profile: { name: 'prod' },
+      tabId: 't1',
+      connectionId: 'c1',
       notice,
     });
   beforeEach(() => {

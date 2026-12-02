@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { desktop, errorText } from '../lib/ipc';
 import { isMac } from '../lib/platform';
-import face from '../assets/brand/dachshund-face.png';
+import appIcon from '../../src-tauri/icons/32x32.png';
 import './titleBar.css';
 
 /**
@@ -101,7 +101,7 @@ export function TitleBar({
     <header className={`toolbar ${isMac ? 'mac' : ''}`} data-tauri-drag-region>
       {isMac && desktop && <div className="traffic-space" data-tauri-drag-region />}
       <span className="title-brand" data-tauri-drag-region="deep">
-        <img src={face} alt="" width="18" height="18" />
+        <img src={appIcon} alt="" width="18" height="18" />
         <strong>{title}</strong>
       </span>
       <div className="tools">{children}</div>

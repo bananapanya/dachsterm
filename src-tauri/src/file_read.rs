@@ -1,7 +1,9 @@
 //! Reading one file for a file tab, from any source. The bytes go through the same steps whatever
 //! the source: look at the start, decide what the file is, then read only as much as that allows.
 use crate::ui_text::MessageKey as Msg;
-use crate::{AppState, encoding, ftp, local_files, sftp, source::Source, storage::Result};
+use crate::{
+    AppState, archive_view, encoding, ftp, local_files, sftp, source::Source, storage::Result,
+};
 use base64::Engine;
 use encoding_rs::Encoding;
 use serde::{Deserialize, Serialize};
@@ -37,6 +39,15 @@ pub struct ReadOptions {
     encoding: Option<String>,
 }
 
+impl ReadOptions {
+    fn chosen(&self) -> Result<Option<(&'static Encoding, &str)>> {
+        match self.encoding.as_deref() {
+            Some(label) => Ok(Some((encoding::get(label)?, label))),
+            None => Ok(None),
+        }
+    }
+}
+
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(
     tag = "kind",
@@ -56,7 +67,17 @@ pub enum Content {
         data: String,
         hash: String,
     },
+    /// The whole file for a viewer in the tab. `format` is the viewer's id, not a label.
+    Document {
+        format: String,
+        data: String,
+        hash: String,
+    },
     Binary {
+        format: String,
+    },
+    /// An archive the tab lists instead of reading (`archive_view`). `format` names its container.
+    Archive {
         format: String,
     },
     /// Text above `TEXT_LIMIT`, not read until the user asks.
@@ -73,6 +94,16 @@ pub struct FileRead {
     pub(crate) content: Content,
 }
 
+impl FileRead {
+    /// Whether every byte of the file went into this, as it does for all a tab draws.
+    pub(crate) fn is_whole(&self) -> bool {
+        matches!(
+            self.content,
+            Content::Text { .. } | Content::Image { .. } | Content::Document { .. }
+        )
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Request<'a> {
     name: &'a str,
@@ -80,6 +111,8 @@ struct Request<'a> {
     large: bool,
     chosen: Option<(&'static Encoding, &'a str)>,
     fallback: (&'static Encoding, &'a str),
+    /// Whether an archive is shown as its list. Elsewhere it is the binary file it also is.
+    archives: bool,
 }
 
 const fn request<'a>(
@@ -94,6 +127,15 @@ const fn request<'a>(
         large,
         chosen,
         fallback,
+        archives: false,
+    }
+}
+
+/// For where an archive can be looked into: on this computer, or by a server's own Python.
+const fn listed(wanted: Request<'_>) -> Request<'_> {
+    Request {
+        archives: true,
+        ..wanted
     }
 }
 
@@ -120,6 +162,13 @@ pub(crate) fn digest(bytes: &[u8]) -> String {
 async fn load(mut reader: impl AsyncRead + Unpin, request: Request<'_>) -> io::Result<Loaded> {
     let mut data = Vec::new();
     (&mut reader).take(HEAD).read_to_end(&mut data).await?;
+    if request.archives
+        && let Some(format) = archive_view::format(request.name, &data)
+    {
+        return Ok(stopped(Content::Archive {
+            format: format.into(),
+        }));
+    }
     let kind = classify(request.name, &data);
     if let Kind::Binary(format) = kind {
         return Ok(Loaded {
@@ -132,7 +181,8 @@ async fn load(mut reader: impl AsyncRead + Unpin, request: Request<'_>) -> io::R
     if request.size.is_some_and(|size| size > LIMIT) {
         return Ok(stopped(Content::TooLarge));
     }
-    let limit = if request.large || matches!(kind, Kind::Image(_)) {
+    let whole = matches!(kind, Kind::Image(_) | Kind::Document(_));
+    let limit = if request.large || whole {
         LIMIT
     } else {
         TEXT_LIMIT
@@ -153,10 +203,16 @@ async fn load(mut reader: impl AsyncRead + Unpin, request: Request<'_>) -> io::R
         }));
     }
     let hash = digest(&data);
+    let encoded = || base64::engine::general_purpose::STANDARD.encode(&data);
     let content = match kind {
         Kind::Image(mime) => Content::Image {
             mime: mime.into(),
-            data: base64::engine::general_purpose::STANDARD.encode(&data),
+            data: encoded(),
+            hash,
+        },
+        Kind::Document(format) => Content::Document {
+            format: format.into(),
+            data: encoded(),
             hash,
         },
         _ => {
@@ -173,6 +229,30 @@ async fn load(mut reader: impl AsyncRead + Unpin, request: Request<'_>) -> io::R
     Ok(Loaded {
         content,
         complete: true,
+    })
+}
+
+/// One entry of an archive, read by the same steps as a file. An archive inside an archive is not
+/// opened in place: it comes out as the binary file it is.
+pub(crate) async fn read_part(
+    name: &str,
+    reader: impl AsyncRead + Unpin,
+    size: u64,
+    modified: Option<u32>,
+    options: &ReadOptions,
+) -> Result<FileRead> {
+    let utf8 = (encoding_rs::UTF_8, "utf-8");
+    let wanted = Request {
+        size: Some(size),
+        ..request(name, options.large, options.chosen()?, utf8)
+    };
+    let loaded = load(reader, wanted)
+        .await
+        .map_err(|_| archive_view::DAMAGED)?;
+    Ok(FileRead {
+        size: Some(size),
+        modified,
+        content: loaded.content,
     })
 }
 
@@ -306,10 +386,7 @@ pub(crate) async fn read(
     path: &str,
     options: ReadOptions,
 ) -> Result<FileRead> {
-    let chosen = match options.encoding.as_deref() {
-        Some(label) => Some((encoding::get(label)?, label)),
-        None => None,
-    };
+    let chosen = options.chosen()?;
     let large = options.large;
     let utf8 = (encoding_rs::UTF_8, "utf-8");
     let reading = async {
@@ -318,11 +395,11 @@ pub(crate) async fn read(
                 let target = state.locals.target(target_id)?;
                 let native = local_files::native_path(&target, path)?;
                 let name = file_name(path, cfg!(windows));
-                read_native(native, request(name, large, chosen, utf8)).await
+                read_native(native, listed(request(name, large, chosen, utf8))).await
             }
             Source::Ssh { connection_id } => {
                 let name = file_name(path, false);
-                let wanted = request(name, large, chosen, utf8);
+                let wanted = listed(request(name, large, chosen, utf8));
                 read_sftp(&state.connections, connection_id, path, wanted).await
             }
             Source::Ftp { connection_id } => {
@@ -451,6 +528,30 @@ mod tests {
     }
 
     #[test]
+    fn documents_come_whole_past_the_text_limit() {
+        let mut bytes = b"%PDF-1.7\n".to_vec();
+        bytes.resize(TEXT_LIMIT as usize + 100, b' ');
+        let result = loaded(bytes.clone(), local_request("a.pdf", false));
+        assert!(result.complete);
+        let Content::Document { format, data, hash } = result.content else {
+            panic!("expected a document");
+        };
+        assert_eq!((format.as_str(), hash), ("pdf", digest(&bytes)));
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .unwrap();
+        assert_eq!(decoded, bytes);
+        let request = Request {
+            size: Some(LIMIT + 1),
+            ..local_request("a.pdf", false)
+        };
+        assert_eq!(
+            loaded(b"%PDF-1.7".to_vec(), request).content,
+            Content::TooLarge
+        );
+    }
+
+    #[test]
     fn binary_files_are_named_and_not_read_further() {
         let mut bytes = vec![0u8; 20 * 1024];
         bytes[..4].copy_from_slice(b"PK\x03\x04");
@@ -464,6 +565,61 @@ mod tests {
         assert!(!result.complete);
         let small = loaded(b"\0\x01".to_vec(), local_request("a.bin", false));
         assert!(small.complete);
+    }
+
+    #[test]
+    fn an_archive_is_named_for_its_list_only_where_it_can_be_looked_into() {
+        let mut bytes = vec![0u8; 20 * 1024];
+        bytes[..4].copy_from_slice(b"PK\x03\x04");
+        let result = loaded(bytes.clone(), listed(local_request("lib.JAR", false)));
+        assert_eq!(
+            result.content,
+            Content::Archive {
+                format: "zip".into()
+            }
+        );
+        // Nothing past the first bytes is read: the list comes from `archive_view`.
+        assert!(!result.complete);
+        let packed = loaded(
+            b"\x1f\x8b\x08\0".to_vec(),
+            listed(local_request("a.tgz", false)),
+        );
+        assert_eq!(
+            packed.content,
+            Content::Archive {
+                format: "tar.gz".into()
+            }
+        );
+        // An office document is a ZIP too, and still opens as a document.
+        let document = loaded(bytes.clone(), listed(local_request("a.docx", false)));
+        assert!(matches!(document.content, Content::Document { .. }));
+        // FTP, a Git blob and an entry of another archive: the binary file it also is.
+        assert_eq!(
+            loaded(bytes, local_request("a.zip", false)).content,
+            Content::Binary {
+                format: "ZIP 압축".into()
+            }
+        );
+        let entry = run(read_part(
+            "inner.zip",
+            &b"PK\x03\x04\0\0"[..],
+            6,
+            Some(7),
+            &ReadOptions::default(),
+        ))
+        .unwrap();
+        assert_eq!((entry.size, entry.modified), (Some(6), Some(7)));
+        assert!(matches!(entry.content, Content::Binary { .. }));
+        assert!(!entry.is_whole());
+        let bad = ReadOptions {
+            large: false,
+            encoding: Some("klingon".into()),
+        };
+        let refused = run(read_part("a.txt", &b"x"[..], 1, None, &bad));
+        assert_eq!(
+            refused.err().as_deref(),
+            Some(Msg::NATIVE_ENCODING_UNSUPPORTED_ENCODING.text())
+        );
     }
 
     #[test]
@@ -524,5 +680,15 @@ mod tests {
         })
         .unwrap();
         assert_eq!(large["kind"], "tooLarge");
+        let archive = serde_json::to_value(FileRead {
+            size: Some(9),
+            modified: Some(1),
+            content: Content::Archive {
+                format: "tar.gz".into(),
+            },
+        })
+        .unwrap();
+        assert_eq!(archive["kind"], "archive");
+        assert_eq!(archive["format"], "tar.gz");
     }
 }

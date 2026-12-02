@@ -30,7 +30,8 @@ export function useInputPanes(
   });
 }
 
-function showsWorkspace(session: TerminalSession) {
+/** The tab shows the Kubernetes workspace in place of its terminal. */
+export function showsWorkspace(session: Pick<TerminalSession, 'profile' | 'view'>) {
   const { kube, kubeTerminal } = session.view.snapshot();
   return (session.profile.workspace === 'kubernetes' || kube) && !kubeTerminal;
 }

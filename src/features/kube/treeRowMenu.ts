@@ -9,6 +9,7 @@ import {
 } from './actionModel';
 import { boardScopeOfGroup, type BoardScope } from './logBoardModel';
 import { scopeOfGroup, type SearchScope } from './logSearchModel';
+import { serviceOfGroup, type ForwardTarget } from './portForwardModel';
 import type { KubeNode } from './snapshotTypes';
 import type { TreeRow } from './tree';
 
@@ -35,6 +36,7 @@ export type RowMenuContext = {
   watchLogs: (scope: BoardScope) => void;
   searchLogs: (scope: SearchScope) => void;
   copyTree: () => void;
+  openPort: (target: ForwardTarget) => void;
 };
 
 /** What a row other than a pod offers. Pods have the longer menu in `KubeTreeScreen`. */
@@ -42,7 +44,7 @@ export function treeRowMenu(
   row: TreeRow,
   context: RowMenuContext,
 ): { label: string; items: MenuItem[] } | null {
-  const { nodes, blocked, ask, watchLogs, searchLogs, copyTree } = context;
+  const { nodes, blocked, ask, watchLogs, searchLogs, copyTree, openPort } = context;
   const copy = { label: tr('kube.treeRowMenu.copyVisibleTree'), run: copyTree };
   if (row.type === 'node')
     return {
@@ -54,11 +56,13 @@ export function treeRowMenu(
   const { group } = row;
   const watch = boardScopeOfGroup(group.id);
   const search = scopeOfGroup(group.id);
+  const service = serviceOfGroup(group.id);
   const items: MenuItem[] = [
     ...(watch
       ? [{ label: tr('kube.treeRowMenu.realTimeLogView'), run: () => watchLogs(watch) }]
       : []),
     ...(search ? [{ label: tr('kube.treeRowMenu.logSearch'), run: () => searchLogs(search) }] : []),
+    ...(service ? [{ label: '포트 포워딩…', separated: true, run: () => openPort(service) }] : []),
   ];
   items.push({ ...copy, separated: items.length > 0 });
   const rollout = rolloutOfGroup(group.id);

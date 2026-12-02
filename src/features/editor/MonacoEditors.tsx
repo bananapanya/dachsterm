@@ -119,6 +119,11 @@ function documentHandle(
       model.updateOptions({ tabSize: size, indentSize: size, insertSpaces: !tabs });
       if (!tabs) await convert('editor.action.indentationToSpaces');
     },
+    revealLine: (line) => {
+      const at = Math.min(Math.max(1, line), model.getLineCount());
+      editor.setSelection(new monaco.Range(at, 1, at, model.getLineMaxColumn(at)));
+      editor.revealLineInCenter(at);
+    },
   };
   return { handle, update, resetClean: () => handle.markClean(handle.version()) };
 }

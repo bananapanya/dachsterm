@@ -2,10 +2,13 @@
 mod queue_checks;
 // Runs the actual product engine against the ephemeral OpenSSH fixture. No secret output.
 mod agent_checks;
+mod archive_checks;
 mod credential_checks;
 mod git_checks;
 mod jump_checks;
+mod key_install_checks;
 mod launch_checks;
+mod search_checks;
 mod workspace_checks;
 use dachsterm::{
     credentials, hostkeys,
@@ -311,6 +314,27 @@ async fn run() -> Result<()> {
     let paths = vec![dir.path().join("known_hosts")];
     let store = Arc::new(Store::open(&dir.path().join("sessions.sqlite3"))?);
     let manager = Arc::new(Connections::default());
+    // `run-phase1 --key-install-only`: the IX.7 checks alone, without the Git servers.
+    if std::env::var_os("DACHSTERM_PROBE_KEY_INSTALL_ONLY").is_some() {
+        let p = store.save(base(), None)?;
+        let folder = dir.path().to_string_lossy().into_owned();
+        return key_install_checks::run(&manager, &store, &paths, &p, env("PASSWORD"), &folder)
+            .await;
+    }
+    // `run-phase1 --archive-only`: looking inside archives on the server (FX.6) alone.
+    if std::env::var_os("DACHSTERM_PROBE_ARCHIVE_ONLY").is_some() {
+        let p = store.save(base(), None)?;
+        let mut client = begin(&manager, &store, &paths, p, env("PASSWORD"))?;
+        client.connected(true).await?;
+        return archive_checks::run(&manager, &client.id).await;
+    }
+    // `run-phase1 --search-only`: finding files by name and by content on the server (FX.4, FX.5).
+    if std::env::var_os("DACHSTERM_PROBE_SEARCH_ONLY").is_some() {
+        let p = store.save(base(), None)?;
+        let mut client = begin(&manager, &store, &paths, p, env("PASSWORD"))?;
+        client.connected(true).await?;
+        return search_checks::run(&manager, &client.id).await;
+    }
     // `run-phase1 --credentials-only`: the HTTPS credential checks alone, after a change there.
     if std::env::var_os("DACHSTERM_PROBE_CREDENTIALS_ONLY").is_some() {
         if std::env::var_os("DACHSTERM_PROBE_VERSIONS_ONLY").is_none() {
@@ -329,6 +353,8 @@ async fn run() -> Result<()> {
     println!("PASS queue suite cleanup");
     workspace_checks::files(manager.clone(), &first.id, &store.list()?.profiles[0].id).await?;
     workspace_checks::services(manager.clone(), &first.id, &p.id).await?;
+    archive_checks::run(&manager, &first.id).await?;
+    search_checks::run(&manager, &first.id).await?;
     git_checks::run(&manager, &first.id).await?;
     launch_checks::run(&manager, &store, &paths, &first.id).await?;
     first.send("stty -echo; printf '\\nREADY_ONE\\n'\n").await?;
@@ -339,12 +365,16 @@ async fn run() -> Result<()> {
         .input
         .send(Input::Resize(111, 37))
         .await?;
-    first.send("stty size; printf '한글 UTF-8\\n'\n").await?;
+    first
+        .send("stty size; printf 'COLORTERM=%s\\n' \"$COLORTERM\"; printf '한글 UTF-8\\n'\n")
+        .await?;
     let output = first.marker("한글 UTF-8\r\n").await?;
     assert!(output.contains("37 111"), "PTY size mismatch");
+    // The fixture's sshd accepts COLORTERM, as a server must for this to reach the shell.
+    assert!(output.contains("COLORTERM=truecolor"), "COLORTERM not set");
     assert!(store.profile(&p.id)?.last_connected.is_some());
     println!(
-        "PASS product first-host acceptance / known_hosts / PTY UTF-8 / resize / recent timestamp"
+        "PASS product first-host acceptance / known_hosts / PTY UTF-8 / resize / COLORTERM / recent timestamp"
     );
     let mut bad = begin(
         &manager,
@@ -417,6 +447,8 @@ async fn run() -> Result<()> {
     rsa_client.marker("RSA_RING_OK").await?;
     rsa_client.stop().await?;
     println!("PASS RSA SHA-2 authentication using ring");
+    let folder = dir.path().to_string_lossy().into_owned();
+    key_install_checks::run(&manager, &store, &paths, &p, env("PASSWORD"), &folder).await?;
     {
         use russh::keys::{
             signature::Verifier,

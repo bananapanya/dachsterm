@@ -1,10 +1,13 @@
 import { richText, tr } from '../../lib/i18n';
-import { useState, type FormEvent } from 'react';
-import { ContextMenu, type MenuRequest } from '../../components/ContextMenu';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
+import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
 import { Dialog, defaultChoice } from '../../components/Dialog';
+import type { HandoffOf } from '../../lib/handoff';
 import { errorText } from '../../lib/ipc';
 import { CheckRows } from './CheckRows';
 import { checkSummary, rowText, type CheckRow, type CheckStart } from './portCheck';
+import { RowTrace } from './RouteTraceSection';
+import { forwardBlockHint, rowOffers } from './rowOffers';
 import { hostPort } from './serviceCheck';
 import type { Source } from './sourceLink';
 import { usePortCheck } from './usePortCheck';
@@ -18,10 +21,16 @@ export function PortOpenTool({
   source,
   sourceName,
   viewService,
+  forward,
+  received,
 }: {
   source: Source | null;
   sourceName: string;
   viewService?: (target: string) => void;
+  /** Opens a port on this PC over a terminal tab of the source session, where that can be done. */
+  forward?: { terminal: () => boolean; open: (host: string, port: number) => void };
+  /** A host sent here to be checked. It fills the form and nothing runs. */
+  received: HandoffOf<'portOpenCheck'> | null;
 }) {
   const [targets, setTargets] = useState('');
   const [ports, setPorts] = useState('');
@@ -30,8 +39,23 @@ export function PortOpenTool({
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [menu, setMenu] = useState<MenuRequest | null>(null);
+  /** Where the list on screen was checked from, and under what name. */
+  const [checked, setChecked] = useState<{ source: Source; name: string } | null>(null);
+  const [trace, setTrace] = useState<{ host: string; port: number } | null>(null);
+  const portsInput = useRef<HTMLInputElement>(null);
   const check = usePortCheck();
   const { state } = check;
+
+  const consumed = useRef<HandoffOf<'portOpenCheck'> | null>(null);
+  const receive = useEffectEvent((next: HandoffOf<'portOpenCheck'>) => {
+    consumed.current = next;
+    setTargets(next.host);
+    // The ports are what is still missing, and Enter there starts the check.
+    portsInput.current?.focus();
+  });
+  useEffect(() => {
+    if (received && consumed.current !== received) receive(received);
+  }, [received]);
 
   async function run(confirmed: boolean) {
     if (!source) return;
@@ -44,8 +68,13 @@ export function PortOpenTool({
     setConfirmation(null);
     try {
       const answer = await check.start({ source, targets, ports, timeoutSeconds, confirmed });
-      if (answer.state === 'needsConfirmation') setConfirmation(answer);
-      else setShowAll(false);
+      if (answer.state === 'needsConfirmation') {
+        setConfirmation(answer);
+        return;
+      }
+      setShowAll(false);
+      setChecked({ source, name: sourceName });
+      setTrace(null);
     } catch (e) {
       setError(errorText(e));
     }
@@ -68,30 +97,39 @@ export function PortOpenTool({
     }
   }
 
-  const openMenu = (row: CheckRow, at: MenuRequest['at']) =>
-    setMenu({
-      at,
-      items: [
-        {
-          label: tr('common.copy'),
-          // Refused only without clipboard permission, and there is nothing to do about that here.
-          run: () => void navigator.clipboard.writeText(rowText(row, sourceName)).catch(() => {}),
-        },
-        {
-          label: tr('tools.portOpenTool.retryCheck'),
-          run: () => void recheck(row),
-          disabled: state.running || !source,
-        },
-        ...(viewService
-          ? [
-              {
-                label: tr('tools.portOpenTool.viewViaServiceConnection'),
-                run: () => viewService(hostPort(row.host, row.port)),
-              },
-            ]
-          : []),
-      ],
-    });
+  const openMenu = (row: CheckRow, at: MenuRequest['at']) => {
+    const offers = rowOffers(row, checked?.source ?? null, source, forward?.terminal() ?? false);
+    const items: MenuItem[] = [
+      {
+        label: tr('common.copy'),
+        // Refused only without clipboard permission, and there is nothing to do about that here.
+        run: () => void navigator.clipboard.writeText(rowText(row, sourceName)).catch(() => {}),
+      },
+      {
+        label: tr('tools.portOpenTool.retryCheck'),
+        run: () => void recheck(row),
+        disabled: state.running || !source,
+      },
+    ];
+    if (viewService)
+      items.push({
+        label: tr('tools.portOpenTool.viewViaServiceConnection'),
+        run: () => viewService(hostPort(row.host, row.port)),
+      });
+    if (offers.trace)
+      items.push({
+        label: '경로 추적으로 보기',
+        run: () => setTrace({ host: row.host, port: row.port }),
+      });
+    if (forward && offers.forward)
+      items.push({
+        label: '이 포트를 내 PC로 열기',
+        disabled: offers.forward !== 'ready',
+        hint: offers.forward === 'ready' ? undefined : forwardBlockHint[offers.forward],
+        run: () => forward.open(row.host, row.port),
+      });
+    setMenu({ at, items });
+  };
 
   const many = state.rows.length > MANY_RESULTS || state.total > MANY_RESULTS;
   const shown = many && !showAll ? state.rows.filter((row) => row.outcome === 'open') : state.rows;
@@ -116,6 +154,7 @@ export function PortOpenTool({
         <label>
           {tr('common.port')}
           <input
+            ref={portsInput}
             value={ports}
             placeholder="22,80,8000-8100"
             spellCheck={false}
@@ -167,6 +206,17 @@ export function PortOpenTool({
             </label>
           )}
         </div>
+      )}
+      {trace && checked && (
+        <RowTrace
+          key={hostPort(trace.host, trace.port)}
+          about={`${checked.name} → ${hostPort(trace.host, trace.port)}`}
+          checkedFrom={checked.source}
+          source={source}
+          host={trace.host}
+          port={trace.port}
+          close={() => setTrace(null)}
+        />
       )}
       {shown.length > 0 && <CheckRows rows={shown} menu={openMenu} />}
       {menu && (

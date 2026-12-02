@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { isDraggingOut } from '../../lib/fileDrop';
 import { call, desktop, errorText } from '../../lib/ipc';
 import { isMacPlatform } from './preferences';
+import { localShell } from '../../lib/shell';
+import { insertText } from './pathInsert';
 import {
   approveClipboard,
   clipboardApproved,
-  dropShell,
   insideRect,
   localDropText,
   posixQuote,
@@ -33,14 +34,10 @@ export function usePromptAttachments(
   /** The tab or connection may have changed during the upload. Then the path is only reported. */
   const type = useCallback(
     (id: string, text: string) => {
-      const here = id === session.connectionId && session.snapshot().status === 'connected';
-      if (!here || !visible.current) {
-        session.notice(tr('terminal.usePromptAttachments.inputMissingPath', { text }));
-        return false;
-      }
-      session.terminal.paste(`${text} `);
-      session.terminal.focus();
-      return true;
+      const here = id === session.connectionId && visible.current;
+      if (here && insertText(session, text)) return true;
+      session.notice(tr('terminal.usePromptAttachments.inputMissingPath', { text }));
+      return false;
     },
     [session],
   );
@@ -97,7 +94,7 @@ export function usePromptAttachments(
       const local = session.localTarget;
       try {
         // Checked first, because looking up a network path can block for seconds on Windows.
-        const text = local ? localDropText(paths, dropShell(local, isMacPlatform)) : null;
+        const text = local ? localDropText(paths, localShell(local, isMacPlatform)) : null;
         if (local && text === null)
           return session.notice(tr('terminal.usePromptAttachments.invalidPathForThisTerminal'));
         const items = await call<AttachItem[]>('prompt_files_inspect', { paths, upload: !local });

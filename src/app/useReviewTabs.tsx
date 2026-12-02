@@ -78,6 +78,7 @@ export function useReviewTabs({
     return 'sent';
   };
   const find = (tab: ReviewRef) => reviews.find((r) => r.id === tab.id);
+  const titleOf = (review: Review) => tr('app.useReviewTabs.reviewChanges', { name: review.name });
   /** Closes a review tab and forgets its list. False for a key that is not a review. */
   const close = (key: string) => {
     const review = reviews.find((r) => tabKey(refOf(r)) === key);
@@ -90,13 +91,23 @@ export function useReviewTabs({
     order: reviews.map(refOf),
     open,
     close,
+    /** The words on a review tab's header, for the palette. */
+    title: (key: string) => {
+      const review = reviews.find((r) => tabKey(refOf(r)) === key);
+      return review && titleOf(review);
+    },
+    /** The terminal a focused review tab came from, so the sidebar and chats follow it. */
+    owner: (key: string) => {
+      const review = reviews.find((r) => tabKey(refOf(r)) === key);
+      return review && sessions.find((t) => t.tabId === review.tabId);
+    },
     renderTab: (tab: ReviewRef, active: boolean, select: () => void) => {
       const review = find(tab);
       return (
         review && (
           <PlainTab
             tabKey={tabKey(tab)}
-            title={tr('app.useReviewTabs.reviewChanges', { name: review.name })}
+            title={titleOf(review)}
             active={active}
             select={select}
             close={() => close(tabKey(tab))}

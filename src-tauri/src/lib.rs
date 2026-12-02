@@ -5,6 +5,7 @@ pub mod agent_keys;
 mod agent_relay;
 mod approval;
 pub mod archive;
+pub mod archive_view;
 pub mod broadcast;
 mod chat;
 mod commands;
@@ -18,8 +19,10 @@ pub mod editor;
 mod editor_launch;
 mod editor_location;
 pub mod encoding;
+pub mod file_opener;
 pub mod file_ops;
 mod file_read;
+pub mod file_search;
 mod file_write;
 pub mod ftp;
 pub mod git_apply;
@@ -32,11 +35,13 @@ pub mod git_status;
 mod highlights;
 pub mod hostkeys;
 pub mod inband;
+pub mod key_install;
 pub mod kube;
 pub mod local;
 mod local_agent;
 mod local_files;
 mod local_links;
+mod local_start;
 mod login_only;
 #[cfg(target_os = "macos")]
 mod login_path;
@@ -45,6 +50,7 @@ mod macos_menu;
 mod maintenance;
 pub mod monitoring;
 pub mod net_tools;
+mod notification_permission;
 mod prompt_files;
 mod remote_exec;
 mod remote_name;
@@ -66,10 +72,13 @@ mod ssh_auth;
 mod ssh_cert;
 pub mod ssh_keygen;
 pub mod ssh_keys;
+mod stops;
 pub mod storage;
 pub mod telnet;
 mod terminal_output;
 pub mod terminal_start;
+#[cfg(all(debug_assertions, target_os = "macos"))]
+mod test_channel;
 pub mod transfer_queue;
 pub mod tunnels;
 pub mod ui_text;
@@ -114,12 +123,18 @@ pub struct AppState {
 async fn finish_sessions(app: tauri::AppHandle) {
     let state = app.state::<AppState>();
     state.kube_terminals.shutdown();
+    app.state::<file_search::Searches>().cancel_all();
     state.locals.shutdown();
     state.connections.shutdown();
+    let forwards = app.state::<kube::PortForwards>().inner().clone();
+    forwards.shutdown();
     let connections = state.connections.clone();
     let kube_terminals = state.kube_terminals.clone();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(3), async {
-        while !connections.entries.lock().unwrap().is_empty() || !kube_terminals.is_empty() {
+        while !connections.entries.lock().unwrap().is_empty()
+            || !kube_terminals.is_empty()
+            || !forwards.is_empty()
+        {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
     })
@@ -154,10 +169,18 @@ pub fn run() {
                     "--remote-debugging-port={port} --remote-debugging-address=127.0.0.1"
                 ));
             }
+            // The test channel's window must not take focus from the person at the Mac.
+            #[cfg(target_os = "macos")]
+            if test_channel::port().is_some() {
+                context.config_mut().app.windows[0].focus = false;
+            }
         }
         context
     };
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    let builder = builder.activate_ignoring_other_apps(test_channel::port().is_none());
+    let app = builder
         // Only desktop_bridge uses this. The webview gets no notification permission.
         .plugin(tauri_plugin_notification::init())
         // Only `updates` uses this. The webview gets none of its commands.
@@ -222,6 +245,9 @@ pub fn run() {
             app.manage(kube::WatchSlots::default());
             app.manage(kube::AiTargets::default());
             app.manage(kube::LogSearches::default());
+            app.manage(kube::PortForwards::default());
+            app.manage(archive_view::Scans::default());
+            app.manage(file_search::Searches::default());
             app.manage(AppState {
                 instance_lock,
                 locals: Arc::default(),
@@ -245,6 +271,10 @@ pub fn run() {
             });
             #[cfg(windows)]
             webview_runtime::warn_if_outdated();
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            if let Some(port) = test_channel::port() {
+                test_channel::start(app.handle(), port);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -277,6 +307,7 @@ pub fn run() {
             local_files::local_files_download,
             local_files::local_file_pick,
             local_files::local_files_edit,
+            local_files::local_files_open_default,
             desktop_files::files_drag_prepare,
             desktop_files::files_drag_out,
             desktop_files::files_reveal,
@@ -286,6 +317,9 @@ pub fn run() {
             desktop_bridge::clipboard_write_text,
             desktop_bridge::url_open,
             desktop_bridge::notification_show,
+            notification_permission::notification_permission,
+            notification_permission::notification_permission_request,
+            notification_permission::notification_settings_open,
             prompt_files::prompt_clipboard_inspect,
             prompt_files::prompt_clipboard_image,
             prompt_files::prompt_files_inspect,
@@ -325,6 +359,9 @@ pub fn run() {
             kube::kube_operate_mode,
             kube::kube_set_operate_mode,
             kube::kube_action,
+            kube::port_forward::kube_port_forward_start,
+            kube::port_forward::kube_port_forward_stop,
+            kube::forward_ports::kube_port_forward_ports,
             agent_keys::agent_sign_reply,
             local_agent::settings::local_agent_settings,
             local_agent::settings::local_agent_save,
@@ -332,6 +369,7 @@ pub fn run() {
             ssh_keygen::ssh_key_defaults,
             ssh_keygen::ssh_key_pick_folder,
             ssh_keygen::ssh_key_generate,
+            key_install::ssh_key_install,
             git_credential::commands::git_credential_reply,
             git_credential::commands::git_credential_shell,
             git_credential::commands::git_credentials_saved,
@@ -401,6 +439,12 @@ pub fn run() {
             windows::detached_info,
             windows::attach_terminal,
             archive::archive_run,
+            archive_view::archive_list,
+            archive_view::archive_cancel,
+            archive_view::archive_entry_read,
+            archive_view::archive_entry_export,
+            file_search::file_search_start,
+            file_search::file_search_cancel,
             file_ops::file_batch,
             file_ops::file_clipboard,
             workspace::sftp_list,
@@ -413,6 +457,7 @@ pub fn run() {
             workspace::transfer_discard,
             workspace::edit_close,
             workspace::edit_start,
+            workspace::edit_open_default,
             workspace::edit_mode,
             workspace::editor_list,
             workspace::editor_pick,

@@ -118,7 +118,7 @@ pub enum ShellCheck {
     },
 }
 
-/// Measured against containerd in KV.0 and KV.4 (docs/verification/kubernetes-workspace.md). Once
+/// Measured against containerd in KV.0 and KV.4. Once
 /// kubectl has reached the container, 126 and 127 are the container's codes rather than the
 /// missing-kubectl signal, and kubectl says so on its own line.
 pub fn classify_shell(exit: Option<u32>, stderr: &[u8]) -> ShellCheck {
@@ -181,6 +181,42 @@ pub fn classify_proxy(exit: Option<u32>, stderr: &[u8]) -> ProxyRead {
     }
 }
 
+/// Why `port-forward` would not open, among the cases measured in IX.0(2).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ForwardRefusal {
+    /// RBAC has no `create` on `pods/portforward`.
+    Forbidden,
+    /// The service, pod or namespace is not there.
+    NotFound,
+    /// The service has no such port.
+    NoSuchPort,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ForwardStop {
+    Refused(ForwardRefusal),
+    Other(KubeState),
+}
+
+/// The words differ by version: 1.24 and 1.27 have no `unable to upgrade connection:` in the
+/// permission error, so only the part every version prints is looked for.
+pub fn classify_forward(exit: Option<u32>, stderr: &[u8]) -> ForwardStop {
+    let text = String::from_utf8_lossy(stderr);
+    let line = last_line(&text);
+    if line.contains("cannot create resource \"pods/portforward\"") {
+        ForwardStop::Refused(ForwardRefusal::Forbidden)
+    } else if line.contains("(NotFound)") {
+        ForwardStop::Refused(ForwardRefusal::NotFound)
+    } else if line.contains("does not have a service port")
+        || line.contains("does not have a named port")
+    {
+        ForwardStop::Refused(ForwardRefusal::NoSuchPort)
+    } else {
+        ForwardStop::Other(classify(exit, stderr))
+    }
+}
+
 /// `--previous` with no earlier instance. Between restarts kubelet has already collected it, and
 /// then the sentence comes on stdout with exit code 0.
 pub fn no_previous_logs(exit: Option<u32>, stdout: &[u8], stderr: &[u8]) -> bool {
@@ -226,7 +262,7 @@ mod tests {
         );
     }
 
-    /// Every line here is what real kubectl printed in KV.0 (docs/verification/kubernetes-workspace.md).
+    /// Every line here is what real kubectl printed in KV.0.
     #[test]
     fn reads_the_measured_kubectl_messages() {
         let cases = [
@@ -421,5 +457,42 @@ mod tests {
         assert!(is_klog("E1108 12:02:11.000000 x"));
         assert!(!is_klog("Error from server"));
         assert!(!is_klog("E110 x"));
+    }
+    /// Every line here is what kubectl 1.36, 1.27 or 1.24 printed in IX.0(2).
+    #[test]
+    fn reads_the_measured_port_forward_refusals() {
+        let refused = |line: &str| classify_forward(Some(1), line.as_bytes());
+        for line in [
+            "error: error upgrading connection: unable to upgrade connection: pods \"web-1\" is forbidden: User \"system:serviceaccount:pf:viewer\" cannot create resource \"pods/portforward\" in API group \"\" in the namespace \"pf\"",
+            "error: error upgrading connection: pods \"web-1\" is forbidden: User \"v\" cannot create resource \"pods/portforward\" in API group \"\" in the namespace \"pf\"",
+        ] {
+            assert_eq!(
+                refused(line),
+                ForwardStop::Refused(ForwardRefusal::Forbidden)
+            );
+        }
+        assert_eq!(
+            refused("Error from server (NotFound): services \"nope\" not found"),
+            ForwardStop::Refused(ForwardRefusal::NotFound)
+        );
+        for line in [
+            "error: Service web does not have a service port 8081",
+            "error: Service 'web' does not have a named port 'nope'",
+        ] {
+            assert_eq!(
+                refused(line),
+                ForwardStop::Refused(ForwardRefusal::NoSuchPort)
+            );
+        }
+        assert_eq!(
+            refused("error: lost connection to pod"),
+            ForwardStop::Other(KubeState::Unknown {
+                message: "error: lost connection to pod".into()
+            })
+        );
+        assert_eq!(
+            classify_forward(Some(127), b""),
+            ForwardStop::Other(KubeState::KubectlMissing)
+        );
     }
 }

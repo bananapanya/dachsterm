@@ -38,16 +38,19 @@ function readTab(): Tab {
 export function CommandPanel({
   sessions,
   active,
+  snippet: initial,
   close,
 }: {
   sessions: TerminalSession[];
   active?: string;
+  /** A snippet to open on, chosen elsewhere (the command palette). */
+  snippet?: string;
   close: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>(readTab);
+  const [tab, setTab] = useState<Tab>(() => (initial ? 'snippets' : readTab()));
   const [query, setQuery] = useState('');
   const [library, setLibrary] = useState<Library | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initial ?? null);
   const [mode, setMode] = useState<Mode>({ kind: 'view' });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');

@@ -17,6 +17,8 @@ type CommandRecord = {
   exit?: number;
 };
 export type FailedLine = { line: number; exit: number };
+/** A failed command as the terminal shows it: the line it was typed on and what it printed. */
+export type FailedCommand = { command: string; exit: number; output: string };
 type Host = {
   /** Old output being shown again: marks come back, notifications do not. */
   replaying(): boolean;
@@ -247,6 +249,37 @@ export class CommandMarks {
     if (target !== undefined) this.terminal.scrollToLine(target);
     else if (direction > 0) this.terminal.scrollToBottom();
     return true;
+  }
+  /** The failed command marked at `line`, with its output up to the next prompt. */
+  failedAt(line: number): FailedCommand | null {
+    const at = this.records.findIndex((r) => r.exit && (r.command ?? r.prompt).line === line);
+    const record = this.records[at];
+    const buffer = this.terminal.buffer.active;
+    if (!record?.exit || buffer.type !== 'normal') return null;
+    // A long command wraps; the shell may mark its last row.
+    let start = line;
+    while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
+    let end = start + 1;
+    while (buffer.getLine(end)?.isWrapped) end++;
+    const next = this.records[at + 1]?.prompt.line ?? -1;
+    return {
+      command: this.text(start, end),
+      exit: record.exit,
+      output: this.text(end, next > end ? next : buffer.length),
+    };
+  }
+  /** Rows `from` to before `to`, with wrapped rows joined back into their lines. */
+  private text(from: number, to: number) {
+    const buffer = this.terminal.buffer.active;
+    let text = '';
+    for (let y = from; y < to; y++) {
+      const row = buffer.getLine(y);
+      if (!row) break;
+      // A row that goes on in the next keeps its trailing spaces, which are part of the line.
+      const goesOn = buffer.getLine(y + 1)?.isWrapped ?? false;
+      text += (y > from && !row.isWrapped ? '\n' : '') + row.translateToString(!goesOn);
+    }
+    return text.replace(/\s+$/, '');
   }
   failedLines(): FailedLine[] {
     return this.records.flatMap((r) => {

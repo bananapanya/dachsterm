@@ -8,6 +8,7 @@ import type { DiffFile } from '../features/git/gitDiff';
 import { repoFilePath, type GitRow } from '../features/git/gitViewModel';
 import { FileStatusItems } from '../features/editor/FileStatusItems';
 import { fileDocument, unsavedFileIds, useFileDirty } from '../features/editor/fileDocuments';
+import { requestLine } from '../features/editor/lineRequests';
 import type { TerminalSession } from '../features/terminal/session';
 import { sessionSource } from '../features/terminal/sessionKind';
 import { errorText } from '../lib/ipc';
@@ -16,6 +17,7 @@ import type { AppShortcut } from './appShortcuts';
 import { chooseDocument, type PickedDocument } from './documentPicker';
 import { commitDiffTarget, diffTargetOf, sameDiffTarget } from './gitDiffTabs';
 import { PlainTab } from './GroupTabBar';
+import { sessionKey } from './tabOpening';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 import { replacedPreview, type DocumentPlacement, type DocumentRef } from './workspaceTabs';
@@ -45,6 +47,8 @@ const ownedBy = (session: TerminalSession): FileOwner => ({
 });
 const refOf = (file: FileTab): DocumentRef => ({ kind: file.diff ? 'diff' : 'file', id: file.id });
 const keyOf = (file: FileTab) => tabKey(refOf(file));
+const titleOf = (file: FileTab) =>
+  file.diff ? diffTabTitle(file.name, file.diff.compare) : file.name;
 /** Only a Windows path uses a backslash as a separator; elsewhere it is part of a file name. */
 const windowsPath = (path: string) => /^([A-Za-z]:|\\\\)/.test(path);
 /**
@@ -98,6 +102,7 @@ function FileCell({
       path={file.path}
       name={file.name}
       live={live}
+      profileId={owner?.profile.id}
       pin={pin}
       renamed={renamed}
     />
@@ -123,7 +128,7 @@ function FileTabHeader({
   return (
     <PlainTab
       tabKey={keyOf(file)}
-      title={file.diff ? diffTabTitle(file.name, file.diff.compare) : file.name}
+      title={titleOf(file)}
       hint={file.path}
       italic={italic}
       dirty={dirty}
@@ -197,19 +202,19 @@ export function useFileTabs({
     workspace.openDocument(refOf(file));
     if (pinned) workspace.pinDocument(keyOf(file));
   };
-  const open = (session: TerminalSession, path: string, pinned: boolean) => {
-    const source = sessionSource(session);
+  /** `beside` is a tab the file must not cover, such as the search tab; `line` is one to show. */
+  const open = (s: TerminalSession, path: string, pinned: boolean, beside?: string, line = 0) => {
+    const source = sessionSource(s);
     if (!source) return;
     const existing = openedFile(source, path);
+    const id = existing?.id ?? crypto.randomUUID();
+    if (line) requestLine(id, line);
     if (existing) return showExisting(existing, pinned);
-    const id = crypto.randomUUID();
     const tab: DocumentRef = { kind: 'file', id, preview: !pinned };
     // An FTP tab is its own file list, which a click must not cover.
-    const placement: DocumentPlacement =
-      session.kind === 'ftp' && !narrow
-        ? { keepVisible: tabKey({ kind: 'session', tabId: session.tabId }) }
-        : {};
-    show(tab, placement, { id, source, path, name: nameOf(path), owner: ownedBy(session) });
+    const kept = beside ?? (s.kind === 'ftp' ? sessionKey(s) : undefined);
+    const placement: DocumentPlacement = kept && !narrow ? { keepVisible: kept } : {};
+    show(tab, placement, { id, source, path, name: nameOf(path), owner: ownedBy(s) });
   };
   /** A deliberate choice in the OS picker, so it is pinned rather than a preview. */
   const openPicked = ({ source, path }: PickedDocument) => {
@@ -339,6 +344,11 @@ export function useFileTabs({
       if (file) fileDocument(file.id)?.reload();
     },
     order: files.map((file): TabRef => refOf(file)),
+    /** The words on a file or diff tab's header, for the palette. */
+    title: (key: string) => {
+      const file = fileOf(key);
+      return file && titleOf(file);
+    },
     /** The terminal a focused file tab came from, so the sidebar stays on its connection. */
     owner: (key: string) => {
       const file = fileOf(key);

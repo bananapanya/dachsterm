@@ -154,12 +154,6 @@ main {
   text-align: center;
   padding: var(--space-xxl) var(--space-xl);
 }
-.mascot {
-  width: 156px;
-  height: 156px;
-  object-fit: contain;
-  margin-bottom: var(--space-xl);
-}
 .eyebrow {
   font-size: var(--font-caption);
   letter-spacing: var(--font-tracking-wider);
@@ -179,12 +173,13 @@ h1 {
 .primary {
   background: var(--color-action-primary);
   color: var(--color-text-on-action);
-  border-color: var(--color-action-primary);
+  border-color: transparent;
 }
-.primary:hover:enabled,
+.primary:hover:enabled {
+  background: color-mix(in srgb, var(--color-action-primary) 88%, var(--color-text-primary));
+}
 .primary:active:enabled {
-  background: var(--color-action-primary);
-  box-shadow: var(--shadow-panel);
+  background: color-mix(in srgb, var(--color-action-primary) 76%, var(--color-text-primary));
 }
 .welcome-details {
   display: flex;
@@ -286,10 +281,6 @@ small {
   }
   .welcome {
     padding: var(--space-xl) var(--space-md);
-  }
-  .mascot {
-    width: 100px;
-    height: 100px;
   }
   h1 {
     font-size: var(--font-display);
@@ -465,6 +456,7 @@ main {
   font-size: var(--font-small);
 }
 .welcome {
+  container-type: inline-size;
   display: block;
   text-align: left;
   padding: var(--space-xl) clamp(var(--space-xl), 5vw, calc(var(--space-xl) * 3));
@@ -489,6 +481,17 @@ main {
   gap: var(--space-lg);
   padding-bottom: var(--space-xxxl);
 }
+.welcome-dachs {
+  width: clamp(80px, 23%, 140px);
+  height: auto;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+@container (max-width: 350px) {
+  .welcome-dachs {
+    display: none;
+  }
+}
 .welcome-copy {
   min-width: 0;
 }
@@ -507,15 +510,8 @@ main {
 .eyebrow {
   font-size: var(--font-caption);
   letter-spacing: var(--font-tracking-wider);
-  color: var(--color-status-info);
+  color: var(--color-text-secondary);
   font-weight: var(--font-weight-semibold);
-}
-.mascot {
-  width: 140px;
-  height: 140px;
-  margin: 0;
-  flex-shrink: 0;
-  filter: drop-shadow(0 12px 14px var(--color-overlay-backdrop));
 }
 .welcome-copy .primary {
   font-size: var(--font-small);
@@ -634,20 +630,6 @@ main {
 .status-dot.online {
   background: var(--color-status-success);
 }
-.path-form {
-  display: flex;
-  gap: var(--space-xs);
-  padding: 0 var(--space-sm-plus) var(--space-sm-plus);
-}
-.path-form input {
-  font-family: var(--font-mono);
-  font-size: var(--font-caption);
-  border-color: var(--color-border-default);
-}
-.path-form button {
-  padding: var(--space-xs-plus);
-  border-color: var(--color-border-default);
-}
 .file-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -749,10 +731,6 @@ main {
   .welcome {
     padding: var(--space-xl);
   }
-  .mascot {
-    width: 110px;
-    height: 110px;
-  }
   .welcome-copy h1 {
     font-size: var(--font-display);
   }
@@ -796,21 +774,11 @@ main {
     display: none;
   }
   .welcome-hero {
-    position: relative;
-    display: block;
     padding-bottom: var(--space-xl);
   }
   .welcome-copy {
     position: relative;
     z-index: var(--layer-raised);
-  }
-  .mascot {
-    position: absolute;
-    right: 0;
-    top: -7px;
-    width: 60px;
-    height: 60px;
-    opacity: 0.6;
   }
   .welcome-copy h1 {
     font-size: var(--font-display);

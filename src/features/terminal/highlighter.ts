@@ -1,7 +1,9 @@
 import { tr } from '../../lib/i18n';
 import type { IDecoration, IDisposable, IMarker, Terminal } from '@xterm/xterm';
-import { call, errorText } from '../../lib/ipc';
-import { appNotificationLimiter, notificationBody } from '../../lib/notifications';
+import { call } from '../../lib/ipc';
+import { reportActivity } from '../../lib/activity';
+import { sessionTab } from '../../lib/handoff';
+import { notificationBody } from '../../lib/notifications';
 import type { ThemeDefinition } from '../../themes/contract';
 import { logicalLines, logicalStart, matchSpans, type LogicalLine } from './highlightBuffer';
 import type { Match } from './highlightMatch';
@@ -37,6 +39,7 @@ export type HighlighterHost = {
   terminal: Terminal;
   target: () => HighlightTarget;
   sessionName: () => string;
+  tabId: string;
   connectionId: () => string;
   replaying: () => boolean;
   notice: (message: string) => void;
@@ -304,13 +307,21 @@ export class Highlighter {
   private notify(rule: HighlightRule, line: string) {
     const body = notificationBody(line.trim());
     this.host.notice(tr('terminal.highlighter.highlight', { name: rule.name, body }));
-    const terminal = this.host.terminal;
-    if (document.hasFocus() && document.activeElement === terminal.textarea) return;
-    if (!appNotificationLimiter.allow(this.host, Date.now())) return;
-    void call('notification_show', {
-      title: `${this.host.sessionName()} — ${notificationBody(rule.name)}`,
-      body,
-    }).catch((e) => this.host.notice(errorText(e)));
+    reportActivity(
+      {
+        source: 'highlight',
+        level: 'attention',
+        title: `${this.host.sessionName()} — ${notificationBody(rule.name)}`,
+        body,
+        open: sessionTab(this.host.tabId, this.host.connectionId()),
+      },
+      {
+        owner: this.host,
+        seen: document.hasFocus() && document.activeElement === this.host.terminal.textarea,
+        os: true,
+        fail: this.host.notice,
+      },
+    );
   }
 
   private async trigger(rule: HighlightRule, text: string) {

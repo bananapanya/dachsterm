@@ -91,7 +91,12 @@ pub(super) struct Cluster {
 
 impl Cluster {
     pub(super) fn from_env() -> Self {
-        let name = std::env::var("DACHSTERM_KUBE_FIXTURE").unwrap_or_else(|_| "kv6".into());
+        Self::named("kv6")
+    }
+
+    /// `DACHSTERM_KUBE_FIXTURE`, or `default` when it is not set.
+    pub(super) fn named(default: &str) -> Self {
+        let name = std::env::var("DACHSTERM_KUBE_FIXTURE").unwrap_or_else(|_| default.into());
         Self {
             ssh: format!("{name}-ssh"),
             kubectl: format!(

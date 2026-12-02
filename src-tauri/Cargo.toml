@@ -1,7 +1,8 @@
 [package]
 name = "dachsterm"
-version = "0.5.1"
+version = "0.5.3"
 edition = "2024"
+license = "Apache-2.0"
 default-run = "dachsterm"
 
 [build-dependencies]
@@ -44,12 +45,26 @@ sha1 = "0.10"
 tempfile = "3"
 arboard = { version = "=3.6.1", default-features = false, features = ["image-data"] }
 png = "0.18"
-open = "=5.3.3"
+# Windows hands the path to the shell itself. The default goes through `cmd /c start`, which
+# expands %NAME% inside a file path.
+open = { version = "=5.3.3", features = ["shellexecute-on-windows"] }
 tauri-plugin-notification = "=2.8.0"
 # App updates (CG.6). Only the Rust side calls it; the web view gets none of its commands.
 # The default `zip` feature unpacks old v1 Windows packages, which these releases never publish.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 flate2 = "1.1.10"
+# Looking inside archives without unpacking them (FX.6). `zip`'s default features pull in AES,
+# bzip2, LZMA, xz and zstd; ZIP, JAR and WAR need only stored and deflated entries. `tar` was
+# already in the graph.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
+tar = { version = "=0.4.46", default-features = false }
+# Finding files by name under a folder of this PC (FX.4): the parallel walk that skips what
+# .gitignore and hidden names leave out, as the server search with `rg` does.
+ignore = "=0.4.35"
+# Finding text inside those files (FX.5): literal or regex matching, line by line, stopping at the
+# first NUL of a binary file and reading UTF-16 with a BOM as text.
+grep-searcher = "=0.1.18"
+grep-regex = "=0.1.15"
 md5 = "0.8.1"
 zmodem2 = "0.7.3"
 
@@ -62,6 +77,18 @@ windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Glob
 # Starting a file drag out to the desktop (GE.3). Windows and macOS are the shipped targets.
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 drag = "=2.1.1"
+
+# Reading whether macOS lets the app notify (M.36). The notification plugin's sender cannot tell.
+# Already in the graph through Tauri.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSBundle", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "objc2-core-foundation"] }
+# The debug-only test channel (M.9): running code in the page, input into the app's own window,
+# snapshots. Already in the graph through wry and tao.
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSBitmapImageRep", "NSEvent", "NSGraphicsContext", "NSImage", "NSImageRep", "NSResponder", "NSView", "NSWindow", "objc2-core-foundation"] }
+objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKContentWorld", "WKFrameInfo", "WKPreferences", "WKSnapshotConfiguration", "WKWebView", "WKWebViewConfiguration"] }
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "bitflags", "block2", "UNNotificationSettings", "UNUserNotificationCenter"] }
 
 [dev-dependencies]
 # Paused time for the output pump's sleep and stall tests.

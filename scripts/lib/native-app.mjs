@@ -1,4 +1,5 @@
-// Starts the built app with its WebView2 reachable over CDP. New native scripts use this instead
+// Starts the built app with its WebView2 reachable over CDP, or on macOS through the debug
+// build's test channel (mac-page.mjs) with the same page shape. New native scripts use this instead
 // of copying `launch()`; moving the existing ones here is review item T2.
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
@@ -18,7 +19,12 @@ async function freePort() {
 
 /** `directory` isolates the app's data and WebView profile from the user's. `visible` is for a person. */
 export async function launchNativeApp({ executable, directory, visible = false }) {
-  if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
+  // WKWebView has no CDP endpoint; the debug build's test channel stands in for it.
+  if (process.platform === 'darwin') {
+    const { launchMacPage } = await import('./mac-page.mjs');
+    return launchMacPage({ executable, directory, visible });
+  }
+  if (process.platform !== 'win32') throw new Error('Windows WebView2 or macOS is required.');
   if (!existsSync(executable)) throw new Error(`The app is not built: ${executable}`);
   const port = await freePort();
   const app = spawn(path.resolve(executable), [], {

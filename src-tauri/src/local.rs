@@ -5,7 +5,7 @@ use crate::{
     ssh::{Event, Input},
     storage::Result,
 };
-use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+use portable_pty::{PtySize, native_pty_system};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -148,11 +148,14 @@ fn cmd_follow_prompt() -> String {
     let prompt = std::env::var("PROMPT").unwrap_or_else(|_| "$P$G".into());
     format!("prompt $E]1337;CurrentDir=$P$E\\{prompt}")
 }
+/// `COLORTERM` is set on `wsl.exe` like any local tab, and reaches Linux only through `WSLENV`.
+#[cfg(windows)]
+const WSL_FORWARD: &str = "PROMPT_COMMAND/u:COLORTERM/u";
 #[cfg(windows)]
 fn wsl_follow_env() -> Vec<(String, String)> {
     let forwarded = match std::env::var("WSLENV") {
-        Ok(existing) if !existing.is_empty() => format!("{existing}:PROMPT_COMMAND/u"),
-        _ => "PROMPT_COMMAND/u".into(),
+        Ok(existing) if !existing.is_empty() => format!("{existing}:{WSL_FORWARD}"),
+        _ => WSL_FORWARD.into(),
     };
     vec![
         ("PROMPT_COMMAND".into(), WSL_FOLLOW.into()),
@@ -247,7 +250,7 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
     #[cfg(not(windows))]
     {
         // GUI launches may lack SHELL; portable-pty falls back to the user's passwd entry.
-        let shell = PathBuf::from(CommandBuilder::new_default_prog().get_shell());
+        let shell = PathBuf::from(portable_pty::CommandBuilder::new_default_prog().get_shell());
         let name = Msg::NATIVE_LOCAL_DEFAULT_SHELL.format(&[(
             "value1",
             &(shell.file_name().unwrap_or_default().to_string_lossy()),
@@ -281,6 +284,7 @@ pub async fn local_open(
     state: State<'_, AppState>,
     id: String,
     target_id: String,
+    folder: Option<String>,
     cols: u16,
     rows: u16,
     on_event: Channel<Event>,
@@ -300,6 +304,21 @@ pub async fn local_open(
         .get(&target_id)
         .cloned()
         .ok_or(Msg::NATIVE_LOCAL_REFRESH_THE_LOCAL_LIST_AND.text())?;
+    // Checked first: a folder that is gone opens no tab and starts nothing for one.
+    let folder = match folder {
+        Some(folder) => {
+            let target = target.clone();
+            let checked = tauri::async_runtime::spawn_blocking(move || {
+                crate::local_start::folder(&target, &folder)
+            });
+            Some(
+                checked
+                    .await
+                    .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_PERFORM_LOCAL_TERMINAL.text())??,
+            )
+        }
+        None => None,
+    };
     let events = on_event.clone();
     let sink: crate::ssh::Sink = Arc::new(move |e| {
         events
@@ -339,18 +358,13 @@ pub async fn local_open(
             .master
             .take_writer()
             .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_INPUT.text())?;
-        let mut command = CommandBuilder::new(&target.program);
-        command.args(&target.args);
-        if let Some(home) = dirs::home_dir() {
-            command.cwd(home);
-        }
-        command.env("TERM", "xterm-256color");
-        for (key, value) in &env {
-            command.env(key, value);
-        }
         let mut child = pair
             .slave
-            .spawn_command(command)
+            .spawn_command(crate::local_start::command(
+                &target,
+                &env,
+                folder.as_deref(),
+            ))
             .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_START_LOCAL_SHELL.text())?;
         drop(pair.slave);
         let (tx, mut rx) = mpsc::channel(16);
@@ -530,6 +544,35 @@ mod tests {
         assert!(size(0, 24).is_err());
         assert!(size(80, 0).is_err());
         assert!(size(80, 24).is_ok());
+    }
+    /// The variable must reach the program through a real PTY, not only sit on the builder.
+    #[cfg(unix)]
+    #[test]
+    fn local_shell_sees_truecolor() {
+        let args = ["-c", "printf '<%s>' \"$COLORTERM\"; sleep 5"];
+        let target = target("sh", "sh", "shell", "/bin/sh".into(), &args);
+        let pair = native_pty_system().openpty(size(80, 24).unwrap()).unwrap();
+        let mut reader = pair.master.try_clone_reader().unwrap();
+        let mut child = pair
+            .slave
+            .spawn_command(crate::local_start::command(&target, &[], None))
+            .unwrap();
+        // macOS gives no end of file once the shell exits, so the reader stops at the reply.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut output = String::new();
+            let mut buf = [0; 256];
+            while let Ok(n @ 1..) = reader.read(&mut buf) {
+                output.push_str(&String::from_utf8_lossy(&buf[..n]));
+                if output.contains('>') {
+                    break;
+                }
+            }
+            let _ = tx.send(output);
+        });
+        let output = rx.recv_timeout(Duration::from_secs(10));
+        child.kill().unwrap();
+        assert_eq!(output.as_deref(), Ok("<truecolor>"));
     }
     #[cfg(windows)]
     #[test]

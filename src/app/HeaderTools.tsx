@@ -1,14 +1,12 @@
-import { tr } from '../lib/i18n';
-import { useTranslation } from '../lib/i18n';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
-import { LazySshKeyDialog } from '../components/NewSshKey';
 import { ToolbarMenu } from '../components/ToolbarMenu';
 import { games, type GameId } from '../features/games/catalog';
 import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
 import { UpdateBadge } from '../features/updates/UpdateBadge';
+import { tr, useTranslation } from '../lib/i18n';
 import { desktop } from '../lib/ipc';
-import { modKey } from '../lib/platform';
+import { shortcutOf, type ActionId } from './actionCatalog';
 import type { AppShortcut } from './appShortcuts';
 
 function IconButton({
@@ -21,8 +19,8 @@ function IconButton({
 }: {
   icon: IconName;
   label: string;
-  /** The shortcut after Ctrl or Command, shown in the tooltip. */
-  keys: string;
+  /** The action whose shortcut the tooltip shows. */
+  keys: ActionId;
   run: () => void;
   pressed?: boolean;
   controls?: string;
@@ -31,7 +29,7 @@ function IconButton({
     <button
       className="header-icon"
       aria-label={label}
-      title={`${label} · ${modKey(keys)}`}
+      title={`${label} · ${shortcutOf(keys)}`}
       aria-expanded={pressed}
       aria-controls={controls}
       onClick={run}
@@ -45,40 +43,33 @@ function IconButton({
 export function HeaderMenus({
   sidebarOpen,
   toggleSidebar,
-  tools,
+  run,
   activeTool,
   activeGame,
-  openGame,
   preview,
 }: {
   sidebarOpen: boolean;
   toggleSidebar: () => void;
-  tools: { tunnels: () => void; editor: () => void; network: (id: ToolId) => void };
+  /** Runs a menu item as the palette does, from `actionCatalog.ts`. */
+  run: (id: ActionId) => void;
   activeTool: ToolId | null;
   activeGame: GameId | null;
-  openGame: (id: GameId) => void;
   /** Opens the terminal preview, which only the browser run without a backend offers. */
   preview: () => void;
 }) {
-  const [makingKey, setMakingKey] = useState(false);
-  const run = {
-    tunnels: tools.tunnels,
-    sshKey: () => setMakingKey(true),
-    editor: tools.editor,
-  };
   return (
     <>
       <IconButton
         icon="sidebar"
         label={tr('app.headerTools.sidebar')}
-        keys="Shift+B"
+        keys="view.sidebar"
         pressed={sidebarOpen}
         controls="workspace-sidebar"
         run={toggleSidebar}
       />
       <ToolbarMenu label={tr('app.headerTools.tools')}>
         {toolActions.map((tool) => (
-          <button key={tool.id} onClick={run[tool.id]}>
+          <button key={tool.id} onClick={() => run(`tool.${tool.id}`)}>
             <Icon name={tool.icon} size={14} />
             {tool.title}
           </button>
@@ -89,7 +80,7 @@ export function HeaderMenus({
             <button
               key={tool.id}
               aria-current={activeTool === tool.id ? 'page' : undefined}
-              onClick={() => tools.network(tool.id)}
+              onClick={() => run(`tool.${tool.id}`)}
             >
               <Icon name="activity" size={14} />
               {tool.title}
@@ -102,7 +93,7 @@ export function HeaderMenus({
             <button
               key={game.id}
               aria-current={activeGame === game.id ? 'page' : undefined}
-              onClick={() => openGame(game.id)}
+              onClick={() => run(`game.${game.id}`)}
             >
               <Icon name="game" size={14} />
               {game.title}
@@ -116,7 +107,6 @@ export function HeaderMenus({
           </>
         )}
       </ToolbarMenu>
-      {makingKey && <LazySshKeyDialog close={() => setMakingKey(false)} />}
     </>
   );
 }
@@ -138,26 +128,26 @@ export function HeaderActions({
       <IconButton
         icon="snippet"
         label={tr('app.headerTools.command')}
-        keys="Shift+S"
+        keys="tool.commands"
         run={() => run({ name: 'commands' })}
       />
       <IconButton
         icon="tunnel"
         label={tr('app.headerTools.tunnels')}
-        keys="Shift+U"
+        keys="tool.tunnels"
         run={() => run({ name: 'tunnels' })}
       />
       <span className="header-divider" aria-hidden="true" />
       <IconButton
         icon="keyboard"
         label={tr('app.headerTools.keyboardShortcuts')}
-        keys="Shift+/"
+        keys="app.help"
         run={() => run({ name: 'help' })}
       />
       <IconButton
         icon="settings"
         label={t('settings.title')}
-        keys=","
+        keys="app.settings"
         run={() => run({ name: 'settings' })}
       />
     </>

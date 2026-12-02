@@ -1,6 +1,6 @@
-import { tr } from '../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  tr,
   useTranslation,
   useLocale,
   setLocale,
@@ -9,6 +9,7 @@ import {
   isLocale,
   type MessageKey,
 } from '../lib/i18n';
+import resting from '../assets/brand/dachs-resting.webp';
 import { Dialog } from '../components/Dialog';
 import { Icon, type IconName } from '../components/Icon';
 import { AgentPresetSettings } from '../features/agents/AgentPresetSettings';
@@ -19,6 +20,7 @@ import { SessionTransfer } from '../features/sessions/SessionTransfer';
 import { VaultPanel, vaultSummary } from '../features/sessions/VaultDialog';
 import type { TerminalSession } from '../features/terminal/session';
 import { TerminalSettingsPanel } from '../features/terminal/TerminalSettings';
+import { SponsorSettings } from '../features/updates/SponsorSettings';
 import { UpdateSettings } from '../features/updates/UpdateSettings';
 import type { Snapshot } from '../lib/ipc';
 import {
@@ -95,11 +97,18 @@ const entries: Entry[] = [
     id: 'update',
     label: 'settings.update',
     icon: 'download',
-    get summary() {
-      return tr('app.settingsDialog.checkForAndInstallUpdates');
-    },
+    summary: '새 버전을 확인하고 설치합니다. 자동 확인 끄기와 후원 페이지도 여기에 있습니다.',
   },
 ];
+
+/** The categories in the order the window lists them, for the palette, labelled in the current language. */
+export const settingsSections: readonly { id: SettingsSection; readonly label: string }[] =
+  entries.map(({ id, label }) => ({
+    id,
+    get label() {
+      return label === 'Git' ? label : tr(label);
+    },
+  }));
 
 const storageKey = 'dachsterm.settings.section';
 function readSection(): SettingsSection {
@@ -196,7 +205,12 @@ function SettingsWindow({
       />
     ),
     recovery: <MaintenancePanel restored={changed} />,
-    update: <UpdateSettings />,
+    update: (
+      <>
+        <UpdateSettings />
+        <SponsorSettings />
+      </>
+    ),
   };
   return (
     <Dialog title={t('settings.title')} size="large" className="settings-window" close={close}>
@@ -247,7 +261,12 @@ function SettingsWindow({
         aria-labelledby={`settings-tab-${section}`}
       >
         <header className="settings-panel-heading">
-          <h3>{label(entry)}</h3>
+          <h3>
+            {label(entry)}
+            {section === 'update' && (
+              <img className="settings-resting-dachs" src={resting} alt="" draggable={false} />
+            )}
+          </h3>
           <p>{section === 'language' ? t('settings.languageHelp') : entry.summary}</p>
         </header>
         <div key={section}>{content[section]}</div>

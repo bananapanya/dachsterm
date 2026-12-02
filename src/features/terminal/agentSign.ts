@@ -32,6 +32,8 @@ export type CredentialReply =
 type Host = {
   readonly terminal: Terminal;
   readonly profile: { name: string };
+  readonly tabId: string;
+  readonly connectionId: string;
   notice: (message: string) => void;
 };
 
@@ -69,6 +71,8 @@ export class AgentSignQueue {
     this.notify ??= programNotifier({
       terminal: this.host.terminal,
       sessionName: () => this.host.profile.name,
+      tabId: this.host.tabId,
+      connectionId: () => this.host.connectionId,
       replaying: () => false,
       notice: (message) => this.host.notice(message),
     });

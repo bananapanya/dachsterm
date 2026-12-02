@@ -16,8 +16,9 @@ import {
 import { Icon, type IconName } from '../components/Icon';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/sessionTypes';
 import { ImportOffer } from '../features/sessions/FoundSources';
+import { useHandoff } from '../lib/handoff';
 import { desktop, userAtHost, type Group, type Profile } from '../lib/ipc';
-import { modKey } from '../lib/platform';
+import { shortcutOf } from './actionCatalog';
 import { requestSettings } from '../lib/settingsRequest';
 import {
   connectionSections,
@@ -48,6 +49,8 @@ export type TreeActions = {
   /** The dialog that lists every local shell with its description. */
   pickLocal: () => void;
   refreshLocal: () => void;
+  /** What is open for a session, beside its row; null when nothing is. */
+  badges?: (profile: Profile) => ReactNode;
 };
 
 /** Which sections and folders are folded, remembered across starts. */
@@ -98,6 +101,7 @@ export function ConnectionTree({
 }) {
   const t = useTranslation();
   const [menu, setMenu] = useState<Menu | null>(null);
+  const handoff = useHandoff();
   const sections = connectionSections(profiles, groups, query);
   const term = query.trim().toLocaleLowerCase();
   const locals = local.targets.filter((t) => t.name.toLocaleLowerCase().includes(term));
@@ -114,7 +118,11 @@ export function ConnectionTree({
     },
   });
   const savedItems = (): MenuItem[] => [
-    { label: t('tree.new'), shortcut: modKey('Shift+N'), run: () => actions.newConnection() },
+    {
+      label: t('tree.new'),
+      shortcut: shortcutOf('connection.new'),
+      run: () => actions.newConnection(),
+    },
     { label: t('tree.newGroup'), run: () => actions.newGroup() },
     { label: t('tree.import'), run: () => requestSettings({ section: 'transfer' }) },
   ];
@@ -124,6 +132,15 @@ export function ConnectionTree({
       ? [
           { label: t('tree.chat'), run: () => actions.chats.ask(p) },
           { label: t('tree.agent'), run: () => actions.startAgent(p) },
+          ...(handoff.can('portOpenCheck')
+            ? [
+                {
+                  label: '포트 개통 확인…',
+                  // From this PC: whether the server can be reached is what is being asked.
+                  run: () => handoff.send({ kind: 'portOpenCheck', host: p.host, profileId: null }),
+                },
+              ]
+            : []),
         ]
       : []),
     { label: t('tree.edit'), run: () => actions.edit(p) },
@@ -142,10 +159,11 @@ export function ConnectionTree({
     );
     const protocol = p.protocol ?? 'ssh';
     const shortcut = section === 'favorite' || section === 'recent';
+    const open = actions.badges?.(p);
     return (
       <article
         key={`${section}-${p.id}`}
-        className={shortcut ? 'profile-shortcut' : 'profile-card'}
+        className={`${shortcut ? 'profile-shortcut' : 'profile-card'}${open ? ' with-open' : ''}`}
         style={indent(depth)}
       >
         <button
@@ -154,7 +172,11 @@ export function ConnectionTree({
           onContextMenu={handlers.onContextMenu}
           onKeyDown={(e) => {
             if (handlers.onKeyDown(e)) return;
-            if (e.key === 'Enter') actions.connect(p);
+            if (e.key !== 'Enter') return;
+            // Connecting may open a dialog whose field takes focus now; the same press would
+            // then submit it empty.
+            e.preventDefault();
+            actions.connect(p);
           }}
           title={t('tree.rowHint', { address: `${userAtHost(p)}:${p.port}` })}
         >
@@ -165,6 +187,7 @@ export function ConnectionTree({
           )}
           <span className="row-detail">{protocol === 'serial' ? p.host : userAtHost(p)}</span>
         </button>
+        {open}
       </article>
     );
   };
@@ -324,7 +347,7 @@ export function ConnectionTree({
           {section('local', t('tree.local'), 'terminal', local.targets.length, localRows, () => [
             {
               label: t('tree.localTerminal'),
-              shortcut: modKey('Shift+L'),
+              shortcut: shortcutOf('terminal.local'),
               run: actions.pickLocal,
             },
             {

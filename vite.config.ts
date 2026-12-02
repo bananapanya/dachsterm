@@ -1,7 +1,23 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { packageFolders } from './scripts/vite-package-folders.mjs';
+
+const pdfjs = 'node_modules/pdfjs-dist';
+// The project has no Node type package, and this file is the only type-checked one that runs in Node.
+declare const process: { env: Record<string, string | undefined> };
+// Another work tree running its own UI tests sets this, so each tree is served on its own port.
+const port = Number(process.env.DACHSTERM_UI_PORT) || 1420;
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    packageFolders({
+      '/pdfjs/cmaps/': { from: `${pdfjs}/cmaps` },
+      '/pdfjs/standard_fonts/': { from: `${pdfjs}/standard_fonts` },
+      '/pdfjs/iccs/': { from: `${pdfjs}/iccs` },
+      // The script sandbox is for forms that run code, which the preview never does.
+      '/pdfjs/wasm/': { from: `${pdfjs}/wasm`, skip: /quickjs/i },
+    }),
+  ],
   resolve: {
     alias: [
       // Monaco 0.57 ships its own copy of DOMPurify 3.4.15, inside the advisories fixed in 3.4.17.
@@ -11,7 +27,7 @@ export default defineConfig({
     ],
   },
   server: {
-    port: 1420,
+    port,
     strictPort: true,
     watch: { ignored: ['**/target/**', '**/src-tauri/**', '**/crates/**', '**/test-results/**'] },
   },

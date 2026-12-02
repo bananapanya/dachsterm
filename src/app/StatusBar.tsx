@@ -8,6 +8,7 @@ import type { TerminalSession } from '../features/terminal/session';
 import { capabilities } from '../features/terminal/sessionKind';
 import { serialLabel } from '../features/sessions/protocol';
 import { userAtHost } from '../lib/ipc';
+import { ActivityList } from './ActivityList';
 import { AgentBoard } from './AgentBoard';
 import { GitStatusItem } from './GitStatusItem';
 import type { AgentBoardState } from './useAgentBoard';
@@ -103,7 +104,7 @@ export function StatusBar({
   input?: ReactNode;
   /** Typing reaches several panes, which the whole bar warns about. */
   sending?: boolean;
-  /** Every tab's program state. Only the main window gathers them. */
+  /** Every tab's program state. Only the main window gathers them, and its activity list. */
   agents?: AgentBoardState;
   /** Opens the sidebar's Git view. A detached window has none. */
   showGit?: () => void;
@@ -135,6 +136,7 @@ export function StatusBar({
       </div>
       <div className="status-right">
         {file}
+        {agents && <ActivityList />}
         {agents && <AgentBoard board={agents} />}
         {session && can?.log && <Recording key={`log-${session.connectionId}`} session={session} />}
         {input}

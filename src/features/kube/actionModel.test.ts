@@ -105,6 +105,7 @@ describe('blocked writes', () => {
     watchLogs: vi.fn(),
     searchLogs: vi.fn(),
     copyTree: vi.fn(),
+    openPort: vi.fn(),
   });
   const group = (id: string) => ({ type: 'group', group: { id, count: 2 } }) as unknown as TreeRow;
 
@@ -130,6 +131,15 @@ describe('blocked writes', () => {
       '보이는 트리 복사',
       'Uncordon',
     ]);
+  });
+
+  it('offers to open a port only on a service group', () => {
+    const ctx = context('');
+    const menu = treeRowMenu(group('ns:pf/svc:web'), ctx);
+    menu?.items.find((entry) => entry.label === '포트 포워딩…')?.run();
+    expect(ctx.openPort).toHaveBeenCalledWith({ namespace: 'pf', kind: 'service', name: 'web' });
+    const workload = treeRowMenu(group(workloadGroupId('web', 'Deployment', 'api')), ctx);
+    expect(workload?.items.map((entry) => entry.label)).not.toContain('포트 포워딩…');
   });
 
   it('gives a node row its own menu, and the section row none', () => {

@@ -1,7 +1,9 @@
 import { useTranslation } from '../lib/i18n';
 import { Icon } from '../components/Icon';
 import { desktop } from '../lib/ipc';
-import full from '../assets/brand/dachshund-full.png';
+import greeting from '../assets/brand/dachs-greeting.webp';
+import { shortcutOf } from './actionCatalog';
+import './palette.css';
 
 export function Welcome({
   newConnection,
@@ -32,8 +34,11 @@ export function Welcome({
             <Icon name="plus" size={17} />
             {t('welcome.new')}
           </button>
+          <p className="welcome-palette-hint">
+            모든 기능은 명령 팔레트 <kbd>{shortcutOf('app.palette')}</kbd>에서 찾을 수 있습니다.
+          </p>
         </div>
-        <img className="mascot" src={full} alt={t('welcome.mascot')} />
+        <img className="welcome-dachs" src={greeting} alt="" draggable={false} />
       </div>
       <div className="welcome-section-title">
         <h2>{t('welcome.quick')}</h2>

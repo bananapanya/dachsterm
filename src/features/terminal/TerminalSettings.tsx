@@ -3,6 +3,7 @@ import { Dialog } from '../../components/Dialog';
 import { SettingGroup as Group, SettingRow as Row } from '../../components/SettingRows';
 import { AgentHookGuide } from './AgentHookGuide';
 import { HighlightSettings } from './HighlightSettings';
+import { NotificationPermission } from './NotificationPermission';
 import {
   fontSizeChoices,
   isMacPlatform,
@@ -149,9 +150,13 @@ export function TerminalSettingsPanel({ openGit }: { openGit?: () => void }) {
       </p>
       <Group title={tr('terminal.terminalSettings.alert')}>
         {toggles([
-          ['osNotifications', tr('terminal.terminalSettings.showProgramStatusInOs')],
+          [
+            'osNotifications',
+            '다른 작업 중일 때 프로그램·채팅 상태와 전송·터널 결과를 OS 알림으로 표시',
+          ],
           ['bellNotifications', tr('terminal.terminalSettings.displayTerminalBellAsOs')],
         ])}
+        <NotificationPermission />
         <Row label={tr('terminal.terminalSettings.longCommandCompletionNotificationWhen')}>
           <select
             aria-label={tr('terminal.terminalSettings.longCommandCompletionNotification')}

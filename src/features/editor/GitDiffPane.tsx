@@ -7,7 +7,7 @@ import type { DiffLayout, EditorHandle } from './editorTypes';
 import { ConfirmDialog } from './FileDialogs';
 import { fileDocument, setFileDocument } from './fileDocuments';
 import { languageOf } from './fileKinds';
-import { Notice } from './FilePane';
+import { Notice } from './FileViews';
 import { readCurrentText, useFileSave, type ServerText } from './fileSave';
 import { textFacts } from './fileText';
 import {

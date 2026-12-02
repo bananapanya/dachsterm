@@ -1,6 +1,4 @@
-import { richText, tr, useTranslation } from '../lib/i18n';
-import { SessionLogin } from '../components/SessionLogin';
-import { ShortcutList } from './ShortcutList';
+import { tr, useTranslation } from '../lib/i18n';
 import { useFullscreen } from './useFullscreen';
 import { Welcome } from './Welcome';
 import { PlainTab } from './GroupTabBar';
@@ -10,10 +8,17 @@ import {
   WorkspaceGrid,
   type CellState,
 } from './WorkspaceGrid';
-import { useWorkspaceLayout, type Beside } from './useWorkspaceLayout';
+import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { useTabMenu } from './useTabMenu';
-import { useAgentLaunch, type Opening } from './useAgentLaunch';
-import { useAppShortcuts, type AppShortcut } from './appShortcuts';
+import { useAgentLaunch } from './useAgentLaunch';
+import { useAppActions } from './useAppActions';
+import { useHandoffRouter } from './useHandoffRouter';
+import { folderTerminal } from './folderActions';
+import { handoffPlaces } from './handoffPlaces';
+import { useActivitySources } from './useActivitySources';
+import { AuthDialog } from './AuthDialog';
+import { HandoffContext } from '../lib/handoff';
+import { shortcutOf } from './actionCatalog';
 import { useWindowClose } from './useWindowClose';
 import { useAgentBoard } from './useAgentBoard';
 import { useNarrowViewport } from './useNarrowViewport';
@@ -42,7 +47,6 @@ import {
 } from '../lib/ipc';
 import { SessionForm } from '../features/sessions/SessionForm';
 import { TerminalSession, type LocalCatalog, type LocalTarget } from '../features/terminal/session';
-import { CommandPanel } from '../features/terminal/CommandPanel';
 import { SessionPane } from './SessionPane';
 import { useInputPanes } from './inputPanes';
 import { GroupDialog } from './GroupDialog';
@@ -53,29 +57,24 @@ import { useToolTabs } from './useToolTabs';
 import { useKubeTabs } from './useKubeTabs';
 import { useVaultGate } from './useVaultGate';
 import { tmuxCloseNotice } from './tmuxNotice';
-import { TunnelPanel } from '../features/tunnels/TunnelPanel';
 import { ResizeHandle } from '../components/ResizeHandle';
 import { SessionTab } from './SessionTab';
 import { capabilities } from '../features/terminal/sessionKind';
-import { localTransport } from '../features/terminal/transport';
 import { SidebarViews } from './SidebarViews';
+import { LocalPicker } from './LocalPicker';
 import { PreviewTab, TerminalPreviewCell } from './TerminalPreviewCell';
-import { Icon } from '../components/Icon';
-import { Dialog } from '../components/Dialog';
+import { RemoveSessionDialog } from './RemoveSessionDialog';
+import { serverScope } from './serverScope';
+import { useSessionBadges } from './SessionBadges';
 import { TitleBar } from './TitleBar';
 import { SidebarTabs, type SidebarView } from './SidebarTabs';
 import { ConnectionTree, useFolded } from './ConnectionTree';
-import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
+import { localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
+import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
-import { modKey } from '../lib/platform';
 import { saveSetting } from '../lib/saveSetting';
 const GamePane = lazy(() => import('../features/games/GamePane'));
 import { games, type GameId } from '../features/games/catalog';
-const sessionRef = (session: TerminalSession): TabRef => ({
-  kind: 'session',
-  tabId: session.tabId,
-});
-const sessionKey = (session: TerminalSession) => tabKey(sessionRef(session));
 export function App() {
   const theme = useTheme();
   const narrow = useNarrowViewport();
@@ -83,8 +82,6 @@ export function App() {
   const [localCatalog, setLocalCatalog] = useState<LocalCatalog>({ targets: [], warning: null });
   const [localLoading, setLocalLoading] = useState(desktop);
   const [localOpen, setLocalOpen] = useState(false);
-  const [commandsOpen, setCommandsOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const tree = useFolded();
   const [sidebarOpen, setSidebarOpen] = useState(
     () => window.innerWidth > 700 && localStorage.getItem('dachsterm.sidebar') !== 'false',
@@ -97,6 +94,8 @@ export function App() {
     setSidebarView('files');
     if (window.innerWidth > 700) setSidebarOpen(true);
   };
+  const toggleSidebar = () =>
+    fullscreen ? void showSidebar(sidebarView) : setSidebarOpen((v) => !v);
   const showSidebar = async (view: SidebarView, focusSearch = false) => {
     if (fullscreen) await toggleFullscreen();
     setSidebarView(view);
@@ -125,7 +124,6 @@ export function App() {
   useEffect(() => saveSetting('dachsterm.sidebar', String(sidebarOpen)), [sidebarOpen]);
   const workspace = useWorkspaceLayout();
   const { open: openWorkspaceTab } = workspace;
-  const [tunnelsOpen, setTunnelsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gameTabs, setGameTabs] = useState<GameId[]>([]);
   const survivorClose = useRef<(() => boolean) | null>(null);
@@ -218,68 +216,20 @@ export function App() {
     });
     setTabs((previous) => [...previous, session]);
     workspace.open(sessionRef(session), opening.beside);
-    agent.connect(session, value, remember, opening.launch);
+    agent.connect(session, value, remember, opening);
   }
   const agent = useAgentLaunch((p, launch) => requestConnect(p, undefined, { launch }));
-  function openLocal(target: LocalTarget, beside?: Beside, cluster?: LocalClusterProfile) {
-    const session = new TerminalSession(
-      localTabProfile(target, cluster),
-      theme,
-      () => {},
-      localTransport(target),
-    );
+  function openLocal(target: LocalTarget, at: LocalOpening = {}) {
+    const session = localSession(target, at, theme);
     setTabs((previous) => [...previous, session]);
-    workspace.open(sessionRef(session), beside);
+    workspace.open(sessionRef(session), at.beside);
     setLocalOpen(false);
     closeDrawer();
-    void session.connect(null);
+    void startLocal(session, at.folder, (message) => {
+      closeTab(session);
+      setError(message);
+    });
   }
-  const keptByFile = (shortcut: AppShortcut) => files.keepsShortcut(shortcut);
-  const runShortcut = (shortcut: AppShortcut) => {
-    if (shortcut.name === 'chat') return chats.toggleLauncher();
-    switch (shortcut.name) {
-      case 'fullscreen':
-        return void toggleFullscreen();
-      case 'moveFocus':
-        return workspace.moveFocus(shortcut.side);
-      case 'zoom':
-        return workspace.groupCount > 1 && workspace.toggleZoom();
-      case 'local':
-        return setLocalOpen(true);
-      case 'newConnection':
-        return setForm(blankProfile());
-      case 'sidebar':
-        return fullscreen ? void showSidebar(sidebarView) : setSidebarOpen((v) => !v);
-      case 'terminalSearch':
-        return selected && capabilities(selected).terminal && selected.view.set({ search: true });
-      case 'sessionSearch':
-        return void showSidebar('connections', true);
-      case 'files':
-        return void showSidebar('files');
-      case 'inputScope':
-        return input.shortcut();
-      case 'server':
-        return selected && tools.server(selected);
-      case 'review':
-        return selected && reviews.open(selected);
-      case 'splitRight':
-        // Like the tab menu: the same target again, as a new connection and a new shell.
-        if (selected && capabilities(selected).split && !narrow)
-          splitTab(selected, { groupId: workspace.focusedGroup.id, side: 'right' });
-        return;
-      case 'commands':
-        return setCommandsOpen(true);
-      case 'tunnels':
-        return setTunnelsOpen(true);
-      case 'help':
-        return setHelpOpen(true);
-      case 'nextAgent':
-        return agents.next();
-      case 'settings':
-        return setSettingsOpen(true);
-    }
-  };
-  useAppShortcuts(keptByFile, runShortcut, () => tabMenu.closeFocused());
   function requestConnect(profile: Profile, existing?: TerminalSession, opening?: Opening) {
     if (existing?.kind === 'pod') return void kubeTabs.reconnect(existing);
     if (existing?.kind === 'local') return void existing.reconnect(null, profile);
@@ -319,16 +269,37 @@ export function App() {
     else if (game) closeGame(game.id);
     else if (![reviews, files, tools, chats].some((t) => t.close(key))) workspace.close(key);
   };
-  const splitTab = (t: TerminalSession, beside: Beside) =>
-    t.localTarget
-      ? openLocal(t.localTarget, beside, localClusterOf(t.profile))
-      : requestConnect(savedProfile(t), undefined, { beside });
+  /** A new tab on a saved connection or a shell of this PC; `opening.folder` is where it starts. */
+  const openTab = (place: TabPlace, opening: Opening = {}) =>
+    place.kind === 'local'
+      ? openLocal(place.target, { ...opening, cluster: place.cluster })
+      : requestConnect(place.profile, undefined, opening);
+  const openLike = (t: TerminalSession, opening: Opening) =>
+    openTab(placeOf(t, savedProfile(t)), opening);
+  const folders = folderTerminal(openLike, workspace.open);
   const kubeTabs = useKubeTabs({ workspace, theme, tabs, setTabs, closeTab });
   const reviews = useReviewTabs({ workspace, sessions: tabs, narrow });
-  const chats = useChatTabs({ workspace, sessions: tabs, profiles: snapshot.profiles });
   const files = useFileTabs({ workspace, sessions: tabs, narrow, fail: setError });
-  const toolSources = { profiles: snapshot.profiles, sessions: tabs, vaultReady: vault.ready };
-  const tools = useToolTabs({ workspace, ...toolSources });
+  const tools = useToolTabs({
+    workspace,
+    profiles: snapshot.profiles,
+    sessions: tabs,
+    vaultReady: vault.ready,
+    search: { files, folders, showFiles: () => void showSidebar('files') },
+  });
+  const focusedKey = workspace.focusedGroup.active;
+  const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);
+  const activeGame = focusedTab?.kind === 'game' ? focusedTab.id : null;
+  const hasPreview = allTabs(workspace.layout.root).some((tab) => tab.kind === 'preview');
+  const selected = tabs.find((t) => sessionKey(t) === focusedKey);
+  const owner = selected ?? [files, tools, reviews].map((t) => t.owner(focusedKey)).find(Boolean);
+  const chats = useChatTabs({
+    workspace,
+    sessions: tabs,
+    profiles: snapshot.profiles,
+    follow: owner,
+  });
+  const scope = serverScope(owner, chats.focusedProfile, tabs, snapshot.profiles);
   useWindowClose({
     confirm: async () => settleSurvivorBeforeClose() && files.confirmWindowClose(),
     blocked: () => !settleSurvivorBeforeClose() || files.hasUnsaved(),
@@ -339,9 +310,9 @@ export function App() {
     narrow,
     sessionOf: (key) => tabs.find((t) => sessionKey(t) === key),
     actions: {
-      split: splitTab,
+      split: (t, beside) => openLike(t, { beside }),
       detach: (t) => void detach(t),
-      review: reviews.open,
+      review: (t) => reviews.open(t),
       server: tools.server,
       reconnect: reconnectTab,
       close: closeKey,
@@ -350,12 +321,6 @@ export function App() {
       arranged: focusActiveTerminal,
     },
   });
-  const focusedKey = workspace.focusedGroup.active;
-  const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);
-  const activeGame = focusedTab?.kind === 'game' ? focusedTab.id : null;
-  const hasPreview = allTabs(workspace.layout.root).some((tab) => tab.kind === 'preview');
-  const selected = tabs.find((t) => sessionKey(t) === focusedKey);
-  const owner = selected ?? files.owner(focusedKey);
   const agents = useAgentBoard({ tabs, chats, selected, open: workspace.open, fail: setError });
   const activeSession = (group: GroupNode) => tabs.find((t) => sessionKey(t) === group.active);
   // Only panes on screen take part: zoom and a narrow window leave one group in view.
@@ -365,6 +330,62 @@ export function App() {
       activeSession,
     ),
   );
+  const actions = useAppActions({
+    context: {
+      narrow,
+      selected,
+      workspace,
+      fullscreen: { toggle: () => void toggleFullscreen() },
+      sidebar: { toggle: toggleSidebar, show: (view, search) => void showSidebar(view, search) },
+      reviews,
+      servers: { open: tools.server },
+      chats,
+      input,
+      agents,
+      split: (t, beside) => openLike(t, { beside }),
+      folders,
+      arranged: focusActiveTerminal,
+      tool: (id) => tools.open(id, scope),
+      search: tools.search,
+      game: openGame,
+      open: {
+        local: () => setLocalOpen(true),
+        newConnection: () => setForm(blankProfile()),
+        settings: () => setSettingsOpen(true),
+        editor: files.pickDocument,
+      },
+    },
+    keptByContent: files.keepsShortcut,
+    closeTab: tabMenu.closeFocused,
+    sessions: tabs,
+    store: { profiles: snapshot.profiles, refresh },
+    palette: () => ({
+      profiles: snapshot.profiles,
+      connect: (p) => requestConnect(p),
+      locals: localCatalog.targets,
+      openLocal: (target) => openLocal(target),
+      sessions: tabs,
+      tabTitle: (key) => [reviews, files, tools, chats].map((t) => t.title(key)).find(Boolean),
+      chats: chats.tree.recent,
+      server: scope,
+    }),
+  });
+  const handoff = useHandoffRouter(
+    {
+      ...actions.handoffTargets,
+      ...tools.handoffTargets,
+      ...handoffPlaces({
+        workspace,
+        sessions: tabs,
+        showSidebar: (view) => void showSidebar(view),
+        tunnels: () => actions.runAction('tool.tunnels'),
+      }),
+    },
+    setError,
+  );
+  useActivitySources(tabs);
+  const tunnels = () => actions.runAction('tool.tunnels');
+  const badges = useSessionBadges({ workspace, tabs, chats: chats.places, closeDrawer, tunnels });
   const renderTab = (tab: TabRef, group: GroupNode) => {
     const key = tabKey(tab);
     const active = group.active === key;
@@ -434,334 +455,257 @@ export function App() {
     );
   };
   return (
-    <div className={`app-shell ${fullscreen ? 'terminal-fullscreen' : ''}`}>
-      <a className="skip-link" href="#workspace">
-        {tr('app.app.moveToWorkspace')}
-      </a>
-      {fullscreen && (!tabs.length || activeGame) && (
-        <button className="fullscreen-exit" onClick={() => void toggleFullscreen()}>
-          {tr('app.app.exitFullscreenF11')}
-        </button>
-      )}
-      <TitleBar fail={setError} end={<HeaderActions run={runShortcut} chat={chats.launcher} />}>
-        <HeaderMenus
-          sidebarOpen={sidebarOpen}
-          toggleSidebar={() =>
-            fullscreen ? void showSidebar(sidebarView) : setSidebarOpen((v) => !v)
-          }
-          tools={{
-            tunnels: () => runShortcut({ name: 'tunnels' }),
-            editor: files.pickDocument,
-            network: tools.open,
-          }}
-          activeTool={focusedTab?.kind === 'tool' ? focusedTab.id : null}
-          activeGame={activeGame}
-          openGame={openGame}
-          preview={() => workspace.open({ kind: 'preview' })}
-        />
-      </TitleBar>
-      {error && (
-        <div className="app-error" role="alert">
-          {error}
-          <button onClick={() => setError('')} aria-label={tr('app.app.closeError')}>
-            ×
+    <HandoffContext value={handoff}>
+      <div className={`app-shell ${fullscreen ? 'terminal-fullscreen' : ''}`}>
+        <a className="skip-link" href="#workspace">
+          {tr('app.app.moveToWorkspace')}
+        </a>
+        {fullscreen && (!tabs.length || activeGame) && (
+          <button className="fullscreen-exit" onClick={() => void toggleFullscreen()}>
+            {tr('app.app.exitFullscreenF11')}
           </button>
-        </div>
-      )}
-      <div
-        className={`workspace-grid unified-workspace ${sidebarOpen ? '' : 'sidebar-hidden'}`}
-        style={
-          {
-            '--sidebar-width': `${leftWidth}px`,
-          } as React.CSSProperties
-        }
-      >
-        {sidebarOpen && (
-          <button
-            className="sidebar-backdrop"
-            aria-label={tr('app.app.closeSidebar')}
-            onClick={() => setSidebarOpen(false)}
+        )}
+        <TitleBar fail={setError} end={<HeaderActions run={actions.run} chat={chats.launcher} />}>
+          <HeaderMenus
+            sidebarOpen={sidebarOpen}
+            toggleSidebar={toggleSidebar}
+            run={actions.runAction}
+            activeTool={focusedTab?.kind === 'tool' ? focusedTab.id : null}
+            activeGame={activeGame}
+            preview={() => workspace.open({ kind: 'preview' })}
           />
+        </TitleBar>
+        {error && (
+          <div className="app-error" role="alert">
+            {error}
+            <button onClick={() => setError('')} aria-label={tr('app.app.closeError')}>
+              ×
+            </button>
+          </div>
         )}
         <div
-          id="workspace-sidebar"
-          className="workspace-sidebar"
-          hidden={!sidebarOpen}
-          onKeyDown={(e) => {
-            if (
-              e.key === 'Escape' &&
-              window.innerWidth <= 700 &&
-              !document.querySelector('dialog[open]')
-            ) {
-              e.stopPropagation();
-              setSidebarOpen(false);
-              document.querySelector<HTMLElement>('[aria-controls="workspace-sidebar"]')?.focus();
-            }
-          }}
+          className={`workspace-grid unified-workspace ${sidebarOpen ? '' : 'sidebar-hidden'}`}
+          style={{ '--sidebar-width': `${leftWidth}px` } as React.CSSProperties}
         >
-          <SidebarTabs view={sidebarView} choose={setSidebarView} />
-          <aside
-            id="session-sidebar"
-            className="sessions connections-view"
-            aria-label={t('tree.browse')}
-            hidden={sidebarView !== 'connections'}
+          {sidebarOpen && (
+            <button
+              className="sidebar-backdrop"
+              aria-label={tr('app.app.closeSidebar')}
+              onClick={() => setSidebarOpen(false)}
+            />
+          )}
+          <div
+            id="workspace-sidebar"
+            className="workspace-sidebar"
+            hidden={!sidebarOpen}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Escape' &&
+                window.innerWidth <= 700 &&
+                !document.querySelector('dialog[open]')
+              ) {
+                e.stopPropagation();
+                setSidebarOpen(false);
+                document.querySelector<HTMLElement>('[aria-controls="workspace-sidebar"]')?.focus();
+              }
+            }}
           >
-            <div className="sidebar-search">
-              <input
-                ref={searchInput}
-                type="search"
-                aria-label={t('tree.search')}
-                placeholder={t('tree.searchHint', { shortcut: modKey('Shift+O') })}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            <div className="connections-scroll">
-              <ConnectionTree
-                profiles={snapshot.profiles}
-                groups={snapshot.groups}
-                query={query}
-                local={localCatalog}
-                localLoading={localLoading}
-                folded={tree.folded}
-                toggle={tree.toggle}
-                actions={{
-                  connect: (p) => requestConnect(p),
-                  startAgent: (p) => agent.ask(p),
-                  chats: chats.tree,
-                  edit: setForm,
-                  toggleFavorite: (p) =>
-                    void action('save_session', {
-                      profile: { ...p, favorite: !p.favorite },
-                      secretAction: 'keep',
-                      secret: null,
-                    }),
-                  duplicate: (p) => void action('duplicate_session', { id: p.id }),
-                  remove: setRemove,
-                  newConnection: (groupId) =>
-                    setForm({ ...blankProfile(), groupId: groupId ?? null }),
-                  newGroup: (parentId) => setGroup({ id: '', name: '', parentId }),
-                  editGroup: setGroup,
-                  openLocal: (target, cluster) => openLocal(target, undefined, cluster),
-                  pickLocal: () => setLocalOpen(true),
-                  refreshLocal: () => void refreshLocal(),
-                }}
-              />
-            </div>
-          </aside>
-          <SidebarViews
-            view={sidebarView}
-            session={owner}
-            showConnections={() => setSidebarView('connections')}
-            startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
-            openChat={(folder) => owner && chats.openFrom(owner, folder)}
-            openReview={() => owner && reviews.open(owner)}
-            analyzeFolder={(path) => owner && tools.server(owner, path)}
-            files={files}
-          />
+            <SidebarTabs view={sidebarView} choose={setSidebarView} />
+            <aside
+              id="session-sidebar"
+              className="sessions connections-view"
+              aria-label={t('tree.browse')}
+              hidden={sidebarView !== 'connections'}
+            >
+              <div className="sidebar-search">
+                <input
+                  ref={searchInput}
+                  type="search"
+                  aria-label={t('tree.search')}
+                  placeholder={t('tree.searchHint', { shortcut: shortcutOf('connection.search') })}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <div className="connections-scroll">
+                <ConnectionTree
+                  profiles={snapshot.profiles}
+                  groups={snapshot.groups}
+                  query={query}
+                  local={localCatalog}
+                  localLoading={localLoading}
+                  folded={tree.folded}
+                  toggle={tree.toggle}
+                  actions={{
+                    connect: (p) => requestConnect(p),
+                    startAgent: (p) => agent.ask(p),
+                    chats: chats.tree,
+                    edit: setForm,
+                    toggleFavorite: (p) =>
+                      void action('save_session', {
+                        profile: { ...p, favorite: !p.favorite },
+                        secretAction: 'keep',
+                        secret: null,
+                      }),
+                    duplicate: (p) => void action('duplicate_session', { id: p.id }),
+                    remove: setRemove,
+                    newConnection: (groupId) =>
+                      setForm({ ...blankProfile(), groupId: groupId ?? null }),
+                    newGroup: (parentId) => setGroup({ id: '', name: '', parentId }),
+                    editGroup: setGroup,
+                    openLocal: (target, cluster) => openLocal(target, { cluster }),
+                    pickLocal: () => setLocalOpen(true),
+                    refreshLocal: () => void refreshLocal(),
+                    badges,
+                  }}
+                />
+              </div>
+            </aside>
+            <SidebarViews
+              view={sidebarView}
+              session={owner}
+              showConnections={() => setSidebarView('connections')}
+              startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
+              openChat={(folder) => owner && chats.openFrom(owner, folder)}
+              terminal={folders}
+              openReview={() => owner && reviews.open(owner)}
+              analyzeFolder={(path) => owner && tools.server(owner, path)}
+              files={files}
+            />
+          </div>
+          {sidebarOpen && (
+            <ResizeHandle
+              value={leftWidth}
+              min={200}
+              max={420}
+              onChange={setLeftWidth}
+              label={tr('app.app.sidebarWidth')}
+            />
+          )}
+          <main id="workspace" tabIndex={-1} inert={narrow && sidebarOpen && !fullscreen}>
+            <WorkspaceGrid
+              workspace={workspace}
+              narrow={narrow}
+              order={[
+                ...tabs.map(sessionRef),
+                ...(hasPreview ? [{ kind: 'preview' } as const] : []),
+                ...gameTabs.map((id) => ({ kind: 'game', id }) as const),
+                ...reviews.order,
+                ...chats.order,
+                ...files.order,
+                ...tools.order,
+              ]}
+              renderTab={renderTab}
+              renderCell={renderCell}
+              detach={(key) => {
+                const session = tabs.find((t) => sessionKey(t) === key);
+                if (session && capabilities(session).detach) void detach(session);
+              }}
+              openMenu={tabMenu.open}
+              cellClass={(tab) =>
+                tabs.some(
+                  (t) =>
+                    sessionKey(t) === tabKey(tab) && input.status.selected.includes(t.connectionId),
+                )
+                  ? 'broadcast-target'
+                  : ''
+              }
+              groupMark={(group) => (
+                <InputScopeMark
+                  input={input}
+                  connectionId={activeSession(group)?.connectionId}
+                  name={activeSession(group)?.profile.name ?? ''}
+                />
+              )}
+              start={
+                tabs.length || hasPreview
+                  ? undefined
+                  : {
+                      tab: (active, select) => (
+                        <PlainTab title={t('welcome.tab')} active={active} select={select} />
+                      ),
+                      page: (
+                        <Welcome
+                          newConnection={() => setForm(blankProfile())}
+                          openLocal={() => setLocalOpen(true)}
+                          showRecent={() => {
+                            tree.unfold('recent');
+                            void showSidebar('connections');
+                          }}
+                        />
+                      ),
+                    }
+              }
+            />
+          </main>
         </div>
-        {sidebarOpen && (
-          <ResizeHandle
-            value={leftWidth}
-            min={200}
-            max={420}
-            onChange={setLeftWidth}
-            label={tr('app.app.sidebarWidth')}
+        <StatusBar
+          session={activeGame ? undefined : owner}
+          file={files.status(focusedTab)}
+          game={games.find((game) => game.id === activeGame)?.title}
+          sending={input.sending}
+          input={tabs.length > 0 && <InputScopeControl input={input} />}
+          agents={agents}
+          showGit={() => void showSidebar('git')}
+        />
+        {tabMenu.element}
+        {files.dialog}
+        {localOpen && (
+          <LocalPicker
+            catalog={localCatalog}
+            loading={localLoading}
+            open={(target) => openLocal(target)}
+            refresh={() => void refreshLocal()}
+            close={() => setLocalOpen(false)}
           />
         )}
-        <main id="workspace" tabIndex={-1} inert={narrow && sidebarOpen && !fullscreen}>
-          <WorkspaceGrid
-            workspace={workspace}
-            narrow={narrow}
-            order={[
-              ...tabs.map(sessionRef),
-              ...(hasPreview ? [{ kind: 'preview' } as const] : []),
-              ...gameTabs.map((id) => ({ kind: 'game', id }) as const),
-              ...reviews.order,
-              ...chats.order,
-              ...files.order,
-              ...tools.order,
-            ]}
-            renderTab={renderTab}
-            renderCell={renderCell}
-            detach={(key) => {
-              const session = tabs.find((t) => sessionKey(t) === key);
-              if (session && capabilities(session).detach) void detach(session);
-            }}
-            openMenu={tabMenu.open}
-            cellClass={(tab) =>
-              tabs.some(
-                (t) =>
-                  sessionKey(t) === tabKey(tab) && input.status.selected.includes(t.connectionId),
-              )
-                ? 'broadcast-target'
-                : ''
-            }
-            groupMark={(group) => (
-              <InputScopeMark
-                input={input}
-                connectionId={activeSession(group)?.connectionId}
-                name={activeSession(group)?.profile.name ?? ''}
-              />
-            )}
-            start={
-              tabs.length || hasPreview
-                ? undefined
-                : {
-                    tab: (active, select) => (
-                      <PlainTab title={t('welcome.tab')} active={active} select={select} />
-                    ),
-                    page: (
-                      <Welcome
-                        newConnection={() => setForm(blankProfile())}
-                        openLocal={() => setLocalOpen(true)}
-                        showRecent={() => {
-                          tree.unfold('recent');
-                          void showSidebar('connections');
-                        }}
-                      />
-                    ),
-                  }
-            }
-          />
-        </main>
-      </div>
-      <StatusBar
-        session={activeGame ? undefined : owner}
-        file={files.status(focusedTab)}
-        game={games.find((game) => game.id === activeGame)?.title}
-        sending={input.sending}
-        input={tabs.length > 0 && <InputScopeControl input={input} />}
-        agents={agents}
-        showGit={() => void showSidebar('git')}
-      />
-      {tabMenu.element}
-      {files.dialog}
-      {commandsOpen && (
-        <CommandPanel
-          sessions={tabs}
-          active={selected?.tabId}
-          close={() => setCommandsOpen(false)}
+        {actions.dialogs}
+        {vault.dialog}
+        {agent.dialogs}
+        {chats.dialog}
+        <SettingsDialog
+          open={settingsOpen}
+          setOpen={setSettingsOpen}
+          snapshot={snapshot}
+          session={selected}
+          changed={() => void refresh()}
         />
-      )}
-      {localOpen && (
-        <Dialog
-          title={tr('welcome.local')}
-          description={tr('app.app.opensAShellOnThis')}
-          size="small"
-          close={() => setLocalOpen(false)}
-        >
-          {localLoading && <p role="status">{tr('app.app.searchingForShellOnThis')}</p>}
-          {!desktop && (
-            <p className="dialog-empty">{tr('app.app.automaticallyDetectsPowershellWslOr')}</p>
-          )}
-          <div className="local-picker">
-            {localCatalog.targets.map((target) => (
-              <button key={target.id} onClick={() => openLocal(target)}>
-                <Icon name="terminal" size={16} />
-                <strong>{target.name}</strong>
-                <span>
-                  {target.kind === 'wsl' ? tr('app.app.wslDistribution') : tr('app.app.localShell')}
-                </span>
-              </button>
-            ))}
-          </div>
-          {localCatalog.warning && <p role="alert">{localCatalog.warning}</p>}
-          {!localLoading && desktop && !localCatalog.targets.length && (
-            <p className="dialog-empty">{tr('app.app.noShellFoundCheckInstallation')}</p>
-          )}
-          <div className="form-actions">
-            <button
-              className="start"
-              disabled={!desktop || localLoading}
-              onClick={() => void refreshLocal()}
-            >
-              <Icon name="refresh" size={14} />
-              {tr('tree.refresh')}
-            </button>
-            <button onClick={() => setLocalOpen(false)}>{tr('common.close')}</button>
-          </div>
-        </Dialog>
-      )}
-      {helpOpen && (
-        <Dialog
-          title={tr('app.app.keyboardShortcuts')}
-          description={tr('app.app.shortcutsDoNotWorkWhen')}
-          size="small"
-          close={() => setHelpOpen(false)}
-        >
-          <ShortcutList />
-        </Dialog>
-      )}
-      {tunnelsOpen && (
-        <TunnelPanel
-          session={selected?.podTerminal || selected?.localTarget ? undefined : selected}
-          sessions={tabs}
-          profiles={snapshot.profiles}
-          close={() => setTunnelsOpen(false)}
-        />
-      )}
-      {vault.dialog}
-      {agent.dialogs}
-      {chats.dialog}
-      <SettingsDialog
-        open={settingsOpen}
-        setOpen={setSettingsOpen}
-        snapshot={snapshot}
-        session={selected}
-        changed={() => void refresh()}
-      />
-      {form && (
-        <SessionForm
-          initial={form}
-          profiles={snapshot.profiles}
-          groups={snapshot.groups}
-          close={() => setForm(null)}
-          saved={(p, start, value) => {
-            setForm(null);
-            void refresh();
-            if (start) {
-              if (value !== null || p.hasSecret || p.auth !== 'password') connect(p, value);
-              else requestConnect(p);
-            }
-          }}
-        />
-      )}
-      {auth && (
-        <SessionLogin
-          profile={auth.profile}
-          close={() => setAuth(null)}
-          submit={(value, remember) => {
-            void connect(auth.profile, value, auth.session, remember, auth.opening);
-            setAuth(null);
-          }}
-        />
-      )}
-      {group && (
-        <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />
-      )}
-      {remove && (
-        <Dialog title={tr('app.app.sessionDelete')} size="small" close={() => setRemove(null)}>
-          <p>
-            {richText('app.app.clearAuthenticationInfoFromSession', {
-              value1: <strong>{remove.name}</strong>,
-            })}
-          </p>
-          <div className="form-actions">
-            <button onClick={() => setRemove(null)}>{tr('common.cancel')}</button>
-            <button
-              className="danger"
-              onClick={() =>
-                void action('delete_session', { id: remove.id }).then((ok) => {
-                  if (ok) setRemove(null);
-                })
+        {form && (
+          <SessionForm
+            initial={form}
+            profiles={snapshot.profiles}
+            groups={snapshot.groups}
+            close={() => setForm(null)}
+            saved={(p, start, value) => {
+              setForm(null);
+              void refresh();
+              if (start) {
+                if (value !== null || p.hasSecret || p.auth !== 'password') connect(p, value);
+                else requestConnect(p);
               }
-            >
-              {tr('app.app.sessionDelete')}
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </div>
+            }}
+          />
+        )}
+        {auth && (
+          <AuthDialog
+            profile={auth.profile}
+            connect={(value, remember) =>
+              connect(auth.profile, value, auth.session, remember, auth.opening)
+            }
+            close={() => setAuth(null)}
+          />
+        )}
+        {group && (
+          <GroupDialog group={group} setGroup={setGroup} snapshot={snapshot} action={action} />
+        )}
+        {remove && (
+          <RemoveSessionDialog
+            profile={remove}
+            remove={() => action('delete_session', { id: remove.id })}
+            close={() => setRemove(null)}
+          />
+        )}
+      </div>
+    </HandoffContext>
   );
 }

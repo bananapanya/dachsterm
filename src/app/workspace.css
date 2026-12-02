@@ -11,8 +11,6 @@ dialog .tunnel-list-actions > button {
   color: var(--color-status-error);
 }
 .file-toolbar button,
-.path-form input,
-.path-form button,
 .file-filter input,
 .file-filter select {
   min-height: var(--control-height);
@@ -22,8 +20,7 @@ dialog .tunnel-list-actions > button {
   line-height: var(--font-leading-none);
   border-radius: var(--radius-small);
 }
-.file-toolbar button,
-.path-form button {
+.file-toolbar button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -96,18 +93,6 @@ dialog .tunnel-list-actions > button {
 }
 .files > :not(.file-list) {
   flex-shrink: 0;
-}
-.path-form {
-  gap: var(--space-xxs);
-  padding: 0 var(--space-sm) var(--space-xxs);
-}
-.path-form input {
-  min-width: 0;
-}
-.path-form button {
-  width: 32px;
-  flex-shrink: 0;
-  padding: 0;
 }
 .file-toolbar {
   gap: var(--space-xs-plus);

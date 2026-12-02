@@ -1,10 +1,12 @@
 // Isolated UI fixture. This is not part of the production entry point or an SSH test.
+import { useState, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { Handoff } from '../../../src/lib/handoff';
 import type { Profile } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import type { LinkEvent } from '../../../src/features/tools/sourceLink';
-import type { ToolId } from '../../../src/features/tools/catalog';
+import type { NetworkToolId } from '../../../src/features/tools/catalog';
 import type { CheckEvent, CheckStart } from '../../../src/features/tools/portCheck';
 import type { ListenerReport } from '../../../src/features/tools/portUse';
 import type { ServiceReport } from '../../../src/features/tools/serviceCheck';
@@ -30,6 +32,10 @@ interface ToolSourceFixture {
   /** `vault_status` says the vault is locked, and `unlock` answers it. */
   locked: boolean;
   unlock: () => void;
+  /** What the tool handed on, when the page runs with `?handoff` and so has a receiver. */
+  handoffs: Handoff[];
+  /** Hands the tool something, as the tab does when another feature sent it here. */
+  receive: (handoff: Received) => void;
 }
 declare global {
   interface Window {
@@ -48,6 +54,8 @@ let traceSent = 0;
 let settleService: ((answer: ServiceReport | string | null) => void) | null = null;
 const state: ToolSourceFixture = {
   calls: [],
+  handoffs: [],
+  receive: () => {},
   locked: false,
   unlock: () => {},
   emit: (event) => {
@@ -112,6 +120,8 @@ applyTheme(getCurrentTheme());
 
 // Loaded after the bridge above: `lib/ipc` decides whether it is on the desktop at import time.
 const { default: ToolPane } = await import('../../../src/features/tools/ToolPane');
+type Received = NonNullable<ComponentProps<typeof ToolPane>['handoff']>;
+const { HandoffContext } = await import('../../../src/lib/handoff');
 const { blankProfile } = await import('../../../src/lib/ipc');
 
 const profile = (id: string, name: string, over: Partial<Profile> = {}): Profile => ({
@@ -128,18 +138,34 @@ const profiles = [
   profile('files', '파일 서버', { protocol: 'ftp' }),
 ];
 
+const params = new URLSearchParams(location.search);
+function Pane() {
+  const [received, setReceived] = useState<Received | null>(null);
+  state.receive = setReceived;
+  return (
+    <ToolPane
+      tool={(params.get('tool') ?? 'service') as NetworkToolId}
+      profiles={profiles}
+      // Only the web server has a terminal tab connected.
+      live={(id) => id === 'web'}
+      vaultReady={async (retry) => {
+        if (!state.locked) return true;
+        state.unlock = () => {
+          state.locked = false;
+          retry();
+        };
+        return false;
+      }}
+      handoff={received}
+    />
+  );
+}
 createRoot(document.getElementById('root')!).render(
-  <ToolPane
-    tool={(new URLSearchParams(location.search).get('tool') ?? 'service') as ToolId}
-    profiles={profiles}
-    live={(id) => id === 'web'}
-    vaultReady={async (retry) => {
-      if (!state.locked) return true;
-      state.unlock = () => {
-        state.locked = false;
-        retry();
-      };
-      return false;
-    }}
-  />,
+  params.has('handoff') ? (
+    <HandoffContext value={{ send: (handoff) => state.handoffs.push(handoff), can: () => true }}>
+      <Pane />
+    </HandoffContext>
+  ) : (
+    <Pane />
+  ),
 );

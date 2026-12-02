@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import type { Terminal } from '@xterm/xterm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { activityLog } from '../../lib/activity';
 import { call } from '../../lib/ipc';
 import { NotificationLimiter } from '../../lib/notifications';
 import { saveTerminalPreferences } from './preferences';
 import { notificationTitle, osc777Message, osc9Message, programNotifier } from './terminalNotify';
 
 vi.mock('../../lib/ipc', () => ({
+  desktop: false,
   call: vi.fn(() => Promise.resolve()),
   errorText: (e: unknown) => String(e),
 }));
@@ -21,6 +23,8 @@ describe('deciding to notify', () => {
       {
         terminal: { textarea } as unknown as Terminal,
         sessionName: () => 'prod',
+        tabId: 't1',
+        connectionId: () => 'c1',
         replaying: () => replay.active,
         notice: vi.fn(),
       },
@@ -59,9 +63,29 @@ describe('deciding to notify', () => {
   });
 
   it('never notifies for replayed output', () => {
+    activityLog.clear();
     replay.active = true;
     notify()('blocked');
     expect(call).not.toHaveBeenCalled();
+    expect(activityLog.snapshot()).toEqual([]);
+  });
+
+  it('puts each event in the activity list, already read where the user was looking', () => {
+    activityLog.clear();
+    textarea.focus();
+    notify()('blocked', 'why');
+    other.focus();
+    notify()('error', 'failed');
+    const [latest, first] = activityLog.snapshot();
+    expect(first).toMatchObject({
+      source: 'terminal',
+      level: 'attention',
+      title: 'prod — 입력 대기',
+      body: 'why',
+      read: true,
+      open: { kind: 'tab', tab: { kind: 'session', tabId: 't1' }, connectionId: 'c1' },
+    });
+    expect(latest).toMatchObject({ level: 'error', title: 'prod — 오류', read: false });
   });
 
   it('follows each setting', () => {

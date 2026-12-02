@@ -54,6 +54,38 @@ pub struct Status {
     pub target_port: u16,
     pub status: String,
     pub message: String,
+    /// Why a tunnel that ran has stopped, so the app can tell a stop the user asked for from one
+    /// it should point out. Absent until it stops.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Ended {
+    /// The user stopped it, or closed it with its temporary forwarding.
+    Stopped,
+    /// Its SSH connection ended: the tab was closed or the connection was lost.
+    Disconnected,
+    /// The listener or the server's forwarding stopped by itself.
+    Failed,
+}
+impl Ended {
+    fn of(stopped: bool, disconnected: bool) -> Self {
+        if stopped {
+            Self::Stopped
+        } else if disconnected {
+            Self::Disconnected
+        } else {
+            Self::Failed
+        }
+    }
+    fn message(self) -> &'static str {
+        match self {
+            Self::Stopped => Msg::NATIVE_TUNNELS_TUNNEL_CLOSED_CONNECTION_AND_LISTENER.text(),
+            Self::Disconnected => "SSH 연결이 끊겨 터널을 닫았습니다.",
+            Self::Failed => "리스너가 멈춰 터널을 닫았습니다.",
+        }
+    }
 }
 #[derive(Default)]
 pub struct Tunnels {
@@ -117,6 +149,7 @@ impl Tunnels {
                         target_port: c.target_port,
                         status: "starting".into(),
                         message: String::new(),
+                        ended: None,
                     },
                     stop,
                 ),
@@ -197,6 +230,7 @@ impl Tunnels {
                     tokio::select! {_=serve=>{},_=stopped.changed()=>{},_=disconnected.changed()=>{}}
                 }
             }
+            let ended = Ended::of(*stopped.borrow(), *disconnected.borrow());
             children.abort_all();
             while children.join_next().await.is_some() {}
             if c.kind == "remote" {
@@ -213,7 +247,8 @@ impl Tunnels {
             }
             if let Some(v) = tunnels.entries.lock().unwrap().get_mut(&task) {
                 v.0.status = "stopped".into();
-                v.0.message = Msg::NATIVE_TUNNELS_TUNNEL_CLOSED_CONNECTION_AND_LISTENER.into();
+                v.0.message = ended.message().into();
+                v.0.ended = Some(ended);
             }
         });
         Ok(id)
@@ -305,4 +340,22 @@ async fn socks(socket: &mut TcpStream) -> Result<(String, u16)> {
         return Err(Msg::NATIVE_TUNNELS_PORT_ERROR.into());
     }
     Ok((host, port))
+}
+#[cfg(test)]
+mod tests {
+    use super::Ended;
+
+    #[test]
+    fn a_stop_the_user_asked_for_wins_over_the_connection_ending() {
+        assert_eq!(Ended::of(true, true), Ended::Stopped);
+        assert_eq!(Ended::of(true, false), Ended::Stopped);
+        assert_eq!(Ended::of(false, true), Ended::Disconnected);
+        assert_eq!(Ended::of(false, false), Ended::Failed);
+    }
+
+    #[test]
+    fn the_reason_reaches_the_app_in_camel_case() {
+        let text = serde_json::to_string(&Ended::Disconnected).unwrap();
+        assert_eq!(text, "\"disconnected\"");
+    }
 }

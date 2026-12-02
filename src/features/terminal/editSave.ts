@@ -137,13 +137,18 @@ export function editForPane(
 const editDetail = (edit: ExternalEdit) =>
   `${edit.status === 'conflict' ? tr('terminal.editSave.checkServerFileChanges') : tr('terminal.editSave.uploadConfirmation')} · ${editFileName(edit)}`;
 
-type NotifyHost = Pick<TerminalSession, 'terminal' | 'profile' | 'notice'>;
+type NotifyHost = Pick<
+  TerminalSession,
+  'terminal' | 'profile' | 'tabId' | 'connectionId' | 'notice'
+>;
 
 /** Only when the app is in the background; in front, the card itself is what the user sees. */
 export function editNotifier(session: NotifyHost) {
   const notify = programNotifier({
     terminal: session.terminal,
     sessionName: () => session.profile.name,
+    tabId: session.tabId,
+    connectionId: () => session.connectionId,
     replaying: () => false,
     notice: (message) => session.notice(message),
   });

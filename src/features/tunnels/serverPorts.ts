@@ -13,6 +13,8 @@ export type TunnelStatus = {
   targetPort: number;
   status: string;
   message: string;
+  /** Why a tunnel that ran stopped (`tunnels::Ended`). Absent until it stops. */
+  ended?: 'stopped' | 'disconnected' | 'failed';
 };
 export type Target = { host: string; port: number };
 

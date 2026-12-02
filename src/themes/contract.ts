@@ -80,12 +80,20 @@ export type ThemeDefinition = {
   foundations: Foundations;
   color: {
     surface: { app: string; panel: string; subtle: string; header: string };
-    text: { primary: string; secondary: string; onAction: string; disabled: string };
+    text: {
+      primary: string;
+      secondary: string;
+      onAction: string;
+      onStatus: string;
+      disabled: string;
+    };
     border: { default: string; subtle: string; input: string };
     action: StateTokens & { primary: string; accent: string; onAccent: string };
     status: { success: string; info: string; warning: string; error: string };
     focus: { ring: string };
     overlay: { backdrop: string };
+    // A page of a document shown as it was written: white paper in every theme, dark ones too.
+    document: { paper: string; ink: string };
   };
   terminal: {
     background: string;

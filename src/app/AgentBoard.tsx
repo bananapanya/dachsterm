@@ -1,7 +1,7 @@
 import { richText, tr } from '../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { programStateLabels } from '../features/terminal/programStatus';
-import { modKey } from '../lib/platform';
+import { shortcutOf } from './actionCatalog';
 import { boardCounts, elapsedText, type AgentRow } from './agentRows';
 import type { AgentBoardState } from './useAgentBoard';
 import '../features/terminal/agent.css';
@@ -83,7 +83,7 @@ export function AgentBoard({ board }: { board: AgentBoardState }) {
             ))}
           </ul>
           <p className="agent-board-hint">
-            {richText('app.agentBoard.moveToNextInput', { value1: modKey('Shift+.') })}
+            {richText('app.agentBoard.moveToNextInput', { value1: shortcutOf('chat.nextAgent') })}
           </p>
         </section>
       )}

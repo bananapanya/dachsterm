@@ -151,6 +151,15 @@ export class TerminalSession {
     });
     this.terminal.loadAddon(this.fit);
     this.terminal.loadAddon(this.search);
+    // What the program notices and the highlight rules need to report an event to the user.
+    const reporter = {
+      terminal: this.terminal,
+      sessionName: () => this.profile.name,
+      tabId: this.tabId,
+      connectionId: () => this.connectionId,
+      replaying: () => this.replaying,
+      notice: (message: string) => this.notice(message),
+    };
     attachTerminalIntegrations(this.terminal, {
       windowsPaths: this.transport.windowsPaths,
       directory: (path) => this.setDirectory(path),
@@ -168,12 +177,7 @@ export class TerminalSession {
             copy: (text) => this.copyText(text),
             notice: (message) => this.notice(message),
             tmuxMissing: () => this.notice(tr('terminal.session.tmuxIsNotAvailableOn')),
-            attention: programNotifier({
-              terminal: this.terminal,
-              sessionName: () => this.profile.name,
-              replaying: () => this.replaying,
-              notice: (message) => this.notice(message),
-            }),
+            attention: programNotifier(reporter),
           },
       respond: (data) => this.send(data),
     });
@@ -185,12 +189,8 @@ export class TerminalSession {
       });
     this.highlighter = new Highlighter(
       {
-        terminal: this.terminal,
+        ...reporter,
         target: () => ({ profileId: this.profile.id || null, tags: this.profile.tags ?? [] }),
-        sessionName: () => this.profile.name,
-        connectionId: () => this.connectionId,
-        replaying: () => this.replaying,
-        notice: (message) => this.notice(message),
         send: (data) => this.send(data),
         paused: (highlightPaused) => this.update({ ...this.current, highlightPaused }),
       },

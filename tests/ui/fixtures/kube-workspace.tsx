@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { KubeCopyResult } from '../../../src/features/kube/KubeWorkspace';
+import type { Handoff } from '../../../src/lib/handoff';
 import type { AiRead } from '../../../src/features/kube/aiTypes';
 import type {
   Detail,
@@ -14,6 +15,11 @@ import type { Detection, KubeDisplay } from '../../../src/features/kube/kubeMode
 import type { StreamEvent } from '../../../src/features/kube/logBoardModel';
 import type { SearchEvent } from '../../../src/features/kube/logSearchModel';
 import type { PodTerminalRequest } from '../../../src/features/kube/podShell';
+import type {
+  ForwardEnded,
+  ForwardStarted,
+  PortsRead,
+} from '../../../src/features/kube/portForwardModel';
 import type { MetricsRead, ProbeRead } from '../../../src/features/kube/runtimeTypes';
 import type { Snapshot, SnapshotKind } from '../../../src/features/kube/snapshotTypes';
 import { applyTheme } from '../../../src/themes/adapters/css';
@@ -60,9 +66,15 @@ declare global {
       /** Sent to the running log board's channel. */
       emitStream?: (event: StreamEvent) => void;
       endStream?: () => void;
+      /** Answers to `kube_port_forward_ports` and `kube_port_forward_start`. */
+      forward?: { ports?: PortsRead; started?: ForwardStarted };
+      /** Sent to the channel of the last forward started. */
+      emitForward?: (event: ForwardEnded) => void;
       calls: { command: string; args: Record<string, unknown> }[];
       copied: string[];
       terminals: PodTerminalRequest[];
+      /** What a screen handed on, when the page runs with `?handoff` and so has a receiver. */
+      handoffs?: Handoff[];
     };
   }
 }
@@ -74,12 +86,16 @@ let searchChannel = 0;
 let searchSent = 0;
 let streamChannel = 0;
 let streamSent = 0;
+let forwardChannel = 0;
+let forwardSent = 0;
 state.calls = [];
 state.copied = [];
 state.terminals = [];
 Object.defineProperty(window, 'isTauri', { value: true });
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
+    // The main window, which keeps the activity list that problem alerts go to.
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
     transformCallback: (callback: (message: unknown) => void) => {
       const id = nextCallback++;
       callbacks.set(id, callback);
@@ -104,6 +120,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         });
       }
       if (command === 'kube_log_cancel') return null;
+      if (command === 'kube_port_forward_ports')
+        return structuredClone(state.forward?.ports ?? { kind: 'ready', ports: [] });
+      if (command === 'kube_port_forward_start') {
+        forwardChannel = (onEvent as { id: number }).id;
+        forwardSent = 0;
+        return structuredClone(state.forward?.started ?? { kind: 'refused', reason: 'notFound' });
+      }
       if (command === 'kube_operate_mode') return state.operate ?? 'off';
       if (command === 'kube_set_operate_mode') {
         state.operate = args.on ? 'on' : 'off';
@@ -172,9 +195,14 @@ state.emitSearch = (event) => {
 state.emitStream = (event) => {
   callbacks.get(streamChannel)?.({ message: event, index: streamSent++ });
 };
+state.emitForward = (event) => {
+  callbacks.get(forwardChannel)?.({ message: event, index: forwardSent++ });
+};
 
 // `lib/ipc` reads `isTauri` once when it loads, so the app code comes after the stub above.
 const { KubeWorkspace } = await import('../../../src/features/kube/KubeWorkspace');
+const { HandoffContext } = await import('../../../src/lib/handoff');
+const { LocalCluster } = await import('../../../src/features/kube/localCluster');
 
 function Harness() {
   const [display, setDisplay] = useState<Exclude<KubeDisplay, 'off'>>('workspace');
@@ -186,6 +214,7 @@ function Harness() {
       persist={state.persist}
       session="profile"
       sessionName="prod-bastion"
+      tabId="tab"
       visible={visible}
       focused
       display={display}
@@ -203,4 +232,20 @@ function Harness() {
 }
 
 applyTheme(getCurrentTheme());
-createRoot(document.getElementById('root')!).render(<Harness />);
+state.handoffs = [];
+const params = new URLSearchParams(location.search);
+// `?local` is a cluster from this computer's kubeconfig, which has no session behind it.
+const workspace = (
+  <LocalCluster.Provider value={params.has('local')}>
+    <Harness />
+  </LocalCluster.Provider>
+);
+createRoot(document.getElementById('root')!).render(
+  params.has('handoff') ? (
+    <HandoffContext value={{ send: (handoff) => state.handoffs!.push(handoff), can: () => true }}>
+      {workspace}
+    </HandoffContext>
+  ) : (
+    workspace
+  ),
+);

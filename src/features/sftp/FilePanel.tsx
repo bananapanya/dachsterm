@@ -7,16 +7,18 @@ import { PermissionEditor } from './PermissionEditor';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { call, desktop, errorText, userAtHost } from '../../lib/ipc';
 import { useFileDrop } from '../../lib/fileDrop';
+import { rememberEditor, savedEditor, savedUploadMode } from '../../lib/externalEdit';
 import type { ExternalEdit as Edit } from '../../lib/externalEdit';
 import { TerminalSession } from '../terminal/session';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { selectionAfterClick, withoutNested, type FileEntry as Entry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
-import { FileAction, FilePathBar, FileTreeRow, useFileTree } from './fileTree';
+import { FileAction, FileListArea, FileTreeRow, useFileTree } from './fileTree';
+import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { useFileDragOut } from './dragOut';
-import { copyPathsItem, fileKeys } from './fileMenuItems';
+import { copyPathsItem, fileKeys, isDeleteKey } from './fileMenuItems';
 import { sessionSource } from '../terminal/sessionKind';
 import { operationText } from './fileOperation';
 type FileClipboard = { sourceId: string; operation: 'copy' | 'move'; paths: string[] };
@@ -54,7 +56,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const id = session.connectionId;
   const isFtp = !!session.profile.protocol && session.profile.protocol !== 'ssh';
   const [listing, setListing] = useState<Listing>({ path: '.', entries: [] });
-  const [path, setPath] = useState('.');
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<Entry | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
@@ -76,18 +77,16 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const [trayChoice, setTrayChoice] = useState<boolean | null>(null);
   const [operation, setOperation] = useState('');
   const [value, setValue] = useState('');
-  const [uploadMode, setUploadMode] = useState(
-    () => localStorage.getItem('dachsterm.uploadMode') ?? 'ask',
-  );
+  const [uploadMode, setUploadMode] = useState<string>(savedUploadMode);
   const requestId = useRef(0);
   const panel = useRef<HTMLElement>(null);
   const [fileEncoding, setFileEncoding] = useState('original');
   const [editorArgs, setEditorArgs] = useState(
     () => localStorage.getItem('dachsterm.editorArgs') ?? '[]',
   );
-  const [editor, setEditor] = useState(() => localStorage.getItem('dachsterm.editor') ?? 'code');
+  const [editor, setEditor] = useState(savedEditor);
   const load = useCallback(
-    async (next: string) => {
+    async (next: string, select?: string) => {
       const request = ++requestId.current;
       setBusy(true);
       setError('');
@@ -95,9 +94,8 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         const data = await call<Listing>('sftp_list', { id, path: next });
         if (request !== requestId.current) return;
         setListing(data);
-        setPath(data.path);
-        setSelected(null);
-        setSelection([]);
+        setSelected(data.entries.find((e) => e.name === select) ?? null);
+        setSelection(select ? [select] : []);
       } catch (e) {
         if (request === requestId.current) setError(errorText(e));
       } finally {
@@ -144,7 +142,8 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
     (folder: string) => call<Listing>('sftp_list', { id, path: folder }),
     [id],
   );
-  const { rows: visible, toggle, folderMenu, fileMenu } = useFileTree(listing, view, listFolder);
+  const tree = useFileTree(listing, view, listFolder, { selection, choose, go: load });
+  const { rows: visible, toggle, folderMenu, fileMenu } = tree;
   const base = listing.path.replace(/\/$/, '');
   const selectedPaths = withoutNested(selection).map((name) => `${base}/${name}`);
   const drag = useFileDragOut(sessionSource(session), (n) => `${base}/${n}`, selection, setError);
@@ -240,7 +239,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         setSelection(visible.map((e) => e.name));
         setSelected(visible[0] ?? null);
       }
-    } else if (event.key === 'Delete' && selection.length) {
+    } else if (isDeleteKey(event) && selection.length) {
       event.preventDefault();
       setOperation('delete');
     } else if (event.key === 'F2' && selection.length === 1 && selected) {
@@ -263,6 +262,8 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
       return false;
     }
   }
+  const openDefault = () =>
+    void run('edit_open_default', { id, profileId: session.profile.id, path: target, uploadMode });
   async function resolve(edit: Edit, choice: string, newPath?: string) {
     await run('edit_resolve', {
       id: edit.id,
@@ -290,12 +291,12 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         </span>
         <span className="protocol">{isFtp ? session.profile.protocol.toUpperCase() : 'SFTP'}</span>
       </div>
-      <FilePathBar
+      <AddressBar
         label={tr('sftp.filePanel.remotePath')}
-        value={path}
-        busy={busy}
-        change={setPath}
-        submit={() => void load(path)}
+        source={sessionSource(session)!}
+        place={session.profile.id}
+        path={listing.path}
+        go={load}
       />
       <div className="file-actions" role="group" aria-label={tr('sftp.filePanel.fileOperation')}>
         <FileAction
@@ -422,7 +423,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           {error}
         </div>
       )}
-      <div className="file-list" aria-busy={busy} {...drag}>
+      <FileListArea tree={tree} aria-busy={busy} {...drag}>
         {visible.map((e) => (
           <FileTreeRow
             key={e.name}
@@ -439,7 +440,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               }
               setContext({ x: event.clientX, y: event.clientY });
             }}
-            onDoubleClick={() => {
+            enter={() => {
               if (e.directory || e.symlink) void load(`${listing.path}/${e.name}`);
               else if (!isFtp) {
                 setSelected(e);
@@ -447,12 +448,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                 setOperation('edit');
               }
             }}
-            title={tr('sftp.filePanel.permissions', {
-              value1: e.modified
-                ? new Date(e.modified * 1000).toLocaleString()
-                : tr('sftp.filePanel.noVisual'),
-              value2: e.permissions?.toString(8).slice(-3) ?? '—',
-            })}
           />
         ))}
         {!busy && !visible.length && (
@@ -464,7 +459,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                 : tr('sftp.filePanel.loadsFilesAfterConnection')}
           </p>
         )}
-      </div>
+      </FileListArea>
       <div className="file-selection">
         <div className="file-selection-info">
           <strong>
@@ -639,6 +634,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
             ...fileMenu(
               selection.length === 1 && !selected?.directory ? target : undefined,
               isFtp ? undefined : () => setOperation('edit'),
+              isFtp ? undefined : openDefault,
             ),
             {
               label: tr('sftp.filePanel.rename3'),
@@ -690,7 +686,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
             },
             {
               label: tr('common.delete'),
-              shortcut: 'Delete',
+              shortcut: fileKeys.delete,
               separated: true,
               danger: true,
               run: () => setOperation('delete'),
@@ -710,8 +706,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
               void (async () => {
                 let ok: boolean;
                 if (operation === 'edit') {
-                  localStorage.setItem('dachsterm.editor', editor);
-                  localStorage.setItem('dachsterm.uploadMode', uploadMode);
                   let args: unknown;
                   try {
                     args = JSON.parse(editorArgs);
@@ -721,7 +715,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
                     setError(tr('sftp.filePanel.theEditorMustBeA'));
                     return;
                   }
-                  localStorage.setItem('dachsterm.editorArgs', editorArgs);
+                  rememberEditor(editor, uploadMode, editorArgs);
                   ok = await run('edit_start', {
                     id,
                     profileId: session.profile.id,

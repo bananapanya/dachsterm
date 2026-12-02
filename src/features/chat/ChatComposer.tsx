@@ -1,5 +1,5 @@
 import { tr } from '../../lib/i18n';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFileDrop } from '../../lib/fileDrop';
 import { call, errorText } from '../../lib/ipc';
 import {
@@ -9,6 +9,7 @@ import {
   type ChatAttachment,
   type ClipboardImage,
 } from './chatAttachments';
+import { appendDraft } from './chatDraft';
 import type { ChatSession } from './chatSession';
 import { AgentsPanel, ContextPanel, ModelPanel, ModePanel, UsagePanel } from './ChatPanels';
 import { canSend, type ChatState } from './chatState';
@@ -44,8 +45,25 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
   const [dismissed, setDismissed] = useState('');
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [attachError, setAttachError] = useState('');
+  const [given, setGiven] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  // Text from elsewhere in the app goes after what is typed. The user reads it and sends it.
+  useEffect(
+    () =>
+      session.drafts.take((text) => {
+        setDraft((typed) => appendDraft(typed, text));
+        setGiven((n) => n + 1);
+      }),
+    [session],
+  );
+  useEffect(() => {
+    const element = box.current;
+    if (!given || !element) return;
+    element.focus();
+    element.setSelectionRange(element.value.length, element.value.length);
+    element.scrollTop = element.scrollHeight;
+  }, [given]);
   const working = chat.phase === 'working';
   const ended = chat.phase === 'ended';
   /** Settings would go nowhere until the chat is attached again; a draft can wait. */
@@ -302,7 +320,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         {working && empty ? (
           <button
             type="button"
-            className="chat-send"
+            className="primary chat-send"
             aria-label={tr('chat.chatComposer.stopTask')}
             title={tr('chat.chatComposer.stopTask')}
             disabled={chat.stopping}
@@ -315,7 +333,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         ) : (
           <button
             type="submit"
-            className="chat-send"
+            className="primary chat-send"
             aria-label={tr('chat.chatComposer.send')}
             title={tr('chat.chatComposer.sendEnter')}
             disabled={!canSend(chat) || empty}

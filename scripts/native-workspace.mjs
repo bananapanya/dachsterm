@@ -52,7 +52,9 @@ export async function expectPtyMatchesTerminal(target, command) {
     .poll(() => rows.innerText(), { timeout: 12000 })
     .toMatch(new RegExp(`${marker}\\d+x\\d+_END`));
   const measured = await rows.evaluate((element, wanted) => {
-    const line = [...element.children].find((row) => row.textContent.includes(`${wanted}`));
+    // The typed command line holds the marker too; the answer is the line with the size in it.
+    const answer = new RegExp(`${wanted}\\d+x\\d+_END`);
+    const line = [...element.children].find((row) => answer.test(row.textContent));
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node && !node.textContent.includes(wanted)) node = walker.nextNode();

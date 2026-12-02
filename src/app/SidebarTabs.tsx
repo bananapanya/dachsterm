@@ -1,6 +1,6 @@
 import { useTranslation } from '../lib/i18n';
 import { Icon } from '../components/Icon';
-import { modKey } from '../lib/platform';
+import { shortcutOf, type ActionId } from './actionCatalog';
 import './sidebarTabs.css';
 
 export type SidebarView = 'connections' | 'files' | 'git';
@@ -9,10 +9,10 @@ const views: [
   'tree.connections' | 'tree.files' | 'Git',
   'server' | 'folder' | 'branch',
   string,
-  string?,
+  ActionId?,
 ][] = [
-  ['connections', 'tree.connections', 'server', 'session-sidebar', 'Shift+B'],
-  ['files', 'tree.files', 'folder', 'file-sidebar', 'Shift+E'],
+  ['connections', 'tree.connections', 'server', 'session-sidebar', 'view.sidebar'],
+  ['files', 'tree.files', 'folder', 'file-sidebar', 'view.files'],
   ['git', 'Git', 'branch', 'git-sidebar'],
 ];
 
@@ -57,7 +57,7 @@ export function SidebarTabs({
               key={id}
               id={`sidebar-tab-${id}`}
               role="tab"
-              title={keys ? `${label} · ${modKey(keys)}` : label}
+              title={keys ? `${label} · ${shortcutOf(keys)}` : label}
               aria-selected={view === id}
               aria-controls={panel}
               tabIndex={view === id ? 0 : -1}

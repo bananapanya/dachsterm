@@ -28,8 +28,11 @@ export type RecentChat = {
 
 /** What the connection tree needs from the chat tabs. */
 export type ChatShortcuts = {
-  /** Asks for a server folder, then opens the session as a chat with its agent (AC.1). */
-  ask(profile: Profile): void;
+  /**
+   * Asks for a server folder, starting from `folder` when given, then opens the session as a chat
+   * with its agent (AC.1).
+   */
+  ask(profile: Profile, folder?: string): void;
   recent: RecentChat[];
 };
 

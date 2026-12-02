@@ -27,6 +27,7 @@ import { useKubeSnapshots } from './useKubeSnapshots';
 import { useLogBoard } from './useLogBoard';
 import { useLogSearch } from './useLogSearch';
 import { useOperateMode } from './useOperateMode';
+import { usePortForwards } from './usePortForwards';
 import { useAlertPref, useProblemAlerts } from './useProblemAlerts';
 import { useWorkerWatch } from './useWorkerWatch';
 import { WorkersContext } from './workerContext';
@@ -40,16 +41,11 @@ import {
   type KubeCopyResult,
   type KubeDisplay,
   type KubeScreen,
+  type WorkspacePhase,
 } from './kubeModel';
 import './kube.css';
 
 export type { KubeCopyResult };
-
-type Phase =
-  | { name: 'detecting' }
-  | { name: 'setup'; detection: Detection }
-  /** `offline` says the saved cluster could not be reached when the tab opened. */
-  | { name: 'open'; settings: KubeSettings; offline: boolean };
 
 /**
  * The tab's header and the screen under it. The server terminal is a sibling that the pane shows
@@ -61,6 +57,7 @@ export function KubeWorkspace({
   persist,
   session,
   sessionName,
+  tabId,
   visible,
   focused,
   display,
@@ -77,6 +74,8 @@ export function KubeWorkspace({
   session: string;
   /** Its name, for the title of an alert. The app owns this text and a cluster cannot change it. */
   sessionName: string;
+  /** The tab an alert in the activity list goes back to. */
+  tabId: string;
   /** The tab is on screen; a split pane in a background tab is not. */
   visible: boolean;
   focused: boolean;
@@ -87,7 +86,7 @@ export function KubeWorkspace({
   focusPod: PodRef | null;
   openTerminal: (request: PodTerminalRequest) => void;
 }) {
-  const [phase, setPhase] = useState<Phase>({ name: 'detecting' });
+  const [phase, setPhase] = useState<WorkspacePhase>({ name: 'detecting' });
   const [screen, setScreen] = useState<KubeScreen>(() => readLastScreen(session));
   const [treeView, setTreeView] = useState(initialTreeView);
   const [panel, setPanel] = useState<PanelState>(null);
@@ -96,6 +95,7 @@ export function KubeWorkspace({
   const [note, setNote] = useState('');
   const latest = useRef(0);
   const logSearch = useLogSearch(connectionId);
+  const forwards = usePortForwards(connectionId);
   const [searchFocus, setSearchFocus] = useState(0);
   const [ingressFilter, setIngressFilter] = useState('');
 
@@ -233,7 +233,7 @@ export function KubeWorkspace({
     onScreen,
     alerts,
   );
-  const alertError = useProblemAlerts(issues, alerts, sessionName, onScreen);
+  const alertError = useProblemAlerts(issues, alerts, sessionName, onScreen, tabId);
   const sections = useLocalizedMemo(() => problemSections(store), [store]);
   const workers = useWorkerWatch(connectionId, settings, onScreen, store.pods.data, session);
   // Only the screens that use it: the costliest poll here (KV.8). The board needs controller names.
@@ -284,6 +284,7 @@ export function KubeWorkspace({
         liveLogs={board.phase === 'live'}
         problems={problemCount(sections)}
         aiAvailable={workers.ai.available}
+        forwards={forwards}
         setup={settingUp ? { note, busy, recheck: () => recheck({ mode: 'scan' }) } : null}
       />
       {display === 'workspace' && (
@@ -335,6 +336,7 @@ export function KubeWorkspace({
                 openTerminal={openTerminal}
                 searchLogs={searchLogs}
                 watchLogs={watchLogs}
+                forwards={forwards}
               />
             )}
             {phase.name === 'open' && screen === 'board' && (
@@ -360,6 +362,7 @@ export function KubeWorkspace({
                 alerts={alerts}
                 setAlerts={setAlerts}
                 alertError={alertError}
+                scope={{ session, connectionId, kube: phase.settings }}
               />
             )}
             {phase.name === 'open' && screen === 'changes' && (
@@ -379,6 +382,7 @@ export function KubeWorkspace({
             )}
             {phase.name === 'open' && screen === 'ingress' && (
               <IngressView
+                session={session}
                 data={ingress}
                 store={store}
                 filter={ingressFilter}

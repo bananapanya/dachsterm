@@ -10,6 +10,7 @@ import { SessionTab } from './SessionTab';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock('../lib/ipc', () => ({
+  desktop: false,
   call: vi.fn(() => Promise.resolve()),
   errorText: (e: unknown) => String(e),
 }));
@@ -21,6 +22,8 @@ function setup() {
   const agentSign = new AgentSignQueue({
     terminal: { textarea: null } as unknown as Terminal,
     profile,
+    tabId: 't1',
+    connectionId: 'c1',
     notice: () => {},
   });
   const session = {

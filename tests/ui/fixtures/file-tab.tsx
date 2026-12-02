@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FileOpenContext } from '../../../src/components/fileOpen';
 import type { FileRead } from '../../../src/features/editor/fileRead';
+import type { ArchiveListing } from '../../../src/features/editor/preview/archiveModel';
 import type { GitFileDiff } from '../../../src/features/editor/gitFileDiff';
 import type { GitRow } from '../../../src/features/git/gitViewModel';
 import { notifyGitChange } from '../../../src/lib/gitChanges';
@@ -51,7 +52,29 @@ declare global {
       sources?: Source[];
       /** What `fail` was told. */
       failures?: string[];
+      /** Every request to open a file in this computer's program for it: the command and its arguments. */
+      defaults?: { command: string; args: Record<string, unknown> }[];
+      /** Makes those requests fail with this message. */
+      defaultFail?: string;
+      /**
+       * `archive_list` answers by path. `wait` reports that many entries and then holds its
+       * answer until `__archiveRelease`, or until `archive_cancel` refuses it.
+       */
+      archives?: Record<
+        string,
+        ArchiveListing | { fail: string } | { wait: ArchiveListing; progress: number }
+      >;
+      /** `archive_entry_read` answers by `<archive>|<entry>`, with `|large` or `|<encoding>` added. */
+      entries?: Record<string, Answer>;
+      /** What `archive_entry_export` answers: where it saved, null for a closed dialog. */
+      exported?: string | null | { fail: string };
+      /** The tab menu's "read again", for the tab that has the focus. */
+      reloadFocused?: () => void;
+      /** Every archive command, in order, without its channel. */
+      archiveCalls?: { command: string; args: Record<string, unknown> }[];
     };
+    /** Lets a waiting `archive_list` answer. */
+    __archiveRelease?: () => void;
     __pwned?: boolean;
     __fileTabEnd?: () => void;
   }
@@ -62,9 +85,59 @@ state.calls = [];
 state.opened = [];
 state.writes = [];
 Object.defineProperty(window, 'isTauri', { value: true });
+const callbacks = new Map<number, (message: unknown) => void>();
+let waitingList: { answer: () => void; refuse: (message: string) => void } | null = null;
+window.__archiveRelease = () => waitingList?.answer();
+
+/** The archive commands, answered from `archives`, `entries` and `exported`. */
+async function archiveCommand(command: string, args: Record<string, unknown>) {
+  const { onProgress, ...plain } = args;
+  (state.archiveCalls ??= []).push({ command, args: structuredClone(plain) });
+  if (command === 'archive_cancel') {
+    waitingList?.refuse('압축 파일 읽기를 중지했습니다.');
+    return null;
+  }
+  if (command === 'archive_list') {
+    const answer = state.archives?.[args.path as string];
+    if (!answer) throw `unexpected archive ${args.path}`;
+    if ('fail' in answer) throw answer.fail;
+    if (!('wait' in answer)) return structuredClone(answer);
+    callbacks.get((onProgress as { id: number }).id)?.({ message: answer.progress, index: 0 });
+    return new Promise((resolve, reject) => {
+      waitingList = {
+        answer: () => resolve(structuredClone(answer.wait)),
+        refuse: reject,
+      };
+    }).finally(() => {
+      waitingList = null;
+    });
+  }
+  if (command === 'archive_entry_export') {
+    const answer = state.exported;
+    if (answer === undefined) throw 'unexpected export';
+    if (answer && typeof answer === 'object') throw answer.fail;
+    return answer;
+  }
+  const options = args.options as Window['__fileTab']['calls'][number]['options'];
+  const key = `${args.path}|${args.entry}`;
+  const answer =
+    (options.large && state.entries?.[`${key}|large`]) ||
+    (options.encoding && state.entries?.[`${key}|${options.encoding}`]) ||
+    state.entries?.[key];
+  if (!answer) throw `unexpected entry ${key}`;
+  if ('fail' in answer) throw answer.fail;
+  return structuredClone(answer);
+}
+
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
+    transformCallback: (callback: (message: unknown) => void) => {
+      const id = callbacks.size + 1;
+      callbacks.set(id, callback);
+      return id;
+    },
     invoke: async (command: string, args: Record<string, unknown>) => {
+      if (command.startsWith('archive_')) return archiveCommand(command, args);
       if (command === 'url_open') {
         state.opened.push(args.url as string);
         return null;
@@ -76,6 +149,11 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         return pick;
       }
       if (command === 'local_targets') return { targets: state.targets ?? [], warning: null };
+      if (command === 'edit_open_default' || command === 'local_files_open_default') {
+        (state.defaults ??= []).push({ command, args });
+        if (state.defaultFail) throw state.defaultFail;
+        return null;
+      }
       if (command === 'file_read' || command === 'file_write')
         state.sources?.push(args.source as Source);
       if (command === 'file_write') {
@@ -118,7 +196,7 @@ const session = {
   tabId: 't1',
   kind: 'ssh',
   connectionId: 'c1',
-  profile: { protocol: 'ssh', name: '서버' },
+  profile: { id: 'p1', protocol: 'ssh', name: '서버' },
   subscribe: (listener: () => void) => {
     sessionListeners.add(listener);
     return () => sessionListeners.delete(listener);
@@ -165,6 +243,7 @@ function Harness() {
   }, [openTab]);
   useEffect(() => {
     state.closeWindow = files.confirmWindowClose;
+    state.reloadFocused = () => files.reload(workspace.focusedGroup.active);
     state.openDiff = (row, pinned) => files.openDiff(session, row, '/srv/app', pinned);
   });
   const focusedKey = workspace.focusedGroup.active;
@@ -188,10 +267,9 @@ function Harness() {
           <HeaderMenus
             sidebarOpen={false}
             toggleSidebar={noop}
-            tools={{ tunnels: noop, editor: files.pickDocument, network: noop }}
+            run={(id) => id === 'tool.editor' && files.pickDocument()}
             activeTool={null}
             activeGame={null}
-            openGame={noop}
             preview={noop}
           />
         )}
@@ -204,7 +282,7 @@ function Harness() {
                 row={row(path)}
                 selected={false}
                 toggle={() => (state.toggled ??= []).push(path)}
-                onDoubleClick={() => document.body.setAttribute('data-panel-open', path)}
+                enter={() => document.body.setAttribute('data-panel-open', path)}
               />
             ))}
         </FileOpenContext.Provider>

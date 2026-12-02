@@ -2,7 +2,9 @@ import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { ContextMenu, type MenuPoint, type MenuRequest } from '../components/ContextMenu';
 import { kubeMenu } from '../features/kube/kubeModel';
+import type { HandoffOf } from '../lib/handoff';
 import { call, errorText } from '../lib/ipc';
+import { askFromTab, asksAgent, selectionDraft } from '../features/terminal/agentDraft';
 import { highlightLibrary } from '../features/terminal/highlightStore';
 import { isRecording, logStatusOf } from '../features/terminal/logStatus';
 import type { TerminalSession } from '../features/terminal/session';
@@ -24,11 +26,15 @@ export type TabActions = {
   close: (key: string) => void;
   /** File tabs, which can read their file again. */
   files: { reloadable: (key: string) => boolean; reload: (key: string) => void };
-  /** Chat tabs, which can open another chat in the same place and copy their conversation. */
+  /**
+   * Chat tabs, which can open another chat in the same place and copy their conversation, and
+   * chats that take a terminal's selection as a draft.
+   */
   chat: {
     owns: (key: string) => boolean;
     again: (key: string) => void;
     copy: (key: string) => void;
+    ask: (handoff: HandoffOf<'askAgent'>) => void;
   };
   /** After the window's tabs were laid out again, to put focus back on a terminal. */
   arranged: () => void;
@@ -67,6 +73,15 @@ export function useTabMenu({
       search: () => {
         select();
         session?.view.set({ search: true });
+      },
+      askSelection: () => {
+        if (!session) return;
+        const sent = askFromTab(session, selectionDraft(session.terminal.getSelection()));
+        try {
+          if (sent) actions.chat.ask(sent);
+        } catch (e) {
+          session.notice(errorText(e));
+        }
       },
       log: () => {
         select();
@@ -110,6 +125,7 @@ export function useTabMenu({
     };
     const entries = tabMenuEntries({
       capabilities: session ? capabilities(session) : null,
+      selection: session && asksAgent(session) ? session.terminal.hasSelection() : null,
       kube:
         session && capabilities(session).kube
           ? kubeMenu(session.profile.workspace, session.view.snapshot().kube)

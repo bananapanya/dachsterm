@@ -103,7 +103,7 @@ const snapshots: Answers = {
   events: ok({ kind: 'events', items: [] }),
 };
 
-async function open(page: Page, answer: IngressReport) {
+async function open(page: Page, answer: IngressReport, query = '') {
   await page.clock.install({ time: NOW });
   await page.addInitScript(
     ({ detection, snapshots, answer }) => {
@@ -120,7 +120,7 @@ async function open(page: Page, answer: IngressReport) {
     },
     { detection, snapshots, answer },
   );
-  await page.goto('/tests/ui/fixtures/kube-workspace.html');
+  await page.goto(`/tests/ui/fixtures/kube-workspace.html${query}`);
   await expect(page.getByRole('tree', { name: '클러스터 트리' })).toBeVisible();
   await page.getByRole('tab', { name: '인그레스', exact: true }).click();
 }
@@ -241,6 +241,50 @@ test('a host with no name cannot be searched for', async ({ page }) => {
       .getByRole('menu', { name: '인그레스 메뉴' })
       .getByRole('menuitem', { name: '컨트롤러 로그 검색: 호스트 없음' }),
   ).toBeDisabled();
+});
+
+test('a host is not sent to the service check where nothing receives it', async ({ page }) => {
+  await open(page, report());
+  await host(page, 'ok.local').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '요청 흐름 실시간 보기' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '서비스 연결로 보기' })).toHaveCount(0);
+});
+
+test('a host goes to the service check with its scheme and its session', async ({ page }) => {
+  const secure = ingress({
+    name: 'secure',
+    tls: [{ secret: 'cert', hosts: ['shop.local'], missing: false }],
+    rules: [{ ...ingress().rules[0], host: 'shop.local' }],
+  });
+  const nameless = ingress({ name: 'any', rules: [{ ...ingress().rules[0], host: '' }] });
+  const item = page.getByRole('menuitem', { name: '서비스 연결로 보기' });
+  await open(page, report({ ingresses: [ingress(), secure, nameless] }), '?handoff');
+  await host(page, '(호스트 없음)').click({ button: 'right' });
+  await expect(item).toBeDisabled();
+  await expect(item).toContainText('호스트 이름이 하나로 정해져 있지 않습니다');
+  await page.keyboard.press('Escape');
+  await host(page, 'ok.local').click({ button: 'right' });
+  await item.click();
+  await host(page, 'shop.local').click({ button: 'right' });
+  await item.click();
+  // From the session the cluster is reached through, by the scheme the rules serve.
+  expect(await page.evaluate(() => window.__kube.handoffs)).toEqual([
+    { kind: 'serviceCheck', target: 'http://ok.local', profileId: 'profile' },
+    { kind: 'serviceCheck', target: 'https://shop.local', profileId: 'profile' },
+  ]);
+  // A path row is about one backend, not about reaching the host.
+  await screen(page).locator('.kube-ingress-row.path').first().click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '요청 흐름 실시간 보기' })).toBeVisible();
+  await expect(item).toHaveCount(0);
+});
+
+test('a host of a cluster from this PC is checked from this PC', async ({ page }) => {
+  await open(page, report(), '?handoff&local');
+  await host(page, 'ok.local').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '서비스 연결로 보기' }).click();
+  expect(await page.evaluate(() => window.__kube.handoffs)).toEqual([
+    { kind: 'serviceCheck', target: 'http://ok.local', profileId: null },
+  ]);
 });
 
 test('a list the account may not read gives the reason', async ({ page }) => {

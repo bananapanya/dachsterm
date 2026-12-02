@@ -1,12 +1,10 @@
 import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Icon';
+import type { InstalledEditor } from '../../lib/externalEdit';
 import { call, errorText } from '../../lib/ipc';
 import { isMac } from '../../lib/platform';
 import './editorPicker.css';
-
-/** A known editor found on this computer, as `editor_list` reports it. */
-export type InstalledEditor = { id: string; name: string; path: string };
 
 /** The last two parts of a path, enough to tell installs apart without a wide column. */
 const shortPath = (path: string) => path.split(/[\\/]/).slice(-2).join('/');

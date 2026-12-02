@@ -380,14 +380,6 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-small);
-  background: var(--color-action-primary);
-  color: var(--color-text-on-action);
-  cursor: pointer;
-}
-.chat-send:disabled {
-  background: var(--color-action-disabled);
-  color: var(--color-text-disabled);
-  cursor: default;
 }
 .chat-send svg {
   width: 16px;

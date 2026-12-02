@@ -1,4 +1,4 @@
-//! Backend of the Kubernetes workspace (docs/design/kubernetes-workspace.md). Commands validate and
+//! Backend of the Kubernetes workspace. Commands validate and
 //! delegate; the work is in the modules below.
 use crate::ui_text::MessageKey as Msg;
 mod action;
@@ -12,6 +12,7 @@ mod ai_parse;
 mod cluster_issues;
 mod detail;
 mod detect;
+pub mod forward_ports;
 mod home;
 mod ingress;
 mod ingress_metrics;
@@ -22,6 +23,7 @@ mod log_search;
 mod log_stream;
 mod logs;
 mod metrics;
+pub mod port_forward;
 mod probe;
 mod quantity;
 mod runner;
@@ -49,6 +51,7 @@ use log_search::SearchRequest;
 use log_stream::StreamSource;
 use logs::{LogRequest, Logs};
 use metrics::{MetricsRead, MetricsTarget};
+pub use port_forward::PortForwards;
 use probe::ProbeRead;
 use runner::Link;
 use serde::Deserialize;

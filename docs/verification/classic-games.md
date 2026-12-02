@@ -20,4 +20,6 @@
 | `npm run tauri -- build --debug --no-bundle` | Windows 디버그 앱 빌드 성공. |
 | `node scripts/test-games-native.mjs` | 실제 WebView2에서 블록 보관과 낙하, 기본 4종 및 닥스 게임 2종, 일시정지·기록 보존·탭 복귀·로컬 PowerShell 입력 격리 확인. 종료 0. |
 
+`scripts/test-games-native.mjs`는 위 실행 뒤, npm 스크립트에 연결되지 않은 검사 스크립트를 정리한 `dev`와 합치면서 지웠다(의존하던 `verify-adventure-native.mjs`가 먼저 지워졌다). 실제 앱의 게임 검사를 다시 돌리려면 스크립트를 새로 쓰고 npm 스크립트에 연결한다.
+
 남은 G.1 검증은 Mac 실기기다. MacBook에서 `mac-verify`로 앱을 열고 방향 버튼을 누른 직후의 키보드 입력, 트랙패드 드래그, 동작 줄이기와 탭 전환 후 재개를 확인한다.

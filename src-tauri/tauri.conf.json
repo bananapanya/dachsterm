@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DachsTerm",
-  "version": "0.5.1",
+  "version": "0.5.3",
   "identifier": "app.dachsterm.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -21,12 +21,12 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'"
     }
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENFMzlFNDc4QTdDQkM4M0YKUldRL3lNdW5lT1E1em1sSHBmN0FzY3VoT3hycGpIczc1Vy83bnpCb1pEYnB0VHBBOTB4bEkreU4K",
       "endpoints": [
         "https://github.com/splatoon-git/dachsterm-workspace/releases/latest/download/latest.json"
       ],

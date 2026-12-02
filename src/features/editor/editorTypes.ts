@@ -16,6 +16,8 @@ export type EditorHandle = {
   setLineBreak(lineBreak: LineBreak): void;
   /** Rewrites leading whitespace, and how new lines are indented. */
   setIndent(indent: Indent): Promise<void>;
+  /** Scrolls a line (from 1) to the middle and selects it, without taking the focus. */
+  revealLine(line: number): void;
 };
 
 export type CodeEditorProps = {

@@ -3,9 +3,12 @@ import { defineConfig } from '@playwright/test';
 // `*.webkit.spec.ts` checks the engine of the macOS app's view, so it runs on macOS only, where
 // macos.yml installs WebKit. Everything else runs in Chromium, the Windows view's engine.
 const webkit = /\.webkit\.spec\.ts$/;
+// A server already on the port is reused, so two work trees on one port would test each other's
+// code. vite.config.ts reads the same variable.
+const baseURL = `http://127.0.0.1:${Number(process.env.DACHSTERM_UI_PORT) || 1420}`;
 export default defineConfig({
   testDir: './tests/ui',
-  use: { baseURL: 'http://127.0.0.1:1420' },
+  use: { baseURL },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: webkit },
     ...(process.platform === 'darwin'
@@ -14,7 +17,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run dev',
-    url: 'http://127.0.0.1:1420',
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
   },
 });

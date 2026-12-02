@@ -1,16 +1,19 @@
-import type { BatchOutcome as Outcome, FileListing as Listing } from './fileList';
+import type { BatchOutcome as Outcome, ClickKeys, FileListing as Listing } from './fileList';
 import { tr } from '../../lib/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { useFileDrop } from '../../lib/fileDrop';
 import { useFileDragOut } from './dragOut';
-import { savedEditor, savedEditorArgs } from '../../lib/externalEdit';
+import { openByDefault, savedEditor, savedEditorArgs } from '../../lib/externalEdit';
 import { revealItem } from '../../lib/revealItem';
-import { copyPathsItem, fileKeys } from './fileMenuItems';
+import { copyPathsItem, fileKeys, isDeleteKey } from './fileMenuItems';
+import { isMac } from '../../lib/platform';
+import { localShell } from '../../lib/shell';
 import type { LocalTarget, TerminalSession } from '../terminal/session';
 import { childPath, selectionAfterClick, withoutNested } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
-import { FileAction, FilePathBar, FileTreeRow, formatBytes, useFileTree } from './fileTree';
+import { FileAction, FileListArea, FileTreeRow, formatBytes, useFileTree } from './fileTree';
+import { AddressBar } from './AddressBar';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { LocalFileDialog, saveEditor, type LocalFileOperation } from './LocalFileDialog';
 
@@ -31,7 +34,6 @@ export function LocalFilePanel({
 }) {
   const targetId = target.id;
   const [listing, setListing] = useState<Listing>({ path: '', entries: [] });
-  const [path, setPath] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState('name');
@@ -44,7 +46,7 @@ export function LocalFilePanel({
   const requestId = useRef(0);
   const [context, setContext] = useState<MenuPoint | null>(null);
   const load = useCallback(
-    async (next: string) => {
+    async (next: string, select?: string) => {
       const request = ++requestId.current;
       setBusy(true);
       setError('');
@@ -52,8 +54,7 @@ export function LocalFilePanel({
         const data = await call<Listing>('local_files_list', { targetId, path: next });
         if (request !== requestId.current) return;
         setListing(data);
-        setPath(data.path);
-        setSelection([]);
+        setSelection(select ? [select] : []);
         session.rememberFileLocation(data.path);
       } catch (e) {
         if (request === requestId.current) setError(errorText(e));
@@ -84,7 +85,13 @@ export function LocalFilePanel({
     (folder: string) => call<Listing>('local_files_list', { targetId, path: folder }),
     [targetId],
   );
-  const { rows, toggle, fileMenu, folderMenu } = useFileTree(listing, view, listFolder);
+  const tree = useFileTree(listing, view, listFolder, { selection, choose, go: load });
+  const { rows, toggle, fileMenu, folderMenu } = tree;
+  function choose(row: { name: string }, keys: ClickKeys) {
+    const names = rows.map((v) => v.name);
+    setSelection(selectionAfterClick(names, selection, row.name, anchor.current, keys));
+    anchor.current = row.name;
+  }
   const selectedPaths = withoutNested(selection).map((name) => childPath(listing.path, name));
   const selected = selection.length === 1 ? rows.find((e) => e.name === selection[0]) : undefined;
   const source = { kind: 'local', targetId } as const;
@@ -160,7 +167,7 @@ export function LocalFilePanel({
       else if (key === 'x') remember('move');
       else if (key === 'v') void paste();
       else setSelection(rows.map((e) => e.name));
-    } else if (event.key === 'Delete' && selection.length) {
+    } else if (isDeleteKey(event) && selection.length) {
       event.preventDefault();
       ask({ kind: 'delete' });
     } else if (event.key === 'F2' && selected) {
@@ -215,12 +222,13 @@ export function LocalFilePanel({
         <span className="file-header-name">{target.name}</span>
         <span className="protocol">{target.kind === 'wsl' ? 'WSL' : 'LOCAL'}</span>
       </div>
-      <FilePathBar
+      <AddressBar
         label={tr('sftp.localFilePanel.localPath')}
-        value={path}
-        busy={busy}
-        change={setPath}
-        submit={() => void load(path)}
+        source={source}
+        place={targetId}
+        shell={localShell(target, isMac)}
+        path={listing.path}
+        go={load}
       />
       <div
         className="file-actions"
@@ -289,38 +297,26 @@ export function LocalFilePanel({
           {error}
         </div>
       )}
-      <div className="file-list" aria-busy={busy} {...drag}>
+      <FileListArea tree={tree} aria-busy={busy} {...drag}>
         {rows.map((row) => (
           <FileTreeRow
             key={row.name}
             row={row}
             selected={selection.includes(row.name)}
             toggle={() => toggle(row.name)}
-            onClick={(event) => {
-              setSelection(
-                selectionAfterClick(
-                  rows.map((v) => v.name),
-                  selection,
-                  row.name,
-                  anchor.current,
-                  event,
-                ),
-              );
-              anchor.current = row.name;
-            }}
+            onClick={(event) => choose(row, event)}
             onContextMenu={(event) => {
               event.preventDefault();
               if (!selection.includes(row.name)) setSelection([row.name]);
               setContext({ x: event.clientX, y: event.clientY });
             }}
-            onDoubleClick={() => {
+            enter={() => {
               if (row.directory) void load(childPath(listing.path, row.name));
               else {
                 setSelection([row.name]);
                 ask({ kind: 'edit', program: savedEditor() });
               }
             }}
-            title={row.modified ? new Date(row.modified * 1000).toLocaleString() : undefined}
           />
         ))}
         {!busy && !rows.length && (
@@ -330,7 +326,7 @@ export function LocalFilePanel({
               : tr('sftp.localFilePanel.thisFolderIsEmpty')}
           </p>
         )}
-      </div>
+      </FileListArea>
       <div className="file-selection">
         <div className="file-selection-info">
           <strong>
@@ -358,8 +354,13 @@ export function LocalFilePanel({
                   },
                 ]
               : []),
-            ...fileMenu(editable ? selectedPaths[0] : undefined, () =>
-              ask({ kind: 'edit', program: savedEditor() }),
+            ...fileMenu(
+              editable ? selectedPaths[0] : undefined,
+              () => ask({ kind: 'edit', program: savedEditor() }),
+              () =>
+                void openByDefault(source, undefined, selectedPaths[0]).catch((e) =>
+                  setError(errorText(e)),
+                ),
             ),
             revealItem(source, selection.length === 1 ? selectedPaths[0] : undefined, setError),
             {
@@ -390,7 +391,7 @@ export function LocalFilePanel({
             ...folderMenu(selected?.directory ? selectedPaths[0] : undefined),
             {
               label: tr('common.delete'),
-              shortcut: 'Delete',
+              shortcut: fileKeys.delete,
               separated: true,
               danger: true,
               run: () => ask({ kind: 'delete' }),

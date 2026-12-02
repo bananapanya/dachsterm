@@ -1,5 +1,6 @@
 import { GitView } from '../features/git/GitView';
 import type { TerminalSession } from '../features/terminal/session';
+import type { FolderTerminal } from './folderActions';
 import { SidebarFiles } from './SidebarFiles';
 import type { SidebarView } from './SidebarTabs';
 import type { FileTabOpeners } from './useFileTabs';
@@ -13,6 +14,7 @@ export function SidebarViews({
   startAgent,
   openChat,
   analyzeFolder,
+  terminal,
   openReview,
   files,
 }: {
@@ -22,6 +24,7 @@ export function SidebarViews({
   startAgent: (folder: string) => void;
   openChat: (folder: string) => void;
   analyzeFolder: (path: string) => void;
+  terminal: FolderTerminal;
   openReview: () => void;
   files: FileTabOpeners;
 }) {
@@ -40,6 +43,7 @@ export function SidebarViews({
           startAgent={startAgent}
           openChat={openChat}
           analyzeFolder={analyzeFolder}
+          terminal={terminal}
           openFile={files.open}
         />
       </div>

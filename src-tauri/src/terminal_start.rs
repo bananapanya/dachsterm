@@ -153,12 +153,19 @@ fn launch_script(name: &str, utf8: &str, launch: &Launch, git: Option<&str>) -> 
     )
 }
 
+/// Tells programs that the terminal draws 24-bit color. xterm.js does, but `xterm-256color` alone
+/// makes CLI tools such as `claude` fall back to 256 colors (AT.8). Local tabs set it directly;
+/// an SSH server takes it only where `AcceptEnv` lists it, and otherwise ignores the request.
+pub const COLORTERM: (&str, &str) = ("COLORTERM", "truecolor");
+
 pub async fn begin(
     channel: &Channel<client::Msg>,
     profile: &Profile,
     launch: Option<Launch>,
     git: Option<&str>,
 ) -> std::result::Result<(), russh::Error> {
+    // No reply is asked for: a refusal is the usual answer and must not fail the tab.
+    channel.set_env(false, COLORTERM.0, COLORTERM.1).await?;
     if profile.tmux_session.is_empty() {
         channel.request_shell(true).await
     } else {
