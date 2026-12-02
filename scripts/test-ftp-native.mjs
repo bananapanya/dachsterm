@@ -315,16 +315,22 @@ try {
   await tabOf('ftp').click();
   await expect(bar).toContainText('FTP · TLS 없음');
   await expect(bar.locator('.program-guide, .monitor-bar')).toHaveCount(0);
+  // U4: a file tab makes no terminal at all, not one that is merely hidden.
+  for (const protocol of ['ftp', 'ftps'])
+    await expect(panes[protocol].locator('.xterm, .xterm-helper-textarea')).toHaveCount(0);
   await tabOf('ftp').click({ button: 'right' });
   const menu = page.getByRole('menu', { name: '탭 메뉴' });
   // No terminal items on a file tab: search, logs, guides and splitting with a new shell. The
-  // whole-window layouts are offered because the window has two tabs.
+  // whole-window layouts are offered because the window has two tabs, and so are the named
+  // workspaces (IX.9), which keep file tabs too.
   await expect(menu.getByRole('menuitem')).toHaveText([
     /^이 창 확대/,
     '모든 탭 좌우',
     '모든 탭 상하',
     '모든 탭 2 × 2',
     '모든 탭 하나로',
+    '작업 공간으로 저장…',
+    '작업 공간 열기…',
     '연결 종료',
     '탭 닫기',
     '다른 탭 닫기',
@@ -374,6 +380,7 @@ try {
   await expect(panes.ftp.getByRole('status')).toContainText('연결됨');
   await expect(ended).toHaveCount(0);
   expect(await idOf('ftp')).not.toBe(before.ftp);
+  await expect(panes.ftp.locator('.xterm, .xterm-helper-textarea')).toHaveCount(0);
   await uploadAndList('ftp', 'after reconnect.bin');
   await page.screenshot({ path: path.resolve('test-results-native/ftp-reconnected.png') });
   console.log(

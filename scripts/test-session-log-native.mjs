@@ -130,7 +130,8 @@ try {
   await showSidebarView(page, '연결');
   await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
   const local = page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
-  await expect(local.locator('.xterm-accessibility-tree')).toContainText('PS C:');
+  // Any text means the shell is up. A user's profile can replace the default "PS C:\>" prompt.
+  await expect(local.locator('.xterm-accessibility-tree')).toContainText(/\S/);
   const localId = await local.getAttribute('data-connection-id');
   stage = 'local-log-ui';
   await chooseTabMenu(page, '세션 기록', local);
@@ -239,10 +240,16 @@ try {
   );
   result.checks.push('Actual OpenSSH: split CP949 bytes decoded into UTF-8 log');
   stage = 'wsl-auto-log';
-  await invoke('log_auto', { key: 'local:wsl:Ubuntu', options });
+  // The distribution this PC has (Ubuntu, Ubuntu-24.04, ...); Docker's own is not a shell.
+  const wsl = (await invoke('local_targets')).targets.find(
+    (t) => t.kind === 'wsl' && !t.name.startsWith('docker-desktop'),
+  );
+  if (!wsl) throw Error('No WSL distribution');
+  const wslKey = `local:${wsl.id}`;
+  await invoke('log_auto', { key: wslKey, options });
   await showSidebarView(page, '연결');
-  await page.locator('.local-targets').getByTitle('Ubuntu 새 터미널 열기').click();
-  const wslPane = page.getByRole('region', { name: 'Ubuntu 터미널', exact: true });
+  await page.locator('.local-targets').getByTitle(`${wsl.name} 새 터미널 열기`).click();
+  const wslPane = page.getByRole('region', { name: `${wsl.name} 터미널`, exact: true });
   await expect(wslPane.locator('.connection-message')).toContainText('로컬');
   const wslId = await wslPane.getAttribute('data-connection-id');
   await expect
@@ -255,7 +262,7 @@ try {
   expect(await readFile((await invoke('log_status', { id: wslId })).path, 'utf8')).toContain(
     'WSL_LOG_한글',
   );
-  await invoke('log_auto', { key: 'local:wsl:Ubuntu', options: null });
+  await invoke('log_auto', { key: wslKey, options: null });
   result.checks.push('Actual WSL PTY: explicit auto-record, UTF-8, disconnect flush');
   stage = 'ssh-detach-log';
   await page.locator('.tab-strip').getByRole('tab').filter({ hasText: '세션 로그 검사' }).click();

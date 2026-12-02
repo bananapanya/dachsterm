@@ -102,7 +102,8 @@ try {
   );
   assert.equal(data.profiles[0].hasSecret, false);
   assert.equal(data.format, 'dachsterm.sessions');
-  assert.equal(data.version, 3);
+  // The recovery copy is the current session format, v4 since CG.1 (docs/session-transfer.md).
+  assert.equal(data.version, 4);
   assert.deepEqual(Object.keys(data).sort(), [
     'format',
     'groups',
