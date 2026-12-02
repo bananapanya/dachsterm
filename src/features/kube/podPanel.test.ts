@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLocale } from '../../lib/i18n';
 import type { ContainerDetail, PodEvent, PodOverview } from './detailTypes';
 import {
   causeContainer,
@@ -6,6 +7,7 @@ import {
   chooseContainer,
   detailTab,
   filterLines,
+  formatTime,
   importantEvents,
   panelTabs,
   rememberContainer,
@@ -65,6 +67,26 @@ describe('filterLines', () => {
     expect(filterLines(text, 'get ERROR')).toEqual(['GET /c error']);
     expect(filterLines(text, 'error !post')).toEqual(['GET /c error']);
     expect(filterLines(text, '!')).toHaveLength(3);
+  });
+});
+
+describe('formatTime', () => {
+  // Found in English mode on a Korean Windows: the panels showed `오전` from the OS locale.
+  it('follows the display language, not the OS locale', () => {
+    const at = '2026-12-03T05:04:05Z';
+    expect(formatTime(at)).toBe(new Date(at).toLocaleString('ko'));
+    setLocale('en');
+    try {
+      expect(formatTime(at)).toBe(new Date(at).toLocaleString('en'));
+      expect(formatTime(at)).not.toMatch(/[가-힣]/);
+    } finally {
+      setLocale('ko');
+    }
+  });
+
+  it('shows what it cannot read as it is', () => {
+    expect(formatTime('')).toBe('');
+    expect(formatTime('later')).toBe('later');
   });
 });
 

@@ -1,4 +1,4 @@
-import { tr } from '../../lib/i18n';
+import { getLocale, tr } from '../../lib/i18n';
 import type { ContainerDetail, PodEvent, PodOverview } from './detailTypes';
 import { ownerOf } from './tree';
 
@@ -74,9 +74,10 @@ export function filterLines(text: string, query: string): string[] {
   return matches ? lines.filter(matches) : lines;
 }
 
+/** In the display language, not the OS's: an English screen on a Korean PC shows no `오후`. */
 export const formatTime = (iso: string) => {
   const parsed = Date.parse(iso);
-  return Number.isFinite(parsed) ? new Date(parsed).toLocaleString() : iso;
+  return Number.isFinite(parsed) ? new Date(parsed).toLocaleString(getLocale()) : iso;
 };
 
 export type CauseRow = {
