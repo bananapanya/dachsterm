@@ -34,6 +34,8 @@ export type TabActions = {
     owns: (key: string) => boolean;
     again: (key: string) => void;
     copy: (key: string) => void;
+    terminal: (key: string) => boolean | null;
+    toTerminal: (key: string) => void;
     ask: (handoff: HandoffOf<'askAgent'>) => void;
   };
   /** After the window's tabs were laid out again, to put focus back on a terminal. */
@@ -113,6 +115,7 @@ export function useTabMenu({
       reload: () => actions.files.reload(key),
       newChat: () => actions.chat.again(key),
       copyChat: () => actions.chat.copy(key),
+      chatTerminal: () => actions.chat.toTerminal(key),
       kube: () => {
         select();
         if (session) session.view.set({ kube: !session.view.snapshot().kube, kubeTerminal: false });
@@ -132,6 +135,8 @@ export function useTabMenu({
           : null,
       reload: actions.files.reloadable(key),
       chat: actions.chat.owns(key),
+      chatTerminal: actions.chat.terminal(key),
+
       server: session?.kind === 'ssh' && status === 'connected',
       review: reviewable(session),
       connection: !session ? null : ['closed', 'error'].includes(status!) ? 'ended' : 'live',

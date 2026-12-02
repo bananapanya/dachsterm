@@ -255,4 +255,15 @@ describe('chat state', () => {
     expect(exited.phase).toBe('ended');
     expect(withDisconnected(exited)).toBe(exited);
   });
+
+  it('keeps the session and shows messages read back from before a restart', () => {
+    let state = applyChatEvent(ready, { kind: 'started', session: 's1', model: 'm' });
+    expect(state.session).toBe('s1');
+    state = applyChatEvent(state, { kind: 'userText', text: '이전 질문' });
+    expect(state.phase).toBe('working');
+    expect(state.items).toEqual([{ kind: 'user', id: 1, text: '이전 질문', files: [] }]);
+    state = applyChatEvent(state, { kind: 'turnFinished', ok: true, detail: null });
+    state = applyChatEvent(state, { kind: 'logFull' });
+    expect(state.items.at(-1)).toMatchObject({ kind: 'notice', tone: 'info' });
+  });
 });

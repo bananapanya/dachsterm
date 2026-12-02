@@ -21,7 +21,9 @@ declare global {
 window.__chat = { calls: [] };
 window.__via = 'terminal-1';
 const query = new URLSearchParams(location.search);
-const ssh = query.has('ssh');
+// A server chat from the history (AC.9): its runner is read again from the start.
+const reopen = query.has('reopen');
+const ssh = query.has('ssh') || reopen;
 const program = query.has('codex') ? 'codex' : 'claude';
 
 const callbacks = new Map<number, (message: unknown) => void>();
@@ -63,7 +65,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'prompt_clipboard_inspect')
         return { item: { name: 'clipboard.png', size: 20480 }, digest: 'seen' };
       if (command === 'chat_clipboard_local') return '/tmp/dachsterm-chat/clipboard-1.png';
-      if (['chat_start_local', 'chat_start', 'chat_attach'].includes(command)) {
+      if (['chat_start_local', 'chat_start', 'chat_attach', 'chat_reopen'].includes(command)) {
         // Each reading is a new channel, and Tauri numbers its messages from zero.
         channel = (onEvent as { id: number }).id;
         sent = 0;
@@ -114,6 +116,11 @@ const session = ssh
         via: () => window.__via,
       },
       '/srv/app',
+      'claude',
+      undefined,
+      reopen
+        ? { id: '6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c', reopen: true, session: '' }
+        : undefined,
     )
   : new ChatSession({ kind: 'local', name: 'zsh · 기본 셸' }, '/Users/me/work/app', program);
 session.open();

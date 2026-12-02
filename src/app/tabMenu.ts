@@ -25,6 +25,7 @@ export type TabCommand =
   | 'kube'
   | 'newChat'
   | 'copyChat'
+  | 'chatTerminal'
   | Preset;
 export type TabMenuState = {
   /** What the tab's session supports, or null for a game or the preview. */
@@ -37,6 +38,8 @@ export type TabMenuState = {
   reload?: boolean;
   /** An agent chat, which can open another chat in the same place or copy its conversation. */
   chat?: boolean;
+  /** A server chat that can go on in a terminal: false during a turn, null for other tabs. */
+  chatTerminal?: boolean | null;
   /** Change review: null when the tab has none (not SSH), false while it cannot open yet. */
   review: boolean | null;
   server?: boolean;
@@ -118,6 +121,13 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       { command: 'newChat', label: tr('app.tabMenu.newChatAtSameLocation') },
       { command: 'copyChat', label: tr('app.tabMenu.copyConversation') },
     );
+  if (typeof state.chatTerminal === 'boolean')
+    view.push({
+      command: 'chatTerminal',
+      label: tr('app.tabMenu.openInTerminal'),
+      disabled: !state.chatTerminal,
+    });
+
   if (state.kube === 'open' || state.kube === 'close')
     view.push({
       command: 'kube',

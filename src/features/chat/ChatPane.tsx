@@ -258,6 +258,13 @@ export function ChatPane({
             </button>
           </div>
         )}
+        {chat.phase === 'ended' && chat.session && (
+          <div className="chat-reconnect">
+            <button type="button" className="primary" onClick={() => void session.continueChat()}>
+              {tr('chat.chatPane.continueConversation')}
+            </button>
+          </div>
+        )}
       </div>
       <ChatComposer session={session} chat={chat} />
     </section>

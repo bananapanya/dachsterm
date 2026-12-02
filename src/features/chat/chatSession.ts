@@ -42,14 +42,31 @@ export const chatName = ({ place, program }: { place: ChatPlace; program: ChatPr
   });
 
 /**
+ * A chat from the history (AC.9): `reopen` reads a server's runner again from the start of its
+ * log; `session` is the agent's session to continue when there is no runner to read.
+ */
+export type ChatOrigin = { id: string; reopen: boolean; session: string };
+
+/** The line a terminal runs to continue a chat's session in the agent's own screen (AC.9). */
+export function resumeLine(program: ChatProgram, session: string): string | null {
+  // Typed at a shell prompt, so nothing but the session's own UUID goes in.
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(session)) return null;
+  return program === 'codex' ? `codex resume ${session}` : `claude --resume ${session}`;
+}
+
+/**
  * One chat tab (AC.1). Over SSH the agent runs detached on the server and the chat reaches it
  * through a terminal's connection or a login-only one of its own. When that connection is lost the
  * agent goes on, and `reconnect` attaches again where reading stopped (AC.9). On this PC the agent
  * is a child process of the app.
  */
 export class ChatSession {
-  /** The backend's name for this chat. It stays the same across connections. */
-  readonly id = crypto.randomUUID();
+  /** The backend's name for this chat. It stays the same across connections and restarts. */
+  readonly id: string;
+  /** Read the server's runner again instead of starting one, on the first connection. */
+  private reopening: boolean;
+  /** The session the next start continues, empty for a new conversation. */
+  private resume: string;
   readonly link = new LoginLink({
     connect: 'chat_open',
     disconnect: 'chat_disconnect',
@@ -77,7 +94,12 @@ export class ChatSession {
     readonly program: ChatProgram = 'claude',
     /** The mode, model and effort it starts with (AC.6). */
     readonly startWith: ChatStart = plainStart,
+    origin?: ChatOrigin,
   ) {
+    this.id = origin?.id ?? crypto.randomUUID();
+    this.reopening = !!origin?.reopen;
+    this.resume = origin?.session ?? '';
+    this.state = { ...this.state, session: this.resume };
     this.link.subscribe(this.follow);
   }
 
@@ -141,8 +163,54 @@ export class ChatSession {
   private joined(connection: string) {
     this.connection = connection;
     if (this.started) void this.attach(connection);
+    else if (this.reopening) void this.reopen(connection);
     else void this.start(connection);
   }
+
+  /** Reads a server chat from the history again from the start, where its runner still is. */
+  private async reopen(connection: string) {
+    this.reopening = false;
+    this.set({ ...this.state, phase: 'starting' });
+    const token = this.reading + 1;
+    try {
+      await call('chat_reopen', { id: this.id, connection, onEvent: this.channel() });
+      this.started = true;
+      if (this.reading === token && this.state.phase === 'starting')
+        this.set({ ...this.state, phase: 'ready' });
+    } catch (e) {
+      if (this.reading === token)
+        this.set(withNotice({ ...this.state, phase: 'ended' }, 'error', errorText(e)));
+    }
+  }
+
+  /**
+   * Continues the session in a new agent: after the agent ended, and when the server's log is
+   * full. The old agent, if any is left, is closed first; the conversation stays on screen.
+   */
+  continueChat = async () => {
+    if (this.closed || !this.state.session) return;
+    this.reading++;
+    await call('chat_close', { id: this.id }).catch(() => {
+      // An agent already gone has nothing to close.
+    });
+    this.started = false;
+    this.resume = this.state.session;
+    if (this.place.kind === 'local') return void this.start(null);
+    if (this.connection) return void this.start(this.connection);
+    this.connect();
+  };
+
+  /**
+   * Hands the conversation to a terminal, between turns (design §4): the runner is closed and the
+   * line that continues the session in the agent's own screen comes back. Null when it cannot.
+   */
+  handOff = (): string | null => {
+    const { phase, session } = this.state;
+    const line = resumeLine(this.program, session);
+    if (!line || (phase !== 'ready' && phase !== 'ended')) return null;
+    this.close();
+    return line;
+  };
 
   /** The connection is gone. A server's agent goes on, so the chat waits to be attached again. */
   private lost() {
@@ -161,6 +229,7 @@ export class ChatSession {
       if (this.reading !== token) return;
       if (event.kind === 'ended' && event.reason === 'disconnected') return this.lost();
       this.set(applyChatEvent(this.state, event));
+      if (event.kind === 'logFull') void this.continueChat();
       // Codex names its models only in a chat; the settings offer the last list (AC.6).
       if (event.kind === 'capabilities' && this.program === 'codex') rememberModels(event.models);
       if (
@@ -182,7 +251,8 @@ export class ChatSession {
     // Taken before the channel, which cannot be made outside the desktop app.
     const token = this.reading + 1;
     try {
-      const { id, folder, program, startWith: start } = this;
+      const { id, folder, program, startWith, resume } = this;
+      const start = { ...startWith, resume };
       const args = { id, folder, program, start, onEvent: this.channel() };
       if (connection) await call('chat_start', { ...args, connection });
       else await call('chat_start_local', args);

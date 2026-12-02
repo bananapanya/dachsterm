@@ -1,7 +1,7 @@
 //! `claude -p` in stream-json mode (docs/verification/agent-chat.md, AC.0). The CLI's message
 //! shapes change between versions, so everything about them stays in this file and anything
 //! unrecognised is skipped rather than shown.
-use super::event::{Account, ChatEvent, Choice, ContextPart, Edit, Limit};
+use super::event::{Account, ChatEvent, Choice, ContextPart, Edit, Limit, Sent};
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -12,10 +12,9 @@ const MAX_SUMMARY: usize = 200;
 /// A tool's output or an edit's text in the chat; the full text stays in the agent's own record.
 const MAX_OUTPUT: usize = 8000;
 
-/// Arguments after the program path. Until approvals have a screen (AC.5), anything that would ask
-/// is refused by the CLI itself instead of waiting for an answer no one can give.
-pub fn arguments() -> Vec<String> {
-    [
+/// Arguments after the program path, continuing session `resume` when given (AC.9).
+pub fn arguments(resume: Option<&str>) -> Vec<String> {
+    let mut arguments: Vec<String> = [
         "-p",
         "--input-format",
         "stream-json",
@@ -28,9 +27,15 @@ pub fn arguments() -> Vec<String> {
         "stdio",
         // Lets the user pick "skip permission checks" during the chat; it does not turn it on.
         "--allow-dangerously-skip-permissions",
+        // User messages come back in the output, so a chat read again from the start shows them.
+        "--replay-user-messages",
     ]
     .map(String::from)
-    .to_vec()
+    .to_vec();
+    if let Some(session) = resume {
+        arguments.extend(["--resume".to_string(), session.to_string()]);
+    }
+    arguments
 }
 
 /// One user turn as the CLI reads it on stdin.
@@ -359,9 +364,16 @@ pub struct Reader {
     agents: HashSet<String>,
     /// The kind of each content block of the message being streamed, by index.
     blocks: HashMap<u64, String>,
+    sent: Sent,
 }
 
 impl Reader {
+    /// One user turn as the CLI reads it. Its echo in the output is not shown again.
+    pub fn user_message(&mut self, text: &str) -> String {
+        self.sent.push(text);
+        user_message(text)
+    }
+
     pub fn read(&mut self, line: &str) -> Vec<ChatEvent> {
         let Ok(value) = serde_json::from_str::<Value>(line) else {
             return vec![];
@@ -446,6 +458,10 @@ impl Reader {
                     _ => None,
                 })
                 .collect(),
+            // A message of the user's own, given back by `--replay-user-messages`.
+            (Some("user"), _) if value["message"]["content"].is_string() => self
+                .sent
+                .echo(value["message"]["content"].as_str().unwrap_or_default()),
             (Some("user"), _) => value["message"]["content"]
                 .as_array()
                 .into_iter()

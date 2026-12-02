@@ -29,6 +29,8 @@ const ATTACHED: Limits = Limits {
 };
 /// Exit status the scripts use for "the runner is gone", so callers never read stderr text.
 const GONE: u32 = 3;
+/// The output log a runner may grow to. Past it the chat goes on in a new runner (design §2.1).
+pub const LOG_CAP: u64 = 64 * 1024 * 1024;
 
 /// A runner's folder name: 32 lowercase hex digits the app made. Checked before it reaches a script.
 pub fn valid_id(id: &str) -> bool {
@@ -70,6 +72,16 @@ pub fn folder_problem(folder: &str) -> Option<&'static str> {
     None
 }
 
+/// Removes runner folders whose agent is gone and that nothing has written to for 7 days: chats
+/// closed while their server was out of reach, or never opened again (design §2.1).
+const PRUNE: &str = r#"for d in "$HOME/.cache/dachsterm/chat"/*/; do
+[ -d "$d" ] || continue
+p=$(cat "$d/pid" 2>/dev/null) && kill -0 "$p" 2>/dev/null && continue
+[ -n "$(find "$d" -maxdepth 1 -mtime -7 2>/dev/null)" ] && continue
+rm -rf "$d"
+done
+"#;
+
 fn start_script(id: &str, folder: &str, argv: &[String]) -> String {
     let dir = folder_of(id);
     let into = if folder.is_empty() {
@@ -79,7 +91,7 @@ fn start_script(id: &str, folder: &str, argv: &[String]) -> String {
     };
     let command: Vec<String> = argv.iter().map(|a| quote(a)).collect();
     format!(
-        "umask 077\n\
+        "umask 077\n{PRUNE}\
          cd -- {into} || exit 4\n\
          mkdir -p {dir} && chmod 700 \"$HOME/.cache/dachsterm\" \"$HOME/.cache/dachsterm/chat\" {dir} || exit 5\n\
          mkfifo {dir}/in || exit 5\n\
@@ -302,6 +314,15 @@ mod tests {
         assert!(script.contains("'/x/claude' '--a' 'it'\\''s'"));
         assert!(script.contains(&format!("\"$HOME/.cache/dachsterm/chat/{ID}\"/in")));
         assert!(start_script(ID, "", &argv).contains("cd -- \"$HOME\""));
+    }
+
+    #[test]
+    fn a_start_clears_runners_long_gone_but_never_a_live_one() {
+        let script = start_script(ID, "", &["/x/claude".to_string()]);
+        let prune = script.find("rm -rf").unwrap();
+        assert!(prune < script.find("mkfifo").unwrap());
+        assert!(script.contains(r#"kill -0 "$p" 2>/dev/null && continue"#));
+        assert!(script.contains("-mtime -7"));
     }
 
     #[test]

@@ -72,6 +72,18 @@ impl Reader {
             }]
         };
         match item["type"].as_str().unwrap_or_default() {
+            "userMessage" => {
+                let text: Vec<&str> = item["content"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|input| input["text"].as_str())
+                    .collect();
+                self.sent.echo(&text.join(
+                    "
+",
+                ))
+            }
             "reasoning" => vec![ChatEvent::Thinking { done: false }],
             "commandExecution" => tool("Bash", line_of(&unwrapped(&text(item, "command")))),
             "fileChange" => {

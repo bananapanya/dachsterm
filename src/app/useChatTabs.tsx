@@ -1,5 +1,11 @@
 import { tr } from '../lib/i18n';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  forgetChat,
+  loadChatHistory,
+  originOf,
+  type ChatRecord,
+} from '../features/chat/chatHistory';
 import { rememberFolder } from '../features/chat/chatFolders';
 import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
 import { ChatPane } from '../features/chat/ChatPane';
@@ -14,12 +20,18 @@ import {
   type ChatLaunch,
   type ChatWorkspace,
 } from '../features/chat/chatPlaces';
-import { ChatSession, chatName, placeTitle, type ChatPlace } from '../features/chat/chatSession';
+import {
+  ChatSession,
+  chatName,
+  placeTitle,
+  type ChatOrigin,
+  type ChatPlace,
+} from '../features/chat/chatSession';
 import { chatSummary } from '../features/chat/chatStatus';
 import { chatTranscript } from '../features/chat/chatText';
 import type { TerminalSession } from '../features/terminal/session';
 import { StatusBadge } from '../features/terminal/StatusBadge';
-import { call, type Profile } from '../lib/ipc';
+import { call, type Profile, type Snapshot } from '../lib/ipc';
 import { chatReportOf, type AgentSource } from './agentStatus';
 import { targetOf, viaOf, type ChatTarget } from './chatTarget';
 import { useChatActivity } from './useActivitySources';
@@ -27,8 +39,10 @@ import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher'
 import { tunnelTerminal } from './tunnelTerminal';
 import { useAskAgent } from './useAskAgent';
 import { PlainTab } from './GroupTabBar';
+import type { PastChat } from './PastChats';
 import type { ChatShortcuts } from './RecentChats';
 import type { ChatPlace as OpenChat } from './serverScope';
+import type { Opening, TabPlace } from './tabOpening';
 import type { BoardTabs } from './useAgentBoard';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -79,16 +93,20 @@ function ChatTab({
 export function useChatTabs({
   workspace,
   sessions,
-  profiles,
+  snapshot: { profiles },
   follow,
+  openTab,
 }: {
   workspace: Workspace;
   sessions: readonly TerminalSession[];
-  profiles: readonly Profile[];
+  snapshot: Snapshot;
   /** The terminal a new chat follows: the one the sidebar shows for the focused tab. */
   follow: TerminalSession | undefined;
+  /** Opens a terminal tab, for a chat handed to the agent's own screen (AC.9). */
+  openTab: (place: TabPlace, opening?: Opening) => void;
 }) {
   const [chats, setChats] = useState<Chat[]>([]);
+  const [history, setHistory] = useState<ChatRecord[]>([]);
   const [asking, setAsking] = useState<{ profile: Profile; folder?: string } | null>(null);
   const [launching, setLaunching] = useState(false);
   const saved = useLaunch();
@@ -98,14 +116,16 @@ export function useChatTabs({
   const setLaunch = (next: ChatLaunch) => saveLaunch(next);
   /**
    * Opens a chat whose agent works in `folder`; empty means the login or home folder. It starts
-   * with the settings' defaults for its agent, or the mode the start screen chose (AC.6).
+   * with the settings' defaults for its agent, or the mode the start screen chose (AC.6). A chat
+   * from the history comes back under its own ID (AC.9).
    */
-  const open = (target: Target, mode?: string) => {
+  const open = (target: Target, mode?: string, origin?: ChatOrigin) => {
     const { place, folder, program } = target;
-    const session = new ChatSession(place, folder, program, startOfChat(program, mode));
+    const start = startOfChat(program, mode);
+    const session = new ChatSession(place, folder, program, start, origin);
     const chat: Chat = { id: crypto.randomUUID(), session };
     if (place.kind === 'ssh') rememberFolder(place.profile.id, folder);
-    setLaunch(withRecent(launch, workspaceOf(target)));
+    if (!origin) setLaunch(withRecent(launch, workspaceOf(target)));
     chat.session.open();
     setChats((old) => [...old, chat]);
     workspace.open(refOf(chat));
@@ -162,6 +182,44 @@ export function useChatTabs({
     ...launch.recent,
   ].filter((w, i, all) => all.findIndex((o) => sameWorkspace(o, w)) === i);
   const show = (chat: Chat) => workspace.open(refOf(chat));
+  // The list is read when the launcher opens, so it shows chats closed since.
+  useEffect(() => {
+    if (!launching) return;
+    let current = true;
+    loadChatHistory().then(
+      (rows) => current && setHistory(rows),
+      // Outside the desktop app, or a store that cannot be read: the list stays empty.
+      () => current && setHistory([]),
+    );
+    return () => {
+      current = false;
+    };
+  }, [launching]);
+  const past = history.flatMap((record): PastChat[] => {
+    if (chats.some((c) => c.session.id === record.id)) return [];
+    const { profileId, folder, program } = record;
+    const w: ChatWorkspace =
+      profileId === null
+        ? { kind: 'local', folder, program }
+        : { kind: 'ssh', profileId, folder, program };
+
+    const at = resolve(w);
+    const described = describe(w);
+    if (!at || !described) return [];
+    return [
+      {
+        id: record.id,
+        ...described,
+        running: originOf(record).reopen,
+        go: () => open(at, undefined, originOf(record)),
+        forget: () => {
+          setHistory((rows) => rows.filter((r) => r !== record));
+          // A row that stays only comes back the next time the list is read.
+          void forgetChat(record.id).catch(() => {});
+        },
+      },
+    ];
+  });
   const asker = useAskAgent({
     chats,
     profiles,
@@ -241,6 +299,7 @@ export function useChatTabs({
           if (at) open(at);
         }}
         chats={chats}
+        past={past}
         focused={focusedChat?.id}
         select={(id) => {
           const chat = chats.find((c) => c.id === id);
@@ -283,6 +342,25 @@ export function useChatTabs({
         if (chat) open(chat.session);
       },
       ask: asker.ask,
+      /** Whether the chat can be handed to a terminal now: null when it never can (AC.9). */
+      terminal: (key: string) => {
+        const chat = chats.find((c) => tabKey(refOf(c)) === key);
+        if (chat?.session.place.kind !== 'ssh') return null;
+        const { phase, session } = chat.session.snapshot();
+        return !!session && (phase === 'ready' || phase === 'ended');
+      },
+      toTerminal: (key: string) => {
+        const chat = chats.find((c) => tabKey(refOf(c)) === key);
+        const { place, folder } = chat?.session ?? {};
+        const command = chat?.session.handOff();
+        if (!chat || place?.kind !== 'ssh' || !command) return;
+        setChats((old) => old.filter((c) => c !== chat));
+        workspace.close(key);
+        openTab(
+          { kind: 'saved', profile: place.profile },
+          { launch: { folder: folder ?? '', command } },
+        );
+      },
       copy: (key: string) => {
         const chat = chats.find((c) => tabKey(refOf(c)) === key);
         // A failed copy has nowhere better to be said than the chat itself, which shows nothing.

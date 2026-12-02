@@ -5,7 +5,7 @@
 use super::{
     approval::Decision,
     claude::cut,
-    event::{Account, ChatEvent, Choice, Limit},
+    event::{Account, ChatEvent, Choice, Limit, Sent},
 };
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
@@ -137,6 +137,9 @@ pub struct Reader {
     running: HashSet<String>,
     /// The files of each change, for its approval card, which names only the change.
     changes: HashMap<String, String>,
+    sent: Sent,
+    /// The thread the conversation continues instead of starting one (AC.9).
+    resume: Option<String>,
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -243,18 +246,31 @@ impl Reader {
             "capabilities": null,
         });
         let mode = self.mode.settings();
-        let thread = json!({
+        let mut thread = json!({
             "approvalPolicy": mode["approvalPolicy"],
             "approvalsReviewer": mode["approvalsReviewer"],
             "sandbox": self.mode.sandbox_mode(),
         });
+        // Resuming answers as starting does, with the thread it continues.
+        let method = match &self.resume {
+            Some(id) => {
+                thread["threadId"] = json!(id);
+                "thread/resume"
+            }
+            None => "thread/start",
+        };
         vec![
             self.request(Asked::Initialize, "initialize", client),
             json!({ "method": "initialized" }).to_string(),
-            self.request(Asked::Thread, "thread/start", thread),
+            self.request(Asked::Thread, method, thread),
             self.request(Asked::Account, "account/read", json!({})),
             self.request(Asked::Models, "model/list", json!({})),
         ]
+    }
+
+    /// Continues `thread` instead of starting a conversation, from the next `opening`.
+    pub fn resume(&mut self, thread: &str) {
+        self.resume = Some(thread.to_string());
     }
 
     /// One user message. During a turn the agent adds it to that turn (AC.3 measurement).
@@ -263,6 +279,7 @@ impl Reader {
             .thread
             .clone()
             .ok_or(Msg::NATIVE_CODEX_AGENT_IS_STILL_STARTING_PLEASE.text())?;
+        self.sent.push(message);
         let mut params = self.mode.settings();
         params["threadId"] = json!(thread);
         params["input"] = json!([{ "type": "text", "text": message, "text_elements": [] }]);
@@ -335,8 +352,16 @@ impl Reader {
     }
 
     fn answered(&mut self, id: &Value, value: &Value) -> Vec<ChatEvent> {
-        let Some(asked) = id.as_u64().and_then(|id| self.asked.remove(&id)) else {
-            return vec![];
+        let id = id.as_u64();
+        // Output read again from the start answers requests of an earlier run of the app (AC.9).
+        // Of those only the thread matters; new requests take IDs after the ones read.
+        self.next = self.next.max(id.unwrap_or_default());
+        let asked = match id.and_then(|id| self.asked.remove(&id)) {
+            Some(asked) => asked,
+            None if self.thread.is_none() && value["result"]["thread"]["id"].is_string() => {
+                Asked::Thread
+            }
+            None => return vec![],
         };
         if let Some(error) = value.get("error") {
             let message = cut(

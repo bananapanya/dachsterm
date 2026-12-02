@@ -19,6 +19,8 @@ export type * from './chatTypes';
 export type ChatPhase = 'connecting' | 'starting' | 'ready' | 'working' | 'disconnected' | 'ended';
 export type ChatState = {
   phase: ChatPhase;
+  /** The agent's session, which continuing the chat needs (AC.9). Empty until it names one. */
+  session: string;
   /** The model the agent reported. `chosen` is what the user picked since, until it reports. */
   model: string;
   chosen: string;
@@ -43,6 +45,7 @@ export type ChatState = {
 
 export const initialChat: ChatState = {
   phase: 'connecting',
+  session: '',
   model: '',
   chosen: '',
   offers: { models: [], commands: [], agents: [] },
@@ -127,7 +130,12 @@ onLocaleChange(() => {
 export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.now()): ChatState {
   switch (event.kind) {
     case 'started':
-      return { ...state, model: event.model, chosen: '' };
+      return { ...state, session: event.session, model: event.model, chosen: '' };
+    // A message read back starts its turn, as one sent here does.
+    case 'userText':
+      return add({ ...state, phase: 'working' }, { kind: 'user', text: event.text, files: [] });
+    case 'logFull':
+      return withNotice(state, 'info', tr('chat.chatState.logFull'));
     case 'capabilities':
       return {
         ...state,

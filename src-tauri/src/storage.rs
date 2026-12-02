@@ -3,11 +3,13 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Mutex};
 use uuid::Uuid;
+mod chats;
 mod git_credentials;
 mod login;
 mod open_as;
 mod proxy;
 mod serial;
+pub use chats::ChatRecord;
 pub use git_credentials::GitCredential;
 pub use login::AGENT_SOURCES;
 pub use open_as::OpenAs;
@@ -280,7 +282,7 @@ impl Store {
         let version: i64 = connection
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(db_error)?;
-        if version > 4 {
+        if version > 5 {
             return Err(Msg::NATIVE_STORAGE_DATABASE_CREATED_IN_THE_NEW.into());
         }
         let integrity: String = connection
@@ -305,7 +307,8 @@ impl Store {
                 tx.execute_batch("ALTER TABLE groups ADD COLUMN parent_id TEXT REFERENCES groups(id) ON DELETE SET NULL; ALTER TABLE groups ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;").map_err(db_error)?;
             }
         }
-        tx.execute_batch("PRAGMA user_version=4;")
+        // Version 5 (AC.9): the chats the app has run.
+        tx.execute_batch(&format!("{}PRAGMA user_version=5;", chats::SCHEMA))
             .map_err(db_error)?;
         tx.commit().map_err(db_error)?;
         Ok(Self(Mutex::new(connection)))
@@ -842,7 +845,7 @@ pub(crate) mod tests {
                 .unwrap()
                 .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            4
+            5
         );
     }
     #[test]

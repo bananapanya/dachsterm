@@ -86,7 +86,11 @@ export type ChatEvent =
       kind: 'ended';
       reason: 'exited' | 'disconnected' | 'unreadable';
       detail: string | null;
-    };
+    }
+  /** A message sent before the app restarted, read back with the rest of the chat (AC.9). */
+  | { kind: 'userText'; text: string }
+  /** The server's log passed its limit; the chat goes on in a new runner (AC.9). */
+  | { kind: 'logFull' };
 
 export type ChatItem =
   /** `files` are the attachments' names, shown under the words. */

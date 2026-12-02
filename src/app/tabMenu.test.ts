@@ -183,4 +183,13 @@ describe('tabMenuEntries', () => {
     expect(labels).toContain('분할 복원');
     expect(labels).toContain('세션 기록 · 기록 중…');
   });
+
+  it('offers a server chat to a terminal between turns only', () => {
+    const chat = { capabilities: null, review: null, connection: null, chat: true } as const;
+    expect(commands(chat)).not.toContain('chatTerminal');
+    const between = tabMenuEntries({ ...base, ...chat, chatTerminal: true });
+    expect(between.find((e) => e.command === 'chatTerminal')?.disabled).toBe(false);
+    const working = tabMenuEntries({ ...base, ...chat, chatTerminal: false });
+    expect(working.find((e) => e.command === 'chatTerminal')?.disabled).toBe(true);
+  });
 });

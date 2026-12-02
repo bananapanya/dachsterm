@@ -293,12 +293,7 @@ export function App() {
   const hasPreview = allTabs(workspace.layout.root).some((tab) => tab.kind === 'preview');
   const selected = tabs.find((t) => sessionKey(t) === focusedKey);
   const owner = selected ?? [files, tools, reviews].map((t) => t.owner(focusedKey)).find(Boolean);
-  const chats = useChatTabs({
-    workspace,
-    sessions: tabs,
-    profiles: snapshot.profiles,
-    follow: owner,
-  });
+  const chats = useChatTabs({ workspace, sessions: tabs, snapshot, follow: owner, openTab });
   const scope = serverScope(owner, chats.focusedProfile, tabs, snapshot.profiles);
   useWindowClose({
     confirm: async () => settleSurvivorBeforeClose() && files.confirmWindowClose(),
