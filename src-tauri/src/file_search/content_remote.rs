@@ -431,7 +431,7 @@ mod tests {
             .unwrap();
         assert_eq!(regex, [one("src/a.rs", &[(2, "NEEDLE 42")])]);
         let broken = search(&path, &root, "a(", options(true, false, false)).await;
-        assert_eq!(broken.err().as_deref(), Some(BAD_REGEX));
+        assert_eq!(broken.err().as_deref(), Some(BAD_REGEX.text()));
     }
 
     /// Without `rg`, macOS has BSD `grep`, whose `-Z` decompresses: the script must take the
@@ -471,10 +471,10 @@ mod tests {
             .unwrap();
         assert_eq!(regex, [one("src/a.rs", &[(2, "NEEDLE 42")])]);
         let broken = search(path, &root, "a(", options(true, false, false)).await;
-        assert_eq!(broken.err().as_deref(), Some(BAD_REGEX));
+        assert_eq!(broken.err().as_deref(), Some(BAD_REGEX.text()));
         let missing = format!("{root}/none");
         let failed = search(path, &missing, "a", options(false, false, false)).await;
-        assert_eq!(failed.err().as_deref(), Some(NO_FOLDER));
+        assert_eq!(failed.err().as_deref(), Some(NO_FOLDER.text()));
     }
 
     #[tokio::test]
@@ -509,7 +509,7 @@ mod tests {
         let tree = Tree::new(&[("a.txt", b"a\n")]);
         let failed = search(&path, &tree.root(), "a", options(false, false, false)).await;
         if cfg!(target_os = "macos") {
-            assert_eq!(failed.err().as_deref(), Some(NO_CONTENT_TOOLS));
+            assert_eq!(failed.err().as_deref(), Some(NO_CONTENT_TOOLS.text()));
         }
     }
 

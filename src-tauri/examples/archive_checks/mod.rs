@@ -115,7 +115,7 @@ pub async fn run(manager: &Arc<Connections>, id: &str) -> Result<()> {
     let inner = archive_view::remote_entry(manager, id, &zipped, "inner.zip", &options).await?;
     assert_eq!(json(&inner)["kind"], "binary");
     let missing = archive_view::remote_entry(manager, id, &zipped, "none.txt", &options).await;
-    assert_eq!(missing.err().as_deref(), Some(archive_view::MISSING));
+    assert_eq!(missing.err().as_deref(), Some(archive_view::MISSING.text()));
     println!(
         "PASS server ZIP list and entry read (CP949 and unflagged UTF-8 names, nested archive kept closed)"
     );
@@ -136,7 +136,10 @@ pub async fn run(manager: &Arc<Connections>, id: &str) -> Result<()> {
     let read = archive_view::remote_entry(manager, id, &packed, "docs/readme.md", &options).await?;
     assert_eq!(json(&read)["text"], "# 서버의 압축 파일\n");
     let refused = archive_view::remote_entry(manager, id, &packed, "latest", &options).await;
-    assert_eq!(refused.err().as_deref(), Some(archive_view::NOT_A_FILE));
+    assert_eq!(
+        refused.err().as_deref(),
+        Some(archive_view::NOT_A_FILE.text())
+    );
     let local = tempfile::tempdir()?;
     let target = local.path().join("payload.bin");
     archive_view::remote_export(manager, id, &packed, "payload.bin", &target).await?;
@@ -155,10 +158,10 @@ pub async fn run(manager: &Arc<Connections>, id: &str) -> Result<()> {
     assert_eq!(listing.entries[0].name, "../escape.txt");
     let refused =
         archive_view::remote_entry(manager, id, &escaping, "../escape.txt", &options).await;
-    assert_eq!(refused.err().as_deref(), Some(archive_view::MISSING));
+    assert_eq!(refused.err().as_deref(), Some(archive_view::MISSING.text()));
     let absent = format!("{root}/없음.zip");
     let failed = archive_view::remote_list(manager, id, &absent, Stop::never(), |_| {}).await;
-    assert_eq!(failed.err().as_deref(), Some(archive_view::NO_PATH));
+    assert_eq!(failed.err().as_deref(), Some(archive_view::NO_PATH.text()));
     println!("PASS server archive with an escaping name is listed as unopenable and never read");
 
     // A pipe nobody writes to: the helper waits in `open` and prints nothing, so only its closed
@@ -181,7 +184,7 @@ pub async fn run(manager: &Arc<Connections>, id: &str) -> Result<()> {
     };
     let (stopped, started): (_, Result<()>) = tokio::join!(listing, stopping);
     started?;
-    assert_eq!(stopped.err().as_deref(), Some(archive_view::STOPPED));
+    assert_eq!(stopped.err().as_deref(), Some(archive_view::STOPPED.text()));
     let mut left = String::new();
     for _ in 0..40 {
         left = shell(manager, id, &count).await?.trim().to_owned();

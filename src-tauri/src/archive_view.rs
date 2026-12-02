@@ -2,6 +2,7 @@
 //! the way a file tab reads a file. A file of this computer is read here; a server's is read on the
 //! server by `archive_helper.py`, so the archive is never downloaded. Nothing is ever written into
 //! an archive.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     file_read::{FileRead, ReadOptions},
@@ -35,23 +36,20 @@ const LIST_TIMEOUT: Duration = Duration::from_secs(600);
 const READ_TIMEOUT: Duration = Duration::from_secs(120);
 const EXPORT_TIMEOUT: Duration = Duration::from_secs(600);
 
-pub const ENCRYPTED: &str = "암호가 걸린 압축 파일은 볼 수 없습니다.";
-pub const DAMAGED: &str =
-    "압축 파일을 읽지 못했습니다. 파일이 손상됐거나 지원하지 않는 형식입니다.";
-pub const NOT_ARCHIVE: &str = "이 파일은 안을 볼 수 있는 압축 형식이 아닙니다.";
-pub const UNSUPPORTED_METHOD: &str = "이 압축 방식은 지원하지 않습니다.";
-pub const MISSING: &str = "압축 파일에서 이 항목을 찾을 수 없습니다.";
-pub const NOT_A_FILE: &str = "폴더나 링크 항목은 열 수 없습니다.";
-pub const NO_PATH: &str = "경로를 찾을 수 없습니다.";
-pub const DENIED: &str = "파일을 열 수 없습니다. 권한을 확인하세요.";
-pub const STOPPED: &str = "압축 파일 읽기를 중지했습니다.";
-pub const NO_PYTHON: &str = "서버에서 압축 파일 안을 보려면 서버에 Python 3이 필요합니다.";
-pub const TOO_LARGE_TO_EXPORT: &str =
-    "2GiB를 넘는 항목은 내보낼 수 없습니다. 압축을 풀어서 쓰세요.";
-const FTP: &str = "FTP 연결에서는 압축 파일 안을 볼 수 없습니다.";
-const TIMED_OUT: &str = "압축 파일을 읽는 시간이 초과되었습니다.";
-const NOT_SAVED: &str =
-    "내보낸 파일을 저장하지 못했습니다. 저장할 폴더의 권한과 남은 공간을 확인하세요.";
+pub const ENCRYPTED: Msg = Msg::NATIVE_ARCHIVE_VIEW_ENCRYPTED_ARCHIVE;
+pub const DAMAGED: Msg = Msg::NATIVE_ARCHIVE_VIEW_COULD_NOT_READ_ARCHIVE;
+pub const NOT_ARCHIVE: Msg = Msg::NATIVE_ARCHIVE_VIEW_NOT_A_VIEWABLE_ARCHIVE;
+pub const UNSUPPORTED_METHOD: Msg = Msg::NATIVE_ARCHIVE_VIEW_UNSUPPORTED_COMPRESSION_METHOD;
+pub const MISSING: Msg = Msg::NATIVE_ARCHIVE_VIEW_ENTRY_NOT_FOUND;
+pub const NOT_A_FILE: Msg = Msg::NATIVE_ARCHIVE_VIEW_FOLDER_OR_LINK_ENTRY;
+pub const NO_PATH: Msg = Msg::NATIVE_FILE_READ_PATH_NOT_FOUND;
+pub const DENIED: Msg = Msg::NATIVE_FILE_READ_UNABLE_TO_OPEN_FILE_PLEASE;
+pub const STOPPED: Msg = Msg::NATIVE_ARCHIVE_VIEW_READING_STOPPED;
+pub const NO_PYTHON: Msg = Msg::NATIVE_ARCHIVE_VIEW_SERVER_NEEDS_PYTHON3;
+pub const TOO_LARGE_TO_EXPORT: Msg = Msg::NATIVE_ARCHIVE_VIEW_TOO_LARGE_TO_EXPORT;
+const FTP: Msg = Msg::NATIVE_ARCHIVE_VIEW_NOT_OVER_FTP;
+const TIMED_OUT: Msg = Msg::NATIVE_ARCHIVE_VIEW_READING_TIMED_OUT;
+const NOT_SAVED: Msg = Msg::NATIVE_ARCHIVE_VIEW_COULD_NOT_SAVE_EXPORT;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -232,7 +230,7 @@ pub async fn archive_list(
     on_progress: Channel<u32>,
 ) -> Result<Listing> {
     if id.is_empty() || id.len() > 64 {
-        return Err("압축 파일 요청을 확인하세요.".into());
+        return Err(Msg::NATIVE_ARCHIVE_VIEW_CHECK_THE_ARCHIVE_REQUEST.into());
     }
     let (stop, _scan) = scans.0.begin(id);
     let progress = move |count| {
@@ -295,7 +293,7 @@ pub async fn archive_entry_export(
         return Err(FTP.into());
     }
     let Some(chosen) = rfd::AsyncFileDialog::new()
-        .set_title("항목 내보내기")
+        .set_title(Msg::NATIVE_ARCHIVE_VIEW_EXPORT_ENTRY.text())
         .set_file_name(base_name(&entry))
         .save_file()
         .await
@@ -353,10 +351,13 @@ mod tests {
             (row.name.as_str(), row.kind, row.size),
             ("../../etc/passwd", EntryKind::Unsafe, 0)
         );
-        assert_eq!(wanted("../../etc/passwd").err().as_deref(), Some(MISSING));
-        assert_eq!(wanted("/etc/passwd").err().as_deref(), Some(MISSING));
-        assert_eq!(wanted("a//b").err().as_deref(), Some(MISSING));
-        assert_eq!(wanted(".").err().as_deref(), Some(MISSING));
+        assert_eq!(
+            wanted("../../etc/passwd").err().as_deref(),
+            Some(MISSING.text())
+        );
+        assert_eq!(wanted("/etc/passwd").err().as_deref(), Some(MISSING.text()));
+        assert_eq!(wanted("a//b").err().as_deref(), Some(MISSING.text()));
+        assert_eq!(wanted(".").err().as_deref(), Some(MISSING.text()));
         assert!(wanted("a/b.txt").is_ok());
     }
 

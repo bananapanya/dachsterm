@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { formatBytes } from '../../../lib/formatBytes';
+import { richText, tr } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import type { Source } from '../../../lib/source';
 import { CodeEditor } from '../CodeEditor';
@@ -75,12 +76,16 @@ function EntryText({
       <FileTabBar path={entry} />
       {file.lossy && (
         <p className="file-tab-banner" role="alert">
-          이 인코딩으로 읽을 수 없는 바이트가 있어 일부 글자가 깨져 보일 수 있습니다. 상태바에서
-          인코딩을 바꿔 보세요.
+          {tr('editor.archiveEntry.someBytesCannotBeRead')}
         </p>
       )}
       <div className="file-tab-body">
-        <CodeEditor value={file.text} language={language} readOnly ariaLabel={`${name} 내용`} />
+        <CodeEditor
+          value={file.text}
+          language={language}
+          readOnly
+          ariaLabel={tr('editor.textDocument.content', { name })}
+        />
       </div>
     </>
   );
@@ -111,19 +116,21 @@ export function ArchiveEntryView({
   const name = entry.slice(entry.lastIndexOf('/') + 1);
   const file = state.status === 'done' ? state.file : null;
   const size = file ? formatBytes(file.size) : '';
-  const exportButton = <button onClick={exportEntry}>내보내기…</button>;
+  const exportButton = <button onClick={exportEntry}>{tr('editor.archiveEntry.export')}</button>;
   // A notice has no bar of its own to name the entry, as the viewers do.
   const where = <p className="archive-entry-name">{entry}</p>;
   return (
-    <div className="archive-entry" aria-label={`압축 항목 ${name}`}>
+    <div className="archive-entry" aria-label={tr('editor.archiveEntry.archiveEntry', { name })}>
       <div className="archive-entry-bar">
         <button className="archive-back" onClick={back}>
           <Icon name="arrow" size={12} />
-          목록으로
+          {tr('editor.archiveEntry.backToList')}
         </button>
-        <span className="archive-entry-note">압축 파일 안의 항목 · 읽기 전용</span>
+        <span className="archive-entry-note">
+          {tr('editor.archiveEntry.entryInsideArchiveReadOnly')}
+        </span>
         <button className="preview-open" onClick={exportEntry}>
-          내보내기…
+          {tr('editor.archiveEntry.export')}
         </button>
       </div>
       {message && (
@@ -133,14 +140,14 @@ export function ArchiveEntryView({
       )}
       {state.status === 'loading' && (
         <div className="editor-loading" role="status">
-          항목을 읽는 중…
+          {tr('editor.archiveEntry.readingEntry')}
         </div>
       )}
       {state.status === 'failed' && (
-        <Notice title="항목을 열 수 없습니다">
+        <Notice title={tr('editor.archiveEntry.cannotOpenEntry')}>
           {where}
           <p role="alert">{state.message}</p>
-          <button onClick={retry}>다시 시도</button>
+          <button onClick={retry}>{tr('editor.filePane.retry')}</button>
         </Notice>
       )}
       {file?.kind === 'text' && (
@@ -150,30 +157,28 @@ export function ArchiveEntryView({
         <Preview file={file} path={entry} name={name} open={null} />
       )}
       {(file?.kind === 'binary' || file?.kind === 'archive') && (
-        <Notice title="바이너리 파일이라 열지 않았습니다">
+        <Notice title={tr('editor.filePane.thisIsABinaryFile')}>
           {where}
           <p>
             {file.format} · {size}
           </p>
-          {archiveName.test(name) && (
-            <p>압축 파일 안의 압축 파일은 여기서 열지 않습니다. 내보낸 뒤 여세요.</p>
-          )}
+          {archiveName.test(name) && <p>{tr('editor.archiveEntry.archivesInsideAnArchive')}</p>}
           {exportButton}
         </Notice>
       )}
       {file?.kind === 'large' && (
-        <Notice title="크기가 커서 바로 열지 않았습니다">
+        <Notice title={tr('editor.filePane.fileIsTooLargeTo')}>
           {where}
-          <p>{size} · 2MiB를 넘는 글은 구문 강조 없이 엽니다.</p>
+          <p>{richText('editor.archiveEntry.textLargerThan2mib', { size })}</p>
           <button className="primary" onClick={openLarge}>
-            크게 열기
+            {tr('editor.filePane.openInLargerView')}
           </button>
         </Notice>
       )}
       {file?.kind === 'tooLarge' && (
-        <Notice title="이 항목은 탭에서 열 수 없습니다">
+        <Notice title={tr('editor.archiveEntry.thisEntryCannotBeOpened')}>
           {where}
-          <p>{size} · 탭에서는 32MiB까지 열 수 있습니다. 내보내서 여세요.</p>
+          <p>{richText('editor.archiveEntry.tabsCanOpenUpTo', { size })}</p>
           {exportButton}
         </Notice>
       )}

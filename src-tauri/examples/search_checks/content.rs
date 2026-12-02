@@ -112,7 +112,7 @@ pub async fn run(manager: &Arc<Connections>, id: &str, root: &str, big: &str) ->
     let broken = content(manager, id, &base, "a(", options(true, false, false)).await;
     assert_eq!(
         broken.err().map(|e| e.to_string()).as_deref(),
-        Some(file_search::BAD_REGEX)
+        Some(file_search::BAD_REGEX.text())
     );
     let (all, _, _) = content(manager, id, &base, "needle", options(false, true, true)).await?;
     assert!(paths(&all).contains(&".hidden/d.txt"));
@@ -121,7 +121,7 @@ pub async fn run(manager: &Arc<Connections>, id: &str, root: &str, big: &str) ->
     let failed = content(manager, id, &missing, "a", Options::default()).await;
     assert_eq!(
         failed.err().map(|e| e.to_string()).as_deref(),
-        Some(file_search::NO_FOLDER)
+        Some(file_search::NO_FOLDER.text())
     );
     println!(
         "PASS server content search ({tool:?}): literal, regex and case, quotes and backslashes, hidden files by option, binary file left out"

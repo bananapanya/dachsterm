@@ -5,6 +5,7 @@ use super::{
     BAD_REGEX, BATCH, BATCH_WAIT, Ending, FTP, FileMatches, LineMatch, MAX_QUERY, NO_WORDS,
     Options, SearchEvent, Stop, Tool, content_local, content_remote, local::Collect,
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{AppState, local_files, source::Source, ssh::Connections, storage::Result};
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use std::time::Instant;
@@ -18,8 +19,8 @@ pub const LINE_CHARS: usize = 240;
 /// A larger file is not searched.
 pub const SIZE_LIMIT: u64 = 16 * 1024 * 1024;
 
-const LONG_TEXT: &str = "찾을 글자가 너무 깁니다.";
-const LINE_BREAK: &str = "찾을 글자에 줄바꿈을 넣을 수 없습니다.";
+const LONG_TEXT: Msg = Msg::NATIVE_FILE_SEARCH_TEXT_TOO_LONG;
+const LINE_BREAK: Msg = Msg::NATIVE_FILE_SEARCH_TEXT_HAS_LINE_BREAK;
 
 /// What a content search looks for: the text as written or, by choice, a regular expression.
 #[derive(Debug, Clone)]
@@ -298,10 +299,13 @@ mod tests {
     #[test]
     fn a_pattern_needs_text_on_one_line() {
         let plain = options(false, false);
-        assert_eq!(Pattern::new("  ", plain).err().as_deref(), Some(NO_WORDS));
+        assert_eq!(
+            Pattern::new("  ", plain).err().as_deref(),
+            Some(NO_WORDS.text())
+        );
         assert_eq!(
             Pattern::new("a\nb", plain).err().as_deref(),
-            Some(LINE_BREAK)
+            Some(LINE_BREAK.text())
         );
         assert!(Pattern::new(&"a".repeat(MAX_QUERY + 1), plain).is_err());
         // Spaces around the text are part of it.
@@ -317,7 +321,7 @@ mod tests {
         assert!(finds(&regex, "pub fn main() {"));
         assert!(!finds(&regex, "FN main("));
         let broken = Pattern::new("a(", options(true, false)).unwrap();
-        assert_eq!(broken.matcher().err().as_deref(), Some(BAD_REGEX));
+        assert_eq!(broken.matcher().err().as_deref(), Some(BAD_REGEX.text()));
     }
 
     #[test]

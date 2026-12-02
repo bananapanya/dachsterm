@@ -158,7 +158,7 @@ export function LogSearch({
         ...(ask
           ? [
               {
-                label: '에이전트에게 묻기…',
+                label: tr('kube.useAgentAsk.askTheAgent'),
                 separated: true,
                 run: () =>
                   ask(

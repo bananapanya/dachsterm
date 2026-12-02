@@ -9,6 +9,7 @@ use super::{
     settings::{KubeSettings, check_namespace, check_pod},
     state::{ForwardRefusal, ForwardStop, KubeState, classify_forward, server_refusal},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     remote_exec::{Limits, Streamed, quote},
@@ -65,10 +66,10 @@ pub struct Target {
 impl Target {
     pub(super) fn check(&self) -> Result<()> {
         if self.namespace.is_empty() {
-            return Err("namespace가 필요합니다.".into());
+            return Err(Msg::NATIVE_PORT_FORWARD_NAMESPACE_IS_REQUIRED.into());
         }
         check_namespace(&self.namespace)?;
-        check_pod(&self.name).map_err(|_| "대상 이름이 올바르지 않습니다.".to_string())
+        check_pod(&self.name).map_err(|_| Msg::NATIVE_PORT_FORWARD_INVALID_TARGET_NAME.to_string())
     }
     fn label(&self, port: u16) -> String {
         format!("{}/{}:{port}", self.kind.resource(), self.name)
@@ -285,7 +286,7 @@ fn before_open(run: Run) -> Started {
             ForwardStop::Refused(reason) => Started::Refused { reason },
             ForwardStop::Other(KubeState::Ready) => Started::Blocked {
                 state: KubeState::Unknown {
-                    message: "kubectl이 포트를 열기 전에 끝났습니다.".into(),
+                    message: Msg::NATIVE_PORT_FORWARD_KUBECTL_ENDED_BEFORE_OPENING.into(),
                 },
             },
             ForwardStop::Other(state) => Started::Blocked { state },
@@ -320,7 +321,7 @@ async fn open_tunnel(
     let tries = (0..LOCAL_ATTEMPTS)
         .filter_map(|step| port.checked_add(step))
         .chain([0]);
-    let mut failure = String::from("내 PC에서 쓸 수 있는 포트를 찾지 못했습니다.");
+    let mut failure = Msg::NATIVE_PORT_FORWARD_NO_FREE_LOCAL_PORT.to_string();
     for local in tries {
         let config = Config {
             id: id.clone(),
@@ -373,7 +374,7 @@ async fn open(
         return Ok(Started::Open { forward });
     }
     if forwards.count() >= MAX_FORWARDS {
-        return Err(format!("포트는 최대 {MAX_FORWARDS}개까지 열 수 있습니다."));
+        return Err(Msg::NATIVE_PORT_FORWARD_TOO_MANY_FORWARDS.format(&[("count", &MAX_FORWARDS)]));
     }
     let (stop, stopped) = watch::channel(false);
     let (ready, opened) = oneshot::channel();
@@ -448,7 +449,7 @@ pub async fn kube_port_forward_start(
     link.check(&kube)?;
     target.check()?;
     if port == 0 {
-        return Err("포트를 고르세요.".into());
+        return Err(Msg::NATIVE_PORT_FORWARD_CHOOSE_PORT.into());
     }
     let owners = Owners {
         forwards: &forwards,

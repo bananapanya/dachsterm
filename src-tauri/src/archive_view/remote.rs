@@ -4,6 +4,7 @@ use super::{
     Collector, DAMAGED, DENIED, ENCRYPTED, ENTRY_LIMIT, EXPORT_LIMIT, EntryKind, Listing, MISSING,
     NO_PATH, NO_PYTHON, NOT_A_FILE, STOPPED, Stop, UNSUPPORTED_METHOD, base_name, local::Export,
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     file_read::{self, FileRead, ReadOptions},
     remote_exec::OpenChannel,
@@ -28,7 +29,7 @@ const BOOT: &str = "import sys;exec(sys.stdin.buffer.read(int(sys.argv[1])))";
 const NOISE_LIMIT: u64 = 64 * 1024;
 /// One line of the helper: 500 rows at most, each name written as ASCII escapes.
 const LINE_LIMIT: u64 = 32 * 1024 * 1024;
-const CHANNEL: &str = "원격 명령 채널을 열 수 없습니다.";
+const CHANNEL: Msg = Msg::NATIVE_REMOTE_EXEC_COULD_NOT_OPEN_REMOTE_COMMAND;
 
 /// Why the helper refused. It sends a word, and the words to show are the app's.
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +46,7 @@ enum Reason {
 }
 
 impl Reason {
-    fn message(self) -> &'static str {
+    fn message(self) -> Msg {
         match self {
             Reason::Encrypted => ENCRYPTED,
             Reason::Missing => MISSING,
@@ -524,9 +525,9 @@ mod tests {
             ("__MACOSX/._readme.md", MISSING),
         ] {
             let there = read_by_helper(&path, name, &options).await;
-            assert_eq!(there.err().as_deref(), Some(message), "{name}");
+            assert_eq!(there.err().as_deref(), Some(message.text()), "{name}");
             let here = local::read(&path, name, &options);
-            assert_eq!(here.err().as_deref(), Some(message), "{name}");
+            assert_eq!(here.err().as_deref(), Some(message.text()), "{name}");
         }
         let locked = folder.with(
             "locked.zip",
@@ -534,20 +535,20 @@ mod tests {
         );
         assert_eq!(
             list_by_helper(&locked, 10).await.err().as_deref(),
-            Some(ENCRYPTED)
+            Some(ENCRYPTED.text())
         );
         let missing = list_by_helper(&folder.0.join("없음.zip"), 10).await;
-        assert_eq!(missing.err().as_deref(), Some(NO_PATH));
+        assert_eq!(missing.err().as_deref(), Some(NO_PATH.text()));
         let text = folder.with("words.zip", b"plain words");
         assert_eq!(
             list_by_helper(&text, 10).await.err().as_deref(),
-            Some(DAMAGED)
+            Some(DAMAGED.text())
         );
         let whole = gz(&mixed_tar());
         let cut = folder.with("cut.tar.gz", &whole[..whole.len() / 2]);
         assert_eq!(
             list_by_helper(&cut, 10).await.err().as_deref(),
-            Some(DAMAGED)
+            Some(DAMAGED.text())
         );
     }
 
@@ -583,14 +584,14 @@ mod tests {
         );
         match read_by_helper(&bomb, "bomb.txt", &options).await {
             Ok(result) => assert!(text_of(result).len() <= 16),
-            Err(message) => assert_eq!(message, DAMAGED),
+            Err(message) => assert_eq!(message, DAMAGED.text()),
         }
         let short = folder.with(
             "short.zip",
             &zip(&[ZipEntry::file("short.txt", b"tiny").declaring(4096)]),
         );
         let result = read_by_helper(&short, "short.txt", &options).await;
-        assert_eq!(result.err().as_deref(), Some(DAMAGED));
+        assert_eq!(result.err().as_deref(), Some(DAMAGED.text()));
         let huge = folder.with(
             "huge.zip",
             &zip(&[ZipEntry::file("huge.txt", b"tiny").declaring(u32::MAX)]),
@@ -614,7 +615,7 @@ mod tests {
         // Cut short by the limit: nothing takes the place of what was saved before.
         let mut run = helper("read", &path, Some("dir/raw.bin"), 1000).await;
         let cut = save(&mut run.reader, &run.marker, &target).await;
-        assert_eq!(cut.err().as_deref(), Some(DAMAGED));
+        assert_eq!(cut.err().as_deref(), Some(DAMAGED.text()));
         assert_eq!(std::fs::read(&target).unwrap(), bytes);
     }
 
@@ -625,12 +626,12 @@ mod tests {
         assert!(listed.local_times && listed.entries.is_empty());
         let absent = b"sh: python3: command not found\n";
         let failed = listing(&mut &absent[..], "MARK", |_| {}).await;
-        assert_eq!(failed.err().as_deref(), Some(NO_PYTHON));
+        assert_eq!(failed.err().as_deref(), Some(NO_PYTHON.text()));
         let silent = listing(&mut &b""[..], "MARK", |_| {}).await;
-        assert_eq!(silent.err().as_deref(), Some(NO_PYTHON));
+        assert_eq!(silent.err().as_deref(), Some(NO_PYTHON.text()));
         let unknown = b"MARK\n{\"t\":\"failed\",\"error\":\"somethingNew\"}\n";
         let failed = listing(&mut &unknown[..], "MARK", |_| {}).await;
-        assert_eq!(failed.err().as_deref(), Some(DAMAGED));
+        assert_eq!(failed.err().as_deref(), Some(DAMAGED.text()));
     }
 
     #[tokio::test]

@@ -185,9 +185,12 @@ mod tests {
         );
         assert_eq!(
             bytes_of(&archive, "docs").err().as_deref(),
-            Some(NOT_A_FILE)
+            Some(NOT_A_FILE.text())
         );
-        assert_eq!(bytes_of(&archive, "none").err().as_deref(), Some(MISSING));
+        assert_eq!(
+            bytes_of(&archive, "none").err().as_deref(),
+            Some(MISSING.text())
+        );
     }
 
     #[test]
@@ -247,11 +250,11 @@ mod tests {
         );
         assert_eq!(
             bytes_of(&archive, "link").err().as_deref(),
-            Some(NOT_A_FILE)
+            Some(NOT_A_FILE.text())
         );
         assert_eq!(
             bytes_of(&archive, "hard").err().as_deref(),
-            Some(NOT_A_FILE)
+            Some(NOT_A_FILE.text())
         );
     }
 
@@ -300,7 +303,7 @@ mod tests {
         assert_eq!(bytes_of(&archive, "._notes").unwrap(), b"mine, not macOS's");
         assert_eq!(
             bytes_of(&archive, "._a.txt").err().as_deref(),
-            Some(MISSING)
+            Some(MISSING.text())
         );
     }
 
@@ -336,13 +339,13 @@ mod tests {
     fn a_stopped_listing_says_it_was_stopped_and_a_cut_file_is_damaged() {
         let (sender, receiver) = tokio::sync::watch::channel(true);
         let stopped = list_of(sample().as_slice(), 100, &Stop(receiver), &mut |_| {});
-        assert_eq!(stopped.err().as_deref(), Some(STOPPED));
+        assert_eq!(stopped.err().as_deref(), Some(STOPPED.text()));
         drop(sender);
         let whole = gz(&sample());
         let cut = &whole[..whole.len() / 2];
         let damaged = list_of(MultiGzDecoder::new(cut), 100, &Stop::never(), &mut |_| {});
-        assert_eq!(damaged.err().as_deref(), Some(DAMAGED));
+        assert_eq!(damaged.err().as_deref(), Some(DAMAGED.text()));
         let not_tar = list_of(&b"not a tar at all"[..], 100, &Stop::never(), &mut |_| {});
-        assert_eq!(not_tar.err().as_deref(), Some(DAMAGED));
+        assert_eq!(not_tar.err().as_deref(), Some(DAMAGED.text()));
     }
 }

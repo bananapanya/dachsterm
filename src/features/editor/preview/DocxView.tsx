@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { renderAsync } from 'docx-preview';
+import { tr } from '../../../lib/i18n';
 import { FileTabBar } from '../TextDocument';
 import { useRoom, ZoomControls } from './Pages';
 import { fittedScale, scaleOf, type Zoom } from './zoom';
@@ -44,7 +45,7 @@ export default function DocxView({ bytes, path, actions, fail }: ViewerProps) {
         setWidth(sectionWidth(section?.style.width ?? ''));
       },
       () => {
-        if (alive) fail('문서를 읽지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다.');
+        if (alive) fail(tr('editor.docxView.couldNotReadDocument'));
       },
     );
     return () => {
@@ -62,7 +63,7 @@ export default function DocxView({ bytes, path, actions, fail }: ViewerProps) {
       </FileTabBar>
       {width === null && (
         <div className="editor-loading" role="status">
-          문서를 여는 중…
+          {tr('editor.docxView.openingDocument')}
         </div>
       )}
       <div ref={host} className="preview-flow preview-docx" hidden={width === null}>

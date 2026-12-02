@@ -1,4 +1,5 @@
 import { draftText, plainLine, type AgentDraft, type DraftPart } from '../../lib/agentDraft';
+import { tr } from '../../lib/i18n';
 import type { PodEvent, PodOverview } from './detailTypes';
 import { causeRows } from './podPanel';
 import type { ContainerState, KubePod } from './snapshotTypes';
@@ -10,20 +11,28 @@ const DRAFT_LOG_LINES = 50;
 /** Events read for a draft, or why they could not be. */
 export type DraftEvents = { items: PodEvent[]; note: string };
 
-const where = (context: string) => `컨텍스트: ${plainLine(context) || '(기본)'}`;
+const where = (context: string) =>
+  tr('kube.agentDraft.context', {
+    context: plainLine(context) || tr('kube.agentDraft.defaultContext'),
+  });
 
 function stateLine(c: ContainerState) {
   const now = c.waiting
-    ? `대기 ${c.waiting}`
+    ? tr('kube.agentDraft.waiting', { reason: c.waiting })
     : c.terminated
-      ? `종료 ${c.terminated}`
-      : c.ready
-        ? '실행 중'
-        : '실행 중 · 준비 안 됨';
+      ? tr('kube.agentDraft.terminated', { reason: c.terminated })
+      : tr(c.ready ? 'kube.agentDraft.running' : 'kube.agentDraft.runningNotReady');
   const last = c.lastReason
-    ? `마지막 종료 ${c.lastReason}${c.lastExitCode === null ? '' : ` (종료 코드 ${c.lastExitCode})`}${c.lastFinished ? ` ${c.lastFinished}` : ''}`
+    ? [
+        tr('kube.agentDraft.lastTerminated', { reason: c.lastReason }),
+        c.lastExitCode !== null && `(${tr('kube.agentDraft.exitCode', { code: c.lastExitCode })})`,
+        c.lastFinished,
+      ]
+        .filter(Boolean)
+        .join(' ')
     : '';
-  return [`${c.name}: ${now}`, `재시작 ${c.restarts}`, last].filter(Boolean).join(' · ');
+  const restarts = tr('kube.agentDraft.restarts', { count: c.restarts });
+  return [`${c.name}: ${now}`, restarts, last].filter(Boolean).join(' · ');
 }
 
 /** Containers as the snapshot has them, init containers first as they fail a pod the same. */
@@ -48,9 +57,10 @@ function eventLines(events: PodEvent[]) {
 
 function eventParts(events: DraftEvents | null): DraftPart[] {
   if (!events) return [];
-  if (events.note) return [`최근 이벤트: ${plainLine(events.note)}`];
-  if (!events.items.length) return ['최근 이벤트: 없음(이벤트는 보통 1시간만 보관됩니다)'];
-  return [{ label: '최근 이벤트', output: eventLines(events.items) }];
+  if (events.note)
+    return [tr('kube.agentDraft.recentEventsNote', { note: plainLine(events.note) })];
+  if (!events.items.length) return [tr('kube.agentDraft.noRecentEvents')];
+  return [{ label: tr('kube.agentDraft.recentEvents'), output: eventLines(events.items) }];
 }
 
 /**
@@ -78,9 +88,15 @@ export function problemDraft({
   return {
     title: `${kind} · ${target}`,
     text: draftText([
-      '쿠버네티스에서 문제가 생긴 대상입니다. 원인과 확인할 방법을 알려 주세요.',
-      [where(context), `대상: ${target}`, `문제: ${kind} · ${plainLine(detail)}`].join('\n'),
-      ...(pod ? [{ label: '컨테이너 상태', output: snapshotStates(pod) }] : []),
+      tr('kube.agentDraft.problemIntro'),
+      [
+        where(context),
+        tr('kube.agentDraft.target', { target }),
+        tr('kube.agentDraft.problem', { kind, detail: plainLine(detail) }),
+      ].join('\n'),
+      ...(pod
+        ? [{ label: tr('kube.agentDraft.containerStates'), output: snapshotStates(pod) }]
+        : []),
       ...eventParts(events),
     ]),
   };
@@ -90,9 +106,9 @@ function causeStates(overview: PodOverview) {
   return causeRows(overview)
     .map((row) =>
       [
-        `${row.container}: ${row.current || '상태 없음'}`,
-        row.reason && `마지막 종료 ${row.reason}`,
-        row.exitCode !== null && `종료 코드 ${row.exitCode}`,
+        `${row.container}: ${row.current || tr('kube.agentDraft.noState')}`,
+        row.reason && tr('kube.agentDraft.lastTerminated', { reason: row.reason }),
+        row.exitCode !== null && tr('kube.agentDraft.exitCode', { code: row.exitCode }),
         row.time,
         row.message,
       ]
@@ -123,17 +139,20 @@ export function causeDraft({
       .slice(-DRAFT_LOG_LINES - 1)
       .join('\n') ?? '';
   return {
-    title: `파드 원인 · ${target}`,
+    title: tr('kube.agentDraft.podCause', { target }),
     text: draftText([
-      '쿠버네티스 파드에 문제가 있습니다. 원인과 확인할 방법을 알려 주세요.',
-      [where(context), `대상: 파드 ${target}`].join('\n'),
-      ...(reason ? [{ label: '파드 상태', output: reason }] : []),
-      ...(states ? [{ label: '컨테이너 상태', output: states }] : []),
+      tr('kube.agentDraft.podIntro'),
+      [where(context), tr('kube.agentDraft.podTarget', { target })].join('\n'),
+      ...(reason ? [{ label: tr('kube.agentDraft.podState'), output: reason }] : []),
+      ...(states ? [{ label: tr('kube.agentDraft.containerStates'), output: states }] : []),
       ...eventParts(events),
       ...(log && tail.trim()
         ? [
             {
-              label: `${log.previous ? '직전 인스턴스' : '현재'} 로그 끝부분 · ${plainLine(log.container)}`,
+              label: tr(
+                log.previous ? 'kube.agentDraft.previousLogTail' : 'kube.agentDraft.currentLogTail',
+                { container: plainLine(log.container) },
+              ),
               output: tail,
             },
           ]
@@ -155,11 +174,11 @@ export function logDraft({
 }): AgentDraft {
   const target = plainLine(source);
   return {
-    title: `로그 ${lines.length}줄 · ${target}`,
+    title: tr('kube.agentDraft.logLines', { count: lines.length, target }),
     text: draftText([
-      '쿠버네티스 파드 로그에서 고른 줄입니다. 무슨 뜻인지, 원인과 확인할 방법을 알려 주세요.',
-      [where(context), `대상: ${target}`].join('\n'),
-      { label: '로그', output: lines.join('\n') },
+      tr('kube.agentDraft.logIntro'),
+      [where(context), tr('kube.agentDraft.target', { target })].join('\n'),
+      { label: tr('kube.agentDraft.log'), output: lines.join('\n') },
     ]),
   };
 }

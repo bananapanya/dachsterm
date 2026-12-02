@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 // The legacy build runs on the older web views the app still starts on (W.1).
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker';
+import { tr } from '../../../lib/i18n';
 import { PagedPreview, type PageSize } from './Pages';
 import type { ViewerProps } from './viewer';
 
@@ -68,8 +69,8 @@ function Page({
 
 const reasonOf = (error: unknown) =>
   (error as { name?: string })?.name === 'PasswordException'
-    ? '암호가 걸린 PDF는 미리 볼 수 없습니다.'
-    : 'PDF를 읽지 못했습니다. 파일이 손상됐거나 지원하지 않는 형식입니다.';
+    ? tr('editor.pdfView.passwordProtectedPdf')
+    : tr('editor.pdfView.couldNotReadPdf');
 
 export default function PdfView({ bytes, path, actions, fail }: ViewerProps) {
   const [opened, setOpened] = useState<{ file: Document; sizes: PageSize[] } | null>(null);
@@ -117,7 +118,7 @@ export default function PdfView({ bytes, path, actions, fail }: ViewerProps) {
   if (!opened)
     return (
       <div className="editor-loading" role="status">
-        PDF를 여는 중…
+        {tr('editor.pdfView.openingPdf')}
       </div>
     );
   return (
