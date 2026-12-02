@@ -1,4 +1,4 @@
-import { richText, tr } from '../../lib/i18n';
+import { richText, tr, getLocale } from '../../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
@@ -55,7 +55,7 @@ export function CommitHoverCard({
   }, [copied]);
   const { body, coAuthors } = commitMessage(detail?.message ?? commit.subject);
   const totals = detail && detail.files.length > 0 ? fileTotals(detail.files) : null;
-  const when = new Date(commit.time * 1000).toLocaleString();
+  const when = new Date(commit.time * 1000).toLocaleString(getLocale());
   return createPortal(
     <div
       ref={ref}

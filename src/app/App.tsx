@@ -1,4 +1,4 @@
-import { tr, useTranslation } from '../lib/i18n';
+import { tr, useLocale, useTranslation } from '../lib/i18n';
 import { useFullscreen } from './useFullscreen';
 import { Welcome } from './Welcome';
 import { PlainTab } from './GroupTabBar';
@@ -117,10 +117,9 @@ export function App() {
       setLocalLoading(false);
     }
   }, []);
-  useEffect(() => {
-    // Discovery is read-only and does not start a shell or a WSL distribution.
-    void refreshLocal();
-  }, [refreshLocal]);
+  const language = useLocale();
+  // Discovery is read-only and starts nothing. Shell names come in the display language.
+  useEffect(() => void refreshLocal(), [refreshLocal, language]);
   useEffect(() => saveSetting('dachsterm.sidebar', String(sidebarOpen)), [sidebarOpen]);
   const workspace = useWorkspaceLayout();
   const { open: openWorkspaceTab } = workspace;

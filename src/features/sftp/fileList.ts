@@ -1,3 +1,4 @@
+import { getLocale } from '../../lib/i18n';
 export type FileEntry = {
   name: string;
   directory: boolean;
@@ -89,3 +90,6 @@ export const childPath = (directory: string, name: string) =>
 
 export type FileListing = { path: string; entries: FileEntry[] };
 export type BatchOutcome = { completed: string[]; errors: string[] };
+/** The day a file last changed, in the display language; empty when the server did not say. */
+export const dayOf = (seconds?: number | null) =>
+  seconds ? new Date(seconds * 1000).toLocaleDateString(getLocale()) : '';

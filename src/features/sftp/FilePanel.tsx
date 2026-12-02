@@ -12,7 +12,7 @@ import type { ExternalEdit as Edit } from '../../lib/externalEdit';
 import { TerminalSession } from '../terminal/session';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { selectionAfterClick, withoutNested, type FileEntry as Entry } from './fileList';
+import { dayOf, selectionAfterClick, withoutNested, type FileEntry as Entry } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
 import { FileAction, FileListArea, FileTreeRow, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
@@ -471,8 +471,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           </strong>
           {selection.length === 1 && selected && (
             <small>
-              {selected.modified ? new Date(selected.modified * 1000).toLocaleDateString() : ''}{' '}
-              {selected.permissions?.toString(8).slice(-3)}
+              {dayOf(selected.modified)} {selected.permissions?.toString(8).slice(-3)}
             </small>
           )}
         </div>

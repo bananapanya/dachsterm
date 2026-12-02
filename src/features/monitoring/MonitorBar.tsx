@@ -1,4 +1,4 @@
-import { richText, tr } from '../../lib/i18n';
+import { richText, tr, getLocale } from '../../lib/i18n';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { TerminalSession } from '../terminal/session';
 import { call, errorText } from '../../lib/ipc';
@@ -108,7 +108,7 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
               <small>
                 {view?.message ?? tr('monitoring.monitorBar.measurementPreparationInProgress')}
                 {stale ? tr('monitoring.monitorBar.oldValue') : ''}
-                {current ? ` · ${new Date(current.at).toLocaleTimeString()}` : ''}
+                {current ? ` · ${new Date(current.at).toLocaleTimeString(getLocale())}` : ''}
               </small>
             </div>
             <div className="monitor-options">

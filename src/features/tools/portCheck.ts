@@ -1,4 +1,4 @@
-import { tr } from '../../lib/i18n';
+import { tr, getLocale } from '../../lib/i18n';
 /** A port check's results as they arrive. The backend decides what is tried and what it means. */
 export type Outcome =
   | 'open'
@@ -171,6 +171,10 @@ export function checkSummary(state: CheckState): string {
 
 /** Tab-separated, so it pastes into a spreadsheet: source, target, port, result, time. */
 export const rowText = (row: CheckRow, source: string) =>
-  [source, row.host, row.port, outcomeLabel[row.outcome], new Date(row.at).toLocaleString()].join(
-    '\t',
-  );
+  [
+    source,
+    row.host,
+    row.port,
+    outcomeLabel[row.outcome],
+    new Date(row.at).toLocaleString(getLocale()),
+  ].join('\t');

@@ -1,4 +1,4 @@
-import { tr } from '../../lib/i18n';
+import { tr, getLocale } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { call, desktop, errorText } from '../../lib/ipc';
 
@@ -69,7 +69,7 @@ export function MaintenancePanel({ restored }: { restored: () => void }) {
           <option value="">{tr('settings.maintenancePanel.selectBackup')}</option>
           {files.map((file) => (
             <option key={file.id} value={file.id}>
-              {new Date(file.modified * 1000).toLocaleString()} · {file.id.slice(0, 8)}
+              {new Date(file.modified * 1000).toLocaleString(getLocale())} · {file.id.slice(0, 8)}
             </option>
           ))}
         </select>

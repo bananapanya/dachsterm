@@ -1,5 +1,5 @@
 import { formatBytes } from '../../lib/formatBytes';
-import { tr } from '../../lib/i18n';
+import { tr, getLocale } from '../../lib/i18n';
 import type { FileEntry } from './fileList';
 
 /** A longer tail than this, the dot included, reads as part of the name and not as a type. */
@@ -42,7 +42,10 @@ type Described = Pick<FileEntry, 'directory' | 'symlink' | 'size' | 'modified' |
  * A row's tooltip: the whole name, which the row may have cut short, and under it what is known
  * of the size, the time of the last change and the permissions.
  */
-export function rowTooltip(row: Described, when = (ms: number) => new Date(ms).toLocaleString()) {
+export function rowTooltip(
+  row: Described,
+  when = (ms: number) => new Date(ms).toLocaleString(getLocale()),
+) {
   const details = [
     row.directory || row.size === null ? '' : formatBytes(row.size),
     row.modified === null ? '' : when(row.modified * 1000),
