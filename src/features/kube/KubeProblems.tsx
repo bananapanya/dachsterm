@@ -91,7 +91,7 @@ export function KubeProblems({
                           : { x: event.clientX, y: event.clientY },
                         items: [
                           {
-                            label: '에이전트에게 묻기…',
+                            label: tr('kube.useAgentAsk.askTheAgent'),
                             run: () => askAbout(problem, section.title),
                           },
                         ],
@@ -114,7 +114,7 @@ export function KubeProblems({
       </div>
       {menu && (
         <ContextMenu
-          label="문제 메뉴"
+          label={tr('kube.kubeProblems.problemMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

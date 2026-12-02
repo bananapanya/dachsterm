@@ -193,7 +193,7 @@ mod tests {
         );
         assert_eq!(
             bytes_of(&archive, "../escape.txt").err().as_deref(),
-            Some(MISSING)
+            Some(MISSING.text())
         );
         assert_eq!(bytes_of(&archive, "ok.txt").unwrap(), b"fine");
     }
@@ -217,10 +217,16 @@ mod tests {
         );
         assert_eq!(
             bytes_of(&archive, "link").err().as_deref(),
-            Some(NOT_A_FILE)
+            Some(NOT_A_FILE.text())
         );
-        assert_eq!(bytes_of(&archive, "dir").err().as_deref(), Some(NOT_A_FILE));
-        assert_eq!(bytes_of(&archive, "none").err().as_deref(), Some(MISSING));
+        assert_eq!(
+            bytes_of(&archive, "dir").err().as_deref(),
+            Some(NOT_A_FILE.text())
+        );
+        assert_eq!(
+            bytes_of(&archive, "none").err().as_deref(),
+            Some(MISSING.text())
+        );
     }
 
     #[test]
@@ -262,11 +268,11 @@ mod tests {
         ]);
         assert_eq!(
             list(Cursor::new(archive.clone()), 100).err().as_deref(),
-            Some(ENCRYPTED)
+            Some(ENCRYPTED.text())
         );
         assert_eq!(
             bytes_of(&archive, "secret.txt").err().as_deref(),
-            Some(ENCRYPTED)
+            Some(ENCRYPTED.text())
         );
     }
 
@@ -329,13 +335,13 @@ mod tests {
         assert_eq!(names(&listed(archive.clone())).len(), 1);
         assert_eq!(
             bytes_of(&archive, "old.txt").err().as_deref(),
-            Some(UNSUPPORTED_METHOD)
+            Some(UNSUPPORTED_METHOD.text())
         );
         assert_eq!(
             list(Cursor::new(b"PK\x03\x04 not a zip".to_vec()), 10)
                 .err()
                 .as_deref(),
-            Some(DAMAGED)
+            Some(DAMAGED.text())
         );
         assert!(listed(zip(&[])).entries.is_empty());
     }

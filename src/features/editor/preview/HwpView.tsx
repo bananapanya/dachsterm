@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import init, { HwpDocument } from '@rhwp/core';
 import engineUrl from '@rhwp/core/rhwp_bg.wasm?url';
+import { tr } from '../../../lib/i18n';
 import { PagedPreview, type PageSize } from './Pages';
 import type { ViewerProps } from './viewer';
 
@@ -72,11 +73,11 @@ export default function HwpView({ bytes, path, actions, fail }: ViewerProps) {
           if (!sizes.length) throw new Error('no pages');
           setOpened({ file, sizes });
         } catch {
-          fail('한글 문서를 읽지 못했습니다. 암호가 걸렸거나 지원하지 않는 형식일 수 있습니다.');
+          fail(tr('editor.hwpView.couldNotReadDocument'));
         }
       },
       () => {
-        if (alive) fail('한글 문서 보기를 준비하지 못했습니다.');
+        if (alive) fail(tr('editor.hwpView.couldNotPrepareViewer'));
       },
     );
     return () => {
@@ -88,7 +89,7 @@ export default function HwpView({ bytes, path, actions, fail }: ViewerProps) {
   if (!opened)
     return (
       <div className="editor-loading" role="status">
-        한글 문서를 여는 중…
+        {tr('editor.hwpView.openingDocument')}
       </div>
     );
   return (

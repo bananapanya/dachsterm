@@ -10,14 +10,15 @@ use super::{
     Ending, Hit, Query, Report, SearchEvent, Stop,
     parse::{EXIT_NO_FIND, EXIT_NO_FOLDER, Names, Problems, decode, joined},
 };
+use crate::ui_text::MessageKey as Msg;
 use crate::{local::Target, remote_exec::OpenChannel, ssh::Host, storage::Result};
 use russh::{ChannelMsg, client};
 use std::process::Stdio;
 use tokio::io::AsyncReadExt;
 
-const CHANNEL: &str = "원격 명령 채널을 열 수 없습니다.";
-const NO_WSL: &str = "WSL 배포판에서 찾기를 실행하지 못했습니다.";
-const LOST: &str = "연결이 끊겨 찾기를 끝내지 못했습니다.";
+const CHANNEL: Msg = Msg::NATIVE_REMOTE_EXEC_COULD_NOT_OPEN_REMOTE_COMMAND;
+const NO_WSL: Msg = Msg::NATIVE_FILE_SEARCH_COULD_NOT_RUN_IN_WSL;
+const LOST: Msg = Msg::NATIVE_FILE_SEARCH_CONNECTION_LOST;
 
 /// What a name search looks for, and where.
 pub struct Place<'a> {
@@ -488,7 +489,7 @@ mod tests {
         let tree = Tree::new(&[]);
         let missing = format!("{}/none", tree.root());
         let failed = wsl_search(&missing, "a", false).await;
-        assert_eq!(failed.err().as_deref(), Some(NO_FOLDER));
+        assert_eq!(failed.err().as_deref(), Some(NO_FOLDER.text()));
     }
 
     /// Runs `command` with stdin open, as the channel keeps it, and returns stdout and the exit.
@@ -589,6 +590,6 @@ mod tests {
         let mut names = Names::new("M");
         names.feed(&output.stdout).unwrap();
         let exit = output.status.code().map(|code| code as u32);
-        assert_eq!(names.finish(exit).err().as_deref(), Some(NO_FIND));
+        assert_eq!(names.finish(exit).err().as_deref(), Some(NO_FIND.text()));
     }
 }

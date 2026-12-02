@@ -5,18 +5,17 @@
 //! search could not read.
 use super::{BAD_REGEX, NO_FOLDER, Tool};
 use crate::storage::Result;
+use crate::ui_text::MessageKey as Msg;
 
 /// What a login shell's own files may print before the marker line.
 const NOISE_LIMIT: usize = 64 * 1024;
 /// A longer name is not a path any system allows; such output is not ours.
 const NAME_LIMIT: usize = 64 * 1024;
 
-pub const NO_SHELL: &str = "이 서버에서는 원격 명령을 실행할 수 없습니다.";
-pub const NO_FIND: &str =
-    "이 서버의 find는 이름 찾기에 필요한 -print0이나 -ipath를 지원하지 않아 찾을 수 없습니다.";
-pub const NO_CONTENT_TOOLS: &str =
-    "이 서버의 find·xargs는 내용 찾기에 필요한 -print0이나 -0을 지원하지 않아 찾을 수 없습니다.";
-const DAMAGED: &str = "서버의 찾기 결과를 읽지 못했습니다.";
+pub const NO_SHELL: Msg = Msg::NATIVE_REMOTE_EXEC_REMOTE_COMMAND_EXECUTION_IS_NOT;
+pub const NO_FIND: Msg = Msg::NATIVE_FILE_SEARCH_FIND_LACKS_NAME_OPTIONS;
+pub const NO_CONTENT_TOOLS: Msg = Msg::NATIVE_FILE_SEARCH_FIND_LACKS_CONTENT_OPTIONS;
+const DAMAGED: Msg = Msg::NATIVE_FILE_SEARCH_COULD_NOT_READ_RESULTS;
 /// Bytes of a found line kept for the window: enough for the characters it shows.
 const LINE_KEEP: usize = super::LINE_CHARS * 4 + 16;
 
@@ -350,7 +349,10 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
-        assert_eq!(names.finish(Some(0)).err().as_deref(), Some(NO_SHELL));
+        assert_eq!(
+            names.finish(Some(0)).err().as_deref(),
+            Some(NO_SHELL.text())
+        );
     }
 
     #[test]
@@ -362,18 +364,27 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
-        assert_eq!(names.finish(Some(1)).err().as_deref(), Some(NO_SHELL));
+        assert_eq!(
+            names.finish(Some(1)).err().as_deref(),
+            Some(NO_SHELL.text())
+        );
         let mut chatty = Names::new(MARKER);
         let noise = vec![b'x'; NOISE_LIMIT + 1];
-        assert_eq!(chatty.feed(&noise).err().as_deref(), Some(NO_SHELL));
+        assert_eq!(chatty.feed(&noise).err().as_deref(), Some(NO_SHELL.text()));
     }
 
     #[test]
     fn the_scripts_exit_codes_say_what_was_missing() {
         let mut names = Names::new(MARKER);
         names.feed(b"DACHSTERM-m\n").unwrap();
-        assert_eq!(names.finish(Some(96)).err().as_deref(), Some(NO_FOLDER));
-        assert_eq!(names.finish(Some(97)).err().as_deref(), Some(NO_FIND));
+        assert_eq!(
+            names.finish(Some(96)).err().as_deref(),
+            Some(NO_FOLDER.text())
+        );
+        assert_eq!(
+            names.finish(Some(97)).err().as_deref(),
+            Some(NO_FIND.text())
+        );
         // `find` reports unreadable folders with 1 and still lists the rest.
         assert!(names.finish(Some(1)).is_ok());
     }
@@ -383,7 +394,7 @@ mod tests {
         let mut names = Names::new(MARKER);
         names.feed(b"DACHSTERM-m\n").unwrap();
         let long = vec![b'a'; NAME_LIMIT + 1];
-        assert_eq!(names.feed(&long).err().as_deref(), Some(DAMAGED));
+        assert_eq!(names.feed(&long).err().as_deref(), Some(DAMAGED.text()));
     }
 
     #[test]
@@ -491,30 +502,33 @@ mod tests {
         let (found_lines, _) = lines(&[b"DACHSTERM-m\n"]);
         assert_eq!(
             found_lines.finish(Some(96)).err().as_deref(),
-            Some(NO_FOLDER)
+            Some(NO_FOLDER.text())
         );
         let (found_lines, _) = lines(&[b"DACHSTERM-m\nrg\n"]);
         assert_eq!(
             found_lines.finish(Some(95)).err().as_deref(),
-            Some(BAD_REGEX)
+            Some(BAD_REGEX.text())
         );
         assert_eq!(
             found_lines.finish(Some(98)).err().as_deref(),
-            Some(NO_CONTENT_TOOLS)
+            Some(NO_CONTENT_TOOLS.text())
         );
         // `grep` says 2 for a file it could not read and still lists the rest.
         assert!(found_lines.finish(Some(2)).is_ok());
         let silent = Lines::new(MARKER);
-        assert_eq!(silent.finish(Some(0)).err().as_deref(), Some(NO_SHELL));
+        assert_eq!(
+            silent.finish(Some(0)).err().as_deref(),
+            Some(NO_SHELL.text())
+        );
         let mut odd = Lines::new(MARKER);
         assert_eq!(
             odd.feed(b"DACHSTERM-m\nag\n").err().as_deref(),
-            Some(DAMAGED)
+            Some(DAMAGED.text())
         );
         let mut endless = Lines::new(MARKER);
         endless.feed(b"DACHSTERM-m\nrg\n").unwrap();
         let name = vec![b'a'; NAME_LIMIT + 1];
-        assert_eq!(endless.feed(&name).err().as_deref(), Some(DAMAGED));
+        assert_eq!(endless.feed(&name).err().as_deref(), Some(DAMAGED.text()));
     }
 
     #[test]

@@ -9,6 +9,7 @@ import {
 import { FileTypeIcon } from '../../../components/FileTypeIcon';
 import { Icon } from '../../../components/Icon';
 import { formatBytes } from '../../../lib/formatBytes';
+import { tr, type MessageKey } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import type { Source } from '../../../lib/source';
 import { Notice } from '../FileViews';
@@ -39,10 +40,10 @@ type Shared = {
   actions?: ReactNode;
 };
 
-const blockedTag: Partial<Record<ArchiveNode['kind'], string>> = {
-  unsafe: '열 수 없음',
-  link: '링크',
-  special: '특수 항목',
+const blockedTag: Partial<Record<ArchiveNode['kind'], MessageKey>> = {
+  unsafe: 'editor.archiveView.cannotOpen',
+  link: 'editor.archiveView.link',
+  special: 'editor.archiveView.special',
 };
 
 function Row({
@@ -84,7 +85,7 @@ function Row({
       </span>
       {folder ? <Icon name="folder" size={14} /> : <FileTypeIcon name={node.label} />}
       <span className="archive-name">{node.label}</span>
-      {tag && <small className="archive-blocked">{tag}</small>}
+      {tag && <small className="archive-blocked">{tr(tag)}</small>}
       <span className="archive-size">{node.kind === 'file' ? formatBytes(node.size) : ''}</span>
       <span className="archive-time">{formatModified(node.modified, localTimes)}</span>
     </div>
@@ -118,20 +119,25 @@ function Contents({
       return next;
     });
   const exportEntry = (name: string) => {
-    setMessage({ text: '항목을 내보내는 중…', failed: false });
+    setMessage({ text: tr('editor.archiveView.exportingEntry'), failed: false });
     call<string | null>('archive_entry_export', { source, path, entry: name }).then(
       // Null is a closed save dialog: nothing happened, so nothing is said.
-      (saved) => setMessage(saved ? { text: `내보냈습니다: ${saved}`, failed: false } : null),
+      (saved) =>
+        setMessage(
+          saved
+            ? { text: tr('editor.archiveView.exported', { path: saved }), failed: false }
+            : null,
+        ),
       (e: unknown) => setMessage({ text: errorText(e), failed: true }),
     );
   };
   const copyPath = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setMessage({ text: '압축 파일 안의 경로를 복사했습니다.', failed: false });
+      setMessage({ text: tr('editor.archiveView.copiedPathInsideArchive'), failed: false });
     } catch {
       // The web view refused the clipboard, as it does without a user gesture.
-      setMessage({ text: '경로를 복사하지 못했습니다.', failed: true });
+      setMessage({ text: tr('editor.archiveView.couldNotCopyPath'), failed: true });
     }
   };
   const activate = (node: ArchiveNode) => {
@@ -144,12 +150,15 @@ function Contents({
   };
   const itemsOf = (node: ArchiveNode): MenuItem[] => [
     {
-      label: '내보내기…',
+      label: tr('editor.archiveEntry.export'),
       disabled: node.kind !== 'file' || !node.path,
-      hint: node.kind === 'file' ? undefined : '파일 항목만 이 PC로 저장할 수 있습니다.',
+      hint: node.kind === 'file' ? undefined : tr('editor.archiveView.onlyFileEntriesCanBe'),
       run: () => node.path && exportEntry(node.path),
     },
-    { label: '경로 복사', run: () => void copyPath(node.path ?? node.label) },
+    {
+      label: tr('editor.archiveView.copyPath'),
+      run: () => void copyPath(node.path ?? node.label),
+    },
   ];
   const focusRow = (key: string) => {
     setSelected(key);
@@ -187,8 +196,9 @@ function Contents({
         </FileTabBar>
         {listing.truncated && (
           <p className="file-tab-banner" role="status">
-            항목이 너무 많아 앞의 {listing.entries.length.toLocaleString('en-US')}개만 표시합니다.
-            나머지는 압축을 풀어서 확인하세요.
+            {tr('editor.archiveView.tooManyEntries', {
+              count: listing.entries.length.toLocaleString('en-US'),
+            })}
           </p>
         )}
         {message && (
@@ -197,11 +207,15 @@ function Contents({
           </p>
         )}
         {rows.length === 0 ? (
-          <Notice title="빈 압축 파일입니다">
-            <p>표시할 항목이 없습니다.</p>
+          <Notice title={tr('editor.archiveView.emptyArchive')}>
+            <p>{tr('editor.archiveView.noEntriesToShow')}</p>
           </Notice>
         ) : (
-          <div className="archive-tree" role="tree" aria-label="압축 파일 항목">
+          <div
+            className="archive-tree"
+            role="tree"
+            aria-label={tr('editor.archiveView.archiveEntries')}
+          >
             {drawn.map((row, index) => (
               <Row
                 key={row.node.key}
@@ -219,7 +233,9 @@ function Contents({
             ))}
             {rows.length > shown && (
               <button className="archive-more" onClick={() => setShown(shown + ROW_STEP)}>
-                나머지 {(rows.length - shown).toLocaleString('en-US')}개 중 더 보기
+                {tr('editor.archiveView.showMore', {
+                  count: (rows.length - shown).toLocaleString('en-US'),
+                })}
               </button>
             )}
           </div>
@@ -242,7 +258,7 @@ function Contents({
       )}
       {menu && (
         <ContextMenu
-          label="압축 항목 메뉴"
+          label={tr('editor.archiveView.archiveEntryMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}
@@ -286,23 +302,24 @@ export function ArchiveView({
       {state.status === 'loading' && (
         <div className="archive-wait" role="status">
           <p>
-            압축 파일의 목록을 읽는 중…
-            {state.count > 0 && ` 항목 ${state.count.toLocaleString('en-US')}개`}
+            {tr('editor.archiveView.readingArchiveList')}
+            {state.count > 0 &&
+              ` ${tr('editor.archiveModel.entryCount', { count: state.count.toLocaleString('en-US') })}`}
           </p>
           {/* A gzipped tar has no index, so listing it reads the whole file. */}
-          <button onClick={stop}>중지</button>
+          <button onClick={stop}>{tr('common.stop')}</button>
         </div>
       )}
       {state.status === 'stopped' && (
-        <Notice title="목록 읽기를 중지했습니다">
-          <p>압축 파일 안을 보려면 목록을 다시 읽으세요.</p>
-          <button onClick={retry}>다시 읽기</button>
+        <Notice title={tr('editor.archiveView.stoppedReadingList')}>
+          <p>{tr('editor.archiveView.readTheListAgain')}</p>
+          <button onClick={retry}>{tr('editor.archiveView.readAgain')}</button>
         </Notice>
       )}
       {state.status === 'failed' && (
-        <Notice title="압축 파일 안을 볼 수 없습니다">
+        <Notice title={tr('editor.archiveView.cannotViewArchive')}>
           <p role="alert">{state.message}</p>
-          <button onClick={retry}>다시 시도</button>
+          <button onClick={retry}>{tr('editor.filePane.retry')}</button>
         </Notice>
       )}
     </>

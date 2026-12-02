@@ -190,9 +190,9 @@ export function IngressView({
     const target = serviceTarget(group);
     return [
       {
-        label: '서비스 연결로 보기',
+        label: tr('tools.portOpenTool.viewViaServiceConnection'),
         disabled: !target,
-        hint: target ? undefined : '점검할 호스트 이름이 하나로 정해져 있지 않습니다.',
+        hint: target ? undefined : tr('kube.ingressView.noSingleHostToCheck'),
         run: () =>
           target &&
           handoff.send({ kind: 'serviceCheck', target, profileId: local ? null : session }),

@@ -1,5 +1,6 @@
 // A presentation as an outline: each slide's title, text, tables and pictures in the order the file
 // stores them. Positions, themes and animations are not read, so this is not how the slide looks.
+import { tr } from '../../../lib/i18n';
 import {
   all,
   child,
@@ -96,7 +97,7 @@ async function slideOf(source: Package, part: string, budget: { left: number }):
   if (!xml)
     return {
       title: '',
-      blocks: [{ kind: 'text', level: 0, text: '이 슬라이드는 읽지 못했습니다.' }],
+      blocks: [{ kind: 'text', level: 0, text: tr('editor.slidesModel.couldNotReadSlide') }],
     };
   const { title, blocks } = slideContent(xml);
   const relations = await relationships(source, part);

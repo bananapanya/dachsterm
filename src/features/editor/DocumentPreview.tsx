@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { tr } from '../../lib/i18n';
 import { bytesOf, type DocumentFormat } from './documentFormats';
 import { unpackRefusal } from './preview/zipEntries';
 import type { ViewerProps } from './preview/viewer';
@@ -17,7 +18,7 @@ const viewers: Record<
 };
 /** Formats that are ZIP packages, checked before anything unpacks them. */
 const packaged: ReadonlySet<DocumentFormat> = new Set(['docx', 'xlsx', 'pptx', 'hwpx']);
-const UNDRAWN = '미리보기를 표시하지 못했습니다.';
+const undrawn = () => tr('editor.documentPreview.couldNotShowPreview');
 
 /** A viewer that throws, or whose code could not be loaded, becomes a notice instead of a blank tab. */
 class ViewerBoundary extends Component<
@@ -29,7 +30,7 @@ class ViewerBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch() {
-    this.props.fail(UNDRAWN);
+    this.props.fail(undrawn());
   }
   render() {
     return this.state.failed ? null : this.props.children;
@@ -44,7 +45,7 @@ function prepare(format: DocumentFormat, data: string): Prepared {
     bytes = bytesOf(data);
   } catch {
     // Not base64, which the backend never sends. Shown as a file that cannot be drawn.
-    return { bytes: null, refusal: UNDRAWN };
+    return { bytes: null, refusal: undrawn() };
   }
   const refusal = packaged.has(format) ? unpackRefusal(bytes) : null;
   return refusal ? { bytes: null, refusal } : { bytes, refusal: null };
@@ -68,7 +69,7 @@ export function DocumentPreview({
       <Suspense
         fallback={
           <div className="editor-loading" role="status">
-            미리보기를 준비하는 중…
+            {tr('editor.documentPreview.preparingPreview')}
           </div>
         }
       >

@@ -1,12 +1,14 @@
+import type { MessageKey } from '../../lib/i18n';
+
 /** The documents a tab draws itself, by the id `file_read` gives them (`file_read/format.rs`). */
 export const documentFormats = {
-  pdf: 'PDF 문서',
-  docx: 'Word 문서',
-  xlsx: 'Excel 통합 문서',
-  pptx: 'PowerPoint 프레젠테이션',
-  hwp: '한글 문서',
-  hwpx: '한글 문서',
-} as const;
+  pdf: 'editor.documentFormats.pdfDocument',
+  docx: 'editor.documentFormats.wordDocument',
+  xlsx: 'editor.documentFormats.excelWorkbook',
+  pptx: 'editor.documentFormats.powerPointPresentation',
+  hwp: 'editor.documentFormats.hwpDocument',
+  hwpx: 'editor.documentFormats.hwpDocument',
+} as const satisfies Record<string, MessageKey>;
 
 export type DocumentFormat = keyof typeof documentFormats;
 

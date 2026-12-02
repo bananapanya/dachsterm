@@ -1,4 +1,5 @@
 /** A service's or pod's port opened on this PC (design IX.4). The backend owns the forward. */
+import { tr, type MessageKey } from '../../lib/i18n';
 import type { KubeState } from './kubeModel';
 import { scopeOfGroup } from './logSearchModel';
 import { stateNote } from './polling';
@@ -49,31 +50,32 @@ export function serviceOfGroup(groupId: string): ForwardTarget | null {
   return { namespace: scope.value.slice(0, at), kind: 'service', name: scope.value.slice(at + 1) };
 }
 
-const refusals: Record<ForwardRefusal, string> = {
-  forbidden: '이 계정에는 포트 포워딩 권한(pods/portforward)이 없습니다.',
-  notFound: '대상을 찾을 수 없습니다. 지워졌거나 이름이 바뀌었을 수 있습니다.',
-  noSuchPort: '대상에 그 포트가 없습니다.',
+const refusals: Record<ForwardRefusal, MessageKey> = {
+  forbidden: 'kube.portForwardModel.noPermission',
+  notFound: 'kube.portForwardModel.targetNotFound',
+  noSuchPort: 'kube.portForwardModel.noSuchPort',
 };
 
 /** Why a forward did not open. The words come from the app, never from the cluster. */
 export function startNote(started: Exclude<ForwardStarted, { kind: 'open' }>) {
-  if (started.kind === 'refused') return refusals[started.reason];
-  if (started.state.kind === 'timedOut') return 'kubectl이 20초 안에 포워딩을 시작하지 못했습니다.';
-  return stateNote(started.state) || '포트 포워딩을 시작하지 못했습니다.';
+  if (started.kind === 'refused') return tr(refusals[started.reason]);
+  if (started.state.kind === 'timedOut') return tr('kube.portForwardModel.timedOut');
+  return stateNote(started.state) || tr('kube.portForwardModel.couldNotStart');
 }
 
 /** `null` when the user or the tab closed it, which needs no word. */
 export function endingNote(forward: PortForward, ending: ForwardEnding): string | null {
   const label = targetLabel(forward.target, forward.port);
+  const ended = (reason: string) => tr('kube.portForwardModel.forwardingEnded', { label, reason });
   switch (ending.kind) {
     case 'closed':
       return null;
     case 'exited':
-      return `${label} 포워딩이 끝났습니다. ${ending.message}`;
+      return ended(ending.message);
     case 'disconnected':
-      return `${label} 포워딩이 끝났습니다. 연결이 끊겼습니다.`;
+      return ended(tr('kube.portForwardModel.connectionLost'));
     case 'lost':
-      return `${label} 포워딩이 끝났습니다. ${stateNote(ending.state)}`;
+      return ended(stateNote(ending.state));
   }
 }
 

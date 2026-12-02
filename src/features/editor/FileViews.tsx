@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
+import { tr } from '../../lib/i18n';
 import { DocumentPreview } from './DocumentPreview';
 import { documentFormats, isDocumentFormat } from './documentFormats';
 import type { FileRead } from './fileRead';
@@ -34,17 +35,17 @@ export function Preview({
   const unknown = file.kind === 'document' && !isDocumentFormat(file.format);
   if (failure !== null || unknown)
     return (
-      <Notice title="미리 볼 수 없습니다">
+      <Notice title={tr('editor.fileViews.cannotPreview')}>
         {file.kind === 'document' && isDocumentFormat(file.format) && (
-          <p>{documentFormats[file.format]}</p>
+          <p>{tr(documentFormats[file.format])}</p>
         )}
-        <p role="alert">{failure ?? '이 문서 형식은 미리보기를 지원하지 않습니다.'}</p>
-        {open && <button onClick={open}>기본 프로그램으로 열기</button>}
+        <p role="alert">{failure ?? tr('editor.fileViews.formatNotSupported')}</p>
+        {open && <button onClick={open}>{tr('editor.filePane.openInDefaultProgram')}</button>}
       </Notice>
     );
   const actions = open && (
     <button type="button" className="preview-open" onClick={open}>
-      기본 프로그램으로 열기
+      {tr('editor.filePane.openInDefaultProgram')}
     </button>
   );
   if (file.kind === 'image')

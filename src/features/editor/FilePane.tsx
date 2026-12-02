@@ -48,7 +48,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
               // A program of this computer shows itself. A server file is a copy until it is saved.
               source.kind === 'ssh' &&
               setOpening({
-                text: '서버 파일을 가져와 기본 프로그램으로 열었습니다. 거기서 저장하면 업로드 여부를 묻습니다.',
+                text: tr('editor.filePane.openedServerFileInDefault'),
                 failed: false,
               }),
             (e: unknown) => setOpening({ text: errorText(e), failed: true }),
@@ -130,7 +130,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
           actions={
             open && (
               <button type="button" className="preview-open" onClick={open}>
-                기본 프로그램으로 열기
+                {tr('editor.filePane.openInDefaultProgram')}
               </button>
             )
           }
@@ -141,7 +141,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
           <p>
             {file.format} · {size}
           </p>
-          {open && <button onClick={open}>기본 프로그램으로 열기</button>}
+          {open && <button onClick={open}>{tr('editor.filePane.openInDefaultProgram')}</button>}
         </Notice>
       )}
       {file?.kind === 'large' && (
@@ -157,7 +157,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
           <p>{richText('editor.filePane.tabsCanOpenUpTo', { size })}</p>
           {/* A server file goes through the same 32MiB fetch, so only a local one can be handed on. */}
           {source.kind === 'local' && open && (
-            <button onClick={open}>기본 프로그램으로 열기</button>
+            <button onClick={open}>{tr('editor.filePane.openInDefaultProgram')}</button>
           )}
         </Notice>
       )}

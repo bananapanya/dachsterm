@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../../components/Icon';
+import { tr } from '../../../lib/i18n';
 import { FileTabBar } from '../TextDocument';
 import { fittedScale, percent, scaleOf, steppedZoom, zoomSteps, type Zoom } from './zoom';
 import './preview.css';
@@ -21,23 +22,27 @@ export function ZoomControls({
   const step = (direction: 1 | -1) =>
     change({ kind: 'scale', value: steppedZoom(scale, direction) });
   return (
-    <div className="file-tab-switch preview-zoom" role="group" aria-label="확대와 축소">
+    <div className="file-tab-switch preview-zoom" role="group" aria-label={tr('editor.pages.zoom')}>
       <button
         type="button"
-        aria-label="축소"
-        title="축소"
+        aria-label={tr('editor.pages.zoomOut')}
+        title={tr('editor.pages.zoomOut')}
         disabled={scale <= zoomSteps[0]}
         onClick={() => step(-1)}
       >
         <Icon name="minus" size={12} />
       </button>
-      <button type="button" title="100%로 보기" onClick={() => change({ kind: 'scale', value: 1 })}>
+      <button
+        type="button"
+        title={tr('editor.pages.viewAt100')}
+        onClick={() => change({ kind: 'scale', value: 1 })}
+      >
         {percent(scale)}
       </button>
       <button
         type="button"
-        aria-label="확대"
-        title="확대"
+        aria-label={tr('editor.pages.zoomIn')}
+        title={tr('editor.pages.zoomIn')}
         disabled={scale >= zoomSteps[zoomSteps.length - 1]}
         onClick={() => step(1)}
       >
@@ -48,7 +53,7 @@ export function ZoomControls({
         aria-pressed={zoom.kind === 'fit'}
         onClick={() => change({ kind: 'fit' })}
       >
-        폭 맞춤
+        {tr('editor.pages.fitWidth')}
       </button>
     </div>
   );
@@ -131,7 +136,9 @@ export function PagedPreview({
   return (
     <>
       <FileTabBar path={path}>
-        <span className="preview-count">{sizes.length}쪽</span>
+        <span className="preview-count">
+          {tr('editor.pages.pageCount', { count: sizes.length })}
+        </span>
         <ZoomControls zoom={zoom} scale={scale} change={setZoom} />
         {actions}
       </FileTabBar>
@@ -149,7 +156,7 @@ export function PagedPreview({
             className="preview-page"
             data-page={index}
             role="img"
-            aria-label={`${index + 1}쪽`}
+            aria-label={tr('editor.pages.page', { page: index + 1 })}
             style={{ width: size.width * scale, height: size.height * scale }}
           >
             {near.has(index) && children(index, scale)}

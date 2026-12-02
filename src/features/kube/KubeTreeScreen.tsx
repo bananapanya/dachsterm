@@ -103,9 +103,9 @@ export function KubeTreeScreen({
       ask?.(
         problemDraft({
           context: kube.context,
-          kind: '문제 파드',
+          kind: tr('kube.kubeTreeScreen.problemPod'),
           object: `${pod.namespace}/${pod.name}`,
-          detail: `${item.status} · 재시작 ${item.restarts}`,
+          detail: `${item.status} · ${tr('kube.agentDraft.restarts', { count: item.restarts })}`,
           pod,
           events: read,
         }),
@@ -171,7 +171,7 @@ export function KubeTreeScreen({
                 searchLogs({ kind: 'pod', value: `${item.pod.namespace}/${item.pod.name}` }),
             },
             {
-              label: '포트 포워딩…',
+              label: tr('kube.treeRowMenu.portForwarding'),
               run: () =>
                 setForwardTarget({
                   namespace: item.pod.namespace,
@@ -180,7 +180,7 @@ export function KubeTreeScreen({
                 }),
             },
             ...(ask && item.problem
-              ? [{ label: '에이전트에게 묻기…', run: () => askAbout(item) }]
+              ? [{ label: tr('kube.useAgentAsk.askTheAgent'), run: () => askAbout(item) }]
               : []),
             { label: tr('kube.kubeTreeScreen.copyVisibleTree'), separated: true, run: copyTree },
             actionItem(planDelete(item.pod), blocked, setPlan),

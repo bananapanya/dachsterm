@@ -36,3 +36,23 @@
 - `npx playwright test tests/ui/language.spec.ts --workers=1` Chromium 3개 통과. 다른 창에 열린 세션 폼의 한글 입력과 진행 중인 게임을 보존하면서 언어를 바꿨다. 영어로 체스 기물 이동, 장기 차림 변경, 오셀로 차례 안내를 확인했다.
 - `npm run test:ui -- --workers=2 --retries=1` 전체 Chromium 623개에서 622개는 첫 실행에 통과했다. 세션 설정 가져오기 미리보기 1개는 그룹을 찾는 5초 대기에서 시간 초과 후 재시도에 통과했다. 이어 해당 시나리오만 단독으로 3회 반복해 모두 통과했다.
 - Mac 실기기 확인 대기. MacBook에서 빌드한 뒤 메뉴 막대의 Edit/편집 전환, 로컬 네트워크 권한 문구, 실제 SSH 접속과 분리한 터미널 창을 확인한다.
+
+## I18N.3 (편집기·쿠버네티스·네이티브 오류)
+
+I18N.2(`6427c7f`) 뒤에 `dev`에 들어온 편집기·쿠버네티스 화면과 Rust 오류의 한국어 고정 문구를 옮겼다. 범위는 `src/features/editor/**`, `src/features/kube/**`의 비테스트 TS와 `src-tauri/src/**`의 사용자 문구다. 다른 기능 화면은 별도 작업이다.
+
+- 편집기: 문서·이미지·PDF·워드·시트·슬라이드·한글 문서 미리보기, 압축 파일 목록과 항목 보기, 기본 프로그램으로 열기. 문서 형식 이름(`documentFormats.ts`)과 압축 형식·항목 수(`archiveModel.ts`)는 번역 키를 갖고 표시할 때 현재 언어로 만든다. `editor.*`에 83개 키를 추가하고, 다시 쓰게 된 `editor.filePane.fileIsTooLargeTo`의 영어 문구를 고쳤다.
+- 쿠버네티스: 포트 포워딩 대화상자·머리 목록·종료 안내, 트리·문제·원인·로그 메뉴의 에이전트 질문, 인그레스의 서비스 연결 보기. 에이전트에게 보내는 초안(`agentDraft.ts`)은 만드는 시점의 언어로 쓰고 클러스터가 준 상태·이벤트·로그는 원문으로 넣는다. `kube.*`에 64개 키를 추가했고 `common.*`, `tools.portOpenTool.viewViaServiceConnection`은 기존 키를 썼다.
+- 네이티브: 압축 보기, 파일 찾기, SSH 키 등록과 서버 응답 해석, 쿠버네티스 포트 포워딩, 기본 프로그램 열기 확인 대화상자, 로컬 파일·시작 폴더, macOS 알림 설정, 터널 종료 사유, 원격 명령 입력, 구형 Office 형식 이름. `native.*`에 73개 키를 추가했고 같은 문장이 있던 11개는 기존 키(연결 ID, 앱 종료 중, 원격 명령 채널·실행 불가, Passphrase 길이, 키 파일 경로·확인, 경로 없음, 권한, kubectl 출력 형식, 조회 시작)를 썼다. 오류 문구 상수는 `MessageKey`가 되어 오류가 난 시점의 언어로 반환되고, Rust 테스트는 `.text()`와 비교한다.
+- 영어 개수 표현은 단수·복수가 갈리지 않게 `Entries: {count}`처럼 썼다. 서버 응답, 경로, 파일·대상 이름은 인자로 원문을 넣는다.
+- 남긴 한국어: I18N.2가 남긴 줄바꿈 판정 값(`fileText.ts`의 `혼합`·`없음`)과 글자 폭 정규식(`treeText.ts`), 테스트 데이터와 기대값. 새로 남긴 프로토콜·데이터 문자열은 없다.
+- 이 PC에서 컴파일하지 않은 macOS·Unix 전용 코드: `notification_permission.rs`의 `mod mac` 안 오류와 비macOS 분기, `#[cfg(all(test, unix))]` 테스트(`archive_view/remote.rs`, `file_search/content_remote.rs`, `file_search/remote.rs`)의 비교식.
+
+### Windows 검증 (2026-12-02, 작업 브랜치 미커밋 소스)
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check` 통과.
+- `npx vitest run src/features/editor src/features/kube src/lib/i18n` 35개 파일 492개 통과. 영어로 바꿨을 때 압축 항목 수·형식 이름, 포트 포워딩 거부·종료 안내, 에이전트 초안이 번역되고 kubectl 원문이 보존되는 테스트 3개를 추가했다.
+- `npx playwright test tests/ui/archive-view.spec.ts` 12개, 이어서 `ask-agent`, `file-preview`, `file-tab`, `kube-ingress`, `kube-port-forward`, `kube-problems`, `kube-tree`, `kube-log-search`, `port-tools`, `language` 10개 파일 `--workers=2` Chromium 180개 통과. 처음 같은 묶음을 한 번에 돌렸을 때는 동시에 실행한 cargo 빌드가 메모리 부족으로 실패하던 중이라 3개만 통과하고 나머지가 실패·미실행으로 끝났다. 소스 변경 없이 위와 같이 다시 실행해 모두 통과했다.
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `examples/`의 실환경 검사도 새 상수 비교로 고쳤다.
+- `cargo test -j1 --workspace --locked` 통과. Rust 라이브러리 885개와 다른 워크스페이스 테스트 1개 통과, 무시 10개. I18N.2 기록(768개)보다 많은 것은 그 뒤 `dev`에 들어온 기능 테스트 때문이다. 처음 `-j` 기본값으로 돌린 실행은 다른 작업 트리의 빌드와 겹쳐 rustc가 메모리 부족(os error 1455)으로 컴파일하지 못했다.
+- 대기: Docker가 없어 실제 SSH 서버의 압축 보기·찾기·키 등록과 kind 포트 포워딩은 실행하지 않았다. 네이티브 앱에서 영어로 기본 프로그램 열기 확인 대화상자를 띄워 보는 확인과 Mac 실기기 빌드도 대기다.

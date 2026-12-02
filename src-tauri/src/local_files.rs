@@ -432,7 +432,7 @@ pub async fn local_file_pick() -> Result<Option<String>> {
 /// editor would be given the distribution's network share.
 fn editor_takes(native: &Path, program: &str, wsl: bool) -> Result<()> {
     if native.is_dir() && (wsl || !crate::editor_location::opens_folders(program)) {
-        return Err("이 편집기로는 폴더를 열 수 없습니다.".into());
+        return Err(Msg::NATIVE_LOCAL_FILES_EDITOR_CANNOT_OPEN_FOLDERS.into());
     }
     Ok(())
 }
@@ -475,15 +475,15 @@ pub async fn local_files_open_default(
         .native
         .file_name()
         .and_then(|name| name.to_str())
-        .ok_or("이 파일 이름은 기본 프로그램으로 열 수 없습니다.")?;
+        .ok_or(Msg::NATIVE_FILE_OPENER_NAME_CANNOT_OPEN_IN_DEFAULT)?;
     crate::file_opener::check_default(name).await?;
     blocking(move || {
         if !location.native.is_file() {
-            return Err("파일을 찾을 수 없습니다.".into());
+            return Err(Msg::NATIVE_LOCAL_FILES_FILE_NOT_FOUND.into());
         }
         Opener::Default
             .launch(&location.native)
-            .map_err(|_| "이 파일을 여는 프로그램을 실행할 수 없습니다.".into())
+            .map_err(|_| Msg::NATIVE_LOCAL_FILES_CANNOT_START_PROGRAM.into())
     })
     .await
 }

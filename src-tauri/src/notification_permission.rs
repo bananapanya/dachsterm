@@ -101,7 +101,10 @@ mod mac {
             .ok()
             .filter(|status| status.success())
             .map(|_| ())
-            .ok_or_else(|| "시스템 설정을 열지 못했습니다.".to_string())
+            .ok_or_else(|| {
+                crate::ui_text::MessageKey::NATIVE_NOTIFICATION_PERMISSION_COULD_NOT_OPEN_SYSTEM_SETTINGS
+                    .to_string()
+            })
     }
 }
 
@@ -140,7 +143,7 @@ pub async fn notification_settings_open() -> Result<()> {
     return blocking(mac::open_settings).await?;
     // The settings only offer this where the permission was read, which is macOS alone.
     #[cfg(not(target_os = "macos"))]
-    Err("이 OS에서는 알림 설정을 열 수 없습니다.".into())
+    Err(crate::ui_text::MessageKey::NATIVE_NOTIFICATION_PERMISSION_NOT_AVAILABLE_ON_THIS_OS.into())
 }
 
 #[cfg(test)]

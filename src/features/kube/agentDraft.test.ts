@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DRAFT_LIMIT } from '../../lib/agentDraft';
+import { setLocale } from '../../lib/i18n';
 import { causeDraft, logDraft, problemDraft } from './agentDraft';
 import type { ContainerDetail, PodEvent, PodOverview } from './detailTypes';
 import type { KubePod } from './snapshotTypes';
@@ -162,5 +163,30 @@ describe('drafts about Kubernetes', () => {
     expect(new TextEncoder().encode(many.text).length).toBeLessThanOrEqual(DRAFT_LIMIT);
     expect(many.text).toContain('로그 (앞부분 생략');
     expect(many.text).toContain('line 2999');
+  });
+
+  it('writes the draft in the display language and leaves cluster text as it is', () => {
+    setLocale('en');
+    try {
+      const made = problemDraft({
+        context: '',
+        kind: 'Problem pod',
+        object: 'web/api-1',
+        detail: 'CrashLoopBackOff',
+        pod,
+        events: null,
+      });
+      expect(made.text).toContain(
+        'Context: (default)\nTarget: web/api-1\nProblem: Problem pod · CrashLoopBackOff',
+      );
+      expect(made.text).toContain(
+        'app: Waiting CrashLoopBackOff · Restarts 3 · Last terminated OOMKilled (exit code 137)',
+      );
+      expect(logDraft({ context: 'prod', source: 'web/api-1', lines: ['boom'] }).title).toBe(
+        'Log lines: 1 · web/api-1',
+      );
+    } finally {
+      setLocale('ko');
+    }
   });
 });

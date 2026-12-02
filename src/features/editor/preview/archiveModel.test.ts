@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLocale } from '../../../lib/i18n';
 import {
   blockedReason,
   buildTree,
@@ -130,5 +131,17 @@ describe('words', () => {
     expect(countLabel({ entries, truncated: true })).toBe('항목 1,234개 (앞부분만 표시)');
     expect(containerLabel('tar.gz')).toBe('TAR.GZ 압축');
     expect(containerLabel('rar')).toBe('압축 파일');
+  });
+
+  it('names the archive and its count in the display language', () => {
+    const entries = Array.from({ length: 1234 }, (_, index) => file(`f${index}`));
+    setLocale('en');
+    try {
+      expect(countLabel({ entries, truncated: true })).toBe('Entries: 1,234 (first part only)');
+      expect(containerLabel('zip')).toBe('ZIP archive');
+      expect(containerLabel('toString')).toBe('Archive');
+    } finally {
+      setLocale('ko');
+    }
   });
 });

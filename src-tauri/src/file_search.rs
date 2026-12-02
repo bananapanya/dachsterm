@@ -2,6 +2,7 @@
 //! server. A search belongs to the tab that started it (`id`). Starting another, the cancel command,
 //! closing the tab, a closed connection and the app quitting each end it. Names come to the tab in
 //! batches, each with a rank the window sorts by; a content search sends files with their lines.
+use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, local_files, source::Source, ssh::Connections, stops::Stops, storage::Result,
 };
@@ -32,12 +33,12 @@ const BATCH_WAIT: Duration = Duration::from_millis(100);
 pub(crate) const MAX_QUERY: usize = 1_000;
 const MAX_WORDS: usize = 16;
 
-pub const FTP: &str = "FTP 연결에서는 찾기를 쓸 수 없습니다.";
-pub const NO_WORDS: &str = "찾을 낱말을 넣으세요.";
-pub const NO_FOLDER: &str = "폴더를 열 수 없습니다. 경로와 권한을 확인하세요.";
-pub const BAD_REGEX: &str = "정규식이 올바르지 않습니다.";
-const LONG_QUERY: &str = "찾을 낱말이 너무 깁니다.";
-const BAD_REQUEST: &str = "찾기 요청을 확인하세요.";
+pub const FTP: Msg = Msg::NATIVE_FILE_SEARCH_NOT_OVER_FTP;
+pub const NO_WORDS: Msg = Msg::NATIVE_FILE_SEARCH_ENTER_WORDS_TO_FIND;
+pub const NO_FOLDER: Msg = Msg::NATIVE_FILE_SEARCH_CANNOT_OPEN_FOLDER;
+pub const BAD_REGEX: Msg = Msg::NATIVE_FILE_SEARCH_INVALID_REGEX;
+const LONG_QUERY: Msg = Msg::NATIVE_FILE_SEARCH_WORDS_TOO_LONG;
+const BAD_REQUEST: Msg = Msg::NATIVE_FILE_SEARCH_CHECK_THE_SEARCH_REQUEST;
 
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -470,14 +471,20 @@ mod tests {
 
     #[test]
     fn a_search_needs_words_and_not_too_many() {
-        assert_eq!(Query::new("   ", false).err().as_deref(), Some(NO_WORDS));
+        assert_eq!(
+            Query::new("   ", false).err().as_deref(),
+            Some(NO_WORDS.text())
+        );
         let many = vec!["w"; MAX_WORDS + 1]
             .iter()
             .enumerate()
             .map(|(i, w)| format!("{w}{i}"))
             .collect::<Vec<_>>()
             .join(" ");
-        assert_eq!(Query::new(&many, false).err().as_deref(), Some(LONG_QUERY));
+        assert_eq!(
+            Query::new(&many, false).err().as_deref(),
+            Some(LONG_QUERY.text())
+        );
         assert!(Query::new(&"a".repeat(MAX_QUERY + 1), false).is_err());
         assert_eq!(Query::new("a a A", false).unwrap().words(), ["a"]);
     }

@@ -321,7 +321,7 @@ mod tests {
         let mut report = Report::new(NAME_LIMIT, |_| {});
         for root in [tree.root().join("none"), tree.root().join("a.txt")] {
             let refused = names(&root, &query, false, &Stop::never(), &mut report);
-            assert_eq!(refused.err().as_deref(), Some(NO_FOLDER));
+            assert_eq!(refused.err().as_deref(), Some(NO_FOLDER.text()));
         }
     }
 

@@ -1,5 +1,6 @@
 // What an archive tab shows, worked out from the flat list `archive_list` returns: the folder tree,
 // which rows are open, and the words for sizes, times and counts.
+import { tr, type MessageKey } from '../../../lib/i18n';
 
 export type ArchiveEntryKind = 'file' | 'directory' | 'link' | 'special' | 'unsafe';
 
@@ -148,23 +149,26 @@ export function formatModified(seconds: number | null, localTimes: boolean) {
 
 /** Why a row cannot be opened, or null when it can. */
 export function blockedReason(kind: ArchiveEntryKind) {
-  if (kind === 'unsafe') return '이름이 압축 파일 밖을 가리켜 열 수 없는 항목입니다.';
-  if (kind === 'link') return '링크 항목은 열지 않습니다.';
-  if (kind === 'special') return '장치나 파이프 같은 특수 항목은 열 수 없습니다.';
+  if (kind === 'unsafe') return tr('editor.archiveModel.unsafeEntry');
+  if (kind === 'link') return tr('editor.archiveModel.linkEntry');
+  if (kind === 'special') return tr('editor.archiveModel.specialEntry');
   return null;
 }
 
-const containers: Record<string, string> = {
-  zip: 'ZIP 압축',
-  tar: 'TAR 묶음',
-  'tar.gz': 'TAR.GZ 압축',
+const containers: Record<string, MessageKey> = {
+  zip: 'editor.archiveModel.zipArchive',
+  tar: 'editor.archiveModel.tarArchive',
+  'tar.gz': 'editor.archiveModel.tarGzArchive',
 };
 
 /** The archive's kind in words, from the id `file_read` gives it. */
-export const containerLabel = (format: string) => containers[format] ?? '압축 파일';
+export const containerLabel = (format: string) =>
+  tr(Object.hasOwn(containers, format) ? containers[format] : 'editor.archiveModel.archive');
 
 /** `항목 1,234개`, with what was left out when the list was cut. */
 export function countLabel(listing: Pick<ArchiveListing, 'entries' | 'truncated'>) {
-  const count = `항목 ${listing.entries.length.toLocaleString('en-US')}개`;
-  return listing.truncated ? `${count} (앞부분만 표시)` : count;
+  const count = tr('editor.archiveModel.entryCount', {
+    count: listing.entries.length.toLocaleString('en-US'),
+  });
+  return listing.truncated ? tr('editor.archiveModel.firstPartOnly', { count }) : count;
 }

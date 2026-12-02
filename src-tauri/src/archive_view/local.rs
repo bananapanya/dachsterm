@@ -326,7 +326,7 @@ mod tests {
         // Sixteen bytes at most, or a refusal: never the four megabytes behind them.
         match read(&path, "bomb.txt", &ReadOptions::default()) {
             Ok(result) => assert!(text_of(result.content).len() <= 16),
-            Err(message) => assert_eq!(message, DAMAGED),
+            Err(message) => assert_eq!(message, DAMAGED.text()),
         }
         // Fewer bytes than declared are not shown as if they were the whole entry.
         let short = folder.with(
@@ -334,7 +334,7 @@ mod tests {
             &zip(&[ZipEntry::file("short.txt", b"tiny").declaring(4096)]),
         );
         let result = read(&short, "short.txt", &ReadOptions::default());
-        assert_eq!(result.err().as_deref(), Some(DAMAGED));
+        assert_eq!(result.err().as_deref(), Some(DAMAGED.text()));
     }
 
     #[test]
@@ -342,22 +342,22 @@ mod tests {
         let folder = Folder::new();
         assert_eq!(
             listed(&folder.0.join("없음.zip")).err().as_deref(),
-            Some(NO_PATH)
+            Some(NO_PATH.text())
         );
-        assert_eq!(listed(&folder.0).err().as_deref(), Some(NOT_ARCHIVE));
+        assert_eq!(listed(&folder.0).err().as_deref(), Some(NOT_ARCHIVE.text()));
         let text = folder.with("a.zip", b"plain words");
-        assert_eq!(listed(&text).err().as_deref(), Some(NOT_ARCHIVE));
+        assert_eq!(listed(&text).err().as_deref(), Some(NOT_ARCHIVE.text()));
         let locked = folder.with(
             "locked.zip",
             &zip(&[ZipEntry::file("s.txt", b"0123456789abcdef").encrypted()]),
         );
-        assert_eq!(listed(&locked).err().as_deref(), Some(ENCRYPTED));
+        assert_eq!(listed(&locked).err().as_deref(), Some(ENCRYPTED.text()));
         let plain = folder.with("a.tar", &sample_tar());
         assert_eq!(
             read(&plain, "missing.txt", &ReadOptions::default())
                 .err()
                 .as_deref(),
-            Some(MISSING)
+            Some(MISSING.text())
         );
     }
 
@@ -367,7 +367,7 @@ mod tests {
         let path = folder.with("a.tar.gz", &gz(&sample_tar()));
         let (_sender, receiver) = tokio::sync::watch::channel(true);
         let stopped = list(&path, &Stop(receiver), &mut |_| {});
-        assert_eq!(stopped.err().as_deref(), Some(super::super::STOPPED));
+        assert_eq!(stopped.err().as_deref(), Some(super::super::STOPPED.text()));
     }
 
     #[test]
@@ -391,7 +391,7 @@ mod tests {
         );
         assert_eq!(
             export(&huge, "raw.bin", &target).err().as_deref(),
-            Some(TOO_LARGE_TO_EXPORT)
+            Some(TOO_LARGE_TO_EXPORT.text())
         );
         let left: Vec<_> = std::fs::read_dir(&folder.0)
             .unwrap()

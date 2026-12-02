@@ -171,7 +171,7 @@ export function PodLogsView({
               at: keyed ? anchorBelow(event.currentTarget) : { x: event.clientX, y: event.clientY },
               items: [
                 {
-                  label: '에이전트에게 묻기…',
+                  label: tr('kube.useAgentAsk.askTheAgent'),
                   run: () => ask(logDraft({ context: kube.context, source, lines: picked })),
                 },
               ],
@@ -188,7 +188,7 @@ export function PodLogsView({
       )}
       {menu && (
         <ContextMenu
-          label="로그 메뉴"
+          label={tr('kube.podLogsView.logMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

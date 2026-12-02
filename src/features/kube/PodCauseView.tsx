@@ -78,7 +78,7 @@ export function PodCauseView({
         const keyed = !event.clientX && !event.clientY;
         setMenu({
           at: keyed ? anchorBelow(event.target as Element) : { x: event.clientX, y: event.clientY },
-          items: [{ label: '에이전트에게 묻기…', run: askAbout }],
+          items: [{ label: tr('kube.useAgentAsk.askTheAgent'), run: askAbout }],
         });
       }}
     >
@@ -149,7 +149,7 @@ export function PodCauseView({
       </pre>
       {menu && (
         <ContextMenu
-          label="원인 메뉴"
+          label={tr('kube.podCauseView.causeMenu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}
