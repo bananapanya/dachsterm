@@ -128,7 +128,11 @@ export function useFileTree<T extends FileEntry>(
         disabled: !path || !external,
         run: () => external?.(),
       },
-      { label: '기본 프로그램으로 열기', disabled: !path || !byDefault, run: () => byDefault?.() },
+      {
+        label: tr('sftp.fileTree.openWithDefault'),
+        disabled: !path || !byDefault,
+        run: () => byDefault?.(),
+      },
     ],
     toggle(folder: string) {
       const expanded = new Set(tree.expanded);
@@ -269,7 +273,7 @@ export function FileListArea({
       <TabStopContext.Provider value={keys.stop}>{children}</TabStopContext.Provider>
       {menu && (
         <ContextMenu
-          label="현재 폴더"
+          label={tr('sftp.fileTree.currentFolder')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

@@ -17,20 +17,20 @@ export function workspaceItems(links: WorkspaceLinks): PaletteItem[] {
     {
       id: 'workspace.save',
       title: tr('app.workspaceItems.save'),
-      group: '작업 공간',
+      group: 'workspace',
       blocked: links.saveBlocked(),
       run: links.save,
     },
     {
       id: 'workspace.list',
       title: tr('app.workspaceItems.list'),
-      group: '작업 공간',
+      group: 'workspace',
       run: links.list,
     },
     ...links.entries.map((entry): PaletteItem => ({
       id: `workspace:${entry.id}`,
       title: entry.name,
-      group: '작업 공간',
+      group: 'workspace',
       detail: tr('app.workspaceItems.open'),
       run: () => links.open(entry),
     })),

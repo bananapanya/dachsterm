@@ -50,6 +50,7 @@ pub struct SignRequest {
     pub fingerprint: String,
     pub login_user: Option<String>,
     pub namespace: Option<String>,
+    /// A login's server, only when its host key signed the login's session (S.7).
     pub host_key: Option<String>,
     pub source: Source,
     /// Asked by a program in a local tab (DX.13), not by a server.
@@ -284,7 +285,7 @@ pub fn open(
         login_path: control.profile.key_path.clone(),
         extras: control.profile.forward_keys.clone(),
         system: None,
-        host_key: None,
+        bindings: Vec::new(),
         stop: stop.clone(),
     };
     // Owned by the connection: it ends with the channel or when the connection stops.

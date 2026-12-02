@@ -143,7 +143,7 @@ export function useGitView(session: TerminalSession | undefined): GitViewModel {
     result: store.result(folder),
     error: store.scheduler.error,
     folder,
-    remote: !session.localTarget,
+    remote: session.kind !== 'local',
     refresh: () => {
       store.request('manual', folder);
       status.request('manual', folder);

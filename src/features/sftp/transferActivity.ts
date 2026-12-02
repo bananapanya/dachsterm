@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import type { Transfer } from './TransferQueue';
 
 /** A queue with any of these is not done yet. A paused transfer waits for the user. */
@@ -39,5 +40,7 @@ export function transferEvents(memory: TransferMemory | null, list: readonly Tra
 /** One line for the transfers that finished together. */
 export function finishedText(transfers: readonly Transfer[]) {
   const [first, ...rest] = transfers;
-  return rest.length ? `${first.name} 외 ${rest.length}건` : first.name;
+  return rest.length
+    ? tr('sftp.transferActivity.andMore', { name: first.name, count: rest.length })
+    : first.name;
 }

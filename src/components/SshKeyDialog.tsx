@@ -40,7 +40,7 @@ function Finished({
     <>
       <p>
         {tr('components.sshKeyDialog.addThePublicKeyBelow')}
-        {install && ' 세션에 등록하면 저장된 SSH 세션의 서버에 바로 추가합니다.'}
+        {install && ` ${tr('components.sshKeyDialog.installHint')}`}
       </p>
       <dl className="ssh-key-result">
         <dt>{tr('components.sshKeyDialog.saveLocation')}</dt>
@@ -65,7 +65,7 @@ function Finished({
         </button>
         {install && (
           <button type="button" onClick={install}>
-            세션에 등록…
+            {tr('components.sshKeyDialog.addToSession')}
           </button>
         )}
         <button type="button" className="primary" onClick={copy}>

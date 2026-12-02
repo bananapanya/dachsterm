@@ -127,11 +127,12 @@ export function useTabMenu({
           if (other !== key) actions.close(other);
         }),
     };
+    const can = session ? capabilities(session) : null;
     const entries = tabMenuEntries({
-      capabilities: session ? capabilities(session) : null,
+      capabilities: can,
       selection: session && asksAgent(session) ? session.terminal.hasSelection() : null,
       kube:
-        session && capabilities(session).kube
+        session && can?.kube
           ? kubeMenu(session.profile.workspace, session.view.snapshot().kube)
           : null,
       reload: actions.files.reloadable(key),
@@ -140,7 +141,11 @@ export function useTabMenu({
       review: reviewable(session),
       connection: !session ? null : ['closed', 'error'].includes(status!) ? 'ended' : 'live',
       recording: !!session && isRecording(logStatusOf(session.connectionId)),
-      highlight: session && highlightLibrary().items.length ? session.highlighter.enabled : null,
+      // Read only from a tab with a terminal: asking an FTP tab would make it an xterm (U4).
+      highlight:
+        session && can?.terminal && highlightLibrary().items.length
+          ? session.highlighter.enabled
+          : null,
       groupCount: groups(workspace.layout.root).length,
       zoomed: workspace.zoomed,
       otherTabs: group.tabs.length - 1,

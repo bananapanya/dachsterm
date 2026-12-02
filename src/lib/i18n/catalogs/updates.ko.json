@@ -1,4 +1,7 @@
 {
+  "updates.sponsorSettings.note": "DachsTerm은 무료입니다. 후원 여부와 관계없이 모든 기능을 똑같이 쓸 수 있습니다.",
+  "updates.sponsorSettings.open": "후원 페이지 열기",
+  "updates.sponsorSettings.title": "후원",
   "updates.updateBadge.downloading": "{version} 받는 중{value2}",
   "updates.updateBadge.installFromSettingsUpdate": "설정 → 업데이트에서 설치합니다",
   "updates.updateBadge.installing": "{version} 설치 중",

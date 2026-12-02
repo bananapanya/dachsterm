@@ -14,6 +14,8 @@ import gamesKo from './catalogs/games.ko.json' with { type: 'json' };
 import gamesEn from './catalogs/games.en.json' with { type: 'json' };
 import gitKo from './catalogs/git.ko.json' with { type: 'json' };
 import gitEn from './catalogs/git.en.json' with { type: 'json' };
+import keyInstallKo from './catalogs/keyInstall.ko.json' with { type: 'json' };
+import keyInstallEn from './catalogs/keyInstall.en.json' with { type: 'json' };
 import kubeKo from './catalogs/kube.ko.json' with { type: 'json' };
 import kubeEn from './catalogs/kube.en.json' with { type: 'json' };
 import libKo from './catalogs/lib.ko.json' with { type: 'json' };
@@ -22,6 +24,8 @@ import monitoringKo from './catalogs/monitoring.ko.json' with { type: 'json' };
 import monitoringEn from './catalogs/monitoring.en.json' with { type: 'json' };
 import nativeKo from './catalogs/native.ko.json' with { type: 'json' };
 import nativeEn from './catalogs/native.en.json' with { type: 'json' };
+import searchKo from './catalogs/search.ko.json' with { type: 'json' };
+import searchEn from './catalogs/search.en.json' with { type: 'json' };
 import sessionsKo from './catalogs/sessions.ko.json' with { type: 'json' };
 import sessionsEn from './catalogs/sessions.en.json' with { type: 'json' };
 import settingsKo from './catalogs/settings.ko.json' with { type: 'json' };
@@ -48,10 +52,12 @@ export const ko = {
   ...editorKo,
   ...gamesKo,
   ...gitKo,
+  ...keyInstallKo,
   ...kubeKo,
   ...libKo,
   ...monitoringKo,
   ...nativeKo,
+  ...searchKo,
   ...sessionsKo,
   ...settingsKo,
   ...sftpKo,
@@ -70,10 +76,12 @@ export const en = {
   ...editorEn,
   ...gamesEn,
   ...gitEn,
+  ...keyInstallEn,
   ...kubeEn,
   ...libEn,
   ...monitoringEn,
   ...nativeEn,
+  ...searchEn,
   ...sessionsEn,
   ...settingsEn,
   ...sftpEn,

@@ -77,7 +77,7 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
   if (typeof state.selection === 'boolean')
     view.push({
       command: 'askSelection',
-      label: '선택 영역을 채팅에 넣기',
+      label: tr('app.tabMenu.selectionToChat'),
       disabled: !state.selection,
     });
   if (can?.log)

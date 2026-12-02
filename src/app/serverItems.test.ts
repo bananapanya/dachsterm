@@ -61,7 +61,7 @@ describe('server items', () => {
       ['server:portOpen', '포트 개통 확인…'],
       ['server:kube', '쿠버네티스 화면 열기'],
     ]);
-    expect(new Set(items.map((i) => i.group))).toEqual(new Set(['서버']));
+    expect(new Set(items.map((i) => i.group))).toEqual(new Set(['server']));
     expect(items[0].heading).toBe('이 서버 · web-01');
     expect(items.every((i) => i.blocked === null && !i.keys)).toBe(true);
   });

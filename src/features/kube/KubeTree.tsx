@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { anchorBelow, isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import type { PodRef } from './detailTypes';
+import { KubeTreeHead } from './KubeTreeHead';
 import { KubeTreeRow } from './KubeTreeRow';
 import { kindNotes, stateNote, type SnapshotStore } from './polling';
 import {
@@ -26,12 +27,12 @@ import {
   sortForest,
   treeRows,
   type Grouping,
-  type SortColumn,
   type TreeRow,
   type TreeView,
 } from './tree';
 import { visibleRange } from './treeFormat';
 import { foldable, leavesFilter, parentIndex, treeKeyAction } from './treeKeys';
+import type { RowRequest } from './treeRowMenu';
 import { filterActive, matches, parseFilter, podViews, type PodView } from './treePods';
 import { readTreePrefs, writeTreePrefs } from './treePrefs';
 import type { ShownTree } from './treeText';
@@ -64,7 +65,8 @@ export const KubeTree = memo(function KubeTree({
   view: TreeView;
   setView: Dispatch<SetStateAction<TreeView>>;
   onPod: (action: PodAction, view: PodView, at?: MenuPoint) => void;
-  onRow: (row: TreeRow, at?: MenuPoint) => void;
+  /** A row other than a pod: its menu, or its panel from a key or a double click. */
+  onRow: (row: TreeRow, request: RowRequest) => void;
   panelOpen: boolean;
   closePanel: () => void;
   /** A pod shell ended: put the cursor back on its pod. A new object asks again. */
@@ -239,7 +241,7 @@ export const KubeTree = memo(function KubeTree({
     select(index);
     shown.current = { rows, metrics, grouping, collectedAt: pods.collectedAt ?? 0 };
     if (row.type === 'pod') onPod('menu', row.view, at);
-    else onRow(row, at);
+    else onRow(row, { kind: 'menu', at });
   };
 
   const rowAnchor = () => {
@@ -304,6 +306,7 @@ export const KubeTree = memo(function KubeTree({
         return;
       case 'events':
         if (active.type === 'pod') onPod('events', active.view);
+        else onRow(active, { kind: 'detail', tab: 'events' });
         return;
     }
   };
@@ -318,16 +321,6 @@ export const KubeTree = memo(function KubeTree({
         : forest.length === 0
           ? tr('kube.kubeTree.noPodsMatchTheCriteria')
           : '';
-
-  const column = (id: SortColumn, title: string) => (
-    <span
-      className="kube-tree-sort"
-      onClick={() => setView((now) => ({ ...now, sort: nextSort(now.sort, id) }))}
-    >
-      {title}
-      {sort.column === id && (sort.descending ? ' ↓' : ' ↑')}
-    </span>
-  );
 
   return (
     <div className="kube-tree" role="tabpanel" aria-label={tr('kube.kubeTree.tree')}>
@@ -402,20 +395,11 @@ export const KubeTree = memo(function KubeTree({
           setScroll((now) => (now.top === top ? now : { ...now, top }));
         }}
       >
-        <div className="kube-tree-row kube-tree-head" aria-hidden="true">
-          {column('name', tr('common.name'))}
-          {column('status', tr('kube.kubeTree.status'))}
-          {column('ready', tr('kube.kubeTree.ready'))}
-          {column('restarts', tr('kube.kubeTree.restart'))}
-          {column('cpu', metrics ? 'CPU' : tr('kube.kubeTree.cpuRequestLimit'))}
-          {column(
-            'memory',
-            metrics ? tr('kube.kubeTree.memory') : tr('kube.kubeTree.memoryRequestLimit'),
-          )}
-          {column('node', tr('kube.kubeTree.node'))}
-          <span>{tr('kube.kubeTree.worker')}</span>
-          {column('age', tr('kube.kubeTree.age'))}
-        </div>
+        <KubeTreeHead
+          sort={sort}
+          metrics={metrics}
+          setSort={(id) => setView((now) => ({ ...now, sort: nextSort(now.sort, id) }))}
+        />
         {empty && <p className="kube-tree-empty">{empty}</p>}
         {!empty && (
           <div style={{ height: rows.length * ROW_HEIGHT, position: 'relative' }}>
@@ -434,7 +418,11 @@ export const KubeTree = memo(function KubeTree({
                   now={pods.collectedAt ?? 0}
                   select={() => select(index)}
                   fold={() => fold(row)}
-                  open={row.type === 'pod' ? () => onPod('logs', row.view) : undefined}
+                  open={() =>
+                    row.type === 'pod'
+                      ? onPod('logs', row.view)
+                      : onRow(row, { kind: 'detail', tab: 'overview' })
+                  }
                   menu={(at) => rowMenu(row, index, at)}
                 />
               );

@@ -54,7 +54,7 @@ export function FilePanel({ session }: { session?: TerminalSession }) {
 function ConnectedFiles({ session }: { session: TerminalSession }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   const id = session.connectionId;
-  const isFtp = !!session.profile.protocol && session.profile.protocol !== 'ssh';
+  const isFtp = session.kind === 'ftp';
   const [listing, setListing] = useState<Listing>({ path: '.', entries: [] });
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<Entry | null>(null);

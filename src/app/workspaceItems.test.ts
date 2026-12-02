@@ -18,10 +18,10 @@ describe('palette items for named workspaces', () => {
     const l = links();
     const items = workspaceItems(l);
     expect(items.map((i) => [i.id, i.title, i.group, i.detail ?? ''])).toEqual([
-      ['workspace.save', '지금 배치를 작업 공간으로 저장…', '작업 공간', ''],
-      ['workspace.list', '작업 공간 열기…', '작업 공간', ''],
-      ['workspace:w1', '운영', '작업 공간', '작업 공간 열기'],
-      ['workspace:w2', '개발', '작업 공간', '작업 공간 열기'],
+      ['workspace.save', '지금 배치를 작업 공간으로 저장…', 'workspace', ''],
+      ['workspace.list', '작업 공간 열기…', 'workspace', ''],
+      ['workspace:w1', '운영', 'workspace', '작업 공간 열기'],
+      ['workspace:w2', '개발', 'workspace', '작업 공간 열기'],
     ]);
     expect(items.every((i) => !i.keys)).toBe(true);
     items[0].run();

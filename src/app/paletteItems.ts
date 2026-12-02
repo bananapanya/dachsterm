@@ -2,6 +2,7 @@ import { games } from '../features/games/catalog';
 import type { TerminalSession } from '../features/terminal/session';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { Snippet } from '../features/terminal/snippets';
+import { tr } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 import { requestSettings } from '../lib/settingsRequest';
 import { actionEntries, keyLabel, type ActionContext } from './actionCatalog';
@@ -39,7 +40,7 @@ function titleOfTab(tab: TabRef, sources: PaletteSources) {
   if (tab.kind === 'session')
     return sources.sessions.find((s) => s.tabId === tab.tabId)?.profile.name;
   if (tab.kind === 'game') return games.find((game) => game.id === tab.id)?.title;
-  if (tab.kind === 'preview') return '터미널 미리보기';
+  if (tab.kind === 'preview') return tr('app.terminalPreviewCell.terminalPreview');
   return sources.tabTitle(tabKey(tab));
 }
 
@@ -59,7 +60,7 @@ export function paletteItems(
       {
         id: `tab:${tabKey(tab)}`,
         title,
-        group: '열린 탭',
+        group: 'openTabs',
         run: () => {
           context.workspace.open(tab);
           if (tab.kind === 'session') focusActiveTerminal();
@@ -71,15 +72,15 @@ export function paletteItems(
   const connections = sources.profiles.map((profile): PaletteItem => ({
     id: `profile:${profile.id}`,
     title: profile.name,
-    group: '연결',
+    group: 'connection',
     detail: address(profile),
     run: () => sources.connect(profile),
   }));
   const locals = sources.locals.map((target): PaletteItem => ({
     id: `local:${target.id}`,
     title: target.name,
-    group: '연결',
-    detail: target.kind === 'wsl' ? 'WSL 배포판' : '로컬 셸',
+    group: 'connection',
+    detail: tr(target.kind === 'wsl' ? 'app.app.wslDistribution' : 'app.app.localShell'),
     run: () => sources.openLocal(target),
   }));
   const actions = actionEntries
@@ -95,21 +96,21 @@ export function paletteItems(
   const chats = sources.chats.map((chat): PaletteItem => ({
     id: `chat:${chat.key}`,
     title: chat.title,
-    group: '채팅',
+    group: 'chat',
     detail: chat.detail,
     run: chat.go,
   }));
   const snippetItems = snippets.map((snippet): PaletteItem => ({
     id: `snippet:${snippet.id}`,
     title: snippet.name,
-    group: '스니펫',
+    group: 'snippets',
     detail: snippet.group || undefined,
     run: () => sources.openSnippet(snippet.id),
   }));
   const settings = settingsSections.map(({ id, label }): PaletteItem => ({
     id: `settings:${id}`,
-    title: `설정 › ${label}`,
-    group: '설정',
+    title: tr('app.paletteItems.settingsSection', { section: label }),
+    group: 'settings',
     run: () => requestSettings({ section: id }),
   }));
   return [

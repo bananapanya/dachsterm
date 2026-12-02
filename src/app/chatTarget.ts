@@ -1,6 +1,7 @@
 import type { ChatProgram } from '../features/chat/chatPlaces';
 import type { ChatPlace } from '../features/chat/chatSession';
 import type { TerminalSession } from '../features/terminal/session';
+import { tr } from '../lib/i18n';
 import { folderProblem } from '../lib/shell';
 
 export type ChatTarget = { place: ChatPlace; folder: string; program: ChatProgram };
@@ -24,12 +25,12 @@ export function targetOf(
   program: ChatProgram,
   folder?: string,
 ): ChatTarget | string {
-  if (!terminal) return '따라갈 터미널 탭이 없습니다. 터미널 탭을 고르거나 위치를 고정하세요.';
+  if (!terminal) return tr('app.useChatTabs.noTerminalTabToFollow');
   const at = folder ?? terminal.snapshot().directory ?? '';
   const kind = terminal.kind;
   if (kind === 'local' && terminal.localTarget?.kind === 'shell')
     return { place: { kind: 'local', name: terminal.localTarget.name }, folder: at, program };
-  if (kind !== 'ssh') return '이 탭에서는 채팅을 열 수 없습니다. SSH나 로컬 셸 탭을 고르세요.';
+  if (kind !== 'ssh') return tr('app.useChatTabs.chatIsNotAvailableIn');
   return {
     place: { kind: 'ssh', profile: terminal.profile, via: viaOf(terminal) },
     folder: folderProblem(at) ? '' : at,

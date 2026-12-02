@@ -67,7 +67,7 @@ export function folderItems<T>(
     return {
       id: `workspace-folder:${folder.place.kind}:${placeKey(folder.place)}:${folder.path}`,
       title: folder.name,
-      group: '작업 공간 폴더',
+      group: 'workspaceFolder',
       heading,
       detail: `${links.placeName(folder.place)} · ${folder.path}`,
       blocked: tab ? null : tr('app.workspaceFolderItems.noTab'),

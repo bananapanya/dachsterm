@@ -17,6 +17,7 @@ import {
   type PendingAttachment,
 } from './promptAttachments';
 import type { TerminalSession } from './session';
+import { localTargetOf } from './sessionKind';
 
 /** Clipboard images and dropped files for one terminal pane. Enter is never sent. */
 export function usePromptAttachments(
@@ -29,7 +30,8 @@ export function usePromptAttachments(
   useEffect(() => {
     visible.current = active;
   }, [active]);
-  const attachable = !session.podTerminal && session.profile.protocol === 'ssh';
+  // A server or this PC's shell. Telnet, a serial line and a pod command take no files.
+  const attachable = session.kind === 'ssh' || session.kind === 'local';
 
   /** The tab or connection may have changed during the upload. Then the path is only reported. */
   const type = useCallback(
@@ -71,7 +73,7 @@ export function usePromptAttachments(
     try {
       const image = await call<ClipboardImage | null>('prompt_clipboard_inspect');
       if (!image) return;
-      if (session.localTarget) {
+      if (session.kind === 'local') {
         session.notice(tr('terminal.usePromptAttachments.thisTabDoesNotUpload'));
         return;
       }
@@ -91,7 +93,7 @@ export function usePromptAttachments(
   const drop = useCallback(
     async (paths: string[]) => {
       const id = session.connectionId;
-      const local = session.localTarget;
+      const local = localTargetOf(session);
       try {
         // Checked first, because looking up a network path can block for seconds on Windows.
         const text = local ? localDropText(paths, localShell(local, isMacPlatform)) : null;

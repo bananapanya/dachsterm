@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Library, Snippet } from '../features/terminal/snippets';
 import { useHandoff, type HandoffPort } from '../lib/handoff';
+import { useTranslation } from '../lib/i18n';
 import { call, desktop } from '../lib/ipc';
 import { readRecent, rememberRecent, searchPalette, type PaletteItem } from './paletteSearch';
 import './palette.css';
@@ -26,6 +27,7 @@ export function CommandPalette({
   const [snippets, setSnippets] = useState<readonly Snippet[]>([]);
   const [recent] = useState(readRecent);
   const handoff = useHandoff();
+  const t = useTranslation();
   useLayoutEffect(() => {
     const element = dialog.current!;
     const previousFocus = document.activeElement;
@@ -67,7 +69,7 @@ export function CommandPalette({
     <dialog
       ref={dialog}
       className="command-palette"
-      aria-label="명령 팔레트"
+      aria-label={t('app.actionCatalog.commandPalette')}
       onCancel={(event) => {
         event.preventDefault();
         close();
@@ -81,12 +83,12 @@ export function CommandPalette({
         ref={input}
         className="palette-input"
         role="combobox"
-        aria-label="명령 팔레트 검색"
+        aria-label={t('app.commandPalette.search')}
         aria-expanded="true"
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={current >= 0 ? optionId(current) : undefined}
-        placeholder="동작, 연결, 열린 탭, 스니펫, 설정 찾기"
+        placeholder={t('app.commandPalette.placeholder')}
         autoComplete="off"
         spellCheck={false}
         value={query}
@@ -112,11 +114,11 @@ export function CommandPalette({
         id={`${id}-list`}
         className="palette-results"
         role="listbox"
-        aria-label="결과"
+        aria-label={t('app.commandPalette.results')}
       >
         {sections.map((section, s) => (
           <div
-            key={section.title}
+            key={section.group}
             role="group"
             aria-labelledby={`${id}-heading-${s}`}
             className="palette-section"
@@ -147,7 +149,7 @@ export function CommandPalette({
             })}
           </div>
         ))}
-        {!found.length && <p className="palette-empty">찾은 항목이 없습니다.</p>}
+        {!found.length && <p className="palette-empty">{t('app.commandPalette.noResults')}</p>}
       </div>
     </dialog>
   );

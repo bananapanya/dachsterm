@@ -2,7 +2,7 @@ import { tr } from '../lib/i18n';
 import { useLayoutEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { FileDecorationsContext, type FileDecorations } from '../components/fileDecorations';
 import { FileOpenContext } from '../components/fileOpen';
-import { sessionSource } from '../features/terminal/sessionKind';
+import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
 import { useGitFileMarks } from '../features/git/useGitStatus';
 import { SidebarFiles as FileSidebar } from '../features/sftp/SidebarFiles';
 import type { TerminalSession } from '../features/terminal/session';
@@ -37,7 +37,7 @@ export function SidebarFiles({
 }) {
   const marks = useGitFileMarks(props.session);
   const session = props.session;
-  const localShell = session?.localTarget;
+  const localShell = session && localTargetOf(session);
   const editors = useFolderEditors(localShell?.kind === 'shell');
   const handoff = useHandoff();
   const canSearch = handoff.can('fileSearch');

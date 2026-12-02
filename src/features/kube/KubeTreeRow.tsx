@@ -29,9 +29,9 @@ export function KubeTreeRow({
   now: number;
   select: () => void;
   fold: () => void;
-  /** Double click on a pod. */
+  /** Double click: a pod's logs, or the panel of a workload or node. */
   open?: () => void;
-  /** Right click on a pod. */
+  /** Right click on a row. */
   menu?: (at: { x: number; y: number }) => void;
 }) {
   const cells = cellsOf(row, metrics, now);
@@ -67,6 +67,8 @@ export function KubeTreeRow({
               select();
               fold();
             }}
+            // Folding twice quickly is not a request for the row's panel.
+            onDoubleClick={(event) => event.stopPropagation()}
           >
             {row.expanded ? '▾' : '▸'}
           </span>

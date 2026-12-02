@@ -24,7 +24,7 @@ export function FailedCommandMarks({ session }: { session: TerminalSession }) {
     const failed = commandMarksOf(session.terminal)?.failedAt(line);
     const sent = failed && askFromTab(session, failedCommandDraft(failed));
     if (sent) handoff.send(sent);
-    else session.notice('그 명령의 출력이 더는 화면 기록에 없습니다.');
+    else session.notice(tr('terminal.failedCommandMarks.outputGone'));
   };
   useEffect(() => {
     const { terminal } = session;
@@ -96,14 +96,16 @@ export function FailedCommandMarks({ session }: { session: TerminalSession }) {
           onClick={(event) =>
             setMenu({
               at: { x: event.clientX, y: event.clientY },
-              items: [{ label: '에이전트에게 묻기…', run: () => ask(mark.line) }],
+              items: [
+                { label: tr('terminal.failedCommandMarks.askAgent'), run: () => ask(mark.line) },
+              ],
             })
           }
         />
       ))}
       {menu && (
         <ContextMenu
-          label="실패한 명령 메뉴"
+          label={tr('terminal.failedCommandMarks.menu')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}

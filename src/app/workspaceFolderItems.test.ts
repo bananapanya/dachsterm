@@ -56,10 +56,10 @@ describe('palette items for named folders', () => {
       go,
     });
     expect(items.map((i) => [i.title, i.group, i.heading, i.detail, i.blocked])).toEqual([
-      ['로그', '작업 공간 폴더', '작업 공간 폴더 · 운영', 'prod-web · /var/log', null],
+      ['로그', 'workspaceFolder', '작업 공간 폴더 · 운영', 'prod-web · /var/log', null],
       [
         '작업',
-        '작업 공간 폴더',
+        'workspaceFolder',
         '작업 공간 폴더 · 운영',
         'PowerShell · C:\\work',
         '이 위치에 열린 탭이 없습니다. 탭을 연 뒤 다시 실행하세요.',

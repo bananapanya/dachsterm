@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { activityLog, unreadCount, type ActivityEntry, type ActivityLevel } from '../lib/activity';
 import { useHandoff } from '../lib/handoff';
+import { useTranslation, type MessageKey } from '../lib/i18n';
 import { activityTime } from './activityText';
 import './activity.css';
 
-const levelLabels: Record<ActivityLevel, string> = {
-  info: '알림',
-  attention: '확인 필요',
-  error: '오류',
+const levelLabels: Record<ActivityLevel, MessageKey> = {
+  info: 'app.activityList.info',
+  attention: 'app.activityList.attention',
+  error: 'app.activityList.error',
 };
 
 let openRequest: (() => void) | null = null;
@@ -18,6 +19,7 @@ export function showActivity() {
 }
 
 function Row({ entry, now, choose }: { entry: ActivityEntry; now: number; choose: () => void }) {
+  const t = useTranslation();
   const time = activityTime(entry.at, now);
   return (
     <li>
@@ -26,8 +28,8 @@ function Row({ entry, now, choose }: { entry: ActivityEntry; now: number; choose
         className={`activity-row ${entry.read ? '' : 'unread'}`}
         title={entry.body || entry.title}
         aria-label={[
-          ...(entry.read ? [] : ['읽지 않음']),
-          levelLabels[entry.level],
+          ...(entry.read ? [] : [t('app.activityList.unread')]),
+          t(levelLabels[entry.level]),
           entry.title,
           ...(entry.body ? [entry.body] : []),
           time,
@@ -48,6 +50,7 @@ function Row({ entry, now, choose }: { entry: ActivityEntry; now: number; choose
  * row goes back to where it happened, as a handoff, and is then read.
  */
 export function ActivityList() {
+  const t = useTranslation();
   const entries = useSyncExternalStore(activityLog.subscribe, activityLog.snapshot);
   const handoff = useHandoff();
   const [open, setOpen] = useState(false);
@@ -111,22 +114,27 @@ export function ActivityList() {
       }}
     >
       {open && (
-        <section ref={list} className="activity-popover" aria-label="활동" tabIndex={-1}>
+        <section
+          ref={list}
+          className="activity-popover"
+          aria-label={t('app.activityList.activity')}
+          tabIndex={-1}
+        >
           <header className="activity-head">
-            <strong>활동</strong>
+            <strong>{t('app.activityList.activity')}</strong>
             <button
               type="button"
               disabled={!unread}
               onClick={() => settle(() => activityLog.markAllRead())}
             >
-              모두 읽음
+              {t('app.activityList.markAllRead')}
             </button>
             <button
               type="button"
               disabled={!entries.length}
               onClick={() => settle(() => activityLog.clear())}
             >
-              비우기
+              {t('app.activityList.clear')}
             </button>
           </header>
           {entries.length ? (
@@ -136,9 +144,7 @@ export function ActivityList() {
               ))}
             </ul>
           ) : (
-            <p className="activity-empty">
-              아직 기록된 활동이 없습니다. 앱을 다시 시작하면 비워집니다.
-            </p>
+            <p className="activity-empty">{t('app.activityList.empty')}</p>
           )}
         </section>
       )}
@@ -147,14 +153,19 @@ export function ActivityList() {
         type="button"
         className="activity-toggle"
         aria-expanded={open}
-        aria-label={unread ? `활동 · 읽지 않음 ${unread}건` : '활동'}
-        title="지나간 알림"
+        aria-label={
+          unread
+            ? t('app.activityList.activityUnread', { count: unread })
+            : t('app.activityList.activity')
+        }
+        title={t('app.activityList.pastNotifications')}
         onClick={() => {
           setNow(Date.now());
           setOpen((v) => !v);
         }}
       >
-        활동{unread > 0 && <span className="activity-count">{unread}</span>}
+        {t('app.activityList.activity')}
+        {unread > 0 && <span className="activity-count">{unread}</span>}
       </button>
     </div>
   );

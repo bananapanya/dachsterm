@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TerminalSession } from '../features/terminal/session';
+import { setLocale } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 import { onSettingsRequest } from '../lib/settingsRequest';
 import type { ActionContext } from './actionCatalog';
 import { paletteItems, type PaletteSources } from './paletteItems';
 import {
   matchScore,
+  paletteGroupLabel,
   queryWords,
   readRecent,
   rememberRecent,
@@ -19,13 +21,13 @@ const item = (id: string, title: string, group: PaletteItem['group'], detail?: s
   ({ id, title, group, detail, run: () => {} }) satisfies PaletteItem;
 
 const items = [
-  item('tab:a', 'web-01', '열린 탭'),
-  item('profile:1', 'web-01', '연결', 'deploy@10.0.0.1'),
-  item('profile:2', 'db-main', '연결', 'root@db.example'),
-  item('action:terminal.local', '로컬 터미널', '연결'),
-  item('action:terminal.search', '터미널 검색', '탭'),
-  item('action:tool.tunnels', '터널', '도구'),
-  item('settings:terminal', '설정 › 터미널', '설정'),
+  item('tab:a', 'web-01', 'openTabs'),
+  item('profile:1', 'web-01', 'connection', 'deploy@10.0.0.1'),
+  item('profile:2', 'db-main', 'connection', 'root@db.example'),
+  item('action:terminal.local', '로컬 터미널', 'connection'),
+  item('action:terminal.search', '터미널 검색', 'tab'),
+  item('action:tool.tunnels', '터널', 'tools'),
+  item('settings:terminal', '설정 › 터미널', 'settings'),
 ];
 const titles = (query: string, recent: string[] = []) =>
   searchPalette(items, query, recent).map((s) => [s.title, s.items.map((i) => i.id)]);
@@ -78,13 +80,13 @@ describe('palette search', () => {
 describe('the server heading', () => {
   const server = (id: string, title: string) =>
     ({
-      ...item(`server:${id}`, title, '서버'),
+      ...item(`server:${id}`, title, 'server'),
       heading: '이 서버 · prod-web',
     }) satisfies PaletteItem;
   const withServer = [
     server('files', '파일 보기'),
     server('review', '변경 검토'),
-    item('action:tab.review', '변경 검토', '탭'),
+    item('action:tab.review', '변경 검토', 'tab'),
     ...items,
   ];
   const sections = (query: string, recent: string[] = []) =>
@@ -201,7 +203,7 @@ describe('palette items', () => {
 
   it('lists open tabs by their header, and skips one whose owner is gone', () => {
     const { list } = setup();
-    const tabs = list.filter((i) => i.group === '열린 탭');
+    const tabs = list.filter((i) => i.group === 'openTabs');
     expect(tabs.map((i) => i.title)).toEqual(['web-01', '포트 개통', '스네이크']);
   });
 
@@ -238,5 +240,23 @@ describe('palette items', () => {
     expect(byId(list, 'action:layout.single').blocked).toBe('나뉜 칸이 없습니다.');
     expect(byId(list, 'action:layout.columns').blocked).toBeNull();
     expect(byId(list, 'action:tool.tunnels').keys).toMatch(/Shift\+U|⇧U/);
+  });
+
+  it('lists and finds the English words when the display language is English', () => {
+    setLocale('en');
+    try {
+      const { list } = setup();
+      expect(byId(list, 'settings:git').title).toBe('Settings › Git');
+      expect(byId(list, 'local:zsh').detail).toBe('Local shell');
+      expect(searchPalette(list, '', []).map((s) => s.title)).toContain('Open tabs');
+      const [split] = searchPalette(list, 'split right', []);
+      expect(split.items[0].id).toBe('action:tab.splitRight');
+      // The heading is searched in the same language as the titles.
+      expect(paletteGroupLabel('game')).toBe('Games');
+      const games = searchPalette(list, 'games chess', []).flatMap((s) => s.items.map((i) => i.id));
+      expect(games).toEqual(['action:game.chess']);
+    } finally {
+      setLocale('ko');
+    }
   });
 });

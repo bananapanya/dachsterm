@@ -1,4 +1,4 @@
-import { useTranslation } from '../lib/i18n';
+import { richText, useTranslation } from '../lib/i18n';
 import { Icon } from '../components/Icon';
 import { desktop } from '../lib/ipc';
 import greeting from '../assets/brand/dachs-greeting.webp';
@@ -35,7 +35,7 @@ export function Welcome({
             {t('welcome.new')}
           </button>
           <p className="welcome-palette-hint">
-            모든 기능은 명령 팔레트 <kbd>{shortcutOf('app.palette')}</kbd>에서 찾을 수 있습니다.
+            {richText('welcome.paletteHint', { keys: <kbd>{shortcutOf('app.palette')}</kbd> })}
           </p>
         </div>
         <img className="welcome-dachs" src={greeting} alt="" draggable={false} />

@@ -1,6 +1,5 @@
 import { tr } from '../../lib/i18n';
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Icon } from '../../components/Icon';
 import type { KubeSettings } from '../../lib/ipc';
 import type { PodRef } from './detailTypes';
 import {
@@ -10,6 +9,7 @@ import {
   YamlView,
   type UsageSample,
 } from './PodInfoViews';
+import { KubePanelHead } from './KubePanelHead';
 import { PodCauseView } from './PodCauseView';
 import { PodLogsView } from './PodLogsView';
 import { PodRuntimeView } from './PodRuntimeView';
@@ -90,39 +90,14 @@ export function KubePodPanel({
       aria-label={tr('kube.kubePodPanel.details', { name: target.name })}
       onKeyDown={onKeyDown}
     >
-      <div className="kube-panel-head">
-        <strong title={target.name}>{target.name}</strong>
-        <span className="kube-panel-namespace">{target.namespace}</span>
-        <button
-          aria-label={tr('common.refresh')}
-          title={tr('common.refresh')}
-          onClick={() => setTick((n) => n + 1)}
-        >
-          <Icon name="refresh" size={14} />
-        </button>
-        {toggleExpanded && (
-          <button
-            aria-label={
-              expanded
-                ? tr('kube.kubePodPanel.panelOriginalSize')
-                : tr('kube.kubePodPanel.panelZoomedView')
-            }
-            title={
-              expanded ? tr('kube.kubePodPanel.originalSize') : tr('kube.kubePodPanel.zoomView')
-            }
-            onClick={toggleExpanded}
-          >
-            <Icon name={expanded ? 'collapse' : 'expand'} size={14} />
-          </button>
-        )}
-        <button
-          aria-label={tr('kube.kubePodPanel.closePanel')}
-          title={tr('kube.kubePodPanel.closeEsc')}
-          onClick={close}
-        >
-          <Icon name="close" size={14} />
-        </button>
-      </div>
+      <KubePanelHead
+        name={target.name}
+        namespace={target.namespace}
+        refresh={() => setTick((n) => n + 1)}
+        expanded={expanded}
+        toggleExpanded={toggleExpanded}
+        close={close}
+      />
       <div
         className="kube-panel-tabs"
         role="tablist"

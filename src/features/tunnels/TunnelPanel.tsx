@@ -115,9 +115,8 @@ export function TunnelPanel({
       autoStart: false,
     });
   }
-  const ready = sessions.filter(
-    (s) => !s.localTarget && s.profile.protocol === 'ssh' && s.snapshot().status === 'connected',
-  );
+  // A pod tab's connection is a kubectl stream, not the SSH connection server ports go over.
+  const ready = sessions.filter((s) => s.kind === 'ssh' && s.snapshot().status === 'connected');
   const editing = configs.some((c) => c.id === draft?.id);
   const draftRunning = draft && statuses.some((s) => belongsTo(s, draft) && isActive(s));
   return (

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { Dialog } from '../../components/Dialog';
 import type { TerminalSession } from './session';
+import { localTargetOf } from './sessionKind';
 import { isRecording, refreshLogStatus, useLogStatus } from './logStatus';
 import './sessionLog.css';
 export const logLabels: Record<string, string> = {
@@ -47,9 +48,8 @@ export function SessionLogDialog({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const id = session.connectionId;
-  const autoKey = session.localTarget
-    ? `local:${session.localTarget.id}`
-    : `ssh:${session.profile.id}`;
+  const local = localTargetOf(session);
+  const autoKey = local ? `local:${local.id}` : `ssh:${session.profile.id}`;
   useEffect(() => {
     let live = true;
     void call<{
@@ -208,7 +208,7 @@ export function SessionLogDialog({
           <p>
             {richText('terminal.sessionLog.autoLogAppliesOnlyTo', {
               value1: auto ? tr('terminal.sessionLog.on') : tr('terminal.sessionLog.off'),
-              value2: session.localTarget
+              value2: local
                 ? tr('terminal.sessionLog.localEnvironment')
                 : tr('terminal.sessionLog.session'),
             })}

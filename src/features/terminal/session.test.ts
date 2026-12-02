@@ -16,6 +16,18 @@ vi.mock('../../lib/ipc', async (original) => ({
   ...(await original<typeof import('../../lib/ipc')>()),
   call: vi.fn(() => Promise.resolve(null)),
 }));
+/** Every xterm made, so a tab without a terminal can be shown to make none. */
+const xterms = vi.hoisted(() => ({ made: 0 }));
+vi.mock('@xterm/xterm', async (original) => {
+  const xterm = await original<typeof import('@xterm/xterm')>();
+  class Counted extends xterm.Terminal {
+    constructor(...args: ConstructorParameters<typeof xterm.Terminal>) {
+      super(...args);
+      xterms.made++;
+    }
+  }
+  return { ...xterm, Terminal: Counted };
+});
 
 // jsdom has no canvas and reports that on stderr. These tests never draw.
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -149,6 +161,54 @@ describe('TerminalSession over a transport', () => {
     expect(typed.canTypeDirectoryHook).toBe(true);
     typed.profile = { ...profile, tmuxSession: 'main' };
     expect(typed.canTypeDirectoryHook).toBe(false);
+  });
+
+  it('makes one xterm for a tab with a terminal, when the tab is made', () => {
+    const before = xterms.made;
+    const session = open(fakeTransport().transport);
+    expect(xterms.made).toBe(before + 1);
+    expect(session.terminal).toBe(session.terminal);
+    expect(xterms.made).toBe(before + 1);
+  });
+
+  it('makes no xterm for an FTP tab through its whole life', async () => {
+    const before = xterms.made;
+    const { transport, calls, opened } = fakeTransport({ kind: 'ftp', resize: undefined });
+    const onConnected = vi.fn();
+    const session = open(transport, onConnected);
+    expect(session.canTypeDirectoryHook).toBe(false);
+    await session.connect(null);
+    // Its transport takes no size, so xterm's default goes unread.
+    expect(calls).toEqual([['open', session.connectionId, 80, 24]]);
+    emit(opened[0], connected);
+    expect(onConnected).toHaveBeenCalledOnce();
+    expect(session.snapshot().status).toBe('connected');
+    emit(opened[0], { type: 'state', status: 'closed', message: '끊김' });
+    await session.reconnect(null, profile);
+    emit(opened[1], connected);
+    expect(session.snapshot().status).toBe('connected');
+    await session.disconnect();
+    session.release();
+    expect(xterms.made).toBe(before);
+  });
+
+  it('makes its xterm when an edited connection reconnects as a terminal', async () => {
+    const terminalKind = fakeTransport();
+    const ftp = fakeTransport({
+      kind: 'ftp',
+      resize: undefined,
+      reopen: () => terminalKind.transport,
+    });
+    const session = open(ftp.transport);
+    await session.connect(null);
+    emit(ftp.opened[0], { type: 'state', status: 'error', message: '실패' });
+    const before = xterms.made;
+    await session.reconnect(null, profile);
+    expect(xterms.made).toBe(before + 1);
+    expect(session.kind).toBe('local');
+    expect(terminalKind.calls).toEqual([
+      ['open', session.connectionId, session.terminal.cols, session.terminal.rows],
+    ]);
   });
 
   it('points only a pod tab at a new pod', () => {

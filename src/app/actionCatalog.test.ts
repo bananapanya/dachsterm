@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TerminalSession } from '../features/terminal/session';
+import { setLocale } from '../lib/i18n';
 import {
   actionEntries,
   actionFor,
   keyLabel,
   shortcutRows,
+  titleOf,
   type ActionContext,
   type KeyBinding,
 } from './actionCatalog';
@@ -119,5 +121,30 @@ describe('action catalog', () => {
     expect(entry.blocked?.({ ...ready, narrow: true })).toBeTruthy();
     entry.run(ready);
     expect(split).toHaveBeenCalledWith(session, { groupId: 'g', side: 'right' });
+  });
+});
+
+describe('action titles in the display language', () => {
+  afterEach(() => setLocale('ko'));
+
+  it('follow a language switch in the catalog, the menus and the shortcut list', () => {
+    const entry = actionFor({ name: 'newConnection' })!;
+    expect(entry.title).toBe('새 연결');
+    setLocale('en');
+    expect(entry.title).toBe('New connection');
+    expect(titleOf('layout.grid')).toBe('All tabs 2 × 2');
+    // Titles that come from the tools' and the games' own catalogs follow too.
+    expect(titleOf('tool.portOpen')).toBe('Port reachability');
+    expect(titleOf('game.chess')).toBe('Chess');
+    for (const { id, title } of actionEntries) expect(title, id).not.toMatch(/[가-힣]/);
+    const html = renderToStaticMarkup(createElement(ShortcutList));
+    expect(html).toContain('<dt>Move focus between panes</dt>');
+    expect(html).not.toMatch(/[가-힣]/);
+    expect(
+      actionFor({ name: 'zoom' })!.blocked?.({ workspace: { groupCount: 1 } } as ActionContext),
+    ).toBe('There are no split panes.');
+    setLocale('ko');
+    expect(entry.title).toBe('새 연결');
+    expect(shortcutRows().some((row) => row.title === '칸 사이 포커스 이동')).toBe(true);
   });
 });

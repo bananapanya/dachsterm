@@ -626,6 +626,7 @@
   "native.netTools.invalidJobId": "Invalid operation ID",
   "native.netTools.onlySshSessionsCanBe": "SSH session can only be used as the origin.",
   "native.netTools.toolSubscriptionHasExpired": "Tool subscription has ended.",
+  "native.objectDetail.noSelectorToListPods": "This workload's selector cannot be used to list its pods.",
   "native.portCheck.remainingAttemptsWillBeHeld": "The remaining attempts {left} on the server will be retained until the server responds.",
   "native.portCheck.serverFailedToResolveThe": "Could not interpret the name from the server.",
   "native.portCheck.theServerBlockedForwardingAnd": "The server disallows forwarding and has neither a bash nor a nc command available for checking.",

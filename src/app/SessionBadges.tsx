@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import type { TerminalSession } from '../features/terminal/session';
+import { tr } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 import { runningTunnels } from './runningTunnels';
 import { useNarrowViewport } from './useNarrowViewport';
@@ -50,19 +51,19 @@ export function useSessionBadges({
       {
         icon: profile.protocol === 'ftp' ? 'folder' : 'terminal',
         count: open.tabs.length,
-        label: `열린 탭 ${open.tabs.length}개, 다음 탭으로 이동`,
+        label: tr('app.sessionBadges.tabs', { count: open.tabs.length }),
         go: () => show(nextTab(open.tabs, focused)),
       },
       {
         icon: 'chat',
         count: open.chats.length,
-        label: `열린 채팅 ${open.chats.length}개, 다음 채팅으로 이동`,
+        label: tr('app.sessionBadges.chats', { count: open.chats.length }),
         go: () => show(nextTab(open.chats, focused)),
       },
       {
         icon: 'tunnel',
         count: open.tunnels.length,
-        label: `실행 중인 터널 ${open.tunnels.length}개, 터널 보기`,
+        label: tr('app.sessionBadges.tunnels', { count: open.tunnels.length }),
         go: () => {
           const terminal = sessions.find((s) => s.connectionId === open.tunnels[0]);
           // The tunnel window works on the focused terminal, so that tab comes first.

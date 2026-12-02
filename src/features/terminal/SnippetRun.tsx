@@ -5,6 +5,7 @@ import { call, errorText, userAtHost, UserError } from '../../lib/ipc';
 import { checkedBody, previewParts } from './commandItems';
 import { needsPasteConfirmation } from './preferences';
 import type { TerminalSession } from './session';
+import { localTargetOf } from './sessionKind';
 import { expand, variables, type Snippet } from './snippets';
 
 const ready = (s: TerminalSession) => {
@@ -12,7 +13,7 @@ const ready = (s: TerminalSession) => {
   return state.status === 'connected' && !state.authPrompt && !state.replaying;
 };
 const address = (s: TerminalSession) =>
-  s.localTarget?.name ?? `${userAtHost(s.profile)}:${s.profile.port}`;
+  localTargetOf(s)?.name ?? `${userAtHost(s.profile)}:${s.profile.port}`;
 
 /** One terminal the snippet can go to: a check box that follows the connection's state. */
 function Target({

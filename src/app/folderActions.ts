@@ -1,7 +1,8 @@
 import type { MenuItem } from '../components/ContextMenu';
-import { tr } from '../lib/i18n';
 import { insertText, quotedPath } from '../features/terminal/pathInsert';
 import type { TerminalSession } from '../features/terminal/session';
+import { localTargetOf } from '../features/terminal/sessionKind';
+import { tr } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 import { showsWorkspace } from './inputPanes';
 import type { Opening } from './tabOpening';
@@ -18,16 +19,15 @@ const hasShell = ({ kind, profile }: FolderTab) =>
 
 /** Why a new terminal cannot start in a folder of this tab's files, or null when it can. */
 export function openHereBlocked(tab: FolderTab): string | null {
-  if (!hasShell(tab)) return '이 탭의 폴더에서는 터미널을 열 수 없습니다.';
+  if (!hasShell(tab)) return tr('app.folderActions.cannotOpenTerminalHere');
   // An existing tmux session is only attached to, so where it is cannot be chosen.
-  if (tab.kind === 'ssh' && tab.profile.tmuxSession)
-    return 'tmux 세션을 쓰는 연결은 시작 폴더를 정할 수 없습니다.';
+  if (tab.kind === 'ssh' && tab.profile.tmuxSession) return tr('app.folderActions.tmuxStartFolder');
   return null;
 }
 
 /** Why a path cannot be typed into this tab, or null when it can. */
 export const insertBlocked = (tab: FolderTab) =>
-  hasShell(tab) ? null : '이 탭에는 경로를 넣을 터미널이 없습니다.';
+  hasShell(tab) ? null : tr('app.folderActions.noTerminalForPath');
 
 /** The two ways from a folder of a tab's files to a terminal. */
 export type FolderTerminal = {
@@ -48,7 +48,7 @@ export const folderTerminal = (
     show({ kind: 'session', tabId: session.tabId });
     // A tab showing the Kubernetes workspace has its shell hidden, and nothing is typed unseen.
     if (showsWorkspace(session) || !insertText(session, text))
-      return session.notice(`입력하지 않았습니다. 경로: ${text}`);
+      return session.notice(tr('app.folderActions.pathNotTyped', { path: text }));
     // A tab that was behind can take the keyboard only once it is drawn.
     requestAnimationFrame(() => session.terminal.focus());
   },
@@ -81,25 +81,32 @@ export type FolderMenuActions = {
  */
 export function folderMenu(tab: FolderTab, path: string, actions: FolderMenuActions): MenuItem[] {
   const remote = tab.kind === 'ssh';
-  const local = tab.localTarget?.kind === 'shell';
+  const local = localTargetOf(tab)?.kind === 'shell';
   const { openInEditor } = actions;
   const items: MenuItem[] = [];
   if (!openHereBlocked(tab))
-    items.push({ label: '여기서 터미널 열기', run: () => actions.openHere(path) });
+    items.push({
+      label: tr('app.folderActions.openTerminalHere'),
+      run: () => actions.openHere(path),
+    });
   if (!insertBlocked(tab))
-    items.push({ label: '터미널에 경로 넣기', run: () => actions.insertPath(path) });
+    items.push({ label: tr('app.folderActions.insertPath'), run: () => actions.insertPath(path) });
   if (local && openInEditor)
-    items.push({ label: '외부 편집기로 폴더 열기', run: () => openInEditor(path) });
+    items.push({ label: tr('app.folderActions.openInEditor'), run: () => openInEditor(path) });
   const { search } = actions;
   if (search && (remote || tab.kind === 'local'))
-    items.push({ label: '이 폴더에서 찾기…', run: () => search(path) });
+    items.push({ label: tr('app.folderActions.searchHere'), run: () => search(path) });
   if (items.length) items[0].separated = true;
   if (remote || local)
-    items.push({ label: '여기서 채팅 열기', separated: true, run: () => actions.openChat(path) });
-  if (remote) items.push({ label: '에이전트 시작…', run: () => actions.startAgent(path) });
+    items.push({
+      label: tr('app.sidebarFiles.openChatHere'),
+      separated: true,
+      run: () => actions.openChat(path),
+    });
+  if (remote) items.push({ label: tr('tree.agent'), run: () => actions.startAgent(path) });
   // A named folder's place is a saved session or a shell of this PC, as the recent folders use.
   const named = actions.workspaceFolder;
-  if (named && (remote || tab.localTarget))
+  if (named && (remote || localTargetOf(tab)))
     items.push(
       named.has(path)
         ? {

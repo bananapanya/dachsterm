@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
 import type { Detail, DetailKind, PodRef } from './detailTypes';
+import type { KubeState } from './kubeModel';
+import type { ObjectDetail, ObjectDetailKind, ObjectRef } from './objectTypes';
 import { stateNote } from './polling';
 
 type Result<T> = { key: string; data: T | null; error: string };
@@ -36,6 +38,14 @@ export const readDetail = (
     kind,
   });
 
+/** A workload's or node's panel, read the way a pod's is. */
+export const readObjectDetail = (
+  id: string,
+  kube: KubeSettings,
+  target: ObjectRef,
+  kind: ObjectDetailKind,
+): Promise<ObjectDetail> => call<ObjectDetail>('kube_object_detail', { id, kube, target, kind });
+
 /** The sentence for a detail that did not arrive. */
-export const detailNote = (detail: Detail | null, error: string) =>
+export const detailNote = (detail: { state: KubeState } | null, error: string) =>
   error || (detail && detail.state.kind !== 'ready' ? stateNote(detail.state) : '');

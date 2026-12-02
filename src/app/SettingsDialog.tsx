@@ -97,7 +97,9 @@ const entries: Entry[] = [
     id: 'update',
     label: 'settings.update',
     icon: 'download',
-    summary: '새 버전을 확인하고 설치합니다. 자동 확인 끄기와 후원 페이지도 여기에 있습니다.',
+    get summary() {
+      return tr('app.settingsDialog.checkForAndInstallUpdates');
+    },
   },
 ];
 

@@ -10,12 +10,16 @@ const saved = { ...blankProfile(), id: 'p1', name: 'web' };
 
 describe('opening a tab again', () => {
   it("names a local tab's shell and a saved connection as it is saved now", () => {
-    const local = { localTarget: target, profile: blankProfile() } as unknown as TerminalSession;
+    const tab = (fields: object) => ({ kind: 'local', ...fields }) as unknown as TerminalSession;
+    const local = tab({ localTarget: target, profile: blankProfile() });
     expect(placeOf(local, saved)).toEqual({ kind: 'local', target, cluster: undefined });
-    const cluster = { localTarget: target, profile: LOCAL_CLUSTER } as unknown as TerminalSession;
+    const cluster = tab({ localTarget: target, profile: LOCAL_CLUSTER });
     expect(placeOf(cluster, saved)).toMatchObject({ kind: 'local', cluster: LOCAL_CLUSTER });
-    const remote = { profile: { ...saved, name: 'old name' } } as unknown as TerminalSession;
+    const remote = tab({ kind: 'ssh', profile: { ...saved, name: 'old name' } });
     expect(placeOf(remote, saved)).toEqual({ kind: 'saved', profile: saved });
+    // The kind decides, not whether a target happens to be set.
+    const odd = tab({ kind: 'ssh', localTarget: target, profile: saved });
+    expect(placeOf(odd, saved)).toEqual({ kind: 'saved', profile: saved });
   });
 });
 

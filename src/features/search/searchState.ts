@@ -3,6 +3,8 @@
  * functions, so the order and the words shown can be tested without the app.
  */
 
+import { tr } from '../../lib/i18n';
+
 /** Finding by file name, or by what files hold. */
 export type SearchMode = 'name' | 'content';
 
@@ -155,19 +157,21 @@ export type SearchHost = 'local' | 'wsl' | 'server';
  */
 export function ignoreNote(host: SearchHost, mode: SearchMode, tool?: ContentTool) {
   if (host === 'local') return null;
+  const wsl = host === 'wsl';
   if (mode === 'content') {
     if (!tool || tool === 'rg') return null;
-    return `이 ${host === 'wsl' ? '배포판' : '서버'}에는 rg가 없어 .gitignore를 적용하지 않습니다.`;
+    return tr(wsl ? 'search.noRgWsl' : 'search.noRgServer');
   }
-  const where = host === 'wsl' ? 'WSL에서' : '서버에서';
-  return `${where} 이름으로 찾을 때는 .gitignore를 적용하지 않고 숨김 항목만 뺍니다.`;
+  return tr(wsl ? 'search.nameIgnoreWsl' : 'search.nameIgnoreServer');
 }
 
 const count = (value: number) => value.toLocaleString('ko-KR');
 
 /** What a search found so far, in the words of its mode. */
 const soFar = (results: Results, mode: SearchMode) =>
-  mode === 'content' ? `파일 ${count(results.files.length)}개` : `${count(results.names.length)}개`;
+  mode === 'content'
+    ? tr('search.files', { count: count(results.files.length) })
+    : tr('search.items', { count: count(results.names.length) });
 
 /** The line above the results: progress, the count and why it may be short. */
 export function summaryText(state: SearchState, options: SearchOptions, mode: SearchMode) {
@@ -175,9 +179,9 @@ export function summaryText(state: SearchState, options: SearchOptions, mode: Se
     case 'idle':
       return '';
     case 'running':
-      return `찾는 중… ${soFar(state.results, mode)}`;
+      return tr('search.running', { found: soFar(state.results, mode) });
     case 'stopped':
-      return `중지했습니다. 지금까지 ${soFar(state.results, mode)}`;
+      return tr('search.stopped', { found: soFar(state.results, mode) });
     case 'failed':
       return state.message;
     case 'done':
@@ -188,10 +192,12 @@ export function summaryText(state: SearchState, options: SearchOptions, mode: Se
 }
 
 function nameSummary(summary: SearchSummary, options: SearchOptions) {
-  const parts = [summary.count ? `${count(summary.count)}개` : '찾은 파일이 없습니다'];
-  if (summary.limited) parts.push(`상한 ${count(NAME_LIMIT)}개에서 멈췄습니다`);
-  if (summary.skipped) parts.push(`읽지 못한 항목 ${count(summary.skipped)}개`);
-  if (!summary.gitignore && !options.includeIgnored) parts.push('.gitignore 미적용');
+  const parts = [
+    summary.count ? tr('search.items', { count: count(summary.count) }) : tr('search.noFiles'),
+  ];
+  if (summary.limited) parts.push(tr('search.nameLimited', { limit: count(NAME_LIMIT) }));
+  if (summary.skipped) parts.push(tr('search.nameSkipped', { count: count(summary.skipped) }));
+  if (!summary.gitignore && !options.includeIgnored) parts.push(tr('search.noIgnore'));
   return parts.join(' · ');
 }
 
@@ -202,15 +208,15 @@ function contentSummary(
 ) {
   const parts = [
     summary.count
-      ? `파일 ${count(summary.count)}개 · 줄 ${count(summary.lines)}개`
-      : '찾은 내용이 없습니다',
+      ? tr('search.contentCount', { files: count(summary.count), lines: count(summary.lines) })
+      : tr('search.noContent'),
   ];
   if (summary.limited)
-    parts.push(`상한(파일 ${count(FILE_LIMIT)}개·줄 ${count(LINE_LIMIT)}개)에서 멈췄습니다`);
-  if (summary.skipped) parts.push(`읽지 못했거나 너무 큰 파일 ${count(summary.skipped)}개`);
+    parts.push(tr('search.contentLimited', { files: count(FILE_LIMIT), lines: count(LINE_LIMIT) }));
+  if (summary.skipped) parts.push(tr('search.contentSkipped', { count: count(summary.skipped) }));
   if (!summary.gitignore && !options.includeIgnored)
-    parts.push(tool && tool !== 'rg' ? 'rg가 없어 .gitignore 미적용' : '.gitignore 미적용');
-  if (tool === 'busybox') parts.push('이진 파일의 줄이 섞일 수 있음');
+    parts.push(tr(tool && tool !== 'rg' ? 'search.noRgIgnore' : 'search.noIgnore'));
+  if (tool === 'busybox') parts.push(tr('search.binaryLines'));
   return parts.join(' · ');
 }
 

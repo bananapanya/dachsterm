@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { SettingGroup } from '../../components/SettingRows';
+import { useTranslation } from '../../lib/i18n';
 import { call, desktop, errorText } from '../../lib/ipc';
 
 export const sponsorUrl = 'https://github.com/sponsors/splatoon-git';
 
 /** Settings → 업데이트: where to support development. Nothing in the app depends on it. */
 export function SponsorSettings() {
+  const t = useTranslation();
   const [error, setError] = useState('');
   const open = () => {
     setError('');
@@ -13,13 +15,13 @@ export function SponsorSettings() {
   };
   return (
     <SettingGroup
-      title="후원"
-      note="DachsTerm은 무료입니다. 후원 여부와 관계없이 모든 기능을 똑같이 쓸 수 있습니다."
+      title={t('updates.sponsorSettings.title')}
+      note={t('updates.sponsorSettings.note')}
     >
       {/* Not a SettingRow: its <label> would rename the button to the row label. */}
       <div className="form-actions">
         <button type="button" disabled={!desktop} onClick={open}>
-          후원 페이지 열기
+          {t('updates.sponsorSettings.open')}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}

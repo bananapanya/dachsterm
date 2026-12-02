@@ -9,7 +9,7 @@ import { KubeDashboard } from './KubeDashboard';
 import { KubeHeader } from './KubeHeader';
 import { KubeProblems } from './KubeProblems';
 import { KubeSetup } from './KubeSetup';
-import { KubeTreeScreen, type PanelState } from './KubeTreeScreen';
+import { KubeTreeScreen, podPanelState, type PanelState } from './KubeTreeScreen';
 import { LogBoard } from './LogBoard';
 import { flowEntries, scopeEntry, type BoardScope } from './logBoardModel';
 import { LogSearch } from './LogSearch';
@@ -192,7 +192,7 @@ export function KubeWorkspace({
 
   const openRuntime = useCallback(
     (pod: PodRef) => {
-      setPanel({ namespace: pod.namespace, name: pod.name, tab: 'runtime', problem: false });
+      setPanel(podPanelState(pod, 'runtime'));
       openScreen('tree');
     },
     [openScreen],

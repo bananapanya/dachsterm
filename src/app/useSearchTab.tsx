@@ -3,9 +3,10 @@ import { folderOf, type SearchMode } from '../features/search/searchState';
 import type { HitActions, SearchPlace } from '../features/search/SearchTab';
 import { AddressBar } from '../features/sftp/AddressBar';
 import type { TerminalSession } from '../features/terminal/session';
-import { sessionSource } from '../features/terminal/sessionKind';
+import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
 import { requestAddressGo } from '../lib/addressRequest';
 import type { HandoffOf } from '../lib/handoff';
+import { tr } from '../lib/i18n';
 import { isMac } from '../lib/platform';
 import { localShell, type LocalShell } from '../lib/shell';
 import { sameSource } from '../lib/source';
@@ -19,8 +20,7 @@ const SearchTab = lazy(() => import('../features/search/SearchTab'));
 
 const searchRef = { kind: 'tool', id: 'search' } as const;
 const searchKey = tabKey(searchRef);
-const title = '찾기';
-const gone = '이 파일을 보던 탭이 닫혀 더 찾을 수 없습니다. 파일 보기에서 다시 여세요.';
+const title = () => tr('app.useSearchTab.title');
 
 /** What the search tab reaches in the rest of the app: file tabs, terminals and the sidebar. */
 export type SearchLinks = {
@@ -83,7 +83,7 @@ export function useSearchTab({
     const focused = workspace.focusedGroup.active;
     const from = candidates.find((s) => sessionKey(s) === focused) ?? candidates[0];
     if (!from) return false;
-    const target = from.localTarget;
+    const target = localTargetOf(from);
     setOpened((old) => ({
       source,
       root,
@@ -120,13 +120,13 @@ export function useSearchTab({
     order: opened ? [searchRef] : [],
     receive,
     close,
-    title: (key: string) => (key === searchKey && opened ? title : undefined),
+    title: (key: string) => (key === searchKey && opened ? title() : undefined),
     /** The terminal whose files the focused search tab shows, so the sidebar shows them too. */
     owner: (key: string) => (key === searchKey ? (session ?? undefined) : undefined),
     renderTab: (active: boolean, select: () => void) => (
       <PlainTab
         tabKey={searchKey}
-        title={title}
+        title={title()}
         active={active}
         select={select}
         close={() => close(searchKey)}
@@ -134,17 +134,17 @@ export function useSearchTab({
     ),
     renderCell: (visible: boolean) =>
       opened && (
-        <Suspense fallback={visible ? <p>준비 중…</p> : null}>
+        <Suspense fallback={visible ? <p>{tr('app.app.preparing')}</p> : null}>
           <SearchTab
             place={opened}
             mode={opened.mode}
             chooseMode={(mode) => setOpened((old) => old && { ...old, mode })}
             focusKey={opened.received}
-            gone={session ? undefined : gone}
+            gone={session ? undefined : tr('app.useSearchTab.gone')}
             actions={session ? actions(opened, session) : nowhere}
             folderBar={
               <AddressBar
-                label="찾을 폴더"
+                label={tr('app.useSearchTab.folder')}
                 source={opened.source}
                 place={opened.recent}
                 shell={opened.shell}

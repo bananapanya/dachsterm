@@ -38,7 +38,7 @@
 | U1 | 높음 | 확인 | `src/app/App.tsx` 793줄, `useState` 20개. 상한(400줄)을 넘는다 | 탭·사이드바·연결 흐름·다이얼로그를 훅과 컴포넌트로 계속 분리 | L |
 | U2 | 높음 | 확인 | `features/sftp/FilePanel.tsx` 880줄 중 `ConnectedFiles` 한 함수가 대부분이고 `useState` 27개다. `operation` 문자열 상태가 상태기계 역할을 한다 | 판별 유니온, 편집 트레이·압축 다이얼로그·메뉴 분리 | L |
 | U3 | 높음 | 확인 | IPC 계약 부재. `call('명령')`의 이름과 응답에 타입 검사가 없다 | `lib/commands.ts`의 `CommandMap`, 이후 tauri-specta 검토 | M |
-| U4 | 중간 | 확인 | 터미널 종류 분기는 transport 객체로 옮겼지만 FTP 탭도 `TerminalSession`이 xterm을 만든다 | 셸이 없는 FTP 탭에서 xterm 생성 제거 | M |
+| U4 | 낮음 | 확인 | 코드 정리는 끝났다. xterm은 `terminalScreen.ts`가 만들고 `TerminalSession`은 종류에 터미널이 있을 때(`capabilities().terminal`)만 만든다. FTP 탭은 xterm을 만들지 않는다(`session.test.ts`). `session.ts` 밖에서 `localTarget`·`podTerminal`·`profile.protocol`로 종류를 고르던 곳은 `session.kind`와 `localTargetOf`로 바꿨다. 남은 `podTerminal` 읽기는 파드 탭만 다루는 `useKubeTabs.ts`의 실행 정보 조회다. 실제 OpenSSH·FTP 회귀와 실제 앱 확인은 Docker가 없어 하지 않았다 | `npm run probe:phase1`, Windows `test:native`와 실제 앱에서 SSH·로컬·파드·FTP 탭 열기·재접속·분리 확인 후 삭제 | S |
 | U5 | 중간 | 확인 | 공통 저장소 헬퍼가 없다. `localStorage` 직접 접근이 32개 파일에 있다. busy·try/finally 반복(보고) | `lib/storage.ts`, `useAsyncAction`, `<Notice>` | M |
 | U6 | 중간 | 보고 | CSS 소유권: `src/app/styles.css`(1247줄)와 `workspace.css`(418줄)에 파일 내·파일 간 선택자 중복과 미사용 규칙이 있다 | 미사용 제거 → 기능별 이동 → `@layer`. 시각 회귀 위험이 가장 크다 | L |
 | U8 | 낮음 | 확인 | `features/sftp`가 FTP와 로컬 파일도 다룬다 | `features/files`로 이름 변경 | M |
