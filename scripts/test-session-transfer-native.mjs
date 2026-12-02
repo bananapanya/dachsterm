@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import assert from 'node:assert/strict';
+import { showSidebarView } from './native-workspace.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-transfer-'));
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 let app, browser, page;
@@ -91,6 +92,8 @@ const bundle = {
   tunnels: [],
 };
 async function open(name, remember, value) {
+  // A connected tab turns the sidebar to its files; the sessions are on the connections view.
+  await showSidebarView(page, '연결');
   await page.locator('.profile-target').filter({ hasText: name }).dblclick();
   const dialog = page.getByRole('dialog', { name: `${name} 인증` });
   await expect(dialog.getByRole('checkbox')).not.toBeChecked();
@@ -156,12 +159,14 @@ try {
     const data = await readFile(path.join(directory, 'recovery', file), 'utf8');
     assert(!data.includes(process.env.DACHSTERM_PROBE_PASSWORD));
     const parsed = JSON.parse(data);
-    assert.equal(parsed.version, 3);
+    // Recovery copies are the current session format, v4 since CG.1.
+    assert.equal(parsed.version, 4);
     assert(parsed.profiles.every((p) => !p.hasSecret));
   }
   stage = 'restart reuses saved credential';
   await stop();
   await launch();
+  await showSidebarView(page, '연결');
   await page.locator('.profile-target').filter({ hasText: '저장 동의' }).dblclick();
   await expect(pane().locator('.connection-message')).toContainText('연결됨');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -202,6 +207,22 @@ try {
   );
 } catch {
   console.error(`FAIL I.1 native stage: ${stage} (details suppressed to protect credentials)`);
+  // Alerts and connection status are app-authored strings, never entered credentials.
+  if (page)
+    console.error(
+      'UI states:',
+      await page
+        .locator('[role=alert], .connection-message')
+        .allTextContents()
+        .catch(() => []),
+    );
+  // Password fields are masked in the picture as well as on screen.
+  await page
+    ?.screenshot({
+      path: 'test-results-native/session-transfer-failure.png',
+      mask: [page.locator('input[type=password]')],
+    })
+    .catch(() => {});
   process.exitCode = 1;
 } finally {
   if (page && browser) {
