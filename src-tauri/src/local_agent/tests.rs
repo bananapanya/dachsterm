@@ -107,6 +107,101 @@ async fn an_app_key_signs_only_after_the_tab_card_allows_it() {
     assert_eq!(waiting.await.unwrap(), [FAILURE], "refused");
 }
 
+const EXTENSION: u8 = 27;
+const SUCCESS: u8 = 6;
+
+fn bind_body(host_key: &[u8], session: &[u8], signature: &[u8]) -> Vec<u8> {
+    let mut body = vec![EXTENSION];
+    string(&mut body, b"session-bind@openssh.com");
+    string(&mut body, host_key);
+    string(&mut body, session);
+    string(&mut body, signature);
+    body.push(0);
+    body
+}
+/// `key`'s SSH signature of `data`, as a server's host key signs the session ID.
+fn signature_of(key: &russh::keys::PrivateKey, data: &[u8]) -> Vec<u8> {
+    crate::agent_keys::sign(key, data, 0).unwrap()[5..].to_vec()
+}
+/// The `SSH_MSG_USERAUTH_REQUEST` a client signs to log in within `session`.
+fn login(session: &[u8]) -> Vec<u8> {
+    let mut data = Vec::new();
+    string(&mut data, session);
+    data.push(50);
+    string(&mut data, b"git");
+    string(&mut data, b"ssh-connection");
+    data
+}
+/// The host key the card shows for one sign request, which is then refused.
+async fn host_on_card(
+    mut client: DuplexStream,
+    seen: &Seen,
+    agent: &Agent,
+    blob: &[u8],
+    data: &[u8],
+) -> (Option<String>, DuplexStream) {
+    seen.lock().unwrap().clear();
+    let body = sign_body(blob, data);
+    let waiting = tokio::spawn(async move { (ask(&mut client, &body).await, client) });
+    let request = card(seen).await;
+    agent.reply(&request.request, Decision::Deny).unwrap();
+    let (answer, client) = waiting.await.unwrap();
+    assert_eq!(answer, [FAILURE]);
+    (request.host_key, client)
+}
+
+#[tokio::test]
+async fn the_card_names_a_login_host_only_after_it_signed_that_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = generate(dir.path(), "git", &["-t", "ed25519"], "");
+    let blob = ssh_keys::load(&path, "")
+        .unwrap()
+        .public_key()
+        .to_bytes()
+        .unwrap();
+    let load = |name: &str| {
+        ssh_keys::load(&generate(dir.path(), name, &["-t", "ed25519"], ""), "").unwrap()
+    };
+    let (host, other) = (load("host"), load("other"));
+    let host_blob = host.public_key().to_bytes().unwrap();
+    let shown = host
+        .public_key()
+        .fingerprint(russh::keys::HashAlg::Sha256)
+        .to_string();
+    let (context, seen) = context(vec![ForwardKey {
+        path,
+        secret_ref: None,
+    }]);
+    let agent = context.agent.clone();
+    let mut client = serve(context, None);
+
+    // The server names a host key, but another key signed the session, or the host key signed
+    // another session: both are only claims, refused and never shown.
+    let forged = bind_body(&host_blob, b"sid-1", &signature_of(&other, b"sid-1"));
+    assert_eq!(ask(&mut client, &forged).await, [FAILURE]);
+    let replayed = bind_body(&host_blob, b"sid-1", &signature_of(&host, b"sid-0"));
+    assert_eq!(ask(&mut client, &replayed).await, [FAILURE]);
+    let (host_key, mut client) = host_on_card(client, &seen, &agent, &blob, &login(b"sid-1")).await;
+    assert_eq!(host_key, None, "an unchecked host key is not shown");
+
+    let bound = bind_body(&host_blob, b"sid-1", &signature_of(&host, b"sid-1"));
+    assert_eq!(ask(&mut client, &bound).await, [SUCCESS]);
+    let (host_key, client) = host_on_card(client, &seen, &agent, &blob, &login(b"sid-1")).await;
+    assert_eq!(host_key.as_deref(), Some(shown.as_str()));
+    // The binding names the host of its own session only, and only for a login.
+    let (host_key, client) = host_on_card(client, &seen, &agent, &blob, &login(b"sid-2")).await;
+    assert_eq!(host_key, None, "another session");
+    let (host_key, mut client) = host_on_card(client, &seen, &agent, &blob, b"SSHSIG").await;
+    assert_eq!(host_key, None, "not a login");
+
+    // A bound session cannot be moved to another server's key afterwards.
+    let other_blob = other.public_key().to_bytes().unwrap();
+    let moved = bind_body(&other_blob, b"sid-1", &signature_of(&other, b"sid-1"));
+    assert_eq!(ask(&mut client, &moved).await, [FAILURE]);
+    let (host_key, _) = host_on_card(client, &seen, &agent, &blob, &login(b"sid-1")).await;
+    assert_eq!(host_key.as_deref(), Some(shown.as_str()));
+}
+
 #[tokio::test]
 async fn keys_cannot_be_added_removed_or_locked_from_the_tab() {
     let (context, _) = context(vec![]);

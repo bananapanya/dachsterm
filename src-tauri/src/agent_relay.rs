@@ -15,6 +15,8 @@ use crate::{
 use russh::keys::{
     HashAlg, PrivateKey, PublicKey,
     agent::client::{AgentClient, AgentStream},
+    signature::Verifier,
+    ssh_key::Signature,
 };
 use std::{
     sync::Arc,
@@ -82,9 +84,52 @@ pub struct Relay {
     pub extras: Vec<ForwardKey>,
     /// This PC's SSH agent, when it is used and answered.
     pub system: Option<LocalStream>,
-    /// From the last `session-bind`: the server the client says it signs in to.
-    pub host_key: Option<String>,
+    /// Sessions whose server proved itself with a `session-bind` (S.7).
+    pub bindings: Vec<Binding>,
     pub stop: watch::Receiver<bool>,
+}
+
+/// A session ID and the fingerprint of the host key that signed it.
+pub struct Binding {
+    session: Vec<u8>,
+    host_key: String,
+}
+
+/// As many sessions as OpenSSH's agent binds for one client: a login through jump hosts binds one
+/// per hop.
+const MAX_BINDINGS: usize = 16;
+
+/// The fingerprint of `host_key` when its signature of the session ID checks out. A server can send
+/// any host key it likes; only one that signed this session can be shown as where a login goes.
+fn signed_by(host_key: &[u8], session: &[u8], signature: &[u8]) -> Option<String> {
+    let key = PublicKey::from_bytes(host_key).ok()?;
+    let signature = Signature::try_from(signature).ok()?;
+    Verifier::verify(&key, session, &signature).ok()?;
+    Some(key.fingerprint(HashAlg::Sha256).to_string())
+}
+
+/// Records a verified binding. A session already bound to another key, or one past the limit, is
+/// refused, as OpenSSH's agent does.
+fn bind(bindings: &mut Vec<Binding>, session: Vec<u8>, host_key: String) -> bool {
+    match bindings.iter().find(|b| b.session == session) {
+        Some(bound) => bound.host_key == host_key,
+        None if bindings.len() < MAX_BINDINGS => {
+            bindings.push(Binding { session, host_key });
+            true
+        }
+        None => false,
+    }
+}
+
+/// The host a login signature goes to: only a login, and only for a session a server bound.
+fn login_host(bindings: &[Binding], purpose: &Purpose) -> Option<String> {
+    let Purpose::Login { session, .. } = purpose else {
+        return None;
+    };
+    bindings
+        .iter()
+        .find(|b| &b.session == session)
+        .map(|b| b.host_key.clone())
 }
 
 impl Relay {
@@ -98,11 +143,21 @@ impl Relay {
             Verdict::Forward => {
                 agent_filter::frame(&agent_keys::identities_answer(&self.identities().await))
             }
-            Verdict::Bind { host_key } => {
-                self.host_key = fingerprint(&host_key);
-                // This PC's agent records the binding for its own keys. The answer is the app's.
+            Verdict::Bind {
+                host_key,
+                session,
+                signature,
+            } => {
+                // This PC's agent checks and records the binding for its own keys. The answer is
+                // the app's, from its own check.
                 let _ = self.system(body).await;
-                SUCCESS.to_vec()
+                let bound = signed_by(&host_key, &session, &signature)
+                    .is_some_and(|host| bind(&mut self.bindings, session, host));
+                if bound {
+                    SUCCESS.to_vec()
+                } else {
+                    FAILURE.to_vec()
+                }
             }
             Verdict::Sign { key, purpose } => self.sign(body, key, purpose).await,
         }
@@ -190,15 +245,15 @@ impl Relay {
             session: self.session.clone(),
             key: identity.comment.clone(),
             fingerprint: fingerprint(&key).unwrap_or_default(),
+            host_key: login_host(&self.bindings, &purpose),
             login_user: match &purpose {
-                Purpose::Login { user } => Some(user.clone()),
+                Purpose::Login { user, .. } => Some(user.clone()),
                 _ => None,
             },
             namespace: match purpose {
                 Purpose::Signature { namespace } => Some(namespace),
                 _ => None,
             },
-            host_key: self.host_key.clone(),
             source: identity.source(),
             local: self.local(),
             passphrase: false,

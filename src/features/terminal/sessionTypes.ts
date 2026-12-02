@@ -23,6 +23,7 @@ export type AgentSignRequest = {
   fingerprint: string;
   loginUser: string | null;
   namespace: string | null;
+  /** The login's server, only once its host key signed this session (`session-bind`, S.7). */
   hostKey: string | null;
   /** `app`: a key file the app signs with. `system`: this PC's SSH agent signs. */
   source: 'app' | 'system';

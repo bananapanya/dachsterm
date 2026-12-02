@@ -263,7 +263,7 @@ fn relay(
         login_path: String::new(),
         extras: context.keys,
         system,
-        host_key: None,
+        bindings: Vec::new(),
         stop,
     }
 }

@@ -44,9 +44,11 @@ pub fn frame(body: &[u8]) -> Vec<u8> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Purpose {
-    /// The server signs in to another SSH server, as `git push` over SSH does.
+    /// The server signs in to another SSH server, as `git push` over SSH does. `session` is the
+    /// session ID the signature is good for, which a verified `session-bind` can name a host for.
     Login {
         user: String,
+        session: Vec<u8>,
     },
     /// A file or commit signature (`SSHSIG`), with the namespace the signer chose.
     Signature {
@@ -62,9 +64,13 @@ pub enum Verdict {
         key: Vec<u8>,
         purpose: Purpose,
     },
-    /// The host key the remote client says it is talking to.
+    /// `session-bind@openssh.com`: the remote client says `session` is with the server whose host
+    /// key is `host_key`, and gives that key's `signature` of the session ID. Only a claim until the
+    /// signature is checked (S.7).
     Bind {
         host_key: Vec<u8>,
+        session: Vec<u8>,
+        signature: Vec<u8>,
     },
     /// Adding, removing, locking and every other request. Answered with `FAILURE`.
     Refuse,
@@ -84,12 +90,16 @@ pub fn classify(body: &[u8]) -> Verdict {
             },
             _ => Verdict::Refuse,
         },
-        EXTENSION if reader.string() == Some(SESSION_BIND) => match reader.string() {
-            Some(host_key) => Verdict::Bind {
-                host_key: host_key.to_vec(),
-            },
-            None => Verdict::Refuse,
-        },
+        EXTENSION if reader.string() == Some(SESSION_BIND) => {
+            match (reader.string(), reader.string(), reader.string()) {
+                (Some(host_key), Some(session), Some(signature)) => Verdict::Bind {
+                    host_key: host_key.to_vec(),
+                    session: session.to_vec(),
+                    signature: signature.to_vec(),
+                },
+                _ => Verdict::Refuse,
+            }
+        }
         _ => Verdict::Refuse,
     }
 }
@@ -103,10 +113,15 @@ fn purpose(data: &[u8]) -> Purpose {
             None => Purpose::Unknown,
         };
     }
+    // `SSH_MSG_USERAUTH_REQUEST` signed for public key login: the session ID comes first.
     let mut reader = Reader(data);
-    let login = reader.string().is_some() && reader.byte() == Some(USERAUTH_REQUEST);
-    match reader.string() {
-        Some(user) if login => Purpose::Login { user: plain(user) },
+    let session = reader.string();
+    let login = reader.byte() == Some(USERAUTH_REQUEST);
+    match (session, reader.string()) {
+        (Some(session), Some(user)) if login => Purpose::Login {
+            user: plain(user),
+            session: session.to_vec(),
+        },
         _ => Purpose::Unknown,
     }
 }
@@ -202,13 +217,26 @@ mod tests {
         for number in [17, 18, 19, 20, 21, 22, 23, 25, 26, 0, 5, 12, 255] {
             assert_eq!(classify(&[number, 0, 0, 0, 0]), Verdict::Refuse, "{number}");
         }
-        let bind = [vec![EXTENSION], string(SESSION_BIND), string(b"host")].concat();
+        let bind = [
+            vec![EXTENSION],
+            string(SESSION_BIND),
+            string(b"host"),
+            string(b"sid"),
+            string(b"sig"),
+            vec![0],
+        ]
+        .concat();
         assert_eq!(
             classify(&bind),
             Verdict::Bind {
-                host_key: b"host".to_vec()
+                host_key: b"host".to_vec(),
+                session: b"sid".to_vec(),
+                signature: b"sig".to_vec(),
             }
         );
+        // A host key alone is a claim with nothing to check it by.
+        let bare = [vec![EXTENSION], string(SESSION_BIND), string(b"host")].concat();
+        assert_eq!(classify(&bare), Verdict::Refuse);
         let query = [vec![EXTENSION], string(b"query")].concat();
         assert_eq!(classify(&query), Verdict::Refuse);
         assert_eq!(classify(&[EXTENSION]), Verdict::Refuse);
@@ -229,7 +257,10 @@ mod tests {
             classify(&sign(&login)),
             Verdict::Sign {
                 key: b"key".to_vec(),
-                purpose: Purpose::Login { user: "git".into() }
+                purpose: Purpose::Login {
+                    user: "git".into(),
+                    session: b"session".to_vec()
+                }
             }
         );
         let signature = [b"SSHSIG".to_vec(), string(b"git")].concat();

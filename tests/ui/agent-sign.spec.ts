@@ -54,6 +54,15 @@ for (const [name, decision] of [
     expect(await page.evaluate(() => window.__signAnswer)).toEqual({ decision });
   });
 
+test('a login whose server did not prove its host key shows no host key', async ({ page }) => {
+  // The backend leaves the host key out until that key's signature of the session checks out (S.7).
+  const card = await open(page, { hostKey: null });
+  await expect(card).toContainText('다른 SSH 서버 로그인 · 사용자 git');
+  await expect(card).not.toContainText('로그인할 서버의 호스트키');
+  await expect(card).not.toContainText('SHA256:HOSTKEY');
+  await expect(card).toContainText(base.fingerprint);
+});
+
 test('a signature names its purpose, and server text stays text', async ({ page }) => {
   const card = await open(page, {
     loginUser: null,
