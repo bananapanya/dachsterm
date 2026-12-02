@@ -1,8 +1,8 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useRef, useState } from 'react';
-import { call, errorText, type KubeSettings } from '../../lib/ipc';
+import type { KubeSettings } from '../../lib/ipc';
+import { EventList, YamlText } from './DetailParts';
 import type { ContainerDetail, PodOverview, PodRef, Section } from './detailTypes';
-import { filterLines, formatTime } from './podPanel';
+import { formatTime } from './podPanel';
 import { stateNote } from './polling';
 import { formatCpu, formatMemory } from './treeFormat';
 import { detailNote, readDetail, useKubeRead } from './useKubeRead';
@@ -148,42 +148,8 @@ export function EventsView(props: ReadProps) {
   const { connectionId, kube, target } = props;
   const read = useKubeRead(() => readDetail(connectionId, kube, target, 'events'), readKey(props));
   const items = read.data?.data?.kind === 'events' ? read.data.data.items : [];
-  const note = detailNote(read.data, read.error);
   return (
-    <div className="kube-info">
-      {read.loading && <p className="kube-panel-note">{tr('kube.podInfoViews.readingEvent')}</p>}
-      {note && <p className="kube-panel-note">{note}</p>}
-      {!read.loading && !note && items.length === 0 && (
-        <p className="kube-panel-note">{tr('kube.podInfoViews.noEventsEventsAreRetained')}</p>
-      )}
-      {items.length > 0 && (
-        <table className="kube-table">
-          <thead>
-            <tr>
-              <th>{tr('kube.podInfoViews.time')}</th>
-              <th>{tr('kube.podInfoViews.type')}</th>
-              <th>{tr('kube.podInfoViews.reason')}</th>
-              <th>{tr('kube.podInfoViews.count')}</th>
-              <th>{tr('kube.podInfoViews.message')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((event, at) => (
-              <tr
-                key={`${event.time}-${at}`}
-                className={event.eventType === 'Warning' ? 'warn' : ''}
-              >
-                <td>{formatTime(event.time)}</td>
-                <td>{event.eventType}</td>
-                <td>{event.reason}</td>
-                <td>{event.count || ''}</td>
-                <td className="kube-wrap">{event.message}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+    <EventList items={items} loading={read.loading} note={detailNote(read.data, read.error)} />
   );
 }
 
@@ -192,44 +158,7 @@ export function YamlView(props: ReadProps) {
   const { connectionId, kube, target } = props;
   const read = useKubeRead(() => readDetail(connectionId, kube, target, 'yaml'), readKey(props));
   const text = read.data?.data?.kind === 'yaml' ? read.data.data.text : '';
-  const [query, setQuery] = useState('');
-  const [copied, setCopied] = useState('');
-  const body = useRef<HTMLPreElement>(null);
-  const shown = query ? filterLines(text, query).join('\n') : text;
-  const note = detailNote(read.data, read.error);
-  useEffect(() => {
-    if (body.current) body.current.scrollTop = 0;
-  }, [query]);
-  return (
-    <div className="kube-log-view">
-      <div className="kube-panel-tools">
-        <input
-          type="search"
-          aria-label={tr('kube.podInfoViews.yamlSearch')}
-          placeholder={tr('kube.podInfoViews.yamlLineSearch')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <button
-          disabled={!text}
-          onClick={() =>
-            void call('clipboard_write_text', { text }).then(
-              () => setCopied(tr('kube.podInfoViews.copied')),
-              (e: unknown) => setCopied(errorText(e)),
-            )
-          }
-        >
-          {tr('common.copy')}
-        </button>
-        {copied && <span className="kube-panel-note">{copied}</span>}
-      </div>
-      {note && <p className="kube-panel-note">{note}</p>}
-      {read.loading && <p className="kube-panel-note">{tr('kube.podInfoViews.readingYaml')}</p>}
-      <pre ref={body} className="kube-log" tabIndex={0} aria-label="YAML">
-        {shown}
-      </pre>
-    </div>
-  );
+  return <YamlText text={text} loading={read.loading} note={detailNote(read.data, read.error)} />;
 }
 
 function SectionList<T>({

@@ -12,6 +12,7 @@ import type {
 } from '../../../src/features/kube/detailTypes';
 import type { IngressReport } from '../../../src/features/kube/ingressTypes';
 import type { Detection, KubeDisplay } from '../../../src/features/kube/kubeModel';
+import type { ObjectDetail, ObjectDetailKind } from '../../../src/features/kube/objectTypes';
 import type { StreamEvent } from '../../../src/features/kube/logBoardModel';
 import type { SearchEvent } from '../../../src/features/kube/logSearchModel';
 import type { PodTerminalRequest } from '../../../src/features/kube/podShell';
@@ -50,6 +51,8 @@ declare global {
         logs?: PodLogs;
         probe?: ShellCheck;
       };
+      /** Answers to `kube_object_detail` by `kind`, for a workload's or node's panel. */
+      objectAnswers?: Partial<Record<ObjectDetailKind, ObjectDetail>>;
       /** Answers to `kube_metrics` by target kind (by port for `pod`) and to `kube_probe`. */
       runtime?: {
         candidates?: MetricsRead;
@@ -181,6 +184,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         );
       if (command === 'kube_detail')
         return structuredClone(state.podAnswers?.detail?.[args.kind as DetailKind] ?? null);
+      if (command === 'kube_object_detail')
+        return structuredClone(state.objectAnswers?.[args.kind as ObjectDetailKind] ?? null);
       if (command === 'kube_logs') return structuredClone(state.podAnswers?.logs ?? null);
       if (command === 'kube_terminal_probe')
         return structuredClone(state.podAnswers?.probe ?? { kind: 'ready' });

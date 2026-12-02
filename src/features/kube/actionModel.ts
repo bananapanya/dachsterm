@@ -86,13 +86,17 @@ export function planDelete(pod: KubePod): ActionPlan {
 
 export type Rollout = { namespace: string; kind: string; workload: RolloutKind; name: string };
 
-/** `ns:<namespace>/wl:<Kind>/<name>` from `workloadGroupId`. Other owners have no rollout. */
-export function rolloutOfGroup(id: string): Rollout | null {
+/** `ns:<namespace>/wl:<Kind>/<name>` from `workloadGroupId`, whatever the owner's kind. */
+export function workloadOfGroup(id: string) {
   const found = /^ns:([^/]+)\/wl:([^/]+)\/([^/]+)$/.exec(id);
-  if (!found) return null;
-  const [, namespace, kind, name] = found;
-  const workload = rolloutKinds[kind];
-  return workload ? { namespace, kind, workload, name } : null;
+  return found ? { namespace: found[1], kind: found[2], name: found[3] } : null;
+}
+
+/** Owners other than these three have no rollout. */
+export function rolloutOfGroup(id: string): Rollout | null {
+  const found = workloadOfGroup(id);
+  const workload = found && rolloutKinds[found.kind];
+  return found && workload ? { ...found, workload } : null;
 }
 
 export function planRollout(rollout: Rollout, pods: number): ActionPlan {

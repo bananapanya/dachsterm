@@ -1,12 +1,12 @@
 //! `kube_detail`: the panel beside the tree. Cluster output is untrusted, so text is bounded and
 //! shown as text. YAML and environment values stay in memory; Secret objects are never read.
 use super::{
+    object_detail,
     quantity::{cpu_millis, memory_bytes},
     runner::{Kubectl, Runner},
     settings::KubeSettings,
     snapshot::{count, decode, fields, records, shown},
     state::KubeState,
-    templates,
 };
 use crate::remote_exec::{Limits, quote};
 use crate::ui_text::MessageKey as Msg;
@@ -152,14 +152,14 @@ pub struct Detail {
     data: Option<DetailData>,
 }
 
-fn text_at(value: &Value, pointer: &str) -> String {
+pub(super) fn text_at(value: &Value, pointer: &str) -> String {
     value
         .pointer(pointer)
         .and_then(Value::as_str)
         .map_or_else(String::new, |text| shown(text, MAX_FIELD))
 }
 
-fn message_at(value: &Value, pointer: &str) -> String {
+pub(super) fn message_at(value: &Value, pointer: &str) -> String {
     value
         .pointer(pointer)
         .and_then(Value::as_str)
@@ -176,7 +176,7 @@ fn termination(value: &Value) -> Termination {
     }
 }
 
-fn amount(value: &Value, pointer: &str, read: fn(&str) -> Option<u64>) -> Option<u64> {
+pub(super) fn amount(value: &Value, pointer: &str, read: fn(&str) -> Option<u64>) -> Option<u64> {
     value
         .pointer(pointer)
         .and_then(Value::as_str)
@@ -222,7 +222,7 @@ fn container_detail(spec: &Value, statuses: &[Value]) -> ContainerDetail {
     detail
 }
 
-fn list<'a>(value: &'a Value, pointer: &str) -> &'a [Value] {
+pub(super) fn list<'a>(value: &'a Value, pointer: &str) -> &'a [Value] {
     value
         .pointer(pointer)
         .and_then(Value::as_array)
@@ -290,7 +290,7 @@ fn event(line: &str) -> Option<PodEvent> {
     })
 }
 
-fn events_of(text: &str) -> Option<Vec<PodEvent>> {
+pub(super) fn events_of(text: &str) -> Option<Vec<PodEvent>> {
     let mut items = records(text).map(event).collect::<Option<Vec<_>>>()?;
     items.sort_by(|a, b| b.time.cmp(&a.time));
     items.truncate(MAX_EVENTS);
@@ -435,17 +435,21 @@ fn ingress_links(items: &[Value], services: &[ServiceLink]) -> Vec<IngressLink> 
     links
 }
 
-fn parsed(text: &[u8]) -> Option<Value> {
+pub(super) fn parsed(text: &[u8]) -> Option<Value> {
     serde_json::from_slice(text).ok()
 }
 
-fn malformed() -> KubeState {
+pub(super) fn malformed() -> KubeState {
     KubeState::Unknown {
         message: Msg::NATIVE_DETAIL_KUBECTL_OUTPUT_FORMAT_DOES_NOT.into(),
     }
 }
 
-async fn run(runner: &Runner<'_>, kube: &KubeSettings, args: &str) -> Result<Vec<u8>, KubeState> {
+pub(super) async fn run(
+    runner: &Runner<'_>,
+    kube: &KubeSettings,
+    args: &str,
+) -> Result<Vec<u8>, KubeState> {
     let kubectl = Kubectl {
         command: &kube.kubectl,
         kubeconfig: &kube.kubeconfig,
@@ -547,15 +551,8 @@ fn pod_args(target: PodTarget<'_>, output: &str) -> String {
 }
 
 fn events_args(target: PodTarget<'_>) -> String {
-    format!(
-        "get events -n {} --field-selector {} -o go-template={}",
-        quote(target.namespace),
-        quote(&format!(
-            "involvedObject.kind=Pod,involvedObject.name={}",
-            target.pod
-        )),
-        quote(templates::POD_EVENTS),
-    )
+    let scope = format!("-n {}", quote(target.namespace));
+    object_detail::events_args(&scope, "Pod", target.pod)
 }
 
 async fn pod_json(

@@ -23,6 +23,8 @@ mod log_search;
 mod log_stream;
 mod logs;
 mod metrics;
+mod object_detail;
+mod object_overview;
 pub mod port_forward;
 mod probe;
 mod quantity;
@@ -51,6 +53,7 @@ use log_search::SearchRequest;
 use log_stream::StreamSource;
 use logs::{LogRequest, Logs};
 use metrics::{MetricsRead, MetricsTarget};
+use object_detail::{ObjectDetail, ObjectDetailKind, ObjectRef};
 pub use port_forward::PortForwards;
 use probe::ProbeRead;
 use runner::Link;
@@ -257,6 +260,27 @@ pub async fn kube_detail(
         pod: &target.pod,
     };
     Ok(detail::read(&link.runner(&kube), &kube, target, kind).await)
+}
+
+/// The panel of a workload or node row, read the way a pod's is (KV.4).
+#[tauri::command]
+pub async fn kube_object_detail(
+    state: State<'_, AppState>,
+    slots: State<'_, Slots>,
+    id: String,
+    kube: KubeSettings,
+    target: ObjectRef,
+    kind: ObjectDetailKind,
+) -> Result<ObjectDetail> {
+    let link = link_of(&state, &id)?;
+    link.check(&kube)?;
+    target.check()?;
+    let slot = slots.for_connection(&id);
+    let _turn = slot
+        .acquire_owned()
+        .await
+        .map_err(|_| Msg::NATIVE_KUBE_FAILED_TO_START_LOOKUP.to_string())?;
+    Ok(object_detail::read(&link.runner(&kube), &kube, &target, kind).await)
 }
 
 #[tauri::command]
