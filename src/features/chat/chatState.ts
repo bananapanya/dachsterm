@@ -42,6 +42,8 @@ export type ChatState = {
   next: number;
   /** The user asked to stop the running turn, so its failure is not an error. */
   stopping: boolean;
+  /** A key signature or Git credential the chat's own login waits on (AC.11). */
+  signing: 'agentSign' | 'gitCredential' | null;
 };
 
 export const initialChat: ChatState = {
@@ -62,6 +64,7 @@ export const initialChat: ChatState = {
   items: [],
   next: 1,
   stopping: false,
+  signing: null,
 };
 
 type Without<T> = T extends unknown ? Omit<T, 'id'> : never;

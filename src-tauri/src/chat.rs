@@ -14,11 +14,12 @@ mod local;
 mod outlet;
 mod program;
 mod runner;
+mod sockets;
 pub mod window;
 
 use crate::{
     AppState, login_only,
-    ssh::{Event, Host, Sink},
+    ssh::{Connections, Event, Host, Sink},
     storage::{ChatRecord, Result, Store},
 };
 pub use event::{ChatEvent, EndReason};
@@ -125,6 +126,7 @@ impl Chats {
         &self,
         chat: &Arc<Chat>,
         handle: Arc<client::Handle<Host>>,
+        connections: Arc<Connections>,
         events: Channel<ChatEvent>,
     ) {
         let mut reading = chat.reading.lock().unwrap();
@@ -133,7 +135,8 @@ impl Chats {
             old.abort();
         }
         chat.show_in(events);
-        *reading = Some(tauri::async_runtime::spawn(read(handle, chat.clone())));
+        let read = read(handle, connections, chat.clone());
+        *reading = Some(tauri::async_runtime::spawn(read));
     }
 }
 
@@ -186,7 +189,9 @@ pub async fn chat_open(
             .send(event)
             .map_err(|_| Msg::NATIVE_CHAT_CHAT_SUBSCRIPTION_HAS_ENDED.into())
     });
-    let request = login_only::request(&app, id.clone(), profile, sink).await?;
+    let mut request = login_only::request(&app, id.clone(), profile, sink).await?;
+    // The agent signs and pushes through it as the session allows (AC.11).
+    request.forward = true;
     let links = state.chats.links.clone();
     let registered = {
         let (links, id) = (links.clone(), id.clone());
@@ -267,7 +272,8 @@ pub async fn chat_start(
     let argv: Vec<String> = std::iter::once(path)
         .chain(program.arguments(&start))
         .collect();
-    runner::start(&handle, &name, &folder, &argv).await?;
+    let forwarding = sockets::forwarding(&state.connections, &connection, &handle, &name).await;
+    runner::start(&handle, &name, &folder, &argv, &forwarding).await?;
     let remote = Remote {
         runner: name.clone(),
         connection: Mutex::new(connection),
@@ -279,7 +285,9 @@ pub async fn chat_start(
         let _ = runner::stop(&handle, &name).await;
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
-    state.chats.attach(&chat, handle, on_event);
+    state
+        .chats
+        .attach(&chat, handle, state.connections.clone(), on_event);
     // Without its saved session the list could not offer it again.
     if profile.is_some() {
         let mut started = record(&id, profile, program, &folder);
@@ -307,7 +315,9 @@ pub async fn chat_attach(
     };
     let handle = state.connections.handle(&connection)?;
     *remote.connection.lock().unwrap() = connection;
-    state.chats.attach(&chat, handle, on_event);
+    state
+        .chats
+        .attach(&chat, handle, state.connections.clone(), on_event);
     Ok(())
 }
 
@@ -553,12 +563,16 @@ fn forward(chat: &Chat) -> impl FnMut(&str) -> ControlFlow<()> + Send + '_ {
     }
 }
 
-async fn read(handle: Arc<client::Handle<Host>>, chat: Arc<Chat>) {
+async fn read(handle: Arc<client::Handle<Host>>, connections: Arc<Connections>, chat: Arc<Chat>) {
     let Agent::Remote(remote) = &chat.agent else {
         return;
     };
     let runner = &remote.runner;
-    let result = runner::attach(&handle, runner, &remote.offset, forward(&chat)).await;
+    let connection = remote.connection.lock().unwrap().clone();
+    let links = sockets::links(&connections, &connection);
+    let through = links.agent.then_some((&*connections, connection.as_str()));
+    let lines = forward(&chat);
+    let result = runner::attach(&handle, runner, &remote.offset, &links, through, lines).await;
     let (reason, detail) = match result {
         Ok(runner::Attached::Stopped) => return,
         Ok(runner::Attached::Exited) => {

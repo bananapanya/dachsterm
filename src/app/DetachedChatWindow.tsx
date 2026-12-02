@@ -1,12 +1,12 @@
 import { tr, useLocale } from '../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
-import { ChatPane } from '../features/chat/ChatPane';
 import { chatName, type ChatHandover } from '../features/chat/chatPlace';
 import { chatPrograms, type ChatProgram } from '../features/chat/chatPlaces';
 import { ChatSession } from '../features/chat/chatSession';
 import { call, errorText, UserError } from '../lib/ipc';
 import { useChatStatusReport } from './agentStatus';
 import { closeWindow, closesTab } from './appShortcuts';
+import { ChatCell } from './ChatCell';
 import { TitleBar } from './TitleBar';
 import { useChatActivity } from './useActivitySources';
 import './detachedChat.css';
@@ -75,7 +75,7 @@ export function DetachedChatWindow({ id }: { id: string }) {
           {error}
         </p>
       )}
-      <div className="detached-chat">{session && <ChatPane session={session} />}</div>
+      <div className="detached-chat">{session && <ChatCell session={session} />}</div>
     </div>
   );
 }

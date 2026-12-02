@@ -15,6 +15,14 @@ export type ChatSummary = {
 
 export function chatSummary(state: ChatState): ChatSummary | null {
   if (state.phase === 'ended') return null;
+  // The agent's git or ssh waits on the card while the request lasts; the backend ends it then.
+  if (state.signing && state.phase !== 'disconnected') {
+    const detail =
+      state.signing === 'agentSign'
+        ? tr('chat.chatStatus.keySignature')
+        : tr('chat.chatStatus.gitCredential');
+    return { state: 'blocked', kind: 'permission', detail };
+  }
   // The first card asked is the one the agent waits on; the others come after it.
   const asked = state.items.find((item) => item.kind === 'approval' && item.status === 'pending');
   if (asked?.kind === 'approval') {

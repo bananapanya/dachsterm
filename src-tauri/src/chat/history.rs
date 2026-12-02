@@ -75,7 +75,8 @@ pub async fn chat_reopen(
     else {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
-    state.chats.attach(&chat, handle, on_event);
+    let connections = state.connections.clone();
+    state.chats.attach(&chat, handle, connections, on_event);
     // The list's order only; the chat runs whether or not this is written.
     let _ = blocking(move || store.chat_used(&id)).await;
     Ok(())

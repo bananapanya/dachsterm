@@ -108,6 +108,8 @@
   "chat.chatState.reconnected": "다시 연결했습니다.",
   "chat.chatState.stopped": "중지했습니다.",
   "chat.chatStatus.connectionLostReconnectingToRespond": " (연결 끊김, 다시 연결해 답하기)",
+  "chat.chatStatus.gitCredential": "Git 자격 증명 승인 요청",
+  "chat.chatStatus.keySignature": "키 서명 승인 요청",
   "chat.chatText.5Hours": "5시간",
   "chat.chatText.7Days": "7일",
   "chat.chatText.actionsRequiringApprovalAreDetermined": "승인이 필요한 동작은 검토 에이전트가 판단합니다.",

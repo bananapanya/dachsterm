@@ -1,6 +1,7 @@
-//! An SSH connection that stops after login: no PTY, shell, session log, Git credentials, agent
-//! forwarding or tunnel auto-start. A network tool's remote source (TL.5) holds one until it goes
-//! unused; an agent chat (AC.1) holds one until its tab closes.
+//! An SSH connection that stops after login: no PTY, shell, session log or tunnel auto-start. A
+//! network tool's remote source (TL.5) holds one until it goes unused, with nothing forwarded; an
+//! agent chat (AC.1) holds one until its tab closes, forwarding the agent and Git credentials as
+//! its session allows (AC.11).
 use crate::ui_text::MessageKey as Msg;
 use crate::ui_text::UiText;
 use crate::{
@@ -29,6 +30,8 @@ pub struct Start {
     pub paths: Vec<PathBuf>,
     pub sink: Sink,
     pub store: Arc<Store>,
+    /// The session's agent and Git credential forwarding, for programs that run on the server.
+    pub forward: bool,
 }
 
 async fn blocking<T: Send + 'static>(
@@ -71,6 +74,7 @@ pub async fn request(
         paths: state.known_hosts.clone(),
         sink,
         store: state.store.clone(),
+        forward: false,
     })
 }
 
@@ -96,6 +100,7 @@ pub fn start(
         paths,
         sink,
         store,
+        forward,
     } = request;
     let (sink, mut channels) = connections.register(&id, &profile, &secrets.hops, sink, &store)?;
     registered();
@@ -108,7 +113,7 @@ pub fn start(
                     secret,
                     route: secrets,
                     paths: &paths,
-                    forward_agent: false,
+                    forward_agent: forward && profile.forward_agent,
                 },
                 &mut channels,
                 sink.clone(),
@@ -117,12 +122,25 @@ pub fn start(
             )
             .await?;
             route.publish(&connections, &id);
+            // Held while the connection is: dropping it forgets the credential socket's state.
+            let _git = match forward {
+                true => crate::git_credential::start(&route.session, &connections, &id).await,
+                false => None,
+            };
             sink(Event::connected(&route.description))?;
-            hold(&route, idle).await.map_err(UiText::from)
+            let held = hold(&route, idle).await.map_err(UiText::from);
+            // An idle close leaves the socket too; the forward is still registered here.
+            crate::git_credential::finish(&connections, &id).await;
+            held
+        };
+        // A stop first removes the server's credential socket, while the connection still exists.
+        let stopping = async {
+            let _ = stopped.wait_for(|stop| *stop).await;
+            crate::git_credential::finish(&connections, &id).await;
         };
         let result = tokio::select! {
             biased;
-            _ = stopped.wait_for(|stop| *stop) => Ok(Msg::NATIVE_LOGIN_ONLY_CONNECTION_CLOSED.to_string()),
+            _ = stopping => Ok(Msg::NATIVE_LOGIN_ONLY_CONNECTION_CLOSED.to_string()),
             result = work => result,
         };
         connections.finish(&id);

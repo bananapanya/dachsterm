@@ -111,6 +111,17 @@ async fn start(
     script: &str,
     joiner: &str,
 ) -> Result<(OpenChannel, String), Refusable> {
+    open(handle, script, joiner, None).await
+}
+
+/// `start`, asking first for the connection's agent forwarding on the channel when `agent` names
+/// the connection: the script then finds the forwarded agent in `SSH_AUTH_SOCK`.
+async fn open(
+    handle: &client::Handle<Host>,
+    script: &str,
+    joiner: &str,
+    agent: Option<(&crate::ssh::Connections, &str)>,
+) -> Result<(OpenChannel, String), Refusable> {
     let marker = format!("DACHSTERM-{}", uuid::Uuid::new_v4().simple());
     let command = format!(
         "sh -c {}",
@@ -124,6 +135,9 @@ async fn start(
             _ => other(Msg::NATIVE_REMOTE_EXEC_COULD_NOT_OPEN_REMOTE_COMMAND.text()),
         })?;
     let mut open = OpenChannel(Some(channel));
+    if let Some((manager, id)) = agent {
+        crate::agent_forward::request(open.0.as_mut().unwrap(), manager, id).await;
+    }
     open.0
         .as_mut()
         .unwrap()
@@ -225,10 +239,31 @@ pub async fn stream_refusable(
     handle: &client::Handle<Host>,
     script: &str,
     limits: Limits,
+    on_stdout: impl FnMut(&[u8]) -> ControlFlow<()>,
+) -> Result<Streamed, Refusable> {
+    stream(handle, script, limits, None, on_stdout).await
+}
+
+/// `stream_refusable` with the connection's agent forwarded to the script (AC.11).
+pub async fn stream_forwarding(
+    handle: &client::Handle<Host>,
+    script: &str,
+    limits: Limits,
+    agent: (&crate::ssh::Connections, &str),
+    on_stdout: impl FnMut(&[u8]) -> ControlFlow<()>,
+) -> Result<Streamed, Refusable> {
+    stream(handle, script, limits, Some(agent), on_stdout).await
+}
+
+async fn stream(
+    handle: &client::Handle<Host>,
+    script: &str,
+    limits: Limits,
+    agent: Option<(&crate::ssh::Connections, &str)>,
     mut on_stdout: impl FnMut(&[u8]) -> ControlFlow<()>,
 ) -> Result<Streamed, Refusable> {
     let work = async {
-        let (mut open, marker) = start(handle, script, "\n").await?;
+        let (mut open, marker) = open(handle, script, "\n", agent).await?;
         let channel = open.0.as_mut().unwrap();
         let (mut before, mut stderr) = (Some(Vec::new()), Vec::new());
         let mut exit = None;

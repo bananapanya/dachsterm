@@ -188,6 +188,12 @@ pub async fn start(
     None
 }
 
+/// The socket a connection forwards for the server's git, while it does. An agent chat links its
+/// runner's fixed path to it on each attach (AC.11).
+pub fn path_of(manager: &Connections, id: &str) -> Option<String> {
+    manager.git.get(id)?.path.lock().unwrap().clone()
+}
+
 /// sshd leaves the socket file behind after the forward ends (DX.12.0), so the app removes its
 /// own one, and only that one, while the connection is still there.
 pub async fn finish(manager: &Connections, id: &str) {

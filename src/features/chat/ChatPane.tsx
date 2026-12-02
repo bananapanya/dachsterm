@@ -1,5 +1,13 @@
 import { richText, tr } from '../../lib/i18n';
-import { lazy, Suspense, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { call } from '../../lib/ipc';
 import { placeDetail, placeTitle } from './chatPlace';
@@ -162,10 +170,13 @@ function Item({
 export function ChatPane({
   session,
   again,
+  cards,
 }: {
   session: ChatSession;
   /** Opens another chat in the same place and folder; a window of its own has no tabs for it. */
   again?: () => void;
+  /** What the chat's own login asks besides logging in: a key signature or Git credential. */
+  cards?: ReactNode;
 }) {
   const chat = useSyncExternalStore(session.subscribe, session.snapshot);
   const link = useSyncExternalStore(session.link.subscribe, session.link.snapshot);
@@ -249,6 +260,7 @@ export function ChatPane({
             )}
           </div>
         )}
+        {cards}
         {status && (
           <p className="chat-status" role="status">
             {status}

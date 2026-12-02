@@ -108,6 +108,8 @@
   "chat.chatState.reconnected": "Reconnected.",
   "chat.chatState.stopped": "Stopped.",
   "chat.chatStatus.connectionLostReconnectingToRespond": " (Connection lost, reconnect to respond)",
+  "chat.chatStatus.gitCredential": "Git credential approval request",
+  "chat.chatStatus.keySignature": "Key signature approval request",
   "chat.chatText.5Hours": "5 hours",
   "chat.chatText.7Days": "7 days",
   "chat.chatText.actionsRequiringApprovalAreDetermined": "Actions requiring approval are determined by the review agent.",

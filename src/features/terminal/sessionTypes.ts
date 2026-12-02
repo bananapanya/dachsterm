@@ -1,4 +1,5 @@
 import type { UiText } from '../../lib/i18n';
+import type { SignEvent } from '../../lib/signRequests';
 import type { AuthPrompt, HostKeyRequest } from '../../components/ConnectionCards';
 import type { DirectoryHookStatus } from './directoryHook';
 import type { GuideProgram } from './guideData';
@@ -10,47 +11,12 @@ export type LocalTarget = {
   kind: 'shell' | 'wsl';
   follow: 'launch' | 'typed' | 'none';
 };
+export type { AgentSignRequest, GitCredentialRequest } from '../../lib/signRequests';
 export type LocalCatalog = { targets: LocalTarget[]; warning: string | null };
-/**
- * A server, or a program in a local tab (`local`, DX.13), asks the app's agent to sign. Every text
- * field is already plain and short.
- */
-export type AgentSignRequest = {
-  type: 'agentSign';
-  request: string;
-  session: string;
-  key: string;
-  fingerprint: string;
-  loginUser: string | null;
-  namespace: string | null;
-  hostKey: string | null;
-  /** `app`: a key file the app signs with. `system`: this PC's SSH agent signs. */
-  source: 'app' | 'system';
-  local: boolean;
-  /** The key file is encrypted: allowing asks for its Passphrase on the card. */
-  passphrase: boolean;
-  seconds: number;
-};
-/** The server's git asks for an HTTPS credential. Every text field is already plain and short. */
-export type GitCredentialRequest = {
-  type: 'gitCredential';
-  request: string;
-  session: string;
-  host: string;
-  path: string | null;
-  username: string | null;
-  /** The server user's own Git helpers, which may keep the value after a push. */
-  serverHelpers: string[];
-  /** git in a WSL tab of this PC asks, not a server (DX.14). */
-  local: boolean;
-  seconds: number;
-};
 export type SessionEvent =
   | { type: 'replay'; active: boolean }
   | AuthPrompt
-  | AgentSignRequest
-  | GitCredentialRequest
-  | { type: 'agentNotice'; message: string }
+  | SignEvent
   | InbandNotice
   | HostKeyRequest
   | { type: 'state'; status: string; message: UiText }

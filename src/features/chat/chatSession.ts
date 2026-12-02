@@ -2,6 +2,7 @@ import { tr } from '../../lib/i18n';
 import { Channel } from '@tauri-apps/api/core';
 import { call, errorText } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
+import { currentSign } from '../../lib/signRequests';
 import { readablePath, withAttachments, type ChatAttachment } from './chatAttachments';
 import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
@@ -22,6 +23,12 @@ import {
 } from './chatState';
 import { approvalScope } from './chatText';
 
+const linkCommands = () => ({
+  connect: 'chat_open',
+  disconnect: 'chat_disconnect',
+  connecting: tr('chat.chatSession.connectingToServer'),
+});
+
 /**
  * One chat tab (AC.1). Over SSH the agent runs detached on the server and the chat reaches it
  * through a terminal's connection or a login-only one of its own. When that connection is lost the
@@ -35,11 +42,8 @@ export class ChatSession {
   private reopening: boolean;
   /** The session the next start continues, empty for a new conversation. */
   private resume: string;
-  readonly link = new LoginLink({
-    connect: 'chat_open',
-    disconnect: 'chat_disconnect',
-    connecting: tr('chat.chatSession.connectingToServer'),
-  });
+  /** Its own login, which forwards the agent and Git credentials; their notices join the chat. */
+  readonly link = new LoginLink(linkCommands(), (text) => this.notice(text, 'info'));
   /** Text handed to the prompt box, which the user sends or not. */
   readonly drafts = new DraftBox();
   private state = initialChat;
@@ -117,6 +121,8 @@ export class ChatSession {
 
   private follow = () => {
     const { id, status, message } = this.link.snapshot();
+    const signing = (id && currentSign(this.link.signs.snapshot(), id)?.type) || null;
+    if (signing !== this.state.signing) this.set({ ...this.state, signing });
     if (status === 'connected' && id && this.connection !== id) this.joined(id);
     else if ((status === 'closed' || status === 'error') && id === this.connection) this.lost();
     else if ((status === 'closed' || status === 'error') && !this.started)
@@ -337,13 +343,8 @@ export class ChatSession {
     const id = this.id;
     if (!this.live() || !canSend(this.state) || (!text.trim() && !attachments.length)) return false;
     const before = this.state.phase;
-    this.set(
-      withSent(
-        this.state,
-        text,
-        attachments.map((a) => a.name),
-      ),
-    );
+    const names = attachments.map((a) => a.name);
+    this.set(withSent(this.state, text, names));
     try {
       const paths: string[] = [];
       const remote = this.place.kind === 'ssh';
@@ -359,8 +360,9 @@ export class ChatSession {
 
   /** Whether the tab can move to a window of its own (AC.4): its agent runs. */
   movable = () => this.started && !this.closed;
-  /** Says in the conversation why something done to the tab failed. */
-  notice = (text: string) => this.set(withNotice(this.state, 'error', text));
+  /** Says in the conversation why something done to the tab failed, or what the link reports. */
+  notice = (text: string, tone: 'info' | 'error' = 'error') =>
+    this.set(withNotice(this.state, tone, text));
 
   /** What the window the tab moves to needs to go on where the tab is (AC.4). */
   handOver = (): ChatHandover => ({
@@ -369,7 +371,7 @@ export class ChatSession {
     folder: this.folder,
     program: this.program,
     startWith: this.startWith,
-    state: this.state,
+    state: { ...this.state, signing: null },
     connection: this.connection,
     trusted: [...this.trusted],
   });

@@ -8,7 +8,6 @@ import {
 } from '../features/chat/chatHistory';
 import { rememberFolder } from '../features/chat/chatFolders';
 import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
-import { ChatPane } from '../features/chat/ChatPane';
 import { opensAsChat, startOfChat, useChatDefaults } from '../features/chat/chatDefaults';
 import {
   sameWorkspace,
@@ -32,6 +31,7 @@ import { chatReportOf, type AgentSource } from './agentStatus';
 import { targetOf, viaOf, type ChatTarget } from './chatTarget';
 import { useChatActivity } from './useActivitySources';
 import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher';
+import { ChatCell } from './ChatCell';
 import { tunnelTerminal } from './tunnelTerminal';
 import { useAskAgent } from './useAskAgent';
 import { PlainTab } from './GroupTabBar';
@@ -393,7 +393,7 @@ export function useChatTabs({
     },
     renderCell: (tab: ChatRef) => {
       const chat = find(tab);
-      return chat && <ChatPane session={chat.session} again={() => open(chat.session)} />;
+      return chat && <ChatCell session={chat.session} again={() => open(chat.session)} />;
     },
   };
 }
