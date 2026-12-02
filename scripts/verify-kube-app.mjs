@@ -335,7 +335,8 @@ try {
   await collectKorean('live log board', pane());
   await page.screenshot({ path: path.join(directory, 'english.png') });
   for (const [text, where] of korean) console.log(`KOREAN ${where}: ${text}`);
-  pass(`English mode walked the tree, panels, port forward and log search: ${korean.size} Korean`);
+  assert.equal(korean.size, 0, 'English mode shows no Korean text');
+  pass('English mode walked the tree, panels, port forward and log search with no Korean left');
 } catch (error) {
   failed = true;
   console.error(`FAILED at: ${stage}`);
