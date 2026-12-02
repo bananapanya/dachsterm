@@ -202,7 +202,8 @@ try {
     const data = await readFile(path.join(directory, 'recovery', file), 'utf8');
     assert(!data.includes(process.env.DACHSTERM_PROBE_PASSWORD));
     const b = JSON.parse(data);
-    assert.equal(b.version, 3);
+    // Recovery copies are the current session format, v4 since CG.1.
+    assert.equal(b.version, 4);
     assert(b.profiles.every((p) => !p.hasSecret));
     if (b.profiles.some((p) => p.tags.includes('verified'))) newest = b;
   }

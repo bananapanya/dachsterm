@@ -4,7 +4,7 @@
   "private": true,
   "license": "Apache-2.0",
   "overrides": {
-    "minimatch@^10.2.6": "11.0.1",
+    "minimatch@^10.2.6": "11.0.10",
     "dompurify": "3.4.17"
   },
   "type": "module",
@@ -29,6 +29,9 @@
     "test:git-settings": "node scripts/test-local-native.mjs --git-settings-only",
     "test:git-diff": "node scripts/test-local-native.mjs --git-diff-only",
     "test:native:edit": "node scripts/run-phase1.mjs --native --edit-only --reuse-build",
+    "test:native:language": "node scripts/run-phase1.mjs --native --language-only --reuse-build",
+    "test:named-workspace:ssh": "node scripts/run-phase1.mjs --native --named-workspace-only --reuse-build",
+    "test:git-diff:ssh": "node scripts/run-phase1.mjs --native --git-diff-only --reuse-build",
     "test:ssh-key": "node scripts/test-ssh-key-native.mjs",
     "test:network-base": "node scripts/test-network-base-native.mjs",
     "test:port-tools": "node scripts/test-port-tools-native.mjs",

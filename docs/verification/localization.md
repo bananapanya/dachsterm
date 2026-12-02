@@ -69,3 +69,12 @@ I18N.2(`6427c7f`) 뒤에 `dev`에 들어온 편집기·쿠버네티스 화면과
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` 통과. `examples/`의 실환경 검사도 새 상수 비교로 고쳤다.
 - `cargo test -j1 --workspace --locked` 통과. Rust 라이브러리 885개와 다른 워크스페이스 테스트 1개 통과, 무시 10개. I18N.2 기록(768개)보다 많은 것은 그 뒤 `dev`에 들어온 기능 테스트 때문이다. 처음 `-j` 기본값으로 돌린 실행은 다른 작업 트리의 빌드와 겹쳐 rustc가 메모리 부족(os error 1455)으로 컴파일하지 못했다.
 - 대기: Docker가 없어 실제 SSH 서버의 압축 보기·찾기·키 등록과 kind 포트 포워딩은 실행하지 않았다. 네이티브 앱에서 영어로 기본 프로그램 열기 확인 대화상자를 띄워 보는 확인과 Mac 실기기 빌드도 대기다.
+
+### Windows 네이티브 영어 화면 (2026-12-03, `verify/windows-native`)
+
+새 검사 `npm run test:native:language`(`scripts/verify-english-screens.mjs`, `verify-windows.ps1 -Native`에 연결)가 실제 앱을 한국어로 켜 설정에서 English로 바꾼 뒤 Docker OpenSSH에 붙어 화면 글자를 읽는다. 상세는 [Windows 검증 기록](windows-2026-12-02.md).
+
+- 영어로 나온 것: 명령 팔레트(검색어 6개의 결과와 묶음 제목), 단축키 목록, 서버 폴더의 이름 찾기 탭, 서버 ZIP 보기, SSH 키 만들기와 `Add to session…` 패널, 기본 프로그램 열기 확인 창(rfd `#32770` 창을 UI Automation으로 읽고 `No`를 누름). 확인 창의 `예(Y)`·`아니요(N)`는 Windows가 표시 언어로 붙이는 버튼이라 앱 문구에서 뺐다.
+- **남은 한국어(제품 결함)**: 팔레트의 로컬 셸 항목 `명령 프롬프트` 2줄. `local_targets`가 이름을 호출한 시점의 언어(`native.local.commandPrompt`)로 만들어 돌려주는데, `App.tsx`의 `refreshLocal`이 앱을 켤 때 한 번만 부른다. 언어를 바꾼 뒤에는 다시 부르지 않아 사이드바의 로컬 목록도 한국어로 남고, 앱을 다시 켜야 `Command Prompt`가 된다. 이 결함 때문에 검사의 마지막 단계 `I18N.3 no Korean left in the screens read`가 실패한다. 고치려면 언어가 바뀔 때 `local_targets`를 다시 부르면 된다(`App.tsx`는 순증 금지라 훅으로 뺀다).
+- 함께 본 것: 파일 보기 아래 줄의 날짜가 영어에서도 한국어 형식(`오전`·`오후`)이다. 검사가 읽는 화면 밖이라 위 실패에는 들지 않는다.
+- Mac 실기기 확인은 그대로 대기다.

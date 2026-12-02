@@ -188,6 +188,64 @@ async function checkWsl(page, command, { linux }) {
   console.log('PASS WSL: the working tree side saves into the distribution');
 }
 
+/**
+ * GE.8 on an SSH tab against the real OpenSSH fixture: the server's git gives both sides, and a
+ * save from the tab goes into the server's file. Run by test-native.mjs with `--git-diff-only`
+ * (`npm run test:git-diff:ssh`). `asProbe` runs a shell line on the server as the login user.
+ */
+export async function checkServerDiff({ page, command, output, asProbe }) {
+  const repo = `/tmp/ge8-ssh-${Date.now()}`;
+  asProbe(
+    `git init -q -b ge8 ${repo} && cd ${repo} && printf 'base\\n' > a.txt && git add . && ` +
+      `git -c user.name=p -c user.email=p@example.invalid commit -q --no-gpg-sign -m one && ` +
+      `printf 'staged\\n' > a.txt && git add . && printf 'working\\n' > a.txt && ` +
+      `printf 'brandnew\\n' > new.txt`,
+  );
+  await command(`cd ${repo} && printf 'DIFF%s\\n' _SSH`);
+  await output('DIFF_SSH');
+  await showSidebarView(page, 'Git');
+  const { group, rows, tab, dirty, left, right, labels } = helpers(page);
+  await expect(group('스테이지됨').locator('.git-row-name')).toHaveText(['a.txt'], {
+    timeout: 20000,
+  });
+
+  await rows('스테이지됨').click();
+  await expect(tab('a.txt ↔ HEAD')).toBeVisible();
+  await expect(labels).toHaveText(['HEAD', '인덱스']);
+  await expect(left).toContainText('base', { timeout: 30000 });
+  await expect(right).toContainText('staged');
+  console.log('PASS SSH: a staged row compares HEAD with the index from the server');
+
+  await rows('변경').click();
+  await expect(tab('a.txt ↔ 인덱스')).toBeVisible();
+  await expect(labels).toHaveText(['인덱스', '작업 트리']);
+  await expect(left).toContainText('staged');
+  await expect(right).toContainText('working');
+  await rows('추적 안 함').click();
+  await expect(tab('new.txt (새 파일)')).toBeVisible();
+  await expect(right).toContainText('brandnew');
+  console.log('PASS SSH: changed and untracked rows show the server working tree');
+
+  await rows('변경').dblclick();
+  const title = 'a.txt ↔ 인덱스';
+  await expect(right).toContainText('working', { timeout: 30000 });
+  await typeAtEnd(page, right, 'SSHEDIT');
+  await expect(dirty(title)).toBeVisible();
+  await page.keyboard.press('Control+s');
+  await expect(dirty(title)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(() => asProbe(`cat ${repo}/a.txt`), { timeout: 15000 }).toMatch(/SSHEDIT/);
+  console.log('PASS SSH: the working tree side saves into the server file');
+
+  await rows('변경').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '스테이지', exact: true }).click();
+  await expect(group('변경')).toHaveCount(0, { timeout: 20000 });
+  await expect(left).toContainText('SSHEDIT', { timeout: 20000 });
+  assert.match(asProbe(`git -C ${repo} diff --cached`), /SSHEDIT/);
+  console.log('PASS SSH: staging from the Git view moves the open diff to the new index');
+  await page.getByRole('button', { name: `${title} 탭 닫기` }).click();
+  asProbe(`rm -rf ${repo}`);
+}
+
 export async function checkGitDiff(page, command, pane, directory, openWsl) {
   await checkThisPc(page, command, pane, directory);
   await showSidebarView(page, '연결');

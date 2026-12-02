@@ -388,6 +388,8 @@ BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`�
 - 실제 앱: Mac 앱에서 폴더 메뉴 → 찾기 탭 → 결과 열기·`폴더에서 보기`·`터미널에 경로 넣기`, 한글 조합 중 `Enter`와 조합이 끝난 뒤의 검색 시작(WKWebView의 `compositionend`), 큰 폴더(예: `node_modules`가 있는 저장소)에서 숨김·무시 포함 검색의 진행 표시와 중지.
 - Windows: 빌드(`ignore` 계열 크레이트, `remote.rs`의 `creation_flags`), `local.rs`의 Windows 경로(`\` 구분, 드라이브 루트), WSL 배포판 안 실행(`wsl.exe`, FX.0(4)의 속도 비교 포함).
 
+Windows 전체 실행(2026-12-03, `verify/windows-native`, [기록](windows-2026-12-02.md)): Windows 빌드와 `cargo test`(`file_search` 포함)는 통과했고, `node scripts/run-phase1.mjs --search-only`도 FX.4·FX.5 검사가 모두 PASS다. 그러나 `npm run probe:phase1` 전체(와 `test:native`의 `phase1_probe`)에서는 처음 두 이름 찾기 PASS 뒤 세 번째 검사가 빈 파일 60만 개를 만드는 동안 약 16초 만에 SSH 연결이 닫혀 `연결이 준비되지 않았습니다.`로 실패한다. 다섯 번 모두 같은 자리였다. 새 연결 하나로 도는 `--search-only`와 달리 전체 실행은 앞의 큐·작업 공간 서비스(터널·모니터링)·압축 보기 검사를 거친 연결을 쓴다. 원인은 열린 결함으로 기록에 남겼다.
+
 ## FX.5 파일 내용 찾기
 
 구현: Rust `file_search/content.rs`·`content_local.rs`·`content_remote.rs`, `parse.rs`의 `Lines`, `local.rs`의 `walk`·`Collect`, `remote.rs`의 `run_ssh`·`run_wsl`·`Output`(FX.4의 걷기와 채널을 나눠 함께 씀), `file_search.rs`의 `Tool`·`FileMatches`·`Options.regex`·`done.lines`. 화면 `features/search/SearchTab.tsx`·`SearchResults.tsx`(새)·`searchState.ts`·`search.css`, `features/editor/lineRequests.ts`(새)·`TextDocument.tsx`·`MonacoEditors.tsx`(`revealLine`)·`FilePane.tsx`, `app/useSearchTab.tsx`·`useFileTabs.tsx`(`open`의 `line`)·`fileActions.ts`(`searchEntries`)·`actionCatalog.ts`·`useHandoffRouter.ts`. 새 IPC 명령은 없다. 새 의존성은 `grep-searcher` 0.1.18과 `grep-regex` 0.1.15이고 잠금 파일에 더해진 크레이트는 `grep-searcher`, `grep-regex`, `grep-matcher` 0.1.10, `encoding_rs_io` 0.1.8, `memmap2` 0.9.12 다섯이다(1절의 나머지). 순증 금지 파일(`App.tsx`, `FilePanel.tsx`)은 고치지 않았다.

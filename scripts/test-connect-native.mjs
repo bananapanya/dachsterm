@@ -1,6 +1,7 @@
 // Windows WebView2 check of the connection and terminal additions (CG.1~CG.5, CG.7) in the real
 // app against `npm run connect:fixture -- up`: an HTTP CONNECT proxy, a SOCKS5 proxy with a user
-// certificate, a ProxyCommand through Windows OpenSSH `ssh -W`, a Telnet tab and a highlight rule.
+// certificate, a ProxyCommand through Windows OpenSSH `ssh -W`, a Telnet tab and a highlight rule,
+// then sessions saved without a user name (W.2, verify-ask-username.mjs).
 // The fixture's throwaway secrets are typed into the app's own prompts and never printed.
 //
 //   npm run test:connect          after `npm run test:native` built target/debug/dachsterm.exe
@@ -12,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { showSidebarView } from './native-workspace.mjs';
+import { verifyAskUsername } from './verify-ask-username.mjs';
 
 const secrets = path.join(tmpdir(), 'dachsterm-connect-fixture');
 if (!existsSync(path.join(secrets, 'proxy.password'))) {
@@ -245,10 +247,29 @@ try {
   assert(!(await rows().innerText()).includes(secret('user.password')));
   await close(telnet);
 
+  // W.2: sessions saved without a user name ask for it, also on a jump host and for `%r`.
+  await verifyAskUsername({
+    page,
+    pane,
+    invoke,
+    base,
+    secrets,
+    secret,
+    sshClient,
+    open,
+    type,
+    seen,
+    close,
+    wait: CONNECT_WAIT,
+    setStage: (value) => {
+      stage = value;
+    },
+  });
+
   stage = 'page errors';
   assert.equal(pageErrors, 0);
   console.log(
-    'PASS connect native: HTTP proxy with prompted password, highlight paint, SOCKS5 with certificate, Windows ProxyCommand ssh -W, Telnet login',
+    'PASS connect native: HTTP proxy with prompted password, highlight paint, SOCKS5 with certificate, Windows ProxyCommand ssh -W, Telnet login, sessions without a user name (W.2)',
   );
 } catch {
   // Assertion details may carry what was typed, so only the stage is printed. The screenshot is

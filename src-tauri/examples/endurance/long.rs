@@ -6,7 +6,11 @@ use dachsterm::sftp::Transfers;
 use serde_json::json;
 use std::time::Instant;
 
-pub const TICKS: &str = "stty -echo; i=0; while :; do i=$((i+1)); printf 'TICK %d\\n' $i; if [ $((i % 300)) -eq 0 ]; then head -c 1048576 /dev/zero | tr '\\0' 'y'; echo; fi; sleep 1; done\n";
+/// One tick per wall-clock second. A plain `sleep 1` adds the loop's own time to every tick
+/// (about 4-7% on a busy Docker Desktop VM), so an hour gave about 3,460 ticks with none lost.
+/// Sleeping to the next second keeps the count at one per second; a stalled stream still skips
+/// the seconds it missed, so the count check below still finds a stall.
+pub const TICKS: &str = "stty -echo; i=0; while :; do i=$((i+1)); printf 'TICK %d\\n' $i; if [ $((i % 300)) -eq 0 ]; then head -c 1048576 /dev/zero | tr '\\0' 'y'; echo; fi; n=$(date +%N); sleep 0.$(printf '%09d' $((999999999 - 10#$n))); done\n";
 
 #[derive(Default, Clone, serde::Serialize)]
 pub struct Stats {

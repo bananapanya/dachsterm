@@ -24,6 +24,9 @@ if (process.argv.includes('--agent-only')) env.DACHSTERM_AGENT_ONLY = '1';
 if (process.argv.includes('--language-only')) env.DACHSTERM_LANGUAGE_ONLY = '1';
 if (process.argv.includes('--edit-only')) env.DACHSTERM_EDIT_ONLY = '1';
 if (process.argv.includes('--credentials-only')) env.DACHSTERM_PROBE_CREDENTIALS_ONLY = '1';
+// `--named-workspace-only` (IX.9) and `--git-diff-only` (GE.8): SSH tab checks of the native run.
+if (process.argv.includes('--named-workspace-only')) env.DACHSTERM_NAMED_WORKSPACE_ONLY = '1';
+if (process.argv.includes('--git-diff-only')) env.DACHSTERM_GIT_DIFF_ONLY = '1';
 const keyInstallOnly = process.argv.includes('--key-install-only');
 if (keyInstallOnly) env.DACHSTERM_PROBE_KEY_INSTALL_ONLY = '1';
 // `--archive-only` (FX.6): looking inside archives on the server, with the server's Python.

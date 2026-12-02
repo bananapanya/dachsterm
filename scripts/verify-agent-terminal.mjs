@@ -440,6 +440,17 @@ export async function verifyAgentTerminal({
   await expect(signCard()).toContainText(mine, { timeout: 15000 });
   await expect(signCard()).toContainText(forwardName);
   await expect(signCard()).toContainText('사용자 probe');
+  // S.7: the server's ssh client binds the session with its host key; the card shows that key only
+  // once the binding's signature checked out.
+  const hostPrints = ['host.pub', 'host_rsa.pub'].map(
+    (file) => docker(['exec', container, 'ssh-keygen', '-lf', `/run/probe/${file}`]).split(' ')[1],
+  );
+  await expect(signCard()).toContainText('로그인할 서버의 호스트키');
+  const signText = await signCard().innerText();
+  assert(
+    hostPrints.some((print) => signText.includes(print)),
+    'the sign card shows the verified host key',
+  );
   await expect(page.locator('.session-tab.selected .program-status')).toHaveClass(/blocked/);
   await page.screenshot({ path: path.join(screenshots, 'agent-sign.png') });
   await signCard().getByRole('button', { name: '이번만 허용', exact: true }).click();
