@@ -489,7 +489,7 @@
   "native.items.notExecuted": "실행하지 않았습니다.",
   "native.items.permission": "권한",
   "native.items.question": "질문",
-  "native.items.sandboxMayBeUnavailable": "명령이 실패했습니다. 출력에 bwrap이나 namespace 오류가 보이면 이 서버에서는 Codex 샌드박스를 쓸 수 없습니다. 권한 모드를 '권한 확인 생략'으로 바꾸거나, 서버 관리자에게 사용자 네임스페이스와 bubblewrap 사용을 요청하세요.",
+  "native.items.sandboxMayBeUnavailable": "명령이 실패했습니다. 출력에 bwrap이나 namespace 오류가 보이면 이 서버에서는 `codex`의 샌드박스를 쓸 수 없습니다. 권한 모드를 '권한 확인 생략'으로 바꾸거나, 서버 관리자에게 사용자 네임스페이스와 bubblewrap 사용을 요청하세요.",
   "native.jobs.checkIsAlreadyRunning": "이미 실행 중인 점검입니다.",
   "native.keyInstall.addingPublicKey": "공개키를 추가하고 있습니다.",
   "native.keyInstall.anotherInstallRunning": "다른 SSH 키 등록이 진행 중입니다.",
