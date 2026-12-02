@@ -546,6 +546,17 @@ IPC(`src-tauri/src/named_workspaces.rs`. 모두 `async` + `spawn_blocking`, engi
 3. 채팅은 확인 창의 체크를 끈 채로 보인다. 체크해야만 새 대화로 시작한다.
 4. 팔레트에서 고른 이름 붙인 폴더의 위치에 탭이 없으면 막고 이유를 보인다.
 
+구현(IX.9):
+
+- 파일은 위 구조대로이고 몇 개를 더 나눴다. `app/workspaceWaits.ts`(연결을 기다리는 채팅·터널: `afterConnect`, `RestoreWaits`), `app/useWorkspaceFolders.tsx`(이름 붙인 폴더 더하기·빼기, 폴더 메뉴 항목, 팔레트 항목), `app/workspaceFolderItems.ts`(순수: 위치 판정, 그 위치의 탭 고르기, 팔레트 항목), `app/namedWorkspaceCalls.ts`(`named_workspace_get`·`save` 호출 둘), `app/WorkspaceFolderDialog.tsx`.
+- 복원 표시: `homeOnMissing` 대신 `Opening.restored`다. 이 PC 셸의 폴더가 없으면 `startLocal`이 탭을 닫지 않고 `reconnect`(폴더 없는 `localTransport`의 `reopen`)로 홈에서 다시 연 뒤 그 탭의 상태 문구에 "저장한 폴더를 열 수 없어 홈 폴더에서 열었습니다. (<이유>)"를 둔다. SSH의 `cd` 줄을 첫 프롬프트를 찾지 못해 입력하지 못하면 안내 창(`AgentNotTypedDialog`) 대신 그 탭의 상태 문구로 알린다. 여러 탭이 한꺼번에 열리므로 창이 겹치지 않게 했다.
+- 저장 때 빈 칸은 `captureWorkspace`가 직접 빼므로 `workspaceLayout.ts`는 바꾸지 않았다(`removeNode`를 내보내지 않음).
+- 저장하지 않는 탭 종류에 SM.1의 `서버 관리` 탭을 더했다.
+- 채팅과 터널(덩어리 2): 저장 창은 `useChatTabs.savedOf`(위치·폴더·프로그램·탭 이름)와 창을 열 때 한 번 읽는 `tunnel_configs`, `runningTunnels.snapshot()`으로 후보를 만든다. 열 때 고른 채팅 중 같은 세션의 SSH 터미널 탭이 계획에 있는 것과 고른 터널은 그 세션의 복원한 탭 중 **먼저 연결된 탭**을 기다린다(탭이 둘이면 어느 쪽이든). 연결되면 터널을 `tunnel_start`로 켜고 채팅을 그 연결과 함께(`viaOf`) 연다. 그 탭이 오류·닫힘이 되면 채팅은 자기 연결로 열고, 터널은 연결이 있어야 하므로 재접속을 기다린다. 인증 창에서 모두 취소해 그 세션의 탭이 하나도 생기지 않으면 그 세션의 채팅·터널은 열지 않는다. 채팅 탭도 `seat`로 저장 순서 자리에 앉는다. 다른 작업 공간을 열면 `RestoreWaits.stop`이 남은 대기와 구독을 버린다.
+- 이름 붙인 폴더(덩어리 3): 폴더 메뉴의 항목은 지금 작업 공간이 있고 탭이 SSH이거나 `localTarget`이 있을 때만 맨 끝(구분선 뒤)에 붙는다. 메뉴를 열 때 지금 작업 공간을 읽으므로(`SidebarFiles`의 `workspaceFolder`) 파일 목록이 다시 그려지지 않아도 맞다. 추가 창은 이름(경로의 끝 부분), 작업 공간 이름, 위치와 경로를 보이고 50개를 넘으면 창 안에 이유를 보인다. 빼기와 목록 창의 `빼기`는 같은 `removeFolder`(읽은 뒤 다시 저장)이고, 고친 작업 공간이 지금 작업 공간이면 저장소(`workspaceFolders`)도 바꾼다. 주소줄은 `folderChoices`로 이름 붙인 폴더를 `이름 · 경로`로 앞에 두고 같은 경로의 최근 폴더와 화면의 폴더는 빼며, 다른 패널과 같은 저장소 하나를 읽는다. 팔레트 묶음은 `작업 공간 폴더`이고 항목 ID는 `workspace-folder:<종류>:<위치>:<경로>`다. 고르면 그 탭을 앞으로 하고 사이드바 파일 보기를 연 뒤 `requestAddressGo`를 보낸다.
+- 문구: 창·탭 메뉴·팔레트·알림의 문구는 `app.*.json`(`app.workspace*`, `app.tabMenu.*Workspace`, `app.folderActions.*WorkspaceFolder`, `app.useNamedWorkspaces.tunnelFailed` 등) ko·en에 같은 키로 있고, 저장소 오류는 `native.namedWorkspaces.*`다. 팔레트 묶음 이름(`작업 공간`, `작업 공간 폴더`)은 다른 묶음처럼 식별자로 쓰는 한국어 문자열 그대로다.
+- 줄 수: `App.tsx` 711(dev) → 704(인증 창 상태·창을 `useAuthQueue`로 옮김), `useChatTabs.tsx` 302 → 316, `useAppActions.tsx` 193 → 205, `useNamedWorkspaces.tsx` 256, `folderActions.ts` 91 → 117, `SidebarFiles.tsx` 108 → 122. 새 파일은 모두 260줄 이하다.
+
 ## 7. 작업 ID와 순서
 
 | ID | 내용 | 선행 |
