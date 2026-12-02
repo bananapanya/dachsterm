@@ -15,10 +15,25 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 
-if (process.platform === 'win32') {
-  // SIGSTOP and SIGCONT do not exist on Windows. The suspend faults need another way there.
-  console.error('run-endurance supports macOS; the suspend faults need SIGSTOP');
-  process.exit(1);
+/**
+ * Stops or continues every thread of the probe, a stand-in for the PC sleeping. Windows has no
+ * SIGSTOP or SIGCONT (Node would kill the process instead), so there the process is suspended and
+ * resumed through ntdll, which stops all of its threads the same way.
+ */
+function freeze(child, resume) {
+  if (process.platform !== 'win32') {
+    child.kill(resume ? 'SIGCONT' : 'SIGSTOP');
+    return;
+  }
+  const call = resume ? 'NtResumeProcess' : 'NtSuspendProcess';
+  const script =
+    `Add-Type -Namespace Dachs -Name Nt -MemberDefinition '[DllImport("ntdll.dll")] public static extern int ${call}(IntPtr h);'; ` +
+    `$p = [Diagnostics.Process]::GetProcessById(${child.pid}); exit [Dachs.Nt]::${call}($p.Handle)`;
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    windowsHide: true,
+    timeout: 120_000,
+  });
+  if (r.status !== 0) throw new Error(`${call} failed (${r.status})`);
 }
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -44,7 +59,12 @@ const targetRoot = path.resolve(process.env.CARGO_TARGET_DIR ?? 'target');
 // DACHSTERM_ENDURANCE_BINARY runs another build of the probe, such as one without a fix.
 const binary =
   process.env.DACHSTERM_ENDURANCE_BINARY ??
-  path.join(targetRoot, 'release', 'examples', 'endurance_probe');
+  path.join(
+    targetRoot,
+    'release',
+    'examples',
+    `endurance_probe${process.platform === 'win32' ? '.exe' : ''}`,
+  );
 let name = '';
 const work = mkdtempSync(path.join(tmpdir(), 'dachsterm-endurance-'));
 const signals = path.join(work, 'signals');
@@ -77,14 +97,14 @@ async function perform(child, id, kind, seconds) {
     return;
   }
   if (kind === 'suspend' || kind === 'suspend-drop') {
-    child.kill('SIGSTOP');
+    freeze(child, false);
     // While the PC "sleeps", the server drops every session of the probe user.
     if (kind === 'suspend-drop') {
       await wait(2000);
       await serverShell('pkill -KILL -u probe');
     }
     await wait(ms);
-    child.kill('SIGCONT');
+    freeze(child, true);
   } else if (kind === 'freeze') {
     await serverShell('pkill -STOP -u probe');
     await wait(ms);
@@ -118,7 +138,11 @@ function probe(list, dataDir, report) {
         if (m[2] === 'kill') killed = true;
         perform(child, m[1], m[2], m[3]).catch((e) => {
           log(`runner action failed: ${e.message}`);
-          child.kill('SIGCONT');
+          try {
+            freeze(child, true);
+          } catch {
+            // The probe is killed next either way.
+          }
           child.kill('SIGKILL');
         });
       }

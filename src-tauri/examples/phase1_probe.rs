@@ -713,9 +713,13 @@ async fn run() -> Result<()> {
 }
 #[tokio::main]
 async fn main() {
-    if timeout(Duration::from_secs(1500 + stress_seconds()), run())
-        .await
-        .is_ok_and(|r| r.is_ok())
+    // On the heap: the whole probe as one future outgrew the 1MiB main thread stack of Windows.
+    if timeout(
+        Duration::from_secs(1500 + stress_seconds()),
+        Box::pin(run()),
+    )
+    .await
+    .is_ok_and(|r| r.is_ok())
     {
         println!("PASS Phase 1 product engine probes");
     } else {
