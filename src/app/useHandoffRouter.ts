@@ -1,4 +1,5 @@
 import type { Handoff, HandoffKind, HandoffOf, HandoffPort } from '../lib/handoff';
+import { tr } from '../lib/i18n';
 import { errorText, UserError, type Profile } from '../lib/ipc';
 import { terminalWindowLabel } from '../lib/windowLabel';
 
@@ -39,14 +40,8 @@ const routed: Record<HandoffKind, true> = {
   fileSearch: true,
 };
 
-const windowGone = '그 창은 이미 닫혔습니다.';
-const tabGone = '그 탭은 이미 닫혔습니다.';
-const noTerminal =
-  '이 세션에 연결된 터미널 탭이 없어 포트를 열지 못했습니다. 세션에 연결한 뒤 다시 시도하세요.';
 /** Also said by the chat tabs, which the tab menu reaches without this router. */
-export const chatGone = '채팅을 열 세션이 삭제되어 에이전트에게 물을 수 없습니다.';
-const noTransfers =
-  '이 세션의 탭이 열려 있지 않아 전송 목록을 보여 줄 수 없습니다. 다시 연결하면 파일 보기에 나옵니다.';
+export const chatGone = () => tr('app.useHandoffRouter.chatGone');
 
 function focus(to: HandoffTargets, label: string, gone: string, fail: (m: string) => void) {
   void to.focusWindow(label).then(
@@ -58,10 +53,12 @@ function focus(to: HandoffTargets, label: string, gone: string, fail: (m: string
 /** Sends one handoff on, or says why it cannot go: a target gone since it was sent is not dropped. */
 export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: string) => void) {
   const saved = (profileId: string) => to.profiles.some((p) => p.id === profileId);
+  const tabGone = tr('app.useHandoffRouter.tabGone');
+  const noTransfers = tr('app.useHandoffRouter.noTransfers');
   switch (handoff.kind) {
     case 'serviceCheck':
       if (handoff.profileId !== null && !saved(handoff.profileId))
-        throw new UserError('점검할 세션이 삭제되어 서비스 연결을 열지 못했습니다.');
+        throw new UserError(tr('app.useHandoffRouter.serviceCheckGone'));
       return to.serviceCheck(handoff);
     case 'tab':
       if (to.showTab(handoff.tab)) return;
@@ -69,7 +66,7 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
       if (!handoff.connectionId) throw new UserError(tabGone);
       return focus(to, terminalWindowLabel(handoff.connectionId), tabGone, fail);
     case 'window':
-      return focus(to, handoff.label, windowGone, fail);
+      return focus(to, handoff.label, tr('app.useHandoffRouter.windowGone'), fail);
     case 'transfers':
       if (to.showTransfers(handoff.profileId)) return;
       if (!handoff.connectionId) throw new UserError(noTransfers);
@@ -80,30 +77,28 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
       return to.update();
     case 'installKey':
       if (handoff.profileId !== undefined && !saved(handoff.profileId))
-        throw new UserError('키를 등록할 세션이 삭제되었습니다.');
+        throw new UserError(tr('app.useHandoffRouter.installKeyGone'));
       return to.installKey(handoff);
     case 'portOpenCheck':
       if (handoff.profileId !== null && !saved(handoff.profileId))
-        throw new UserError('점검할 세션이 삭제되어 포트 개통을 열지 못했습니다.');
+        throw new UserError(tr('app.useHandoffRouter.portOpenGone'));
       return to.portOpenCheck(handoff);
     case 'forwardPort':
       if (!saved(handoff.profileId))
-        throw new UserError('출발지 세션이 삭제되어 포트를 열지 못했습니다.');
-      if (!to.forwardPort(handoff)) throw new UserError(noTerminal);
+        throw new UserError(tr('app.useHandoffRouter.forwardPortGone'));
+      if (!to.forwardPort(handoff)) throw new UserError(tr('app.useHandoffRouter.noTerminal'));
       return;
     case 'askAgent':
       if (handoff.place.kind === 'ssh' && !saved(handoff.place.profileId))
-        throw new UserError(chatGone);
+        throw new UserError(chatGone());
       return to.askAgent(handoff);
     case 'fileSearch':
-      if (handoff.source.kind === 'ftp')
-        throw new UserError('FTP 연결에서는 찾기를 쓸 수 없습니다.');
-      if (!to.fileSearch(handoff))
-        throw new UserError('그 파일을 보던 탭이 닫혀 찾기를 열지 못했습니다.');
+      if (handoff.source.kind === 'ftp') throw new UserError(tr('app.useHandoffRouter.ftpSearch'));
+      if (!to.fileSearch(handoff)) throw new UserError(tr('app.useHandoffRouter.searchTabGone'));
       return;
     default: {
       const unknown: never = handoff;
-      throw new UserError(`넘겨받을 수 없는 작업입니다: ${String(unknown)}`);
+      throw new UserError(tr('app.useHandoffRouter.unknown', { kind: String(unknown) }));
     }
   }
 }

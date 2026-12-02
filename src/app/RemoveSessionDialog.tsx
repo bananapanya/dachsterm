@@ -1,4 +1,5 @@
 import { Dialog } from '../components/Dialog';
+import { richText, useTranslation } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 
 /** Asks before a saved session and its stored secrets are deleted. Open connections stay. */
@@ -12,14 +13,16 @@ export function RemoveSessionDialog({
   remove: () => Promise<boolean>;
   close: () => void;
 }) {
+  const t = useTranslation();
   return (
-    <Dialog title="세션 삭제" size="small" close={close}>
+    <Dialog title={t('app.app.sessionDelete')} size="small" close={close}>
       <p>
-        <strong>{profile.name}</strong> 세션과 보안 저장소의 인증정보를 지웁니다. 열린 연결은
-        유지됩니다. 지우기 전에 복구본을 만들어 두며, 설정 › 복구·진단에서 다시 추가할 수 있습니다.
+        {richText('app.app.clearAuthenticationInfoFromSession', {
+          value1: <strong>{profile.name}</strong>,
+        })}
       </p>
       <div className="form-actions">
-        <button onClick={close}>취소</button>
+        <button onClick={close}>{t('common.cancel')}</button>
         <button
           className="danger"
           onClick={() =>
@@ -28,7 +31,7 @@ export function RemoveSessionDialog({
             })
           }
         >
-          세션 삭제
+          {t('app.app.sessionDelete')}
         </button>
       </div>
     </Dialog>

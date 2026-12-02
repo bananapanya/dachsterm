@@ -160,7 +160,6 @@
   "welcome.intro": "Terminals and files in one place.",
   "welcome.introNext": "Connect to the servers you work with.",
   "welcome.new": "New SSH connection",
-  "welcome.mascot": "Long-haired cream dachshund mascot",
   "welcome.quick": "Quick start",
   "welcome.tools": "Your tools and servers",
   "welcome.connect": "Connect to a server",
@@ -202,5 +201,6 @@
   "common.add": "Add",
   "common.none": "None",
   "common.folder": "Folder",
-  "common.upload": "Upload"
+  "common.upload": "Upload",
+  "welcome.paletteHint": "Find every feature in the command palette {keys}."
 }

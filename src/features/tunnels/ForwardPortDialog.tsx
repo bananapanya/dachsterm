@@ -88,7 +88,7 @@ export function ForwardPortDialog({
       title={tr('tunnels.forwardPortDialog.openServerPort')}
       description={
         sent
-          ? `${session.profile.name}에서 닿는 포트를 내 PC의 127.0.0.1로 잇습니다. 저장하지 않으며 연결이 끝나면 함께 닫힙니다.`
+          ? tr('tunnels.forwardPortDialog.connectsReachablePort', { name: session.profile.name })
           : tr('tunnels.forwardPortDialog.connectsSPortTo127', { name: session.profile.name })
       }
       className="forward-port-dialog"
@@ -117,7 +117,11 @@ export function ForwardPortDialog({
             disabled={busy || sentOpen}
             onClick={() => void open(sent, null)}
           >
-            {sentOpen ? '열려 있음' : '터널 열기'}
+            {tr(
+              sentOpen
+                ? 'tunnels.forwardPortDialog.alreadyOpen'
+                : 'tunnels.forwardPortDialog.openTunnel',
+            )}
           </button>
         </div>
       )}

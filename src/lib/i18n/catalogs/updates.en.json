@@ -1,4 +1,7 @@
 {
+  "updates.sponsorSettings.note": "DachsTerm is free. Every feature works the same whether or not you sponsor it.",
+  "updates.sponsorSettings.open": "Open sponsor page",
+  "updates.sponsorSettings.title": "Sponsor",
   "updates.updateBadge.downloading": "{version} receiving...{value2}",
   "updates.updateBadge.installFromSettingsUpdate": "Settings → Install from Update in Updates",
   "updates.updateBadge.installing": "{version} Installing...",

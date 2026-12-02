@@ -1,17 +1,35 @@
+import { tr, type MessageKey } from '../lib/i18n';
+
 /** The palette's headings, in the order an empty search shows them. Every `ActionGroup` is one. */
 export const paletteGroups = [
-  '서버',
-  '열린 탭',
-  '연결',
-  '탭',
-  '보기',
-  '도구',
-  '채팅',
-  '스니펫',
-  '설정',
-  '게임',
+  'server',
+  'openTabs',
+  'connection',
+  'tab',
+  'view',
+  'tools',
+  'chat',
+  'snippets',
+  'settings',
+  'game',
 ] as const;
 export type PaletteGroup = (typeof paletteGroups)[number];
+
+const groupLabels: Record<PaletteGroup | 'recent', MessageKey> = {
+  server: 'app.paletteSearch.server',
+  openTabs: 'app.paletteSearch.openTabs',
+  connection: 'tree.connections',
+  tab: 'app.paletteSearch.tabs',
+  view: 'app.paletteSearch.view',
+  tools: 'app.headerTools.tools',
+  chat: 'app.paletteSearch.chat',
+  snippets: 'app.paletteSearch.snippets',
+  settings: 'settings.title',
+  game: 'app.headerTools.games',
+  recent: 'tree.recent',
+};
+/** A heading's words in the display language. The search reads them too. */
+export const paletteGroupLabel = (group: PaletteGroup | 'recent') => tr(groupLabels[group]);
 
 export type PaletteItem = {
   /** Stable across openings, so the recent list can name it: `action:…`, `profile:…`, … */
@@ -29,14 +47,17 @@ export type PaletteItem = {
 };
 
 export type PaletteSection = {
-  title: PaletteGroup | '최근';
+  group: PaletteGroup | 'recent';
+  /** The group's words. */
+  title: string;
   /** The heading shown, when the items name one. */
   label?: string;
   items: PaletteItem[];
 };
 
-const sectionOf = (title: PaletteGroup, items: PaletteItem[]): PaletteSection => ({
-  title,
+const sectionOf = (group: PaletteGroup, items: PaletteItem[]): PaletteSection => ({
+  group,
+  title: paletteGroupLabel(group),
   label: items[0].heading,
   items,
 });
@@ -52,7 +73,7 @@ const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase();
  */
 export function matchScore(item: PaletteItem, words: string[]) {
   const title = fold(item.title);
-  const rest = fold(`${item.detail ?? ''} ${item.heading ?? item.group}`);
+  const rest = fold(`${item.detail ?? ''} ${item.heading ?? paletteGroupLabel(item.group)}`);
   let score = 0;
   for (const word of words) {
     if (title.includes(word)) score += 2;
@@ -83,14 +104,15 @@ export function searchPalette(
   };
   if (!words.length) {
     const latest = items
-      .filter((item) => item.group !== '서버' && recent.includes(item.id))
+      .filter((item) => item.group !== 'server' && recent.includes(item.id))
       .sort((a, b) => recency(a) - recency(b))
       .slice(0, recentShown);
     const sections: PaletteSection[] = [];
     for (const group of paletteGroups) {
       const listed = items.filter((item) => item.group === group && !latest.includes(item));
       if (listed.length) sections.push(sectionOf(group, listed));
-      if (group === '서버' && latest.length) sections.push({ title: '최근', items: latest });
+      if (group === 'server' && latest.length)
+        sections.push({ group: 'recent', title: paletteGroupLabel('recent'), items: latest });
     }
     return sections;
   }
@@ -100,7 +122,7 @@ export function searchPalette(
     .sort((a, b) => b.score - a.score || recency(a.item) - recency(b.item) || a.order - b.order);
   const sections: PaletteSection[] = [];
   for (const { item } of found) {
-    const section = sections.find((s) => s.title === item.group);
+    const section = sections.find((s) => s.group === item.group);
     if (section) section.items.push(item);
     else sections.push(sectionOf(item.group, [item]));
   }

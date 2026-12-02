@@ -1,4 +1,5 @@
 import { formatBytes } from '../../lib/formatBytes';
+import { tr } from '../../lib/i18n';
 import type { FileEntry } from './fileList';
 
 /** A longer tail than this, the dot included, reads as part of the name and not as a type. */
@@ -45,7 +46,9 @@ export function rowTooltip(row: Described, when = (ms: number) => new Date(ms).t
   const details = [
     row.directory || row.size === null ? '' : formatBytes(row.size),
     row.modified === null ? '' : when(row.modified * 1000),
-    row.permissions === null ? '' : `권한 ${row.permissions.toString(8).slice(-3)}`,
+    row.permissions === null
+      ? ''
+      : tr('sftp.nameParts.permissions', { mode: row.permissions.toString(8).slice(-3) }),
   ].filter(Boolean);
   return [`${row.label}${row.symlink ? ' ↗' : ''}`, details.join(' · ')].filter(Boolean).join('\n');
 }

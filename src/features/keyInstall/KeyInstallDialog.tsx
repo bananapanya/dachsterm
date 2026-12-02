@@ -2,6 +2,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { useEffect, useRef, useState } from 'react';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { Dialog } from '../../components/Dialog';
+import { tr, useTranslation } from '../../lib/i18n';
 import { call, errorText, type Profile } from '../../lib/ipc';
 import { applyLinkEvent, noLink, type LinkEvent, type LinkState } from '../../lib/loginLink';
 import { KeyInstallResult } from './KeyInstallResult';
@@ -17,22 +18,23 @@ type Stage =
   | { kind: 'done'; report: KeyInstallReport; profileId: string };
 
 function Target({ profile, profiles }: { profile: Profile; profiles: Profile[] }) {
+  const t = useTranslation();
   const hops = (profile.jumpIds ?? []).map((id) => profiles.find((p) => p.id === id)?.name ?? id);
   return (
     <dl className="ssh-key-result">
-      <dt>서버</dt>
+      <dt>{t('keyInstall.server')}</dt>
       <dd>
         {profile.host}:{profile.port}
       </dd>
       {hops.length > 0 && (
         <>
-          <dt>경유</dt>
+          <dt>{t('keyInstall.via')}</dt>
           <dd>{hops.join(' → ')}</dd>
         </>
       )}
-      <dt>계정</dt>
-      <dd>{profile.username || '연결할 때 입력'}</dd>
-      <dt>추가할 파일</dt>
+      <dt>{t('keyInstall.account')}</dt>
+      <dd>{profile.username || t('keyInstall.askOnConnect')}</dd>
+      <dt>{t('keyInstall.file')}</dt>
       <dd>~/.ssh/authorized_keys</dd>
     </dl>
   );
@@ -58,6 +60,7 @@ export default function KeyInstallDialog({
   saved: () => Promise<void>;
   close: () => void;
 }) {
+  const t = useTranslation();
   const sessions = sshSessions(profiles);
   const [chosen, setChosen] = useState(profileId ?? '');
   const [info, setInfo] = useState<KeyInfo | null>(null);
@@ -102,7 +105,13 @@ export default function KeyInstallDialog({
     setError('');
     setStage({
       kind: 'running',
-      link: { ...noLink, id, profile, status: 'connecting', message: '서버에 연결하는 중…' },
+      link: {
+        ...noLink,
+        id,
+        profile,
+        status: 'connecting',
+        message: tr('chat.chatSession.connectingToServer'),
+      },
     });
     try {
       const report = await call<KeyInstallReport>('ssh_key_install', {
@@ -126,16 +135,14 @@ export default function KeyInstallDialog({
   };
 
   return (
-    <Dialog
-      title="SSH 키를 세션에 등록"
-      description="저장된 SSH 세션의 서버에 이 키의 공개키 한 줄을 추가합니다."
-      close={close}
-    >
+    <Dialog title={t('keyInstall.title')} description={t('keyInstall.description')} close={close}>
       <dl className="ssh-key-result">
-        <dt>키 파일</dt>
+        <dt>{t('keyInstall.keyFile')}</dt>
         <dd>{keyPath}</dd>
-        <dt>지문</dt>
-        <dd>{info ? (info.fingerprint ?? '공개키를 읽을 수 없음') : '확인하는 중…'}</dd>
+        <dt>{t('components.sshKeyDialog.fingerprint')}</dt>
+        <dd>
+          {info ? (info.fingerprint ?? t('keyInstall.noPublicKey')) : t('keyInstall.checking')}
+        </dd>
       </dl>
       {stage.kind === 'confirm' && (
         <form
@@ -146,9 +153,9 @@ export default function KeyInstallDialog({
         >
           <div className="form-grid">
             <label className="wide">
-              세션
+              {t('keyInstall.session')}
               <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
-                <option value="">세션을 고르세요</option>
+                <option value="">{t('keyInstall.chooseSession')}</option>
                 {sessions.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -158,24 +165,21 @@ export default function KeyInstallDialog({
             </label>
             {info?.encrypted && (
               <label className="wide">
-                개인키 Passphrase (시험 접속용, 선택)
+                {t('keyInstall.passphrase')}
                 <input ref={passphrase} type="password" autoComplete="off" maxLength={16384} />
               </label>
             )}
           </div>
-          {!sessions.length && <p>저장된 SSH 세션이 없습니다.</p>}
+          {!sessions.length && <p>{t('keyInstall.noSessions')}</p>}
           {profile && <Target profile={profile} profiles={profiles} />}
-          <p className="key-install-note">
-            세션의 지금 인증으로 접속해 공개키 한 줄만 추가합니다. 다른 줄은 바꾸지 않고, 같은 키가
-            이미 있으면 그대로 둡니다. 등록한 뒤에는 이 키만으로 시험 접속합니다.
-          </p>
+          <p className="key-install-note">{t('keyInstall.note')}</p>
           {error && <p role="alert">{error}</p>}
           <div className="form-actions">
             <button type="button" onClick={close}>
-              취소
+              {t('common.cancel')}
             </button>
             <button type="submit" className="primary" disabled={!profile || !info?.fingerprint}>
-              등록
+              {t('keyInstall.add')}
             </button>
           </div>
         </form>
@@ -215,7 +219,7 @@ export default function KeyInstallDialog({
           </div>
           <div className="form-actions">
             <button type="button" onClick={cancel}>
-              취소
+              {t('common.cancel')}
             </button>
           </div>
         </>

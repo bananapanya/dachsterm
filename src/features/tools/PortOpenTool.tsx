@@ -118,14 +118,14 @@ export function PortOpenTool({
       });
     if (offers.trace)
       items.push({
-        label: '경로 추적으로 보기',
+        label: tr('tools.portOpenTool.viewTrace'),
         run: () => setTrace({ host: row.host, port: row.port }),
       });
     if (forward && offers.forward)
       items.push({
-        label: '이 포트를 내 PC로 열기',
+        label: tr('tools.portOpenTool.forwardToPc'),
         disabled: offers.forward !== 'ready',
-        hint: offers.forward === 'ready' ? undefined : forwardBlockHint[offers.forward],
+        hint: offers.forward === 'ready' ? undefined : tr(forwardBlockHint[offers.forward]),
         run: () => forward.open(row.host, row.port),
       });
     setMenu({ at, items });

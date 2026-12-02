@@ -135,7 +135,7 @@ export function ConnectionTree({
           ...(handoff.can('portOpenCheck')
             ? [
                 {
-                  label: '포트 개통 확인…',
+                  label: t('app.serverItems.checkPort'),
                   // From this PC: whether the server can be reached is what is being asked.
                   run: () => handoff.send({ kind: 'portOpenCheck', host: p.host, profileId: null }),
                 },

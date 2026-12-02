@@ -6,6 +6,7 @@ import type { TerminalSession } from '../features/terminal/session';
 import { ForwardPortDialog } from '../features/tunnels/ForwardPortDialog';
 import { TunnelPanel } from '../features/tunnels/TunnelPanel';
 import type { HandoffOf, HandoffPort } from '../lib/handoff';
+import { tr } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 import { actionEntries, actionFor, type ActionContext, type ActionId } from './actionCatalog';
 import { useAppShortcuts, type AppShortcut } from './appShortcuts';
@@ -140,8 +141,8 @@ export function useAppActions({
         )}
         {panel?.kind === 'help' && (
           <Dialog
-            title="키보드 단축키"
-            description="대화상자가 열려 있을 때는 앱 단축키가 동작하지 않습니다."
+            title={tr('app.app.keyboardShortcuts')}
+            description={tr('app.app.shortcutsDoNotWorkWhen')}
             size="small"
             close={close}
           >

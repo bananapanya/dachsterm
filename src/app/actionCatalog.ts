@@ -1,321 +1,243 @@
-import { games, type GameId } from '../features/games/catalog';
+import { games } from '../features/games/catalog';
 import { capabilities } from '../features/terminal/sessionKind';
-import type { TerminalSession } from '../features/terminal/session';
-import { networkTools, toolActions, type NetworkToolId } from '../features/tools/catalog';
-import type { HandoffOf } from '../lib/handoff';
+import { networkTools, toolActions } from '../features/tools/catalog';
+import { tr, type MessageKey } from '../lib/i18n';
 import { isMac, modKey } from '../lib/platform';
+import { titled, type ActionEntry, type KeyBinding } from './actionEntry';
 import type { AppShortcut } from './appShortcuts';
 import { folderEntries, goToPathEntry, searchEntries } from './fileActions';
-import type { FolderTerminal } from './folderActions';
-import type { SidebarView } from './SidebarTabs';
-import type { Beside, Workspace } from './useWorkspaceLayout';
 import { allTabs, type Preset, type Side } from './workspaceLayout';
 
-export type ActionGroup = '연결' | '탭' | '보기' | '도구' | '설정' | '채팅' | '게임';
+export type { ActionContext, ActionEntry, ActionGroup, KeyBinding } from './actionEntry';
 
-/**
- * A physical key with Ctrl, or Command on a Mac, so typing in a shell never hits one. `plain` keys
- * take no modifier and match whatever modifiers are held, as F11 always has.
- */
-export type KeyBinding = { code: string; shift?: boolean; alt?: boolean; plain?: boolean };
-
-/** What an action can reach: the handles `App` holds, narrowed to what the actions use. */
-export type ActionContext = {
-  narrow: boolean;
-  /** The focused terminal tab. */
-  selected: TerminalSession | undefined;
-  workspace: Pick<
-    Workspace,
-    'moveFocus' | 'toggleZoom' | 'groupCount' | 'focusedGroup' | 'layout' | 'preset' | 'open'
-  >;
-  fullscreen: { toggle(): void };
-  sidebar: { toggle(): void; show(view: SidebarView, focusSearch?: boolean): void };
-  reviews: { open(session: TerminalSession): void };
-  /** Opens the server management tab of a connected SSH terminal (SM.1). */
-  servers: { open(session: TerminalSession): void };
-  chats: { toggleLauncher(): void };
-  input: { shortcut(): void };
-  agents: { next(): void };
-  split(session: TerminalSession, beside: Beside): void;
-  folders: FolderTerminal;
-  /** After the arrange items, which leave focus where the menu or the palette was. */
-  arranged(): void;
-  tool(id: NetworkToolId): void;
-  /** Opens the search tab on a folder (FX.4). */
-  search(place: HandoffOf<'fileSearch'>): void;
-  game(id: GameId): void;
-  open: Record<
-    | 'local'
-    | 'newConnection'
-    | 'settings'
-    | 'commands'
-    | 'tunnels'
-    | 'help'
-    | 'palette'
-    | 'sshKey'
-    | 'editor'
-    | 'activity',
-    () => void
-  >;
-};
-
-export type ActionEntry = {
-  id: string;
-  /** The same words in the shortcut list and, later, the command palette. */
-  title: string;
-  group: ActionGroup;
-  /** The shortcut this entry answers, for the code that names one (`keepsShortcut`, buttons). */
-  shortcut?: AppShortcut;
-  keys?: KeyBinding;
-  /** Why the action does nothing right now, or null when it can run. */
-  blocked?(context: ActionContext): string | null;
-  run(context: ActionContext): void;
-};
-
-const pickTerminal = '터미널 탭을 선택하세요.';
+const pickTerminal = () => tr('app.actionCatalog.selectTerminalTab');
+const tooNarrow = () => tr('app.actionCatalog.windowTooNarrow');
+const notSplit = () => tr('app.actionCatalog.noSplitPanes');
 
 /** Ctrl/Cmd+Alt with an arrow moves between panes; Ctrl+Alt+Shift stays with the terminal. */
-const focusEntry = <N extends string>(name: N, side: Side, label: string, code: string) =>
-  ({
+const focusEntry = <N extends string>(name: N, side: Side, title: MessageKey, code: string) =>
+  titled(title, {
     id: `view.focus${name}` as const,
-    title: `${label} 칸으로 포커스 이동`,
-    group: '보기',
+    group: 'view',
     shortcut: { name: 'moveFocus', side },
     keys: { code, alt: true },
     run: (c) => c.workspace.moveFocus(side),
-  }) satisfies ActionEntry;
+  });
 
-const toolTitle = (id: (typeof toolActions)[number]['id']) =>
+// The other catalogs' titles are getters too; reading one here would keep the first language.
+const toolTitle = (id: (typeof toolActions)[number]['id']) => () =>
   toolActions.find((tool) => tool.id === id)!.title;
 
-const networkEntry = ({ id, title }: (typeof networkTools)[number]) =>
-  ({
-    id: `tool.${id}` as const,
-    title,
-    group: '도구',
-    run: (c) => c.tool(id),
-  }) satisfies ActionEntry;
+const networkEntry = (tool: (typeof networkTools)[number]) =>
+  titled(() => tool.title, {
+    id: `tool.${tool.id}` as const,
+    group: 'tools',
+    run: (c) => c.tool(tool.id),
+  });
 
-const gameEntry = ({ id, title }: (typeof games)[number]) =>
-  ({
-    id: `game.${id}` as const,
-    title,
-    group: '게임',
-    run: (c) => c.game(id),
-  }) satisfies ActionEntry;
+const gameEntry = (game: (typeof games)[number]) =>
+  titled(() => game.title, {
+    id: `game.${game.id}` as const,
+    group: 'game',
+    run: (c) => c.game(game.id),
+  });
 
 /** The tab menu's arrange items: every tab in the window at once. */
-const arrangeEntry = (preset: Preset, title: string) =>
-  ({
+const arrangeEntry = (preset: Preset, title: MessageKey) =>
+  titled(title, {
     id: `layout.${preset}` as const,
-    title,
-    group: '탭',
+    group: 'tab',
     blocked: (c) =>
       c.narrow
-        ? '창이 좁아 나눌 수 없습니다.'
+        ? tooNarrow()
         : preset === 'single' && c.workspace.groupCount < 2
-          ? '나뉜 칸이 없습니다.'
+          ? notSplit()
           : allTabs(c.workspace.layout.root).length < 2 && c.workspace.groupCount < 2
-            ? '탭이 둘 이상 있어야 배치할 수 있습니다.'
+            ? tr('app.actionCatalog.needTwoTabs')
             : null,
     run: (c) => {
       c.workspace.preset(preset);
       c.arranged();
     },
-  }) satisfies ActionEntry;
+  });
 
 /** Every app action, declared once. Keys, the shortcut list and the buttons' hints come from here. */
 export const actionCatalog = [
-  {
+  titled('app.shortcutList.newConnection', {
     id: 'connection.new',
-    title: '새 연결',
-    group: '연결',
+    group: 'connection',
     shortcut: { name: 'newConnection' },
     keys: { code: 'KeyN', shift: true },
     run: (c) => c.open.newConnection(),
-  },
-  {
+  }),
+  titled('app.shortcutList.localTerminal', {
     id: 'terminal.local',
-    title: '로컬 터미널',
-    group: '연결',
+    group: 'connection',
     shortcut: { name: 'local' },
     keys: { code: 'KeyL', shift: true },
     run: (c) => c.open.local(),
-  },
-  {
+  }),
+  titled('app.shortcutList.commandSnippetsDefaultCommands', {
     id: 'tool.commands',
-    title: '명령 (스니펫·기본 명령)',
-    group: '도구',
+    group: 'tools',
     shortcut: { name: 'commands' },
     keys: { code: 'KeyS', shift: true },
     run: (c) => c.open.commands(),
-  },
-  {
+  }),
+  titled('app.shortcutList.tunnels', {
     id: 'tool.tunnels',
-    title: '터널',
-    group: '도구',
+    group: 'tools',
     shortcut: { name: 'tunnels' },
     keys: { code: 'KeyU', shift: true },
     run: (c) => c.open.tunnels(),
-  },
-  {
+  }),
+  titled('settings.title', {
     id: 'app.settings',
-    title: '설정',
-    group: '설정',
+    group: 'settings',
     shortcut: { name: 'settings' },
     // Ctrl+, sends no control character, and Command+, opens settings in every Mac app.
     keys: { code: 'Comma' },
     run: (c) => c.open.settings(),
-  },
-  {
+  }),
+  titled('app.shortcutList.keyboardShortcuts', {
     id: 'app.help',
-    title: '키보드 단축키',
-    group: '설정',
+    group: 'settings',
     shortcut: { name: 'help' },
     // Ctrl+? as most apps write it. F1 stays with the terminal, where programs such as mc use it.
     keys: { code: 'Slash', shift: true },
     run: (c) => c.open.help(),
-  },
-  {
+  }),
+  titled('app.shortcutList.collapseExpandSidebar', {
     id: 'view.sidebar',
-    title: '사이드바 접기 / 펼치기',
-    group: '보기',
+    group: 'view',
     shortcut: { name: 'sidebar' },
     keys: { code: 'KeyB', shift: true },
     run: (c) => c.sidebar.toggle(),
-  },
-  {
+  }),
+  titled('app.shortcutList.searchConnections', {
     id: 'connection.search',
-    title: '연결 검색',
-    group: '연결',
+    group: 'connection',
     shortcut: { name: 'sessionSearch' },
     keys: { code: 'KeyO', shift: true },
     run: (c) => c.sidebar.show('connections', true),
-  },
-  {
+  }),
+  titled('tree.files', {
     id: 'view.files',
-    title: '파일',
-    group: '보기',
+    group: 'view',
     shortcut: { name: 'files' },
     keys: { code: 'KeyE', shift: true },
     run: (c) => c.sidebar.show('files'),
-  },
-  {
+  }),
+  titled('app.shortcutList.searchTerminal', {
     id: 'terminal.search',
-    title: '터미널 검색',
-    group: '탭',
+    group: 'tab',
     shortcut: { name: 'terminalSearch' },
     keys: { code: 'KeyF', shift: true },
-    blocked: (c) => (c.selected && capabilities(c.selected).terminal ? null : pickTerminal),
+    blocked: (c) => (c.selected && capabilities(c.selected).terminal ? null : pickTerminal()),
     run: (c) => c.selected?.view.set({ search: true }),
-  },
-  {
+  }),
+  titled('app.shortcutList.fullScreenExit', {
     id: 'view.fullscreen',
-    title: '전체화면 / 종료',
-    group: '보기',
+    group: 'view',
     shortcut: { name: 'fullscreen' },
     keys: { code: 'F11', plain: true },
     run: (c) => c.fullscreen.toggle(),
-  },
-  {
+  }),
+  titled('app.shortcutList.expandSelectedTerminalRestoreSplit', {
     id: 'view.zoom',
-    title: '선택 터미널 확대 / 분할 복원',
-    group: '보기',
+    group: 'view',
     shortcut: { name: 'zoom' },
     keys: { code: 'Enter', shift: true },
-    blocked: (c) => (c.workspace.groupCount > 1 ? null : '나뉜 칸이 없습니다.'),
+    blocked: (c) => (c.workspace.groupCount > 1 ? null : notSplit()),
     run: (c) => c.workspace.toggleZoom(),
-  },
-  focusEntry('Left', 'left', '왼쪽', 'ArrowLeft'),
-  focusEntry('Right', 'right', '오른쪽', 'ArrowRight'),
-  focusEntry('Up', 'top', '위쪽', 'ArrowUp'),
-  focusEntry('Down', 'bottom', '아래쪽', 'ArrowDown'),
-  {
+  }),
+  focusEntry('Left', 'left', 'app.actionCatalog.focusLeft', 'ArrowLeft'),
+  focusEntry('Right', 'right', 'app.actionCatalog.focusRight', 'ArrowRight'),
+  focusEntry('Up', 'top', 'app.actionCatalog.focusUp', 'ArrowUp'),
+  focusEntry('Down', 'bottom', 'app.actionCatalog.focusDown', 'ArrowDown'),
+  titled('app.shortcutList.splitToTheRightOn', {
     id: 'tab.splitRight',
-    title: '같은 연결로 오른쪽에 분할',
-    group: '탭',
+    group: 'tab',
     shortcut: { name: 'splitRight' },
     keys: { code: 'Backslash', shift: true },
     blocked: (c) =>
       !c.selected || !capabilities(c.selected).split
-        ? '분할할 수 있는 터미널 탭을 선택하세요.'
+        ? tr('app.actionCatalog.selectSplittableTab')
         : c.narrow
-          ? '창이 좁아 나눌 수 없습니다.'
+          ? tooNarrow()
           : null,
     // Like the tab menu: the same target again, as a new connection and a new shell.
     run: (c) =>
       c.selected && c.split(c.selected, { groupId: c.workspace.focusedGroup.id, side: 'right' }),
-  },
-  {
+  }),
+  titled('app.shortcutList.serverManagementSshTab', {
     id: 'tab.server',
-    title: '서버 관리 (SSH 탭)',
-    group: '탭',
+    group: 'tab',
     shortcut: { name: 'server' },
     keys: { code: 'KeyJ', shift: true },
     blocked: (c) =>
       c.selected?.kind === 'ssh' && c.selected.snapshot().status === 'connected'
         ? null
-        : '연결된 SSH 탭을 선택하세요.',
+        : tr('app.actionCatalog.selectConnectedSshTab'),
     run: (c) => c.selected && c.servers.open(c.selected),
-  },
-  {
+  }),
+  titled('app.shortcutList.reviewChangesSshTab', {
     id: 'tab.review',
-    title: '변경 검토 (SSH 탭)',
-    group: '탭',
+    group: 'tab',
     shortcut: { name: 'review' },
     keys: { code: 'KeyG', shift: true },
-    blocked: (c) => (c.selected ? null : pickTerminal),
+    blocked: (c) => (c.selected ? null : pickTerminal()),
     run: (c) => c.selected && c.reviews.open(c.selected),
-  },
-  {
+  }),
+  titled('app.shortcutList.pauseInputSelectInputWindow', {
     id: 'terminal.inputScope',
-    title: '동시 입력 중지 / 입력 받을 창 선택',
-    group: '탭',
+    group: 'tab',
     shortcut: { name: 'inputScope' },
     keys: { code: 'KeyM', shift: true },
     run: (c) => c.input.shortcut(),
-  },
-  {
+  }),
+  titled('app.shortcutList.moveToNextInputWait', {
     id: 'chat.nextAgent',
-    title: '다음 입력 대기 탭으로 이동',
-    group: '채팅',
+    group: 'chat',
     shortcut: { name: 'nextAgent' },
     // Ctrl+> as "next". No control character or common program binding uses Ctrl+Shift+period.
     keys: { code: 'Period', shift: true },
     run: (c) => c.agents.next(),
-  },
-  {
+  }),
+  titled('app.shortcutList.agentChatNewChatLocation', {
     id: 'chat.open',
-    title: '에이전트 채팅 (새 채팅 · 위치 · 열린 채팅)',
-    group: '채팅',
+    group: 'chat',
     shortcut: { name: 'chat' },
     // A for agent. L, which editors use for chat, already opens a local terminal here.
     keys: { code: 'KeyA', shift: true },
     run: (c) => c.chats.toggleLauncher(),
-  },
-  {
+  }),
+  titled('app.actionCatalog.commandPalette', {
     id: 'app.palette',
-    title: '명령 팔레트',
-    group: '보기',
+    group: 'view',
     shortcut: { name: 'palette' },
     // P as in editors. xterm.js sends nothing for Ctrl+Shift+P, and the editor tabs use F1.
     keys: { code: 'KeyP', shift: true },
     run: (c) => c.open.palette(),
-  },
+  }),
   // No keys below: the tools menu, the tab menu and the palette run these.
-  { id: 'view.activity', title: '활동 보기', group: '보기', run: (c) => c.open.activity() },
+  titled('app.actionCatalog.viewActivity', {
+    id: 'view.activity',
+    group: 'view',
+    run: (c) => c.open.activity(),
+  }),
   goToPathEntry,
   ...folderEntries,
   ...searchEntries,
-  { id: 'tool.sshKey', title: toolTitle('sshKey'), group: '도구', run: (c) => c.open.sshKey() },
-  { id: 'tool.editor', title: toolTitle('editor'), group: '도구', run: (c) => c.open.editor() },
+  titled(toolTitle('sshKey'), { id: 'tool.sshKey', group: 'tools', run: (c) => c.open.sshKey() }),
+  titled(toolTitle('editor'), { id: 'tool.editor', group: 'tools', run: (c) => c.open.editor() }),
   ...networkTools.map(networkEntry),
-  arrangeEntry('columns', '모든 탭 좌우'),
-  arrangeEntry('rows', '모든 탭 상하'),
-  arrangeEntry('grid', '모든 탭 2 × 2'),
-  arrangeEntry('single', '모든 탭 하나로'),
+  arrangeEntry('columns', 'app.tabMenu.splitAllTabsHorizontally'),
+  arrangeEntry('rows', 'app.tabMenu.splitAllTabsVertically'),
+  arrangeEntry('grid', 'app.tabMenu.splitAllTabs2x2'),
+  arrangeEntry('single', 'app.tabMenu.mergeAllTabs'),
   ...games.map(gameEntry),
-] as const satisfies readonly ActionEntry[];
+] as const;
 
 export type ActionId = (typeof actionCatalog)[number]['id'];
 export const actionEntries: readonly ActionEntry[] = actionCatalog;
@@ -361,7 +283,12 @@ export function shortcutOf(id: ActionId) {
 export type ShortcutRow = { title: string; keys: string; actions: readonly ActionId[] };
 
 const focusIds = ['view.focusLeft', 'view.focusRight', 'view.focusUp', 'view.focusDown'] as const;
-const owned = (title: string, keys: string): ShortcutRow => ({ title, keys, actions: [] });
+const owned = (title: MessageKey, keys: string): ShortcutRow => ({
+  title: tr(title),
+  keys,
+  actions: [],
+});
+const menuKeys = () => tr('app.shortcutList.shiftF10MenuKeyRight');
 const row = (id: ActionId): ShortcutRow => ({
   title: titleOf(id),
   keys: shortcutOf(id),
@@ -386,9 +313,13 @@ export function shortcutRows(): ShortcutRow[] {
         'terminal.search',
       ] as const
     ).map(row),
-    owned('파일 저장 / 다른 이름으로 저장 (파일 탭)', `${modKey('S')} / ${modKey('Shift+S')}`),
+    owned('app.shortcutList.saveFileSaveAsAnother', `${modKey('S')} / ${modKey('Shift+S')}`),
     ...(['view.fullscreen', 'view.zoom'] as const).map(row),
-    { title: '칸 사이 포커스 이동', keys: `${modKey('Alt')} + 방향키`, actions: focusIds },
+    {
+      title: tr('app.shortcutList.moveFocusBetweenTabs'),
+      keys: tr('app.shortcutList.arrowKey', { value1: modKey('Alt') }),
+      actions: focusIds,
+    },
     ...(
       [
         'tab.splitRight',
@@ -399,14 +330,17 @@ export function shortcutRows(): ShortcutRow[] {
         'chat.open',
       ] as const
     ).map(row),
-    owned('탭 이동 (탭에 포커스)', '← / → · Home / End'),
-    owned('탭 메뉴 · 모든 탭 배치 (탭에 포커스)', 'Shift+F10 · 메뉴 키 · 우클릭'),
-    owned('네트워크 도구 결과 행 메뉴 (행에 포커스)', 'Shift+F10 · 메뉴 키 · 우클릭'),
-    owned('터미널 복사 / 붙여넣기', `${modKey('Shift+C')} / V · Shift+Insert`),
-    owned('터미널 글꼴 크기', `${isMac ? '⌘' : 'Ctrl'} + 스크롤`),
-    owned('터미널 이전 / 다음 프롬프트로 이동', `${modKey('Shift+↑')} / ↓`),
-    owned('TUI 마우스 모드에서 선택 / 붙여넣기', 'Shift + 드래그 / 우클릭'),
-    owned('메뉴 / 대화상자 닫기', 'Esc'),
-    ...(isMac ? [owned('탭 닫기 · 탭이 없으면 창 닫기', '⌘W')] : []),
+    owned('app.shortcutList.tabNavigationTabFocus', '← / → · Home / End'),
+    owned('app.shortcutList.tabMenuArrangeAllTabs', menuKeys()),
+    owned('app.shortcutList.rowMenuInNetworkTools', menuKeys()),
+    owned('app.shortcutList.terminalCopyPaste', `${modKey('Shift+C')} / V · Shift+Insert`),
+    owned(
+      'app.shortcutList.terminalFontSize',
+      tr('app.shortcutList.scroll', { value1: isMac ? '⌘' : 'Ctrl' }),
+    ),
+    owned('app.shortcutList.moveToPreviousNextPrompt', `${modKey('Shift+↑')} / ↓`),
+    owned('app.shortcutList.selectPasteInTuiMouse', tr('app.shortcutList.shiftDragRightClick')),
+    owned('app.shortcutList.closeMenuDialog', 'Esc'),
+    ...(isMac ? [owned('app.shortcutList.closeTabCloseWindowIf', '⌘W')] : []),
   ];
 }

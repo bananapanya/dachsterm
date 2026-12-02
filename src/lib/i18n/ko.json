@@ -160,7 +160,6 @@
   "welcome.intro": "터미널부터 파일까지, 한 곳에서.",
   "welcome.introNext": "자주 쓰는 서버를 연결하고 작업에 집중하세요.",
   "welcome.new": "새 SSH 연결",
-  "welcome.mascot": "장모 크림 닥스훈트 마스코트",
   "welcome.quick": "빠르게 시작하기",
   "welcome.tools": "내 도구, 내 서버",
   "welcome.connect": "서버 연결",
@@ -202,5 +201,6 @@
   "common.add": "추가",
   "common.none": "없음",
   "common.folder": "폴더",
-  "common.upload": "업로드"
+  "common.upload": "업로드",
+  "welcome.paletteHint": "모든 기능은 명령 팔레트 {keys}에서 찾을 수 있습니다."
 }

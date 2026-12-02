@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
+import { useTranslation, type MessageKey } from '../../lib/i18n';
 import type { Source } from '../../lib/source';
 import { ContentResults, NameResults } from './SearchResults';
 import {
@@ -38,14 +39,13 @@ const typingPauseMs = 300;
 const rowStep = 1000;
 
 const modes = [
-  ['name', '이름'],
-  ['content', '내용'],
-] as const;
+  ['name', 'common.name'],
+  ['content', 'search.content'],
+] as const satisfies readonly (readonly [SearchMode, MessageKey])[];
 
-function wordsLabel(mode: SearchMode, regex: boolean) {
-  if (mode === 'name')
-    return { label: '찾을 파일 이름', hint: '파일 이름의 낱말, 여럿은 공백으로 나눕니다' };
-  return { label: '찾을 내용', hint: regex ? '파일 안에서 찾을 정규식' : '파일 안에서 찾을 글자' };
+function wordsLabel(mode: SearchMode, regex: boolean): { label: MessageKey; hint: MessageKey } {
+  if (mode === 'name') return { label: 'search.nameLabel', hint: 'search.nameHint' };
+  return { label: 'search.contentLabel', hint: regex ? 'search.regexHint' : 'search.textHint' };
 }
 
 /**
@@ -73,6 +73,7 @@ export default function SearchTab({
   /** Changes when a place is handed over, which starts the tab afresh on it. */
   focusKey: number;
 }) {
+  const t = useTranslation();
   const search = useFileSearch(JSON.stringify([place.source, place.root, focusKey]));
   const [query, setQuery] = useState('');
   const [options, setOptions] = useState<SearchOptions>(defaultOptions);
@@ -124,15 +125,16 @@ export default function SearchTab({
   const words = wordsLabel(mode, options.regex);
   function rowMenu(path: string, at: { x: number; y: number }) {
     const items: MenuItem[] = [
-      { label: '폴더에서 보기', run: () => actions.reveal(path) },
+      { label: t('search.reveal'), run: () => actions.reveal(path) },
       {
-        label: '경로 복사',
+        label: t('search.copyPath'),
         // Nowhere to report a refused clipboard but the line above the results, which is busy.
         run: () => void navigator.clipboard.writeText(path).catch(() => {}),
       },
     ];
     const { insertPath } = actions;
-    if (insertPath) items.push({ label: '터미널에 경로 넣기', run: () => insertPath(path) });
+    if (insertPath)
+      items.push({ label: t('app.folderActions.insertPath'), run: () => insertPath(path) });
     setMenu({ at, items });
   }
   const list = {
@@ -144,7 +146,7 @@ export default function SearchTab({
   };
 
   return (
-    <section className="search-pane" aria-label="찾기">
+    <section className="search-pane" aria-label={t('app.useSearchTab.title')}>
       <div className="search-place">
         <span className="search-place-name" title={place.name}>
           {place.name}
@@ -155,8 +157,8 @@ export default function SearchTab({
         <input
           ref={input}
           type="search"
-          aria-label={words.label}
-          placeholder={words.hint}
+          aria-label={t(words.label)}
+          placeholder={t(words.hint)}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
@@ -178,7 +180,7 @@ export default function SearchTab({
             }
           }}
         />
-        <div className="search-mode" role="group" aria-label="찾는 방식">
+        <div className="search-mode" role="group" aria-label={t('search.mode')}>
           {modes.map(([value, text]) => (
             <button
               key={value}
@@ -187,18 +189,18 @@ export default function SearchTab({
               disabled={!!gone}
               onClick={() => switchMode(value)}
             >
-              {text}
+              {t(text)}
             </button>
           ))}
         </div>
         {state.status === 'running' && (
           <button type="button" onClick={search.stop}>
-            중지
+            {t('common.stop')}
           </button>
         )}
       </div>
       <details className="search-options">
-        <summary>옵션</summary>
+        <summary>{t('search.options')}</summary>
         <div className="search-option-list">
           <label className="checkbox">
             <input
@@ -206,7 +208,7 @@ export default function SearchTab({
               checked={options.caseSensitive}
               onChange={(event) => choose({ caseSensitive: event.target.checked })}
             />
-            대소문자 구분
+            {t('search.caseSensitive')}
           </label>
           {mode === 'content' && (
             <label className="checkbox">
@@ -215,7 +217,7 @@ export default function SearchTab({
                 checked={options.regex}
                 onChange={(event) => choose({ regex: event.target.checked })}
               />
-              정규식
+              {t('search.regex')}
             </label>
           )}
           <label className="checkbox">
@@ -224,7 +226,7 @@ export default function SearchTab({
               checked={options.includeIgnored}
               onChange={(event) => choose({ includeIgnored: event.target.checked })}
             />
-            숨김·무시된 파일 포함
+            {t('search.includeIgnored')}
           </label>
           {note && <p className="search-note">{note}</p>}
         </div>
@@ -252,7 +254,7 @@ export default function SearchTab({
         ))}
       {menu && (
         <ContextMenu
-          label="찾은 파일"
+          label={t('search.foundFiles')}
           at={menu.at}
           items={menu.items}
           close={() => setMenu(null)}
