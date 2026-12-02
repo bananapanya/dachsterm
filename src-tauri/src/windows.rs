@@ -115,11 +115,19 @@ pub async fn detach_terminal(
         },
     );
     let url = format!("index.html?detached={id}");
-    let builder =
-        tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App(url.into()))
-            .title(format!("{} — DachsTerm", profile.name))
-            .inner_size(1000.0, 700.0)
-            .min_inner_size(560.0, 480.0);
+    if let Err(error) = open_window(&app, &label, url, &profile.name) {
+        state.detached.lock().unwrap().remove(&id);
+        return Err(error);
+    }
+    Ok(())
+}
+/// Opens a window of its own for one tab: a terminal, or an agent chat (AC.4). Linux has no
+/// window options of its own here; it takes Tauri's defaults.
+pub fn open_window(app: &tauri::AppHandle, label: &str, url: String, title: &str) -> Result<()> {
+    let builder = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(url.into()))
+        .title(format!("{title} — DachsTerm"))
+        .inner_size(1000.0, 700.0)
+        .min_inner_size(560.0, 480.0);
     // The page draws one title bar, as in the main window (tauri.windows/macos.conf.json).
     #[cfg(windows)]
     let builder = builder.decorations(false);
@@ -150,14 +158,11 @@ pub async fn detach_terminal(
     if let (Ok(window), Some(_)) = (&result, crate::test_channel::port()) {
         crate::test_channel::prepare(window);
     }
-    if let Err(error) = result {
-        state.detached.lock().unwrap().remove(&id);
-        return Err(
-            Msg::NATIVE_WINDOWS_CANNOT_OPEN_A_STANDALONE_WINDOW.format(&[("error", &error)])
-        );
-    }
-    Ok(())
+    result.map(|_| ()).map_err(|error| {
+        Msg::NATIVE_WINDOWS_CANNOT_OPEN_A_STANDALONE_WINDOW.format(&[("error", &error)])
+    })
 }
+
 #[tauri::command]
 pub fn detached_info(
     window: tauri::WebviewWindow,

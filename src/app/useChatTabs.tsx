@@ -20,18 +20,14 @@ import {
   type ChatLaunch,
   type ChatWorkspace,
 } from '../features/chat/chatPlaces';
-import {
-  ChatSession,
-  chatName,
-  placeTitle,
-  type ChatOrigin,
-  type ChatPlace,
-} from '../features/chat/chatSession';
+import { chatName, placeTitle, type ChatOrigin, type ChatPlace } from '../features/chat/chatPlace';
+import { ChatSession } from '../features/chat/chatSession';
+
 import { chatSummary } from '../features/chat/chatStatus';
 import { chatTranscript } from '../features/chat/chatText';
 import type { TerminalSession } from '../features/terminal/session';
 import { StatusBadge } from '../features/terminal/StatusBadge';
-import { call, type Profile, type Snapshot } from '../lib/ipc';
+import { call, errorText, type Profile, type Snapshot } from '../lib/ipc';
 import { chatReportOf, type AgentSource } from './agentStatus';
 import { targetOf, viaOf, type ChatTarget } from './chatTarget';
 import { useChatActivity } from './useActivitySources';
@@ -132,6 +128,7 @@ export function useChatTabs({
     return session;
   };
   const find = (tab: ChatRef) => chats.find((c) => c.id === tab.id);
+  const byKey = (key: string) => chats.find((c) => tabKey(refOf(c)) === key);
   /** Closes a chat tab and its agent. False for a key that is not a chat. */
   const close = (key: string) => {
     const chat = chats.find((c) => tabKey(refOf(c)) === key);
@@ -360,6 +357,22 @@ export function useChatTabs({
           { kind: 'saved', profile: place.profile },
           { launch: { folder: folder ?? '', command } },
         );
+      },
+      /** Whether the chat can move to a window of its own now (AC.4). */
+      window: (key: string) => !!byKey(key)?.session.movable(),
+      toWindow: async (key: string) => {
+        const chat = byKey(key);
+        if (!chat?.session.movable()) return;
+        const { session } = chat;
+        try {
+          const handover = session.handOver();
+          await call('chat_detach', { id: session.id, title: chatName(session), handover });
+        } catch (e) {
+          return session.notice(errorText(e));
+        }
+        session.moved();
+        setChats((old) => old.filter((c) => c !== chat));
+        workspace.close(key);
       },
       copy: (key: string) => {
         const chat = chats.find((c) => tabKey(refOf(c)) === key);

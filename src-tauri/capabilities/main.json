@@ -1,7 +1,7 @@
 {
   "identifier": "main",
-  "description": "Main and detached terminal windows; no filesystem, shell or network plugin access.",
-  "windows": ["main", "terminal-*"],
+  "description": "Main window and the windows of detached terminal and chat tabs; no filesystem, shell or network plugin access.",
+  "windows": ["main", "terminal-*", "chat-*"],
   "permissions": [
     "core:default",
     "core:window:allow-set-fullscreen",
@@ -184,6 +184,9 @@
     "allow-chat-history",
     "allow-chat-forget",
     "allow-chat-reopen",
+    "allow-chat-detach",
+    "allow-chat-detached-info",
+
     "allow-net-port-check",
     "allow-net-listeners",
     "allow-net-service-check",

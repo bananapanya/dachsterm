@@ -68,6 +68,9 @@ describe('agent board', () => {
       window: 'terminal-abc-1',
       report: null,
     });
+    // A chat moved to a window of its own reports the same way (AC.4).
+    const chat = 'chat-6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c';
+    expect(parseAgentStatus({ window: chat, report })).toEqual({ window: chat, report });
     for (const payload of [
       null,
       'text',

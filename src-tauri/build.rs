@@ -162,6 +162,8 @@ fn main() {
             "chat_history",
             "chat_forget",
             "chat_reopen",
+            "chat_detach",
+            "chat_detached_info",
             "net_port_check",
             "net_listeners",
             "net_service_check",

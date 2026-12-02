@@ -1,6 +1,6 @@
 import { call } from '../../lib/ipc';
 import { chatPrograms, type ChatProgram } from './chatPlaces';
-import type { ChatOrigin } from './chatSession';
+import type { ChatOrigin } from './chatPlace';
 
 /**
  * A chat the app ran, as the backend keeps it (AC.9): where it ran, the agent's session, and the

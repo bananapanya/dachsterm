@@ -110,6 +110,10 @@ export class LoginLink {
     this.set(noLink);
     this.close(id);
   }
+  /** Lets another window have the connection: this link forgets it without closing it. */
+  handOver() {
+    this.set(noLink);
+  }
   async trust(accept: boolean) {
     const { id, hostKey } = this.state;
     if (!id || !hostKey) return;

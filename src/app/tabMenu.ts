@@ -26,6 +26,7 @@ export type TabCommand =
   | 'newChat'
   | 'copyChat'
   | 'chatTerminal'
+  | 'chatWindow'
   | Preset;
 export type TabMenuState = {
   /** What the tab's session supports, or null for a game or the preview. */
@@ -40,6 +41,8 @@ export type TabMenuState = {
   chat?: boolean;
   /** A server chat that can go on in a terminal: false during a turn, null for other tabs. */
   chatTerminal?: boolean | null;
+  /** A chat that can move to a window of its own: false while it starts, null for other tabs. */
+  chatWindow?: boolean | null;
   /** Change review: null when the tab has none (not SSH), false while it cannot open yet. */
   review: boolean | null;
   server?: boolean;
@@ -155,6 +158,12 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       label: tr('app.tabMenu.splitToNewWindow'),
       // The workspace does not move to another window yet (design §3.1).
       disabled: state.connection !== 'live' || state.kube === 'close' || state.kube === 'fixed',
+    });
+  if (typeof state.chatWindow === 'boolean')
+    layout.push({
+      command: 'chatWindow',
+      label: tr('app.tabMenu.splitToNewWindow'),
+      disabled: !state.chatWindow,
     });
   // The whole window at once: for two tabs or more, or to gather one tab out of a split.
   const arrange: TabMenuEntry[] =

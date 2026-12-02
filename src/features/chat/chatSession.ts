@@ -1,10 +1,11 @@
 import { tr } from '../../lib/i18n';
 import { Channel } from '@tauri-apps/api/core';
-import { call, errorText, userAtHost, type Profile } from '../../lib/ipc';
+import { call, errorText } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
-import { withAttachments, type ChatAttachment } from './chatAttachments';
+import { readablePath, withAttachments, type ChatAttachment } from './chatAttachments';
 import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
+import { resumeLine, type ChatHandover, type ChatOrigin, type ChatPlace } from './chatPlace';
 import type { ChatProgram } from './chatPlaces';
 import {
   applyChatEvent,
@@ -20,39 +21,6 @@ import {
   type ChatState,
 } from './chatState';
 import { approvalScope } from './chatText';
-
-/**
- * Where a chat's agent runs: on a saved SSH session's server, or on this PC (design §9.7). `via`
- * names a terminal's connection to the same server that the chat may share, when it has one: no
- * second login, and no second one-time password (§9.7).
- */
-export type ChatPlace =
-  { kind: 'ssh'; profile: Profile; via?: () => string | null } | { kind: 'local'; name: string };
-
-/** The tab title and the line under it. */
-export const placeTitle = (place: ChatPlace) =>
-  place.kind === 'ssh' ? place.profile.name : tr('chat.chatSession.thisPc');
-export const placeDetail = (place: ChatPlace) =>
-  place.kind === 'ssh' ? userAtHost(place.profile) : place.name;
-/** A chat's name in tabs and lists: `claude` is the default and goes unsaid. */
-export const chatName = ({ place, program }: { place: ChatPlace; program: ChatProgram }) =>
-  tr('chat.chatSession.chat', {
-    value1: placeTitle(place),
-    value2: program === 'claude' ? '' : ` · ${program}`,
-  });
-
-/**
- * A chat from the history (AC.9): `reopen` reads a server's runner again from the start of its
- * log; `session` is the agent's session to continue when there is no runner to read.
- */
-export type ChatOrigin = { id: string; reopen: boolean; session: string };
-
-/** The line a terminal runs to continue a chat's session in the agent's own screen (AC.9). */
-export function resumeLine(program: ChatProgram, session: string): string | null {
-  // Typed at a shell prompt, so nothing but the session's own UUID goes in.
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(session)) return null;
-  return program === 'codex' ? `codex resume ${session}` : `claude --resume ${session}`;
-}
 
 /**
  * One chat tab (AC.1). Over SSH the agent runs detached on the server and the chat reaches it
@@ -292,31 +260,34 @@ export class ChatSession {
     return this.started && (this.place.kind === 'local' || this.connection !== null);
   }
 
+  /** A request that changes a setting: `shown` at once, `undone` if the agent was not reached. */
+  private async request(
+    command: string,
+    args: Record<string, unknown>,
+    shown: Partial<ChatState> = {},
+    undone: Partial<ChatState> = {},
+  ) {
+    this.set({ ...this.state, ...shown });
+    try {
+      await call(command, { id: this.id, ...args });
+    } catch (e) {
+      this.set(withNotice({ ...this.state, ...undone }, 'error', errorText(e)));
+    }
+  }
+  private settable = () => this.live() && this.state.phase !== 'ended';
+
   /** Changes the effort for the next turns. */
   setEffort = async (level: string) => {
-    const id = this.id;
-    if (!this.live() || this.state.phase === 'ended') return;
-    const before = this.state.effort;
-    this.set({ ...this.state, effort: level });
-    try {
-      await call('chat_set_effort', { id, level });
-    } catch (e) {
-      this.set(withNotice({ ...this.state, effort: before }, 'error', errorText(e)));
-    }
+    if (!this.settable()) return;
+    const undone = { effort: this.state.effort };
+    await this.request('chat_set_effort', { level }, { effort: level }, undone);
   };
 
   /** Ultracode runs as a short turn of its own, so it waits until no turn is running. */
   setUltracode = async (on: boolean) => {
-    const id = this.id;
     if (!this.live() || this.state.phase !== 'ready') return;
-    this.set({ ...this.state, ultracode: on, phase: 'working' });
-    try {
-      await call('chat_set_ultracode', { id, on });
-    } catch (e) {
-      this.set(
-        withNotice({ ...this.state, ultracode: !on, phase: 'ready' }, 'error', errorText(e)),
-      );
-    }
+    const undone = { ultracode: !on, phase: 'ready' } as const;
+    await this.request('chat_set_ultracode', { on }, { ultracode: on, phase: 'working' }, undone);
   };
 
   /**
@@ -346,37 +317,19 @@ export class ChatSession {
 
   /** Changes the permission mode. The agent confirms it, or the chat says why not. */
   setMode = async (mode: string) => {
-    const id = this.id;
-    if (!this.live() || this.state.phase === 'ended') return;
-    try {
-      await call('chat_set_mode', { id, mode });
-    } catch (e) {
-      this.set(withNotice(this.state, 'error', errorText(e)));
-    }
+    if (this.settable()) await this.request('chat_set_mode', { mode });
   };
 
   /** Switches the model for the next turns. A refusal comes back as a problem in the chat. */
   setModel = async (model: string) => {
-    const id = this.id;
-    if (!this.live() || this.state.phase === 'ended') return;
-    this.set({ ...this.state, chosen: model });
-    try {
-      await call('chat_set_model', { id, model });
-    } catch (e) {
-      this.set(withNotice({ ...this.state, chosen: '' }, 'error', errorText(e)));
-    }
+    if (!this.settable()) return;
+    await this.request('chat_set_model', { model }, { chosen: model }, { chosen: '' });
   };
 
   /** Stops the running turn. The agent stays for the next message. */
   interrupt = async () => {
-    const id = this.id;
     if (!this.live() || this.state.phase !== 'working') return;
-    this.set({ ...this.state, stopping: true });
-    try {
-      await call('chat_interrupt', { id });
-    } catch (e) {
-      this.set(withNotice({ ...this.state, stopping: false }, 'error', errorText(e)));
-    }
+    await this.request('chat_interrupt', {}, { stopping: true }, { stopping: false });
   };
 
   /** False when the message could not be handed over; the reason is in the conversation. */
@@ -393,7 +346,9 @@ export class ChatSession {
     );
     try {
       const paths: string[] = [];
-      for (const attachment of attachments) paths.push(await this.readablePath(attachment));
+      const remote = this.place.kind === 'ssh';
+      for (const attachment of attachments)
+        paths.push(await readablePath(attachment, remote, this.connection));
       await call('chat_send', { id, text: withAttachments(text, paths) });
       return true;
     } catch (e) {
@@ -402,20 +357,42 @@ export class ChatSession {
     }
   };
 
-  /**
-   * Where the agent can read an attachment. On a server it is uploaded first; on this PC a file
-   * is already readable and only a clipboard image needs a file.
-   */
-  private readablePath = async (attachment: ChatAttachment): Promise<string> => {
-    // Uploads go over the connection the agent is reached through.
-    const id = this.connection;
-    const remote = this.place.kind === 'ssh';
-    if (attachment.kind === 'clipboard')
-      return remote
-        ? call<string>('prompt_clipboard_image', { id, expected: attachment.digest })
-        : call<string>('chat_clipboard_local', { expected: attachment.digest });
-    if (!remote) return attachment.path;
-    const [path] = await call<string[]>('prompt_files_upload', { id, paths: [attachment.path] });
-    return path;
+  /** Whether the tab can move to a window of its own (AC.4): its agent runs. */
+  movable = () => this.started && !this.closed;
+  /** Says in the conversation why something done to the tab failed. */
+  notice = (text: string) => this.set(withNotice(this.state, 'error', text));
+
+  /** What the window the tab moves to needs to go on where the tab is (AC.4). */
+  handOver = (): ChatHandover => ({
+    id: this.id,
+    place: this.place.kind === 'ssh' ? { kind: 'ssh', profile: this.place.profile } : this.place,
+    folder: this.folder,
+    program: this.program,
+    startWith: this.startWith,
+    state: this.state,
+    connection: this.connection,
+    trusted: [...this.trusted],
+  });
+
+  /** The tab moved: it lets go of the chat and of its login without ending either. */
+  moved = () => {
+    this.closed = true;
+    this.reading++;
+    this.link.handOver();
   };
+
+  /** The chat in the window it moved to, reading on where the tab stopped (AC.4). */
+  static adopt(given: ChatHandover): ChatSession {
+    const { id, place, folder, program, startWith, state } = given;
+    const origin = { id, reopen: false, session: state.session };
+    const session = new ChatSession(place, folder, program, startWith, origin);
+    session.state = state;
+    session.started = true;
+    session.trusted = new Set(given.trusted);
+    session.wasWorking = state.phase === 'working';
+    // A server chat that was disconnected waits for "reconnect", as it did in the tab.
+    if (place.kind === 'local') void session.attach('');
+    else if (given.connection) session.joined(given.connection);
+    return session;
+  }
 }

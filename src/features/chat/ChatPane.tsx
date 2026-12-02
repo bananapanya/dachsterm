@@ -2,7 +2,8 @@ import { richText, tr } from '../../lib/i18n';
 import { lazy, Suspense, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { call } from '../../lib/ipc';
-import { placeDetail, placeTitle, type ChatSession } from './chatSession';
+import { placeDetail, placeTitle } from './chatPlace';
+import type { ChatSession } from './chatSession';
 import { ApprovalCard, EditLines } from './ChatApproval';
 import { ChatComposer } from './ChatComposer';
 import { waitsForUser, type ChatAgent, type ChatItem, type ChatPhase } from './chatState';
@@ -163,8 +164,8 @@ export function ChatPane({
   again,
 }: {
   session: ChatSession;
-  /** Opens another chat in the same place and folder. */
-  again: () => void;
+  /** Opens another chat in the same place and folder; a window of its own has no tabs for it. */
+  again?: () => void;
 }) {
   const chat = useSyncExternalStore(session.subscribe, session.snapshot);
   const link = useSyncExternalStore(session.link.subscribe, session.link.snapshot);
@@ -189,15 +190,17 @@ export function ChatPane({
       <header className="chat-head">
         <strong>{title}</strong>
         <span>{[program, placeDetail(place), folder].filter(Boolean).join(' · ')}</span>
-        <button
-          type="button"
-          className="chat-icon chat-new"
-          aria-label={tr('chat.chatPane.newChatAtSameLocation')}
-          title={tr('chat.chatPane.newChatAtSameLocation')}
-          onClick={again}
-        >
-          +
-        </button>
+        {again && (
+          <button
+            type="button"
+            className="chat-icon chat-new"
+            aria-label={tr('chat.chatPane.newChatAtSameLocation')}
+            title={tr('chat.chatPane.newChatAtSameLocation')}
+            onClick={again}
+          >
+            +
+          </button>
+        )}
       </header>
       <div
         className="chat-thread"

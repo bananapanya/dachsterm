@@ -8,7 +8,8 @@ import {
   type ChatProgram,
   type ChatWorkspace,
 } from '../features/chat/chatPlaces';
-import { placeTitle, type ChatSession } from '../features/chat/chatSession';
+import { placeTitle } from '../features/chat/chatPlace';
+import type { ChatSession } from '../features/chat/chatSession';
 import { chatSummary } from '../features/chat/chatStatus';
 import { StatusBadge } from '../features/terminal/StatusBadge';
 import { shortcutOf } from './actionCatalog';

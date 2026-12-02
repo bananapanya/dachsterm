@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-detach"
+description = "Enables the chat_detach command without any pre-configured scope."
+commands.allow = ["chat_detach"]
+
+[[permission]]
+identifier = "deny-chat-detach"
+description = "Denies the chat_detach command without any pre-configured scope."
+commands.deny = ["chat_detach"]

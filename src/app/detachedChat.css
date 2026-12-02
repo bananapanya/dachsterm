@@ -1,0 +1,10 @@
+/* A chat tab in a window of its own (AC.4): the conversation fills the window. */
+.detached-chat {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.detached-chat > .chat-pane {
+  flex: 1;
+  min-width: 0;
+}

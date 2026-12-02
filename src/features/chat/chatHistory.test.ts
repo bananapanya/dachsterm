@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { originOf, type ChatRecord } from './chatHistory';
-import { resumeLine } from './chatSession';
+import { resumeLine } from './chatPlace';
 
 const session = '0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a';
 const record: ChatRecord = {

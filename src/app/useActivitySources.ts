@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { watchChatActivity } from '../features/chat/chatActivity';
-import { chatName, type ChatSession } from '../features/chat/chatSession';
+import { chatName } from '../features/chat/chatPlace';
+import type { ChatSession } from '../features/chat/chatSession';
 import {
   finishedText,
   transferEvents,

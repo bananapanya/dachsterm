@@ -431,6 +431,8 @@ pub fn run() {
             chat::history::chat_history,
             chat::history::chat_forget,
             chat::history::chat_reopen,
+            chat::window::chat_detach,
+            chat::window::chat_detached_info,
             net_tools::net_port_check,
             net_tools::net_listeners,
             net_tools::net_service_check,
@@ -518,6 +520,16 @@ pub fn run() {
             }
             state.detached.lock().unwrap().remove(id);
         }
+        if let tauri::RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Destroyed,
+            ..
+        } = &event
+            && let Some(id) = chat::window::of_window(label)
+        {
+            chat::window::closed(app, id.to_string());
+        }
+
         if let tauri::RunEvent::ExitRequested { api, .. } = event {
             let state = app.state::<AppState>();
             if !state.closing.swap(true, Ordering::SeqCst) {
