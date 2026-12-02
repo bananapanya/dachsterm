@@ -2,6 +2,7 @@ import { richText, tr } from '../../lib/i18n';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { ChatSession } from './chatSession';
 import type { ChatState } from './chatState';
+import { RunGraph } from './RunGraph';
 import {
   costText,
   effortLabel,
@@ -214,32 +215,12 @@ export function ContextPanel({ chat, close }: Omit<Props, 'session'>) {
   );
 }
 
-const agentStates = {
-  get running() {
-    return tr('chat.chatPanels.running');
-  },
-  get done() {
-    return tr('chat.chatPanels.completed');
-  },
-  get failed() {
-    return tr('chat.chatPanels.failed');
-  },
-} as const;
-
+/** The subagents' run graph, or what agents there are while none has run (AC.7). */
 export function AgentsPanel({ chat, close }: Omit<Props, 'session'>) {
   return (
     <Popover label={tr('chat.chatPanels.subAgents')} close={close}>
       {chat.agents.length ? (
-        <ul className="chat-parts">
-          {chat.agents.map((agent) => (
-            <li key={agent.id} title={agent.summary || undefined}>
-              <span>
-                <b>{agent.role}</b> {agent.task}
-              </span>
-              <span>{agentStates[agent.status]}</span>
-            </li>
-          ))}
-        </ul>
+        <RunGraph agents={chat.agents} />
       ) : (
         <p className="chat-popover-note">
           {richText('chat.chatPanels.noSubAgentAvailableAvailable', {

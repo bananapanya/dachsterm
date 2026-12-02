@@ -117,7 +117,14 @@ test('the composer offers commands, models, context use and subagents', async ({
         { name: 'Free space', tokens: 170000, free: true },
       ],
     },
-    { kind: 'agentStarted', id: 'a1', call: 't9', role: 'Explore', task: '결제 모듈 탐색' },
+    {
+      kind: 'agentStarted',
+      id: 'a1',
+      call: 't9',
+      role: 'Explore',
+      task: '결제 모듈 탐색',
+      parent: null,
+    },
   ]);
 
   // The model chip names the model by its label, and picking another asks the agent.

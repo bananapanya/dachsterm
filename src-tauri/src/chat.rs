@@ -8,6 +8,7 @@ pub mod attach;
 mod claude;
 mod codex;
 mod event;
+mod graph;
 pub mod history;
 mod local;
 mod outlet;

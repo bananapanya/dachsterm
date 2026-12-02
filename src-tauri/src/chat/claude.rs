@@ -2,9 +2,10 @@
 //! shapes change between versions, so everything about them stays in this file and anything
 //! unrecognised is skipped rather than shown.
 use super::event::{Account, ChatEvent, Choice, ContextPart, Edit, Limit, Sent};
+use super::graph::Subagents;
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 pub const PROGRAM: &str = "claude";
 const MAX_DETAIL: usize = 500;
@@ -355,13 +356,56 @@ fn answer(response: &Value) -> Vec<ChatEvent> {
     }
 }
 
+/// An assistant message's text and tool calls.
+fn said(value: &Value) -> Vec<ChatEvent> {
+    value["message"]["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|block| match block["type"].as_str()? {
+            "text" => {
+                let text = block["text"].as_str().filter(|t| !t.is_empty())?;
+                Some(ChatEvent::Text { text: text.into() })
+            }
+            "tool_use" => {
+                let name = block["name"].as_str()?.to_string();
+                Some(ChatEvent::ToolStarted {
+                    id: block["id"].as_str()?.to_string(),
+                    summary: summary(&name, &block["input"]),
+                    edit: edit_of(&name, &block["input"]),
+                    name,
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The tool results a user message carries. A prompt in plain text has none.
+fn results(value: &Value) -> Vec<ChatEvent> {
+    value["message"]["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|block| block["type"] == "tool_result")
+        .filter_map(|block| {
+            Some(ChatEvent::ToolFinished {
+                id: block["tool_use_id"].as_str()?.to_string(),
+                ok: !block["is_error"].as_bool().unwrap_or(false),
+                output: output_of(&block["content"]),
+            })
+        })
+        .collect()
+}
+
 /// Turns output lines into chat events, remembering what it needs across lines.
 #[derive(Default)]
 pub struct Reader {
     session: Option<String>,
     model: Option<String>,
-    /// Background tasks that are subagents, as opposed to commands run in the background.
-    agents: HashSet<String>,
+    /// Background tasks that are subagents, as opposed to commands run in the background, by the
+    /// tool call that started each: their own messages carry it (AC.7).
+    agents: Subagents,
     /// The kind of each content block of the message being streamed, by index.
     blocks: HashMap<u64, String>,
     sent: Sent,
@@ -379,8 +423,10 @@ impl Reader {
             return vec![];
         };
         // Subagents' own messages carry the tool call that started them (AC.7).
-        if !value["parent_tool_use_id"].is_null() {
-            return vec![];
+        if let Some(call) = value["parent_tool_use_id"].as_str()
+            && value["type"] != "system"
+        {
+            return self.subagent_said(call, &value);
         }
         let text = |key: &str| value.get(key).and_then(Value::as_str);
         match (text("type"), text("subtype")) {
@@ -398,16 +444,18 @@ impl Reader {
             }
             (Some("system"), Some("task_started")) if value["task_type"] == "local_agent" => {
                 let id = text("task_id").unwrap_or_default().to_string();
-                self.agents.insert(id.clone());
+                let call = text("tool_use_id").unwrap_or_default().to_string();
+                let parent = self.agents.start(&call, &id, &call);
                 vec![ChatEvent::AgentStarted {
                     id,
-                    call: text("tool_use_id").unwrap_or_default().to_string(),
+                    call,
                     role: text("subagent_type").unwrap_or("agent").to_string(),
                     task: cut(text("description").unwrap_or_default(), MAX_SUMMARY),
+                    parent,
                 }]
             }
             (Some("system"), Some("task_notification"))
-                if self.agents.remove(text("task_id").unwrap_or_default()) =>
+                if self.agents.finish(text("task_id").unwrap_or_default()) =>
             {
                 vec![ChatEvent::AgentFinished {
                     id: text("task_id").unwrap_or_default().to_string(),
@@ -437,44 +485,12 @@ impl Reader {
                 vec![ChatEvent::Limits { limits }]
             }
             (Some("stream_event"), _) => self.stream(&value["event"]),
-            (Some("assistant"), _) => value["message"]["content"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|block| match block["type"].as_str()? {
-                    "text" => {
-                        let text = block["text"].as_str().filter(|t| !t.is_empty())?;
-                        Some(ChatEvent::Text { text: text.into() })
-                    }
-                    "tool_use" => {
-                        let name = block["name"].as_str()?.to_string();
-                        Some(ChatEvent::ToolStarted {
-                            id: block["id"].as_str()?.to_string(),
-                            summary: summary(&name, &block["input"]),
-                            edit: edit_of(&name, &block["input"]),
-                            name,
-                        })
-                    }
-                    _ => None,
-                })
-                .collect(),
+            (Some("assistant"), _) => said(&value),
             // A message of the user's own, given back by `--replay-user-messages`.
             (Some("user"), _) if value["message"]["content"].is_string() => self
                 .sent
                 .echo(value["message"]["content"].as_str().unwrap_or_default()),
-            (Some("user"), _) => value["message"]["content"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|block| block["type"] == "tool_result")
-                .filter_map(|block| {
-                    Some(ChatEvent::ToolFinished {
-                        id: block["tool_use_id"].as_str()?.to_string(),
-                        ok: !block["is_error"].as_bool().unwrap_or(false),
-                        output: output_of(&block["content"]),
-                    })
-                })
-                .collect(),
+            (Some("user"), _) => results(&value),
             (Some("result"), subtype) => {
                 let failed = value["is_error"].as_bool().unwrap_or(true);
                 let detail = failed.then(|| {
@@ -503,6 +519,19 @@ impl Reader {
             }
             _ => vec![],
         }
+    }
+
+    /// A subagent's message, as steps of its run. Its prompt and partial messages show nothing.
+    fn subagent_said(&mut self, call: &str, value: &Value) -> Vec<ChatEvent> {
+        let Some(agent) = self.agents.agent_of(call) else {
+            return vec![];
+        };
+        let events = match value["type"].as_str() {
+            Some("assistant") => said(value),
+            Some("user") => results(value),
+            _ => return vec![],
+        };
+        self.agents.steps(&agent, events)
     }
 
     /// Partial messages: the reply as it is written and when thinking starts and stops.
@@ -814,6 +843,67 @@ mod tests {
         );
         let other = r#"{"type":"system","subtype":"task_notification","task_id":"b1","status":"completed"}"#;
         assert!(reader.read(other).is_empty());
+    }
+
+    #[test]
+    fn subagents_side_by_side_and_one_inside_another_are_each_their_own_run() {
+        let mut reader = Reader::default();
+        let started = |id: &str, call: &str| {
+            format!(
+                r#"{{"type":"system","subtype":"task_started","task_id":"{id}","tool_use_id":"{call}","description":"Look","subagent_type":"Explore","task_type":"local_agent"}}"#
+            )
+        };
+        let calls = |parent: &str, calls: &[(&str, &str)]| {
+            let content: Vec<Value> = calls
+                .iter()
+                .map(
+                    |(id, name)| json!({ "type": "tool_use", "id": id, "name": name, "input": {} }),
+                )
+                .collect();
+            let parent = if parent.is_empty() {
+                Value::Null
+            } else {
+                json!(parent)
+            };
+            json!({ "type": "assistant", "message": { "content": content }, "parent_tool_use_id": parent })
+                .to_string()
+        };
+        let parent_of = |events: Vec<ChatEvent>| match events.as_slice() {
+            [ChatEvent::AgentStarted { parent, .. }] => parent.clone(),
+            other => panic!("{other:?}"),
+        };
+        // Two at once from the conversation.
+        reader.read(&calls("", &[("t-a", "Agent"), ("t-b", "Agent")]));
+        assert_eq!(parent_of(reader.read(&started("a1", "t-a"))), None);
+        assert_eq!(parent_of(reader.read(&started("b1", "t-b"))), None);
+        // The first one's own calls are its steps; one of them starts a third subagent.
+        let steps = reader.read(&calls("t-a", &[("t-a1", "Bash"), ("t-c", "Agent")]));
+        assert_eq!(steps.len(), 2);
+        assert!(
+            matches!(&steps[0], ChatEvent::AgentStep { agent, id, name, .. }
+            if agent == "a1" && id == "t-a1" && name == "Bash")
+        );
+        assert_eq!(
+            parent_of(reader.read(&started("c1", "t-c"))),
+            Some("a1".into())
+        );
+        let inner = reader.read(&calls("t-c", &[("t-c1", "Read")]));
+        assert!(matches!(&inner[..], [ChatEvent::AgentStep { agent, .. }] if agent == "c1"));
+        let result = r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"t-a1","type":"tool_result","content":"x","is_error":true}]},"parent_tool_use_id":"t-a"}"#;
+        assert_eq!(
+            reader.read(result),
+            [ChatEvent::AgentStepDone {
+                agent: "a1".into(),
+                id: "t-a1".into(),
+                ok: false
+            }]
+        );
+        // A subagent's prompt and words are its own; a subagent no longer running says nothing.
+        let prompt = r#"{"type":"user","message":{"role":"user","content":"look"},"parent_tool_use_id":"t-a"}"#;
+        assert!(reader.read(prompt).is_empty());
+        let done = r#"{"type":"system","subtype":"task_notification","task_id":"c1","status":"completed","summary":"found"}"#;
+        assert_eq!(reader.read(done).len(), 1);
+        assert!(reader.read(&calls("t-c", &[("t-c2", "Read")])).is_empty());
     }
 
     #[test]

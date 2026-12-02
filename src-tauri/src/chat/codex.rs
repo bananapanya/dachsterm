@@ -6,10 +6,11 @@ use super::{
     approval::Decision,
     claude::cut,
     event::{Account, ChatEvent, Choice, Limit, Sent},
+    graph::Subagents,
 };
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 pub const PROGRAM: &str = "codex";
 const MAX_DETAIL: usize = 500;
@@ -132,9 +133,10 @@ pub struct Reader {
     account: Option<Account>,
     total: Tokens,
     at_turn_start: Tokens,
-    /// The tool call that started each subagent thread, and the subagents still running.
+    /// The tool call that started each subagent thread, and the subagents still running, by their
+    /// threads (AC.7).
     spawned: HashMap<String, String>,
-    running: HashSet<String>,
+    agents: Subagents,
     /// The files of each change, for its approval card, which names only the change.
     changes: HashMap<String, String>,
     sent: Sent,
@@ -351,6 +353,24 @@ impl Reader {
         self.thread.is_some() && params["threadId"].as_str() == self.thread.as_deref()
     }
 
+    /// A subagent thread's items, as steps of its run (AC.7). Its turns and words show nothing.
+    fn subagent_said(&mut self, method: &str, params: &Value) -> Vec<ChatEvent> {
+        let thread = params["threadId"].as_str().unwrap_or_default();
+        let Some(agent) = self.agents.agent_of(thread) else {
+            return vec![];
+        };
+        // Its prompt is not the user's message, whose echo the reader waits for.
+        if params["item"]["type"] == "userMessage" {
+            return vec![];
+        }
+        let events = match method {
+            "item/started" => self.item_started(&params["item"]),
+            "item/completed" => self.item_completed(&params["item"]),
+            _ => return vec![],
+        };
+        self.agents.steps(&agent, events)
+    }
+
     fn answered(&mut self, id: &Value, value: &Value) -> Vec<ChatEvent> {
         let id = id.as_u64();
         // Output read again from the start answers requests of an earlier run of the app (AC.9).
@@ -458,7 +478,7 @@ impl Reader {
                 vec![ChatEvent::Limits { limits }]
             }
             // Subagents run in threads of their own; their turns and items are theirs (AC.0).
-            _ if !self.main(params) => vec![],
+            _ if !self.main(params) => self.subagent_said(method, params),
             "turn/started" => {
                 self.turn = Some(text(&params["turn"], "id"));
                 self.at_turn_start = self.total;

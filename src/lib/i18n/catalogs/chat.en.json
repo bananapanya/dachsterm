@@ -132,5 +132,12 @@
   "chat.chatText.readOnly": "read only",
   "chat.chatText.safeActionsAreHandledAutomatically": "Safe-looking actions are handled automatically by the agent.",
   "chat.chatText.skipPermissionChecks": "Skip permission check",
-  "chat.chatText.untilReset": "Initialize on {value1} {value2} {value3}:{value4}"
+  "chat.chatText.untilReset": "Initialize on {value1} {value2} {value3}:{value4}",
+  "chat.runGraph.conversation": "Conversation",
+  "chat.runGraph.latestOnly": "Only the latest {count} steps are shown.",
+  "chat.runGraph.minutesSeconds": "{minutes}m {seconds}s",
+  "chat.runGraph.noStepsYet": "No steps yet.",
+  "chat.runGraph.runGraph": "Run graph",
+  "chat.runGraph.seconds": "{seconds}s",
+  "chat.runGraph.steps": "Steps of {role}"
 }

@@ -36,7 +36,7 @@ impl Program {
     }
     pub fn reader(self) -> Reader {
         match self {
-            Self::Claude => Reader::Claude(Default::default()),
+            Self::Claude => Reader::Claude(Box::default()),
             Self::Codex => Reader::Codex(Box::default()),
         }
     }
@@ -75,7 +75,7 @@ pub enum Change {
 /// The agent's output reader, which also builds what is sent to the agent: Codex requests name the
 /// thread and turn its output named.
 pub enum Reader {
-    Claude(claude::Reader),
+    Claude(Box<claude::Reader>),
     Codex(Box<codex::Reader>),
 }
 

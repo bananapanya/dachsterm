@@ -132,5 +132,12 @@
   "chat.chatText.readOnly": "읽기 전용",
   "chat.chatText.safeActionsAreHandledAutomatically": "안전해 보이는 동작은 에이전트가 알아서 합니다.",
   "chat.chatText.skipPermissionChecks": "권한 확인 생략",
-  "chat.chatText.untilReset": "{value1}월 {value2}일 {value3}:{value4} 초기화"
+  "chat.chatText.untilReset": "{value1}월 {value2}일 {value3}:{value4} 초기화",
+  "chat.runGraph.conversation": "대화",
+  "chat.runGraph.latestOnly": "최근 {count}단계만 보입니다.",
+  "chat.runGraph.minutesSeconds": "{minutes}분 {seconds}초",
+  "chat.runGraph.noStepsYet": "아직 단계가 없습니다.",
+  "chat.runGraph.runGraph": "실행 그래프",
+  "chat.runGraph.seconds": "{seconds}초",
+  "chat.runGraph.steps": "{role}의 단계"
 }

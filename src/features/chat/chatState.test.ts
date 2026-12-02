@@ -163,9 +163,10 @@ describe('chat state', () => {
       call: 't1',
       role: 'Explore',
       task: 'look',
+      parent: null,
     });
     state = applyChatEvent(state, { kind: 'agentFinished', id: 'a', ok: true, summary: 'found' });
-    expect(state.agents).toEqual([
+    expect(state.agents).toMatchObject([
       { id: 'a', call: 't1', role: 'Explore', task: 'look', status: 'done', summary: 'found' },
     ]);
     expect(tokenText(25200)).toBe('25k');

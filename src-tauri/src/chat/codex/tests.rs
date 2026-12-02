@@ -334,7 +334,8 @@ fn follows_subagents_and_usage_windows() {
             id: "sub".into(),
             call: "c1".into(),
             role: "explorer".into(),
-            task: String::new()
+            task: String::new(),
+            parent: None,
         }]
     );
     assert!(
@@ -364,6 +365,65 @@ fn follows_subagents_and_usage_windows() {
             }]
         }]
     );
+}
+
+#[test]
+fn subagent_threads_side_by_side_and_one_inside_another_are_each_their_own_run() {
+    let mut reader = started();
+    reader.read(THREAD);
+    let call = |id: &str, from: &str, to: &[&str]| json!({ "type": "collabAgentToolCall", "id": id, "tool": "spawn", "status": "completed", "senderThreadId": from, "receiverThreadIds": to, "prompt": "look around" });
+    let activity = |kind: &str, thread: &str| json!({ "type": "subAgentActivity", "id": format!("a-{kind}-{thread}"), "kind": kind, "agentThreadId": thread, "agentPath": "explorer" });
+    let parent_of = |events: Vec<ChatEvent>| match events.as_slice() {
+        [ChatEvent::AgentStarted { parent, .. }] => parent.clone(),
+        other => panic!("{other:?}"),
+    };
+    // One call from the conversation starts two at once.
+    reader.read(&item(
+        "item/completed",
+        "th1",
+        call("c1", "th1", &["s1", "s2"]),
+    ));
+    for thread in ["s1", "s2"] {
+        let started = reader.read(&item("item/started", "th1", activity("started", thread)));
+        assert_eq!(parent_of(started), None);
+    }
+    // The first one's own items are its steps; one of them starts a third.
+    let command = json!({ "type": "commandExecution", "id": "x1", "command": "/bin/bash -lc 'ls'", "status": "inProgress" });
+    assert_eq!(
+        reader.read(&item("item/started", "s1", command)),
+        [ChatEvent::AgentStep {
+            agent: "s1".into(),
+            id: "x1".into(),
+            name: "Bash".into(),
+            summary: "ls".into()
+        }]
+    );
+    let inner = call("c2", "s1", &["s3"]);
+    let steps = reader.read(&item("item/started", "s1", inner.clone()));
+    assert!(
+        matches!(&steps[..], [ChatEvent::AgentStep { agent, name, .. }] if agent == "s1" && name == "Agent")
+    );
+    reader.read(&item("item/completed", "s1", inner));
+    let started = reader.read(&item("item/started", "s1", activity("started", "s3")));
+    assert_eq!(parent_of(started), Some("s1".into()));
+    let done = json!({ "type": "commandExecution", "id": "x1", "command": "ls", "status": "completed", "exitCode": 0, "aggregatedOutput": "a" });
+    assert_eq!(
+        reader.read(&item("item/completed", "s1", done)),
+        [ChatEvent::AgentStepDone {
+            agent: "s1".into(),
+            id: "x1".into(),
+            ok: true
+        }]
+    );
+    // A subagent's words and prompt are its own.
+    let words = json!({ "type": "agentMessage", "id": "m1", "text": "found it" });
+    assert!(reader.read(&item("item/completed", "s3", words)).is_empty());
+    let prompt = json!({ "type": "userMessage", "id": "u1", "content": [{ "type": "text", "text": "look" }] });
+    assert!(reader.read(&item("item/started", "s3", prompt)).is_empty());
+    assert!(matches!(
+        &reader.read(&item("item/completed", "s1", activity("completed", "s3")))[..],
+        [ChatEvent::AgentFinished { id, ok: true, .. }] if id == "s3"
+    ));
 }
 
 #[test]

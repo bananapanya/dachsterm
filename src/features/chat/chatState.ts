@@ -8,6 +8,7 @@ import type {
   ChatLimit,
   ChatTurnUsage,
 } from './chatTypes';
+import { withAgentEvent } from './chatAgents';
 
 export type * from './chatTypes';
 
@@ -169,29 +170,10 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
       };
     }
     case 'agentStarted':
-      return {
-        ...state,
-        agents: [
-          ...state.agents,
-          {
-            id: event.id,
-            call: event.call,
-            role: event.role,
-            task: event.task,
-            status: 'running',
-            summary: '',
-          },
-        ],
-      };
     case 'agentFinished':
-      return {
-        ...state,
-        agents: state.agents.map((agent) =>
-          agent.id === event.id
-            ? { ...agent, status: event.ok ? 'done' : 'failed', summary: event.summary }
-            : agent,
-        ),
-      };
+    case 'agentStep':
+    case 'agentStepDone':
+      return { ...state, agents: withAgentEvent(state.agents, event, now) };
     case 'approvalAsked': {
       const { request, tool, summary, detail, edit, questions } = event;
       return add(state, {
