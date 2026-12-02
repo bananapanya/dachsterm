@@ -219,6 +219,7 @@
   "app.useKubeTabs.couldNotFindANew": "Could not find a new pod. Please try again later.",
   "app.useKubeTabs.noReadyPodIsAvailable": "No ready new pod is available for this workload. Please try again later.",
   "app.useKubeTabs.theServerConnectionThatOpened": "The server connection was lost when opening this tab. Reconnect to the server and open the pod.",
+  "app.useNamedWorkspaces.tunnelFailed": "Could not start the workspace tunnel '{name}'",
   "app.useReviewTabs.reviewChanges": "Change Review · {name}",
   "app.useServerAdminTabs.preparing": "Preparing…",
   "app.useServerAdminTabs.serverManagement": "Server Management · ",

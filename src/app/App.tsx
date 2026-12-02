@@ -358,7 +358,7 @@ export function App() {
     closeTab: tabMenu.closeFocused,
     sessions: tabs,
     store: { profiles: snapshot.profiles, refresh },
-    tabs: { openTab, locals: localCatalog.targets, workspace },
+    tabs: { openTab, locals: localCatalog.targets, workspace, chats },
     palette: () => ({
       profiles: snapshot.profiles,
       connect: (p) => requestConnect(p),

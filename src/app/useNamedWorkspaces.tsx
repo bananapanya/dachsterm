@@ -1,20 +1,27 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { TerminalSession } from '../features/terminal/session';
+import type { TunnelConfig } from '../features/tunnels/tunnelConfig';
+import { recordActivity } from '../lib/activity';
+import { sessionTab } from '../lib/handoff';
 import { tr } from '../lib/i18n';
 import { call, desktop, errorText, type Profile } from '../lib/ipc';
 import { workspaceFolders } from '../lib/workspaceFolders';
+import { viaOf, type ChatTarget } from './chatTarget';
 import { LOCAL_CLUSTER } from './connectionSections';
+import { runningTunnels } from './runningTunnels';
 import { sessionKey, type Opening, type TabPlace } from './tabOpening';
-import type { Workspace } from './useWorkspaceLayout';
+import type { Beside, Workspace } from './useWorkspaceLayout';
 import { allTabs } from './workspaceLayout';
 import { WorkspaceListDialog } from './WorkspaceListDialog';
 import { WorkspaceOpenDialog, type OpenChoice } from './WorkspaceOpenDialog';
-import { restorePlan, type PlannedTab, type RestorePlan } from './workspaceRestore';
+import { restorePlan, type PlannedTab, type RestorePlan, type Slot } from './workspaceRestore';
 import { WorkspaceSaveDialog } from './WorkspaceSaveDialog';
+import { afterConnect, RestoreWaits, type PlannedChat } from './workspaceWaits';
 import {
   captureWorkspace,
   type Capture,
+  type ChatOf,
   type NamedWorkspace,
   type NamedWorkspaceEntry,
   type SavedWorkspace,
@@ -38,21 +45,47 @@ export type NamedWorkspaceSources = {
   locals: readonly LocalTarget[];
   /** `App`'s opening of a saved connection or a shell of this PC, password prompt included. */
   openTab: (place: TabPlace, opening: Opening) => void;
+  /** Chat tabs as a workspace keeps them, and opening one into a group (`useChatTabs`). */
+  chats: { savedOf: ChatOf; restore: (target: ChatTarget, beside: Beside) => string };
 };
 
-/** One restore in progress: where its tabs go as they open. A newer restore replaces it. */
-type Restore = { orders: Map<string, number> };
+/**
+ * One restore in progress: where its tabs go as they open, and the chats and tunnels waiting for a
+ * connection. A newer restore replaces it and drops what still waits (design §6.2, opening 10).
+ */
+type Restore = { orders: Map<string, number>; waits: RestoreWaits<TerminalSession> };
 
 const get = (id: string) => call<NamedWorkspace>('named_workspace_get', { id });
 const save = (id: string | null, name: string, data: SavedWorkspace) =>
   call<NamedWorkspaceEntry>('named_workspace_save', { id, name, data });
+/** Saved tunnels, read when a window opens. Unreadable ones leave the tunnels out, not the rest. */
+const tunnelConfigs = () =>
+  desktop ? call<TunnelConfig[]>('tunnel_configs').catch(() => []) : Promise.resolve([]);
+
+/** Starts a waiting tunnel; a failure goes to the activity list, pointing at the tab. */
+async function startTunnel(config: TunnelConfig, session: TerminalSession) {
+  try {
+    await call('tunnel_start', { id: session.connectionId, config });
+  } catch (e) {
+    recordActivity(
+      {
+        source: 'tunnel',
+        level: 'error',
+        title: tr('app.useNamedWorkspaces.tunnelFailed', { name: config.name }),
+        body: errorText(e),
+        open: sessionTab(session.tabId, session.connectionId),
+      },
+      false,
+    );
+  }
+}
 
 /**
  * Named workspaces (IX.9): saving the window's terminal tabs and their layout under a name, and
  * opening them again on request. Nothing opens at start. Opening adds tabs and closes none.
  */
 export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
-  const { workspace, sessions, profiles, locals, openTab } = sources;
+  const { workspace, sessions, profiles, locals, openTab, chats } = sources;
   const [entries, setEntries] = useState<NamedWorkspaceEntry[]>([]);
   const [shown, setShown] = useState<Shown | null>(null);
   const current = useSyncExternalStore(workspaceFolders.subscribe, workspaceFolders.snapshot);
@@ -64,16 +97,21 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
     if (list) setEntries(list);
     return list ?? [];
   }, []);
-  const capture = () => captureWorkspace(workspace.layout, { sessions });
+  const capture = (configs: readonly TunnelConfig[] = []) =>
+    captureWorkspace(
+      workspace.layout,
+      { sessions, chat: chats.savedOf },
+      { tunnels: runningTunnels.snapshot(), configs },
+    );
 
   const openSaved = async (id: string, name = '') => {
     try {
-      const saved = await get(id);
+      const [saved, configs] = await Promise.all([get(id), tunnelConfigs()]);
       const plan = restorePlan(saved.data, {
         profiles,
         locals,
         open: new Set(sessions.map((s) => s.profile.id)),
-        configs: [],
+        configs,
       });
       setShown({ kind: 'open', name: saved.name, workspace: saved, plan });
     } catch (e) {
@@ -86,20 +124,42 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
       ? { kind: 'local', target: tab.target, cluster: tab.cluster ? LOCAL_CLUSTER : undefined }
       : { kind: 'saved', profile: tab.profile };
 
-  /** Lays the shape out first, then opens every tab into its group in saved order. */
+  /**
+   * Lays the shape out first, then opens every terminal tab into its group in saved order. Chosen
+   * chats and tunnels of a session wait for its first restored tab to connect.
+   */
   const restore = (saved: NamedWorkspace, plan: RestorePlan, choice: OpenChoice) => {
-    void choice;
     workspaceFolders.set({ id: saved.id, name: saved.name, folders: saved.data.folders });
     workspace.restore(plan.root, plan.focused);
-    const run: Restore = { orders: new Map() };
+    running.current?.waits.stop();
+    const { now, waits } = afterConnect(plan, choice);
+    const run: Restore = {
+      orders: new Map(),
+      waits: new RestoreWaits(waits, {
+        tunnel: (config, session) => void startTunnel(config, session),
+        chat: (chat, session) => seat(chat.slot, openChat(chat, session)),
+      }),
+    };
     running.current = run;
+    const seat = (slot: Slot, key: string) => {
+      if (running.current !== run) return;
+      run.orders.set(key, slot.order);
+      workspace.seat(key, slot, new Map(run.orders));
+    };
+    const openChat = (chat: PlannedChat, session?: TerminalSession) => {
+      const { profile, folder, program } = chat;
+      const place: ChatTarget['place'] = profile
+        ? { kind: 'ssh', profile, via: session && viaOf(session) }
+        : { kind: 'local', name: '' };
+      return chats.restore({ place, folder, program }, { groupId: chat.slot.groupId });
+    };
+    for (const chat of now) seat(chat.slot, openChat(chat));
     for (const tab of plan.tabs) {
       if (tab.kind === 'chat') continue;
       const opened = (session: TerminalSession) => {
         if (running.current !== run) return;
-        const key = sessionKey(session);
-        run.orders.set(key, tab.slot.order);
-        workspace.seat(key, tab.slot, new Map(run.orders));
+        seat(tab.slot, sessionKey(session));
+        run.waits.watch(session);
       };
       openTab(placeOf(tab), {
         folder: tab.folder,
@@ -175,7 +235,7 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
     saveBlocked: () => (capture().data ? null : tr('app.workspaceSnapshot.nothingToSave')),
     save: () => {
       void refresh();
-      setShown({ kind: 'save', capture: capture() });
+      void tunnelConfigs().then((configs) => setShown({ kind: 'save', capture: capture(configs) }));
     },
     list: () => void refresh().then(() => setShown({ kind: 'list' })),
     open: (entry: NamedWorkspaceEntry) => void openSaved(entry.id, entry.name),

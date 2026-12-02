@@ -219,6 +219,7 @@
   "app.useKubeTabs.couldNotFindANew": "새 파드를 찾지 못했습니다. 잠시 뒤 다시 누르세요.",
   "app.useKubeTabs.noReadyPodIsAvailable": "같은 워크로드의 준비된 새 파드가 아직 없습니다. 잠시 뒤 다시 누르세요.",
   "app.useKubeTabs.theServerConnectionThatOpened": "이 탭을 연 서버 연결이 끊겼습니다. 서버에 다시 접속한 뒤 파드를 여세요.",
+  "app.useNamedWorkspaces.tunnelFailed": "작업 공간 터널 '{name}'을(를) 켜지 못했습니다",
   "app.useReviewTabs.reviewChanges": "변경 검토 · {name}",
   "app.useServerAdminTabs.preparing": "준비 중…",
   "app.useServerAdminTabs.serverManagement": "서버 관리 · ",

@@ -59,7 +59,7 @@ export function useAppActions({
   /** Read only while the palette is open. */
   palette: () => Omit<PaletteSources, 'openSnippet'>;
   /** How named workspaces open their tabs again. */
-  tabs: Pick<NamedWorkspaceSources, 'openTab' | 'locals' | 'workspace'>;
+  tabs: Pick<NamedWorkspaceSources, 'openTab' | 'locals' | 'workspace' | 'chats'>;
 }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const named = useNamedWorkspaces({ ...tabs, sessions, profiles });
