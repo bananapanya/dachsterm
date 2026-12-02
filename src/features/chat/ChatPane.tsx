@@ -1,8 +1,17 @@
 import { richText, tr } from '../../lib/i18n';
-import { lazy, Suspense, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { call } from '../../lib/ipc';
-import { placeDetail, placeTitle, type ChatSession } from './chatSession';
+import { placeDetail, placeTitle } from './chatPlace';
+import type { ChatSession } from './chatSession';
 import { ApprovalCard, EditLines } from './ChatApproval';
 import { ChatComposer } from './ChatComposer';
 import { waitsForUser, type ChatAgent, type ChatItem, type ChatPhase } from './chatState';
@@ -161,10 +170,13 @@ function Item({
 export function ChatPane({
   session,
   again,
+  cards,
 }: {
   session: ChatSession;
-  /** Opens another chat in the same place and folder. */
-  again: () => void;
+  /** Opens another chat in the same place and folder; a window of its own has no tabs for it. */
+  again?: () => void;
+  /** What the chat's own login asks besides logging in: a key signature or Git credential. */
+  cards?: ReactNode;
 }) {
   const chat = useSyncExternalStore(session.subscribe, session.snapshot);
   const link = useSyncExternalStore(session.link.subscribe, session.link.snapshot);
@@ -189,15 +201,17 @@ export function ChatPane({
       <header className="chat-head">
         <strong>{title}</strong>
         <span>{[program, placeDetail(place), folder].filter(Boolean).join(' · ')}</span>
-        <button
-          type="button"
-          className="chat-icon chat-new"
-          aria-label={tr('chat.chatPane.newChatAtSameLocation')}
-          title={tr('chat.chatPane.newChatAtSameLocation')}
-          onClick={again}
-        >
-          +
-        </button>
+        {again && (
+          <button
+            type="button"
+            className="chat-icon chat-new"
+            aria-label={tr('chat.chatPane.newChatAtSameLocation')}
+            title={tr('chat.chatPane.newChatAtSameLocation')}
+            onClick={again}
+          >
+            +
+          </button>
+        )}
       </header>
       <div
         className="chat-thread"
@@ -246,6 +260,7 @@ export function ChatPane({
             )}
           </div>
         )}
+        {cards}
         {status && (
           <p className="chat-status" role="status">
             {status}
@@ -255,6 +270,13 @@ export function ChatPane({
           <div className="chat-reconnect">
             <button type="button" className="primary" onClick={session.reconnect}>
               {tr('chat.chatPane.reconnect')}
+            </button>
+          </div>
+        )}
+        {chat.phase === 'ended' && chat.session && (
+          <div className="chat-reconnect">
+            <button type="button" className="primary" onClick={() => void session.continueChat()}>
+              {tr('chat.chatPane.continueConversation')}
             </button>
           </div>
         )}

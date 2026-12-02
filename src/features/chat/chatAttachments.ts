@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import { call } from '../../lib/ipc';
 /**
  * Files and clipboard images waiting in the composer. Nothing is uploaded or saved until the
  * message is sent, so removing a chip costs nothing.
@@ -30,6 +31,26 @@ export function withAttachments(text: string, paths: string[]) {
     value1: text.trim() ? `${text.trim()}\n\n` : '',
     list,
   });
+}
+
+/**
+ * Where the agent can read an attachment. On a server it is uploaded first, over `connection`,
+ * the one the agent is reached through; on this PC a file is already readable and only a
+ * clipboard image needs a file.
+ */
+export async function readablePath(
+  attachment: ChatAttachment,
+  remote: boolean,
+  connection: string | null,
+): Promise<string> {
+  if (attachment.kind === 'clipboard')
+    return remote
+      ? call<string>('prompt_clipboard_image', { id: connection, expected: attachment.digest })
+      : call<string>('chat_clipboard_local', { expected: attachment.digest });
+  if (!remote) return attachment.path;
+  const paths = [attachment.path];
+  const [path] = await call<string[]>('prompt_files_upload', { id: connection, paths });
+  return path;
 }
 
 export function sizeText(bytes: number) {

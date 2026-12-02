@@ -3,13 +3,17 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Mutex};
 use uuid::Uuid;
+mod chats;
 mod git_credentials;
 mod login;
 pub mod named_workspaces;
+mod open_as;
 mod proxy;
 mod serial;
+pub use chats::ChatRecord;
 pub use git_credentials::GitCredential;
 pub use login::AGENT_SOURCES;
+pub use open_as::OpenAs;
 pub use proxy::{Endpoint, MAX_COMMAND, MAX_PROXY_FIELD, Proxy, check_command, command_program};
 pub(crate) use serial::native_device;
 pub use serial::{Flow, Parity, SerialSettings};
@@ -90,6 +94,9 @@ pub struct Profile {
     /// Empty uses `DISPLAY` (macOS) or `localhost:0.0` (Windows).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub x11_display: String,
+    /// Terminal or chat on double-click (AC.6). Absent follows the app-wide setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_as: Option<OpenAs>,
 }
 /// A host name or address without spaces, separators or brackets.
 pub(crate) fn valid_host(host: &str) -> bool {
@@ -172,6 +179,7 @@ impl Profile {
             serial: None,
             forward_x11: false,
             x11_display: String::new(),
+            open_as: None,
         }
     }
     /// Stored Passphrase references of the forwarded key files.
@@ -195,6 +203,7 @@ impl Profile {
         self.check_proxy()?;
         self.check_login()?;
         self.check_serial()?;
+        self.check_open_as()?;
         if self.protocol != "ssh" && (!self.workspace.is_terminal() || self.kube.is_some()) {
             return Err(Msg::NATIVE_STORAGE_KUBERNETES_VIEW_IS_ONLY_AVAILABLE.into());
         }
@@ -274,7 +283,7 @@ impl Store {
         let version: i64 = connection
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(db_error)?;
-        if version > 4 {
+        if version > 5 {
             return Err(Msg::NATIVE_STORAGE_DATABASE_CREATED_IN_THE_NEW.into());
         }
         let integrity: String = connection
@@ -300,7 +309,8 @@ impl Store {
             }
         }
         named_workspaces::create(&tx)?;
-        tx.execute_batch("PRAGMA user_version=4;")
+        // Version 5 (AC.9): the chats the app has run.
+        tx.execute_batch(&format!("{}PRAGMA user_version=5;", chats::SCHEMA))
             .map_err(db_error)?;
         tx.commit().map_err(db_error)?;
         Ok(Self(Mutex::new(connection)))
@@ -614,6 +624,7 @@ pub(crate) mod tests {
             serial: None,
             forward_x11: false,
             x11_display: String::new(),
+            open_as: None,
         }
     }
     #[test]
@@ -836,7 +847,7 @@ pub(crate) mod tests {
                 .unwrap()
                 .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            4
+            5
         );
     }
     #[test]

@@ -601,23 +601,23 @@ mod tests {
     fn the_table_arrives_without_a_new_schema_version() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("db");
-        drop(Store::open(&path).unwrap());
+        let before = version(&Store::open(&path).unwrap());
         let db = Connection::open(&path).unwrap();
         db.execute_batch("DROP TABLE named_workspaces").unwrap();
         drop(db);
-        // A version 4 database from before this table gets it and stays at version 4.
+        // A database from before this table gets it and keeps its schema version.
         let store = Store::open(&path).unwrap();
-        assert_eq!(version(&store), 4);
+        assert_eq!(version(&store), before);
         store
             .save_named_workspace(None, "a", &parse(sample()).unwrap())
             .unwrap();
         drop(store);
-        // The version an older app checks is unchanged, so it still opens this database.
+        // Saving a workspace leaves the version alone too: only other tables' changes raise it.
         let db = Connection::open(&path).unwrap();
         let v: i64 = db
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert!(v <= 4);
+        assert_eq!(v, before);
         drop(db);
         assert_eq!(
             Store::open(&path)

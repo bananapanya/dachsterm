@@ -220,7 +220,9 @@ impl Agent {
     }
 }
 
-/// Asks the final server for forwarding on the terminal channel, before the PTY and the shell.
+/// Asks the final server for forwarding on the terminal channel, before the PTY and the shell, or
+/// on an agent chat's reading channel (AC.11). A refusal after an earlier channel was granted
+/// keeps what that one has.
 pub async fn request(channel: &mut Channel<client::Msg>, manager: &Connections, id: &str) {
     let Ok(control) = manager.control(id) else {
         return;
@@ -240,7 +242,7 @@ pub async fn request(channel: &mut Channel<client::Msg>, manager: &Connections, 
     };
     if timeout(Duration::from_secs(10), reply).await.ok().flatten() == Some(true) {
         control.agent.requested.store(true, SeqCst);
-    } else {
+    } else if !control.agent.requested.load(SeqCst) {
         // No channel will come, so the login key is not kept either.
         control.agent.keys.forget();
         control.agent.notice_once(

@@ -75,12 +75,24 @@ pub enum ChatEvent {
         call: String,
         role: String,
         task: String,
+        /// The subagent that started this one; none when the conversation's agent did (AC.7).
+        parent: Option<String>,
     },
     AgentFinished {
         id: String,
         ok: bool,
         summary: String,
     },
+    /// A subagent called a tool: a step of its run in the run graph (AC.7). What it writes and
+    /// thinks is not shown; the conversation is the main agent's.
+    AgentStep {
+        agent: String,
+        id: String,
+        name: String,
+        summary: String,
+    },
+    /// A subagent's tool call finished. Its output stays with the subagent.
+    AgentStepDone { agent: String, id: String, ok: bool },
     /// The agent waits for the user before a tool call. `input` stays here, for the answer.
     ApprovalAsked {
         request: String,
@@ -102,6 +114,42 @@ pub enum ChatEvent {
         reason: EndReason,
         detail: Option<String>,
     },
+    /// A user message read back from the agent's output: one sent before the app restarted, when
+    /// the chat is read again from the start (AC.9). Messages sent from this tab are not repeated.
+    UserText { text: String },
+    /// The server's log of the agent's output passed its limit at the end of a turn. The tab goes on
+    /// with a new runner that continues the same session; nothing more is read from this one.
+    LogFull,
+}
+
+/// Messages the app sent the agent, to tell their echo from messages read back (AC.9).
+#[derive(Default)]
+pub struct Sent(std::collections::VecDeque<String>);
+
+impl Sent {
+    /// Messages kept while their echo is awaited; an echo that never comes cannot grow the queue.
+    const KEPT: usize = 64;
+
+    pub fn push(&mut self, text: &str) {
+        if self.0.len() == Self::KEPT {
+            self.0.pop_front();
+        }
+        self.0.push_back(text.to_string());
+    }
+
+    /// What a user message in the output shows: nothing when it is the echo of one sent here.
+    pub fn echo(&mut self, text: &str) -> Vec<ChatEvent> {
+        if let Some(at) = self.0.iter().position(|sent| sent == text) {
+            self.0.drain(..=at);
+            return vec![];
+        }
+        if text.trim().is_empty() {
+            return vec![];
+        }
+        vec![ChatEvent::UserText {
+            text: super::claude::cut(text, 64 * 1024),
+        }]
+    }
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]

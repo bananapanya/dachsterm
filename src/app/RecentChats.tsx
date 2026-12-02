@@ -33,6 +33,8 @@ export type ChatShortcuts = {
    * with its agent (AC.1).
    */
   ask(profile: Profile, folder?: string): void;
+  /** Whether a double-click or Enter opens the session as a chat rather than a terminal (AC.6). */
+  opens(profile: Profile): boolean;
   recent: RecentChat[];
 };
 

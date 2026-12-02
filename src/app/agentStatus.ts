@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { chatSummary } from '../features/chat/chatStatus';
-import { chatName, type ChatSession } from '../features/chat/chatSession';
+import { chatName } from '../features/chat/chatPlace';
+import type { ChatSession } from '../features/chat/chatSession';
 import { gitStatusText } from '../features/git/gitStatus';
 import { gitStatusOf } from '../features/git/useGitStatus';
 import { signWaiting } from '../features/terminal/agentSign';
@@ -93,21 +94,40 @@ export function watchAgentReport(session: TerminalSession, changed: () => void) 
 export function useAgentStatusReport(session: TerminalSession | null) {
   useEffect(() => {
     if (!session || !desktop) return;
-    const window = getCurrentWindow().label;
-    let last = '';
-    const send = (report: AgentReport | null) => {
-      const message: AgentStatusMessage = { window, report };
-      const text = JSON.stringify(message);
-      if (text === last) return;
-      last = text;
-      // Only the list in the main window misses this update; the tab itself is unaffected.
-      emitTo('main', agentStatusEvent, message).catch(() => {});
-    };
-    const stop = watchAgentReport(session, () => send(agentReportOf(session)));
-    send(agentReportOf(session));
-    return () => {
-      stop();
-      send(null);
-    };
+    return reportToMain(
+      () => agentReportOf(session),
+      (changed) => watchAgentReport(session, changed),
+    );
   }, [session]);
+}
+
+/** The same for a chat in a window of its own (AC.4). */
+export function useChatStatusReport(session: ChatSession | null) {
+  useEffect(() => {
+    if (!session || !desktop) return;
+    return reportToMain(
+      () => chatReportOf(session),
+      (changed) => session.subscribe(changed),
+    );
+  }, [session]);
+}
+
+/** Sends the report whenever it changes, and nothing once stopped. */
+function reportToMain(read: () => AgentReport | null, watch: (changed: () => void) => () => void) {
+  const window = getCurrentWindow().label;
+  let last = '';
+  const send = (report: AgentReport | null) => {
+    const message: AgentStatusMessage = { window, report };
+    const text = JSON.stringify(message);
+    if (text === last) return;
+    last = text;
+    // Only the list in the main window misses this update; the tab itself is unaffected.
+    emitTo('main', agentStatusEvent, message).catch(() => {});
+  };
+  const stop = watch(() => send(read()));
+  send(read());
+  return () => {
+    stop();
+    send(null);
+  };
 }

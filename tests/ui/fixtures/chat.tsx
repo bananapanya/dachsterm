@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import type { ChatEvent } from '../../../src/features/chat/chatState';
 import type { Profile } from '../../../src/lib/ipc';
+import type { SignEvent } from '../../../src/lib/signRequests';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
@@ -16,12 +17,17 @@ declare global {
     __chatEmit: (events: ChatEvent[]) => void;
     /** Sends a state to the chat's own login connection. */
     __linkEmit: (status: string, message: string) => void;
+    /** Sends a request or notice of a forwarding connection to the chat's own login (AC.11). */
+    __linkSend: (event: SignEvent) => void;
   }
 }
 window.__chat = { calls: [] };
-window.__via = 'terminal-1';
 const query = new URLSearchParams(location.search);
-const ssh = query.has('ssh');
+// `own`: no terminal to share, so a server chat logs in on its own.
+window.__via = query.has('own') ? null : 'terminal-1';
+// A server chat from the history (AC.9): its runner is read again from the start.
+const reopen = query.has('reopen');
+const ssh = query.has('ssh') || reopen;
 const program = query.has('codex') ? 'codex' : 'claude';
 
 const callbacks = new Map<number, (message: unknown) => void>();
@@ -32,6 +38,7 @@ let link = 0;
 let linkSent = 0;
 window.__linkEmit = (status, message) =>
   callbacks.get(link)?.({ message: { type: 'state', status, message }, index: linkSent++ });
+window.__linkSend = (event) => callbacks.get(link)?.({ message: event, index: linkSent++ });
 window.__chatEmit = (events) => {
   // Tauri orders channel messages by an index, so each one needs the next number.
   for (const event of events) callbacks.get(channel)?.({ message: event, index: sent++ });
@@ -63,7 +70,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'prompt_clipboard_inspect')
         return { item: { name: 'clipboard.png', size: 20480 }, digest: 'seen' };
       if (command === 'chat_clipboard_local') return '/tmp/dachsterm-chat/clipboard-1.png';
-      if (['chat_start_local', 'chat_start', 'chat_attach'].includes(command)) {
+      if (['chat_start_local', 'chat_start', 'chat_attach', 'chat_reopen'].includes(command)) {
         // Each reading is a new channel, and Tauri numbers its messages from zero.
         channel = (onEvent as { id: number }).id;
         sent = 0;
@@ -88,6 +95,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           'chat_set_ultracode',
           'chat_answer',
           'clipboard_write_text',
+          'agent_sign_reply',
         ].includes(command)
       )
         return null;
@@ -98,7 +106,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
 
 // Loaded after the stub, since `desktop` is read when the IPC module loads.
 const { ChatSession } = await import('../../../src/features/chat/chatSession');
-const { ChatPane } = await import('../../../src/features/chat/ChatPane');
+// The cell the app shows: the pane with the requests of the chat's own login (AC.11).
+const { ChatCell } = await import('../../../src/app/ChatCell');
 applyTheme(getCurrentTheme());
 const session = ssh
   ? new ChatSession(
@@ -114,12 +123,17 @@ const session = ssh
         via: () => window.__via,
       },
       '/srv/app',
+      'claude',
+      undefined,
+      reopen
+        ? { id: '6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c', reopen: true, session: '' }
+        : undefined,
     )
   : new ChatSession({ kind: 'local', name: 'zsh · 기본 셸' }, '/Users/me/work/app', program);
 session.open();
 createRoot(document.getElementById('root')!).render(
   <div style={{ width: 900, height: 640, display: 'flex' }}>
-    <ChatPane
+    <ChatCell
       session={session}
       again={() => window.__chat.calls.push({ command: 'again', args: {} })}
     />

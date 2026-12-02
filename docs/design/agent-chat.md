@@ -148,15 +148,15 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
 | AC.0 | 실측 | **완료.** Mac 로컬 파이프와 실제 SSH(시스템 `ssh`) 실측 |
 | AC.1 | 첫 단위: 연결 트리 **채팅으로 열기** → `claude` 텍스트 대화 왕복. 로그인 전용 연결, 분리 실행기(시작·붙기·보내기·닫기), Claude 어댑터의 본문·턴 끝, 최소 채팅 탭(대화 목록과 입력창) | 앱의 russh 경로로 실제 SSH 왕복, 탭을 닫으면 서버 정리, 연결이 끊겨도 서버의 턴 유지 |
 | AC.2 | 도구·생각·diff 표시, 스트리밍, 긴 대화 | 기록한 스트림 단위 테스트, 500턴 대화 스크롤 |
-| AC.3 | `codex` 어댑터 | **구현(2026-11-10).** `threadId` 분리 포함 단위 테스트, 실제 CLI 왕복(이 PC 완료, SSH 대기), 샌드박스 실패 안내(대기) |
-| AC.4 | 채팅 탭 배치: 분할·이동·독립 창, 현황판·알림 보고 | 탭 이동 시 재마운트 없음, 독립 창 상태 보고 |
-| AC.5 | 승인·권한 전환·중단 | 허용·거부·세션 허용·위험 전환 오류 처리 |
-| AC.6 | 전역 설정과 시작 화면, 세션별 열기 방식, 모델 목록 | 설정 저장·검증 |
-| AC.7 | 실행 그래프 | 중첩 서브, 병렬 서브 |
-| AC.8 | 터미널 탭 서브 표시 | 훅 실측, 표시와 수명 |
-| AC.9 | 재접속·앱 재시작 복원·이어가기·터미널로 열기·로그 상한 | 승인 대기 중 끊김 복원, 앱 재시작 후 채팅 목록 |
-| AC.11 | SSH 키 서명·Git 자격 증명 전달(§9.3) | 끊겼다 다시 붙은 뒤 `git push` 성공 |
-| AC.10 | 문서·회귀·Mac 실기기 | 전체 게이트, 패키지된 앱, 양 OS |
+| AC.3 | `codex` 어댑터, 서버 샌드박스 실패 안내, Windows `codex.cmd`·종료 정리 | **구현(2026-12-02).** 단위 테스트, 이 PC 실제 왕복·`codex.exe`/`codex.cmd` 트리 종료(Windows). 대기: SSH 서버 왕복과 샌드박스 안내 실측, Mac 프로세스 그룹 |
+| AC.4 | 채팅 탭 배치: 분할·이동·독립 창, 현황판·알림 보고 | **구현(2026-12-02).** Windows 실제 앱에서 독립 창 이동 뒤 답 받음. 대기: OS 알림 표시, Mac |
+| AC.5 | 승인·권한 전환·중단 | **구현(2026-11-10).** 실제 `claude`(앱·백엔드)와 `codex`(백엔드)에서 거부·허용 확인(Windows) |
+| AC.6 | 전역 설정과 시작 화면, 세션별 열기 방식, 모델 목록 | **구현(2026-12-02).** 실제 CLI의 모델 목록(`claude` 3, `codex` 6)과 설정 모델로 왕복(Windows) |
+| AC.7 | 실행 그래프 | **구현(2026-12-02).** 실제 `claude` 서브 시작·끝(Windows). 대기: 중첩 서브와 Codex 서브 스레드 실측 |
+| AC.8 | 터미널 탭 서브 표시 | **구현(2026-12-02).** 훅 명령의 셸 실행 확인. 대기: 대화형 `claude`의 훅 실측 |
+| AC.9 | 재접속·앱 재시작 복원·이어가기·터미널로 열기·로그 상한 | **구현(2026-12-02).** Windows 실제 앱에서 재시작 뒤 지난 채팅을 같은 세션으로 이어감. 대기: 서버 채팅 재시작 복원·터미널로 열기 실측 |
+| AC.11 | SSH 키 서명·Git 자격 증명 전달(§9.3) | **구현(2026-12-02).** OpenSSH 픽스처와 가짜 `claude`로 서명·재연결 뒤 `git push` 성공(앱 경로). 대기: HTTPS 자격 증명 실측, 실제 CLI |
+| AC.10 | 문서·회귀·Mac 실기기 | **진행(2026-12-03).** 실제 CLI 검사(`probe:chat-live`)와 네이티브 채팅 검사(`test:chat-native`) 추가. 대기: 패키지된 앱, Mac 실기기, 사용자 안내서 |
 
 ## 7. 제외
 
@@ -179,7 +179,7 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
   | 인자 | 네트워크 도구 | 채팅 |
   |---|---|---|
   | 유휴 종료 | 5분 | 없음(탭이 닫힐 때까지) |
-  | 에이전트 전달 | 끔 | 프로필 설정(AC.11 전까지 끔) |
+  | 에이전트 전달 | 끔 | 프로필 설정(Git 자격 증명 전달 포함, AC.11) |
   | 터미널 연결 재사용 | 함 | 하지 않음. 터미널을 닫아도 채팅이 끊기지 않게 한다 |
 
 - 연결 ID는 터미널과 같은 `Connections`의 32개 상한을 쓴다. 채팅 탭 하나가 연결 하나다.
@@ -207,12 +207,12 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
 
 - 실행 폴더에 `agent.sock`, `git.sock` 링크를 두고 CLI에는 이 고정 경로를 환경 변수로 준다. 붙을 때마다 그 채널의 소켓으로 `ln -sfn`한다.
 - 끊긴 동안 서명 요청은 실패한다. 다시 붙으면 다음 요청부터 성공한다. 실측해서 기록한다.
-- AC.1에서는 전달하지 않는다. 채팅 안의 `git push`는 AC.11 전까지 실패할 수 있으며 화면에 그 이유를 표시한다.
+- 구현(AC.11): Git 링크는 서버 `$HOME`이 소켓 경로 규칙에 맞을 때만 만든다. agent는 채널마다 요청해야 하므로 붙기의 읽기 채널에서 요청한다. 서명·자격 증명 카드는 채팅 탭에 뜨고, 터미널 연결을 함께 쓰는 채팅은 그 터미널 탭에 뜬다. 독립 창으로 옮긴 채팅의 자체 로그인 요청은 카드가 뜨지 않고 시간 제한으로 거절된다(후속).
 
 ### 9.4 저장
 
-- 채팅 기록: `chats(id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, program TEXT NOT NULL, folder TEXT NOT NULL, title TEXT NOT NULL, created_at INTEGER NOT NULL)`. `PRAGMA user_version` 4→5 이행을 `storage.rs`에 추가한다. 대화 내용은 저장하지 않는다. 서버 로그와 CLI 대화 기록이 원본이다. AC.1은 열린 탭에서만 쓰고, 앱 재시작 후 목록은 AC.9다.
-- 세션별 열기 방식: 프로필 JSON에 `open_as`(`terminal` 기본, `chat`)를 `serde(default)`로 더한다. 이관 형식 v2는 `additionalProperties: false`라서 이 값은 내보내지 않는다. 기기마다의 표시 선호로 다룬다.
+- 채팅 기록(AC.9 구현): `storage/chats.rs`의 `chats(id, profile_id, program, folder, session, runner, stop, hidden, created_at, used_at)`. 이 PC 채팅도 이어가도록 `profile_id`는 NULL을 허용하고(세션 삭제 시 CASCADE), `title`은 두지 않고 프로필 이름·폴더로 만든다. `PRAGMA user_version` 4→5. 대화 내용은 저장하지 않는다. 서버 로그와 CLI 대화 기록이 원본이다.
+- 세션별 열기 방식: 프로필 JSON에 `openAs`(`terminal`, `chat`, 없으면 전역 설정)를 `serde(default)`로 더한다(AC.6). 이관 형식 v2는 `additionalProperties: false`라서 이 값은 내보내지 않는다. 기기마다의 표시 선호로 다룬다.
 - 전역 기본값: `dachsterm.chatDefaults`(localStorage, 읽을 때 검증). 프리셋과 같은 방식이다.
 
 ### 9.5 화면
@@ -248,8 +248,8 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
 ### 9.6 검증
 
 - 단위: 어댑터는 AC.0·AC.1에서 기록한 스트림의 **형태만 남긴** 샘플로 테스트한다. 대화 원문과 계정 정보는 저장소에 넣지 않는다. 실행기 스크립트 생성, 인용, ID 검사도 단위 테스트한다.
-- 네이티브(Windows): `scripts/test-chat-native.mjs`를 `verify-windows.ps1 -Native`에 연결한다. OpenSSH 검사 서버에 **기록된 스트림을 재생하는 가짜 `claude`**를 두어 로그인 없이 돈다. SSH는 실제이고 CLI만 대역이므로 결과는 "앱 경로 검증"으로 기록한다.
-- 실제 CLI: 로그인한 일회용 서버(`dachsterm-ac1`)에서 사람이나 에이전트가 앱으로 실행하고 기록한다. Mac은 실기기에서 같은 절차를 따른다.
+- 네이티브(Windows): 서버 채팅은 `run-phase1.mjs --native`의 에이전트 단계(`verify-chat-native.mjs`의 `checkChatForwarding`)가 OpenSSH 검사 서버에 **stream-json을 말하는 가짜 `claude`**를 두어 로그인 없이 돈다. SSH는 실제이고 CLI만 대역이므로 결과는 "앱 경로 검증"으로 기록한다. 이 PC 채팅은 `npm run test:chat-native`가 로그인한 실제 CLI로 돌며 턴을 쓰므로 `verify-windows.ps1 -Native`에 넣지 않는다.
+- 실제 CLI: 로그인한 일회용 서버(`dachsterm-ac1`)에서 사람이나 에이전트가 앱으로 실행하고 기록한다. Mac은 실기기에서 같은 절차를 따른다. 이 PC의 실제 CLI 백엔드 검사는 `npm run probe:chat-live`(`chat/live_tests.rs`, `#[ignore]`)다.
 
 ## 10. 공개 배포 전 확인
 

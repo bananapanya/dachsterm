@@ -3,12 +3,18 @@ import { useId, useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import type { Profile } from '../../lib/ipc';
 import { folderProblem } from '../../lib/shell';
+import { chatDefaults } from './chatDefaults';
 import { recentFolders } from './chatFolders';
 import { chatPrograms, localFolder, type ChatProgram } from './chatPlaces';
+import { modesOf } from './chatText';
+
+/** The mode a new chat of `program` starts in, from the settings (AC.6). */
+const defaultMode = (program: ChatProgram) => chatDefaults().start[program].mode || 'default';
 
 /**
- * Asks where the chat's agent works: on the server, offering the session's recent folders, or on
- * this PC when there is no session.
+ * The start screen (AC.6): asks where the chat's agent works, on the server, offering the
+ * session's recent folders, or on this PC when there is no session, which agent runs and in which
+ * permission mode. The mode starts as the settings' default for the agent.
  */
 export function ChatOpenDialog({
   profile,
@@ -22,12 +28,14 @@ export function ChatOpenDialog({
   folder?: string;
   /** The agent picked last in the title bar's chat entry. */
   program: ChatProgram;
-  open: (folder: string, program: ChatProgram) => void;
+  open: (folder: string, program: ChatProgram, mode: string) => void;
   close: () => void;
 }) {
   const [recent] = useState(() => (profile ? recentFolders(profile.id) : []));
   const [folder, setFolder] = useState(given ?? recent[0] ?? '');
   const [program, setProgram] = useState(initial);
+  const [mode, setMode] = useState(() => defaultMode(initial));
+  const chosen = modesOf(program).find((m) => m.value === mode);
   const list = useId();
   const typed = folder.trim();
   const error = profile
@@ -50,7 +58,7 @@ export function ChatOpenDialog({
         className="chat-open"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!error) open(typed, program);
+          if (!error) open(typed, program, mode);
         }}
       >
         <label>
@@ -80,7 +88,14 @@ export function ChatOpenDialog({
         </label>
         <label>
           {tr('settings.agents')}
-          <select value={program} onChange={(e) => setProgram(e.target.value as ChatProgram)}>
+          <select
+            value={program}
+            onChange={(e) => {
+              const next = e.target.value as ChatProgram;
+              setProgram(next);
+              setMode(defaultMode(next));
+            }}
+          >
             {chatPrograms.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -91,6 +106,19 @@ export function ChatOpenDialog({
             {profile
               ? tr('chat.chatOpenDialog.runAProgramInstalledOn')
               : tr('chat.chatOpenDialog.runAProgramInstalledLocally')}
+          </span>
+        </label>
+        <label>
+          {tr('chat.chatOpenDialog.permission')}
+          <select value={mode} onChange={(e) => setMode(e.target.value)}>
+            {modesOf(program).map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.risky ? tr('chat.chatPanels.dangerous', { label: m.label }) : m.label}
+              </option>
+            ))}
+          </select>
+          <span className={`field-help${chosen?.risky ? ' chat-risky-note' : ''}`}>
+            {chosen?.risky ? tr('chat.chatOpenDialog.riskyMode') : chosen?.detail}
           </span>
         </label>
         <div className="form-actions">

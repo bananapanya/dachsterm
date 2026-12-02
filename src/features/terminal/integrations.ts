@@ -5,6 +5,7 @@ import type { KittyKeyboard } from './kittyKeyboard';
 import { directoryFromOsc, terminalPreferences } from './preferences';
 import { osc52Notice, parseOsc52 } from './osc52';
 import { hookStatus, programStatusQueryReply, type ProgramStatus } from './programStatus';
+import { isSubagentReport, subagentSignal } from './subagents';
 import { osc777Message, osc9Message, type AttentionReason } from './terminalNotify';
 
 type IntegrationHost = {
@@ -69,6 +70,13 @@ export function attachTerminalIntegrations(terminal: Terminal, host: Integration
     const hook = hookStatus(value);
     if (hook) {
       report(`state=${hook}:id=hook`);
+      return true;
+    }
+    if (isSubagentReport(value)) {
+      // A malformed report is still ours: nothing else may read it.
+      const signal = subagentSignal(value);
+      if (signal && agent && terminalPreferences().programStatus)
+        agent.status.subagents.signal(signal);
       return true;
     }
     const message = osc777Message(value);

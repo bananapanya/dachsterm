@@ -27,6 +27,8 @@ export type TabCommand =
   | 'copyChat'
   | 'saveWorkspace'
   | 'openWorkspace'
+  | 'chatTerminal'
+  | 'chatWindow'
   | Preset;
 export type TabMenuState = {
   /** What the tab's session supports, or null for a game or the preview. */
@@ -39,6 +41,10 @@ export type TabMenuState = {
   reload?: boolean;
   /** An agent chat, which can open another chat in the same place or copy its conversation. */
   chat?: boolean;
+  /** A server chat that can go on in a terminal: false during a turn, null for other tabs. */
+  chatTerminal?: boolean | null;
+  /** A chat that can move to a window of its own: false while it starts, null for other tabs. */
+  chatWindow?: boolean | null;
   /** Change review: null when the tab has none (not SSH), false while it cannot open yet. */
   review: boolean | null;
   server?: boolean;
@@ -120,6 +126,13 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       { command: 'newChat', label: tr('app.tabMenu.newChatAtSameLocation') },
       { command: 'copyChat', label: tr('app.tabMenu.copyConversation') },
     );
+  if (typeof state.chatTerminal === 'boolean')
+    view.push({
+      command: 'chatTerminal',
+      label: tr('app.tabMenu.openInTerminal'),
+      disabled: !state.chatTerminal,
+    });
+
   if (state.kube === 'open' || state.kube === 'close')
     view.push({
       command: 'kube',
@@ -147,6 +160,12 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       label: tr('app.tabMenu.splitToNewWindow'),
       // The workspace does not move to another window yet (design §3.1).
       disabled: state.connection !== 'live' || state.kube === 'close' || state.kube === 'fixed',
+    });
+  if (typeof state.chatWindow === 'boolean')
+    layout.push({
+      command: 'chatWindow',
+      label: tr('app.tabMenu.splitToNewWindow'),
+      disabled: !state.chatWindow,
     });
   // The whole window at once: for two tabs or more, or to gather one tab out of a split. Named
   // workspaces save or open the whole window too, and work with one tab or a narrow window.

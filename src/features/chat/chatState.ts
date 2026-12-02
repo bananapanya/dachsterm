@@ -8,6 +8,7 @@ import type {
   ChatLimit,
   ChatTurnUsage,
 } from './chatTypes';
+import { withAgentEvent } from './chatAgents';
 
 export type * from './chatTypes';
 
@@ -19,6 +20,8 @@ export type * from './chatTypes';
 export type ChatPhase = 'connecting' | 'starting' | 'ready' | 'working' | 'disconnected' | 'ended';
 export type ChatState = {
   phase: ChatPhase;
+  /** The agent's session, which continuing the chat needs (AC.9). Empty until it names one. */
+  session: string;
   /** The model the agent reported. `chosen` is what the user picked since, until it reports. */
   model: string;
   chosen: string;
@@ -39,10 +42,13 @@ export type ChatState = {
   next: number;
   /** The user asked to stop the running turn, so its failure is not an error. */
   stopping: boolean;
+  /** A key signature or Git credential the chat's own login waits on (AC.11). */
+  signing: 'agentSign' | 'gitCredential' | null;
 };
 
 export const initialChat: ChatState = {
   phase: 'connecting',
+  session: '',
   model: '',
   chosen: '',
   offers: { models: [], commands: [], agents: [] },
@@ -58,6 +64,7 @@ export const initialChat: ChatState = {
   items: [],
   next: 1,
   stopping: false,
+  signing: null,
 };
 
 type Without<T> = T extends unknown ? Omit<T, 'id'> : never;
@@ -127,7 +134,12 @@ onLocaleChange(() => {
 export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.now()): ChatState {
   switch (event.kind) {
     case 'started':
-      return { ...state, model: event.model, chosen: '' };
+      return { ...state, session: event.session, model: event.model, chosen: '' };
+    // A message read back starts its turn, as one sent here does.
+    case 'userText':
+      return add({ ...state, phase: 'working' }, { kind: 'user', text: event.text, files: [] });
+    case 'logFull':
+      return withNotice(state, 'info', tr('chat.chatState.logFull'));
     case 'capabilities':
       return {
         ...state,
@@ -161,29 +173,10 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
       };
     }
     case 'agentStarted':
-      return {
-        ...state,
-        agents: [
-          ...state.agents,
-          {
-            id: event.id,
-            call: event.call,
-            role: event.role,
-            task: event.task,
-            status: 'running',
-            summary: '',
-          },
-        ],
-      };
     case 'agentFinished':
-      return {
-        ...state,
-        agents: state.agents.map((agent) =>
-          agent.id === event.id
-            ? { ...agent, status: event.ok ? 'done' : 'failed', summary: event.summary }
-            : agent,
-        ),
-      };
+    case 'agentStep':
+    case 'agentStepDone':
+      return { ...state, agents: withAgentEvent(state.agents, event, now) };
     case 'approvalAsked': {
       const { request, tool, summary, detail, edit, questions } = event;
       return add(state, {

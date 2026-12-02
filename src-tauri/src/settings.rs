@@ -116,6 +116,7 @@ pub fn export(store: &Store) -> Result<Vec<u8>> {
         p.forward_git_credentials = false;
         p.forward_x11 = false;
         p.x11_display.clear();
+        p.open_as = None;
         p.workspace = Default::default();
         p.kube = None;
         if let Some(proxy) = &mut p.proxy {
@@ -437,6 +438,7 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
         p.forward_x11 = saved.is_some_and(|old| old.forward_x11);
         p.x11_display = saved.map_or_else(String::new, |old| old.x11_display.clone());
         p.workspace = saved.map_or_else(Default::default, |old| old.workspace);
+        p.open_as = saved.and_then(|old| old.open_as);
         p.kube = saved.and_then(|old| old.kube.clone());
         if let Some(proxy) = &mut p.proxy {
             proxy.keep_secret(saved.and_then(|old| old.proxy.as_ref()));
@@ -613,6 +615,7 @@ mod tests {
             secret_ref: None,
         }];
         saved.workspace = crate::kube::Workspace::Kubernetes;
+        saved.open_as = Some(crate::storage::OpenAs::Chat);
         saved.kube = Some(crate::kube::KubeSettings {
             context: "prod".into(),
             namespace: String::new(),
@@ -629,8 +632,9 @@ mod tests {
         );
         assert!(!exported.contains("forwardLoginKey") && !exported.contains("forwardKeys"));
         assert!(!exported.contains("forwardSystemAgent") && !exported.contains("git-key"));
-        assert!(!exported.contains("forwardGitCredentials"));
+        assert!(!exported.contains("forwardGitCredentials") && !exported.contains("openAs"));
         let mut incoming = saved.clone();
+        incoming.open_as = Some(crate::storage::OpenAs::Terminal);
         incoming.id = "file".into();
         incoming.tmux_session = "from-file".into();
         incoming.forward_agent = false;
@@ -664,6 +668,7 @@ mod tests {
         let profiles = store.list().unwrap().profiles;
         let merged = profiles.iter().find(|p| p.id == saved.id).unwrap();
         assert_eq!(merged.tmux_session, "mine");
+        assert_eq!(merged.open_as, Some(crate::storage::OpenAs::Chat));
         assert!(
             merged.kube.as_ref().unwrap().operate,
             "a merge keeps the saved settings"
@@ -675,6 +680,7 @@ mod tests {
         assert!(merged.forward_git_credentials);
         let added = profiles.iter().find(|p| p.host == "other.example").unwrap();
         assert_eq!(added.tmux_session, "");
+        assert_eq!(added.open_as, None);
         assert!(
             added.kube.is_none() && added.workspace.is_terminal(),
             "a file cannot set them"

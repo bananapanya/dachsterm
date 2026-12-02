@@ -41,9 +41,21 @@ describe('agent hook example', () => {
   });
 
   it('has a shell-safe command with no single quote inside the JSON', () => {
-    for (const event of Object.keys(hooks)) {
+    for (const event of Object.keys(hooks).filter((e) => !e.startsWith('Subagent'))) {
       const output = /^printf '%s' '(.*)'$/.exec(hooks[event][0].hooks[0].command)![1];
       expect(output).not.toContain("'");
+    }
+  });
+
+  it('reports subagents from the hook input, with no tool beyond a POSIX shell (AC.8)', () => {
+    for (const [event, action] of [
+      ['SubagentStart', 'start'],
+      ['SubagentStop', 'stop'],
+    ]) {
+      const { matcher, hooks: list } = hooks[event][0];
+      expect(matcher).toBeUndefined();
+      expect(list[0].command).toContain(`DachsTerm;agent;${action};%s;%s`);
+      expect(list[0].command).not.toContain('jq');
     }
   });
 

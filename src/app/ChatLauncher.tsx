@@ -8,10 +8,12 @@ import {
   type ChatProgram,
   type ChatWorkspace,
 } from '../features/chat/chatPlaces';
-import { placeTitle, type ChatSession } from '../features/chat/chatSession';
+import { placeTitle } from '../features/chat/chatPlace';
+import type { ChatSession } from '../features/chat/chatSession';
 import { chatSummary } from '../features/chat/chatStatus';
 import { StatusBadge } from '../features/terminal/StatusBadge';
 import { shortcutOf } from './actionCatalog';
+import { PastChats, type PastChat } from './PastChats';
 import './chatLauncher.css';
 
 /** How a workspace reads in the launcher. */
@@ -76,6 +78,7 @@ export function ChatLauncher({
   chats,
   focused,
   select,
+  past,
 }: {
   open: boolean;
   setOpen(open: boolean): void;
@@ -90,6 +93,8 @@ export function ChatLauncher({
   chats: readonly Open[];
   focused?: string;
   select(id: string): void;
+  /** Chats of earlier runs of the app, not open now (AC.9). */
+  past: PastChat[];
 }) {
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -99,6 +104,8 @@ export function ChatLauncher({
     if (!open) return;
     first.current?.focus();
     const outside = (e: PointerEvent) => {
+      // A past chat's menu opens outside the popover, over it.
+      if ((e.target as Element).closest?.('.context-menu')) return;
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', outside, true);
@@ -254,6 +261,7 @@ export function ChatLauncher({
           ) : (
             <p className="chat-launch-empty">{tr('app.chatLauncher.noOpenChats')}</p>
           )}
+          <PastChats rows={past} done={done} />
         </section>
       )}
     </div>

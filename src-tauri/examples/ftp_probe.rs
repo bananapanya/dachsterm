@@ -109,6 +109,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 serial: None,
                 forward_x11: false,
                 x11_display: String::new(),
+                open_as: None,
             },
             None,
         )?;

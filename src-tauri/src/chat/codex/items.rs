@@ -72,6 +72,18 @@ impl Reader {
             }]
         };
         match item["type"].as_str().unwrap_or_default() {
+            "userMessage" => {
+                let text: Vec<&str> = item["content"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|input| input["text"].as_str())
+                    .collect();
+                self.sent.echo(&text.join(
+                    "
+",
+                ))
+            }
             "reasoning" => vec![ChatEvent::Thinking { done: false }],
             "commandExecution" => tool("Bash", line_of(&unwrapped(&text(item, "command")))),
             "fileChange" => {
@@ -134,7 +146,9 @@ impl Reader {
                     }
                     _ => output,
                 };
-                finished(ok, output)
+                let mut events = finished(ok, output);
+                events.extend(self.sandbox_guidance(ok || status == "declined"));
+                events
             }
             "fileChange" => {
                 self.changes.remove(&id);
@@ -165,6 +179,20 @@ impl Reader {
         }
     }
 
+    /// The first command that fails in a sandbox on a server says what to do when the sandbox is
+    /// the cause (design §2.2): a Linux server without user namespaces cannot run Codex's `bwrap`,
+    /// and every command then fails. Whether it was the cause is in the output, which the user
+    /// reads; the guidance itself is decided by the failure and the mode only.
+    fn sandbox_guidance(&mut self, ran: bool) -> Option<ChatEvent> {
+        if ran || self.guided || !self.server || !self.mode.sandboxed() {
+            return None;
+        }
+        self.guided = true;
+        Some(ChatEvent::Problem {
+            text: Msg::NATIVE_ITEMS_SANDBOX_MAY_BE_UNAVAILABLE.to_string(),
+        })
+    }
+
     /// The threads a collaboration call started, so their activity can be shown under it.
     fn note_spawned(&mut self, item: &Value) {
         for thread in item["receiverThreadIds"].as_array().into_iter().flatten() {
@@ -178,15 +206,18 @@ impl Reader {
     fn agent_activity(&mut self, item: &Value) -> Vec<ChatEvent> {
         let thread = text(item, "agentThreadId");
         match item["kind"].as_str() {
-            Some("started") if self.running.insert(thread.clone()) => {
+            Some("started") if !self.agents.is_running(&thread) => {
+                let call = self.spawned.get(&thread).cloned().unwrap_or_default();
+                let parent = self.agents.start(&thread, &thread, &call);
                 vec![ChatEvent::AgentStarted {
-                    call: self.spawned.get(&thread).cloned().unwrap_or_default(),
+                    call,
                     role: line_of(&text(item, "agentPath")),
                     task: String::new(),
                     id: thread,
+                    parent,
                 }]
             }
-            Some(kind @ ("completed" | "interrupted")) if self.running.remove(&thread) => {
+            Some(kind @ ("completed" | "interrupted")) if self.agents.finish(&thread) => {
                 vec![ChatEvent::AgentFinished {
                     id: thread,
                     ok: kind == "completed",

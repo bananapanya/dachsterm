@@ -8,17 +8,25 @@ pub mod attach;
 mod claude;
 mod codex;
 mod event;
+mod graph;
+pub mod history;
+#[cfg(test)]
+mod live_tests;
 mod local;
+mod outlet;
 mod program;
 mod runner;
+mod sockets;
+mod tree;
+pub mod window;
 
 use crate::{
     AppState, login_only,
-    ssh::{Event, Host, Sink},
-    storage::Result,
+    ssh::{Connections, Event, Host, Sink},
+    storage::{ChatRecord, Result, Store},
 };
 pub use event::{ChatEvent, EndReason};
-use program::{Change, Program};
+use program::{Change, Program, StartSettings};
 use russh::client;
 use std::{
     collections::{HashMap, HashSet},
@@ -38,6 +46,8 @@ pub struct Chats {
     entries: Mutex<HashMap<String, Arc<Chat>>>,
     /// Login-only connections opened for chats, the only ones `chat_disconnect` closes.
     links: Arc<Mutex<HashSet<String>>>,
+    /// What a tab moving to a window of its own hands to that window, by chat (AC.4).
+    moving: Mutex<HashMap<String, serde_json::Value>>,
 }
 
 /// Where the agent runs.
@@ -56,14 +66,17 @@ struct Remote {
 }
 
 struct Chat {
+    /// Its own ID, under which the chat history also keeps it (AC.9).
+    id: String,
+    store: Arc<Store>,
     agent: Agent,
     /// One message at a time, so the agent reads them in the order they were sent.
     sending: tokio::sync::Mutex<()>,
     reading: Mutex<Option<JoinHandle<()>>>,
     /// Kept across attaches, since a reply being streamed can be cut between two of its lines.
     reader: Mutex<program::Reader>,
-    /// The tab's channel of the reading in progress, for what the chat shows without the agent.
-    events: Mutex<Option<Channel<ChatEvent>>>,
+    /// Where the chat's events go: the tab's channel, or held while the tab moves (AC.4).
+    events: Mutex<outlet::Outlet>,
     /// Approvals the agent is waiting for, with the input each answer must carry back. They stay
     /// while the chat is disconnected, so an answer after reconnecting still finds its input.
     asking: Mutex<HashMap<String, serde_json::Value>>,
@@ -79,16 +92,24 @@ impl Chats {
             .ok_or_else(|| Msg::NATIVE_CHAT_CHAT_SESSION_NOT_STARTED.into())
     }
     /// Records a started chat, or gives back `None` if another start for this ID won the race.
-    fn insert(&self, id: &str, agent: Agent, program: Program) -> Option<Arc<Chat>> {
+    fn insert(
+        &self,
+        id: &str,
+        agent: Agent,
+        reader: program::Reader,
+        store: Arc<Store>,
+    ) -> Option<Arc<Chat>> {
         let mut entries = self.entries.lock().unwrap();
         if entries.contains_key(id) {
             return None;
         }
         let chat = Arc::new(Chat {
+            id: id.to_string(),
+            store,
             agent,
             sending: Default::default(),
             reading: Mutex::new(None),
-            reader: Mutex::new(program.reader()),
+            reader: Mutex::new(reader),
             events: Mutex::default(),
             asking: Mutex::default(),
         });
@@ -108,6 +129,7 @@ impl Chats {
         &self,
         chat: &Arc<Chat>,
         handle: Arc<client::Handle<Host>>,
+        connections: Arc<Connections>,
         events: Channel<ChatEvent>,
     ) {
         let mut reading = chat.reading.lock().unwrap();
@@ -115,12 +137,33 @@ impl Chats {
         if let Some(old) = reading.take() {
             old.abort();
         }
-        *chat.events.lock().unwrap() = Some(events.clone());
-        *reading = Some(tauri::async_runtime::spawn(read(
-            handle,
-            chat.clone(),
-            events,
-        )));
+        chat.show_in(events);
+        let read = read(handle, connections, chat.clone());
+        *reading = Some(tauri::async_runtime::spawn(read));
+    }
+}
+
+impl Chat {
+    /// Hands an event to the tab. False once the tab has gone.
+    fn emit(&self, event: ChatEvent) -> bool {
+        let routed = self.events.lock().unwrap().route(event);
+        match routed {
+            Some((channel, event)) => channel.send(event).is_ok(),
+            None => true,
+        }
+    }
+
+    /// Makes `channel` the tab's, after sending it what was held while the tab moved.
+    fn show_in(&self, channel: Channel<ChatEvent>) {
+        loop {
+            let held = self.events.lock().unwrap().drain_into(&channel);
+            if held.is_empty() {
+                return;
+            }
+            for event in held {
+                let _ = channel.send(event);
+            }
+        }
     }
 }
 
@@ -149,7 +192,9 @@ pub async fn chat_open(
             .send(event)
             .map_err(|_| Msg::NATIVE_CHAT_CHAT_SUBSCRIPTION_HAS_ENDED.into())
     });
-    let request = login_only::request(&app, id.clone(), profile, sink).await?;
+    let mut request = login_only::request(&app, id.clone(), profile, sink).await?;
+    // The agent signs and pushes through it as the session allows (AC.11).
+    request.forward = true;
     let links = state.chats.links.clone();
     let registered = {
         let (links, id) = (links.clone(), id.clone());
@@ -174,8 +219,22 @@ pub async fn chat_disconnect(state: State<'_, AppState>, id: String) -> Result<(
     Ok(())
 }
 
+/// What the chat history keeps of a chat that started.
+fn record(id: &str, profile: Option<String>, program: Program, folder: &str) -> ChatRecord {
+    ChatRecord {
+        id: id.to_string(),
+        profile_id: profile,
+        program: program.name().to_string(),
+        folder: folder.to_string(),
+        session: None,
+        runner: None,
+        used_at: 0,
+    }
+}
+
 /// Starts `program` in `folder` (empty: the login folder) through SSH connection `connection`,
-/// the chat's own or a terminal's.
+/// the chat's own or a terminal's, with the permission mode, model and effort of `start`, and
+/// the session it continues, if any (AC.9).
 #[tauri::command]
 pub async fn chat_start(
     state: State<'_, AppState>,
@@ -183,12 +242,15 @@ pub async fn chat_start(
     connection: String,
     folder: String,
     program: String,
+    start: Option<StartSettings>,
     on_event: Channel<ChatEvent>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
         return Err(Msg::NATIVE_CHAT_INVALID_CHAT_ID.into());
     }
     let program = Program::of(&program)?;
+    let start = start.unwrap_or_default();
+    let (reader, opening) = program.prepare(&start, true)?;
     if let Some(problem) = runner::folder_problem(&folder) {
         return Err(problem.into());
     }
@@ -196,21 +258,40 @@ pub async fn chat_start(
     if state.chats.entries.lock().unwrap().contains_key(&id) {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     }
+    let profile = state.connections.control(&connection).ok();
+    let profile = profile.map(|control| control.profile.id.clone());
+    if let Some(profile) = &profile {
+        history::stop_waiting(state.store.clone(), handle.clone(), profile.clone());
+    }
     let path = runner::locate(&handle, program.name()).await?;
     let name = Uuid::new_v4().simple().to_string();
-    let argv: Vec<String> = std::iter::once(path).chain(program.arguments()).collect();
-    runner::start(&handle, &name, &folder, &argv).await?;
+    let argv: Vec<String> = std::iter::once(path)
+        .chain(program.arguments(&start))
+        .collect();
+    let forwarding = sockets::forwarding(&state.connections, &connection, &handle, &name).await;
+    runner::start(&handle, &name, &folder, &argv, &forwarding).await?;
     let remote = Remote {
         runner: name.clone(),
         connection: Mutex::new(connection),
         offset: AtomicU64::new(0),
     };
-    let Some(chat) = state.chats.insert(&id, Agent::Remote(remote), program) else {
+    let store = state.store.clone();
+    let agent = Agent::Remote(remote);
+    let Some(chat) = state.chats.insert(&id, agent, reader, store.clone()) else {
         let _ = runner::stop(&handle, &name).await;
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
-    state.chats.attach(&chat, handle, on_event);
-    open_conversation(&state, &id).await
+    state
+        .chats
+        .attach(&chat, handle, state.connections.clone(), on_event);
+    // Without its saved session the list could not offer it again.
+    if profile.is_some() {
+        let mut started = record(&id, profile, program, &folder);
+        started.runner = Some(name);
+        started.session = start.resumed().map(String::from);
+        history::started(store, started).await;
+    }
+    open_conversation(&state, &id, opening).await
 }
 
 /// Reads on through `connection` after the chat's connection was lost. Output the agent wrote in
@@ -224,11 +305,15 @@ pub async fn chat_attach(
 ) -> Result<()> {
     let chat = state.chats.get(&id)?;
     let Agent::Remote(remote) = &chat.agent else {
-        return Err(Msg::NATIVE_CHAT_THIS_IS_NOT_A_SERVER.into());
+        // An agent on this PC is read all along; a window it moved to takes its events (AC.4).
+        chat.show_in(on_event);
+        return Ok(());
     };
     let handle = state.connections.handle(&connection)?;
     *remote.connection.lock().unwrap() = connection;
-    state.chats.attach(&chat, handle, on_event);
+    state
+        .chats
+        .attach(&chat, handle, state.connections.clone(), on_event);
     Ok(())
 }
 
@@ -239,37 +324,42 @@ pub async fn chat_start_local(
     id: String,
     folder: String,
     program: String,
+    start: Option<StartSettings>,
     on_event: Channel<ChatEvent>,
 ) -> Result<()> {
     if Uuid::parse_str(&id).is_err() {
         return Err(Msg::NATIVE_CHAT_INVALID_CHAT_ID.into());
     }
     let program = Program::of(&program)?;
+    let start = start.unwrap_or_default();
+    let (reader, opening) = program.prepare(&start, false)?;
     if state.chats.entries.lock().unwrap().contains_key(&id) {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     }
+    let mut started = record(&id, None, program, &folder);
+    started.session = start.resumed().map(String::from);
+    let arguments = program.arguments(&start);
     let (agent, stdout, stderr) = tauri::async_runtime::spawn_blocking(move || {
         let folder = local::folder(&folder)?;
         let path = local::locate(program.name())?;
-        local::start(&path, &program.arguments(), &folder)
+        local::start(&path, &arguments, &folder)
     })
     .await
     .map_err(|_| Msg::NATIVE_CHAT_UNABLE_TO_START_AGENT.to_string())??;
-    let Some(chat) = state
-        .chats
-        .insert(&id, Agent::Local(Box::new(agent)), program)
-    else {
+    let store = state.store.clone();
+    let agent = Agent::Local(Box::new(agent));
+    let Some(chat) = state.chats.insert(&id, agent, reader, store.clone()) else {
         return Err(Msg::NATIVE_CHAT_CHAT_IS_ALREADY_RUNNING.into());
     };
-    *chat.events.lock().unwrap() = Some(on_event.clone());
-    let task = tauri::async_runtime::spawn(read_local(stdout, stderr, chat.clone(), on_event));
+    chat.show_in(on_event);
+    let task = tauri::async_runtime::spawn(read_local(stdout, stderr, chat.clone()));
     *chat.reading.lock().unwrap() = Some(task);
-    open_conversation(&state, &id).await
+    history::started(store, started).await;
+    open_conversation(&state, &id, opening).await
 }
 
 /// What the agent is told first: what it offers, and for Codex the conversation itself.
-async fn open_conversation(state: &AppState, id: &str) -> Result<()> {
-    let opening = state.chats.get(id)?.reader.lock().unwrap().opening();
+async fn open_conversation(state: &AppState, id: &str, opening: Vec<String>) -> Result<()> {
     for line in opening {
         deliver(state, id, &line).await?;
     }
@@ -383,11 +473,8 @@ async fn change(
     match built {
         Change::Line(line) => write(state, &chat, &line).await,
         Change::Event(event) => {
-            let events = chat.events.lock().unwrap().clone();
             // A tab that is gone sees nothing; the agent still takes the change.
-            if let Some(events) = events {
-                let _ = events.send(event);
-            }
+            chat.emit(event);
             Ok(())
         }
         Change::Nothing => Ok(()),
@@ -412,71 +499,98 @@ async fn write(state: &AppState, chat: &Chat, line: &str) -> Result<()> {
 /// to close (`chat_disconnect`), since it may be a terminal's.
 #[tauri::command]
 pub async fn chat_close(state: State<'_, AppState>, id: String) -> Result<()> {
-    match state.chats.take(&id).as_deref().map(|chat| &chat.agent) {
-        Some(Agent::Local(agent)) => agent.stop(),
-        Some(Agent::Remote(remote)) => {
-            let connection = remote.connection.lock().unwrap().clone();
-            if let Ok(handle) = state.connections.handle(&connection) {
-                // A runner that cannot be stopped now, because the chat is disconnected, keeps
-                // waiting on the server; it ends with the server's own cleanup (AC.9).
-                let _ = runner::stop(&handle, &remote.runner).await;
-            }
-        }
-        None => {}
-    }
+    end(&state, id).await;
     Ok(())
 }
 
-/// Hands each output line's events to the tab, and stops once the tab has gone.
-fn forward<'a>(
-    events: &'a Channel<ChatEvent>,
-    chat: &'a Chat,
-) -> impl FnMut(&str) -> ControlFlow<()> + Send + 'a {
-    move |line| {
-        let events_of_line = chat.reader.lock().unwrap().read(line);
-        for event in events_of_line {
-            if let ChatEvent::ApprovalAsked { request, input, .. } = &event {
-                chat.asking
-                    .lock()
-                    .unwrap()
-                    .insert(request.clone(), input.clone());
-            }
-            if events.send(event).is_err() {
-                return ControlFlow::Break(());
-            }
+/// Ends the agent of chat `id` and gives back the connection it was reached through, if any.
+async fn end(state: &AppState, id: String) -> Option<String> {
+    match state.chats.take(&id).as_deref().map(|chat| &chat.agent) {
+        Some(Agent::Local(agent)) => {
+            agent.stop();
+            None
         }
-        ControlFlow::Continue(())
+        Some(Agent::Remote(remote)) => {
+            let connection = remote.connection.lock().unwrap().clone();
+            // A runner that cannot be stopped now, because the chat is disconnected, is stopped
+            // with the next chat on that server (AC.9).
+            let stopped = match state.connections.handle(&connection) {
+                Ok(handle) => runner::stop(&handle, &remote.runner).await.is_ok(),
+                Err(_) => false,
+            };
+            history::closed(state.store.clone(), id, remote.runner.clone(), stopped).await;
+            Some(connection)
+        }
+        None => None,
     }
 }
 
-async fn read(handle: Arc<client::Handle<Host>>, chat: Arc<Chat>, events: Channel<ChatEvent>) {
+/// Hands each output line's events to the tab, and stops once the tab has gone. A server's log
+/// past its limit stops at the end of a turn, for the tab to go on in a new runner (AC.9).
+fn forward(chat: &Chat) -> impl FnMut(&str) -> ControlFlow<()> + Send + '_ {
+    move |line| {
+        let events_of_line = chat.reader.lock().unwrap().read(line);
+        let mut turn_over = false;
+        for event in events_of_line {
+            match &event {
+                ChatEvent::ApprovalAsked { request, input, .. } => {
+                    chat.asking
+                        .lock()
+                        .unwrap()
+                        .insert(request.clone(), input.clone());
+                }
+                ChatEvent::Started { session, .. } => history::named(chat, session),
+                ChatEvent::TurnFinished { .. } => turn_over = true,
+                _ => {}
+            }
+            if !chat.emit(event) {
+                return ControlFlow::Break(());
+            }
+        }
+        match &chat.agent {
+            Agent::Remote(remote)
+                if turn_over && remote.offset.load(Ordering::SeqCst) > runner::LOG_CAP =>
+            {
+                chat.emit(ChatEvent::LogFull);
+                ControlFlow::Break(())
+            }
+            _ => ControlFlow::Continue(()),
+        }
+    }
+}
+
+async fn read(handle: Arc<client::Handle<Host>>, connections: Arc<Connections>, chat: Arc<Chat>) {
     let Agent::Remote(remote) = &chat.agent else {
         return;
     };
     let runner = &remote.runner;
-    let result = runner::attach(&handle, runner, &remote.offset, forward(&events, &chat)).await;
+    let connection = remote.connection.lock().unwrap().clone();
+    let links = sockets::links(&connections, &connection);
+    let through = links.agent.then_some((&*connections, connection.as_str()));
+    let lines = forward(&chat);
+    let result = runner::attach(&handle, runner, &remote.offset, &links, through, lines).await;
     let (reason, detail) = match result {
         Ok(runner::Attached::Stopped) => return,
         Ok(runner::Attached::Exited) => {
             (EndReason::Exited, runner::last_error(&handle, runner).await)
         }
+        Ok(runner::Attached::Lost) => (EndReason::Disconnected, None),
         Err(_) if handle.is_closed() => (EndReason::Disconnected, None),
         Err(message) => (EndReason::Unreadable, Some(message)),
     };
-    let _ = events.send(ChatEvent::Ended { reason, detail });
+    chat.emit(ChatEvent::Ended { reason, detail });
 }
 
 async fn read_local(
     stdout: tokio::process::ChildStdout,
     stderr: tokio::process::ChildStderr,
     chat: Arc<Chat>,
-    events: Channel<ChatEvent>,
 ) {
     let errors = tauri::async_runtime::spawn(local::error_tail(stderr));
-    let (reason, detail) = match local::read_lines(stdout, forward(&events, &chat)).await {
+    let (reason, detail) = match local::read_lines(stdout, forward(&chat)).await {
         Ok(false) => return,
         Ok(true) => (EndReason::Exited, errors.await.ok().flatten()),
         Err(message) => (EndReason::Unreadable, Some(message)),
     };
-    let _ = events.send(ChatEvent::Ended { reason, detail });
+    chat.emit(ChatEvent::Ended { reason, detail });
 }

@@ -267,6 +267,45 @@ fn a_command_its_approval_and_a_refusal() {
 }
 
 #[test]
+fn a_command_failing_in_a_server_sandbox_says_once_what_to_do() {
+    let failed = |id: &str| {
+        let command = json!({ "type": "commandExecution", "id": id, "command": "ls", "status": "failed", "aggregatedOutput": "bwrap: No permissions to create a new namespace", "exitCode": 1 });
+        item("item/completed", "th1", command)
+    };
+    let guidance = |events: &[ChatEvent]| {
+        events
+            .iter()
+            .filter(|e| matches!(e, ChatEvent::Problem { text } if text.contains("bwrap")))
+            .count()
+    };
+    // On this PC the guidance never comes; on a server it comes with the first failure only.
+    let mut local = started();
+    local.read(THREAD);
+    assert_eq!(guidance(&local.read(&failed("e1"))), 0);
+    let mut server = started();
+    server.on_server();
+    server.read(THREAD);
+    let ran = json!({ "type": "commandExecution", "id": "e0", "command": "true", "status": "completed", "aggregatedOutput": "", "exitCode": 0 });
+    assert_eq!(
+        guidance(&server.read(&item("item/completed", "th1", ran))),
+        0
+    );
+    let first = server.read(&failed("e1"));
+    assert!(matches!(
+        first[0],
+        ChatEvent::ToolFinished { ok: false, .. }
+    ));
+    assert_eq!(guidance(&first), 1);
+    assert_eq!(guidance(&server.read(&failed("e2"))), 0);
+    // Without a sandbox a failure is the command's own.
+    let mut bypass = started();
+    bypass.on_server();
+    bypass.set_mode("bypassPermissions").unwrap();
+    bypass.read(THREAD);
+    assert_eq!(guidance(&bypass.read(&failed("e1"))), 0);
+}
+
+#[test]
 fn a_file_change_names_its_files_on_the_card() {
     let mut reader = started();
     reader.read(THREAD);
@@ -334,7 +373,8 @@ fn follows_subagents_and_usage_windows() {
             id: "sub".into(),
             call: "c1".into(),
             role: "explorer".into(),
-            task: String::new()
+            task: String::new(),
+            parent: None,
         }]
     );
     assert!(
@@ -367,96 +407,68 @@ fn follows_subagents_and_usage_windows() {
 }
 
 #[test]
+fn subagent_threads_side_by_side_and_one_inside_another_are_each_their_own_run() {
+    let mut reader = started();
+    reader.read(THREAD);
+    let call = |id: &str, from: &str, to: &[&str]| json!({ "type": "collabAgentToolCall", "id": id, "tool": "spawn", "status": "completed", "senderThreadId": from, "receiverThreadIds": to, "prompt": "look around" });
+    let activity = |kind: &str, thread: &str| json!({ "type": "subAgentActivity", "id": format!("a-{kind}-{thread}"), "kind": kind, "agentThreadId": thread, "agentPath": "explorer" });
+    let parent_of = |events: Vec<ChatEvent>| match events.as_slice() {
+        [ChatEvent::AgentStarted { parent, .. }] => parent.clone(),
+        other => panic!("{other:?}"),
+    };
+    // One call from the conversation starts two at once.
+    reader.read(&item(
+        "item/completed",
+        "th1",
+        call("c1", "th1", &["s1", "s2"]),
+    ));
+    for thread in ["s1", "s2"] {
+        let started = reader.read(&item("item/started", "th1", activity("started", thread)));
+        assert_eq!(parent_of(started), None);
+    }
+    // The first one's own items are its steps; one of them starts a third.
+    let command = json!({ "type": "commandExecution", "id": "x1", "command": "/bin/bash -lc 'ls'", "status": "inProgress" });
+    assert_eq!(
+        reader.read(&item("item/started", "s1", command)),
+        [ChatEvent::AgentStep {
+            agent: "s1".into(),
+            id: "x1".into(),
+            name: "Bash".into(),
+            summary: "ls".into()
+        }]
+    );
+    let inner = call("c2", "s1", &["s3"]);
+    let steps = reader.read(&item("item/started", "s1", inner.clone()));
+    assert!(
+        matches!(&steps[..], [ChatEvent::AgentStep { agent, name, .. }] if agent == "s1" && name == "Agent")
+    );
+    reader.read(&item("item/completed", "s1", inner));
+    let started = reader.read(&item("item/started", "s1", activity("started", "s3")));
+    assert_eq!(parent_of(started), Some("s1".into()));
+    let done = json!({ "type": "commandExecution", "id": "x1", "command": "ls", "status": "completed", "exitCode": 0, "aggregatedOutput": "a" });
+    assert_eq!(
+        reader.read(&item("item/completed", "s1", done)),
+        [ChatEvent::AgentStepDone {
+            agent: "s1".into(),
+            id: "x1".into(),
+            ok: true
+        }]
+    );
+    // A subagent's words and prompt are its own.
+    let words = json!({ "type": "agentMessage", "id": "m1", "text": "found it" });
+    assert!(reader.read(&item("item/completed", "s3", words)).is_empty());
+    let prompt = json!({ "type": "userMessage", "id": "u1", "content": [{ "type": "text", "text": "look" }] });
+    assert!(reader.read(&item("item/started", "s3", prompt)).is_empty());
+    assert!(matches!(
+        &reader.read(&item("item/completed", "s1", activity("completed", "s3")))[..],
+        [ChatEvent::AgentFinished { id, ok: true, .. }] if id == "s3"
+    ));
+}
+
+#[test]
 fn a_shell_wrapper_is_taken_off_only_when_it_is_one() {
     assert_eq!(unwrapped("/bin/zsh -lc 'echo '\\''hi'\\'''"), "echo 'hi'");
     assert_eq!(unwrapped("bash -c 'ls'"), "ls");
     assert_eq!(unwrapped("git log -c 'x'"), "git log -c 'x'");
     assert_eq!(unwrapped("ls -la"), "ls -la");
-}
-
-/// Events of the real CLI until one matches, or none within the time a small turn takes.
-async fn until(
-    events: &mut tokio::sync::mpsc::UnboundedReceiver<ChatEvent>,
-    seen: &mut Vec<ChatEvent>,
-    done: impl Fn(&ChatEvent) -> bool,
-) {
-    let wait = async {
-        while let Some(event) = events.recv().await {
-            let found = done(&event);
-            seen.push(event);
-            if found {
-                return;
-            }
-        }
-        panic!("the agent stopped: {seen:?}");
-    };
-    tokio::time::timeout(std::time::Duration::from_secs(180), wait)
-        .await
-        .unwrap_or_else(|_| panic!("no answer in time: {seen:?}"));
-}
-
-/// The real CLI through the pipes a chat on this PC uses: the opening sent at once, a turn, its
-/// end. It spends one small turn of the logged-in account.
-#[tokio::test]
-#[ignore = "needs codex installed and logged in; cargo test real_codex -- --ignored"]
-async fn real_codex_round_trip() {
-    use crate::chat::local;
-    use std::{
-        ops::ControlFlow,
-        sync::{Arc, Mutex},
-    };
-    let folder =
-        std::env::temp_dir().join(format!("dachsterm-codex-{}", uuid::Uuid::new_v4().simple()));
-    std::fs::create_dir_all(&folder).unwrap();
-    let program = local::locate(PROGRAM).unwrap();
-    let (agent, stdout, _stderr) = local::start(&program, &arguments(), &folder).unwrap();
-    let reader = Arc::new(Mutex::new(Reader::default()));
-    let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
-    let reading = {
-        let reader = reader.clone();
-        tokio::spawn(local::read_lines(stdout, move |line| {
-            for event in reader.lock().unwrap().read(line) {
-                let _ = sender.send(event);
-            }
-            ControlFlow::Continue(())
-        }))
-    };
-    let opening = reader.lock().unwrap().opening();
-    for line in opening {
-        agent.send(&line).await.unwrap();
-    }
-    let mut seen = vec![];
-    until(&mut events, &mut seen, |e| {
-        matches!(e, ChatEvent::Capabilities { .. })
-    })
-    .await;
-    assert!(
-        seen.iter()
-            .any(|e| matches!(e, ChatEvent::Started { session, .. } if !session.is_empty()))
-    );
-    let line = {
-        let mut reader = reader.lock().unwrap();
-        reader.set_effort("low").unwrap();
-        reader
-            .user_message("Reply with exactly one word: pong. Do not run any tools.")
-            .unwrap()
-    };
-    agent.send(&line).await.unwrap();
-    until(&mut events, &mut seen, |e| {
-        matches!(e, ChatEvent::TurnFinished { .. })
-    })
-    .await;
-    agent.stop();
-    reading.abort();
-    let _ = std::fs::remove_dir_all(&folder);
-    assert!(
-        seen.iter()
-            .any(|e| matches!(e, ChatEvent::TurnFinished { ok: true, .. })),
-        "{seen:?}"
-    );
-    assert!(
-        seen.iter()
-            .any(|e| matches!(e, ChatEvent::Text { text } if text.to_lowercase().contains("pong"))),
-        "{seen:?}"
-    );
 }

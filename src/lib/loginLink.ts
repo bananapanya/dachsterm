@@ -3,9 +3,12 @@ import { currentTranslation, type UiText } from './i18n';
 import { Channel } from '@tauri-apps/api/core';
 import type { AuthPrompt, HostKeyRequest } from '../components/ConnectionCards';
 import { call, errorText, type Profile } from './ipc';
+import { SignRequests, type SignEvent } from './signRequests';
 
 export type LinkEvent =
   HostKeyRequest | AuthPrompt | { type: 'state'; status: string; message: UiText };
+/** A link's channel also carries the requests of a forwarding connection (AC.11). */
+type LinkMessage = LinkEvent | SignEvent;
 export type LinkState = {
   /** Sent to the backend as the connection. Null while nothing is open. */
   id: string | null;
@@ -56,12 +59,21 @@ export type LinkCommands = { connect: string; disconnect: string; connecting: st
 
 /**
  * An SSH connection that stops after login, owned by one tab: a network tool's source (TL.5) or an
- * agent chat (AC.1). Letting go closes what it opened.
+ * agent chat (AC.1). Letting go closes what it opened. A chat's link forwards the agent and Git
+ * credentials (AC.11): their requests wait in `signs` and what the backend says goes to `told`.
  */
 export class LoginLink {
   protected state = noLink;
   private listeners = new Set<() => void>();
-  constructor(protected readonly commands: LinkCommands) {}
+  readonly signs: SignRequests;
+  constructor(
+    protected readonly commands: LinkCommands,
+    private readonly told: (message: string) => void = () => {},
+  ) {
+    this.signs = new SignRequests(told);
+    // Whoever follows the link also learns that a request came or went.
+    this.signs.subscribe(() => this.listeners.forEach((listener) => listener()));
+  }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -76,9 +88,12 @@ export class LoginLink {
   async open(profile: Profile) {
     this.release();
     const id = crypto.randomUUID();
-    const channel = new Channel<LinkEvent>();
+    const channel = new Channel<LinkMessage>();
     channel.onmessage = (event) => {
-      if (this.state.id === id) this.set(applyLinkEvent(this.state, event));
+      if (this.state.id !== id) return;
+      if (event.type === 'agentSign' || event.type === 'gitCredential') this.signs.add(event, id);
+      else if (event.type === 'agentNotice') this.told(event.message);
+      else this.set(applyLinkEvent(this.state, event));
     };
     this.set({ ...noLink, id, profile, status: 'connecting', message: this.commands.connecting });
     try {
@@ -109,6 +124,10 @@ export class LoginLink {
     if (!id) return;
     this.set(noLink);
     this.close(id);
+  }
+  /** Lets another window have the connection: this link forgets it without closing it. */
+  handOver() {
+    this.set(noLink);
   }
   async trust(accept: boolean) {
     const { id, hostKey } = this.state;

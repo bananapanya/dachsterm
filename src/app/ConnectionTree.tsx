@@ -126,11 +126,16 @@ export function ConnectionTree({
     { label: t('tree.newGroup'), run: () => actions.newGroup() },
     { label: t('tree.import'), run: () => requestSettings({ section: 'transfer' }) },
   ];
+  /** A double-click or Enter: a terminal, or the chat start screen when set so (AC.6). */
+  const openSession = (p: Profile) =>
+    actions.chats.opens(p) ? actions.chats.ask(p) : actions.connect(p);
+  const enter = (chat: boolean, p: Profile) =>
+    actions.chats.opens(p) === chat ? 'Enter' : undefined;
   const profileItems = (p: Profile): MenuItem[] => [
-    { label: t('ssh.connect'), shortcut: 'Enter', run: () => actions.connect(p) },
+    { label: t('ssh.connect'), shortcut: enter(false, p), run: () => actions.connect(p) },
     ...((p.protocol ?? 'ssh') === 'ssh'
       ? [
-          { label: t('tree.chat'), run: () => actions.chats.ask(p) },
+          { label: t('tree.chat'), shortcut: enter(true, p), run: () => actions.chats.ask(p) },
           { label: t('tree.agent'), run: () => actions.startAgent(p) },
           ...(handoff.can('portOpenCheck')
             ? [
@@ -168,7 +173,7 @@ export function ConnectionTree({
       >
         <button
           className={shortcut ? 'profile-shortcut-target' : 'profile-target'}
-          onDoubleClick={() => actions.connect(p)}
+          onDoubleClick={() => openSession(p)}
           onContextMenu={handlers.onContextMenu}
           onKeyDown={(e) => {
             if (handlers.onKeyDown(e)) return;
@@ -176,7 +181,7 @@ export function ConnectionTree({
             // Connecting may open a dialog whose field takes focus now; the same press would
             // then submit it empty.
             e.preventDefault();
-            actions.connect(p);
+            openSession(p);
           }}
           title={t('tree.rowHint', { address: `${userAtHost(p)}:${p.port}` })}
         >

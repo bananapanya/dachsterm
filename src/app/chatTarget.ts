@@ -1,5 +1,5 @@
 import type { ChatProgram } from '../features/chat/chatPlaces';
-import type { ChatPlace } from '../features/chat/chatSession';
+import type { ChatPlace } from '../features/chat/chatPlace';
 import type { TerminalSession } from '../features/terminal/session';
 import { tr } from '../lib/i18n';
 import { folderProblem } from '../lib/shell';

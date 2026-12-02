@@ -17,12 +17,19 @@ import { TitleBar } from './TitleBar';
 import { TerminalSettings } from '../features/terminal/TerminalSettings';
 import { CommandPanel } from '../features/terminal/CommandPanel';
 import { StatusBadge, useProgramSummary } from '../features/terminal/StatusBadge';
+import { SubagentBadge, useSubagents } from '../features/terminal/SubagentBadge';
 import { useSignWaiting } from '../features/terminal/agentSign';
 import { useAgentStatusReport } from './agentStatus';
 function DetachedProgramStatus({ session }: { session: TerminalSession }) {
   const summary = useProgramSummary(session.programStatus);
   const shown = useSignWaiting(session.agentSign, session.connectionId) ?? summary;
-  return shown && <StatusBadge summary={shown} />;
+  const subagents = useSubagents(session.programStatus);
+  return (
+    <>
+      {shown && <StatusBadge summary={shown} />}
+      <SubagentBadge list={subagents} />
+    </>
+  );
 }
 export function DetachedWindow({ id }: { id: string }) {
   useLocale();

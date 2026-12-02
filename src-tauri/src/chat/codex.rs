@@ -5,11 +5,12 @@
 use super::{
     approval::Decision,
     claude::cut,
-    event::{Account, ChatEvent, Choice, Limit},
+    event::{Account, ChatEvent, Choice, Limit, Sent},
+    graph::Subagents,
 };
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 pub const PROGRAM: &str = "codex";
 const MAX_DETAIL: usize = 500;
@@ -50,6 +51,18 @@ impl Mode {
             Self::ReadOnly => "readOnly",
             Self::Auto => "auto",
             Self::Bypass => "bypassPermissions",
+        }
+    }
+    /// Whether the agent's commands run in a sandbox.
+    fn sandboxed(self) -> bool {
+        self != Self::Bypass
+    }
+    /// The thread's sandbox, for a mode chosen before the conversation started (AC.6).
+    fn sandbox_mode(self) -> &'static str {
+        match self {
+            Self::Default | Self::Auto => "workspace-write",
+            Self::ReadOnly => "read-only",
+            Self::Bypass => "danger-full-access",
         }
     }
     /// `turn/start` overrides, which hold for that turn and the ones after it.
@@ -124,11 +137,19 @@ pub struct Reader {
     account: Option<Account>,
     total: Tokens,
     at_turn_start: Tokens,
-    /// The tool call that started each subagent thread, and the subagents still running.
+    /// The tool call that started each subagent thread, and the subagents still running, by their
+    /// threads (AC.7).
     spawned: HashMap<String, String>,
-    running: HashSet<String>,
+    agents: Subagents,
     /// The files of each change, for its approval card, which names only the change.
     changes: HashMap<String, String>,
+    sent: Sent,
+    /// The thread the conversation continues instead of starting one (AC.9).
+    resume: Option<String>,
+    /// The agent runs on an SSH server, where a Linux sandbox may be unusable (AC.3).
+    server: bool,
+    /// The sandbox guidance was given; it comes once a chat.
+    guided: bool,
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -235,18 +256,31 @@ impl Reader {
             "capabilities": null,
         });
         let mode = self.mode.settings();
-        let thread = json!({
+        let mut thread = json!({
             "approvalPolicy": mode["approvalPolicy"],
             "approvalsReviewer": mode["approvalsReviewer"],
-            "sandbox": "workspace-write",
+            "sandbox": self.mode.sandbox_mode(),
         });
+        // Resuming answers as starting does, with the thread it continues.
+        let method = match &self.resume {
+            Some(id) => {
+                thread["threadId"] = json!(id);
+                "thread/resume"
+            }
+            None => "thread/start",
+        };
         vec![
             self.request(Asked::Initialize, "initialize", client),
             json!({ "method": "initialized" }).to_string(),
-            self.request(Asked::Thread, "thread/start", thread),
+            self.request(Asked::Thread, method, thread),
             self.request(Asked::Account, "account/read", json!({})),
             self.request(Asked::Models, "model/list", json!({})),
         ]
+    }
+
+    /// Continues `thread` instead of starting a conversation, from the next `opening`.
+    pub fn resume(&mut self, thread: &str) {
+        self.resume = Some(thread.to_string());
     }
 
     /// One user message. During a turn the agent adds it to that turn (AC.3 measurement).
@@ -255,6 +289,7 @@ impl Reader {
             .thread
             .clone()
             .ok_or(Msg::NATIVE_CODEX_AGENT_IS_STILL_STARTING_PLEASE.text())?;
+        self.sent.push(message);
         let mut params = self.mode.settings();
         params["threadId"] = json!(thread);
         params["input"] = json!([{ "type": "text", "text": message, "text_elements": [] }]);
@@ -276,6 +311,11 @@ impl Reader {
 
     pub fn usage_message(&mut self) -> String {
         self.request(Asked::Limits, "account/rateLimits/read", Value::Null)
+    }
+
+    /// The agent runs on an SSH server (AC.3).
+    pub fn on_server(&mut self) {
+        self.server = true;
     }
 
     /// The model for the next turns. Codex lists models by plain names.
@@ -326,9 +366,35 @@ impl Reader {
         self.thread.is_some() && params["threadId"].as_str() == self.thread.as_deref()
     }
 
-    fn answered(&mut self, id: &Value, value: &Value) -> Vec<ChatEvent> {
-        let Some(asked) = id.as_u64().and_then(|id| self.asked.remove(&id)) else {
+    /// A subagent thread's items, as steps of its run (AC.7). Its turns and words show nothing.
+    fn subagent_said(&mut self, method: &str, params: &Value) -> Vec<ChatEvent> {
+        let thread = params["threadId"].as_str().unwrap_or_default();
+        let Some(agent) = self.agents.agent_of(thread) else {
             return vec![];
+        };
+        // Its prompt is not the user's message, whose echo the reader waits for.
+        if params["item"]["type"] == "userMessage" {
+            return vec![];
+        }
+        let events = match method {
+            "item/started" => self.item_started(&params["item"]),
+            "item/completed" => self.item_completed(&params["item"]),
+            _ => return vec![],
+        };
+        self.agents.steps(&agent, events)
+    }
+
+    fn answered(&mut self, id: &Value, value: &Value) -> Vec<ChatEvent> {
+        let id = id.as_u64();
+        // Output read again from the start answers requests of an earlier run of the app (AC.9).
+        // Of those only the thread matters; new requests take IDs after the ones read.
+        self.next = self.next.max(id.unwrap_or_default());
+        let asked = match id.and_then(|id| self.asked.remove(&id)) {
+            Some(asked) => asked,
+            None if self.thread.is_none() && value["result"]["thread"]["id"].is_string() => {
+                Asked::Thread
+            }
+            None => return vec![],
         };
         if let Some(error) = value.get("error") {
             let message = cut(
@@ -362,16 +428,19 @@ impl Reader {
                 let session = text(&result["thread"], "id");
                 self.thread = Some(session.clone());
                 self.model = text(result, "model");
+                // A model or effort chosen at the start goes with the first turn, before any output.
+                let model = self.chosen.clone().unwrap_or_else(|| self.model.clone());
                 let mut events = vec![
-                    ChatEvent::Started {
-                        session,
-                        model: self.model.clone(),
-                    },
+                    ChatEvent::Started { session, model },
                     ChatEvent::Mode {
                         mode: self.mode.name().into(),
                     },
                 ];
-                if let Some(level) = result["reasoningEffort"].as_str() {
+                if let Some(level) = self
+                    .effort
+                    .as_deref()
+                    .or(result["reasoningEffort"].as_str())
+                {
                     events.push(ChatEvent::Effort {
                         level: level.into(),
                     });
@@ -422,7 +491,7 @@ impl Reader {
                 vec![ChatEvent::Limits { limits }]
             }
             // Subagents run in threads of their own; their turns and items are theirs (AC.0).
-            _ if !self.main(params) => vec![],
+            _ if !self.main(params) => self.subagent_said(method, params),
             "turn/started" => {
                 self.turn = Some(text(&params["turn"], "id"));
                 self.at_turn_start = self.total;

@@ -1,6 +1,7 @@
 //! The agent on this PC (design §9.7): a child process with pipes. There is no network to lose, so
 //! there is no detached runner; it ends with the chat, or with the app when its input closes.
 use super::runner::LineBuffer;
+use super::tree::{self, Tree};
 use crate::storage::Result;
 use crate::ui_text::MessageKey as Msg;
 use std::{
@@ -18,6 +19,8 @@ const MAX_ERROR: usize = 1000;
 pub struct LocalAgent {
     stdin: tokio::sync::Mutex<ChildStdin>,
     child: std::sync::Mutex<Child>,
+    /// The agent with what it started, which a stop ends together (AC.3).
+    tree: Tree,
 }
 
 /// The program's file names as it may be installed on this OS, preferred first. On Windows an npm
@@ -88,6 +91,7 @@ pub fn start(
     // No console window behind a GUI app.
     #[cfg(windows)]
     command.creation_flags(0x08000000);
+    tree::prepare(&mut command);
     let mut child = command
         .spawn()
         .map_err(|_| Msg::NATIVE_LOCAL_UNABLE_TO_START_AGENT.to_string())?;
@@ -98,6 +102,7 @@ pub fn start(
     };
     let agent = LocalAgent {
         stdin: tokio::sync::Mutex::new(stdin),
+        tree: Tree::of(&child),
         child: std::sync::Mutex::new(child),
     };
     Ok((agent, stdout, stderr))
@@ -115,9 +120,27 @@ impl LocalAgent {
             .await
             .map_err(|_| Msg::NATIVE_LOCAL_AGENT_TERMINATED_CANNOT_SEND.into())
     }
+    /// The agent's process ID, for the real CLI test's process tree.
+    #[cfg(test)]
+    pub fn id(&self) -> Option<u32> {
+        self.child.lock().unwrap().id()
+    }
     pub fn stop(&self) {
+        self.tree.end();
         // Already gone is fine: there is nothing left to stop.
         let _ = self.child.lock().unwrap().start_kill();
+    }
+}
+
+impl super::Chats {
+    /// The app is ending: agents on this PC end with everything they started (AC.3).
+    pub fn shutdown(&self) {
+        let chats: Vec<_> = self.entries.lock().unwrap().values().cloned().collect();
+        for chat in chats {
+            if let super::Agent::Local(agent) = &chat.agent {
+                agent.stop();
+            }
+        }
     }
 }
 

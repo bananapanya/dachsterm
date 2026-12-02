@@ -29,6 +29,8 @@ export type Profile = {
   forwardGitCredentials?: boolean;
   /** What the tab shows after connecting. Absent means the terminal. */
   workspace?: 'terminal' | 'kubernetes';
+  /** What a double-click opens (AC.6). Absent follows the app-wide chat setting. SSH only. */
+  openAs?: 'terminal' | 'chat' | null;
   /** Filled by the first connection's detection. Only the backend writes it. */
   kube?: KubeSettings | null;
   lastConnected: number | null;

@@ -31,3 +31,6 @@
   font-size: var(--font-small);
   user-select: text;
 }
+.program-subagents {
+  color: var(--color-status-info);
+}

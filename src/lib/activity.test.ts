@@ -129,6 +129,16 @@ describe('entries from another window', () => {
     expect(parsed).toEqual(message);
   });
 
+  it('accepts a chat window as well (AC.4)', () => {
+    const chat = { ...message, window: 'chat-6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c' };
+    expect(parseActivityMessage({ ...chat, entry: { ...chat.entry, source: 'chat' } })).toEqual({
+      ...chat,
+      entry: { ...chat.entry, source: 'chat' },
+    });
+    expect(parseActivityMessage({ ...message, window: 'chat-a/b' })).toBeNull();
+    expect(parseActivityMessage({ ...message, window: 'settings-a' })).toBeNull();
+  });
+
   it('refuses anything else', () => {
     expect(parseActivityMessage(null)).toBeNull();
     expect(parseActivityMessage({ ...message, window: 'main' })).toBeNull();

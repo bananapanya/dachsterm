@@ -1,0 +1,83 @@
+/* The run graph in the subagents popover (AC.7). */
+.run-graph {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.run-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-row,
+.run-row > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+}
+.run-row.main {
+  padding: 0 var(--space-sm);
+  font-size: var(--font-small);
+  color: var(--color-text-secondary);
+}
+.run-row > button {
+  min-height: 0;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--color-text-primary);
+  font-size: var(--font-small);
+  text-align: left;
+  cursor: pointer;
+}
+.run-row > button:hover,
+.run-row > button[aria-pressed='true'] {
+  background: var(--color-action-selected);
+}
+.run-row.join > button {
+  color: var(--color-text-secondary);
+}
+.run-lanes {
+  flex: none;
+}
+.run-lane {
+  fill: none;
+  stroke: var(--color-border-default);
+  stroke-width: var(--border-width-focus);
+}
+.run-node {
+  fill: var(--color-action-primary);
+}
+.run-node.main {
+  fill: var(--color-text-secondary);
+}
+.run-node.done {
+  fill: var(--color-status-success);
+}
+.run-node.failed {
+  fill: var(--color-status-error);
+}
+.run-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-row b {
+  font-weight: var(--font-weight-semibold);
+}
+.run-time {
+  font-family: var(--font-mono);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.run-steps {
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+}
+.run-step.failed > span:last-child {
+  color: var(--color-status-error);
+}

@@ -29,6 +29,13 @@ export type ChatContext = {
   max: number;
   parts: { name: string; tokens: number; free: boolean }[];
 };
+/** A subagent's tool call: a step of its run (AC.7). */
+export type ChatAgentStep = {
+  call: string;
+  name: string;
+  summary: string;
+  status: 'running' | 'done' | 'failed';
+};
 export type ChatAgent = {
   id: string;
   /** The tool call that started it. */
@@ -37,6 +44,16 @@ export type ChatAgent = {
   task: string;
   status: 'running' | 'done' | 'failed';
   summary: string;
+  /** The subagent that started this one; null when the conversation's agent did. */
+  parent: string | null;
+  /** Its latest steps, oldest first. */
+  steps: ChatAgentStep[];
+  /** Where its start and end fall among the chat's subagent events, for the run graph. */
+  opened: number;
+  closed: number | null;
+  /** When the tab saw it start and end, for how long it ran. */
+  since: number;
+  until: number | null;
 };
 
 /** One question of the agent's question tool. `multi` allows more than one option. */
@@ -69,8 +86,17 @@ export type ChatEvent =
   | { kind: 'limits'; limits: ChatLimit[] }
   | ({ kind: 'turnUsage' } & ChatTurnUsage)
   | ({ kind: 'context'; model: string } & ChatContext)
-  | { kind: 'agentStarted'; id: string; call: string; role: string; task: string }
+  | {
+      kind: 'agentStarted';
+      id: string;
+      call: string;
+      role: string;
+      task: string;
+      parent: string | null;
+    }
   | { kind: 'agentFinished'; id: string; ok: boolean; summary: string }
+  | { kind: 'agentStep'; agent: string; id: string; name: string; summary: string }
+  | { kind: 'agentStepDone'; agent: string; id: string; ok: boolean }
   | { kind: 'problem'; text: string }
   | {
       kind: 'approvalAsked';
@@ -86,7 +112,11 @@ export type ChatEvent =
       kind: 'ended';
       reason: 'exited' | 'disconnected' | 'unreadable';
       detail: string | null;
-    };
+    }
+  /** A message sent before the app restarted, read back with the rest of the chat (AC.9). */
+  | { kind: 'userText'; text: string }
+  /** The server's log passed its limit; the chat goes on in a new runner (AC.9). */
+  | { kind: 'logFull' };
 
 export type ChatItem =
   /** `files` are the attachments' names, shown under the words. */

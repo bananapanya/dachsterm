@@ -2,32 +2,27 @@ import { tr } from '../../lib/i18n';
 import type { Terminal } from '@xterm/xterm';
 import { useSyncExternalStore } from 'react';
 import type { ProgramSummary } from './programStatus';
-import { call, errorText } from '../../lib/ipc';
-import type { AgentSignRequest, GitCredentialRequest } from './sessionTypes';
+import {
+  currentSign,
+  SignRequests,
+  type AgentSignRequest,
+  type GitCredentialRequest,
+  type PendingApproval,
+} from '../../lib/signRequests';
 import { programNotifier } from './terminalNotify';
 
-export type SignDecision = 'deny' | 'once' | 'connection';
-/** `owner`: the connection or the local tab the request came on, which the reply command names. */
-export type PendingSign = AgentSignRequest & { owner: string };
-/** HTTPS Git credentials (DX.12) only come from a server, so `owner` is always a connection. */
-export type PendingCredential = GitCredentialRequest & { owner: string };
-/** Every request a pane answers on its card: a key signature or an HTTPS Git credential. */
-export type PendingApproval = PendingSign | PendingCredential;
-export type SignAnswer = { decision: SignDecision; passphrase?: string; remember?: boolean };
-/** `agent_sign_reply`: done, or the card has to ask for the key's Passphrase. */
-export type SignReply =
-  | { kind: 'done'; notice: string | null }
-  | { kind: 'passphrase'; reason: 'needed' | 'wrong' | 'stored' };
-export type CredentialAnswer = {
-  decision: SignDecision | 'input';
-  username?: string;
-  password?: string;
-  remember?: boolean;
-};
-/** `git_credential_reply`: done, or the card asks the user to type the value, with new time. */
-export type CredentialReply =
-  | { kind: 'done'; notice: string | null }
-  | { kind: 'input'; reason: 'chosen' | 'notFound'; seconds: number };
+// The queue and its types live in lib, where an agent chat's own login (AC.11) uses them too.
+export {
+  currentSign,
+  type CredentialAnswer,
+  type CredentialReply,
+  type PendingApproval,
+  type PendingCredential,
+  type PendingSign,
+  type SignAnswer,
+  type SignDecision,
+  type SignReply,
+} from '../../lib/signRequests';
 
 type Host = {
   readonly terminal: Terminal;
@@ -42,32 +37,15 @@ const waitingDetail = (item: { type: PendingApproval['type'] }) =>
     ? tr('terminal.agentSign.requestGitSignatureApproval')
     : tr('terminal.agentSign.requestKeySignatureApproval');
 
-/**
- * Requests waiting for the user, oldest first. The backend refuses a request by itself after
- * `seconds`, so it also leaves this list then. A request belongs to the connection or local tab it
- * came on: a reconnect gets a new ID and an old request can no longer be answered.
- */
-export class AgentSignQueue {
-  private items: readonly PendingApproval[] = [];
-  private listeners = new Set<() => void>();
-  private timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** A terminal's requests, which also notify like a program waiting for input (AT.3). */
+export class AgentSignQueue extends SignRequests {
   private notify?: ReturnType<typeof programNotifier>;
-  constructor(private readonly host: Host) {}
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
-  snapshot = () => this.items;
-  private set(items: readonly PendingApproval[]) {
-    this.items = items;
-    this.listeners.forEach((listener) => listener());
+  constructor(private readonly host: Host) {
+    super((message) => host.notice(message));
   }
   add(request: AgentSignRequest | GitCredentialRequest, owner: string) {
-    this.set([...this.items, { ...request, owner }]);
-    this.expire(request.request, request.seconds);
-    // The AT.3 path: a notification only when the user is not looking at this terminal.
+    super.add(request, owner);
+    // A notification only when the user is not looking at this terminal.
     this.notify ??= programNotifier({
       terminal: this.host.terminal,
       sessionName: () => this.host.profile.name,
@@ -77,71 +55,6 @@ export class AgentSignQueue {
       notice: (message) => this.host.notice(message),
     });
     this.notify('blocked', waitingDetail(request));
-  }
-  /** The backend may give a request more time, for typing a value on its card. */
-  private expire(request: string, seconds: number) {
-    clearTimeout(this.timers.get(request));
-    this.timers.set(
-      request,
-      setTimeout(() => this.drop(request), seconds * 1000),
-    );
-  }
-  private drop(request: string) {
-    clearTimeout(this.timers.get(request));
-    this.timers.delete(request);
-    if (this.items.some((item) => item.request === request))
-      this.set(this.items.filter((item) => item.request !== request));
-  }
-  /**
-   * A plain answer leaves the list at once, so a second press cannot answer twice. A request for
-   * a locked key stays until the backend has its Passphrase.
-   */
-  async answer(item: PendingSign, answer: SignAnswer): Promise<SignReply | null> {
-    const waits = item.passphrase && answer.decision !== 'deny';
-    if (!waits) this.drop(item.request);
-    try {
-      const reply = await call<SignReply | undefined>('agent_sign_reply', {
-        id: item.owner,
-        request: item.request,
-        ...answer,
-      });
-      if (reply?.kind === 'passphrase') return reply;
-      this.drop(item.request);
-      if (reply?.notice) this.host.notice(reply.notice);
-      return reply ?? null;
-    } catch (error) {
-      this.drop(item.request);
-      this.host.notice(errorText(error));
-      return null;
-    }
-  }
-  /**
-   * Only a refusal leaves the list before the backend answers. An allow may open this PC's
-   * sign-in window or turn the card into fields, so the request stays until it is done.
-   */
-  async answerCredential(
-    item: PendingCredential,
-    answer: CredentialAnswer,
-  ): Promise<CredentialReply | null> {
-    if (answer.decision === 'deny') this.drop(item.request);
-    try {
-      const reply = await call<CredentialReply | undefined>('git_credential_reply', {
-        id: item.owner,
-        request: item.request,
-        ...answer,
-      });
-      if (reply?.kind === 'input') {
-        this.expire(item.request, reply.seconds);
-        return reply;
-      }
-      this.drop(item.request);
-      if (reply?.notice) this.host.notice(reply.notice);
-      return reply ?? null;
-    } catch (error) {
-      this.drop(item.request);
-      this.host.notice(errorText(error));
-      return null;
-    }
   }
 }
 
@@ -157,11 +70,6 @@ export function credentialProblem(username: string, password: string) {
   if (new TextEncoder().encode(password).length > 16384)
     return tr('terminal.agentSign.tokenIsTooLong');
   return null;
-}
-
-/** The request a pane shows: the oldest one on its current connection or local tab. */
-export function currentSign(items: readonly PendingApproval[], owner: string) {
-  return items.find((item) => item.owner === owner) ?? null;
 }
 
 /** A waiting request reads like a program waiting for input, on the tab and in the agent list. */
