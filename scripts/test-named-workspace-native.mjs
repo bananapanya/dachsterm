@@ -176,5 +176,6 @@ try {
   console.log('PASS a missing folder opens that tab in the home folder with the reason');
 } finally {
   await stop();
-  rmSync(directory, { recursive: true, force: true });
+  // WebView2 lets go of its profile folder a moment after the app exits.
+  rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
