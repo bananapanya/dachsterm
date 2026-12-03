@@ -1,50 +1,16 @@
 // Isolated, non-secret fixtures. Never open or change the user's application data.
-import { chromium, expect } from '@playwright/test';
-import { spawn, spawnSync } from 'node:child_process';
+import { expect } from '@playwright/test';
 import { mkdtemp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import net from 'node:net';
 import assert from 'node:assert/strict';
+import { launchNativeApp } from './lib/native-app.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-maintenance-'));
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-let app, browser, page;
+let page, handle;
 let stage = 'launch';
 async function launch() {
-  const server = net.createServer();
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
-  await new Promise((resolve) => server.close(resolve));
-  app = spawn(process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe'), [], {
-    windowsHide: true,
-    stdio: 'ignore',
-    env: {
-      ...process.env,
-      DACHSTERM_TEST_DATA_DIR: directory,
-      DACHSTERM_TEST_CDP_PORT: String(port),
-      WEBVIEW2_USER_DATA_FOLDER: path.join(directory, 'webview'),
-    },
-  });
-  let endpoint;
-  for (let i = 0; i < 120; i++) {
-    try {
-      endpoint = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
-    } catch {
-      await delay(250);
-    }
-  }
-  assert(endpoint, 'test app did not initialize');
-  browser = await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
-  for (let i = 0; i < 80; i++) {
-    page = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes('tauri.localhost'));
-    if (page) break;
-    await delay(250);
-  }
-  assert(page);
+  handle = await launchNativeApp({ directory });
+  ({ page } = handle);
   page.setDefaultTimeout(15000);
   await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
 }
@@ -55,13 +21,8 @@ async function invoke(command, args = {}) {
   });
 }
 async function stop() {
-  if (app?.exitCode === null) {
-    spawnSync('taskkill', ['/PID', String(app.pid)], { windowsHide: true, stdio: 'ignore' });
-    for (let i = 0; i < 100 && app.exitCode === null; i++) await delay(100);
-    if (app.exitCode === null) app.kill();
-  }
-  if (browser) await browser.close().catch(() => {});
-  browser = null;
+  await handle?.stop();
+  handle = null;
 }
 try {
   await launch();

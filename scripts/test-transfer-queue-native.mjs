@@ -1,13 +1,12 @@
 // Real Windows WebView2 + temporary FTPS. Never log UI errors containing secrets.
-import { chromium, expect } from '@playwright/test';
-import { spawn, spawnSync } from 'node:child_process';
+import { expect } from '@playwright/test';
 import { mkdtemp, mkdir, writeFile, open, readFile, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import net from 'node:net';
 import assert from 'node:assert/strict';
+import { launchNativeApp } from './lib/native-app.mjs';
 import { openNewConnectionForm } from './native-workspace.mjs';
 const root = await mkdtemp(path.join(tmpdir(), 'dachsterm-queue-native-'));
 const evidence = path.resolve('target/verification/transfer-queue-native');
@@ -15,7 +14,7 @@ await mkdir(evidence, { recursive: true });
 const binary = process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let app,
-  browser,
+  opened,
   page,
   stage = 'launch';
 const errors = [];
@@ -31,59 +30,23 @@ async function hash(file) {
   return h.digest('hex');
 }
 async function launch() {
-  const server = net.createServer();
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const port = server.address().port;
-  await new Promise((r) => server.close(r));
-  app = spawn(binary, [], {
-    windowsHide: true,
-    stdio: ['ignore', 'ignore', 'pipe'],
-    env: {
-      ...process.env,
-      DACHSTERM_TEST_DATA_DIR: root,
-      DACHSTERM_TEST_CDP_PORT: String(port),
-      WEBVIEW2_USER_DATA_FOLDER: path.join(root, 'webview'),
+  opened = await launchNativeApp({
+    executable: binary,
+    directory: root,
+    stderr: (text) => {
+      stderr = (stderr + text).slice(-4000);
     },
   });
-  app.stderr.on('data', (data) => {
-    stderr = (stderr + data.toString()).slice(-4000);
-  });
-  let endpoint;
-  for (let i = 0; i < 100; i++) {
-    try {
-      endpoint = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
-    } catch {
-      await sleep(200);
-    }
-  }
-  if (!endpoint) throw new Error('CDP unavailable');
-  browser = await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
-  for (let i = 0; i < 60; i++) {
-    page = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes('tauri.localhost'));
-    if (page) break;
-    await sleep(100);
-  }
-  if (!page) throw new Error('app page unavailable');
+  ({ app, page } = opened);
   page.on('pageerror', () => errors.push('pageerror'));
   page.on('crash', () => errors.push('renderer-crash'));
   page.setDefaultTimeout(20000);
   await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
 }
-async function stop(force = false) {
-  if (app?.pid && app.exitCode === null) {
-    spawnSync('taskkill', [...(force ? ['/F', '/T'] : []), '/PID', String(app.pid)], {
-      windowsHide: true,
-      stdio: 'ignore',
-    });
-    for (let i = 0; i < 60 && app.exitCode === null; i++) await sleep(100);
-    if (app.exitCode === null) throw new Error('test process did not exit');
-  }
-  await browser?.close().catch(() => {});
-  browser = undefined;
+/** Always as a crash would: the queue must come back from a killed app. */
+async function stop() {
+  await opened?.stop({ force: true });
+  opened = undefined;
   page = undefined;
 }
 try {
@@ -131,7 +94,7 @@ try {
   assert(completedBefore.some((n) => n.name.endsWith('00-completed.txt')));
   const originalListing = await invoke('sftp_list', { id: connection, path: '/한글 큐' });
   const originalTime = originalListing.entries.find((e) => e.name === '00-completed.txt').modified;
-  await stop(true);
+  await stop();
   stage = 'restart remains paused';
   await launch();
   const recovered = (await invoke('transfer_list')).find((t) => t.id === job);
@@ -227,7 +190,7 @@ try {
       /* No secrets are logged. */
     }
   }
-  await stop(true);
+  await stop();
   const absolute = path.resolve(root);
   if (
     path.dirname(absolute) !== path.resolve(tmpdir()) ||

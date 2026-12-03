@@ -1,15 +1,13 @@
-import { chromium, expect } from '@playwright/test';
-import { spawn, spawnSync } from 'node:child_process';
+import { expect } from '@playwright/test';
 import { mkdtemp, readFile, readdir, writeFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import net from 'node:net';
 import { arrangeTabs, chooseTabMenu, dragTab, openNewConnectionForm } from './native-workspace.mjs';
 import { checkServerDragFetch } from './native-drag-fetch.mjs';
+import { launchNativeApp } from './lib/native-app.mjs';
 const root = await mkdtemp(path.join(tmpdir(), 'dachsterm-ftp-native-'));
-let app, browser, page;
+let opened, browser, page;
 let stage = 'launch';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function invoke(command, args = {}) {
   return page.evaluate(({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args), {
     command,
@@ -106,39 +104,8 @@ async function cleanup() {
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
 }
 try {
-  const server = net.createServer();
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const port = server.address().port;
-  await new Promise((r) => server.close(r));
-  app = spawn(process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe'), [], {
-    windowsHide: true,
-    stdio: 'ignore',
-    env: {
-      ...process.env,
-      DACHSTERM_TEST_DATA_DIR: root,
-      DACHSTERM_TEST_CDP_PORT: String(port),
-      WEBVIEW2_USER_DATA_FOLDER: path.join(root, 'webview'),
-    },
-  });
-  let endpoint;
-  for (let i = 0; i < 80; i++) {
-    try {
-      endpoint = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
-    } catch {
-      await sleep(250);
-    }
-  }
-  if (!endpoint) throw new Error('CDP unavailable');
-  browser = await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
-  for (let i = 0; i < 40; i++) {
-    page = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes('tauri.localhost'));
-    if (page) break;
-    await sleep(250);
-  }
+  opened = await launchNativeApp({ directory: root });
+  ({ browser, page } = opened);
   page.setDefaultTimeout(15000);
   await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
   for (const protocol of ['ftp', 'ftps']) {
@@ -415,11 +382,6 @@ try {
       /* Best-effort cleanup after a failed UI probe. */
     }
   }
-  if (app) {
-    spawnSync('taskkill', ['/PID', String(app.pid)], { stdio: 'ignore', windowsHide: true });
-    for (let i = 0; i < 40 && app.exitCode === null; i++) await sleep(100);
-    if (app.exitCode === null) app.kill();
-  }
-  if (browser) await browser.close().catch(() => {});
+  await opened?.stop();
   await cleanup();
 }

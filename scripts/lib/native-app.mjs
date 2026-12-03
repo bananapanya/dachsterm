@@ -1,6 +1,6 @@
 // Starts the built app with its WebView2 reachable over CDP, or on macOS through the debug
-// build's test channel (mac-page.mjs) with the same page shape. New native scripts use this instead
-// of copying `launch()`; moving the existing ones here is review item T2.
+// build's test channel (mac-page.mjs) with the same page shape. Native scripts use this instead
+// of starting the app and connecting to it themselves.
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -17,8 +17,24 @@ async function freePort() {
   return port;
 }
 
-/** `directory` isolates the app's data and WebView profile from the user's. `visible` is for a person. */
-export async function launchNativeApp({ executable, directory, visible = false }) {
+/** The debug build, or the one `DACHSTERM_TEST_BINARY` names. */
+export const testBinary = () =>
+  process.env.DACHSTERM_TEST_BINARY ??
+  path.resolve(`target/debug/dachsterm${process.platform === 'win32' ? '.exe' : ''}`);
+
+/**
+ * `directory` isolates the app's data and WebView profile from the user's. `visible` is for a
+ * person, or for a real pointer, which reaches only a window on screen. `env` adds to the app's
+ * environment, and `stderr` receives what the app writes there. `stop()` closes the app as a user would and kills it only if it does not end;
+ * `stop({ force: true })` kills it at once with its children, as a crash would.
+ */
+export async function launchNativeApp({
+  executable = testBinary(),
+  directory,
+  visible = false,
+  env = {},
+  stderr,
+}) {
   // WKWebView has no CDP endpoint; the debug build's test channel stands in for it.
   if (process.platform === 'darwin') {
     const { launchMacPage } = await import('./mac-page.mjs');
@@ -28,19 +44,25 @@ export async function launchNativeApp({ executable, directory, visible = false }
   if (!existsSync(executable)) throw new Error(`The app is not built: ${executable}`);
   const port = await freePort();
   const app = spawn(path.resolve(executable), [], {
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', stderr ? 'pipe' : 'ignore'],
     windowsHide: !visible,
     env: {
       ...process.env,
       DACHSTERM_TEST_DATA_DIR: directory,
       DACHSTERM_TEST_CDP_PORT: String(port),
       WEBVIEW2_USER_DATA_FOLDER: path.join(directory, 'webview'),
+      ...env,
     },
   });
-  const shutdown = async (browser) => {
+  if (stderr) app.stderr.on('data', (data) => stderr(data.toString()));
+  const shutdown = async (browser, { force = false } = {}) => {
     if (app.pid && app.exitCode === null) {
-      spawnSync('taskkill', ['/PID', String(app.pid)], { stdio: 'ignore', windowsHide: true });
-      for (let i = 0; i < 40 && app.exitCode === null; i++) await sleep(100);
+      const flags = force ? ['/F', '/T'] : [];
+      spawnSync('taskkill', [...flags, '/PID', String(app.pid)], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+      for (let i = 0; i < 100 && app.exitCode === null; i++) await sleep(100);
       if (app.exitCode === null) app.kill();
     }
     await browser?.close().catch(() => {});
@@ -64,7 +86,13 @@ export async function launchNativeApp({ executable, directory, visible = false }
       .flatMap((context) => context.pages())
       .find((candidate) => candidate.url().includes('tauri.localhost'));
     if (page)
-      return { app, browser, page, version: endpoint.Browser, stop: () => shutdown(browser) };
+      return {
+        app,
+        browser,
+        page,
+        version: endpoint.Browser,
+        stop: (options) => shutdown(browser, options),
+      };
     await sleep(250);
   }
   await shutdown(browser);

@@ -1,62 +1,23 @@
 // Local PTY integration in Windows WebView2. Isolated app data; no remote credentials.
-import { chromium, expect } from '@playwright/test';
-import { spawn, spawnSync } from 'node:child_process';
+import { expect } from '@playwright/test';
 import { mkdtemp, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import net from 'node:net';
+import { launchNativeApp } from './lib/native-app.mjs';
 import { arrangeTabs, chooseTabMenu, inputPick, inputScope } from './native-workspace.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-workspace-'));
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-let app, browser;
+let app, browser, opened;
 async function launch() {
-  const server = net.createServer();
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
-  await new Promise((resolve) => server.close(resolve));
-  app = spawn(path.resolve('target/debug/dachsterm.exe'), [], {
-    stdio: 'ignore',
-    windowsHide: true,
-    env: {
-      ...process.env,
-      DACHSTERM_TEST_DATA_DIR: directory,
-      DACHSTERM_TEST_CDP_PORT: String(port),
-      WEBVIEW2_USER_DATA_FOLDER: path.join(directory, 'webview'),
-    },
-  });
-  let endpoint;
-  for (let i = 0; i < 80; i++) {
-    try {
-      endpoint = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
-    } catch {
-      await sleep(250);
-    }
-  }
-  if (!endpoint) throw new Error('Test app debugging endpoint unavailable.');
-  browser = await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
-  for (let i = 0; i < 40; i++) {
-    const page = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes('tauri.localhost'));
-    if (page) {
-      await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
-      return page;
-    }
-    await sleep(250);
-  }
-  throw new Error('Test app page unavailable.');
+  opened = await launchNativeApp({ directory });
+  ({ app, browser } = opened);
+  await expect(opened.page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
+  return opened.page;
 }
 async function shutdown() {
-  if (app?.pid && app.exitCode === null) {
-    spawnSync('taskkill', ['/PID', String(app.pid)], { stdio: 'ignore', windowsHide: true });
-    for (let i = 0; i < 40 && app.exitCode === null; i++) await sleep(100);
-    if (app.exitCode === null) app.kill();
-  }
-  await browser?.close().catch(() => {});
+  await opened?.stop();
+  opened = undefined;
   browser = undefined;
 }
 let page;
