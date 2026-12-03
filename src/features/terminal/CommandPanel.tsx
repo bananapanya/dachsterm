@@ -13,6 +13,7 @@ import { SnippetEditor } from './SnippetEditor';
 import { SnippetRun } from './SnippetRun';
 import { emptySnippet, type Library, type Snippet } from './snippets';
 import './commandPanel.css';
+import { readSetting, saveSetting } from '../../lib/saveSetting';
 
 type Tab = 'snippets' | 'basics';
 type Mode =
@@ -22,12 +23,7 @@ type Mode =
 
 const TAB_KEY = 'dachsterm.commands.tab';
 function readTab(): Tab {
-  try {
-    return localStorage.getItem(TAB_KEY) === 'basics' ? 'basics' : 'snippets';
-  } catch {
-    // Blocked storage opens the snippets, the default.
-    return 'snippets';
-  }
+  return readSetting(TAB_KEY) === 'basics' ? 'basics' : 'snippets';
 }
 
 /**
@@ -82,11 +78,7 @@ export function CommandPanel({
     setPicked(null);
     setMode(nextMode);
     setNotice('');
-    try {
-      localStorage.setItem(TAB_KEY, next);
-    } catch {
-      // Only the next opening's tab is lost.
-    }
+    saveSetting(TAB_KEY, next);
   };
   const editNew = (s: Snippet) => switchTab('snippets', { kind: 'edit', snippet: s, isNew: true });
   const fromBasic = (c: CommandExample) =>

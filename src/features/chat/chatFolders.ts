@@ -1,4 +1,5 @@
 import { folderProblem } from '../../lib/shell';
+import { saveSetting } from '../../lib/saveSetting';
 
 /** Recent chat folders by saved session ID, newest first. Only folders a chat was opened in. */
 export const chatFoldersKey = 'dachsterm.chatFolders';
@@ -37,9 +38,5 @@ export function rememberFolder(profileId: string, folder: string) {
   const next: Saved = { ...saved, [profileId]: folders.slice(0, maxFolders) };
   const ids = Object.keys(next);
   for (const id of ids.slice(0, Math.max(0, ids.length - maxSessions))) delete next[id];
-  try {
-    localStorage.setItem(chatFoldersKey, JSON.stringify(next));
-  } catch {
-    // Not remembering a folder costs only a retype next time.
-  }
+  saveSetting(chatFoldersKey, JSON.stringify(next));
 }

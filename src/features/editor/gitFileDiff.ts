@@ -4,6 +4,7 @@ import { subscribeGitChanges } from '../../lib/gitChanges';
 import { call, errorText } from '../../lib/ipc';
 import { sameSource, type Source } from '../../lib/source';
 import type { DiffLayout } from './editorTypes';
+import { readSetting, saveSetting } from '../../lib/saveSetting';
 
 /** What `git_file_diff` compares (`git_diff/sides.rs`). */
 export type DiffCompare =
@@ -88,20 +89,11 @@ export function unshownReason(diff: GitFileDiff) {
 const layoutKey = 'dachsterm.gitDiff.layout';
 
 export function readDiffLayout(): DiffLayout {
-  try {
-    return localStorage.getItem(layoutKey) === 'inline' ? 'inline' : 'split';
-  } catch {
-    // Storage can be blocked; side by side is the default.
-    return 'split';
-  }
+  return readSetting(layoutKey) === 'inline' ? 'inline' : 'split';
 }
 
 export function saveDiffLayout(layout: DiffLayout) {
-  try {
-    localStorage.setItem(layoutKey, layout);
-  } catch {
-    // Storage can be blocked; the choice simply is not remembered.
-  }
+  saveSetting(layoutKey, layout);
 }
 
 /** Reads a tab's two sides, and again when the Git view changes the repository. */

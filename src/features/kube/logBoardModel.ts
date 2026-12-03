@@ -12,6 +12,7 @@ import {
 } from './logSearchModel';
 import { lineMatcher } from './podPanel';
 import type { KubePod, KubeService } from './snapshotTypes';
+import { saveSetting } from '../../lib/saveSetting';
 
 /** Mirrors `kube/log_stream.rs`. */
 export type StreamLine = { source: number; time: string; text: string };
@@ -336,9 +337,5 @@ export function readBoardPrefs(): BoardPrefs {
 }
 
 export function writeBoardPrefs(prefs: BoardPrefs) {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // Choosing the size again next time is the only cost of a full or blocked store.
-  }
+  saveSetting(PREFS_KEY, JSON.stringify(prefs));
 }

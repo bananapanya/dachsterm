@@ -1,4 +1,5 @@
 import { tr, type MessageKey } from '../lib/i18n';
+import { saveSetting } from '../lib/saveSetting';
 
 /** The palette's headings, in the order an empty search shows them. Every `ActionGroup` is one. */
 export const paletteGroups = [
@@ -153,10 +154,6 @@ export function readRecent(): string[] {
 /** Puts a pick first in the recent list and saves it. */
 export function rememberRecent(id: string, recent: readonly string[]) {
   const next = [id, ...recent.filter((other) => other !== id)].slice(0, recentLimit);
-  try {
-    localStorage.setItem(recentKey, JSON.stringify(next));
-  } catch {
-    // Only the ordering of the next opening is lost.
-  }
+  saveSetting(recentKey, JSON.stringify(next));
   return next;
 }

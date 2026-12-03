@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ko, en } from './catalogs';
+import { saveSetting } from '../saveSetting';
 
 export type MessageKey = keyof typeof ko;
 export type UiText = string | { key: MessageKey; args?: Record<string, UiText | number> };
@@ -84,11 +85,7 @@ if (typeof window !== 'undefined') {
   });
 }
 export function setLocale(next: Locale) {
-  try {
-    localStorage.setItem(storageKey, next);
-  } catch {
-    // The current window can still change language when storage is unavailable.
-  }
+  saveSetting(storageKey, next);
   apply(next);
 }
 export function useLocale() {

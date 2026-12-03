@@ -29,18 +29,14 @@ import {
   type TabRef,
 } from './workspaceLayout';
 import { openIn, restoreShape, seat, type Slot } from './workspaceRestore';
+import { readSetting, saveSetting } from '../lib/saveSetting';
 
 const STORAGE_KEY = 'dachsterm.layout';
 /** Beside a group in a new one, or with no `side` into that group (a restored workspace). */
 export type Beside = { groupId: string; side?: Side };
 
 function readSaved() {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    // Blocked storage only costs the saved arrangement; the app starts with one group.
-    return null;
-  }
+  return readSetting(STORAGE_KEY);
 }
 
 /** Workspace state. Actions are stable, so effects and listeners can hold them. */
@@ -52,11 +48,7 @@ export function useWorkspaceLayout() {
     const value = serialize(layout.root);
     if (saved.current === value) return;
     saved.current = value;
-    try {
-      localStorage.setItem(STORAGE_KEY, value);
-    } catch {
-      // The layout still works for this run; only the restart restore is lost.
-    }
+    saveSetting(STORAGE_KEY, value);
   }, [layout.root]);
   const actions = useMemo(
     () => ({

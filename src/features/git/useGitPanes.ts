@@ -1,4 +1,5 @@
 import { useCallback, useState, type CSSProperties } from 'react';
+import { readSetting } from '../../lib/saveSetting';
 
 const openKey = 'dachsterm.gitView.graph';
 const heightKey = 'dachsterm.gitView.changesHeight';
@@ -6,12 +7,7 @@ const heightKey = 'dachsterm.gitView.changesHeight';
 const minPane = 72;
 
 function readOpen() {
-  try {
-    return localStorage.getItem(openKey) !== 'false';
-  } catch {
-    // Storage can be blocked; the section is open by default.
-    return true;
-  }
+  return readSetting(openKey) !== 'false';
 }
 
 function readHeight() {

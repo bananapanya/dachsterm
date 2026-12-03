@@ -32,22 +32,14 @@ import { useGitPanes } from './useGitPanes';
 import { useGitView } from './useGitView';
 import { useGitWrite } from './useGitWrite';
 import './gitView.css';
+import { readSetting, saveSetting } from '../../lib/saveSetting';
 
 const treeKey = 'dachsterm.gitView.tree';
 function readTree() {
-  try {
-    return localStorage.getItem(treeKey) === 'true';
-  } catch {
-    // Storage can be blocked; the flat list is the default.
-    return false;
-  }
+  return readSetting(treeKey) === 'true';
 }
 function saveTree(tree: boolean) {
-  try {
-    localStorage.setItem(treeKey, String(tree));
-  } catch {
-    // Storage can be blocked; the layout simply is not remembered.
-  }
+  saveSetting(treeKey, String(tree));
 }
 
 function Empty({

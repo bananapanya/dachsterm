@@ -1,3 +1,4 @@
+import { readSetting, saveSetting } from '../../lib/saveSetting';
 /** Recent folders per place: a saved session's ID, or a local shell's. */
 type RecentStore = Record<string, string[]>;
 
@@ -35,12 +36,7 @@ export function withRecent(store: RecentStore, place: string, folder: string): R
 }
 
 function read() {
-  try {
-    return parseRecent(localStorage.getItem(storageKey));
-  } catch {
-    // Storage may be unavailable; the list is only a convenience.
-    return {};
-  }
+  return parseRecent(readSetting(storageKey));
 }
 
 export const recentFolders = (place: string) => read()[place] ?? [];
@@ -65,9 +61,5 @@ export function folderChoices(
 }
 
 export function rememberFolder(place: string, folder: string) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(withRecent(read(), place, folder)));
-  } catch {
-    // A full or blocked storage loses this entry and nothing else.
-  }
+  saveSetting(storageKey, JSON.stringify(withRecent(read(), place, folder)));
 }

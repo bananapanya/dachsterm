@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { GameId } from './catalog';
+import { saveSetting } from '../../lib/saveSetting';
 
 export function useBest(id: GameId, score: number, lower = false) {
   const [best, setBest] = useState(() => {
@@ -13,11 +14,7 @@ export function useBest(id: GameId, score: number, lower = false) {
   });
   if (score > 0 && (lower ? best === 0 || score < best : score > best)) setBest(score);
   useEffect(() => {
-    try {
-      localStorage.setItem(`dachsterm.games.v1.${id}`, String(best));
-    } catch {
-      /* Games work without storage. */
-    }
+    saveSetting(`dachsterm.games.v1.${id}`, String(best));
   }, [id, best]);
   return best;
 }

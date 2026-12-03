@@ -34,6 +34,7 @@ import { ThemePicker } from '../themes/ThemePicker';
 import { GitSettingsSection } from './GitSettingsSection';
 import { useNarrowViewport } from './useNarrowViewport';
 import './settingsDialog.css';
+import { saveSetting } from '../lib/saveSetting';
 
 type Entry = { id: SettingsSection; label: MessageKey | 'Git'; icon: IconName; summary: string };
 const entries: Entry[] = [
@@ -125,11 +126,7 @@ function readSection(): SettingsSection {
   }
 }
 function writeSection(section: SettingsSection) {
-  try {
-    localStorage.setItem(storageKey, section);
-  } catch {
-    // Remembering the section is a convenience only.
-  }
+  saveSetting(storageKey, section);
 }
 
 /**
