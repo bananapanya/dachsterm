@@ -42,6 +42,7 @@ fn reads_from_the_end_window_then_follows_appends() {
     let limits = Limits {
         initial_window: 100,
         read_max: 1000,
+        poll_max: 5000,
     };
     let mut monitor = MachineMonitor::default();
     let first = monitor.plan(session("busy", 1000), limits, NOW);
@@ -78,6 +79,7 @@ fn a_shrunk_file_is_read_again_from_its_start() {
     let limits = Limits {
         initial_window: 1 << 20,
         read_max: 1 << 20,
+        poll_max: 1 << 20,
     };
     let mut monitor = MachineMonitor::default();
     let line = assistant("a", 40);
@@ -141,4 +143,50 @@ fn sessions_that_ended_are_dropped() {
     monitor.plan(session("idle", 0), Limits::LOCAL, NOW);
     monitor.plan(Discovery::default(), Limits::LOCAL, NOW);
     assert!(monitor.views("local", NOW).is_empty());
+}
+
+#[test]
+fn one_poll_reads_no_more_than_its_budget() {
+    let limits = Limits {
+        initial_window: 1000,
+        read_max: 600,
+        poll_max: 700,
+    };
+    let mut monitor = MachineMonitor::default();
+    let mut discovery = session("busy", 1000);
+    discovery.sessions[0].subagents.push(FoundSubagent {
+        id: "a1".into(),
+        meta: None,
+        transcript: Some(FileStat {
+            path: "/t/a1.jsonl".into(),
+            size: 1000,
+        }),
+    });
+    let requests = monitor.plan(discovery, limits, NOW);
+    assert_eq!(
+        requests.iter().map(|r| r.max).collect::<Vec<_>>(),
+        vec![600, 100]
+    );
+}
+
+#[test]
+fn many_recent_edits_of_one_file_warn_and_old_ones_do_not() {
+    let limits = Limits::LOCAL;
+    let edit = |i: u32| {
+        format!(
+            "{{\"type\":\"assistant\",\"timestamp\":\"2026-12-03T12:34:50.000Z\",\"message\":{{\"id\":\"e{i}\",\"content\":[{{\"type\":\"tool_use\",\"id\":\"t{i}\",\"name\":\"Edit\",\"input\":{{\"file_path\":\"/w/a.rs\"}}}}]}}}}\n"
+        )
+    };
+    let text: String = (0..8).map(edit).collect();
+    let mut monitor = MachineMonitor::default();
+    monitor.plan(session("busy", text.len() as u64), limits, NOW);
+    monitor.apply(&[chunk(0, text.len() as u64, &text)], limits);
+    let warned = |at: i64| {
+        monitor.views("local", at)[0]
+            .warnings
+            .iter()
+            .any(|w| matches!(w, Warning::RepeatedEdit { count: 8, .. }))
+    };
+    assert!(warned(NOW));
+    assert!(!warned(NOW + 20 * 60_000));
 }

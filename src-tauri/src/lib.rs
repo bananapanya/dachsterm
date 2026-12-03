@@ -2,6 +2,7 @@ use crate::ui_text::MessageKey as Msg;
 mod agent_filter;
 pub mod agent_forward;
 pub mod agent_keys;
+mod agent_monitor;
 mod agent_relay;
 mod approval;
 pub mod archive;
@@ -251,6 +252,7 @@ pub fn run() {
             app.manage(kube::PortForwards::default());
             app.manage(archive_view::Scans::default());
             app.manage(file_search::Searches::default());
+            app.manage(agent_monitor::AgentMonitors::default());
             app.manage(AppState {
                 instance_lock,
                 locals: Arc::default(),
@@ -404,6 +406,7 @@ pub fn run() {
             session_transfer::approval::config_apply,
             monitoring::monitor_get,
             monitoring::monitor_configure,
+            agent_monitor::agent_monitor_poll,
             session_management::session_templates,
             session_management::template_save,
             session_management::session_batch,

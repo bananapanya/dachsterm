@@ -15,18 +15,25 @@ pub struct Limits {
     pub initial_window: u64,
     /// The most read from one file in one poll; the rest comes next time.
     pub read_max: u64,
+    /// The most read from all files of the machine in one poll.
+    pub poll_max: u64,
 }
 
 impl Limits {
     pub const LOCAL: Limits = Limits {
-        initial_window: 32 << 20,
-        read_max: 8 << 20,
+        initial_window: 16 << 20,
+        read_max: 16 << 20,
+        poll_max: 96 << 20,
     };
     pub const REMOTE: Limits = Limits {
-        initial_window: 4 << 20,
-        read_max: 1 << 20,
+        initial_window: 2 << 20,
+        read_max: 2 << 20,
+        poll_max: 6 << 20,
     };
 }
+
+/// Keeps one poll's script short: the rest waits for the next poll.
+const MAX_REQUESTS: usize = 48;
 
 struct Track {
     path: String,
@@ -194,22 +201,34 @@ impl MachineMonitor {
             tracked.events.drain(..excess);
         }
         self.sessions.retain(|id, _| live.contains(id));
+        self.requests(limits)
+    }
+
+    /// The ranges still unread, transcripts before subagents, within the poll's budget.
+    pub fn requests(&self, limits: Limits) -> Vec<ReadRequest> {
+        let mains = self
+            .sessions
+            .values()
+            .filter_map(|t| t.transcript.as_ref())
+            .map(|t| (t, limits.read_max));
+        // Finished subagents are read once to the end, then left alone.
+        let agents = self
+            .sessions
+            .values()
+            .flat_map(|t| t.subagents.values())
+            .filter_map(|a| a.track.as_ref())
+            .map(|t| (t, limits.read_max / 2));
+        let mut budget = limits.poll_max;
         let mut requests = Vec::new();
-        for tracked in self.sessions.values() {
-            requests.extend(
-                tracked
-                    .transcript
-                    .as_ref()
-                    .and_then(|t| t.request(limits.read_max)),
-            );
-            // Finished subagents are read once to the end, then left alone.
-            for agent in tracked.subagents.values() {
-                requests.extend(
-                    agent
-                        .track
-                        .as_ref()
-                        .and_then(|t| t.request(limits.read_max / 2)),
-                );
+        for (track, max) in mains.chain(agents) {
+            if requests.len() == MAX_REQUESTS {
+                break;
+            }
+            if let Some(request) = track.request(max.min(budget))
+                && request.max > 0
+            {
+                budget -= request.max;
+                requests.push(request);
             }
         }
         requests
@@ -380,6 +399,9 @@ fn name(file: &SessionFile, stats: &TranscriptStats) -> String {
 const LONG_WAIT_MS: i64 = 60_000;
 const STALL_MS: i64 = 10 * 60_000;
 const HIGH_CONTEXT: f64 = 80.0;
+/// Ordinary work edits a file a few times; this many edits in this time looks like a loop.
+const REPEATED_EDITS: usize = 8;
+const REPEATED_EDIT_MS: i64 = 15 * 60_000;
 
 fn warnings(view: &SessionView, stats: &TranscriptStats, now: i64) -> Vec<Warning> {
     let mut out = Vec::new();
@@ -418,12 +440,14 @@ fn warnings(view: &SessionView, stats: &TranscriptStats, now: i64) -> Vec<Warnin
         });
     }
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for (path, _) in &stats.edited {
-        *counts.entry(path).or_default() += 1;
+    for (path, at) in &stats.edited {
+        if now - at <= REPEATED_EDIT_MS {
+            *counts.entry(path).or_default() += 1;
+        }
     }
     if let Some((path, count)) = counts
         .into_iter()
-        .filter(|(_, n)| *n >= 5)
+        .filter(|(_, n)| *n >= REPEATED_EDITS)
         .max_by_key(|(_, n)| *n)
     {
         out.push(Warning::RepeatedEdit {

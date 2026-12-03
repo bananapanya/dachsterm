@@ -163,7 +163,7 @@ fn wsl_follow_env() -> Vec<(String, String)> {
     ]
 }
 #[cfg(windows)]
-fn decode_wsl(bytes: &[u8]) -> String {
+pub(crate) fn decode_wsl(bytes: &[u8]) -> String {
     if bytes.contains(&0) || bytes.starts_with(&[0xff, 0xfe]) {
         String::from_utf16_lossy(
             &bytes

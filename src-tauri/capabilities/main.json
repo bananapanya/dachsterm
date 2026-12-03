@@ -66,6 +66,7 @@
     "allow-config-apply",
     "allow-monitor-get",
     "allow-monitor-configure",
+    "allow-agent-monitor-poll",
     "core:window:allow-close",
     "allow-edit-close",
     "allow-vault-status",

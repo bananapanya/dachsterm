@@ -219,6 +219,7 @@ fn main() {
             "config_include_preview",
             "config_apply",
             "monitor_get",
+            "agent_monitor_poll",
             "monitor_configure",
             "broadcast_status",
             "broadcast_set",

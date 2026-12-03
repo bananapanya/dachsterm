@@ -7,7 +7,7 @@ use crate::discovery::{Chunk, Discovery, FileStat, ReadRequest, subagent_id};
 
 /// Lists running sessions. Only `kill -0` and `/proc` decide whether a process runs; neither starts
 /// anything. `.key` files beside the session files are never opened.
-const DISCOVER: &str = r#"H="$HOME/.claude"
+const DISCOVER: &str = r#"H="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 e() { printf '\n@@%s\n' "$N"; }
 b() { cat "$1" 2>/dev/null; e; }
 z() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
@@ -68,6 +68,14 @@ pub fn read_script(nonce: &str, requests: &[ReadRequest]) -> String {
             sh_quote(&request.path)
         ));
     }
+    script
+}
+
+/// Reads the ranges the last poll planned, then lists sessions: one round trip per poll. Both
+/// [`parse_chunks`] and [`parse_discovery`] take its output.
+pub fn poll_script(nonce: &str, requests: &[ReadRequest]) -> String {
+    let mut script = read_script(nonce, requests);
+    script.push_str(DISCOVER);
     script
 }
 

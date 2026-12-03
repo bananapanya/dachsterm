@@ -1337,5 +1337,12 @@
   "native.macMenu.minimize": "Minimize",
   "native.macMenu.maximize": "Zoom",
   "native.locale.unsupported": "Unsupported display language.",
-  "native.locale.saveFailed": "Could not set the display language."
+  "native.locale.saveFailed": "Could not set the display language.",
+  "native.agentMonitor.noHome": "Could not find the home folder.",
+  "native.agentMonitor.outputTooLarge": "Too much to read; this refresh was skipped.",
+  "native.agentMonitor.readFailed": "Could not read session information.",
+  "native.agentMonitor.startFailed": "Could not start a shell to read session information.",
+  "native.agentMonitor.timedOut": "No response in time; this refresh was skipped.",
+  "native.agentMonitor.tooManySources": "Too many connections to watch at once.",
+  "native.agentMonitor.wslListFailed": "Could not list running WSL distributions."
 }
