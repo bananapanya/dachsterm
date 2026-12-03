@@ -8,7 +8,7 @@
   "tools.checkRows.rationale": "Evidence",
   "tools.checkRows.result": "Result",
   "tools.checkRows.target": "Target",
-  "tools.portCheck.checkingCloseReason": "{count} · Verifying reason for closure中",
+  "tools.portCheck.checkingCloseReason": "{count} · Checking why it is closed",
   "tools.portCheck.checkingViaServerCommand": "{count} · Checking via server command (in progress)",
   "tools.portCheck.closed": "Closed",
   "tools.portCheck.closedOrNoResponse": "Closed or no response",

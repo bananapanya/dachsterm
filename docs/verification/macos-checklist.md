@@ -16,7 +16,7 @@ Windows 결과, Linux 컨테이너 결과, macOS CI 결과를 Mac 실기기 결�
 ```text
 bash scripts/verify-macos.sh --package    CI와 같은 게이트와 debug .app
 npm run probe                             실제 OpenSSH 인증·키 거부·PTY·resize·SFTP·포워딩·취소
-npm run probe:phase1                      제품 엔진(전송 큐, NFD, 터널, 모니터링, Git, tmux, Keychain, 금고, agent 전달)
+npm run probe:engine                      제품 엔진(전송 큐, NFD, 터널, 모니터링, Git, tmux, Keychain, 금고, agent 전달)
 npm run probe:ftp                         FTP/FTPS/EUC-KR, 큐, NFD → NFC. .tools/ftp-fixture 필요
 npm run probe:connect                     프록시, ProxyCommand, 경유지 등 연결 확장
 ```

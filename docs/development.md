@@ -123,9 +123,9 @@ cargo test -p dachsterm --lib --locked hostkeys
 | 명령 | 검사 내용 |
 |---|---|
 | `npm run probe` | 전용 OpenSSH 컨테이너로 인증, 호스트키, PTY 기반 동작 실증 |
-| `npm run probe:phase1` | 제품 엔진을 실제 OpenSSH로 검사. 이름과 달리 Phase 2~4 검사도 포함 |
+| `npm run probe:engine` | 제품 엔진을 실제 OpenSSH로 검사. 이름과 달리 Phase 2~4 검사도 포함 |
 | `npm run test:native` | Windows 전용. 앱을 빌드하고 WebView2 UI로 실제 SSH에 접속 |
-| `node scripts/run-phase1.mjs --native --reuse-build --agent-only` | 빌드를 재사용해 첨부, 서버 포트, tmux 검사까지만 실행. 서버 포트 단계에서 기본 브라우저 탭이 하나 열린다 |
+| `node scripts/run-engine-probe.mjs --native --reuse-build --agent-only` | 빌드를 재사용해 첨부, 서버 포트, tmux 검사까지만 실행. 서버 포트 단계에서 기본 브라우저 탭이 하나 열린다 |
 | `npm run probe:ftp` | FTP, FTPS, CP949 |
 | `node scripts/run-ftp.mjs --reuse-build --native-only` | 빌드를 재사용한 FTP 네이티브 검사 |
 | `node scripts/test-<기능>-native.mjs` | 개별 네이티브 검사. `target/debug/dachsterm.exe`가 먼저 필요 |
@@ -137,7 +137,7 @@ cargo test -p dachsterm --lib --locked hostkeys
 
 Rust 실증기를 빌드하고 전용 Debian OpenSSH 컨테이너를 만든다. 호스트에는 `127.0.0.1`의 임의 포트만 공개한다. 비밀번호, 개인키, Passphrase는 실행마다 생성해 컨테이너 tmpfs와 검사 프로세스의 메모리·환경으로만 전달하며, 빌드 스크립트나 프런트엔드에는 전달하지 않는다. 호스트키는 Docker 제어 경로로 얻은 공개키와 대조하고, 잘못된 키의 거부를 따로 확인한다. 제품의 최초 신뢰 확인이나 `known_hosts` UI를 구현한 것은 아니다.
 
-### 제품 엔진 검사(`npm run probe:phase1`)
+### 제품 엔진 검사(`npm run probe:engine`)
 
 앱이 쓰는 `src-tauri/src/ssh.rs`와 저장소를 직접 검증한다.
 
@@ -163,7 +163,7 @@ Python 가상환경에 `scripts/ftp-fixture-requirements.txt`를 설치한 뒤 �
 
 ```text
 docker ps -a --filter label=app.dachsterm.purpose=phase0-probe
-docker ps -a --filter label=app.dachsterm.purpose=phase1-probe
+docker ps -a --filter label=app.dachsterm.purpose=engine-probe
 ```
 
 ## 테마 구조

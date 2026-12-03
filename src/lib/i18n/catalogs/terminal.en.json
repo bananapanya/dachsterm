@@ -331,7 +331,7 @@
   "terminal.osPermission.request": "Ask to allow notifications",
   "terminal.osc52.theProgramChangedTheClipboard": "The program has changed the clipboard ({chars} characters, {breaks} line breaks). Please verify the content before pasting.",
   "terminal.osc52.theProgramChangedTheClipboardCharacters": "The program changed the clipboard ({chars} characters).",
-  "terminal.pasteConfirm.controlAndHiddenCharacters": "Control & hidden characters {value1}个",
+  "terminal.pasteConfirm.controlAndHiddenCharacters": "Control and hidden characters: {value1}",
   "terminal.pasteConfirm.evenCharactersNotShownIn": "Even characters not shown in preview are sent: {value1} characters.",
   "terminal.pasteConfirm.executePaste": "Execute paste",
   "terminal.pasteConfirm.lineBreaks": "Line break {value1} times",

@@ -101,14 +101,16 @@ enum ChatEvent {
 
 세션별 열기 방식은 `storage.rs`의 프로필 필드로 저장하고, 이관 형식에는 새 스키마 버전으로 넣는다([session-transfer](../session-transfer.md)). 나머지는 전역이다.
 
-| 화면 이름 | Claude 시작 | Codex `thread/start`·`turn/start` |
+Claude는 모드와 상관없이 `--permission-prompt-tool stdio --allow-dangerously-skip-permissions`로 시작하고, 모드는 시작 뒤 `set_permission_mode` 제어 요청으로 정한다(`chat/claude.rs`의 `arguments`, `MODES`).
+
+| 화면 이름 | Claude `set_permission_mode` | Codex `thread/start`·`turn/start` |
 |---|---|---|
-| 기본 | `--permission-mode manual` | `approvalPolicy:on-request`, `sandbox:workspace-write` |
-| 편집 자동 승인 | `--permission-mode acceptEdits` | (없음) |
-| 계획 | `--permission-mode plan` | (없음) |
+| 기본 | `default` | `approvalPolicy:on-request`, `sandbox:workspace-write` |
+| 편집 자동 승인 | `acceptEdits` | (없음) |
+| 계획 | `plan` | (없음) |
 | 읽기 전용 (Codex만) | (없음) | `sandboxPolicy:readOnly`, `on-request` |
-| 자동 | `--permission-mode auto` | `approvalsReviewer:auto_review`, `workspace-write` (CLI의 `--approve-for-me`와 같은지 AC.3에서 확인) |
-| 권한 확인 생략 (위험) | `--dangerously-skip-permissions` | `approvalPolicy:never`, `sandbox:danger-full-access` |
+| 자동 | `auto` | `approvalsReviewer:auto_review`, `workspace-write` (CLI의 `--approve-for-me`와 같은지 AC.3에서 확인) |
+| 권한 확인 생략 (위험) | `bypassPermissions` | `approvalPolicy:never`, `sandbox:danger-full-access` |
 
 - 프로그램과 모드의 목록은 `features/agents/agentOptions.ts` 한 곳에서 관리하고 채팅용 값을 추가한다.
 - 입력창의 권한 칩으로 열린 채팅의 모드를 바꾼다. Claude는 `set_permission_mode`, Codex는 다음 `turn/start`의 인자다.
@@ -248,7 +250,7 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
 ### 9.6 검증
 
 - 단위: 어댑터는 AC.0·AC.1에서 기록한 스트림의 **형태만 남긴** 샘플로 테스트한다. 대화 원문과 계정 정보는 저장소에 넣지 않는다. 실행기 스크립트 생성, 인용, ID 검사도 단위 테스트한다.
-- 네이티브(Windows): 서버 채팅은 `run-phase1.mjs --native`의 에이전트 단계(`verify-chat-native.mjs`의 `checkChatForwarding`)가 OpenSSH 검사 서버에 **stream-json을 말하는 가짜 `claude`**를 두어 로그인 없이 돈다. SSH는 실제이고 CLI만 대역이므로 결과는 "앱 경로 검증"으로 기록한다. 이 PC 채팅은 `npm run test:chat-native`가 로그인한 실제 CLI로 돌며 턴을 쓰므로 `verify-windows.ps1 -Native`에 넣지 않는다.
+- 네이티브(Windows): 서버 채팅은 `run-engine-probe.mjs --native`의 에이전트 단계(`verify-chat-native.mjs`의 `checkChatForwarding`)가 OpenSSH 검사 서버에 **stream-json을 말하는 가짜 `claude`**를 두어 로그인 없이 돈다. SSH는 실제이고 CLI만 대역이므로 결과는 "앱 경로 검증"으로 기록한다. 이 PC 채팅은 `npm run test:chat-native`가 로그인한 실제 CLI로 돌며 턴을 쓰므로 `verify-windows.ps1 -Native`에 넣지 않는다.
 - 실제 CLI: 로그인한 일회용 서버(`dachsterm-ac1`)에서 사람이나 에이전트가 앱으로 실행하고 기록한다. Mac은 실기기에서 같은 절차를 따른다. 이 PC의 실제 CLI 백엔드 검사는 `npm run probe:chat-live`(`chat/live_tests.rs`, `#[ignore]`)다.
 
 ## 10. 공개 배포 전 확인

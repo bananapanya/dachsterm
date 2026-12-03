@@ -183,7 +183,7 @@ describe('drafts about Kubernetes', () => {
         'app: Waiting CrashLoopBackOff · Restarts 3 · Last terminated OOMKilled (exit code 137)',
       );
       expect(logDraft({ context: 'prod', source: 'web/api-1', lines: ['boom'] }).title).toBe(
-        'Log lines: 1 · web/api-1',
+        'Log lines (1) · web/api-1',
       );
     } finally {
       setLocale('ko');

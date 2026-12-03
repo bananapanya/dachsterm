@@ -4,28 +4,11 @@ import { createRoot } from 'react-dom/client';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import type { TerminalSession } from '../../../src/features/terminal/session';
+import type { TunnelStatus as Status } from '../../../src/features/tunnels/serverPorts';
+import type { TunnelConfig as Config } from '../../../src/features/tunnels/tunnelConfig';
 import '../../../src/app/styles.css';
 import '../../../src/app/workspace.css';
 
-type Config = {
-  id: string;
-  profileId: string;
-  name: string;
-  kind: string;
-  port: number;
-  host: string;
-  targetPort: number;
-  autoStart: boolean;
-};
-type Status = {
-  id: string;
-  connectionId: string;
-  name: string;
-  kind: string;
-  port: number;
-  status: string;
-  message: string;
-};
 declare global {
   interface Window {
     __tunnelTest: {

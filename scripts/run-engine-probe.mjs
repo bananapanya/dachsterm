@@ -86,7 +86,7 @@ try {
       '--no-bundle',
     ]);
   if (!reuseBuild)
-    await run('cargo', ['build', '--locked', '-p', 'dachsterm', '--example', 'phase1_probe']);
+    await run('cargo', ['build', '--locked', '-p', 'dachsterm', '--example', 'engine_probe']);
   await run('docker', ['build', '-t', 'dachsterm-openssh-probe', 'tests/openssh']);
   capture([
     'run',
@@ -95,7 +95,7 @@ try {
     '--name',
     name,
     '--label',
-    'app.dachsterm.purpose=phase1-probe',
+    'app.dachsterm.purpose=engine-probe',
     '-p',
     '127.0.0.1::22',
     '-p',
@@ -124,7 +124,7 @@ try {
   // fixture, not the Git servers.
   if (!keyInstallOnly && !archiveOnly && !searchOnly) {
     // The HTTPS Git server answers as git.test on a network only the probe's containers join.
-    capture(['network', 'create', '--label', 'app.dachsterm.purpose=phase1-probe', network]);
+    capture(['network', 'create', '--label', 'app.dachsterm.purpose=engine-probe', network]);
     networkCreated = true;
     await run('docker', ['build', '-q', '-t', 'dachsterm-git-https', 'tests/git-https']);
     capture([
@@ -134,7 +134,7 @@ try {
       '--name',
       gitServer,
       '--label',
-      'app.dachsterm.purpose=phase1-probe',
+      'app.dachsterm.purpose=engine-probe',
       '--network',
       network,
       '--network-alias',
@@ -177,7 +177,7 @@ try {
         '--name',
         server,
         '--label',
-        'app.dachsterm.purpose=phase1-probe',
+        'app.dachsterm.purpose=engine-probe',
         '--network',
         network,
         '-p',
@@ -278,7 +278,7 @@ try {
         targetRoot,
         'debug',
         'examples',
-        `phase1_probe${process.platform === 'win32' ? '.exe' : ''}`,
+        `engine_probe${process.platform === 'win32' ? '.exe' : ''}`,
       ),
       [],
       {

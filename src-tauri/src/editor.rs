@@ -551,31 +551,15 @@ pub(crate) async fn atomic_replace(
     old: &str,
     new: &str,
 ) -> Result<()> {
-    let h = connections.handle(id)?;
-    let channel = h.channel_open_session().await.map_err(sftp::failure)?;
-    channel
-        .request_subsystem(true, "sftp")
+    sftp::posix_rename(connections, id, old, new)
         .await
-        .map_err(sftp::failure)?;
-    let raw = russh_sftp::client::RawSftpSession::new(channel.into_stream());
-    let version = raw.init().await.map_err(sftp::failure)?;
-    if !version.extensions.contains_key("posix-rename@openssh.com") {
-        return Err(Msg::NATIVE_EDITOR_SERVER_DOES_NOT_SUPPORT_ATOMIC.into());
-    }
-    let mut data = Vec::new();
-    for p in [old, new] {
-        data.extend_from_slice(&(p.len() as u32).to_be_bytes());
-        data.extend_from_slice(p.as_bytes());
-    }
-    let packet = raw
-        .extended("posix-rename@openssh.com", data)
-        .await
-        .map_err(sftp::failure)?;
-    if let russh_sftp::protocol::Packet::Status(s) = packet
-        && s.status_code == russh_sftp::protocol::StatusCode::Ok
-    {
-        Ok(())
-    } else {
-        Err(Msg::NATIVE_EDITOR_ATOMIC_FILE_REPLACEMENT_FAILED.into())
-    }
+        .map_err(|failure| match failure {
+            sftp::ReplaceFailure::Unsupported => {
+                Msg::NATIVE_EDITOR_SERVER_DOES_NOT_SUPPORT_ATOMIC.into()
+            }
+            sftp::ReplaceFailure::Refused => {
+                Msg::NATIVE_EDITOR_ATOMIC_FILE_REPLACEMENT_FAILED.into()
+            }
+            sftp::ReplaceFailure::Channel(e) => e,
+        })
 }

@@ -6,6 +6,7 @@ import { isMac, modKey } from '../lib/platform';
 import { titled, type ActionEntry, type KeyBinding } from './actionEntry';
 import type { AppShortcut } from './appShortcuts';
 import { folderEntries, goToPathEntry, searchEntries } from './fileActions';
+import { reviewable } from './useReviewTabs';
 import { allTabs, type Preset, type Side } from './workspaceLayout';
 
 export type { ActionContext, ActionEntry, ActionGroup, KeyBinding } from './actionEntry';
@@ -186,7 +187,14 @@ export const actionCatalog = [
     group: 'tab',
     shortcut: { name: 'review' },
     keys: { code: 'KeyG', shift: true },
-    blocked: (c) => (c.selected ? null : pickTerminal()),
+    // The same test the review opens with, so the palette does not offer what then does nothing.
+    blocked: (c) => {
+      const can = reviewable(c.selected);
+      if (can) return null;
+      return can === false && c.selected?.snapshot().status === 'connected'
+        ? tr('app.serverItems.noFolder')
+        : tr('app.actionCatalog.selectConnectedSshTab');
+    },
     run: (c) => c.selected && c.reviews.open(c.selected),
   }),
   titled('app.shortcutList.pauseInputSelectInputWindow', {

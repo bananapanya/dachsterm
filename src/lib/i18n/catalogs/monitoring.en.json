@@ -6,7 +6,7 @@
   "monitoring.monitorBar.collectionDisabled": "Data collection stopped",
   "monitoring.monitorBar.connecting": "Measuring...",
   "monitoring.monitorBar.interval": "Interval",
-  "monitoring.monitorBar.measurementPreparationInProgress": "Measurement preparation in progress",
+  "monitoring.monitorBar.measurementPreparationInProgress": "Preparing measurement",
   "monitoring.monitorBar.oldValue": " · Old value",
   "monitoring.monitorBar.oldValue2": "Old value",
   "monitoring.monitorBar.seconds": "{n} seconds",

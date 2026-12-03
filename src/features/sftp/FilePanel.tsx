@@ -1,11 +1,11 @@
 import type { BatchOutcome, FileListing as Listing } from './fileList';
 import { ArchiveFields } from './ArchiveFields';
 import { richText, tr } from '../../lib/i18n';
-import { TransferQueue, type Transfer } from './TransferQueue';
+import { TransferQueue } from './TransferQueue';
 import { EditorPicker } from './EditorPicker';
 import { PermissionEditor } from './PermissionEditor';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { call, desktop, errorText, userAtHost } from '../../lib/ipc';
+import { call, errorText, userAtHost } from '../../lib/ipc';
 import { useFileDrop } from '../../lib/fileDrop';
 import { rememberEditor, savedEditor, savedUploadMode } from '../../lib/externalEdit';
 import type { ExternalEdit as Edit } from '../../lib/externalEdit';
@@ -21,7 +21,7 @@ import { useFileDragOut } from './dragOut';
 import { copyPathsItem, fileKeys, isDeleteKey } from './fileMenuItems';
 import { sessionSource } from '../terminal/sessionKind';
 import { operationText } from './fileOperation';
-type FileClipboard = { sourceId: string; operation: 'copy' | 'move'; paths: string[] };
+import { useFileQueues, type FileClipboard } from './useFileQueues';
 export function FilePanel({ session }: { session?: TerminalSession }) {
   if (!session)
     return (
@@ -70,10 +70,8 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [conflict, setConflict] = useState('skip');
   const [pendingDrop, setPendingDrop] = useState<string[]>([]);
-  const [edits, setEdits] = useState<Edit[]>([]);
   const [trayChoice, setTrayChoice] = useState<boolean | null>(null);
   const [operation, setOperation] = useState('');
   const [value, setValue] = useState('');
@@ -110,32 +108,8 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
     if (state.status === 'connected') void load('.');
   }, [state.status, load]);
   const { follow, setFollow } = useDirectoryFollow(session, load, isFtp || working);
-  useEffect(() => {
-    if (!desktop) return;
-    let alive = true;
-    async function poll() {
-      try {
-        const [t, e, c] = await Promise.all([
-          call<Transfer[]>('transfer_list'),
-          call<Edit[]>('edit_list'),
-          call<FileClipboard | null>('file_clipboard', { action: 'get', value: null }),
-        ]);
-        if (alive) {
-          setTransfers(t);
-          setEdits(e);
-          setClipboard(c);
-        }
-      } catch {
-        /* A closed app cannot update its view. */
-      }
-    }
-    void poll();
-    const timer = setInterval(() => void poll(), 1000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, []);
+  const reload = () => void load(listing.path, selected?.name);
+  const { transfers, edits } = useFileQueues(id, reload, setClipboard);
   const dropOver = useFileDrop(panel, setPendingDrop, state.status === 'connected');
   const view = useMemo(() => ({ showHidden: hidden, filter, sort }), [hidden, filter, sort]);
   const listFolder = useCallback(

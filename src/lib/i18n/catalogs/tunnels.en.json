@@ -29,7 +29,7 @@
   "tunnels.tunnelCard.deletedSession": "Deleted session",
   "tunnels.tunnelCard.disableAutoStartOnConnection": "Auto-start/stop on connection",
   "tunnels.tunnelCard.editAutoStartDelete": "Edit · Auto-start · Delete",
-  "tunnels.tunnelCard.enableAutoStartOnConnection": "Auto-start on connection开启",
+  "tunnels.tunnelCard.enableAutoStartOnConnection": "Turn on auto-start on connection",
   "tunnels.tunnelCard.executeSshConnection": "Run SSH connection",
   "tunnels.tunnelCard.myPc": "My PC",
   "tunnels.tunnelCard.myPcSide": "My PC side",

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Icon, type IconName } from '../components/Icon';
+import { isFtpProtocol } from '../features/sessions/protocol';
 import type { TerminalSession } from '../features/terminal/session';
 import { tr } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
@@ -49,7 +50,7 @@ export function useSessionBadges({
     const open = openOf(profile.id, sessions, chats, tunnels, order);
     const badges: Badge[] = [
       {
-        icon: profile.protocol === 'ftp' ? 'folder' : 'terminal',
+        icon: isFtpProtocol(profile.protocol) ? 'folder' : 'terminal',
         count: open.tabs.length,
         label: tr('app.sessionBadges.tabs', { count: open.tabs.length }),
         go: () => show(nextTab(open.tabs, focused)),

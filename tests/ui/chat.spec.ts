@@ -191,7 +191,7 @@ test('permission mode, effort, usage, a new chat beside and copying', async ({ p
 
   await expect(page.getByRole('button', { name: '모델 Opus' })).toHaveText('Opus · High');
   await page.getByRole('button', { name: '모델 Opus' }).click();
-  await page.getByRole('group', { name: '노력 수준' }).getByRole('button', { name: 'Max' }).click();
+  await page.getByRole('group', { name: '추론 강도' }).getByRole('button', { name: 'Max' }).click();
   expect(await calls()).toContain('chat_set_effort');
   await expect(page.getByRole('button', { name: '모델 Opus' })).toHaveText('Opus · Max');
   await page.getByRole('switch', { name: /Ultracode/ }).check();
@@ -459,7 +459,7 @@ test('a codex chat starts codex and offers its own modes and efforts', async ({ 
   ).toEqual([{ value: 'gpt-x', label: 'GPT-X', levels: ['low', 'high', 'ultra'] }]);
 
   await page.getByRole('button', { name: '모델 GPT-X' }).click();
-  const efforts = page.getByRole('group', { name: '노력 수준' });
+  const efforts = page.getByRole('group', { name: '추론 강도' });
   await expect(efforts.getByRole('button', { name: 'Ultra' })).toBeVisible();
   await expect(page.getByRole('switch', { name: /Ultracode/ })).toHaveCount(0);
   await efforts.getByRole('button', { name: 'Low' }).click();

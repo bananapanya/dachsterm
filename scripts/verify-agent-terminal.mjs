@@ -399,7 +399,7 @@ export async function verifyAgentTerminal({
   await page.locator('.tab-strip').getByRole('tab').first().click();
   console.log('PASS native first close note, and a server without tmux gets a plain shell');
 
-  // The local agent is the fixture's own agent behind the isolated pipe set by run-phase1.
+  // The local agent is the fixture's own agent behind the isolated pipe set by run-engine-probe.
   setStage('DX.2 agent forwarding');
   const mine = docker(['exec', container, 'ssh-keygen', '-lf', '/run/probe/rsa.pub']).split(' ')[1];
   const work = '/home/probe/dx-native';
@@ -654,7 +654,7 @@ export async function verifyAgentTerminal({
   }
 
   // DX.12: HTTPS Git credentials through the server's own git, against the fixture's HTTPS Git
-  // server. This PC's git runs with the isolated HOME and `store` helper run-phase1 prepared.
+  // server. This PC's git runs with the isolated HOME and `store` helper run-engine-probe prepared.
   setStage('DX.12 HTTPS Git credentials');
   const credentialName = 'HTTPS 자격 증명 테스트';
   const httpsWork = '/home/probe/dx12-native';

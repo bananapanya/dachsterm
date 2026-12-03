@@ -17,12 +17,16 @@ export const defaultSerial: SerialSettings = {
   flow: 'none',
 };
 
+/** FTP and FTPS: a file tab with no terminal, which every other protocol opens. */
+export function isFtpProtocol(protocol: Protocol) {
+  return protocol === 'ftp' || protocol === 'ftps';
+}
 /**
  * Only FTP needs a saved user name. Telnet and serial log in inside the terminal (CG.4, CG.5),
  * and an SSH session saved without one is asked for it when it connects (W.2).
  */
 export function needsUsername(p: Pick<Profile, 'protocol'>) {
-  return p.protocol === 'ftp' || p.protocol === 'ftps';
+  return isFtpProtocol(p.protocol);
 }
 /** `115200 8N1`, as a console's label says it, with flow control when there is one. */
 export function serialLabel(p: Pick<Profile, 'serial'>) {

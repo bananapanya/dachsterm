@@ -237,7 +237,7 @@
   - 재시작(AC.9): 앱을 끄고 같은 데이터 폴더로 다시 켠 뒤 팝오버 **지난 채팅**의 첫 항목을 열어 새 에이전트가 같은 세션을 잇고, 분리 창에서 받은 답을 기억함.
   - 실행 횟수: 4회. 1회차는 팝오버를 단축키로 여는 단계가 실패(아이콘 클릭으로 바꿈), 2회차는 승인 카드 선택자(`group`)를 고친 뒤 허용 단계에서 같은 대화의 앞선 거부를 보고 모델이 다시 시도하지 않아 실패(두 번째 요청 문구를 바꿈), 3회차는 분리 창을 닫는 호출이 창과 함께 끝나 오류로 보고됨(무시하도록 고침), 4회차 통과. 왕복은 1·2회차에서 통과해 3·4회차는 `DACHSTERM_CHAT_SKIP_ROUND_TRIPS=1`로 건너뜀.
   - **터미널로 열기**는 서버 채팅 전용이라 이 PC 검사에 넣지 않았다.
-- **AC.11 앱 경로(Windows WebView2, 실제 OpenSSH 픽스처, 가짜 `claude`):** `node scripts/run-phase1.mjs --native --agent-only --reuse-build`의 `AC.11 chat agent forwarding` 단계(`verify-agent-terminal.mjs` → `checkChatForwarding`). 설계 §9.6대로 서버의 `~/.local/bin/claude`를 stream-json을 말하고 메시지를 셸 명령으로 실행하는 대역(python)으로 두고 끝나면 지운다. SSH·러너·agent 전달은 실제다. agent 전달을 켠 세션을 연결 트리 **채팅으로 열기…**(자체 로그인, 터미널 공유 없음)로 열고:
+- **AC.11 앱 경로(Windows WebView2, 실제 OpenSSH 픽스처, 가짜 `claude`):** `node scripts/run-engine-probe.mjs --native --agent-only --reuse-build`의 `AC.11 chat agent forwarding` 단계(`verify-agent-terminal.mjs` → `checkChatForwarding`). 설계 §9.6대로 서버의 `~/.local/bin/claude`를 stream-json을 말하고 메시지를 셸 명령으로 실행하는 대역(python)으로 두고 끝나면 지운다. SSH·러너·agent 전달은 실제다. agent 전달을 켠 세션을 연결 트리 **채팅으로 열기…**(자체 로그인, 터미널 공유 없음)로 열고:
   - 채팅의 `git push`(ssh 원격, `BatchMode`) → 채팅 탭에 **키 서명 요청** 카드 → **이번만 허용** → 푸시 성공. 러너의 `agent.sock`이 붙기 채널의 `SSH_AUTH_SOCK`을 가리키고 에이전트 환경의 `SSH_AUTH_SOCK`이 이 링크임을 진단 출력으로 확인.
   - 채팅 연결의 `sshd`만 끊고 **다시 연결** → 링크가 새 소켓으로 바뀌어 다음 푸시도 카드 허용 뒤 성공, 원격 마지막 커밋 `c4`.
   - 결과: 위 묶음 전체 `PASS` 51줄, 종료 코드 0(이 커밋의 코드로 다시 빌드한 앱).

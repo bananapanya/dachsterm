@@ -10,6 +10,7 @@ pub mod named_workspaces;
 mod open_as;
 mod proxy;
 mod serial;
+mod target;
 pub use chats::ChatRecord;
 pub use git_credentials::GitCredential;
 pub use login::AGENT_SOURCES;

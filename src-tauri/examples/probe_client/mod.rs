@@ -1,5 +1,5 @@
 //! The SSH terminal client the endurance probe drives: connect, trust, read to a marker, close.
-//! `phase1_probe` keeps its own copy of the same client. Move both here before a third probe
+//! `engine_probe` keeps its own copy of the same client. Move both here before a third probe
 //! needs one (engineering rules §4).
 #![allow(dead_code)]
 use dachsterm::{

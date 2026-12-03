@@ -28,11 +28,10 @@ import type { TerminalSession } from '../features/terminal/session';
 import { StatusBadge } from '../features/terminal/StatusBadge';
 import { call, errorText, type Profile, type Snapshot } from '../lib/ipc';
 import { chatReportOf, type AgentSource } from './agentStatus';
-import { targetOf, viaOf, type ChatTarget } from './chatTarget';
+import { sshChatPlace, targetOf, type ChatTarget } from './chatTarget';
 import { useChatActivity } from './useActivitySources';
 import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher';
 import { ChatCell } from './ChatCell';
-import { tunnelTerminal } from './tunnelTerminal';
 import { useAskAgent } from './useAskAgent';
 import { PlainTab } from './GroupTabBar';
 import type { PastChat } from './PastChats';
@@ -223,16 +222,13 @@ export function useChatTabs({
       },
     ];
   });
+  const sshPlace = (profile: Profile) => sshChatPlace(sessions, profile);
   const asker = useAskAgent({
     chats,
     profiles,
     program,
-    // Over SSH the new chat shares a terminal's connection to that server when one is up.
     open: ({ profile, folder, program: agent }) => {
-      const terminal = profile && tunnelTerminal(sessions, profile);
-      const place: ChatPlace = profile
-        ? { kind: 'ssh', profile, via: terminal ? viaOf(terminal) : undefined }
-        : { kind: 'local', name: '' };
+      const place: ChatPlace = profile ? sshPlace(profile) : { kind: 'local', name: '' };
       return open({ place, folder, program: agent });
     },
     show,
@@ -328,10 +324,7 @@ export function useChatTabs({
           program={program}
           open={(folder, chosen, mode) => {
             setAsking(null);
-            open(
-              { place: { kind: 'ssh', profile: asking.profile }, folder, program: chosen },
-              mode,
-            );
+            open({ place: sshPlace(asking.profile), folder, program: chosen }, mode);
           }}
           close={() => setAsking(null)}
         />

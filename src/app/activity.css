@@ -16,11 +16,12 @@
 .status-bar .activity-toggle:hover {
   background: var(--color-action-hover);
 }
+/* A count badge: the accent color is kept for badges and decoration, apart from selection. */
 .activity-count {
   padding: 0 var(--space-xs);
   border-radius: var(--radius-full);
-  background: var(--color-action-primary);
-  color: var(--color-text-on-action);
+  background: var(--color-action-accent);
+  color: var(--color-action-on-accent);
   font-weight: var(--font-weight-semibold);
 }
 .activity-popover {

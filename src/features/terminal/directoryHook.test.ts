@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { atShellPrompt, HookEchoFilter } from './directoryHook';
+import { atShellPrompt, HookEchoFilter, ReplayHookScrubber } from './directoryHook';
 
 const marker = '\x1b]1337;DachsTermReady=abc\x07';
 const echoStart = 'DachsTermHookabc';
@@ -68,5 +68,41 @@ describe('HookEchoFilter', () => {
     const large = 'x'.repeat(70000);
     expect(filter.push(large)).toBe(large);
     expect(filter.active).toBe(false);
+  });
+});
+
+describe('ReplayHookScrubber', () => {
+  const echo =
+    " : DachsTermHook1a2b3c4d; __dachs_hook; printf '\\033]1337;DachsTermReady=1a2b3c4d\\007'\r\n";
+  const marker = '\x1b]1337;DachsTermReady=1a2b3c4d\x07';
+  const replay = `old output\r\nuser@host:~$${echo}${marker}user@host:~$ `;
+
+  it('drops the hook echo a new window replays, as the live filter did', () => {
+    const scrubber = new ReplayHookScrubber();
+    const shown = scrubber.push(replay) + scrubber.flush();
+    // What was typed before the echo's first word is wiped with the line, as on the live screen.
+    expect(shown).toBe('old output\r\nuser@host:~$ : \r\x1b[2Kuser@host:~$ ');
+    expect(shown).not.toContain('DachsTerm');
+  });
+
+  it('finds an echo cut across replayed frames, wherever the cut falls', () => {
+    for (let cut = 1; cut < replay.length; cut++) {
+      const scrubber = new ReplayHookScrubber();
+      const shown = scrubber.push(replay.slice(0, cut)) + scrubber.push(replay.slice(cut));
+      expect(shown + scrubber.flush(), String(cut)).not.toContain('DachsTerm');
+    }
+  });
+
+  it('keeps output with no hook, and an echo whose marker never came', () => {
+    const scrubber = new ReplayHookScrubber();
+    expect(scrubber.push('plain text')).toBe('plain text');
+    // A tail that may begin an echo waits for the next frame, and comes out at the end.
+    expect(scrubber.push(' Dachs')).toBe(' ');
+    expect(scrubber.push('hund')).toBe('Dachshund');
+    expect(scrubber.push(' DachsTerm')).toBe(' ');
+    expect(scrubber.flush()).toBe('DachsTerm');
+    const failed = new ReplayHookScrubber();
+    const text = `$${echo}error\r\n$ `;
+    expect(failed.push(text) + failed.flush()).toBe(text);
   });
 });

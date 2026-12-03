@@ -245,7 +245,7 @@ pub async fn run(manager: &Arc<Connections>, store: &Arc<Store>, paths: &[PathBu
     Ok(())
 }
 
-/// The refusing server (`AllowAgentForwarding no`) is the MFA fixture; see `phase1_probe`.
+/// The refusing server (`AllowAgentForwarding no`) is the MFA fixture; see `engine_probe`.
 pub fn refused(notice: Option<&str>) -> bool {
     notice.is_some_and(|m| m.contains("허용하지 않아"))
 }

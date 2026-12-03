@@ -86,7 +86,7 @@
   "chat.chatPanels.context2": "Context {value1} / {value2} ({percentage}%)",
   "chat.chatPanels.dangerous": "{label} (Risky)",
   "chat.chatPanels.effort": "Effort",
-  "chat.chatPanels.effortLevel": "Effort level",
+  "chat.chatPanels.effortLevel": "Effort",
   "chat.chatPanels.failed": "Failed",
   "chat.chatPanels.inputOutput": "Input · Output",
   "chat.chatPanels.lastTurn": "Last turn",

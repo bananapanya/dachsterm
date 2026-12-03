@@ -5,10 +5,7 @@ use russh_sftp::{
     protocol::{FileAttributes, OpenFlags},
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{path::PathBuf, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
 pub fn path(value: &str) -> Result<()> {
@@ -421,71 +418,55 @@ pub(crate) async fn resumed(
     Ok(())
 }
 
-pub async fn transfer(
-    s: &SftpSession,
-    remote: &str,
-    local: &Path,
-    remote_temp: &str,
-    local_temp: &Path,
-    upload: bool,
-    progress: impl Fn(u64, u64),
-) -> Result<()> {
-    let mut buffer = vec![0; 65536];
-    let mut done = 0;
-    if upload {
-        if s.try_exists(remote).await.map_err(failure)? {
-            return Err(Msg::NATIVE_SFTP_DESTINATION_FILE_ALREADY_EXISTS_PLEASE.into());
-        }
-        let mut source = tokio::fs::File::open(local).await.map_err(failure)?;
-        let total = source.metadata().await.map_err(failure)?.len();
-        let mut dest = s
-            .open_with_flags_and_attributes(
-                remote_temp,
-                OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE,
-                FileAttributes {
-                    permissions: Some(0o600),
-                    ..Default::default()
-                },
-            )
-            .await
-            .map_err(failure)?;
-        loop {
-            let n = source.read(&mut buffer).await.map_err(failure)?;
-            if n == 0 {
-                break;
-            }
-            dest.write_all(&buffer[..n]).await.map_err(failure)?;
-            done += n as u64;
-            progress(done, total);
-        }
-        dest.flush().await.map_err(failure)?;
-        dest.shutdown().await.map_err(failure)?;
-        s.rename(remote_temp, remote).await.map_err(failure)?;
-    } else {
-        let mut source = s.open(remote).await.map_err(failure)?;
-        let total = s.metadata(remote).await.map_err(failure)?.size.unwrap_or(0);
-        let mut dest = tokio::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(local_temp)
-            .await
-            .map_err(failure)?;
-        loop {
-            let n = source.read(&mut buffer).await.map_err(failure)?;
-            if n == 0 {
-                break;
-            }
-            dest.write_all(&buffer[..n]).await.map_err(failure)?;
-            done += n as u64;
-            progress(done, total);
-        }
-        dest.sync_all().await.map_err(failure)?;
-        drop(dest);
-        // Hard link is an atomic no-replace commit on the same local filesystem.
-        tokio::fs::hard_link(local_temp, local)
-            .await
-            .map_err(|_| Msg::NATIVE_SFTP_LOCAL_DESTINATION_ALREADY_EXISTS_OR.to_string())?;
-        tokio::fs::remove_file(local_temp).await.map_err(failure)?;
+/// Why a one-step replace did not happen. Each caller words it for what it was saving.
+pub(crate) enum ReplaceFailure {
+    /// The server has no `posix-rename@openssh.com`, so the target cannot be replaced safely.
+    Unsupported,
+    /// The server refused the rename.
+    Refused,
+    /// The SFTP channel itself failed, already worded.
+    Channel(String),
+}
+
+/// Moves `old` over an existing `new` in one step with OpenSSH's `posix-rename` extension. Plain
+/// SFTP rename refuses an existing target, and removing it first would leave a moment with no
+/// file. A server without the extension fails here, before anything changes.
+pub(crate) async fn posix_rename(
+    connections: &Connections,
+    id: &str,
+    old: &str,
+    new: &str,
+) -> std::result::Result<(), ReplaceFailure> {
+    let channel_failed = |e: String| ReplaceFailure::Channel(e);
+    let h = connections.handle(id).map_err(channel_failed)?;
+    let channel = h
+        .channel_open_session()
+        .await
+        .map_err(|e| channel_failed(failure(e)))?;
+    channel
+        .request_subsystem(true, "sftp")
+        .await
+        .map_err(|e| channel_failed(failure(e)))?;
+    let raw = russh_sftp::client::RawSftpSession::new(channel.into_stream());
+    let version = raw.init().await.map_err(|e| channel_failed(failure(e)))?;
+    if !version.extensions.contains_key("posix-rename@openssh.com") {
+        return Err(ReplaceFailure::Unsupported);
     }
-    Ok(())
+    let mut data = Vec::new();
+    for path in [old, new] {
+        data.extend_from_slice(&(path.len() as u32).to_be_bytes());
+        data.extend_from_slice(path.as_bytes());
+    }
+    match raw
+        .extended("posix-rename@openssh.com", data)
+        .await
+        .map_err(|e| channel_failed(failure(e)))?
+    {
+        russh_sftp::protocol::Packet::Status(s)
+            if s.status_code == russh_sftp::protocol::StatusCode::Ok =>
+        {
+            Ok(())
+        }
+        _ => Err(ReplaceFailure::Refused),
+    }
 }

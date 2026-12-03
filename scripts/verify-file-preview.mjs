@@ -201,7 +201,7 @@ export async function checkFilePreview(page, command, pane, directory) {
 /**
  * FV.2 against a real SFTP server: the file is fetched, marked as downloaded, handed to the
  * program for its type, and a save there asks before it is uploaded. Run through
- * `node scripts/run-phase1.mjs --native --edit-only`.
+ * `node scripts/run-engine-probe.mjs --native --edit-only`.
  */
 export async function verifyServerOpenByDefault({
   pane,
