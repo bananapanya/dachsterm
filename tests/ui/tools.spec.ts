@@ -21,10 +21,11 @@ test('the tools menu has the planned order and keeps the tunnel where it was', a
   await openTools(page);
   const items = page.locator('.toolbar-menu-items');
   const labels = await items.locator(':scope > button, .menu-label, nav button').allInnerTexts();
-  expect(labels.slice(0, 8).map((text) => text.trim())).toEqual([
+  expect(labels.slice(0, 9).map((text) => text.trim())).toEqual([
     '터널',
     'SSH 키 만들기',
     '문서 편집기',
+    'Claude Code 세션',
     '네트워크',
     '포트 개통',
     '포트 사용 여부',
