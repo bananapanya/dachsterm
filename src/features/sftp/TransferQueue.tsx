@@ -75,12 +75,14 @@ const size = (n: number) =>
     : n < 1048576
       ? `${(n / 1024).toFixed(1)} KB`
       : `${(n / 1048576).toFixed(1)} MB`;
-function Results({ id, count }: { id: string; count: number }) {
+export function Results({ id, count }: { id: string; count: number }) {
   const [offset, setOffset] = useState(0);
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The next request waits for the last answer, so a slow queue never has two on their way.
     const poll = () =>
       void call<Item[]>('transfer_items', { id, offset })
         .then((items) => {
@@ -88,12 +90,14 @@ function Results({ id, count }: { id: string; count: number }) {
         })
         .catch((e) => {
           if (alive) setError(errorText(e));
+        })
+        .finally(() => {
+          if (alive) timer = setTimeout(poll, 2000);
         });
     poll();
-    const timer = setInterval(poll, 2000);
     return () => {
       alive = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [id, offset]);
   return (
