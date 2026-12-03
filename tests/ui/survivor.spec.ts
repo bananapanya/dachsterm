@@ -339,3 +339,26 @@ test('page lifecycle suspension preserves a pending card and checkpoints without
   expect(after.profile.checkpoint?.tick).toBe(before.tick);
   expect(after.profile.settlements).toHaveLength(0);
 });
+
+test('Space dodges once, recharge freezes in pause, and the pointer button works after resume', async ({
+  page,
+}) => {
+  await start(page, true);
+  const dash = page.getByRole('button', { name: '회피', exact: true });
+  await page.keyboard.down('Space');
+  await page.clock.runFor(300);
+  const after = await state(page);
+  expect(after.x).toBeCloseTo(1726);
+  await expect(dash).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('p');
+  await page.clock.runFor(5000);
+  expect((await state(page)).tick).toBe(after.tick);
+  await page.keyboard.up('Space');
+  await page.keyboard.press('p');
+  await page.clock.runFor(3900);
+  await expect(dash).toHaveAttribute('aria-disabled', 'false');
+  await dash.click();
+  await page.clock.runFor(220);
+  expect((await state(page)).x).toBeGreaterThan(after.x + 100);
+  await expect(page.locator('.survivor-field canvas')).toBeFocused();
+});

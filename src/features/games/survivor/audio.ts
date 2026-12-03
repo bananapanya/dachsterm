@@ -1,6 +1,6 @@
 import type { SurvivorRun } from './types';
 
-type Cue = 'hit' | 'xp' | 'level' | 'evolution' | 'boss';
+type Cue = 'hit' | 'xp' | 'level' | 'evolution' | 'boss' | 'dash' | 'spark' | 'quill' | 'hurt';
 /** Bounded synthesis, no assets/network. A gesture is required before AudioContext creation. */
 export class SurvivorAudio {
   private context: AudioContext | null = null;
@@ -13,6 +13,9 @@ export class SurvivorAudio {
   private evolutions = 0;
   private damage = -1;
   private stage = '';
+  private dash = 0;
+  private spark = 0;
+  private quill = 0;
   private hits = new Map<string, number>();
   reset() {
     this.stop();
@@ -23,6 +26,7 @@ export class SurvivorAudio {
     this.evolutions = 0;
     this.damage = -1;
     this.stage = '';
+    this.dash = this.spark = this.quill = 0;
     this.hits.clear();
     this.lastAt = -Infinity;
   }
@@ -48,8 +52,14 @@ export class SurvivorAudio {
       hits.set(`b${run.bite.lastAttack.id}`, run.bite.lastAttack.hitIds.length);
     for (const [id, count] of hits) if (count > (this.hits.get(id) ?? 0)) cue = 'hit';
     this.hits = hits;
-    if (run.kills > this.kills || (run.lastDamage && run.lastDamage.tick !== this.damage))
-      cue = 'hit';
+    if (run.kills > this.kills) cue = 'hit';
+    if (run.weaponTimers.quill > this.quill) cue = 'quill';
+    if (run.weaponTimers.spark > this.spark) cue = 'spark';
+    if (run.player.dash.readyTick > this.dash) cue = 'dash';
+    if (run.lastDamage && run.lastDamage.tick !== this.damage) cue = 'hurt';
+    this.quill = run.weaponTimers.quill;
+    this.spark = run.weaponTimers.spark;
+    this.dash = run.player.dash.readyTick;
     if (run.level > this.level) cue = 'level';
     if (evolved > this.evolutions) cue = 'evolution';
     if (stage !== this.stage && run.stage.phase === 'bossWarning') cue = 'boss';
@@ -75,13 +85,17 @@ export class SurvivorAudio {
     const oscillator = ctx.createOscillator(),
       gain = ctx.createGain();
     const [from, to, duration] = {
+      dash: [390, 130, 0.12],
+      spark: [1000, 180, 0.13],
+      quill: [720, 340, 0.08],
+      hurt: [110, 48, 0.17],
       hit: [180, 65, 0.09],
       xp: [650, 900, 0.07],
       level: [320, 720, 0.22],
       evolution: [420, 1100, 0.3],
       boss: [150, 80, 0.3],
     }[cue];
-    oscillator.type = cue === 'hit' ? 'triangle' : 'sine';
+    oscillator.type = cue === 'hit' || cue === 'spark' || cue === 'hurt' ? 'triangle' : 'sine';
     oscillator.frequency.setValueAtTime(from, ctx.currentTime);
     oscillator.frequency.exponentialRampToValueAtTime(to, ctx.currentTime + duration);
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);

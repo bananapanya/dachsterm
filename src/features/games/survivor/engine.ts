@@ -1,4 +1,5 @@
 import {
+  DASH,
   FIXED_STEP,
   INVULNERABLE_TICKS,
   MAX_CATCH_UP_TICKS,
@@ -67,6 +68,7 @@ export function newSurvivor(seed = 1, options: SurvivorStartOptions = {}): Survi
       stats: start.stats,
       facing: { x: 1, y: 0 },
       moving: false,
+      dash: { untilTick: 0, readyTick: 0, direction: { x: 1, y: 0 } },
       recoil: { x: 0, y: 0 },
       invulnerableUntilTick: 0,
     },
@@ -78,7 +80,7 @@ export function newSurvivor(seed = 1, options: SurvivorStartOptions = {}): Survi
     abilities: [],
     startBonuses: start.bonuses,
     unlockedWeapons: start.unlockedWeapons,
-    weaponTimers: { boomerang: 0, wave: 0, trail: 0, acorn: 0 },
+    weaponTimers: { boomerang: 0, wave: 0, trail: 0, acorn: 0, spark: 0, quill: 0 },
     orbitAngle: 0,
     attacks: [],
     nextAttackId: 1,
@@ -87,6 +89,7 @@ export function newSurvivor(seed = 1, options: SurvivorStartOptions = {}): Survi
     rerolls: start.rerolls,
     gold: 0,
     kills: 0,
+    defeats: [],
     level: 1,
     xp: 0,
     pendingChoices: 0,
@@ -138,21 +141,26 @@ function movePlayer(run: SurvivorRun, input: SurvivorInput) {
     dx /= magnitude;
     dy /= magnitude;
   }
-  if (magnitude > 0) {
+  if (magnitude > 0 && run.tick >= p.dash.untilTick) {
     const length = Math.hypot(dx, dy);
     p.facing.x = dx / length;
     p.facing.y = dy / length;
   }
-  p.x = clamp(
-    p.x + (dx * p.stats.moveSpeed + p.recoil.x) * FIXED_STEP,
-    p.radius,
-    WORLD.width - p.radius,
-  );
-  p.y = clamp(
-    p.y + (dy * p.stats.moveSpeed + p.recoil.y) * FIXED_STEP,
-    p.radius,
-    WORLD.height - p.radius,
-  );
+  if (input.dash && run.tick >= p.dash.readyTick) {
+    p.dash.direction = { ...p.facing };
+    p.dash.untilTick = run.tick + DASH.ticks;
+    p.dash.readyTick = run.tick + DASH.cooldown;
+    p.invulnerableUntilTick = Math.max(p.invulnerableUntilTick, p.dash.untilTick);
+  }
+  const dashing = run.tick < p.dash.untilTick;
+  const speed = dashing ? DASH.speed : p.stats.moveSpeed;
+  if (dashing) {
+    dx = p.dash.direction.x;
+    dy = p.dash.direction.y;
+    p.moving = true;
+  }
+  p.x = clamp(p.x + (dx * speed + p.recoil.x) * FIXED_STEP, p.radius, WORLD.width - p.radius);
+  p.y = clamp(p.y + (dy * speed + p.recoil.y) * FIXED_STEP, p.radius, WORLD.height - p.radius);
   p.recoil.x *= RECOIL_DECAY;
   p.recoil.y *= RECOIL_DECAY;
 }
@@ -160,10 +168,20 @@ function movePlayer(run: SurvivorRun, input: SurvivorInput) {
 function reapEnemies(run: SurvivorRun): boolean {
   let alive = 0;
   let bossKilled = false;
+  // Entries are chronological. Keep only a short, bounded set of defeat effects.
+  while (run.defeats.length && run.tick - run.defeats[0].tick >= 16) run.defeats.shift();
   for (const enemy of run.enemies) {
     if (enemy.hp > 0) run.enemies[alive++] = enemy;
     else {
       run.kills++;
+      if (run.defeats.length < 24)
+        run.defeats.push({
+          x: enemy.x,
+          y: enemy.y,
+          tick: run.tick,
+          id: enemy.id,
+          radius: enemy.radius,
+        });
       if (enemy.kind === 'boss' && enemy.id === run.stage.bossId) bossKilled = true;
       dropEnemyLoot(run, enemy);
       recycleEnemy(run, enemy);

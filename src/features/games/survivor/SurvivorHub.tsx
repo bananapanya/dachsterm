@@ -11,7 +11,18 @@ import {
   type Purchase,
 } from './profile';
 import { SurvivorProfileStore } from './profileStore';
+import { ItemArt } from './ItemArt';
 import './hub.css';
+
+function priceDescription(cost: number, balanceAfter: number) {
+  return tr('games.survivorHub.goldPurchaseCosts', {
+    cost,
+    value2:
+      balanceAfter < 0
+        ? tr('games.survivorHub.insufficientBalance')
+        : tr('games.survivorHub.gold', { value1: balanceAfter.toLocaleString() }),
+  });
+}
 
 /** Standalone hub; G.8.5 owns the tab/session lifetime and supplies start callbacks. */
 export function SurvivorHub({
@@ -60,12 +71,26 @@ export function SurvivorHub({
           e.preventDefault();
       }}
     >
-      <h2>{tr('games.survivorHub.dachsSurvivorShelter2')}</h2>
-      <p>
+      <header className="survivor-shelter">
+        <div className="survivor-shelter-copy">
+          <h2>{tr('games.survivorHub.dachsSurvivorShelter2')}</h2>
+          <p>{tr('games.survivorGame.surviveInTheForestAnd')}</p>
+          <button
+            className="survivor-start"
+            disabled={!writable}
+            onClick={() => onStart(p.revision)}
+          >
+            {tr('games.survivorHub.startNewChallenge')} <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div className="survivor-shelter-art" aria-hidden="true" />
+      </header>
+      <div className="survivor-wallet">
+        <ItemArt item="gold" />
         {richText('games.survivorHub.goldPrepareForUpgradeAnd', {
           value1: <strong data-testid="survivor-balance">{p.gold.toLocaleString()}</strong>,
         })}
-      </p>
+      </div>
       <p role="status">{state.error ?? notice}</p>
       {state.mode === 'loading' && <p>{tr('games.survivorHub.checkingOwnership')}</p>}
       {state.mode === 'readonly' && (
@@ -97,9 +122,6 @@ export function SurvivorHub({
           {tr('games.survivorHub.retrySave')}
         </button>
       )}
-      <button disabled={!writable} onClick={() => onStart(p.revision)}>
-        {tr('games.survivorHub.startNewChallenge')}
-      </button>
       <h3>{tr('games.survivorHub.permanentUpgrade')}</h3>
       <div className="survivor-shop">
         {UPGRADE_IDS.map((id) => {
@@ -107,36 +129,39 @@ export function SurvivorHub({
             q = purchaseQuote(p, { kind: 'upgrade', id });
           return (
             <article key={id} aria-label={spec.name}>
-              <h4>
-                {spec.name}{' '}
-                <small>
-                  {q.rank}/{spec.costs.length}
-                </small>
-              </h4>
+              <div className="survivor-merch">
+                <ItemArt item={id} />
+                <div>
+                  <h4>{spec.name}</h4>
+                  <small>
+                    {q.rank} / {spec.costs.length}
+                  </small>
+                  <div className="survivor-ranks" aria-hidden="true">
+                    {spec.costs.map((cost, i) => (
+                      <i key={cost} data-filled={i < q.rank} />
+                    ))}
+                  </div>
+                </div>
+              </div>
               <p>
-                {spec.effect} +{q.rank * spec.perRank}%
+                {spec.effect} <b>+{q.rank * spec.perRank}%</b>
                 {q.cost !== undefined && ` → +${(q.rank + 1) * spec.perRank}%`}
               </p>
-              <p>
-                {q.cost === undefined
-                  ? tr('games.survivorHub.maximumLevel')
-                  : tr('games.survivorHub.goldPurchaseCosts', {
-                      cost: q.cost,
-                      value2:
-                        q.balanceAfter < 0
-                          ? tr('games.survivorHub.insufficientBalance')
-                          : tr('games.survivorHub.gold', {
-                              value1: q.balanceAfter.toLocaleString(),
-                            }),
-                    })}
-              </p>
               <button
+                title={
+                  q.cost === undefined
+                    ? tr('games.survivorHub.maximumLevel')
+                    : priceDescription(q.cost, q.balanceAfter)
+                }
+                aria-label={tr('games.survivorHub.upgrade', { name: spec.name })}
                 disabled={!writable || !q.available}
                 onClick={(e) => {
                   if (e.detail <= 1) purchase({ kind: 'upgrade', id });
                 }}
               >
-                {richText('games.survivorHub.upgrade', { name: spec.name })}
+                {q.cost === undefined
+                  ? tr('games.survivorHub.maximumLevel')
+                  : tr('games.survivorShop.buy', { cost: q.cost })}
               </button>
             </article>
           );
@@ -149,28 +174,26 @@ export function SurvivorHub({
             q = purchaseQuote(p, { kind: 'unlock', id });
           return (
             <article key={id} aria-label={spec.name}>
-              <h4>{spec.name}</h4>
-              <p>{spec.effect}</p>
-              <p>
-                {q.rank
-                  ? tr('games.survivorHub.unlocked')
-                  : tr('games.survivorHub.goldPurchaseCosts', {
-                      cost: spec.cost,
-                      value2:
-                        q.balanceAfter < 0
-                          ? tr('games.survivorHub.insufficientBalance')
-                          : tr('games.survivorHub.gold', {
-                              value1: q.balanceAfter.toLocaleString(),
-                            }),
-                    })}
-              </p>
+              <div className="survivor-merch">
+                <ItemArt item={id} />
+                <h4>{spec.name}</h4>
+              </div>
+              <p>{id === 'reroll' ? spec.effect : tr(`games.survivorSkill.${id}Hint`)}</p>
               <button
+                title={
+                  q.rank
+                    ? tr('games.survivorHub.unlocked')
+                    : priceDescription(spec.cost, q.balanceAfter)
+                }
+                aria-label={tr('games.survivorHub.unlock', { name: spec.name })}
                 disabled={!writable || !q.available}
                 onClick={(e) => {
                   if (e.detail <= 1) purchase({ kind: 'unlock', id });
                 }}
               >
-                {richText('games.survivorHub.unlock', { name: spec.name })}
+                {q.rank
+                  ? tr('games.survivorHub.unlocked')
+                  : tr('games.survivorShop.buy', { cost: spec.cost })}
               </button>
             </article>
           );

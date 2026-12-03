@@ -1,5 +1,5 @@
 export type Point = { x: number; y: number };
-export type SurvivorInput = { moveX: number; moveY: number };
+export type SurvivorInput = { moveX: number; moveY: number; dash?: boolean };
 export type SurvivorPhase = 'playing' | 'choosing' | 'paused' | 'stageClear' | 'result';
 export type EnemyKind =
   'slime' | 'bat' | 'mushroom' | 'golem' | 'boar' | 'giantSlime' | 'armoredBoar' | 'boss';
@@ -41,6 +41,7 @@ export type SurvivorPlayer = Point & {
   stats: SurvivorStats;
   facing: Point;
   moving: boolean;
+  dash: { untilTick: number; readyTick: number; direction: Point };
   recoil: Point;
   invulnerableUntilTick: number;
 };
@@ -56,6 +57,7 @@ export type SurvivorEnemy = Point & {
   xp: number;
   recoil?: Point;
   knockbackImmune?: boolean;
+  lastHitTick?: number;
   orbitHitUntilTick?: number;
   trailHitUntilTick?: number;
   damageScale?: number;
@@ -83,9 +85,10 @@ export type BiteAttack = {
   damage: number;
 };
 
-export type WeaponId = 'bite' | 'boomerang' | 'wave' | 'orbit' | 'trail' | 'acorn';
+export type WeaponId =
+  'bite' | 'boomerang' | 'wave' | 'orbit' | 'trail' | 'acorn' | 'spark' | 'quill';
 export type AbilityId = 'fangs' | 'tail' | 'heart' | 'fur' | 'feet' | 'nose' | 'wisdom' | 'luck';
-export type EvolutionId = 'king-bite' | 'golden-bone' | 'lion-roar';
+export type EvolutionId = 'king-bite' | 'golden-bone' | 'lion-roar' | 'storm-crown' | 'gale-wings';
 export type OwnedWeapon = { id: WeaponId; rank: number; evolved: boolean };
 export type OwnedAbility = { id: AbilityId; rank: number };
 /** Validated run-start values; persistence and purchases belong to G.8.4. */
@@ -145,7 +148,16 @@ export type AcornAttack = AttackBase &
     exploded: boolean;
   };
 export type OrbitAttack = AttackBase & Point & { kind: 'orbit'; index: number; count: number };
-export type SurvivorAttack = BoomerangAttack | WaveAttack | TrailAttack | AcornAttack | OrbitAttack;
+export type SparkAttack = AttackBase & Point & { kind: 'spark'; nodes: Point[]; endTick: number };
+export type QuillAttack = AttackBase & Point & { kind: 'quill'; direction: Point; endTick: number };
+export type SurvivorAttack =
+  | BoomerangAttack
+  | WaveAttack
+  | TrailAttack
+  | AcornAttack
+  | OrbitAttack
+  | SparkAttack
+  | QuillAttack;
 
 /** Owned mutable simulation state, intended for a ref, not per-frame React state.
  * Read entity objects only during the current tick: removed entities are pooled.
@@ -188,6 +200,7 @@ export type SurvivorRun = {
   level: number;
   xp: number;
   pendingChoices: number;
+  defeats: (Point & { id: number; tick: number; radius: number })[];
   lastDamage: { tick: number; amount: number } | null;
   result: 'defeat' | 'retired' | 'abandoned' | null;
 };

@@ -43,9 +43,9 @@ function oneLaunch(run: SurvivorRun) {
     run.weaponTimers[id] = Number.MAX_SAFE_INTEGER;
 }
 
-describe('G.8.2 여섯 무기의 전투 규칙', () => {
+describe('서바이버 무기의 전투 규칙', () => {
   it('defines rank damage and rank-three/five ranges, counts and lifetimes', () => {
-    const base = [18, 16, 22, 10, 6, 26];
+    const base = [18, 16, 22, 10, 6, 26, 17, 12];
     for (let i = 0; i < WEAPON_IDS.length; i++) {
       for (let rank = 1; rank <= 5; rank++) {
         const p = weaponParameters(WEAPON_IDS[i], rank, false, BASE_STATS);
@@ -66,6 +66,45 @@ describe('G.8.2 여섯 무기의 전투 규칙', () => {
     expect([1, 3, 5].map((r) => weaponParameters('trail', r, false, BASE_STATS).radius)).toEqual([
       65, 65, 85,
     ]);
+  });
+
+  it('chains from each impact, breaks ties by ID and never re-hits or keeps a live target reference', () => {
+    const run = armed('spark', 5);
+    const first = enemy(run, 240),
+      upper = enemy(run, 360, -70),
+      lower = enemy(run, 360, 70);
+    const outside = enemy(run, 650);
+    ticks(run, 1);
+    const arc = run.attacks.find((a) => a.kind === 'spark')!;
+    expect(arc.hitIds).toEqual([first.id, upper.id, lower.id]);
+    expect(outside.hp).toBe(1000);
+    expect(upper.hp).toBe(1000 - arc.damage);
+    first.x += 50;
+    expect(arc.nodes[1].x).toBe(run.player.x + 240);
+    ticks(run, 12);
+    expect(run.attacks).toHaveLength(0);
+    expect(lower.hp).toBe(1000 - arc.damage);
+  });
+
+  it('sends a centered piercing volley all the way to the farthest aimed enemy', () => {
+    const run = armed('quill');
+    const near = enemy(run, 300, 0, { radius: 3 });
+    const far = enemy(run, 520, 0, { radius: 3 });
+    const outsideFan = enemy(run, 320, 180, { radius: 3 });
+    ticks(run, 60);
+    expect(run.attacks).toHaveLength(0);
+    expect(near.hp).toBe(988);
+    expect(far.hp).toBe(988);
+    expect(outsideFan.hp).toBe(1000);
+  });
+
+  it('gives the two new evolutions extra links or a wider fan', () => {
+    for (const id of ['spark', 'quill'] as const) {
+      const base = weaponParameters(id, 5, false, BASE_STATS);
+      const upgraded = weaponParameters(id, 5, true, BASE_STATS);
+      expect(upgraded.count).toBe(base.count + 2);
+      expect(upgraded.damage).toBeGreaterThan(base.damage);
+    }
   });
 
   it('upgrades bite geometry and evolves to a 180-degree sector with final rounded damage', () => {

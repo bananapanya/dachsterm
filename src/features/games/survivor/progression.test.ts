@@ -59,7 +59,7 @@ describe('G.8.2 카드 후보와 선택', () => {
       expect(run.choice!.cards.some((c) => c.kind === 'weapon' && c.fromRank === 0)).toBe(true);
       expect(new Set(ids(run.choice!.cards)).size).toBe(3);
     }
-    expect(appearances.size).toBe(12); // Four default weapons and all eight abilities.
+    expect(appearances).toEqual(new Set(ids(eligibleCards(newSurvivor()))));
   });
 
   it('enforces separate four-slot limits, unlocks, rank five and evolved exclusions', () => {

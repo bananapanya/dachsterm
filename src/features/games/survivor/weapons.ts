@@ -1,36 +1,17 @@
 import {
   cooldownFactor,
   FIXED_STEP,
-  LIMITS,
   WEAPON_IDS,
   WEAPON_RULES as RULES,
   weaponParameters,
 } from './content';
+import { addAttack, recycleAttack } from './attackPool';
+import { castSpark, castQuills, QUILL_SPEED } from './rangedSkills';
 import type { EnemyGrid } from './spatial';
 import type { Point, SurvivorAttack, SurvivorEnemy, SurvivorRun } from './types';
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const distanceSquared = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-type AttackSpawn<T = SurvivorAttack> = T extends SurvivorAttack ? Omit<T, 'id'> : never;
-const pools = new WeakMap<SurvivorRun, Partial<Record<SurvivorAttack['kind'], SurvivorAttack[]>>>();
-
-function poolFor(run: SurvivorRun, kind: SurvivorAttack['kind']) {
-  let pool = pools.get(run);
-  if (!pool) {
-    pool = {};
-    pools.set(run, pool);
-  }
-  return pool[kind] ?? (pool[kind] = []);
-}
-
-function addAttack(run: SurvivorRun, data: AttackSpawn) {
-  if (run.attacks.length >= LIMITS.attacks) return;
-  const attack = Object.assign(poolFor(run, data.kind).pop() ?? {}, data, {
-    id: run.nextAttackId++,
-  }) as SurvivorAttack;
-  run.attacks.push(attack);
-}
-
 function targets(run: SurvivorRun, grid: EnemyGrid, radius: number, includeBody = false) {
   const found: SurvivorEnemy[] = [];
   grid.visit(run.player.x, run.player.y, radius + (includeBody ? grid.maxRadius : 0), (e) => {
@@ -89,6 +70,7 @@ function bite(run: SurvivorRun, grid: EnemyGrid) {
   };
   grid.visit(run.player.x, run.player.y, p.radius + grid.maxRadius, (e) => {
     if (e.hp <= 0 || !inSector(run.player, direction, e, p.radius, p.halfAngle)) return;
+    e.lastHitTick = run.tick;
     e.hp = Math.max(0, e.hp - p.damage);
     attack.hitIds.push(e.id);
   });
@@ -126,12 +108,17 @@ function fireWeapons(run: SurvivorRun, grid: EnemyGrid) {
       continue;
     }
     if (run.tick < run.weaponTimers[id]) continue;
-    const aim = id === 'boomerang' || id === 'acorn' ? targets(run, grid, RULES.targetRadius) : [];
-    if ((id === 'boomerang' || id === 'acorn') && !aim.length) continue;
+    const aimed = id === 'boomerang' || id === 'acorn' || id === 'spark' || id === 'quill';
+    const aim = aimed ? targets(run, grid, id === 'spark' ? 300 : RULES.targetRadius) : [];
+    if (aimed && !aim.length) continue;
     // Saturation consumes this launch: no deferred burst when slots become free.
     run.weaponTimers[id] = run.tick + p.cooldownTicks;
     const origin = { x: run.player.x, y: run.player.y };
-    if (id === 'boomerang') {
+    if (id === 'spark') {
+      castSpark(run, grid, aim[0], p);
+    } else if (id === 'quill') {
+      castQuills(run, directionTo(origin, aim[0], run.player.facing), p);
+    } else if (id === 'boomerang') {
       const direction = directionTo(origin, aim[0], run.player.facing);
       const angle = Math.atan2(direction.y, direction.x);
       for (let i = 0; i < p.count; i++) {
@@ -222,9 +209,10 @@ function hitSegment(
   );
 }
 
-function damageOnce(attack: SurvivorAttack, e: SurvivorEnemy) {
+function damageOnce(attack: SurvivorAttack, e: SurvivorEnemy, tick: number) {
   if (attack.hitIds.includes(e.id)) return false;
   attack.hitIds.push(e.id);
+  e.lastHitTick = tick;
   e.hp = Math.max(0, e.hp - attack.damage);
   return true;
 }
@@ -236,7 +224,15 @@ export function stepWeapons(run: SurvivorRun, grid: EnemyGrid) {
   let remaining = 0;
   for (const attack of run.attacks) {
     let keep = true;
-    if (attack.kind === 'boomerang') {
+    if (attack.kind === 'spark') {
+      keep = run.tick < attack.endTick;
+    } else if (attack.kind === 'quill') {
+      const from = { x: attack.x, y: attack.y };
+      attack.x += attack.direction.x * QUILL_SPEED * FIXED_STEP;
+      attack.y += attack.direction.y * QUILL_SPEED * FIXED_STEP;
+      hitSegment(grid, attack, from, (enemy) => damageOnce(attack, enemy, run.tick));
+      keep = run.tick < attack.endTick;
+    } else if (attack.kind === 'boomerang') {
       if (attack.leg === 'waiting') {
         if (run.tick < attack.readyTick) {
           run.attacks[remaining++] = attack;
@@ -259,7 +255,7 @@ export function stepWeapons(run: SurvivorRun, grid: EnemyGrid) {
       attack.x = attack.origin.x + attack.direction.x * attack.distance;
       attack.y = attack.origin.y + attack.direction.y * attack.distance;
       hitSegment(grid, attack, from, (e) => {
-        damageOnce(attack, e);
+        damageOnce(attack, e, run.tick);
       });
       if (attack.leg === 'out' && attack.distance === attack.range) {
         attack.leg = 'back';
@@ -284,7 +280,7 @@ export function stepWeapons(run: SurvivorRun, grid: EnemyGrid) {
       attack.radius =
         attack.maxRadius * Math.min(1, (run.tick - attack.startTick + 1) / RULES.waveDuration);
       hitCircle(grid, attack, (e) => {
-        if (damageOnce(attack, e) && !e.knockbackImmune) {
+        if (damageOnce(attack, e, run.tick) && !e.knockbackImmune) {
           const direction = directionTo(attack, e, run.player.facing);
           e.recoil = { x: direction.x * RULES.waveKnockback, y: direction.y * RULES.waveKnockback };
         }
@@ -308,7 +304,7 @@ export function stepWeapons(run: SurvivorRun, grid: EnemyGrid) {
       if (!attack.exploded && run.tick >= attack.impactTick) {
         attack.exploded = true;
         hitCircle(grid, attack, (e) => {
-          damageOnce(attack, e);
+          damageOnce(attack, e, run.tick);
         });
       }
       keep = run.tick < attack.impactTick + RULES.acornEffectDuration;
@@ -332,17 +328,19 @@ export function stepWeapons(run: SurvivorRun, grid: EnemyGrid) {
         hitSegment(grid, attack, from, (e) => {
           if (run.tick < (e.orbitHitUntilTick ?? 0)) return;
           e.hp = Math.max(0, e.hp - attack.damage);
+          e.lastHitTick = run.tick;
           e.orbitHitUntilTick = run.tick + RULES.sharedHitInterval;
         });
       }
     }
     if (keep) run.attacks[remaining++] = attack;
-    else poolFor(run, attack.kind).push(attack);
+    else recycleAttack(run, attack);
   }
   run.attacks.length = remaining;
   for (const [enemy, damage] of trailHits) {
     if (enemy.hp <= 0) continue;
     enemy.hp = Math.max(0, enemy.hp - damage);
+    enemy.lastHitTick = run.tick;
     enemy.trailHitUntilTick = run.tick + RULES.sharedHitInterval;
   }
 }

@@ -1,15 +1,20 @@
-import { drawSurvivor, loadSurvivorAtlas } from '../../../src/features/games/survivor/renderer';
+import { drawSurvivor } from '../../../src/features/games/survivor/renderer';
+import { loadSurvivorArt, loaded } from '../../../src/features/games/survivor/art';
+import { drawScenery } from '../../../src/features/games/survivor/scenery';
+import { VIEW } from '../../../src/features/games/survivor/content';
 import { newSurvivor } from '../../../src/features/games/survivor/engine';
 import { spawnEnemy } from '../../../src/features/games/survivor/enemies';
 import { getTheme } from '../../../src/themes/registry';
 import type { EnemyKind } from '../../../src/features/games/survivor/types';
 
 const canvas = document.querySelector('canvas')!;
-const atlas = loadSurvivorAtlas(() => window.survivorQuality.draw(1));
+const atlas = loadSurvivorArt();
+void atlas.ready.then(() => window.survivorQuality.draw(1));
 declare global {
   interface Window {
     survivorQuality: {
       ready: () => boolean;
+      checkTileCoverage: () => boolean;
       checkMovingTerrain: () => { returnsToScene: boolean; stableOnHit: boolean };
       draw: (
         stage: number,
@@ -21,7 +26,29 @@ declare global {
   }
 }
 window.survivorQuality = {
-  ready: () => atlas.complete && atlas.naturalWidth > 0,
+  ready: () => [atlas.dog, atlas.enemies, atlas.terrain, atlas.props].every(loaded),
+  checkTileCoverage() {
+    const surface = document.createElement('canvas');
+    surface.width = 1217;
+    surface.height = 685;
+    const ctx = surface.getContext('2d')!;
+    const run = newSurvivor(42),
+      theme = getTheme(),
+      cam = { x: 1201.75, y: 987.25 };
+    const pixels = (backdrop: string) => {
+      ctx.resetTransform();
+      ctx.fillStyle = backdrop;
+      ctx.fillRect(0, 0, surface.width, surface.height);
+      const sx = surface.width / VIEW.width,
+        sy = surface.height / VIEW.height;
+      ctx.setTransform(sx, 0, 0, sy, -Math.round(cam.x * sx), -Math.round(cam.y * sy));
+      drawScenery(ctx, run, theme, cam, atlas);
+      return ctx.getImageData(0, 0, surface.width, surface.height).data;
+    };
+    const a = pixels(theme.terminal.white),
+      b = pixels(theme.terminal.black);
+    return a.every((v, i) => v === b[i]);
+  },
   checkMovingTerrain() {
     const run = newSurvivor(42);
     const draw = () => drawSurvivor(canvas, run, getTheme(), atlas, false);

@@ -5,6 +5,7 @@ test('camera travel clears old pixels and taking damage keeps terrain anchored',
 }) => {
   await page.goto('/tests/ui/fixtures/survivor-quality.html');
   await page.waitForFunction(() => window.survivorQuality?.ready());
+  expect(await page.evaluate(() => window.survivorQuality.checkTileCoverage())).toBe(true);
   expect(await page.evaluate(() => window.survivorQuality.checkMovingTerrain())).toEqual({
     returnsToScene: true,
     stableOnHit: true,

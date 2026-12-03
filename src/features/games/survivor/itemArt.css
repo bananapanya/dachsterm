@@ -1,0 +1,9 @@
+.survivor-item-art {
+  display: inline-block;
+  width: var(--item-size, 48px);
+  height: var(--item-size, 48px);
+  flex: none;
+  background-image: url('../../../assets/brand/survivor-items.webp');
+  background-size: 400% 400%;
+  border-radius: var(--radius-medium);
+}

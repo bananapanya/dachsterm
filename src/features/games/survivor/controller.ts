@@ -60,7 +60,7 @@ export class SurvivorController {
     const run = this.session.run;
     if (!run || this.inHub) return;
     const before = `${run.phase}:${run.level}:${run.player.hp}:${run.stage.phase}`;
-    stepSurvivor(run, dt, input);
+    const processed = stepSurvivor(run, dt, input);
     this.saveFailed = !this.session.sync();
     if (
       now - this.lastHud >= 100 ||
@@ -70,6 +70,7 @@ export class SurvivorController {
       this.lastHud = now;
       this.publish();
     }
+    return processed;
   }
   pause = () => {
     if (this.inHub || !this.session.run || this.session.settled) return;

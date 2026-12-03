@@ -1,3 +1,6 @@
+import { GrowthCards } from './GrowthCards';
+import { waveBeat } from './encounters';
+import { ItemArt } from './ItemArt';
 import { SurvivorPad, SurvivorLoadout } from './SurvivorControls';
 import { richText, tr } from '../../../lib/i18n';
 import {
@@ -9,10 +12,11 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useTheme } from '../../../themes/useTheme';
-import { ABILITIES, EVOLUTIONS, MAX_LEVEL, WEAPONS, xpToNextLevel } from './content';
+import { MAX_LEVEL, xpToNextLevel } from './content';
 import { SurvivorAudio } from './audio';
 import { SurvivorController } from './controller';
-import { drawSurvivor, loadSurvivorAtlas } from './renderer';
+import { drawSurvivor } from './renderer';
+import { loadSurvivorArt, type SurvivorArt } from './art';
 import { SurvivorHub } from './SurvivorHub';
 import './survivor.css';
 
@@ -48,6 +52,7 @@ export function SurvivorGame({
   const revision = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const profile = useSyncExternalStore(controller.store.subscribe, controller.store.getSnapshot);
   const [audio] = useState(() => new SurvivorAudio());
+  const pendingDash = useRef(false);
   const [input] = useState(() => ({
     held: new Set<string>(),
     keys: new Set<string>(),
@@ -67,13 +72,14 @@ export function SurvivorGame({
     canvas = useRef<HTMLCanvasElement>(null),
     panel = useRef<HTMLDivElement>(null);
   const previousActive = useRef(active);
-  const atlasRef = useRef<HTMLImageElement | null>(null);
+  const atlasRef = useRef<SurvivorArt | null>(null);
   const run = controller.inHub ? null : controller.session.run;
   const phase = run?.phase ?? 'hub',
     choiceId = run?.choice?.id;
   const choice = run?.choice,
     stageIndex = run?.stage.index ?? 1;
   const clearMovement = () => {
+    pendingDash.current = false;
     input.keys.clear();
     input.pointers.clear();
   };
@@ -86,6 +92,7 @@ export function SurvivorGame({
   }, [controller, registerClose]);
   useEffect(() => {
     const pause = () => {
+      pendingDash.current = false;
       input.keys.clear();
       input.pointers.clear();
       input.held.clear();
@@ -121,6 +128,7 @@ export function SurvivorGame({
   }, [controller, audio, input]);
   useEffect(() => {
     if (!active) {
+      pendingDash.current = false;
       input.keys.clear();
       input.pointers.clear();
       input.held.clear();
@@ -132,6 +140,7 @@ export function SurvivorGame({
     const reentered = active && !previousActive.current;
     previousActive.current = active;
     if (phase !== 'playing') {
+      pendingDash.current = false;
       input.keys.clear();
       input.pointers.clear();
     }
@@ -158,8 +167,8 @@ export function SurvivorGame({
     const draw = () => {
       if (!stopped) drawSurvivor(field, current, theme, atlas, reduced);
     };
-    const atlas = (atlasRef.current ??= loadSurvivorAtlas(draw));
-    atlas.onload = draw;
+    const atlas = (atlasRef.current ??= loadSurvivorArt());
+    void atlas.ready.then(draw);
     const resize = new ResizeObserver(draw);
     resize.observe(field);
     const tick = (now: number) => {
@@ -170,6 +179,7 @@ export function SurvivorGame({
         document.hidden ||
         !root.current?.contains(document.activeElement)
       ) {
+        pendingDash.current = false;
         input.keys.clear();
         input.pointers.clear();
         input.held.clear();
@@ -187,10 +197,12 @@ export function SurvivorGame({
         x += vector[0];
         y += vector[1];
       }
-      controller.frame((now - last) / 1000, now, {
+      const processed = controller.frame((now - last) / 1000, now, {
+        dash: pendingDash.current,
         moveX: Math.max(-1, Math.min(1, x)),
         moveY: Math.max(-1, Math.min(1, y)),
       });
+      if (processed) pendingDash.current = false;
       last = now;
       audio.observe(current, !muted);
       draw();
@@ -203,7 +215,6 @@ export function SurvivorGame({
       stopped = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
-      atlas.onload = null;
     };
   }, [active, phase, controller, input, audio, muted, theme, reduced]);
   // Rerolls and paused theme changes do not start the simulation.
@@ -276,6 +287,10 @@ export function SurvivorGame({
       else controller.pause();
       return;
     }
+    if (phase === 'playing' && key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+      pendingDash.current = true;
+      return;
+    }
     if (phase === 'choosing' && run?.choice) {
       if (key === 'r') controller.reroll(run.choice.id);
       if (/^[123]$/.test(key)) {
@@ -303,12 +318,6 @@ export function SurvivorGame({
     settlement?.firstBossGold ??
     (run?.bossesDefeated && !profile.profile.firstBossRewarded ? 30 : 0);
   const boss = run?.enemies.find((e) => e.kind === 'boss');
-  const weapons =
-    run?.weapons.map(
-      (w) =>
-        `${w.evolved ? Object.values(EVOLUTIONS).find((e) => e.weapon === w.id)?.name : WEAPONS[w.id].name} ${w.rank}${w.evolved ? tr('games.survivorGame.evolution') : ''}`,
-    ) ?? [];
-  const abilities = run?.abilities.map((a) => `${ABILITIES[a.id].name} ${a.rank}`) ?? [];
   return (
     <section
       ref={root}
@@ -344,7 +353,6 @@ export function SurvivorGame({
     >
       {!run ? (
         <>
-          <p className="survivor-intro">{tr('games.survivorGame.surviveInTheForestAnd')}</p>
           <SurvivorHub
             store={controller.store}
             onStart={(rev) => start(rev)}
@@ -358,7 +366,8 @@ export function SurvivorGame({
               <strong>{richText('games.survivorGame.stage', { index: run.stage.index })}</strong>
               <span>
                 {run.stage.phase === 'wave'
-                  ? tr('games.survivorGame.timeRemainingSeconds', {
+                  ? tr('games.survivorWave.status', {
+                      beat: tr(waveBeat(run.stage.waveTicks).label),
                       value1: Math.max(0, Math.ceil((3600 - run.stage.waveTicks) / 60)),
                     })
                   : run.stage.phase === 'bossWarning'
@@ -438,6 +447,31 @@ export function SurvivorGame({
                 <progress id="survivor-boss-hp" value={boss.hp} max={boss.maxHp} />
               </div>
             )}
+            {phase === 'playing' && (
+              <button
+                className="survivor-dash"
+                aria-label={tr('games.survivorSkill.dash')}
+                aria-keyshortcuts="Space"
+                aria-disabled={run.tick < run.player.dash.readyTick}
+                onClick={() => {
+                  gesture();
+                  canvas.current?.focus({ preventScroll: true });
+                  if (run.tick >= run.player.dash.readyTick) pendingDash.current = true;
+                }}
+              >
+                <ItemArt item="feet" />
+                <span>
+                  {tr('games.survivorSkill.dash')}
+                  <small>
+                    {run.player.dash.readyTick > run.tick
+                      ? tr('games.survivorSkill.cooldown', {
+                          seconds: Math.ceil((run.player.dash.readyTick - run.tick) / 60),
+                        })
+                      : 'Space'}
+                  </small>
+                </span>
+              </button>
+            )}
             {run.stage.phase === 'bossWarning' && (
               <p className="survivor-warning" role="status">
                 {tr('games.survivorGame.theForestTyrantIsApproaching')}
@@ -474,58 +508,11 @@ export function SurvivorGame({
                           : tr('games.survivorGame.battlePaused')}
                       </span>
                     </header>
-                    <div className="survivor-cards" key={run.choice.id}>
-                      {run.choice.cards.map((card, i) => (
-                        <button
-                          className="survivor-card"
-                          data-kind={card.kind}
-                          key={card.id}
-                          onClick={() => choose(card.id)}
-                          disabled={controller.saveFailed}
-                        >
-                          <small>
-                            <kbd>{i + 1}</kbd>{' '}
-                            {
-                              {
-                                weapon: tr('games.survivorGame.weapon'),
-                                ability: tr('games.survivorGame.sustainAbility'),
-                                evolution: tr('games.survivorGame.evolution2'),
-                                reward: tr('games.survivorGame.immediateReward'),
-                              }[card.kind]
-                            }
-                          </small>
-                          <strong>{card.name}</strong>
-                          {(card.kind === 'weapon' || card.kind === 'ability') && (
-                            <span>
-                              {card.fromRank
-                                ? tr('games.survivorGame.rank', {
-                                    fromRank: card.fromRank,
-                                    toRank: card.toRank,
-                                  })
-                                : tr('games.survivorGame.newRank1')}
-                            </span>
-                          )}
-                          <span className="survivor-card-stats">
-                            {card.effects.map((effect) => (
-                              <span key={effect.label}>
-                                {effect.label}{' '}
-                                <b>
-                                  {(card.fromRank > 0 ||
-                                    card.kind === 'reward' ||
-                                    effect.before !== 0) &&
-                                    `${Number(effect.before.toFixed(2))}${effect.unit} → `}
-                                  {Number(effect.after.toFixed(2))}
-                                  {effect.unit}
-                                </b>
-                              </span>
-                            ))}
-                          </span>
-                          {card.kind === 'evolution' && (
-                            <span>{tr('games.survivorGame.conditionMetAccumulated3Minutes')}</span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
+                    <GrowthCards
+                      choice={run.choice}
+                      choose={choose}
+                      disabled={controller.saveFailed}
+                    />
                     <div className="survivor-choice-footer">
                       <span>
                         {tr('games.survivorGame.moveWithArrowKeysSelect')}
@@ -640,7 +627,7 @@ export function SurvivorGame({
               </div>
             )}
           </div>
-          <SurvivorLoadout weapons={weapons} abilities={abilities} />
+          <SurvivorLoadout weapons={run.weapons} abilities={run.abilities} />
           <div className="survivor-controls">
             <SurvivorPad
               playing={phase === 'playing'}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_STATS,
+  DASH,
   BITE,
   FIXED_STEP,
   LIMITS,
@@ -66,6 +67,31 @@ describe('닥스 서바이버 G.8.1 전투 엔진', () => {
     expect(BASE_STATS.maxHp).toBe(100);
     expect(newSurvivor(NaN).seed).toBe(1);
     expect(newSurvivor(-1).seed).toBe(4294967295);
+  });
+
+  it('locks the dodge direction, avoids contact during its twelve ticks and freezes recharge when paused', () => {
+    const run = newSurvivor();
+    run.nextSpawnTick = Infinity;
+    run.bite.nextReadyTick = Infinity;
+    enemy(run, 10);
+    ticks(run, 1, { moveX: 1, moveY: 0, dash: true });
+    ticks(run, DASH.ticks - 1, { moveX: 0, moveY: 1 });
+    expect(run.player.hp).toBe(100);
+    expect(run.player.x).toBeCloseTo(1600 + (DASH.speed * DASH.ticks) / 60);
+    expect(run.player.y).toBe(1600);
+    enemy(run, 0);
+    ticks(run, 1, { moveX: 0, moveY: 0, dash: true });
+    expect(run.player.hp).toBeLessThan(100);
+    expect(run.player.dash.readyTick).toBe(1 + DASH.cooldown);
+    pauseSurvivor(run);
+    const before = structuredClone(run);
+    ticks(run, DASH.cooldown);
+    expect(run).toEqual(before);
+    resumeSurvivor(run);
+    run.enemies.length = 0;
+    ticks(run, DASH.cooldown);
+    ticks(run, 1, { moveX: 0, moveY: -1, dash: true });
+    expect(run.player.dash.direction).toEqual({ x: 0, y: -1 });
   });
 
   it('normalizes all eight movement directions and preserves facing when stopped', () => {

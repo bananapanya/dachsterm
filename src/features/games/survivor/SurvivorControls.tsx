@@ -1,3 +1,6 @@
+import { ABILITIES, EVOLUTIONS, WEAPONS, MAX_SLOTS } from './content';
+import type { OwnedAbility, OwnedWeapon } from './types';
+import { ItemArt } from './ItemArt';
 import { tr } from '../../../lib/i18n';
 const pads = [
   [-1, -1, '↖'],
@@ -15,23 +18,44 @@ export function SurvivorLoadout({
   weapons,
   abilities,
 }: {
-  weapons: string[];
-  abilities: string[];
+  weapons: OwnedWeapon[];
+  abilities: OwnedAbility[];
 }) {
+  const groups = [
+    {
+      label: tr('games.survivorGame.weapon'),
+      items: weapons.map((w) => ({
+        id: w.id,
+        rank: w.rank,
+        name:
+          (w.evolved && Object.values(EVOLUTIONS).find((e) => e.weapon === w.id)?.name) ||
+          WEAPONS[w.id].name,
+      })),
+    },
+    {
+      label: tr('games.survivorGame.sustainAbility'),
+      items: abilities.map((a) => ({
+        id: a.id,
+        rank: a.rank,
+        name: ABILITIES[a.id].name,
+      })),
+    },
+  ];
   return (
     <div className="survivor-loadout" aria-label={tr('games.survivorGame.currentCombination')}>
-      <div>
-        <strong>{tr('games.survivorGame.weapon')}</strong>
-        {Array.from({ length: 4 }, (_, i) => (
-          <span key={i}>{weapons[i] ?? tr('games.survivorGame.emptySlot')}</span>
-        ))}
-      </div>
-      <div>
-        <strong>{tr('games.survivorGame.sustainAbility')}</strong>
-        {Array.from({ length: 4 }, (_, i) => (
-          <span key={i}>{abilities[i] ?? tr('games.survivorGame.emptySlot')}</span>
-        ))}
-      </div>
+      {groups.map((group) => (
+        <div key={group.label}>
+          <strong>
+            {group.label} {group.items.length}/{MAX_SLOTS}
+          </strong>
+          {group.items.map((item) => (
+            <span className="survivor-equipped" key={item.id}>
+              <ItemArt item={item.id} />
+              {item.name} <b>{item.rank}</b>
+            </span>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { STAGE, stageElite, stageEnemyKind, stageParameters } from './content';
+import { waveBeat } from './encounters';
 import { clearEnemies, clearEnemyProjectiles, spawnEnemy, spawnRandom } from './enemies';
 import type { SurvivorRun, SurvivorStage } from './types';
 
@@ -81,7 +82,7 @@ export function spawnStageEnemies(run: SurvivorRun): void {
     spawnEnemy(run, elite);
   }
   if (run.tick + 1e-9 < run.nextSpawnTick) return;
-  const interval = 60 / stageParameters(stage.index).spawnRate;
+  const interval = 60 / (stageParameters(stage.index).spawnRate * waveBeat(stage.waveTicks).rate);
   run.nextSpawnTick += interval;
   if (run.nextSpawnTick <= run.tick) run.nextSpawnTick = run.tick + interval;
   spawnEnemy(run, stageEnemyKind(stage.index, spawnRandom(run)));

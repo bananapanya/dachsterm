@@ -1,10 +1,14 @@
 .survivor-hub {
-  max-width: 960px;
+  max-width: 1040px;
+  font-family: var(--font-ui);
+  font-size: var(--font-body);
   line-height: var(--font-leading-relaxed);
   overflow-wrap: anywhere;
 }
 .survivor-hub h2 {
-  font-size: var(--font-large);
+  font-size: var(--font-display);
+  line-height: var(--font-leading-tight);
+  margin: 0;
 }
 .survivor-hub h3 {
   margin-top: var(--space-xl);
@@ -26,16 +30,22 @@
 }
 .survivor-shop {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 199px), 1fr));
   gap: var(--space-md);
 }
 .survivor-shop article,
 .survivor-refund {
   border: var(--border-width-default) solid var(--game-line);
-  padding: var(--space-lg);
+  padding: var(--space-md);
+  border-radius: var(--radius-medium);
+  background: color-mix(in srgb, var(--terminal-green) 5%, var(--terminal-background));
   min-width: 0;
 }
 .survivor-shop button {
+  border-radius: var(--radius-medium);
+  font-weight: var(--font-weight-semibold);
+  background: color-mix(in srgb, var(--terminal-green) 10%, var(--terminal-background));
+  margin-top: auto;
   width: 100%;
 }
 .survivor-hub label {
@@ -54,4 +64,77 @@
   background: var(--terminal-background);
   font: inherit;
   border: var(--border-width-default) solid var(--game-line);
+}
+
+.survivor-shelter {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) 1.6fr;
+  border: var(--border-width-default) solid var(--game-line);
+  border-radius: var(--radius-medium);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--terminal-green) 10%, var(--terminal-background));
+}
+.survivor-shelter-art {
+  min-height: 185px;
+  background: url('../../../assets/brand/survivor-shelter.webp') 60% 53% / cover;
+}
+.survivor-shelter-copy {
+  padding: var(--space-xl);
+  align-self: center;
+}
+.survivor-hub .survivor-start {
+  background: var(--terminal-foreground);
+  color: var(--terminal-background);
+  padding: var(--space-xs) var(--space-lg);
+  font-weight: var(--font-weight-semibold);
+}
+.survivor-start span {
+  margin-left: var(--space-md);
+}
+.survivor-wallet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: var(--space-lg) 0;
+  --item-size: 32px;
+}
+.survivor-wallet strong {
+  font-variant-numeric: tabular-nums;
+}
+.survivor-hub [role='status']:empty {
+  margin: 0;
+}
+.survivor-shop article {
+  display: flex;
+  flex-direction: column;
+}
+.survivor-merch {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  --item-size: 68px;
+}
+.survivor-merch h4 {
+  font-size: var(--font-large);
+}
+.survivor-ranks {
+  display: flex;
+  gap: var(--space-xxs);
+}
+.survivor-ranks i {
+  width: 11px;
+  height: 4px;
+  background: var(--game-line);
+}
+.survivor-ranks i[data-filled='true'] {
+  background: var(--terminal-green);
+}
+@container (max-width: 520px) {
+  .survivor-shelter {
+    grid-template-columns: 1fr;
+  }
+  .survivor-shelter-art {
+    grid-row: 1;
+    min-height: 130px;
+  }
 }

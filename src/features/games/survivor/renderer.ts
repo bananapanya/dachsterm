@@ -1,6 +1,7 @@
 import { tr } from '../../../lib/i18n';
-import atlasUrl from '../../../assets/brand/dachshund-adventure-atlas.png';
+import type { SurvivorArt } from './art';
 import type { ThemeDefinition } from '../../../themes/contract';
+import { drawWeaponEffect, drawDefeatEffects, drawDodge } from './combatEffects';
 import { canvasFont } from './canvasFont';
 import { ENEMY_RULES, VIEW } from './content';
 import { survivorCamera } from './geometry';
@@ -8,19 +9,12 @@ import { drawScenery, regionForStage } from './scenery';
 import { drawSurvivorEnemy } from './enemyRenderer';
 import type { SurvivorRun } from './types';
 
-export function loadSurvivorAtlas(redraw: () => void) {
-  const image = new Image();
-  image.onload = redraw;
-  image.src = atlasUrl;
-  return image;
-}
-
 /** Render-only: no RNG consumption, run mutation, React entities or IPC. */
 export function drawSurvivor(
   canvas: HTMLCanvasElement,
   run: SurvivorRun,
   theme: ThemeDefinition,
-  atlas: HTMLImageElement,
+  art: SurvivorArt,
   reduced: boolean,
 ) {
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -50,7 +44,7 @@ export function drawSurvivor(
     if (fill) ctx.fill();
     else ctx.stroke();
   };
-  drawScenery(ctx, run, theme, cam);
+  drawScenery(ctx, run, theme, cam, art);
   ctx.lineWidth = 2;
   for (const drop of run.drops) {
     if (
@@ -90,50 +84,8 @@ export function drawSurvivor(
       ctx.stroke();
     }
   }
-  for (const attack of run.attacks) {
-    ctx.save();
-    if (attack.kind === 'trail') {
-      ctx.globalAlpha = 0.2;
-      circle(attack.x, attack.y, attack.radius, t.blue);
-      ctx.globalAlpha = 0.8;
-      circle(attack.x, attack.y, attack.radius, t.blue, false);
-    }
-    if (attack.kind === 'wave' && !attack.waiting) {
-      ctx.lineWidth = 4;
-      circle(attack.x, attack.y, attack.radius, t.cyan, false);
-    }
-    if (attack.kind === 'acorn') {
-      ctx.setLineDash(attack.exploded ? [] : [7, 5]);
-      ctx.lineWidth = 3;
-      circle(attack.x, attack.y, attack.radius, t.yellow, false);
-      if (attack.exploded) {
-        ctx.globalAlpha = 0.25;
-        circle(attack.x, attack.y, attack.radius, t.yellow);
-      } else {
-        ctx.fillStyle = t.yellow;
-        ctx.font = canvasFont(theme, 'display', true);
-        ctx.textAlign = 'center';
-        ctx.fillText('↓', attack.x, attack.y + 6);
-      }
-    }
-    if (attack.kind === 'orbit') {
-      circle(attack.x, attack.y, attack.radius, t.blue);
-      circle(attack.x, attack.y, 5, t.background);
-    }
-    if (attack.kind === 'boomerang' && attack.leg !== 'waiting') {
-      ctx.translate(attack.x, attack.y);
-      ctx.rotate(reduced ? 0 : run.tick * 0.22);
-      ctx.strokeStyle = t.yellow;
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(-10, 0);
-      ctx.lineTo(10, 0);
-      ctx.stroke();
-      circle(-10, -3, 5, t.yellow);
-      circle(10, 3, 5, t.yellow);
-    }
-    ctx.restore();
-  }
+  for (const attack of run.attacks) drawWeaponEffect(ctx, attack, run.tick, t, reduced);
+  drawDefeatEffects(ctx, run, t, reduced);
   for (const enemy of run.enemies) {
     const ai = enemy.behavior;
     if (ai?.mode !== 'windup') continue;
@@ -146,6 +98,22 @@ export function drawSurvivor(
       const radius =
         enemy.kind === 'boss' ? ENEMY_RULES.boss.leapRadius : ENEMY_RULES.giantSlime.radius;
       circle(ai.target.x, ai.target.y, radius, t.red, false);
+      if (enemy.kind === 'boss' && run.stage.index >= 6) {
+        const count = ENEMY_RULES.boss.landingShots;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.atan2(ai.direction.y, ai.direction.x) + (i * 2 * Math.PI) / count;
+          ctx.beginPath();
+          ctx.moveTo(
+            ai.target.x + Math.cos(angle) * radius,
+            ai.target.y + Math.sin(angle) * radius,
+          );
+          ctx.lineTo(
+            ai.target.x + Math.cos(angle) * (radius + 78),
+            ai.target.y + Math.sin(angle) * (radius + 78),
+          );
+          ctx.stroke();
+        }
+      }
       ctx.beginPath();
       ctx.moveTo(ai.target.x - 10, ai.target.y);
       ctx.lineTo(ai.target.x + 10, ai.target.y);
@@ -192,7 +160,7 @@ export function drawSurvivor(
       enemy.y >= cam.y - 120 &&
       enemy.y <= cam.y + VIEW.height + 120
     )
-      drawSurvivorEnemy(ctx, enemy, run, theme, reduced);
+      drawSurvivorEnemy(ctx, enemy, run, theme, reduced, art.enemies);
   }
   for (const p of run.enemyProjectiles) {
     circle(p.x, p.y, p.radius + 2, t.background);
@@ -218,9 +186,18 @@ export function drawSurvivor(
     ctx.stroke();
     ctx.globalAlpha = 0.15;
     ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = t.brightYellow;
+    for (let i = 0; i < 3; i++) {
+      const a = angle + (i - 1) * bite.halfAngle * 0.52;
+      ctx.beginPath();
+      ctx.arc(bite.origin.x, bite.origin.y, bite.radius - 4 - i * 4, a - 0.28, a + 0.27);
+      ctx.stroke();
+    }
     ctx.restore();
   }
   const p = run.player;
+  drawDodge(ctx, p, run.tick, t, reduced);
   ctx.save();
   ctx.globalAlpha = 0.18;
   ctx.fillStyle = t.foreground;
@@ -228,7 +205,7 @@ export function drawSurvivor(
   ctx.ellipse(p.x, p.y + 13, 34, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  if (run.tick < p.invulnerableUntilTick) {
+  if (run.tick < p.invulnerableUntilTick && run.tick >= p.dash.untilTick) {
     ctx.lineWidth = 3;
     circle(p.x, p.y, p.radius + 5, t.red, false);
   }
@@ -240,6 +217,7 @@ export function drawSurvivor(
       : reduced || !p.moving
         ? 0
         : 1 + (Math.floor(run.tick / 10) % 2);
+  const atlas = art.dog;
   if (atlas.complete && atlas.naturalWidth) {
     ctx.save();
     ctx.translate(p.x, p.y);

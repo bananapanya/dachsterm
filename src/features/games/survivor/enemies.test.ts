@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMIES, FIXED_STEP, LIMITS, SPAWN, VIEW, WORLD } from './content';
+import { ENEMIES, ENEMY_RULES, FIXED_STEP, LIMITS, SPAWN, VIEW, WORLD } from './content';
 import { newSurvivor, pauseSurvivor, resumeSurvivor, stepSurvivor, survivorCamera } from './engine';
 import { clearEnemies, clearEnemyProjectiles, spawnEnemy, stepEnemies } from './enemies';
 import { addSurvivorDrop, collectSurvivorDrops, dropEnemyLoot } from './drops';
@@ -32,6 +32,27 @@ function totals(run: SurvivorRun) {
 }
 
 describe('G.8.3 enemy patterns and shared damage', () => {
+  it('opens the second boss with a locked landing target and eight outward shots', () => {
+    const run = newSurvivor(42);
+    run.stage.index = 6;
+    const boss = spawnEnemy(run, 'boss')!;
+    boss.x = run.player.x + 180;
+    boss.y = run.player.y;
+    ticks(run, 1);
+    const ai = boss.behavior!;
+    expect(ai).toMatchObject({ mode: 'windup', action: 'leap' });
+    const landing = { ...ai.target };
+    run.player.y += 180;
+    ticks(run, ENEMY_RULES.boss.leapWarning - 1);
+    expect(run.enemyProjectiles).toHaveLength(0);
+    ticks(run, 1);
+    expect(run.enemyProjectiles).toHaveLength(8);
+    expect(run.enemyProjectiles.every((p) => p.x === landing.x && p.y === landing.y)).toBe(true);
+    const vx = run.enemyProjectiles.reduce((sum, p) => sum + p.velocity.x, 0);
+    const vy = run.enemyProjectiles.reduce((sum, p) => sum + p.velocity.y, 0);
+    expect(Math.hypot(vx, vy)).toBeCloseTo(0);
+  });
+
   it('safely spawns all eight kinds at the center and four world corners', () => {
     let spawned = 0;
     for (let seed = 0; seed < 40; seed++)

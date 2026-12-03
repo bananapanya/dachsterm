@@ -202,7 +202,7 @@ describe('G.8.3 continuous stages', () => {
       run.nextSpawnTick = Infinity;
       if (stage % 3 === 0) {
         const boss = startBoss(run);
-        expect(boss.maxHp).toBe(stage === 3 ? 3000 : 4800);
+        expect(boss.maxHp).toBe(stage === 3 ? 3000 : 6450);
         expect(boss.damage).toBeCloseTo(stage === 3 ? 25 : 28.75);
         boss.x = run.player.x + 80;
         boss.y = run.player.y;

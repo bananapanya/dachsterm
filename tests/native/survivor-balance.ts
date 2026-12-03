@@ -9,8 +9,9 @@ export function cardScore(card: SurvivorCard, run: SurvivorRun) {
   if (card.kind === 'reward') return card.target === 'heal' && run.player.hp < 65 ? 90 : 0;
   if (card.kind === 'weapon')
     return (
-      { bite: 35, boomerang: 60, wave: 48, orbit: 58, trail: 40, acorn: 45 }[card.target] +
-      (card.fromRank === 0 ? 15 : card.toRank * 2)
+      { bite: 35, boomerang: 60, wave: 48, orbit: 58, trail: 40, acorn: 45, spark: 57, quill: 52 }[
+        card.target
+      ] + (card.fromRank === 0 ? 15 : card.toRank * 2)
     );
   return {
     fangs: 44,

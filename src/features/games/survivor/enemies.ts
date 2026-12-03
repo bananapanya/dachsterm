@@ -48,11 +48,16 @@ export function clearEnemies(run: SurvivorRun): void {
   run.enemies.length = 0;
   clearEnemyProjectiles(run);
 }
-function initialBehavior(kind: EnemyKind, tick: number): EnemyBehavior | undefined {
+function initialBehavior(kind: EnemyKind, tick: number, stage: number): EnemyBehavior | undefined {
   if (kind === 'slime' || kind === 'bat' || kind === 'golem') return undefined;
   return {
     mode: 'chase',
-    action: kind === 'mushroom' ? 'shoot' : kind === 'giantSlime' ? 'leap' : 'charge',
+    action:
+      kind === 'mushroom'
+        ? 'shoot'
+        : kind === 'giantSlime' || (kind === 'boss' && stage >= 6)
+          ? 'leap'
+          : 'charge',
     untilTick: 0,
     readyTick: tick + (kind === 'boss' ? 0 : ENEMY_RULES[kind].cooldown),
     direction: { x: 1, y: 0 },
@@ -114,10 +119,11 @@ export function spawnEnemy(run: SurvivorRun, kind: EnemyKind): SurvivorEnemy | n
       damageScale,
       xp: isElite(kind) ? base.xp : base.xp * params.xpScale,
       recoil: undefined,
+      lastHitTick: undefined,
       knockbackImmune: kind === 'boss',
       orbitHitUntilTick: 0,
       trailHitUntilTick: 0,
-      behavior: initialBehavior(kind, run.tick),
+      behavior: initialBehavior(kind, run.tick, run.stage.index),
     } satisfies SurvivorEnemy);
     run.enemies.push(enemy);
     return enemy;
@@ -142,15 +148,21 @@ function recovery(run: SurvivorRun, enemy: SurvivorEnemy, ticks: number) {
   ai.untilTick =
     run.tick + Math.ceil(ticks * (enemy.kind === 'boss' && enemy.hp <= enemy.maxHp / 2 ? 0.8 : 1));
 }
-function fire(run: SurvivorRun, enemy: SurvivorEnemy) {
+function fire(run: SurvivorRun, enemy: SurvivorEnemy, landingRing = false) {
   const boss = enemy.kind === 'boss';
   const rules = ENEMY_RULES.boss;
-  const count = boss ? (enemy.hp <= enemy.maxHp / 2 ? 7 : 5) : 1;
+  const count = landingRing ? rules.landingShots : boss ? (enemy.hp <= enemy.maxHp / 2 ? 7 : 5) : 1;
   const direction = enemy.behavior!.direction;
   const angle = Math.atan2(direction.y, direction.x);
   for (let i = 0; i < count; i++) {
     if (run.enemyProjectiles.length >= LIMITS.enemyProjectiles) break;
-    const a = angle + (count > 1 ? (i / (count - 1) - 0.5) * rules.spread : 0);
+    const a =
+      angle +
+      (landingRing
+        ? (i * 2 * Math.PI) / count
+        : count > 1
+          ? (i / (count - 1) - 0.5) * rules.spread
+          : 0);
     const speed = boss ? rules.projectileSpeed : ENEMY_RULES.mushroom.projectileSpeed;
     const projectile = poolFor(run).projectiles.pop() ?? ({} as EnemyProjectile);
     Object.assign(projectile, {
@@ -230,6 +242,7 @@ function behave(run: SurvivorRun, enemy: SurvivorEnemy, hit: (value: EnemyHit) =
     } else {
       enemy.x = ai.target.x;
       enemy.y = ai.target.y;
+      if (boss && run.stage.index >= 6) fire(run, enemy, true);
       const radius = boss ? ENEMY_RULES.boss.leapRadius : ENEMY_RULES.giantSlime.radius;
       if (distanceSquared(run.player, enemy) <= (radius + run.player.radius) ** 2)
         hit({

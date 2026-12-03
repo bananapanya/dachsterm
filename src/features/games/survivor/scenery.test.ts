@@ -44,8 +44,8 @@ describe('survivor region composition and crowd pacing', () => {
       run.player.invulnerableUntilTick = Infinity;
       const random = { ...run.random };
       for (let i = 0; i < 1200; i++) stepSurvivor(run, FIXED_STEP);
-      expect(run.enemies.length).toBeGreaterThanOrEqual(27);
-      expect(run.enemies.length).toBeLessThanOrEqual(28);
+      expect(run.enemies.length).toBeGreaterThanOrEqual(30);
+      expect(run.enemies.length).toBeLessThanOrEqual(31);
       expect(
         run.enemies.filter((e) => Math.hypot(e.x - run.player.x, e.y - run.player.y) < 270).length,
       ).toBeGreaterThan(12);

@@ -1,5 +1,7 @@
 .survivor-game {
   max-width: 1120px;
+  font-family: var(--font-ui);
+  font-size: var(--font-body);
   line-height: var(--font-leading-relaxed);
   overflow-wrap: anywhere;
 }
@@ -11,15 +13,15 @@
   opacity: 0.5;
   cursor: default;
 }
-.survivor-intro {
-  max-width: 760px;
-  padding: var(--space-lg) 0;
-}
 .survivor-hud {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-md);
-  padding: var(--space-lg) 0;
+  padding: var(--space-md);
+  background: color-mix(in srgb, var(--terminal-cyan) 5%, var(--terminal-background));
+  border: var(--border-width-default) solid var(--game-line);
+  border-radius: var(--radius-medium);
+  margin-bottom: var(--space-sm);
 }
 .survivor-hud > div {
   display: flex;
@@ -129,7 +131,7 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: var(--space-xxs);
+  gap: var(--space-xs);
   text-align: left;
   padding: var(--space-sm) var(--space-md);
   --card-ink: var(--terminal-blue);
@@ -185,7 +187,12 @@
   align-items: center;
   gap: var(--space-sm);
 }
-.survivor-loadout span {
+.survivor-equipped {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  --item-size: 26px;
+  border-radius: var(--radius-medium);
   border: var(--border-width-default) solid var(--game-line);
   padding: var(--space-xs) var(--space-sm);
   font-size: var(--font-small);
@@ -251,5 +258,44 @@
     right: 5%;
     font-size: var(--font-caption);
     padding: var(--space-xxs) var(--space-xs-plus);
+  }
+}
+
+.survivor-field .survivor-dash {
+  position: absolute;
+  right: 1%;
+  bottom: 2%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  background: var(--terminal-background);
+  color: var(--terminal-foreground);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--border-width-default) solid var(--game-line);
+  --item-size: 32px;
+}
+.survivor-dash span,
+.survivor-dash small {
+  display: block;
+}
+.survivor-dash small {
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+.survivor-dash[aria-disabled='true'] .survivor-item-art {
+  filter: grayscale(1);
+}
+.survivor-card .survivor-item-art {
+  --item-size: 46px;
+}
+.survivor-skill-hint {
+  font-size: var(--font-small);
+}
+@container (max-width:440px) {
+  .survivor-card .survivor-item-art {
+    --item-size: 32px;
+  }
+  .survivor-field .survivor-dash {
+    --item-size: 22px;
   }
 }
