@@ -214,13 +214,16 @@ export function FileTreeRow<T extends FileEntry>({
         aria-pressed={selected}
       >
         {row.directory ? <Icon name="folder" size={15} /> : <FileTypeIcon name={row.name} />}
+        {/* Laid out apart, the stem and the type would be read as two words. */}
         <span
           className="file-name"
+          aria-hidden="true"
           data-git-name={mark && treeMarks !== 'letter' ? mark : undefined}
         >
           <span className="file-name-stem">{stem}</span>
           {end && <span className="file-name-end">{end}</span>}
         </span>
+        <span className="sr-only">{stem + end}</span>
         {mark &&
           (treeMarks === 'color' ? (
             <span className="sr-only">, Git {fileMarkLabels[mark]}</span>
