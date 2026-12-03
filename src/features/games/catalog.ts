@@ -32,6 +32,12 @@ export const games = [
     },
   },
   {
+    id: 'scent',
+    get title() {
+      return tr('games.scent.name');
+    },
+  },
+  {
     id: 'survivor',
     get title() {
       return tr('games.survivorGame.dachsSurvivor');

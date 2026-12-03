@@ -1,0 +1,381 @@
+.scent-game {
+  --scent-ink: color-mix(in srgb, var(--terminal-black) 65%, var(--color-document-ink));
+  --scent-lane: color-mix(in srgb, var(--scent-ink) 92%, var(--terminal-cyan));
+  --scent-hue: var(--terminal-cyan);
+  --scent-wall: color-mix(in srgb, var(--scent-hue) 52%, var(--scent-ink));
+  --scent-rim: color-mix(in srgb, var(--scent-hue) 66%, var(--color-document-paper));
+  --scent-cookie: color-mix(in srgb, var(--color-action-accent) 50%, var(--color-document-paper));
+  --scent-gold: color-mix(in srgb, var(--color-action-accent) 75%, var(--color-document-paper));
+  width: min(100%, 1000px);
+  margin-inline: auto;
+  font-family: var(--font-ui);
+  color: var(--color-text-primary);
+}
+.scent-game[data-district='glasshouse'] {
+  --scent-hue: var(--terminal-green);
+}
+.scent-game[data-district='market'] {
+  --scent-hue: var(--terminal-red);
+}
+.scent-game[data-district='harbor'] {
+  --scent-hue: var(--terminal-blue);
+}
+.scent-game[data-district='beacon'] {
+  --scent-hue: var(--terminal-magenta);
+}
+.scent-mast {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+  margin: var(--space-xl) 0 var(--space-lg);
+}
+.scent-chapter,
+.scent-hud dt {
+  color: var(--color-text-secondary);
+  font: var(--font-weight-semibold) var(--font-caption) / var(--font-leading-tight) var(--font-mono);
+  letter-spacing: var(--font-tracking-wide);
+}
+.scent-mast h2 {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-title);
+  line-height: var(--font-leading-tight);
+  letter-spacing: var(--font-tracking-tighter);
+}
+.scent-hud {
+  display: flex;
+  gap: var(--space-xl);
+  margin: 0;
+}
+.scent-hud dd {
+  margin: var(--space-xs) 0 0;
+  font: var(--font-weight-semibold) var(--font-large) / var(--font-leading-tight) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.scent-hearts {
+  color: var(--color-status-error);
+}
+.scent-hearts .spent {
+  color: var(--color-border-default);
+}
+.scent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(176px, 26%);
+  align-items: stretch;
+  gap: var(--space-lg);
+}
+.scent-field {
+  align-self: start;
+  overflow: hidden;
+  background: var(--scent-lane);
+  border-radius: var(--radius-medium);
+  border: var(--border-width-default) solid var(--scent-ink);
+}
+.scent-board {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-md);
+  display: grid;
+  place-items: center;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+.scent-board:focus-visible {
+  outline: var(--border-width-focus) solid var(--scent-rim);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+.scent-maze-art {
+  width: 100%;
+  max-height: 58vh;
+  overflow: hidden;
+  display: block;
+}
+.scent-wall {
+  fill: var(--scent-wall);
+  stroke: var(--scent-rim);
+  stroke-width: 1.3;
+}
+.scent-etch {
+  fill: none;
+  stroke: var(--scent-rim);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.23;
+}
+.scent-crumbs {
+  fill: var(--scent-cookie);
+}
+.scent-landmarks {
+  opacity: 0.83;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.scent-building {
+  fill: var(--scent-wall);
+  stroke: var(--scent-rim);
+}
+.scent-roof {
+  fill: color-mix(in srgb, var(--scent-rim) 55%, var(--scent-wall));
+}
+.scent-trim {
+  fill: none;
+  stroke: var(--scent-rim);
+  stroke-width: 1.4;
+}
+.scent-glass {
+  fill: color-mix(in srgb, var(--scent-gold) 50%, var(--scent-wall));
+}
+.scent-bone {
+  fill: var(--scent-gold);
+}
+.scent-bone-ring {
+  fill: none;
+  stroke: var(--scent-gold);
+  stroke-dasharray: 3 5;
+  opacity: 0.65;
+}
+.scent-portal,
+.scent-heading {
+  fill: none;
+  stroke: var(--scent-rim);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.scent-heading {
+  stroke: var(--scent-cookie);
+}
+.scent-aura,
+.scent-grace {
+  fill: none;
+  stroke: var(--scent-gold);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+}
+.scent-grace {
+  stroke: var(--scent-rim);
+}
+.scent-cat {
+  --fur: var(--terminal-red);
+}
+.scent-cat.cat-1 {
+  --fur: var(--terminal-magenta);
+}
+.scent-cat.cat-2 {
+  --fur: var(--terminal-green);
+}
+.scent-cat.evading {
+  --fur: var(--terminal-blue);
+}
+.cat-head {
+  fill: color-mix(in srgb, var(--fur) 55%, var(--color-document-paper));
+  stroke: color-mix(in srgb, var(--fur) 20%, var(--color-document-paper));
+  stroke-width: 1.3;
+}
+.cat-mark {
+  fill: var(--fur);
+}
+.cat-eyes {
+  fill: var(--scent-ink);
+}
+.cat-lines {
+  stroke: var(--scent-ink);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  fill: none;
+}
+.scent-points {
+  fill: var(--scent-gold);
+  stroke: var(--scent-ink);
+  paint-order: stroke;
+  stroke-width: 3;
+  font: var(--font-weight-bold) var(--font-caption) var(--font-mono);
+}
+.scent-tally {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  border-top: var(--border-width-default) solid var(--scent-wall);
+  padding: var(--space-sm-plus) var(--space-lg);
+  color: var(--scent-cookie);
+  font: var(--font-weight-medium) var(--font-small) var(--font-mono);
+}
+.scent-tally progress {
+  min-width: 0;
+  flex: 1;
+  height: 5px;
+  border: 0;
+  appearance: none;
+  background: var(--scent-wall);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.scent-tally progress::-webkit-progress-bar {
+  background: var(--scent-wall);
+}
+.scent-tally progress::-webkit-progress-value {
+  background: var(--scent-gold);
+}
+.scent-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: color-mix(in srgb, var(--scent-ink) 56%, transparent);
+}
+.scent-ticket,
+.scent-guide {
+  color: var(--color-text-primary);
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-medium);
+  border: var(--border-width-default) solid var(--color-border-default);
+}
+.scent-ticket {
+  display: grid;
+  text-align: center;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-popup);
+}
+.scent-ticket strong {
+  font-size: var(--font-large);
+}
+.scent-guide {
+  align-self: start;
+  overflow: hidden;
+}
+.scent-postcard {
+  height: clamp(126px, 19cqw, 182px);
+  background-image: url('./coastal-walk.webp');
+  background-size: auto 108%;
+  background-position-y: 65%;
+  background-repeat: no-repeat;
+}
+.scent-brief {
+  padding: var(--space-lg);
+}
+.scent-brief h3 {
+  margin: 0;
+  font-size: var(--font-heading);
+}
+.scent-brief p,
+.scent-bone-tip {
+  font-size: var(--font-small);
+  line-height: var(--font-leading-relaxed);
+  color: var(--color-text-secondary);
+}
+.scent-brief p {
+  margin: var(--space-xs) 0 var(--space-md);
+}
+.scent-bone-tip {
+  display: flex;
+  align-items: start;
+  gap: var(--space-sm);
+  border-top: var(--border-width-default) dashed var(--color-border-default);
+  padding-top: var(--space-md);
+}
+.scent-bone-tip svg {
+  flex: none;
+  width: 22px;
+  fill: var(--color-status-warning);
+}
+.scent-game .scent-primary {
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-small);
+  min-height: 36px;
+  color: var(--color-text-on-action);
+  background: var(--color-action-primary);
+  font-weight: var(--font-weight-semibold);
+  margin-top: var(--space-md);
+}
+.scent-game .scent-primary:hover:enabled {
+  background: color-mix(in srgb, var(--color-action-primary) 85%, var(--color-document-ink));
+  color: var(--color-text-on-action);
+}
+.scent-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+.scent-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-secondary);
+}
+.scent-game kbd,
+.scent-controls button {
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-small);
+}
+.scent-game kbd {
+  margin: 0;
+  padding: var(--space-xxs) var(--space-xs-plus);
+  background: var(--color-surface-subtle);
+  font-family: var(--font-mono);
+}
+.scent-touch {
+  display: none;
+  padding: 0 var(--space-md);
+  background: var(--color-surface-subtle);
+}
+.scent-select {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+  font-size: var(--font-small);
+  color: var(--color-text-secondary);
+}
+@media (pointer: coarse) {
+  .scent-touch {
+    display: block;
+  }
+}
+@container (max-width: 600px) {
+  .scent-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-sm);
+  }
+  .scent-guide {
+    display: grid;
+    grid-template-columns: minmax(60px, 30%) 1fr;
+  }
+  .scent-brief {
+    padding: var(--space-md);
+  }
+  .scent-postcard {
+    height: 100%;
+    min-height: 118px;
+  }
+  .scent-board {
+    padding: var(--space-sm);
+  }
+  .scent-mast {
+    gap: var(--space-sm);
+    margin-block: var(--space-md);
+  }
+  .scent-hud {
+    gap: var(--space-md);
+  }
+  .scent-hud dd {
+    font-size: var(--font-body);
+  }
+  .scent-mast h2 {
+    font-size: var(--font-display);
+  }
+  .scent-controls {
+    gap: var(--space-xs);
+  }
+  .scent-keys {
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .scent-touch {
+    display: block;
+  }
+}
