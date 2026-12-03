@@ -163,19 +163,7 @@ pub async fn connect(
         return Err(Msg::NATIVE_COMMANDS_INVALID_CONNECTION_ID.into());
     }
     let profile = state.store.profile(&profile_id)?;
-    if profile.protocol != expected.protocol
-        || profile.tls_ca_path != expected.tls_ca_path
-        || profile.host != expected.host
-        || profile.port != expected.port
-        || profile.username != expected.username
-        || profile.encoding != expected.encoding
-        || profile.auth != expected.auth
-        || profile.key_path != expected.key_path
-        || profile.jump_ids != expected.jump_ids
-        || profile.cert_path != expected.cert_path
-        || profile.agent_source != expected.agent_source
-        || !same_proxy(&profile, &expected)
-    {
+    if !profile.same_connection(&expected) {
         return Err(Msg::NATIVE_COMMANDS_THE_SAVED_CONNECTION_TARGET_HAS.into());
     }
     if let Some(launch) = &launch {
@@ -226,7 +214,7 @@ pub async fn connect(
                         let saved = (|| -> Result<()> {
                             let _guard = state.mutation.lock().unwrap();
                             let current = state.store.profile(&authenticated_profile.id)?;
-                            if !same_credential_target(&current, &authenticated_profile)
+                            if !current.same_login(&authenticated_profile)
                                 || state.store.secret_ref(&current.id)? != original_ref
                             {
                                 return Err(
@@ -301,25 +289,6 @@ pub(crate) fn route_secrets(state: &AppState, profile: &Profile) -> Result<crate
         })
         .collect::<Result<_>>()?;
     Ok(crate::ssh::Secrets { hops, proxy })
-}
-/// The proxy the tab was opened for, ignoring the password reference the backend keeps.
-fn same_proxy(a: &Profile, b: &Profile) -> bool {
-    match (&a.proxy, &b.proxy) {
-        (None, None) => true,
-        (Some(a), Some(b)) => a.same_target(b),
-        _ => false,
-    }
-}
-pub(crate) fn same_credential_target(a: &Profile, b: &Profile) -> bool {
-    a.id == b.id
-        && a.protocol == b.protocol
-        && a.host == b.host
-        && a.port == b.port
-        && a.username == b.username
-        && a.auth == b.auth
-        && a.key_path == b.key_path
-        && a.jump_ids == b.jump_ids
-        && a.tls_ca_path == b.tls_ca_path
 }
 #[tauri::command]
 pub fn disconnect(state: State<AppState>, id: String) -> Result<()> {

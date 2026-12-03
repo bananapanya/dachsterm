@@ -163,7 +163,7 @@ pub fn reusable(connections: &Connections, profile: &Profile) -> Option<(String,
         .lock()
         .unwrap()
         .iter()
-        .filter(|(_, control)| crate::commands::same_credential_target(&control.profile, profile))
+        .filter(|(_, control)| control.profile.same_login(profile))
         .map(|(id, control)| (id.clone(), control.clone()))
         .collect();
     candidates
