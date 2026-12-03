@@ -1,0 +1,303 @@
+.adventure-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin-top: var(--space-lg-plus);
+  font-family: var(--font-ui);
+}
+.adventure-heading h2 {
+  margin: 0;
+  font-size: var(--font-title);
+  letter-spacing: var(--font-tracking-tight);
+  line-height: var(--font-leading-tight);
+}
+.adventure-heading span,
+.trail-picker legend {
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-semibold);
+}
+.trail-picker {
+  display: flex;
+  gap: var(--space-xxs);
+  padding: var(--space-xs);
+  border: var(--border-width-default) solid var(--game-line);
+  border-radius: var(--radius-small);
+  margin: 0;
+  min-width: 0;
+}
+.trail-picker legend {
+  padding: 0 var(--space-xs);
+}
+.adventure-heading .trail-picker button {
+  border: 0;
+  border-radius: var(--radius-xs);
+  padding: var(--space-xs) var(--space-sm-plus);
+}
+.trail-hud .game-stats {
+  margin: var(--space-md) 0;
+  font-family: var(--font-ui);
+}
+.trail-hud .game-stats strong {
+  font-weight: var(--font-weight-bold);
+}
+.trail-hud .trail-hearts {
+  color: var(--terminal-red);
+  letter-spacing: var(--font-tracking-wide);
+}
+.trail-route {
+  position: relative;
+  height: 4px;
+  margin: var(--space-lg) 0 var(--space-sm);
+  border-radius: var(--radius-full);
+  background: var(--game-line);
+}
+.trail-distance {
+  display: block;
+  height: 100%;
+  background: var(--adventure-accent);
+}
+.trail-route i {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: var(--border-width-default) solid var(--game-line);
+  background: var(--terminal-background);
+}
+.trail-route i[data-reached='true'] {
+  background: var(--adventure-accent);
+}
+.trail-haze {
+  fill: var(--terminal-background);
+  opacity: 0.12;
+}
+.trail-lip {
+  fill: none;
+  stroke: var(--terminal-background);
+  stroke-opacity: 0.75;
+  stroke-width: 2;
+}
+.trail-abyss {
+  fill: var(--terminal-black);
+  fill-opacity: 0.52;
+  stroke: none;
+}
+.adventure-gap .trail-abyss ~ path {
+  stroke: var(--terminal-background);
+  stroke-width: 2.5;
+}
+.adventure-checkpoint .shelter-roof {
+  fill: var(--adventure-accent);
+}
+.adventure-checkpoint[data-reached='true'] {
+  fill: var(--terminal-yellow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .trail-creature-motion,
+  .boss-body {
+    transform: none;
+  }
+}
+.adventure-board
+  :is(
+    .adventure-spring,
+    .adventure-gate,
+    .adventure-gap,
+    .adventure-checkpoint,
+    .adventure-home,
+    .adventure-ice,
+    .adventure-vent
+  )
+  text {
+  paint-order: stroke;
+  stroke: var(--terminal-background);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  font-weight: var(--font-weight-bold);
+}
+.trail-stamp {
+  fill: var(--terminal-yellow);
+  stroke: var(--terminal-black);
+  stroke-width: 1.8;
+}
+.trail-stamp .stamp-ribbon {
+  fill: var(--terminal-red);
+}
+.trail-stamp .stamp-rim {
+  fill: none;
+  stroke: var(--terminal-background);
+}
+.paw-imprint {
+  fill: var(--terminal-black);
+  stroke: none;
+}
+.trail-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  padding: var(--space-lg);
+}
+.trail-card,
+.adventure-boss-hud {
+  background: var(--terminal-background);
+  color: var(--terminal-foreground);
+  border: var(--border-width-default) solid var(--game-line);
+  box-shadow: var(--shadow-panel);
+  font-family: var(--font-ui);
+}
+.trail-card {
+  border-radius: var(--radius-medium);
+  border-left: var(--space-xs) solid var(--adventure-accent);
+  padding: var(--space-md) var(--space-lg);
+  max-width: min(100%, 330px);
+}
+.trail-card > strong {
+  font-size: var(--font-display);
+  line-height: var(--font-leading-tight);
+}
+.trail-card p {
+  margin: var(--space-xs) 0 var(--space-md);
+  line-height: var(--font-leading-normal);
+}
+.adventure-play .trail-card button {
+  background: var(--terminal-foreground);
+  color: var(--terminal-background);
+  border-radius: var(--radius-small);
+  font-weight: var(--font-weight-semibold);
+}
+.adventure-boss-hud {
+  position: absolute;
+  top: var(--space-sm);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(350px, 94%);
+  box-sizing: border-box;
+  border-radius: var(--radius-small);
+  padding: var(--space-xs-plus) var(--space-md);
+  pointer-events: none;
+}
+.guardian-health {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-sm);
+}
+.guardian-health strong {
+  font-size: var(--font-body);
+}
+.guardian-health span {
+  font-variant-numeric: tabular-nums;
+}
+.guardian-meter {
+  height: 5px;
+  background: var(--game-line);
+  margin: var(--space-xs) 0;
+}
+.guardian-meter i {
+  display: block;
+  height: 100%;
+  background: var(--adventure-accent);
+}
+[data-enraged='true'] .guardian-meter i,
+.guardian-cue b {
+  background: var(--terminal-red);
+}
+.guardian-cue b {
+  color: var(--terminal-background);
+  padding: 0 var(--space-xs);
+  margin-right: var(--space-xs);
+  border-radius: var(--radius-xs);
+}
+.guardian-warning {
+  fill: var(--terminal-yellow);
+  stroke: var(--terminal-black);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.guardian-warning rect,
+.guardian-warning ellipse {
+  fill-opacity: 0.8;
+}
+.guardian-warning path {
+  fill: none;
+}
+.guardian-warning .leap-arc {
+  stroke: var(--terminal-yellow);
+  stroke-dasharray: 6 6;
+}
+.guardian-hazard {
+  fill: var(--adventure-accent);
+  stroke: var(--terminal-foreground);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.guardian-hazard .hazard-glint {
+  fill: none;
+  stroke: var(--terminal-background);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+@container (max-width: 460px) {
+  .trail-overlay {
+    padding: var(--space-sm);
+  }
+  .trail-card {
+    padding: var(--space-sm-plus);
+  }
+  .trail-card > strong {
+    font-size: var(--font-heading);
+  }
+  .adventure-heading h2 {
+    font-size: var(--font-display);
+  }
+  .trail-hud .game-stats {
+    gap: var(--space-xs) var(--space-md);
+  }
+}
+
+.trail-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+.trail-footer .adventure-sound {
+  margin: 0;
+  order: 1;
+}
+.adventure-play .adventure-controls {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 690px;
+}
+.adventure-play .adventure-controls button {
+  min-width: 0;
+  max-width: none;
+  border-radius: var(--radius-small);
+  padding: var(--space-xs);
+  font-family: var(--font-ui);
+}
+@container (max-width: 400px) {
+  .adventure-play .adventure-controls {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .adventure-controls button {
+    grid-column: span 2;
+  }
+  .adventure-controls button:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+
+.guardian-armor {
+  fill: none;
+  stroke: var(--terminal-yellow);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}

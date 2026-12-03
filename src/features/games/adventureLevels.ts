@@ -29,7 +29,7 @@ export type Level = {
   gates: { id: number; x: number; switchX: number }[];
   checkpoints: number[];
   enemies: { x: number; kind: EnemyKind; range: number }[];
-  treats: { x: number; y: number }[];
+  treats: { x: number; y: number; stamp?: boolean }[];
   chunks: { x: number; kind: string }[];
 };
 export const BIOMES: { id: Biome; name: string; hint: string }[] = [
@@ -185,6 +185,13 @@ export function generateLevel(seed: number, index = 0): Level {
       platform(x + 270, 120, 120);
       l.spikes.push({ x: x + 240, width: 45 });
       l.treats.push({ x: x + 330, y: 155 });
+    }
+    // Three optional high routes per stage. Replace the elevated snack when the
+    // chunk already has one, and use a jumping pickup on open patrol stretches.
+    if (i % 2 === 0) {
+      const prize = l.treats[l.treats.length - 1];
+      if (prize.x > x && prize.y > 60) prize.stamp = true;
+      else l.treats.push({ x: x + 300, y: 115, stamp: true });
     }
     const enemyKinds: EnemyKind[] =
       biome.id === 'forest'

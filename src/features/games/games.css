@@ -134,16 +134,9 @@
 .adventure-play {
   max-width: 1000px;
 }
-.adventure-heading {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: var(--space-lg-plus);
-  font-size: var(--font-small);
-  opacity: 0.7;
-}
 .adventure-board {
+  position: relative;
+  border-radius: var(--radius-medium);
   padding: 0;
   display: block;
   background: var(--terminal-background);
@@ -152,30 +145,9 @@
   height: auto;
 }
 .adventure-board text {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   fill: currentColor;
   font-size: var(--font-caption);
-}
-.adventure-scenery {
-  fill: currentColor;
-  opacity: 0.055;
-}
-.adventure-sun {
-  opacity: 0.8;
-}
-.adventure-trees {
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-width: 3;
-  opacity: 0.08;
-}
-.adventure-ground rect {
-  fill: var(--terminal-foreground);
-  fill-opacity: 0.07;
-}
-.adventure-ground path {
-  stroke: var(--game-line);
-  stroke-width: 2;
 }
 .adventure-platform {
   fill: var(--terminal-background);
@@ -186,8 +158,9 @@
   opacity: 0.25;
 }
 .adventure-spikes {
-  fill: currentColor;
-  opacity: 0.65;
+  fill: var(--terminal-red);
+  stroke: var(--terminal-background);
+  stroke-width: 2;
 }
 .adventure-checkpoint,
 .adventure-home {
@@ -203,8 +176,10 @@
   stroke-width: 3;
 }
 .adventure-treat {
-  fill: currentColor;
-  stroke: currentColor;
+  fill: var(--terminal-background);
+  stroke: var(--terminal-yellow);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
 }
 .adventure-enemy {
   fill: var(--terminal-background);
@@ -237,23 +212,6 @@
 .adventure-effect.dust {
   opacity: 0.25;
 }
-.adventure-route {
-  stroke: currentColor;
-  fill: currentColor;
-}
-.adventure-route path {
-  opacity: 0.15;
-  stroke-width: 2;
-}
-.adventure-overlay rect {
-  fill: var(--terminal-background);
-  fill-opacity: 0.95;
-  stroke: var(--game-line);
-}
-.adventure-overlay .adventure-overlay-title {
-  font-size: var(--font-large);
-  font-weight: var(--font-weight-semibold);
-}
 .adventure-controls {
   gap: var(--space-xs-plus);
 }
@@ -261,12 +219,6 @@
   flex: 1;
   min-width: 58px;
   max-width: 130px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .adventure-scenery,
-  .adventure-trees {
-    display: none;
-  }
 }
 .adventure-play[data-biome='forest'] {
   --adventure-accent: var(--terminal-green);
@@ -279,28 +231,6 @@
 }
 .adventure-play[data-biome='snow'] {
   --adventure-accent: var(--terminal-blue);
-}
-.adventure-sky {
-  fill: var(--adventure-accent);
-  opacity: 0.045;
-}
-.adventure-orb {
-  fill: var(--adventure-accent);
-  opacity: 0.18;
-}
-.adventure-far {
-  fill: var(--adventure-accent);
-  opacity: 0.13;
-}
-.adventure-near {
-  fill: var(--adventure-accent);
-  stroke: var(--adventure-accent);
-  stroke-width: 2;
-  opacity: 0.22;
-}
-.adventure-snowcap {
-  fill: var(--terminal-background);
-  opacity: 0.8;
 }
 .adventure-weather {
   stroke: var(--adventure-accent);
@@ -360,7 +290,7 @@
 .adventure-gap {
   stroke: var(--adventure-accent);
   fill: none;
-  opacity: 0.7;
+  opacity: 1;
 }
 .adventure-gap text {
   stroke: none;
@@ -425,75 +355,6 @@
 }
 .adventure-next {
   margin: 0 0 var(--space-md);
-}
-.adventure-clouds {
-  fill: var(--terminal-background);
-  opacity: 0.65;
-}
-.adventure-horizon {
-  fill: var(--adventure-accent);
-  opacity: 0.12;
-}
-.adventure-far {
-  opacity: 0.2;
-}
-.adventure-near {
-  opacity: 0.26;
-}
-.adventure-props {
-  fill: color-mix(in srgb, var(--adventure-accent) 23%, var(--terminal-background));
-  stroke: color-mix(in srgb, var(--adventure-accent) 45%, var(--terminal-background));
-  stroke-width: 2;
-}
-.adventure-props .prop-dark {
-  fill: color-mix(in srgb, var(--adventure-accent) 36%, var(--terminal-background));
-}
-.adventure-props .prop-leaves {
-  fill: color-mix(in srgb, var(--terminal-green) 28%, var(--terminal-background));
-}
-.adventure-props .prop-detail {
-  fill: none;
-  stroke: var(--terminal-background);
-  stroke-width: 2;
-  opacity: 0.65;
-}
-.adventure-props .prop-vine {
-  fill: none;
-  stroke: var(--terminal-green);
-  opacity: 0.45;
-  stroke-width: 5;
-}
-.adventure-props .prop-water {
-  stroke: var(--terminal-cyan);
-  stroke-width: 3;
-  opacity: 0.4;
-}
-.adventure-props .prop-crystal {
-  fill: color-mix(in srgb, var(--adventure-accent) 34%, var(--terminal-background));
-}
-.adventure-props .prop-snow {
-  fill: var(--terminal-background);
-  stroke: none;
-  opacity: 0.8;
-}
-.adventure-waystone {
-  opacity: 0.75;
-}
-.adventure-ground rect {
-  fill: var(--adventure-accent);
-  fill-opacity: 0.16;
-}
-.adventure-ground .adventure-ground-cap {
-  fill-opacity: 0.65;
-}
-.adventure-ground-stone {
-  fill: var(--adventure-accent);
-  fill-opacity: 0.1;
-}
-.adventure-ground-stone path {
-  stroke: var(--adventure-accent);
-  stroke-opacity: 0.18;
-  stroke-width: 1;
 }
 .adventure-platform {
   fill: color-mix(in srgb, var(--adventure-accent) 12%, var(--terminal-background));
@@ -580,39 +441,6 @@
   stroke-width: 2.5;
   stroke-linejoin: round;
 }
-.boss-shell {
-  fill: color-mix(in srgb, var(--adventure-accent) 37%, var(--terminal-background));
-}
-.boss-leg,
-.boss-armor {
-  fill: color-mix(in srgb, var(--adventure-accent) 62%, var(--terminal-background));
-}
-.boss-face {
-  fill: color-mix(in srgb, var(--adventure-accent) 20%, var(--terminal-background));
-}
-.boss-crown {
-  fill: var(--adventure-accent);
-}
-.boss-tusk {
-  fill: var(--terminal-background);
-  stroke: var(--terminal-foreground);
-}
-.boss-eye {
-  fill: none;
-  stroke: var(--terminal-red);
-  stroke-width: 4;
-}
-.boss-detail {
-  fill: none;
-  stroke: var(--terminal-background);
-  stroke-opacity: 0.6;
-}
-.boss-danger-zone {
-  stroke: var(--terminal-red);
-  stroke-width: 6;
-  opacity: 0.4;
-  stroke-dasharray: 12 8;
-}
 .adventure-boss .boss-warning {
   font-size: var(--font-title);
   fill: var(--terminal-red);
@@ -624,20 +452,6 @@
   fill: none;
   stroke: var(--terminal-yellow);
   stroke-width: 3;
-}
-.adventure-boss-hud .boss-panel {
-  fill: var(--terminal-background);
-  fill-opacity: 0.93;
-  stroke: var(--game-line);
-}
-.boss-health-track {
-  fill: var(--game-line);
-}
-.boss-health-fill {
-  fill: var(--terminal-red);
-}
-.adventure-boss-hud text {
-  font-weight: var(--font-weight-semibold);
 }
 .adventure-sound {
   margin: 0 0 var(--space-md) var(--space-sm);

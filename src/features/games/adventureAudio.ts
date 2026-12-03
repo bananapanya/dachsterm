@@ -19,23 +19,29 @@ export function useAdventureAudio(state: Adventure, playing: boolean) {
     const ctx = context.current;
     if (state.sequence < seen.current) seen.current = 0;
     const events = state.effects.filter(
-      (e) => e.id >= seen.current && ['hit', 'stomp', 'boss', 'victory'].includes(e.kind),
+      (e) =>
+        e.id >= seen.current &&
+        ['hit', 'hurt', 'guard', 'warning', 'stamp', 'stomp', 'boss', 'victory'].includes(e.kind),
     );
     seen.current = state.sequence;
     if (!ctx || ctx.state !== 'running' || !playing || muted || !events.length) return;
     const kind = events[events.length - 1].kind;
-    const duration = kind === 'victory' ? 0.3 : 0.11;
+    const tones = {
+      warning: [155, 330, 0.22],
+      guard: [640, 190, 0.08],
+      hurt: [190, 52, 0.14],
+      hit: [260, 45, 0.11],
+      stamp: [520, 840, 0.28],
+      victory: [240, 640, 0.3],
+    };
+    const [start, end, duration] =
+      kind in tones ? tones[kind as keyof typeof tones] : [130, 45, 0.11];
     const oscillator = ctx.createOscillator();
     const gain = ctx.createGain();
-    oscillator.type = kind === 'hit' ? 'triangle' : 'sine';
-    oscillator.frequency.setValueAtTime(
-      kind === 'victory' ? 240 : kind === 'hit' ? 260 : 130,
-      ctx.currentTime,
-    );
-    oscillator.frequency.exponentialRampToValueAtTime(
-      kind === 'victory' ? 640 : 45,
-      ctx.currentTime + duration,
-    );
+    oscillator.type =
+      kind === 'hurt' ? 'sawtooth' : kind === 'hit' || kind === 'guard' ? 'triangle' : 'sine';
+    oscillator.frequency.setValueAtTime(start, ctx.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(end, ctx.currentTime + duration);
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);

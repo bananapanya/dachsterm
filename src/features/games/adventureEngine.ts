@@ -1,3 +1,4 @@
+import { fightGuardian, newGuardian, trails, type Guardian, type Trail } from './adventureGuardian';
 import {
   generateLevel,
   platformPosition,
@@ -21,26 +22,25 @@ export type AdventureEnemy = {
   mode: 'patrol' | 'windup' | 'charge';
   timer: number;
 };
-export type AdventurePickup = { id: number; x: number; y: number; taken: boolean };
+export type AdventurePickup = Level['treats'][number] & { id: number; taken: boolean };
 export type AdventureEffect = {
   id: number;
   x: number;
   y: number;
   life: number;
-  kind: 'hit' | 'treat' | 'dust' | 'rest' | 'stomp' | 'switch' | 'boss' | 'victory';
-};
-export type AdventureBoss = {
-  x: number;
-  y: number;
-  velocity: number;
-  direction: number;
-  health: number;
-  maxHealth: number;
-  mode: 'dormant' | 'intro' | 'windup' | 'charge' | 'leap' | 'recover' | 'defeated';
-  timer: number;
-  cycle: number;
-  shield: number;
-  lastBite: number;
+  kind:
+    | 'hit'
+    | 'guard'
+    | 'warning'
+    | 'hurt'
+    | 'stamp'
+    | 'treat'
+    | 'dust'
+    | 'rest'
+    | 'stomp'
+    | 'switch'
+    | 'boss'
+    | 'victory';
 };
 export type Adventure = {
   level: Level;
@@ -65,7 +65,8 @@ export type Adventure = {
   checkpoint: number;
   stomping: boolean;
   bounce: number;
-  boss: AdventureBoss;
+  trail: Trail;
+  boss: Guardian;
   hitstop: number;
   impact: number;
   attackId: number;
@@ -80,7 +81,7 @@ export type Adventure = {
   over: boolean;
   won: boolean;
 };
-export function newAdventure(seed = 1, index = 0): Adventure {
+export function newAdventure(seed = 1, index = 0, trail: Trail = 'normal'): Adventure {
   const level = generateLevel(seed, index);
   return {
     level,
@@ -105,19 +106,8 @@ export function newAdventure(seed = 1, index = 0): Adventure {
     checkpoint: 100,
     stomping: false,
     bounce: 0,
-    boss: {
-      x: level.arena.bossX,
-      y: 0,
-      velocity: 0,
-      direction: -1,
-      health: 8,
-      maxHealth: 8,
-      mode: 'dormant',
-      timer: 0,
-      cycle: 0,
-      shield: 0,
-      lastBite: -1,
-    },
+    trail,
+    boss: newGuardian(level.arena.bossX, trail),
     hitstop: 0,
     impact: 0,
     attackId: 0,
@@ -144,7 +134,7 @@ export function newAdventure(seed = 1, index = 0): Adventure {
 }
 export function nextAdventure(s: Adventure): Adventure {
   if (!s.won) return s;
-  const next = newAdventure(s.level.seed, s.level.index + 1);
+  const next = newAdventure(s.level.seed, s.level.index + 1, s.trail);
   return {
     ...next,
     score: s.score,
@@ -155,7 +145,6 @@ export function nextAdventure(s: Adventure): Adventure {
 }
 export function retryAdventure(s: Adventure): Adventure {
   if (!s.over || s.won) return s;
-  const fresh = newAdventure(s.level.seed, s.level.index);
   return {
     ...s,
     x: s.checkpoint,
@@ -177,7 +166,7 @@ export function retryAdventure(s: Adventure): Adventure {
     impact: 0,
     pending: { direction: 0 },
     effects: [],
-    boss: s.boss.health > 0 ? fresh.boss : s.boss,
+    boss: s.boss.health > 0 ? newGuardian(s.level.arena.bossX, s.trail) : s.boss,
     over: false,
     won: false,
   };
@@ -212,6 +201,22 @@ export function platformAvailable(p: Platform, s: Adventure) {
 const groundAt = (x: number, level: Level) => !level.gaps.some((g) => x > g.x && x < g.x + g.width);
 export const adventureCamera = (s: Adventure, width: number) =>
   Math.max(0, Math.min(s.level.end - width, s.x - width * 0.36));
+export function adventureView(s: Adventure, width: number) {
+  const arena = s.level.arena;
+  const arenaWidth = arena.end - arena.start + 110;
+  const fullZoom = Math.min(1, width / arenaWidth);
+  const approach = Math.max(0, Math.min(1, (s.x - arena.start + 330) / 330));
+  const exit = Math.max(0, Math.min(1, (arena.end + 180 - s.x) / 180));
+  const blend = Math.min(approach, exit);
+  const zoom = 1 + (fullZoom - 1) * blend;
+  const normal = adventureCamera(s, width);
+  const centered = (arena.start + arena.end - width / zoom) / 2;
+  const camera = Math.max(
+    0,
+    Math.min(s.level.end - width / zoom, normal + (centered - normal) * blend),
+  );
+  return { camera, zoom };
+}
 export function adventureMotion(s: Adventure) {
   return s.hurt > 0
     ? 'hurt'
@@ -345,14 +350,14 @@ function advance(previous: Adventure, dt: number, input: AdventureInput): Advent
   const damage = (from: number) => {
     if (s.shield > 0) return;
     s.health--;
-    s.shield = 1.25;
+    s.shield = trails[s.trail].immunity;
     s.hurt = 0.25;
     s.stomping = false;
     s.vx = s.x < from ? -200 : 200;
     s.velocity = 240;
     s.grounded = false;
     s.platformId = null;
-    effect(s.x, s.y + 30, 'hit');
+    effect(s.x, s.y + 30, 'hurt');
   };
   for (const e of s.enemies) {
     if (!e.alive) continue;
@@ -377,7 +382,10 @@ function advance(previous: Adventure, dt: number, input: AdventureInput): Advent
       }
     }
     if (e.mode !== 'windup')
-      e.x += e.direction * (e.mode === 'charge' ? 230 : 65 + Math.min(level.index, 8) * 3) * dt;
+      e.x +=
+        e.direction *
+        (e.mode === 'charge' ? 230 : (65 + Math.min(level.index, 8) * 3) * trails[s.trail].patrol) *
+        dt;
     const patrolRange = e.range;
     if (Math.abs(e.x - e.origin) >= patrolRange) {
       e.x = e.origin + Math.sign(e.x - e.origin) * patrolRange;
@@ -416,98 +424,7 @@ function advance(previous: Adventure, dt: number, input: AdventureInput): Advent
       impact();
     } else if (horizontal && s.y < top && s.y + 60 > e.y) damage(e.x);
   }
-  const b = s.boss;
-  const arena = level.arena;
-  if (b.health > 0 && s.x >= arena.start && b.mode === 'dormant') {
-    b.mode = 'intro';
-    b.timer = 1.2;
-    s.checkpoint = Math.max(s.checkpoint, 3550);
-  }
-  if (b.mode !== 'dormant' && b.health > 0) {
-    s.x = Math.max(arena.start + 24, Math.min(arena.end - 24, s.x));
-    b.timer = Math.max(0, b.timer - dt);
-    b.shield = Math.max(0, b.shield - dt);
-    const oldBossY = b.y;
-    if ((b.mode === 'intro' || b.mode === 'recover') && b.timer === 0) {
-      b.mode = 'windup';
-      b.timer = b.health <= 4 ? 0.7 : 0.95;
-      b.direction = s.x < b.x ? -1 : 1;
-    } else if (b.mode === 'windup' && b.timer === 0) {
-      b.cycle++;
-      if (b.cycle % 2 === 0) {
-        b.mode = 'leap';
-        b.velocity = 520;
-      } else {
-        b.mode = 'charge';
-        b.timer = 1.05;
-      }
-    }
-    if (b.mode === 'charge') {
-      b.x += b.direction * (b.health <= 4 ? 330 : 285) * dt;
-      if (b.timer === 0 || b.x < arena.start + 95 || b.x > arena.end - 95) {
-        b.mode = 'recover';
-        b.timer = 1.65;
-      }
-    } else if (b.mode === 'leap') {
-      b.x += b.direction * 210 * dt;
-      b.velocity -= 1200 * dt;
-      b.y += b.velocity * dt;
-      if (b.y <= 0) {
-        b.y = 0;
-        b.velocity = 0;
-        b.mode = 'recover';
-        b.timer = 1.65;
-        effect(b.x, 4, 'dust');
-      }
-    }
-    b.x = Math.max(arena.start + 80, Math.min(arena.end - 80, b.x));
-    const stomp =
-      Math.abs(s.x - b.x) < 65 &&
-      s.velocity <= 0 &&
-      oldY >= oldBossY + 66 &&
-      s.y <= b.y + 68 &&
-      !previous.grounded;
-    const bite =
-      s.attack > 0 &&
-      b.lastBite !== s.attackId &&
-      (b.x - s.x) * s.facing > 0 &&
-      (b.x - s.x) * s.facing < 137 &&
-      Math.abs(s.y + 28 - (b.y + 32)) < 53;
-    if (stomp) {
-      s.y = b.y + 69;
-      s.velocity = 490;
-      s.grounded = false;
-      s.platformId = null;
-      s.stomping = false;
-      s.coyote = 0;
-      s.bounce = 0.22;
-    }
-    if ((stomp || bite) && b.shield === 0) {
-      b.health = Math.max(0, b.health - (stomp ? 2 : 1));
-      b.shield = 0.36;
-      b.lastBite = s.attackId;
-      b.x = Math.max(arena.start + 80, Math.min(arena.end - 80, b.x + (s.x < b.x ? 14 : -14)));
-      effect(b.x, b.y + 50, 'boss');
-      impact(stomp);
-      if (b.health === 0) {
-        b.mode = 'defeated';
-        s.score += 500;
-        s.health = Math.min(5, s.health + 2);
-        effect(b.x, b.y + 50, 'victory');
-        impact(true);
-      }
-    } else if (
-      !stomp &&
-      Math.abs(s.x - b.x) < 68 &&
-      s.y < b.y + 65 &&
-      s.y + 55 > b.y &&
-      b.mode !== 'intro'
-    )
-      damage(b.x);
-  } else if (b.health > 0) {
-    // The exit cannot be skipped, including by a high jump.
-    s.x = Math.min(arena.end - 24, s.x);
-  }
+  fightGuardian(s, previous, dt, damage, effect, impact);
   for (const spike of level.spikes)
     if (s.x + 18 > spike.x && s.x - 18 < spike.x + spike.width && s.y < 22 && s.y > -30)
       damage(spike.x + spike.width / 2);
@@ -530,13 +447,15 @@ function advance(previous: Adventure, dt: number, input: AdventureInput): Advent
   for (const p of s.pickups)
     if (!p.taken && Math.abs(p.x - s.x) < 37 && Math.abs(p.y - (s.y + 32)) < 43) {
       p.taken = true;
-      s.score += 25;
-      effect(p.x, p.y, 'treat');
+      s.score += p.stamp ? 100 : 25;
+      effect(p.x, p.y, p.stamp ? 'stamp' : 'treat');
+      if (p.stamp && s.pickups.every((item) => !item.stamp || item.taken))
+        s.health = Math.min(5, s.health + 1);
     }
   for (const x of level.checkpoints)
     if (s.x >= x && s.checkpoint < x && s.grounded) {
       s.checkpoint = x;
-      s.health = Math.min(5, s.health + 1);
+      s.health = Math.min(5, s.health + (s.trail === 'easy' ? 2 : 1));
       effect(x, 60, 'rest');
     }
   if (s.y < -160) {

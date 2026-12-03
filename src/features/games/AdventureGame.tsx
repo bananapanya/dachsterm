@@ -1,8 +1,9 @@
+import { AdventureEffects } from './AdventureEffects';
 import { AdventureRoundStatus } from './AdventureRoundStatus';
 import { richText, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DachsSprite } from './DachsSprite';
-import { RoundControls, Stats, useBest, useRound, useBoardWidth, useFrame } from './shared';
+import { RoundControls, useBest, useRound, useBoardWidth, useFrame } from './shared';
 import {
   ADVENTURE_FLOOR as FLOOR,
   ADVENTURE_HEIGHT,
@@ -10,18 +11,16 @@ import {
   nextAdventure,
   retryAdventure,
   stepAdventure,
-  adventureCamera,
+  adventureView,
   adventureMotion,
   type AdventureInput,
 } from './adventureEngine';
 
 import { BIOMES, randomAdventureSeed } from './adventureLevels';
-import {
-  AdventureScenery,
-  AdventureTerrain,
-  AdventureEnemies,
-  AdventureBossView,
-} from './AdventureWorld';
+import { AdventureTerrain, AdventureEnemies, AdventureBossView } from './AdventureWorld';
+import { AdventureScenery } from './AdventureScenery';
+import { AdventureHud, AdventureOverlay, GuardianHud, PawStamp } from './AdventureHud';
+import type { Trail } from './adventureGuardian';
 import { useAdventureAudio } from './adventureAudio';
 
 export function DachsAdventureGame({ active }: { active: boolean }) {
@@ -74,7 +73,7 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
     if (playing) input.current[kind] = true;
     board.current?.focus();
   };
-  const camera = adventureCamera(state, width);
+  const { camera, zoom } = adventureView(state, width);
   const motion = adventureMotion(state);
   const running = motion === 'run';
   const sprite =
@@ -107,9 +106,9 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
               : motion === 'fall'
                 ? 8
                 : 0;
-  const loadMap = (seed: number, index = level.index) => {
+  const loadMap = (seed: number, index = level.index, trail: Trail = state.trail) => {
     clear();
-    setState(newAdventure(seed, index));
+    setState(newAdventure(seed, index, trail));
     setSeedText(String(seed));
     round.reset();
   };
@@ -131,15 +130,30 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
         }
       }}
     >
-      <div className="adventure-heading">
-        <span>
-          {String(level.index + 1).padStart(2, '0')} / {level.name}
-        </span>
-        <span>{richText('games.adventureGame.randomAdventureSeed', { seed: level.seed })}</span>
-      </div>
+      <header className="adventure-heading">
+        <div>
+          <span>{tr('games.adventureGame.stage', { index: level.index + 1 })}</span>
+          <h2>{level.name}</h2>
+        </div>
+        <fieldset className="trail-picker" disabled={round.phase !== 'ready'}>
+          <legend>{tr('games.adventureGame.difficulty')}</legend>
+          {(['easy', 'normal', 'hard'] as const).map((trail) => (
+            <button
+              key={trail}
+              aria-pressed={state.trail === trail}
+              onClick={() => loadMap(level.seed, level.index, trail)}
+            >
+              {tr(`games.adventureGame.${trail}`)}
+            </button>
+          ))}
+        </fieldset>
+      </header>
       <details className="adventure-map-options">
         <summary>{tr('games.adventureGame.mapSelectionReplayWithSeed')}</summary>
-        <p>{tr('games.adventureGame.sameSeedAndSectionResults')}</p>
+        <p>
+          {tr('games.adventureGame.randomAdventureSeed', { seed: level.seed })} ·{' '}
+          {tr('games.adventureGame.sameSeedAndSectionResults')}
+        </p>
         <div className="game-actions">
           {BIOMES.map((b, i) => (
             <button
@@ -182,24 +196,7 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
         </form>
         {playing && <p>{tr('games.adventureGame.pauseToChangeTheMap')}</p>}
       </details>
-      <Stats score={state.score} best={best} bestLabel={tr('games.adventureGame.maximumDistanceM')}>
-        <div>
-          <span>{tr('games.adventureGame.health')}</span>
-          <strong
-            data-testid="adventure-health"
-            aria-label={tr('games.adventureGame.hp5', { health: state.health })}
-          >
-            {'♥'.repeat(state.health)}
-            {'♡'.repeat(5 - state.health)}
-          </strong>
-        </div>
-        <div>
-          <span>{tr('games.adventureGame.progress')}</span>
-          <strong>
-            {Math.min(100, Math.floor(((state.furthest - 100) / (level.goal - 100)) * 100))}%
-          </strong>
-        </div>
-      </Stats>
+      <AdventureHud state={state} best={best} />
       <div
         ref={board}
         className="game-board dachs-board adventure-board"
@@ -214,7 +211,10 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
         data-motion={motion}
         data-facing={state.facing}
         data-checkpoint={state.checkpoint}
+        data-trail={state.trail}
         data-boss={state.boss.mode}
+        data-attack={state.boss.move}
+        data-target-x={Math.round(state.boss.targetX)}
         data-boss-health={state.boss.health}
         data-boss-x={Math.round(state.boss.x)}
         data-boss-y={Math.round(state.boss.y)}
@@ -303,11 +303,14 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
           >
             <AdventureScenery
               biome={level.biome}
+              end={level.end}
               camera={camera}
               width={width}
               elapsed={state.elapsed}
             />
-            <g transform={`translate(${-camera},0)`}>
+            <g
+              transform={`translate(0,${FLOOR * (1 - zoom)}) scale(${zoom}) translate(${-camera},0)`}
+            >
               <AdventureTerrain state={state} />
               {state.pickups
                 .filter((p) => !p.taken)
@@ -317,14 +320,23 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
                     className="adventure-treat"
                     transform={`translate(${p.x},${FLOOR - p.y + Math.sin(state.elapsed * 3 + p.id) * 3}) rotate(-25)`}
                   >
-                    <title>{tr('games.adventureGame.snack25Points')}</title>
-                    <path d="M-9 -4H9 M-9 4H9" strokeWidth="5" />
-                    {[-11, 11].map((x) => (
-                      <g key={x}>
-                        <circle cx={x} cy="-4" r="4" />
-                        <circle cx={x} cy="4" r="4" />
+                    {p.stamp ? (
+                      <g className="trail-stamp" transform="rotate(25)">
+                        <title>{tr('games.adventureGame.stampReward')}</title>
+                        <path
+                          className="stamp-ribbon"
+                          d="M-9 7l-3 16 7 -4 4 5 3 -15 6 14 3 -6 6 1 -7 -16Z"
+                        />
+                        <circle r="15" />
+                        <circle className="stamp-rim" r="12" />
+                        <PawStamp />
                       </g>
-                    ))}
+                    ) : (
+                      <g>
+                        <title>{tr('games.adventureGame.snack25Points')}</title>
+                        <path d="M-7 -4Q-15 -13 -17 -5q-2 4 3 6q-1 8 6 6l3 -4H6q7 8 10 1q2 -4 -2 -6q2 -7 -5 -6L6 -4Z" />
+                      </g>
+                    )}
                   </g>
                 ))}
               <AdventureEnemies state={state} />
@@ -363,124 +375,21 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
                   </g>
                 )}
               </g>
-              {state.effects.map((e) => (
-                <g
-                  key={e.id}
-                  className={`adventure-effect ${e.kind}`}
-                  opacity={e.life / 0.4}
-                  transform={`translate(${e.x},${FLOOR - e.y - (0.4 - e.life) * 45})`}
-                >
-                  <circle r={(0.4 - e.life) * 55 + 5} />
-                  <path d="M-14 -14L-23 -23 M14 -14L23 -23 M-18 8L-29 12 M18 8L29 12" />
-                  {['hit', 'stomp', 'boss', 'victory'].includes(e.kind) && (
-                    <g className="adventure-impact-rays">
-                      {Array.from({ length: 8 }, (_, i) => (
-                        <path
-                          key={i}
-                          transform={`rotate(${i * 45})`}
-                          d={`M${10 + (0.4 - e.life) * 65} 0h${(12 * e.life) / 0.4}`}
-                        />
-                      ))}
-                      <path
-                        className="adventure-impact-star"
-                        d="M0 -25L6 -8 24 -17 12 0 26 10 7 9 0 28 -6 9 -25 16 -12 0 -26 -10 -7 -9Z"
-                        opacity={Math.max(0, (e.life - 0.26) / 0.14)}
-                      />
-                    </g>
-                  )}
-                  {(e.kind === 'treat' ||
-                    e.kind === 'boss' ||
-                    e.kind === 'victory' ||
-                    e.kind === 'hit' ||
-                    e.kind === 'rest' ||
-                    e.kind === 'stomp' ||
-                    e.kind === 'switch') && (
-                    <text y="-14" textAnchor="middle">
-                      {e.kind === 'boss'
-                        ? tr('games.adventureGame.hit')
-                        : e.kind === 'victory'
-                          ? tr('games.adventureGame.defeatGuardian500')
-                          : e.kind === 'hit'
-                            ? tr('games.adventureGame.pak')
-                            : e.kind === 'rest'
-                              ? tr('games.adventureGame.reachedShelter')
-                              : e.kind === 'stomp'
-                                ? tr('games.adventureGame.stomp75')
-                                : e.kind === 'switch'
-                                  ? tr('games.adventureGame.doorOpens')
-                                  : '+25'}
-                    </text>
-                  )}
-                </g>
-              ))}
+              <AdventureEffects effects={state.effects} />
             </g>
           </g>
-          <g className="adventure-route" transform={`translate(18,20)`}>
-            <path d={`M0 0H${width - 36}`} />
-            <circle cx={(width - 36) * Math.min(1, state.x / level.goal)} r="4" />
-          </g>
-          {state.boss.mode !== 'dormant' && (
-            <g className="adventure-boss-hud" transform={`translate(${width / 2 - 145},38)`}>
-              <rect x="-12" y="-18" width="314" height="73" rx="8" className="boss-panel" />
-              <text x="145" y="0" textAnchor="middle">
-                {level.arena.name}{' '}
-                {state.boss.health === 0 ? tr('games.adventureGame.defeated') : '· BOSS'}
-              </text>
-              <rect y="10" width="290" height="7" rx="3" className="boss-health-track" />
-              <rect
-                y="10"
-                width={(290 * state.boss.health) / state.boss.maxHealth}
-                height="7"
-                rx="3"
-                className="boss-health-fill"
-              />
-              <text x="145" y="39" textAnchor="middle">
-                {state.boss.health === 0
-                  ? tr('games.adventureGame.exitOpened')
-                  : state.boss.mode === 'windup'
-                    ? state.boss.cycle % 2 === 0
-                      ? tr('games.adventureGame.chargeWarningJumpToAvoid')
-                      : tr('games.adventureGame.leapWarningAvoidTheLanding')
-                    : state.boss.mode === 'recover'
-                      ? tr('games.adventureGame.vulnerabilitySpaceKickHeadStomp')
-                      : tr('games.adventureGame.spaceKickHeadStompDeals')}
-              </text>
-            </g>
-          )}
-          {(round.phase !== 'playing' || state.over) && (
-            <g className="adventure-overlay">
-              <rect x={width / 2 - 168} y="102" width="336" height="118" rx="8" />
-              <text x={width / 2} y="141" textAnchor="middle" className="adventure-overlay-title">
-                {state.won
-                  ? tr('games.adventureGame.passed', { name: level.name })
-                  : state.over
-                    ? tr('games.adventureGame.takeABreakAndContinue')
-                    : round.phase === 'paused'
-                      ? tr('games.adventureGame.adventurePausedTemporarily')
-                      : level.name}
-              </text>
-              <text x={width / 2} y="171" textAnchor="middle">
-                {state.over
-                  ? tr('games.adventureGame.snackAndBattleScorePoints', { score: state.score })
-                  : tr('games.adventureGame.moveJumpSpaceWaterStep')}
-              </text>
-              <text x={width / 2} y="195" textAnchor="middle">
-                {state.won
-                  ? tr('games.adventureGame.spaceStartNextStage')
-                  : state.over
-                    ? tr('games.adventureGame.spaceRetryFromLastShelter')
-                    : round.phase === 'paused'
-                      ? tr('games.adventureGame.spacePContinue')
-                      : tr('games.adventureGame.spaceStartAdventure')}
-              </text>
-            </g>
-          )}
         </svg>
+        {state.boss.mode !== 'dormant' && round.phase === 'playing' && !state.over && (
+          <GuardianHud state={state} />
+        )}
+        {(round.phase !== 'playing' || state.over) && (
+          <AdventureOverlay state={state} phase={round.phase} onContinue={continueGame} />
+        )}
       </div>
       <p className="dachs-help">
         {tr('games.adventureGame.aDMoveWJump')}
         <br />
-        {richText('games.adventureGame.enemiesBelowAutoStep75', { hint: level.hint })}
+        {level.hint}
       </p>
       <div className="game-actions dachs-touch-controls adventure-controls">
         {([-1, 1] as const).map((direction) => (
@@ -534,33 +443,35 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
           </button>
         ))}
       </div>
+      <div className="trail-footer">
+        <button
+          className="adventure-sound"
+          aria-pressed={!sound.muted}
+          onClick={() => {
+            sound.toggle();
+            board.current?.focus();
+          }}
+        >
+          {richText('games.adventureGame.soundEffectM', {
+            value1: sound.muted ? tr('games.adventureGame.off') : tr('games.adventureGame.on'),
+          })}
+        </button>
+        <RoundControls
+          round={{
+            ...round,
+            start: () => {
+              sound.unlock();
+              round.start();
+            },
+          }}
+          over={state.over}
+          restart={() => {
+            clear();
+            setState(newAdventure(level.seed, level.index, state.trail));
+          }}
+        />
+      </div>
       <AdventureRoundStatus state={state} phase={round.phase} continueGame={continueGame} />
-      <button
-        className="adventure-sound"
-        aria-pressed={!sound.muted}
-        onClick={() => {
-          sound.toggle();
-          board.current?.focus();
-        }}
-      >
-        {richText('games.adventureGame.soundEffectM', {
-          value1: sound.muted ? tr('games.adventureGame.off') : tr('games.adventureGame.on'),
-        })}
-      </button>
-      <RoundControls
-        round={{
-          ...round,
-          start: () => {
-            sound.unlock();
-            round.start();
-          },
-        }}
-        over={state.over}
-        restart={() => {
-          clear();
-          setState(newAdventure(level.seed, level.index));
-        }}
-      />
     </section>
   );
 }

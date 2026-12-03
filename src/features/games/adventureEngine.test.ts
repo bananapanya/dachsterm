@@ -282,7 +282,7 @@ describe('닥스 랜덤 모험', () => {
     expect(resumed.y).toBeGreaterThan(0);
     expect(resumed.score).toBe(50);
   });
-  it('locks the arena, telegraphs charge and leap, then opens the exit after one boss reward', () => {
+  it('locks the arena, follows the charge with the forest attack, then opens the exit after one boss reward', () => {
     let s = { ...newAdventure(42), x: 3660 };
     s = frames(s, 1);
     expect(s.boss.mode).toBe('intro');
@@ -294,8 +294,8 @@ describe('닥스 랜덤 모험', () => {
     s = frames(s, 70);
     expect(s.boss.mode).toBe('recover');
     s = frames(s, 145);
-    expect(s.boss.mode).toBe('leap');
-    expect(s.boss.y).toBeGreaterThan(0);
+    expect(s.boss.mode).toBe('cast');
+    expect(s.boss.move).toBe('roots');
     const base = newAdventure(42);
     const bitten = stepAdventure(
       { ...base, x: 4070, boss: { ...base.boss, mode: 'recover', timer: 2 } },
