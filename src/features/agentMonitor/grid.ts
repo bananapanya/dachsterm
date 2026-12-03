@@ -15,6 +15,8 @@ export class Grid {
   width = 0;
   height = 0;
   palette!: MonitorPalette;
+  /** Device pixels per CSS pixel. */
+  private ratio = 1;
   private font = '';
   /** Drawn widths of narrow characters in the current font. */
   private widths = new Map<string, number>();
@@ -28,6 +30,7 @@ export class Grid {
     const canvas = this.g.canvas;
     this.width = width;
     this.height = height;
+    this.ratio = ratio;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     this.g.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -167,23 +170,39 @@ export class Grid {
   }
 
   /** A sprite of quarter-cell pixels, `#` filled. */
-  sprite(map: readonly string[], px: number, py: number, color: string) {
-    const { g } = this;
-    const sx = this.cw / 2;
-    const sy = this.ch / 2;
-    g.fillStyle = color;
-    for (let r = 0; r < map.length; r++) {
-      const row = map[r];
-      for (let c = 0; c < row.length; c++) {
-        if (row[c] === '#')
-          g.fillRect(
-            Math.floor(px + c * sx),
-            Math.floor(py + r * sy),
-            Math.ceil(sx),
-            Math.ceil(sy),
-          );
+  /**
+   * Pixel art in half cells (`w` and `h` scale them), one color per letter and `.` left clear.
+   * Runs of a color are one rectangle and every edge falls on a device pixel, so no seam of the
+   * background shows between pixels.
+   */
+  pixels(
+    map: readonly string[],
+    px: number,
+    py: number,
+    colors: Readonly<Record<string, string>>,
+    w = 1,
+    h = 1,
+  ) {
+    const { g, ratio } = this;
+    const sx = (this.cw / 2) * w;
+    const sy = (this.ch / 2) * h;
+    const snap = (v: number) => Math.round(v * ratio) / ratio;
+    map.forEach((row, r) => {
+      const y0 = snap(py + r * sy);
+      const y1 = snap(py + (r + 1) * sy);
+      for (let c = 0; c < row.length;) {
+        const ch = row[c];
+        let end = c + 1;
+        while (end < row.length && row[end] === ch) end++;
+        const color = colors[ch];
+        if (ch !== '.' && color) {
+          const x0 = snap(px + c * sx);
+          g.fillStyle = color;
+          g.fillRect(x0, y0, snap(px + end * sx) - x0, y1 - y0);
+        }
+        c = end;
       }
-    }
+    });
   }
 
   /** Fills whole cells, for a selected row. */

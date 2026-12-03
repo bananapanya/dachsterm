@@ -36,6 +36,8 @@ export type MonitorPalette = {
   warningRgb: Rgb;
   sessions: SessionColors[];
   character: string;
+  /** The character's eyes: the darker of the terminal's text and background, as on its start screen. */
+  eye: string;
   subagent: string;
 };
 
@@ -118,6 +120,7 @@ export function agentMonitorPalette(theme: ThemeDefinition): MonitorPalette {
     warningRgb: toRgb(theme.color.status.warning),
     sessions,
     character: hex(character),
+    eye: light ? t.foreground : t.background,
     subagent: hex(subagent),
   };
 }

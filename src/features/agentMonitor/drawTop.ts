@@ -1,51 +1,11 @@
 import { tr, type MessageKey } from '../../lib/i18n';
 import { cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
+import { drawCharacter, headroom, MINI, MINI_WALK, personalityOf } from './character';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { drawTank } from './tank';
 import { runOutAt, usageAge } from './usage';
 import type { LimitWindow, MachineView } from './types';
-
-/** The character, after the block-letter character on Claude Code's start screen. */
-const SPRITES = {
-  base: [
-    '...############...',
-    '...##.######.##...',
-    '.################.',
-    '...############...',
-    '....#.#....#.#....',
-  ],
-  walk: [
-    '...############...',
-    '...##.######.##...',
-    '.################.',
-    '...############...',
-    '.....#.#..#.#.....',
-  ],
-  type: [
-    '...############...',
-    '.####.######.####.',
-    '...############...',
-    '...############...',
-    '....#.#....#.#....',
-  ],
-  blink: [
-    '...############...',
-    '...############...',
-    '.################.',
-    '...############...',
-    '....#.#....#.#....',
-  ],
-  sleep: [
-    '..................',
-    '...############...',
-    '.################.',
-    '...############...',
-    '....#.#....#.#....',
-  ],
-  mini: ['..######..', '..#.##.#..', '.########.', '..#....#..'],
-  miniWalk: ['..######..', '..#.##.#..', '.########.', '...#..#...'],
-};
 
 export const poseLabel: Record<Pose | 'compact', MessageKey> = {
   think: 'agentMonitor.poseThink',
@@ -249,21 +209,16 @@ export function drawPlay(
     }
     actor.x = Math.max(x0, Math.min(x1, actor.x));
 
-    const blink = (t + actor.number * 1.7) % 3.2 < 0.14;
-    let map = blink ? SPRITES.blink : SPRITES.base;
-    let lift = 0;
-    if (moving) map = f8 % 2 ? SPRITES.walk : SPRITES.base;
-    else if (pose === 'think') lift = f3 % 2 ? -3 : 0;
-    else if (pose === 'bash' || pose === 'edit' || pose === 'web' || pose === 'tool')
-      map = f6 % 2 ? SPRITES.type : SPRITES.base;
-    else if (pose === 'read') lift = f3 % 2 ? -1 : 0;
-    else if (pose === 'wait') lift = Math.floor(t * 2.5) % 2 ? -Math.round(sy * 0.6) : 0;
-    else if (pose === 'sleep') map = SPRITES.sleep;
-    const top = ground - 5 * sy;
-    grid.sprite(map, actor.x, top + lift, compacting && f8 % 2 ? p.title : p.character);
+    drawCharacter(grid, actor, pose, actor.x, ground, t, {
+      moving,
+      direction: moving ? Math.sign(d) : 0,
+      flash: compacting && f8 % 2 === 1,
+    });
 
     const center = actor.x + sw / 2;
-    const by = top - ch * 0.55;
+    const look = personalityOf(actor.number, actor.key);
+    // Above the hat, with room for a hop.
+    const by = ground - (6 + headroom(look.accessory)) * sy - ch * 0.55;
     let bubble = '';
     let color = p.dim;
     if (compacting) [bubble, color] = [`${tr(poseLabel.compact)}…`, p.warning];
@@ -274,7 +229,17 @@ export function drawPlay(
     else if (pose === 'sleep')
       [bubble, color] = [['z', 'zZ', 'zZz'][Math.floor(t * 1.5) % 3], p.dim];
     if (bubble) grid.textAt(center - (cellLength(bubble) * cw) / 2, by, bubble, color);
-    if (k === selected) grid.textAt(center - cw / 2, by - ch * 0.9, '▼', p.character);
+    if (k === selected) {
+      // Above the bubble when the area is tall enough, otherwise beside it.
+      const above = by - ch * 0.9 >= y * ch + ch * 0.6;
+      const side = (Math.max(6, cellLength(bubble)) / 2 + 1.5) * cw;
+      grid.textAt(
+        center - cw / 2 - (above ? 0 : side),
+        above ? by - ch * 0.9 : by,
+        '▼',
+        p.character,
+      );
+    }
     const number = String(actor.number);
     // Long names are cut to the character's share of the width, so neighbors' tags do not overlap.
     const share = Math.floor(span / n / cw) - 2;
@@ -293,12 +258,10 @@ export function drawPlay(
       if (sub.doneAt !== null && Math.floor(t * 12) % 2) return;
       const active = sub.doneAt === null;
       const hop = active && Math.floor(t * 5 + sub.phase) % 2 ? -2 : 0;
-      grid.sprite(
-        active && f6 % 2 ? SPRITES.miniWalk : SPRITES.mini,
-        sub.x,
-        ground - 4 * sy + hop,
-        active ? p.subagent : p.title,
-      );
+      grid.pixels(active && f6 % 2 ? MINI_WALK : MINI, sub.x, ground - 4 * sy + hop, {
+        '#': active ? p.subagent : p.title,
+        o: p.eye,
+      });
       if (active) grid.textAt(sub.x + 4 * sx, ground - 4 * sy - ch * 0.45, '·', p.magenta);
     });
   });
