@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blankProfile, type Profile } from '../../lib/ipc';
-import { defaultSerial, needsUsername, serialLabel, switchProtocol } from './protocol';
+import { defaultSerial, isFtpProtocol, needsUsername, serialLabel, switchProtocol } from './protocol';
 
 const ssh: Profile = {
   ...blankProfile(),
@@ -67,5 +67,15 @@ describe('needsUsername', () => {
     expect(needsUsername({ protocol: 'ssh' })).toBe(false);
     expect(needsUsername({ protocol: 'telnet' })).toBe(false);
     expect(needsUsername({ protocol: 'serial' })).toBe(false);
+  });
+});
+
+describe('isFtpProtocol', () => {
+  it('counts FTPS with FTP, so its open tabs show a folder and not a terminal', () => {
+    expect(isFtpProtocol('ftp')).toBe(true);
+    expect(isFtpProtocol('ftps')).toBe(true);
+    expect(['ssh', 'telnet', 'serial'].some((p) => isFtpProtocol(p as Profile['protocol']))).toBe(
+      false,
+    );
   });
 });
