@@ -28,6 +28,23 @@ test('shows a count only while something is unread', async ({ page }) => {
   await report(page, entry('db — 터널 끊김', { source: 'tunnel', open: { kind: 'tunnels' } }));
   await expect(toggle(page)).toHaveText('활동2');
   await expect(toggle(page)).toHaveAttribute('aria-label', '활동 · 읽지 않음 2건');
+  // The badge takes the theme's accent pair, not the selection color.
+  const colors = await page.locator('.activity-count').evaluate((count) => {
+    const probe = document.createElement('span');
+    probe.style.background = 'var(--color-action-accent)';
+    probe.style.color = 'var(--color-action-on-accent)';
+    document.body.append(probe);
+    const want = getComputedStyle(probe);
+    const got = getComputedStyle(count);
+    const pair = [
+      [got.backgroundColor, want.backgroundColor],
+      [got.color, want.color],
+    ];
+    probe.remove();
+    return pair;
+  });
+  for (const [got, want] of colors) expect(got).toBe(want);
+  expect(colors[0][0]).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('lists the newest first and a row goes back to where it happened', async ({ page }) => {
