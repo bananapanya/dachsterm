@@ -262,17 +262,6 @@ mod tests {
             secret_ref: None,
         }
     }
-    fn journaled(store: &Store) -> Vec<String> {
-        let db = store.0.lock().unwrap();
-        let mut statement = db
-            .prepare("SELECT id FROM credential_gc ORDER BY id")
-            .unwrap();
-        statement
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .collect::<std::result::Result<_, _>>()
-            .unwrap()
-    }
 
     #[test]
     fn the_json_names_the_kind_and_never_takes_unknown_fields() {
@@ -349,11 +338,11 @@ mod tests {
         let p = store.save(p, None).unwrap();
         assert_eq!(p.data_refs().count(), 0, "a form cannot pick a reference");
         assert!(store.set_proxy_secret(&p.id, Some("unstaged")).is_err());
-        assert_eq!(journaled(&store), ["unstaged"], "stays journaled");
+        assert_eq!(store.journaled(), ["unstaged"], "stays journaled");
         store.stage_secret("ref-1").unwrap();
         let p = store.set_proxy_secret(&p.id, Some("ref-1")).unwrap();
         assert_eq!(p.proxy.as_ref().unwrap().secret_ref(), Some("ref-1"));
-        assert_eq!(journaled(&store), ["unstaged"]);
+        assert_eq!(store.journaled(), ["unstaged"]);
         // Saving the form again keeps it; the same proxy with another account drops it.
         let mut edited = store.profile(&p.id).unwrap();
         edited.proxy.as_mut().unwrap().clear_secret();
@@ -364,16 +353,16 @@ mod tests {
         other.proxy = Some(http("someone-else"));
         let other = store.save(other, None).unwrap();
         assert_eq!(other.data_refs().count(), 0);
-        assert!(journaled(&store).contains(&"ref-1".to_string()));
+        assert!(store.journaled().contains(&"ref-1".to_string()));
         // Forgetting and deleting journal the reference too.
         store.stage_secret("ref-2").unwrap();
         store.set_proxy_secret(&p.id, Some("ref-2")).unwrap();
         store.set_proxy_secret(&p.id, None).unwrap();
-        assert!(journaled(&store).contains(&"ref-2".to_string()));
+        assert!(store.journaled().contains(&"ref-2".to_string()));
         store.stage_secret("ref-3").unwrap();
         store.set_proxy_secret(&p.id, Some("ref-3")).unwrap();
         store.delete(&p.id).unwrap();
-        assert!(journaled(&store).contains(&"ref-3".to_string()));
+        assert!(store.journaled().contains(&"ref-3".to_string()));
         let plain = store.save(profile(), None).unwrap();
         assert!(store.set_proxy_secret(&plain.id, None).is_err(), "no proxy");
     }
@@ -394,7 +383,7 @@ mod tests {
             store.profile(&p.id).unwrap().proxy.unwrap().secret_ref(),
             Some("in-use")
         );
-        assert_eq!(journaled(&store), ["in-use"], "kept, not removed");
+        assert_eq!(store.journaled(), ["in-use"], "kept, not removed");
     }
     #[test]
     fn a_command_is_one_line_with_known_tokens_and_has_no_password() {

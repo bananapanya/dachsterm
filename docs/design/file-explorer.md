@@ -36,7 +36,7 @@
 
 ## 2. 주소줄 (FX.1)
 
-`FilePathBar`를 `features/sftp/AddressBar.tsx`로 바꾼다. 두 패널과 FTP 탭이 같은 부품을 쓴다.
+`FilePathBar`를 `features/files/AddressBar.tsx`로 바꾼다. 두 패널과 FTP 탭이 같은 부품을 쓴다.
 
 두 상태:
 
@@ -51,7 +51,7 @@
 - 비교는 NFC로 맞춘 뒤 한다(macOS의 NFD 파일 이름). 한글 조합 중의 `Enter`와 `Tab`은 동작하지 않는다(`isComposing`).
 - 최근 폴더: 편집 상태에서 입력이 비어 있으면 그 연결의 최근 폴더 10개를 후보로 낸다. `localStorage`의 `dachsterm.files.recent`에 연결(세션 ID 또는 로컬 셸 ID)별로 두고 읽을 때 검증한다.
 - 순수 로직은 `pathCompletion.ts`(상위·부분 나누기, 순위, 공통 접두, 입력 정리)와 `pathSegments.ts`(조각 나누기, 접기)에 두고 단위 테스트한다. POSIX, Windows 드라이브, UNC, WSL 경로를 모두 다룬다.
-- CSS는 `features/sftp/addressBar.css`. `fileTree.tsx`의 `FilePathBar`는 지운다.
+- CSS는 `features/files/addressBar.css`. `fileTree.tsx`의 `FilePathBar`는 지운다.
 - 구현(FX.1): 후보 요청과 목록 기억은 `useAddressCompletion.ts`, 최근 폴더는 `recentFolders.ts`, 팔레트에서 주소줄로 가는 요청은 `lib/addressRequest.ts`(같은 `Source`의 주소줄만 받고, 파일 보기가 늦게 나타나도 2초까지 기다린다), 팔레트 항목은 `app/fileActions.ts`다. 경로가 파일인지는 상위 폴더 목록(대개 완성 때 받은 것)에서 이름을 찾아 판단하고, 목록에 없으면 다시 받아 본 뒤 "경로를 찾을 수 없습니다."를 입력 상태에 둔 채 보인다. 상대 경로는 보고 있는 폴더 기준이다. WSL에서는 `\\wsl$\배포판\…`·`\\wsl.localhost\…`와 `C:\…`(→ `/mnt/c/…`)를 받는다. 테스트가 읽을 수 있게 표시 상태의 `nav`에 `data-path`를 둔다.
 - `터미널용으로 복사`는 POSIX 셸과 fish가 같게 읽는 인용(`lib/shell.ts`의 `portableQuote`, §3)을 쓴다. Windows의 이 PC 셸(PowerShell·명령 프롬프트)은 FX.2에서 더한 셸별 인용을 쓴다.
 
@@ -151,7 +151,7 @@ file_search_cancel { id }
 - 이 PC: `ignore`의 `build_parallel`, `standard_filters`(숨김·`.gitignore`·`.ignore`, Git 저장소 안에서만 `.gitignore`)를 옵션으로 끈다. 링크는 따라가지 않고 일반 파일만 낸다. 걷는 스레드는 상한·중지 표시를 보고 멈춘다.
 - 서버: 명령은 `sh -c <portable_quote(스크립트)>` 한 줄이다(`portable_quote`는 `remote.rs`. csh가 따옴표 안 줄바꿈을 거부하므로 스크립트도 한 줄). 스크립트는 표식 줄을 stdout과 stderr에 쓰고, `cd -- <폴더> || exit 96`, `find . -prune -ipath x -print0 || exit 97`(옵션 확인)을 거쳐 `find . [-name '.*' ! -name . -prune -o] -type f -ipath '*낱말*' … -print0`을 실행한다. 폴더 안에서 `find .`을 돌리는 것은 낱말을 폴더 아래 경로에만 맞추기 위해서다(`find <폴더>`면 폴더 자신의 경로에 든 낱말이 모든 파일에 맞는다). 대소문자 구분은 `-path`다. 취소 래퍼는 FX.0의 것이 아니라 IX.4의 형태(`find`가 먼저 끝나면 스크립트도 끝나고, 표준 입력이 끝나면 `find`를 끝낸다)를 한 줄로 쓴다. FX.0의 래퍼는 `find`가 끝나도 `cat`이 표준 입력을 기다려 채널이 닫히지 않는다. 표식이 오지 않으면 "이 서버에서는 원격 명령을 실행할 수 없습니다.", 96은 "폴더를 열 수 없습니다. 경로와 권한을 확인하세요.", 97은 "이 서버의 find는 이름 찾기에 필요한 -print0이나 -ipath를 지원하지 않아 찾을 수 없습니다."다. 세션 인코딩이 UTF-8이 아니면 명령 전체를 그 인코딩으로 보내고 이름도 그 인코딩으로 읽는다. 상한에 닿으면 채널을 닫는다.
 - WSL: 같은 스크립트를 `wsl.exe --distribution <이름> --exec sh -c <스크립트>`로 실행하고(`git_run::wsl_args`) 표준 입력을 열어 둔다. 프로세스는 `kill_on_drop`이다.
-- 화면: 찾기 탭은 도구 탭(`{ kind: 'tool', id: 'search' }`)이고 `app/useSearchTab.tsx`가 열고 그린다(`useToolTabs`가 부른다). `features/search`는 `SearchTab.tsx`(lazy), `useFileSearch.ts`(명령과 채널, 장소가 바뀌거나 탭이 닫히면 취소), `searchState.ts`(순수 함수), `search.css`다. 찾을 폴더는 파일 보기의 `AddressBar`를 `app` 계층이 만들어 `folderBar`로 넘긴다(`features/search`는 `features/sftp`를 import하지 않는다). 그 주소줄은 `requests={false}`로 팔레트·`폴더에서 보기` 요청을 받지 않는다. 낱말을 넣고 300ms 쉬거나 `Enter`를 누르면 찾는다(한글 조합 중에는 기다린다). 옵션은 이미 찾은 뒤에만 다시 찾게 한다. 장소나 폴더가 바뀌면 결과를 지우고 낱말은 남긴다. 결과는 1,000행씩 그린다.
+- 화면: 찾기 탭은 도구 탭(`{ kind: 'tool', id: 'search' }`)이고 `app/useSearchTab.tsx`가 열고 그린다(`useToolTabs`가 부른다). `features/search`는 `SearchTab.tsx`(lazy), `useFileSearch.ts`(명령과 채널, 장소가 바뀌거나 탭이 닫히면 취소), `searchState.ts`(순수 함수), `search.css`다. 찾을 폴더는 파일 보기의 `AddressBar`를 `app` 계층이 만들어 `folderBar`로 넘긴다(`features/search`는 `features/files`를 import하지 않는다). 그 주소줄은 `requests={false}`로 팔레트·`폴더에서 보기` 요청을 받지 않는다. 낱말을 넣고 300ms 쉬거나 `Enter`를 누르면 찾는다(한글 조합 중에는 기다린다). 옵션은 이미 찾은 뒤에만 다시 찾게 한다. 장소나 폴더가 바뀌면 결과를 지우고 낱말은 남긴다. 결과는 1,000행씩 그린다.
 - 결과 열기: `useFileTabs`의 `open`에 선택 인자 `beside`(가리지 않을 탭)를 더해 찾기 탭을 가리지 않고 연다. `폴더에서 보기`는 탭의 파일 위치를 그 폴더로 기억시킨 뒤 사이드바 파일 보기를 보이고 `lib/addressRequest.ts`의 `requestAddressGo`로 그 장소의 주소줄에 폴더 이동과 파일 선택을 요청한다(주소줄이 막 나타났으면 패널의 첫 목록 다음 프레임에 이동한다). 찾기 탭에 포커스가 있으면 사이드바와 상태바는 그 장소의 탭을 따른다(`tools.owner`).
 - 입구: 폴더·목록 빈 곳·주소줄 메뉴의 `이 폴더에서 찾기…`(`app/folderActions.ts`, SSH·이 PC·WSL 탭이고 라우터가 `fileSearch`를 받을 때만), 팔레트 `파일 이름으로 찾기…`(`app/fileActions.ts`의 `searchEntries`, 선택한 탭의 파일 위치 기준). 라우터는 FTP를 사용자 문구로 거부한다(`content`는 FX.5부터 받는다).
 - 알려진 제한: 서버의 `-ipath`는 ASCII만 대소문자를 무시할 수 있고(앱이 다시 거르므로 더 많이 나오지는 않는다), 서버의 NFD 이름은 NFC 낱말로 찾지 못한다.

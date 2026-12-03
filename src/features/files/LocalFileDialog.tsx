@@ -2,6 +2,7 @@ import { tr } from '../../lib/i18n';
 import { Dialog } from '../../components/Dialog';
 import { EditorPicker } from './EditorPicker';
 import { operationText } from './fileOperation';
+import { saveSetting } from '../../lib/saveSetting';
 
 export type LocalFileOperation =
   | { kind: 'mkdir' | 'newfile' | 'rename'; value: string }
@@ -9,11 +10,7 @@ export type LocalFileOperation =
   | { kind: 'delete' };
 
 export function saveEditor(program: string) {
-  try {
-    localStorage.setItem('dachsterm.editor', program);
-  } catch {
-    /* The editor still opened; only the remembered choice is lost. */
-  }
+  saveSetting('dachsterm.editor', program);
 }
 
 export function LocalFileDialog({

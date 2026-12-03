@@ -1,4 +1,5 @@
 import { groupings, type Grouping } from './tree';
+import { saveSetting } from '../../lib/saveSetting';
 
 const MAX_COLLAPSED = 2000;
 const storageKey = (session: string) => `dachsterm.kube.tree.${session}`;
@@ -36,12 +37,8 @@ export function readTreePrefs(session: string): TreePrefs {
 
 export function writeTreePrefs(session: string, prefs: TreePrefs) {
   if (!session) return;
-  try {
-    localStorage.setItem(
-      storageKey(session),
-      JSON.stringify({ ...prefs, collapsed: prefs.collapsed.slice(0, MAX_COLLAPSED) }),
-    );
-  } catch {
-    // Folding is a convenience; a full or blocked store must not disturb the screen.
-  }
+  saveSetting(
+    storageKey(session),
+    JSON.stringify({ ...prefs, collapsed: prefs.collapsed.slice(0, MAX_COLLAPSED) }),
+  );
 }

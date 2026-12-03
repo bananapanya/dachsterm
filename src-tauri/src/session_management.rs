@@ -1,11 +1,11 @@
 use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
+    blocking::blocking,
     storage::{Group, Profile, Result, Store, db_error},
 };
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use tauri::State;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -120,11 +120,14 @@ pub fn validate_groups(groups: &[Group]) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn session_templates(state: State<AppState>) -> Result<Vec<Template>> {
-    templates(&state.store)
+pub async fn session_templates(app: tauri::AppHandle) -> Result<Vec<Template>> {
+    blocking(app, |state| templates(&state.store)).await
 }
 #[tauri::command]
-pub fn template_save(state: State<AppState>, template: Template, remove: bool) -> Result<()> {
+pub async fn template_save(app: tauri::AppHandle, template: Template, remove: bool) -> Result<()> {
+    blocking(app, move |state| save_template(state, template, remove)).await
+}
+fn save_template(state: &AppState, template: Template, remove: bool) -> Result<()> {
     let _guard = state.mutation.lock().unwrap();
     let mut all = templates(&state.store)?;
     all.retain(|t| t.id != template.id);
@@ -182,46 +185,54 @@ pub fn batch(store: &Store, expected: Vec<Profile>, options: Options) -> Result<
         changes.push(p.clone());
     }
     crate::routes::validate(&snapshot.profiles)?;
-    let mut db = store.0.lock().unwrap();
-    let tx = db.transaction().map_err(db_error)?;
-    for mut p in changes {
-        p.has_secret = false;
-        p.last_connected = None;
-        tx.execute(
-            "UPDATE profiles SET data=?1,group_id=?2 WHERE id=?3",
-            params![
-                serde_json::to_string(&p)
-                    .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_SERIALIZATION_ERROR.text())?,
-                p.group_id,
-                p.id
-            ],
-        )
-        .map_err(db_error)?;
-    }
-    tx.commit().map_err(db_error)?;
+    store.transaction(|tx| {
+        for mut p in changes {
+            p.has_secret = false;
+            p.last_connected = None;
+            tx.execute(
+                "UPDATE profiles SET data=?1,group_id=?2 WHERE id=?3",
+                params![
+                    serde_json::to_string(&p)
+                        .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_SERIALIZATION_ERROR.text())?,
+                    p.group_id,
+                    p.id
+                ],
+            )
+            .map_err(db_error)?;
+        }
+        Ok(())
+    })?;
     Ok(ids.len())
 }
 #[tauri::command]
-pub fn session_batch(
-    state: State<AppState>,
+pub async fn session_batch(
+    app: tauri::AppHandle,
     expected: Vec<Profile>,
     options: Options,
 ) -> Result<usize> {
-    let _guard = state.mutation.lock().unwrap();
-    crate::maintenance::snapshot(&state.store, &state.directory)?;
-    batch(&state.store, expected, options)
+    blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
+        crate::maintenance::snapshot(&state.store, &state.directory)?;
+        batch(&state.store, expected, options)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn group_update(state: State<AppState>, group: Group) -> Result<()> {
+pub async fn group_update(app: tauri::AppHandle, group: Group) -> Result<()> {
+    blocking(app, move |state| update_group(state, group)).await
+}
+fn update_group(state: &AppState, group: Group) -> Result<()> {
     let _guard = state.mutation.lock().unwrap();
     let mut groups = state.store.list()?.groups;
     groups.retain(|g| g.id != group.id);
     groups.push(group.clone());
     validate_groups(&groups)?;
     crate::maintenance::snapshot(&state.store, &state.directory)?;
-    state.store.0.lock().unwrap().execute("INSERT INTO groups(id,name,parent_id,sort_order) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,parent_id=?3,sort_order=?4",params![group.id,group.name,group.parent_id,group.sort_order]).map_err(db_error)?;
-    Ok(())
+    state.store.transaction(|tx| {
+        tx.execute("INSERT INTO groups(id,name,parent_id,sort_order) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,parent_id=?3,sort_order=?4",params![group.id,group.name,group.parent_id,group.sort_order]).map_err(db_error)?;
+        Ok(())
+    })
 }
 
 #[cfg(test)]
@@ -253,7 +264,7 @@ mod tests {
         let store = Store::open(&dir.path().join("db")).unwrap();
         let a = store.save(crate::storage::tests::profile(), None).unwrap();
         let b = store.save(crate::storage::tests::profile(), None).unwrap();
-        store.0.lock().unwrap().execute_batch(&format!("CREATE TRIGGER fail BEFORE UPDATE ON profiles WHEN old.id='{}' BEGIN SELECT RAISE(ABORT,'injected'); END",b.id)).unwrap();
+        rusqlite::Connection::open(dir.path().join("db")).unwrap().execute_batch(&format!("CREATE TRIGGER fail BEFORE UPDATE ON profiles WHEN old.id='{}' BEGIN SELECT RAISE(ABORT,'injected'); END",b.id)).unwrap();
         assert!(
             batch(
                 &store,

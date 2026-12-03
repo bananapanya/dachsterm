@@ -1,7 +1,7 @@
 // Local PTY integration in Windows WebView2. Isolated app data; no remote credentials.
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import https from 'node:https';
@@ -38,6 +38,7 @@ import { checkGitDiff } from './verify-git-diff.mjs';
 import { checkDocumentEditor } from './verify-document-editor.mjs';
 import { checkFilePreview, fileOpener } from './verify-file-preview.mjs';
 import { checkLocalChats } from './verify-chat-native.mjs';
+import { launchNativeApp } from './lib/native-app.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 // `--agent-only` runs only the DX.13 local agent steps after the first PowerShell tab,
@@ -73,22 +74,15 @@ await writeFile(
   `[credential]\n\thelper = "store --file '${gitStore.replaceAll('\\', '/')}'"\n`,
 );
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-let app, browser;
+let app, opened;
 async function launch() {
-  const server = net.createServer();
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
-  await new Promise((resolve) => server.close(resolve));
-  // DACHSTERM_EXE points at a build kept apart from a running `tauri dev`, which locks target/.
-  app = spawn(path.resolve(process.env.DACHSTERM_EXE ?? 'target/debug/dachsterm.exe'), [], {
-    stdio: 'ignore',
+  opened = await launchNativeApp({
+    // DACHSTERM_EXE points at a build kept apart from a running `tauri dev`, which locks target/.
+    executable: process.env.DACHSTERM_EXE ? path.resolve(process.env.DACHSTERM_EXE) : undefined,
+    directory,
     // The real pointer can only reach a window that is on screen.
-    windowsHide: !dragOnly,
+    visible: dragOnly,
     env: {
-      ...process.env,
-      DACHSTERM_TEST_DATA_DIR: directory,
-      DACHSTERM_TEST_CDP_PORT: String(port),
-      WEBVIEW2_USER_DATA_FOLDER: path.join(directory, 'webview'),
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_CONFIG_GLOBAL: path.join(directory, 'gitconfig'),
       // A stand-in for the desktop's program, so "open by default" starts no real viewer.
@@ -97,38 +91,13 @@ async function launch() {
       ...(gitSettingsOnly ? { WSLENV: 'GIT_CONFIG_GLOBAL/p' } : {}),
     },
   });
-  let endpoint;
-  for (let i = 0; i < 80; i++) {
-    try {
-      endpoint = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
-    } catch {
-      await sleep(250);
-    }
-  }
-  if (!endpoint) throw new Error('Test app debugging endpoint unavailable.');
-  browser = await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
-  for (let i = 0; i < 40; i++) {
-    const page = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes('tauri.localhost'));
-    if (page) {
-      await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
-      return page;
-    }
-    await sleep(250);
-  }
-  throw new Error('Test app page unavailable.');
+  app = opened.app;
+  await expect(opened.page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
+  return opened.page;
 }
 async function shutdown() {
-  if (app?.pid && app.exitCode === null) {
-    spawnSync('taskkill', ['/PID', String(app.pid)], { stdio: 'ignore', windowsHide: true });
-    for (let i = 0; i < 40 && app.exitCode === null; i++) await sleep(100);
-    if (app.exitCode === null) app.kill();
-  }
-  await browser?.close().catch(() => {});
-  browser = undefined;
+  await opened?.stop();
+  opened = undefined;
 }
 // DX.13: the app's agent in local tabs, against the OpenSSH fixture used by run-engine-probe as an SSH
 // Git server. The key is made here and deleted with the scratch folder. This PC's ssh-agent

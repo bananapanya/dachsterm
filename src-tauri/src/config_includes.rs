@@ -194,24 +194,40 @@ fn expand(plan: &Pending, approved: &HashSet<String>) -> Result<String> {
     )
 }
 #[tauri::command]
-pub fn config_include_preview(
+pub async fn config_include_preview(
+    app: tauri::AppHandle,
     token: String,
     files: Vec<String>,
 ) -> Result<crate::session_transfer::approval::Reviewed> {
-    let mut plans = pending().lock().unwrap();
-    let plan = plans
-        .get(&token)
-        .ok_or(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_PREVIEW_HAS_EXPIRED.text())?;
+    crate::blocking::blocking(app, move |_| preview(token, files)).await
+}
+/// Reads the approved files with the plan taken out of the shared list, so no lock is held while
+/// the disk is read. A failed read puts the plan back for another try.
+fn preview(
+    token: String,
+    files: Vec<String>,
+) -> Result<crate::session_transfer::approval::Reviewed> {
+    let expired = || String::from(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_PREVIEW_HAS_EXPIRED);
+    let plan = pending()
+        .lock()
+        .unwrap()
+        .remove(&token)
+        .ok_or_else(expired)?;
     if plan.created.elapsed() > Duration::from_secs(600) {
-        return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_PREVIEW_HAS_EXPIRED.into());
+        return Err(expired());
     }
-    if files.iter().any(|f| !plan.files.contains(f)) {
-        return Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_FILE_NOT_IN_LIST.into());
+    let result = if files.iter().any(|f| !plan.files.contains(f)) {
+        Err(Msg::NATIVE_CONFIG_INCLUDES_INCLUDE_FILE_NOT_IN_LIST.into())
+    } else {
+        expand(&plan, &files.into_iter().collect()).and_then(|text| {
+            let text = zeroize::Zeroizing::new(text);
+            crate::session_transfer::parse(text.as_bytes(), "openssh", "utf-8")
+        })
+    };
+    if result.is_err() {
+        pending().lock().unwrap().insert(token, plan);
     }
-    let text = zeroize::Zeroizing::new(expand(plan, &files.into_iter().collect())?);
-    let result = crate::session_transfer::parse(text.as_bytes(), "openssh", "utf-8")?;
-    plans.remove(&token);
-    Ok(crate::session_transfer::approval::review(result))
+    result.map(crate::session_transfer::approval::review)
 }
 #[cfg(test)]
 mod tests {
@@ -236,5 +252,27 @@ mod tests {
         assert!(expand(&p, &allowed).is_err());
         std::fs::write(root.join("config"), "Include ../outside").unwrap();
         assert!(expand(&p, &allowed).is_err());
+    }
+    #[test]
+    fn a_failed_preview_can_be_tried_again_and_a_good_one_only_once() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(
+            d.path().join("config"),
+            "Include child
+",
+        )
+        .unwrap();
+        std::fs::write(
+            d.path().join("child"),
+            "Host lab
+ User tester
+",
+        )
+        .unwrap();
+        let token = plan(&d.path().join("config"), "utf-8").unwrap().token;
+        assert!(preview(token.clone(), vec!["config".into()]).is_err());
+        let both = || vec!["config".into(), "child".into()];
+        assert!(preview(token.clone(), both()).is_ok());
+        assert!(preview(token, both()).is_err());
     }
 }

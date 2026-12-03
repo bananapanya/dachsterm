@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { saveSetting } from '../../lib/saveSetting';
 
 const WIDTH_KEY = 'dachsterm.kube.panelWidth';
 export const PANEL_MIN_WIDTH = 280;
@@ -22,11 +23,7 @@ export function usePanelWidth() {
   const [width, setWidth] = useState(readWidth);
   const change = (next: number) => {
     setWidth(next);
-    try {
-      localStorage.setItem(WIDTH_KEY, String(next));
-    } catch {
-      // The width is a convenience; a full or blocked store only forgets it.
-    }
+    saveSetting(WIDTH_KEY, String(next));
   };
   return { width, change };
 }

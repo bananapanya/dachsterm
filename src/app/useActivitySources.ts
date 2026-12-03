@@ -7,8 +7,8 @@ import {
   transferEvents,
   type TransferEvent,
   type TransferMemory,
-} from '../features/sftp/transferActivity';
-import type { Transfer } from '../features/sftp/TransferQueue';
+} from '../features/files/transferActivity';
+import type { Transfer } from '../features/files/TransferQueue';
 import { terminalPreferences } from '../features/terminal/preferences';
 import type { TerminalSession } from '../features/terminal/session';
 import { notificationTitle } from '../features/terminal/terminalNotify';

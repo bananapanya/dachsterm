@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { TerminalSession } from '../../../src/features/terminal/session';
-import type { LocalFileOperation } from '../../../src/features/sftp/LocalFileDialog';
+import type { LocalFileOperation } from '../../../src/features/files/LocalFileDialog';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import { installDialogBridge, longName, longPath } from './dialog-audit-data';
@@ -9,7 +9,7 @@ import '../../../src/app/styles.css';
 import '../../../src/app/workspace.css';
 import '../../../src/app/connectionTree.css';
 import '../../../src/features/sessions/sessionForm.css';
-import '../../../src/features/sftp/files.css';
+import '../../../src/features/files/files.css';
 import '../../../src/features/git/gitView.css';
 import '../../../src/app/chatLauncher.css';
 
@@ -23,7 +23,7 @@ const { VaultDialog } = await import('../../../src/features/sessions/VaultDialog
 const { SessionForm } = await import('../../../src/features/sessions/SessionForm');
 const { ConfirmDialog, SaveAsDialog, UnsavedDialog } =
   await import('../../../src/features/editor/FileDialogs');
-const { LocalFileDialog } = await import('../../../src/features/sftp/LocalFileDialog');
+const { LocalFileDialog } = await import('../../../src/features/files/LocalFileDialog');
 const { ChatOpenDialog } = await import('../../../src/features/chat/ChatOpenDialog');
 const { AgentLaunchDialog, AgentNotTypedDialog } =
   await import('../../../src/features/agents/AgentLaunchDialog');

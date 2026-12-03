@@ -5,7 +5,7 @@ use super::Profile;
 
 impl Profile {
     /// The same server, account and way of logging in, whatever the session is called.
-    fn same_endpoint(&self, other: &Profile) -> bool {
+    pub(crate) fn same_endpoint(&self, other: &Profile) -> bool {
         self.protocol == other.protocol
             && self.host == other.host
             && self.port == other.port

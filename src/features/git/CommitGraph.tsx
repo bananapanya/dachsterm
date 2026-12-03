@@ -10,22 +10,14 @@ import type { DiffFile } from './gitDiff';
 import { moveFocus } from './GitViewList';
 import { useCommitGraph } from './useCommitGraph';
 import './commitGraph.css';
+import { readSetting, saveSetting } from '../../lib/saveSetting';
 
 const scopeKey = 'dachsterm.gitView.graphScope';
 function readScope(): GraphScope {
-  try {
-    return localStorage.getItem(scopeKey) === 'all' ? 'all' : 'auto';
-  } catch {
-    // Storage can be blocked; the current branch is the default.
-    return 'auto';
-  }
+  return readSetting(scopeKey) === 'all' ? 'all' : 'auto';
 }
 function saveScope(scope: GraphScope) {
-  try {
-    localStorage.setItem(scopeKey, scope);
-  } catch {
-    // Storage can be blocked; the choice simply is not remembered.
-  }
+  saveSetting(scopeKey, scope);
 }
 
 const scopeText: Record<GraphScope, { label: string; title: string }> = {

@@ -1,17 +1,17 @@
 // Built app + real local PTY and ephemeral OpenSSH. Never print credential-bearing errors.
-import { chromium, expect } from '@playwright/test';
-import { spawn, spawnSync } from 'node:child_process';
+import { expect } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
-import net from 'node:net';
 import {
   chooseTabMenu,
   foldSidebar,
   openNewConnectionForm,
   showSidebarView,
 } from './native-workspace.mjs';
+import { launchNativeApp } from './lib/native-app.mjs';
 const binary = process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe');
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-session-log-'));
 const fixture = `dachsterm-session-log-${randomUUID()}`;
@@ -23,9 +23,14 @@ const docker = (args) => {
 let app,
   browser,
   page,
+  opened,
   created = false,
   stage = 'fixture';
 const result = { binary, checks: [], errors: [] };
+async function start() {
+  opened = await launchNativeApp({ executable: binary, directory });
+  ({ app, browser, page } = opened);
+}
 try {
   docker(['build', '-q', '-t', 'dachsterm-openssh-probe', 'tests/openssh']);
   docker([
@@ -62,41 +67,8 @@ try {
   const fingerprint = docker(['exec', fixture, 'ssh-keygen', '-lf', '/run/probe/host.pub']).split(
     /\s+/,
   )[1];
-  const server = net.createServer();
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const port = server.address().port;
-  await new Promise((r) => server.close(r));
-  app = spawn(binary, [], {
-    stdio: 'ignore',
-    windowsHide: true,
-    env: {
-      ...process.env,
-      DACHSTERM_TEST_DATA_DIR: directory,
-      DACHSTERM_TEST_CDP_PORT: String(port),
-      WEBVIEW2_USER_DATA_FOLDER: path.join(directory, 'webview'),
-    },
-  });
   stage = 'launch';
-  let endpoint;
-  for (let i = 0; i < 100; i++) {
-    try {
-      endpoint = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
-    } catch {
-      await new Promise((r) => setTimeout(r, 250));
-    }
-  }
-  if (!endpoint) throw Error('Endpoint unavailable');
-  browser = await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
-  for (let i = 0; i < 80; i++) {
-    page = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes('tauri.localhost'));
-    if (page) break;
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  if (!page) throw Error('Page unavailable');
+  await start();
   page.on('pageerror', () => result.errors.push('pageerror'));
   page.setDefaultTimeout(15000);
   const paste = async (pane, text) => {
@@ -291,35 +263,8 @@ try {
   await expect.poll(() => app.exitCode).toBe(0);
 
   stage = 'restart-auto-log';
-  await browser.close();
-  app = spawn(binary, [], {
-    stdio: 'ignore',
-    windowsHide: true,
-    env: {
-      ...process.env,
-      DACHSTERM_TEST_DATA_DIR: directory,
-      DACHSTERM_TEST_CDP_PORT: String(port),
-      WEBVIEW2_USER_DATA_FOLDER: path.join(directory, 'webview'),
-    },
-  });
-  let restarted;
-  for (let i = 0; i < 100; i++) {
-    try {
-      restarted = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
-    } catch {
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  }
-  browser = await chromium.connectOverCDP(restarted.webSocketDebuggerUrl);
-  for (let i = 0; i < 100; i++) {
-    page = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes('tauri.localhost'));
-    if (page) break;
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  await opened.stop();
+  await start();
   page.setDefaultTimeout(15000);
   page.on('pageerror', () => result.errors.push('pageerror'));
   expect(await invoke('log_auto_get', { key: 'local:powershell' })).toEqual(options);
@@ -403,11 +348,6 @@ try {
     );
   }
 } finally {
-  await browser?.close();
-  if (app?.pid && app.exitCode === null)
-    spawnSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    });
+  await opened?.stop({ force: true });
   if (created) docker(['rm', '-f', fixture]);
 }

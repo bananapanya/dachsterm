@@ -42,7 +42,7 @@ fn protocol_details(error: &suppaftp::FtpError) -> String {
     };
     Msg::NATIVE_FTP_FTP_OPERATION_FAILED_PLEASE_CHECK.format(&[("category", &category)])
 }
-fn failure(error: impl std::error::Error + 'static) -> String {
+pub(crate) fn failure(error: impl std::error::Error + 'static) -> String {
     let error = &error as &dyn std::error::Error;
     if let Some(error) = error.downcast_ref::<suppaftp::FtpError>() {
         return protocol_details(error);

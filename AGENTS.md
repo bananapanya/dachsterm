@@ -150,7 +150,7 @@ Tauri 2 앱이다. React는 화면과 터미널 렌더링만 맡고, SSH 연결�
 |---|---|
 | `windows.rs` | Windows OS가 아니라 터미널 창 분리 |
 | `session_transfer.rs` | 파일 전송이 아니라 세션 설정 이관 |
-| `sftp_list`, `features/sftp/` | FTP/FTPS도 처리 |
+| `sftp_list` | FTP/FTPS도 처리 |
 
 ### 수정에 주의할 외부 유래 코드
 

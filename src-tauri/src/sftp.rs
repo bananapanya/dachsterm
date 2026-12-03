@@ -223,15 +223,17 @@ pub(crate) struct Plan {
 pub use crate::transfer_queue::Transfers;
 pub(crate) async fn source(s: &SftpSession, plan: &Plan) -> Result<Source> {
     if plan.upload {
-        let m = tokio::fs::metadata(&plan.local).await.map_err(failure)?;
+        let m = tokio::fs::metadata(&plan.local)
+            .await
+            .map_err(crate::failure::disk)?;
         if !m.is_file() {
             return Err(Msg::NATIVE_SFTP_ONLY_REGULAR_FILES_CAN_BE.into());
         }
         let modified = m
             .modified()
-            .map_err(failure)?
+            .map_err(crate::failure::disk)?
             .duration_since(std::time::UNIX_EPOCH)
-            .map_err(failure)?
+            .map_err(crate::failure::disk)?
             .as_nanos()
             .to_string();
         Ok(Source {

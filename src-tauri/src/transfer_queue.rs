@@ -1,5 +1,5 @@
 //! Bounded, persistent transfer scheduler. Authentication stays in Connections.
-use crate::ui_text::MessageKey as Msg;
+use crate::{failure, ftp, ui_text::MessageKey as Msg};
 use crate::{
     local_links::{linked, refuse_links},
     sftp::{self, Plan, Source, Transfer},
@@ -98,9 +98,9 @@ fn stamp(m: &std::fs::Metadata) -> Result<Source> {
         size: m.len(),
         modified: m
             .modified()
-            .map_err(sftp::failure)?
+            .map_err(failure::disk)?
             .duration_since(std::time::UNIX_EPOCH)
-            .map_err(sftp::failure)?
+            .map_err(failure::disk)?
             .as_nanos()
             .to_string(),
     })
@@ -121,33 +121,24 @@ fn overlaps(a: &str, b: &str) -> bool {
 
 impl Transfers {
     fn persist(&self, r: &Record) -> Result<()> {
-        let value = serde_json::to_string(r).map_err(sftp::failure)?;
+        let value = serde_json::to_string(r).map_err(failure::disk)?;
         if value.len() > MAX_RECORD {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_LOG_HAS_EXCEEDED_THE.into());
         }
         if let Some(store) = self.store.lock().unwrap().as_ref() {
-            let size:i64=store.0.lock().unwrap().query_row("SELECT COALESCE(SUM(length(CAST(value AS BLOB))),0) FROM settings WHERE key LIKE 'queue:%' AND key!=?",[format!("queue:{}",r.root.view.id)],|r|r.get(0)).map_err(crate::storage::db_error)?;
-            if size as usize + value.len() > MAX_TOTAL_RECORD {
+            let key = format!("queue:{}", r.root.view.id);
+            if store.queue_bytes_except(&key)? + value.len() > MAX_TOTAL_RECORD {
                 return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_QUEUE_LOG_IS_CAPPED.into());
             }
-            store.set_setting(&format!("queue:{}", r.root.view.id), &value)?;
+            store.set_setting(&key, &value)?;
         }
         Ok(())
     }
     pub fn recover(&self, store: Arc<Store>) -> Result<()> {
-        let values: Vec<(String, String)> = {
-            let db = store.0.lock().unwrap();
-            let size:i64=db.query_row("SELECT COALESCE(SUM(length(CAST(value AS BLOB))),0) FROM settings WHERE key LIKE 'queue:%' OR key LIKE 'transfer:%'",[],|r|r.get(0)).map_err(crate::storage::db_error)?;
-            if size as usize > MAX_TOTAL_RECORD {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_LOG_HAS_EXCEEDED.into());
-            }
-            let mut query=db.prepare("SELECT key,value FROM settings s WHERE key LIKE 'queue:%' OR (key LIKE 'transfer:%' AND NOT EXISTS (SELECT 1 FROM settings q WHERE q.key='queue:' || substr(s.key,10))) ORDER BY key LIMIT 101").map_err(crate::storage::db_error)?;
-            query
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-                .map_err(crate::storage::db_error)?
-                .collect::<std::result::Result<_, _>>()
-                .map_err(crate::storage::db_error)?
-        };
+        if store.queue_bytes()? > MAX_TOTAL_RECORD {
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_LOG_HAS_EXCEEDED.into());
+        }
+        let values = store.queue_records()?;
         if values.len() > MAX_JOBS {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_HAS_EXCEEDED_THE.into());
         }
@@ -209,15 +200,7 @@ impl Transfers {
         // Persist the migration before deleting each old record.
         for job in &recovered {
             self.persist(&job.record)?;
-            store
-                .0
-                .lock()
-                .unwrap()
-                .execute(
-                    "DELETE FROM settings WHERE key=?",
-                    [format!("transfer:{}", job.record.root.view.id)],
-                )
-                .map_err(crate::storage::db_error)?;
+            store.remove_setting(&format!("transfer:{}", job.record.root.view.id))?;
         }
         state.jobs = recovered;
         Ok(())
@@ -346,19 +329,11 @@ impl Transfers {
         }
         // Atomic batch admission: no filesystem work before every root is durable.
         if let Some(store) = self.store.lock().unwrap().as_ref() {
-            let mut db = store.0.lock().unwrap();
-            let tx = db.transaction().map_err(crate::storage::db_error)?;
-            for r in &created {
-                tx.execute(
-                    "INSERT INTO settings(key,value) VALUES(?,?)",
-                    rusqlite::params![
-                        format!("queue:{}", r.root.view.id),
-                        serde_json::to_string(r).map_err(sftp::failure)?
-                    ],
-                )
-                .map_err(crate::storage::db_error)?;
-            }
-            tx.commit().map_err(crate::storage::db_error)?;
+            let records = created.iter().map(|r| {
+                let value = serde_json::to_string(r).map_err(failure::disk)?;
+                Ok((format!("queue:{}", r.root.view.id), value))
+            });
+            store.save_queue_records(&records.collect::<Result<Vec<_>>>()?, false)?;
         }
         let ids = created.iter().map(|r| r.root.view.id.clone()).collect();
         state.jobs.extend(created.into_iter().map(|record| Job {
@@ -400,14 +375,13 @@ impl Transfers {
                 ordered.retain(|&i| i != index);
                 ordered.insert(0, index);
                 if let Some(store) = self.store.lock().unwrap().as_ref() {
-                    let mut db = store.0.lock().unwrap();
-                    let tx = db.transaction().map_err(crate::storage::db_error)?;
-                    for (order, &i) in ordered.iter().enumerate() {
+                    let records = ordered.iter().enumerate().map(|(order, &i)| {
                         let mut r = s.jobs[i].record.clone();
                         r.order = order as u64;
-                        tx.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",rusqlite::params![format!("queue:{}",r.root.view.id),serde_json::to_string(&r).map_err(sftp::failure)?]).map_err(crate::storage::db_error)?;
-                    }
-                    tx.commit().map_err(crate::storage::db_error)?;
+                        let value = serde_json::to_string(&r).map_err(failure::disk)?;
+                        Ok((format!("queue:{}", r.root.view.id), value))
+                    });
+                    store.save_queue_records(&records.collect::<Result<Vec<_>>>()?, true)?;
                 }
                 for (order, i) in ordered.into_iter().enumerate() {
                     s.jobs[i].record.order = order as u64;
@@ -748,7 +722,7 @@ impl<'a> Backend<'a> {
             if let Some(e) = listing.entries.into_iter().find(|e| e.name == name) {
                 let source = if !e.directory && !e.symlink {
                     let mut ftp = self.ftp.as_ref().unwrap().open().await?;
-                    let size = ftp.size(path).await.map_err(sftp::failure)? as u64;
+                    let size = ftp.size(path).await.map_err(ftp::failure)? as u64;
                     let modified = ftp
                         .mdtm(path)
                         .await
@@ -815,7 +789,7 @@ impl<'a> Backend<'a> {
                 crate::ftp::change(self.ftp.as_ref().unwrap(), "mkdir", &n.remote, "").await
             }
         } else {
-            tokio::fs::create_dir(&n.local).await.map_err(sftp::failure)
+            tokio::fs::create_dir(&n.local).await.map_err(failure::disk)
         }
     }
     async fn remove_part(&self, p: &Plan, ready: bool) -> Result<()> {
@@ -848,7 +822,7 @@ impl<'a> Backend<'a> {
                 if m.directory || m.link {
                     return Err(Msg::NATIVE_TRANSFER_QUEUE_PARTIAL_FILE_IS_NOT_A.into());
                 }
-                tokio::fs::remove_file(path).await.map_err(sftp::failure)?;
+                tokio::fs::remove_file(path).await.map_err(failure::disk)?;
             }
         }
         Ok(())
@@ -879,7 +853,7 @@ impl<'a> Backend<'a> {
         self.remote_guard(remote_file, true).await?;
         let mut a = tokio::fs::File::open(local_file)
             .await
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         let equal = if let Some(s) = &self.sftp {
             let mut b = s.open(remote_file).await.map_err(sftp::failure)?;
             sftp::prefix(&mut a, &mut b, original.size).await.is_ok()
@@ -889,10 +863,10 @@ impl<'a> Backend<'a> {
             let mut b = ftp
                 .retr_as_stream(remote_file)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(ftp::failure)?;
             let equal = sftp::prefix(&mut a, &mut b, original.size).await.is_ok();
-            if equal && b.read(&mut [0]).await.map_err(sftp::failure)? == 0 {
-                b.finish().await.map_err(sftp::failure)?;
+            if equal && b.read(&mut [0]).await.map_err(ftp::failure)? == 0 {
+                b.finish().await.map_err(ftp::failure)?;
                 true
             } else {
                 let _ = ftp.abort(b).await;
@@ -967,14 +941,14 @@ impl<'a> Backend<'a> {
         } else if n.target.is_some() {
             tokio::fs::rename(&n.plan.local, &n.local)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
         } else {
             tokio::fs::hard_link(&n.plan.local, &n.local)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
             tokio::fs::remove_file(&n.plan.local)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
         }
         Ok(())
     }
@@ -990,7 +964,7 @@ impl<'a> Backend<'a> {
             }
             let mut ftp = self.ftp.as_ref().unwrap().open().await?;
             if completed {
-                ftp.rm(&backup).await.map_err(sftp::failure)?;
+                ftp.rm(&backup).await.map_err(ftp::failure)?;
             } else if self.remote_meta(&n.remote).await?.is_none() {
                 ftp.rename(&backup, &n.remote).await.map_err(|_| {
                     Msg::NATIVE_TRANSFER_QUEUE_EXISTING_FILE_BACKUP_RESTORE_FAILED.text()
@@ -1011,7 +985,7 @@ async fn local_meta(path: &Path) -> Result<Option<Metadata>> {
             source: if m.is_file() { Some(stamp(&m)?) } else { None },
         })),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(sftp::failure(e)),
+        Err(e) => Err(failure::disk(e)),
     }
 }
 fn check_cancel(rx: &watch::Receiver<bool>) -> Result<()> {
@@ -1098,9 +1072,9 @@ impl Transfers {
             nodes.push(n);
             if meta.directory {
                 let children = if r.root.upload {
-                    let mut dir = tokio::fs::read_dir(&local).await.map_err(sftp::failure)?;
+                    let mut dir = tokio::fs::read_dir(&local).await.map_err(failure::disk)?;
                     let mut children = Vec::new();
-                    while let Some(e) = dir.next_entry().await.map_err(sftp::failure)? {
+                    while let Some(e) = dir.next_entry().await.map_err(failure::disk)? {
                         check_cancel(rx)?;
                         if nodes.len() + stack.len() + children.len() >= MAX_NODES {
                             return Err(
@@ -1434,7 +1408,7 @@ impl Transfers {
                                 match tokio::fs::remove_file(path).await {
                                     Ok(()) => {}
                                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                                    Err(e) => return Err(sftp::failure(e)),
+                                    Err(e) => return Err(failure::disk(e)),
                                 }
                             }
                         }
@@ -1442,12 +1416,7 @@ impl Transfers {
                 }
             }
             if let Some(store) = self.store.lock().unwrap().as_ref() {
-                store
-                    .0
-                    .lock()
-                    .unwrap()
-                    .execute("DELETE FROM settings WHERE key=?", [format!("queue:{id}")])
-                    .map_err(crate::storage::db_error)?;
+                store.remove_setting(&format!("queue:{id}"))?;
             }
             Ok(())
         }
@@ -1569,11 +1538,10 @@ mod tests {
             q.list().iter().filter(|v| v.status == "cancelled").count(),
             2
         );
-        store
-            .0
-            .lock()
+        // Every later save fails, as on a read-only disk.
+        rusqlite::Connection::open(dir.path().join("db"))
             .unwrap()
-            .execute_batch("PRAGMA query_only=ON")
+            .execute_batch("CREATE TRIGGER no_update BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'read-only'); END; CREATE TRIGGER no_insert BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT, 'read-only'); END;")
             .unwrap();
         assert!(q.control(&[ids[2].clone()], "pause").is_err());
         assert_eq!(q.list()[0].status, "queued");

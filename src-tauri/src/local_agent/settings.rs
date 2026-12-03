@@ -85,21 +85,20 @@ impl Store {
             .filter(|r| !saved.refs().any(|kept| kept == *r))
             .collect();
         let value = keys_value(&saved.keys)?;
-        let mut db = self.0.lock().unwrap();
-        let tx = db.transaction().map_err(db_error)?;
-        for reference in dropped {
-            tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [reference])
+        self.transaction(|tx| {
+            for reference in dropped {
+                tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [reference])
+                    .map_err(db_error)?;
+            }
+            tx.execute(UPSERT, params![ENABLED, enabled.to_string()])
                 .map_err(db_error)?;
-        }
-        tx.execute(UPSERT, params![ENABLED, enabled.to_string()])
-            .map_err(db_error)?;
-        tx.execute(UPSERT, params![KEYS, value]).map_err(db_error)?;
-        tx.execute(
-            UPSERT,
-            params![WSL_GIT_CREDENTIALS, wsl_git_credentials.to_string()],
-        )
-        .map_err(db_error)?;
-        tx.commit().map_err(db_error)?;
+            tx.execute(UPSERT, params![KEYS, value]).map_err(db_error)?;
+            tx.execute(
+                UPSERT,
+                params![WSL_GIT_CREDENTIALS, wsl_git_credentials.to_string()],
+            )
+            .map_err(db_error)
+        })?;
         Ok(saved)
     }
     /// The local counterpart of `set_forward_secret`: points a key at a Passphrase that
@@ -113,24 +112,31 @@ impl Store {
             .ok_or(Msg::NATIVE_SETTINGS_LOCAL_TAB_KEY_LIST_HAS.text())?;
         let previous = key.secret_ref.replace(reference.into());
         let value = keys_value(&settings.keys)?;
-        let mut db = self.0.lock().unwrap();
-        let tx = db.transaction().map_err(db_error)?;
-        if tx
-            .execute("DELETE FROM credential_gc WHERE id=?", [reference])
-            .map_err(db_error)?
-            == 0
-        {
-            drop(tx);
-            db.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [reference])
-                .map_err(db_error)?;
+        let staged = self.transaction(|tx| {
+            // The new Passphrase is no longer waiting in the cleanup journal: journal it again
+            // for removal instead of pointing the key at it.
+            if tx
+                .execute("DELETE FROM credential_gc WHERE id=?", [reference])
+                .map_err(db_error)?
+                == 0
+            {
+                return Ok(false);
+            }
+            if let Some(previous) = previous {
+                tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [previous])
+                    .map_err(db_error)?;
+            }
+            tx.execute(UPSERT, params![KEYS, value]).map_err(db_error)?;
+            Ok(true)
+        })?;
+        if !staged {
+            self.transaction(|tx| {
+                tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [reference])
+                    .map_err(db_error)
+            })?;
             return Err(Msg::NATIVE_SETTINGS_FAILED_TO_SAVE_PASSPHRASE_PLEASE.into());
         }
-        if let Some(previous) = previous {
-            tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [previous])
-                .map_err(db_error)?;
-        }
-        tx.execute(UPSERT, params![KEYS, value]).map_err(db_error)?;
-        tx.commit().map_err(db_error)
+        Ok(())
     }
 }
 
@@ -170,18 +176,6 @@ mod tests {
     fn store() -> (Store, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         (Store::open(&dir.path().join("test.db")).unwrap(), dir)
-    }
-    fn journaled(store: &Store) -> Vec<String> {
-        store
-            .0
-            .lock()
-            .unwrap()
-            .prepare("SELECT id FROM credential_gc ORDER BY id")
-            .unwrap()
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .map(|r| r.unwrap())
-            .collect()
     }
     fn stage(store: &Store, reference: &str) {
         store.stage_secret(reference).unwrap();
@@ -228,7 +222,7 @@ mod tests {
 
         stage(&store, "ref-a");
         store.set_local_agent_secret("a", "ref-a").unwrap();
-        assert!(journaled(&store).is_empty(), "the reference is in use");
+        assert!(store.journaled().is_empty(), "the reference is in use");
         assert!(
             store.set_local_agent_secret("gone", "ref-x").is_err(),
             "a key no longer listed"
@@ -237,7 +231,7 @@ mod tests {
             store.set_local_agent_secret("b", "ref-cleaned").is_err(),
             "a cleanup removed the value in between"
         );
-        assert_eq!(journaled(&store), ["ref-cleaned"]);
+        assert_eq!(store.journaled(), ["ref-cleaned"]);
 
         let kept = store
             .save_local_agent(false, vec!["b".into(), "a".into()], false)
@@ -250,7 +244,7 @@ mod tests {
         stage(&store, "ref-a2");
         store.set_local_agent_secret("a", "ref-a2").unwrap();
         assert_eq!(
-            journaled(&store),
+            store.journaled(),
             ["ref-a", "ref-cleaned"],
             "the replaced one"
         );
@@ -258,7 +252,7 @@ mod tests {
             .save_local_agent(false, vec!["b".into()], false)
             .unwrap();
         assert_eq!(
-            journaled(&store),
+            store.journaled(),
             ["ref-a", "ref-a2", "ref-cleaned"],
             "the removed key"
         );

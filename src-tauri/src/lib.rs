@@ -6,6 +6,7 @@ mod agent_relay;
 mod approval;
 pub mod archive;
 pub mod archive_view;
+mod blocking;
 pub mod broadcast;
 mod chat;
 mod commands;
@@ -19,6 +20,7 @@ pub mod editor;
 mod editor_launch;
 mod editor_location;
 pub mod encoding;
+mod failure;
 pub mod file_opener;
 pub mod file_ops;
 mod file_read;
@@ -280,12 +282,12 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ui_text::ui_set_locale,
-            session_log::log_status,
-            session_log::log_pick,
-            session_log::log_start,
-            session_log::log_action,
-            session_log::log_auto,
-            session_log::log_auto_get,
+            session_log::commands::log_status,
+            session_log::commands::log_pick,
+            session_log::commands::log_start,
+            session_log::commands::log_action,
+            session_log::commands::log_auto,
+            session_log::commands::log_auto_get,
             maintenance::recovery_list,
             maintenance::recovery_create,
             maintenance::recovery_restore,
@@ -389,11 +391,11 @@ pub fn run() {
             updates::update_auto_set,
             updates::update_check,
             updates::update_install,
-            settings::tunnel_configs,
-            settings::tunnel_save,
-            settings::tunnel_start,
-            settings::tunnel_stop,
-            settings::tunnel_list,
+            tunnels::commands::tunnel_configs,
+            tunnels::commands::tunnel_save,
+            tunnels::commands::tunnel_start,
+            tunnels::commands::tunnel_stop,
+            tunnels::commands::tunnel_list,
             settings::config_export,
             session_transfer::detect::config_preview,
             session_transfer::detect::config_detect,

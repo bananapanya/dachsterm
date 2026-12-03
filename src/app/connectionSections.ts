@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 import { matchesSession } from '../features/sessions/model';
 import { blankProfile, type Group, type Profile } from '../lib/ipc';
+import { saveSetting } from '../lib/saveSetting';
 
 /**
  * A local cluster is one of this computer's shells showing the Kubernetes workspace, the way an
@@ -123,9 +124,5 @@ export function readFolded(): Set<string> {
   }
 }
 export function writeFolded(folded: Set<string>) {
-  try {
-    localStorage.setItem(STORE, JSON.stringify([...folded]));
-  } catch {
-    // Blocked storage only loses the folding on the next start.
-  }
+  saveSetting(STORE, JSON.stringify([...folded]));
 }

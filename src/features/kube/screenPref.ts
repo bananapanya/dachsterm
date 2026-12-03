@@ -1,4 +1,5 @@
 import { kubeScreens, type KubeScreen } from './kubeModel';
+import { saveSetting } from '../../lib/saveSetting';
 
 const storageKey = (session: string) => `dachsterm.kube.screen.${session}`;
 
@@ -15,9 +16,5 @@ export function readLastScreen(session: string): KubeScreen {
 
 export function writeLastScreen(session: string, screen: KubeScreen) {
   if (!session) return;
-  try {
-    localStorage.setItem(storageKey(session), screen);
-  } catch {
-    // Reopening on the first screen is harmless; a full or blocked store must not stop the switch.
-  }
+  saveSetting(storageKey(session), screen);
 }

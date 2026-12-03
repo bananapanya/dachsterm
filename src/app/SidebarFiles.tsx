@@ -4,7 +4,7 @@ import { FileDecorationsContext, type FileDecorations } from '../components/file
 import { FileOpenContext } from '../components/fileOpen';
 import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
 import { useGitFileMarks } from '../features/git/useGitStatus';
-import { SidebarFiles as FileSidebar } from '../features/sftp/SidebarFiles';
+import { SidebarFiles as FileSidebar } from '../features/files/SidebarFiles';
 import type { TerminalSession } from '../features/terminal/session';
 import { editExternally } from '../lib/externalEdit';
 import { useHandoff } from '../lib/handoff';

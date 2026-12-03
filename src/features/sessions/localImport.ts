@@ -3,6 +3,7 @@ import { currentTranslation } from '../../lib/i18n';
 import type { Group, Profile } from '../../lib/ipc';
 import type { ImportSource } from '../../lib/settingsRequest';
 import { needsUsername } from './protocol';
+import { readSetting, saveSetting } from '../../lib/saveSetting';
 
 /** A session source `config_detect` found on this PC (I.2). */
 export type Found = {
@@ -104,17 +105,8 @@ const dismissedKey = 'dachsterm.importOffer.dismissed';
 
 /** The connection list stops offering found sessions once the user said so. */
 export function offerDismissed(): boolean {
-  try {
-    return localStorage.getItem(dismissedKey) === '1';
-  } catch {
-    // Without storage the offer shows again next time, which is harmless.
-    return false;
-  }
+  return readSetting(dismissedKey) === '1';
 }
 export function dismissOffer() {
-  try {
-    localStorage.setItem(dismissedKey, '1');
-  } catch {
-    // Without storage the offer is hidden only until the app restarts.
-  }
+  saveSetting(dismissedKey, '1');
 }

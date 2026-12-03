@@ -1,4 +1,5 @@
 import { MAX_MINUTES, MIN_MINUTES, type MetricRoles, type WorkerWatch } from './workers';
+import { saveSetting } from '../../lib/saveSetting';
 
 const MAX_WATCHES = 32;
 const MAX_PIN_KEYS = 64;
@@ -98,11 +99,7 @@ export function readWorkerPrefs(session: string): WorkerPrefs {
 
 export function writeWorkerPrefs(session: string, prefs: WorkerPrefs) {
   if (!session) return;
-  try {
-    localStorage.setItem(storageKey(session), JSON.stringify(prefs));
-  } catch {
-    // Watching still works for this tab; only the memory of it across restarts is lost.
-  }
+  saveSetting(storageKey(session), JSON.stringify(prefs));
 }
 
 export const withConsent = (prefs: WorkerPrefs, key: string): WorkerPrefs =>

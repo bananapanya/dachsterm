@@ -1,3 +1,4 @@
+import { saveSetting } from '../../lib/saveSetting';
 // How text is drawn in every editor: whitespace marks and word wrap. Not per file, so a preference
 // set in one tab holds in the next.
 
@@ -33,10 +34,6 @@ export function subscribeEditorView(listener: () => void) {
 
 export function setEditorView(change: Partial<EditorView>) {
   view = { ...getEditorView(), ...change };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(view));
-  } catch {
-    // Blocked storage only means the choice does not outlast this run.
-  }
+  saveSetting(KEY, JSON.stringify(view));
   listeners.forEach((listener) => listener());
 }

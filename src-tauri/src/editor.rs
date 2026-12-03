@@ -1,5 +1,5 @@
 use crate::ui_text::MessageKey as Msg;
-use crate::{file_opener::Opener, sftp, ssh::Connections, storage::Result};
+use crate::{failure, file_opener::Opener, sftp, ssh::Connections, storage::Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -87,16 +87,16 @@ fn persist(edit: &Edit) -> Result<()> {
         .parent()
         .ok_or(Msg::NATIVE_EDITOR_EDIT_PATH_ERROR.text())?
         .join("recovery.json");
-    let data = serde_json::to_vec(&edit.durable()).map_err(sftp::failure)?;
+    let data = serde_json::to_vec(&edit.durable()).map_err(failure::disk)?;
     crate::maintenance::atomic_write(&manifest, &data)
 }
 pub fn private_directory(path: &Path) -> Result<()> {
-    std::fs::create_dir_all(path).map_err(sftp::failure)?;
+    std::fs::create_dir_all(path).map_err(failure::disk)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
     }
     #[cfg(windows)]
     {
@@ -105,7 +105,7 @@ pub fn private_directory(path: &Path) -> Result<()> {
             .args(["/user", "/fo", "csv", "/nh"])
             .creation_flags(0x08000000)
             .output()
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         let text = String::from_utf8_lossy(&who.stdout);
         let sid = text
             .split(',')
@@ -125,7 +125,7 @@ pub fn private_directory(path: &Path) -> Result<()> {
             .args(["/inheritance:r", "/grant:r", &format!("*{sid}:(OI)(CI)F")])
             .creation_flags(0x08000000)
             .output()
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         if !status.status.success() {
             return Err(Msg::NATIVE_EDITOR_FAILED_TO_SET_PERMISSIONS_FOR.into());
         }
@@ -203,7 +203,7 @@ impl Editors {
         let local_bytes = crate::encoding::to_local(&bytes, encoding)?;
         tokio::fs::write(&local, &local_bytes)
             .await
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         if by_type {
             crate::file_opener::mark_downloaded(&local);
         }
@@ -260,12 +260,12 @@ impl Editors {
             let read: Result<Vec<u8>> = async {
                 let file = tokio::fs::File::open(&edit.local)
                     .await
-                    .map_err(sftp::failure)?;
+                    .map_err(failure::disk)?;
                 let mut bytes = Vec::new();
                 file.take(LIMIT + 1)
                     .read_to_end(&mut bytes)
                     .await
-                    .map_err(sftp::failure)?;
+                    .map_err(failure::disk)?;
                 if bytes.len() as u64 > LIMIT {
                     return Err(Msg::NATIVE_EDITOR_THE_EDIT_FILE_EXCEEDS32MIB.into());
                 }
@@ -314,24 +314,24 @@ impl Editors {
                         .with_extension(format!("{}.bak", uuid::Uuid::new_v4())),
                 )
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
                 let local_bytes = crate::encoding::to_local(&remote, &edit.encoding)?;
                 tokio::fs::write(&edit.local, &local_bytes)
                     .await
-                    .map_err(sftp::failure)?;
+                    .map_err(failure::disk)?;
                 edit.baseline = hash(&remote);
                 edit.uploaded = hash(&local_bytes);
                 return Ok(());
             }
             let local = tokio::fs::File::open(&edit.local)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
             let mut bytes = Vec::new();
             local
                 .take(LIMIT + 1)
                 .read_to_end(&mut bytes)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
             if bytes.len() as u64 > LIMIT {
                 return Err(Msg::NATIVE_EDITOR_THE_EDIT_FILE_EXCEEDS32MIB.into());
             }
@@ -508,12 +508,12 @@ impl Editors {
             .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
         let file = tokio::fs::File::open(&edit.local)
             .await
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         let mut bytes = Vec::new();
         file.take(LIMIT + 1)
             .read_to_end(&mut bytes)
             .await
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         if hash(&bytes) != edit.uploaded {
             return Err(Msg::NATIVE_EDITOR_SOME_LOCAL_CHANGES_HAVENT_BEEN.into());
         }
@@ -527,7 +527,7 @@ impl Editors {
             .parent()
             .ok_or(Msg::NATIVE_EDITOR_EDIT_PATH_ERROR.text())?;
         if std::fs::read_dir(dir)
-            .map_err(sftp::failure)?
+            .map_err(failure::disk)?
             .flatten()
             .any(|e| e.path() != edit.local && e.file_name() != "recovery.json")
         {
@@ -535,11 +535,11 @@ impl Editors {
         }
         tokio::fs::remove_file(&edit.local)
             .await
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         tokio::fs::remove_file(dir.join("recovery.json"))
             .await
-            .map_err(sftp::failure)?;
-        tokio::fs::remove_dir(dir).await.map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
+        tokio::fs::remove_dir(dir).await.map_err(failure::disk)?;
         self.entries.lock().unwrap().remove(id);
         self.cancel.lock().unwrap().remove(id);
         Ok(())

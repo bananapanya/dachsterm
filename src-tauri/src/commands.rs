@@ -2,6 +2,7 @@ use crate::ui_text::MessageKey as Msg;
 use crate::ui_text::MessageKey;
 use crate::{
     AppState,
+    blocking::blocking,
     ssh::{Event, Input},
     storage::{Profile, Result, Snapshot},
 };
@@ -11,16 +12,19 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 #[tauri::command]
-pub fn sessions(state: State<AppState>) -> Result<Snapshot> {
-    let _guard = state.mutation.lock().unwrap();
-    let mut snapshot = state.store.list()?;
-    snapshot.credential_warning = state.store.cleanup_credentials().err();
-    Ok(snapshot)
+pub async fn sessions(app: tauri::AppHandle) -> Result<Snapshot> {
+    blocking(app, |state| {
+        let _guard = state.mutation.lock().unwrap();
+        let mut snapshot = state.store.list()?;
+        snapshot.credential_warning = state.store.cleanup_credentials().err();
+        Ok(snapshot)
+    })
+    .await
 }
 #[tauri::command]
-pub fn save_session(
-    state: State<AppState>,
-    mut profile: Profile,
+pub async fn save_session(
+    app: tauri::AppHandle,
+    profile: Profile,
     secret_action: String,
     secret: Option<String>,
     proxy_secret_action: Option<String>,
@@ -28,6 +32,26 @@ pub fn save_session(
 ) -> Result<Profile> {
     let secret = secret.map(Zeroizing::new);
     let proxy_secret = proxy_secret.map(Zeroizing::new);
+    blocking(app, move |state| {
+        save_profile(
+            state,
+            profile,
+            &secret_action,
+            secret,
+            proxy_secret_action,
+            proxy_secret,
+        )
+    })
+    .await
+}
+fn save_profile(
+    state: &AppState,
+    mut profile: Profile,
+    secret_action: &str,
+    secret: Option<Zeroizing<String>>,
+    proxy_secret_action: Option<String>,
+    proxy_secret: Option<Zeroizing<String>>,
+) -> Result<Profile> {
     profile.validate()?;
     let proxy_secret = match proxy_secret_action.as_deref() {
         None | Some("keep") => None,
@@ -54,20 +78,11 @@ pub fn save_session(
     // A stored credential cannot silently follow a changed destination/account/key.
     if secret_action == "keep" && !profile.id.is_empty() {
         let previous = state.store.profile(&profile.id)?;
-        if old.is_some()
-            && (previous.protocol != profile.protocol
-                || previous.tls_ca_path != profile.tls_ca_path
-                || previous.host != profile.host
-                || previous.port != profile.port
-                || previous.username != profile.username
-                || previous.auth != profile.auth
-                || previous.key_path != profile.key_path
-                || previous.jump_ids != profile.jump_ids)
-        {
+        if old.is_some() && !previous.same_endpoint(&profile) {
             return Err(Msg::NATIVE_COMMANDS_WHEN_CHANGING_THE_CONNECTION_TARGET.into());
         }
     }
-    let new = match secret_action.as_str() {
+    let new = match secret_action {
         "keep" => old.clone(),
         "forget" => None,
         "replace" => {
@@ -116,29 +131,42 @@ fn check_proxy_secret(
     Ok(value)
 }
 #[tauri::command]
-pub fn delete_session(state: State<AppState>, id: String) -> Result<()> {
-    let _guard = state.mutation.lock().unwrap();
-    crate::maintenance::snapshot(&state.store, &state.directory)?;
-    state.store.delete(&id)?;
-    // Only remove OS credentials after a committed deletion. Retry failures via the journal.
-    let _ = state.store.cleanup_credentials();
-    Ok(())
-}
-#[tauri::command]
-pub fn duplicate_session(state: State<AppState>, id: String) -> Result<Profile> {
-    let _guard = state.mutation.lock().unwrap();
-    let mut p = state.store.profile(&id)?;
-    p.id.clear();
-    p.name = Msg::NATIVE_COMMANDS_COPY.format(&[("name", &p.name)]);
-    state.store.save(p, None)
-}
-#[tauri::command]
-pub fn save_group(state: State<AppState>, id: Option<String>, name: Option<String>) -> Result<()> {
-    let _guard = state.mutation.lock().unwrap();
-    if name.is_none() {
+pub async fn delete_session(app: tauri::AppHandle, id: String) -> Result<()> {
+    blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
         crate::maintenance::snapshot(&state.store, &state.directory)?;
-    }
-    state.store.group(id, name)
+        state.store.delete(&id)?;
+        // Only remove OS credentials after a committed deletion. Retry failures via the journal.
+        let _ = state.store.cleanup_credentials();
+        Ok(())
+    })
+    .await
+}
+#[tauri::command]
+pub async fn duplicate_session(app: tauri::AppHandle, id: String) -> Result<Profile> {
+    blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
+        let mut p = state.store.profile(&id)?;
+        p.id.clear();
+        p.name = Msg::NATIVE_COMMANDS_COPY.format(&[("name", &p.name)]);
+        state.store.save(p, None)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn save_group(
+    app: tauri::AppHandle,
+    id: Option<String>,
+    name: Option<String>,
+) -> Result<()> {
+    blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
+        if name.is_none() {
+            crate::maintenance::snapshot(&state.store, &state.directory)?;
+        }
+        state.store.group(id, name)
+    })
+    .await
 }
 // Tauri passes each IPC argument separately; `launch` is the one-time start command (DX.7).
 #[allow(clippy::too_many_arguments)]

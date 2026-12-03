@@ -4,14 +4,13 @@
 //! approval is a one-time token that lasts ten minutes.
 use super::Preview;
 use crate::ui_text::MessageKey as Msg;
-use crate::{AppState, settings::Bundle, storage::Result};
+use crate::{settings::Bundle, storage::Result};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
-use tauri::State;
 
 const LIFETIME: Duration = Duration::from_secs(600);
 const NOT_APPROVED: Msg = Msg::NATIVE_APPROVAL_AN_UNAUTHORIZED_PROXY_COMMAND_EXISTS;
@@ -112,8 +111,8 @@ pub fn take(bundle: &Bundle, approved: Option<&Approved>) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn config_apply(
-    state: State<AppState>,
+pub async fn config_apply(
+    app: tauri::AppHandle,
     data: String,
     merges: Option<Vec<crate::settings::Merge>>,
     approved: Option<Approved>,
@@ -125,9 +124,12 @@ pub fn config_apply(
         .map_err(|_| Msg::NATIVE_APPROVAL_DACHSTERM_JSON_SCHEMA_ERROR.text())?;
     crate::settings::validate_import(&bundle)?;
     take(&bundle, approved.as_ref())?;
-    let _guard = state.mutation.lock().unwrap();
-    crate::maintenance::snapshot(&state.store, &state.directory)?;
-    crate::settings::apply_bundle(&state.store, &mut bundle, &merges.unwrap_or_default())
+    crate::blocking::blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
+        crate::maintenance::snapshot(&state.store, &state.directory)?;
+        crate::settings::apply_bundle(&state.store, &mut bundle, &merges.unwrap_or_default())
+    })
+    .await
 }
 
 #[cfg(test)]

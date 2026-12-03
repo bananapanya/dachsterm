@@ -134,19 +134,6 @@ mod tests {
             secret_ref: reference.into(),
         }
     }
-    fn journaled(store: &Store) -> Vec<String> {
-        store
-            .0
-            .lock()
-            .unwrap()
-            .prepare("SELECT id FROM credential_gc ORDER BY id")
-            .unwrap()
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .collect::<std::result::Result<_, _>>()
-            .unwrap()
-    }
-
     #[test]
     fn references_move_through_the_journal() {
         let dir = tempfile::tempdir().unwrap();
@@ -156,18 +143,18 @@ mod tests {
             store.set_git_credential(entry("h", "me", "a")).is_err(),
             "an unstaged value was cleaned up in between"
         );
-        assert_eq!(journaled(&store), ["a"]);
+        assert_eq!(store.journaled(), ["a"]);
         store.stage_secret("b").unwrap();
         store.set_git_credential(entry("h", "me", "b")).unwrap();
-        assert_eq!(journaled(&store), ["a"]);
+        assert_eq!(store.journaled(), ["a"]);
         store.stage_secret("c").unwrap();
         store.set_git_credential(entry("H", "me", "c")).unwrap();
-        assert_eq!(journaled(&store), ["a", "b"], "the replaced value");
+        assert_eq!(store.journaled(), ["a", "b"], "the replaced value");
         store.stage_secret("d").unwrap();
         store.set_git_credential(entry("h", "other", "d")).unwrap();
         assert_eq!(store.git_credentials().unwrap().len(), 2);
         store.forget_git_credential("https", "h", "me").unwrap();
-        assert_eq!(journaled(&store), ["a", "b", "c"]);
+        assert_eq!(store.journaled(), ["a", "b", "c"]);
         assert_eq!(store.git_credentials().unwrap(), [entry("h", "other", "d")]);
     }
 

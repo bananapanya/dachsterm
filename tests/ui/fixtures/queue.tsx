@@ -4,7 +4,7 @@ import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
 import '../../../src/app/workspace.css';
-import type { Transfer } from '../../../src/features/sftp/TransferQueue';
+import type { Transfer } from '../../../src/features/files/TransferQueue';
 
 declare global {
   interface Window {
@@ -30,7 +30,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
     },
   },
 });
-const { TransferQueue } = await import('../../../src/features/sftp/TransferQueue');
+const { TransferQueue } = await import('../../../src/features/files/TransferQueue');
 applyTheme(getCurrentTheme());
 const transfers: Transfer[] = [
   'running',

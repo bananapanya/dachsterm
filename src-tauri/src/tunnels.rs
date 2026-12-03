@@ -1,4 +1,5 @@
 use crate::ui_text::MessageKey as Msg;
+pub mod commands;
 use crate::{ssh::Connections, storage::Result};
 use serde::{Deserialize, Serialize};
 use std::{

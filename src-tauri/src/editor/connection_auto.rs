@@ -5,7 +5,7 @@
 
 use super::{Edit, Editors, destination, persist};
 use crate::ui_text::MessageKey as Msg;
-use crate::{sftp, ssh::Connections, storage::Result};
+use crate::{ssh::Connections, storage::Result};
 use serde::Serialize;
 
 const ENDED: Msg = Msg::NATIVE_CONNECTION_AUTO_CONNECTION_CHANGED_PLEASE_VERIFY_WHEN;
@@ -117,7 +117,7 @@ impl Editors {
         };
         tauri::async_runtime::spawn_blocking(move || persist(&edit))
             .await
-            .map_err(sftp::failure)?
+            .map_err(|_| String::from(Msg::NATIVE_BLOCKING_THE_WORK_STOPPED_BEFORE_IT))?
     }
     /// Runs on every watcher pass, so a mode cannot outlive its connection by more than one pass.
     /// Nothing is written: the file on disk already has the original mode.

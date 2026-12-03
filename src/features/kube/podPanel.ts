@@ -1,6 +1,7 @@
 import { getLocale, tr } from '../../lib/i18n';
 import type { ContainerDetail, PodEvent, PodOverview } from './detailTypes';
 import { ownerOf } from './tree';
+import { saveSetting } from '../../lib/saveSetting';
 
 export type PodPanelTab =
   'logs' | 'cause' | 'overview' | 'runtime' | 'events' | 'yaml' | 'relations';
@@ -163,11 +164,7 @@ export function rememberContainer(session: string, pod: PodOverview, container: 
   if (!session) return;
   const all = { ...readRemembered(session), [workloadKey(pod)]: container };
   const kept = Object.entries(all).slice(-MAX_REMEMBERED);
-  try {
-    localStorage.setItem(STORE_PREFIX + session, JSON.stringify(Object.fromEntries(kept)));
-  } catch {
-    // Choosing again next time is the only cost of a full or blocked store.
-  }
+  saveSetting(STORE_PREFIX + session, JSON.stringify(Object.fromEntries(kept)));
 }
 
 /** The annotation wins, then the last choice for this workload. `null` means the user must pick. */

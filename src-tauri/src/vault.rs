@@ -91,26 +91,16 @@ fn open(key: &[u8; 32], value: &str, aad: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         .map_err(|_| Msg::NATIVE_VAULT_MASTER_PASSWORD_DOES_NOT_MATCH.into())
 }
 fn config(store: &Store) -> Result<Option<Config>> {
-    use rusqlite::OptionalExtension;
-    let value: Option<String> = store
-        .0
-        .lock()
-        .unwrap()
-        .query_row("SELECT value FROM settings WHERE key=?", [SETTING], |r| {
-            r.get(0)
-        })
-        .optional()
-        .map_err(db_error)?;
-    value
-        .map(|v| {
-            let c: Config = serde_json::from_str(&v)
-                .map_err(|_| Msg::NATIVE_VAULT_UNABLE_TO_READ_MASTER_PASSWORD.text())?;
-            if c.version != 1 {
-                return Err(Msg::NATIVE_VAULT_UNSUPPORTED_ENCRYPTION_STORAGE_FORMAT.into());
-            }
-            Ok(c)
-        })
-        .transpose()
+    let value = store.setting(SETTING)?;
+    if value == "null" {
+        return Ok(None);
+    }
+    let c: Config = serde_json::from_str(&value)
+        .map_err(|_| Msg::NATIVE_VAULT_UNABLE_TO_READ_MASTER_PASSWORD.text())?;
+    if c.version != 1 {
+        return Err(Msg::NATIVE_VAULT_UNSUPPORTED_ENCRYPTION_STORAGE_FORMAT.into());
+    }
+    Ok(Some(c))
 }
 fn wrap(password: &str, key: &[u8; 32]) -> Result<String> {
     if password.chars().count() < 12 || password.len() > 1024 {
@@ -305,45 +295,44 @@ impl Vault {
                 next,
             ));
         }
-        let mut db = store.0.lock().unwrap();
-        let tx = db.transaction().map_err(db_error)?;
-        if !git.is_empty() {
-            Store::write_git_credentials(&tx, &git)?;
-        }
-        for (data, profile) in forwarded {
-            tx.execute(
-                "UPDATE profiles SET data=? WHERE id=?",
-                rusqlite::params![data, profile],
-            )
-            .map_err(db_error)?;
-        }
-        if let Some(value) = local_value {
-            tx.execute(
-                "UPDATE settings SET value=? WHERE key=?",
-                rusqlite::params![value, crate::local_agent::KEYS],
-            )
-            .map_err(db_error)?;
-        }
-        for (profile, previous, next) in changed {
-            if let Some(profile) = profile {
+        store.transaction(|tx| {
+            if !git.is_empty() {
+                Store::write_git_credentials(tx, &git)?;
+            }
+            for (data, profile) in forwarded {
                 tx.execute(
-                    "UPDATE profiles SET secret_ref=? WHERE id=?",
-                    rusqlite::params![next, profile],
+                    "UPDATE profiles SET data=? WHERE id=?",
+                    rusqlite::params![data, profile],
                 )
                 .map_err(db_error)?;
             }
-            tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [previous])
+            if let Some(value) = local_value {
+                tx.execute(
+                    "UPDATE settings SET value=? WHERE key=?",
+                    rusqlite::params![value, crate::local_agent::KEYS],
+                )
                 .map_err(db_error)?;
-            tx.execute("DELETE FROM credential_gc WHERE id=?", [next])
-                .map_err(db_error)?;
-        }
-        tx.execute(
+            }
+            for (profile, previous, next) in changed {
+                if let Some(profile) = profile {
+                    tx.execute(
+                        "UPDATE profiles SET secret_ref=? WHERE id=?",
+                        rusqlite::params![next, profile],
+                    )
+                    .map_err(db_error)?;
+                }
+                tx.execute("INSERT OR IGNORE INTO credential_gc VALUES(?)", [previous])
+                    .map_err(db_error)?;
+                tx.execute("DELETE FROM credential_gc WHERE id=?", [next])
+                    .map_err(db_error)?;
+            }
+            tx.execute(
             "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2",
             rusqlite::params![SETTING, wrapped],
         )
         .map_err(db_error)?;
-        tx.commit().map_err(db_error)?;
-        drop(db);
+            Ok(())
+        })?;
         if previous_key.is_some() {
             self.lock();
         } else {
@@ -353,8 +342,8 @@ impl Vault {
     }
 }
 #[tauri::command]
-pub fn vault_status(state: tauri::State<AppState>) -> Result<Status> {
-    state.vault.status(&state.store)
+pub async fn vault_status(app: tauri::AppHandle) -> Result<Status> {
+    crate::blocking::blocking(app, |state| state.vault.status(&state.store)).await
 }
 #[tauri::command]
 pub fn vault_lock(state: tauri::State<AppState>) {
