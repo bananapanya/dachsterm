@@ -3,6 +3,7 @@ import { tr } from '../../lib/i18n';
 import { desktop } from '../../lib/ipc';
 import { AgentMonitorScreen } from './AgentMonitorScreen';
 import type { Snapshot } from './types';
+import type { SessionLinks } from './sessionMenu';
 import { useAgentPoll, type SshSource } from './useAgentPoll';
 
 /**
@@ -12,9 +13,11 @@ import { useAgentPoll, type SshSource } from './useAgentPoll';
 export default function AgentMonitorPane({
   sources,
   visible,
+  links,
 }: {
   sources: () => SshSource[];
   visible: boolean;
+  links: SessionLinks;
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const error = useAgentPoll(sources, visible, setSnapshot);
@@ -23,5 +26,5 @@ export default function AgentMonitorPane({
     : error
       ? tr('agentMonitor.pollFailed', { error })
       : null;
-  return <AgentMonitorScreen snapshot={snapshot} visible={visible} note={note} />;
+  return <AgentMonitorScreen snapshot={snapshot} visible={visible} note={note} links={links} />;
 }

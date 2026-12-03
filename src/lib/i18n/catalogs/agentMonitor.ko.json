@@ -72,5 +72,10 @@
   "agentMonitor.conflictSameFolder": "같은 폴더에서 작업: {path} ({sessions})",
   "agentMonitor.machineError": "{machine}: {error}",
   "agentMonitor.pollFailed": "세션 정보를 가져오지 못했습니다: {error}",
-  "agentMonitor.desktopOnly": "세션 모니터는 데스크톱 앱에서만 동작합니다"
+  "agentMonitor.desktopOnly": "세션 모니터는 데스크톱 앱에서만 동작합니다",
+  "agentMonitor.menuLabel": "세션 메뉴",
+  "agentMonitor.menuGoToTab": "서버 탭으로 이동",
+  "agentMonitor.menuCopyFolder": "폴더 경로 복사",
+  "agentMonitor.menuCopySession": "세션 ID 복사",
+  "agentMonitor.keyMenu": "메뉴"
 }

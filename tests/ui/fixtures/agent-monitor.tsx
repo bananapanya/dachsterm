@@ -23,7 +23,9 @@ window.__sampleSnapshot = sampleSnapshot;
 function Fixture() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sampleSnapshot(Date.now()));
   window.__setSnapshot = setSnapshot;
-  return <AgentMonitorScreen snapshot={snapshot} visible note={null} />;
+  return (
+    <AgentMonitorScreen snapshot={snapshot} visible note={null} links={{ tabOf: () => null }} />
+  );
 }
 
 createRoot(document.getElementById('root')!).render(<Fixture />);

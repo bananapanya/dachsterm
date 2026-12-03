@@ -17,3 +17,13 @@ export function sshSources(sessions: readonly SshTab[]): SshSource[] {
   }
   return out;
 }
+
+/** The SSH tab of a machine the monitor reads, `ssh:<connectionId>`. */
+export function machineTab<T extends Pick<SshTab, 'kind' | 'connectionId'>>(
+  sessions: readonly T[],
+  machine: string,
+): T | undefined {
+  if (!machine.startsWith('ssh:')) return undefined;
+  const id = machine.slice('ssh:'.length);
+  return sessions.find((session) => session.kind === 'ssh' && session.connectionId === id);
+}

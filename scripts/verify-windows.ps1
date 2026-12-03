@@ -37,6 +37,7 @@ if ($Native) {
   Invoke-Check 'node' @('scripts/test-workspace-native.mjs')
   Invoke-Check 'npm.cmd' @('run', 'test:named-workspace')
   Invoke-Check 'node' @('scripts/test-maintenance-native.mjs')
+  Invoke-Check 'node' @('scripts/test-agent-monitor-native.mjs')
   Invoke-Check 'node' @('scripts/run-ftp.mjs', '--native')
   Invoke-Check 'npm.cmd' @('run', 'connect:fixture', '--', 'up')
   Invoke-Check 'npm.cmd' @('run', 'test:connect')

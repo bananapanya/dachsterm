@@ -1,16 +1,20 @@
 import {
   useEffect,
   useRef,
+  useState,
   useSyncExternalStore,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
 import { agentMonitorPalette } from '../../themes/adapters/agentMonitor';
 import { getCurrentTheme, subscribeTheme } from '../../themes/store';
+import { ContextMenu, isMenuKey, type MenuRequest } from '../../components/ContextMenu';
 import { tr } from '../../lib/i18n';
+import { call } from '../../lib/ipc';
 import { Grid } from './grid';
 import { pick, render } from './render';
 import { Scene } from './scene';
+import { sessionMenu, type SessionLinks } from './sessionMenu';
 import type { Snapshot } from './types';
 import './agentMonitor.css';
 
@@ -26,11 +30,14 @@ export function AgentMonitorScreen({
   snapshot,
   visible,
   note,
+  links,
 }: {
   snapshot: Snapshot | null;
   visible: boolean;
   note: string | null;
+  links: SessionLinks;
 }) {
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const scene = useRef(new Scene());
@@ -108,9 +115,19 @@ export function AgentMonitorScreen({
     view.current.selected = (next + count) % count;
     view.current.dirty = true;
   };
+  const openMenu = (index: number, at: MenuRequest['at']) => {
+    const actor = scene.current.actors[index];
+    if (!actor) return;
+    select(index);
+    const copy = (text: string) => void call('clipboard_write_text', { text });
+    setMenu({ at, items: sessionMenu(actor.session, links, copy) });
+  };
   const onKeyDown = (event: KeyboardEvent) => {
     const state = view.current;
-    if (event.key === 'ArrowDown') select(state.selected + 1);
+    if (isMenuKey(event)) {
+      const box = canvas.current!.getBoundingClientRect();
+      openMenu(state.selected, { x: box.left + box.width / 3, y: box.top + box.height / 2 });
+    } else if (event.key === 'ArrowDown') select(state.selected + 1);
     else if (event.key === 'ArrowUp') select(state.selected - 1);
     else if (event.key === ' ') {
       state.paused = !state.paused;
@@ -131,6 +148,20 @@ export function AgentMonitorScreen({
     );
     if (hit !== null) select(hit);
   };
+  const onContextMenu = (event: MouseEvent) => {
+    const g = grid.current;
+    const box = canvas.current?.getBoundingClientRect();
+    if (!g || !box) return;
+    event.preventDefault();
+    const hit = pick(
+      view.current.geometry,
+      scene.current,
+      g,
+      event.clientX - box.left,
+      event.clientY - box.top,
+    );
+    if (hit !== null) openMenu(hit, { x: event.clientX, y: event.clientY });
+  };
 
   return (
     <div className="agent-monitor" ref={frame}>
@@ -142,9 +173,18 @@ export function AgentMonitorScreen({
         aria-label={tr('agentMonitor.title')}
         onKeyDown={onKeyDown}
         onClick={onClick}
+        onContextMenu={onContextMenu}
       />
       <p className="sr-only">{summary}</p>
       {note && <p className="agent-monitor-note">{note}</p>}
+      {menu && (
+        <ContextMenu
+          at={menu.at}
+          items={menu.items}
+          label={tr('agentMonitor.menuLabel')}
+          close={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

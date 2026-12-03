@@ -10,9 +10,10 @@ import type { VaultReady } from '../features/tools/useSource';
 import type { TerminalSession } from '../features/terminal/session';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
-import { sshSources } from './agentSources';
+import { machineTab, sshSources } from './agentSources';
 import { useServerAdminTabs } from './useServerAdminTabs';
 import { PlainTab } from './GroupTabBar';
+import { sessionRef } from './tabOpening';
 import { toolStart, type ServerScope } from './serverScope';
 import { useSearchTab, type SearchLinks } from './useSearchTab';
 import type { Workspace } from './useWorkspaceLayout';
@@ -116,7 +117,16 @@ export function useToolTabs({
         search.renderCell(visible)
       ) : tab.id === 'agentMonitor' ? (
         <Suspense fallback={visible ? <p>{tr('agentMonitor.preparing')}</p> : null}>
-          <AgentMonitorPane sources={() => sshSources(sessions)} visible={visible} />
+          <AgentMonitorPane
+            sources={() => sshSources(sessions)}
+            visible={visible}
+            links={{
+              tabOf: (machine) => {
+                const tab = machineTab(sessions, machine);
+                return tab ? () => workspace.open(sessionRef(tab)) : null;
+              },
+            }}
+          />
         </Suspense>
       ) : (
         <Suspense fallback={visible ? <p>{tr('app.useToolTabs.preparing')}</p> : null}>

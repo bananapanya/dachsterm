@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sshSources } from './agentSources';
+import { machineTab, sshSources } from './agentSources';
 
 const tab = (
   kind: 'ssh' | 'local' | 'ftp',
@@ -24,5 +24,14 @@ describe('agent monitor sources', () => {
         tab('local', 'c4', 'connected'),
       ]),
     ).toEqual([{ connectionId: 'c1', label: 'web' }]);
+  });
+});
+
+describe('agent monitor machine tabs', () => {
+  it('finds the SSH tab of a server and nothing for this PC', () => {
+    const tabs = [tab('local', 'c0', 'connected'), tab('ssh', 'c1', 'connected', 'web')];
+    expect(machineTab(tabs, 'ssh:c1')?.profile.name).toBe('web');
+    expect(machineTab(tabs, 'local')).toBeUndefined();
+    expect(machineTab(tabs, 'ssh:gone')).toBeUndefined();
   });
 });

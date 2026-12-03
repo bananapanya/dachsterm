@@ -184,6 +184,19 @@ export function drawLog(grid: Grid, scene: Scene, area: number[]) {
   });
 }
 
+/**
+ * The tokens column `i` of `columns` stands for: the sum of its buckets when the series is longer
+ * than the graph, and one bucket repeated when it is shorter. The last column always ends at the
+ * newest bucket.
+ */
+export function columnTotal(series: readonly number[], i: number, columns: number) {
+  const from = Math.floor((i * series.length) / columns);
+  const to = Math.max(from + 1, Math.floor(((i + 1) * series.length) / columns));
+  let sum = 0;
+  for (let b = from; b < to; b++) sum += series[b] ?? 0;
+  return sum;
+}
+
 /** Every session's new tokens, stacked in its color; at the right, the last minute and each share. */
 export function drawTokens(grid: Grid, scene: Scene, area: number[]) {
   const [x, y, w, h] = area;
@@ -193,10 +206,7 @@ export function drawTokens(grid: Grid, scene: Scene, area: number[]) {
   const graphWidth = w - 10;
   const columns = graphWidth * 2;
   const dots = h * 4;
-  const length = actors[0]?.session.series.length ?? 0;
-  // Each column is one bucket; a wider graph than the series repeats buckets.
-  const bucket = (i: number) => Math.floor((i / columns) * length);
-  const at = (a: Actor, i: number) => a.session.series[bucket(i)] ?? 0;
+  const at = (a: Actor, i: number) => columnTotal(a.session.series, i, columns);
   let peak = 1;
   for (let i = 0; i < columns; i++)
     peak = Math.max(
@@ -237,6 +247,7 @@ export function drawFooter(grid: Grid, scene: Scene, y: number) {
   for (const [key, label] of [
     ['↑↓', tr('agentMonitor.keySelect')],
     ['space', tr('agentMonitor.keyPause')],
+    ['⇧F10', tr('agentMonitor.keyMenu')],
   ]) {
     cx = grid.text(cx, y, key, p.warning);
     cx = grid.text(cx + 1, y, label, p.dim) + 3;

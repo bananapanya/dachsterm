@@ -49,3 +49,22 @@ test('selects with the keyboard and survives sessions leaving and a small window
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });
+
+test('opens a session menu from the keyboard and from a right click', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const errors = await open(page);
+  const menu = page.getByRole('menu', { name: '세션 메뉴' });
+  await page.locator('canvas').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: '폴더 경로 복사' })).toBeVisible();
+  // The fixture has no tabs, so no session offers one.
+  await expect(menu.getByRole('menuitem', { name: '서버 탭으로 이동' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  // A character in the play zone, whose first one sits at an eighth of the width.
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 8 + 30, box.y + 95, { button: 'right' });
+  await expect(menu.getByRole('menuitem', { name: '세션 ID 복사' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

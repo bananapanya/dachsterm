@@ -72,5 +72,10 @@
   "agentMonitor.conflictSameFolder": "same folder in use: {path} ({sessions})",
   "agentMonitor.machineError": "{machine}: {error}",
   "agentMonitor.pollFailed": "Could not get session information: {error}",
-  "agentMonitor.desktopOnly": "The session monitor works in the desktop app only"
+  "agentMonitor.desktopOnly": "The session monitor works in the desktop app only",
+  "agentMonitor.menuLabel": "Session menu",
+  "agentMonitor.menuGoToTab": "Go to the server tab",
+  "agentMonitor.menuCopyFolder": "Copy folder path",
+  "agentMonitor.menuCopySession": "Copy session ID",
+  "agentMonitor.keyMenu": "menu"
 }
