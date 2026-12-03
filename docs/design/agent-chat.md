@@ -101,14 +101,16 @@ enum ChatEvent {
 
 세션별 열기 방식은 `storage.rs`의 프로필 필드로 저장하고, 이관 형식에는 새 스키마 버전으로 넣는다([session-transfer](../session-transfer.md)). 나머지는 전역이다.
 
-| 화면 이름 | Claude 시작 | Codex `thread/start`·`turn/start` |
+Claude는 모드와 상관없이 `--permission-prompt-tool stdio --allow-dangerously-skip-permissions`로 시작하고, 모드는 시작 뒤 `set_permission_mode` 제어 요청으로 정한다(`chat/claude.rs`의 `arguments`, `MODES`).
+
+| 화면 이름 | Claude `set_permission_mode` | Codex `thread/start`·`turn/start` |
 |---|---|---|
-| 기본 | `--permission-mode manual` | `approvalPolicy:on-request`, `sandbox:workspace-write` |
-| 편집 자동 승인 | `--permission-mode acceptEdits` | (없음) |
-| 계획 | `--permission-mode plan` | (없음) |
+| 기본 | `default` | `approvalPolicy:on-request`, `sandbox:workspace-write` |
+| 편집 자동 승인 | `acceptEdits` | (없음) |
+| 계획 | `plan` | (없음) |
 | 읽기 전용 (Codex만) | (없음) | `sandboxPolicy:readOnly`, `on-request` |
-| 자동 | `--permission-mode auto` | `approvalsReviewer:auto_review`, `workspace-write` (CLI의 `--approve-for-me`와 같은지 AC.3에서 확인) |
-| 권한 확인 생략 (위험) | `--dangerously-skip-permissions` | `approvalPolicy:never`, `sandbox:danger-full-access` |
+| 자동 | `auto` | `approvalsReviewer:auto_review`, `workspace-write` (CLI의 `--approve-for-me`와 같은지 AC.3에서 확인) |
+| 권한 확인 생략 (위험) | `bypassPermissions` | `approvalPolicy:never`, `sandbox:danger-full-access` |
 
 - 프로그램과 모드의 목록은 `features/agents/agentOptions.ts` 한 곳에서 관리하고 채팅용 값을 추가한다.
 - 입력창의 권한 칩으로 열린 채팅의 모드를 바꾼다. Claude는 `set_permission_mode`, Codex는 다음 `turn/start`의 인자다.
