@@ -6,7 +6,7 @@
 
 ## 현재 상태
 
-- **베타 단계.** 계획한 기능 ID는 AM(초안)을 빼고 모두 구현돼 `dev`에 병합됐다. 상용 안정판 승인은 하지 않았다.
+- **베타 단계.** 계획한 기능 ID는 모두 구현돼 `dev`에 병합됐다(AM의 후속 항목과 선택인 AM.8 제외). 상용 안정판 승인은 하지 않았다.
 - **Windows**: 기능별 자동 게이트, 실제 앱(WebView2) 검사, 실제 OpenSSH·FTP/FTPS·kind 환경 검사로 검증했다. 물리 IME, OS 파일 창·드롭, 절전·장시간, 일부 장비·외부 프로그램 확인이 남았다. 2026-12-03에 Windows 게이트와 실제 SSH·네이티브 검사를 한 번 다 돌렸다([기록](verification/windows-2026-12-02.md)). 최근 Windows 산출물은 UI.1 release ZIP이다.
 - **macOS**: 자동 게이트(`verify-macos.sh --package`)는 통과 기록이 있다. 실기기 결과는 일부뿐이다(CG 패키지 앱, CG.6 업데이트 설치, KV.9·KV.11~KV.13 패키지 앱, AC.3 Codex 채팅, `Cmd+W`, M.16 자동 키 이벤트, M.32 터미널 한글 입력, 실제 앱 조작 2차). 나머지는 M.* 대기다.
 - **배포**: Apache-2.0. 최신 공개 릴리스는 `v0.5.3`(2026-11-30, `release.yml` run 46338076040)이다. 업데이트 서명 키를 교체했다. 첫 키(`8DA0581BD1E94937`)의 원본 파일을 찾지 못해, 새 공개 키(`CE39E478A7CBC83F`)를 담은 0.5.3을 시크릿의 이전 키로 서명해 공개했고(두 플랫폼 서명이 이전 키로 검증되고 Mac 실행 파일에 새 공개 키만 있음을 확인), 그 뒤 저장소 시크릿 `TAURI_SIGNING_PRIVATE_KEY`·`_PASSWORD`를 새 키로 바꿨다. 새 키 원본은 Mac의 `~/.dachsterm-signing/`에 있다. 0.5.4부터 새 키로 서명된다(아직 CI로 확인하지 않음). macOS 앱·DMG는 Developer ID 서명·공증본이다(5.3). 포터블 ZIP은 앱 안 업데이트가 설치 폴더에만 설치하므로 넣지 않는다(사용자 결정). Windows OS 코드 서명은 하지 않는다(사용자 결정). Windows 무료 서명(SignPath)은 포트 확인 도구가 "포트 스캐너 금지" 조건에 걸릴 수 있어 보류했다.
@@ -55,7 +55,7 @@
 | 표시 형식 | 쿠버네티스 영어 화면의 대소문자 표기가 제각각이다(`tree`, `Log Search`, `Group menu`). 날짜·시각 6곳은 표시 언어 로캘을 따르게 고쳤다(실제 앱의 영어 화면에서는 미확인) | 미수정 |
 | 감사 예외 | `chrono` 관리 중단 알림(`russh-sftp`·`suppaftp` 경유) 예외를 2026-12-18에 재검토 | 날짜 |
 | 라이선스 | 마스코트 이미지의 상업 이용 약관 확인, 가격 결정(정하면 "무료 개인용 앱" 문구 수정) | 사용자 결정 |
-| AM | 에이전트 모니터 초안: roadmap §6.19와 [시안](design/agent-monitor-mock.html)(가짜 데이터, 테마 16종 전환). 구현 전 | 사용자의 시작 요청. 첫 작업은 AM.0 실측 |
+| AM | 에이전트 모니터 AM.0~AM.7·AM.9 구현·`dev` 병합(2026-12-03): 수집 크레이트 `crates/agent-monitor`, `agent_monitor_poll`(이 PC 직접 읽기·Mac `/bin/sh`, 실행 중인 WSL 배포판, 연결된 SSH 탭), 도구 메뉴·팔레트의 `Claude Code 세션` 탭(play·fill·sessions·log·tokens 구역, 테마 파생 색, 움직임 줄이기), 세션 우클릭 메뉴(같은 기계의 탭으로 이동, 이 폴더에서 터미널 열기, 복사), 5h·7d 사용률과 소진 예상 시각(상태 줄 예시 스크립트는 안내서), 경고와 두 세션의 같은 파일·폴더 충돌 표시. Windows에서 typecheck·lint·format, vitest 1,845, 관련 Playwright 10개 spec(도구 메뉴 순서 기대값 갱신 포함), clippy, `cargo test --workspace`(lib 931, 크레이트 25), `test-agent-monitor-native.mjs` 통과(병합 전 브랜치). [검증 기록](verification/agent-monitor.md) | 대기: 상태 줄이 `rate_limits`·`context_window`를 실제로 넘기는지(사람), 실제 SSH 서버의 Claude Code, Mac 빌드·실기기(M.46), 이 PC·WSL 탭의 메뉴 동작 실제 앱 확인. 후속: 독립 창 분리, 폴더의 파일 탐색·Git 보기 메뉴, 작업 ID·미커밋 변경 수, AT.3·IX.3 알림 연결, AM.8 단독 실행(선택) |
 | 구조 | [architecture-review](architecture-review.md)의 열린 ID(F4, F5, B1~B8, B10, U*, T*) | ID 단위 별도 작업 |
 
 ## 다음 첫 행동
@@ -67,6 +67,7 @@
 5. IX: 패키지 앱에서 OS 알림을 눌렀을 때의 동작(IX.0(1))을 본다. Mac 알림은 허용된 상태다. M.36은 새 사용자 계정이나 다른 Mac에 처음 설치할 때 알림이 뜨는지로 다시 본다. Windows에서는 같은 항목과 IX.2 팔레트의 키·IME를 본다. IX.4는 사람이 Mac `tauri dev`에서 트리 메뉴 `포트 포워딩…` → 브라우저로 열기 → 닫기를 본다(M.34). IX.6은 같은 자리에서 M.38을, IX.5는 로그인된 CLI 에이전트가 있는 서버로 M.42를 본다. IX.8은 M.44를 본다. IX.9는 구현·병합됐고 IX.10 문서도 끝났다. 남은 것은 IX.9의 실제 SSH·Mac 확인과 IX.10 회귀다. 클러스터는 `bash scripts/kube-fixture.sh <이름> up`으로 띄운다.
 6. 사람 확인을 모아 한 번에 한다: UI.1 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, GE.3 `test:drag-out`, Windows 물리 IME.
 7. FX: 사람이 Mac `tauri dev`나 `.app`에서 파일 패널 주소줄의 한글 조합 중 `Enter`·`Tab`을 확인한다(M.35). Windows PC에서는 `verify-windows.ps1 -Native`로 바뀐 네이티브 검사를 돌린다. 사람이 Mac `.app`에서 FX.2(M.39), FX.6(M.40), FX.3(M.41), FX.4(M.43), FX.5(M.45)를 본다. FX의 구현은 끝났다.
+8. AM: 사람이 안내서 `Claude Code 세션 모니터 → 사용 한도 표시`의 상태 줄 스크립트를 붙여 5h·7d 값이 화면에 오는지 본다. Mac에서는 `verify-macos.sh`로 `cfg(unix)` 크레이트 테스트를 돌리고 실기기에서 모니터 탭을 연다. Claude Code가 있는 SSH 서버로 서버 세션 읽기를 확인한다.
 
 ## 기능 영역별 상태
 
@@ -105,7 +106,7 @@
 | UI 일관성 | UI.1 | `dev` 병합, Windows release ZIP | 실제 앱 배율, Mac |
 | 표시 언어 | I18N.1~I18N.3 | 구현, I18N.1·I18N.2는 Windows 앱과 실제 OpenSSH 검증, I18N.3은 Windows 자동 검사 | I18N.3 실제 앱·Mac 빌드, Mac |
 | macOS | M.1~M.45 | M.2~M.10 코드 수정·구현, M.26·M.27 수정 | 실기기 확인(macos-readiness) |
-| 에이전트 모니터 | AM.0~AM.9 | roadmap 초안과 시안 | AM.0~AM.9 |
+| 에이전트 모니터 | AM.0~AM.9 | AM.0~AM.7·AM.9 구현, Windows 자동·실제 앱 검사 | 상태 줄 실값, SSH 서버 실환경, Mac, 후속 항목, AM.8(선택) |
 
 ## 알려진 제한
 
