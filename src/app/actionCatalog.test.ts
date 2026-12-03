@@ -122,6 +122,22 @@ describe('action catalog', () => {
     entry.run(ready);
     expect(split).toHaveBeenCalledWith(session, { groupId: 'g', side: 'right' });
   });
+
+  it('offers a change review only for a connected SSH tab whose folder is known', () => {
+    const review = actionFor({ name: 'review' })!;
+    const tab = (kind: string, status: string, directory: string | null) =>
+      ({
+        narrow: false,
+        selected: { kind, snapshot: () => ({ status, directory }) },
+      }) as unknown as ActionContext;
+    expect(review.blocked?.(tab('ssh', 'connected', '/srv/app'))).toBeNull();
+    expect(review.blocked?.(tab('ssh', 'disconnected', '/srv/app'))).toBe(
+      '연결된 SSH 탭을 선택하세요.',
+    );
+    expect(review.blocked?.(tab('ssh', 'connected', null))).toMatch(/현재 폴더를 아직 모릅니다/);
+    expect(review.blocked?.(tab('local', 'connected', 'C:/'))).toBe('연결된 SSH 탭을 선택하세요.');
+    expect(review.blocked?.({ selected: undefined } as unknown as ActionContext)).toBeTruthy();
+  });
 });
 
 describe('action titles in the display language', () => {
