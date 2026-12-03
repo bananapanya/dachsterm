@@ -1,4 +1,5 @@
 import type { AgentEvent, EventKind, SessionView, Snapshot, SubagentView } from './types';
+import { addSample, type UsageSample } from './usage';
 
 /** What a character does on screen, from the session's state and its current tool. */
 export type Pose = 'think' | 'bash' | 'read' | 'edit' | 'web' | 'tool' | 'wait' | 'idle' | 'sleep';
@@ -89,12 +90,16 @@ export class Scene {
   /** Seconds the animation has run. */
   clock = 0;
   snapshot: Snapshot | null = null;
+  /** Readings of the five-hour limit, for its pace. */
+  usage: UsageSample[] = [];
   private seen = new Set<string>();
 
   constructor(private readonly random: () => number = Math.random) {}
 
   receive(snapshot: Snapshot) {
     this.snapshot = snapshot;
+    const five = snapshot.usage.fiveHour;
+    if (five) this.usage = addSample(this.usage, { at: snapshot.at, percent: five.usedPercentage });
     const old = new Map(this.actors.map((a) => [a.key, a]));
     const next: Actor[] = [];
     for (const session of snapshot.sessions) {

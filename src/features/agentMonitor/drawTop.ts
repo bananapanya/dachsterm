@@ -3,6 +3,7 @@ import { cellLength, clipCells, clockTime, formatCount, formatSpan } from './for
 import type { Grid } from './grid';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { drawTank } from './tank';
+import { runOutAt } from './usage';
 import type { LimitWindow, MachineView } from './types';
 
 /** The character, after the block-letter character on Claude Code's start screen. */
@@ -76,15 +77,24 @@ export function machineColor(grid: Grid, machine: MachineView | undefined) {
 }
 
 type UsageParts =
-  { label: string; percent: string; reset: string } | { label: string; unknown: string };
+  | { label: string; percent: string; reset: string; pace: string }
+  | { label: string; unknown: string };
 
-function usageParts(label: string, limit: LimitWindow | null, nowMs: number): UsageParts {
+/** `runOut` is when the limit would be used up at the current pace, an estimate. */
+function usageParts(
+  label: string,
+  limit: LimitWindow | null,
+  nowMs: number,
+  runOut: number | null = null,
+): UsageParts {
   if (!limit) return { label, unknown: tr('agentMonitor.usageUnknown') };
   const reset =
     limit.resetsAt === null
       ? ''
       : tr('agentMonitor.resetIn', { span: formatSpan((limit.resetsAt - nowMs) / 1000) });
-  return { label, percent: `${Math.round(limit.usedPercentage)}%`, reset };
+  const pace =
+    runOut === null ? '' : tr('agentMonitor.runOutAt', { time: clockTime(runOut).slice(0, 5) });
+  return { label, percent: `${Math.round(limit.usedPercentage)}%`, reset, pace };
 }
 
 /** Cells `usage` takes, with its separator. */
@@ -94,7 +104,10 @@ const usageWidth = (u: UsageParts) =>
   1 +
   ('unknown' in u
     ? cellLength(u.unknown)
-    : 11 + cellLength(u.percent) + (u.reset ? 1 + cellLength(u.reset) : 0)) +
+    : 11 +
+      cellLength(u.percent) +
+      (u.reset ? 1 + cellLength(u.reset) : 0) +
+      (u.pace ? 1 + cellLength(u.pace) : 0)) +
   2;
 
 function usage(grid: Grid, x: number, u: UsageParts, value: number, stops: number) {
@@ -104,6 +117,7 @@ function usage(grid: Grid, x: number, u: UsageParts, value: number, stops: numbe
   grid.gauge(cx, 0, 10, value, p.sessions[stops].stops);
   cx = grid.text(cx + 11, 0, u.percent, value > 0.8 ? p.warning : p.text);
   if (u.reset) cx = grid.text(cx + 1, 0, u.reset, p.dim);
+  if (u.pace) cx = grid.text(cx + 1, 0, u.pace, p.warning);
   return cx + 2;
 }
 
@@ -131,7 +145,12 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, paused: bool
   const limits = snapshot?.usage;
   const windows: [UsageParts, number, number][] = [
     [
-      usageParts(tr('agentMonitor.usageFiveHour'), limits?.fiveHour ?? null, nowMs),
+      usageParts(
+        tr('agentMonitor.usageFiveHour'),
+        limits?.fiveHour ?? null,
+        nowMs,
+        runOutAt(scene.usage, limits?.fiveHour?.resetsAt ?? null),
+      ),
       limits?.fiveHour?.usedPercentage ?? 0,
       4,
     ],

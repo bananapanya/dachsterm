@@ -847,6 +847,71 @@ Bash·Zsh에서 vi, vim, less, tail을 실행하면 상태바 가운데에 핵�
 - **비밀번호나 토큰이 섞인 로그를 걸러 주지는 않는다.** 보내기 전에 내용을 확인한다.
 - 채팅을 열 세션이 그 사이 삭제되었으면 이유를 알리고 열지 않는다.
 
+## Claude Code 세션 모니터
+
+이 PC, 실행 중인 WSL 배포판, 연결된 SSH 탭의 서버에서 돌고 있는 Claude Code 세션을 한 탭에 모은다. 앱 밖(다른 터미널, 편집기)에서 실행한 세션도 나온다. **도구 → Claude Code 세션**이나 명령 팔레트로 연다.
+
+- **play**: 세션마다 캐릭터 하나가 지금 하는 일(생각, 명령 실행, 읽기, 편집, 권한 대기, 쉼, 잠)을 보인다. 작은 캐릭터는 실행 중인 서브에이전트다.
+- **fill**: 세션마다 위가 열린 용기가 있다. 수위는 컨텍스트 사용률, 출렁임은 활동량이다. 80%를 넘으면 수면이 경고색으로 바뀐다. 오른쪽 작은 용기는 서브에이전트다. 사용률 앞의 `~`는 컨텍스트 창 크기를 알 수 없어 지금까지 본 값으로 짐작했다는 뜻이다.
+- **sessions**: 기계, 상태, 컨텍스트, 경과 시간, 캐시 적중률, 도구 호출과 오류 수, 서브에이전트 수, 토큰을 표로 보인다. 선택한 세션 아래에는 지금 쓰는 도구와 대상, 마지막 요청, 모델·브랜치·폴더, 경고, 서브에이전트가 나온다. 토큰 앞의 `≥`는 긴 기록의 앞부분을 읽지 않아 실제보다 적게 셌다는 뜻이다.
+- **log**: 모든 세션의 요청, 도구 실행과 실패, 압축, 서브에이전트 시작과 끝, 권한 대기를 시간 순으로 보인다.
+- **tokens**: 최근 30분 동안 세션마다 새로 쓴 토큰을 세션 색으로 쌓아 보인다. 오른쪽은 최근 1분 합계와 세션별 비중이다.
+- **조작**: `↑`·`↓`로 세션을 고르고, `Space`로 움직임을 멈춘다. 세션을 우클릭하거나 `Shift+F10`을 누르면 폴더 경로·세션 ID 복사와, SSH 서버의 세션이면 그 서버 탭으로 이동이 나온다.
+- **경고**: 1분 넘은 권한 대기, 컨텍스트 80% 초과, 10분 넘게 진행 없음, 같은 실패 세 번 반복, 15분 안에 같은 파일 8번 수정, 사용 한도 도달이 상세에 나온다.
+
+읽기만 한다. 각 기계의 `~/.claude`(또는 `CLAUDE_CONFIG_DIR`) 아래 세션 파일과 기록을 2초마다 읽고, 세션을 조작하거나 Claude Code 설정을 바꾸지 않는다. 로그인 정보 파일은 열지 않으며 대화 내용을 저장하지 않는다. 탭이 보이지 않으면 읽기와 그리기를 멈춘다. WSL은 이미 실행 중인 배포판만 읽고, 배포판을 새로 시작하지 않는다. 서버는 열린 SSH 연결로 `sh` 명령을 실행해 읽으며 서버에 아무것도 설치하지 않는다. OS의 움직임 줄이기 설정이 켜져 있으면 애니메이션 없이 값만 바뀐다.
+
+### 사용 한도 표시
+
+맨 윗줄의 `5h`·`7d`는 계정의 5시간·7일 사용률과 리셋까지 남은 시간이다. 이 값은 Claude Code가 상태 줄 명령에 넘기는 JSON에만 있어서, 상태 줄 명령이 그 JSON을 `~/.claude/agent-monitor/<세션 ID>.json`에 남겨 두어야 나온다. 남기지 않으면 `정보 없음`으로 나온다. 5시간 사용률이 오르는 중이면 지금 속도로 다 쓰는 시각을 `~14:20 소진 예상`처럼 함께 보인다. 리셋이 먼저 오면 나오지 않는다. 추정치다.
+
+앱은 상태 줄 설정을 바꾸지 않는다. 아래 스크립트를 저장하고 Claude Code 사용자 설정(`~/.claude/settings.json`)의 `statusLine`에 등록한다. 이미 쓰는 상태 줄 스크립트가 있으면 JSON을 남기는 부분만 그 스크립트에 넣는다. 두 스크립트 모두 받은 JSON을 그대로 남기고 모델 이름 한 줄을 상태 줄에 표시한다.
+
+macOS·Linux·WSL(`~/.claude/agent-monitor-statusline.sh`):
+
+```sh
+#!/bin/sh
+# Claude Code가 상태 줄 명령에 넘기는 JSON을 세션 모니터가 읽는 곳에 남긴다.
+i=$(cat)
+d="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/agent-monitor"
+s=$(printf '%s' "$i" | sed -n 's/.*"session_id" *: *"\([A-Za-z0-9-]*\)".*/\1/p' | head -n 1)
+if [ -n "$s" ] && mkdir -p "$d"; then
+  printf '%s' "$i" > "$d/$s.json.tmp" && mv -f "$d/$s.json.tmp" "$d/$s.json"
+fi
+printf '%s' "$i" | sed -n 's/.*"display_name" *: *"\([^"]*\)".*/\1/p' | head -n 1
+```
+
+```json
+{ "statusLine": { "type": "command", "command": "sh ~/.claude/agent-monitor-statusline.sh" } }
+```
+
+Windows(`%USERPROFILE%\.claudegent-monitor-statusline.ps1`):
+
+```powershell
+# Claude Code가 상태 줄 명령에 넘기는 JSON을 세션 모니터가 읽는 곳에 남긴다.
+$i = [Console]::In.ReadToEnd()
+$root = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }
+$d = Join-Path $root 'agent-monitor'
+if ($i -match '"session_id"\s*:\s*"([A-Za-z0-9-]+)"') {
+  New-Item -ItemType Directory -Force -Path $d | Out-Null
+  $f = Join-Path $d ($Matches[1] + '.json')
+  [IO.File]::WriteAllText("$f.tmp", $i)
+  Move-Item -Force -LiteralPath "$f.tmp" -Destination $f
+}
+if ($i -match '"display_name"\s*:\s*"([^"]*)"') { $Matches[1] }
+```
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "powershell -NoProfile -File C:/Users/<사용자>/.claude/agent-monitor-statusline.ps1"
+  }
+}
+```
+
+남긴 파일은 그 세션의 상태 줄이 다시 그려질 때마다 덮어쓴다. 세션이 끝나도 지워지지 않지만 모니터는 실행 중인 세션의 파일만 읽는다.
+
 ## Git 보기
 
 사이드바 **Git** 보기는 선택한 탭의 저장소를 보여 주며, 스테이지와 커밋을 앱 안에서 끝낼 수 있다. SSH, 로컬, WSL 탭의 화면과 동작은 같다. SSH 탭은 서버의 git, 로컬 탭은 이 PC의 git, WSL 탭은 그 배포판 안의 git을 실행한다. FTP 탭에서는 쓸 수 없다. 저장소 밖이면 **Git 저장소가 아닙니다**만 나오고, git을 찾지 못하면 설치 안내와 **설정 → Git** 링크가 나온다.

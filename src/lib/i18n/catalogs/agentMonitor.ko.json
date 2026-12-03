@@ -77,5 +77,6 @@
   "agentMonitor.menuGoToTab": "서버 탭으로 이동",
   "agentMonitor.menuCopyFolder": "폴더 경로 복사",
   "agentMonitor.menuCopySession": "세션 ID 복사",
-  "agentMonitor.keyMenu": "메뉴"
+  "agentMonitor.keyMenu": "메뉴",
+  "agentMonitor.runOutAt": "~{time} 소진 예상"
 }

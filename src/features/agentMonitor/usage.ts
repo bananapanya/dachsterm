@@ -1,0 +1,29 @@
+/** A reading of the five-hour limit, kept to tell how fast it is being used. */
+export type UsageSample = { at: number; percent: number };
+
+/** Samples older than this say nothing about the pace now. */
+export const PACE_WINDOW_MS = 30 * 60_000;
+/** Below this span between samples the pace is noise. */
+const PACE_MIN_SPAN_MS = 2 * 60_000;
+
+/** Adds a reading. A drop means the window reset, so earlier readings no longer apply. */
+export function addSample(samples: UsageSample[], sample: UsageSample): UsageSample[] {
+  const last = samples[samples.length - 1];
+  const kept = last && sample.percent < last.percent ? [] : samples;
+  return [...kept.filter((s) => sample.at - s.at <= PACE_WINDOW_MS), sample];
+}
+
+/**
+ * When the limit would be used up at the pace of the kept readings, or null when there is no
+ * pace yet or the window resets first. An estimate, and shown as one.
+ */
+export function runOutAt(samples: readonly UsageSample[], resetsAt: number | null): number | null {
+  if (samples.length < 2) return null;
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  const span = last.at - first.at;
+  const used = last.percent - first.percent;
+  if (span < PACE_MIN_SPAN_MS || used <= 0) return null;
+  const at = last.at + ((100 - last.percent) / used) * span;
+  return resetsAt !== null && at >= resetsAt ? null : at;
+}

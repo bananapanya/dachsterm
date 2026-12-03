@@ -77,5 +77,6 @@
   "agentMonitor.menuGoToTab": "Go to the server tab",
   "agentMonitor.menuCopyFolder": "Copy folder path",
   "agentMonitor.menuCopySession": "Copy session ID",
-  "agentMonitor.keyMenu": "menu"
+  "agentMonitor.keyMenu": "menu",
+  "agentMonitor.runOutAt": "~out by {time}"
 }
