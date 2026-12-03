@@ -10,6 +10,7 @@ import { directions, useBoardSwipe, useClock } from './classicControls';
 import { DirectionPad } from './DirectionPad';
 import { useBest, useRound, Stats, RoundControls, phaseText } from './shared';
 import { DachsSnackGame } from './DachsGames';
+import { ScentGame } from './scent/ScentGame';
 import { DachsAdventureGame } from './AdventureGame';
 import { SurvivorGame, type SurvivorCloseRegistration } from './survivor/SurvivorGame';
 import './games.css';
@@ -99,6 +100,7 @@ const classicGames = {
   tiles: TilesGame,
   mines: MinesGame,
   snack: DachsSnackGame,
+  scent: ScentGame,
   adventure: DachsAdventureGame,
 };
 export default function GamePane({
@@ -109,10 +111,8 @@ export default function GamePane({
   registerSurvivorClose: registerClose,
 }: {
   game: GameId;
-  /** The keyboard belongs to this game. A round pauses without it. */
-  active: boolean;
-  /** On screen, which a game beside the focused group is even while paused. */
-  visible?: boolean;
+  active: boolean; // Owns the keyboard. Losing it pauses the round.
+  visible?: boolean; // Split panes can remain visible while paused.
   leave: () => void;
   registerSurvivorClose?: SurvivorCloseRegistration;
 }) {

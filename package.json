@@ -19,6 +19,7 @@
     "probe": "node scripts/run-probe.mjs",
     "probe:engine": "node scripts/run-engine-probe.mjs",
     "test:native": "node scripts/run-engine-probe.mjs --native",
+    "test:scent-native": "node scripts/test-scent-native.mjs",
     "test:mac-channel": "node scripts/test-mac-channel-native.mjs",
     "test:mac-page": "node scripts/test-mac-page-native.mjs",
     "test:drag-out": "node scripts/test-local-native.mjs --drag-only",
