@@ -1,10 +1,16 @@
 import { tr } from '../lib/i18n';
 import { lazy, Suspense, useState } from 'react';
-import { networkTools, type NetworkToolId } from '../features/tools/catalog';
+import {
+  monitorTools,
+  networkTools,
+  type NetworkToolId,
+  type TabToolId,
+} from '../features/tools/catalog';
 import type { VaultReady } from '../features/tools/useSource';
 import type { TerminalSession } from '../features/terminal/session';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
+import { sshSources } from './agentSources';
 import { useServerAdminTabs } from './useServerAdminTabs';
 import { PlainTab } from './GroupTabBar';
 import { toolStart, type ServerScope } from './serverScope';
@@ -13,8 +19,9 @@ import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 
 const ToolPane = lazy(() => import('../features/tools/ToolPane'));
+const AgentMonitorPane = lazy(() => import('../features/agentMonitor/AgentMonitorPane'));
 type ToolRef = Extract<TabRef, { kind: 'tool' | 'server' }>;
-const refOf = (id: NetworkToolId): ToolRef => ({ kind: 'tool', id });
+const refOf = (id: TabToolId): ToolRef => ({ kind: 'tool', id });
 /** What another feature sent a tool, and the tool whose form it fills. */
 type Received = HandoffOf<'serviceCheck' | 'portOpenCheck'>;
 const toolOf = { serviceCheck: 'service', portOpenCheck: 'portOpen' } as const;
@@ -37,13 +44,13 @@ export function useToolTabs({
   search: SearchLinks;
 }) {
   const server = useServerAdminTabs(workspace, sessions);
-  const [open, setOpen] = useState<NetworkToolId[]>([]);
+  const [open, setOpen] = useState<TabToolId[]>([]);
   const [received, setReceived] = useState<Partial<Record<NetworkToolId, Received>>>({});
   /** The session a tool started from when it opened, chosen from the focused tab's server. */
-  const [starts, setStarts] = useState<Partial<Record<NetworkToolId, string | null>>>({});
+  const [starts, setStarts] = useState<Partial<Record<TabToolId, string | null>>>({});
   const search = useSearchTab({ workspace, sessions, links: searchLinks });
   /** Opens a tool. A tool opened now starts from the server of `scope`; an open one keeps its own. */
-  const openTool = (id: NetworkToolId, scope?: ServerScope | null) => {
+  const openTool = (id: TabToolId, scope?: ServerScope | null) => {
     if (!open.includes(id)) setStarts((old) => ({ ...old, [id]: toolStart(scope) }));
     setOpen((old) => (old.includes(id) ? old : [...old, id]));
     workspace.open(refOf(id));
@@ -58,7 +65,7 @@ export function useToolTabs({
     const id = open.find((tool) => tabKey(refOf(tool)) === key);
     if (!id) return server.close(key);
     // A target handed over belongs to that tab: opened again, it starts empty.
-    setReceived((old) => ({ ...old, [id]: undefined }));
+    if (id !== 'agentMonitor') setReceived((old) => ({ ...old, [id]: undefined }));
     setStarts((old) => ({ ...old, [id]: undefined }));
     setOpen((old) => old.filter((tool) => tool !== id));
     workspace.close(key);
@@ -73,7 +80,7 @@ export function useToolTabs({
         session.snapshot().status === 'connected',
     );
   const toolTitle = (key: string) =>
-    networkTools.find((tool) => key === tabKey(refOf(tool.id)))?.title;
+    [...networkTools, ...monitorTools].find((tool) => key === tabKey(refOf(tool.id)))?.title;
   return {
     order: [...open.map(refOf), ...search.order, ...server.order],
     /** Opens the server management tab of a connected SSH terminal (SM.1). */
@@ -107,6 +114,10 @@ export function useToolTabs({
         server.renderCell(tab, visible)
       ) : tab.id === 'search' ? (
         search.renderCell(visible)
+      ) : tab.id === 'agentMonitor' ? (
+        <Suspense fallback={visible ? <p>{tr('agentMonitor.preparing')}</p> : null}>
+          <AgentMonitorPane sources={() => sshSources(sessions)} visible={visible} />
+        </Suspense>
       ) : (
         <Suspense fallback={visible ? <p>{tr('app.useToolTabs.preparing')}</p> : null}>
           <ToolPane

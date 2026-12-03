@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { ToolbarMenu } from '../components/ToolbarMenu';
 import { games, type GameId } from '../features/games/catalog';
-import { networkTools, toolActions, type ToolId } from '../features/tools/catalog';
+import { monitorTools, networkTools, toolActions, type ToolId } from '../features/tools/catalog';
 import { UpdateBadge } from '../features/updates/UpdateBadge';
 import { tr, useTranslation } from '../lib/i18n';
 import { desktop } from '../lib/ipc';
@@ -71,6 +71,16 @@ export function HeaderMenus({
         {toolActions.map((tool) => (
           <button key={tool.id} onClick={() => run(`tool.${tool.id}`)}>
             <Icon name={tool.icon} size={14} />
+            {tool.title}
+          </button>
+        ))}
+        {monitorTools.map((tool) => (
+          <button
+            key={tool.id}
+            aria-current={activeTool === tool.id ? 'page' : undefined}
+            onClick={() => run(`tool.${tool.id}`)}
+          >
+            <Icon name="activity" size={14} />
             {tool.title}
           </button>
         ))}

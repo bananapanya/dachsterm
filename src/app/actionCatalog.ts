@@ -1,6 +1,6 @@
 import { games } from '../features/games/catalog';
 import { capabilities } from '../features/terminal/sessionKind';
-import { networkTools, toolActions } from '../features/tools/catalog';
+import { monitorTools, networkTools, toolActions } from '../features/tools/catalog';
 import { tr, type MessageKey } from '../lib/i18n';
 import { isMac, modKey } from '../lib/platform';
 import { titled, type ActionEntry, type KeyBinding } from './actionEntry';
@@ -29,7 +29,7 @@ const focusEntry = <N extends string>(name: N, side: Side, title: MessageKey, co
 const toolTitle = (id: (typeof toolActions)[number]['id']) => () =>
   toolActions.find((tool) => tool.id === id)!.title;
 
-const networkEntry = (tool: (typeof networkTools)[number]) =>
+const tabToolEntry = (tool: (typeof networkTools)[number] | (typeof monitorTools)[number]) =>
   titled(() => tool.title, {
     id: `tool.${tool.id}` as const,
     group: 'tools',
@@ -239,7 +239,8 @@ export const actionCatalog = [
   ...searchEntries,
   titled(toolTitle('sshKey'), { id: 'tool.sshKey', group: 'tools', run: (c) => c.open.sshKey() }),
   titled(toolTitle('editor'), { id: 'tool.editor', group: 'tools', run: (c) => c.open.editor() }),
-  ...networkTools.map(networkEntry),
+  ...networkTools.map(tabToolEntry),
+  ...monitorTools.map(tabToolEntry),
   arrangeEntry('columns', 'app.tabMenu.splitAllTabsHorizontally'),
   arrangeEntry('rows', 'app.tabMenu.splitAllTabsVertically'),
   arrangeEntry('grid', 'app.tabMenu.splitAllTabs2x2'),

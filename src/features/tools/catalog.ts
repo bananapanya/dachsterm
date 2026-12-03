@@ -48,7 +48,19 @@ export const networkTools = [
   },
 ] as const;
 
+/** Watching the Claude Code sessions on this PC, WSL and the open servers (AM). */
+export const monitorTools = [
+  {
+    id: 'agentMonitor',
+    get title() {
+      return tr('agentMonitor.title');
+    },
+  },
+] as const;
+
 export type ToolActionId = (typeof toolActions)[number]['id'];
 export type NetworkToolId = (typeof networkTools)[number]['id'];
-/** A tool's workspace tab: a network tool, or finding files (`search`, FX.4). */
-export type ToolId = NetworkToolId | 'search';
+/** A tool the menu opens as a workspace tab. */
+export type TabToolId = NetworkToolId | (typeof monitorTools)[number]['id'];
+/** A tool's workspace tab: one the menu opens, or finding files (`search`, FX.4). */
+export type ToolId = TabToolId | 'search';

@@ -2,6 +2,8 @@ import baseKo from './ko.json' with { type: 'json' };
 import baseEn from './en.json' with { type: 'json' };
 import agentsKo from './catalogs/agents.ko.json' with { type: 'json' };
 import agentsEn from './catalogs/agents.en.json' with { type: 'json' };
+import agentMonitorKo from './catalogs/agentMonitor.ko.json' with { type: 'json' };
+import agentMonitorEn from './catalogs/agentMonitor.en.json' with { type: 'json' };
 import appKo from './catalogs/app.ko.json' with { type: 'json' };
 import appEn from './catalogs/app.en.json' with { type: 'json' };
 import chatKo from './catalogs/chat.ko.json' with { type: 'json' };
@@ -46,6 +48,7 @@ import updatesEn from './catalogs/updates.en.json' with { type: 'json' };
 export const ko = {
   ...baseKo,
   ...agentsKo,
+  ...agentMonitorKo,
   ...appKo,
   ...chatKo,
   ...componentsKo,
@@ -70,6 +73,7 @@ export const ko = {
 export const en = {
   ...baseEn,
   ...agentsEn,
+  ...agentMonitorEn,
   ...appEn,
   ...chatEn,
   ...componentsEn,

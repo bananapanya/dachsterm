@@ -1,6 +1,6 @@
 import type { GameId } from '../features/games/catalog';
 import type { TerminalSession } from '../features/terminal/session';
-import type { NetworkToolId } from '../features/tools/catalog';
+import type { TabToolId } from '../features/tools/catalog';
 import type { HandoffOf } from '../lib/handoff';
 import { tr, type MessageKey } from '../lib/i18n';
 import type { AppShortcut } from './appShortcuts';
@@ -38,7 +38,7 @@ export type ActionContext = {
   folders: FolderTerminal;
   /** After the arrange items, which leave focus where the menu or the palette was. */
   arranged(): void;
-  tool(id: NetworkToolId): void;
+  tool(id: TabToolId): void;
   /** Opens the search tab on a folder (FX.4). */
   search(place: HandoffOf<'fileSearch'>): void;
   game(id: GameId): void;
