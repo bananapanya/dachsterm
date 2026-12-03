@@ -117,8 +117,20 @@ pub struct UsageView {
     pub seven_day: Option<LimitWindow>,
     /// A transcript recorded a refused request; requests resume at this time.
     pub rate_limited_until: Option<i64>,
-    /// The session whose status line gave the numbers.
+    /// The session whose status line gave the numbers, when it still runs.
     pub source: Option<String>,
+    /// When the status line that gave the numbers was written; null when that is not known.
+    pub as_of: Option<i64>,
+}
+
+/// The newest usage numbers a machine's status line copies held, of a running session or not.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LastUsage {
+    pub session: String,
+    /// When the copy was written, milliseconds since the epoch.
+    pub at: i64,
+    pub five_hour: Option<LimitWindow>,
+    pub seven_day: Option<LimitWindow>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -142,13 +154,19 @@ pub struct Snapshot {
 const CONFLICT_MS: i64 = 15 * 60 * 1000;
 
 impl Snapshot {
-    pub fn build(at: i64, machines: Vec<MachineView>, mut sessions: Vec<SessionView>) -> Self {
+    /// `last` is each machine's [`LastUsage`]: the numbers when no running session has them.
+    pub fn build(
+        at: i64,
+        machines: Vec<MachineView>,
+        mut sessions: Vec<SessionView>,
+        last: &[LastUsage],
+    ) -> Self {
         sessions.sort_by(|a, b| {
             a.started_at
                 .cmp(&b.started_at)
                 .then_with(|| a.key.cmp(&b.key))
         });
-        let usage = usage(&sessions, at);
+        let usage = usage(&sessions, last, at);
         let conflicts = conflicts(&sessions, at);
         Snapshot {
             at,
@@ -160,19 +178,37 @@ impl Snapshot {
     }
 }
 
-/// Limits are per account: the newest status line speaks for all sessions.
-fn usage(sessions: &[SessionView], at: i64) -> UsageView {
+/// A window whose reset has passed no longer says how much is used.
+fn current(window: Option<LimitWindow>, at: i64) -> Option<LimitWindow> {
+    window.filter(|w| w.resets_at.is_none_or(|reset| reset > at))
+}
+
+/// Limits are per account: the newest status line copy speaks for all sessions, whether its
+/// session still runs or not. Running sessions' own copies are the fallback when no copy's time
+/// is known.
+fn usage(sessions: &[SessionView], last: &[LastUsage], at: i64) -> UsageView {
     let mut view = UsageView::default();
-    let newest = sessions
+    let newest = last
         .iter()
-        .filter(|s| {
-            s.limits
-                .as_ref()
-                .is_some_and(|(five, seven)| five.is_some() || seven.is_some())
+        .map(|l| (l, current(l.five_hour, at), current(l.seven_day, at)))
+        .filter(|(_, five, seven)| five.is_some() || seven.is_some())
+        .max_by_key(|(l, ..)| l.at);
+    if let Some((last, five, seven)) = newest {
+        view.five_hour = five;
+        view.seven_day = seven;
+        view.as_of = Some(last.at);
+        view.source = sessions
+            .iter()
+            .find(|s| s.session_id == last.session)
+            .map(|s| s.key.clone());
+    } else if let Some((session, five, seven)) = sessions
+        .iter()
+        .filter_map(|s| {
+            let (five, seven) = s.limits?;
+            let (five, seven) = (current(five, at), current(seven, at));
+            (five.is_some() || seven.is_some()).then_some((s, five, seven))
         })
-        .max_by_key(|s| s.last_activity.unwrap_or(0));
-    if let Some(session) = newest
-        && let Some((five, seven)) = session.limits
+        .max_by_key(|(s, ..)| s.last_activity.unwrap_or(0))
     {
         view.five_hour = five;
         view.seven_day = seven;

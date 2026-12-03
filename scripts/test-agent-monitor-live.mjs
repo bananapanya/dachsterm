@@ -23,6 +23,11 @@ mkdirSync(work, { recursive: true });
 const folderName = path.basename(work);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Run from inside a Claude Code session, the app would hand its markers to the `claude` it starts,
+// and that `claude` then keeps no transcript. A person starting the app has none of them.
+for (const key of Object.keys(process.env))
+  if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_CODE_')) delete process.env[key];
+
 const app = await launchNativeApp({ directory: path.join(directory, 'app') });
 const { page } = app;
 const summary = page.locator('.agent-monitor .sr-only');

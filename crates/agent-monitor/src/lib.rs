@@ -15,12 +15,14 @@ mod statusline;
 mod transcript;
 mod view;
 
-pub use discovery::{Chunk, Discovery, FileStat, FoundSession, FoundSubagent, ReadRequest};
+pub use discovery::{
+    Chunk, Discovery, FileStat, FoundSession, FoundSubagent, ReadRequest, RecentStatusline,
+};
 pub use monitor::{Limits, MachineMonitor};
 pub use session_file::{SessionFile, Status};
 pub use statusline::LimitWindow;
 pub use transcript::{Activity, Event, EventKind, Tokens};
 pub use view::{
-    Conflict, ContextView, MachineKind, MachineView, SessionView, Snapshot, State, SubagentView,
-    UsageView, Warning,
+    Conflict, ContextView, LastUsage, MachineKind, MachineView, SessionView, Snapshot, State,
+    SubagentView, UsageView, Warning,
 };

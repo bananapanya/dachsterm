@@ -99,7 +99,10 @@ export class Scene {
   receive(snapshot: Snapshot) {
     this.snapshot = snapshot;
     const five = snapshot.usage.fiveHour;
-    if (five) this.usage = addSample(this.usage, { at: snapshot.at, percent: five.usedPercentage });
+    if (five) {
+      const at = snapshot.usage.asOf ?? snapshot.at;
+      this.usage = addSample(this.usage, { at, percent: five.usedPercentage });
+    }
     const old = new Map(this.actors.map((a) => [a.key, a]));
     const next: Actor[] = [];
     for (const session of snapshot.sessions) {

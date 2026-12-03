@@ -15,6 +15,7 @@
   "agentMonitor.usageFiveHour": "5h",
   "agentMonitor.usageSevenDay": "7d",
   "agentMonitor.usageUnknown": "정보 없음",
+  "agentMonitor.usageAsOf": "{span} 전 기준",
   "agentMonitor.resetIn": "리셋 {span}",
   "agentMonitor.outputTokens": "출력",
   "agentMonitor.paused": "일시정지",

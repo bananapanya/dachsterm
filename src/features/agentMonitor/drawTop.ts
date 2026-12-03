@@ -3,7 +3,7 @@ import { cellLength, clipCells, clockTime, formatCount, formatSpan } from './for
 import type { Grid } from './grid';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { drawTank } from './tank';
-import { runOutAt } from './usage';
+import { runOutAt, usageAge } from './usage';
 import type { LimitWindow, MachineView } from './types';
 
 /** The character, after the block-letter character on Claude Code's start screen. */
@@ -164,6 +164,11 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, paused: bool
   for (const [parts, percent, stops] of windows) {
     room = room && cx + usageWidth(parts) <= end;
     if (room) cx = usage(grid, cx, parts, percent / 100, stops);
+  }
+  const asOf = usageAge(limits ?? null, nowMs);
+  if (asOf) {
+    room = room && cx + cellLength(asOf) + 2 <= end;
+    if (room) cx = grid.text(cx, 0, asOf, p.dim) + 2;
   }
   const output = scene.actors.reduce((sum, a) => sum + a.session.tokens.output, 0);
   const label = `${tr('agentMonitor.outputTokens')} `;

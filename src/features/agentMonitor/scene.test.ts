@@ -39,7 +39,7 @@ const snapshot = (sessions: SessionView[], at = 1000): Snapshot => ({
   at,
   machines: [{ id: 'local', label: '', kind: 'local', error: null, unreadable: 0 }],
   sessions,
-  usage: { fiveHour: null, sevenDay: null, rateLimitedUntil: null, source: null },
+  usage: { fiveHour: null, sevenDay: null, rateLimitedUntil: null, source: null, asOf: null },
   conflicts: [],
 });
 

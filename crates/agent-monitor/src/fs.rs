@@ -1,9 +1,12 @@
 //! Reading this PC's files directly, for Windows where no `sh` is assumed.
 
-use crate::discovery::{Chunk, Discovery, FileStat, ReadRequest, subagent_id};
+use crate::discovery::{
+    Chunk, Discovery, FileStat, RECENT_STATUSLINES, ReadRequest, RecentStatusline, subagent_id,
+};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 const STATUSLINE_MAX: u64 = 256 * 1024;
 
@@ -67,7 +70,39 @@ pub fn discover(claude: &Path, alive: impl Fn(&crate::SessionFile) -> bool) -> D
             session.statusline = fs::read(&statusline).ok();
         }
     }
+    discovery.recent = recent(&claude.join("agent-monitor"));
     discovery
+}
+
+/// The newest status line copies, newest first.
+fn recent(folder: &Path) -> Vec<RecentStatusline> {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut files: Vec<(i64, PathBuf)> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let meta = entry.metadata().ok().filter(|m| m.is_file())?;
+            if path.extension().is_none_or(|e| e != "json") || meta.len() >= STATUSLINE_MAX {
+                return None;
+            }
+            let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+            Some((modified.as_millis() as i64, path))
+        })
+        .collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    files
+        .into_iter()
+        .take(RECENT_STATUSLINES)
+        .filter_map(|(modified, path)| {
+            Some(RecentStatusline {
+                session: path.file_stem()?.to_str()?.to_owned(),
+                modified,
+                bytes: fs::read(&path).ok()?,
+            })
+        })
+        .collect()
 }
 
 fn stat(path: &Path) -> Option<FileStat> {
@@ -132,6 +167,9 @@ mod tests {
         assert_eq!(session.subagents.len(), 1);
         assert!(session.subagents[0].meta.is_some() && session.subagents[0].transcript.is_some());
         assert!(session.statusline.is_some());
+        assert_eq!(discovery.recent.len(), 1);
+        assert_eq!(discovery.recent[0].session, "live-1");
+        assert!(discovery.recent[0].modified > 0);
 
         let path = session.transcript.as_ref().unwrap().path.clone();
         let chunks = read(&[

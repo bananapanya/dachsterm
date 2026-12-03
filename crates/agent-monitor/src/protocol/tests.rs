@@ -16,7 +16,9 @@ fn parses_discovery_records_and_skips_login_noise() {
          @@M s-1 /h/.claude/projects/p/s-1/subagents/agent-a1.meta.json\n{{\"agentType\":\"Explore\"}}\n@@{N}\n\
          @@A s-1 30 /h/.claude/projects/p/s-1/subagents/agent-a1.jsonl\n\n@@{N}\n\
          @@S\nbroken\n@@{N}\n\
-         @@L s-1\n{{\"session_id\":\"s-1\"}}\n@@{N}\n"
+         @@L s-1\n{{\"session_id\":\"s-1\"}}\n@@{N}\n\
+         @@U 1796301000 /h/.claude/agent-monitor/s-0.json\n{{}}\n@@{N}\n\
+         @@U nope /h/.claude/agent-monitor/s-x.json\n{{}}\n@@{N}\n"
     );
     let discovery = parse_discovery(output.as_bytes(), N).unwrap();
     assert_eq!(discovery.unreadable, 1);
@@ -30,6 +32,13 @@ fn parses_discovery_records_and_skips_login_noise() {
     );
     assert_eq!(session.subagents[0].transcript.as_ref().unwrap().size, 30);
     assert!(session.statusline.is_some());
+    assert_eq!(
+        discovery.recent.len(),
+        1,
+        "a copy without a time is left out"
+    );
+    assert_eq!(discovery.recent[0].session, "s-0");
+    assert_eq!(discovery.recent[0].modified, 1_796_301_000_000);
 }
 
 #[test]
@@ -82,6 +91,14 @@ fn scripts_run_under_sh() {
         &claude.join(format!("projects/my proj/{sid}/subagents/agent-a9.jsonl")),
         "x\n",
     );
+    write(
+        &claude.join(format!("agent-monitor/{sid}.json")),
+        r#"{"rate_limits":{}}"#,
+    );
+    write(
+        &claude.join("agent-monitor/ended-1.json"),
+        r#"{"rate_limits":{}}"#,
+    );
 
     let run = |script: String| {
         let output = Command::new("sh")
@@ -105,6 +122,20 @@ fn scripts_run_under_sh() {
     assert!(transcript.path.ends_with(&format!("my proj/{sid}.jsonl")));
     assert_eq!(session.subagents.len(), 1);
     assert!(session.subagents[0].meta.is_some());
+    assert!(session.statusline.is_some());
+    let mut copies: Vec<&str> = discovery
+        .recent
+        .iter()
+        .map(|r| r.session.as_str())
+        .collect();
+    copies.sort_unstable();
+    assert_eq!(copies, ["11111111-2222-3333-4444-555555555555", "ended-1"]);
+    assert!(
+        discovery
+            .recent
+            .iter()
+            .all(|r| r.modified > 0 && !r.bytes.is_empty())
+    );
 
     let requests = [
         ReadRequest {

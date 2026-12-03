@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addSample, runOutAt, type UsageSample } from './usage';
+import type { UsageView } from './types';
+import { addSample, runOutAt, usageAge, type UsageSample } from './usage';
 
 const minute = 60_000;
 
@@ -34,11 +35,36 @@ describe('five-hour pace', () => {
     ).toBeNull();
   });
 
+  it('reads the same status line once', () => {
+    let samples: UsageSample[] = [];
+    samples = addSample(samples, { at: minute, percent: 30 });
+    samples = addSample(samples, { at: minute, percent: 30 });
+    samples = addSample(samples, { at: 0, percent: 20 });
+    expect(samples).toEqual([{ at: minute, percent: 30 }]);
+  });
+
   it('forgets readings before a reset and older than the window', () => {
     let samples: UsageSample[] = [{ at: 0, percent: 80 }];
     samples = addSample(samples, { at: minute, percent: 2 });
     expect(samples).toEqual([{ at: minute, percent: 2 }]);
     samples = addSample(samples, { at: 40 * minute, percent: 5 });
     expect(samples).toEqual([{ at: 40 * minute, percent: 5 }]);
+  });
+});
+
+describe('usage age', () => {
+  const view = (asOf: number | null, used = true): UsageView => ({
+    fiveHour: used ? { usedPercentage: 34, resetsAt: null } : null,
+    sevenDay: null,
+    rateLimitedUntil: null,
+    source: null,
+    asOf,
+  });
+
+  it('labels numbers from a status line written a while ago', () => {
+    expect(usageAge(view(0), 12 * minute)).toMatch(/12m/);
+    expect(usageAge(view(0), 30_000)).toBeNull();
+    expect(usageAge(view(null), 12 * minute)).toBeNull();
+    expect(usageAge(view(0, false), 12 * minute)).toBeNull();
   });
 });

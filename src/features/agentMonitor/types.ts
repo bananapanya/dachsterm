@@ -89,7 +89,10 @@ export type UsageView = {
   fiveHour: LimitWindow | null;
   sevenDay: LimitWindow | null;
   rateLimitedUntil: number | null;
+  /** The running session whose status line gave the numbers, if it still runs. */
   source: string | null;
+  /** When that status line was written; the numbers may be from a session that has ended. */
+  asOf: number | null;
 };
 
 export type Conflict =

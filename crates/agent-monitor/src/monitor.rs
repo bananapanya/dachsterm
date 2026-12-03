@@ -1,11 +1,11 @@
 //! One machine's sessions between polls: where each transcript was read up to, and what it said.
 
-use crate::discovery::{Chunk, Discovery, ReadRequest};
+use crate::discovery::{Chunk, Discovery, ReadRequest, RecentStatusline};
 use crate::lines::LineReader;
 use crate::session_file::{SessionFile, Status};
 use crate::statusline::{self, Statusline};
 use crate::transcript::{Activity, Event, EventKind, TranscriptStats};
-use crate::view::{ContextView, SessionView, State, SubagentView, Warning};
+use crate::view::{ContextView, LastUsage, SessionView, State, SubagentView, Warning};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 
@@ -115,6 +115,7 @@ struct Tracked {
 pub struct MachineMonitor {
     sessions: HashMap<String, Tracked>,
     seen_once: bool,
+    last_usage: Option<LastUsage>,
 }
 
 impl MachineMonitor {
@@ -122,6 +123,7 @@ impl MachineMonitor {
     pub fn plan(&mut self, discovery: Discovery, limits: Limits, now: i64) -> Vec<ReadRequest> {
         let announce = self.seen_once;
         self.seen_once = true;
+        self.keep_last_usage(&discovery.recent);
         let mut live = Vec::new();
         for found in discovery.sessions {
             let id = found.file.session_id.clone();
@@ -202,6 +204,37 @@ impl MachineMonitor {
         }
         self.sessions.retain(|id, _| live.contains(id));
         self.requests(limits)
+    }
+
+    /// The newest usage numbers this machine's status line copies have held.
+    pub fn last_usage(&self) -> Option<&LastUsage> {
+        self.last_usage.as_ref()
+    }
+
+    /// `recent` is newest first. A copy without numbers (a session's first draw) is passed over,
+    /// and what an earlier poll found stays until a newer copy has numbers.
+    fn keep_last_usage(&mut self, recent: &[RecentStatusline]) {
+        for copy in recent {
+            if self
+                .last_usage
+                .as_ref()
+                .is_some_and(|l| l.at >= copy.modified)
+            {
+                return;
+            }
+            let Ok(line) = statusline::parse(&copy.bytes) else {
+                continue;
+            };
+            if line.five_hour.is_some() || line.seven_day.is_some() {
+                self.last_usage = Some(LastUsage {
+                    session: copy.session.clone(),
+                    at: copy.modified,
+                    five_hour: line.five_hour,
+                    seven_day: line.seven_day,
+                });
+                return;
+            }
+        }
     }
 
     /// The ranges still unread, transcripts before subagents, within the poll's budget.

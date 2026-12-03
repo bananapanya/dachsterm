@@ -19,6 +19,18 @@ fn session(status: &str, size: u64) -> Discovery {
             statusline: None,
         }],
         unreadable: 0,
+        recent: Vec::new(),
+    }
+}
+
+fn copy(session: &str, modified: i64, five: Option<(f64, i64)>) -> RecentStatusline {
+    let limits = five.map_or(String::new(), |(used, reset)| {
+        format!(r#""rate_limits":{{"five_hour":{{"used_percentage":{used},"resets_at":{reset}}}}}"#)
+    });
+    RecentStatusline {
+        session: session.into(),
+        modified,
+        bytes: format!("{{{limits}}}").into_bytes(),
     }
 }
 
@@ -208,4 +220,66 @@ fn a_given_name_comes_first_then_the_title_then_the_folder() {
     let given = file(r#","name":"release prep","nameSource":"user""#);
     assert_eq!(name(&given, &titled), "release prep");
     assert_eq!(name(&file(""), &untitled), "proj");
+}
+
+#[test]
+fn the_newest_copy_with_numbers_is_kept_across_polls() {
+    let mut monitor = MachineMonitor::default();
+    let reset = NOW / 1000 + 3600;
+    let mut found = session("idle", 0);
+    // The newest copy is a session's first draw, before any numbers.
+    found.recent = vec![
+        copy("new", NOW - 1_000, None),
+        copy("ended", NOW - 600_000, Some((34.0, reset))),
+    ];
+    monitor.plan(found, Limits::LOCAL, NOW);
+    let last = monitor.last_usage().unwrap();
+    assert_eq!((last.session.as_str(), last.at), ("ended", NOW - 600_000));
+    assert_eq!(last.five_hour.unwrap().used_percentage, 34.0);
+
+    // The copy has dropped out of the newest few; what was found stays.
+    let mut found = session("idle", 0);
+    found.recent = vec![copy("new", NOW, None)];
+    monitor.plan(found, Limits::LOCAL, NOW);
+    assert_eq!(monitor.last_usage().unwrap().session, "ended");
+
+    let mut found = session("idle", 0);
+    found.recent = vec![copy("new", NOW + 5_000, Some((40.0, reset)))];
+    monitor.plan(found, Limits::LOCAL, NOW + 5_000);
+    assert_eq!(monitor.last_usage().unwrap().session, "new");
+}
+
+#[test]
+fn usage_comes_from_the_newest_copy_and_drops_windows_that_reset() {
+    let window = |used: f64, reset: i64| {
+        Some(crate::LimitWindow {
+            used_percentage: used,
+            resets_at: Some(reset),
+        })
+    };
+    let last = [
+        LastUsage {
+            session: "old".into(),
+            at: NOW - 3_600_000,
+            five_hour: window(10.0, NOW + 60_000),
+            seven_day: None,
+        },
+        LastUsage {
+            session: "s-1".into(),
+            at: NOW - 600_000,
+            five_hour: window(34.0, NOW - 1),
+            seven_day: window(4.0, NOW + 86_400_000),
+        },
+    ];
+    let mut monitor = MachineMonitor::default();
+    monitor.plan(session("idle", 0), Limits::LOCAL, NOW);
+    let views = monitor.views("local", NOW);
+    let usage = crate::Snapshot::build(NOW, Vec::new(), views.clone(), &last).usage;
+    assert_eq!(usage.as_of, Some(NOW - 600_000));
+    assert_eq!(usage.five_hour, None, "its five hours have reset");
+    assert_eq!(usage.seven_day.unwrap().used_percentage, 4.0);
+    assert_eq!(usage.source.as_deref(), Some("local/s-1"));
+
+    let usage = crate::Snapshot::build(NOW + 86_400_000, Vec::new(), views, &last).usage;
+    assert_eq!(usage, crate::UsageView::default(), "every window has reset");
 }

@@ -3,7 +3,9 @@
 //! record is a header line `@@TAG args` and a body that ends at `\n@@<nonce>\n`, so a file that
 //! changes while it is read cannot shift the records after it.
 
-use crate::discovery::{Chunk, Discovery, FileStat, ReadRequest, subagent_id};
+use crate::discovery::{
+    Chunk, Discovery, FileStat, RECENT_STATUSLINES, ReadRequest, RecentStatusline, subagent_id,
+};
 
 /// Lists running sessions. Only `kill -0` and `/proc` decide whether a process runs; neither starts
 /// anything. `.key` files beside the session files are never opened.
@@ -31,6 +33,12 @@ for f in "$H"/sessions/*.json; do
   done
   l="$H/agent-monitor/$s.json"
   [ -f "$l" ] && [ "$(z "$l")" -lt 262144 ] && { printf '@@L %s\n' "$s"; b "$l"; }
+done
+ls -t "$H"/agent-monitor/*.json 2>/dev/null | head -n 4 | while IFS= read -r l; do
+  [ -f "$l" ] && [ "$(z "$l")" -lt 262144 ] || continue
+  m=$(stat -c %Y "$l" 2>/dev/null || stat -f %m "$l" 2>/dev/null)
+  case $m in ''|*[!0-9]*) continue;; esac
+  printf '@@U %s %s\n' "$m" "$l"; b "$l"
 done
 "#;
 
@@ -164,10 +172,29 @@ pub fn parse_discovery(output: &[u8], nonce: &str) -> Result<Discovery, String> 
                     session.statusline = Some(frame.body.to_vec());
                 }
             }
+            "U" => {
+                if let Some(recent) = recent_statusline(frame.args, frame.body)
+                    && discovery.recent.len() < RECENT_STATUSLINES
+                {
+                    discovery.recent.push(recent);
+                }
+            }
             _ => {}
         }
     }
     Ok(discovery)
+}
+
+/// `<mtime seconds> <path>`; the session is the file name.
+fn recent_statusline(args: &str, body: &[u8]) -> Option<RecentStatusline> {
+    let (seconds, path) = args.split_once(' ')?;
+    let seconds: i64 = seconds.parse().ok()?;
+    let session = path.rsplit(['/', '\\']).next()?.strip_suffix(".json")?;
+    Some(RecentStatusline {
+        session: session.to_owned(),
+        modified: seconds.checked_mul(1000)?,
+        bytes: body.to_vec(),
+    })
 }
 
 pub fn parse_chunks(output: &[u8], nonce: &str) -> Result<Vec<Chunk>, String> {

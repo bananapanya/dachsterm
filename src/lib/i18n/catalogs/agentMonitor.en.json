@@ -15,6 +15,7 @@
   "agentMonitor.usageFiveHour": "5h",
   "agentMonitor.usageSevenDay": "7d",
   "agentMonitor.usageUnknown": "no data",
+  "agentMonitor.usageAsOf": "as of {span} ago",
   "agentMonitor.resetIn": "reset {span}",
   "agentMonitor.outputTokens": "out",
   "agentMonitor.paused": "PAUSED",

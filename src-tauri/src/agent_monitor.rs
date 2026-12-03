@@ -4,7 +4,9 @@
 mod sources;
 
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
-use agent_monitor::{MachineKind, MachineMonitor, MachineView, ReadRequest, SessionView, Snapshot};
+use agent_monitor::{
+    LastUsage, MachineKind, MachineMonitor, MachineView, ReadRequest, SessionView, Snapshot,
+};
 use serde::Deserialize;
 use sources::Source;
 use std::{
@@ -36,6 +38,8 @@ struct Slot {
     machine: Option<Box<Machine>>,
     view: MachineView,
     last: Vec<SessionView>,
+    /// The newest usage numbers the machine's status line copies held, kept while it is read.
+    usage: Option<LastUsage>,
 }
 
 #[derive(Default)]
@@ -128,6 +132,7 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>) -> Snapshot {
                 machine: Some(Box::default()),
                 view: job.view.clone(),
                 last: Vec::new(),
+                usage: None,
             });
             slot.view.label = job.view.label;
             slot.view.error = job.view.error;
@@ -153,6 +158,7 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>) -> Snapshot {
         };
         match result {
             Ok((machine, outcome)) => {
+                slot.usage = machine.monitor.last_usage().cloned();
                 slot.machine = Some(machine);
                 match outcome {
                     Ok((views, unreadable)) => {
@@ -176,7 +182,11 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>) -> Snapshot {
         .values()
         .flat_map(|slot| slot.last.iter().cloned())
         .collect();
-    Snapshot::build(now, machines, sessions)
+    let usage: Vec<LastUsage> = slots
+        .values()
+        .filter_map(|slot| slot.usage.clone())
+        .collect();
+    Snapshot::build(now, machines, sessions, &usage)
 }
 
 type Outcome = Result<(Vec<SessionView>, u32)>;

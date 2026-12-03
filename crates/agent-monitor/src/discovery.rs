@@ -25,12 +25,26 @@ pub struct FoundSession {
     pub statusline: Option<Vec<u8>>,
 }
 
+/// A status line copy, possibly of a session that has ended: the last usage numbers it saw.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentStatusline {
+    pub session: String,
+    /// When the file was last written, milliseconds since the epoch.
+    pub modified: i64,
+    pub bytes: Vec<u8>,
+}
+
+/// How many of the newest status line copies are read for the last known usage.
+pub const RECENT_STATUSLINES: usize = 4;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Discovery {
     /// Only sessions whose process is still running.
     pub sessions: Vec<FoundSession>,
     /// Session files that could not be read; shown as a count, never dropped silently.
     pub unreadable: u32,
+    /// The newest status line copies, newest first, whether their session runs or not.
+    pub recent: Vec<RecentStatusline>,
 }
 
 impl Discovery {

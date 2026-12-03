@@ -149,7 +149,8 @@ export function sampleSnapshot(now: number): Snapshot {
       fiveHour: { usedPercentage: 58, resetsAt: now + 72 * minute },
       sevenDay: { usedPercentage: 34, resetsAt: now + 3 * 24 * 60 * minute },
       rateLimitedUntil: null,
-      source: 'local/a1',
+      source: null,
+      asOf: now - 12 * minute,
     },
     conflicts: [
       {

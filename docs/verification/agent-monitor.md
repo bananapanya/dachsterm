@@ -52,7 +52,9 @@ roadmap §6.19. 작업이 끝나 더 참조하지 않으면 지운다.
 
 - 상태 줄 실제 값: 앱의 PowerShell 탭에서 실제 `claude` 2.1.114(`--model haiku`, 한 턴)를 실행했다. 상태 줄 파일의 첫 기록에는 `rate_limits`가 없고, 응답 뒤 다시 그려질 때 `rate_limits.five_hour`·`seven_day`(`used_percentage`, `resets_at`)가 들어왔다. `context_window`는 첫 기록부터 `context_window_size`, `used_percentage`, `remaining_percentage`, `current_usage`, `total_input_tokens`, `total_output_tokens`를 담았다. 모니터 맨 윗줄에 5h·7d 사용률과 리셋까지 남은 시간이 나왔다.
 - VS Code 확장 2.1.335 세션은 설정 뒤에도 상태 줄 파일을 남기지 않았다. 사용률은 터미널에서 실행한 세션이 있을 때만 나온다(안내서에 적음).
-- 실행하는 동안 `claude`가 사용자 설정(`autoUpdatesChannel: latest`)에 따라 2.1.335로 올라갔다. 새 버전은 처음 실행할 때 렌더러·브라우저 도구 질문을 띄우는데, 사용자 설정을 정하는 질문이라 검사가 답하지 않는다. 그래서 `npm run test:agent-monitor:live`는 키를 보내지 않고 요청을 인자로 넘기며, 사람이 `%TEMP%\dachsterm-am-live`에서 `claude`를 한 번 실행해 신뢰·첫 실행 질문에 답해 둔 뒤에만 돈다. 이 형태로는 아직 끝까지 돌리지 않았다(질문 대기에서 안내와 함께 멈추는 것만 확인).
+- 실행하는 동안 `claude`가 사용자 설정(`autoUpdatesChannel: latest`)에 따라 2.1.335로 올라갔다. 새 버전은 처음 실행할 때 사용자 설정을 정하는 질문을 띄우므로 `npm run test:agent-monitor:live`는 키를 보내지 않고 요청을 인자로 넘긴다. 사용자 지시로 앱의 PowerShell 탭에서 `%TEMP%\dachsterm-am-live`의 `claude`를 한 번 실행해 화면을 보며 답했다: 폴더 신뢰 `Yes, I trust this folder`, 새 전체 화면 렌더러 `Yes, try it`. 브라우저 도구(Claude in Chrome) 질문은 이 실행과 다시 실행에서 나오지 않았다.
+- 이 대화(Claude Code 세션) 안에서 띄운 앱은 `CLAUDE_CODE_CHILD_SESSION` 같은 표시를 셸에 물려주고, 2.1.335는 그 표시를 보면 대화 기록을 남기지 않는다(`Transcript saving is off`). 사람이 띄운 앱에는 없는 값이라 라이브 검사가 앱을 띄우기 전에 `CLAUDECODE`·`CLAUDE_CODE_*`를 지운다.
+- 그 뒤 `npm run test:agent-monitor:live` PASS 4줄(2.1.335): 앱 탭에서 시작한 세션 표시, 상태 줄 키 `five_hour`·`seven_day`(`resets_at`, `used_percentage`)와 `context_window`, 모니터의 5h·7d와 대화 제목 이름, 프로세스 종료 뒤 퇴장.
 - 이 PC·WSL 탭 메뉴: `node scripts/test-agent-monitor-native.mjs` PASS 9줄. 가짜 폴더를 `WSLENV`로 WSL Ubuntu-24.04에도 넘기고 WSL 안 대리 프로세스로 세션을 만들어, 두 기계 모두 세션 표시, `이 폴더에서 터미널 열기`(PowerShell은 `Get-Location`, WSL은 `$PWD`로 폴더 확인), 같은 기계의 탭으로 이동, 프로세스 종료 뒤 퇴장을 확인했다.
 - SSH 서버: `npm run test:agent-monitor:ssh` PASS 4줄. Docker OpenSSH 서버에 가짜 폴더와 대리 프로세스를 두고 앱의 SSH 탭 연결로 세션 표시, 증분 읽기, 서버 폴더에서 터미널 열기(새 연결이 셸을 띄운 뒤 `cd`), 종료 뒤 퇴장을 확인했다. 서버에서 실제 Claude Code를 돌린 것은 아니다.
 - 실제 화면에서 고친 것:
@@ -62,8 +64,14 @@ roadmap §6.19. 작업이 끝나 더 참조하지 않으면 지운다.
   - 화살표 선택이 순환해 마지막에서 처음으로 가는데, 처음으로 바로 갈 키가 없었다. `Home`·`End`를 넣었다.
 - 실제 데이터에서 같은 저장소의 두 세션(이 대화와 메인 트리의 다른 세션)에 같은 폴더 충돌 표시가 떴다.
 
+### 끝난 세션의 마지막 사용 한도 (브랜치 `feat/am-usage-last`)
+
+사용자 요청: 사용률을 남기는 세션이 없을 때 마지막 값을 몇 분 전 기준인지와 함께 보인다. 상태 줄 사본은 세션이 끝나도 남으므로, 기계마다 가장 최근에 바뀐 사본 4개(`ls -t`, 시각은 `stat -c %Y` 또는 BSD `stat -f %m`, Windows는 직접 읽기)에서 사용률이 있는 가장 새 것을 기억한다. 화면은 가장 새 사본의 값을 쓰고, 1분 넘게 지난 값에 `36m 전 기준`을 붙인다. 리셋 시각이 지난 창은 `정보 없음`이다. 5시간 속도 추정은 사본이 쓰인 시각으로 표본을 찍고 같은 사본은 한 번만 센다.
+
+- 크레이트 시험 28개 통과(사본 파싱, 숫자 없는 새 사본 건너뛰기, 지난 리셋 제외). `sh` 스크립트를 실제로 돌리는 `cfg(unix)` 시험에 사본 두 개를 더했으나 Windows에서는 돌지 않는다. 같은 DISCOVER 스크립트를 WSL Ubuntu-24.04의 `dash`로 돌려 새 사본 4개만, 공백 있는 경로, 초 단위 시각이 나오는 것을 확인했다. BSD `stat -f %m` 분기는 Mac 대기.
+- 실제 앱(디버그 빌드, 이 PC의 실제 `~/.claude`): 터미널 세션 없이 VS Code 세션 둘만 실행 중일 때 맨 윗줄에 `5h 38% 리셋 1m │ 7d 5% 리셋 6d14h  36m 전 기준`이 나왔다.
+
 대기:
 
 - Claude Code가 있는 실제 SSH 서버. 읽기 경로(앱의 SSH 연결, `sh` 스크립트, 증분 읽기, 생존 확인)는 위 OpenSSH 검사로 확인했다.
-- 고정 폴더를 사람이 한 번 준비한 뒤의 `test:agent-monitor:live` 전체 실행.
-- Mac: 빌드, `/bin/sh` 로컬 읽기, 프로세스 생존 확인(`kill -0`), WKWebView의 캔버스 글꼴 폭.
+- Mac: 빌드, `/bin/sh` 로컬 읽기, 프로세스 생존 확인(`kill -0`), 사본 시각의 BSD `stat -f %m`, WKWebView의 캔버스 글꼴 폭.
