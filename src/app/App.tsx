@@ -72,7 +72,7 @@ import { ConnectionTree, useFolded } from './ConnectionTree';
 import { localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
 import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
-import { saveSetting } from '../lib/saveSetting';
+import { readSetting, saveSetting } from '../lib/saveSetting';
 const GamePane = lazy(() => import('../features/games/GamePane'));
 import { games, type GameId } from '../features/games/catalog';
 export function App() {
@@ -84,7 +84,7 @@ export function App() {
   const [localOpen, setLocalOpen] = useState(false);
   const tree = useFolded();
   const [sidebarOpen, setSidebarOpen] = useState(
-    () => window.innerWidth > 700 && localStorage.getItem('dachsterm.sidebar') !== 'false',
+    () => window.innerWidth > 700 && readSetting('dachsterm.sidebar') !== 'false',
   );
   // No tab survives a restart, so the file view would open empty.
   const [sidebarView, setSidebarView] = useState<SidebarView>('connections');
@@ -163,7 +163,7 @@ export function App() {
   );
   const [tabs, setTabs] = useState<TerminalSession[]>([]);
   const [leftWidth, setLeftWidth] = useState(() =>
-    Math.max(200, Math.min(420, Number(localStorage.getItem('dachsterm.leftWidth')) || 240)),
+    Math.max(200, Math.min(420, Number(readSetting('dachsterm.leftWidth')) || 240)),
   );
   useEffect(() => saveSetting('dachsterm.leftWidth', String(leftWidth)), [leftWidth]);
   const [query, setQuery] = useState('');
