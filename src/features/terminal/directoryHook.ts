@@ -61,6 +61,56 @@ export class HookEchoFilter {
   }
 }
 
+const echoWord = 'DachsTermHook';
+const echoPattern = /DachsTermHook([0-9a-f]{8})/;
+const readyMarker = (token: string) => `\x1b]1337;DachsTermReady=${token}\x07`;
+
+/** How much of the end of `text` may be the start of a hook echo cut off by a frame boundary. */
+function partialEcho(text: string) {
+  for (let k = Math.min(text.length, echoWord.length + 8); k > 0; k--) {
+    const tail = text.slice(-k);
+    if (echoWord.startsWith(tail) || /^DachsTermHook[0-9a-f]{0,8}$/.test(tail)) return k;
+  }
+  return 0;
+}
+
+/**
+ * Output replayed into a new window is the bytes the shell sent, so it still holds every hook
+ * echo the live filter hid. This drops each one the same way: from the echo's first word to its
+ * ready marker. Replayed frames can cut an echo, so the unfinished part waits for the next one.
+ */
+export class ReplayHookScrubber {
+  private held = '';
+  push(text: string) {
+    let rest = this.held + text;
+    this.held = '';
+    let shown = '';
+    for (;;) {
+      const echo = echoPattern.exec(rest);
+      if (!echo) {
+        const keep = partialEcho(rest);
+        this.held = rest.slice(rest.length - keep);
+        return shown + rest.slice(0, rest.length - keep);
+      }
+      const marker = readyMarker(echo[1]);
+      const end = rest.indexOf(marker, echo.index);
+      if (end < 0) {
+        // An echo whose marker never came, as when the hook failed, stays visible.
+        if (rest.length - echo.index > heldOutputLimit) return shown + rest;
+        this.held = rest.slice(echo.index);
+        return shown + rest.slice(0, echo.index);
+      }
+      shown += rest.slice(0, echo.index) + clearCurrentLine;
+      rest = rest.slice(end + marker.length);
+    }
+  }
+  flush() {
+    const held = this.held;
+    this.held = '';
+    return held;
+  }
+}
+
 type Host = {
   terminal(): Terminal;
   connected(): boolean;

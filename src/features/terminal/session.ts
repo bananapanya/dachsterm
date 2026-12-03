@@ -1,6 +1,6 @@
 import { tr } from '../../lib/i18n';
 import { TerminalDecoder } from '../../lib/encoding';
-import { DirectoryHookInstaller } from './directoryHook';
+import { DirectoryHookInstaller, ReplayHookScrubber } from './directoryHook';
 import { terminalPreferences } from './preferences';
 import { shellHook } from './shellHook';
 import { KittyKeyboard, modifiedEnter } from './kittyKeyboard';
@@ -163,6 +163,7 @@ export class TerminalSession {
     disposed: () => this.disposed,
   });
   private replaying = false;
+  private readonly replayScrubber = new ReplayHookScrubber();
   private channel?: Channel<Event>;
   private transport: TerminalTransport;
   constructor(
@@ -269,7 +270,7 @@ export class TerminalSession {
         } else {
           // xterm parses asynchronously. Resume input only after the last replay
           // byte, so historical DSR/DA queries cannot write responses to the shell.
-          this.terminal.write('', () => {
+          this.terminal.write(this.replayScrubber.flush(), () => {
             if (this.disposed || this.connectionId !== id) return;
             this.replaying = false;
             this.update({ ...this.current, replaying: false });
@@ -280,7 +281,8 @@ export class TerminalSession {
         const text = decoder.push(event.bytes);
         if (text.includes('\uFFFD'))
           this.notice(tr('terminal.session.someCharactersHaveBeenReplaced'));
-        this.terminal.write(this.directoryHookInstaller.filter.push(text), () => {
+        const shown = this.replaying ? this.replayScrubber.push(text) : text;
+        this.terminal.write(this.directoryHookInstaller.filter.push(shown), () => {
           this.directoryHookInstaller.noteOutput();
           void this.transport.ack(id, event.seq).catch(() => {});
         });
