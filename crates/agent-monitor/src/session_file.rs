@@ -19,6 +19,8 @@ pub struct SessionFile {
     pub started_at: Option<i64>,
     pub entrypoint: Option<String>,
     pub name: Option<String>,
+    /// Claude Code made `name` from the folder (`nameSource: derived`); the user did not give it.
+    pub name_derived: bool,
     pub status: Option<Status>,
     pub waiting_for: Option<String>,
     pub status_since: Option<i64>,
@@ -36,6 +38,7 @@ struct Raw {
     started_at: Option<i64>,
     entrypoint: Option<String>,
     name: Option<String>,
+    name_source: Option<String>,
     status: Option<String>,
     waiting_for: Option<String>,
     status_updated_at: Option<i64>,
@@ -66,6 +69,7 @@ pub fn parse(bytes: &[u8]) -> Result<SessionFile, String> {
         started_at: raw.started_at,
         entrypoint: raw.entrypoint,
         name: raw.name.filter(|name| !name.trim().is_empty()),
+        name_derived: raw.name_source.as_deref() == Some("derived"),
         status,
         waiting_for: raw
             .waiting_for

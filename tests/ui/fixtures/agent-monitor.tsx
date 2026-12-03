@@ -28,7 +28,11 @@ function Fixture() {
       snapshot={snapshot}
       visible
       note={null}
-      links={{ tabOf: () => null, terminalAt: () => null }}
+      links={{
+        // Only the SSH server's session, the last one, has a tab.
+        tabOf: (machine) => (machine === 'ssh:c1' ? () => {} : null),
+        terminalAt: () => null,
+      }}
     />
   );
 }

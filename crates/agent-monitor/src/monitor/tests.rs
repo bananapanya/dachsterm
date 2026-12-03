@@ -190,3 +190,22 @@ fn many_recent_edits_of_one_file_warn_and_old_ones_do_not() {
     assert!(warned(NOW));
     assert!(!warned(NOW + 20 * 60_000));
 }
+
+#[test]
+fn a_given_name_comes_first_then_the_title_then_the_folder() {
+    let file = |extra: &str| {
+        crate::session_file::parse(
+            format!(r#"{{"pid":7,"sessionId":"s-1","cwd":"/work/proj"{extra}}}"#).as_bytes(),
+        )
+        .unwrap()
+    };
+    let mut titled = TranscriptStats::default();
+    titled.title = Some("Fix the tab height".into());
+    let untitled = TranscriptStats::default();
+    let derived = file(r#","name":"proj-76","nameSource":"derived""#);
+    assert_eq!(name(&derived, &titled), "Fix the tab height");
+    assert_eq!(name(&derived, &untitled), "proj-76");
+    let given = file(r#","name":"release prep","nameSource":"user""#);
+    assert_eq!(name(&given, &titled), "release prep");
+    assert_eq!(name(&file(""), &untitled), "proj");
+}

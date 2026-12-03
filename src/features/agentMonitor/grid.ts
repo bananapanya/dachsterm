@@ -16,6 +16,8 @@ export class Grid {
   height = 0;
   palette!: MonitorPalette;
   private font = '';
+  /** Drawn widths of narrow characters in the current font. */
+  private widths = new Map<string, number>();
 
   constructor(
     readonly g: CanvasRenderingContext2D,
@@ -31,6 +33,7 @@ export class Grid {
     this.g.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.font = `${FONT_PX}px ${this.family}`;
     this.g.font = this.font;
+    this.widths.clear();
     this.cw = this.g.measureText('M').width || 8;
     this.ch = Math.round(FONT_PX * 1.32);
     this.cols = Math.floor(width / this.cw);
@@ -47,8 +50,9 @@ export class Grid {
   }
 
   /**
-   * Writes `text` at a cell and returns the cell after it. Narrow characters go one per cell; runs
-   * of wide ones are drawn together, so Hangul keeps its own spacing.
+   * Writes `text` at a cell and returns the cell after it. Narrow characters go one per cell, and a
+   * symbol the font draws wider than a cell (⇧, ⇄, ⎇) is narrowed into it; runs of wide ones are
+   * drawn together, so Hangul keeps its own spacing.
    */
   text(x: number, y: number, text: string, color: string, max?: number) {
     const limit = max === undefined ? Infinity : x + max;
@@ -90,12 +94,27 @@ export class Grid {
         run += ch;
       } else {
         flush();
-        if (ch !== ' ') g.fillText(ch, left(cx), py);
+        if (ch !== ' ') this.narrow(ch, left(cx), py);
       }
       cx += w;
     }
     flush();
     return cx;
+  }
+
+  private narrow(ch: string, px: number, py: number) {
+    const g = this.g;
+    let width = this.widths.get(ch);
+    if (width === undefined) {
+      width = g.measureText(ch).width;
+      this.widths.set(ch, width);
+    }
+    if (width <= this.cw + 0.5) return g.fillText(ch, px, py);
+    g.save();
+    g.translate(px, 0);
+    g.scale(this.cw / width, 1);
+    g.fillText(ch, 0, py);
+    g.restore();
   }
 
   /** A rounded single-line box with a title in its top edge and an optional note at the right. */

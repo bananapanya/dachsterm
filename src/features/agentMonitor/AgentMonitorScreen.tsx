@@ -129,6 +129,8 @@ export function AgentMonitorScreen({
       openMenu(state.selected, { x: box.left + box.width / 3, y: box.top + box.height / 2 });
     } else if (event.key === 'ArrowDown') select(state.selected + 1);
     else if (event.key === 'ArrowUp') select(state.selected - 1);
+    else if (event.key === 'Home') select(0);
+    else if (event.key === 'End') select(-1);
     else if (event.key === ' ') {
       state.paused = !state.paused;
       state.dirty = true;

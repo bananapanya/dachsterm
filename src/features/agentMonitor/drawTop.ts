@@ -271,7 +271,9 @@ export function drawPlay(
     if (bubble) grid.textAt(center - (cellLength(bubble) * cw) / 2, by, bubble, color);
     if (k === selected) grid.textAt(center - cw / 2, by - ch * 0.9, '▼', p.character);
     const number = String(actor.number);
-    const name = actor.session.name;
+    // Long names are cut to the character's share of the width, so neighbors' tags do not overlap.
+    const share = Math.floor(span / n / cw) - 2;
+    const name = clipCells(actor.session.name, Math.max(4, share - cellLength(number) - 1));
     const lx = center - ((cellLength(number) + 1 + cellLength(name)) * cw) / 2;
     const ly = ground + ch * 0.8;
     grid.textAt(lx, ly, number, sessionColors(grid, actor).accent);

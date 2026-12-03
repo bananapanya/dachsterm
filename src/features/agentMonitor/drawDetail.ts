@@ -61,7 +61,7 @@ export function drawDetail(
   grid.g.fillStyle = p.faint;
   grid.g.fillRect(x * grid.cw, y * grid.ch + grid.ch / 2, w * grid.cw, 1);
   let cx = grid.text(x + 1, y, ` ${actor.number} ${s.name} `, p.title);
-  if (s.title) grid.text(cx + 1, y, s.title, p.dim, w - (cx - x) - 2);
+  if (s.title && s.title !== s.name) grid.text(cx + 1, y, s.title, p.dim, w - (cx - x) - 2);
   y++;
   const line = (label: string, value: string, color = p.text) => {
     if (y >= end || !value) return;

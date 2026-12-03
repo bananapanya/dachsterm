@@ -375,8 +375,15 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
     view
 }
 
-/// The session's own name when it has one, else the last folder of its working directory.
+/// The name the user gave the session, else the conversation's title (what the editor's tab
+/// shows), else the name Claude Code made from the folder, else the folder itself.
 fn name(file: &SessionFile, stats: &TranscriptStats) -> String {
+    if let Some(name) = file.name.as_ref().filter(|_| !file.name_derived) {
+        return name.clone();
+    }
+    if let Some(title) = &stats.title {
+        return title.clone();
+    }
     if let Some(name) = &file.name {
         return name.clone();
     }
@@ -389,10 +396,7 @@ fn name(file: &SessionFile, stats: &TranscriptStats) -> String {
     if !folder.is_empty() {
         folder.to_owned()
     } else {
-        stats
-            .title
-            .clone()
-            .unwrap_or_else(|| file.session_id.chars().take(8).collect())
+        file.session_id.chars().take(8).collect()
     }
 }
 

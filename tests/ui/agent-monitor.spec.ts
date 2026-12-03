@@ -58,11 +58,25 @@ test('opens a session menu from the keyboard and from a right click', async ({ p
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Shift+F10');
   await expect(menu.getByRole('menuitem', { name: '폴더 경로 복사' })).toBeVisible();
-  // The fixture has no tabs, so no session offers one.
+  // Only the last session, on the SSH server, has a tab in the fixture.
   await expect(menu.getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: '이 폴더에서 터미널 열기' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
+  // End and Home go to the last and first session; the arrows wrap around.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   // A character in the play zone, whose first one sits at an eighth of the width.
   const box = (await page.locator('canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 8 + 30, box.y + 95, { button: 'right' });
