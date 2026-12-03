@@ -1,0 +1,144 @@
+use super::*;
+use crate::discovery::{FileStat, FoundSession, FoundSubagent};
+
+const NOW: i64 = 1_796_301_296_789;
+
+fn session(status: &str, size: u64) -> Discovery {
+    let file = crate::session_file::parse(
+        format!(r#"{{"pid":7,"sessionId":"s-1","cwd":"/work/proj","status":"{status}","waitingFor":"Bash"}}"#).as_bytes(),
+    )
+    .unwrap();
+    Discovery {
+        sessions: vec![FoundSession {
+            file,
+            transcript: Some(FileStat {
+                path: "/t/s-1.jsonl".into(),
+                size,
+            }),
+            subagents: Vec::new(),
+            statusline: None,
+        }],
+        unreadable: 0,
+    }
+}
+
+fn chunk(offset: u64, size: u64, text: &str) -> Chunk {
+    Chunk {
+        path: "/t/s-1.jsonl".into(),
+        offset,
+        size,
+        bytes: text.as_bytes().to_vec(),
+    }
+}
+
+fn assistant(id: &str, input: u64) -> String {
+    format!(
+        "{{\"type\":\"assistant\",\"timestamp\":\"2026-12-03T12:34:50.000Z\",\"message\":{{\"id\":\"{id}\",\"model\":\"m\",\"content\":[],\"usage\":{{\"input_tokens\":{input},\"output_tokens\":5,\"cache_read_input_tokens\":0,\"cache_creation_input_tokens\":0}}}}}}\n"
+    )
+}
+
+#[test]
+fn reads_from_the_end_window_then_follows_appends() {
+    let limits = Limits {
+        initial_window: 100,
+        read_max: 1000,
+    };
+    let mut monitor = MachineMonitor::default();
+    let first = monitor.plan(session("busy", 1000), limits, NOW);
+    assert_eq!(
+        first,
+        vec![ReadRequest {
+            path: "/t/s-1.jsonl".into(),
+            offset: 900,
+            max: 100
+        }]
+    );
+
+    // The window starts mid-line: that piece is skipped, the next whole line counts.
+    let line = assistant("a", 40);
+    let body = format!("tail of a line\n{line}");
+    let body = &body[body.len() - 100..];
+    monitor.apply(&[chunk(900, 1000, body)], limits);
+    let view = &monitor.views("local", NOW)[0];
+    assert!(view.partial);
+    assert_eq!(view.state, State::Working);
+    assert_eq!(view.name, "proj");
+    assert_eq!(view.key, "local/s-1");
+
+    let more = assistant("b", 60);
+    let size = 1000 + more.len() as u64;
+    let next = monitor.plan(session("busy", size), limits, NOW);
+    assert_eq!(next[0].offset, 1000);
+    monitor.apply(&[chunk(1000, size, &more)], limits);
+    assert_eq!(monitor.views("local", NOW)[0].context.used, 60);
+}
+
+#[test]
+fn a_shrunk_file_is_read_again_from_its_start() {
+    let limits = Limits {
+        initial_window: 1 << 20,
+        read_max: 1 << 20,
+    };
+    let mut monitor = MachineMonitor::default();
+    let line = assistant("a", 40);
+    monitor.plan(session("idle", line.len() as u64), limits, NOW);
+    monitor.apply(&[chunk(0, line.len() as u64, &line)], limits);
+    let requests = monitor.plan(session("idle", 10), limits, NOW);
+    assert_eq!(requests[0].offset, 0);
+}
+
+#[test]
+fn waiting_turns_into_an_event_and_a_long_wait_warning() {
+    let limits = Limits::LOCAL;
+    let mut monitor = MachineMonitor::default();
+    monitor.plan(session("busy", 0), limits, NOW);
+    monitor.plan(session("waiting", 0), limits, NOW);
+    let view = &monitor.views("local", NOW)[0];
+    assert_eq!(view.state, State::Waiting);
+    assert_eq!(view.waiting_for.as_deref(), Some("Bash"));
+    assert!(view.events.iter().any(|e| e.kind == EventKind::Waiting));
+    let later = &monitor.views("local", NOW + 90_000)[0];
+    assert!(later.warnings.contains(&Warning::LongWait { seconds: 90 }));
+}
+
+#[test]
+fn subagents_announce_start_and_end_after_the_first_poll() {
+    let limits = Limits::LOCAL;
+    let mut monitor = MachineMonitor::default();
+    let with_agent = |finished: bool| {
+        let mut discovery = session("busy", 0);
+        discovery.sessions[0].subagents.push(FoundSubagent {
+            id: "a1".into(),
+            meta: Some(
+                format!(
+                    r#"{{"agentType":"Explore","description":"find it","finished":{finished}}}"#
+                )
+                .into_bytes(),
+            ),
+            transcript: Some(FileStat {
+                path: "/t/a1.jsonl".into(),
+                size: 0,
+            }),
+        });
+        discovery
+    };
+    monitor.plan(session("busy", 0), limits, NOW);
+    monitor.plan(with_agent(false), limits, NOW);
+    monitor.plan(with_agent(true), limits, NOW);
+    let view = &monitor.views("local", NOW)[0];
+    let kinds: Vec<_> = view.events.iter().map(|e| e.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![EventKind::SubagentStart, EventKind::SubagentEnd]
+    );
+    assert!(view.subagents[0].finished);
+    assert_eq!(view.subagents[0].agent_type.as_deref(), Some("Explore"));
+}
+
+#[test]
+fn sessions_that_ended_are_dropped() {
+    let mut monitor = MachineMonitor::default();
+    monitor.plan(session("idle", 0), Limits::LOCAL, NOW);
+    monitor.plan(Discovery::default(), Limits::LOCAL, NOW);
+    assert!(monitor.views("local", NOW).is_empty());
+}

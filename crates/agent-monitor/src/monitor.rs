@@ -1,0 +1,441 @@
+//! One machine's sessions between polls: where each transcript was read up to, and what it said.
+
+use crate::discovery::{Chunk, Discovery, ReadRequest};
+use crate::lines::LineReader;
+use crate::session_file::{SessionFile, Status};
+use crate::statusline::{self, Statusline};
+use crate::transcript::{Activity, Event, EventKind, TranscriptStats};
+use crate::view::{ContextView, SessionView, State, SubagentView, Warning};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
+
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// A transcript first seen is read from this many bytes before its end.
+    pub initial_window: u64,
+    /// The most read from one file in one poll; the rest comes next time.
+    pub read_max: u64,
+}
+
+impl Limits {
+    pub const LOCAL: Limits = Limits {
+        initial_window: 32 << 20,
+        read_max: 8 << 20,
+    };
+    pub const REMOTE: Limits = Limits {
+        initial_window: 4 << 20,
+        read_max: 1 << 20,
+    };
+}
+
+struct Track {
+    path: String,
+    offset: u64,
+    size: u64,
+    reader: LineReader,
+    stats: TranscriptStats,
+    partial: bool,
+}
+
+impl Track {
+    fn new(path: &str, size: u64, window: u64) -> Self {
+        let start = size.saturating_sub(window);
+        let reader = if start > 0 {
+            LineReader::starting_mid_file()
+        } else {
+            LineReader::default()
+        };
+        Track {
+            path: path.to_owned(),
+            offset: start,
+            size,
+            reader,
+            stats: TranscriptStats::default(),
+            partial: start > 0,
+        }
+    }
+
+    fn request(&self, max: u64) -> Option<ReadRequest> {
+        (self.offset < self.size).then(|| ReadRequest {
+            path: self.path.clone(),
+            offset: self.offset,
+            max: max.min(self.size - self.offset),
+        })
+    }
+
+    fn apply(&mut self, chunk: &Chunk, window: u64) {
+        if chunk.size < self.offset {
+            // Rewritten from the start: read it again.
+            *self = Track::new(&self.path, chunk.size, window);
+            return;
+        }
+        self.size = self.size.max(chunk.size);
+        if chunk.offset != self.offset {
+            return;
+        }
+        let stats = &mut self.stats;
+        self.reader.feed(&chunk.bytes, |line| stats.record(line));
+        self.offset += chunk.bytes.len() as u64;
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct SubagentMeta {
+    agent_type: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    finished: bool,
+    spawn_depth: Option<u32>,
+}
+
+struct Subagent {
+    meta: SubagentMeta,
+    track: Option<Track>,
+}
+
+struct Tracked {
+    file: SessionFile,
+    transcript: Option<Track>,
+    subagents: BTreeMap<String, Subagent>,
+    statusline: Option<Statusline>,
+    /// Events the session file and subagent files tell, merged with the transcript's.
+    events: Vec<Event>,
+    status_changed: Option<i64>,
+}
+
+#[derive(Default)]
+pub struct MachineMonitor {
+    sessions: HashMap<String, Tracked>,
+    seen_once: bool,
+}
+
+impl MachineMonitor {
+    /// Takes in what the machine has now and returns the byte ranges to read next.
+    pub fn plan(&mut self, discovery: Discovery, limits: Limits, now: i64) -> Vec<ReadRequest> {
+        let announce = self.seen_once;
+        self.seen_once = true;
+        let mut live = Vec::new();
+        for found in discovery.sessions {
+            let id = found.file.session_id.clone();
+            live.push(id.clone());
+            let tracked = self.sessions.entry(id).or_insert_with(|| Tracked {
+                file: found.file.clone(),
+                transcript: None,
+                subagents: BTreeMap::new(),
+                statusline: None,
+                events: Vec::new(),
+                status_changed: Some(now),
+            });
+            if tracked.file.status != found.file.status {
+                tracked.status_changed = Some(now);
+                if found.file.status == Some(Status::Waiting) {
+                    let text = found.file.waiting_for.clone();
+                    tracked.events.push(Event {
+                        at: now,
+                        kind: EventKind::Waiting,
+                        name: None,
+                        text,
+                    });
+                }
+            }
+            tracked.file = found.file;
+            if let Some(stat) = found.transcript {
+                let track = tracked.transcript.get_or_insert_with(|| {
+                    Track::new(&stat.path, stat.size, limits.initial_window)
+                });
+                track.size = track.size.max(stat.size);
+                if stat.size < track.offset {
+                    *track = Track::new(&stat.path, stat.size, limits.initial_window);
+                }
+            }
+            tracked.statusline = found
+                .statusline
+                .and_then(|bytes| statusline::parse(&bytes).ok());
+            for agent in found.subagents {
+                let meta: SubagentMeta = agent
+                    .meta
+                    .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                    .unwrap_or_default();
+                let fresh = !tracked.subagents.contains_key(&agent.id);
+                let entry = tracked
+                    .subagents
+                    .entry(agent.id.clone())
+                    .or_insert_with(|| Subagent {
+                        meta: SubagentMeta::default(),
+                        track: None,
+                    });
+                let name = meta.agent_type.clone();
+                if announce && fresh && !meta.finished {
+                    tracked.events.push(Event {
+                        at: now,
+                        kind: EventKind::SubagentStart,
+                        name: name.clone(),
+                        text: meta.description.clone(),
+                    });
+                }
+                if announce && !fresh && meta.finished && !entry.meta.finished {
+                    tracked.events.push(Event {
+                        at: now,
+                        kind: EventKind::SubagentEnd,
+                        name,
+                        text: meta.description.clone(),
+                    });
+                }
+                entry.meta = meta;
+                if let Some(stat) = agent.transcript {
+                    let track = entry.track.get_or_insert_with(|| {
+                        Track::new(&stat.path, stat.size, limits.initial_window / 4)
+                    });
+                    track.size = track.size.max(stat.size);
+                }
+            }
+            let excess = tracked.events.len().saturating_sub(20);
+            tracked.events.drain(..excess);
+        }
+        self.sessions.retain(|id, _| live.contains(id));
+        let mut requests = Vec::new();
+        for tracked in self.sessions.values() {
+            requests.extend(
+                tracked
+                    .transcript
+                    .as_ref()
+                    .and_then(|t| t.request(limits.read_max)),
+            );
+            // Finished subagents are read once to the end, then left alone.
+            for agent in tracked.subagents.values() {
+                requests.extend(
+                    agent
+                        .track
+                        .as_ref()
+                        .and_then(|t| t.request(limits.read_max / 2)),
+                );
+            }
+        }
+        requests
+    }
+
+    pub fn apply(&mut self, chunks: &[Chunk], limits: Limits) {
+        let mut by_path: HashMap<&str, &Chunk> = HashMap::new();
+        for chunk in chunks {
+            by_path.insert(chunk.path.as_str(), chunk);
+        }
+        for tracked in self.sessions.values_mut() {
+            if let Some(track) = &mut tracked.transcript
+                && let Some(chunk) = by_path.get(track.path.as_str())
+            {
+                track.apply(chunk, limits.initial_window);
+            }
+            for agent in tracked.subagents.values_mut() {
+                if let Some(track) = &mut agent.track
+                    && let Some(chunk) = by_path.get(track.path.as_str())
+                {
+                    track.apply(chunk, limits.initial_window / 4);
+                }
+            }
+        }
+    }
+
+    pub fn views(&self, machine: &str, now: i64) -> Vec<SessionView> {
+        self.sessions
+            .values()
+            .map(|tracked| view(machine, tracked, now))
+            .collect()
+    }
+}
+
+const WINDOW_SMALL: u64 = 200_000;
+const WINDOW_LARGE: u64 = 1_000_000;
+
+fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
+    let empty = TranscriptStats::default();
+    let (stats, partial) = tracked
+        .transcript
+        .as_ref()
+        .map_or((&empty, false), |t| (&t.stats, t.partial));
+    let file = &tracked.file;
+    let state = match file.status {
+        Some(Status::Busy) => State::Working,
+        Some(Status::Waiting) => State::Waiting,
+        Some(Status::Idle) => State::Idle,
+        // Older versions write no status: a turn that has not ended and was active lately is work.
+        None if !stats.turn_ended && stats.last_activity.is_some_and(|at| now - at < 60_000) => {
+            State::Working
+        }
+        None => State::Idle,
+    };
+    let line = tracked.statusline.as_ref();
+    let window_known = line.and_then(|l| l.context_window).is_some();
+    let window =
+        line.and_then(|l| l.context_window)
+            .unwrap_or(if stats.max_context_seen > WINDOW_SMALL {
+                WINDOW_LARGE
+            } else {
+                WINDOW_SMALL
+            });
+    let percent = (stats.context_used as f64 / window as f64 * 100.0).min(100.0);
+    let state_since = file.status_since.or(tracked.status_changed);
+    let mut events: Vec<Event> = stats
+        .events
+        .iter()
+        .cloned()
+        .chain(tracked.events.iter().cloned())
+        .collect();
+    events.sort_by_key(|e| e.at);
+    let excess = events.len().saturating_sub(30);
+    events.drain(..excess);
+    let subagents = tracked
+        .subagents
+        .iter()
+        .map(|(id, agent)| {
+            let stats = agent.track.as_ref().map(|t| &t.stats);
+            SubagentView {
+                id: id.clone(),
+                agent_type: agent.meta.agent_type.clone(),
+                description: agent.meta.description.clone(),
+                finished: agent.meta.finished,
+                depth: agent.meta.spawn_depth.unwrap_or(1),
+                activity: if agent.meta.finished {
+                    Activity::None
+                } else {
+                    stats
+                        .and_then(|s| s.activity.clone())
+                        .unwrap_or(Activity::Thinking)
+                },
+                tools: stats.map_or(0, |s| s.tools),
+                errors: stats.map_or(0, |s| s.errors),
+                context_used: stats.map_or(0, |s| s.context_used),
+                last_activity: stats.and_then(|s| s.last_activity),
+            }
+        })
+        .collect();
+    let activity = match state {
+        State::Idle => Activity::None,
+        _ => stats.activity.clone().unwrap_or(Activity::Thinking),
+    };
+    let mut view = SessionView {
+        key: format!("{machine}/{}", file.session_id),
+        machine: machine.to_owned(),
+        session_id: file.session_id.clone(),
+        pid: file.pid,
+        name: name(file, stats),
+        title: stats.title.clone(),
+        cwd: file.cwd.clone(),
+        entrypoint: file.entrypoint.clone(),
+        version: file.version.clone(),
+        state,
+        waiting_for: file.waiting_for.clone().filter(|_| state == State::Waiting),
+        state_since,
+        started_at: file.started_at,
+        activity,
+        model: stats.model.clone(),
+        context: ContextView {
+            used: stats.context_used,
+            window,
+            window_known,
+            percent,
+        },
+        tokens: stats.tokens,
+        partial,
+        cost_usd: line.and_then(|l| l.cost_usd).or(stats.cost_usd),
+        tools: stats.tools,
+        errors: stats.errors,
+        compactions: stats.compactions,
+        last_prompt: stats.last_prompt.clone(),
+        git_branch: stats.git_branch.clone(),
+        last_activity: stats.last_activity,
+        subagents,
+        events,
+        series: stats.series(now),
+        warnings: Vec::new(),
+        edited: stats.edited.iter().cloned().collect(),
+        limits: line.map(|l| (l.five_hour, l.seven_day)),
+        rate_limited_until: stats.rate_limited_until,
+    };
+    view.warnings = warnings(&view, stats, now);
+    view
+}
+
+/// The session's own name when it has one, else the last folder of its working directory.
+fn name(file: &SessionFile, stats: &TranscriptStats) -> String {
+    if let Some(name) = &file.name {
+        return name.clone();
+    }
+    let cwd = file.cwd.as_deref().unwrap_or("");
+    let folder = cwd
+        .trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("");
+    if !folder.is_empty() {
+        folder.to_owned()
+    } else {
+        stats
+            .title
+            .clone()
+            .unwrap_or_else(|| file.session_id.chars().take(8).collect())
+    }
+}
+
+const LONG_WAIT_MS: i64 = 60_000;
+const STALL_MS: i64 = 10 * 60_000;
+const HIGH_CONTEXT: f64 = 80.0;
+
+fn warnings(view: &SessionView, stats: &TranscriptStats, now: i64) -> Vec<Warning> {
+    let mut out = Vec::new();
+    if view.state == State::Waiting
+        && let Some(since) = view.state_since
+        && now - since >= LONG_WAIT_MS
+    {
+        out.push(Warning::LongWait {
+            seconds: (now - since) / 1000,
+        });
+    }
+    if view.context.percent >= HIGH_CONTEXT {
+        out.push(Warning::ContextHigh {
+            percent: view.context.percent,
+        });
+    }
+    if view.state == State::Working
+        && let Some(last) = stats.last_activity
+        && now - last >= STALL_MS
+    {
+        out.push(Warning::Stalled {
+            seconds: (now - last) / 1000,
+        });
+    }
+    let recent: Vec<_> = stats.recent_tools.iter().rev().take(3).collect();
+    if recent.len() == 3
+        && recent
+            .iter()
+            .all(|t| t.error && t.name == recent[0].name && t.target == recent[0].target)
+    {
+        out.push(Warning::RepeatedFailure {
+            target: recent[0]
+                .target
+                .clone()
+                .unwrap_or_else(|| recent[0].name.clone()),
+        });
+    }
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for (path, _) in &stats.edited {
+        *counts.entry(path).or_default() += 1;
+    }
+    if let Some((path, count)) = counts
+        .into_iter()
+        .filter(|(_, n)| *n >= 5)
+        .max_by_key(|(_, n)| *n)
+    {
+        out.push(Warning::RepeatedEdit {
+            path: path.to_owned(),
+            count,
+        });
+    }
+    if let Some(until) = stats.rate_limited_until.filter(|&until| until > now) {
+        out.push(Warning::RateLimited { until });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

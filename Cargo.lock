@@ -1108,6 +1108,7 @@ dependencies = [
  "base64 0.22.1",
  "block2",
  "crypto-bigint",
+ "dachsterm-agent-monitor",
  "dirs 6.0.0",
  "drag",
  "encoding_rs",
@@ -1154,6 +1155,14 @@ dependencies = [
  "zeroize",
  "zip",
  "zmodem2",
+]
+
+[[package]]
+name = "dachsterm-agent-monitor"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

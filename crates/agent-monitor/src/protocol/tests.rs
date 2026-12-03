@@ -1,0 +1,138 @@
+use super::*;
+
+const N: &str = "abc12345";
+
+#[test]
+fn quotes_any_path_for_the_shell() {
+    assert_eq!(sh_quote("/a b/c"), "'/a b/c'");
+    assert_eq!(sh_quote("it's"), r"'it'\''s'");
+}
+
+#[test]
+fn parses_discovery_records_and_skips_login_noise() {
+    let output = format!(
+        "motd text\n@@S\n{{\"pid\":7,\"sessionId\":\"s-1\",\"status\":\"busy\"}}\n@@{N}\n\
+         @@T s-1 120 /h/.claude/projects/p/s-1.jsonl\n\n@@{N}\n\
+         @@M s-1 /h/.claude/projects/p/s-1/subagents/agent-a1.meta.json\n{{\"agentType\":\"Explore\"}}\n@@{N}\n\
+         @@A s-1 30 /h/.claude/projects/p/s-1/subagents/agent-a1.jsonl\n\n@@{N}\n\
+         @@S\nbroken\n@@{N}\n\
+         @@L s-1\n{{\"session_id\":\"s-1\"}}\n@@{N}\n"
+    );
+    let discovery = parse_discovery(output.as_bytes(), N).unwrap();
+    assert_eq!(discovery.unreadable, 1);
+    let session = &discovery.sessions[0];
+    assert_eq!(session.file.session_id, "s-1");
+    assert_eq!(session.transcript.as_ref().unwrap().size, 120);
+    assert_eq!(session.subagents[0].id, "a1");
+    assert_eq!(
+        session.subagents[0].meta.as_deref(),
+        Some(&b"{\"agentType\":\"Explore\"}"[..])
+    );
+    assert_eq!(session.subagents[0].transcript.as_ref().unwrap().size, 30);
+    assert!(session.statusline.is_some());
+}
+
+#[test]
+fn a_body_holding_record_marks_does_not_split() {
+    let output = format!("@@R 0 9 /p q\nx\n@@S\ny\n@@{N}\n");
+    let chunks = parse_chunks(output.as_bytes(), N).unwrap();
+    assert_eq!(chunks[0].bytes, b"x\n@@S\ny");
+    assert_eq!(chunks[0].path, "/p q");
+    assert!(parse_chunks(b"@@R 0 1 /p\nno end", N).is_err());
+}
+
+/// Runs the real scripts with `sh` against a fake home. Unix only: on Windows the scripts run inside
+/// WSL or on a server, never in a local `sh`, whose `kill` does not know Windows process IDs.
+#[cfg(unix)]
+#[test]
+fn scripts_run_under_sh() {
+    use std::process::Command;
+    let Ok(probe) = Command::new("sh").arg("-c").arg("echo ok").output() else {
+        eprintln!("no sh: skipped");
+        return;
+    };
+    assert!(probe.status.success());
+    let home = std::env::temp_dir().join(format!("am-protocol-{}", std::process::id()));
+    let claude = home.join(".claude");
+    let pid = std::process::id();
+    let sid = "11111111-2222-3333-4444-555555555555";
+    write(
+        &claude.join(format!("sessions/{pid}.json")),
+        &format!(r#"{{"pid":{pid},"sessionId":"{sid}","status":"idle"}}"#),
+    );
+    write(
+        &claude.join(format!("sessions/{pid}.deadbeef.key")),
+        "secret",
+    );
+    write(
+        &claude.join("sessions/999999999.json"),
+        r#"{"pid":999999999,"sessionId":"dead"}"#,
+    );
+    write(
+        &claude.join(format!("projects/my proj/{sid}.jsonl")),
+        "line one\nline two\n",
+    );
+    write(
+        &claude.join(format!(
+            "projects/my proj/{sid}/subagents/agent-a9.meta.json"
+        )),
+        r#"{"agentType":"Explore"}"#,
+    );
+    write(
+        &claude.join(format!("projects/my proj/{sid}/subagents/agent-a9.jsonl")),
+        "x\n",
+    );
+
+    let run = |script: String| {
+        let output = Command::new("sh")
+            .arg("-c")
+            .arg(script)
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output.stdout
+    };
+    let discovery = parse_discovery(&run(discover_script(N)), N).unwrap();
+    assert_eq!(discovery.sessions.len(), 1, "only the live process");
+    let session = &discovery.sessions[0];
+    let transcript = session.transcript.clone().unwrap();
+    assert_eq!(transcript.size, 18);
+    assert!(transcript.path.ends_with(&format!("my proj/{sid}.jsonl")));
+    assert_eq!(session.subagents.len(), 1);
+    assert!(session.subagents[0].meta.is_some());
+
+    let requests = [
+        ReadRequest {
+            path: transcript.path.clone(),
+            offset: 5,
+            max: 3,
+        },
+        ReadRequest {
+            path: transcript.path.clone(),
+            offset: 18,
+            max: 10,
+        },
+        ReadRequest {
+            path: "/no/such file".into(),
+            offset: 0,
+            max: 10,
+        },
+    ];
+    let chunks = parse_chunks(&run(read_script(N, &requests)), N).unwrap();
+    assert_eq!(chunks[0].bytes, b"one");
+    assert_eq!(chunks[0].size, 18);
+    assert!(chunks[1].bytes.is_empty());
+    assert_eq!(chunks[2].size, 0);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[cfg(unix)]
+fn write(path: &std::path::Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}

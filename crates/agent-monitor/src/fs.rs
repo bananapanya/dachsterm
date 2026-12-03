@@ -1,0 +1,154 @@
+//! Reading this PC's files directly, for Windows where no `sh` is assumed.
+
+use crate::discovery::{Chunk, Discovery, FileStat, ReadRequest, subagent_id};
+use std::fs;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+const STATUSLINE_MAX: u64 = 256 * 1024;
+
+/// `claude` is `~/.claude`. `alive` decides from the session file whether its process still runs.
+pub fn discover(claude: &Path, alive: impl Fn(&crate::SessionFile) -> bool) -> Discovery {
+    let mut discovery = Discovery::default();
+    let Ok(entries) = fs::read_dir(claude.join("sessions")) else {
+        return discovery;
+    };
+    let projects: Vec<PathBuf> = fs::read_dir(claude.join("projects"))
+        .map(|dirs| {
+            dirs.flatten()
+                .map(|d| d.path())
+                .filter(|p| p.is_dir())
+                .collect()
+        })
+        .unwrap_or_default();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        // `<pid>.json` only; the `<pid>.<hex>.key` files beside them are never opened.
+        let is_session = path.extension().is_some_and(|e| e == "json")
+            && path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()));
+        if !is_session {
+            continue;
+        }
+        let Ok(bytes) = fs::read(&path) else { continue };
+        let Some(session) = discovery.add_session_file(&bytes) else {
+            continue;
+        };
+        if !alive(&session.file) {
+            discovery.sessions.pop();
+            continue;
+        }
+        let id = session.file.session_id.clone();
+        for project in &projects {
+            let transcript = project.join(format!("{id}.jsonl"));
+            if let Some(stat) = stat(&transcript) {
+                session.transcript = Some(stat);
+            }
+            let Ok(agents) = fs::read_dir(project.join(&id).join("subagents")) else {
+                continue;
+            };
+            for agent in agents.flatten() {
+                let file = agent.path();
+                let text = file.to_string_lossy().into_owned();
+                let Some(agent_id) = subagent_id(&text).map(str::to_owned) else {
+                    continue;
+                };
+                if text.ends_with(".meta.json") {
+                    session.subagent_mut(&agent_id).meta = fs::read(&file).ok();
+                } else {
+                    session.subagent_mut(&agent_id).transcript = stat(&file);
+                }
+            }
+        }
+        let statusline = claude.join("agent-monitor").join(format!("{id}.json"));
+        if stat(&statusline).is_some_and(|s| s.size < STATUSLINE_MAX) {
+            session.statusline = fs::read(&statusline).ok();
+        }
+    }
+    discovery
+}
+
+fn stat(path: &Path) -> Option<FileStat> {
+    let meta = fs::metadata(path).ok().filter(|m| m.is_file())?;
+    Some(FileStat {
+        path: path.to_string_lossy().into_owned(),
+        size: meta.len(),
+    })
+}
+
+pub fn read(requests: &[ReadRequest]) -> Vec<Chunk> {
+    requests
+        .iter()
+        .map(|request| {
+            let mut chunk = Chunk {
+                path: request.path.clone(),
+                offset: request.offset,
+                size: 0,
+                bytes: Vec::new(),
+            };
+            let Ok(mut file) = fs::File::open(&request.path) else {
+                return chunk;
+            };
+            chunk.size = file.metadata().map(|m| m.len()).unwrap_or(0);
+            if chunk.size > request.offset && file.seek(SeekFrom::Start(request.offset)).is_ok() {
+                let _ = file.take(request.max).read_to_end(&mut chunk.bytes);
+            }
+            chunk
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_live_sessions_and_reads_ranges() {
+        let claude = std::env::temp_dir()
+            .join(format!("am-fs-{}", std::process::id()))
+            .join(".claude");
+        let put = |rel: &str, text: &str| {
+            let path = claude.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put("sessions/10.json", r#"{"pid":10,"sessionId":"live-1"}"#);
+        put("sessions/11.json", r#"{"pid":11,"sessionId":"dead-1"}"#);
+        put("sessions/10.abc.key", "secret");
+        put("projects/p/live-1.jsonl", "0123456789\n");
+        put(
+            "projects/p/live-1/subagents/agent-x1.meta.json",
+            r#"{"agentType":"Explore"}"#,
+        );
+        put("projects/p/live-1/subagents/agent-x1.jsonl", "{}\n");
+        put("agent-monitor/live-1.json", r#"{"session_id":"live-1"}"#);
+
+        let discovery = discover(&claude, |file| file.pid == 10);
+        assert_eq!(discovery.sessions.len(), 1);
+        let session = &discovery.sessions[0];
+        assert_eq!(session.transcript.as_ref().unwrap().size, 11);
+        assert_eq!(session.subagents.len(), 1);
+        assert!(session.subagents[0].meta.is_some() && session.subagents[0].transcript.is_some());
+        assert!(session.statusline.is_some());
+
+        let path = session.transcript.as_ref().unwrap().path.clone();
+        let chunks = read(&[
+            ReadRequest {
+                path: path.clone(),
+                offset: 3,
+                max: 4,
+            },
+            ReadRequest {
+                path,
+                offset: 11,
+                max: 4,
+            },
+        ]);
+        assert_eq!(chunks[0].bytes, b"3456");
+        assert_eq!(chunks[0].size, 11);
+        assert!(chunks[1].bytes.is_empty());
+        let _ = fs::remove_dir_all(claude.parent().unwrap());
+    }
+}

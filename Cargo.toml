@@ -1,5 +1,5 @@
 [workspace]
-members = ["src-tauri", "crates/ssh-probe"]
+members = ["src-tauri", "crates/ssh-probe", "crates/agent-monitor"]
 default-members = ["src-tauri"]
 resolver = "2"
 
