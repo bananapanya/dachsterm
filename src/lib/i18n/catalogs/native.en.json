@@ -931,6 +931,7 @@
   "native.settings.kubeconfigMustBeProvidedAs": "Enter the kubeconfig as an absolute path to the server.",
   "native.settings.kubectlCommandMayContainOnly": "kubectl command can only include paths or two words and cannot contain shell special characters.",
   "native.settings.localTabKeyConfigurationIs": "Local tab key provision settings have been corrupted. Please save the key list again in Settings > Agent.",
+  "native.settings.savedTunnelSettingsAreDamaged": "The saved tunnel settings are damaged and cannot be read. Import a backup in Settings › Restore and diagnose, or save the tunnel list again in the tunnel window.",
   "native.settings.localTabKeyListHas": "Local tab's key list has changed and passphrase was not saved.",
   "native.settings.mergeTargetHasChangedPlease": "The merge target has changed. Please reopen the preview.",
   "native.settings.mergingIsOnlyAllowedBetween": "Merging is only possible for the same protocol, host, port, account, authentication, key, and CA target. Add new targets for different ones.",

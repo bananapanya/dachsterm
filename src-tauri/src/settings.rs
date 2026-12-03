@@ -23,8 +23,15 @@ impl Store {
         self.0.lock().unwrap().execute("INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",params![key,value]).map_err(db_error)?;
         Ok(())
     }
+    /// Saved tunnels; none when the list was never saved. A damaged list is an error, not an
+    /// empty one: saving over it would lose every tunnel the user still expects.
     pub fn tunnel_configs(&self) -> Result<Vec<Config>> {
-        Ok(serde_json::from_str(&self.setting("tunnels")?).unwrap_or_default())
+        let value = self.setting("tunnels")?;
+        if value == "null" {
+            return Ok(Vec::new());
+        }
+        serde_json::from_str(&value)
+            .map_err(|_| Msg::NATIVE_SETTINGS_SAVED_TUNNEL_SETTINGS_ARE_DAMAGED.into())
     }
 }
 #[tauri::command]
@@ -571,6 +578,16 @@ mod tests {
             apply_bundle(&store, &mut bundle.clone(), &merges).is_err(),
             "stale merge must fail"
         );
+    }
+    #[test]
+    fn a_damaged_tunnel_list_is_an_error_not_an_empty_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("db")).unwrap();
+        assert!(store.tunnel_configs().unwrap().is_empty());
+        store.set_setting("tunnels", "{not json").unwrap();
+        assert!(store.tunnel_configs().is_err());
+        store.set_setting("tunnels", "[]").unwrap();
+        assert!(store.tunnel_configs().unwrap().is_empty());
     }
     #[test]
     fn import_failure_rolls_back_profiles_groups_and_tunnels() {
