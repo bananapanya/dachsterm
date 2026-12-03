@@ -29,7 +29,7 @@ test('one group shows its active tab with the others in its tab bar', async ({ p
   await expect(tab(page, 'a')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('every group has its own tab bar and a 34px bar above its cell', async ({ page }) => {
+test('every group has its own tab bar and a 30px bar above its cell', async ({ page }) => {
   await preset(page, 'grid');
   await expect(page.getByRole('tablist')).toHaveCount(4);
   const bars = await page.getByRole('tablist').evaluateAll((elements) =>
@@ -38,15 +38,26 @@ test('every group has its own tab bar and a 34px bar above its cell', async ({ p
       return { height: rect.height, tabs: element.querySelectorAll('[role=tab]').length };
     }),
   );
-  expect(bars).toEqual(Array.from({ length: 4 }, () => ({ height: 34, tabs: 1 })));
+  expect(bars).toEqual(Array.from({ length: 4 }, () => ({ height: 30, tabs: 1 })));
   for (const name of ['a', 'b', 'c', 'd']) await expect(cell(page, name)).toBeVisible();
   const a = await box(page, 'a');
   const b = await box(page, 'b');
   const c = await box(page, 'c');
   expect(b.x).toBeGreaterThan(a.x + a.width);
   expect(c.y).toBeGreaterThan(a.y + a.height);
-  expect(a.y).toBe(30 + 34);
+  expect(a.y).toBe(30 + 30);
   await expect(page.getByRole('separator')).toHaveCount(3);
+});
+
+test('a tab title sits in the vertical middle of its bar', async ({ page }) => {
+  const offset = await tab(page, 'a').evaluate((button) => {
+    const strip = button.closest('[role=tablist]')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const text = range.getBoundingClientRect();
+    return text.top + text.height / 2 - (strip.top + strip.height / 2);
+  });
+  expect(Math.abs(offset)).toBeLessThanOrEqual(1);
 });
 
 test('moving and rearranging tabs never remounts a cell and keeps its local state', async ({

@@ -74,9 +74,10 @@ const fontSizeKey = 'dachsterm.fontSize';
 const scrollbackKey = 'dachsterm.scrollback';
 export const minFontSize = 8;
 export const maxFontSize = 32;
+const defaultFontSize = 13;
 export const clampFontSize = (size: number) =>
   Math.min(maxFontSize, Math.max(minFontSize, Math.round(size)));
-const fontSizePresets = [12, 14, 16, 18, 20, 24];
+const fontSizePresets = [12, 13, 14, 16, 18, 20, 24];
 // Ctrl/Cmd+wheel can reach sizes between presets, and a select must still show the current one.
 export const fontSizeChoices = (current: number) =>
   fontSizePresets.includes(current)
@@ -85,11 +86,11 @@ export const fontSizeChoices = (current: number) =>
 function readDisplay(): TerminalDisplay {
   try {
     return {
-      fontSize: clampFontSize(Number(localStorage.getItem(fontSizeKey)) || 14),
+      fontSize: clampFontSize(Number(localStorage.getItem(fontSizeKey)) || defaultFontSize),
       scrollback: Number(localStorage.getItem(scrollbackKey)) || 5000,
     };
   } catch {
-    return { fontSize: 14, scrollback: 5000 };
+    return { fontSize: defaultFontSize, scrollback: 5000 };
   }
 }
 let display = readDisplay();

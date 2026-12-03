@@ -30,6 +30,7 @@
   gap: var(--space-md);
   margin-bottom: var(--space-lg);
 }
+.tunnel-list-heading h3,
 .tunnel-list-heading p {
   margin: 0;
 }

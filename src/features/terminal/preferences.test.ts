@@ -65,9 +65,9 @@ describe('terminal paths and clipboard safety', () => {
     expect(localStorage.getItem('dachsterm.scrollback')).toBe('1000');
   });
   it('offers the current font size even when it is not a preset', () => {
-    expect(fontSizeChoices(14)).toEqual([12, 14, 16, 18, 20, 24]);
-    expect(fontSizeChoices(15)).toEqual([12, 14, 15, 16, 18, 20, 24]);
-    expect(fontSizeChoices(8)).toEqual([8, 12, 14, 16, 18, 20, 24]);
+    expect(fontSizeChoices(14)).toEqual([12, 13, 14, 16, 18, 20, 24]);
+    expect(fontSizeChoices(15)).toEqual([12, 13, 14, 15, 16, 18, 20, 24]);
+    expect(fontSizeChoices(8)).toEqual([8, 12, 13, 14, 16, 18, 20, 24]);
   });
   it('limits font sizes to the supported range', () => {
     expect(clampFontSize(minFontSize - 1)).toBe(minFontSize);

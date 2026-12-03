@@ -56,6 +56,8 @@
   flex: 0 0 auto;
   height: 100%;
   align-items: center;
+  /* The transparent top edge matches the selection underline so the title sits in the middle. */
+  border-top: var(--border-width-focus) solid transparent;
   border-bottom: var(--border-width-focus) solid transparent;
   border-right: var(--border-width-default) solid var(--color-border-subtle);
   font-size: var(--font-small);
@@ -68,6 +70,14 @@
 }
 .tab-strip.focused-group .session-tab.selected {
   border-bottom-color: var(--color-action-primary);
+}
+/* The bar is shorter than the common 32px control, so its buttons fill it instead. */
+.session-tab button,
+.tab-strip .next-group,
+.tab-strip .tab-menu-button {
+  height: 100%;
+  min-height: 0;
+  padding-block: 0;
 }
 .session-tab button {
   border: none;

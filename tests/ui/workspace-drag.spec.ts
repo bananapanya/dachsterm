@@ -66,7 +66,7 @@ for (const [zone, u, v, expected, half] of [
     await expect(preview).toHaveAttribute('data-zone', zone);
     const box = (await preview.boundingBox())!;
     if (half === 'width') expect(box.width).toBeCloseTo(whole.width / 2, -1);
-    else expect(box.height).toBeCloseTo((whole.height + 34) / 2, -1);
+    else expect(box.height).toBeCloseTo((whole.height + 30) / 2, -1);
     await page.mouse.up();
     await expect(preview).toHaveCount(0);
     expect(await bars(page)).toEqual(expected);

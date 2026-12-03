@@ -37,7 +37,7 @@ export type Side = 'left' | 'right' | 'top' | 'bottom';
 export type Size = { width: number; height: number };
 export type MakeId = () => string;
 
-export const TAB_BAR_HEIGHT = 34;
+export const TAB_BAR_HEIGHT = 30;
 export const MIN_GROUP: Size = { width: 240, height: 120 };
 export const EDGE_ZONE = 0.25;
 const MAX_SAVED_DEPTH = 8;

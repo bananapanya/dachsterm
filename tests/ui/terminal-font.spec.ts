@@ -27,21 +27,21 @@ test.beforeEach(async ({ page }) => {
 test('Ctrl+wheel resizes the font, refits, persists and shows the size in settings', async ({
   page,
 }) => {
-  expect(await fontSize(page)).toBe(14);
+  expect(await fontSize(page)).toBe(13);
   const before = await cols(page);
   await ctrlWheel(page, -100);
-  await expect.poll(() => fontSize(page)).toBe(15);
+  await expect.poll(() => fontSize(page)).toBe(14);
   await expect.poll(() => cols(page)).toBeLessThan(before);
   await ctrlWheel(page, 100);
   await ctrlWheel(page, 100);
-  await expect.poll(() => fontSize(page)).toBe(13);
+  await expect.poll(() => fontSize(page)).toBe(12);
   await expect.poll(() => cols(page)).toBeGreaterThan(before);
 
   await page.getByRole('button', { name: '터미널 설정' }).click();
-  await expect(page.getByLabel('글꼴 크기')).toHaveValue('13');
+  await expect(page.getByLabel('글꼴 크기')).toHaveValue('12');
   await page.reload();
   await expect(page.locator('.xterm-screen')).toBeVisible();
-  expect(await fontSize(page)).toBe(13);
+  expect(await fontSize(page)).toBe(12);
 });
 
 test('Ctrl+wheel neither scrolls the buffer nor reaches a mouse-reporting TUI', async ({
@@ -49,7 +49,7 @@ test('Ctrl+wheel neither scrolls the buffer nor reaches a mouse-reporting TUI', 
 }) => {
   await write(page, Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\r\n'));
   await ctrlWheel(page, -100);
-  await expect.poll(() => fontSize(page)).toBe(15);
+  await expect.poll(() => fontSize(page)).toBe(14);
   const atBottom = () =>
     page.evaluate(() => {
       const buffer = window.__terminalPane.session.terminal.buffer.active;
@@ -63,7 +63,7 @@ test('Ctrl+wheel neither scrolls the buffer nor reaches a mouse-reporting TUI', 
   await write(page, '\x1b[?1000h\x1b[?1006h');
   await page.evaluate(() => (window.__terminalPane.sent.length = 0));
   await ctrlWheel(page, -100);
-  await expect.poll(() => fontSize(page)).toBe(16);
+  await expect.poll(() => fontSize(page)).toBe(15);
   expect(await page.evaluate(() => window.__terminalPane.sent.length)).toBe(0);
   await page.mouse.wheel(0, -100);
   await expect
@@ -75,7 +75,7 @@ test('Ctrl+wheel leaves keyboard focus where it was', async ({ page }) => {
   const outside = page.getByLabel('터미널 밖 입력');
   await outside.focus();
   await ctrlWheel(page, -100);
-  await expect.poll(() => fontSize(page)).toBe(15);
+  await expect.poll(() => fontSize(page)).toBe(14);
   await expect(outside).toBeFocused();
 });
 
@@ -88,13 +88,13 @@ test('a burst of Ctrl+wheel events from one notch changes the size once', async 
         new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -40 }),
       );
   });
-  await expect.poll(() => fontSize(page)).toBe(15);
+  await expect.poll(() => fontSize(page)).toBe(14);
   await page.waitForTimeout(300);
-  expect(await fontSize(page)).toBe(15);
+  expect(await fontSize(page)).toBe(14);
 });
 
 test('plain wheel does not change the font size', async ({ page }) => {
   await page.mouse.wheel(0, -100);
   await page.mouse.wheel(0, 100);
-  expect(await fontSize(page)).toBe(14);
+  expect(await fontSize(page)).toBe(13);
 });

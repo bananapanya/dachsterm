@@ -57,7 +57,7 @@ function query(root: LayoutNode, x: number, y: number, extra: Partial<HitQuery> 
 describe('hit testing the drop zones', () => {
   const { layout, left, right } = twoGroups();
   const fromLeft = { source: { groupId: left, key: key('a') } };
-  const body = (u: number, v: number) => ({ x: 500 + u * 500, y: 34 + v * 766 });
+  const body = (u: number, v: number) => ({ x: 500 + u * 500, y: 30 + v * 770 });
 
   it.each([
     ['left', 0.1, 0.5],

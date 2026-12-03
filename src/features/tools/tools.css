@@ -47,8 +47,16 @@
   padding: 0;
   border: 0;
 }
+/* A fieldset's min-height does not reach the box its flex items sit in, so each item carries the
+   control height to keep the row centred. */
+.tool-source legend,
+.tool-source label {
+  min-height: var(--tool-control-height);
+}
 .tool-source legend {
   float: left;
+  display: flex;
+  align-items: center;
   padding: 0;
   margin-right: var(--space-sm);
   color: var(--color-text-secondary);
