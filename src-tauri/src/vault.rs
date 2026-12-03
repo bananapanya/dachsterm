@@ -353,8 +353,8 @@ impl Vault {
     }
 }
 #[tauri::command]
-pub fn vault_status(state: tauri::State<AppState>) -> Result<Status> {
-    state.vault.status(&state.store)
+pub async fn vault_status(app: tauri::AppHandle) -> Result<Status> {
+    crate::blocking::blocking(app, |state| state.vault.status(&state.store)).await
 }
 #[tauri::command]
 pub fn vault_lock(state: tauri::State<AppState>) {

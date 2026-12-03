@@ -14,7 +14,6 @@
 | ID | 심각도 | 상태 | 내용 | 조치 | 규모 |
 |---|---|---|---|---|---|
 | B1 | 높음 | 확인 | **터미널 세션 3중 구현과 동작 차이.** SSH와 파드 터미널은 `terminal_output::pump`를 공유하지만 ACK 규칙이 다르다(SSH `terminal_ack`는 `seq > current`, 로컬·파드는 `seq == ack + 1`). 로컬은 별도 스레드에서 종료 전까지 무기한 ACK를 기다린다. rows 상한은 SSH·분리 창 500, 로컬·파드 1000이다 | 차이를 먼저 결정한 뒤 `terminal` 모듈로 통합. SSH의 `>`는 창 인계 재생과 관련될 수 있어 확인 필요 | M |
-| B2 | 높음 | 확인 | **UI 스레드 차단.** 명령 182개 중 약 54개가 sync다. `save_session`은 sync 명령에서 `mutation` 락을 쥔 채 `maintenance::snapshot`(Windows에서 `whoami.exe`·`icacls`)을 실행한다. `Broker::send`는 락을 쥔 채 sink를 호출한다 | I/O 명령 비동기화, sink를 락 밖에서 호출 | M |
 | B3 | 중간 | 확인 | **명령 배치 불일치.** 명령이 49개 파일에 흩어져 있고 `commands.rs` 14개, `workspace.rs` 17개, 터널 명령은 `settings.rs`에 있다. 명령 이름 목록은 네 곳에 수기로 맞춘다(engineering-rules §5) | 도메인별 정리, 필요하면 목록 생성 자동화 | M |
 | B4 | 중간 | 확인 | **전송 엔진 분기.** `transfer_queue.rs`의 `Backend`가 `sftp`·`ftp` Option 쌍으로 분기한다. `.dachsterm-` 임시 이름 규약이 10개 파일에 흩어져 있다 | `RemoteFs` trait, `staging.rs`. 재시작 복구 규약을 건드리므로 실제 재개 회귀 필수 | L |
 | B5 | 중간 | 확인 | **캡슐화 부재.** `Store(pub Mutex<Connection>)`를 `maintenance.rs`, `session_management.rs`, `settings.rs`, `transfer_queue.rs`가 직접 잠가 SQL을 쓴다. `mutation` 락을 16개 파일이 수동으로 잠근다 | 필드 비공개, `store.mutate()`, 오류 모듈 분리 | M |
@@ -60,13 +59,12 @@
 | 단계 | 내용 | ID |
 |---|---|---|
 | 2 | 네이티브 검사 안정화 | T5 |
-| 3 | UI 차단 제거 | B2 |
 | 4 | IPC 타입과 공통 훅 | U3, U5, U4 |
 | 5 | 터미널 통합 | B1 |
 | 6 | App·FilePanel 분해 | U1, U2 |
 | 7 | 전송 엔진과 CSS | B4, U6 |
 
-3단계 이후는 실제 OpenSSH·FTP 회귀 검사가 전제다. B3, B5, B7, B8, U8은 관련 단계에서 함께 처리한다.
+4단계 이후는 실제 OpenSSH·FTP 회귀 검사가 전제다. B3, B5, B7, B8, U8은 관련 단계에서 함께 처리한다.
 
 ## 측정 방법
 

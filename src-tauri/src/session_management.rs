@@ -1,11 +1,11 @@
 use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
+    blocking::blocking,
     storage::{Group, Profile, Result, Store, db_error},
 };
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use tauri::State;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -120,11 +120,14 @@ pub fn validate_groups(groups: &[Group]) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn session_templates(state: State<AppState>) -> Result<Vec<Template>> {
-    templates(&state.store)
+pub async fn session_templates(app: tauri::AppHandle) -> Result<Vec<Template>> {
+    blocking(app, |state| templates(&state.store)).await
 }
 #[tauri::command]
-pub fn template_save(state: State<AppState>, template: Template, remove: bool) -> Result<()> {
+pub async fn template_save(app: tauri::AppHandle, template: Template, remove: bool) -> Result<()> {
+    blocking(app, move |state| save_template(state, template, remove)).await
+}
+fn save_template(state: &AppState, template: Template, remove: bool) -> Result<()> {
     let _guard = state.mutation.lock().unwrap();
     let mut all = templates(&state.store)?;
     all.retain(|t| t.id != template.id);
@@ -202,18 +205,24 @@ pub fn batch(store: &Store, expected: Vec<Profile>, options: Options) -> Result<
     Ok(ids.len())
 }
 #[tauri::command]
-pub fn session_batch(
-    state: State<AppState>,
+pub async fn session_batch(
+    app: tauri::AppHandle,
     expected: Vec<Profile>,
     options: Options,
 ) -> Result<usize> {
-    let _guard = state.mutation.lock().unwrap();
-    crate::maintenance::snapshot(&state.store, &state.directory)?;
-    batch(&state.store, expected, options)
+    blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
+        crate::maintenance::snapshot(&state.store, &state.directory)?;
+        batch(&state.store, expected, options)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn group_update(state: State<AppState>, group: Group) -> Result<()> {
+pub async fn group_update(app: tauri::AppHandle, group: Group) -> Result<()> {
+    blocking(app, move |state| update_group(state, group)).await
+}
+fn update_group(state: &AppState, group: Group) -> Result<()> {
     let _guard = state.mutation.lock().unwrap();
     let mut groups = state.store.list()?.groups;
     groups.retain(|g| g.id != group.id);

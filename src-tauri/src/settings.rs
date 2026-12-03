@@ -1,6 +1,7 @@
 use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
+    blocking::blocking,
     storage::{Group, Profile, Result, Store, db_error},
     tunnels::{Config, Status},
 };
@@ -35,11 +36,14 @@ impl Store {
     }
 }
 #[tauri::command]
-pub fn tunnel_configs(state: State<AppState>) -> Result<Vec<Config>> {
-    state.store.tunnel_configs()
+pub async fn tunnel_configs(app: tauri::AppHandle) -> Result<Vec<Config>> {
+    blocking(app, |state| state.store.tunnel_configs()).await
 }
 #[tauri::command]
-pub fn tunnel_save(state: State<AppState>, configs: Vec<Config>) -> Result<()> {
+pub async fn tunnel_save(app: tauri::AppHandle, configs: Vec<Config>) -> Result<()> {
+    blocking(app, move |state| save_tunnels(state, configs)).await
+}
+fn save_tunnels(state: &AppState, configs: Vec<Config>) -> Result<()> {
     let _guard = state.mutation.lock().unwrap();
     if configs.len() > 128 {
         return Err(Msg::NATIVE_SETTINGS_TUNNEL_SETTINGS_CAN_STORE_UP.into());

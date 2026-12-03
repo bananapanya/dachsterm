@@ -85,13 +85,20 @@ pub fn save(store: &Store, revision: u64, items: Vec<Snippet>) -> Result<Library
     Ok(next)
 }
 #[tauri::command]
-pub fn snippet_list(state: State<AppState>) -> Result<Library> {
-    read(&state.store)
+pub async fn snippet_list(app: tauri::AppHandle) -> Result<Library> {
+    crate::blocking::blocking(app, |state| read(&state.store)).await
 }
 #[tauri::command]
-pub fn snippet_save(state: State<AppState>, revision: u64, items: Vec<Snippet>) -> Result<Library> {
-    let _guard = state.mutation.lock().unwrap();
-    save(&state.store, revision, items)
+pub async fn snippet_save(
+    app: tauri::AppHandle,
+    revision: u64,
+    items: Vec<Snippet>,
+) -> Result<Library> {
+    crate::blocking::blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
+        save(&state.store, revision, items)
+    })
+    .await
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

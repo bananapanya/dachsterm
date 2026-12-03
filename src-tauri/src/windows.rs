@@ -53,7 +53,12 @@ impl Broker {
             // window would also hide the connection state behind it.
             s.state = Some(event.clone());
         }
-        (s.target)(event)
+        // The window is told outside the lock, so a slow window cannot hold up the connection's
+        // other events. An event that races a hand-off is already in the history the new window
+        // replays, and the old window it still reaches can no longer write.
+        let target = s.target.clone();
+        drop(s);
+        target(event)
     }
     pub fn check(&self, label: &str) -> Result<()> {
         if self.inner.lock().unwrap().owner == label {
@@ -63,6 +68,8 @@ impl Broker {
         }
     }
     pub fn attach(&self, label: String, target: Sink) -> Result<()> {
+        // The replay stays under the lock: live output sent between taking the history and
+        // switching the target would reach the new window before the replay that precedes it.
         let mut s = self.inner.lock().unwrap();
         target(Event::Replay { active: true })?;
         if let Some(state) = s.state.clone() {
@@ -203,6 +210,24 @@ pub fn attach_terminal(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_window_is_told_without_the_broker_locked() {
+        let broker = Arc::new(std::sync::OnceLock::<Arc<Broker>>::new());
+        let inside = broker.clone();
+        // A sink that asks the broker something, as a window answering an event would.
+        let sink: Sink = Arc::new(move |_| inside.get().unwrap().check("main"));
+        broker.set(Arc::new(Broker::new(sink))).ok().unwrap();
+        let (done, finished) = std::sync::mpsc::channel();
+        let sender = broker.get().unwrap().clone();
+        std::thread::spawn(move || {
+            done.send(sender.send(Event::Data {
+                seq: 1,
+                bytes: vec![1],
+            }))
+        });
+        let sent = finished.recv_timeout(std::time::Duration::from_secs(5));
+        assert!(sent.expect("the send deadlocked on the broker").is_ok());
+    }
     #[test]
     fn handoff_replays_once_and_revokes_previous_writer() {
         let old = Arc::new(Mutex::new(Vec::new()));

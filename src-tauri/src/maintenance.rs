@@ -1,7 +1,9 @@
 //! Recovery files contain portable settings only; diagnostics use an explicit allowlist.
 use crate::ui_text::MessageKey as Msg;
 use crate::{
-    AppState, settings,
+    AppState,
+    blocking::blocking,
+    settings,
     storage::{Result, Store},
 };
 use serde::Serialize;
@@ -147,18 +149,24 @@ fn restore(store: &Store, directory: &Path, id: &str) -> Result<usize> {
 }
 
 #[tauri::command]
-pub fn recovery_list(state: State<AppState>) -> Result<Vec<RecoveryFile>> {
-    files(&state.directory.join("recovery"))
+pub async fn recovery_list(app: tauri::AppHandle) -> Result<Vec<RecoveryFile>> {
+    blocking(app, |state| files(&state.directory.join("recovery"))).await
 }
 #[tauri::command]
-pub fn recovery_create(state: State<AppState>) -> Result<String> {
-    let _guard = state.mutation.lock().unwrap();
-    snapshot(&state.store, &state.directory)
+pub async fn recovery_create(app: tauri::AppHandle) -> Result<String> {
+    blocking(app, |state| {
+        let _guard = state.mutation.lock().unwrap();
+        snapshot(&state.store, &state.directory)
+    })
+    .await
 }
 #[tauri::command]
-pub fn recovery_restore(state: State<AppState>, id: String) -> Result<usize> {
-    let _guard = state.mutation.lock().unwrap();
-    restore(&state.store, &state.directory, &id)
+pub async fn recovery_restore(app: tauri::AppHandle, id: String) -> Result<usize> {
+    blocking(app, move |state| {
+        let _guard = state.mutation.lock().unwrap();
+        restore(&state.store, &state.directory, &id)
+    })
+    .await
 }
 
 #[derive(Serialize)]

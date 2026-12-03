@@ -1,5 +1,5 @@
 //! Output-only recording. One producer per PTY; no input/auth events enter this module.
-use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
+use crate::{storage::Result, ui_text::MessageKey as Msg};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, VecDeque},
@@ -14,6 +14,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use zeroize::Zeroizing;
+pub mod commands;
 const QUEUE: usize = 64;
 const LINE_LIMIT: usize = 64 * 1024;
 #[derive(Clone, Serialize, Deserialize)]
@@ -505,66 +506,6 @@ impl LogWriter {
         self.write_line()?;
         Self::sync(self.file.as_ref().unwrap())
     }
-}
-#[tauri::command]
-pub fn log_status(state: tauri::State<AppState>, id: String) -> Status {
-    state.connections.logs.status(&id)
-}
-#[tauri::command]
-pub async fn log_pick() -> Option<String> {
-    rfd::AsyncFileDialog::new()
-        .set_title(Msg::NATIVE_SESSION_LOG_SESSION_LOG_STORAGE_FOLDER.text())
-        .pick_folder()
-        .await
-        .map(|f| f.path().to_string_lossy().into())
-}
-#[tauri::command]
-pub fn log_start(
-    state: tauri::State<AppState>,
-    id: String,
-    options: Options,
-    masks: Vec<String>,
-) -> Result<()> {
-    let name = if let Ok(c) = state.locals.control(&id) {
-        if !c.ready() {
-            return Err(Msg::NATIVE_SESSION_LOG_TERMINAL_CLOSED.into());
-        }
-        c.name.clone()
-    } else {
-        state.connections.terminal_ready(&id)?;
-        state.connections.control(&id)?.profile.name.clone()
-    };
-    state.connections.logs.start(&id, &name, options, masks)
-}
-#[tauri::command]
-pub fn log_action(state: tauri::State<AppState>, id: String, action: String) -> Result<()> {
-    state.connections.logs.action(&id, &action)
-}
-#[tauri::command]
-pub fn log_auto_get(state: tauri::State<AppState>, key: String) -> Result<Option<Options>> {
-    let value = state.store.setting(&format!("log-auto:{key}"))?;
-    if value.is_empty() {
-        return Ok(None);
-    }
-    serde_json::from_str(&value).map_err(|_| Msg::NATIVE_SESSION_LOG_FAILED_TO_READ_AUTO_LOG.into())
-}
-#[tauri::command]
-pub fn log_auto(
-    state: tauri::State<AppState>,
-    key: String,
-    options: Option<Options>,
-) -> Result<()> {
-    if key.len() > 300 || !(key.starts_with("ssh:") || key.starts_with("local:")) {
-        return Err(Msg::NATIVE_SESSION_LOG_LOG_CONFIGURATION_TARGET_ERROR.into());
-    }
-    if let Some(o) = &options {
-        o.validate()?;
-    }
-    state.store.set_setting(
-        &format!("log-auto:{key}"),
-        &serde_json::to_string(&options)
-            .map_err(|_| Msg::NATIVE_SESSION_LOG_LOG_CONFIGURATION_ERROR)?,
-    )
 }
 pub fn auto_start(logs: &Logs, store: &crate::storage::Store, id: &str, key: &str, name: &str) {
     if let Ok(raw) = store.setting(&format!("log-auto:{key}"))
