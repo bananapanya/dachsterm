@@ -43,7 +43,14 @@ export function warningText(warning: Warning, nowMs: number) {
 }
 
 /** The selected session under the table: what it does now, what it was asked, and its subagents. */
-export function drawDetail(grid: Grid, actor: Actor, area: number[], t: number, nowMs: number) {
+export function drawDetail(
+  grid: Grid,
+  actor: Actor,
+  conflicts: readonly string[],
+  area: number[],
+  t: number,
+  nowMs: number,
+) {
   const [x, y0, w, h] = area;
   const p = grid.palette;
   const s = actor.session;
@@ -84,6 +91,7 @@ export function drawDetail(grid: Grid, actor: Actor, area: number[], t: number, 
     s.context.windowKnown ? '' : `~ ${tr('agentMonitor.estimated')}`,
   ].filter(Boolean);
   for (const warning of s.warnings) line('!', warningText(warning, nowMs), p.warning);
+  for (const conflict of conflicts) line('⇄', conflict, p.warning);
   for (const sub of s.subagents) {
     if (y >= end) break;
     const last = sub === s.subagents[s.subagents.length - 1];

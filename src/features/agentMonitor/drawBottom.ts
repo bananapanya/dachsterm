@@ -1,5 +1,6 @@
 import { gradient, paint } from '../../themes/adapters/agentMonitor';
 import { tr, type MessageKey } from '../../lib/i18n';
+import { conflictLines } from './conflicts';
 import { drawDetail, stateLabel } from './drawDetail';
 import { machineColor, machineName, sessionColors, type Geometry } from './drawTop';
 import { cacheHit, cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
@@ -55,6 +56,9 @@ export function drawTable(
   }
   geometry.table = { x0: x * grid.cw, x1: (x + w) * grid.cw, y0: (y + 1) * grid.ch };
   const rows = Math.min(scene.actors.length, h - 1);
+  const numbers = new Map(scene.actors.map((a) => [a.session.key, a.number]));
+  const conflicts = scene.snapshot?.conflicts ?? [];
+  const conflicted = new Set(conflicts.flatMap((c) => c.sessions));
   scene.actors.slice(0, rows).forEach((actor, k) => {
     const ry = y + 1 + k;
     const s = actor.session;
@@ -65,7 +69,12 @@ export function drawTable(
       const max = c.width - 1;
       switch (c.key) {
         case 'number':
-          grid.text(cx, ry, String(actor.number), colors.accent);
+          grid.text(
+            grid.text(cx, ry, String(actor.number), colors.accent),
+            ry,
+            conflicted.has(s.key) ? '⇄' : '',
+            p.warning,
+          );
           break;
         case 'host': {
           const machine = machines.get(s.machine);
@@ -128,7 +137,9 @@ export function drawTable(
     }
   });
   const actor = scene.actors[selected];
-  if (actor) drawDetail(grid, actor, [x, y + 2 + rows, w, h - 2 - rows], t, nowMs);
+  if (!actor) return;
+  const lines = conflictLines(conflicts, actor.session.key, numbers);
+  drawDetail(grid, actor, lines, [x, y + 2 + rows, w, h - 2 - rows], t, nowMs);
 }
 
 const logLabel: Record<LogKind, MessageKey> = {

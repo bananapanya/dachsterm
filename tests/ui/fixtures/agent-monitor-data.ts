@@ -151,6 +151,12 @@ export function sampleSnapshot(now: number): Snapshot {
       rateLimitedUntil: null,
       source: 'local/a1',
     },
-    conflicts: [],
+    conflicts: [
+      {
+        kind: 'sameFile',
+        path: 'src/features/agentMonitor/scene.ts',
+        sessions: ['local/a1', 'local/a2'],
+      },
+    ],
   };
 }
