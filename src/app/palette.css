@@ -34,7 +34,8 @@ dialog.command-palette {
   display: flex;
   align-items: baseline;
   gap: var(--space-sm);
-  min-height: 32px;
+  /* The compact row height of the other menus. */
+  min-height: 28px;
   padding: var(--space-xs) var(--space-md);
   cursor: pointer;
 }

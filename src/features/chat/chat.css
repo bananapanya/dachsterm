@@ -486,7 +486,10 @@
   user-select: text;
   -webkit-user-select: text;
 }
+/* Centred and reaching into the header padding, so the header is as tall with it as without. */
 .chat-new {
+  align-self: center;
+  margin-block: calc(-1 * var(--space-xxs));
   margin-left: auto;
   font-family: var(--font-ui);
   font-size: var(--font-heading);

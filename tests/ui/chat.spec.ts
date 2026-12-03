@@ -11,6 +11,14 @@ async function open(page: Page) {
   await emit(page, [{ kind: 'started', session: 's', model: 'claude-opus-5-5' }]);
 }
 
+test('the new chat button does not make the header taller', async ({ page }) => {
+  await open(page);
+  const header = page.locator('.chat-head');
+  await expect(header.getByRole('button', { name: '같은 위치에서 새 채팅' })).toBeVisible();
+  // Without the button the header is 28.5px: one caption line and its padding.
+  expect((await header.boundingBox())!.height).toBeLessThanOrEqual(29);
+});
+
 test('a turn streams Markdown, shows its tools and can be stopped', async ({ page }) => {
   await open(page);
   const prompt = page.getByRole('textbox', { name: '프롬프트' });

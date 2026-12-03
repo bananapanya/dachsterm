@@ -16,6 +16,23 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem('dachsterm.palette.recent'));
 });
 
+test('palette and tools menu rows keep the 28px height of the other menus', async ({ page }) => {
+  const heights = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+  await page.locator('.toolbar-menu summary').first().click();
+  const tools = await heights('.toolbar-menu-items button');
+  expect(tools.length).toBeGreaterThan(0);
+  for (const height of tools) expect(height).toBe(28);
+  await page.keyboard.press('Escape');
+  await openPalette(page);
+  const options = await heights('.palette-option');
+  expect(options.length).toBeGreaterThan(0);
+  // A shortcut key on its baseline adds half a pixel.
+  for (const height of options) expect(height).toBeLessThanOrEqual(28.5);
+});
+
 test('opens over the terminal, finds by every word and gives focus back', async ({ page }) => {
   await openPreview(page);
   const terminal = page.locator('.pane-cell.focused .xterm-helper-textarea');

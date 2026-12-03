@@ -1103,7 +1103,7 @@ main {
 }
 .toolbar-menu-items button {
   justify-content: flex-start;
-  min-height: 30px;
+  min-height: 28px;
   padding: 0 var(--space-sm);
   border: 0;
   background: transparent;
