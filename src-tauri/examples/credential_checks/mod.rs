@@ -251,34 +251,7 @@ fn credential_profile(name: &str) -> Profile {
     profile
 }
 
-/// `keep` is a connection opened before these checks. It must outlive every one of them; its
-/// queued events are taken here, so output it receives meanwhile is acknowledged.
-pub async fn run(
-    manager: &Arc<Connections>,
-    store: &Arc<Store>,
-    paths: &[PathBuf],
-    mut keep: Option<&mut Client>,
-) -> Result<()> {
-    let mut survives = |step: &str| -> Result<()> {
-        let Some(client) = keep.as_deref_mut() else {
-            return Ok(());
-        };
-        while let Ok(event) = client.rx.try_recv() {
-            match event {
-                Event::Data { seq, .. } => {
-                    let _ = manager.control(&client.id).map(|c| c.ack.send(seq));
-                }
-                Event::State { status, message } if status == "closed" || status == "error" => {
-                    // The app's own status text; the probe's last line hides error payloads.
-                    let text = format!("an earlier connection ended during {step}: {message}");
-                    eprintln!("FAIL {text}");
-                    return Err(text.into());
-                }
-                _ => {}
-            }
-        }
-        Ok(())
-    };
+pub async fn run(manager: &Arc<Connections>, store: &Arc<Store>, paths: &[PathBuf]) -> Result<()> {
     let vault = Arc::new(Vault::default());
     let open = |profile: Profile| {
         let profile = store.save(profile, None);
@@ -319,7 +292,6 @@ pub async fn run(
         .await?;
     assert!(daemon.output.contains("DAEMON_NONE") && daemon.cards.is_empty());
     println!("PASS HTTPS credential: typed on the card, push, store and erase start no daemon");
-    survives("step 1")?;
 
     // Git LFS asks three times for one push; "allow once" answers them with one card. The wait
     // lets the first push's allowance (30 seconds) end; output keeps the probe's event timer alive.
@@ -337,7 +309,6 @@ pub async fn run(
     assert_eq!(lfs.cards.len(), 1, "one card for an LFS push");
     s.client.stop().await?;
     println!("PASS HTTPS credential: an LFS push asks once");
-    survives("step 2")?;
 
     // A token saved in the app.
     let reference = vault.save(store, &env("GIT_PASSWORD"))?;
@@ -365,7 +336,6 @@ pub async fn run(
     );
     s.client.stop().await.map_err(failed("saved-stop"))?;
     println!("PASS HTTPS credential: the app's saved token, then removed with its OS entry");
-    survives("step 3")?;
 
     // This PC's `git credential fill`, with the isolated store helper.
     let local_store = std::env::var("DACHSTERM_PROBE_GIT_STORE")?;
@@ -385,7 +355,6 @@ pub async fn run(
     assert_eq!(filled.cards.len(), 1);
     s.client.stop().await?;
     println!("PASS HTTPS credential: this PC's git credential fill with an isolated HOME");
-    survives("step 4")?;
 
     // Refused: git asks in the terminal as it would without the app.
     let (mut s, _) = open(credential_profile("cred-deny"))
@@ -428,7 +397,6 @@ pub async fn run(
     let old_path = s.path.clone();
     s.client.stop().await.map_err(failed("deny-stop"))?;
     println!("PASS HTTPS credential: refusing lets git ask in the terminal");
-    survives("step 5")?;
 
     // Ten minutes for the connection, then what is refused.
     let (mut s, _) = open(credential_profile("cred-limits")).await?;
@@ -564,7 +532,6 @@ pub async fn run(
     println!(
         "PASS HTTPS credential: ten minutes per connection; http, a foreign socket, 64 KiB, a fifth channel and a burst are refused; a closed connection's socket is removed"
     );
-    survives("limits")?;
 
     // The server user's own helper may keep a value: the card says so.
     let (mut s, _) = open(credential_profile("cred-helper")).await?;
@@ -595,7 +562,6 @@ pub async fn run(
     .await?;
     s.client.stop().await?;
     println!("PASS HTTPS credential: the card names the server user's own helper");
-    survives("step 6")?;
 
     tmux(
         manager,
@@ -607,7 +573,6 @@ pub async fn run(
     )
     .await?;
     println!("PASS HTTPS credential: tmux 3.3 new windows and panes, also after reattaching");
-    survives("step 7")?;
     Ok(())
 }
 

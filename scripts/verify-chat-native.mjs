@@ -273,7 +273,10 @@ export async function checkChatForwarding({ page, docker, container, profile, wo
       timeout: 30_000,
     });
     console.log('PASS chat after its connection was lost: the relinked agent signs the next push');
-    await page.keyboard.press('ControlOrMeta+W');
+    // Not ControlOrMeta+W: on Windows that is Ctrl+W, which the app leaves to the shell.
+    const close = page.getByRole('button', { name: new RegExp(`^채팅 · ${profile}.* 탭 닫기$`) });
+    await close.click();
+    await expect(close).toHaveCount(0);
   } finally {
     docker(['exec', '-u', 'probe', container, 'rm', '-f', '/home/probe/.local/bin/claude']);
   }

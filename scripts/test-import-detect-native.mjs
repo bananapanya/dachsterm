@@ -127,7 +127,8 @@ try {
 } finally {
   await stop();
   reg(vendorExisted ? ['delete', key, '/f'] : ['delete', vendor, '/f']);
-  rmSync(directory, { recursive: true, force: true });
+  // WebView2's child processes can hold the profile for a moment after the app exits.
+  rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
 }
 assert.notEqual(reg(['query', key]).status, 0, 'the throwaway registry session is removed');
 console.log(`PASS ${checks.length + 1} checks, throwaway registry session removed`);

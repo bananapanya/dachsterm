@@ -136,6 +136,9 @@ async function openTool(title) {
     .getByRole('button', { name: title, exact: true })
     .click();
   await expect(region(title)).toBeVisible();
+  // A tool starts from the focused tab's server. Stages start from this PC and pick a server
+  // themselves, so the result does not depend on which terminal the stage before left in front.
+  await region(title).getByRole('radio', { name: '로컬', exact: true }).check();
 }
 async function closeTool(title) {
   await pageOf()

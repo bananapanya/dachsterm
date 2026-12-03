@@ -57,6 +57,12 @@ test.describe('the keys of a local file list', () => {
     await expect(row(page, '한글폴더'.normalize('NFD'))).toHaveClass(/selected/);
   });
 
+  test('a row is named by the whole file name, not its stem and type apart', async ({ page }) => {
+    // The stem and the type are laid out apart so only the stem is cut short; read aloud, the
+    // name must still be one word.
+    await expect(page.getByRole('button', { name: /^notes\.txt/ })).toHaveCount(1);
+  });
+
   test('the side arrows open a folder, go into it, and come back to close it', async ({ page }) => {
     await row(page, 'project').focus();
     await page.keyboard.press('ArrowRight');

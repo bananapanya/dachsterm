@@ -366,7 +366,7 @@ async fn run() -> Result<()> {
     // `run-engine-probe --credentials-only`: the HTTPS credential checks alone, after a change there.
     if std::env::var_os("DACHSTERM_PROBE_CREDENTIALS_ONLY").is_some() {
         if std::env::var_os("DACHSTERM_PROBE_VERSIONS_ONLY").is_none() {
-            credential_checks::run(&manager, &store, &paths, None).await?;
+            credential_checks::run(&manager, &store, &paths).await?;
         }
         return credential_checks::versions(&manager, &store, &paths).await;
     }
@@ -608,7 +608,11 @@ async fn run() -> Result<()> {
     agent_checks::builtin::run(&manager, &store, &paths, dir.path()).await?;
     // Their own database: an earlier check here turned the master password vault on.
     let credential_store = Arc::new(Store::open(&dir.path().join("credentials.sqlite3"))?);
-    credential_checks::run(&manager, &credential_store, &paths, Some(&mut clients[0])).await?;
+    // These take minutes and the LFS step alone waits over 30 seconds. `clients[0]` must outlive
+    // them, its output acknowledged meanwhile as its window would; it ending fails them at once.
+    clients[0]
+        .while_idle(credential_checks::run(&manager, &credential_store, &paths))
+        .await?;
     credential_checks::versions(&manager, &credential_store, &paths).await?;
     for i in 1..5 {
         let mut profile = base();
