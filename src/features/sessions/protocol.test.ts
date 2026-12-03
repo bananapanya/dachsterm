@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { blankProfile, type Profile } from '../../lib/ipc';
-import { defaultSerial, isFtpProtocol, needsUsername, serialLabel, switchProtocol } from './protocol';
+import {
+  defaultSerial,
+  isFtpProtocol,
+  needsUsername,
+  serialLabel,
+  switchProtocol,
+} from './protocol';
 
 const ssh: Profile = {
   ...blankProfile(),
