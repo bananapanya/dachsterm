@@ -1,5 +1,5 @@
 //! Bounded, persistent transfer scheduler. Authentication stays in Connections.
-use crate::ui_text::MessageKey as Msg;
+use crate::{failure, ftp, ui_text::MessageKey as Msg};
 use crate::{
     local_links::{linked, refuse_links},
     sftp::{self, Plan, Source, Transfer},
@@ -98,9 +98,9 @@ fn stamp(m: &std::fs::Metadata) -> Result<Source> {
         size: m.len(),
         modified: m
             .modified()
-            .map_err(sftp::failure)?
+            .map_err(failure::disk)?
             .duration_since(std::time::UNIX_EPOCH)
-            .map_err(sftp::failure)?
+            .map_err(failure::disk)?
             .as_nanos()
             .to_string(),
     })
@@ -121,7 +121,7 @@ fn overlaps(a: &str, b: &str) -> bool {
 
 impl Transfers {
     fn persist(&self, r: &Record) -> Result<()> {
-        let value = serde_json::to_string(r).map_err(sftp::failure)?;
+        let value = serde_json::to_string(r).map_err(failure::disk)?;
         if value.len() > MAX_RECORD {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_LOG_HAS_EXCEEDED_THE.into());
         }
@@ -353,7 +353,7 @@ impl Transfers {
                     "INSERT INTO settings(key,value) VALUES(?,?)",
                     rusqlite::params![
                         format!("queue:{}", r.root.view.id),
-                        serde_json::to_string(r).map_err(sftp::failure)?
+                        serde_json::to_string(r).map_err(failure::disk)?
                     ],
                 )
                 .map_err(crate::storage::db_error)?;
@@ -405,7 +405,7 @@ impl Transfers {
                     for (order, &i) in ordered.iter().enumerate() {
                         let mut r = s.jobs[i].record.clone();
                         r.order = order as u64;
-                        tx.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",rusqlite::params![format!("queue:{}",r.root.view.id),serde_json::to_string(&r).map_err(sftp::failure)?]).map_err(crate::storage::db_error)?;
+                        tx.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",rusqlite::params![format!("queue:{}",r.root.view.id),serde_json::to_string(&r).map_err(failure::disk)?]).map_err(crate::storage::db_error)?;
                     }
                     tx.commit().map_err(crate::storage::db_error)?;
                 }
@@ -748,7 +748,7 @@ impl<'a> Backend<'a> {
             if let Some(e) = listing.entries.into_iter().find(|e| e.name == name) {
                 let source = if !e.directory && !e.symlink {
                     let mut ftp = self.ftp.as_ref().unwrap().open().await?;
-                    let size = ftp.size(path).await.map_err(sftp::failure)? as u64;
+                    let size = ftp.size(path).await.map_err(ftp::failure)? as u64;
                     let modified = ftp
                         .mdtm(path)
                         .await
@@ -815,7 +815,7 @@ impl<'a> Backend<'a> {
                 crate::ftp::change(self.ftp.as_ref().unwrap(), "mkdir", &n.remote, "").await
             }
         } else {
-            tokio::fs::create_dir(&n.local).await.map_err(sftp::failure)
+            tokio::fs::create_dir(&n.local).await.map_err(failure::disk)
         }
     }
     async fn remove_part(&self, p: &Plan, ready: bool) -> Result<()> {
@@ -848,7 +848,7 @@ impl<'a> Backend<'a> {
                 if m.directory || m.link {
                     return Err(Msg::NATIVE_TRANSFER_QUEUE_PARTIAL_FILE_IS_NOT_A.into());
                 }
-                tokio::fs::remove_file(path).await.map_err(sftp::failure)?;
+                tokio::fs::remove_file(path).await.map_err(failure::disk)?;
             }
         }
         Ok(())
@@ -879,7 +879,7 @@ impl<'a> Backend<'a> {
         self.remote_guard(remote_file, true).await?;
         let mut a = tokio::fs::File::open(local_file)
             .await
-            .map_err(sftp::failure)?;
+            .map_err(failure::disk)?;
         let equal = if let Some(s) = &self.sftp {
             let mut b = s.open(remote_file).await.map_err(sftp::failure)?;
             sftp::prefix(&mut a, &mut b, original.size).await.is_ok()
@@ -889,10 +889,10 @@ impl<'a> Backend<'a> {
             let mut b = ftp
                 .retr_as_stream(remote_file)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(ftp::failure)?;
             let equal = sftp::prefix(&mut a, &mut b, original.size).await.is_ok();
-            if equal && b.read(&mut [0]).await.map_err(sftp::failure)? == 0 {
-                b.finish().await.map_err(sftp::failure)?;
+            if equal && b.read(&mut [0]).await.map_err(ftp::failure)? == 0 {
+                b.finish().await.map_err(ftp::failure)?;
                 true
             } else {
                 let _ = ftp.abort(b).await;
@@ -967,14 +967,14 @@ impl<'a> Backend<'a> {
         } else if n.target.is_some() {
             tokio::fs::rename(&n.plan.local, &n.local)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
         } else {
             tokio::fs::hard_link(&n.plan.local, &n.local)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
             tokio::fs::remove_file(&n.plan.local)
                 .await
-                .map_err(sftp::failure)?;
+                .map_err(failure::disk)?;
         }
         Ok(())
     }
@@ -990,7 +990,7 @@ impl<'a> Backend<'a> {
             }
             let mut ftp = self.ftp.as_ref().unwrap().open().await?;
             if completed {
-                ftp.rm(&backup).await.map_err(sftp::failure)?;
+                ftp.rm(&backup).await.map_err(ftp::failure)?;
             } else if self.remote_meta(&n.remote).await?.is_none() {
                 ftp.rename(&backup, &n.remote).await.map_err(|_| {
                     Msg::NATIVE_TRANSFER_QUEUE_EXISTING_FILE_BACKUP_RESTORE_FAILED.text()
@@ -1011,7 +1011,7 @@ async fn local_meta(path: &Path) -> Result<Option<Metadata>> {
             source: if m.is_file() { Some(stamp(&m)?) } else { None },
         })),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(sftp::failure(e)),
+        Err(e) => Err(failure::disk(e)),
     }
 }
 fn check_cancel(rx: &watch::Receiver<bool>) -> Result<()> {
@@ -1098,9 +1098,9 @@ impl Transfers {
             nodes.push(n);
             if meta.directory {
                 let children = if r.root.upload {
-                    let mut dir = tokio::fs::read_dir(&local).await.map_err(sftp::failure)?;
+                    let mut dir = tokio::fs::read_dir(&local).await.map_err(failure::disk)?;
                     let mut children = Vec::new();
-                    while let Some(e) = dir.next_entry().await.map_err(sftp::failure)? {
+                    while let Some(e) = dir.next_entry().await.map_err(failure::disk)? {
                         check_cancel(rx)?;
                         if nodes.len() + stack.len() + children.len() >= MAX_NODES {
                             return Err(
@@ -1434,7 +1434,7 @@ impl Transfers {
                                 match tokio::fs::remove_file(path).await {
                                     Ok(()) => {}
                                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                                    Err(e) => return Err(sftp::failure(e)),
+                                    Err(e) => return Err(failure::disk(e)),
                                 }
                             }
                         }

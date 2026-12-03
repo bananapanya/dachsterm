@@ -20,6 +20,7 @@ pub mod editor;
 mod editor_launch;
 mod editor_location;
 pub mod encoding;
+mod failure;
 pub mod file_opener;
 pub mod file_ops;
 mod file_read;

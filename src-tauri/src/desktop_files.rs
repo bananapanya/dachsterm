@@ -176,7 +176,7 @@ fn store(root: &Path, private: bool, files: Fetched) -> Result<Vec<PathBuf>> {
         editor::private_directory(root)?;
     }
     let folder = root.join(uuid::Uuid::new_v4().to_string());
-    std::fs::create_dir(&folder).map_err(sftp::failure)?;
+    std::fs::create_dir(&folder).map_err(crate::failure::disk)?;
     let mut paths = Vec::with_capacity(files.len());
     for (name, data) in files {
         let path = folder.join(name);
@@ -187,7 +187,7 @@ fn store(root: &Path, private: bool, files: Fetched) -> Result<Vec<PathBuf>> {
             .and_then(|mut file| std::io::Write::write_all(&mut file, &data));
         if let Err(e) = written {
             let _ = std::fs::remove_dir_all(&folder);
-            return Err(sftp::failure(e));
+            return Err(crate::failure::disk(e));
         }
         paths.push(path);
     }

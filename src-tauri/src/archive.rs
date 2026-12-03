@@ -34,18 +34,21 @@ pub async fn run(connections: &Connections, id: &str, request: Request) -> Resul
     let mut channel = handle
         .channel_open_session()
         .await
-        .map_err(crate::sftp::failure)?;
+        .map_err(crate::failure::remote_command)?;
     let work = async {
         channel
             .exec(true, command)
             .await
-            .map_err(crate::sftp::failure)?;
-        let bytes = serde_json::to_vec(&request).map_err(crate::sftp::failure)?;
+            .map_err(crate::failure::remote_command)?;
+        let bytes = serde_json::to_vec(&request).map_err(crate::failure::remote_command)?;
         channel
             .data(&bytes[..])
             .await
-            .map_err(crate::sftp::failure)?;
-        channel.eof().await.map_err(crate::sftp::failure)?;
+            .map_err(crate::failure::remote_command)?;
+        channel
+            .eof()
+            .await
+            .map_err(crate::failure::remote_command)?;
         let mut output = Vec::new();
         let mut exit = None;
         while let Some(event) = channel.wait().await {

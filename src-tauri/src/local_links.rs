@@ -1,6 +1,6 @@
 //! Refuses local paths that pass through a user-created link or junction.
+use crate::storage::Result;
 use crate::ui_text::MessageKey as Msg;
-use crate::{sftp, storage::Result};
 use std::path::Path;
 
 // macOS ships these as root-owned links into /private. Refusing them would block every path below.
@@ -42,7 +42,7 @@ pub async fn refuse_links(path: &Path) -> Result<()> {
             }
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(sftp::failure(e)),
+            Err(e) => return Err(crate::failure::disk(e)),
         }
     }
     Ok(())
