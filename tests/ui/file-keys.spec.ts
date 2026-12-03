@@ -226,7 +226,8 @@ test.describe('names and times', () => {
   test('the tooltip has the whole name, the size and the time of the change', async ({ page }) => {
     await local(page, '?start=/home/u/project/reports');
     const title = await row(page, longName).getAttribute('title');
-    const when = await page.evaluate(() => new Date(2026, 2, 4, 15, 7).toLocaleString());
+    // In the display language, which the fixture leaves at Korean, not the browser's.
+    const when = await page.evaluate(() => new Date(2026, 2, 4, 15, 7).toLocaleString('ko'));
     expect(title).toBe(`${longName}\n2.0 KB · ${when}`);
   });
 
