@@ -71,14 +71,9 @@ function paintScenery(
   ctx.fillStyle = ink(accent, map.biome === 3 ? 9 : 16);
   ctx.fillRect(cam.x, cam.y, viewport.width, viewport.height);
   if (loaded(art.terrain)) {
-    // Mirror neighbouring tiles so the texture meets at the same edge on both sides.
-    const flipX = Math.floor(cam.x / TILE) % 2,
-      flipY = Math.floor(cam.y / TILE) % 2;
     ctx.save();
-    ctx.translate(cam.x + flipX * TILE, cam.y + flipY * TILE);
-    ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
     ctx.globalAlpha = 0.8;
-    drawCell(ctx, art.terrain, 2, map.biome, 0, 0, TILE);
+    drawCell(ctx, art.terrain, 2, map.biome, cam.x, cam.y, TILE);
     ctx.restore();
   }
   // Wide, quiet paths establish direction without introducing hidden collision walls.

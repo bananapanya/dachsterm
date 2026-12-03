@@ -71,3 +71,18 @@ test('dense rendering is read-only, deterministic with reduced motion, and repor
   });
   await page.screenshot({ path: 'target/verification/survivor-region-crowd.png' });
 });
+
+test('the evolved lightning chain and quill fan each paint their own combat effect', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await page.goto('/tests/ui/fixtures/survivor-quality.html');
+  await page.waitForFunction(() => window.survivorQuality?.ready());
+  expect(await page.evaluate(() => window.survivorQuality.drawSkills())).toEqual({
+    spark: true,
+    quill: true,
+  });
+  await page
+    .locator('canvas')
+    .screenshot({ path: 'target/verification/survivor-skill-preview.png' });
+});

@@ -2,19 +2,24 @@ import { drawSurvivor } from '../../../src/features/games/survivor/renderer';
 import { loadSurvivorArt, loaded } from '../../../src/features/games/survivor/art';
 import { drawScenery } from '../../../src/features/games/survivor/scenery';
 import { VIEW } from '../../../src/features/games/survivor/content';
-import { newSurvivor } from '../../../src/features/games/survivor/engine';
+import { newSurvivor, stepSurvivor } from '../../../src/features/games/survivor/engine';
 import { spawnEnemy } from '../../../src/features/games/survivor/enemies';
 import { getTheme } from '../../../src/themes/registry';
 import type { EnemyKind } from '../../../src/features/games/survivor/types';
 
 const canvas = document.querySelector('canvas')!;
 const atlas = loadSurvivorArt();
-void atlas.ready.then(() => window.survivorQuality.draw(1));
+let ready = false;
+void atlas.ready.then(async () => {
+  await window.survivorQuality.draw(1);
+  ready = [atlas.dog, atlas.enemies, atlas.terrain, atlas.props].every(loaded);
+});
 declare global {
   interface Window {
     survivorQuality: {
       ready: () => boolean;
       checkTileCoverage: () => boolean;
+      drawSkills: () => { spark: boolean; quill: boolean };
       checkMovingTerrain: () => { returnsToScene: boolean; stableOnHit: boolean };
       draw: (
         stage: number,
@@ -26,7 +31,45 @@ declare global {
   }
 }
 window.survivorQuality = {
-  ready: () => [atlas.dog, atlas.enemies, atlas.terrain, atlas.props].every(loaded),
+  ready: () => ready,
+  drawSkills() {
+    const run = newSurvivor(42);
+    run.stage.index = 7;
+    run.nextSpawnTick = Infinity;
+    run.weapons = [
+      { id: 'spark', rank: 5, evolved: true },
+      { id: 'quill', rank: 5, evolved: true },
+    ];
+    run.weaponTimers.spark = 18;
+    const positions: [EnemyKind, number, number][] = [
+      ['golem', 160, -35],
+      ['boar', 225, 64],
+      ['slime', 346, 100],
+      ['golem', 224, -166],
+      ['mushroom', 42, -163],
+      ['boar', -220, 142],
+      ['armoredBoar', -350, -90],
+    ];
+    for (const [kind, x, y] of positions) {
+      const e = spawnEnemy(run, kind)!;
+      e.x = run.player.x + x;
+      e.y = run.player.y + y;
+    }
+    for (let i = 0; i < 19; i++) stepSurvivor(run, 1 / 60);
+    const paint = () => drawSurvivor(canvas, run, getTheme('github-dark'), atlas, false);
+    paint();
+    const both = canvas.toDataURL();
+    const attacks = run.attacks;
+    const visible = (kind: 'spark' | 'quill') => {
+      run.attacks = attacks.filter((a) => a.kind !== kind);
+      paint();
+      return canvas.toDataURL() !== both;
+    };
+    const result = { spark: visible('spark'), quill: visible('quill') };
+    run.attacks = attacks;
+    paint();
+    return result;
+  },
   checkTileCoverage() {
     const surface = document.createElement('canvas');
     surface.width = 1217;

@@ -40,9 +40,8 @@ export function drawWeaponEffect(
           dy = to.y - from.y;
         const length = Math.hypot(dx, dy) || 1;
         for (let j = 1; j < 6; j++) {
-          const offset =
-            Math.sin((a.id + i * 7 + j * 13 + (reduced ? 0 : Math.floor(tick / 4))) * 2.4) *
-            Math.min(11, length / 6);
+          const variation = Math.sin(a.id + i * 7 + j * 2 + (reduced ? 0 : Math.floor(tick / 4)));
+          const offset = (j % 2 ? 1 : -1) * (0.72 + variation * 0.28) * Math.min(13, length / 6);
           ctx.lineTo(
             from.x - a.x + (dx * j) / 6 - (dy / length) * offset,
             from.y - a.y + (dy * j) / 6 + (dx / length) * offset,
@@ -50,7 +49,12 @@ export function drawWeaponEffect(
         }
         ctx.lineTo(to.x - a.x, to.y - a.y);
       }
-      ctx.globalAlpha = Math.min(1, (a.endTick - tick) / 5);
+      const fade = Math.min(1, (a.endTick - tick) / 5);
+      ctx.globalAlpha = fade * 0.24;
+      ctx.lineWidth = 13;
+      ctx.strokeStyle = t.brightCyan;
+      ctx.stroke();
+      ctx.globalAlpha = fade;
       ctx.lineWidth = 6;
       ctx.strokeStyle = t.blue;
       ctx.stroke();
@@ -62,6 +66,17 @@ export function drawWeaponEffect(
     }
     case 'quill': {
       ctx.rotate(Math.atan2(a.direction.y, a.direction.x));
+      if (!reduced) {
+        ctx.fillStyle = t.brightMagenta;
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-38, -2);
+        ctx.lineTo(-50, 1);
+        ctx.lineTo(-14, 4);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       ctx.fillStyle = t.magenta;
       ctx.beginPath();
       ctx.moveTo(11, 0);
@@ -70,11 +85,18 @@ export function drawWeaponEffect(
       ctx.lineTo(-23, 4);
       ctx.quadraticCurveTo(-10, 8, 11, 0);
       ctx.fill();
-      ctx.strokeStyle = t.brightMagenta;
+      ctx.strokeStyle = t.black;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = t.brightYellow;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(-19, 0);
       ctx.lineTo(11, 0);
+      ctx.moveTo(-9, -1);
+      ctx.lineTo(-15, -5);
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(-11, 4);
       ctx.stroke();
       break;
     }
