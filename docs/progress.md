@@ -56,6 +56,7 @@
 | 감사 예외 | `chrono` 관리 중단 알림(`russh-sftp`·`suppaftp` 경유) 예외를 2026-12-18에 재검토 | 날짜 |
 | 라이선스 | 마스코트 이미지의 상업 이용 약관 확인, 가격 결정(정하면 "무료 개인용 앱" 문구 수정) | 사용자 결정 |
 | AM | 에이전트 모니터 AM.0~AM.7·AM.9 구현·`dev` 병합(2026-12-03): 수집 크레이트 `crates/agent-monitor`, `agent_monitor_poll`(이 PC 직접 읽기·Mac `/bin/sh`, 실행 중인 WSL 배포판, 연결된 SSH 탭), 도구 메뉴·팔레트의 `Claude Code 세션` 탭(play·fill·sessions·log·tokens 구역, 테마 파생 색, 움직임 줄이기), 세션 우클릭 메뉴(같은 기계의 탭으로 이동, 이 폴더에서 터미널 열기, 복사), 5h·7d 사용률과 소진 예상 시각(상태 줄 예시 스크립트는 안내서), 경고와 두 세션의 같은 파일·폴더 충돌 표시. Windows에서 typecheck·lint·format, vitest 1,845, 관련 Playwright 10개 spec(도구 메뉴 순서 기대값 갱신 포함), clippy, `cargo test --workspace`(lib 931, 크레이트 25), `test-agent-monitor-native.mjs` 통과(병합 전 브랜치). [검증 기록](verification/agent-monitor.md) | 대기: 상태 줄이 `rate_limits`·`context_window`를 실제로 넘기는지(사람), 실제 SSH 서버의 Claude Code, Mac 빌드·실기기(M.46), 이 PC·WSL 탭의 메뉴 동작 실제 앱 확인. 후속: 독립 창 분리, 폴더의 파일 탐색·Git 보기 메뉴, 작업 ID·미커밋 변경 수, AT.3·IX.3 알림 연결, AM.8 단독 실행(선택) |
+| UI 밀도 | 탭 바 34→30px(제목 세로 가운데), 도구 메뉴·명령 팔레트 행 28px, 채팅 헤더 29px, 터미널 기본 글꼴 14→13, 터널 목록 제목·도구 출발지 줄 정렬(2026-12-03 `dev`). 브라우저 fixture에서 측정·Playwright 확인만 했다 | 실제 앱(WebView2)과 Mac WKWebView에서 눈으로 확인(사람) |
 | 구조 | [architecture-review](architecture-review.md)의 열린 ID(F4, F5, B1~B8, B10, U*, T*) | ID 단위 별도 작업 |
 
 ## 다음 첫 행동
