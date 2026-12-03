@@ -2,7 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { folderTerminal } from '../../../src/app/folderActions';
 import type { Opening } from '../../../src/app/tabOpening';
-import type { FileEntry } from '../../../src/features/sftp/fileList';
+import type { FileEntry } from '../../../src/features/files/fileList';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
 import type { InstalledEditor } from '../../../src/lib/externalEdit';
 import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
@@ -144,7 +144,7 @@ const session = {
 
 // Loaded after the stub, since `desktop` is read when the IPC module loads.
 const { SidebarFiles } = await import('../../../src/app/SidebarFiles');
-const { FtpPane } = await import('../../../src/features/sftp/FtpPane');
+const { FtpPane } = await import('../../../src/features/files/FtpPane');
 applyTheme(getCurrentTheme());
 const terminal = folderTerminal(
   (from, opening) => void record.opened.push([from.tabId, opening]),

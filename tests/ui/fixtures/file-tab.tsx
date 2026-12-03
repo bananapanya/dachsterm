@@ -215,7 +215,7 @@ const [{ useWorkspaceLayout }, { useFileTabs }, { WorkspaceGrid }, { PlainTab },
     import('../../../src/app/useFileTabs'),
     import('../../../src/app/WorkspaceGrid'),
     import('../../../src/app/GroupTabBar'),
-    import('../../../src/features/sftp/fileTree'),
+    import('../../../src/features/files/fileTree'),
   ]);
 const { tabKey } = await import('../../../src/app/workspaceLayout');
 const { HeaderMenus } = await import('../../../src/app/HeaderTools');

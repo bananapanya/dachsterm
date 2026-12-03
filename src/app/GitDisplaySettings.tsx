@@ -7,7 +7,7 @@ import {
   useTerminalPreferences,
   type TerminalPreferences,
 } from '../features/terminal/preferences';
-import '../features/sftp/files.css';
+import '../features/files/files.css';
 import { saveGitDisplay, useGitDisplay, type GitDisplay } from '../lib/gitDisplay';
 import { badgeSuffix, badgeText } from './promptBadge';
 import './gitDisplaySettings.css';

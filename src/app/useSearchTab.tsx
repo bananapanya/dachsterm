@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { folderOf, type SearchMode } from '../features/search/searchState';
 import type { HitActions, SearchPlace } from '../features/search/SearchTab';
-import { AddressBar } from '../features/sftp/AddressBar';
+import { AddressBar } from '../features/files/AddressBar';
 import type { TerminalSession } from '../features/terminal/session';
 import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
 import { requestAddressGo } from '../lib/addressRequest';

@@ -3,7 +3,7 @@ import { KubeWorkspace, type KubeCopyResult } from '../features/kube/KubeWorkspa
 import { kubeDisplay } from '../features/kube/kubeModel';
 import { LocalCluster } from '../features/kube/localCluster';
 import type { PodTerminalRequest } from '../features/kube/podShell';
-import { FtpPane } from '../features/sftp/FtpPane';
+import { FtpPane } from '../features/files/FtpPane';
 import { usePaneView } from '../features/terminal/paneView';
 import type { TerminalSession } from '../features/terminal/session';
 import { capabilities } from '../features/terminal/sessionKind';

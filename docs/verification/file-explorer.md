@@ -249,7 +249,7 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 
 ## FX.1 주소줄
 
-구현: `features/sftp/AddressBar.tsx`·`addressBar.css`·`useAddressCompletion.ts`·`pathSegments.ts`·`pathCompletion.ts`·`recentFolders.ts`, `lib/addressRequest.ts`, `app/fileActions.ts`(팔레트 `경로로 이동…`), `lib/shell.ts`의 `portableQuote`. `fileTree.tsx`의 `FilePathBar`와 `.path-form` CSS를 지웠다. 두 패널은 순증 없이 바꿨다(`FilePanel.tsx` 880→879, `LocalFilePanel.tsx` 395→395).
+구현: `features/files/AddressBar.tsx`·`addressBar.css`·`useAddressCompletion.ts`·`pathSegments.ts`·`pathCompletion.ts`·`recentFolders.ts`, `lib/addressRequest.ts`, `app/fileActions.ts`(팔레트 `경로로 이동…`), `lib/shell.ts`의 `portableQuote`. `fileTree.tsx`의 `FilePathBar`와 `.path-form` CSS를 지웠다. 두 패널은 순증 없이 바꿨다(`FilePanel.tsx` 880→879, `LocalFilePanel.tsx` 395→395).
 
 자동 검사(macOS, 2026-12-01, `06057b5` 위 미커밋 FX.1 변경. 도중에 `dev`의 `579d5f7`(쿠버네티스 문구)로 빨리 감고 typecheck·lint·format·vitest 1,566·Playwright 665를 다시 돌려 같은 결과):
 
@@ -266,7 +266,7 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 
 ## FX.2 폴더에서 넘어가기
 
-구현: Rust `local_start.rs`(시작 폴더 검사와 셸 명령), `local.rs`의 `local_open { folder }`, `editor_location.rs`의 `folders` 표시, `local_files.rs`의 `local_files_edit` 폴더 검사. 화면 `lib/shell.ts`(`cmdQuote`·`powershellQuote`·`localShell`·`quotePath`·`cdLine`), `features/terminal/pathInsert.ts`·`launch.ts`·`transport.ts`, `features/sftp/fileTree.tsx`의 `FileListArea`, `AddressBar.tsx`, `app/folderActions.ts`·`tabOpening.ts`·`fileActions.ts`·`useFolderEditors.ts`·`SidebarFiles.tsx`. 순증 금지 파일은 `App.tsx` 711→711, `FilePanel.tsx` 879→879이고 `LocalFilePanel.tsx`는 395→397이다. 새 IPC 명령은 없다(`local_open`에 선택 인자 `folder`).
+구현: Rust `local_start.rs`(시작 폴더 검사와 셸 명령), `local.rs`의 `local_open { folder }`, `editor_location.rs`의 `folders` 표시, `local_files.rs`의 `local_files_edit` 폴더 검사. 화면 `lib/shell.ts`(`cmdQuote`·`powershellQuote`·`localShell`·`quotePath`·`cdLine`), `features/terminal/pathInsert.ts`·`launch.ts`·`transport.ts`, `features/files/fileTree.tsx`의 `FileListArea`, `AddressBar.tsx`, `app/folderActions.ts`·`tabOpening.ts`·`fileActions.ts`·`useFolderEditors.ts`·`SidebarFiles.tsx`. 순증 금지 파일은 `App.tsx` 711→711, `FilePanel.tsx` 879→879이고 `LocalFilePanel.tsx`는 395→397이다. 새 IPC 명령은 없다(`local_open`에 선택 인자 `folder`).
 
 자동 검사(macOS, 2026-12-01, `dev`의 `32d1a52`를 병합한 FX.2 브랜치):
 
@@ -288,7 +288,7 @@ ZIP 이름: Python `zipfile`의 이름 인코딩을 바꿔 UTF-8 표시(일반 �
 
 ## FX.3 목록 가독성과 키보드 이동
 
-구현: `features/sftp/nameParts.ts`(줄기·확장자, 수정 시각 글자, 툴팁), `folderHistory.ts`(이동 기록), `treeKeys.ts`(키 판정, 글자 이동), `useTreeKeys.ts`(한 행 탭 순서, 목록·패널 키, 마우스 옆 버튼, 기록), `fileTree.tsx`의 `FileTreeRow`·`FileListArea`·`useFileTree`, `fileMenuItems.ts`의 `isDeleteKey`·`fileKeys.delete`, `files.css`. 행의 더블클릭 동작은 `onDoubleClick` 대신 `enter`로 받는다(Enter와 같이 쓴다). 순증 금지 `FilePanel.tsx`는 879→879, `LocalFilePanel.tsx`는 397→392, `fileTree.tsx`는 247→287이다. 새 IPC 명령은 없다.
+구현: `features/files/nameParts.ts`(줄기·확장자, 수정 시각 글자, 툴팁), `folderHistory.ts`(이동 기록), `treeKeys.ts`(키 판정, 글자 이동), `useTreeKeys.ts`(한 행 탭 순서, 목록·패널 키, 마우스 옆 버튼, 기록), `fileTree.tsx`의 `FileTreeRow`·`FileListArea`·`useFileTree`, `fileMenuItems.ts`의 `isDeleteKey`·`fileKeys.delete`, `files.css`. 행의 더블클릭 동작은 `onDoubleClick` 대신 `enter`로 받는다(Enter와 같이 쓴다). 순증 금지 `FilePanel.tsx`는 879→879, `LocalFilePanel.tsx`는 397→392, `fileTree.tsx`는 247→287이다. 새 IPC 명령은 없다.
 
 자동 검사(macOS, 2026-12-01, `dev`의 `c68a0d0` 위 미커밋 FX.3 변경. `origin/dev`에 새 커밋이 없어 병합은 변화 없음):
 
@@ -351,7 +351,7 @@ Rust 시험이 보는 것(시험용 압축은 시험 안에서 바이트로 만�
 
 ## FX.4 찾기 탭과 이름 찾기
 
-구현: Rust `file_search.rs`와 `file_search/`(`local.rs`, `remote.rs`, `parse.rs`), `stops.rs`(FX.6의 중지 레지스트리를 옮김), `archive_view.rs`(`Scans`가 `Stops`를 씀), `lib.rs`의 앱 종료 정리. 화면 `features/search/`(`SearchTab.tsx`, `useFileSearch.ts`, `searchState.ts`, `search.css`), `app/useSearchTab.tsx`·`useToolTabs.tsx`·`folderActions.ts`·`fileActions.ts`·`SidebarFiles.tsx`·`useHandoffRouter.ts`·`useFileTabs.tsx`(`open`의 `beside`), `lib/handoff.ts`(`fileSearch`), `lib/addressRequest.ts`(`requestAddressGo`), `features/sftp/AddressBar.tsx`(`requests`). 명령 `file_search_start`, `file_search_cancel`을 네 곳에 등록했다. 새 의존성은 `ignore` 0.4.35이고 잠금 파일에 더해진 크레이트는 `ignore`, `globset` 0.4.22, `bstr` 1.14.0, `crossbeam-deque` 0.8.8, `crossbeam-epoch` 0.9.21 다섯이다(1절의 13개 중 나머지 `grep-*`·`encoding_rs_io`·`memmap2`는 FX.5 몫). 순증 금지 파일은 `App.tsx` 711→709이고 `FilePanel.tsx`·`LocalFilePanel.tsx`는 고치지 않았다.
+구현: Rust `file_search.rs`와 `file_search/`(`local.rs`, `remote.rs`, `parse.rs`), `stops.rs`(FX.6의 중지 레지스트리를 옮김), `archive_view.rs`(`Scans`가 `Stops`를 씀), `lib.rs`의 앱 종료 정리. 화면 `features/search/`(`SearchTab.tsx`, `useFileSearch.ts`, `searchState.ts`, `search.css`), `app/useSearchTab.tsx`·`useToolTabs.tsx`·`folderActions.ts`·`fileActions.ts`·`SidebarFiles.tsx`·`useHandoffRouter.ts`·`useFileTabs.tsx`(`open`의 `beside`), `lib/handoff.ts`(`fileSearch`), `lib/addressRequest.ts`(`requestAddressGo`), `features/files/AddressBar.tsx`(`requests`). 명령 `file_search_start`, `file_search_cancel`을 네 곳에 등록했다. 새 의존성은 `ignore` 0.4.35이고 잠금 파일에 더해진 크레이트는 `ignore`, `globset` 0.4.22, `bstr` 1.14.0, `crossbeam-deque` 0.8.8, `crossbeam-epoch` 0.9.21 다섯이다(1절의 13개 중 나머지 `grep-*`·`encoding_rs_io`·`memmap2`는 FX.5 몫). 순증 금지 파일은 `App.tsx` 711→709이고 `FilePanel.tsx`·`LocalFilePanel.tsx`는 고치지 않았다.
 
 자동 검사(macOS, 2026-12-01, `origin/dev` `706b06c`(FX.3, IX.5 포함)를 병합한 FX.4 브랜치. 병합에서 Rust와 잠금 파일은 바뀌지 않았다):
 

@@ -483,10 +483,10 @@ IPC(`src-tauri/src/named_workspaces.rs`. 모두 `async` + `spawn_blocking`, engi
 
 이름 붙인 폴더:
 
-- "지금 작업 공간"은 이 실행에서 마지막으로 열거나 저장한 작업 공간이다. 탭 구성이 바뀌어도 유지되고, 다른 작업 공간을 열거나 저장하면 바뀌며, 지우면 없어진다. 재시작하면 없다(자동 복원하지 않으므로 지금 작업 공간도 되살리지 않는다). `lib/workspaceFolders.ts`의 작은 저장소(`current`, `set`, `subscribe`, `of(place)`)가 이름과 폴더 목록을 들고 `features/sftp`와 `app`이 함께 읽는다.
+- "지금 작업 공간"은 이 실행에서 마지막으로 열거나 저장한 작업 공간이다. 탭 구성이 바뀌어도 유지되고, 다른 작업 공간을 열거나 저장하면 바뀌며, 지우면 없어진다. 재시작하면 없다(자동 복원하지 않으므로 지금 작업 공간도 되살리지 않는다). `lib/workspaceFolders.ts`의 작은 저장소(`current`, `set`, `subscribe`, `of(place)`)가 이름과 폴더 목록을 들고 `features/files`와 `app`이 함께 읽는다.
 - 위치는 SSH 세션(세션 ID) 또는 이 PC 셸·WSL(로컬 셸 ID)이다. 주소줄 최근 폴더의 위치 키와 같다. FTP 탭은 폴더 메뉴를 받지 않아 넣지 않는다.
 - 더하기·빼기: 지금 작업 공간이 있을 때 폴더 행·목록 빈 곳·주소줄 우클릭에 `작업 공간 폴더로 추가…`(`FolderMenuActions`의 선택 동작). 창 `작업 공간 폴더 추가`에 `이름`(폴더 이름으로 채움), 위치와 경로, `추가`·`취소`. 이미 든 폴더면 같은 자리에 `작업 공간 폴더에서 빼기`. 폴더가 사라져 메뉴로 닿지 못할 때를 위해 목록 창에서도 `빼기`로 지운다.
-- 주소줄 후보: 입력이 비었을 때 그 위치의 이름 붙인 폴더를 최근 폴더보다 앞에 낸다(`이름 · 경로`, 고르면 경로). 최근 폴더와 겹치는 경로는 한 번만 낸다. 순수 함수 `folderChoices(named, recent, current)`를 `recentFolders.ts`에 둔다. `features/sftp`는 `lib` 저장소만 읽는다.
+- 주소줄 후보: 입력이 비었을 때 그 위치의 이름 붙인 폴더를 최근 폴더보다 앞에 낸다(`이름 · 경로`, 고르면 경로). 최근 폴더와 겹치는 경로는 한 번만 낸다. 순수 함수 `folderChoices(named, recent, current)`를 `recentFolders.ts`에 둔다. `features/files`는 `lib` 저장소만 읽는다.
 - 팔레트: 묶음 `작업 공간 폴더`, 묶음 제목 `작업 공간 폴더 · <이름>`, 항목 제목은 폴더 이름, 보조 문구는 위치 이름과 경로다. 고르면 그 위치의 탭(포커스된 탭이 그 위치면 그 탭, 아니면 탭 순서의 첫 탭)으로 가서 파일 보기를 열고 `requestAddressGo`로 그 폴더로 간다. 그 위치의 탭이 없으면 막힘 "이 위치에 열린 탭이 없습니다. 탭을 연 뒤 다시 실행하세요." 폴더가 사라졌으면 파일 보기의 기존 오류 표시가 알린다.
 
 화면과 입구:
@@ -512,7 +512,7 @@ IPC(`src-tauri/src/named_workspaces.rs`. 모두 `async` + `spawn_blocking`, engi
   - `useAppActions.tsx`(178): `useNamedWorkspaces`, 팔레트 출처, 창. 약 195. `paletteItems.ts`(123), `paletteSearch.ts`(136, 묶음 둘), `CommandPalette.tsx`(154, 목록 읽기): 각각 10줄 안.
   - `tabMenu.ts`(148)·`useTabMenu.tsx`(157): 두 항목. 약 160·162.
   - `useChatTabs.tsx`(300): `restore`, `savedOf`. 약 315.
-  - `folderActions.ts`(91)·`SidebarFiles.tsx`(95): 폴더 메뉴 두 항목. `features/sftp/useAddressCompletion.ts`(143)·`recentFolders.ts`(54): 후보.
+  - `folderActions.ts`(91)·`SidebarFiles.tsx`(95): 폴더 메뉴 두 항목. `features/files/useAddressCompletion.ts`(143)·`recentFolders.ts`(54): 후보.
   - `storage.rs`(584): 약 588. `lib.rs`(523): `mod`와 명령 넷, 약 528. `build.rs`, `capabilities/main.json`.
 - `actionCatalog.ts`(397), `AddressBar.tsx`(388), `terminal/session.ts`(400), `KubeTree.tsx`는 고치지 않는다. 새 넘겨주기 종류는 없다.
 - 규모: 새 코드 약 1,800줄(시험 제외), 시험 약 900줄. 끊을 곳은 셋이다: (1) 저장소·IPC, 터미널 탭과 배치, 탭별 폴더, 세 창, 팔레트·탭 메뉴, 인증 창·금고 대기열 (2) 채팅과 터널 (3) 이름 붙인 폴더(주소줄, 팔레트, 폴더 메뉴).

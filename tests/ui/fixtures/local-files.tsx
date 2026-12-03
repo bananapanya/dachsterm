@@ -2,7 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { FileDecorationsContext } from '../../../src/components/fileDecorations';
 import { FileOpenContext } from '../../../src/components/fileOpen';
-import type { FileEntry } from '../../../src/features/sftp/fileList';
+import type { FileEntry } from '../../../src/features/files/fileList';
 import type { TerminalSession } from '../../../src/features/terminal/session';
 import { workspaceFolders } from '../../../src/lib/workspaceFolders';
 import { applyTheme } from '../../../src/themes/adapters/css';
@@ -113,7 +113,7 @@ const session = {
 } as unknown as TerminalSession;
 
 // Loaded after the stub, since `desktop` is read when the IPC module loads.
-const { LocalFilePanel } = await import('../../../src/features/sftp/LocalFilePanel');
+const { LocalFilePanel } = await import('../../../src/features/files/LocalFilePanel');
 applyTheme(getCurrentTheme());
 // `?named=` opens a named workspace with that folder of this shell, for the address bar's list.
 const named = new URLSearchParams(location.search).get('named');

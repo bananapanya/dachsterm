@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { folderTerminal } from '../../../src/app/folderActions';
 import type { SearchEvent } from '../../../src/features/search/searchState';
 import type { Handoff } from '../../../src/lib/handoff';
-import type { FileEntry } from '../../../src/features/sftp/fileList';
+import type { FileEntry } from '../../../src/features/files/fileList';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
 import { HandoffContext } from '../../../src/lib/handoff';
 import { applyTheme } from '../../../src/themes/adapters/css';

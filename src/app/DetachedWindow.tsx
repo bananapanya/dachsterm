@@ -9,7 +9,7 @@ import { useTheme } from '../themes/useTheme';
 import { call, errorText, type Profile } from '../lib/ipc';
 import { TerminalSession } from '../features/terminal/session';
 import { SessionTerminal } from './SessionTerminal';
-import { FilePanel } from '../features/sftp/FilePanel';
+import { FilePanel } from '../features/files/FilePanel';
 import { Icon } from '../components/Icon';
 import { ToolbarMenu } from '../components/ToolbarMenu';
 import { StatusBar } from './StatusBar';
