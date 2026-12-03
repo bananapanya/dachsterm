@@ -162,7 +162,7 @@
   "editor.textDocument.largeFileOpenedInRead": "Large file opened in read-only mode with syntax highlighting disabled.",
   "editor.textDocument.original": "Original text",
   "editor.textDocument.preview": "Preview",
-  "editor.textDocument.previewPreparing": "Preview preparation in progress…",
+  "editor.textDocument.previewPreparing": "Preparing preview…",
   "editor.textDocument.reloadingTheFileWillLose": "Reading the file again will cause you to lose the content you've currently edited.",
   "editor.textDocument.serverContent": "Server content",
   "editor.textDocument.someBytesCannotBeRepresented": "Some bytes cannot be saved with this encoding, and some characters may appear corrupted. To avoid corrupting the original content, disable editing. Try changing the encoding in the status bar.",

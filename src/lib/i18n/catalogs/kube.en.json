@@ -704,7 +704,7 @@
   "kube.runtimeSections.threads": "Threads",
   "kube.runtimeSections.tooManyProcessesOnlyA": "Process count is high; only some were read.",
   "kube.runtimeSections.waitingQueue": "Waiting queue",
-  "kube.tree.endpointReady": "Endpoint preparation {readyEndpoints}/{notReadyEndpoints}",
+  "kube.tree.endpointReady": "Endpoints ready {readyEndpoints}/{notReadyEndpoints}",
   "kube.tree.namespaceServicePod": "namespace > service > pod",
   "kube.tree.namespaceWorkloadPod": "namespace > workload > pod",
   "kube.tree.noService": "No service",
