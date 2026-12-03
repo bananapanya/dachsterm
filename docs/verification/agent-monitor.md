@@ -46,9 +46,24 @@ roadmap §6.19. 작업이 끝나 더 참조하지 않으면 지운다.
 - 실제 앱: `node scripts/test-agent-monitor-native.mjs`(`verify-windows.ps1 -Native`에 연결) PASS 3줄. `CLAUDE_CONFIG_DIR`로 만든 가짜 폴더와 살아 있는 대리 프로세스로 세션 표시, 기록 추가 반영, 프로세스 종료 뒤 퇴장을 확인했다. `.key` 파일을 같은 폴더에 두고 읽지 않음을 전제로 한다(읽기 목록에 없음).
 - 상태 줄 예시 스크립트(안내서 `사용 한도 표시`): 같은 표본 JSON으로 Git Bash `sh`, PowerShell 5.1, WSL `dash`에서 파일이 `~/.claude/agent-monitor/<session_id>.json`에 쓰이고 모델 이름이 출력됨을 확인했다.
 
+## Windows 실환경 확인 (2026-12-03, 브랜치 `verify/am-windows`)
+
+사용자 요청으로 이 PC의 Claude Code 사용자 설정에 안내서의 PowerShell 상태 줄 스크립트를 등록했다(`~/.claude/settings.json`의 `statusLine`, 원래 파일은 `settings.json.before-agent-monitor`로 보관).
+
+- 상태 줄 실제 값: 앱의 PowerShell 탭에서 실제 `claude` 2.1.114(`--model haiku`, 한 턴)를 실행했다. 상태 줄 파일의 첫 기록에는 `rate_limits`가 없고, 응답 뒤 다시 그려질 때 `rate_limits.five_hour`·`seven_day`(`used_percentage`, `resets_at`)가 들어왔다. `context_window`는 첫 기록부터 `context_window_size`, `used_percentage`, `remaining_percentage`, `current_usage`, `total_input_tokens`, `total_output_tokens`를 담았다. 모니터 맨 윗줄에 5h·7d 사용률과 리셋까지 남은 시간이 나왔다.
+- VS Code 확장 2.1.335 세션은 설정 뒤에도 상태 줄 파일을 남기지 않았다. 사용률은 터미널에서 실행한 세션이 있을 때만 나온다(안내서에 적음).
+- 실행하는 동안 `claude`가 사용자 설정(`autoUpdatesChannel: latest`)에 따라 2.1.335로 올라갔다. 새 버전은 처음 실행할 때 렌더러·브라우저 도구 질문을 띄우는데, 사용자 설정을 정하는 질문이라 검사가 답하지 않는다. 그래서 `npm run test:agent-monitor:live`는 키를 보내지 않고 요청을 인자로 넘기며, 사람이 `%TEMP%\dachsterm-am-live`에서 `claude`를 한 번 실행해 신뢰·첫 실행 질문에 답해 둔 뒤에만 돈다. 이 형태로는 아직 끝까지 돌리지 않았다(질문 대기에서 안내와 함께 멈추는 것만 확인).
+- 이 PC·WSL 탭 메뉴: `node scripts/test-agent-monitor-native.mjs` PASS 9줄. 가짜 폴더를 `WSLENV`로 WSL Ubuntu-24.04에도 넘기고 WSL 안 대리 프로세스로 세션을 만들어, 두 기계 모두 세션 표시, `이 폴더에서 터미널 열기`(PowerShell은 `Get-Location`, WSL은 `$PWD`로 폴더 확인), 같은 기계의 탭으로 이동, 프로세스 종료 뒤 퇴장을 확인했다.
+- SSH 서버: `npm run test:agent-monitor:ssh` PASS 4줄. Docker OpenSSH 서버에 가짜 폴더와 대리 프로세스를 두고 앱의 SSH 탭 연결로 세션 표시, 증분 읽기, 서버 폴더에서 터미널 열기(새 연결이 셸을 띄운 뒤 `cd`), 종료 뒤 퇴장을 확인했다. 서버에서 실제 Claude Code를 돌린 것은 아니다.
+- 실제 화면에서 고친 것:
+  - 대화 제목: 세션 이름이 Claude Code가 폴더로 만든 이름(`nameSource: derived`, 예 `dachsterm-workspace-76`)이라 같은 저장소의 세션들이 구분되지 않았다. 사용자 이름 → 대화 제목(`ai-title`) → 자동 이름 → 폴더 순으로 바꿨다.
+  - `⇧F10`의 `⇧`처럼 글꼴이 한 칸보다 넓게 그리는 기호가 다음 글자와 겹쳤다. 한 칸에 맞춰 줄인다(`grid.test.ts`).
+  - play 구역에서 긴 이름끼리 겹쳤다. 캐릭터 간격에 맞춰 자른다.
+  - 화살표 선택이 순환해 마지막에서 처음으로 가는데, 처음으로 바로 갈 키가 없었다. `Home`·`End`를 넣었다.
+- 실제 데이터에서 같은 저장소의 두 세션(이 대화와 메인 트리의 다른 세션)에 같은 폴더 충돌 표시가 떴다.
+
 대기:
 
-- Claude Code가 상태 줄 명령에 `rate_limits`·`context_window`를 실제로 넘기는지(이 PC에 상태 줄 설정이 없고 앱은 설정을 바꾸지 않는다). 사람이 안내서 스크립트를 붙여 확인한다.
-- 실제 SSH 서버의 Claude Code 세션 읽기(서버에 Claude Code가 있는 환경 필요). 같은 `sh` 스크립트이므로 WSL 결과로 대신하지 않는다.
+- Claude Code가 있는 실제 SSH 서버. 읽기 경로(앱의 SSH 연결, `sh` 스크립트, 증분 읽기, 생존 확인)는 위 OpenSSH 검사로 확인했다.
+- 고정 폴더를 사람이 한 번 준비한 뒤의 `test:agent-monitor:live` 전체 실행.
 - Mac: 빌드, `/bin/sh` 로컬 읽기, 프로세스 생존 확인(`kill -0`), WKWebView의 캔버스 글꼴 폭.
-- 이 PC·WSL 탭의 `이 폴더에서 터미널 열기`와 탭 이동은 실제 앱에서 눌러 보지 않았다(SSH 탭 경로는 기존 FX.2의 `openHere`).

@@ -26,6 +26,8 @@
     "test:file-preview": "node scripts/test-local-native.mjs --file-preview-only",
     "test:document-editor": "node scripts/test-local-native.mjs --document-editor-only",
     "test:chat-native": "node scripts/test-local-native.mjs --chat-only",
+    "test:agent-monitor:ssh": "node scripts/test-agent-monitor-ssh-native.mjs",
+    "test:agent-monitor:live": "node scripts/test-agent-monitor-live.mjs",
     "test:git-settings": "node scripts/test-local-native.mjs --git-settings-only",
     "test:git-diff": "node scripts/test-local-native.mjs --git-diff-only",
     "test:native:edit": "node scripts/run-engine-probe.mjs --native --edit-only --reuse-build",

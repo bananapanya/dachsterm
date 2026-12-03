@@ -1,12 +1,21 @@
 // The agent monitor (AM) in the built app, reading a made-up Claude Code folder on this PC: a
 // session of a live process appears, follows its transcript as it grows, shows its subagent and the
-// status line's usage, and leaves when the process ends. CLAUDE_CONFIG_DIR points the app at that
-// folder, so the user's own sessions are not part of the run. Running WSL distributions are read
-// as in normal use; the checks look only for the made-up session.
+// status line's usage, offers a terminal in its folder and its machine's tab, and leaves when the
+// process ends. CLAUDE_CONFIG_DIR points the app at that folder, so the user's own sessions are not
+// part of the run, and WSLENV hands the same folder to the first running WSL distribution, where a
+// second made-up session of a live Linux process gets the same checks in that distribution's tab.
+// Without a running distribution those steps are skipped.
 import { expect } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
@@ -14,6 +23,9 @@ import { launchNativeApp } from './lib/native-app.mjs';
 const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-am-'));
 const claude = path.join(directory, 'claude');
 const sessionId = randomUUID();
+/** The session's working folder: a real one, so a terminal can start in it. */
+const work = path.join(directory, 'am-fixture');
+mkdirSync(work);
 const project = path.join(claude, 'projects', 'E--Work-am-fixture');
 const transcript = path.join(project, `${sessionId}.jsonl`);
 /** A process that lives until the check ends it, standing in for a Claude Code process. */
@@ -51,7 +63,7 @@ write(
   JSON.stringify({
     pid: holder.pid,
     sessionId,
-    cwd: 'E:\\Work\\am-fixture',
+    cwd: work,
     startedAt: now,
     status: 'busy',
     version: '2.1.80',
@@ -77,9 +89,55 @@ write(
   }),
 );
 
+/** The first running distribution other than Docker's, or null. */
+const distro =
+  spawnSync('wsl.exe', ['--list', '--running', '--quiet'], { encoding: 'utf16le' })
+    .stdout?.replace(/\0|\r/g, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .find((name) => name && !name.startsWith('docker-desktop')) ?? null;
+const wsl = (...args) =>
+  spawnSync('wsl.exe', ['--distribution', distro, '--exec', ...args], {
+    encoding: 'utf8',
+  }).stdout.trim();
+let wslHolder = null;
+let wslWork = null;
+if (distro) {
+  wslWork = wsl('mktemp', '-d', '/tmp/am-wsl-XXXXXX');
+  // A Linux process lives only while its wsl.exe does: the shell tells its PID, then sleeps.
+  wslHolder = spawn(
+    'wsl.exe',
+    ['--distribution', distro, '--exec', 'sh', '-c', 'echo $$; exec sleep 600'],
+    {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    },
+  );
+  const wslPid = Number(
+    await new Promise((resolve) => wslHolder.stdout.once('data', (data) => resolve(String(data)))),
+  );
+  const wslSession = randomUUID();
+  write(
+    path.join(claude, 'sessions', `${wslPid}.json`),
+    JSON.stringify({
+      pid: wslPid,
+      sessionId: wslSession,
+      cwd: wslWork,
+      startedAt: now,
+      status: 'busy',
+    }),
+  );
+  write(
+    path.join(claude, 'projects', '-tmp-am-wsl', `${wslSession}.jsonl`),
+    assistant('w1', 60_000, 'ls'),
+  );
+}
+
 const app = await launchNativeApp({
   directory: path.join(directory, 'app'),
-  env: { CLAUDE_CONFIG_DIR: claude },
+  env: {
+    CLAUDE_CONFIG_DIR: claude,
+    WSLENV: [process.env.WSLENV, 'CLAUDE_CONFIG_DIR/p'].filter(Boolean).join(':'),
+  },
 });
 const { page } = app;
 const summary = page.locator('.agent-monitor .sr-only');
@@ -97,11 +155,105 @@ try {
 
   if (process.env.DACHSTERM_AM_SHOT) await page.screenshot({ path: process.env.DACHSTERM_AM_SHOT });
 
+  // A local shell tab makes this PC's sessions offer its tab and a terminal in their folder.
+  const monitorTab = page.getByRole('tab', { name: 'Claude Code 세션' });
+  const shells = page.getByRole('tab', { name: /^Windows PowerShell/ });
+  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
+  await expect(shells).toHaveCount(1);
+  const sessionMenu = async (name = 'am-fixture') => {
+    await monitorTab.click();
+    const names = (await summary.innerText()).split(', ').map((s) => s.split(' ')[0]);
+    // Keys sent while the tab is still coming to the front can be lost.
+    const screen = page.locator('.agent-monitor [tabindex="0"]').first();
+    await expect(page.locator('.agent-monitor canvas')).toBeVisible();
+    await screen.focus();
+    await expect(screen).toBeFocused();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Home');
+    for (let i = 0; i < names.indexOf(name); i++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Shift+F10');
+    return page.getByRole('menu', { name: '세션 메뉴' });
+  };
+  await (await sessionMenu()).getByRole('menuitem', { name: '이 폴더에서 터미널 열기' }).click();
+  await expect(shells).toHaveCount(2);
+  const shell = page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
+  const input = shell.locator('.xterm-helper-textarea');
+  await expect(shell.locator('.xterm-accessibility-tree')).toContainText(/\S/, { timeout: 15000 });
+  await input.focus();
+  await input.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Write-Output ("AMPWD:" + (Get-Location).Path)');
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await input.press('Enter');
+  await expect(shell.locator('.xterm-accessibility-tree')).toContainText(
+    `AMPWD:${realpathSync.native(work)}`,
+    {
+      timeout: 15000,
+    },
+  );
+  console.log('PASS the session menu opens a terminal in the session folder');
+  await (await sessionMenu()).getByRole('menuitem', { name: '같은 기계의 탭으로 이동' }).click();
+  await expect(page.locator('.agent-monitor canvas')).toBeHidden();
+  await expect(page.getByRole('tab', { name: /^Windows PowerShell/, selected: true })).toHaveCount(
+    1,
+  );
+  console.log('PASS the session menu goes to a tab on this PC');
+
+  if (distro) {
+    const name = path.posix.basename(wslWork);
+    await monitorTab.click();
+    // 60,000 of an assumed 200,000 window: 30%.
+    await expect(summary).toContainText(`${name} working 30%`, { timeout: 20_000 });
+    console.log(`PASS a session in WSL (${distro}) appears`);
+    const linuxTabs = page.getByRole('tab', { name: distro });
+    await page.locator('.local-targets .local-target').filter({ hasText: distro }).first().click();
+    await expect(linuxTabs).toHaveCount(1);
+    await (
+      await sessionMenu(name)
+    )
+      .getByRole('menuitem', { name: '이 폴더에서 터미널 열기' })
+      .click();
+    await expect(linuxTabs).toHaveCount(2);
+    const linux = page.getByRole('region', { name: `${distro} 터미널`, exact: true });
+    const tree = linux.locator('.xterm-accessibility-tree');
+    await expect(tree).toContainText(wslWork, { timeout: 15000 });
+    const linuxInput = linux.locator('.xterm-helper-textarea');
+    await linuxInput.focus();
+    await linuxInput.evaluate((element) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', 'printf "AMPWD:%s\\n" "$PWD"');
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await linuxInput.press('Enter');
+    await expect(tree).toContainText(`AMPWD:${wslWork}`, { timeout: 15000 });
+    console.log('PASS the WSL session menu opens a terminal in its folder in that distribution');
+    await (
+      await sessionMenu(name)
+    )
+      .getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })
+      .click();
+    await expect(page.getByRole('tab', { name: distro, selected: true })).toHaveCount(1);
+    console.log('PASS the WSL session menu goes to a tab of that distribution');
+    wslHolder.kill();
+    await monitorTab.click();
+    await expect(summary).not.toContainText(name, { timeout: 15_000 });
+    console.log('PASS the WSL session leaves when its process ends');
+  } else console.log('SKIP WSL steps: no running distribution');
+
   holder.kill();
+  await monitorTab.click();
   await expect(summary).not.toContainText('am-fixture', { timeout: 15_000 });
   console.log('PASS the session leaves when its process ends');
 } finally {
   holder.kill();
+  wslHolder?.kill();
+  if (wslWork) wsl('rmdir', wslWork);
   await app.stop();
-  rmSync(directory, { recursive: true, force: true });
+  // A shell the app started in the folder can hold it for a moment after the app closes.
+  rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 }

@@ -55,7 +55,7 @@
 | 표시 형식 | 쿠버네티스 영어 화면의 대소문자 표기가 제각각이다(`tree`, `Log Search`, `Group menu`). 날짜·시각 6곳은 표시 언어 로캘을 따르게 고쳤다(실제 앱의 영어 화면에서는 미확인) | 미수정 |
 | 감사 예외 | `chrono` 관리 중단 알림(`russh-sftp`·`suppaftp` 경유) 예외를 2026-12-18에 재검토 | 날짜 |
 | 라이선스 | 마스코트 이미지의 상업 이용 약관 확인, 가격 결정(정하면 "무료 개인용 앱" 문구 수정) | 사용자 결정 |
-| AM | 에이전트 모니터 AM.0~AM.7·AM.9 구현·`dev` 병합(2026-12-03): 수집 크레이트 `crates/agent-monitor`, `agent_monitor_poll`(이 PC 직접 읽기·Mac `/bin/sh`, 실행 중인 WSL 배포판, 연결된 SSH 탭), 도구 메뉴·팔레트의 `Claude Code 세션` 탭(play·fill·sessions·log·tokens 구역, 테마 파생 색, 움직임 줄이기), 세션 우클릭 메뉴(같은 기계의 탭으로 이동, 이 폴더에서 터미널 열기, 복사), 5h·7d 사용률과 소진 예상 시각(상태 줄 예시 스크립트는 안내서), 경고와 두 세션의 같은 파일·폴더 충돌 표시. Windows에서 typecheck·lint·format, vitest 1,845, 관련 Playwright 10개 spec(도구 메뉴 순서 기대값 갱신 포함), clippy, `cargo test --workspace`(lib 931, 크레이트 25), `test-agent-monitor-native.mjs` 통과(병합 전 브랜치). [검증 기록](verification/agent-monitor.md) | 대기: 상태 줄이 `rate_limits`·`context_window`를 실제로 넘기는지(사람), 실제 SSH 서버의 Claude Code, Mac 빌드·실기기(M.46), 이 PC·WSL 탭의 메뉴 동작 실제 앱 확인. 후속: 독립 창 분리, 폴더의 파일 탐색·Git 보기 메뉴, 작업 ID·미커밋 변경 수, AT.3·IX.3 알림 연결, AM.8 단독 실행(선택) |
+| AM | 에이전트 모니터 AM.0~AM.7·AM.9 구현·`dev` 병합(2026-12-03): 수집 크레이트 `crates/agent-monitor`, `agent_monitor_poll`(이 PC 직접 읽기·Mac `/bin/sh`, 실행 중인 WSL 배포판, 연결된 SSH 탭), 도구 메뉴·팔레트의 `Claude Code 세션` 탭, 세션 우클릭 메뉴, 5h·7d 사용률과 소진 예상 시각, 경고와 충돌 표시. Windows 실환경: 실제 `claude` 2.1.114가 상태 줄에 `rate_limits`(5h·7d)·`context_window`를 넘기고 모니터에 표시됨, 이 PC·WSL 탭 메뉴와 퇴장(`test-agent-monitor-native.mjs` PASS 9), Docker OpenSSH 서버 읽기(`test:agent-monitor:ssh` PASS 4, `-Native` 게이트에 추가). 실제 화면에서 세션 이름을 대화 제목으로, 넓은 기호 겹침, 긴 이름 겹침, `Home`·`End`를 고쳤다. [검증 기록](verification/agent-monitor.md) | 대기: Claude Code가 있는 실제 SSH 서버, `test:agent-monitor:live` 전체 실행(사람이 `%TEMP%\dachsterm-am-live`에서 `claude`를 한 번 실행해 질문에 답한 뒤), Mac(M.46). 후속: 독립 창 분리, 폴더의 파일 탐색·Git 보기 메뉴, 작업 ID·미커밋 변경 수, AT.3·IX.3 알림 연결, AM.8 단독 실행(선택) |
 | UI 밀도 | 탭 바 34→30px(제목 세로 가운데), 도구 메뉴·명령 팔레트 행 28px, 채팅 헤더 29px, 터미널 기본 글꼴 14→13, 터널 목록 제목·도구 출발지 줄 정렬(2026-12-03 `dev`). 브라우저 fixture에서 측정·Playwright 확인만 했다 | 실제 앱(WebView2)과 Mac WKWebView에서 눈으로 확인(사람) |
 | 구조 | [architecture-review](architecture-review.md)의 열린 ID(F4, F5, B1~B8, B10, U*, T*) | ID 단위 별도 작업 |
 
@@ -68,7 +68,7 @@
 5. IX: 패키지 앱에서 OS 알림을 눌렀을 때의 동작(IX.0(1))을 본다. Mac 알림은 허용된 상태다. M.36은 새 사용자 계정이나 다른 Mac에 처음 설치할 때 알림이 뜨는지로 다시 본다. Windows에서는 같은 항목과 IX.2 팔레트의 키·IME를 본다. IX.4는 사람이 Mac `tauri dev`에서 트리 메뉴 `포트 포워딩…` → 브라우저로 열기 → 닫기를 본다(M.34). IX.6은 같은 자리에서 M.38을, IX.5는 로그인된 CLI 에이전트가 있는 서버로 M.42를 본다. IX.8은 M.44를 본다. IX.9는 구현·병합됐고 IX.10 문서도 끝났다. 남은 것은 IX.9의 실제 SSH·Mac 확인과 IX.10 회귀다. 클러스터는 `bash scripts/kube-fixture.sh <이름> up`으로 띄운다.
 6. 사람 확인을 모아 한 번에 한다: UI.1 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, GE.3 `test:drag-out`, Windows 물리 IME.
 7. FX: 사람이 Mac `tauri dev`나 `.app`에서 파일 패널 주소줄의 한글 조합 중 `Enter`·`Tab`을 확인한다(M.35). Windows PC에서는 `verify-windows.ps1 -Native`로 바뀐 네이티브 검사를 돌린다. 사람이 Mac `.app`에서 FX.2(M.39), FX.6(M.40), FX.3(M.41), FX.4(M.43), FX.5(M.45)를 본다. FX의 구현은 끝났다.
-8. AM: 사람이 안내서 `Claude Code 세션 모니터 → 사용 한도 표시`의 상태 줄 스크립트를 붙여 5h·7d 값이 화면에 오는지 본다. Mac에서는 `verify-macos.sh`로 `cfg(unix)` 크레이트 테스트를 돌리고 실기기에서 모니터 탭을 연다. Claude Code가 있는 SSH 서버로 서버 세션 읽기를 확인한다.
+8. AM: 사람이 `%TEMP%\dachsterm-am-live`에서 `claude`를 한 번 실행해 신뢰·첫 실행 질문에 답한 뒤 `npm run test:agent-monitor:live`를 돌린다. Mac에서는 M.46을 본다. Claude Code가 있는 SSH 서버가 생기면 서버 세션 읽기를 확인한다.
 
 ## 기능 영역별 상태
 
