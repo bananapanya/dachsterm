@@ -96,7 +96,7 @@ cargo test -p dachsterm --lib --locked hostkeys        모듈명·테스트명�
 
 ```text
 npm run probe                  Phase 0 실증
-npm run probe:phase1           제품 엔진을 실제 OpenSSH로 검사. 이름과 달리 Phase 2~4 포함
+npm run probe:engine           제품 엔진을 실제 OpenSSH로 검사(SSH·SFTP·터널·모니터링·에이전트·Git 등)
 npm run test:native            Windows 전용. 앱 빌드 후 WebView2 UI로 실제 SSH 접속
 npm run probe:ftp              FTP/FTPS/CP949. Python 환경 .tools/ftp-fixture 필요(scripts/ftp-fixture-requirements.txt). --native 계열은 Windows 전용
 npm run probe:kube-forward     IX.4 포트 포워딩의 서버 프로세스·터널 정리를 실제 OpenSSH로. connect:fixture up 필요
@@ -151,7 +151,6 @@ Tauri 2 앱이다. React는 화면과 터미널 렌더링만 맡고, SSH 연결�
 | `windows.rs` | Windows OS가 아니라 터미널 창 분리 |
 | `session_transfer.rs` | 파일 전송이 아니라 세션 설정 이관 |
 | `sftp_list`, `features/sftp/` | FTP/FTPS도 처리 |
-| `run-phase1.mjs`, `probe:phase1` | Phase 2~4 검사 포함 |
 
 ### 수정에 주의할 외부 유래 코드
 

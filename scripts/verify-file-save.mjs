@@ -1,5 +1,5 @@
 // Saving a file tab (GE.6) against the real app and a real SFTP server.
-// Run through `node scripts/run-phase1.mjs --native --edit-only`.
+// Run through `node scripts/run-engine-probe.mjs --native --edit-only`.
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 

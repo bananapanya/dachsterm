@@ -1,7 +1,7 @@
 //! HTTPS Git credentials (DX.12) with real OpenSSH and a real HTTPS Git server (tests/git-https):
 //! the three sources of a value, a refusal, the server-side daemon, refusals of http, a foreign
 //! socket and oversized or surplus requests, tmux, and older git versions. This PC's git runs with
-//! the isolated HOME and `store` helper run-phase1 prepares, so the user's own credential manager
+//! the isolated HOME and `store` helper run-engine-probe prepares, so the user's own credential manager
 //! is never asked. Tokens exist only in the fixture and this process and are never printed.
 use super::*;
 use base64::{Engine, engine::general_purpose::STANDARD};

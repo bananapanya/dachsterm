@@ -15,7 +15,7 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | N.2 앱 아이콘 | macOS 27.2.1 arm64, `d56e96d` 위 미커밋 아이콘 변경에서 `npm run icons`와 `npm run tauri -- build --debug --bundles app` 종료 0. Info.plist가 지정한 `Resources/icon.icns`가 생성본과 바이트 단위로 일치했다. Dock 실표시는 미확인 |
 | UI 닥스 포즈 (§2.4) | macOS 27.2.1 arm64, `2c6476f` 위 미커밋 변경. `Welcome.tsx`·`SettingsDialog.tsx`에서 투명 WebP 두 장을 사용한다. typecheck·build·변경 코드 ESLint·Prettier, 토큰 테스트 4건, Playwright layout·updates 7건 통과. Chromium·WebKit에서 크림·GitHub Dark 테마, 창 너비 350~1280px의 시작 화면 표시·숨김, 업데이트 탭 전환과 이미지 디코딩 확인. 이번 확인은 프런트엔드 범위이며 패키지 앱 표시는 대기 |
 | Mac에서 `bash scripts/verify-macos.sh --package` | T 버튼 대비 작업에서 typecheck·lint·format·Vitest 1,570·build·Playwright 669·Rust fmt/clippy/test(809+1)·의존성 감사 통과. 고지 생성이 기존 알림 크레이트의 원문 누락으로 중단돼 `09bf127`에서 복구. 마지막 두 단계인 `node scripts/generate-notices.mjs`(554개 중 검토 대기 0)와 `npm run tauri -- build --debug --bundles app` 재실행 및 패키지 내 고지 파일 일치 확인 |
-| Mac에서 `npm run probe`, `probe:phase1`, `probe:ftp` | `17cc876`에서 모두 종료 0. `probe:phase1`은 큐·NFD·SFTP·터널·모니터링·Git·tmux·Keychain·금고·agent 전달·HTTPS 자격 증명·LFS 단계 포함 |
+| Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | `17cc876`에서 모두 종료 0. `probe:engine`은 큐·NFD·SFTP·터널·모니터링·Git·tmux·Keychain·금고·agent 전달·HTTPS 자격 증명·LFS 단계 포함 |
 | Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | CG 각 브랜치 병합 전 통과. 이후 바뀐 `connect_probe.rs`·`proxy_command.rs`의 Mac 컴파일과 `probe:connect`는 대기 |
 
 Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.webkit.spec.ts`만 macOS에서 실행하며 WKWebView 앱 결과를 대신하지 않는다.
@@ -37,7 +37,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 
 | ID | 영향 | 상태 | 내용 | Mac에서 확인한 것 | 남은 것 |
 |---|---|---|---|---|---|
-| M.2 | 높음 | 일부 확인 | `/tmp`, `/var`, `/etc`가 시스템 심볼릭 링크라 전송 경로 검사가 막히던 문제. 이 세 링크만 허용하고 사용자 링크는 거부한다(`local_links.rs`) | `probe:phase1` 전송 | 앱 화면의 전송 |
+| M.2 | 높음 | 일부 확인 | `/tmp`, `/var`, `/etc`가 시스템 심볼릭 링크라 전송 경로 검사가 막히던 문제. 이 세 링크만 허용하고 사용자 링크는 거부한다(`local_links.rs`) | `probe:engine` 전송 | 앱 화면의 전송 |
 | M.3 | 높음 | 대기 | Finder로 실행한 앱의 `PATH`에 Homebrew가 없다. 시작 시 로그인 셸의 `PATH`를 적용한다(`login_path.rs`, 3초 제한, 실패하면 Homebrew 경로) | 없음(M.3 항목으로는). M.24·CG.10에서 최소 `PATH` 앱이 `kubectl`·exec 플러그인 대역·`socat`을 찾은 기록이 있다 | Finder 실행 앱의 `kubectl` 탐지와 편집기 실행, 앱 시작 지연 |
 | M.4 | 높음 | 대기 | 외부 편집기를 `.app` 번들 안의 CLI 경로로 찾는다(`editor_location.rs`) | 없음 | Finder 실행 앱에서 VS Code·Cursor·Sublime 열기. GE.1 저장 확인 카드와 OS 알림 |
 | M.5 | 중간 | 일부 확인 | 업로드할 때 서버 쪽 이름만 NFC로 만든다(`remote_name.rs`) | `probe:ftp`의 `NFD local name arrives as NFC`, 실제 FTP/FTPS·OpenSSH 큐 | 파일 대화상자·Finder 드롭으로 받은 한글 이름 |
@@ -47,7 +47,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 | M.12 | 중간 | 일부 확인 | 로컬 탭의 파일 트리와 경로 따라가기 | Zsh 로컬 탭의 `cd` 따라가기, 파일 트리, 입력 잔상 없음 | 복사·삭제, `/bin/bash` 3.2 |
 | M.13 | 중간 | 대기 | AT.5·AT.6·DX.3: `arboard` 이미지 클립보드, `Cmd+V` 붙여넣기, 드롭 좌표, 첨부, 임시 터널 뒤 브라우저 열기 | 없음 | 전부 |
 | M.14 | 중간 | 일부 확인 | `titleBarStyle: Overlay`, 왼쪽 78px 비움. TW.4~TW.8의 Mac 조작 | 신호등 세로 위치, 앱 이름과 겹치지 않음, Control+클릭·우클릭 메뉴 | 빈 곳 끌기·더블클릭 확대, 전체화면, 독립 창, `Cmd+Option+방향키`, 탭 드래그, 상태바 입력 범위·단축키, 조작표 훅(Zsh, Bash 3.2) |
-| M.15 | 높음 | 대기 | DX.2~DX.13: Finder 실행 앱의 `SSH_AUTH_SOCK`, agent 중계(Unix 소켓), tmux, 단축키, 검토 탭, Bash 3.2 명령 경계, 앱 내장 agent, 로컬 탭 키 제공 | 없음(`probe:phase1`의 agent 전달은 엔진 결과) | 전부 |
+| M.15 | 높음 | 대기 | DX.2~DX.13: Finder 실행 앱의 `SSH_AUTH_SOCK`, agent 중계(Unix 소켓), tmux, 단축키, 검토 탭, Bash 3.2 명령 경계, 앱 내장 agent, 로컬 탭 키 제공 | 없음(`probe:engine`의 agent 전달은 엔진 결과) | 전부 |
 | M.16 | 높음 | 일부 확인 | GE.4 편집기(Monaco) 한글 입력. 조합에서 글자를 잃거나 중복하면 CodeMirror 6로 바꾼다 | 시험 앱에서 실제 한글 입력기를 거친 자동 키 이벤트 통과. Monaco 유지 | 사람의 직접 타이핑, 일본어·중국어 입력기, 10만 줄 스크롤, 테마, diff, 웹 워커·CSP, 아이콘 글꼴 |
 | M.17 | 중간 | 대기 | GE.2·GE.3 Finder와의 끌어 놓기, **Finder에서 보기**. `drag` 크레이트가 폴더도 파일 URL로 넘긴다 | 없음 | 전부 |
 | M.18 | 높음 | 일부 확인 | GE.5·GE.6·GE.8 실제 앱의 파일 탭 한글 입력과 저장 | 파일 탭 한글 2벌식(2회 중 1회 온전, 1회는 다른 사람의 입력이 섞여 판정 제외), 조합 중 `Cmd+S`가 조합 글자까지 저장, diff 좌우 표시 | 커밋 메시지 한글, Markdown·이미지 미리보기, 2MiB 초과 크게 열기, 다른 이름 저장, SFTP·FTP 저장과 충돌 카드, NFD 이름, `Cmd+Q` |
@@ -85,7 +85,7 @@ Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.w
 |---|---|---|---|
 | Phase 0 | 일부 확인 | 자동 게이트, `npm run probe` | 마스코트·포커스·좁은 창·한글 표시 |
 | Phase 1 | 일부 확인 | 최초 지문 카드(서버 `ssh-keygen -lf`와 일치), `known_hosts` 저장, 변경된 호스트키 차단, 비밀번호 연결, 인증 거부 안내와 재접속 카드, Keychain 저장과 교체, 앱 데이터 폴더 평문 0건, SSH 연결 5개 동시, `stty size`, UTF-8 한글 출력, 세션 삭제 확인 창과 `credential_gc` 기록 | 지문 거부, 키 인증(RSA·Ed25519·암호화 키), 세션 삭제의 Keychain 정리(M.29 창에서 멈춤), 저장소 실패, 그룹·검색·즐겨찾기, 터미널 한글 IME(로컬 탭은 M.32에서 확인), vim·htop 화면, KeepAlive, 종료 뒤 정리 |
-| Phase 2~5 | 대기(앱) | 엔진은 `probe:phase1`, `probe:ftp` | 분할 배치, 파일 작업, 전송, 외부 편집, 터널, 모니터링, 금고, DMG 설치, 장시간·절전 |
+| Phase 2~5 | 대기(앱) | 엔진은 `probe:engine`, `probe:ftp` | 분할 배치, 파일 작업, 전송, 외부 편집, 터널, 모니터링, 금고, DMG 설치, 장시간·절전 |
 
 ### 기능별 Mac 확인
 

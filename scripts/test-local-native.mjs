@@ -130,7 +130,7 @@ async function shutdown() {
   await browser?.close().catch(() => {});
   browser = undefined;
 }
-// DX.13: the app's agent in local tabs, against the OpenSSH fixture used by run-phase1 as an SSH
+// DX.13: the app's agent in local tabs, against the OpenSSH fixture used by run-engine-probe as an SSH
 // Git server. The key is made here and deleted with the scratch folder. This PC's ssh-agent
 // service, git configuration and ~/.ssh files are left as they are: Windows ssh.exe gets an empty
 // config and a scratch known_hosts on the command line, except for one push that only shows the
@@ -1014,7 +1014,7 @@ async function checkLocalAgent(page, command, oldShell) {
   console.log('PASS two WSL tabs keep separate pipes, and both close with their tabs');
 }
 
-// DX.14: WSL tabs' HTTPS Git credentials, against the HTTPS Git fixture used by run-phase1
+// DX.14: WSL tabs' HTTPS Git credentials, against the HTTPS Git fixture used by run-engine-probe
 // (Gitea, Basic auth). Its password is made in the container and only typed or put in the
 // scratch store; it is never printed. WSL reaches the published port on 127.0.0.1.
 const httpsServer = `dachsterm-wsl-credential-${randomUUID()}`;

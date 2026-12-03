@@ -342,28 +342,28 @@ async fn run() -> Result<()> {
     let paths = vec![dir.path().join("known_hosts")];
     let store = Arc::new(Store::open(&dir.path().join("sessions.sqlite3"))?);
     let manager = Arc::new(Connections::default());
-    // `run-phase1 --key-install-only`: the IX.7 checks alone, without the Git servers.
+    // `run-engine-probe --key-install-only`: the IX.7 checks alone, without the Git servers.
     if std::env::var_os("DACHSTERM_PROBE_KEY_INSTALL_ONLY").is_some() {
         let p = store.save(base(), None)?;
         let folder = dir.path().to_string_lossy().into_owned();
         return key_install_checks::run(&manager, &store, &paths, &p, env("PASSWORD"), &folder)
             .await;
     }
-    // `run-phase1 --archive-only`: looking inside archives on the server (FX.6) alone.
+    // `run-engine-probe --archive-only`: looking inside archives on the server (FX.6) alone.
     if std::env::var_os("DACHSTERM_PROBE_ARCHIVE_ONLY").is_some() {
         let p = store.save(base(), None)?;
         let mut client = begin(&manager, &store, &paths, p, env("PASSWORD"))?;
         client.connected(true).await?;
         return archive_checks::run(&manager, &client.id).await;
     }
-    // `run-phase1 --search-only`: finding files by name and by content on the server (FX.4, FX.5).
+    // `run-engine-probe --search-only`: finding files by name and by content on the server (FX.4, FX.5).
     if std::env::var_os("DACHSTERM_PROBE_SEARCH_ONLY").is_some() {
         let p = store.save(base(), None)?;
         let mut client = begin(&manager, &store, &paths, p, env("PASSWORD"))?;
         client.connected(true).await?;
         return search_checks::run(&manager, &client.id).await;
     }
-    // `run-phase1 --credentials-only`: the HTTPS credential checks alone, after a change there.
+    // `run-engine-probe --credentials-only`: the HTTPS credential checks alone, after a change there.
     if std::env::var_os("DACHSTERM_PROBE_CREDENTIALS_ONLY").is_some() {
         if std::env::var_os("DACHSTERM_PROBE_VERSIONS_ONLY").is_none() {
             credential_checks::run(&manager, &store, &paths, None).await?;

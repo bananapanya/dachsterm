@@ -335,7 +335,7 @@ Rust 시험이 보는 것(시험용 압축은 시험 안에서 바이트로 만�
 - 표식 줄 앞의 로그인 출력은 건너뛰고, 표식이 없으면 Python 안내를 낸다.
 - 표준 입력을 닫으면(채널 종료에 해당) 아무것도 출력하지 않고 기다리던 도우미가 10초 안에 종료 코드 3으로 끝난다(쓰는 쪽이 없는 FIFO를 여는 중이던 도우미).
 
-병합 뒤 실행(팀장 트리, `0e23a63`, Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --archive-only`가 종료 코드 0. 검사 코드는 `src-tauri/examples/archive_checks/mod.rs`이고 `npm run probe:phase1` 전체에도 들어 있다(전체는 이 커밋에서 돌리지 않았다).
+병합 뒤 실행(팀장 트리, `0e23a63`, Docker의 OpenSSH 검사 서버): `node scripts/run-engine-probe.mjs --archive-only`가 종료 코드 0. 검사 코드는 `src-tauri/examples/archive_checks/mod.rs`이고 `npm run probe:engine` 전체에도 들어 있다(전체는 이 커밋에서 돌리지 않았다).
 
 - `PASS server ZIP list and entry read (CP949 and unflagged UTF-8 names, nested archive kept closed)`
 - `PASS server tar.gz list in pieces, AppleDouble hidden, link not followed, entry read and 3MB export byte for byte`
@@ -373,14 +373,14 @@ Rust 시험이 보는 것:
 
 BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`·`-print0`·`-prune`·`-name '.*' ! -name .`을 같은 뜻으로 받아 위 시험이 그대로 통과했다. GNU·BusyBox에서 같은 옵션이 되는지는 3.1절의 FX.0 결과에 기댄다.
 
-실환경 검사(Docker의 OpenSSH 검사 서버, Debian GNU findutils): `node scripts/run-phase1.mjs --search-only`. 병합 뒤 팀장 트리(`dev` `dc446cd`)에서 돌려 종료 코드 0으로 아래 줄이 모두 나왔다:
+실환경 검사(Docker의 OpenSSH 검사 서버, Debian GNU findutils): `node scripts/run-engine-probe.mjs --search-only`. 병합 뒤 팀장 트리(`dev` `dc446cd`)에서 돌려 종료 코드 0으로 아래 줄이 모두 나왔다:
 
 - `PASS server name search: every word, file name first, Korean and glob characters, hidden files by option`
 - `PASS server name search stops at 5,000 names and leaves no find process`
 - `PASS stopped server name search leaves no silent find process (600000 files)`
 - `PASS fixture removed (keys, credentials and remote files destroyed)`
 
-검사 코드는 `src-tauri/examples/search_checks/mod.rs`이고 `npm run probe:phase1` 전체에도 들어 있다. 세 번째 검사는 서버에 빈 파일 60만 개를 Python으로 만들고, 일치가 없는 `find`가 실행 중인 것을 `pgrep`으로 본 뒤 멈추고, 그 낱말이 든 프로세스가 10초 안에 모두 사라지는지 본다. `find`가 멈추기 전에 스스로 끝나면 "find ended before it was stopped"로 실패한다(나무를 키워야 한다는 뜻이다).
+검사 코드는 `src-tauri/examples/search_checks/mod.rs`이고 `npm run probe:engine` 전체에도 들어 있다. 세 번째 검사는 서버에 빈 파일 60만 개를 Python으로 만들고, 일치가 없는 `find`가 실행 중인 것을 `pgrep`으로 본 뒤 멈추고, 그 낱말이 든 프로세스가 10초 안에 모두 사라지는지 본다. `find`가 멈추기 전에 스스로 끝나면 "find ended before it was stopped"로 실패한다(나무를 키워야 한다는 뜻이다).
 
 실행하지 않은 것(대기):
 
@@ -388,7 +388,7 @@ BSD `find`와 서버의 차이: 이 Mac의 `/usr/bin/find`도 `-ipath`·`-path`�
 - 실제 앱: Mac 앱에서 폴더 메뉴 → 찾기 탭 → 결과 열기·`폴더에서 보기`·`터미널에 경로 넣기`, 한글 조합 중 `Enter`와 조합이 끝난 뒤의 검색 시작(WKWebView의 `compositionend`), 큰 폴더(예: `node_modules`가 있는 저장소)에서 숨김·무시 포함 검색의 진행 표시와 중지.
 - Windows: 빌드(`ignore` 계열 크레이트, `remote.rs`의 `creation_flags`), `local.rs`의 Windows 경로(`\` 구분, 드라이브 루트), WSL 배포판 안 실행(`wsl.exe`, FX.0(4)의 속도 비교 포함).
 
-Windows 전체 실행(2026-12-03, `verify/windows-native`, [기록](windows-2026-12-02.md)): Windows 빌드와 `cargo test`(`file_search` 포함)는 통과했고, `node scripts/run-phase1.mjs --search-only`도 FX.4·FX.5 검사가 모두 PASS다. 그러나 `npm run probe:phase1` 전체(와 `test:native`의 `phase1_probe`)에서는 처음 두 이름 찾기 PASS 뒤 세 번째 검사가 빈 파일 60만 개를 만드는 동안 약 16초 만에 SSH 연결이 닫혀 `연결이 준비되지 않았습니다.`로 실패한다. 다섯 번 모두 같은 자리였다. 새 연결 하나로 도는 `--search-only`와 달리 전체 실행은 앞의 큐·작업 공간 서비스(터널·모니터링)·압축 보기 검사를 거친 연결을 쓴다. 원인은 제품이 아니라 검사였다: 그동안 아무도 읽지 않은 `first` 터미널의 화면 ACK가 30초 없어 앱이 그 연결을 끝냈다(접속 30초 뒤 실패). `fix/phase1-probe-windows`에서 검사를 고친 뒤 `npm run probe:phase1` 전체가 종료 코드 0으로 통과했다([기록](windows-2026-12-02.md#결함-b-후속-2026-12-03)).
+Windows 전체 실행(2026-12-03, `verify/windows-native`, [기록](windows-2026-12-02.md)): Windows 빌드와 `cargo test`(`file_search` 포함)는 통과했고, `node scripts/run-engine-probe.mjs --search-only`도 FX.4·FX.5 검사가 모두 PASS다. 그러나 `npm run probe:engine` 전체(와 `test:native`의 `engine_probe`)에서는 처음 두 이름 찾기 PASS 뒤 세 번째 검사가 빈 파일 60만 개를 만드는 동안 약 16초 만에 SSH 연결이 닫혀 `연결이 준비되지 않았습니다.`로 실패한다. 다섯 번 모두 같은 자리였다. 새 연결 하나로 도는 `--search-only`와 달리 전체 실행은 앞의 큐·작업 공간 서비스(터널·모니터링)·압축 보기 검사를 거친 연결을 쓴다. 원인은 제품이 아니라 검사였다: 그동안 아무도 읽지 않은 `first` 터미널의 화면 ACK가 30초 없어 앱이 그 연결을 끝냈다(접속 30초 뒤 실패). `fix/phase1-probe-windows`에서 검사를 고친 뒤 `npm run probe:engine` 전체가 종료 코드 0으로 통과했다([기록](windows-2026-12-02.md#결함-b-후속-2026-12-03)).
 
 ## FX.5 파일 내용 찾기
 
@@ -416,7 +416,7 @@ Rust 시험이 보는 것:
 
 `ended_by_stdin`을 바꾼 이유: 래퍼가 명령 뒤에 붙이던 `</dev/null`이 BusyBox 방식의 파이프라인에서는 `xargs`에 붙어 `xargs`가 파일 목록을 받지 못했다(이 Mac의 BSD 도구로 재현, 결과 0개). 지금은 POSIX 셸이 백그라운드 파이프라인의 첫 명령에 주는 `/dev/null`에 기댄다. FX.4의 래퍼 시험(출력 없는 `sleep 30`이 표준 입력이 닫히면 5초 안에 끝남, 먼저 끝난 명령의 종료 코드)은 그대로 통과했다.
 
-실환경 검사(Docker의 OpenSSH 검사 서버): `node scripts/run-phase1.mjs --search-only`. 병합 뒤 팀장 트리(`dev` `0316d2f`)에서 돌려 종료 코드 0으로 FX.4의 세 줄과 아래 내용 검사 세 줄이 `(Grep)`으로 모두 나왔다(검사 서버에 `rg` 없음). 공용 래퍼에서 `</dev/null`을 뺀 뒤의 FX.4 이름 검사도 이 실행에서 통과했다. 검사 코드는 `src-tauri/examples/search_checks/content.rs`이고 FX.4 검사 뒤 같은 폴더에서 돈다. 기대하는 줄(서버에 `rg`가 없으면 `(Grep)`, 있으면 `(Rg)`):
+실환경 검사(Docker의 OpenSSH 검사 서버): `node scripts/run-engine-probe.mjs --search-only`. 병합 뒤 팀장 트리(`dev` `0316d2f`)에서 돌려 종료 코드 0으로 FX.4의 세 줄과 아래 내용 검사 세 줄이 `(Grep)`으로 모두 나왔다(검사 서버에 `rg` 없음). 공용 래퍼에서 `</dev/null`을 뺀 뒤의 FX.4 이름 검사도 이 실행에서 통과했다. 검사 코드는 `src-tauri/examples/search_checks/content.rs`이고 FX.4 검사 뒤 같은 폴더에서 돈다. 기대하는 줄(서버에 `rg`가 없으면 `(Grep)`, 있으면 `(Rg)`):
 
 - `PASS server name search: …`(FX.4의 세 줄)
 - `PASS server content search (Grep): literal, regex and case, quotes and backslashes, hidden files by option, binary file left out`
@@ -443,7 +443,7 @@ Rust 시험이 보는 것:
 
 남은 것(팀장·사람):
 
-- 회귀(팀장 트리, macOS, 2026-12-01): `bash scripts/verify-macos.sh`가 FX.1~FX.6을 모두 병합한 `0316d2f`에서 통과(vitest 1,704, Playwright 754, cargo test 929, 감사 3종). `npm run probe:phase1` 전체가 `f2e0941`에서 종료 코드 0, `PASS` 74줄(기존 압축·풀기 왕복, 압축 보기 4건, 서버 이름·내용 찾기 6건 포함). `npm run probe:folder-cd`는 `590b4b4`에서 통과. `--package`(`.app` 빌드)는 돌리지 않았다.
+- 회귀(팀장 트리, macOS, 2026-12-01): `bash scripts/verify-macos.sh`가 FX.1~FX.6을 모두 병합한 `0316d2f`에서 통과(vitest 1,704, Playwright 754, cargo test 929, 감사 3종). `npm run probe:engine` 전체가 `f2e0941`에서 종료 코드 0, `PASS` 74줄(기존 압축·풀기 왕복, 압축 보기 4건, 서버 이름·내용 찾기 6건 포함). `npm run probe:folder-cd`는 `590b4b4`에서 통과. `--package`(`.app` 빌드)는 돌리지 않았다.
 - Mac 실기기: 각 절의 "실행하지 않은 것"에 적은 실제 앱 항목과 아래 대기 표의 M.35·M.39.
 - Windows: 각 절의 Windows 항목과 `verify-windows.ps1 -Native`.
 
