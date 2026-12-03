@@ -1,6 +1,7 @@
 use dachsterm::{editor::Editors, file_opener::Opener, sftp, ssh::Connections};
+use std::path::Path;
 use std::sync::Arc;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 pub async fn files(
     manager: Arc<Connections>,
     id: &str,
@@ -16,7 +17,7 @@ pub async fn files(
     std::fs::write(&source, &data)?;
     let remote = format!("{root}/공백 파일.txt");
     let s = sftp::open(&manager, id).await?;
-    sftp::transfer(
+    transfer(
         &s,
         &remote,
         &source,
@@ -27,7 +28,7 @@ pub async fn files(
     )
     .await?;
     let dest = local.path().join("download.txt");
-    sftp::transfer(
+    transfer(
         &s,
         &remote,
         &dest,
@@ -39,7 +40,7 @@ pub async fn files(
     .await?;
     assert_eq!(std::fs::read(&dest)?, data);
     assert!(
-        sftp::transfer(
+        transfer(
             &s,
             &remote,
             &source,
@@ -624,5 +625,84 @@ pub async fn services(
     println!(
         "PASS product SFTP 128MiB upload/download pause/resume, full prefix mismatch rejection, exact roundtrip and staging cleanup"
     );
+    Ok(())
+}
+
+/// Copies one file over SFTP through a temporary name, for setting up the checks below.
+async fn transfer(
+    s: &russh_sftp::client::SftpSession,
+    remote: &str,
+    local: &Path,
+    remote_temp: &str,
+    local_temp: &Path,
+    upload: bool,
+    progress: impl Fn(u64, u64),
+) -> Result<(), String> {
+    let mut buffer = vec![0; 65536];
+    let mut done = 0;
+    if upload {
+        if s.try_exists(remote).await.map_err(sftp::failure)? {
+            return Err("destination exists".into());
+        }
+        let mut source = tokio::fs::File::open(local).await.map_err(sftp::failure)?;
+        let total = source.metadata().await.map_err(sftp::failure)?.len();
+        let mut dest = s
+            .open_with_flags_and_attributes(
+                remote_temp,
+                russh_sftp::protocol::OpenFlags::WRITE
+                    | russh_sftp::protocol::OpenFlags::CREATE
+                    | russh_sftp::protocol::OpenFlags::EXCLUDE,
+                russh_sftp::protocol::FileAttributes {
+                    permissions: Some(0o600),
+                    ..Default::default()
+                },
+            )
+            .await
+            .map_err(sftp::failure)?;
+        loop {
+            let n = source.read(&mut buffer).await.map_err(sftp::failure)?;
+            if n == 0 {
+                break;
+            }
+            dest.write_all(&buffer[..n]).await.map_err(sftp::failure)?;
+            done += n as u64;
+            progress(done, total);
+        }
+        dest.flush().await.map_err(sftp::failure)?;
+        dest.shutdown().await.map_err(sftp::failure)?;
+        s.rename(remote_temp, remote).await.map_err(sftp::failure)?;
+    } else {
+        let mut source = s.open(remote).await.map_err(sftp::failure)?;
+        let total = s
+            .metadata(remote)
+            .await
+            .map_err(sftp::failure)?
+            .size
+            .unwrap_or(0);
+        let mut dest = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(local_temp)
+            .await
+            .map_err(sftp::failure)?;
+        loop {
+            let n = source.read(&mut buffer).await.map_err(sftp::failure)?;
+            if n == 0 {
+                break;
+            }
+            dest.write_all(&buffer[..n]).await.map_err(sftp::failure)?;
+            done += n as u64;
+            progress(done, total);
+        }
+        dest.sync_all().await.map_err(sftp::failure)?;
+        drop(dest);
+        // Hard link is an atomic no-replace commit on the same local filesystem.
+        tokio::fs::hard_link(local_temp, local)
+            .await
+            .map_err(|_| "local destination exists".to_string())?;
+        tokio::fs::remove_file(local_temp)
+            .await
+            .map_err(sftp::failure)?;
+    }
     Ok(())
 }

@@ -18,10 +18,8 @@
 | B3 | 중간 | 확인 | **명령 배치 불일치.** 명령이 49개 파일에 흩어져 있고 `commands.rs` 14개, `workspace.rs` 17개, 터널 명령은 `settings.rs`에 있다. 명령 이름 목록은 네 곳에 수기로 맞춘다(engineering-rules §5) | 도메인별 정리, 필요하면 목록 생성 자동화 | M |
 | B4 | 중간 | 확인 | **전송 엔진 분기.** `transfer_queue.rs`의 `Backend`가 `sftp`·`ftp` Option 쌍으로 분기한다. `.dachsterm-` 임시 이름 규약이 10개 파일에 흩어져 있다 | `RemoteFs` trait, `staging.rs`. 재시작 복구 규약을 건드리므로 실제 재개 회귀 필수 | L |
 | B5 | 중간 | 확인 | **캡슐화 부재.** `Store(pub Mutex<Connection>)`를 `maintenance.rs`, `session_management.rs`, `settings.rs`, `transfer_queue.rs`가 직접 잠가 SQL을 쓴다. `mutation` 락을 16개 파일이 수동으로 잠근다 | 필드 비공개, `store.mutate()`, 오류 모듈 분리 | M |
-| B6 | 중간 | 보고 | "같은 접속 대상" 비교가 목적별로 여러 벌이다(`commands.rs`의 `same_credential_target`·`same_proxy`, `Proxy::same_target`, Git 자격 증명의 `same_target`). 다른 모듈의 인라인 비교는 재확인하지 않았다 | 비교 의도별 함수로 통합 | S |
 | B7 | 중간 | 확인 | **오류 모델.** `sftp::failure`가 "SFTP 작업 실패"를 붙이는데 로컬 파일(`local_links.rs`, `desktop_files.rs`), 압축(`archive.rs`), 편집기, FTP를 거치는 전송에서도 쓴다. `settings.rs`는 손상된 터널 설정을 `unwrap_or_default()`로 빈 목록으로 삼킨다 | 프로토콜별 오류 문구, 손상 데이터는 오류로 올림. 필요하면 `AppError` 도입 | M~L |
 | B8 | 중간 | 확인 | `.lock().unwrap()`이 365건이다. 한 번 오염되면 연쇄 panic이 된다. 종료 경로가 전송·모니터·터널을 다루지 않는다(보고) | 공용 잠금 헬퍼, 종료 순서 정리 | M |
-| B10 | 낮음 | 확인 | 소규모 복제: `posix-rename` 처리가 `editor.rs`와 `transfer_queue.rs`에 있다. `sftp::transfer`는 examples(`workspace_checks.rs`)만 쓴다. glob·인코딩 라벨 복제는 재확인하지 않았다 | 병합 또는 테스트 영역으로 이동 | S |
 
 ## 프런트엔드 구조
 
@@ -62,7 +60,6 @@
 
 | 단계 | 내용 | ID |
 |---|---|---|
-| 1 | 작은 정리 | B6 |
 | 2 | 네이티브 공용 헬퍼 | T2, T5 |
 | 3 | UI 차단 제거 | B2 |
 | 4 | IPC 타입과 공통 훅 | U3, U5, U4 |
@@ -70,7 +67,7 @@
 | 6 | App·FilePanel 분해 | U1, U2 |
 | 7 | 전송 엔진과 CSS | B4, U6 |
 
-3단계 이후는 실제 OpenSSH·FTP 회귀 검사가 전제다. B3, B5, B7, B8, B10, U8은 관련 단계에서 함께 처리한다.
+3단계 이후는 실제 OpenSSH·FTP 회귀 검사가 전제다. B3, B5, B7, B8, U8은 관련 단계에서 함께 처리한다.
 
 ## 측정 방법
 

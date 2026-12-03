@@ -926,37 +926,19 @@ impl<'a> Backend<'a> {
         if n.plan.upload {
             if let Some(s) = &self.sftp {
                 if n.target.is_some() {
-                    // OpenSSH atomic replace extension; unsupported servers fail safely.
-                    let h = self.connections.handle(&self.id)?;
-                    let channel = h.channel_open_session().await.map_err(sftp::failure)?;
-                    channel
-                        .request_subsystem(true, "sftp")
+                    // Unsupported servers fail before anything changes.
+                    sftp::posix_rename(self.connections, &self.id, &n.plan.remote, &n.remote)
                         .await
-                        .map_err(sftp::failure)?;
-                    let raw = russh_sftp::client::RawSftpSession::new(channel.into_stream());
-                    let version = raw.init().await.map_err(sftp::failure)?;
-                    if !version.extensions.contains_key("posix-rename@openssh.com") {
-                        return Err(Msg::NATIVE_TRANSFER_QUEUE_SERVER_DOES_NOT_SUPPORT_SAFE.into());
-                    }
-                    let mut data = Vec::new();
-                    for path in [&n.plan.remote, &n.remote] {
-                        data.extend_from_slice(&(path.len() as u32).to_be_bytes());
-                        data.extend_from_slice(path.as_bytes());
-                    }
-                    match raw
-                        .extended("posix-rename@openssh.com", data)
-                        .await
-                        .map_err(sftp::failure)?
-                    {
-                        russh_sftp::protocol::Packet::Status(s)
-                            if s.status_code == russh_sftp::protocol::StatusCode::Ok => {}
-                        _ => {
-                            return Err(
+                        .map_err(|failure| match failure {
+                            sftp::ReplaceFailure::Unsupported => {
+                                Msg::NATIVE_TRANSFER_QUEUE_SERVER_DOES_NOT_SUPPORT_SAFE.into()
+                            }
+                            sftp::ReplaceFailure::Refused => {
                                 Msg::NATIVE_TRANSFER_QUEUE_SFTP_OVERWRITE_FAILED_PARTIAL_FILES
-                                    .into(),
-                            );
-                        }
-                    }
+                                    .into()
+                            }
+                            sftp::ReplaceFailure::Channel(e) => e,
+                        })?;
                 } else {
                     s.rename(&n.plan.remote, &n.remote)
                         .await
