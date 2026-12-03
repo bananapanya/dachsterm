@@ -33,7 +33,7 @@ export type SearchLinks = {
       line?: number,
     ): void;
   };
-  folders: Pick<FolderTerminal, 'insertPath'>;
+  folders: Pick<FolderTerminal, 'insertPath' | 'openHere'>;
   /** Shows the sidebar's file view. */
   showFiles(): void;
 };

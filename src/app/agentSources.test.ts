@@ -27,8 +27,25 @@ describe('agent monitor sources', () => {
   });
 });
 
+const local = (id: string, kind: 'shell' | 'wsl') => ({
+  ...tab('local', id, 'connected', id),
+  localTarget: { id, name: id, kind, follow: 'none' as const },
+});
+
 describe('agent monitor machine tabs', () => {
-  it('finds the SSH tab of a server and nothing for this PC', () => {
+  it('finds this PC in a local shell and a distribution in its own local tab', () => {
+    const tabs = [
+      local('wsl:Ubuntu', 'wsl'),
+      local('pwsh', 'shell'),
+      tab('ssh', 'c1', 'connected'),
+    ];
+    expect(machineTab(tabs, 'local')?.connectionId).toBe('pwsh');
+    expect(machineTab(tabs, 'wsl:Ubuntu')?.connectionId).toBe('wsl:Ubuntu');
+    expect(machineTab(tabs, 'wsl:Debian')).toBeUndefined();
+    expect(machineTab([local('wsl:Ubuntu', 'wsl')], 'local')).toBeUndefined();
+  });
+
+  it('finds the SSH tab of a server', () => {
     const tabs = [tab('local', 'c0', 'connected'), tab('ssh', 'c1', 'connected', 'web')];
     expect(machineTab(tabs, 'ssh:c1')?.profile.name).toBe('web');
     expect(machineTab(tabs, 'local')).toBeUndefined();

@@ -59,7 +59,8 @@ test('opens a session menu from the keyboard and from a right click', async ({ p
   await page.keyboard.press('Shift+F10');
   await expect(menu.getByRole('menuitem', { name: '폴더 경로 복사' })).toBeVisible();
   // The fixture has no tabs, so no session offers one.
-  await expect(menu.getByRole('menuitem', { name: '서버 탭으로 이동' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '이 폴더에서 터미널 열기' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   // A character in the play zone, whose first one sits at an eighth of the width.

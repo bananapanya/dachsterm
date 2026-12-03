@@ -1,5 +1,7 @@
 import type { SshSource } from '../features/agentMonitor/useAgentPoll';
 import type { TerminalSession } from '../features/terminal/session';
+import { localTargetOf } from '../features/terminal/sessionKind';
+import type { LocalTarget } from '../features/terminal/sessionTypes';
 
 type SshTab = Pick<TerminalSession, 'kind' | 'connectionId' | 'snapshot'> & {
   profile: Pick<TerminalSession['profile'], 'name'>;
@@ -18,12 +20,26 @@ export function sshSources(sessions: readonly SshTab[]): SshSource[] {
   return out;
 }
 
-/** The SSH tab of a machine the monitor reads, `ssh:<connectionId>`. */
-export function machineTab<T extends Pick<SshTab, 'kind' | 'connectionId'>>(
+type MachineTab = Pick<SshTab, 'kind' | 'connectionId'> & {
+  localTarget?: LocalTarget;
+};
+
+/**
+ * A tab with a shell on a machine the monitor reads: the SSH tab of `ssh:<connectionId>`, a local
+ * tab of the distribution for `wsl:<name>` (the same id as the local target), and a local shell
+ * that is not WSL for `local`.
+ */
+export function machineTab<T extends MachineTab>(
   sessions: readonly T[],
   machine: string,
 ): T | undefined {
-  if (!machine.startsWith('ssh:')) return undefined;
-  const id = machine.slice('ssh:'.length);
-  return sessions.find((session) => session.kind === 'ssh' && session.connectionId === id);
+  if (machine.startsWith('ssh:')) {
+    const id = machine.slice('ssh:'.length);
+    return sessions.find((session) => session.kind === 'ssh' && session.connectionId === id);
+  }
+  return sessions.find((session) => {
+    const target = localTargetOf(session);
+    if (!target) return false;
+    return machine === 'local' ? target.kind === 'shell' : target.id === machine;
+  });
 }

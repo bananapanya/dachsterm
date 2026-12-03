@@ -24,7 +24,12 @@ function Fixture() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sampleSnapshot(Date.now()));
   window.__setSnapshot = setSnapshot;
   return (
-    <AgentMonitorScreen snapshot={snapshot} visible note={null} links={{ tabOf: () => null }} />
+    <AgentMonitorScreen
+      snapshot={snapshot}
+      visible
+      note={null}
+      links={{ tabOf: () => null, terminalAt: () => null }}
+    />
   );
 }
 

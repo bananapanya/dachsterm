@@ -11,6 +11,7 @@ import type { TerminalSession } from '../features/terminal/session';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import { machineTab, sshSources } from './agentSources';
+import { openHereBlocked } from './folderActions';
 import { useServerAdminTabs } from './useServerAdminTabs';
 import { PlainTab } from './GroupTabBar';
 import { sessionRef } from './tabOpening';
@@ -124,6 +125,12 @@ export function useToolTabs({
               tabOf: (machine) => {
                 const tab = machineTab(sessions, machine);
                 return tab ? () => workspace.open(sessionRef(tab)) : null;
+              },
+              terminalAt: (machine, folder) => {
+                const tab = machineTab(sessions, machine);
+                return tab && !openHereBlocked(tab)
+                  ? () => searchLinks.folders.openHere(tab, folder)
+                  : null;
               },
             }}
           />
