@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { docker, kubeFixture, kubeScreen } from './lib/kube-native.mjs';
-import { showSidebarView } from './native-workspace.mjs';
+import { chooseTabMenu, showSidebarView } from './native-workspace.mjs';
 
 const clusterArg = process.argv.find((arg) => arg.startsWith('--cluster='));
 const cluster = clusterArg ? clusterArg.slice('--cluster='.length) : 'dachsterm-kapp';
@@ -224,6 +224,66 @@ try {
   await expect(header().getByRole('button', { name: '조회 모드', exact: true })).toBeVisible();
   pass('a pod is deleted only in operate mode, after a confirmation naming it, and is replaced');
 
+  // U4: a pod shell is a tab of its own. Ending its connection returns to the pod in the tree; a
+  // pod that went away offers a reconnect to its workload's new pod. It runs on the replacement
+  // pod, since the stages after this one use `second`.
+  stage = 'pod shell tab';
+  const shell = page.getByRole('region', { name: new RegExp(`^kind-${cluster} · .* 터미널$`) });
+  const typed = async (where, marker) => {
+    // A key typed before the shell's prompt is lost to its line editor.
+    const screen = () => where.locator('.xterm-accessibility-tree').innerText();
+    await expect.poll(async () => (await screen()).trimEnd(), { timeout: 20_000 }).toMatch(/[#$]$/);
+    await where.locator('.xterm-helper-textarea').focus();
+    await page.keyboard.type(`echo ${marker}_$((6*7))`);
+    await page.keyboard.press('Enter');
+    await expect(where.locator('.xterm-accessibility-tree')).toContainText(`${marker}_42`, {
+      timeout: 20_000,
+    });
+  };
+  const openShell = async (pod) => {
+    await row(pod).click({ button: 'right' });
+    // The item shows its shortcut after the name.
+    await podMenu.getByRole('menuitem', { name: /^셸/ }).click();
+    await expect(sessionTabs()).toHaveCount(2);
+    await typed(shell, 'POD_SHELL');
+  };
+  await openShell(replacement);
+  await chooseTabMenu(page, '연결 종료', shell);
+  await expect(sessionTabs()).toHaveCount(1, { timeout: 15_000 });
+  await expect(row(replacement)).toBeVisible();
+  pass('a pod shell opens from the tree as a tab, and ending it returns to the pod');
+
+  stage = 'pod shell reconnect';
+  await openShell(replacement);
+  const before = await shell.getAttribute('data-connection-id');
+  inServer(`${K} -n ${namespace} delete pod ${replacement} --wait=false`);
+  await expect(shell).toContainText('파드가 사라졌습니다', { timeout: 60_000 });
+  inServer(`${K} -n ${namespace} rollout status deployment/web --timeout=120s`);
+  await shell.getByRole('button', { name: '재접속', exact: true }).click();
+  await expect.poll(() => shell.getAttribute('data-connection-id')).not.toBe(before);
+  await typed(shell, 'POD_AGAIN');
+  await page.keyboard.type('echo HOST_$(hostname)_END');
+  await page.keyboard.press('Enter');
+  const host = async () =>
+    [...(await shell.locator('.xterm-accessibility-tree').innerText()).matchAll(/HOST_(\S+)_END/g)]
+      .map((m) => m[1])
+      .filter((name) => !name.startsWith('$'))
+      .pop();
+  await expect.poll(host).toBeTruthy();
+  assert.notEqual(await host(), replacement, 'the shell is on the new pod');
+  pass("a pod that went away is reconnected to its workload's new pod, in the same tab");
+
+  stage = 'pod shell tab menu';
+  // A pod shell lives on its parent tab's connection, so it does not move to a window of its own.
+  await shell.dispatchEvent('pointerdown');
+  await page.locator('.tab-strip .session-tab.selected [role="tab"]').click({ button: 'right' });
+  const tabMenu = page.getByRole('menu', { name: '탭 메뉴' });
+  await expect(tabMenu.getByRole('menuitem', { name: /^탭 닫기/ })).toBeVisible();
+  await expect(tabMenu.getByRole('menuitem', { name: /^새 창으로 분리/ })).toHaveCount(0);
+  await tabMenu.getByRole('menuitem', { name: /^탭 닫기/ }).click();
+  await expect(sessionTabs()).toHaveCount(1, { timeout: 15_000 });
+  pass('a pod shell tab offers no separate window, and closing it leaves the cluster tab');
+
   stage = 'local cluster tab';
   await showSidebarView(page, '연결');
   await page.locator('button.local-target').filter({ hasText: '로컬 클러스터' }).click();
@@ -278,7 +338,7 @@ try {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // The shared helper names the header in Korean; here its name is translated too.
-  const enHeader = () => pane().getByRole('tablist', { name: 'Kubernetes Screen', exact: true });
+  const enHeader = () => pane().getByRole('tablist', { name: 'Kubernetes view', exact: true });
   await expect(enHeader().getByRole('tab', { name: /^tree$/i })).toBeVisible();
   await enHeader()
     .getByRole('tab', { name: /^tree$/i })
@@ -320,8 +380,8 @@ try {
     .getByRole('tab', { name: /^log search$/i })
     .click();
   const search = pane().getByRole('tabpanel', { name: /^log search$/i });
-  await search.getByLabel(/^scope type$/i).selectOption('workload');
-  await search.getByLabel(/^scope$/i).fill(`${namespace}/Deployment/web`);
+  await search.getByLabel(/^range type$/i).selectOption('workload');
+  await search.getByLabel(/^range$/i).fill(`${namespace}/Deployment/web`);
   await search.getByLabel(/^keyword$/i).fill('KAPP_LINE');
   await search.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(search.locator('.kube-search-body [role="row"]').first()).toContainText(
