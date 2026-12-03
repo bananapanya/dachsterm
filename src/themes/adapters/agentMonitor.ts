@@ -36,6 +36,10 @@ export type MonitorPalette = {
   warningRgb: Rgb;
   sessions: SessionColors[];
   character: string;
+  /** A darker shade of the character, for a puppy's ears. */
+  characterShade: string;
+  /** The pink of a rabbit's nose and a puppy's tongue. */
+  blush: string;
   /** The character's eyes: the darker of the terminal's text and background, as on its start screen. */
   eye: string;
   subagent: string;
@@ -43,6 +47,7 @@ export type MonitorPalette = {
 
 const character: Rgb = [217, 119, 87];
 const subagent: Rgb = [233, 168, 136];
+const blush: Rgb = [238, 136, 158];
 
 export const toRgb = (color: string): Rgb => {
   const n = parseInt(color.slice(1, 7), 16);
@@ -120,6 +125,8 @@ export function agentMonitorPalette(theme: ThemeDefinition): MonitorPalette {
     warningRgb: toRgb(theme.color.status.warning),
     sessions,
     character: hex(character),
+    characterShade: hex(mix(character, [0, 0, 0], 0.35)),
+    blush: hex(blush),
     eye: light ? t.foreground : t.background,
     subagent: hex(subagent),
   };

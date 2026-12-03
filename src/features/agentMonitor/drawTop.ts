@@ -1,8 +1,9 @@
 import { tr, type MessageKey } from '../../lib/i18n';
 import { cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
-import { drawCharacter, headroom, MINI, MINI_WALK, personalityOf } from './character';
+import { drawCharacter, drawMini, headroom, personalityOf } from './character';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
+import { MINI_HEAD } from './hats';
 import { drawTank } from './tank';
 import { runOutAt, usageAge } from './usage';
 import type { LimitWindow, MachineView } from './types';
@@ -258,11 +259,9 @@ export function drawPlay(
       if (sub.doneAt !== null && Math.floor(t * 12) % 2) return;
       const active = sub.doneAt === null;
       const hop = active && Math.floor(t * 5 + sub.phase) % 2 ? -2 : 0;
-      grid.pixels(active && f6 % 2 ? MINI_WALK : MINI, sub.x, ground - 4 * sy + hop, {
-        '#': active ? p.subagent : p.title,
-        o: p.eye,
-      });
-      if (active) grid.textAt(sub.x + 4 * sx, ground - 4 * sy - ch * 0.45, '·', p.magenta);
+      drawMini(grid, sub, sub.x, ground + hop, active && f6 % 2 === 1, active);
+      if (active)
+        grid.textAt(sub.x + 4 * sx, ground - (4 + MINI_HEAD) * sy - ch * 0.3, '·', p.magenta);
     });
   });
 }

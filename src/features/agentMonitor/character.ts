@@ -1,5 +1,7 @@
+import type { MonitorPalette } from '../../themes/adapters/agentMonitor';
 import type { Grid } from './grid';
-import { busy, type Actor, type Pose } from './scene';
+import { HATS, miniHatOf, miniMap } from './hats';
+import { busy, type Actor, type Pose, type SubActor } from './scene';
 
 /**
  * The character, after the block-letter character on Claude Code's start screen (`▐▛███▜▌`,
@@ -22,28 +24,6 @@ export type Frame = {
   squash: boolean;
   accessory: number;
 };
-
-/**
- * Drawn over the character, from the top row; rows below `HEAD` lie on the body. Letters name
- * palette colors (see `drawCharacter`). The first session wears nothing, as on the start screen.
- */
-const ACCESSORIES: readonly (readonly string[])[] = [
-  [],
-  // Sprout.
-  ['......gg..gg......', '........gg........', '........gg........'],
-  // Party hat.
-  ['........yy........', '.......cccc.......', '......cccccc......'],
-  // Cat ears, in the body's color.
-  ['', '...#..........#...', '...###......###...'],
-  // Headphones.
-  ['', '....kkkkkkkkkk....', '...k..........k...', '..k............k..', '..k............k..'],
-  // Antenna.
-  ['............yy....', '............k.....', '............k.....'],
-  // Crown.
-  ['', '......y.yy.y......', '......yyyyyy......'],
-  // Sunglasses.
-  ['', '', '', '', '....oooooooooo....'],
-];
 
 const ARM_ROW: Record<Arm, number> = { out: 2, mid: 1, up: 0 };
 
@@ -73,7 +53,7 @@ export function characterMap(f: Frame): string[] {
   put(HEAD + 1, 5 + f.eyeDx, eye);
   put(HEAD + 1, 12 + f.eyeDx, eye);
   for (const c of f.legs === 'stand' ? [4, 6, 11, 13] : [5, 7, 10, 12]) put(HEAD + 4, c, '#');
-  const hat = ACCESSORIES[f.accessory % ACCESSORIES.length];
+  const hat = HATS[f.accessory % HATS.length];
   hat.forEach((line, r) => {
     // A pressed-down head carries its hat one row lower.
     const row = r < HEAD && f.squash ? r + 1 : r;
@@ -84,13 +64,10 @@ export function characterMap(f: Frame): string[] {
 
 /** Rows above the body a hat (or a raised hand) takes, for what is drawn over the character. */
 export function headroom(accessory: number) {
-  const hat = ACCESSORIES[accessory % ACCESSORIES.length];
+  const hat = HATS[accessory % HATS.length];
   const first = hat.findIndex((line) => /[^.]/.test(line));
   return first < 0 || first >= HEAD ? 1 : HEAD - first;
 }
-
-export const MINI = ['..######..', '..#o##o#..', '.########.', '..#....#..'];
-export const MINI_WALK = ['..######..', '..#o##o#..', '.########.', '...#..#...'];
 
 export type Quirk = 'hop' | 'look' | 'wave' | 'dance' | 'stretch';
 const QUIRKS: readonly Quirk[] = ['hop', 'look', 'wave', 'dance', 'stretch'];
@@ -112,7 +89,7 @@ export function personalityOf(number: number, key: string): Personality {
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
   h >>>= 0;
   return {
-    accessory: (number - 1) % ACCESSORIES.length,
+    accessory: (number - 1) % HATS.length,
     quirk: QUIRKS[h % QUIRKS.length],
     tempo: 0.8 + ((h >>> 8) % 45) / 100,
     blink: 2.6 + ((h >>> 16) % 17) / 10,
@@ -309,18 +286,44 @@ export function drawCharacter(
   const top = ground - CHARACTER_ROWS * sy;
   const left = x + dx * sx;
   const map = characterMap(frame);
-  grid.pixels(map, left, top + dy * sy, {
-    '#': body,
-    '-': body,
-    o: p.eye,
-    g: p.green,
-    y: p.yellow,
-    c: p.cyan,
-    k: p.dim,
-  });
+  grid.pixels(map, left, top + dy * sy, lookColors(p, body));
   // A closed eye is a short line low in its pixel.
   map.forEach((row, r) => {
     for (let c = row.indexOf('-'); c >= 0; c = row.indexOf('-', c + 1))
       grid.pixels(['#'], left + c * sx, top + (r + dy + 0.55) * sy, { '#': p.eye }, 1, 0.3);
   });
+}
+
+/** The colors the letters of a character's pixels name, with `body` for its body. */
+function lookColors(p: MonitorPalette, body: string): Record<string, string> {
+  return {
+    '#': body,
+    '-': body,
+    o: p.eye,
+    d: p.characterShade,
+    p: p.blush,
+    g: p.green,
+    y: p.yellow,
+    c: p.cyan,
+    k: p.dim,
+  };
+}
+
+/** A subagent's small character, its feet on `ground`; one of a type wears the same hat. */
+export function drawMini(
+  grid: Grid,
+  sub: SubActor,
+  x: number,
+  ground: number,
+  step: boolean,
+  active: boolean,
+) {
+  const map = miniMap(miniHatOf(sub.view.agentType ?? sub.view.id), step);
+  const top = ground - map.length * (grid.ch / 2);
+  grid.pixels(
+    map,
+    x,
+    top,
+    lookColors(grid.palette, active ? grid.palette.subagent : grid.palette.title),
+  );
 }
