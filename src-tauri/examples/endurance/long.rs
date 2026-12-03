@@ -10,12 +10,19 @@ use std::time::Instant;
 /// (about 4-7% on a busy Docker Desktop VM), so an hour gave about 3,460 ticks with none lost.
 /// Sleeping to the next second keeps the count at one per second; a stalled stream still skips
 /// the seconds it missed, so the count check below still finds a stall.
-pub const TICKS: &str = "stty -echo; i=0; while :; do i=$((i+1)); printf 'TICK %d\\n' $i; if [ $((i % 300)) -eq 0 ]; then head -c 1048576 /dev/zero | tr '\\0' 'y'; echo; fi; n=$(date +%N); sleep 0.$(printf '%09d' $((999999999 - 10#$n))); done\n";
+/// One `TICK n skipped blocked` line a second, on the server's second boundaries, and 1MiB every
+/// 300. `skipped` counts seconds the server's clock moved past without a tick; `blocked`, the part
+/// of them spent waiting for the output to be read. Only the rest can come from the server itself
+/// (a Docker Desktop VM that is not scheduled loses whole seconds), so only it excuses missing ticks.
+pub const TICKS: &str = "stty -echo; i=0; skipped=0; blocked=0; last=$(date +%s); while :; do i=$((i+1)); b=$(date +%s); printf 'TICK %d %d %d\\n' $i $skipped $blocked; if [ $((i % 300)) -eq 0 ]; then head -c 1048576 /dev/zero | tr '\\0' 'y'; echo; fi; a=$(date +%s); blocked=$((blocked + a - b)); n=$(date +%N); sleep 0.$(printf '%09d' $((999999999 - 10#$n))); now=$(date +%s); if [ $((now - last)) -gt 1 ]; then skipped=$((skipped + now - last - 1)); fi; last=$now; done\n";
 
 #[derive(Default, Clone, serde::Serialize)]
 pub struct Stats {
     pub ticks: u64,
     pub last: u64,
+    /// The server's count of seconds it skipped, and of those spent blocked on output.
+    pub skipped: u64,
+    pub blocked: u64,
     pub gaps: Vec<(u64, u64)>,
     pub bytes: u64,
     pub max_silence: f64,
@@ -75,10 +82,14 @@ impl Stream {
                                 for b in bytes {
                                     if b == b'\n' {
                                         let text = String::from_utf8_lossy(&line);
-                                        if let Some(n) = text.trim().strip_prefix("TICK ").and_then(|n| n.parse::<u64>().ok()) {
+                                        let mut fields = text.trim().strip_prefix("TICK ").map(|t| t.split(' ').map(|f| f.parse::<u64>().ok()));
+                                        if let Some(n) = fields.as_mut().and_then(|f| f.next().flatten()) {
                                             if stats.last != 0 && n != stats.last + 1 {
                                                 stats.gaps.push((stats.last, n));
                                             }
+                                            let mut counts = fields.into_iter().flatten().map(Option::unwrap_or_default);
+                                            stats.skipped = counts.next().unwrap_or_default();
+                                            stats.blocked = counts.next().unwrap_or_default();
                                             stats.last = n;
                                             stats.ticks += 1;
                                         } else {
@@ -235,10 +246,18 @@ pub async fn run(ctx: &Ctx) -> Result<serde_json::Value> {
     for (i, s) in stats.iter().enumerate() {
         assert!(s.ended.is_none(), "stream {i}: {:?}", s.ended);
         assert!(s.gaps.is_empty(), "stream {i} lost ticks: {:?}", s.gaps);
+        println!(
+            "INFO stream {i}: {} ticks, server skipped {}s, {}s of them blocked on output",
+            s.ticks, s.skipped, s.blocked
+        );
+        // Seconds the server never ran are not the app's; seconds it waited on output are.
+        let excused = s.skipped.saturating_sub(s.blocked);
         assert!(
-            s.ticks + 5 >= minutes * 60,
-            "stream {i} had only {} ticks",
-            s.ticks
+            s.ticks + 5 + excused >= minutes * 60,
+            "stream {i} had only {} ticks ({} skipped by the server, {} blocked on output)",
+            s.ticks,
+            s.skipped,
+            s.blocked
         );
     }
     assert!(
