@@ -5,36 +5,9 @@ use crate::{
     storage::{Group, Profile, Result, Store, db_error},
     tunnels::{Config, Status},
 };
-use rusqlite::{OptionalExtension, params};
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use tauri::State;
-impl Store {
-    pub fn setting(&self, key: &str) -> Result<String> {
-        self.0
-            .lock()
-            .unwrap()
-            .query_row("SELECT value FROM settings WHERE key=?1", [key], |r| {
-                r.get(0)
-            })
-            .optional()
-            .map_err(db_error)
-            .map(|v| v.unwrap_or("null".into()))
-    }
-    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
-        self.0.lock().unwrap().execute("INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",params![key,value]).map_err(db_error)?;
-        Ok(())
-    }
-    /// Saved tunnels; none when the list was never saved. A damaged list is an error, not an
-    /// empty one: saving over it would lose every tunnel the user still expects.
-    pub fn tunnel_configs(&self) -> Result<Vec<Config>> {
-        let value = self.setting("tunnels")?;
-        if value == "null" {
-            return Ok(Vec::new());
-        }
-        serde_json::from_str(&value)
-            .map_err(|_| Msg::NATIVE_SETTINGS_SAVED_TUNNEL_SETTINGS_ARE_DAMAGED.into())
-    }
-}
 #[tauri::command]
 pub async fn tunnel_configs(app: tauri::AppHandle) -> Result<Vec<Config>> {
     blocking(app, |state| state.store.tunnel_configs()).await
@@ -411,8 +384,7 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
     if configs.len() > 128 {
         return Err(Msg::NATIVE_SETTINGS_TOTAL_TUNNEL_CONFIGURATION_LIMIT.into());
     }
-    let mut db = store.0.lock().unwrap();
-    let tx = db.transaction().map_err(db_error)?;
+    store.transaction(|tx| {
     tx.execute_batch("PRAGMA defer_foreign_keys=ON;")
         .map_err(db_error)?;
     for g in bundle.groups.drain(..) {
@@ -473,8 +445,8 @@ pub(crate) fn apply_bundle(store: &Store, bundle: &mut Bundle, merges: &[Merge])
     }
     tx.execute("INSERT INTO settings(key,value) VALUES('tunnels',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[serde_json::to_string(&configs).map_err(|_|Msg::NATIVE_SETTINGS_SETTINGS_SERIALIZATION_FAILED.text())?]).map_err(db_error)?;
     tx.execute("INSERT INTO settings(key,value) VALUES('session_templates',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[serde_json::to_string(&all_templates).map_err(|_|Msg::NATIVE_SETTINGS_TEMPLATE_SERIALIZATION_ERROR.text())?]).map_err(db_error)?;
-    tx.commit().map_err(db_error)?;
     Ok(count)
+    })
 }
 #[cfg(test)]
 mod tests {
@@ -548,16 +520,13 @@ mod tests {
             source_id: "import".into(),
             expected: existing.clone(),
         }];
-        store.0.lock().unwrap().execute_batch("CREATE TRIGGER fail_templates BEFORE INSERT ON settings WHEN new.key='session_templates' BEGIN SELECT RAISE(ABORT,'injected'); END").unwrap();
+        // A second connection to the same file, as the app never holds one.
+        let raw = rusqlite::Connection::open(dir.path().join("db")).unwrap();
+        raw.execute_batch("CREATE TRIGGER fail_templates BEFORE INSERT ON settings WHEN new.key='session_templates' BEGIN SELECT RAISE(ABORT,'injected'); END").unwrap();
         assert!(apply_bundle(&store, &mut bundle.clone(), &merges).is_err());
         assert!(store.list().unwrap().groups.is_empty());
         assert_eq!(store.profile(&existing.id).unwrap().name, existing.name);
-        store
-            .0
-            .lock()
-            .unwrap()
-            .execute_batch("DROP TRIGGER fail_templates")
-            .unwrap();
+        raw.execute_batch("DROP TRIGGER fail_templates").unwrap();
         apply_bundle(&store, &mut bundle.clone(), &merges).unwrap();
         let saved = store.profile(&existing.id).unwrap();
         assert_eq!(saved.name, "merged");
@@ -614,7 +583,7 @@ mod tests {
             templates: vec![],
         })
         .unwrap();
-        store.0.lock().unwrap().execute_batch("CREATE TRIGGER fail_settings BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT, 'injected'); END;").unwrap();
+        rusqlite::Connection::open(dir.path().join("db")).unwrap().execute_batch("CREATE TRIGGER fail_settings BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT, 'injected'); END;").unwrap();
         assert!(import(&store, &data).is_err());
         let state = store.list().unwrap();
         assert!(state.profiles.is_empty());

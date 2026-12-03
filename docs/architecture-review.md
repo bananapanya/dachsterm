@@ -16,7 +16,7 @@
 | B1 | 높음 | 확인 | **터미널 세션 3중 구현과 동작 차이.** SSH와 파드 터미널은 `terminal_output::pump`를 공유하지만 ACK 규칙이 다르다(SSH `terminal_ack`는 `seq > current`, 로컬·파드는 `seq == ack + 1`). 로컬은 별도 스레드에서 종료 전까지 무기한 ACK를 기다린다. rows 상한은 SSH·분리 창 500, 로컬·파드 1000이다 | 차이를 먼저 결정한 뒤 `terminal` 모듈로 통합. SSH의 `>`는 창 인계 재생과 관련될 수 있어 확인 필요 | M |
 | B3 | 중간 | 확인 | **명령 배치 불일치.** 명령이 49개 파일에 흩어져 있고 `commands.rs` 14개, `workspace.rs` 17개, 터널 명령은 `settings.rs`에 있다. 명령 이름 목록은 네 곳에 수기로 맞춘다(engineering-rules §5) | 도메인별 정리, 필요하면 목록 생성 자동화 | M |
 | B4 | 중간 | 확인 | **전송 엔진 분기.** `transfer_queue.rs`의 `Backend`가 `sftp`·`ftp` Option 쌍으로 분기한다. `.dachsterm-` 임시 이름 규약이 10개 파일에 흩어져 있다 | `RemoteFs` trait, `staging.rs`. 재시작 복구 규약을 건드리므로 실제 재개 회귀 필수 | L |
-| B5 | 중간 | 확인 | **캡슐화 부재.** `Store(pub Mutex<Connection>)`를 `maintenance.rs`, `session_management.rs`, `settings.rs`, `transfer_queue.rs`가 직접 잠가 SQL을 쓴다. `mutation` 락을 16개 파일이 수동으로 잠근다 | 필드 비공개, `store.mutate()`, 오류 모듈 분리 | M |
+| B5 | 중간 | 확인 | **캡슐화 부재.** `Store`의 연결은 비공개가 되어 다른 모듈은 `Store` 메서드와 `Store::transaction`으로만 DB에 닿는다. 다만 설정 가져오기(`settings::apply_bundle`), 금고 이전(`vault.rs`), 일괄 변경·그룹 갱신(`session_management.rs`), 로컬 탭 키(`local_agent/settings.rs`)는 SQL 문을 트랜잭션 클로저로 자기 파일에 둔다. `mutation` 락을 16개 파일이 수동으로 잠근다 | 남은 SQL을 `storage/` 메서드로, `state.mutate()`, 오류 모듈 분리 | M |
 | B8 | 중간 | 확인 | `.lock().unwrap()`이 365건이다. 한 번 오염되면 연쇄 panic이 된다. 종료 경로가 전송·모니터·터널을 다루지 않는다(보고) | 공용 잠금 헬퍼, 종료 순서 정리 | M |
 
 ## 프런트엔드 구조

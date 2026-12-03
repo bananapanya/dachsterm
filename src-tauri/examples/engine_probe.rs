@@ -442,16 +442,14 @@ async fn run() -> Result<()> {
     }
     let vault = dachsterm::vault::Vault::default();
     let master = Zeroizing::new(uuid::Uuid::new_v4().to_string());
-    store.0.lock().unwrap().execute_batch("CREATE TRIGGER vault_rollback BEFORE UPDATE OF secret_ref ON profiles BEGIN SELECT RAISE(ABORT,'test rollback'); END;")?;
+    // A second connection to the same file injects the failure; the store's own is private.
+    let raw = rusqlite::Connection::open(dir.path().join("sessions.sqlite3"))?;
+    raw.execute_batch("CREATE TRIGGER vault_rollback BEFORE UPDATE OF secret_ref ON profiles BEGIN SELECT RAISE(ABORT,'test rollback'); END;")?;
     assert!(vault.configure(&store, None, &master).is_err());
     assert!(!vault.status(&store)?.enabled);
     assert!(store.secret_ref(&saved.id)?.as_deref() == Some(&secret_ref));
     assert!(*credentials::get(&secret_ref)? == env("PASSWORD"));
-    store
-        .0
-        .lock()
-        .unwrap()
-        .execute_batch("DROP TRIGGER vault_rollback")?;
+    raw.execute_batch("DROP TRIGGER vault_rollback")?;
     store.cleanup_credentials()?;
     vault.configure(&store, None, &master)?;
     let encrypted_ref = store.secret_ref(&saved.id)?.unwrap();

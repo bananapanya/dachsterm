@@ -187,27 +187,17 @@ struct Diagnostics {
     tunnels: usize,
 }
 fn database_diagnostics(store: &Store) -> Diagnostics {
-    let db = store.0.lock().unwrap();
-    let ok = db
-        .query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))
-        .is_ok_and(|s| s == "ok");
-    let version = db.query_row("PRAGMA user_version", [], |r| r.get(0)).ok();
-    let profiles = db
-        .query_row("SELECT count(*) FROM profiles", [], |r| r.get(0))
-        .unwrap_or(0);
-    let groups = db
-        .query_row("SELECT count(*) FROM groups", [], |r| r.get(0))
-        .unwrap_or(0);
+    let health = store.health();
     Diagnostics {
         format_version: 1,
         app_version: env!("CARGO_PKG_VERSION"),
         os: std::env::consts::OS,
         architecture: std::env::consts::ARCH,
         debug_build: cfg!(debug_assertions),
-        database_ok: ok,
-        schema_version: version,
-        profiles,
-        groups,
+        database_ok: health.ok,
+        schema_version: health.version,
+        profiles: health.profiles,
+        groups: health.groups,
         connections: 0,
         transfers: 0,
         editors: 0,

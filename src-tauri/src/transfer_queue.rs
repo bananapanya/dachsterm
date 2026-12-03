@@ -126,28 +126,19 @@ impl Transfers {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_LOG_HAS_EXCEEDED_THE.into());
         }
         if let Some(store) = self.store.lock().unwrap().as_ref() {
-            let size:i64=store.0.lock().unwrap().query_row("SELECT COALESCE(SUM(length(CAST(value AS BLOB))),0) FROM settings WHERE key LIKE 'queue:%' AND key!=?",[format!("queue:{}",r.root.view.id)],|r|r.get(0)).map_err(crate::storage::db_error)?;
-            if size as usize + value.len() > MAX_TOTAL_RECORD {
+            let key = format!("queue:{}", r.root.view.id);
+            if store.queue_bytes_except(&key)? + value.len() > MAX_TOTAL_RECORD {
                 return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_QUEUE_LOG_IS_CAPPED.into());
             }
-            store.set_setting(&format!("queue:{}", r.root.view.id), &value)?;
+            store.set_setting(&key, &value)?;
         }
         Ok(())
     }
     pub fn recover(&self, store: Arc<Store>) -> Result<()> {
-        let values: Vec<(String, String)> = {
-            let db = store.0.lock().unwrap();
-            let size:i64=db.query_row("SELECT COALESCE(SUM(length(CAST(value AS BLOB))),0) FROM settings WHERE key LIKE 'queue:%' OR key LIKE 'transfer:%'",[],|r|r.get(0)).map_err(crate::storage::db_error)?;
-            if size as usize > MAX_TOTAL_RECORD {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_LOG_HAS_EXCEEDED.into());
-            }
-            let mut query=db.prepare("SELECT key,value FROM settings s WHERE key LIKE 'queue:%' OR (key LIKE 'transfer:%' AND NOT EXISTS (SELECT 1 FROM settings q WHERE q.key='queue:' || substr(s.key,10))) ORDER BY key LIMIT 101").map_err(crate::storage::db_error)?;
-            query
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-                .map_err(crate::storage::db_error)?
-                .collect::<std::result::Result<_, _>>()
-                .map_err(crate::storage::db_error)?
-        };
+        if store.queue_bytes()? > MAX_TOTAL_RECORD {
+            return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_LOG_HAS_EXCEEDED.into());
+        }
+        let values = store.queue_records()?;
         if values.len() > MAX_JOBS {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_HAS_EXCEEDED_THE.into());
         }
@@ -209,15 +200,7 @@ impl Transfers {
         // Persist the migration before deleting each old record.
         for job in &recovered {
             self.persist(&job.record)?;
-            store
-                .0
-                .lock()
-                .unwrap()
-                .execute(
-                    "DELETE FROM settings WHERE key=?",
-                    [format!("transfer:{}", job.record.root.view.id)],
-                )
-                .map_err(crate::storage::db_error)?;
+            store.remove_setting(&format!("transfer:{}", job.record.root.view.id))?;
         }
         state.jobs = recovered;
         Ok(())
@@ -346,19 +329,11 @@ impl Transfers {
         }
         // Atomic batch admission: no filesystem work before every root is durable.
         if let Some(store) = self.store.lock().unwrap().as_ref() {
-            let mut db = store.0.lock().unwrap();
-            let tx = db.transaction().map_err(crate::storage::db_error)?;
-            for r in &created {
-                tx.execute(
-                    "INSERT INTO settings(key,value) VALUES(?,?)",
-                    rusqlite::params![
-                        format!("queue:{}", r.root.view.id),
-                        serde_json::to_string(r).map_err(failure::disk)?
-                    ],
-                )
-                .map_err(crate::storage::db_error)?;
-            }
-            tx.commit().map_err(crate::storage::db_error)?;
+            let records = created.iter().map(|r| {
+                let value = serde_json::to_string(r).map_err(failure::disk)?;
+                Ok((format!("queue:{}", r.root.view.id), value))
+            });
+            store.save_queue_records(&records.collect::<Result<Vec<_>>>()?, false)?;
         }
         let ids = created.iter().map(|r| r.root.view.id.clone()).collect();
         state.jobs.extend(created.into_iter().map(|record| Job {
@@ -400,14 +375,13 @@ impl Transfers {
                 ordered.retain(|&i| i != index);
                 ordered.insert(0, index);
                 if let Some(store) = self.store.lock().unwrap().as_ref() {
-                    let mut db = store.0.lock().unwrap();
-                    let tx = db.transaction().map_err(crate::storage::db_error)?;
-                    for (order, &i) in ordered.iter().enumerate() {
+                    let records = ordered.iter().enumerate().map(|(order, &i)| {
                         let mut r = s.jobs[i].record.clone();
                         r.order = order as u64;
-                        tx.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",rusqlite::params![format!("queue:{}",r.root.view.id),serde_json::to_string(&r).map_err(failure::disk)?]).map_err(crate::storage::db_error)?;
-                    }
-                    tx.commit().map_err(crate::storage::db_error)?;
+                        let value = serde_json::to_string(&r).map_err(failure::disk)?;
+                        Ok((format!("queue:{}", r.root.view.id), value))
+                    });
+                    store.save_queue_records(&records.collect::<Result<Vec<_>>>()?, true)?;
                 }
                 for (order, i) in ordered.into_iter().enumerate() {
                     s.jobs[i].record.order = order as u64;
@@ -1442,12 +1416,7 @@ impl Transfers {
                 }
             }
             if let Some(store) = self.store.lock().unwrap().as_ref() {
-                store
-                    .0
-                    .lock()
-                    .unwrap()
-                    .execute("DELETE FROM settings WHERE key=?", [format!("queue:{id}")])
-                    .map_err(crate::storage::db_error)?;
+                store.remove_setting(&format!("queue:{id}"))?;
             }
             Ok(())
         }
@@ -1569,11 +1538,10 @@ mod tests {
             q.list().iter().filter(|v| v.status == "cancelled").count(),
             2
         );
-        store
-            .0
-            .lock()
+        // Every later save fails, as on a read-only disk.
+        rusqlite::Connection::open(dir.path().join("db"))
             .unwrap()
-            .execute_batch("PRAGMA query_only=ON")
+            .execute_batch("CREATE TRIGGER no_update BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'read-only'); END; CREATE TRIGGER no_insert BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT, 'read-only'); END;")
             .unwrap();
         assert!(q.control(&[ids[2].clone()], "pause").is_err());
         assert_eq!(q.list()[0].status, "queued");

@@ -3,14 +3,17 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Mutex};
 use uuid::Uuid;
+mod access;
 mod chats;
 mod git_credentials;
+mod key_values;
 mod login;
 pub mod named_workspaces;
 mod open_as;
 mod proxy;
 mod serial;
 mod target;
+mod transfer_records;
 pub use chats::ChatRecord;
 pub use git_credentials::GitCredential;
 pub use login::AGENT_SOURCES;
@@ -267,7 +270,7 @@ pub struct Snapshot {
     #[serde(rename = "credentialWarning")]
     pub credential_warning: Option<String>,
 }
-pub struct Store(pub Mutex<Connection>);
+pub struct Store(Mutex<Connection>);
 /// The JSON kept in `profiles.data`. Group, secret presence and last use live in columns.
 pub(crate) fn profile_data(p: &Profile) -> Result<String> {
     let mut p = p.clone();

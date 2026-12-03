@@ -185,23 +185,23 @@ pub fn batch(store: &Store, expected: Vec<Profile>, options: Options) -> Result<
         changes.push(p.clone());
     }
     crate::routes::validate(&snapshot.profiles)?;
-    let mut db = store.0.lock().unwrap();
-    let tx = db.transaction().map_err(db_error)?;
-    for mut p in changes {
-        p.has_secret = false;
-        p.last_connected = None;
-        tx.execute(
-            "UPDATE profiles SET data=?1,group_id=?2 WHERE id=?3",
-            params![
-                serde_json::to_string(&p)
-                    .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_SERIALIZATION_ERROR.text())?,
-                p.group_id,
-                p.id
-            ],
-        )
-        .map_err(db_error)?;
-    }
-    tx.commit().map_err(db_error)?;
+    store.transaction(|tx| {
+        for mut p in changes {
+            p.has_secret = false;
+            p.last_connected = None;
+            tx.execute(
+                "UPDATE profiles SET data=?1,group_id=?2 WHERE id=?3",
+                params![
+                    serde_json::to_string(&p)
+                        .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_SERIALIZATION_ERROR.text())?,
+                    p.group_id,
+                    p.id
+                ],
+            )
+            .map_err(db_error)?;
+        }
+        Ok(())
+    })?;
     Ok(ids.len())
 }
 #[tauri::command]
@@ -229,8 +229,10 @@ fn update_group(state: &AppState, group: Group) -> Result<()> {
     groups.push(group.clone());
     validate_groups(&groups)?;
     crate::maintenance::snapshot(&state.store, &state.directory)?;
-    state.store.0.lock().unwrap().execute("INSERT INTO groups(id,name,parent_id,sort_order) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,parent_id=?3,sort_order=?4",params![group.id,group.name,group.parent_id,group.sort_order]).map_err(db_error)?;
-    Ok(())
+    state.store.transaction(|tx| {
+        tx.execute("INSERT INTO groups(id,name,parent_id,sort_order) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,parent_id=?3,sort_order=?4",params![group.id,group.name,group.parent_id,group.sort_order]).map_err(db_error)?;
+        Ok(())
+    })
 }
 
 #[cfg(test)]
@@ -262,7 +264,7 @@ mod tests {
         let store = Store::open(&dir.path().join("db")).unwrap();
         let a = store.save(crate::storage::tests::profile(), None).unwrap();
         let b = store.save(crate::storage::tests::profile(), None).unwrap();
-        store.0.lock().unwrap().execute_batch(&format!("CREATE TRIGGER fail BEFORE UPDATE ON profiles WHEN old.id='{}' BEGIN SELECT RAISE(ABORT,'injected'); END",b.id)).unwrap();
+        rusqlite::Connection::open(dir.path().join("db")).unwrap().execute_batch(&format!("CREATE TRIGGER fail BEFORE UPDATE ON profiles WHEN old.id='{}' BEGIN SELECT RAISE(ABORT,'injected'); END",b.id)).unwrap();
         assert!(
             batch(
                 &store,
