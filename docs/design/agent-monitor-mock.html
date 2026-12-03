@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>claude-dash 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b11; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// 시안: 가짜 데이터로 움직이는 화면. 모든 그림은 고정폭 칸(cell) 격자 위에 그린다.
+
+// ── 테마 ────────────────────────────────────────────────
+// DachsTerm 테마 16개의 실제 값(터미널 색, 상태 색, 테두리). 새 토큰 없이 여기서 모든 색을 만든다.
+const THEMES = [{"id":"pms-retro-light","name":"DachsTerm Classic","scheme":"light","terminal":{"background":"#FFFCF5","foreground":"#263447","cursor":"#315F83","cursorAccent":"#FFFCF5","selectionBackground":"#DCE8F2","selectionForeground":"#263447","black":"#263447","red":"#B54137","green":"#468150","yellow":"#87600D","blue":"#387AAC","magenta":"#80519C","cyan":"#2E807E","white":"#606970","brightBlack":"#58626C","brightRed":"#A92F27","brightGreen":"#296739","brightYellow":"#765008","brightBlue":"#235F8D","brightMagenta":"#70428E","brightCyan":"#1D6462","brightWhite":"#4B535C"},"status":{"success":"#376F45","info":"#286F6D","warning":"#A24E0C","error":"#B54137"},"border":"#D8D0C0"},{"id":"github-light","name":"GitHub White","scheme":"light","terminal":{"background":"#FFFFFF","foreground":"#1F2328","cursor":"#125EBB","cursorAccent":"#FFFFFF","selectionBackground":"#DDF4FF","selectionForeground":"#1F2328","black":"#1F2328","red":"#A40E26","green":"#418354","yellow":"#7D4E00","blue":"#1C74DD","magenta":"#8250DF","cyan":"#2F8185","white":"#525B66","brightBlack":"#57606A","brightRed":"#B62324","brightGreen":"#1A7F37","brightYellow":"#805400","brightBlue":"#0550AE","brightMagenta":"#6639BA","brightCyan":"#075D61","brightWhite":"#24292F"},"status":{"success":"#116329","info":"#0550AE","warning":"#864800","error":"#A40E26"},"border":"#D1D9E0"},{"id":"github-dark","name":"GitHub Dark","scheme":"dark","terminal":{"background":"#0D1117","foreground":"#E6EDF3","cursor":"#79C0FF","cursorAccent":"#0D1117","selectionBackground":"#173B61","selectionForeground":"#E6EDF3","black":"#010409","red":"#FF7B72","green":"#7EE787","yellow":"#E3B341","blue":"#79C0FF","magenta":"#D2A8FF","cyan":"#76E3EA","white":"#B1BAC4","brightBlack":"#8B949E","brightRed":"#FFA198","brightGreen":"#AFF5B4","brightYellow":"#F8E3A1","brightBlue":"#A5D6FF","brightMagenta":"#E2C5FF","brightCyan":"#B3F0FF","brightWhite":"#FFFFFF"},"status":{"success":"#7EE787","info":"#79C0FF","warning":"#E3B341","error":"#FF7B72"},"border":"#30363D"},{"id":"dracula","name":"Dracula","scheme":"dark","terminal":{"background":"#282A36","foreground":"#F8F8F2","cursor":"#CFB1FB","cursorAccent":"#282A36","selectionBackground":"#44475A","selectionForeground":"#F8F8F2","black":"#21222C","red":"#FF5555","green":"#50FA7B","yellow":"#F1FA8C","blue":"#BD93F9","magenta":"#FF79C6","cyan":"#8BE9FD","white":"#F8F8F2","brightBlack":"#A0ABC9","brightRed":"#FF6E6E","brightGreen":"#69FF94","brightYellow":"#FFFFA5","brightBlue":"#D6ACFF","brightMagenta":"#FF92DF","brightCyan":"#A4FFFF","brightWhite":"#FFFFFF"},"status":{"success":"#50FA7B","info":"#8BE9FD","warning":"#F1FA8C","error":"#FF8080"},"border":"#44475A"},{"id":"nord","name":"Nord","scheme":"dark","terminal":{"background":"#2E3440","foreground":"#ECEFF4","cursor":"#92C7D5","cursorAccent":"#242933","selectionBackground":"#434C5E","selectionForeground":"#ECEFF4","black":"#242933","red":"#E99AA2","green":"#A3BE8C","yellow":"#EBCB8B","blue":"#81A1C1","magenta":"#C6A6C3","cyan":"#88C0D0","white":"#E5E9F0","brightBlack":"#A0ABBE","brightRed":"#F0B1B8","brightGreen":"#BFDAA8","brightYellow":"#F7DFA9","brightBlue":"#A4C4E3","brightMagenta":"#DFC0DD","brightCyan":"#A6DCEB","brightWhite":"#ECEFF4"},"status":{"success":"#A3BE8C","info":"#88C0D0","warning":"#EBCB8B","error":"#E99AA2"},"border":"#4C566A"},{"id":"catppuccin-mocha","name":"Catppuccin Mocha","scheme":"dark","terminal":{"background":"#1E1E2E","foreground":"#CDD6F4","cursor":"#CEABF7","cursorAccent":"#1E1E2E","selectionBackground":"#41415C","selectionForeground":"#CDD6F4","black":"#11111B","red":"#F38BA8","green":"#A6E3A1","yellow":"#F9E2AF","blue":"#89B4FA","magenta":"#CBA6F7","cyan":"#94E2D5","white":"#BAC2DE","brightBlack":"#9399B2","brightRed":"#F5A6BC","brightGreen":"#BCEBB8","brightYellow":"#FBECCD","brightBlue":"#B4D0FB","brightMagenta":"#DFC5FA","brightCyan":"#B5ECE3","brightWhite":"#CDD6F4"},"status":{"success":"#A6E3A1","info":"#89DCEB","warning":"#F9E2AF","error":"#F38BA8"},"border":"#45475A"},{"id":"gruvbox-light","name":"Gruvbox Light","scheme":"light","terminal":{"background":"#FFFEFA","foreground":"#3C3836","cursor":"#913B09","cursorAccent":"#FFFFFF","selectionBackground":"#DFD3AD","selectionForeground":"#3C3836","black":"#3C3836","red":"#9D0006","green":"#747B28","yellow":"#805500","blue":"#30808F","magenta":"#8F3F71","cyan":"#4A815F","white":"#665C54","brightBlack":"#665C54","brightRed":"#AB2117","brightGreen":"#526000","brightYellow":"#814500","brightBlue":"#075B68","brightMagenta":"#7C305E","brightCyan":"#316648","brightWhite":"#3C3836"},"status":{"success":"#526000","info":"#075B68","warning":"#814500","error":"#9D0006"},"border":"#BDAE93"},{"id":"gruvbox-dark","name":"Gruvbox Dark","scheme":"dark","terminal":{"background":"#282828","foreground":"#EBDBB2","cursor":"#FABD2F","cursorAccent":"#282828","selectionBackground":"#504737","selectionForeground":"#EBDBB2","black":"#1D2021","red":"#FB8374","green":"#B8BB26","yellow":"#FABD2F","blue":"#83A598","magenta":"#D3869B","cyan":"#8EC07C","white":"#EBDBB2","brightBlack":"#BDAE93","brightRed":"#FFA192","brightGreen":"#D1D45B","brightYellow":"#FFD76C","brightBlue":"#A9C9BD","brightMagenta":"#EBADC0","brightCyan":"#B4DCA6","brightWhite":"#FBF1C7"},"status":{"success":"#B8BB26","info":"#83C0AA","warning":"#FABD2F","error":"#FB8374"},"border":"#504945"},{"id":"retro-light","name":"Retro Light","scheme":"light","terminal":{"background":"#FFFCF5","foreground":"#49382F","cursor":"#934526","cursorAccent":"#FFF9EE","selectionBackground":"#DBDDCB","selectionForeground":"#49382F","black":"#49382F","red":"#B5432F","green":"#637C52","yellow":"#8C6017","blue":"#4E7A93","magenta":"#8F5775","cyan":"#3A8076","white":"#7B5F50","brightBlack":"#6D5446","brightRed":"#8E3525","brightGreen":"#46573A","brightYellow":"#6E4C12","brightBlue":"#375769","brightMagenta":"#71455C","brightCyan":"#295B54","brightWhite":"#49382F"},"status":{"success":"#556D45","info":"#396F6D","warning":"#885D17","error":"#B1412E"},"border":"#CDD2BD"},{"id":"retro-dark","name":"Retro Dark","scheme":"dark","terminal":{"background":"#252822","foreground":"#F2E4C9","cursor":"#F3AD7C","cursorAccent":"#252822","selectionBackground":"#484336","selectionForeground":"#F2E4C9","black":"#141610","red":"#E58A72","green":"#8DAC5E","yellow":"#D7AD5C","blue":"#80A7C1","magenta":"#C7867A","cyan":"#6BAF99","white":"#E6CC98","brightBlack":"#A09479","brightRed":"#EFB9AB","brightGreen":"#B9CC9C","brightYellow":"#E7CE9F","brightBlue":"#B0C8D9","brightMagenta":"#E1BDB7","brightCyan":"#A5CEC1","brightWhite":"#F8F0E1"},"status":{"success":"#A3BC80","info":"#8BBDAD","warning":"#D7AD5C","error":"#F09E8B"},"border":"#525648"},{"id":"retro-blue-light","name":"Retro Blue Light","scheme":"light","terminal":{"background":"#FFFCF5","foreground":"#33495B","cursor":"#365E76","cursorAccent":"#FFF9ED","selectionBackground":"#E1E5E4","selectionForeground":"#33495B","black":"#33495B","red":"#AD493B","green":"#567E5F","yellow":"#8B601A","blue":"#4F7A92","magenta":"#7E5C8E","cyan":"#3B7E88","white":"#496882","brightBlack":"#405C73","brightRed":"#89392F","brightGreen":"#3D5843","brightYellow":"#6D4C15","brightBlue":"#385668","brightMagenta":"#634870","brightCyan":"#2A5A60","brightWhite":"#33495B"},"status":{"success":"#446C51","info":"#2C6A7E","warning":"#845B19","error":"#A44538"},"border":"#D5DDE0"},{"id":"retro-blue-dark","name":"Retro Blue Dark","scheme":"dark","terminal":{"background":"#182532","foreground":"#F2E9D8","cursor":"#AACDDF","cursorAccent":"#182532","selectionBackground":"#435465","selectionForeground":"#F2E9D8","black":"#0C131B","red":"#E68976","green":"#78B077","yellow":"#E6A45F","blue":"#77A8C4","magenta":"#C093C0","cyan":"#57B0B0","white":"#B7C9DB","brightBlack":"#98948A","brightRed":"#F0B8AE","brightGreen":"#ACCEAC","brightYellow":"#F1CBA3","brightBlue":"#ABCADB","brightMagenta":"#D9BDD9","brightCyan":"#9ACFCF","brightWhite":"#F8F3EA"},"status":{"success":"#8BBB8A","info":"#74B8D3","warning":"#E6A45F","error":"#EE988A"},"border":"#47535E"},{"id":"solarized-light","name":"Solarized Light","scheme":"light","terminal":{"background":"#FFFEFA","foreground":"#073642","cursor":"#155F8B","cursorAccent":"#FFFFFF","selectionBackground":"#D8E6DF","selectionForeground":"#073642","black":"#073642","red":"#B52D29","green":"#6F7C22","yellow":"#895A00","blue":"#347CA7","magenta":"#A13575","cyan":"#2E827C","white":"#52666C","brightBlack":"#586E75","brightRed":"#A92B28","brightGreen":"#4D5E00","brightYellow":"#7E5000","brightBlue":"#135F8C","brightMagenta":"#8F2D68","brightCyan":"#14665F","brightWhite":"#073642"},"status":{"success":"#596800","info":"#176A79","warning":"#895A00","error":"#B52D29"},"border":"#C6C5B4"},{"id":"solarized-dark","name":"Solarized Dark","scheme":"dark","terminal":{"background":"#002B36","foreground":"#EEE8D5","cursor":"#72C4EB","cursorAccent":"#002B36","selectionBackground":"#174956","selectionForeground":"#EEE8D5","black":"#00212B","red":"#F08073","green":"#B0B83C","yellow":"#E0B651","blue":"#58B6E5","magenta":"#D88CBC","cyan":"#65C5BD","white":"#EEE8D5","brightBlack":"#93A1A1","brightRed":"#FFA196","brightGreen":"#CAD162","brightYellow":"#F2D078","brightBlue":"#88CEEF","brightMagenta":"#EAAED6","brightCyan":"#91D9D2","brightWhite":"#FDF6E3"},"status":{"success":"#B0B83C","info":"#65C5BD","warning":"#E0B651","error":"#F08073"},"border":"#28505B"},{"id":"terminal-green","name":"Terminal Green","scheme":"dark","terminal":{"background":"#08110B","foreground":"#B8F7CA","cursor":"#70EB96","cursorAccent":"#08110B","selectionBackground":"#21442E","selectionForeground":"#B8F7CA","black":"#030705","red":"#F3998F","green":"#70EB96","yellow":"#E2CE82","blue":"#8CBFEB","magenta":"#C7A3E4","cyan":"#7CDDD5","white":"#B8D9C1","brightBlack":"#80AD8D","brightRed":"#FFC0B8","brightGreen":"#A1FFC0","brightYellow":"#F3E4AF","brightBlue":"#B8D9F7","brightMagenta":"#E0C4F5","brightCyan":"#AFF0EB","brightWhite":"#E1FFEA"},"status":{"success":"#70EB96","info":"#7CDDD5","warning":"#E2CE82","error":"#F3998F"},"border":"#254B32"},{"id":"terminal-amber","name":"Terminal Amber","scheme":"dark","terminal":{"background":"#181006","foreground":"#FFDCA0","cursor":"#FFC166","cursorAccent":"#181006","selectionBackground":"#48341B","selectionForeground":"#FFDCA0","black":"#100B05","red":"#F59B7D","green":"#BDD18A","yellow":"#FFD070","blue":"#A5BDDA","magenta":"#D9A5BB","cyan":"#9BC8D2","white":"#DCC49F","brightBlack":"#C1A47B","brightRed":"#FFC0A6","brightGreen":"#D5E8A8","brightYellow":"#FFE2A3","brightBlue":"#C1D6EF","brightMagenta":"#F2C4D7","brightCyan":"#BFE7ED","brightWhite":"#FFF0D1"},"status":{"success":"#BDD18A","info":"#9BC8D2","warning":"#FFD070","error":"#F59B7D"},"border":"#514029"}];
+const HOSTS = ['WIN', 'WSL', 'MAC'];
+const CLAUDE = '#d97757', CLAUDE_SUB = '#e9a888'; // 캐릭터는 테마와 무관한 고정 색
+let P, HOST, LIQ, ORANGE, WHITE, FG, PALS, themeIdx = 0;
+function hex(c) { const n = parseInt(c.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function toHex(c) { return '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); }
+function applyTheme(i) {
+  themeIdx = (i + THEMES.length) % THEMES.length;
+  const t = THEMES[themeIdx], T = t.terminal, bg = hex(T.background), fg = hex(T.foreground);
+  const m = (a, b, f) => toHex(mix(hex(a), hex(b), f));
+  P = {
+    bg: T.background, line: t.border, title: T.foreground, text: m(T.foreground, T.background, .12), dim: T.brightBlack,
+    faint: m(T.foreground, T.background, .85), sel: m(T.foreground, T.background, .9), orange: t.status.warning,
+    red: t.status.error, yellow: T.yellow, cyan: T.cyan, magenta: T.magenta, green: T.green, blue: T.blue,
+    glass: m(T.foreground, T.background, .55), glassHi: T.foreground,
+  };
+  HOST = { WIN: T.blue, WSL: T.green, MAC: T.yellow };
+  FG = fg; WHITE = fg; ORANGE = hex(t.status.warning);
+  // 세션 색: 터미널 ANSI 색을 바탕색과 섞어 바닥(바탕에 가까움) → 수면(글자색에 가까움) 그라데이션을 만든다.
+  // 어두운 테마는 위로 갈수록 밝아지고, 밝은 테마는 위로 갈수록 진해진다.
+  const pairs = [[T.magenta, T.brightMagenta], [T.cyan, T.brightCyan], [T.blue, T.brightBlue], [T.green, T.brightGreen],
+    [T.red, T.brightRed], [T.brightBlue, T.brightCyan], [T.yellow, T.brightYellow]];
+  PALS = pairs.map(([b, br]) => {
+    const B = hex(b), BR = hex(br), lo = t.scheme === 'light' ? .45 : .22;
+    return {
+      stops: [mix(bg, B, lo), mix(bg, B, lo + (1 - lo) * .25), mix(bg, B, lo + (1 - lo) * .5), mix(bg, B, lo + (1 - lo) * .75), B,
+        mix(B, BR, .6), mix(BR, fg, .35), mix(BR, fg, .7)],
+      accent: t.scheme === 'light' ? b : br,
+    };
+  });
+  LIQ = PALS[0].stops;
+  document.body.style.background = P.bg;
+}
+function grad(stops, t) {
+  t = Math.max(0, Math.min(1, t)) * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i, a = stops[i], b = stops[i + 1];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+function mix(a, b, f) { return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+function rgba(c, a) { return `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`; }
+const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function hash(a, b, c) {
+  let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// ── 격자와 글자 ─────────────────────────────────────────
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const FPX = 13;
+const FONT = `${FPX}px "Cascadia Mono","D2Coding",Consolas,"SF Mono",Menlo,"Malgun Gothic","Apple SD Gothic Neo",monospace`;
+let CW = 8, CH = 17, COLS = 80, ROWS = 24, W = 0, H = 0;
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  g.setTransform(d, 0, 0, d, 0, 0); g.font = FONT;
+  CW = g.measureText('M').width; CH = Math.round(FPX * 1.32);
+  COLS = Math.floor(W / CW); ROWS = Math.floor(H / CH);
+}
+addEventListener('resize', resize);
+function cw(ch) {
+  const c = ch.codePointAt(0);
+  return (c >= 0x1100 && c <= 0x115f) || (c >= 0x2e80 && c <= 0xa4cf) || (c >= 0xac00 && c <= 0xd7a3) ||
+    (c >= 0xf900 && c <= 0xfaff) || (c >= 0xff00 && c <= 0xff60) ? 2 : 1;
+}
+function slen(s) { let n = 0; for (const ch of s) n += cw(ch); return n; }
+// 영문은 한 칸에 한 글자씩 찍고, 한글처럼 두 칸 글자는 이어진 묶음으로 찍어 자간이 벌어지지 않게 한다.
+function txt(x, y, s, col, max) {
+  const lim = max == null ? Infinity : x + max, py = y * CH + CH / 2 + 1;
+  let cx = x, run = '', runX = 0; g.fillStyle = col;
+  const flush = () => { if (run) { g.fillText(run, runX * CW, py); run = ''; } };
+  for (const ch of s) {
+    const w = cw(ch); if (cx + w > lim) break;
+    if (w === 2) { if (!run) runX = cx; run += ch; }
+    else { flush(); if (ch !== ' ') g.fillText(ch, cx * CW, py); }
+    cx += w;
+  }
+  flush();
+  return cx;
+}
+function ptxt(px, py, s, col) {
+  let cx = px, run = '', runX = 0; g.fillStyle = col;
+  const flush = () => { if (run) { g.fillText(run, runX, py); run = ''; } };
+  for (const ch of s) {
+    const w = cw(ch);
+    if (w === 2) { if (!run) runX = cx; run += ch; }
+    else { flush(); if (ch !== ' ') g.fillText(ch, cx, py); }
+    cx += CW * w;
+  }
+  flush();
+}
+function box(x, y, w, h, title, opt = {}) {
+  const col = opt.col || P.line, r = 5;
+  const x0 = Math.round(x * CW + CW / 2) + .5, y0 = Math.round(y * CH + CH / 2) + .5;
+  const x1 = Math.round((x + w - 1) * CW + CW / 2) + .5, y1 = Math.round((y + h - 1) * CH + CH / 2) + .5;
+  g.strokeStyle = col; g.lineWidth = 1; g.beginPath();
+  g.moveTo(x0 + r, y0); g.lineTo(x1 - r, y0); g.arcTo(x1, y0, x1, y0 + r, r);
+  g.lineTo(x1, y1 - r); g.arcTo(x1, y1, x1 - r, y1, r); g.lineTo(x0 + r, y1);
+  g.arcTo(x0, y1, x0, y1 - r, r); g.lineTo(x0, y0 + r); g.arcTo(x0, y0, x0 + r, y0, r); g.stroke();
+  if (title) {
+    const tw = slen(title) + (opt.n ? 1 : 0);
+    g.fillStyle = P.bg; g.fillRect((x + 2) * CW, y * CH + 2, (tw + 2) * CW, CH - 4);
+    let cx = x + 3; if (opt.n) cx = txt(cx, y, opt.n, P.orange);
+    txt(cx, y, title, P.title);
+  }
+  if (opt.right) {
+    const rw = slen(opt.right);
+    g.fillStyle = P.bg; g.fillRect((x + w - rw - 4) * CW, y * CH + 2, (rw + 2) * CW, CH - 4);
+    txt(x + w - rw - 3, y, opt.right, P.dim);
+  }
+}
+const fmtK = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
+function fmtDur(sec) {
+  sec = Math.max(0, sec);
+  if (sec < 60) return `${sec | 0}s`;
+  if (sec < 3600) return `${(sec / 60) | 0}m`;
+  if (sec < 86400) return `${(sec / 3600) | 0}h${String(((sec % 3600) / 60) | 0).padStart(2, '0')}`;
+  return `${(sec / 86400) | 0}d${((sec % 86400) / 3600) | 0}h`;
+}
+const hhmmss = d => d.toTimeString().slice(0, 8);
+
+// ── Claude 캐릭터 (Claude Code 시작 화면의 블록 문자 캐릭터를 4분할 픽셀로 옮김) ──
+const SPR = {
+  base:  ['...############...', '...##.######.##...', '.################.', '...############...', '....#.#....#.#....'],
+  walk:  ['...############...', '...##.######.##...', '.################.', '...############...', '.....#.#..#.#.....'],
+  type:  ['...############...', '.####.######.####.', '...############...', '...############...', '....#.#....#.#....'],
+  blink: ['...############...', '...############...', '.################.', '...############...', '....#.#....#.#....'],
+  sleep: ['..................', '...############...', '.################.', '...############...', '....#.#....#.#....'],
+  mini:  ['..######..', '..#.##.#..', '.########.', '..#....#..'],
+  miniw: ['..######..', '..#.##.#..', '.########.', '...#..#...'],
+};
+function sprite(map, px, py, col) {
+  const sx = CW / 2, sy = CH / 2; g.fillStyle = col;
+  for (let r = 0; r < map.length; r++) {
+    const row = map[r];
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] === '#') g.fillRect(Math.floor(px + c * sx), Math.floor(py + r * sy), Math.ceil(sx), Math.ceil(sy));
+    }
+  }
+}
+
+// ── 가짜 세션 시뮬레이션 ─────────────────────────────────
+const D = {
+  bash: ['cargo test --locked', 'npm run typecheck', 'git status --short', 'npx vitest run src/features/terminal', 'cargo clippy -- -D warnings', 'npm run lint'],
+  read: ['src/lib/ipc.ts', 'src-tauri/src/ssh.rs', 'docs/progress.md', 'src/app/App.tsx', 'src-tauri/src/lib.rs'],
+  edit: ['src/features/sftp/FilePanel.tsx', 'src-tauri/src/transfer_queue.rs', 'docs/progress.md', 'src/themes/contract.ts'],
+  grep: ['generate_handler!', 'UserError', 'TerminalSession', 'spawn_blocking'],
+  web: ['ratatui.rs/ecosystem', 'docs.rs/tachyonfx', 'code.claude.com/docs'],
+  sub: [['Explore', 'IPC 등록 위치 찾기'], ['web-fetch', 'WSL automount 문서'], ['general', 'macOS 빌드 로그 분석'], ['Explore', 'ACK 처리 경로 추적'], ['Plan', '전송 큐 리팩터 설계']],
+};
+const ST = {
+  think: ['magenta', 'think'], bash: ['cyan', 'bash'], read: ['cyan', 'read'], edit: ['cyan', 'edit'],
+  grep: ['cyan', 'grep'], web: ['cyan', 'web'], wait: ['yellow', 'wait'], idle: ['dim', 'idle'], sleep: ['dim', 'sleep'],
+};
+const BUSY = new Set(['think', 'bash', 'read', 'edit', 'grep', 'web']);
+const PRESET = [
+  { host: 'WIN', name: 'dachsterm', model: 'opus', state: 'think', ctx: .61 },
+  { host: 'WIN', name: 'dachsterm-2', model: 'opus', state: 'bash', ctx: .47 },
+  { host: 'WSL', name: 'claude-dash', model: 'sonnet', state: 'edit', ctx: .83, sub: true },
+  { host: 'MAC', name: 'mac-verify', model: 'opus', state: 'wait', ctx: .44 },
+  { host: 'WSL', name: 'infra', model: 'haiku', state: 'sleep', ctx: .09 },
+  { host: 'MAC', name: 'release', model: 'opus', state: 'think', ctx: .28 },
+  { host: 'WIN', name: 'scratch', model: 'sonnet', state: 'idle', ctx: .16 },
+];
+const rand = (a, b) => a + Math.random() * (b - a), randi = (a, b) => Math.floor(rand(a, b + 1)), pick = a => a[Math.floor(Math.random() * a.length)];
+
+// usage: Claude Code가 상태 줄 스크립트에 넘기는 rate_limits(five_hour, seven_day) 값을 흉내 낸다
+let now = 0, paused = false, selected = 0, idSeq = 1, todayTok = 4.21e6, seriesAcc = 0;
+const usage = { h5: .58, h5Reset: 72 * 60, d7: .34, d7Reset: 3.2 * 86400 };
+const logs = [], geom = {};
+function addTok(s, n) { s.tok += n; s.acc += n; todayTok += n; }
+function log(s, col, kind, text) { logs.push({ time: new Date(), sid: s.id, col, kind, text }); if (logs.length > 300) logs.shift(); }
+
+function makeSession(p) {
+  const s = {
+    id: idSeq++, host: p.host, name: p.name, model: p.model, state: p.state, detail: '', since: now, start: now - rand(90, 4000),
+    ctx: p.ctx, lv: 0, vel: 0, act: .6, tools: randi(4, 90), errs: randi(0, 2), cache: rand(.84, .97), tok: randi(3e5, 2.4e6),
+    subs: [], next: now + rand(.5, 2.5), parts: [], compactUntil: -1, ax: null, atx: 0, ph: rand(0, 6.28),
+  };
+  Object.defineProperty(s, 'pal', { get: () => PALS[(s.id - 1) % PALS.length] });
+  s.acc = 0; s.series = [];
+  const busyness = s.state === 'sleep' ? .05 : s.state === 'idle' ? .2 : rand(.25, .45);
+  let v = 0;
+  for (let i = 0; i < 600; i++) { v = Math.max(0, v * .8 + (Math.random() < busyness ? rand(0, 3000) : 0)); s.series.push(v); }
+  if (s.state === 'wait') { s.detail = pick(D.bash); s.next = now + rand(16, 28); }
+  else if (D[s.state]) s.detail = pick(D[s.state]);
+  if (s.state === 'sleep' || s.state === 'idle') s.act = 0;
+  if (p.sub) spawnSub(s, true);
+  return s;
+}
+function burst(s, splash, bubble) {
+  for (let i = 0; i < splash; i++) s.parts.push({ k: 's', u: Math.random(), h: null, vu: rand(-.12, .12), vh: rand(.18, .5) });
+  for (let i = 0; i < bubble; i++) s.parts.push({ k: 'b', u: rand(.1, .9), h: rand(0, .05), vh: rand(.1, .28), w: rand(0, 6) });
+}
+function spawnSub(s, quiet) {
+  const [type, desc] = pick(D.sub);
+  s.subs.push({ type, desc, born: now, end: now + rand(8, 20), done: -1, lv: 0, ax: null, ph: rand(0, 6.28) });
+  if (!quiet) log(s, 'magenta', 'agent', `${type} 시작 · ${desc}`);
+  burst(s, 4, 3);
+}
+function compact(s) {
+  s.compactUntil = now + 2.8; s.ctx = rand(.14, .24); s.act += 1.2;
+  log(s, 'orange', 'compact', '자동 압축 · 컨텍스트 정리');
+}
+function setState(s, st, detail) {
+  s.state = st; s.detail = detail || ''; s.since = now;
+  if (BUSY.has(st) && st !== 'think') {
+    s.tools++; addTok(s, randi(600, 7000)); s.act += .5;
+    s.ctx = Math.min(.99, s.ctx + (st === 'read' ? rand(.01, .035) : rand(.003, .015)));
+    burst(s, randi(3, 7), randi(1, 3));
+    let col = 'cyan', text = s.detail;
+    if (st === 'bash' && Math.random() < .12) { s.errs++; col = 'red'; text += '  → exit 1'; }
+    log(s, col, st, text);
+    s.next = now + rand(1, 3.5);
+  } else if (st === 'think') {
+    s.act += .3; addTok(s, randi(300, 2500)); s.ctx = Math.min(.99, s.ctx + rand(.002, .008));
+    burst(s, randi(2, 4), 0); s.next = now + rand(1.5, 4);
+  } else if (st === 'wait') { log(s, 'yellow', 'perm', `권한 요청 · Bash ${s.detail}`); s.next = now + rand(6, 20); }
+  else if (st === 'idle') { log(s, 'dim', 'done', '응답 완료 · 입력 대기'); s.next = now + rand(4, 9); }
+  else if (st === 'sleep') s.next = now + rand(5, 12);
+  if (s.ctx > .93 && s.compactUntil < now) compact(s);
+}
+function step(s) {
+  const r = Math.random();
+  switch (s.state) {
+    case 'wait': log(s, 'green', 'allow', '권한 승인'); setState(s, 'bash', s.detail); break;
+    case 'idle':
+      if (r < .3) { log(s, 'text', 'prompt', '새 요청 입력'); setState(s, 'think'); }
+      else if (now - s.since > 10) setState(s, 'sleep'); else s.next = now + rand(3, 6);
+      break;
+    case 'sleep':
+      if (r < .18) { log(s, 'text', 'prompt', '새 요청 입력'); setState(s, 'think'); } else s.next = now + rand(5, 10);
+      break;
+    case 'think':
+      if (r < .07) setState(s, 'wait', pick(D.bash));
+      else if (r < .15 && s.subs.length < 3) { spawnSub(s); s.next = now + rand(1.5, 3); }
+      else if (r < .22) setState(s, 'idle');
+      else { const k = pick(['bash', 'read', 'read', 'edit', 'edit', 'grep', 'web']); setState(s, k, pick(D[k])); }
+      break;
+    default: setState(s, 'think');
+  }
+}
+let sessions = PRESET.slice(0, 5).map(makeSession);
+for (const s of sessions) log(s, 'dim', 'attach', `${s.host} 세션 발견 · ${s.model}`);
+
+function update(dt) {
+  for (const s of sessions) {
+    if (now >= s.next) step(s);
+    const busy = BUSY.has(s.state);
+    s.act *= Math.exp(-dt * .7); if (busy) s.act = Math.max(s.act, .3); s.act = Math.min(s.act, 2.2);
+    s.vel += ((s.ctx - s.lv) * 10 - s.vel * 3.2) * dt; s.lv = Math.max(0, Math.min(1.02, s.lv + s.vel * dt));
+    for (const p of s.parts) {
+      if (p.k === 's') { if (p.h === null) p.h = s.lv; p.vh -= 1.1 * dt; p.h += p.vh * dt; p.u += p.vu * dt; }
+      else { p.h += p.vh * dt; p.u += Math.sin(now * 4 + p.w) * .03 * dt; }
+    }
+    s.parts = s.parts.filter(p => p.k === 's' ? !(p.vh < 0 && p.h < s.lv - .01) && p.u > 0 && p.u < 1 : s.lv > .05 && p.h < s.lv - .015);
+    for (const sub of s.subs) {
+      if (sub.done >= 0) continue;
+      sub.lv = Math.min(1, (now - sub.born) / (sub.end - sub.born));
+      if (now >= sub.end) { sub.done = now; log(s, 'magenta', 'agent', `${sub.type} 완료 · ${sub.desc}`); burst(s, 3, 0); }
+    }
+    s.subs = s.subs.filter(x => x.done < 0 || now - x.done < 1.6);
+    if (busy && Math.random() < dt * 1.2) { burst(s, 1, 0); addTok(s, randi(50, 400)); }
+    if (busy && Math.random() < dt * .6) burst(s, 0, 1);
+  }
+  seriesAcc += dt;
+  if (seriesAcc >= .5) {
+    seriesAcc = 0;
+    for (const s of sessions) { s.series.push(s.acc); s.acc = 0; if (s.series.length > 800) s.series.shift(); }
+  }
+  usage.h5 = Math.min(.99, usage.h5 + dt * .0004); usage.d7 = Math.min(.99, usage.d7 + dt * .00005);
+  usage.h5Reset = Math.max(0, usage.h5Reset - dt); usage.d7Reset = Math.max(0, usage.d7Reset - dt);
+}
+
+// ── 구역 그리기 ─────────────────────────────────────────
+function wave(i, t, ph) {
+  return Math.sin(i * .42 - t * 2.3 + ph) * .55 + Math.sin(i * .93 + t * 3.4 + ph * 1.7) * .28 + Math.sin(i * .17 + t * 1.1 + ph * .6) * .45;
+}
+// 위가 뚫린 원통 용기. 수위 = 컨텍스트, 출렁임 = 활동량, 물방울·기포 = 이벤트
+function drawTank(o, x, y, w, h) {
+  const L = Math.round(x * CW + CW * .5) + .5, R = Math.round((x + w) * CW - CW * .5) + .5;
+  const T = Math.round(y * CH + CH * .3) + .5, B = Math.round((y + h) * CH - CH * .35) + .5;
+  g.strokeStyle = o.sel ? P.glassHi : P.glass; g.lineWidth = 1; g.beginPath();
+  g.moveTo(L, T); g.lineTo(L, B - 5); g.quadraticCurveTo(L, B, L + 5, B); g.lineTo(R - 5, B);
+  g.quadraticCurveTo(R, B, R, B - 5); g.lineTo(R, T); g.stroke();
+  const ix0 = L + 3, ix1 = R - 3, iy0 = T + 2, iy1 = B - 3, dx = CW / 2, dy = CH / 4;
+  const cols = Math.max(2, Math.floor((ix1 - ix0) / dx)), rows = Math.max(4, Math.floor((iy1 - iy0) / dy));
+  const ox = ix0 + ((ix1 - ix0) - cols * dx) / 2, ds = Math.max(1.6, Math.min(dx, dy) * .6), pad = (dx - ds) / 2, padY = (dy - ds) / 2;
+  const lvR = o.lv * rows, amp = (.6 + Math.min(2, o.act) * 2.6) * (o.mini ? .5 : 1);
+  const band = Math.max(2, rows * (o.mini ? .1 : .16)), warn = !o.mini && o.lv > .8, tq = Math.floor(now * 7);
+  const danger = Math.round(rows * .8);
+  for (let i = 0; i < cols; i++) {
+    const surf = o.lv <= .002 ? -1 : lvR + amp * wave(i, now, o.ph);
+    const px = ox + i * dx + pad;
+    for (let j = 0; j < rows; j++) {
+      const py = iy1 - (j + 1) * dy + padY;
+      if (j < surf) {
+        const depth = surf - j, bay = BAY[(j & 3) * 4 + (i & 3)] / 16;
+        let c, a;
+        if (depth < band) {
+          // 출렁이는 수면대: 위로 갈수록 점이 성기고 밝게 반짝인다
+          const d = depth / band, tw = hash(i, j, tq + o.seed);
+          if (bay > d * .92 + .08 && tw > .12) { g.fillStyle = rgba(FG, .06); g.fillRect(px, py, ds, ds); continue; }
+          c = grad(o.pal, Math.min(1, j / rows * .7 + .3 + (1 - d) * .35));
+          if (warn) c = mix(c, ORANGE, .55 * (1 - d) + .25);
+          if (depth < 1) c = mix(c, warn ? mix(ORANGE, FG, .4) : WHITE, .55);
+          a = .6 + .4 * tw;
+        } else {
+          // 아래쪽: 깊을수록 진한 점 그라데이션 + 위로 올라가는 맥동
+          c = grad(o.pal, j / rows * .78);
+          const sh = .5 + .5 * Math.sin(j * .55 - now * 3.2 + i * .05);
+          a = .45 + .35 * bay + .2 * sh;
+        }
+        if (o.flash) c = mix(c, WHITE, .5);
+        g.fillStyle = rgba(c, a); g.fillRect(px, py, ds, ds);
+      } else {
+        g.fillStyle = (j === danger && !o.mini) ? rgba(ORANGE, .4) : rgba(FG, .06);
+        g.fillRect(px, py, ds, ds);
+      }
+    }
+  }
+  for (const p of o.parts || []) {
+    if (p.h === null) continue;
+    const i = Math.round(p.u * (cols - 1)), j = Math.round(p.h * rows);
+    if (i < 0 || i >= cols || j < 0 || j >= rows + 3) continue;
+    g.fillStyle = p.k === 's' ? rgba(warn ? ORANGE : FG, .9) : rgba(FG, .6);
+    g.fillRect(ox + i * dx + pad, iy1 - (j + 1) * dy + padY, ds, ds);
+  }
+}
+
+function drawHeader() {
+  let cx = txt(1, 0, 'claude-dash', CLAUDE);
+  cx = txt(cx + 2, 0, '│', P.line) + 2;
+  for (const h of HOSTS) {
+    const n = sessions.filter(s => s.host === h).length;
+    cx = txt(cx, 0, h, HOST[h]); cx = txt(cx + 1, 0, String(n), P.text) + 2;
+  }
+  for (const [label, v, reset, pal] of [['5h', usage.h5, usage.h5Reset, PALS[4].stops], ['7d', usage.d7, usage.d7Reset, PALS[2].stops]]) {
+    cx = txt(cx, 0, '│', P.line) + 2;
+    cx = txt(cx, 0, label + ' ', P.dim);
+    gauge(cx, 0, 10, v, pal);
+    cx = txt(cx + 11, 0, `${Math.round(v * 100)}%`, v > .8 ? P.orange : P.text);
+    cx = txt(cx + 1, 0, 'reset ' + fmtDur(reset), P.dim) + 2;
+  }
+  cx = txt(cx, 0, '│', P.line) + 2;
+  cx = txt(cx, 0, 'today ', P.dim); cx = txt(cx, 0, fmtK(todayTok), P.text); cx = txt(cx + 1, 0, 'tok', P.dim);
+  const clock = hhmmss(new Date());
+  if (paused && Math.floor(performance.now() / 500) % 2) txt(COLS - slen(clock) - 12, 0, 'PAUSED', P.yellow);
+  txt(COLS - slen(clock) - 1, 0, clock, P.text);
+}
+
+function drawPlay(x, y, w, h, dt) {
+  const sx = CW / 2, sy = CH / 2, SW = 18 * sx;
+  const x0 = x * CW + CW, x1 = (x + w) * CW - CW - SW, span = x1 - x0;
+  const ground = (y + h - 2) * CH + 4;
+  g.fillStyle = P.faint;
+  for (let px = x * CW + CW; px < (x + w) * CW - CW; px += sx) g.fillRect(Math.round(px), ground + 1, Math.max(1, Math.round(sx * .5)), 1);
+  geom.play = { y0: y * CH, y1: (y + h) * CH };
+  const n = sessions.length, f8 = Math.floor(now * 8), f6 = Math.floor(now * 6), f3 = Math.floor(now * 3);
+  sessions.forEach((s, k) => {
+    const home = x0 + span * (k + .5) / n, st = s.state, busy = BUSY.has(st), compacting = s.compactUntil > now;
+    if (s.ax === null) { s.ax = home; s.atx = home; }
+    if (busy || st === 'wait' || compacting) s.atx = home;
+    else if (st === 'sleep') { if (Math.abs(s.ax - home) > span / n / 2) s.atx = home; }
+    // 쉬는 캐릭터는 제 자리 근처에서만 돌아다녀 이름표가 겹치지 않게 한다
+    else if (Math.abs(s.atx - s.ax) < 1 && Math.random() < dt * .4) s.atx = home + (Math.random() - .5) * Math.max(0, span / n - SW * 1.2);
+    const d = s.atx - s.ax; let moving = false;
+    if (Math.abs(d) > .5) { const sp = busy || st === 'wait' ? 110 : 30; s.ax += Math.sign(d) * Math.min(Math.abs(d), sp * dt); moving = true; }
+    s.ax = Math.max(x0, Math.min(x1, s.ax));
+
+    const blink = (now + s.id * 1.7) % 3.2 < .14;
+    let map = blink ? SPR.blink : SPR.base, oy = 0;
+    if (moving) map = f8 % 2 ? SPR.walk : SPR.base;
+    else if (st === 'think') oy = f3 % 2 ? -3 : 0;
+    else if (st === 'bash' || st === 'edit' || st === 'web') map = f6 % 2 ? SPR.type : SPR.base;
+    else if (st === 'read' || st === 'grep') oy = f3 % 2 ? -1 : 0;
+    else if (st === 'wait') oy = Math.floor(now * 2.5) % 2 ? -Math.round(sy * .6) : 0;
+    else if (st === 'sleep') map = SPR.sleep;
+    const top = ground - 5 * sy;
+    const col = compacting && f8 % 2 ? P.title : CLAUDE;
+    sprite(map, s.ax, top + oy, col);
+
+    const cxp = s.ax + SW / 2, by = top - CH * .55;
+    let bubble = '', bc = P.dim;
+    if (compacting) { bubble = 'compact…'; bc = P.orange; }
+    else if (st === 'think') { bubble = ['·', '· °', '· ° ·'][f3 % 3]; bc = P.magenta; }
+    else if (busy) { bubble = '› ' + ST[st][1]; bc = P.cyan; }
+    else if (st === 'wait') { bubble = f3 % 2 ? '? allow' : ''; bc = P.yellow; }
+    else if (st === 'sleep') { bubble = ['z', 'zZ', 'zZz'][Math.floor(now * 1.5) % 3]; bc = P.dim; }
+    if (bubble) ptxt(cxp - slen(bubble) * CW / 2, by, bubble, bc);
+    if (k === selected) ptxt(cxp - CW / 2, by - CH * .9, '▼', CLAUDE);
+    const label = `${s.id} ${s.name}`;
+    const lx = cxp - slen(label) * CW / 2, ly = ground + CH * .8;
+    ptxt(lx, ly, String(s.id), s.pal.accent);
+    ptxt(lx + (slen(String(s.id)) + 1) * CW, ly, s.name, k === selected ? P.title : P.dim);
+
+    // 서브에이전트: 부모 옆을 따라다니는 미니 캐릭터
+    s.subs.forEach((sub, i) => {
+      let tx = s.ax + SW + sx * 2 + i * 12 * sx;
+      if (tx > x1 + SW - 10 * sx) tx = s.ax - (i + 1) * 12 * sx;
+      if (sub.ax === null) sub.ax = s.ax + SW / 2;
+      sub.ax += (tx - sub.ax) * Math.min(1, dt * 3);
+      if (sub.done >= 0 && Math.floor(now * 12) % 2) return;
+      const working = sub.done < 0, hop = working && Math.floor(now * 5 + sub.ph) % 2 ? -2 : 0;
+      sprite(working && f6 % 2 ? SPR.miniw : SPR.mini, sub.ax, ground - 4 * sy + hop, sub.done >= 0 ? P.title : CLAUDE_SUB);
+      if (working) ptxt(sub.ax + 4 * sx, ground - 4 * sy - CH * .45, '·', P.magenta);
+    });
+  });
+}
+
+function drawFill(x, y, w, h) {
+  const n = sessions.length, slotW = Math.floor(w / n);
+  geom.fill = { x0: x * CW, slot: slotW * CW, y0: y * CH, y1: (y + h) * CH };
+  sessions.forEach((s, k) => {
+    const sx = x + k * slotW, vialW = 4, nv = s.subs.length;
+    const tw = Math.max(6, slotW - 2 - nv * (vialW + 1)), th = h - 2, sel = k === selected;
+    drawTank({ lv: s.lv, act: s.act, ph: s.ph, seed: s.id * 97, parts: s.parts, sel, pal: s.pal.stops }, sx + 1, y, tw, th);
+    if (s.compactUntil > now && Math.floor(now * 4) % 2) txt(sx + 2, y, 'compact', P.orange);
+    s.subs.forEach((sub, i) => {
+      const vx = sx + 1 + tw + 1 + i * (vialW + 1), vh = Math.max(4, Math.floor(th * .55));
+      drawTank({ lv: sub.lv * .9, act: sub.done < 0 ? .5 : 1.5, ph: sub.ph, seed: 7, mini: true, flash: sub.done >= 0, pal: s.pal.stops }, vx, y + th - vh, vialW, vh);
+      txt(vx + 1, y + th, sub.type[0], s.pal.accent);
+    });
+    const ly = y + th;
+    if (sel) { g.fillStyle = P.sel; g.fillRect((sx + 1) * CW, ly * CH, tw * CW, CH * 2); }
+    let cx = txt(sx + 2, ly, String(s.id), s.pal.accent);
+    txt(cx + 1, ly, s.name, sel ? P.title : P.text, tw - 3);
+    const pct = Math.round(s.ctx * 100), warn = s.ctx > .8;
+    cx = txt(sx + 2, ly + 1, `${pct}%`, warn ? P.orange : P.text);
+    if (warn && Math.floor(now * 3) % 2) txt(cx, ly + 1, '!', P.orange);
+    txt(cx + 2, ly + 1, s.model, P.dim, tw - (cx - sx));
+  });
+}
+
+function stateLabel(s) {
+  if (s.compactUntil > now) return ['compact', P.orange];
+  if (s.state === 'wait') {
+    const wsec = now - s.since;
+    return [`wait ${fmtDur(wsec)}${wsec > 10 ? ' !' : ''}`, wsec > 10 && Math.floor(now * 3) % 2 ? P.orange : P.yellow];
+  }
+  return [ST[s.state][1], P[ST[s.state][0]]];
+}
+function gauge(cx, cy, cells, v, pal) {
+  const n = cells * 2;
+  for (let i = 0; i < n; i++) {
+    const on = i < v * n;
+    g.fillStyle = on ? rgba(v > .8 && i > n * .75 ? ORANGE : grad(pal, .3 + i / n * .65), 1) : P.faint;
+    g.fillRect(cx * CW + i * CW / 2 + 1, cy * CH + CH * .3, CW / 2 - 2, CH * .42);
+  }
+}
+function drawTable(x, y, w, h) {
+  const C = [
+    { k: '#', w: 3, p: 0 }, { k: 'host', w: 5, p: 1 }, { k: 'session', w: 13, p: 0 }, { k: 'state', w: 12, p: 0 },
+    { k: 'ctx', w: 18, p: 0 }, { k: 'age', w: 6, p: 3 }, { k: 'cache', w: 6, p: 2 }, { k: 'tools', w: 6, p: 2 },
+    { k: 'err', w: 4, p: 1 }, { k: 'sub', w: 4, p: 3 }, { k: 'tokens', w: 8, p: 1 },
+  ].map(c => ({ ...c, on: true }));
+  let total = C.reduce((a, c) => a + c.w, 0);
+  for (const pr of [3, 2, 1]) for (const c of C) { if (total <= w) break; if (c.p === pr && c.on) { c.on = false; total -= c.w; } }
+  const use = C.filter(c => c.on);
+  let cx = x; for (const c of use) { txt(cx, y, c.k, P.dim); cx += c.w; }
+  geom.table = { x0: x * CW, x1: (x + w) * CW, y0: (y + 1) * CH };
+  sessions.forEach((s, k) => {
+    const ry = y + 1 + k; if (ry >= y + h) return;
+    if (k === selected) { g.fillStyle = P.sel; g.fillRect((x - 1) * CW, ry * CH, (w + 2) * CW, CH); }
+    let cx = x;
+    for (const c of use) {
+      switch (c.k) {
+        case '#': txt(cx, ry, String(s.id), s.pal.accent); break;
+        case 'host': txt(cx, ry, s.host, HOST[s.host]); break;
+        case 'session': txt(cx, ry, s.name, k === selected ? P.title : P.text, c.w - 1); break;
+        case 'state': { const [l, col] = stateLabel(s); txt(cx, ry, l, col, c.w - 1); break; }
+        case 'ctx': gauge(cx, ry, 12, s.ctx, s.pal.stops); txt(cx + 13, ry, `${Math.round(s.ctx * 100)}%`, s.ctx > .8 ? P.orange : P.text); break;
+        case 'age': txt(cx, ry, fmtDur(now - s.start), P.dim); break;
+        case 'cache': txt(cx, ry, `${Math.round(s.cache * 100)}%`, s.cache < .85 ? P.yellow : P.text); break;
+        case 'tools': txt(cx, ry, String(s.tools), P.text); break;
+        case 'err': txt(cx, ry, String(s.errs), s.errs ? P.red : P.dim); break;
+        case 'sub': txt(cx, ry, String(s.subs.filter(u => u.done < 0).length), s.subs.length ? P.magenta : P.dim); break;
+        case 'tokens': txt(cx, ry, fmtK(s.tok), P.text); break;
+      }
+      cx += c.w;
+    }
+  });
+  // 선택한 세션 상세
+  let ry = y + 2 + sessions.length;
+  const s = sessions[selected];
+  if (!s || ry >= y + h) return;
+  g.fillStyle = P.faint; g.fillRect(x * CW, ry * CH + CH / 2, w * CW, 1);
+  txt(x + 1, ry, ` ${s.id} ${s.name} `, P.title); ry++;
+  if (ry < y + h) {
+    const [l, col] = stateLabel(s);
+    let cx = txt(x, ry, '› ', P.dim); cx = txt(cx, ry, l, col); txt(cx + 1, ry, s.detail, P.text, w - (cx - x) - 1); ry++;
+  }
+  for (const sub of s.subs) {
+    if (ry >= y + h) break;
+    let cx = txt(x, ry, sub.done >= 0 ? '└ ' : '├ ', P.dim);
+    cx = txt(cx, ry, sub.type.padEnd(10), P.magenta);
+    txt(cx, ry, sub.desc, P.text, Math.max(0, w - 30));
+    gauge(x + w - 12, ry, 6, sub.lv, s.pal.stops);
+    txt(x + w - 5, ry, sub.done >= 0 ? 'done' : `${Math.round(sub.lv * 100)}%`, sub.done >= 0 ? P.green : P.dim);
+    ry++;
+  }
+}
+
+function drawLog(x, y, w, h) {
+  const lines = logs.slice(-h);
+  lines.forEach((l, i) => {
+    const ry = y + h - lines.length + i;
+    let cx = txt(x, ry, hhmmss(l.time), P.dim);
+    cx = txt(cx + 1, ry, `[${l.sid}]`, PALS[(l.sid - 1) % PALS.length].accent);
+    cx = txt(cx + 1, ry, l.kind.padEnd(8), P[l.col]);
+    txt(cx, ry, l.text, l.col === 'dim' ? P.dim : P.text, w - (cx - x));
+  });
+}
+
+// 계정 전체 토큰을 세션 색으로 쌓아 그린다. 오른쪽은 최근 1분 합계와 세션별 비중
+function drawTokens(x, y, w, h) {
+  if (h < 2) return;
+  const gw = w - 10, n = gw * 2, maxDots = h * 4, at = (s, i) => s.series[s.series.length - n + i] || 0;
+  let mx = 1;
+  for (let i = 0; i < n; i++) { let t = 0; for (const s of sessions) t += at(s, i); mx = Math.max(mx, t); }
+  for (let i = 0; i < n; i++) {
+    let base = 0; const px = x * CW + i * CW / 2;
+    for (const s of sessions) {
+      const v = at(s, i); if (!v) continue;
+      const from = Math.round(base / mx * maxDots), to = Math.round((base + v) / mx * maxDots);
+      for (let j = from; j < to; j++) {
+        g.fillStyle = rgba(grad(s.pal.stops, .45 + .5 * j / maxDots), .9);
+        g.fillRect(px + 1, (y + h) * CH - (j + 1) * CH / 4 + 1, CW / 2 - 2, CH / 4 - 2);
+      }
+      base += v;
+    }
+  }
+  const lx = x + gw + 2;
+  const sums = sessions.map(s => [s, s.series.slice(-120).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]);
+  const total = sums.reduce((a, b) => a + b[1], 0);
+  txt(lx, y, fmtK(total) + '/m', P.text);
+  sums.slice(0, h - 1).forEach(([s, v], i) => {
+    const cx = txt(lx, y + 1 + i, String(s.id), s.pal.accent);
+    txt(cx + 1, y + 1 + i, `${Math.round(v / Math.max(1, total) * 100)}%`, P.dim);
+  });
+}
+
+function drawFooter(y) {
+  const keys = [['↑↓', '선택'], ['t', '테마'], ['c', '압축'], ['+', '세션 추가'], ['-', '세션 제거'], ['space', '일시정지']];
+  let cx = 1;
+  for (const [k, l] of keys) { cx = txt(cx, y, k, P.orange); cx = txt(cx + 1, y, l, P.dim) + 3; }
+  const t = THEMES[themeIdx], name = `${t.name} (${themeIdx + 1}/${THEMES.length})`, note = '  ·  시안 · 가짜 데이터';
+  const nx = COLS - slen(name) - slen(note) - 1;
+  txt(nx, y, name, P.title); txt(nx + slen(name), y, note, P.dim);
+}
+
+function render(dt) {
+  g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+  g.font = FONT; g.textBaseline = 'middle'; g.textAlign = 'left';
+  if (COLS < 100 || ROWS < 34) {
+    const m1 = 'terminal too small', m2 = `${COLS}x${ROWS} · need 100x34`;
+    txt((COLS - slen(m1)) >> 1, (ROWS >> 1) - 1, m1, P.orange); txt((COLS - slen(m2)) >> 1, ROWS >> 1, m2, P.dim);
+    return;
+  }
+  drawHeader();
+  let y = 1;
+  const pH = 9, busyN = sessions.filter(s => BUSY.has(s.state)).length;
+  box(0, y, COLS, pH, 'play', { n: '¹', right: `${busyN} busy · ${sessions.length} sessions` });
+  drawPlay(1, y + 1, COLS - 2, pH - 2, dt); y += pH;
+  const rest = ROWS - 1 - y, fH = Math.max(12, Math.round(rest * .5));
+  box(0, y, COLS, fH, 'fill', { n: '²', right: 'level = context · wave = activity' });
+  drawFill(2, y + 1, COLS - 4, fH - 2); y += fH;
+  const bH = ROWS - 1 - y, lw = Math.max(70, Math.round(COLS * .56));
+  box(0, y, lw, bH, 'sessions', { n: '³' }); drawTable(2, y + 1, lw - 4, bH - 2);
+  const rw = COLS - lw, logH = Math.max(4, Math.ceil(bH * .58));
+  box(lw, y, rw, logH, 'log', { n: '⁴' }); drawLog(lw + 2, y + 1, rw - 4, logH - 2);
+  if (bH - logH >= 4) { box(lw, y + logH, rw, bH - logH, 'tokens', { n: '⁵', right: 'all sessions' }); drawTokens(lw + 2, y + logH + 1, rw - 4, bH - logH - 2); }
+  drawFooter(ROWS - 1);
+}
+
+// ── 입력 ────────────────────────────────────────────────
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') selected = (selected + 1) % sessions.length;
+  else if (e.key === 'ArrowUp') selected = (selected - 1 + sessions.length) % sessions.length;
+  else if (e.key === 'c') compact(sessions[selected]);
+  else if (e.key === '+' || e.key === '=') {
+    const used = new Set(sessions.map(s => s.name)), p = PRESET.find(q => !used.has(q.name));
+    if (p) { const s = makeSession({ ...p, state: 'think', sub: false }); sessions.push(s); log(s, 'green', 'start', `${s.host} 세션 시작`); }
+  } else if (e.key === '-') {
+    if (sessions.length > 1) { const s = sessions.pop(); log(s, 'dim', 'end', '세션 종료'); selected = Math.min(selected, sessions.length - 1); }
+  } else if (e.key === 't') { applyTheme(themeIdx + 1); location.hash = THEMES[themeIdx].id; }
+  else if (e.key === 'T') { applyTheme(themeIdx - 1); location.hash = THEMES[themeIdx].id; }
+  else if (e.key === ' ') paused = !paused;
+  else return;
+  e.preventDefault();
+});
+cv.addEventListener('click', e => {
+  const mx = e.clientX, my = e.clientY, f = geom.fill, p = geom.play, t = geom.table;
+  if (f && my >= f.y0 && my <= f.y1) { const k = Math.floor((mx - f.x0) / f.slot); if (k >= 0 && k < sessions.length) selected = k; }
+  if (p && my >= p.y0 && my <= p.y1) {
+    let best = -1, bd = Infinity;
+    sessions.forEach((s, k) => { const d = Math.abs(s.ax + 4.5 * CW - mx); if (d < bd) { bd = d; best = k; } });
+    if (best >= 0 && bd < 6 * CW) selected = best;
+  }
+  if (t && my >= t.y0 && mx >= t.x0 && mx <= t.x1) { const r = Math.floor((my - t.y0) / CH); if (r >= 0 && r < sessions.length) selected = r; }
+});
+
+// ── 루프 (30fps) ────────────────────────────────────────
+let last = performance.now(), acc = 0;
+function loop(ts) {
+  acc += Math.min(.1, (ts - last) / 1000); last = ts;
+  if (acc >= 1 / 30) {
+    const dt = paused ? 0 : acc;
+    if (!paused) { now += acc; update(acc); }
+    render(dt); acc = 0;
+  }
+  requestAnimationFrame(loop);
+}
+{ const i = THEMES.findIndex(t => t.id === (location.hash.slice(1) || 'github-dark')); applyTheme(i < 0 ? 0 : i); }
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
