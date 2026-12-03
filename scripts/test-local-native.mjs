@@ -1436,6 +1436,9 @@ try {
       timeout: 15000,
     });
     await command(linux, "printf 'DACHSTERM%s\\n' WSL_OK", 'DACHSTERMWSL_OK');
+    // AT.8: the Linux side sees the app's color depth, so agents there draw 24-bit color.
+    await command(linux, 'printf \'COLOR<%s>\\n\' "$COLORTERM"', 'COLOR<truecolor>');
+    console.log('PASS WSL shell sees COLORTERM=truecolor');
     await showSidebarView(page, '파일');
     await expect(localPath).toHaveAttribute('data-path', /^\//, { timeout: 15000 });
     await command(linux, "cd /usr/bin; printf 'WSL%s\\n' _CD", 'WSL_CD');
