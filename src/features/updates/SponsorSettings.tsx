@@ -19,7 +19,8 @@ export function SponsorSettings() {
       note={t('updates.sponsorSettings.note')}
     >
       {/* Not a SettingRow: its <label> would rename the button to the row label. */}
-      <div className="form-actions">
+      <div className="setting-row">
+        <span>{t('updates.sponsorSettings.page')}</span>
         <button type="button" disabled={!desktop} onClick={open}>
           {t('updates.sponsorSettings.open')}
         </button>

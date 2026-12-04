@@ -155,7 +155,14 @@ if (-not $previous) {{
 $bash = $env:CLAUDE_CODE_GIT_BASH_PATH
 if (-not $bash) {{
   $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($git) {{ $bash = Join-Path (Split-Path (Split-Path $git.Source)) 'bin\bash.exe' }}
+  # git.exe is in cmd\ of an installed Git, but in mingw64\bin\ when a portable Git is on PATH.
+  $dir = if ($git) {{ Split-Path $git.Source }} else {{ '' }}
+  foreach ($up in 1..2) {{
+    $dir = if ($dir) {{ Split-Path $dir }} else {{ '' }}
+    if (-not $dir) {{ break }}
+    $found = Join-Path $dir 'bin\bash.exe'
+    if (Test-Path -LiteralPath $found -PathType Leaf) {{ $bash = $found; break }}
+  }}
 }}
 $start = New-Object System.Diagnostics.ProcessStartInfo
 if ($bash -and (Test-Path -LiteralPath $bash -PathType Leaf)) {{

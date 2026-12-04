@@ -294,6 +294,61 @@ fn local_files_round_trip_and_refuse_a_file_changed_meanwhile() {
     assert!(!dir.join(RECORD).exists());
 }
 
+/// The PowerShell script as Windows runs it with only Git's `mingw64\bin` on PATH, the way a
+/// portable Git is often set up: the earlier command, written for Git Bash, still runs in Git Bash
+/// and not in PowerShell.
+#[cfg(windows)]
+#[test]
+fn the_powershell_script_finds_git_bash_from_mingw64_bin() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    // `<Git>/mingw64/libexec/git-core`, in an installed Git and a portable one alike.
+    let exec = Command::new("git").arg("--exec-path").output().unwrap();
+    let exec = PathBuf::from(String::from_utf8(exec.stdout).unwrap().trim());
+    let mingw_bin = exec.parent().unwrap().parent().unwrap().join("bin");
+    assert!(mingw_bin.join("git.exe").is_file(), "{mingw_bin:?}");
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    let powershell = system.join(r"WindowsPowerShell\v1.0\powershell.exe");
+
+    let temp = TempDir::new("ps");
+    let dir = temp.0.join(".claude");
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join(Flavor::PowerShell.script_name());
+    let previous = r#"echo "bash:${BASH_VERSION:-none}""#;
+    std::fs::write(
+        &script,
+        Flavor::PowerShell.script(dir.to_str().unwrap(), Some(previous)),
+    )
+    .unwrap();
+
+    let path = std::env::join_paths([mingw_bin.as_path(), system.as_path()]).unwrap();
+    let mut child = Command::new(&powershell)
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(&script)
+        .env("PATH", path)
+        .env_remove("CLAUDE_CODE_GIT_BASH_PATH")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let input = r#"{"session_id":"ps-1","model":{"display_name":"m"}}"#;
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    let printed = String::from_utf8(output.stdout).unwrap();
+    // PowerShell would print `bash:` with nothing after it, or fail on `:-`.
+    assert!(
+        printed.starts_with("bash:") && printed[5..].starts_with(|c: char| c.is_ascii_digit()),
+        "{printed:?}"
+    );
+    assert_eq!(read(&dir.join("agent-monitor").join("ps-1.json")), input);
+}
+
 #[cfg(unix)]
 mod sh {
     use super::*;

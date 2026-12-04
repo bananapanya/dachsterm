@@ -1,5 +1,5 @@
 import { tr, type MessageKey } from '../../lib/i18n';
-import { cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
+import { cellLength, centerWithin, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
 import { drawCharacter, drawMini, headroom, personalityOf } from './character';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
@@ -217,7 +217,7 @@ export function drawPlay(
     else if (pose === 'sleep') {
       if (Math.abs(actor.x - home) > span / n / 2) actor.targetX = home;
     }
-    // A resting character wanders near its own place, so the name tags never overlap.
+    // A resting character wanders near its own place.
     else if (Math.abs(actor.targetX - actor.x) < 1 && Math.random() < dt * 0.4)
       actor.targetX = home + (Math.random() - 0.5) * Math.max(0, span / n - sw * 1.2);
     const d = actor.targetX - actor.x;
@@ -262,10 +262,17 @@ export function drawPlay(
       );
     }
     const number = String(actor.number);
-    // Long names are cut to the character's share of the width, so neighbors' tags do not overlap.
+    // Long names are cut to the character's share of the width, and a tag stays in that share
+    // while its character wanders, so neighbors' tags do not overlap.
     const share = Math.floor(span / n / cw) - 2;
     const name = clipCells(actor.session.name, Math.max(4, share - cellLength(number) - 1));
-    const lx = center - ((cellLength(number) + 1 + cellLength(name)) * cw) / 2;
+    const slot = home + sw / 2;
+    const lx = centerWithin(
+      center,
+      (cellLength(number) + 1 + cellLength(name)) * cw,
+      slot - span / n / 2 + cw,
+      slot + span / n / 2 - cw,
+    );
     const ly = ground + ch * 0.8;
     grid.textAt(lx, ly, number, sessionColors(grid, actor).accent);
     grid.textAt(lx + (cellLength(number) + 1) * cw, ly, name, k === selected ? p.title : p.dim);

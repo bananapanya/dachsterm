@@ -1,6 +1,6 @@
 //! Handing files to this computer's desktop: a native drag out of a file panel, and showing an
 //! item in the file manager. Server files are fetched to a private folder first, because the
-//! desktop only takes paths of this computer.
+//! desktop only takes paths of this computer; so are local files the shell cannot take by path.
 use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState, editor, ftp, local_files, sftp, source::Source, ssh::Connections, storage::Result,
@@ -22,6 +22,7 @@ const REMOTE_LIMIT: u64 = 10 * 1024 * 1024;
 const PATH_LIMIT: usize = 1000;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 const USE_DOWNLOAD: Msg = Msg::NATIVE_DESKTOP_FILES_SERVER_FILES_CAN_BE_COMBINED;
+const COPY_ELSEWHERE: Msg = Msg::NATIVE_DESKTOP_FILES_NETWORK_FILES_CAN_BE_COMBINED;
 
 type Fetched = Vec<(String, Vec<u8>)>;
 
@@ -73,6 +74,51 @@ fn existing(paths: &[PathBuf]) -> Result<()> {
         return Err(Msg::NATIVE_DESKTOP_FILES_PATH_NOT_FOUND.into());
     }
     Ok(())
+}
+/// Whether the shell takes the file by its path. On Windows the drag crate builds its items from
+/// the real path, and one on the network (`\\?\UNC\…`: WSL's `\\wsl.localhost`, a mapped network
+/// drive) gives none, on which the crate panics. Such files are copied like server files.
+#[cfg(windows)]
+fn shell_takes(path: &Path) -> bool {
+    std::fs::canonicalize(path).is_ok_and(|real| !on_network(&real))
+}
+/// Whether a real path, as `canonicalize` gives it on Windows, is on the network.
+#[cfg(windows)]
+fn on_network(real: &Path) -> bool {
+    real.to_string_lossy().starts_with(r"\\?\UNC\")
+}
+#[cfg(not(windows))]
+fn shell_takes(_path: &Path) -> bool {
+    true
+}
+/// Reads local files the shell cannot take, within the same limit as server files.
+fn read_local(paths: &[PathBuf]) -> Result<Fetched> {
+    use std::io::Read;
+    let mut left = REMOTE_LIMIT;
+    let mut files = Vec::with_capacity(paths.len());
+    for path in paths {
+        let meta = std::fs::symlink_metadata(path)
+            .map_err(|_| Msg::NATIVE_DESKTOP_FILES_PATH_NOT_FOUND.text())?;
+        if !meta.is_file() || meta.len() > left {
+            return Err(COPY_ELSEWHERE.into());
+        }
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or(Msg::NATIVE_DESKTOP_FILES_PATH_NOT_FOUND.text())?;
+        transfer_queue::component(name)?;
+        let mut data = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|file| file.take(left + 1).read_to_end(&mut data))
+            .map_err(crate::failure::disk)?;
+        // The file grew after it was measured.
+        if data.len() as u64 > left {
+            return Err(COPY_ELSEWHERE.into());
+        }
+        left -= data.len() as u64;
+        files.push((name.to_string(), data));
+    }
+    Ok(files)
 }
 /// Splits remote paths into their one folder and the item names.
 fn remote_folder(paths: &[String]) -> Result<(&str, Vec<&str>)> {
@@ -230,7 +276,17 @@ pub async fn files_drag_prepare(
                 .map(|path| local_files::native_path(&target, path))
                 .collect::<Result<Vec<_>>>()?;
             same_parent(&natives)?;
-            local_files::blocking(move || existing(&natives).map(|()| natives)).await?
+            let (natives, direct) = local_files::blocking(move || {
+                existing(&natives)?;
+                let direct = natives.iter().all(|path| shell_takes(path));
+                Ok((natives, direct))
+            })
+            .await?;
+            if direct {
+                natives
+            } else {
+                stored(&state, local_files::blocking(move || read_local(&natives))).await?
+            }
         }
         Source::Ssh { connection_id } => {
             stored(
@@ -279,14 +335,17 @@ async fn start_drag(window: tauri::Window, paths: Vec<PathBuf>) -> Result<()> {
     window
         .run_on_main_thread(move || {
             let at_end = finish.clone();
-            let started = drag::start_drag(
-                &target,
-                drag::DragItem::Files(paths),
-                drag::Image::Raw(ICON.to_vec()),
-                move |_, _| at_end(Ok(())),
-                drag::Options::default(),
-            );
-            if started.is_err() {
+            // The crate unwraps what the shell returns; a panic here would end the whole app.
+            let started = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                drag::start_drag(
+                    &target,
+                    drag::DragItem::Files(paths),
+                    drag::Image::Raw(ICON.to_vec()),
+                    move |_, _| at_end(Ok(())),
+                    drag::Options::default(),
+                )
+            }));
+            if !matches!(started, Ok(Ok(_))) {
                 finish(Err(
                     Msg::NATIVE_DESKTOP_FILES_FAILED_TO_START_DOWNLOAD.into()
                 ));
@@ -502,5 +561,47 @@ mod tests {
             r#"/select,"C:\a b\한글.txt""#
         );
         assert!(select_argument(Path::new(r#"\\wsl.localhost\U\a"b"#)).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn network_paths_are_copied_and_local_ones_taken() {
+        assert!(on_network(Path::new(
+            r"\\?\UNC\wsl.localhost\Ubuntu\tmp\a.txt"
+        )));
+        assert!(on_network(Path::new(r"\\?\UNC\server\share\a.txt")));
+        assert!(!on_network(Path::new(r"\\?\C:\Users\a\한글.txt")));
+        let root = scratch("takes");
+        let file = root.join("a.txt");
+        std::fs::write(&file, "a").unwrap();
+        assert!(shell_takes(&file));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn local_files_are_read_within_the_limit_and_folders_refused() {
+        let root = scratch("read-local");
+        std::fs::write(root.join("한글 a.txt"), "one").unwrap();
+        std::fs::write(root.join("b.txt"), "two").unwrap();
+        std::fs::create_dir(root.join("folder")).unwrap();
+        let read = read_local(&[root.join("한글 a.txt"), root.join("b.txt")]).unwrap();
+        assert_eq!(
+            read,
+            vec![
+                ("한글 a.txt".to_string(), b"one".to_vec()),
+                ("b.txt".to_string(), b"two".to_vec())
+            ]
+        );
+        assert_eq!(
+            read_local(&[root.join("folder")]),
+            Err(COPY_ELSEWHERE.to_string())
+        );
+        let big = root.join("big.bin");
+        std::fs::File::create(&big)
+            .unwrap()
+            .set_len(REMOTE_LIMIT + 1)
+            .unwrap();
+        assert_eq!(read_local(&[big]), Err(COPY_ELSEWHERE.to_string()));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

@@ -346,7 +346,9 @@ async function checkDragOut(page, command, pane) {
   const manager = await openFolder(into);
   arrange(appHandle, manager);
   await sleep(800);
-  const row = (name) => files.getByRole('button', { name: new RegExp(name) });
+  // A row is named by its file name and size. Anchored, as a folder's tree toggle is named
+  // "펼치기: <folder>".
+  const row = (name) => files.getByRole('button', { name: new RegExp(`^${name}( |$)`) });
   const centre = async (locator) => {
     const box = await locator.boundingBox();
     return screenPoint(appHandle, box.x + box.width / 2, box.y + box.height / 2, scale);
@@ -433,7 +435,7 @@ async function checkDragOut(page, command, pane) {
       .filter(Boolean);
     const distribution = names.find((name) => title.includes(name));
     assert.ok(distribution, `No WSL distribution in "${title}".`);
-    const folder = `\\\\wsl.localhost\\${distribution}${(await shown.inputValue()).replaceAll('/', '\\')}`;
+    const folder = `\\\\wsl.localhost\\${distribution}${(await shown.getAttribute('data-path')).replaceAll('/', '\\')}`;
     await folderWindow(folder);
     closeFolder(folder);
     console.log('PASS file manager: "show" opens the WSL folder');

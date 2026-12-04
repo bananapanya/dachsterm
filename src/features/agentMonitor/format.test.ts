@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { fitColumns } from './drawBottom';
 import { columnTotal } from './drawUsage';
-import { cacheHit, cellLength, clipCells, formatCount, formatSpan } from './format';
+import { cacheHit, cellLength, centerWithin, clipCells, formatCount, formatSpan } from './format';
 
 describe('grid text', () => {
   it('counts Hangul as two cells and clips to whole cells', () => {
     expect(cellLength('ab세션')).toBe(6);
     expect(clipCells('세션모니터', 6)).toBe('세션…');
     expect(clipCells('short', 8)).toBe('short');
+  });
+
+  it('keeps a centered tag inside its own slot', () => {
+    // Centered when it fits.
+    expect(centerWithin(50, 20, 0, 100)).toBe(40);
+    // A character that wandered toward its neighbor keeps its tag in its slot.
+    expect(centerWithin(95, 20, 0, 100)).toBe(80);
+    expect(centerWithin(2, 20, 0, 100)).toBe(0);
   });
 
   it('formats counts and spans', () => {

@@ -56,6 +56,13 @@ export function clipCells(text: string, cells: number) {
   return `${out}…`;
 }
 
+/**
+ * Where something `width` wide starts when it is centered on `center` but must stay within
+ * `[lo, hi]`, which is assumed to be at least `width` wide.
+ */
+export const centerWithin = (center: number, width: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(hi - width, center - width / 2));
+
 /** The last path segment, for a working folder or a file. */
 export const baseName = (path: string) =>
   path

@@ -165,6 +165,7 @@
   "native.desktopFiles.failedToDownloadFileFrom": "FTP 서버에서 파일을 받지 못했습니다.",
   "native.desktopFiles.failedToStartDownload": "끌어내기를 시작하지 못했습니다.",
   "native.desktopFiles.fileManagerAccessIsNot": "이 OS에서는 파일 관리자 열기를 지원하지 않습니다.",
+  "native.desktopFiles.networkFilesCanBeCombined": "WSL과 네트워크 위치의 파일은 합쳐서 10MiB까지 끌어낼 수 있습니다. 폴더나 큰 파일은 탐색기에서 복사하세요.",
   "native.desktopFiles.onlyItemsFromTheSame": "같은 폴더의 항목만 함께 끌어낼 수 있습니다.",
   "native.desktopFiles.pathNotFound": "경로를 찾을 수 없습니다.",
   "native.desktopFiles.pleaseSelectTheItemsAgain": "끌어낼 항목을 다시 선택하세요.",
