@@ -16,6 +16,7 @@ import { pick, render } from './render';
 import { Scene } from './scene';
 import { sessionMenu, type SessionLinks } from './sessionMenu';
 import type { Snapshot } from './types';
+import { useStatusLineSetup } from './useStatusLineSetup';
 import './agentMonitor.css';
 
 const FRAME = 1 / 30;
@@ -38,6 +39,7 @@ export function AgentMonitorScreen({
   links: SessionLinks;
 }) {
   const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const setup = useStatusLineSetup(snapshot, setMenu);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const scene = useRef(new Scene());
@@ -120,7 +122,7 @@ export function AgentMonitorScreen({
     if (!actor) return;
     select(index);
     const copy = (text: string) => void call('clipboard_write_text', { text });
-    setMenu({ at, items: sessionMenu(actor.session, links, copy) });
+    void setup.open(at, sessionMenu(actor.session, links, copy), actor.session.machine);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const state = view.current;
@@ -162,7 +164,10 @@ export function AgentMonitorScreen({
       event.clientX - box.left,
       event.clientY - box.top,
     );
-    if (hit !== null) openMenu(hit, { x: event.clientX, y: event.clientY });
+    const at = { x: event.clientX, y: event.clientY };
+    // Empty space: the status line setup of every machine shown.
+    if (hit !== null) openMenu(hit, at);
+    else void setup.open(at, [], null);
   };
 
   return (
@@ -187,6 +192,7 @@ export function AgentMonitorScreen({
           close={() => setMenu(null)}
         />
       )}
+      {setup.dialog}
     </div>
   );
 }

@@ -20,6 +20,8 @@ const NEARBY: Limits = Limits {
 };
 /// Room for the discovery records beside the requested ranges.
 const OUTPUT_SLACK: u64 = 4 << 20;
+/// The setup reads `settings.json` and the record, each at most `SETTINGS_MAX`.
+const SETUP_OUTPUT_MAX: usize = 3 * agent_monitor::setup::SETTINGS_MAX;
 
 pub enum Source {
     Local,
@@ -53,6 +55,24 @@ impl Source {
         let chunks = protocol::parse_chunks(&output, &nonce)
             .map_err(|_| String::from(Msg::NATIVE_AGENT_MONITOR_READ_FAILED))?;
         Ok((chunks, ()))
+    }
+
+    /// Runs a script that carries file contents (the status line setup's): on standard input on
+    /// every machine, since a server's command line has a length limit.
+    pub async fn run_on_input(&self, script: String) -> Result<Vec<u8>> {
+        match self {
+            Source::Ssh(handle) => {
+                let limits = remote_exec::Limits {
+                    timeout: TIMEOUT,
+                    max_output: SETUP_OUTPUT_MAX,
+                };
+                remote_exec::run_with_input(handle, "sh -s", script.as_bytes(), limits)
+                    .await?
+                    .map(|output| output.stdout)
+                    .ok_or_else(|| Msg::NATIVE_AGENT_MONITOR_STATUS_LINE_NO_SH.into())
+            }
+            _ => self.run(script).await,
+        }
     }
 
     async fn run(&self, script: String) -> Result<Vec<u8>> {
@@ -200,19 +220,25 @@ pub fn read_local(
     id: &str,
     now: i64,
 ) -> Result<(Vec<agent_monitor::SessionView>, u32)> {
-    let claude = match std::env::var_os("CLAUDE_CONFIG_DIR") {
-        Some(dir) => std::path::PathBuf::from(dir),
-        None => std::path::PathBuf::from(
-            std::env::var_os("USERPROFILE").ok_or(Msg::NATIVE_AGENT_MONITOR_NO_HOME.text())?,
-        )
-        .join(".claude"),
-    };
+    let claude = claude_dir()?;
     let discovery = agent_monitor::fs::discover(&claude, alive);
     let unreadable = discovery.unreadable;
     let requests = monitor.plan(discovery, Limits::LOCAL, now);
     let chunks = agent_monitor::fs::read(&requests);
     monitor.apply(&chunks, Limits::LOCAL);
     Ok((monitor.views(id, now), unreadable))
+}
+
+/// This PC's Claude Code folder on Windows: `CLAUDE_CONFIG_DIR`, or `.claude` in the user's folder.
+#[cfg(windows)]
+pub fn claude_dir() -> Result<std::path::PathBuf> {
+    Ok(match std::env::var_os("CLAUDE_CONFIG_DIR") {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => std::path::PathBuf::from(
+            std::env::var_os("USERPROFILE").ok_or(Msg::NATIVE_AGENT_MONITOR_NO_HOME.text())?,
+        )
+        .join(".claude"),
+    })
 }
 
 /// Whether the session's process still runs. A process ID taken over by a later process does not

@@ -10,4 +10,7 @@ name = "agent_monitor"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# `raw_value` keeps the parts of settings.json the setup does not change as they were written.
+# Already enabled in the app's graph; `preserve_order` is not used because it would change every
+# serde_json map in the app.
+serde_json = { version = "1", features = ["raw_value"] }
