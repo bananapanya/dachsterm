@@ -3,6 +3,7 @@ import { useTranslation } from '../../lib/i18n';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -27,7 +28,13 @@ import { FailedCommandMarks } from './FailedCommandMarks';
 import { PromptAttachConfirm } from './PromptAttachConfirm';
 import { usePromptAttachments } from './usePromptAttachments';
 import { useInputReach } from './broadcastStatus';
-import { needsPasteConfirmation, useTerminalDisplay, useTerminalPreferences } from './preferences';
+import {
+  isMacPlatform,
+  needsPasteConfirmation,
+  useTerminalDisplay,
+  useTerminalPreferences,
+} from './preferences';
+import { CtrlVPaste } from './ctrlVPaste';
 import { AgentSignCard } from './AgentSignCard';
 import { GitCredentialCard } from './GitCredentialCard';
 import { currentSign } from './agentSign';
@@ -77,7 +84,8 @@ export function TerminalPane({
   const reach = useInputReach(session.connectionId);
   const pane = useRef<HTMLElement>(null);
   const attachments = usePromptAttachments(session, active, pane);
-  const { attachImage } = attachments;
+  const { attachImage, attachable } = attachments;
+  const ctrlV = useMemo(() => new CtrlVPaste(() => session.send('')), [session]);
   const pasteClipboard = useCallback(async () => {
     const id = session.connectionId;
     if (session.snapshot().status !== 'connected') return;
@@ -114,6 +122,13 @@ export function TerminalPane({
     const intercept = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData('text/plain');
       const image = !text && hasImage(event.clipboardData);
+      const fromKey = ctrlV.paste(image && attachable);
+      if (fromKey) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (fromKey === 'image') void attachImage();
+        return;
+      }
       if (image || (text && needsPasteConfirmation(text))) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -137,7 +152,7 @@ export function TerminalPane({
       detachWheel();
       detachHangul();
     };
-  }, [attachImage, session]);
+  }, [attachImage, attachable, ctrlV, session]);
   useEffect(() => {
     const element = host.current!;
     const copy = () => {
@@ -171,6 +186,7 @@ export function TerminalPane({
         copy();
         return false;
       }
+      if (ctrlV.keydown(event, isMacPlatform)) return false;
       if (
         ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyV') ||
         (event.shiftKey && event.code === 'Insert')
@@ -199,7 +215,7 @@ export function TerminalPane({
       element.removeEventListener('mouseup', mouseup);
       element.removeEventListener('contextmenu', context);
     };
-  }, [session, preferences, pasteClipboard]);
+  }, [session, preferences, pasteClipboard, ctrlV]);
   useEffect(() => {
     session.useOptionAsMeta(preferences.macOptionAsMeta);
   }, [session, preferences.macOptionAsMeta]);

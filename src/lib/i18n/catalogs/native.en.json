@@ -727,6 +727,7 @@
   "native.program.unknownSessionToContinue": "Unknown conversation to continue.",
   "native.promptFiles.20mibPerFileUpTo": "20MiB per file, up to 10 files at a time. Larger files should be sent using the file panel.",
   "native.promptFiles.cannotReadTheFile": "{name}: Cannot read the file.",
+  "native.promptFiles.cannotSaveClipboardImage": "Could not save the clipboard image to the temporary folder.",
   "native.promptFiles.clipboardImageIsTooLarge": "The clipboard image is too large. Please save it as a file and send it.",
   "native.promptFiles.failedToConvertClipboardImage": "Failed to convert clipboard image.",
   "native.promptFiles.failedToReadClipboard": "Could not read the clipboard.",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prompt-clipboard-save"
+description = "Enables the prompt_clipboard_save command without any pre-configured scope."
+commands.allow = ["prompt_clipboard_save"]
+
+[[permission]]
+identifier = "deny-prompt-clipboard-save"
+description = "Denies the prompt_clipboard_save command without any pre-configured scope."
+commands.deny = ["prompt_clipboard_save"]

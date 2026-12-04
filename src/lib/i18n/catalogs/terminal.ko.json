@@ -508,6 +508,5 @@
   "terminal.usePromptAttachments.inputMissingPath": "입력하지 않았습니다. 경로: {text}",
   "terminal.usePromptAttachments.invalidPathForThisTerminal": "이 터미널에서 쓸 수 없는 경로입니다.",
   "terminal.usePromptAttachments.savedToServerAndPath": "서버에 저장하고 경로를 입력했습니다. 7일 뒤 다음 전송 때 정리됩니다.",
-  "terminal.usePromptAttachments.sendingToServer": "서버로 보내는 중입니다.",
-  "terminal.usePromptAttachments.thisTabDoesNotUpload": "이 탭은 이미지를 올리지 않습니다. 프로그램의 이미지 붙여넣기 키를 쓰세요."
+  "terminal.usePromptAttachments.sendingToServer": "서버로 보내는 중입니다."
 }

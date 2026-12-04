@@ -56,6 +56,7 @@ mod named_workspaces;
 pub mod net_tools;
 mod notification_permission;
 mod prompt_files;
+mod prompt_local;
 mod remote_exec;
 mod remote_name;
 mod remote_ports;
@@ -327,6 +328,7 @@ pub fn run() {
             notification_permission::notification_settings_open,
             prompt_files::prompt_clipboard_inspect,
             prompt_files::prompt_clipboard_image,
+            prompt_local::prompt_clipboard_save,
             prompt_files::prompt_files_inspect,
             prompt_files::prompt_files_upload,
             remote_ports::remote_ports,
