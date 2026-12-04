@@ -77,6 +77,8 @@ test('opens a session menu from the keyboard and from a right click', async ({ p
   await page.keyboard.press('Shift+F10');
   await expect(menu.getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  // The keys above work before the first frame; a click finds characters only once one is drawn.
+  await expect.poll(() => colors(page)).toBeGreaterThan(40);
   // A character in the play zone, whose first one sits at an eighth of the width.
   const box = (await page.locator('canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 8 + 30, box.y + 95, { button: 'right' });

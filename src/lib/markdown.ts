@@ -62,7 +62,8 @@ function disableCheckboxes(root: DocumentFragment) {
 
 export function renderMarkdown(text: string): DocumentFragment {
   const html = marked.parse(text, { async: false, gfm: true }) as string;
-  const root = DOMPurify.sanitize(html, options);
+  // Null only for input that does not parse, which HTML (unlike XHTML) always does.
+  const root = DOMPurify.sanitize(html, options) ?? document.createDocumentFragment();
   blockImages(root);
   neutralizeLinks(root);
   disableCheckboxes(root);

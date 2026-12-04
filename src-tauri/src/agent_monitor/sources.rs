@@ -23,7 +23,8 @@ const OUTPUT_SLACK: u64 = 4 << 20;
 
 pub enum Source {
     Local,
-    Wsl(String),
+    // Only Windows runs a command in it; elsewhere listing WSL fails first.
+    Wsl(#[cfg_attr(not(windows), allow(dead_code))] String),
     Ssh(Arc<client::Handle<Host>>),
 }
 

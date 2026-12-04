@@ -120,8 +120,8 @@ impl LocalAgent {
             .await
             .map_err(|_| Msg::NATIVE_LOCAL_AGENT_TERMINATED_CANNOT_SEND.into())
     }
-    /// The agent's process ID, for the real CLI test's process tree.
-    #[cfg(test)]
+    /// The agent's process ID, for the real CLI test's process tree on Windows.
+    #[cfg(all(test, windows))]
     pub fn id(&self) -> Option<u32> {
         self.child.lock().unwrap().id()
     }

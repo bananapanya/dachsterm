@@ -365,7 +365,7 @@ mod tests {
             ..settings()
         });
         assert_eq!(settings_text(&p), "115200 7E1 · RTS/CTS");
-        assert_eq!(open_error(ErrorKind::NoDevice, "COM3"), BUSY);
+        assert_eq!(open_error(ErrorKind::NoDevice, "COM3"), String::from(BUSY));
         assert!(
             open_error(ErrorKind::Io(std::io::ErrorKind::NotFound), "COM3").contains("없습니다")
         );
@@ -454,7 +454,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(ended.unwrap_err(), LOST);
+        assert_eq!(ended.unwrap_err(), String::from(LOST));
     }
 
     /// The device console of `npm run connect:fixture -- up` (CG.0), through a socat
@@ -536,6 +536,6 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(ended.unwrap_err(), LOST);
+        assert_eq!(ended.unwrap_err(), String::from(LOST));
     }
 }
