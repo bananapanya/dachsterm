@@ -165,6 +165,7 @@
   "native.desktopFiles.failedToDownloadFileFrom": "Could not receive files from the FTP server.",
   "native.desktopFiles.failedToStartDownload": "Could not start the extraction.",
   "native.desktopFiles.fileManagerAccessIsNot": "This OS does not support file manager opening.",
+  "native.desktopFiles.networkFilesCanBeCombined": "Files in WSL or on a network location can be dragged out up to 10MiB combined. Copy folders or large files in File Explorer.",
   "native.desktopFiles.onlyItemsFromTheSame": "You can only drag and drop items from the same folder.",
   "native.desktopFiles.pathNotFound": "Path not found.",
   "native.desktopFiles.pleaseSelectTheItemsAgain": "Please select an item again.",

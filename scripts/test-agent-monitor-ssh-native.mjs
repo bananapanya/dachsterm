@@ -1,7 +1,8 @@
 // The agent monitor (AM) reading a real OpenSSH server through the app's own SSH tab. The server
 // is the Docker OpenSSH fixture with a made-up Claude Code folder and a live stand-in process; no
 // Claude Code runs there. The session appears with the server's name, follows its transcript, offers
-// the server's tab and a terminal in its folder, and leaves when its process ends.
+// the server's tab and a terminal in its folder, and leaves when its process ends. Before that, the
+// usage status line is set up on the server from the session menu and undone again.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
+import { checkStatusLineSetup, startingSettings } from './lib/statusline-setup-check.mjs';
 import { openNewConnectionForm } from './native-workspace.mjs';
 
 const container = `dachsterm-am-ssh-${randomUUID()}`;
@@ -94,6 +96,7 @@ try {
     `${JSON.stringify({ type: 'user', timestamp: iso(now), message: { role: 'user', content: 'check the server' } })}\n` +
       assistant('m1', 30_000, 'uname -a'),
   );
+  asProbe('cat > /home/probe/.claude/settings.json', startingSettings);
 
   const opened = await launchNativeApp({ directory: path.join(directory, 'app') });
   app = opened;
@@ -127,11 +130,31 @@ try {
   // This PC's own sessions are listed too: the server's, started last, is chosen by name.
   const names = (await summary.innerText()).split(', ').map((s) => s.split(' ')[0]);
   const canvas = page.locator('.agent-monitor [tabindex="0"]').first();
-  await canvas.focus();
-  await page.keyboard.press('Home');
-  for (let i = 0; i < names.indexOf('am-server-work'); i++) await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Shift+F10');
-  const menu = page.getByRole('menu', { name: '세션 메뉴' });
+  const openMenu = async () => {
+    await canvas.focus();
+    await page.keyboard.press('Home');
+    for (let i = 0; i < names.indexOf('am-server-work'); i++)
+      await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Shift+F10');
+    return page.getByRole('menu', { name: '세션 메뉴' });
+  };
+  await checkStatusLineSetup({
+    page,
+    label: 'SSH server',
+    openMenu,
+    read: (name) => {
+      const file = `/home/probe/.claude/${name}`;
+      const result = spawnSync(
+        'docker',
+        ['exec', '-u', 'probe', container, 'sh', '-c', `test -f '${file}' && cat '${file}'`],
+        { encoding: 'utf8' },
+      );
+      return result.status === 0 ? result.stdout : null;
+    },
+    script: 'agent-monitor-statusline.sh',
+    runners: { sh: (command, input) => asProbe(command, input) },
+  });
+  const menu = await openMenu();
   await expect(menu.getByRole('menuitem', { name: '같은 기계의 탭으로 이동' })).toBeVisible();
   await menu.getByRole('menuitem', { name: '이 폴더에서 터미널 열기' }).click();
   // The password was not kept, so the new connection asks for it again.

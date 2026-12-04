@@ -4,14 +4,17 @@
 // process ends. CLAUDE_CONFIG_DIR points the app at that folder, so the user's own sessions are not
 // part of the run, and WSLENV hands the same folder to the first running WSL distribution, where a
 // second made-up session of a live Linux process gets the same checks in that distribution's tab.
-// Without a running distribution those steps are skipped.
+// Without a running distribution those steps are skipped. On both machines the usage status line is
+// set up from the session menu and undone again (statusline-setup-check.mjs).
 import { expect } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -19,6 +22,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
+import { checkStatusLineSetup, startingSettings } from './lib/statusline-setup-check.mjs';
 
 const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-am-'));
 const claude = path.join(directory, 'claude');
@@ -70,6 +74,33 @@ write(
   }),
 );
 write(path.join(claude, 'sessions', `${holder.pid}.0123abcd.key`), 'never read');
+write(path.join(claude, 'settings.json'), startingSettings);
+/** A file of the made-up Claude Code folder, or null. */
+const readClaude = (name) => {
+  try {
+    return readFileSync(path.join(claude, ...name.split('/')), 'utf8');
+  } catch {
+    return null; // Not there: the check expects null for a file that must be gone.
+  }
+};
+/**
+ * Git Bash, which Claude Code runs the status line with when Git is installed: `bin\bash.exe` of
+ * the Git folder, which holds git.exe in `cmd\` or, for a portable Git, `mingw64\bin\`.
+ */
+const gitBash = (() => {
+  const git = spawnSync('where.exe', ['git'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
+  if (!git) return null;
+  const up = (p, n) => (n ? up(path.dirname(p), n - 1) : p);
+  return (
+    [2, 3].map((n) => path.join(up(git, n), 'bin', 'bash.exe')).find((bash) => existsSync(bash)) ??
+    null
+  );
+})();
+const runWith = (file, args) => (command, input) => {
+  const result = spawnSync(file, [...args, command], { input, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`${file} failed: ${result.stderr}`);
+  return result.stdout;
+};
 write(
   transcript,
   `${JSON.stringify({ type: 'user', timestamp: iso(now), message: { role: 'user', content: 'check the monitor' } })}\n` +
@@ -202,6 +233,18 @@ try {
   );
   console.log('PASS the session menu goes to a tab on this PC');
 
+  await checkStatusLineSetup({
+    page,
+    label: 'this PC',
+    openMenu: () => sessionMenu(),
+    read: readClaude,
+    script: 'agent-monitor-statusline.ps1',
+    runners: {
+      ...(gitBash && { 'Git Bash': runWith(gitBash, ['-c']) }),
+      PowerShell: runWith('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command']),
+    },
+  });
+
   if (distro) {
     const name = path.posix.basename(wslWork);
     await monitorTab.click();
@@ -239,6 +282,18 @@ try {
       .click();
     await expect(page.getByRole('tab', { name: distro, selected: true })).toHaveCount(1);
     console.log('PASS the WSL session menu goes to a tab of that distribution');
+    // The distribution reads the same folder through WSLENV, so its settings.json is the one this
+    // PC's setup has just put back.
+    await checkStatusLineSetup({
+      page,
+      label: `WSL (${distro})`,
+      openMenu: () => sessionMenu(name),
+      read: readClaude,
+      script: 'agent-monitor-statusline.sh',
+      runners: {
+        sh: runWith('wsl.exe', ['--distribution', distro, '--exec', 'sh', '-c']),
+      },
+    });
     wslHolder.kill();
     await monitorTab.click();
     await expect(summary).not.toContainText(name, { timeout: 15_000 });
