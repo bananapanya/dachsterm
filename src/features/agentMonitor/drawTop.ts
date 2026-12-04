@@ -12,6 +12,9 @@ import { clashesOf, drawSpark, glaresOf } from './spark';
 import { runOutAt, usageAge } from './usage';
 import type { LimitWindow, MachineView } from './types';
 
+/** The widest a session's tank grows, in cells. */
+const TANK_MAX = 14;
+
 export const poseLabel: Record<Pose | 'compact', MessageKey> = {
   think: 'agentMonitor.poseThink',
   bash: 'agentMonitor.poseBash',
@@ -319,9 +322,15 @@ export function drawFill(
     const colors = sessionColors(grid, actor);
     const subs = [...actor.subs.values()].slice(0, 4);
     const vial = 4;
-    const tw = Math.max(6, slot - 2 - subs.length * (vial + 1));
+    // As narrow as a gauge, however wide the slot: a wide tank reads as a pool, not a tube.
+    const tw = Math.min(TANK_MAX, Math.max(6, slot - 2 - subs.length * (vial + 1)));
     const th = h - 2;
     const sel = k === selected;
+    // The tank and its vials stand in the middle of the slot; the labels start under the tank and
+    // may run to the slot's end.
+    const block = tw + subs.length * (vial + 1);
+    const bx = sx + 1 + Math.max(0, Math.floor((slot - 2 - block) / 2));
+    const room = sx + slot - 1 - bx;
     drawTank(
       grid,
       {
@@ -336,16 +345,16 @@ export function drawFill(
         draining: actor.compactUntil > t,
         stops: colors.stops,
       },
-      sx + 1,
+      bx,
       y,
       tw,
       th,
       t,
     );
     if (actor.compactUntil > t && Math.floor(t * 4) % 2)
-      grid.text(sx + 2, y, tr(poseLabel.compact), p.warning);
+      grid.text(bx + 1, y, tr(poseLabel.compact), p.warning);
     subs.forEach((sub, i) => {
-      const vx = sx + 1 + tw + 1 + i * (vial + 1);
+      const vx = bx + tw + 1 + i * (vial + 1);
       const vh = Math.max(4, Math.floor(th * 0.55));
       const done = sub.doneAt !== null;
       drawTank(
@@ -368,19 +377,19 @@ export function drawFill(
       grid.text(vx + 1, y + th, (sub.view.agentType ?? '?').slice(0, 1), colors.accent);
     });
     const ly = y + th;
-    if (sel) grid.band(sx + 1, ly, tw, 2, p.selection);
-    const cx = grid.text(sx + 2, ly, String(actor.number), colors.accent);
-    grid.text(cx + 1, ly, actor.session.name, sel ? p.title : p.text, tw - 3);
+    if (sel) grid.band(bx, ly, room, 2, p.selection);
+    const cx = grid.text(bx + 1, ly, String(actor.number), colors.accent);
+    grid.text(cx + 1, ly, actor.session.name, sel ? p.title : p.text, room - 3);
     const context = actor.session.context;
     const warn = context.percent > 80;
     let px = grid.text(
-      sx + 2,
+      bx + 1,
       ly + 1,
       `${context.windowKnown ? '' : '~'}${Math.round(context.percent)}%`,
       warn ? p.warning : p.text,
     );
     if (warn && Math.floor(t * 3) % 2) px = grid.text(px, ly + 1, '!', p.warning);
     const model = (actor.session.model ?? '').replace(/^claude-/, '');
-    grid.text(px + 1, ly + 1, model, p.dim, Math.max(0, tw - (px - sx) - 1));
+    grid.text(px + 1, ly + 1, model, p.dim, Math.max(0, room - (px - bx) - 1));
   });
 }

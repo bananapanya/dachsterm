@@ -10,12 +10,13 @@ describe('tank embers', () => {
     expect(nextOutRate(40, -10, 2)).toBe(20);
   });
 
-  it('lets out one ember a second while thinking, more with output, never over 14', () => {
+  it('lets out three embers a second while working, more with output, never over 16', () => {
     expect(emberRate(0, false)).toBe(0);
-    expect(emberRate(0.5, false)).toBe(0);
-    expect(emberRate(0, true)).toBe(1);
-    expect(emberRate(110, false)).toBe(5);
-    expect(emberRate(5000, true)).toBe(14);
+    expect(emberRate(5, false)).toBe(0);
+    expect(emberRate(0, true)).toBe(3);
+    expect(emberRate(50, true)).toBe(8);
+    expect(emberRate(50, false)).toBe(5);
+    expect(emberRate(5000, true)).toBe(16);
   });
 
   it('fades the start flash in half a second', () => {
@@ -40,11 +41,13 @@ describe('tank embers', () => {
     }
     expect(made).toBe(8);
     for (const e of embers) {
+      expect(e.u).toBeGreaterThanOrEqual(0);
+      expect(e.u).toBeLessThanOrEqual(1);
       expect(e.h).toBeGreaterThanOrEqual(0.4);
       expect(e.h).toBeLessThanOrEqual(1.05);
     }
-    // Two seconds later, with nothing new let out, every ember has left the tube.
-    for (let k = 0; k < 100; k++)
+    // Four seconds later, with nothing new let out, every ember has left the tube.
+    for (let k = 0; k < 200; k++)
       ({ embers, owed } = stepEmbers(embers, owed, 0.02, 0.4, 0, random));
     expect(embers).toEqual([]);
     expect(owed).toBe(0);

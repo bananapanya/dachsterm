@@ -1,16 +1,19 @@
 /**
- * Embers that rise from a tank's surface while its session writes a reply, more of them the
- * faster the output tokens come, and the flash when a session starts working.
+ * Embers that rise from a tank's surface while its session works, more of them the faster the
+ * output tokens come, and the flash when a session starts working.
  */
 
-/** An ember: its column as a share of the width, its height as a share of the tank. */
-export type Ember = { u: number; h: number; vh: number };
+/**
+ * An ember: its column as a share of the width, its height as a share of the tank, its rise a
+ * second, and where it is in its sway.
+ */
+export type Ember = { u: number; h: number; vh: number; sway: number };
 
-/** Output tokens per second that make one ember a second; the rate is held between 1 and 14. */
-const TOKENS_PER_EMBER = 22;
-const MAX_RATE = 14;
-/** Below this many output tokens a second, a session that is not thinking makes no embers. */
-const QUIET = 1;
+/** Embers a second while a session works, before its output adds more. */
+const WORKING_RATE = 3;
+/** Output tokens a second that add one ember a second. */
+const TOKENS_PER_EMBER = 10;
+const MAX_RATE = 16;
 /** Seconds the flash takes to fade. */
 const GLOW_FADE = 0.5;
 
@@ -24,12 +27,13 @@ export function nextOutRate(rate: number, added: number, seconds: number) {
 }
 
 /**
- * Embers a second for a session: at least one while the model is thinking or writing, then one
- * more for every 22 output tokens a second, at most 14. None when it is quiet.
+ * Embers a second for a session: three while it works, then one more for every 10 output tokens
+ * a second, at most 16. A session that stopped keeps the embers its last output still owes until
+ * they fall under one a second.
  */
-export function emberRate(outRate: number, thinking: boolean) {
-  if (!thinking && outRate < QUIET) return 0;
-  return Math.max(1, Math.min(MAX_RATE, outRate / TOKENS_PER_EMBER));
+export function emberRate(outRate: number, working: boolean) {
+  const rate = Math.min(MAX_RATE, (working ? WORKING_RATE : 0) + outRate / TOKENS_PER_EMBER);
+  return rate < 1 ? 0 : rate;
 }
 
 /** How bright the start flash still is, 1 when it starts and 0 after half a second. */
@@ -54,12 +58,19 @@ export function stepEmbers(
   const next: Ember[] = [];
   for (const e of embers) {
     const h = e.h + e.vh * dt;
-    if (h <= 1.05) next.push({ ...e, h });
+    const sway = e.sway + dt * 3;
+    const u = Math.max(0, Math.min(1, e.u + Math.sin(sway) * 0.04 * dt));
+    if (h <= 1.05) next.push({ ...e, u, h, sway });
   }
   let due = rate > 0 ? owed + rate * dt : 0;
   while (due >= 1) {
     due -= 1;
-    next.push({ u: 0.05 + random() * 0.9, h: Math.min(1, level), vh: 0.35 + random() * 0.3 });
+    next.push({
+      u: 0.05 + random() * 0.9,
+      h: Math.min(1, level),
+      vh: 0.18 + random() * 0.17,
+      sway: random() * 6.28,
+    });
   }
   return { embers: next, owed: due };
 }

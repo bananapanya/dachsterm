@@ -287,13 +287,12 @@ export class Scene {
       actor.velocity += ((target - actor.level) * 10 - actor.velocity * 3.2) * dt;
       actor.level = Math.max(0, Math.min(1.02, actor.level + actor.velocity * dt));
       this.moveParticles(actor, dt);
-      const thinking = working && actor.session.activity.kind !== 'tool';
       const embers = stepEmbers(
         actor.embers,
         actor.emberOwed,
         dt,
         actor.level,
-        emberRate(actor.outRate, thinking),
+        emberRate(actor.outRate, working),
         this.random,
       );
       actor.embers = embers.embers;

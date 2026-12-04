@@ -28,7 +28,7 @@ export function surfaceAt(
   swell = 1,
 ) {
   if (level <= 0.002) return 0;
-  const amplitude = (1 + stir * 3.8) * swell;
+  const amplitude = (0.5 + stir * 1.9) * swell;
   const speed = 1.6 + stir * 5;
   return (
     Math.min(1, level) * rows +
@@ -83,10 +83,11 @@ export type Tank = {
 };
 
 /**
- * A glass tube of liquid. The level is the context in use; the waves and the rising bubbles are
- * the activity, splashes are output and tool events. The liquid is brightest at its surface and
- * darkens with depth. Over 80% it turns the warning color and embers jump above it. While the
- * session writes, embers rise from the surface to the top of the tube.
+ * A glass tube of liquid drawn in dots, like braille: dotted walls, the liquid as a dot grid that
+ * is brightest at its surface and darkens with depth. The level is the context in use; the
+ * ripple and the rising bubbles are the activity, splashes are output and tool events. While the
+ * session works, embers rise from the surface; over 80% the liquid turns the warning color and
+ * sparks jump above it.
  */
 export function drawTank(
   grid: Grid,
@@ -99,129 +100,143 @@ export function drawTank(
 ) {
   const { g, cw, ch, palette: p } = grid;
   const fg = p.foreground;
-  const dx = cw / 2;
-  const dy = ch / 4;
-  const left = x * cw + cw * 0.5;
-  const right = (x + w) * cw - cw * 0.5;
-  const top = y * ch + ch * 0.3;
-  const bottom = Math.round((y + h) * ch - ch * 0.35);
-  const cols = Math.max(2, Math.floor((right - left) / dx) - 1);
-  const rows = Math.max(4, Math.floor((bottom - 2 - top) / dy));
-  const ix0 = left + (right - left - cols * dx) / 2;
-  const iy1 = bottom - 2;
-  const colX = (i: number) => Math.round(ix0 + i * dx);
-  const rowY = (j: number) => Math.round(iy1 - j * dy);
-  const cell = (i: number, j: number, color: string) => {
-    const x0 = colX(i);
-    const y0 = rowY(j + 1);
+  // Dots sit as braille does in a terminal: two across and four down in each cell, the four
+  // closer together than the gap to the next cell's, so the liquid shows bands. Row -1 is the
+  // bottom of the glass, in the tank's last cell row.
+  const cols = Math.max(4, w * 2);
+  const rows = Math.max(4, h * 4 - 1);
+  const radius = Math.max(0.8, Math.min(cw * 0.16, ch * 0.075));
+  const centerX = (i: number) => (x + Math.floor(i / 2)) * cw + cw * (i & 1 ? 0.72 : 0.28);
+  const centerY = (j: number) => {
+    const k = j + 1;
+    return (y + h - 1 - Math.floor(k / 4)) * ch + ch * (0.8 - 0.19 * (k & 3));
+  };
+  const path = (i: number, j: number, r = radius) => {
+    const cx = centerX(i);
+    const cy = centerY(j);
+    g.moveTo(cx + r, cy);
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+  };
+  const dotAt = (i: number, j: number) => {
+    g.beginPath();
+    path(i, j);
+    g.fill();
+  };
+  const dot = (i: number, j: number, color: string) => {
     g.fillStyle = color;
-    g.fillRect(x0, y0, colX(i + 1) - x0, rowY(j) - y0);
+    dotAt(i, j);
   };
 
-  // The tube: dotted walls and a solid bottom, as an outline of glass.
-  const wallL = Math.round(ix0) - 2;
-  const wallR = Math.round(ix0 + cols * dx) + 1;
+  // The tube: walls of every other dot and a bottom row, as an outline of glass. Column 0 and the
+  // last are the walls; the liquid fills the columns between.
+  const last = cols - 1;
   g.fillStyle = o.selected ? p.title : p.line;
+  g.beginPath();
   for (let j = 0; j < rows; j += 2) {
-    const y0 = rowY(j + 1);
-    g.fillRect(wallL, y0, 1, rowY(j) - y0);
-    g.fillRect(wallR, y0, 1, rowY(j) - y0);
+    path(0, j);
+    path(last, j);
   }
-  g.fillRect(wallL, bottom, wallR - wallL + 1, 1);
+  for (let i = 0; i <= last; i++) path(i, -1);
+  g.fill();
   const warn = !o.mini && o.level > 0.8;
   if (!o.mini) {
-    const mark = rowY(Math.round(rows * 0.8));
     g.fillStyle = paint(p.warningRgb, warn ? 0.9 : 0.5);
-    g.fillRect(wallL - 2, mark, 3, 1);
-    g.fillRect(wallR, mark, 3, 1);
+    const mark = Math.round(rows * 0.8);
+    dotAt(-1, mark);
+    dotAt(cols, mark);
   }
 
   const stir = stirOf(o.activity);
   const swell = (o.mini ? 0.5 : 1) * (o.draining ? 1.8 : 1);
   const level = Math.min(1, o.level) * rows;
-  const tops: number[] = [];
-  let lowest = rows;
-  for (let i = 0; i < cols; i++) {
+  const tops: number[] = [0];
+  for (let i = 1; i < last; i++) {
     const s = surfaceAt(o.level, rows, stir, i, t, o.phase, swell);
-    const at = Math.max(0, Math.min(rows, Math.round(s)));
-    tops.push(at);
-    lowest = Math.min(lowest, at);
+    tops.push(Math.max(0, Math.min(rows, Math.round(s))));
   }
+  tops.push(0);
   if (tops.every((v) => v === 0)) return;
 
   // Brightest just under the surface, half as bright at the bottom.
   const glow = o.glow ?? 0;
+  const back = toRgb(p.background);
   const shade = (j: number) => {
     const height = Math.max(0, Math.min(1, j / Math.max(1, level)));
-    let c = gradient(o.stops, 0.3 + 0.5 * height);
+    let c = gradient(o.stops, 0.55 + 0.4 * height);
+    c = mix(back, c, 0.55 + 0.45 * height);
     if (warn) c = mix(c, p.warningRgb, 0.3 + 0.35 * height);
     if (glow > 0) c = mix(c, fg, glow * 0.5 * height);
     return o.flash ? mix(c, fg, 0.5) : c;
   };
-  const body: string[] = [];
-  for (let j = 0; j < rows; j++) body.push(paint(shade(j), 1));
   const frame = Math.floor(t * 20);
-  const surfaceColor = (i: number, j: number) => {
-    // Hot liquid flickers at its surface; a calm one keeps a steady glint.
+  // Row by row, so each row sets its color once.
+  for (let j = 0; j < rows; j++) {
+    g.fillStyle = paint(shade(j), 1);
+    g.beginPath();
+    for (let i = 1; i < last; i++) if (j < tops[i] - 1) path(i, j);
+    g.fill();
+  }
+  // The surface glints; hot liquid flickers there.
+  for (let i = 1; i < last; i++) {
+    const j = tops[i] - 1;
+    if (j < 0) continue;
     const flicker = warn ? 0.5 + 0.5 * hash(i * 31, frame >> 1, o.seed) : 0.75;
-    return paint(mix(shade(j), fg, Math.max(0.55 * flicker, glow)), 1);
+    dot(i, j, paint(mix(shade(j), fg, Math.max(0.55 * flicker, glow)), 1));
+  }
+
+  const inside = (i: number, j: number) => i >= 1 && i < last && j >= 0 && j + 1 < tops[i];
+  const hole = (i: number, j: number) => {
+    g.fillStyle = p.background;
+    g.beginPath();
+    path(i, j, radius + 0.6);
+    g.fill();
   };
-
-  // Rows every column fills are drawn whole; the band the waves cross, column by column.
-  for (let j = 0; j < lowest - 1; j++) {
-    const y0 = rowY(j + 1);
-    g.fillStyle = body[j];
-    g.fillRect(colX(0), y0, colX(cols) - colX(0), rowY(j) - y0);
-  }
-  for (let i = 0; i < cols; i++) {
-    for (let j = Math.max(0, lowest - 1); j < tops[i]; j++)
-      cell(i, j, j === tops[i] - 1 ? surfaceColor(i, j) : body[j]);
-  }
-
+  // A bubble: a dot missing from the liquid with a bright one above it.
   const glint = (i: number, j: number) => {
-    if (i < 0 || i >= cols || j < 0 || j + 1 >= tops[i]) return;
-    cell(i, j, p.background);
-    cell(i, j + 1, paint(mix(fg, shade(j), 0.4), 1));
+    if (!inside(i, j)) return;
+    hole(i, j);
+    dot(i, j + 1, paint(mix(fg, shade(j), 0.4), 1));
   };
-  // Rising bubbles, as many as the tank is stirred: a hole with a glint above it.
   if (o.level > 0.05 && stir > 0.02) {
     const count = Math.ceil(stir * (o.mini ? 2 : 5));
     for (let k = 0; k < count; k++) {
       const b = bubbleAt(k, o.seed, t, stir, level, o.draining);
       if (!b) continue;
       const wobble = Math.sin(t * 3 + k * 2) * 0.6;
-      glint(Math.round(1 + b.u * Math.max(1, cols - 3) + wobble), Math.floor(b.row));
+      glint(Math.round(1 + b.u * Math.max(1, last - 2) + wobble), Math.floor(b.row));
     }
   }
   for (const particle of o.particles ?? []) {
     if (particle.h === null) continue;
-    const i = Math.round(particle.u * (cols - 1));
+    const i = 1 + Math.round(particle.u * Math.max(0, last - 2));
     const j = Math.round(particle.h * rows);
-    if (i < 0 || i >= cols) continue;
     if (!particle.splash) glint(i, j);
-    else if (j >= tops[i] && j < rows + 3) cell(i, j, paint(warn ? p.warningRgb : fg, 0.9));
+    else if (j >= tops[i] && j < rows + 3) dot(i, j, paint(warn ? p.warningRgb : fg, 0.9));
   }
 
-  // Writing: embers rise from the surface, the warning color turning white as they climb.
-  for (const ember of o.embers ?? []) {
-    const i = Math.round(ember.u * (cols - 1));
+  // Working: embers rise from the surface and flicker, the warning color turning to the
+  // foreground as they climb, a short tail under each, fading near the top.
+  (o.embers ?? []).forEach((ember, k) => {
+    const i = 1 + Math.round(ember.u * Math.max(0, last - 2));
     const j = Math.round(ember.h * rows);
-    if (i < 0 || i >= cols || j < tops[i] || j >= rows) continue;
+    if (j < tops[i] || j >= rows) return;
     const climb = Math.max(0, Math.min(1, (ember.h - o.level) / Math.max(0.05, 1 - o.level)));
+    const flicker = 0.8 + 0.2 * hash(k, frame >> 1, o.seed);
+    const fade = climb > 0.8 ? (1 - climb) * 5 : 1;
     const c = mix(p.warningRgb, fg, climb);
-    cell(i, j, paint(c, 1));
-    if (j - 1 >= tops[i]) cell(i, j - 1, paint(c, 0.45));
-  }
+    dot(i, j, paint(c, flicker * fade));
+    if (j - 1 >= tops[i]) dot(i, j - 1, paint(c, 0.45 * flicker * fade));
+  });
 
-  // Overheated: embers jump above the surface.
+  // Overheated: sparks jump above the surface.
   if (warn) {
     const hot = toRgb(p.error);
     const step = Math.floor(frame / 3);
-    for (let i = 0; i < cols; i++) {
+    for (let i = 1; i < last; i++) {
       const r = hash(i * 97, o.seed, step);
       if (r <= 0.86) continue;
-      const up = 2 + Math.floor(hash(i, step, 7) * 9);
-      if (tops[i] + up < rows) cell(i, tops[i] + up, paint(mix(hot, p.warningRgb, r), 1));
+      const up = 1 + Math.floor(hash(i, step, 7) * 5);
+      if (tops[i] + up < rows) dot(i, tops[i] + up, paint(mix(hot, p.warningRgb, r), 1));
     }
   }
 }

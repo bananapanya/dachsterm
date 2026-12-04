@@ -126,8 +126,9 @@ describe('the scene', () => {
     expect(actor.glowAt).toBe(scene.clock);
     expect(actor.outRate).toBe(100);
     for (let k = 0; k < 50; k++) scene.step(0.02, 0, false);
-    // 100 tokens a second is 100 / 22 embers a second: four in one second.
-    expect(actor.embers.length).toBe(4);
+    // Working makes three embers a second and 100 tokens a second ten more: about 13 in a second.
+    expect(actor.embers.length).toBeGreaterThanOrEqual(12);
+    expect(actor.embers.length).toBeLessThanOrEqual(13);
     scene.step(0, 0, true);
     expect(actor.embers).toEqual([]);
   });
