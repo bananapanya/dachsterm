@@ -15,14 +15,17 @@ import {
   adventureMotion,
   type AdventureInput,
 } from './adventureEngine';
-
 import { BIOMES, randomAdventureSeed } from './adventureLevels';
-import { AdventureTerrain, AdventureEnemies, AdventureBossView } from './AdventureWorld';
+import {
+  AdventureTerrain,
+  AdventurePickups,
+  AdventureEnemies,
+  AdventureBossView,
+} from './AdventureWorld';
 import { AdventureScenery } from './AdventureScenery';
-import { AdventureHud, AdventureOverlay, GuardianHud, PawStamp } from './AdventureHud';
+import { AdventureHud, AdventureOverlay, GuardianHud } from './AdventureHud';
 import type { Trail } from './adventureGuardian';
 import { useAdventureAudio } from './adventureAudio';
-
 export function DachsAdventureGame({ active }: { active: boolean }) {
   const [state, setState] = useState(() => newAdventure(randomAdventureSeed()));
   const [seedText, setSeedText] = useState(String(state.level.seed));
@@ -74,6 +77,8 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
     board.current?.focus();
   };
   const { camera, zoom } = adventureView(state, width);
+  // Include sprite overhang and the impact camera shake at both edges.
+  const inView = (x: number) => x >= camera - 96 && x <= camera + width / zoom + 96;
   const motion = adventureMotion(state);
   const running = motion === 'run';
   const sprite =
@@ -312,35 +317,11 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
               transform={`translate(0,${FLOOR * (1 - zoom)}) scale(${zoom}) translate(${-camera},0)`}
             >
               <AdventureTerrain state={state} />
-              {state.pickups
-                .filter((p) => !p.taken)
-                .map((p) => (
-                  <g
-                    key={p.id}
-                    className="adventure-treat"
-                    transform={`translate(${p.x},${FLOOR - p.y + Math.sin(state.elapsed * 3 + p.id) * 3}) rotate(-25)`}
-                  >
-                    {p.stamp ? (
-                      <g className="trail-stamp" transform="rotate(25)">
-                        <title>{tr('games.adventureGame.stampReward')}</title>
-                        <path
-                          className="stamp-ribbon"
-                          d="M-9 7l-3 16 7 -4 4 5 3 -15 6 14 3 -6 6 1 -7 -16Z"
-                        />
-                        <circle r="15" />
-                        <circle className="stamp-rim" r="12" />
-                        <PawStamp />
-                      </g>
-                    ) : (
-                      <g>
-                        <title>{tr('games.adventureGame.snack25Points')}</title>
-                        <path d="M-7 -4Q-15 -13 -17 -5q-2 4 3 6q-1 8 6 6l3 -4H6q7 8 10 1q2 -4 -2 -6q2 -7 -5 -6L6 -4Z" />
-                      </g>
-                    )}
-                  </g>
-                ))}
-              <AdventureEnemies state={state} />
-              <AdventureBossView state={state} />
+              <AdventurePickups state={state} inView={inView} />
+              <AdventureEnemies state={state} inView={inView} />
+              {(state.boss.mode !== 'dormant' || inView(state.boss.x)) && (
+                <AdventureBossView state={state} />
+              )}
               <ellipse
                 className="adventure-shadow"
                 cx={state.x}

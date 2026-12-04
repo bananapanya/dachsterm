@@ -1,66 +1,15 @@
 import { CreatureSprite } from './CreatureSprite';
-import { useId } from 'react';
+import { PawStamp } from './AdventureHud';
+import { AdventureGround, AdventureObstacles } from './AdventureGround';
 import { richText, tr } from '../../lib/i18n';
 import { ADVENTURE_FLOOR as FLOOR, platformAvailable, type Adventure } from './adventureEngine';
-import terrain from '../../assets/adventure/terrain.webp';
-import { BIOMES, groundSegments, platformPosition, ventPhase } from './adventureLevels';
+import { platformPosition, ventPhase } from './adventureLevels';
 
 export function AdventureTerrain({ state }: { state: Adventure }) {
   const level = state.level;
-  const soil = useId();
   return (
     <>
-      <defs>
-        <pattern
-          id={soil}
-          x="0"
-          y={FLOOR}
-          width="280"
-          height="70"
-          patternUnits="userSpaceOnUse"
-          viewBox={`0 ${(level.index % BIOMES.length) * 160} 640 160`}
-          overflow="hidden"
-        >
-          <image href={terrain} width="640" height="640" />
-        </pattern>
-        <pattern
-          id={soil + '-deep'}
-          x="0"
-          y={FLOOR + 60}
-          width="280"
-          height="60"
-          patternUnits="userSpaceOnUse"
-          viewBox={`0 ${(level.index % BIOMES.length) * 160 + 75} 640 66`}
-          preserveAspectRatio="none"
-          overflow="hidden"
-        >
-          <image href={terrain} width="640" height="640" />
-        </pattern>
-      </defs>
-      {groundSegments(level).map((g) => (
-        <g key={g.x} className="adventure-ground">
-          <rect x={g.x} y={FLOOR} width={g.end - g.x} height="60" fill={`url(#${soil})`} />
-          <rect
-            x={g.x}
-            y={FLOOR + 60}
-            width={g.end - g.x}
-            height="60"
-            fill={`url(#${soil}-deep)`}
-          />
-          <path className="trail-lip" d={`M${g.x} ${FLOOR}H${g.end}`} />
-        </g>
-      ))}
-      {level.gaps.map((g) => (
-        <g key={g.x} className="adventure-gap">
-          <rect className="trail-abyss" x={g.x} y={FLOOR + 2} width={g.width} height="58" />
-          <path d={`M${g.x + g.width / 2 - 9} 339l9 6 9 -6`} />
-          <text x={g.x + g.width / 2} y="333" textAnchor="middle">
-            {level.biome === 'ruins'
-              ? tr('games.adventureWorld.waterPath')
-              : tr('games.adventureWorld.cliffside')}
-          </text>
-        </g>
-      ))}
+      <AdventureGround level={level} />
       {level.platforms.map((original) => {
         const p = platformPosition(original, state.elapsed);
         const visible = platformAvailable(original, state);
@@ -102,33 +51,7 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
           </g>
         );
       })}
-      {level.spikes.map((s) => (
-        <g className="adventure-spikes" key={s.x}>
-          <title>{tr('games.adventureWorld.avoidThornsAndJump')}</title>
-          {Array.from({ length: Math.ceil(s.width / 15) }, (_, i) => (
-            <path key={i} d={`M${s.x + i * 15} ${FLOOR}l7 -22 8 22Z`} />
-          ))}
-        </g>
-      ))}
-      {level.springs.map((x) => (
-        <g key={x} className="adventure-spring" transform={`translate(${x},${FLOOR})`}>
-          <title>{tr('games.adventureWorld.roundMushroomStepToJump')}</title>
-          <path d="M-8 0V-13H8V0 M-25 -12Q-23 -42 0 -42Q23 -42 25 -12Z" />
-          <path d="M-7 -23l7 -8 7 8M0 -31v15" />
-          <text y="-52" textAnchor="middle">
-            {tr('games.adventureWorld.plop')}
-          </text>
-        </g>
-      ))}
-      {level.ice.map((p) => (
-        <g key={p.x} className="adventure-ice">
-          <rect x={p.x} y="298" width={p.width} height="10" />
-          <path d={`M${p.x + 20} 305l35 -7m35 7 35 -7m35 7 35 -7m35 7 35 -7`} />
-          <text x={p.x + p.width / 2} y="325" textAnchor="middle">
-            {tr('games.adventureWorld.slipperyIce')}
-          </text>
-        </g>
-      ))}
+      <AdventureObstacles level={level} />
       {level.vents.map((p) => {
         const phase = ventPhase(state.elapsed, p.phase);
         return (
@@ -228,16 +151,51 @@ export function AdventureTerrain({ state }: { state: Adventure }) {
   );
 }
 export { AdventureBossView } from './AdventureBossView';
-export function AdventureEnemies({ state }: { state: Adventure }) {
+type ActorLayerProps = { state: Adventure; inView: (x: number) => boolean };
+export function AdventurePickups({ state, inView }: ActorLayerProps) {
+  return (
+    <>
+      {state.pickups
+        .filter((p) => !p.taken && inView(p.x))
+        .map((p) => (
+          <g
+            key={p.id}
+            className="adventure-treat"
+            transform={`translate(${p.x},${FLOOR - p.y + Math.sin(state.elapsed * 3 + p.id) * 3}) rotate(-25)`}
+          >
+            {p.stamp ? (
+              <g className="trail-stamp" transform="rotate(25)">
+                <title>{tr('games.adventureGame.stampReward')}</title>
+                <path
+                  className="stamp-ribbon"
+                  d="M-9 7l-3 16 7 -4 4 5 3 -15 6 14 3 -6 6 1 -7 -16Z"
+                />
+                <circle r="15" />
+                <circle className="stamp-rim" r="12" />
+                <PawStamp />
+              </g>
+            ) : (
+              <g>
+                <title>{tr('games.adventureGame.snack25Points')}</title>
+                <path d="M-7 -4Q-15 -13 -17 -5q-2 4 3 6q-1 8 6 6l3 -4H6q7 8 10 1q2 -4 -2 -6q2 -7 -5 -6L6 -4Z" />
+              </g>
+            )}
+          </g>
+        ))}
+    </>
+  );
+}
+export function AdventureEnemies({ state, inView }: ActorLayerProps) {
   return (
     <>
       {state.enemies
-        .filter((e) => e.alive)
+        .filter((e) => e.alive && inView(e.x))
         .map((e) => (
           <g
             key={e.id}
             className={`adventure-enemy ${e.kind} ${e.mode}`}
             data-kind={e.kind}
+            data-enemy={e.id}
             transform={`translate(${e.x},${FLOOR - e.y}) scale(${e.direction},1)`}
           >
             <title>

@@ -49,6 +49,7 @@
 | I18N.1·I18N.2 | 설정 → 언어의 한국어·영어 전환(시작 화면, SSH 로그인, 전체 작업 화면, 게임, 네이티브 오류). Windows 앱과 실제 OpenSSH로 확인. Mac에서 메뉴·권한 안내·언어 전환, 언어를 바꾼 뒤 지문 확인·인증 거부·재접속 | Mac 실기기. [검증 기록](verification/localization.md) |
 | I18N.3 | 구현·`dev` 병합: IX·FX·FV·키 등록·찾기·편집기·쿠버네티스 화면과 그 뒤에 들어온 네이티브 오류 문구를 번역 목록으로 옮겼다(키 +423, 재사용 86). 모듈 수준 문구는 읽을 때 번역하는 getter와 `titled()`로 언어 전환을 따르고, 팔레트 묶음은 영문 ID를 쓴다. 코드에 한국어 문자열이 새로 생기면 실패하는 검사(`hangulLiterals.test.mjs`, 허용 목록 16개 파일)를 넣었다. Windows에서 typecheck·lint·format, vitest, 관련 Playwright(앱 23개 spec 162, 편집기·쿠버네티스 192, `language.spec` 4), clippy, `cargo test --workspace` 통과(병합 전 브랜치) | Mac 빌드(`notification_permission.rs`의 mac 분기, `cfg(all(test, unix))` 테스트 3곳은 Windows에서 컴파일되지 않음), Windows 실제 앱 영어 화면 확인(팔레트·단축키·이름 찾기·압축 보기·키 등록·기본 프로그램 확인 창, `test:native:language`). 언어를 바꿔도 로컬 셸 이름이 이전 언어로 남던 결함을 고쳐(언어가 바뀌면 `local_targets`를 다시 읽음) 같은 검사가 한국어 0줄로 통과했다(첫 실행은 SSH 로그인 단계 인증 거부로 실패, 재실행 통과). 남은 것: Mac 빌드·실기기. [검증 기록](verification/localization.md) |
 | SM.1 | SSH 서버 관리(서비스·저널, SFTP 폴더 용량 분석, Docker 컨테이너·로그와 자동 갱신). Windows 앱과 실제 OpenSSH로 확인. Mac에서 같은 세션의 메뉴·단축키·갱신 | Mac 실기기. [검증 기록](verification/server-admin.md) |
+| G.5 | 간식 타임의 연속 보너스와 프레임당 상태 복사 개선. [게임 탭 반복 종료·메모리 측정](verification/macos-readiness.md#g5-간식-타임) | Windows 실제 앱에서 세 번째 간식의 점수, 탭 종료와 재시작 확인 |
 | G.7 | [모험 수호자전·발도장·난이도 3단계](verification/adventure-guardians.md) 구현, Windows 앱·브라우저 검증 | MacBook에서 수호자전의 공격 예고·효과음·탭 복귀 확인, 난이도 체감 플레이 |
 | G.9 | 체스·장기·오델로와 컴퓨터 난이도 3단계. Windows 앱 확인. Mac에서 난이도 선택·응수와 키보드 착수. 기본 미니게임 4종의 조작 개선(블록 보관 등)도 Mac 확인 대기 | Mac 실기기. [보드게임](verification/board-games.md), [기본 미니게임](verification/classic-games.md) |
 | G.10 | 닥스의 간식 골목 5개 스테이지 완주·Windows 실제 앱 검증. [파일·명령·결과](verification/scent-trail.md) | MacBook에서 트랙패드로 방향을 바꾸고 터널 통과·효과음·탭 전환 후 재개 확인 |
@@ -81,7 +82,7 @@
 | 서버 관리 | SM.1 | 서비스·디스크·컨테이너 조회 구현, Windows 앱과 실제 OpenSSH 검증 | Mac |
 | 안정화·배포 | 5.1~5.3 | Windows 자동 검사·NSIS 설치 검사 통과. 5.1 측정에서 결함 2건 수정(출력 펌프, 시간 제한) | 5.1, 5.2, 5.3 |
 | SSH 작업 확장 | 6.1~6.7 | 폴더 전송·큐, 스니펫, 세션 로그, 점프 호스트, 세션 관리·이관, 명령 도우미 구현·Windows 실제 검증. 6.7 PodTree는 KV로 대체돼 제거 | 물리 IME, 외부 실파일, Mac |
-| 게임 | G.1~G.10 (G.8.Q1·Q2 포함) | 미니게임·모험·서바이버·보드게임과 간식 골목 구현·Windows 검증 | G.8.6 사람 평가·환경, Mac |
+| 게임 | G.1~G.10 (G.8.Q1·Q2 포함) | 미니게임·모험·서바이버·보드게임과 간식 골목 구현. G.7·G.8·G.10 렌더링·경로 탐색 최적화, [Mac 프레임 측정과 패키지 확인](verification/macos-readiness.md#g7g8g10-닥스게임-프레임-측정) | 최적화 후 Windows 실측, G.8.6 장시간·사람 평가, Mac 나머지 |
 | 테마 | T.1~T.7 | 16종의 주요 버튼·링크·선택 탭·구분선 정돈. 전송·삭제 버튼의 기본·호버·누름 대비 4.5:1 이상. [Mac 검증](verification/macos-readiness.md)에서 Classic 패키지 앱 시작 화면 확인 | Windows 앱 버튼 확인, T.5~T.7 패키지 앱 프롬프트 확인 |
 | 작업 공간 UI | U.1~U.3 | 로컬 PTY·WSL, 통합 UI, 버튼·터널 설정 정리. Windows 검증 | Mac |
 | 터미널 구조 | U4 | transport 분리와 FTP 탭 xterm 제거, 세션 종류 추론 정리 완료(`transport.ts`, `session.kind`, `sessionKind.ts`). Windows `probe:engine`과 실제 앱 SSH·로컬·FTP·파드 탭 확인 | Mac |
@@ -125,4 +126,4 @@
 - 에이전트 채팅: 탭을 끊긴 채 닫거나 앱을 끝내면 서버에 남은 실행기가 정리되지 않는다(AC.9).
 - Powerline 글꼴이 없는 PC에서는 프롬프트 화살표가 빈칸이다.
 - `Ctrl/Cmd`+스크롤 글꼴 크기는 제스처당 한 단계라, 쉬지 않고 빠르게 돌려도 한 단계만 바뀐다.
-- 서바이버 게임: 프로세스를 즉시 강제 종료하면 디스크에 쓰기 전 진행이 사라질 수 있다. 실제 UI 프레임 간격은 안정적인 60FPS 기준을 통과하지 못했다.
+- 서바이버 게임: 프로세스를 즉시 강제 종료하면 디스크에 쓰기 전 진행이 사라질 수 있다. Mac의 짧은 밀집 전투 측정은 끝났고, Windows와 장시간 플레이에서 안정적인 60FPS인지는 확인이 남았다.

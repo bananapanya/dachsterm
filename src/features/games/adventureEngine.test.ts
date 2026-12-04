@@ -179,6 +179,24 @@ describe('닥스 랜덤 모험', () => {
     expect(cracked.y).toBeLessThan(65);
     expect(platformAvailable(crumble, frames(cracked, 190))).toBe(true);
   });
+  it('reuses uncollected treats and leaves earlier frames intact when two are collected', () => {
+    const initial = newAdventure(42);
+    const walking = stepAdventure(initial, 1 / 60);
+    expect(walking.pickups).toBe(initial.pickups);
+    expect(walking.switches).toBe(initial.switches);
+    const before = {
+      ...walking,
+      pickups: [
+        { id: 0, x: walking.x, y: 32, taken: false },
+        { id: 1, x: walking.x, y: 32, taken: false },
+        { id: 2, x: walking.x + 300, y: 32, taken: false },
+      ],
+    };
+    const after = stepAdventure(before, 1 / 60);
+    expect(after.pickups.map((p) => p.taken)).toEqual([true, true, false]);
+    expect(after.pickups[2]).toBe(before.pickups[2]);
+    expect(before.pickups.every((p) => !p.taken)).toBe(true);
+  });
   it('requires a nearby bite to open a gate and preserves switches after a fall', () => {
     const base = empty();
     const s = {

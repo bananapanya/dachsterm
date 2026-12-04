@@ -153,6 +153,15 @@
   width: 24px;
   height: 24px;
 }
+.snack-streak i {
+  width: 7px;
+  height: 7px;
+  border: var(--border-width-default) solid currentColor;
+  border-radius: var(--radius-full);
+}
+.snack-streak .filled {
+  background: currentColor;
+}
 .snack-play > .dachs-help {
   opacity: 0.75;
 }

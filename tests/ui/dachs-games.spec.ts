@@ -195,7 +195,7 @@ test('adventure scrolls in both directions and defeats a monster with a timed bi
   await page.keyboard.press('Space');
   await page.clock.runFor(150);
   await page.keyboard.up('d');
-  await expect(game.locator('.adventure-enemy')).toHaveCount(6);
+  await expect(game.locator('.adventure-enemy[data-enemy="0"]')).toHaveCount(0);
   expect(Number(await game.getByTestId('game-score').textContent())).toBe(75);
   const camera = Number(await board.getAttribute('data-camera'));
   expect(camera).toBeGreaterThan(100);

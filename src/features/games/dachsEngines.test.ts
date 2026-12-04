@@ -60,7 +60,7 @@ describe('닥스의 간식 타임', () => {
     expect(s.facing).toBe(-1);
     expect(snackMotion(s)).toBe('idle');
   });
-  it('counts catches without changing score rules, expires effects and resets streak on a miss', () => {
+  it('counts catches, expires effects and resets streak on a miss', () => {
     let s = stepSnack({ ...newSnack(), items: [treat(10, 'bone')] }, 0.02, 600, idle);
     expect(snackMotion(s)).toBe('eat');
     s = stepSnack({ ...s, items: [treat(11, 'star')] }, 0.02, 600, idle);
@@ -72,6 +72,43 @@ describe('닥스의 간식 타임', () => {
     for (let i = 0; i < 8; i++) s = stepSnack(s, 0.1, 600, idle);
     expect(s.effects).toHaveLength(0);
     expect(snackMotion(s)).toBe('idle');
+  });
+  it('awards each third catch once, including stars, and starts a new streak after a miss or damage', () => {
+    let s = newSnack();
+    let id = 0;
+    const catchItem = (kind: Treat['kind'], x = 300) => {
+      s = stepSnack({ ...s, items: [{ ...treat(id++, kind), x }] }, 0.02, 600, idle);
+    };
+    for (const kind of ['star', 'bone', 'star', 'bone', 'star', 'bone'] as const) catchItem(kind);
+    expect(s.effects.map((effect) => effect.points)).toEqual([30, 10, 50, 10, 30, 30]);
+    expect([s.combo, s.bestCombo, s.score, s.bonusPoints]).toEqual([6, 6, 160, 40]);
+    catchItem('bone');
+    catchItem('star', 50);
+    expect(s.combo).toBe(0);
+    catchItem('bone');
+    catchItem('onion');
+    expect(s.combo).toBe(0);
+    catchItem('star');
+    catchItem('star');
+    expect([s.combo, s.bestCombo, s.score, s.bonusPoints]).toEqual([2, 7, 240, 40]);
+  });
+  it('replays a multi-step frame without modifying the previous items or effects', () => {
+    const initial = stepSnack({ ...newSnack(), items: [treat(1, 'bone')] }, 0.02, 600, idle);
+    initial.items.push({ ...treat(2, 'star'), y: 0 });
+    const snapshot = structuredClone(initial);
+    const next = stepSnack(initial, 0.1, 600, idle);
+    expect(initial).toEqual(snapshot);
+    expect(next.items[0].y).toBeGreaterThan(initial.items[0].y);
+    expect(next.effects[0].life).toBeLessThan(initial.effects[0].life);
+    expect(stepSnack(initial, 0.1, 600, idle)).toEqual(next);
+  });
+  it('keeps only the newest 12 catch effects and removes them after their lifetime', () => {
+    const items = Array.from({ length: 20 }, (_, id) => treat(id, 'bone'));
+    let s = stepSnack({ ...newSnack(), items }, 0.02, 600, idle);
+    expect(s.effects.map((effect) => effect.id)).toEqual(items.slice(-12).map((item) => item.id));
+    expect(s.items).toHaveLength(0);
+    for (let i = 0; i < 8; i++) s = stepSnack(s, 0.1, 600, idle);
+    expect(s.effects).toHaveLength(0);
   });
   it('keeps hurt visible for simultaneous catches and respects the shield duration', () => {
     let s = stepSnack(

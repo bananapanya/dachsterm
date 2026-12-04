@@ -19,7 +19,11 @@ export function drawSurvivor(
 ) {
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return;
-  const width = Math.max(1, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)));
+  // The arena has a fixed logical size. Bound its backing store to 1080p on large Retina views.
+  const width = Math.max(
+    1,
+    Math.min(VIEW.width * 2, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1))),
+  );
   const height = Math.round((width * VIEW.height) / VIEW.width);
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
@@ -30,8 +34,7 @@ export function drawSurvivor(
   const scaleX = width / VIEW.width;
   const scaleY = height / VIEW.height;
   ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-  ctx.fillStyle = t.background;
-  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  // The opaque terrain tiles already cover every backing pixel.
   ctx.save();
   // Align the whole world to one backing pixel grid; keep hit feedback on the player.
   ctx.setTransform(scaleX, 0, 0, scaleY, -Math.round(cam.x * scaleX), -Math.round(cam.y * scaleY));

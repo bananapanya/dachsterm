@@ -172,8 +172,7 @@ export function SurvivorGame({
     const resize = new ResizeObserver(draw);
     resize.observe(field);
     const tick = (now: number) => {
-      // Suspend/resume and a stalled WebView can omit blur/visibility events.
-      // Pause before advancing any catch-up ticks and discard all held input.
+      // Pause before catch-up if focus or the frame clock was lost.
       if (
         now - last >= 1000 ||
         document.hidden ||
@@ -202,10 +201,12 @@ export function SurvivorGame({
         moveX: Math.max(-1, Math.min(1, x)),
         moveY: Math.max(-1, Math.min(1, y)),
       });
-      if (processed) pendingDash.current = false;
+      if (processed) {
+        pendingDash.current = false;
+        audio.observe(current, !muted);
+        draw();
+      }
       last = now;
-      audio.observe(current, !muted);
-      draw();
       if (current.phase === 'playing') frame = requestAnimationFrame(tick);
     };
     draw();
@@ -217,7 +218,6 @@ export function SurvivorGame({
       resize.disconnect();
     };
   }, [active, phase, controller, input, audio, muted, theme, reduced]);
-  // Rerolls and paused theme changes do not start the simulation.
   useEffect(() => {
     if (muted) audio.stop();
   }, [muted, audio]);

@@ -20,6 +20,33 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 
 Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.webkit.spec.ts`만 macOS에서 실행하며 WKWebView 앱 결과를 대신하지 않는다.
 
+### G.5 간식 타임
+
+macOS 27.2.1 arm64, Node 26.0.0, `143f4ba` 위 G.5 미커밋 변경에서 확인했다. `dachsEngines.ts`는 한 프레임의 물리 계산에 상태 복사본 하나를 쓰고, `SnackScene.tsx`는 너비가 같은 동안 배경 SVG를 재사용한다.
+
+- **엔진** — 너비 600, 입력 없음, 난수 0.5 고정으로 `newSnack`부터 종료까지 `stepSnack`을 1/60초씩 호출했다. 변경 전후 각각 200판(540,000프레임)에서 동시 낙하물 최대 4개, 효과 최대 2개였다. `node --max-semi-space-size=4 --trace-gc`로 집계한 V8의 Scavenge는 578회에서 328회로 줄었다.
+- **브라우저 메모리** — 빌드한 프런트엔드를 Chromium에서 열고, 메뉴에서 게임을 시작해 낙하물이 생기면 탭을 닫는 과정을 100회 반복했다. 5·30·60·100회 뒤 강제 GC 직후 JS 힙은 각각 7.25·7.64·7.76·7.87 MiB였다. 네 시점 모두 DOM 노드 353개, 리스너 234개였고, 닫힌 게임판과 낙하물의 약한 참조는 전부 해제됐다. 각 시점에서 닫은 뒤 250ms 동안 실행된 애니메이션 프레임 콜백은 0개였다.
+- **Mac 실제 앱** — `npm run tauri -- build --debug --no-bundle`로 빌드한 실행 파일을 격리 데이터로 띄웠다. WKWebView에서 간식 3개를 받아 50점, 일시정지 중 300ms 동안 프레임 콜백 0개, 재시작 후 0점을 확인했다. 게임을 30회 열고 닫아 5·15·30회째에 측정한 웹 콘텐츠 프로세스 RSS는 각각 131.4·109.6·111.4 MiB, 앱 본체 RSS는 111.2·107.6·57.3 MiB였다. 세 시점 모두 탭 종료 뒤 250ms 동안 프레임 콜백 0개였고 앱 종료 뒤 해당 웹 콘텐츠 프로세스도 끝났다. Windows 실제 앱 확인은 대기다.
+- **회귀 검사** — `npm run typecheck`·`npm run lint`·`npm run format:check` 통과. `npx vitest run src/features/games/dachsEngines.test.ts src/themes/tokens.test.mjs src/lib/i18n` 19건, `npx playwright test tests/ui/snack.spec.ts tests/ui/dachs-games.spec.ts` Chromium 14건 통과. 360·560·1280px, 연속 보상과 초기화, 45초 종료, 탭 복귀를 확인했다. GC 회귀만 다시 보려면 `npx playwright test tests/ui/snack.spec.ts -g 'releases the board'`를 실행한다.
+
+### G.7·G.8·G.10 닥스게임 프레임 측정
+
+2026-12-04 macOS 27.2.1 arm64에서 `143f4ba`와 `bfbcc4f`를 비교했다. 두 브라우저는 같은 Mac에서 실행했다. DPR 2는 Playwright가 설정한 배율이다.
+
+| 장면과 조건 | 변경 전 | 변경 후 |
+|---|---:|---:|
+| 모험, 시드 42·1280×820·오른쪽 이동 120프레임. 게임판 안의 DOM 속성 변경 횟수 (WebKit / Chromium) | 7,304 / 7,311 | 1,819 / 1,829 |
+| 서바이버, 실제 게임 컴포넌트·게임판 1,118 CSS px·DPR 2. 시드 42, 7구간, 적 180마리, 오른쪽 이동. 캔버스 내부 크기 | 2,236×1,258 | 1,920×1,080 |
+| 같은 서바이버 장면, 120개 프레임 간격의 p95. 각 버전 두 번 (Chromium / WebKit) | 16.8ms / 17~18ms | 16.8ms / 17~18ms |
+
+모험의 프로덕션 번들을 Chromium 4배 CPU 제한으로도 세 번씩 번갈아 실행했다. 같은 120프레임 동안 프레임당 스크립트 시간의 중앙값은 2.27ms에서 2.05ms로 줄었고 두 버전 모두 프레임 간격 p95는 16.7~16.8ms였다.
+
+모험에서는 화면 밖의 적과 수집품을 제외하고 지형·장애물의 SVG를 재사용한다. 날씨 입자는 묶어서 이동한다. 간식 골목은 고양이가 이미 탐색한 목적지의 거리표를 미로별로 재사용한다. 서바이버는 시뮬레이션 틱이 없는 프레임의 재그리기와 전체 바탕색 덧칠을 생략한다. 넓은 고밀도 화면의 전투 캔버스에 1080p 상한을 둔다. 560 CSS px·DPR 2에서는 1,120×630으로 그린다.
+
+서바이버 이동 측정은 적·플레이어가 죽지 않게 설정해 같은 밀도를 유지했고, 각 판에서 실제 엔진이 오른쪽으로 약 424 논리 픽셀 이동했다. 별도 렌더러 부하 장면(`survivor-quality.html`, 1,280 CSS px·DPR 2, 움직이는 적 그림 180개)에서는 Chromium p95가 첫 측정에서 33.4ms에서 16.7~16.8ms로 줄었고, 반복 측정에서는 두 버전 모두 16.7~16.8ms였다. 전 구간 60FPS와 장시간 메모리는 미검증이다.
+
+`bfbcc4f`에서 `npm run typecheck`, ESLint, `npm run format:check`, `npx vitest run src/features/games` 247개, `npx playwright test tests/ui/{adventure-random,dachs-games,games,scent-game,survivor,survivor-profile,survivor-quality}.spec.ts --workers=2` 50개 통과. 최종 UI 검사는 360·1280px 키보드 수호자전 완주, 프레임 정지·재개, Retina 크기 전환과 타일 경계도 포함한다. `npm run tauri -- build --debug --bundles app`으로 빌드한 앱을 격리 데이터로 열어 WKWebView에서 모험 이동·점프·일시정지, 간식 골목 점수 증가·방향 입력·일시정지, 서바이버 전투 틱·회피·일시정지·재개를 확인했다. 동시에 진행되던 G.5가 합쳐진 `48d2442`에서도 앱을 다시 빌드하고 같은 조작을 확인했다. 다음은 Windows WebView2에서 같은 장면의 프레임 간격과 장시간 플레이를 확인하는 것이다.
+
 ## 작업 ID 상태
 
 상태 표기: **대기** = Mac 앱에서 미실행 / **일부 확인** = Mac에서 일부만 실행 / **확인** = Mac에서 실행해 통과. 항목별 확인 방법은 [macos-checklist](macos-checklist.md)의 같은 ID를 본다.

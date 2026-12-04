@@ -1,5 +1,5 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { DachsSprite } from './DachsSprite';
 import {
   DACHS_HEIGHT,
@@ -10,7 +10,7 @@ import {
   type Treat,
 } from './dachsEngines';
 
-export function TreatShape({ kind }: { kind: Treat['kind'] }) {
+export const TreatShape = memo(function TreatShape({ kind }: { kind: Treat['kind'] }) {
   if (kind === 'star')
     return (
       <polygon
@@ -33,7 +33,37 @@ export function TreatShape({ kind }: { kind: Treat['kind'] }) {
       )}
     </g>
   );
-}
+});
+
+const SnackScenery = memo(function SnackScenery({ width }: { width: number }) {
+  return (
+    <>
+      <g className="snack-scenery" aria-hidden="true">
+        <circle cx={width - 75} cy="82" r="28" />
+        <path
+          d={`M0 240 Q${width * 0.25} 130 ${width * 0.5} 240 Q${width * 0.75} 165 ${width} 235 V325 H0Z`}
+        />
+        {[48, width - 44].map((x) => (
+          <g key={x} transform={`translate(${x},0)`}>
+            <path d="M0 292V165 M0 218L-21 201 M0 239L22 215" />
+            <ellipse cy="165" rx="37" ry="51" />
+          </g>
+        ))}
+      </g>
+      <g className="snack-canopy" aria-hidden="true">
+        <path d={`M0 12 Q${width / 2} 42 ${width} 12`} />
+        {Array.from({ length: Math.floor(width / 46) }, (_, i) => (
+          <path key={i} d={`M${i * 46 + 13} 22l10 16 10 -16`} />
+        ))}
+      </g>
+      <g className="snack-floor" aria-hidden="true">
+        <rect y={SNACK_FLOOR} width={width} height="35" />
+        <path d={`M0 ${SNACK_FLOOR} H${width}`} />
+        <path d={`M0 ${SNACK_FLOOR + 18} H${width}`} strokeDasharray="2 22" />
+      </g>
+    </>
+  );
+});
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(
@@ -90,29 +120,7 @@ export function SnackScene({
         aria-label={tr('games.snackScene.avoidTheOnionsEarnCandy')}
         data-reduced-motion={reduced}
       >
-        <g className="snack-scenery" aria-hidden="true">
-          <circle cx={width - 75} cy="82" r="28" />
-          <path
-            d={`M0 240 Q${width * 0.25} 130 ${width * 0.5} 240 Q${width * 0.75} 165 ${width} 235 V325 H0Z`}
-          />
-          {[48, width - 44].map((x) => (
-            <g key={x} transform={`translate(${x},0)`}>
-              <path d="M0 292V165 M0 218L-21 201 M0 239L22 215" />
-              <ellipse cy="165" rx="37" ry="51" />
-            </g>
-          ))}
-        </g>
-        <g className="snack-canopy" aria-hidden="true">
-          <path d={`M0 12 Q${width / 2} 42 ${width} 12`} />
-          {Array.from({ length: Math.floor(width / 46) }, (_, i) => (
-            <path key={i} d={`M${i * 46 + 13} 22l10 16 10 -16`} />
-          ))}
-        </g>
-        <g className="snack-floor" aria-hidden="true">
-          <rect y={SNACK_FLOOR} width={width} height="35" />
-          <path d={`M0 ${SNACK_FLOOR} H${width}`} />
-          <path d={`M0 ${SNACK_FLOOR + 18} H${width}`} strokeDasharray="2 22" />
-        </g>
+        <SnackScenery width={width} />
         {s.items.map((item) => (
           <g
             key={item.id}
@@ -194,8 +202,8 @@ export function SnackScene({
                 {effect.kind === 'onion'
                   ? tr('games.snackScene.oops1')
                   : effect.kind === 'star'
-                    ? '★ +30'
-                    : '+10'}
+                    ? `★ +${effect.points}`
+                    : `+${effect.points}`}
               </text>
             </g>
           );
@@ -250,7 +258,10 @@ export function SnackScene({
             </p>
             <p className="snack-overlay-note">
               {s.over
-                ? tr('games.snackScene.maxConsecutiveSnacksTryAgain', { bestCombo: s.bestCombo })
+                ? tr('games.snackScene.streakResult', {
+                    bestCombo: s.bestCombo,
+                    bonus: s.bonusPoints,
+                  })
                 : phase === 'paused'
                   ? tr('games.snackScene.continueFromBelowAndMunch')
                   : tr('games.snackScene.aDMovementTapOr')}

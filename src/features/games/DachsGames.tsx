@@ -4,6 +4,8 @@ import { SnackScene, TreatShape } from './SnackScene';
 import './snack.css';
 import {
   SNACK_SECONDS,
+  SNACK_STREAK_BONUS,
+  SNACK_STREAK_SIZE,
   newSnack,
   stepSnack,
   resizeSnack,
@@ -31,6 +33,7 @@ export function DachsSnackGame({ active }: { active: boolean }) {
     setState((s) => resizeSnack(s, previousWidth, width));
   }
   const best = useBest('snack', state.score);
+  const streakProgress = state.combo % SNACK_STREAK_SIZE;
   const playing = active && round.phase === 'playing' && !state.over;
   const input = useRef<SnackInput>({ direction: 0, target: null });
   const held = useRef(new Set<string>());
@@ -195,6 +198,22 @@ export function DachsSnackGame({ active }: { active: boolean }) {
                 : tr('games.dachsGames.avoidTheOnion')}
           </span>
         ))}
+        <span className="snack-streak">
+          <span aria-hidden="true">
+            {Array.from({ length: SNACK_STREAK_SIZE }, (_, i) => (
+              <i key={i} className={i < streakProgress ? 'filled' : undefined} />
+            ))}
+          </span>
+          {round.phase === 'ready' || state.over
+            ? tr('games.dachsGames.streakRule', {
+                count: SNACK_STREAK_SIZE,
+                bonus: SNACK_STREAK_BONUS,
+              })
+            : tr('games.dachsGames.untilBonus', {
+                count: SNACK_STREAK_SIZE - streakProgress,
+                bonus: SNACK_STREAK_BONUS,
+              })}
+        </span>
       </div>
       <p className="dachs-help">
         {tr('games.dachsGames.moveWithADDrag')}
