@@ -29,6 +29,7 @@ for (const width of [360, 560, 1280]) {
     await page.screenshot({ path: `target/verification/snack-eat-${width}.png` });
     await page.clock.runFor(900);
     await expect(page.getByTestId('snack-combo')).toHaveText('2개');
+    await expect(page.getByText('1개 더 받으면 +20점')).toBeVisible();
     const x = Number(await board.getAttribute('data-x'));
     await page.keyboard.down('a');
     await page.clock.runFor(150);
@@ -85,10 +86,54 @@ test('star hop, reduced motion, resize, timer and round result', async ({ page }
   await expect(page.getByRole('status')).toContainText('45초 간식 사냥 완료');
   await expect(board).toContainText('잘 먹었습니다!');
   await expect(page.getByTestId('snack-time')).toHaveText('0초');
+  const caught = parseInt(await page.getByTestId('snack-combo').innerText(), 10);
+  const bonus = Math.floor(caught / 3) * 20;
+  expect(bonus).toBeGreaterThan(0);
+  await expect(board).toContainText(`최대 ${caught}개 연속 · 연속 보너스 ${bonus}점`);
+  await expect(page.getByTestId('game-score')).toHaveText((caught * 30 + bonus).toLocaleString());
   const finished = await board.innerHTML();
   await page.clock.runFor(1000);
   expect(await board.innerHTML()).toBe(finished);
   await page.screenshot({ path: 'target/verification/snack-result-360.png' });
+});
+
+test('streak reward is shown on the catch and restarting clears the round', async ({ page }) => {
+  const board = await setup(page);
+  await expect(page.getByText('3개 연속마다 +20점')).toBeVisible();
+  await page.getByRole('button', { name: '게임 시작', exact: true }).click();
+  await page.clock.runFor(4000);
+  await expect(page.getByTestId('snack-combo')).toHaveText('3개');
+  await expect(page.getByTestId('game-score')).toHaveText('50');
+  await expect(board.locator('.snack-effect').getByText('+30', { exact: true })).toBeVisible();
+  await expect(page.getByText('3개 더 받으면 +20점')).toBeVisible();
+  await page.getByRole('button', { name: '다시 시작', exact: true }).click();
+  await expect(page.getByTestId('snack-combo')).toHaveText('0개');
+  await expect(page.getByTestId('game-score')).toHaveText('0');
+  await expect(board.locator('.snack-effect, .snack-item')).toHaveCount(0);
+});
+
+test('closing a playing snack tab releases the board and its falling items', async ({ page }) => {
+  await page.goto('/');
+  for (let round = 0; round < 3; round++) {
+    await openGame(page, '닥스의 간식 타임');
+    await page.getByRole('button', { name: '게임 시작', exact: true }).click();
+    const board = page.getByRole('group', { name: '닥스의 간식 타임 게임판' });
+    const item = board.locator('.snack-item').first();
+    await expect(item).toBeVisible();
+    const refs = await item.evaluateHandle((element) => [
+      new WeakRef(element),
+      new WeakRef(element.closest('.snack-board')!),
+    ]);
+    await page.getByRole('button', { name: '닥스의 간식 타임 탭 닫기' }).click();
+    await expect(board).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        await page.requestGC();
+        return refs.evaluate((nodes) => nodes.some((ref) => ref.deref() !== undefined));
+      })
+      .toBe(false);
+    await refs.dispose();
+  }
 });
 
 test('hurt response, shield, blur pause and life exhaustion', async ({ page }) => {
