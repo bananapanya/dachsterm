@@ -1,4 +1,5 @@
 import { gradient, mix, paint, toRgb, type Rgb } from '../../themes/adapters/agentMonitor';
+import type { Ember } from './embers';
 import type { Grid } from './grid';
 import type { Particle } from './scene';
 
@@ -75,12 +76,17 @@ export type Tank = {
   /** The session is compacting its context: the surface churns and the bubbles go down. */
   draining?: boolean;
   particles?: readonly Particle[];
+  /** Embers rising from the surface while the session writes. */
+  embers?: readonly Ember[];
+  /** The flash when the session starts working, 0 to 1: the liquid lights up from its surface. */
+  glow?: number;
 };
 
 /**
  * A glass tube of liquid. The level is the context in use; the waves and the rising bubbles are
  * the activity, splashes are output and tool events. The liquid is brightest at its surface and
- * darkens with depth. Over 80% it turns the warning color and embers jump above it.
+ * darkens with depth. Over 80% it turns the warning color and embers jump above it. While the
+ * session writes, embers rise from the surface to the top of the tube.
  */
 export function drawTank(
   grid: Grid,
@@ -144,10 +150,12 @@ export function drawTank(
   if (tops.every((v) => v === 0)) return;
 
   // Brightest just under the surface, half as bright at the bottom.
+  const glow = o.glow ?? 0;
   const shade = (j: number) => {
     const height = Math.max(0, Math.min(1, j / Math.max(1, level)));
     let c = gradient(o.stops, 0.3 + 0.5 * height);
     if (warn) c = mix(c, p.warningRgb, 0.3 + 0.35 * height);
+    if (glow > 0) c = mix(c, fg, glow * 0.5 * height);
     return o.flash ? mix(c, fg, 0.5) : c;
   };
   const body: string[] = [];
@@ -156,7 +164,7 @@ export function drawTank(
   const surfaceColor = (i: number, j: number) => {
     // Hot liquid flickers at its surface; a calm one keeps a steady glint.
     const flicker = warn ? 0.5 + 0.5 * hash(i * 31, frame >> 1, o.seed) : 0.75;
-    return paint(mix(shade(j), fg, 0.55 * flicker), 1);
+    return paint(mix(shade(j), fg, Math.max(0.55 * flicker, glow)), 1);
   };
 
   // Rows every column fills are drawn whole; the band the waves cross, column by column.
@@ -192,6 +200,17 @@ export function drawTank(
     if (i < 0 || i >= cols) continue;
     if (!particle.splash) glint(i, j);
     else if (j >= tops[i] && j < rows + 3) cell(i, j, paint(warn ? p.warningRgb : fg, 0.9));
+  }
+
+  // Writing: embers rise from the surface, the warning color turning white as they climb.
+  for (const ember of o.embers ?? []) {
+    const i = Math.round(ember.u * (cols - 1));
+    const j = Math.round(ember.h * rows);
+    if (i < 0 || i >= cols || j < tops[i] || j >= rows) continue;
+    const climb = Math.max(0, Math.min(1, (ember.h - o.level) / Math.max(0.05, 1 - o.level)));
+    const c = mix(p.warningRgb, fg, climb);
+    cell(i, j, paint(c, 1));
+    if (j - 1 >= tops[i]) cell(i, j - 1, paint(c, 0.45));
   }
 
   // Overheated: embers jump above the surface.

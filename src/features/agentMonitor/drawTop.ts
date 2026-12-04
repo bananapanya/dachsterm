@@ -5,6 +5,7 @@ import { drawCharacter, drawMini, headroom, personalityOf } from './character';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { MINI_HEAD } from './hats';
 import { Odometer } from './odometer';
+import { glowOf } from './embers';
 import { drawTank } from './tank';
 import { drawSky, weatherOf } from './sky';
 import { clashesOf, drawSpark, glaresOf } from './spark';
@@ -322,6 +323,8 @@ export function drawFill(
         phase: actor.phase,
         seed: actor.number * 97,
         particles: actor.particles,
+        embers: actor.embers,
+        glow: glowOf(t, actor.glowAt),
         selected: sel,
         draining: actor.compactUntil > t,
         stops: colors.stops,

@@ -110,6 +110,28 @@ describe('the scene', () => {
     expect(actor.compactUntil).toBeGreaterThan(scene.clock);
   });
 
+  it('flashes when a session starts working and sends up embers while it writes', () => {
+    const scene = new Scene(() => 0.5);
+    scene.receive(snapshot([session({ state: 'idle', activity: { kind: 'none' } })], 1000));
+    expect(scene.actors[0].glowAt).toBe(-1);
+    scene.step(1, 0, false);
+    expect(scene.actors[0].embers).toEqual([]);
+    scene.receive(
+      snapshot(
+        [session({ tokens: { input: 10, output: 420, cacheRead: 30, cacheCreation: 40 } })],
+        3000,
+      ),
+    );
+    const actor = scene.actors[0];
+    expect(actor.glowAt).toBe(scene.clock);
+    expect(actor.outRate).toBe(100);
+    for (let k = 0; k < 50; k++) scene.step(0.02, 0, false);
+    // 100 tokens a second is 100 / 22 embers a second: four in one second.
+    expect(actor.embers.length).toBe(4);
+    scene.step(0, 0, true);
+    expect(actor.embers).toEqual([]);
+  });
+
   it('keeps a finished subagent briefly, then lets it go', () => {
     const scene = new Scene(() => 0.5);
     const sub = {

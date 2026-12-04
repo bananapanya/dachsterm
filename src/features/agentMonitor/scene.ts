@@ -1,3 +1,4 @@
+import { emberRate, nextOutRate, stepEmbers, type Ember } from './embers';
 import type { AgentEvent, EventKind, SessionView, Snapshot, SubagentView } from './types';
 import { addSample, type UsageSample } from './usage';
 
@@ -72,6 +73,15 @@ export type Actor = {
   particles: Particle[];
   compactUntil: number;
   subs: Map<string, SubActor>;
+  /** Output tokens a second, smoothed over readings. */
+  outRate: number;
+  embers: Ember[];
+  /** The part of an ember owed to the next step. */
+  emberOwed: number;
+  /** Scene time the session last started working, for the tank's flash; -1 before that. */
+  glowAt: number;
+  /** When the session was last read, in ms. */
+  seenAt: number;
 };
 
 export type LogKind = EventKind | 'attach' | 'end';
@@ -111,7 +121,7 @@ export class Scene {
     for (const session of snapshot.sessions) {
       const actor = old.get(session.key) ?? this.create(session, next, snapshot.at);
       old.delete(session.key);
-      this.update(actor, session);
+      this.update(actor, session, snapshot.at);
       next.push(actor);
     }
     for (const gone of old.values())
@@ -147,12 +157,24 @@ export class Scene {
       particles: [],
       compactUntil: -1,
       subs: new Map(),
+      outRate: 0,
+      embers: [],
+      emberOwed: 0,
+      glowAt: -1,
+      seenAt: at,
     };
   }
 
-  private update(actor: Actor, session: SessionView) {
+  private update(actor: Actor, session: SessionView, at: number) {
     const before = actor.session;
     actor.session = session;
+    actor.outRate = nextOutRate(
+      actor.outRate,
+      session.tokens.output - before.tokens.output,
+      (at - actor.seenAt) / 1000,
+    );
+    actor.seenAt = at;
+    if (session.state === 'working' && before.state !== 'working') actor.glowAt = this.clock;
     if (session.tools > before.tools) {
       const n = Math.min(4, session.tools - before.tools);
       actor.activity += 0.5;
@@ -254,6 +276,8 @@ export class Scene {
         actor.velocity = 0;
         actor.activity = 0;
         actor.particles = [];
+        actor.embers = [];
+        actor.emberOwed = 0;
         continue;
       }
       const working = busy(poseOf(actor.session, nowMs));
@@ -263,6 +287,17 @@ export class Scene {
       actor.velocity += ((target - actor.level) * 10 - actor.velocity * 3.2) * dt;
       actor.level = Math.max(0, Math.min(1.02, actor.level + actor.velocity * dt));
       this.moveParticles(actor, dt);
+      const thinking = working && actor.session.activity.kind !== 'tool';
+      const embers = stepEmbers(
+        actor.embers,
+        actor.emberOwed,
+        dt,
+        actor.level,
+        emberRate(actor.outRate, thinking),
+        this.random,
+      );
+      actor.embers = embers.embers;
+      actor.emberOwed = embers.owed;
       if (working && this.random() < dt * 1.2) this.burst(actor, 1, 0);
       if (working && this.random() < dt * 0.6) this.burst(actor, 0, 1);
     }

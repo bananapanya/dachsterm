@@ -12,7 +12,7 @@
   "agentMonitor.timelineAgo": "-{minutes}분",
   "agentMonitor.timelineNow": "지금",
   "agentMonitor.playNote": "작업 {busy} · 세션 {count}",
-  "agentMonitor.fillNote": "수위 = 컨텍스트 · 물결·기포 = 활동",
+  "agentMonitor.fillNote": "수위 = 컨텍스트 · 물결·기포 = 활동 · 불티 = 출력",
   "agentMonitor.tokensNote": "전체 세션",
   "agentMonitor.perMinute": "{value}/분",
   "agentMonitor.usageFiveHour": "5h",
