@@ -616,7 +616,8 @@ test('a failed poll keeps the data and the age keeps growing', async ({ page }) 
   await setAnswers(page, { ...healthy, pods: failed({ kind: 'unreachable' }) });
   await page.clock.runFor(30_000);
   const header = page.getByRole('tablist', { name: '쿠버네티스 화면' });
-  await expect(header).toContainText('30초 전');
+  // The clock keeps running after `runFor`, so a slow runner may read a few seconds more.
+  await expect(header).toContainText(/3\d초 전/);
   await expect(header).toContainText('클러스터 연결 불가');
   await expect(row(page, 'api-1')).toBeVisible();
   await expect(page.getByText('마지막으로 받은 데이터입니다. 클러스터 연결 불가')).toBeVisible();
