@@ -1,58 +1,72 @@
 /**
  * What characters wear, drawn over them from the top row. The first rows lie above the head
  * (`HEAD` of them for a session's character, two for a subagent's); the rest lie on the body.
- * Letters name colors (see `lookColors`): `#` the body, `o` black, `d` the body's shade, `p` pink,
- * `g` green, `y` yellow, `c` cyan, `k` dim.
+ * Only things worn go here, hats and glasses, so every character stays the start screen's
+ * character underneath. Letters name colors (see `lookColors`): `#` the body, `w` a glint, `k` dim, `b` blue, `m` magenta, `r` red, `g` green, `y` yellow, `c` cyan.
  */
+
+/** Pixel layers laid over each other, a later one's letters over an earlier one's. */
+function wear(...layers: (readonly string[])[]): string[] {
+  const rows: string[][] = [];
+  for (const layer of layers)
+    layer.forEach((line, r) => {
+      rows[r] ??= [];
+      [...line].forEach((ch, c) => {
+        if (ch !== '.') rows[r][c] = ch;
+      });
+    });
+  return Array.from(rows, (row) => Array.from(row ?? [], (ch) => ch ?? '.').join(''));
+}
+
+/** Dark shades over both eyes, a glint in each lens. */
+const SHADES = ['', '', '', '', '....kwkkkkkkwk....', '.....kk....kk.....'];
+const CAP = ['', '.....bbbbbbb......', '....bbbbbbbbbbbb..'];
+const TOP_HAT = ['......kkkkkk......', '......mmmmmm......', '....kkkkkkkkkk....'];
+const BEANIE = ['........yy........', '......rrrrrr......', '....rrrrrrrrrr....'];
+const PARTY_HAT = ['........yy........', '.......cccc.......', '......cccccc......'];
+const HEADPHONES = [
+  '',
+  '....kkkkkkkkkk....',
+  '...k..........k...',
+  '..k............k..',
+  '..k............k..',
+];
+const CROWN = ['', '......y.yy.y......', '......yyyyyy......'];
+const STRAW_HAT = ['', '......yyyyyy......', '...yyyggggggyyy...'];
 
 /** A session's character, by its number. The first wears nothing, as on the start screen. */
 export const HATS: readonly (readonly string[])[] = [
   [],
-  // Sunglasses, with a glint on each lens.
-  ['', '', '', '', '....ocooooocoo....'],
-  // Cat ears.
-  ['', '...#..........#...', '...###......###...'],
-  // Rabbit ears, pink inside, and a pink nose.
-  ['.....##....##.....', '.....#p....p#.....', '.....##....##.....', '', '', '........pp........'],
-  // Puppy: floppy ears, a black nose and its tongue out.
-  [
-    '',
-    '',
-    '...dd........dd...',
-    '..dd..........dd..',
-    '..d............d..',
-    '........oo........',
-    '.........p........',
-  ],
-  // Sprout.
-  ['......gg..gg......', '........gg........', '........gg........'],
-  // Party hat.
-  ['........yy........', '.......cccc.......', '......cccccc......'],
-  // Headphones.
-  ['', '....kkkkkkkkkk....', '...k..........k...', '..k............k..', '..k............k..'],
-  // Antenna.
-  ['............yy....', '............k.....', '............k.....'],
-  // Crown.
-  ['', '......y.yy.y......', '......yyyyyy......'],
+  wear(SHADES),
+  wear(CAP),
+  wear(TOP_HAT),
+  wear(BEANIE),
+  wear(PARTY_HAT),
+  wear(HEADPHONES),
+  wear(CROWN),
+  wear(CAP, SHADES),
+  wear(STRAW_HAT, SHADES),
 ];
 
 /** A subagent's small character, by its type. */
 export const MINI_HATS: readonly (readonly string[])[] = [
   [],
-  // Sunglasses.
-  ['', '', '', '..oooooo..'],
-  // Cat ears.
-  ['', '..#....#..'],
-  // Rabbit ears.
-  ['...#..#...', '...#..#...'],
-  // Puppy ears.
-  ['', '', '.d......d.', '.d......d.'],
-  // Sprout.
-  ['...g..g...', '....gg....'],
+  // Shades.
+  ['', '', '', '..kwkkwk..'],
+  // Cap.
+  ['...bbbb...', '..bbbbbbb.'],
+  // Top hat.
+  ['...kkkk...', '..kkkkkk..'],
+  // Beanie.
+  ['....yy....', '..rrrrrr..'],
   // Party hat.
   ['....yy....', '...cccc...'],
   // Hard hat.
   ['', '...yyyy...', '.yyyyyyyy.'],
+  // Crown.
+  ['...y..y...', '...yyyy...'],
+  // Headphones.
+  ['', '..kkkkkk..', '.k......k.', '.k......k.'],
 ];
 
 /** The rows above a small character's head. */

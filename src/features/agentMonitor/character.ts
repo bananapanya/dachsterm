@@ -6,7 +6,8 @@ import { busy, type Actor, type Pose, type SubActor } from './scene';
 /**
  * The character, after the block-letter character on Claude Code's start screen (`▐▛███▜▌`,
  * `▝▜█████▛▘`, `▘▘ ▝▝`): 18 by 5 pixels with black eyes, and three rows above it for a hat or raised
- * hands. Every session gets its own hat, tempo and favourite idle move.
+ * hands. Every session gets its own hat or glasses, tempo and favourite idle move; what it wears
+ * never changes its shape.
  */
 const WIDTH = 18;
 const HEAD = 3;
@@ -268,7 +269,7 @@ export function drawCharacter(
   x: number,
   ground: number,
   t: number,
-  move: { moving: boolean; direction: number; flash: boolean },
+  move: { moving: boolean; direction: number; flash: boolean; glare?: -1 | 1 },
 ) {
   const p = grid.palette;
   const look = personalityOf(actor.number, actor.key);
@@ -280,6 +281,8 @@ export function drawCharacter(
   if (move.direction) mood.facing = move.direction < 0 ? -1 : 1;
   react(mood, look, pose, actor.session.errors, t, Math.random);
   const { frame, dx, dy } = motionOf(look, mood, pose, t, move.moving);
+  // Glaring at the session that edits the same file.
+  if (move.glare && !move.moving && frame.eyes === 'open') frame.eyeDx = move.glare;
   const sx = grid.cw / 2;
   const sy = grid.ch / 2;
   const body = move.flash ? p.title : p.character;
@@ -300,8 +303,10 @@ function lookColors(p: MonitorPalette, body: string): Record<string, string> {
     '#': body,
     '-': body,
     o: p.eye,
-    d: p.characterShade,
-    p: p.blush,
+    w: p.glint,
+    b: p.blue,
+    m: p.magenta,
+    r: p.error,
     g: p.green,
     y: p.yellow,
     c: p.cyan,

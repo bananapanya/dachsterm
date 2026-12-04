@@ -1,5 +1,5 @@
 // Isolated UI fixture. This is not part of the production entry point and reads no machine.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AgentMonitorScreen } from '../../../src/features/agentMonitor/AgentMonitorScreen';
 import type { Snapshot } from '../../../src/features/agentMonitor/types';
@@ -7,6 +7,7 @@ import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme, selectTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
 import { sampleSnapshot } from './agent-monitor-data';
+import { liveFeed } from './agent-monitor-live';
 
 declare global {
   interface Window {
@@ -15,7 +16,11 @@ declare global {
   }
 }
 
-const theme = new URLSearchParams(location.search).get('theme');
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme');
+// `?live` feeds new events every 1.5 seconds; `&usage=90` sets the five-hour usage.
+const live = params.has('live');
+const usage = params.get('usage');
 if (theme) selectTheme(theme);
 applyTheme(getCurrentTheme());
 window.__sampleSnapshot = sampleSnapshot;
@@ -23,6 +28,12 @@ window.__sampleSnapshot = sampleSnapshot;
 function Fixture() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sampleSnapshot(Date.now()));
   window.__setSnapshot = setSnapshot;
+  useEffect(() => {
+    if (!live) return;
+    const next = liveFeed(Date.now(), usage === null ? null : Number(usage));
+    const timer = setInterval(() => setSnapshot(next(Date.now())), 1500);
+    return () => clearInterval(timer);
+  }, []);
   return (
     <AgentMonitorScreen
       snapshot={snapshot}

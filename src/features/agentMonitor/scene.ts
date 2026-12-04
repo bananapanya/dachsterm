@@ -30,6 +30,9 @@ const toolPose: Record<string, Pose> = {
   Agent: 'think',
 };
 
+/** The pose a tool's name calls for. */
+export const toolPoseOf = (name: string): Pose => toolPose[name] ?? 'tool';
+
 export function poseOf(session: SessionView, nowMs: number): Pose {
   if (session.state === 'waiting') return 'wait';
   if (session.state === 'idle') {
@@ -37,7 +40,7 @@ export function poseOf(session: SessionView, nowMs: number): Pose {
     return last !== null && nowMs - last > SLEEP_MS ? 'sleep' : 'idle';
   }
   const activity = session.activity;
-  return activity.kind === 'tool' ? (toolPose[activity.name] ?? 'tool') : 'think';
+  return activity.kind === 'tool' ? toolPoseOf(activity.name) : 'think';
 }
 
 export const busy = (pose: Pose) => pose !== 'wait' && pose !== 'idle' && pose !== 'sleep';

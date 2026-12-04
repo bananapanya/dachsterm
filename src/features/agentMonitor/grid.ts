@@ -34,13 +34,18 @@ export class Grid {
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     this.g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.font = `${FONT_PX}px ${this.family}`;
+    this.font = this.fontOf(FONT_PX);
     this.g.font = this.font;
     this.widths.clear();
     this.cw = this.g.measureText('M').width || 8;
     this.ch = Math.round(FONT_PX * 1.32);
     this.cols = Math.floor(width / this.cw);
     this.rows = Math.floor(height / this.ch);
+  }
+
+  /** The grid's font family at `px` pixels, for glyphs drawn smaller than a cell. */
+  fontOf(px: number) {
+    return `${px}px ${this.family}`;
   }
 
   clear() {

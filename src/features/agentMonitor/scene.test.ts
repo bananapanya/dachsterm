@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { poseOf, Scene } from './scene';
+import { clashesOf, glaresOf } from './spark';
 import type { SessionView, Snapshot } from './types';
 
 const session = (over: Partial<SessionView> = {}): SessionView => ({
@@ -145,5 +146,26 @@ describe('the scene', () => {
     scene.step(0, 0, true);
     expect(scene.actors[0].level).toBe(0.9);
     expect(scene.actors[0].particles).toEqual([]);
+  });
+});
+
+describe('two sessions on the same file', () => {
+  it('face each other, the left one looking right', () => {
+    const scene = new Scene(() => 0.5);
+    const [a, b, c] = ['a', 'b', 'c'].map((key) => session({ key }));
+    scene.receive({
+      ...snapshot([a, b, c]),
+      conflicts: [
+        { kind: 'sameFile', path: 'x.ts', sessions: ['b', 'a'] },
+        { kind: 'sameFolder', cwd: '/w', sessions: ['a', 'c'] },
+      ],
+    });
+    const [left, right, other] = scene.actors;
+    left.x = 10;
+    right.x = 200;
+    const clashes = clashesOf(scene);
+    expect(clashes).toEqual([{ left, right }]);
+    const glares = glaresOf(clashes);
+    expect([glares.get(left), glares.get(right), glares.get(other)]).toEqual([1, -1, undefined]);
   });
 });

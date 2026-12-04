@@ -40,7 +40,7 @@ describe('the character', () => {
       '.#.############.#.',
       '..###o######o###..',
     ]);
-    const sleeping = characterMap({ ...plain, squash: true, eyes: 'closed', accessory: 6 });
+    const sleeping = characterMap({ ...plain, squash: true, eyes: 'closed', accessory: 5 });
     expect(sleeping[3]).toBe('......cccccc......');
     expect(sleeping[4]).toBe('...##-######-##...');
     expect(characterMap({ ...plain, eyeDx: -1 })[4]).toBe('...#o######o###...');
@@ -83,20 +83,24 @@ describe('the character', () => {
     expect(sleep.squash && sleep.eyes === 'closed').toBe(true);
   });
 
-  it('wears sunglasses, rabbit ears and puppy ears', () => {
-    const [glasses, , rabbit, puppy] = [2, 3, 4, 5].map((n) =>
+  it('wears hats and shades over the start screen character, never changing its body', () => {
+    const [shades, cap, , , , , , capShades] = [2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
       characterMap({ ...plain, accessory: personalityOf(n, 'k').accessory }),
     );
-    expect(glasses[4]).toBe('...#ocooooocoo#...');
-    expect(rabbit.slice(0, 3)).toEqual([
-      '.....##....##.....',
-      '.....#p....p#.....',
-      '.....##....##.....',
-    ]);
-    expect(rabbit[5]).toBe('.#######pp#######.');
-    expect(puppy[4]).toBe('..d##o######o##d..');
-    expect(puppy[5]).toBe('.#######oo#######.');
-    expect(puppy[6]).toBe('...######p#####...');
+    expect(shades[4]).toBe('...#kwkkkkkkwk#...');
+    expect(shades[5]).toBe('.####kk####kk####.');
+    expect(cap.slice(1, 3)).toEqual(['.....bbbbbbb......', '....bbbbbbbbbbbb..']);
+    expect(capShades[4]).toBe(shades[4]);
+    // Whatever it wears, the body's outline, its arms and its legs stay where they were.
+    const body = (map: string[]) => map.slice(3).map((row) => row.replace(/[^.]/g, '#'));
+    const bare = body(characterMap(plain));
+    for (let n = 1; n <= 10; n++) {
+      const worn = body(characterMap({ ...plain, accessory: personalityOf(n, 'k').accessory }));
+      // Headphones' cups sit beside the head, outside the outline.
+      worn.forEach((row, r) =>
+        [...bare[r]].forEach((ch, c) => ch === '#' && expect(row[c]).toBe('#')),
+      );
+    }
   });
 
   it('dresses subagents by their type', () => {
@@ -108,8 +112,8 @@ describe('the character', () => {
       '.########.',
       '..#....#..',
     ]);
-    expect(miniMap(3, true)[0]).toBe('...#..#...');
-    expect(miniMap(3, true)[5]).toBe('...#..#...');
+    expect(miniMap(1, true)[3]).toBe('..kwkkwk..');
+    expect(miniMap(1, true)[5]).toBe('...#..#...');
     expect(miniHatOf('Explore')).toBe(miniHatOf('Explore'));
     const kinds = ['Explore', 'Plan', 'general-purpose', 'code-reviewer', 'a1', 'b2', 'c3', 'd4'];
     expect(new Set(kinds.map(miniHatOf)).size).toBeGreaterThan(3);

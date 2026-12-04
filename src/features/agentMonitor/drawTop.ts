@@ -4,7 +4,10 @@ import type { Grid } from './grid';
 import { drawCharacter, drawMini, headroom, personalityOf } from './character';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { MINI_HEAD } from './hats';
-import { drawTank } from './tank';
+import { Odometer } from './odometer';
+import { drawRain } from './rain';
+import { drawSky, weatherOf } from './sky';
+import { clashesOf, drawSpark, glaresOf } from './spark';
 import { runOutAt, usageAge } from './usage';
 import type { LimitWindow, MachineView } from './types';
 
@@ -86,7 +89,9 @@ function usage(grid: Grid, x: number, u: UsageParts, value: number, stops: numbe
  * The top line: machines and their session counts, the account's usage limits, output tokens and
  * the clock. What does not fit before the clock is left out, from the right.
  */
-export function drawHeader(grid: Grid, scene: Scene, nowMs: number, paused: boolean) {
+const odometers = new WeakMap<Scene, Odometer>();
+
+export function drawHeader(grid: Grid, scene: Scene, nowMs: number, dt: number, paused: boolean) {
   const p = grid.palette;
   const snapshot = scene.snapshot;
   const clock = clockTime(nowMs);
@@ -134,9 +139,12 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, paused: bool
   const output = scene.actors.reduce((sum, a) => sum + a.session.tokens.output, 0);
   const label = `${tr('agentMonitor.outputTokens')} `;
   const count = formatCount(output);
+  let odometer = odometers.get(scene);
+  if (!odometer) odometers.set(scene, (odometer = new Odometer()));
+  odometer.step(output, dt, scene.clock);
   if (room && cx + 3 + cellLength(label) + cellLength(count) <= end) {
     cx = grid.text(grid.text(cx, 0, '│', p.line) + 2, 0, label, p.dim);
-    grid.text(cx, 0, count, p.text);
+    odometer.draw(grid, cx, 0, p.text, scene.clock);
   }
   if (paused && Math.floor(performance.now() / 500) % 2)
     grid.text(grid.cols - cellLength(clock) - cellLength(word) - 3, 0, word, p.yellow);
@@ -171,6 +179,15 @@ export function drawPlay(
   const x1 = (x + w) * cw - cw - sw;
   const span = x1 - x0;
   const ground = (y + h - 2) * ch + 4;
+  const usage = scene.snapshot?.usage;
+  const limited = (usage?.rateLimitedUntil ?? 0) > nowMs;
+  drawSky(
+    grid,
+    { left: x * cw + cw, right: (x + w) * cw - cw, top: y * ch, ground },
+    weatherOf(usage?.fiveHour?.usedPercentage ?? null, limited),
+    nowMs,
+    t,
+  );
   grid.g.fillStyle = p.faint;
   for (let px = x * cw + cw; px < (x + w) * cw - cw; px += sx)
     grid.g.fillRect(Math.round(px), ground + 1, Math.max(1, Math.round(sx * 0.5)), 1);
@@ -185,6 +202,8 @@ export function drawPlay(
   const f8 = Math.floor(t * 8);
   const f6 = Math.floor(t * 6);
   const f3 = Math.floor(t * 3);
+  const clashes = clashesOf(scene);
+  const glares = glaresOf(clashes);
   actors.forEach((actor, k) => {
     const home = x0 + (span * (k + 0.5)) / n;
     const pose = poseOf(actor.session, nowMs);
@@ -214,6 +233,7 @@ export function drawPlay(
       moving,
       direction: moving ? Math.sign(d) : 0,
       flash: compacting && f8 % 2 === 1,
+      glare: glares.get(actor),
     });
 
     const center = actor.x + sw / 2;
@@ -264,6 +284,11 @@ export function drawPlay(
         grid.textAt(sub.x + 4 * sx, ground - (4 + MINI_HEAD) * sy - ch * 0.3, '·', p.magenta);
     });
   });
+  // Two sessions editing the same file: a bolt between them, above the other characters' bodies.
+  clashes.forEach(({ left, right }, i) => {
+    if (left.x === null || right.x === null || right.x - left.x < sw) return;
+    drawSpark(grid, left.x + sw, right.x, ground - 5.5 * sy, t, i + 1);
+  });
 }
 
 export function drawFill(
@@ -289,7 +314,7 @@ export function drawFill(
     const tw = Math.max(6, slot - 2 - subs.length * (vial + 1));
     const th = h - 2;
     const sel = k === selected;
-    drawTank(
+    drawRain(
       grid,
       {
         level: actor.level,
@@ -298,6 +323,7 @@ export function drawFill(
         seed: actor.number * 97,
         particles: actor.particles,
         selected: sel,
+        draining: actor.compactUntil > t,
         stops: colors.stops,
       },
       sx + 1,
@@ -312,13 +338,13 @@ export function drawFill(
       const vx = sx + 1 + tw + 1 + i * (vial + 1);
       const vh = Math.max(4, Math.floor(th * 0.55));
       const done = sub.doneAt !== null;
-      drawTank(
+      drawRain(
         grid,
         {
           level: sub.level * 0.9,
           activity: done ? 1.5 : 0.5,
           phase: sub.phase,
-          seed: 7,
+          seed: 7 + i * 13,
           mini: true,
           flash: done,
           stops: colors.stops,

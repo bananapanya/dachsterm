@@ -4,6 +4,7 @@ import { drawFill, drawHeader, drawPlay, type Geometry } from './drawTop';
 import { cellLength } from './format';
 import type { Grid } from './grid';
 import { busy, poseOf, type Scene } from './scene';
+import { drawTimeline, timelineRows } from './timeline';
 
 export const MIN_COLS = 72;
 export const MIN_ROWS = 26;
@@ -36,7 +37,7 @@ export function render(
     grid.text(Math.max(0, (cols - cellLength(second)) >> 1), rows >> 1, second, p.dim);
     return geometry;
   }
-  drawHeader(grid, scene, nowMs, paused);
+  drawHeader(grid, scene, nowMs, dt, paused);
   let y = 1;
   const working = scene.actors.filter((a) => busy(poseOf(a.session, nowMs))).length;
   grid.box(
@@ -50,20 +51,31 @@ export function render(
   );
   drawPlay(grid, scene, selected, [1, y + 1, cols - 2, PLAY_ROWS - 2], dt, nowMs, geometry);
   y += PLAY_ROWS;
-  const rest = rows - 1 - y;
+  let rest = rows - 1 - y;
+  // The timeline only where the sessions below keep room for their rows and detail.
+  const lineRows = timelineRows(scene.actors.length) + 2;
+  const timeline = scene.actors.length > 0 && rest - lineRows >= 26;
+  if (timeline) rest -= lineRows;
   const fillRows = Math.max(10, Math.round(rest * 0.45));
   grid.box(0, y, cols, fillRows, tr('agentMonitor.zoneFill'), '²', tr('agentMonitor.fillNote'));
   drawFill(grid, scene, selected, [2, y + 1, cols - 4, fillRows - 2], geometry);
   y += fillRows;
+  let mark = 3;
+  const next = () => '¹²³⁴⁵⁶'[mark++ - 1];
+  if (timeline) {
+    grid.box(0, y, cols, lineRows, tr('agentMonitor.zoneTimeline'), next());
+    drawTimeline(grid, scene, [2, y + 1, cols - 4, lineRows - 2], nowMs);
+    y += lineRows;
+  }
   const bottom = rows - 1 - y;
   const side = cols >= SIDE_COLS;
   const left = side ? Math.max(70, Math.round(cols * 0.56)) : cols;
-  grid.box(0, y, left, bottom, tr('agentMonitor.zoneSessions'), '³');
+  grid.box(0, y, left, bottom, tr('agentMonitor.zoneSessions'), next());
   drawTable(grid, scene, selected, [2, y + 1, left - 4, bottom - 2], nowMs, geometry);
   if (side) {
     const right = cols - left;
     const logRows = Math.max(4, Math.ceil(bottom * 0.58));
-    grid.box(left, y, right, logRows, tr('agentMonitor.zoneLog'), '⁴');
+    grid.box(left, y, right, logRows, tr('agentMonitor.zoneLog'), next());
     drawLog(grid, scene, [left + 2, y + 1, right - 4, logRows - 2]);
     if (bottom - logRows >= 4) {
       grid.box(
@@ -72,7 +84,7 @@ export function render(
         right,
         bottom - logRows,
         tr('agentMonitor.zoneTokens'),
-        '⁵',
+        next(),
         tr('agentMonitor.tokensNote'),
       );
       drawTokens(grid, scene, [left + 2, y + logRows + 1, right - 4, bottom - logRows - 2]);
