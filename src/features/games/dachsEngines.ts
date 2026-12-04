@@ -1,5 +1,7 @@
 export const DACHS_HEIGHT = 360;
 export const SNACK_SECONDS = 45;
+export const SNACK_STREAK_SIZE = 3;
+export const SNACK_STREAK_BONUS = 20;
 export const SNACK_FLOOR = DACHS_HEIGHT - 35;
 const clamp = (x: number, width: number) => Math.max(44, Math.min(width - 44, x));
 export type SnackInput = { direction: number; target: number | null };
@@ -21,7 +23,8 @@ export type Snack = {
   stars: number;
   combo: number;
   bestCombo: number;
-  effects: { id: number; x: number; kind: Treat['kind']; life: number }[];
+  bonusPoints: number;
+  effects: { id: number; x: number; kind: Treat['kind']; life: number; points: number }[];
   elapsed: number;
   score: number;
   lives: number;
@@ -43,6 +46,7 @@ export function newSnack(width = 600): Snack {
     stars: 0,
     combo: 0,
     bestCombo: 0,
+    bonusPoints: 0,
     effects: [],
     elapsed: 0,
     score: 0,
@@ -64,10 +68,16 @@ export function stepSnack(
   if (previous.over) return previous;
   // Small physics steps keep acceleration and catches stable at 30/60/120 Hz.
   let remaining = Math.max(0, Math.min(seconds, 0.1, SNACK_SECONDS - previous.elapsed));
-  let state = previous;
+  if (remaining <= 1e-9) return previous;
+  // Each rendered frame owns one snapshot. All physics substeps advance that same copy.
+  const state = {
+    ...previous,
+    items: previous.items.map((item) => ({ ...item })),
+    effects: previous.effects.map((effect) => ({ ...effect })),
+  };
   while (remaining > 1e-9 && !state.over) {
     const dt = Math.min(remaining, 1 / 120);
-    state = snackFrame(state, dt, width, input, random);
+    advanceSnack(state, dt, width, input, random);
     remaining -= dt;
   }
   return state;
@@ -90,21 +100,19 @@ export function resizeSnack(s: Snack, from: number, to: number): Snack {
   };
 }
 
-function snackFrame(
-  previous: Snack,
+function advanceSnack(
+  s: Snack,
   dt: number,
   width: number,
   input: SnackInput,
   random: () => number,
-): Snack {
-  const s = {
-    ...previous,
-    elapsed: Math.min(SNACK_SECONDS, previous.elapsed + dt),
-    shield: Math.max(0, previous.shield - dt),
-    reaction: Math.max(0, previous.reaction - dt),
-    effects: previous.effects.map((e) => ({ ...e, life: e.life - dt })).filter((e) => e.life > 0),
-    items: previous.items.map((i) => ({ ...i })),
-  };
+): void {
+  s.elapsed += dt;
+  s.shield = Math.max(0, s.shield - dt);
+  s.reaction = Math.max(0, s.reaction - dt);
+  for (const effect of s.effects) effect.life -= dt;
+  // Effects all start with the same lifetime and are appended in catch order.
+  while (s.effects.length && s.effects[0].life <= 0) s.effects.shift();
   const target = input.target === null ? null : clamp(input.target, width);
   const desired = input.direction
     ? Math.sign(input.direction) * 410
@@ -135,7 +143,8 @@ function snackFrame(
     s.spawn = 0.58 - s.elapsed * 0.005;
   }
   const catchY = DACHS_HEIGHT - 77;
-  s.items = s.items.filter((item) => {
+  let kept = 0;
+  for (const item of s.items) {
     const oldY = item.y;
     item.y += item.speed * dt;
     // Interpolate the dog's position where the falling item crosses the catch line.
@@ -149,27 +158,30 @@ function snackFrame(
           s.combo = 0;
           s.reaction = 0.42;
           s.reactionKind = 'hurt';
-          s.effects.push({ id: item.id, x: item.x, kind: item.kind, life: 0.7 });
+          s.effects.push({ id: item.id, x: item.x, kind: item.kind, life: 0.7, points: 0 });
         }
       } else {
-        s.score += item.kind === 'star' ? 30 : 10;
         s.caught++;
         if (item.kind === 'star') s.stars++;
         s.combo++;
         s.bestCombo = Math.max(s.bestCombo, s.combo);
+        const bonus = s.combo % SNACK_STREAK_SIZE === 0 ? SNACK_STREAK_BONUS : 0;
+        const points = (item.kind === 'star' ? 30 : 10) + bonus;
+        s.bonusPoints += bonus;
+        s.score += points;
         // A simultaneous treat must not hide the hurt response.
         if (s.reactionKind !== 'hurt' || s.reaction === 0) {
           s.reaction = item.kind === 'star' ? 0.5 : 0.32;
           s.reactionKind = item.kind;
         }
-        s.effects.push({ id: item.id, x: item.x, kind: item.kind, life: 0.7 });
+        s.effects.push({ id: item.id, x: item.x, kind: item.kind, life: 0.7, points });
       }
-      return false;
+      continue;
     }
     if (oldY < catchY && item.y >= catchY && item.kind !== 'onion') s.combo = 0;
-    return item.y < DACHS_HEIGHT + 25;
-  });
-  s.effects = s.effects.slice(-12);
+    if (item.y < DACHS_HEIGHT + 25) s.items[kept++] = item;
+  }
+  s.items.length = kept;
+  if (s.effects.length > 12) s.effects.splice(0, s.effects.length - 12);
   s.over = s.lives === 0 || s.elapsed >= SNACK_SECONDS;
-  return s;
 }
