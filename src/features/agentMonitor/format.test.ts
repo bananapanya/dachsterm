@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { columnTotal, fitColumns } from './drawBottom';
+import { fitColumns } from './drawBottom';
+import { columnTotal } from './drawUsage';
 import { cacheHit, cellLength, clipCells, formatCount, formatSpan } from './format';
 
 describe('grid text', () => {

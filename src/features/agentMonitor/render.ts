@@ -1,10 +1,12 @@
 import { tr } from '../../lib/i18n';
-import { drawFooter, drawLog, drawTable, drawTokens } from './drawBottom';
+import { drawFooter, drawLog, drawTable } from './drawBottom';
 import { drawFill, drawHeader, drawPlay, type Geometry } from './drawTop';
+import { drawUsage } from './drawUsage';
 import { cellLength } from './format';
 import type { Grid } from './grid';
 import { busy, poseOf, type Scene } from './scene';
 import { drawTimeline, timelineRows } from './timeline';
+import { usageAge } from './usage';
 
 export const MIN_COLS = 72;
 export const MIN_ROWS = 26;
@@ -74,20 +76,23 @@ export function render(
   drawTable(grid, scene, selected, [2, y + 1, left - 4, bottom - 2], nowMs, geometry);
   if (side) {
     const right = cols - left;
-    const logRows = Math.max(4, Math.ceil(bottom * 0.58));
+    // The usage rings need some height to read; the log keeps at least four rows.
+    const usageRows = Math.min(14, Math.max(6, Math.floor(bottom * 0.45)));
+    const withUsage = bottom - usageRows >= 4;
+    const logRows = withUsage ? bottom - usageRows : bottom;
     grid.box(left, y, right, logRows, tr('agentMonitor.zoneLog'), next());
     drawLog(grid, scene, [left + 2, y + 1, right - 4, logRows - 2]);
-    if (bottom - logRows >= 4) {
+    if (withUsage) {
       grid.box(
         left,
         y + logRows,
         right,
-        bottom - logRows,
-        tr('agentMonitor.zoneTokens'),
+        usageRows,
+        tr('agentMonitor.zoneUsage'),
         next(),
-        tr('agentMonitor.tokensNote'),
+        usageAge(scene.snapshot?.usage ?? null, nowMs) ?? tr('agentMonitor.tokensNote'),
       );
-      drawTokens(grid, scene, [left + 2, y + logRows + 1, right - 4, bottom - logRows - 2]);
+      drawUsage(grid, scene, [left + 2, y + logRows + 1, right - 4, usageRows - 2], nowMs, dt);
     }
   }
   drawFooter(grid, scene, rows - 1);

@@ -1,5 +1,5 @@
 import type { Grid } from './grid';
-import { hash } from './rain';
+import { hash } from './tank';
 import type { Actor, Scene } from './scene';
 
 /** Two sessions on screen editing the same file. */

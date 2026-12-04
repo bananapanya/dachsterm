@@ -1,6 +1,6 @@
 import { paint, toRgb } from '../../themes/adapters/agentMonitor';
 import type { Grid } from './grid';
-import { hash } from './rain';
+import { hash } from './tank';
 
 /** What the sky over the characters shows. */
 export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm';

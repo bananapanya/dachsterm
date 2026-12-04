@@ -5,7 +5,7 @@ import { drawCharacter, drawMini, headroom, personalityOf } from './character';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { MINI_HEAD } from './hats';
 import { Odometer } from './odometer';
-import { drawRain } from './rain';
+import { drawTank } from './tank';
 import { drawSky, weatherOf } from './sky';
 import { clashesOf, drawSpark, glaresOf } from './spark';
 import { runOutAt, usageAge } from './usage';
@@ -314,7 +314,7 @@ export function drawFill(
     const tw = Math.max(6, slot - 2 - subs.length * (vial + 1));
     const th = h - 2;
     const sel = k === selected;
-    drawRain(
+    drawTank(
       grid,
       {
         level: actor.level,
@@ -338,7 +338,7 @@ export function drawFill(
       const vx = sx + 1 + tw + 1 + i * (vial + 1);
       const vh = Math.max(4, Math.floor(th * 0.55));
       const done = sub.doneAt !== null;
-      drawRain(
+      drawTank(
         grid,
         {
           level: sub.level * 0.9,

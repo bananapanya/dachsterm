@@ -1,11 +1,10 @@
-import { gradient, paint } from '../../themes/adapters/agentMonitor';
 import { tr, type MessageKey } from '../../lib/i18n';
 import { conflictLines } from './conflicts';
 import { drawDetail, stateLabel } from './drawDetail';
 import { machineColor, machineName, sessionColors, type Geometry } from './drawTop';
 import { cacheHit, cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
-import type { Actor, LogKind, Scene } from './scene';
+import type { LogKind, Scene } from './scene';
 
 type Column = { key: string; title: MessageKey; width: number; drop: number };
 const COLUMNS: Column[] = [
@@ -192,63 +191,6 @@ export function drawLog(grid: Grid, scene: Scene, area: number[]) {
       line.kind === 'attach' || line.kind === 'end' ? p.dim : p.text,
       w - (cx - x),
     );
-  });
-}
-
-/**
- * The tokens column `i` of `columns` stands for: the sum of its buckets when the series is longer
- * than the graph, and one bucket repeated when it is shorter. The last column always ends at the
- * newest bucket.
- */
-export function columnTotal(series: readonly number[], i: number, columns: number) {
-  const from = Math.floor((i * series.length) / columns);
-  const to = Math.max(from + 1, Math.floor(((i + 1) * series.length) / columns));
-  let sum = 0;
-  for (let b = from; b < to; b++) sum += series[b] ?? 0;
-  return sum;
-}
-
-/** Every session's new tokens, stacked in its color; at the right, the last minute and each share. */
-export function drawTokens(grid: Grid, scene: Scene, area: number[]) {
-  const [x, y, w, h] = area;
-  if (h < 2 || w < 16) return;
-  const { g, cw, ch, palette: p } = grid;
-  const actors = scene.actors;
-  const graphWidth = w - 10;
-  const columns = graphWidth * 2;
-  const dots = h * 4;
-  const at = (a: Actor, i: number) => columnTotal(a.session.series, i, columns);
-  let peak = 1;
-  for (let i = 0; i < columns; i++)
-    peak = Math.max(
-      peak,
-      actors.reduce((sum, a) => sum + at(a, i), 0),
-    );
-  for (let i = 0; i < columns; i++) {
-    let base = 0;
-    const px = x * cw + (i * cw) / 2;
-    for (const actor of actors) {
-      const v = at(actor, i);
-      if (!v) continue;
-      const stops = sessionColors(grid, actor).stops;
-      const from = Math.round((base / peak) * dots);
-      const to = Math.round(((base + v) / peak) * dots);
-      for (let j = from; j < to; j++) {
-        g.fillStyle = paint(gradient(stops, 0.45 + (0.5 * j) / dots), 0.9);
-        g.fillRect(px + 1, (y + h) * ch - ((j + 1) * ch) / 4 + 1, cw / 2 - 2, ch / 4 - 2);
-      }
-      base += v;
-    }
-  }
-  const lx = x + graphWidth + 2;
-  const sums = actors
-    .map((a) => [a, a.session.series.slice(-6).reduce((s, v) => s + v, 0)] as const)
-    .sort((a, b) => b[1] - a[1]);
-  const total = sums.reduce((s, [, v]) => s + v, 0);
-  grid.text(lx, y, tr('agentMonitor.perMinute', { value: formatCount(total) }), p.text);
-  sums.slice(0, h - 1).forEach(([actor, v], i) => {
-    const cx = grid.text(lx, y + 1 + i, String(actor.number), sessionColors(grid, actor).accent);
-    grid.text(cx + 1, y + 1 + i, `${Math.round((v / Math.max(1, total)) * 100)}%`, p.dim);
   });
 }
 
