@@ -119,6 +119,7 @@
     "allow-url-open",
     "allow-prompt-clipboard-inspect",
     "allow-prompt-clipboard-image",
+    "allow-prompt-clipboard-save",
     "allow-prompt-files-inspect",
     "allow-prompt-files-upload",
     "allow-remote-ports",

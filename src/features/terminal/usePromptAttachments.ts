@@ -71,12 +71,19 @@ export function usePromptAttachments(
     if (!attachable) return;
     const id = session.connectionId;
     try {
-      const image = await call<ClipboardImage | null>('prompt_clipboard_inspect');
-      if (!image) return;
-      if (session.kind === 'local') {
-        session.notice(tr('terminal.usePromptAttachments.thisTabDoesNotUpload'));
+      const local = localTargetOf(session);
+      if (local) {
+        // Saved as a file on this PC and typed as a path, like a dropped file.
+        const path = await call<string | null>('prompt_clipboard_save');
+        if (!path) return;
+        const text = localDropText([path], localShell(local, isMacPlatform));
+        if (text === null)
+          session.notice(tr('terminal.usePromptAttachments.invalidPathForThisTerminal'));
+        else type(id, text);
         return;
       }
+      const image = await call<ClipboardImage | null>('prompt_clipboard_inspect');
+      if (!image) return;
       const attachment: PendingAttachment = {
         id,
         kind: 'clipboard',
@@ -88,7 +95,7 @@ export function usePromptAttachments(
     } catch (e) {
       session.notice(errorText(e));
     }
-  }, [attachable, send, session]);
+  }, [attachable, send, session, type]);
 
   const drop = useCallback(
     async (paths: string[]) => {
@@ -135,6 +142,7 @@ export function usePromptAttachments(
 
   return {
     pending: pending?.id === session.connectionId ? pending : null,
+    attachable,
     attachImage,
     cancel: () => setPending(null),
     confirm: (remember: boolean) => {

@@ -727,6 +727,7 @@
   "native.program.unknownSessionToContinue": "이어갈 대화를 알 수 없습니다.",
   "native.promptFiles.20mibPerFileUpTo": "파일당 20MiB, 한 번에 10개까지 보낼 수 있습니다. 더 큰 파일은 파일 패널을 사용하세요.",
   "native.promptFiles.cannotReadTheFile": "{name}: 파일을 읽을 수 없습니다.",
+  "native.promptFiles.cannotSaveClipboardImage": "클립보드 이미지를 임시 폴더에 저장하지 못했습니다.",
   "native.promptFiles.clipboardImageIsTooLarge": "클립보드 이미지가 너무 큽니다. 파일로 저장해 보내세요.",
   "native.promptFiles.failedToConvertClipboardImage": "클립보드 이미지를 변환하지 못했습니다.",
   "native.promptFiles.failedToReadClipboard": "클립보드를 읽지 못했습니다.",

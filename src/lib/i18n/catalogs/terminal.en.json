@@ -508,6 +508,5 @@
   "terminal.usePromptAttachments.inputMissingPath": "Not entered. Path: {text}",
   "terminal.usePromptAttachments.invalidPathForThisTerminal": "Invalid path for this terminal.",
   "terminal.usePromptAttachments.savedToServerAndPath": "Saved to server and entered path. Will be cleaned up next transfer in 7 days.",
-  "terminal.usePromptAttachments.sendingToServer": "Sending to server.",
-  "terminal.usePromptAttachments.thisTabDoesNotUpload": "This tab does not support image uploads. Use the program's image paste key instead."
+  "terminal.usePromptAttachments.sendingToServer": "Sending to server."
 }

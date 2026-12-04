@@ -93,6 +93,7 @@ fn main() {
             "notification_settings_open",
             "prompt_clipboard_inspect",
             "prompt_clipboard_image",
+            "prompt_clipboard_save",
             "prompt_files_inspect",
             "prompt_files_upload",
             "remote_ports",
