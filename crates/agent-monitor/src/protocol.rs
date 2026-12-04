@@ -87,13 +87,14 @@ pub fn poll_script(nonce: &str, requests: &[ReadRequest]) -> String {
     script
 }
 
-struct Frame<'a> {
-    tag: &'a str,
-    args: &'a str,
-    body: &'a [u8],
+pub(crate) struct Frame<'a> {
+    pub tag: &'a str,
+    pub args: &'a str,
+    pub body: &'a [u8],
 }
 
-fn frames<'a>(output: &'a [u8], nonce: &str) -> Result<Vec<Frame<'a>>, String> {
+/// The records of a script's output. The setup scripts write the same records.
+pub(crate) fn frames<'a>(output: &'a [u8], nonce: &str) -> Result<Vec<Frame<'a>>, String> {
     let end = format!("\n@@{nonce}\n");
     let mut out = Vec::new();
     // Anything a login file prints before the first record is not ours.

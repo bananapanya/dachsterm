@@ -1,7 +1,9 @@
 //! Agent monitor (AM): Claude Code sessions on this PC, in its running WSL distributions and on the
 //! servers of open SSH tabs. Reading the files and building the views is the `agent-monitor`
-//! crate's work; this module only reaches the machines. Nothing there is changed or started.
+//! crate's work; this module only reaches the machines. Reading changes and starts nothing; only
+//! the status line setup the user asks for writes (`statusline_setup`).
 mod sources;
+pub mod statusline_setup;
 
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use agent_monitor::{

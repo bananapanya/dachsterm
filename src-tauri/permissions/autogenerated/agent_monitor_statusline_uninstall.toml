@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-monitor-statusline-uninstall"
+description = "Enables the agent_monitor_statusline_uninstall command without any pre-configured scope."
+commands.allow = ["agent_monitor_statusline_uninstall"]
+
+[[permission]]
+identifier = "deny-agent-monitor-statusline-uninstall"
+description = "Denies the agent_monitor_statusline_uninstall command without any pre-configured scope."
+commands.deny = ["agent_monitor_statusline_uninstall"]

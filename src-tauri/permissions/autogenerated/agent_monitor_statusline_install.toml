@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-monitor-statusline-install"
+description = "Enables the agent_monitor_statusline_install command without any pre-configured scope."
+commands.allow = ["agent_monitor_statusline_install"]
+
+[[permission]]
+identifier = "deny-agent-monitor-statusline-install"
+description = "Denies the agent_monitor_statusline_install command without any pre-configured scope."
+commands.deny = ["agent_monitor_statusline_install"]

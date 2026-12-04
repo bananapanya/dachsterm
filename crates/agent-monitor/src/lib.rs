@@ -1,9 +1,10 @@
 //! Reads Claude Code's own files on a machine and turns them into what the agent monitor shows.
 //!
-//! The crate never opens credentials (`*.key`, `.credentials.json`), never calls a network service and
-//! never writes anything: it reads session files, transcripts and the status line copies the user's
-//! own script saves. How the bytes arrive — direct file reads or the `sh` scripts in [`protocol`] —
-//! is the caller's choice.
+//! The crate never opens credentials (`*.key`, `.credentials.json`) and never calls a network
+//! service. Reading writes nothing: it reads session files, transcripts and the status line copies
+//! the user's script saves. Only [`setup`], which the user starts, plans changes to `settings.json`
+//! so that a status line script saves those copies. How the bytes arrive — direct file reads or the
+//! `sh` scripts in [`protocol`] — is the caller's choice.
 
 mod discovery;
 pub mod fs;
@@ -11,6 +12,7 @@ mod lines;
 mod monitor;
 pub mod protocol;
 mod session_file;
+pub mod setup;
 mod statusline;
 mod transcript;
 mod view;
