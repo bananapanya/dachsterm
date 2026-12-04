@@ -274,9 +274,7 @@ function advance(previous: Adventure, dt: number, input: AdventureInput): Advent
     coyote: previous.grounded ? 0.1 : Math.max(0, previous.coyote - dt),
     jumpBuffer: Math.max(0, previous.jumpBuffer - dt),
     enemies: previous.enemies.map((e) => ({ ...e })),
-    pickups: previous.pickups.map((p) => ({ ...p })),
     crumbling: { ...previous.crumbling },
-    switches: [...previous.switches],
     effects: previous.effects.filter((e) => e.life > dt).map((e) => ({ ...e, life: e.life - dt })),
   };
   const level = s.level;
@@ -314,7 +312,7 @@ function advance(previous: Adventure, dt: number, input: AdventureInput): Advent
       (gate.switchX - s.x) * s.facing >= -8 &&
       s.y < 60
     ) {
-      s.switches.push(gate.id);
+      s.switches = [...s.switches, gate.id];
       effect(gate.switchX, 50, 'switch');
     }
     if (!s.switches.includes(gate.id) && s.y < 180 && Math.abs(s.x - gate.x) < 37) {
@@ -446,7 +444,7 @@ function advance(previous: Adventure, dt: number, input: AdventureInput): Advent
   }
   for (const p of s.pickups)
     if (!p.taken && Math.abs(p.x - s.x) < 37 && Math.abs(p.y - (s.y + 32)) < 43) {
-      p.taken = true;
+      s.pickups = s.pickups.map((item) => (item === p ? { ...p, taken: true } : item));
       s.score += p.stamp ? 100 : 25;
       effect(p.x, p.y, p.stamp ? 'stamp' : 'treat');
       if (p.stamp && s.pickups.every((item) => !item.stamp || item.taken))

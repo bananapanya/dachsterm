@@ -155,8 +155,17 @@ export const mazes: Maze[] = layouts.map(({ district, rows }) => {
   };
 });
 
-// Distances follow corridors, including both mouths of every passage.
+// Each static maze has a finite set of destinations. Cats share distance fields as they
+// revisit the dog, patrol corners and tunnel mouths.
+const routes = new WeakMap<Maze, Map<number, Int16Array>>();
 export function distances(maze: Maze, target: number) {
+  let fields = routes.get(maze);
+  if (!fields) {
+    fields = new Map();
+    routes.set(maze, fields);
+  }
+  const existing = fields.get(target);
+  if (existing) return existing;
   const costs = new Int16Array(maze.exits.length).fill(-1);
   costs[target] = 0;
   const queue = [target];
@@ -168,5 +177,6 @@ export function distances(maze: Maze, target: number) {
       queue.push(to);
     }
   }
+  fields.set(target, costs);
   return costs;
 }

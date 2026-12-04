@@ -72,7 +72,7 @@ test('starting difficulty sets the guardian and restart keeps the chosen trail',
   ]) {
     await game.getByRole('button', { name, exact: true }).click();
     await expect(board).toHaveAttribute('data-boss-health', health);
-    await expect(board.locator('.trail-stamp')).toHaveCount(3);
+    await expect(game.locator('.trail-hud')).toContainText('0 / 3');
   }
   await game.getByRole('button', { name: 'SPACE 모험 시작', exact: true }).click();
   await expect(challenge).toBeDisabled();
@@ -107,7 +107,7 @@ test('Space bites without jumping and Down stomps an enemy then bounces', async 
   await page.keyboard.up('d');
   await expect(game.getByTestId('game-score')).toHaveText('100');
   await expect(game.getByTestId('adventure-health')).toHaveAttribute('aria-label', '체력 5 / 5');
-  await expect(game.locator('.adventure-enemy')).toHaveCount(6);
+  await expect(game.locator('.adventure-enemy[data-enemy="0"]')).toHaveCount(0);
   expect(Number(await board.getAttribute('data-y'))).toBeGreaterThan(34);
   await page.screenshot({ path: 'target/verification/adventure-stomp.png' });
   await page.keyboard.press('p');
@@ -116,7 +116,8 @@ test('Space bites without jumping and Down stomps an enemy then bounces', async 
   expect(await board.innerHTML()).toBe(paused);
   await game.getByRole('button', { name: '다시 시작', exact: true }).click();
   await expect(board).toHaveAttribute('data-x', '100');
-  await expect(game.locator('.adventure-enemy')).toHaveCount(7);
+  await expect(game.locator('.adventure-enemy[data-enemy="0"]')).toBeAttached();
+  await expect(game.locator('.adventure-enemy[data-enemy="6"]')).toHaveCount(0);
 });
 
 for (const width of [1280, 360])

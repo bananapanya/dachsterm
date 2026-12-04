@@ -46,32 +46,6 @@ test('four regions render distinctly, preserve run state and fit both themes', a
   expect(errors).toEqual([]);
 });
 
-test('dense rendering is read-only, deterministic with reduced motion, and reports frame cost', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/tests/ui/fixtures/survivor-quality.html');
-  await page.waitForFunction(() => !!window.survivorQuality);
-  await page.waitForFunction(() => window.survivorQuality.ready());
-  const a = await page.evaluate(() => window.survivorQuality.draw(7, false, true));
-  const b = await page.evaluate(() => window.survivorQuality.draw(7, false, true));
-  const animated = await page.evaluate(() => window.survivorQuality.draw(7, false, true, false));
-  expect(animated.immutable).toBe(true);
-  expect(a.immutable && b.immutable).toBe(true);
-  expect(a.pixels).toBe(b.pixels);
-  await testInfo.attach('renderer-cost', {
-    body: JSON.stringify({
-      entities: 180,
-      frames: 360,
-      p95ms: [a.p95, b.p95],
-      animatedP95ms: animated.p95,
-      scope: 'Chromium RAF-paced Canvas submission; not full gameplay/GPU frame time',
-    }),
-    contentType: 'application/json',
-  });
-  await page.screenshot({ path: 'target/verification/survivor-region-crowd.png' });
-});
-
 test('the evolved lightning chain and quill fan each paint their own combat effect', async ({
   page,
 }) => {
@@ -85,4 +59,52 @@ test('the evolved lightning chain and quill fan each paint their own combat effe
   await page
     .locator('canvas')
     .screenshot({ path: 'target/verification/survivor-skill-preview.png' });
+});
+
+test.describe('Retina arena', () => {
+  test.use({ deviceScaleFactor: 2 });
+  test('dense rendering is read-only, deterministic with reduced motion, and reports frame cost', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1120, height: 820 });
+    await page.goto('/tests/ui/fixtures/survivor-quality.html');
+    await page.waitForFunction(() => !!window.survivorQuality);
+    await page.waitForFunction(() => window.survivorQuality.ready());
+    const a = await page.evaluate(() => window.survivorQuality.draw(7, false, true));
+    const b = await page.evaluate(() => window.survivorQuality.draw(7, false, true));
+    const animated = await page.evaluate(() => window.survivorQuality.draw(7, false, true, false));
+    expect(animated.immutable).toBe(true);
+    expect(a.immutable && b.immutable).toBe(true);
+    expect(a.pixels).toBe(b.pixels);
+    await testInfo.attach('renderer-cost', {
+      body: JSON.stringify({
+        entities: 180,
+        frames: 360,
+        p95ms: [a.p95, b.p95],
+        animatedP95ms: animated.p95,
+        intervalP95ms: [a.intervalP95, b.intervalP95, animated.intervalP95],
+        intervalsOver20ms: [a.over20ms, b.over20ms, animated.over20ms],
+        scope: '1120 CSS pixels at DPR 2, 119 RAF intervals per run, renderer only',
+      }),
+      contentType: 'application/json',
+    });
+    await page.screenshot({ path: 'target/verification/survivor-region-crowd.png' });
+  });
+
+  test('bounds the backing pixels and keeps native detail in a smaller window', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1120, height: 820 });
+    await page.goto('/tests/ui/fixtures/survivor-quality.html');
+    await page.waitForFunction(() => window.survivorQuality?.ready());
+    const field = page.locator('canvas');
+    await expect(field).toHaveJSProperty('width', 1920);
+    await expect(field).toHaveJSProperty('height', 1080);
+    await page.setViewportSize({ width: 560, height: 820 });
+    await page.evaluate(async () => {
+      await window.survivorQuality.draw(1);
+    });
+    await expect(field).toHaveJSProperty('width', 1120);
+    await expect(field).toHaveJSProperty('height', 630);
+  });
 });

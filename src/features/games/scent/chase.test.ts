@@ -17,6 +17,7 @@ function run(s: Chase, frames: number) {
 describe('coastal walk', () => {
   it.each(mazes)('connects every treat, spawn and passage in $district', (maze) => {
     const cost = distances(maze, maze.start);
+    expect(distances(maze, maze.start)).toBe(cost);
     expect(maze.bones.size).toBeGreaterThanOrEqual(2);
     expect(maze.dens.length).toBeGreaterThanOrEqual(2);
     expect(maze.exits.length).toBe(maze.width * maze.height);

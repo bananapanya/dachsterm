@@ -26,7 +26,13 @@ declare global {
         dark?: boolean,
         dense?: boolean,
         reduced?: boolean,
-      ) => Promise<{ immutable: boolean; pixels: string; p95: number }>;
+      ) => Promise<{
+        immutable: boolean;
+        pixels: string;
+        p95: number;
+        intervalP95: number;
+        over20ms: number;
+      }>;
     };
   }
 }
@@ -133,8 +139,14 @@ window.survivorQuality = {
     }
     const snapshot = JSON.stringify(run);
     const samples: number[] = [];
+    const intervals: number[] = [];
+    let previousFrame: number | undefined;
     for (let i = 0; i < (dense ? 120 : 1); i++) {
-      if (dense) await new Promise(requestAnimationFrame);
+      if (dense) {
+        const now = await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+        if (previousFrame !== undefined) intervals.push(now - previousFrame);
+        previousFrame = now;
+      }
       // Only the fixture advances animation time; rendering must leave all state intact.
       if (!reduced) run.tick = 150 + i;
       const before = performance.now();
@@ -143,10 +155,13 @@ window.survivorQuality = {
     }
     run.tick = 150;
     samples.sort((a, b) => a - b);
+    intervals.sort((a, b) => a - b);
     return {
       immutable: snapshot === JSON.stringify(run),
       pixels: canvas.toDataURL(),
       p95: samples[Math.floor(samples.length * 0.95)],
+      intervalP95: intervals[Math.floor(intervals.length * 0.95)] ?? 0,
+      over20ms: intervals.filter((ms) => ms > 20).length,
     };
   },
 };
