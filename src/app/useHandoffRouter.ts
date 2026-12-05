@@ -15,6 +15,7 @@ export type HandoffTargets = {
   focusWindow(label: string): Promise<boolean>;
   tunnels(): void;
   update(): void;
+  agentMonitor(): void;
   installKey(handoff: HandoffOf<'installKey'>): void;
   portOpenCheck(handoff: HandoffOf<'portOpenCheck'>): void;
   /** Shows the tunnel window on a connected terminal of the session. False when it has none. */
@@ -33,6 +34,7 @@ const routed: Record<HandoffKind, true> = {
   transfers: true,
   tunnels: true,
   update: true,
+  agentMonitor: true,
   installKey: true,
   portOpenCheck: true,
   forwardPort: true,
@@ -75,6 +77,8 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
       return to.tunnels();
     case 'update':
       return to.update();
+    case 'agentMonitor':
+      return to.agentMonitor();
     case 'installKey':
       if (handoff.profileId !== undefined && !saved(handoff.profileId))
         throw new UserError(tr('app.useHandoffRouter.installKeyGone'));

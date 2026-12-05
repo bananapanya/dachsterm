@@ -6,6 +6,7 @@ import { ChatSession } from '../features/chat/chatSession';
 import { call, errorText, UserError } from '../lib/ipc';
 import { useChatStatusReport } from './agentStatus';
 import { closeWindow, closesTab } from './appShortcuts';
+import { useChatApprovalsReport } from './chatApprovalWindows';
 import { ChatCell } from './ChatCell';
 import { TitleBar } from './TitleBar';
 import { useChatActivity } from './useActivitySources';
@@ -62,6 +63,7 @@ export function DetachedChatWindow({ id }: { id: string }) {
   const chats = useMemo(() => (session ? [{ id, session }] : []), [id, session]);
   useChatActivity(chats, id);
   useChatStatusReport(session);
+  useChatApprovalsReport(session);
   return (
     <div className="app-shell">
       <TitleBar

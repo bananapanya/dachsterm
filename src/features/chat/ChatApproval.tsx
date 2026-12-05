@@ -46,6 +46,10 @@ const titles: Record<string, string> = {
   },
 };
 
+/** What an approval asks, in words: "run this command?" for Bash, and so on. */
+export const approvalTitle = (tool: string) =>
+  titles[tool] ?? tr('chat.chatApproval.use', { tool });
+
 /** The agent's question tool: one choice per question, more where it allows several. */
 function Questions({
   item,
@@ -157,9 +161,7 @@ export function ApprovalCard({
       aria-label={tr('chat.chatApproval.approvalRequestFor', { tool: item.tool })}
     >
       <p className="chat-approval-title">
-        {question
-          ? tr('chat.chatApproval.agentIsAsking')
-          : (titles[item.tool] ?? tr('chat.chatApproval.use', { tool: item.tool }))}
+        {question ? tr('chat.chatApproval.agentIsAsking') : approvalTitle(item.tool)}
       </p>
       {!question && item.summary && <code className="chat-approval-what">{item.summary}</code>}
       {item.detail && <p className="chat-approval-detail">{item.detail}</p>}

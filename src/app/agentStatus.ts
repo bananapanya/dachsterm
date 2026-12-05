@@ -10,12 +10,7 @@ import { signWaiting } from '../features/terminal/agentSign';
 import type { TerminalSession } from '../features/terminal/session';
 import { programSummaryText } from '../features/terminal/StatusBadge';
 import { desktop } from '../lib/ipc';
-import {
-  agentStatusEvent,
-  type AgentReport,
-  type AgentState,
-  type AgentStatusMessage,
-} from './agentRows';
+import { agentStatusEvent, type AgentReport, type AgentState } from './agentRows';
 
 /** When each tab entered the state it reports now. Kept per window, beside its sessions. */
 const began = new WeakMap<object, { state: AgentState; since: number }>();
@@ -95,6 +90,7 @@ export function useAgentStatusReport(session: TerminalSession | null) {
   useEffect(() => {
     if (!session || !desktop) return;
     return reportToMain(
+      agentStatusEvent,
       () => agentReportOf(session),
       (changed) => watchAgentReport(session, changed),
     );
@@ -106,23 +102,31 @@ export function useChatStatusReport(session: ChatSession | null) {
   useEffect(() => {
     if (!session || !desktop) return;
     return reportToMain(
+      agentStatusEvent,
       () => chatReportOf(session),
       (changed) => session.subscribe(changed),
     );
   }, [session]);
 }
 
-/** Sends the report whenever it changes, and nothing once stopped. */
-function reportToMain(read: () => AgentReport | null, watch: (changed: () => void) => () => void) {
+/**
+ * Sends `event` with the report whenever it changes, and nothing once stopped. The message is
+ * `{ window, report }`, as `AgentStatusMessage` for the agent list.
+ */
+export function reportToMain<T>(
+  event: string,
+  read: () => T | null,
+  watch: (changed: () => void) => () => void,
+) {
   const window = getCurrentWindow().label;
   let last = '';
-  const send = (report: AgentReport | null) => {
-    const message: AgentStatusMessage = { window, report };
+  const send = (report: T | null) => {
+    const message = { window, report };
     const text = JSON.stringify(message);
     if (text === last) return;
     last = text;
-    // Only the list in the main window misses this update; the tab itself is unaffected.
-    emitTo('main', agentStatusEvent, message).catch(() => {});
+    // Only what the main window lists misses this update; the tab itself is unaffected.
+    emitTo('main', event, message).catch(() => {});
   };
   const stop = watch(() => send(read()));
   send(read());

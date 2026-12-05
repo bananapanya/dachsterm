@@ -69,6 +69,7 @@
     "allow-app-resources",
     "allow-local-tab-agents",
     "allow-agent-monitor-poll",
+    "allow-agent-monitor-usage",
     "allow-agent-monitor-statusline-status",
     "allow-agent-monitor-statusline-install",
     "allow-agent-monitor-statusline-uninstall",

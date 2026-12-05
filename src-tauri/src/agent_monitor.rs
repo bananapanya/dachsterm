@@ -4,6 +4,7 @@
 //! the status line setup the user asks for writes (`statusline_setup`).
 mod sources;
 pub mod statusline_setup;
+pub mod usage_watch;
 
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use agent_monitor::{

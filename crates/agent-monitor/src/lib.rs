@@ -16,6 +16,7 @@ mod session_file;
 pub mod setup;
 mod statusline;
 mod transcript;
+pub mod usage;
 mod view;
 
 pub use discovery::{

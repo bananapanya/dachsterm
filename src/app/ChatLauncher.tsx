@@ -13,7 +13,10 @@ import type { ChatSession } from '../features/chat/chatSession';
 import { chatSummary } from '../features/chat/chatStatus';
 import { StatusBadge } from '../features/terminal/StatusBadge';
 import { shortcutOf } from './actionCatalog';
+import { ChatApprovals } from './ChatApprovals';
+import { useWindowApprovals } from './chatApprovalWindows';
 import { PastChats, type PastChat } from './PastChats';
+import { focusWindow } from './windowFocus';
 import './chatLauncher.css';
 
 /** How a workspace reads in the launcher. */
@@ -99,10 +102,14 @@ export function ChatLauncher({
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLButtonElement>(null);
-  const waiting = useWaiting(chats);
+  const windows = useWindowApprovals();
+  // A chat in a window of its own counts once it waits on an approval.
+  const waiting = useWaiting(chats) + windows.length;
   useEffect(() => {
     if (!open) return;
-    first.current?.focus();
+    // What waits for an answer comes first, and so does the focus.
+    const approval = root.current?.querySelector<HTMLElement>('.chat-approvals button');
+    (approval ?? first.current)?.focus();
     const outside = (e: PointerEvent) => {
       // A past chat's menu opens outside the popover, over it.
       if ((e.target as Element).closest?.('.context-menu')) return;
@@ -154,7 +161,18 @@ export function ChatLauncher({
         )}
       </button>
       {open && (
-        <section className="chat-launch-popover" aria-label={tr('app.chatLauncher.agentChat')}>
+        <section
+          className="chat-launch-popover"
+          aria-label={tr('app.chatLauncher.agentChat')}
+          tabIndex={-1}
+        >
+          <ChatApprovals
+            chats={chats}
+            windows={windows}
+            select={(id) => done(() => select(id))()}
+            // A window closed meanwhile drops its row by itself; there is nothing else to say.
+            goToWindow={(label) => done(() => void focusWindow(label).catch(() => {}))()}
+          />
           <button
             ref={first}
             type="button"

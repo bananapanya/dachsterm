@@ -93,7 +93,7 @@ pub fn session_files(claude: &Path) -> Vec<crate::SessionFile> {
 }
 
 /// The newest status line copies, newest first.
-fn recent(folder: &Path) -> Vec<RecentStatusline> {
+pub(crate) fn recent(folder: &Path) -> Vec<RecentStatusline> {
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
     };

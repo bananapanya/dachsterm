@@ -97,3 +97,32 @@ test('the app offers it in the palette', async ({ page }) => {
   await palette.getByRole('option', { name: /활동 보기/ }).click();
   await expect(list(page)).toContainText('아직 기록된 활동이 없습니다');
 });
+
+test('lists the usage limit crossing, reaching and reset once each, and opens the monitor', async ({
+  page,
+}) => {
+  const resets = Date.now() + 3_600_000;
+  const minute = 60_000;
+  await page.evaluate((readings) => window.__limit(readings), [
+    [50, resets, resets - 50 * minute],
+    [91, resets, resets - 40 * minute],
+    [95, resets, resets - 30 * minute],
+    [100, resets, resets - 20 * minute],
+    [100, resets, resets - 10 * minute],
+    [null, resets, resets + minute],
+  ] as [number | null, number, number][]);
+  await expect(toggle(page)).toHaveText('활동3');
+  await toggle(page).click();
+  const rows = list(page).locator('.activity-row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Claude Code 5시간 사용 한도 초기화');
+  await expect(rows.nth(0)).toContainText('다시 사용할 수 있습니다.');
+  await expect(rows.nth(1)).toContainText('Claude Code 5시간 사용 한도 도달');
+  await expect(rows.nth(1)).toContainText('에 초기화');
+  await expect(rows.nth(2)).toContainText('Claude Code 5시간 사용 한도 90% 넘음');
+  await expect(rows.nth(2)).toContainText('91% 사용');
+  await expect(rows.nth(1)).toHaveAttribute('aria-label', /^읽지 않음 · 오류 · /);
+  await expect(rows.nth(2)).toHaveAttribute('aria-label', /^읽지 않음 · 확인 필요 · /);
+  await rows.nth(1).click();
+  expect(await page.evaluate(() => window.__handoffs)).toEqual([{ kind: 'agentMonitor' }]);
+});
