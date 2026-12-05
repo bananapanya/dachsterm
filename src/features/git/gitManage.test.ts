@@ -146,6 +146,23 @@ describe('refItems', () => {
     items[1]!.run();
     expect(actions.ask).toHaveBeenCalledWith({ kind: 'tagDelete', name: 'v1' });
   });
+  it('compares a branch, remote branch or tag with the current branch where a review opens', () => {
+    const compare = vi.fn();
+    const actions = refActions({ compare });
+    const feat = refItems({ kind: 'branch', name: 'feat/x', current: false }, actions);
+    expect(feat.at(-1)).toMatchObject({ label: '현재 브랜치와 비교', disabled: false });
+    feat.at(-1)!.run();
+    expect(compare).toHaveBeenLastCalledWith('refs/heads/feat/x');
+    refItems({ kind: 'remote', name: 'origin/feat' }, actions).at(-1)!.run();
+    expect(compare).toHaveBeenLastCalledWith('refs/remotes/origin/feat');
+    refItems({ kind: 'tag', name: 'v1' }, actions).at(-1)!.run();
+    expect(compare).toHaveBeenLastCalledWith('refs/tags/v1');
+    const current = refItems({ kind: 'branch', name: 'main', current: true }, actions);
+    expect(current.at(-1)).toMatchObject({ label: '현재 브랜치와 비교', disabled: true });
+    expect(labels(refItems({ kind: 'tag', name: 'v1' }, refActions()))).not.toContain(
+      '현재 브랜치와 비교',
+    );
+  });
   it('waits while another action runs', () => {
     const items = refItems(
       { kind: 'branch', name: 'x', current: false },

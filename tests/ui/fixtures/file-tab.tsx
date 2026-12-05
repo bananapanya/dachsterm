@@ -7,6 +7,8 @@ import type { FileRead } from '../../../src/features/editor/fileRead';
 import type { ArchiveListing } from '../../../src/features/editor/preview/archiveModel';
 import type { GitFileDiff } from '../../../src/features/editor/gitFileDiff';
 import type { GitRow } from '../../../src/features/git/gitViewModel';
+import type { BlameRead } from '../../../src/features/git/gitBlame';
+import type { CommitDetail } from '../../../src/features/git/commitGraphModel';
 import { notifyGitChange } from '../../../src/lib/gitChanges';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
 import type { Source } from '../../../src/lib/source';
@@ -70,6 +72,12 @@ declare global {
       exported?: string | null | { fail: string };
       /** The tab menu's "read again", for the tab that has the focus. */
       reloadFocused?: () => void;
+      /** `git_blame` answers by path (GV.3). `wait` holds the answer until `git_blame_cancel`. */
+      blames?: Record<string, BlameRead | { fail: string } | { wait: true }>;
+      /** Every `git_blame` and `git_blame_cancel`, in order. */
+      blameCalls?: { command: string; args: Record<string, unknown> }[];
+      /** `git_commit_detail` answers by hash. */
+      details?: Record<string, CommitDetail>;
       /** Every archive command, in order, without its channel. */
       archiveCalls?: { command: string; args: Record<string, unknown> }[];
     };
@@ -138,6 +146,20 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
     },
     invoke: async (command: string, args: Record<string, unknown>) => {
       if (command.startsWith('archive_')) return archiveCommand(command, args);
+      if (command === 'git_blame' || command === 'git_blame_cancel') {
+        (state.blameCalls ??= []).push({ command, args: structuredClone(args) });
+        if (command === 'git_blame_cancel') return null;
+        const answer = state.blames?.[args.path as string];
+        if (!answer) throw `unexpected blame of ${args.path}`;
+        if ('fail' in answer) throw answer.fail;
+        if ('wait' in answer) return new Promise(() => {});
+        return structuredClone(answer);
+      }
+      if (command === 'git_commit_detail') {
+        const answer = state.details?.[args.hash as string];
+        if (!answer) throw `unexpected commit ${args.hash}`;
+        return structuredClone(answer);
+      }
       if (command === 'url_open') {
         state.opened.push(args.url as string);
         return null;

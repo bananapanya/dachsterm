@@ -1,41 +1,32 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { UnsavedDialog } from '../features/editor/FileDialogs';
-import { FilePane } from '../features/editor/FilePane';
-import { GitDiffPane } from '../features/editor/GitDiffPane';
-import { diffTabTitle, type GitDiffTarget } from '../features/editor/gitFileDiff';
-import type { CommitFileOrigin } from '../features/git/commitGraphModel';
-import type { DiffFile } from '../features/git/gitDiff';
-import { repoFilePath, type GitRow } from '../features/git/gitViewModel';
+import type { GitDiffTarget } from '../features/editor/gitFileDiff';
+import { BlameStatusItem } from '../features/git/BlameStatusItem';
+import { repoFilePath } from '../features/git/gitViewModel';
 import { FileStatusItems } from '../features/editor/FileStatusItems';
-import { fileDocument, unsavedFileIds, useFileDirty } from '../features/editor/fileDocuments';
+import { fileDocument, unsavedFileIds } from '../features/editor/fileDocuments';
 import { requestLine } from '../features/editor/lineRequests';
 import type { TerminalSession } from '../features/terminal/session';
 import { sessionSource } from '../features/terminal/sessionKind';
+import { fileHistoryOf, requestFileHistory } from '../lib/fileHistoryRequest';
 import { errorText } from '../lib/ipc';
 import { sameSource, type Source } from '../lib/source';
 import type { AppShortcut } from './appShortcuts';
 import { chooseDocument, type PickedDocument } from './documentPicker';
-import { commitDiffTarget, diffTargetOf, sameDiffTarget } from './gitDiffTabs';
-import { PlainTab } from './GroupTabBar';
+import {
+  FileCell,
+  FileTabHeader,
+  keyOf,
+  refOf,
+  titleOf,
+  type FileOwner,
+  type FileTab,
+} from './FileTabCells';
+import { commitDiffTarget, diffOpeners, sameDiffTarget } from './gitDiffTabs';
 import { sessionKey } from './tabOpening';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 import { replacedPreview, type DocumentPlacement, type DocumentRef } from './workspaceTabs';
-
-/** The terminal a file tab was opened from. A document from the tools menu has none. */
-type FileOwner =
-  { kind: 'terminal'; sessionTabId: string; connectionId: string } | { kind: 'none' };
-
-/** A file open in a tab, and who it belongs to. */
-type FileTab = {
-  id: string;
-  source: Source;
-  path: string;
-  name: string;
-  owner: FileOwner;
-  /** Present on a diff tab: what its two sides are. */
-  diff?: GitDiffTarget;
-};
 
 /** Files waiting on the save question. `settle` answers a window close instead of closing tabs. */
 type Closing = { ids: string[]; busy: boolean; settle?: (closed: boolean) => void };
@@ -45,10 +36,6 @@ const ownedBy = (session: TerminalSession): FileOwner => ({
   sessionTabId: session.tabId,
   connectionId: session.connectionId,
 });
-const refOf = (file: FileTab): DocumentRef => ({ kind: file.diff ? 'diff' : 'file', id: file.id });
-const keyOf = (file: FileTab) => tabKey(refOf(file));
-const titleOf = (file: FileTab) =>
-  file.diff ? diffTabTitle(file.name, file.diff.compare) : file.name;
 /** Only a Windows path uses a backslash as a separator; elsewhere it is part of a file name. */
 const windowsPath = (path: string) => /^([A-Za-z]:|\\\\)/.test(path);
 /**
@@ -59,91 +46,10 @@ const comparable = (path: string) =>
   (windowsPath(path) ? path.replaceAll('\\', '/') : path).normalize('NFC');
 const nameOf = (path: string) => path.split(windowsPath(path) ? /[\\/]/ : '/').pop() || path;
 
-const noSubscribe = () => () => {};
-const noStatus = () => undefined;
-
-function FileCell({
-  file,
-  owner,
-  pin,
-  renamed,
-}: {
-  file: FileTab;
-  owner?: TerminalSession;
-  pin: () => void;
-  renamed: (path: string) => void;
-}) {
-  const snapshot = useSyncExternalStore(
-    owner?.subscribe ?? noSubscribe,
-    owner?.snapshot ?? noStatus,
-  );
-  // A tab with no terminal has no connection to lose, and a local file does not depend on the
-  // terminal. A server file needs the very connection it came from: a reconnected tab has a new one.
-  const live =
-    file.owner.kind === 'none' ||
-    file.source.kind === 'local' ||
-    (owner?.connectionId === file.owner.connectionId && snapshot?.status === 'connected');
-  if (file.diff)
-    return (
-      <GitDiffPane
-        id={file.id}
-        source={file.source}
-        target={file.diff}
-        path={file.path}
-        name={file.name}
-        live={live}
-        pin={pin}
-      />
-    );
-  return (
-    <FilePane
-      id={file.id}
-      source={file.source}
-      path={file.path}
-      name={file.name}
-      live={live}
-      profileId={owner?.profile.id}
-      pin={pin}
-      renamed={renamed}
-    />
-  );
-}
-
-function FileTabHeader({
-  file,
-  italic,
-  active,
-  select,
-  close,
-  pin,
-}: {
-  file: FileTab;
-  italic?: boolean;
-  active: boolean;
-  select: () => void;
-  close: () => void;
-  pin: () => void;
-}) {
-  const dirty = useFileDirty(file.id);
-  return (
-    <PlainTab
-      tabKey={keyOf(file)}
-      title={titleOf(file)}
-      hint={file.path}
-      italic={italic}
-      dirty={dirty}
-      active={active}
-      select={select}
-      close={close}
-      onDoubleClick={pin}
-    />
-  );
-}
-
 /** File tabs (GE.5), and where the file panels meet the workspace. */
 export type FileTabOpeners = Pick<
   ReturnType<typeof useFileTabs>,
-  'open' | 'openDiff' | 'openCommitFile'
+  'open' | 'openDiff' | 'openCommitFile' | 'openCompare'
 >;
 
 export function useFileTabs({
@@ -242,8 +148,13 @@ export function useFileTabs({
       (e: unknown) => fail(errorText(e)),
     );
   };
-  const showDiff = (session: TerminalSession, diff: GitDiffTarget | null, pinned: boolean) => {
-    const source = sessionSource(session);
+  /** A diff tab belongs to the terminal or the file tab it was opened from. */
+  const showDiff = (
+    from: TerminalSession | FileTab,
+    diff: GitDiffTarget | null,
+    pinned: boolean,
+  ) => {
+    const source = 'owner' in from ? from.source : sessionSource(from);
     if (!source || !diff) return;
     const existing = files.find(
       (file) => file.diff && sameSource(file.source, source) && sameDiffTarget(file.diff, diff),
@@ -258,21 +169,12 @@ export function useFileTabs({
         source,
         path: repoFilePath(diff.folder, diff.path),
         name: nameOf(diff.path),
-        owner: ownedBy(session),
+        owner: 'owner' in from ? from.owner : ownedBy(from),
         diff,
       },
     );
   };
-  /** Opens what a Git view row compares. A row with no diff, such as a conflict, opens nothing. */
-  const openDiff = (session: TerminalSession, row: GitRow, root: string, pinned: boolean) =>
-    showDiff(session, diffTargetOf(row, root), pinned);
-  const openCommitFile = (
-    session: TerminalSession,
-    file: DiffFile,
-    origin: CommitFileOrigin,
-    root: string,
-    pinned: boolean,
-  ) => showDiff(session, commitDiffTarget(file, origin, root), pinned);
+  const { openDiff, openCommitFile, openCompare } = diffOpeners(showDiff);
   const closeTabs = (ids: string[]) => {
     const closed = files.filter((item) => ids.includes(item.id));
     setFiles((old) => old.filter((item) => !ids.includes(item.id)));
@@ -327,6 +229,14 @@ export function useFileTabs({
     pickDocument,
     openDiff,
     openCommitFile,
+    openCompare,
+    /** The tab menu's "file history": null for a diff, an FTP file or one whose terminal closed. */
+    history: (key: string) => {
+      const file = fileOf(key);
+      const request =
+        file && !file.diff && sessionOf(file) && fileHistoryOf(file.source, file.path);
+      return request ? () => requestFileHistory(request) : null;
+    },
     close,
     dialog,
     /** Asks about unsaved files before the window closes. */
@@ -355,7 +265,12 @@ export function useFileTabs({
       return file && sessionOf(file);
     },
     status: (tab: TabRef | undefined) =>
-      tab?.kind === 'file' ? <FileStatusItems id={tab.id} /> : undefined,
+      tab?.kind === 'file' ? (
+        <>
+          <BlameStatusItem id={tab.id} />
+          <FileStatusItems id={tab.id} />
+        </>
+      ) : undefined,
     renderTab: (tab: DocumentRef, active: boolean, select: () => void) => {
       const file = find(tab.id);
       const key = tabKey(tab);
@@ -380,6 +295,9 @@ export function useFileTabs({
             file={file}
             owner={sessionOf(file)}
             pin={() => workspace.pinDocument(tabKey(tab))}
+            openCommitFile={(commitFile, origin, root, pinned) =>
+              showDiff(file, commitDiffTarget(commitFile, origin, root), pinned)
+            }
             renamed={(path) =>
               setFiles((old) =>
                 old.map((item) =>

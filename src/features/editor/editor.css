@@ -11,3 +11,10 @@
   color: var(--color-text-secondary);
   font-size: var(--font-small);
 }
+
+/* Text drawn after a line's end, such as who wrote it: faint, and kept apart from the text. */
+.editor-end-note {
+  padding-left: var(--space-xl);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}

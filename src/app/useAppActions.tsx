@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { LazySshKeyDialog } from '../components/NewSshKey';
 import { CommandPanel } from '../features/terminal/CommandPanel';
@@ -22,6 +22,7 @@ import { useNamedWorkspaces, type NamedWorkspaceSources } from './useNamedWorksp
 import { workspaceItems } from './workspaceItems';
 import { sessionSource } from '../features/terminal/sessionKind';
 import { requestAddressGo } from '../lib/addressRequest';
+import { fileHistoryShown, subscribeFileHistory } from '../lib/fileHistoryRequest';
 import type { HandoffTargets } from './useHandoffRouter';
 import { focusActiveTerminal } from './WorkspaceGrid';
 
@@ -71,6 +72,18 @@ export function useAppActions({
     // The palette lists the saved workspaces as they are when it opens.
     if (panel?.kind === 'palette') void refreshNamed();
   }, [panel?.kind, refreshNamed]);
+  // A file's history (GV.4) shows in the Git view, so asking for one brings that view forward.
+  const showGit = useRef(() => context.sidebar.show('git'));
+  useEffect(() => {
+    showGit.current = () => context.sidebar.show('git');
+  });
+  useEffect(
+    () =>
+      subscribeFileHistory(() => {
+        if (fileHistoryShown()) showGit.current();
+      }),
+    [],
+  );
   const show = (kind: Exclude<PanelName, 'commands'>) => () => setPanel({ kind });
   const full: ActionContext = {
     ...context,

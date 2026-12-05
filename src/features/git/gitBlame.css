@@ -1,0 +1,18 @@
+/* The line author in the status bar: one line, cut rather than pushing the other labels away. */
+.status-blame {
+  overflow: hidden;
+  max-width: 360px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.status-blame {
+  min-height: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--font-caption);
+  line-height: inherit;
+  cursor: pointer;
+}
+button.status-blame:hover {
+  background: var(--color-action-hover);
+}

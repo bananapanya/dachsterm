@@ -331,6 +331,7 @@
   "app.useLimitActivity.used": "{percent}% 사용",
   "app.useNamedWorkspaces.tunnelFailed": "작업 공간 터널 '{name}'을(를) 켜지 못했습니다",
   "app.useReviewTabs.reviewChanges": "변경 검토 · {name}",
+  "app.useReviewTabs.compareRefs": "{right} 비교 · {name}",
   "app.useSearchTab.folder": "찾을 폴더",
   "app.useSearchTab.gone": "이 파일을 보던 탭이 닫혀 더 찾을 수 없습니다. 파일 보기에서 다시 여세요.",
   "app.useSearchTab.title": "찾기",

@@ -9,6 +9,7 @@ import {
   GitScheduler,
   gitPath,
   hookBranch,
+  inside,
   treeMarks,
   type GitEvent,
   type GitResult,
@@ -170,8 +171,18 @@ export function useGitFileMarks(session: TerminalSession | undefined) {
   const repo = view && 'repo' in view ? view.repo : null;
   const marks = useMemo(() => (repo ? treeMarks(repo) : null), [repo]);
   const listed = store?.listed;
+  const root = repo?.root ?? null;
   return useMemo(
-    () => (listed ? { mark: (path: string) => marks?.get(gitPath(path)), listed } : null),
-    [listed, marks],
+    () =>
+      listed
+        ? {
+            mark: (path: string) => marks?.get(gitPath(path)),
+            listed,
+            /** Whether a file is in the repository the tree shows, so it can have a history. */
+            tracked: (path: string) =>
+              !!root && inside(gitPath(path), root) && marks?.get(gitPath(path)) !== '?',
+          }
+        : null,
+    [listed, marks, root],
   );
 }

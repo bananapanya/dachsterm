@@ -40,6 +40,71 @@ fn accepts_only_listed_namespaces_and_valid_ref_names() {
 }
 
 #[test]
+fn a_revision_is_head_a_full_hash_or_a_full_ref_name() {
+    for good in [
+        "HEAD",
+        "0123456789012345678901234567890123456789",
+        "refs/heads/main",
+        "refs/remotes/origin/feat/x",
+        "refs/tags/v1.0",
+        "refs/tags/한글",
+    ] {
+        assert!(check_revision(good).is_ok(), "{good}");
+    }
+    for bad in [
+        "main",
+        "head",
+        "HEAD~1",
+        "HEAD^",
+        "--all",
+        "0123456",
+        "refs/stash",
+        "refs/tags/",
+        "refs/tags/a..b",
+        "refs/heads/a...b",
+        "refs/tags/x@{1}",
+        "refs/heads/x y",
+        "",
+    ] {
+        assert!(check_revision(bad).is_err(), "{bad:?}");
+    }
+    let refs = |left: &str, right: &str| DiffBase::Refs {
+        left: left.into(),
+        right: right.into(),
+    };
+    assert!(check_base(&refs("HEAD", "refs/heads/feat")).is_ok());
+    assert!(check_base(&refs("HEAD", "-x")).is_err());
+    assert!(check_base(&refs("main", "HEAD")).is_err());
+}
+
+#[test]
+fn two_commits_list_no_untracked_files_and_keep_paths_after_the_separator() {
+    let sides = Sides::Commits("a".repeat(40), "b".repeat(40));
+    let list = list_commands(&sides);
+    assert_eq!(list.len(), 2, "untracked files are the working tree's");
+    for diff in &list {
+        let tail = &diff[diff.len() - 4..];
+        assert_eq!(
+            tail,
+            ["--end-of-options", &"a".repeat(40), &"b".repeat(40), "--"]
+        );
+    }
+    let file = file_commands(&sides, "-new", Some("-old"));
+    let tail = &file[0][file[0].len() - 6..];
+    assert_eq!(
+        tail[..3],
+        ["--end-of-options", &"a".repeat(40), &"b".repeat(40)]
+    );
+    assert_eq!(tail[3..], ["--", "-old", "-new"]);
+    let [merge_base, right] = between_commands("HEAD", "refs/tags/v1");
+    assert_eq!(
+        merge_base,
+        ["merge-base", "--end-of-options", "HEAD", "refs/tags/v1"]
+    );
+    assert_eq!(right.last().unwrap(), "refs/tags/v1^{commit}");
+}
+
+#[test]
 fn keeps_paths_inside_the_root() {
     for good in [
         "a.txt",
@@ -57,7 +122,7 @@ fn keeps_paths_inside_the_root() {
 
 #[test]
 fn commands_turn_off_programs_and_keep_paths_after_the_separator() {
-    let list = list_commands("abc123");
+    let list = list_commands(&Sides::Worktree("abc123".into()));
     assert_eq!(list.len(), 3);
     for diff in &list[..2] {
         for needed in [
@@ -72,7 +137,7 @@ fn commands_turn_off_programs_and_keep_paths_after_the_separator() {
     }
     assert_eq!(list[2][0], "ls-files");
 
-    let tracked = file_commands("abc", "$(reboot) x", Some("-old"));
+    let tracked = file_commands(&Sides::Worktree("abc".into()), "$(reboot) x", Some("-old"));
     assert_eq!(tracked.len(), 1);
     let tail = &tracked[0][tracked[0].len() - 6..];
     assert_eq!(
@@ -304,9 +369,18 @@ fn base_is_a_tagged_union() {
     assert_eq!(parsed, branch("refs/heads/main"));
     let parsed: DiffBase = serde_json::from_str(r#"{"kind":"workingTree"}"#).unwrap();
     assert_eq!(parsed, DiffBase::WorkingTree);
+    let parsed: DiffBase =
+        serde_json::from_str(r#"{"kind":"refs","left":"HEAD","right":"refs/heads/x"}"#).unwrap();
+    assert_eq!(
+        parsed,
+        DiffBase::Refs {
+            left: "HEAD".into(),
+            right: "refs/heads/x".into()
+        }
+    );
 }
 
-pub(super) fn git(folder: &std::path::Path, args: &[&str]) {
+pub(crate) fn git(folder: &std::path::Path, args: &[&str]) {
     let program = crate::git_credential::git_program().unwrap();
     let done = std::process::Command::new(program)
         .current_dir(folder)
@@ -415,5 +489,73 @@ async fn reads_a_real_repository_without_a_shell() {
         list(&host, &root, &missing).await.err().as_deref(),
         Some("비교할 브랜치를 찾을 수 없습니다. 목록을 새로 고치세요.")
     );
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+/// GV.4: `HEAD...branch` on this PC's real git lists what the branch changed since it parted,
+/// not what HEAD did meanwhile, and leaves the working tree out.
+#[tokio::test]
+async fn compares_two_revisions_from_where_they_parted() {
+    let Some(program) = crate::git_credential::git_program() else {
+        return;
+    };
+    let repo = std::env::temp_dir().join(format!("dachsterm-refs-{} 한글", std::process::id()));
+    let _ = std::fs::remove_dir_all(&repo);
+    std::fs::create_dir_all(&repo).unwrap();
+    let root = repo.to_str().unwrap().replace('\\', "/");
+    let host = GitHost::Native(Some(program));
+    git(&repo, &["init", "-q", "-b", "main"]);
+    std::fs::write(repo.join("shared.txt"), "a\n").unwrap();
+    std::fs::write(repo.join("old name.txt"), "keep\nthis\ntext\n").unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "init"]);
+    git(&repo, &["checkout", "-q", "-b", "feat"]);
+    std::fs::write(repo.join("shared.txt"), "a\nfeat\n").unwrap();
+    git(&repo, &["mv", "old name.txt", "새 이름.txt"]);
+    std::fs::write(repo.join("added.txt"), "n\n").unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "feat"]);
+    git(&repo, &["checkout", "-q", "main"]);
+    std::fs::write(repo.join("main only.txt"), "m\n").unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "main"]);
+    std::fs::write(repo.join("untracked.txt"), "u\n").unwrap();
+
+    let base = DiffBase::Refs {
+        left: "HEAD".into(),
+        right: "refs/heads/feat".into(),
+    };
+    let DiffList::Files { files, .. } = list(&host, &root, &base).await.unwrap() else {
+        panic!("stopped");
+    };
+    let mut changed: Vec<_> = files
+        .iter()
+        .map(|f| (f.path.as_str(), f.old_path.as_deref(), f.change))
+        .collect();
+    changed.sort_by_key(|f| f.0.to_string());
+    assert_eq!(
+        changed,
+        vec![
+            ("added.txt", None, Change::Added),
+            ("shared.txt", None, Change::Modified),
+            ("새 이름.txt", Some("old name.txt"), Change::Renamed),
+        ]
+    );
+    let request = FileRequest {
+        root: &root,
+        base: &base,
+        path: "shared.txt",
+        old_path: None,
+        untracked: false,
+    };
+    let FileDiff::Text { text } = file(&host, request).await.unwrap() else {
+        panic!("not text");
+    };
+    assert!(text.contains("+feat\n"), "{text}");
+    let missing = DiffBase::Refs {
+        left: "HEAD".into(),
+        right: "refs/heads/gone".into(),
+    };
+    assert!(list(&host, &root, &missing).await.is_err());
     std::fs::remove_dir_all(&repo).unwrap();
 }

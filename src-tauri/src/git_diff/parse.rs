@@ -8,7 +8,8 @@ fn absolute(path: &str) -> bool {
     path.starts_with('/') || windows_root(path)
 }
 
-fn text(bytes: &[u8]) -> (String, bool) {
+/// The text of a name, and whether it was valid UTF-8 and so can be asked for again.
+pub(crate) fn text(bytes: &[u8]) -> (String, bool) {
     match std::str::from_utf8(bytes) {
         Ok(text) => (text.to_string(), true),
         Err(_) => (String::from_utf8_lossy(bytes).into_owned(), false),

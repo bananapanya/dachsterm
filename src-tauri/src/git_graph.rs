@@ -125,7 +125,7 @@ pub(crate) fn check_hash(hash: &str) -> Result<()> {
 
 /// A repository's settings cannot start a signature program, and its output encoding, colour
 /// and decoration settings cannot change what is parsed.
-fn log_command() -> Vec<String> {
+pub(crate) fn log_command() -> Vec<String> {
     args([
         "log",
         "--no-color",
@@ -238,14 +238,14 @@ fn parse_refs(decoration: &[u8]) -> Vec<GraphRef> {
 }
 
 /// The fields every record starts with: hash, parents, author, time.
-struct Head {
-    hash: String,
-    parents: Vec<String>,
-    author: String,
-    time: i64,
+pub(crate) struct Head {
+    pub hash: String,
+    pub parents: Vec<String>,
+    pub author: String,
+    pub time: i64,
 }
 
-fn parse_head(record: &[&[u8]]) -> Option<Head> {
+pub(crate) fn parse_head(record: &[&[u8]]) -> Option<Head> {
     // `tformat` ends each record with a newline, which starts the next record's first field.
     let hash = std::str::from_utf8(record.first()?).ok()?.trim_start();
     check_hash(hash).ok()?;

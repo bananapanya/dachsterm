@@ -1,6 +1,13 @@
 import { tr } from '../../lib/i18n';
 /** Replies of the diff review commands (DX.6, `git_diff.rs`) and how they read. */
-export type DiffBase = { kind: 'workingTree' } | { kind: 'branch'; ref: string };
+export type DiffBase =
+  | { kind: 'workingTree' }
+  | { kind: 'branch'; ref: string }
+  /**
+   * What `right` changed since it parted from `left` (`git diff left...right`, GV.4). Each is
+   * `HEAD`, a full hash or a full ref name. The working tree takes no part.
+   */
+  | { kind: 'refs'; left: string; right: string };
 export type GitWorktree = { path: string; branch: string | null };
 export type GitRefs = {
   root: string;
@@ -34,9 +41,12 @@ export type DiffList =
 export type FileDiff =
   { kind: 'text'; text: string } | { kind: 'tooLarge'; size: number | null } | { kind: 'timedOut' };
 
-export const refLabel = (ref: string) => ref.replace(/^refs\/(heads|remotes)\//, '');
-export const sameBase = (a: DiffBase, b: DiffBase) =>
-  a.kind === b.kind && (a.kind === 'workingTree' || a.ref === (b as typeof a).ref);
+export const refLabel = (ref: string) => ref.replace(/^refs\/(heads|remotes|tags)\//, '');
+export function sameBase(a: DiffBase, b: DiffBase) {
+  if (a.kind === 'branch') return b.kind === 'branch' && a.ref === b.ref;
+  if (a.kind === 'refs') return b.kind === 'refs' && a.left === b.left && a.right === b.right;
+  return a.kind === b.kind;
+}
 
 export const changeMark: Record<DiffChange, string> = {
   modified: 'M',
@@ -85,7 +95,9 @@ export function terminalCommand(base: DiffBase, file: DiffFile) {
   const from =
     base.kind === 'workingTree'
       ? 'HEAD'
-      : `"$(git merge-base HEAD ${shellQuote(refLabel(base.ref))})"`;
+      : base.kind === 'refs'
+        ? shellQuote(`${base.left}...${base.right}`)
+        : `"$(git merge-base HEAD ${shellQuote(refLabel(base.ref))})"`;
   const paths = file.oldPath ? `${shellQuote(file.oldPath)} ${path}` : path;
   return `git diff ${from} -- ${paths}`;
 }

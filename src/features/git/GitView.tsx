@@ -11,7 +11,7 @@ import type { TerminalSession } from '../terminal/session';
 import { sessionSource } from '../terminal/sessionKind';
 import { CommitGraph } from './CommitGraph';
 import type { CommitFileOrigin } from './commitGraphModel';
-import type { DiffFile } from './gitDiff';
+import type { DiffBase, DiffFile } from './gitDiff';
 import { GitCommitBox } from './GitCommitBox';
 import { GitOutput } from './GitOutput';
 import { GitStashList } from './GitStashList';
@@ -116,8 +116,8 @@ export function GitView({
   worktrees,
 }: {
   session: TerminalSession | undefined;
-  /** Opens the change review for this tab, where it can have one. */
-  review?: () => void;
+  /** Opens the change review for this tab, where it can have one: the working tree, or a base. */
+  review?: (base?: DiffBase) => void;
   openFile: (path: string, pinned: boolean) => void;
   openDiff: (row: GitRow, root: string, pinned: boolean) => void;
   openCommitFile: (file: DiffFile, origin: CommitFileOrigin, root: string, pinned: boolean) => void;

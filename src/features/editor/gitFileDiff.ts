@@ -13,7 +13,9 @@ export type DiffCompare =
   | { kind: 'indexWorktree'; deleted: boolean }
   | { kind: 'untracked' }
   /** A commit against its first parent. `parent` is null for a root commit. */
-  | { kind: 'commit'; hash: string; parent: string | null };
+  | { kind: 'commit'; hash: string; parent: string | null }
+  /** Any two commits, branches or tags (GV.4): `HEAD`, a full hash or a full ref name. */
+  | { kind: 'refs'; left: string; right: string };
 
 export type GitDiffTarget = {
   /** The repository root. */
@@ -39,8 +41,14 @@ export type DiffReadState =
   | { status: 'done'; diff: GitFileDiff; generation: number };
 
 const shortHash = (hash: string) => hash.slice(0, 7);
+/** A hash as its first characters, a ref by its short name. */
+const revisionLabel = (revision: string) =>
+  /^[0-9a-f]{40,64}$/.test(revision)
+    ? shortHash(revision)
+    : revision.replace(/^refs\/(heads|remotes|tags)\//, '');
 
 export function sideLabels(compare: DiffCompare): [string, string] {
+  if (compare.kind === 'refs') return [revisionLabel(compare.left), revisionLabel(compare.right)];
   if (compare.kind === 'commit')
     return [
       compare.parent ? shortHash(compare.parent) : tr('common.none'),
@@ -54,6 +62,8 @@ export function sideLabels(compare: DiffCompare): [string, string] {
 
 export function diffTabTitle(name: string, compare: DiffCompare) {
   if (compare.kind === 'commit') return `${name} (${shortHash(compare.hash)})`;
+  if (compare.kind === 'refs')
+    return `${name} (${revisionLabel(compare.left)} ↔ ${revisionLabel(compare.right)})`;
   if (compare.kind === 'headIndex') return `${name} ↔ HEAD`;
   if (compare.kind === 'indexWorktree') return tr('editor.gitFileDiff.index2', { name });
   return tr('editor.gitFileDiff.newFile', { name });
@@ -132,7 +142,7 @@ export function useGitFileDiff(source: Source, target: GitDiffTarget, dirty: () 
 
   useEffect(() => {
     // A commit never changes, whatever the Git view does to the repository.
-    if (target.compare.kind === 'commit') return;
+    if (target.compare.kind === 'commit' || target.compare.kind === 'refs') return;
     let running = false;
     let again = false;
     const refresh = () => {

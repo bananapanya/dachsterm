@@ -135,7 +135,29 @@ export type RefActions = {
   type: (command: string) => void;
   /** Where a tag is pushed. */
   remote: string;
+  /**
+   * Opens the change review on what a full ref name changed since it parted from HEAD (GV.4).
+   * Absent where the tab cannot open a review.
+   */
+  compare?: (ref: string) => void;
 };
+
+const fullRef = (target: RefTarget) =>
+  `refs/${target.kind === 'branch' ? 'heads' : target.kind === 'remote' ? 'remotes' : 'tags'}/${target.name}`;
+
+/** `HEAD...ref` in the review: the current branch itself has nothing to compare. */
+function compareItems(target: RefTarget, compare: RefActions['compare']): MenuItem[] {
+  if (!compare) return [];
+  const current = target.kind === 'branch' && target.current;
+  return [
+    {
+      label: tr('git.gitManage.compareWithCurrent'),
+      separated: true,
+      disabled: current,
+      run: () => compare(fullRef(target)),
+    },
+  ];
+}
 
 /** A branch's, remote branch's or tag's menu. Talking to a remote goes through the terminal. */
 export function refItems(target: RefTarget, actions: RefActions): MenuItem[] {
@@ -155,6 +177,7 @@ export function refItems(target: RefTarget, actions: RefActions): MenuItem[] {
         run: () => ask({ kind: 'branchDelete', name: target.name, force: false }),
       },
       { ...addWorktreeItem(ask, busy, target), separated: true },
+      ...compareItems(target, actions.compare),
     ];
   if (target.kind === 'remote') {
     const command = remoteDeleteCommand(target.name);
@@ -166,6 +189,7 @@ export function refItems(target: RefTarget, actions: RefActions): MenuItem[] {
         hint: command ? undefined : tr('git.gitManage.cannotBeTypedSafely'),
         run: () => command && ask({ kind: 'remoteBranchDelete', name: target.name, command }),
       },
+      ...compareItems(target, actions.compare),
     ];
   }
   const command = tagPushCommand(actions.remote, target.name);
@@ -182,6 +206,7 @@ export function refItems(target: RefTarget, actions: RefActions): MenuItem[] {
       disabled: busy,
       run: () => ask({ kind: 'tagDelete', name: target.name }),
     },
+    ...compareItems(target, actions.compare),
   ];
 }
 

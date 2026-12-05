@@ -1,4 +1,5 @@
 import type { AgentCommand } from '../features/agents/agentHere';
+import type { DiffBase } from '../features/git/gitDiff';
 import { isWithin, type PathStyle, type WorktreeLinks } from '../features/git/gitWorktree';
 import type { TerminalSession } from '../features/terminal/session';
 import { localTargetOf } from '../features/terminal/sessionKind';
@@ -19,7 +20,7 @@ type Tab = Pick<TerminalSession, 'kind' | 'connectionId' | 'snapshot' | 'program
 
 export type GitLinkDeps = {
   tabs: readonly TerminalSession[];
-  reviews: { open(session: TerminalSession, folder?: string): void };
+  reviews: { open(session: TerminalSession, folder?: string, base?: DiffBase): void };
   agent: {
     here(
       place: TabPlace,
@@ -79,7 +80,9 @@ export function tabsWithin(tabs: readonly Tab[], view: Tab, path: string): strin
 export function gitLinks({ tabs, reviews, agent, workspace, tools, savedProfile }: GitLinkDeps) {
   return {
     review: (session: TerminalSession | undefined) =>
-      reviewable(session) && session ? () => reviews.open(session) : undefined,
+      reviewable(session) && session
+        ? (base?: DiffBase) => reviews.open(session, undefined, base)
+        : undefined,
     worktrees(session: TerminalSession, terminal: FolderTerminal): WorktreeLinks {
       const free = !openHereBlocked(session);
       const place = () => placeOf(session, savedProfile(session));
@@ -90,7 +93,7 @@ export function gitLinks({ tabs, reviews, agent, workspace, tools, savedProfile 
         agent: free
           ? (path, program) => agent.here(place(), session, program, undefined, path)
           : undefined,
-        // Only where the review tab can read: SSH now, and wherever `reviewable` allows later.
+        // Only where the review tab can read: SSH, WSL and this PC's shells.
         review: reviewable(session) ? (path) => reviews.open(session, path) : undefined,
         tabsWithin: (path) => tabsWithin(tabs, session, path),
         goToSession: (running) => {
