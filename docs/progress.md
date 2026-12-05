@@ -59,6 +59,7 @@
 | UI 밀도 | 탭 바 34→30px(제목 세로 가운데), 도구 메뉴·명령 팔레트 행 28px, 채팅 헤더 29px, 터미널 기본 글꼴 14→13, 터널 목록 제목·도구 출발지 줄 정렬(2026-12-03 `dev`). 브라우저 fixture에서 측정·Playwright 확인. Windows 실제 앱(WebView2) 캡처 확인(2026-12-05) | Mac WKWebView |
 | 탭 메뉴 | 탭 헤더 메뉴 정리(2026-12-05): 아래로 분할·이 창 확대·모든 탭 배치·작업 공간 저장·열기를 빼고(팔레트·단축키에 남음) `같은 경로에 새 탭`·`같은 경로로 오른쪽에 분할`(`Ctrl+Shift+\`도 같은 경로)·`같은 경로에서 Claude Code…`·`같은 경로에서 Codex…`(SSH·이 PC 셸, `AgentHereDialog.tsx`·`agentHere.ts`, 모드·시작 방식을 에이전트별로 기억 `dachsterm.agentHere`)를 넣었다. 기존 연결에 채널을 더하지 않고 새 연결을 맺는다. 이 PC 셸도 시작 명령을 첫 프롬프트에 입력하고(`startLocal`), 테마 프롬프트처럼 프롬프트 기호가 없어도 훅이 폴더를 보고한 조용한 셸이면 입력한다(`promptReady`, 실제 앱에서 찾은 결함). Windows: typecheck·lint·format, vitest `src/features/terminal`·`src/app`·`src/features/agents`, Playwright 관련 spec 76, 실제 앱 `test-local-native.mjs` 통과(새 단계 둘: 같은 폴더 분할, Claude Code 입력) | 실행 안 함: 선택자만 고친 `test-ftp-native`·`test-named-workspace-native`·`verify-named-workspace-ssh`(작업 공간 저장을 팔레트로). SSH 탭의 같은 경로 `cd`와 에이전트 시작(실제 OpenSSH), Mac 실기기 |
 | FF | 경로 즐겨찾기(roadmap §6.20) 구현: 탭 메뉴 `같은 경로에서 Claude Code…`·`Codex…` 창의 `즐겨찾기에 추가`, 연결 트리 `즐겨찾기` 구역의 행(한 번 누르면 같은 대상 새 탭에서 그 폴더·모드·시작 방식으로 시작, 우클릭 시작·수정·해제, ✕). `app/folderFavorites.ts`·`useFolderFavorites.ts`·`ShortcutRows.tsx`(최근 채팅 행과 공용), 저장 `dachsterm.folderFavorites`. Windows: typecheck·lint·format, vitest `folderFavorites`·`agentHere`·`connectionSections`·i18n·토큰, Playwright `agent-here`·`connection-enter`·`chat-launcher`·`server-scope`, 실제 앱 `npm run test:folder-favorites` PASS 6(명령 프롬프트, 실제 claude·codex를 임시 폴더에서 시작 직후 닫음: 입력 줄의 폴더·인자, `--dangerously-skip-permissions`·`--dangerously-bypass-approvals-and-sandbox`, 재시작 뒤 유지, 해제). `-Native` 게이트에 추가 | 실행 안 함: SSH 세션 즐겨찾기의 실제 OpenSSH 시작(같은 `launch` 경로), PowerShell·WSL 탭에서의 즐겨찾기 시작, Mac 실기기 |
+| AW | 에이전트 작업 흐름 설계안(2026-12-05, [설계안](design/agent-workflow.md), roadmap §6.21). 사용자 결정 확정. 구현 없음 | AW.0~AW.11 전부. AW.3부터 |
 | 구조 | [architecture-review](architecture-review.md)의 열린 ID(B1, B3·B5·U5 나머지, B4, B8, U1~U3, U6, T5) | ID 단위 별도 작업 |
 
 ## 다음 첫 행동
@@ -70,6 +71,7 @@
 5. 사람 확인을 모아 한 번에 한다: UI.1 OS 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, Windows 물리 IME.
 6. FX: 사람이 Mac `tauri dev`나 `.app`에서 파일 패널 주소줄의 한글 조합 중 `Enter`·`Tab`을 확인한다(M.35). 사람이 Mac `.app`에서 FX.2(M.39), FX.6(M.40), FX.3(M.41), FX.4(M.43), FX.5(M.45)를 본다. FX의 구현은 끝났다.
 7. AM: Mac에서 M.46을 본다. Claude Code가 있는 SSH 서버가 생기면 서버 세션 읽기를 확인한다.
+8. AW: AW.3(칸 테두리, 기존 신호만으로 동작)부터 구현하고 AW.0 실측을 한다.
 
 ## 기능 영역별 상태
 
