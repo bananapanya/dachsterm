@@ -204,8 +204,6 @@ fn view(machine: &str, id: &str, session: &Session, now: i64) -> SessionView {
         last_activity: base.last_activity,
         subagents: Vec::new(),
         events: base.events.iter().rev().take(30).rev().cloned().collect(),
-        // No context history for Codex: the screen no longer draws one.
-        context_history: Vec::new(),
         warnings: Vec::new(),
         edited: Vec::new(),
         limits: None,
