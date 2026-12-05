@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from './fixtures/agent-monitor';
 
-const open = async (page: Page, theme = 'github-dark') => {
+const open = async (page: Page, theme = 'github-dark', more = '') => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
-  await page.goto(`/tests/ui/fixtures/agent-monitor.html?theme=${theme}`);
+  await page.goto(`/tests/ui/fixtures/agent-monitor.html?theme=${theme}${more}`);
   await expect(page.locator('canvas')).toBeVisible();
   return errors;
 };
@@ -83,5 +83,62 @@ test('opens a session menu from the keyboard and from a right click', async ({ p
   const box = (await page.locator('canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 8 + 30, box.y + 95, { button: 'right' });
   await expect(menu.getByRole('menuitem', { name: '세션 ID 복사' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('lists ended sessions under the table and continues one in its folder', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const errors = await open(page, 'github-dark', '&ended');
+  const summary = page.locator('.sr-only');
+  await expect(summary).toContainText('old-feature ended, gone-app ended, notes ended');
+  // A session running again and one older than a week are not rows.
+  await expect(summary).not.toContainText('again ended');
+  await expect(summary).not.toContainText('too-old');
+  const menu = page.getByRole('menu', { name: '세션 메뉴' });
+  const resume = menu.getByRole('menuitem', { name: /이 세션 이어서/ });
+  const canvas = page.locator('canvas');
+  await canvas.focus();
+  // Four running sessions come first; the ended ones follow, newest first.
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+F10');
+  await expect(resume).toBeEnabled();
+  await expect(menu.getByRole('menuitem', { name: '세션 ID 복사' })).toBeVisible();
+  await resume.click();
+  expect(await page.evaluate(() => window.__resumed)).toEqual([
+    {
+      machine: 'local',
+      folder: 'E:/Work/old-feature',
+      line: 'claude --resume 0f8e5f8c-3a6b-4c1e-9d2a-000000000001',
+    },
+  ]);
+  // The server's folder is gone: nothing opens, and the menu says why.
+  await canvas.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+F10');
+  await expect(resume).toBeDisabled();
+  await expect(resume).toContainText('폴더가 없어 이어 할 수 없습니다: /srv/gone-app');
+  await page.keyboard.press('Escape');
+  // The last one, in WSL: the fixture finds no shell there, and the screen tells.
+  await canvas.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+F10');
+  await resume.click();
+  await expect(page.locator('.agent-monitor-note')).toHaveText('no shell of wsl:Ubuntu-24.04');
+  expect(await page.evaluate(() => window.__resumed.length)).toBe(1);
+  // A session that runs again leaves the rows at the next read; the selection stays in range.
+  await page.evaluate(() => {
+    const next = window.__sampleSnapshot(Date.now());
+    const [first] = next.ended;
+    const running = {
+      ...next.sessions[0],
+      key: `local/${first.sessionId}`,
+      sessionId: first.sessionId,
+    };
+    window.__setSnapshot({ ...next, sessions: [...next.sessions, running] });
+  });
+  await expect(summary).not.toContainText('old-feature ended');
+  await expect(summary).toContainText('gone-app ended, notes ended');
+  await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });

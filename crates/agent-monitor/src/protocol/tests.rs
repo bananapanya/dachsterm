@@ -160,7 +160,7 @@ fn scripts_run_under_sh() {
     assert!(chunks[1].bytes.is_empty());
     assert_eq!(chunks[2].size, 0);
 
-    let output = run(poll_script(N, &requests[..1]));
+    let output = run(poll_script(N, &requests[..1], None));
     assert_eq!(parse_chunks(&output, N).unwrap()[0].bytes, b"one");
     assert_eq!(parse_discovery(&output, N).unwrap().sessions.len(), 1);
     let _ = std::fs::remove_dir_all(&home);

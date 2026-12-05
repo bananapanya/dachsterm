@@ -1,12 +1,13 @@
 import { tr } from '../../lib/i18n';
 import { Channel } from '@tauri-apps/api/core';
+import { resumeLine } from '../../lib/agentResume';
 import { call, errorText } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
 import { currentSign } from '../../lib/signRequests';
 import { readablePath, withAttachments, type ChatAttachment } from './chatAttachments';
 import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
-import { resumeLine, type ChatHandover, type ChatOrigin, type ChatPlace } from './chatPlace';
+import type { ChatHandover, ChatOrigin, ChatPlace } from './chatPlace';
 import type { ChatProgram } from './chatPlaces';
 import {
   applyChatEvent,

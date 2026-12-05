@@ -30,13 +30,6 @@ export const chatName = ({ place, program }: { place: ChatPlace; program: ChatPr
  */
 export type ChatOrigin = { id: string; reopen: boolean; session: string };
 
-/** The line a terminal runs to continue a chat's session in the agent's own screen (AC.9). */
-export function resumeLine(program: ChatProgram, session: string): string | null {
-  // Typed at a shell prompt, so nothing but the session's own UUID goes in.
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(session)) return null;
-  return program === 'codex' ? `codex resume ${session}` : `claude --resume ${session}`;
-}
-
 /** What a chat tab hands to the window it moves to: the chat as it is, and how it is reached. */
 export type ChatHandover = {
   id: string;

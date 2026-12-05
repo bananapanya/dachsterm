@@ -1,5 +1,6 @@
 //! What the screen receives each poll. Field names are camelCase for the TypeScript side.
 
+use crate::ended::EndedView;
 use crate::statusline::LimitWindow;
 use crate::transcript::{Activity, Event, Tokens};
 use serde::Serialize;
@@ -153,6 +154,8 @@ pub struct Snapshot {
     pub sessions: Vec<SessionView>,
     pub usage: UsageView,
     pub conflicts: Vec<Conflict>,
+    /// Every machine's sessions that have ended lately, newest first; filled in by the caller.
+    pub ended: Vec<EndedView>,
 }
 
 /// Two sessions writing the same file within this time are reported.
@@ -179,6 +182,7 @@ impl Snapshot {
             sessions,
             usage,
             conflicts,
+            ended: Vec::new(),
         }
     }
 }

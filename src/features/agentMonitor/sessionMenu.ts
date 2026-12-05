@@ -1,6 +1,7 @@
 import type { MenuItem } from '../../components/ContextMenu';
+import { resumeLine } from '../../lib/agentResume';
 import { tr } from '../../lib/i18n';
-import type { SessionView } from './types';
+import type { EndedView, SessionView } from './types';
 
 /** What the rest of the app offers for a session, by the machine it runs on. */
 export type SessionLinks = {
@@ -8,6 +9,11 @@ export type SessionLinks = {
   tabOf(machine: string): (() => void) | null;
   /** Opens a new terminal in `folder` on the machine, or null when no tab can open one there. */
   terminalAt(machine: string, folder: string): (() => void) | null;
+  /**
+   * Opens a new terminal on the machine in `folder` and types `line` at its first prompt, or null
+   * when no tab can be opened there. A failure that shows only later rejects with its reason.
+   */
+  resumeAt(machine: string, folder: string, line: string): (() => Promise<void>) | null;
 };
 
 /** A session's right-click menu. Nothing in it acts on the session itself: the monitor only reads. */
@@ -30,4 +36,44 @@ export function sessionMenu(
     });
   items.push({ label: tr('agentMonitor.menuCopySession'), run: () => copy(session.sessionId) });
   return items;
+}
+
+/**
+ * An ended session's right-click menu: continue it in its own folder on its machine. A session
+ * running again has its tab instead, and one whose folder is gone says so, as continuing it
+ * elsewhere would start in another folder. `running` is the same session among the running ones.
+ */
+export function endedMenu(
+  ended: EndedView,
+  running: SessionView | undefined,
+  links: SessionLinks,
+  copy: (text: string) => void,
+  fail: (failure: unknown) => void,
+): MenuItem[] {
+  const unavailable = (hint: string): MenuItem => ({
+    label: tr('agentMonitor.menuResume'),
+    disabled: true,
+    hint,
+    run: () => {},
+  });
+  let first: MenuItem;
+  if (running) {
+    const tab = links.tabOf(running.machine);
+    first = tab
+      ? { label: tr('agentMonitor.menuGoToTab'), run: tab }
+      : unavailable(tr('agentMonitor.menuResumeRunning'));
+  } else if (ended.folderExists === false) {
+    first = unavailable(tr('agentMonitor.menuResumeFolderGone', { folder: ended.cwd }));
+  } else {
+    const line = resumeLine(ended.program, ended.sessionId);
+    const resume = line && links.resumeAt(ended.machine, ended.cwd, line);
+    first = resume
+      ? { label: tr('agentMonitor.menuResume'), run: () => void resume().catch(fail) }
+      : unavailable(tr('agentMonitor.menuResumeNoTab'));
+  }
+  return [
+    first,
+    { label: tr('agentMonitor.menuCopyFolder'), separated: true, run: () => copy(ended.cwd) },
+    { label: tr('agentMonitor.menuCopySession'), run: () => copy(ended.sessionId) },
+  ];
 }

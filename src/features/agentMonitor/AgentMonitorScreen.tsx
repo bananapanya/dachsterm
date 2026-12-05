@@ -10,11 +10,12 @@ import { agentMonitorPalette } from '../../themes/adapters/agentMonitor';
 import { getCurrentTheme, subscribeTheme } from '../../themes/store';
 import { ContextMenu, isMenuKey, type MenuRequest } from '../../components/ContextMenu';
 import { tr } from '../../lib/i18n';
-import { call } from '../../lib/ipc';
+import { call, errorText } from '../../lib/ipc';
+import { endedName, pickEnded } from './ended';
 import { Grid } from './grid';
 import { pick, render } from './render';
 import { Scene } from './scene';
-import { sessionMenu, type SessionLinks } from './sessionMenu';
+import { endedMenu, sessionMenu, type SessionLinks } from './sessionMenu';
 import type { Snapshot } from './types';
 import { useStatusLineSetup } from './useStatusLineSetup';
 import './agentMonitor.css';
@@ -39,6 +40,8 @@ export function AgentMonitorScreen({
   links: SessionLinks;
 }) {
   const [menu, setMenu] = useState<MenuRequest | null>(null);
+  /** Why continuing an ended session failed, until the next one is tried. */
+  const [problem, setProblem] = useState<string | null>(null);
   const setup = useStatusLineSetup(snapshot, setMenu);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -56,12 +59,18 @@ export function AgentMonitorScreen({
     if (!snapshot) return;
     scene.current.receive(snapshot);
     const state = view.current;
-    state.selected = Math.min(state.selected, Math.max(0, snapshot.sessions.length - 1));
+    const count = scene.current.actors.length + scene.current.ended.length;
+    state.selected = Math.min(state.selected, Math.max(0, count - 1));
     state.dirty = true;
   }, [snapshot]);
-  const summary = (snapshot?.sessions ?? [])
-    .map((s) => `${s.name} ${s.state} ${Math.round(s.context.percent)}%`)
-    .join(', ');
+  const summary = [
+    ...(snapshot?.sessions ?? []).map(
+      (s) => `${s.name} ${s.state} ${Math.round(s.context.percent)}%`,
+    ),
+    ...(snapshot ? pickEnded(snapshot.ended, snapshot.sessions, snapshot.at) : []).map(
+      (e) => `${endedName(e)} ended`,
+    ),
+  ].join(', ');
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -112,17 +121,24 @@ export function AgentMonitorScreen({
   }, [visible]);
 
   const select = (next: number) => {
-    const count = scene.current.actors.length;
+    const count = scene.current.actors.length + scene.current.ended.length;
     if (!count) return;
     view.current.selected = (next + count) % count;
     view.current.dirty = true;
   };
   const openMenu = (index: number, at: MenuRequest['at']) => {
-    const actor = scene.current.actors[index];
-    if (!actor) return;
+    const { actors, ended } = scene.current;
+    const actor = actors[index];
+    const gone = ended[index - actors.length];
+    if (!actor && !gone) return;
     select(index);
     const copy = (text: string) => void call('clipboard_write_text', { text });
-    void setup.open(at, sessionMenu(actor.session, links, copy), actor.session.machine);
+    if (actor)
+      return void setup.open(at, sessionMenu(actor.session, links, copy), actor.session.machine);
+    setProblem(null);
+    const running = actors.find((a) => a.session.sessionId === gone.sessionId)?.session;
+    const fail = (failure: unknown) => setProblem(errorText(failure));
+    setMenu({ at, items: endedMenu(gone, running, links, copy, fail) });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const state = view.current;
@@ -183,7 +199,7 @@ export function AgentMonitorScreen({
         onContextMenu={onContextMenu}
       />
       <p className="sr-only">{summary}</p>
-      {note && <p className="agent-monitor-note">{note}</p>}
+      {(note ?? problem) && <p className="agent-monitor-note">{note ?? problem}</p>}
       {menu && (
         <ContextMenu
           at={menu.at}

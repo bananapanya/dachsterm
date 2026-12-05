@@ -282,7 +282,7 @@ export function App() {
     profiles: snapshot.profiles,
     sessions: tabs,
     vaultReady: vault.ready,
-    search: { files, folders, showFiles: () => void showSidebar('files') },
+    search: { files, folders, showFiles: () => void showSidebar('files'), openTab },
   });
   const focusedKey = workspace.focusedGroup.active;
   const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);

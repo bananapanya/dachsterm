@@ -7,6 +7,7 @@
 //! `sh` scripts in [`protocol`] — is the caller's choice.
 
 mod discovery;
+mod ended;
 pub mod fs;
 mod lines;
 mod monitor;
@@ -19,6 +20,10 @@ mod view;
 
 pub use discovery::{
     Chunk, Discovery, FileStat, FoundSession, FoundSubagent, ReadRequest, RecentStatusline,
+};
+pub use ended::{
+    ENDED_DAYS, ENDED_LISTED, ENDED_MAX, EndedReader, EndedView, FoundEnded, HEAD_MAX, Head,
+    Program, parse_head,
 };
 pub use monitor::{Limits, MachineMonitor};
 pub use session_file::{SessionFile, Status};

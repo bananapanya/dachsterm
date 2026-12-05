@@ -6,6 +6,7 @@
 use crate::discovery::{
     Chunk, Discovery, FileStat, RECENT_STATUSLINES, ReadRequest, RecentStatusline, subagent_id,
 };
+use crate::ended::{ENDED_DAYS, ENDED_LISTED, FoundEnded, HEAD_MAX};
 
 /// Lists running sessions. Only `kill -0` and `/proc` decide whether a process runs; neither starts
 /// anything. `.key` files beside the session files are never opened.
@@ -51,6 +52,80 @@ const READ: &str = r#"r() {
 }
 "#;
 
+/// Lists the newest transcripts for the ended sessions: `@@X` says the list was asked for, then per
+/// file `@@E <mtime> <path>` with the file's start unless `$W` holds the path, and `@@F <0|1>` with
+/// the folder its start names and whether it exists. `ls -t` sorts what one `find` batch holds,
+/// which is every file of a week short of thousands. The folder is taken with `sed` from the raw
+/// JSON: a folder holding `"` or `\` is not matched, and the screen then does not know whether it
+/// exists. It runs before the discovery, which ends the script where no session has run yet.
+const ENDED: &str = r#"H="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+e() { printf '\n@@%s\n' "$N"; }
+printf '@@X\n'; e
+[ -d "$H/projects" ] && find "$H/projects" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime -"$D" -exec ls -t {} + 2>/dev/null | head -n "$K" | while IFS= read -r t; do
+  [ -f "$t" ] || continue
+  m=$(stat -c %Y "$t" 2>/dev/null || stat -f %m "$t" 2>/dev/null)
+  case $m in ''|*[!0-9]*) continue;; esac
+  printf '@@E %s %s\n' "$m" "$t"
+  case $W in *"
+$t
+"*) ;; *) head -c "$B" "$t" 2>/dev/null;; esac
+  e
+  c=$(head -c "$B" "$t" 2>/dev/null | sed -n 's/.*"cwd":"\([^"\\]*\)".*/\1/p' | head -n 1)
+  [ -n "$c" ] || continue
+  d=0; [ -d "$c" ] && d=1
+  printf '@@F %s\n%s' "$d" "$c"; e
+done
+"#;
+
+/// The part of a poll that lists the ended sessions (see [`poll_script`]). `known` are the paths
+/// whose start the caller has already.
+fn ended_part(known: &[String]) -> String {
+    let mut list = String::from("\n");
+    for path in known {
+        list.push_str(path);
+        list.push('\n');
+    }
+    format!(
+        "D={ENDED_DAYS}\nK={ENDED_LISTED}\nB={HEAD_MAX}\nW={}\n{ENDED}",
+        sh_quote(&list)
+    )
+}
+
+/// The ended sessions' files in a poll's output, or None when the poll did not list them.
+pub fn parse_ended(output: &[u8], nonce: &str) -> Result<Option<Vec<FoundEnded>>, String> {
+    let mut found: Option<Vec<FoundEnded>> = None;
+    for frame in frames(output, nonce)? {
+        match (frame.tag, found.as_mut()) {
+            ("X", _) => found = Some(Vec::new()),
+            ("E", Some(list)) => {
+                let Some((seconds, path)) = frame.args.split_once(' ') else {
+                    continue;
+                };
+                let Some(modified) = seconds
+                    .parse::<i64>()
+                    .ok()
+                    .and_then(|s| s.checked_mul(1000))
+                else {
+                    continue;
+                };
+                list.push(FoundEnded {
+                    path: path.to_owned(),
+                    modified,
+                    head: (!frame.body.is_empty()).then(|| frame.body.to_vec()),
+                    folder: None,
+                });
+            }
+            ("F", Some(list)) => {
+                if let (Some(last), Ok(dir)) = (list.last_mut(), std::str::from_utf8(frame.body)) {
+                    last.folder = Some((dir.to_owned(), frame.args.trim() == "1"));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(found)
+}
+
 /// A shell word that the shell reads back as exactly `text`.
 pub fn sh_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
@@ -80,9 +155,13 @@ pub fn read_script(nonce: &str, requests: &[ReadRequest]) -> String {
 }
 
 /// Reads the ranges the last poll planned, then lists sessions: one round trip per poll. Both
-/// [`parse_chunks`] and [`parse_discovery`] take its output.
-pub fn poll_script(nonce: &str, requests: &[ReadRequest]) -> String {
+/// [`parse_chunks`] and [`parse_discovery`] take its output. With `ended`, the paths whose start
+/// the caller knows, it also lists the ended sessions' files for [`parse_ended`].
+pub fn poll_script(nonce: &str, requests: &[ReadRequest], ended: Option<&[String]>) -> String {
     let mut script = read_script(nonce, requests);
+    if let Some(known) = ended {
+        script.push_str(&ended_part(known));
+    }
     script.push_str(DISCOVER);
     script
 }

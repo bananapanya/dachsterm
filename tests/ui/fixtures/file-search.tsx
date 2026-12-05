@@ -223,7 +223,7 @@ function Harness() {
     profiles: [],
     sessions,
     vaultReady: () => Promise.resolve(true),
-    search: { files: opener, folders, showFiles: () => void record.sidebar++ },
+    search: { files: opener, folders, showFiles: () => void record.sidebar++, openTab: () => {} },
   });
   const handoff = useHandoffRouter(
     {

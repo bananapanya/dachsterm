@@ -43,6 +43,7 @@ const snapshot = (sessions: SessionView[], at = 1000): Snapshot => ({
   sessions,
   usage: { fiveHour: null, sevenDay: null, rateLimitedUntil: null, source: null, asOf: null },
   conflicts: [],
+  ended: [],
 });
 
 describe('poses', () => {

@@ -3,6 +3,7 @@
 use crate::discovery::{
     Chunk, Discovery, FileStat, RECENT_STATUSLINES, ReadRequest, RecentStatusline, subagent_id,
 };
+use crate::ended::{ENDED_LISTED, ENDED_MS, FoundEnded, HEAD_MAX, session_of};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -103,6 +104,50 @@ fn recent(folder: &Path) -> Vec<RecentStatusline> {
             })
         })
         .collect()
+}
+
+/// The newest transcripts in `<claude>/projects/*/`, written within the last days, newest first.
+/// Only the start of each is read, and not at all for a path in `known`.
+pub fn ended(claude: &Path, now: i64, known: &[String]) -> Vec<FoundEnded> {
+    let Ok(projects) = fs::read_dir(claude.join("projects")) else {
+        return Vec::new();
+    };
+    let mut files: Vec<(i64, PathBuf)> = projects
+        .flatten()
+        .filter_map(|project| fs::read_dir(project.path()).ok())
+        .flat_map(|files| files.flatten())
+        .filter_map(|entry| {
+            let path = entry.path();
+            session_of(path.to_str()?)?;
+            let meta = entry.metadata().ok().filter(|m| m.is_file())?;
+            let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+            let modified = modified.as_millis() as i64;
+            (now - modified <= ENDED_MS).then_some((modified, path))
+        })
+        .collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    files.truncate(ENDED_LISTED);
+    files
+        .into_iter()
+        .map(|(modified, path)| {
+            let path = path.to_string_lossy().into_owned();
+            let head = (!known.contains(&path)).then(|| read_head(&path));
+            FoundEnded {
+                path,
+                modified,
+                head,
+                folder: None,
+            }
+        })
+        .collect()
+}
+
+fn read_head(path: &str) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    if let Ok(file) = fs::File::open(path) {
+        let _ = file.take(HEAD_MAX).read_to_end(&mut bytes);
+    }
+    bytes
 }
 
 fn stat(path: &Path) -> Option<FileStat> {

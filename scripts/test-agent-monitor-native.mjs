@@ -5,7 +5,9 @@
 // part of the run, and WSLENV hands the same folder to the first running WSL distribution, where a
 // second made-up session of a live Linux process gets the same checks in that distribution's tab.
 // Without a running distribution those steps are skipped. On both machines the usage status line is
-// set up from the session menu and undone again (statusline-setup-check.mjs).
+// set up from the session menu and undone again (statusline-setup-check.mjs). A transcript with no
+// process is an ended session: its dim row continues it in a new tab in its own folder, where a
+// stand-in `claude` on PATH reports the folder and the arguments it got, so no real agent starts.
 import { expect } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -32,6 +34,15 @@ const work = path.join(directory, 'am-fixture');
 mkdirSync(work);
 const project = path.join(claude, 'projects', 'E--Work-am-fixture');
 const transcript = path.join(project, `${sessionId}.jsonl`);
+/** An ended session: a transcript of a folder that still exists, and no process. */
+const endedId = randomUUID();
+const endedWork = path.join(directory, 'am-ended');
+mkdirSync(endedWork);
+/** The stand-in `claude`, first on the app's PATH. */
+const bin = path.join(directory, 'bin');
+mkdirSync(bin);
+writeFileSync(path.join(bin, 'claude.cmd'), '@echo AMRESUME:%CD% %*\r\n');
+const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
 /** A process that lives until the check ends it, standing in for a Claude Code process. */
 const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], { stdio: 'ignore' });
 const now = Date.now();
@@ -107,6 +118,21 @@ write(
     assistant('m1', 40_000, 'npm run typecheck'),
 );
 write(
+  path.join(claude, 'projects', 'E--Work-am-ended', `${endedId}.jsonl`),
+  [
+    { type: 'mode', mode: 'normal', sessionId: endedId },
+    {
+      type: 'user',
+      cwd: endedWork,
+      gitBranch: 'feat/am-ended',
+      timestamp: iso(now - 3_600_000),
+      message: { role: 'user', content: 'pick this up later' },
+    },
+  ]
+    .map((line) => `${JSON.stringify(line)}\n`)
+    .join(''),
+);
+write(
   path.join(project, sessionId, 'subagents', 'agent-a1.meta.json'),
   JSON.stringify({ agentType: 'Explore', description: 'find the poll command' }),
 );
@@ -168,6 +194,7 @@ const app = await launchNativeApp({
   env: {
     CLAUDE_CONFIG_DIR: claude,
     WSLENV: [process.env.WSLENV, 'CLAUDE_CONFIG_DIR/p'].filter(Boolean).join(':'),
+    [pathKey]: [bin, process.env[pathKey]].filter(Boolean).join(path.delimiter),
   },
 });
 const { page } = app;
@@ -232,6 +259,20 @@ try {
     1,
   );
   console.log('PASS the session menu goes to a tab on this PC');
+
+  await expect(summary).toContainText('am-ended ended', { timeout: 15_000 });
+  console.log('PASS an ended session of this PC is listed under the table');
+  await (await sessionMenu('am-ended')).getByRole('menuitem', { name: '이 세션 이어서' }).click();
+  await expect(shells).toHaveCount(3);
+  const resumed = page
+    .getByRole('region', { name: 'Windows PowerShell 터미널', exact: true })
+    .locator('.xterm-accessibility-tree');
+  await expect(resumed).toContainText(`claude --resume ${endedId}`, { timeout: 15000 });
+  await expect(resumed).toContainText(
+    `AMRESUME:${realpathSync.native(endedWork)} --resume ${endedId}`,
+    { timeout: 15000 },
+  );
+  console.log('PASS continuing it types claude --resume in a new tab in its folder');
 
   await checkStatusLineSetup({
     page,

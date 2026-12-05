@@ -1,6 +1,7 @@
 import { tr, type MessageKey } from '../../lib/i18n';
 import { conflictLines } from './conflicts';
 import { drawDetail, stateLabel } from './drawDetail';
+import { drawEnded, drawEndedDetail } from './drawEnded';
 import { machineColor, machineName, sessionColors, type Geometry } from './drawTop';
 import { cacheHit, cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
@@ -135,10 +136,24 @@ export function drawTable(
       cx += c.width;
     }
   });
+  const endedSelected = selected - scene.actors.length;
+  const below = drawEnded(
+    grid,
+    scene.ended,
+    machines,
+    columns,
+    endedSelected,
+    [x, y + 1 + rows, w, h - 1 - rows],
+    nowMs,
+    geometry,
+  );
+  const detail = [x, y + 2 + rows + below, w, h - 2 - rows - below];
+  const ended = scene.ended[endedSelected];
+  if (ended) return drawEndedDetail(grid, ended, detail, nowMs);
   const actor = scene.actors[selected];
   if (!actor) return;
   const lines = conflictLines(conflicts, actor.session.key, numbers);
-  drawDetail(grid, actor, lines, [x, y + 2 + rows, w, h - 2 - rows], t, nowMs);
+  drawDetail(grid, actor, lines, detail, t, nowMs);
 }
 
 const logLabel: Record<LogKind, MessageKey> = {
