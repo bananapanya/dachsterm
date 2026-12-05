@@ -1,7 +1,9 @@
 import { tr, type MessageKey } from '../../lib/i18n';
+import { logRows } from './agentMessages';
 import { conflictLines } from './conflicts';
 import { drawDetail, stateLabel } from './drawDetail';
 import { drawEnded, drawEndedDetail } from './drawEnded';
+import { drawMessageLog } from './drawMessages';
 import { machineColor, machineName, sessionColors, type Geometry } from './drawTop';
 import { cacheHit, cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
@@ -153,7 +155,7 @@ export function drawTable(
   const actor = scene.actors[selected];
   if (!actor) return;
   const lines = conflictLines(conflicts, actor.session.key, numbers);
-  drawDetail(grid, actor, lines, detail, t, nowMs);
+  drawDetail(grid, actor, lines, detail, t, nowMs, scene.messages.of(actor.key));
 }
 
 const logLabel: Record<LogKind, MessageKey> = {
@@ -184,10 +186,12 @@ export function drawLog(grid: Grid, scene: Scene, area: number[]) {
     waiting: p.yellow,
     rateLimited: p.error,
   };
-  const lines = scene.log.slice(-h);
+  const rows = logRows(scene.log, scene.messages.list(), h);
   const colors = p.sessions;
-  lines.forEach((line, i) => {
-    const ry = y + h - lines.length + i;
+  rows.forEach((row, i) => {
+    const ry = y + h - rows.length + i;
+    if ('message' in row) return drawMessageLog(grid, scene, row.message, x, ry, w);
+    const { line } = row;
     let cx = grid.text(x, ry, clockTime(line.at), p.dim);
     cx = grid.text(
       cx + 1,

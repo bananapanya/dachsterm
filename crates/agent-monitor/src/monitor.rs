@@ -2,7 +2,8 @@
 
 use crate::codex::CodexMonitor;
 use crate::discovery::{Chunk, Discovery, ReadRequest, RecentStatusline};
-use crate::session_file::{SessionFile, Status};
+use crate::messages::{self, Entry, Note, Owned};
+use crate::session_file::{SessionFile, Status, clip};
 use crate::statusline::{self, Statusline};
 use crate::track::{Lines, Track};
 use crate::transcript::{Activity, Event, EventKind, TranscriptStats};
@@ -285,8 +286,46 @@ impl MachineMonitor {
             .values()
             .map(|tracked| view(machine, tracked, now))
             .collect();
+        let (entries, notes) = self.message_notes(machine);
+        messages::attach(&mut views, &entries, &notes);
         views.extend(self.codex.views(machine, now));
         views
+    }
+
+    /// Who runs on the machine, and every message its transcripts recorded, for [`messages`].
+    /// Codex records no messages between agents.
+    fn message_notes(&self, machine: &str) -> (Vec<Entry>, Vec<Owned>) {
+        let empty = TranscriptStats::default();
+        let mut entries = Vec::new();
+        let mut notes = Vec::new();
+        for tracked in self.sessions.values() {
+            let key = format!("{machine}/{}", tracked.file.session_id);
+            let stats = tracked.transcript.as_ref().map_or(&empty, |t| &t.stats);
+            let owned = |agent: Option<&String>, note: &Note| Owned {
+                session: key.clone(),
+                agent: agent.cloned(),
+                note: note.clone(),
+            };
+            notes.extend(stats.messages.iter().map(|n| owned(None, n)));
+            for (id, agent) in &tracked.subagents {
+                if let Some(track) = &agent.track {
+                    notes.extend(track.stats.messages.iter().map(|n| owned(Some(id), n)));
+                }
+            }
+            entries.push(Entry {
+                key: key.clone(),
+                session_id: tracked.file.session_id.clone(),
+                name: name(&tracked.file, stats),
+                file_name: tracked.file.name.clone(),
+                socket: tracked.file.messaging_socket.clone(),
+                agents: tracked
+                    .subagents
+                    .iter()
+                    .map(|(id, agent)| (id.clone(), agent_name(&agent.meta, id)))
+                    .collect(),
+            });
+        }
+        (entries, notes)
     }
 }
 
@@ -401,6 +440,7 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
         subagents,
         events,
         warnings: Vec::new(),
+        messages: Vec::new(),
         edited: stats.edited.iter().cloned().collect(),
         limits: line.map(|l| (l.five_hour, l.seven_day)),
         rate_limited_until: stats.rate_limited_until,
@@ -408,6 +448,15 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
     };
     view.warnings = warnings(&view, stats, now);
     view
+}
+
+/// A subagent as a message's side: what it was asked to do, else its kind.
+fn agent_name(meta: &SubagentMeta, id: &str) -> String {
+    meta.description
+        .as_deref()
+        .or(meta.agent_type.as_deref())
+        .filter(|text| !text.trim().is_empty())
+        .map_or_else(|| id.to_owned(), |text| clip(text, 40))
 }
 
 /// The name the user gave the session, else the conversation's title (what the editor's tab

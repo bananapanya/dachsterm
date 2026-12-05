@@ -12,6 +12,7 @@ mod discovery;
 mod ended;
 pub mod fs;
 mod lines;
+pub mod messages;
 mod monitor;
 pub mod protocol;
 mod session_file;
@@ -31,6 +32,7 @@ pub use ended::{
     ENDED_DAYS, ENDED_LISTED, ENDED_MAX, EndedReader, EndedView, FoundEnded, HEAD_MAX, Head,
     Program, parse_head,
 };
+pub use messages::{MessageView, Party};
 pub use monitor::{Limits, MachineMonitor};
 pub use session_file::{SessionFile, Status};
 pub use statusline::LimitWindow;

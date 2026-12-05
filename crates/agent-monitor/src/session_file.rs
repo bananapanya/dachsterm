@@ -27,6 +27,8 @@ pub struct SessionFile {
     pub version: Option<String>,
     /// Windows: the process creation time as a FILETIME, to tell a reused PID apart.
     pub proc_start: Option<u64>,
+    /// Where other sessions on the machine send it messages (`\\.\pipe\LOCAL\cc-msg-…` on Windows).
+    pub messaging_socket: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -44,6 +46,7 @@ struct Raw {
     status_updated_at: Option<i64>,
     version: Option<String>,
     proc_start: Option<String>,
+    messaging_socket_path: Option<String>,
 }
 
 impl SessionFile {
@@ -88,6 +91,7 @@ pub fn parse(bytes: &[u8]) -> Result<SessionFile, String> {
         status_since: raw.status_updated_at,
         version: raw.version,
         proc_start: raw.proc_start.and_then(|text| text.parse().ok()),
+        messaging_socket: raw.messaging_socket_path.filter(|path| !path.is_empty()),
     })
 }
 
@@ -112,6 +116,13 @@ mod tests {
         assert_eq!(file.status, Some(Status::Waiting));
         assert_eq!(file.waiting_for.as_deref(), Some("dialog open"));
         assert_eq!(file.proc_start, Some(134407725525863355));
+        assert_eq!(file.messaging_socket, None);
+        let peer =
+            br#"{"pid":1,"sessionId":"s","messagingSocketPath":"\\\\.\\pipe\\LOCAL\\cc-msg-ab"}"#;
+        assert_eq!(
+            parse(peer).unwrap().messaging_socket.as_deref(),
+            Some(r"\\.\pipe\LOCAL\cc-msg-ab")
+        );
         assert_eq!(file.cwd.as_deref(), Some("e:\\Work"));
         let old = br#"{"pid":1053194,"sessionId":"e0bf025d-00d3-4f96-8a16-93c3711e7841","cwd":"/home/u/w","startedAt":1775296117345,"kind":"interactive","entrypoint":"claude-vscode"}"#;
         let file = parse(old).unwrap();
