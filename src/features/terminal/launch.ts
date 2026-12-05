@@ -57,6 +57,16 @@ export async function typeAtPrompt(
   }
 }
 
+/**
+ * Whether a new shell waits at its prompt. The session hook reports the folder each time the
+ * prompt is drawn, so a quiet terminal whose folder is known is at a prompt even when the user's
+ * own prompt ends in no prompt sign, as a themed PowerShell prompt may.
+ */
+export const promptReady = (
+  prompt: { atPrompt(): boolean; idle(): boolean },
+  directory: string | null | undefined,
+) => prompt.atPrompt() || (!!directory && prompt.idle());
+
 /** How a new tab starts: a command that runs once, or only the folder its shell starts in. */
 export type TabStart = { launch?: TerminalLaunch; folder?: string };
 
@@ -91,7 +101,7 @@ export async function connectWithLaunch(
     {
       state: session.snapshot,
       current: () => !session.disposed && session.connectionId === id,
-      atPrompt: () => session.directoryHookInstaller.atPrompt(),
+      atPrompt: () => promptReady(session.directoryHookInstaller, session.snapshot().directory),
       type: (text) => session.send(text),
     },
     line,

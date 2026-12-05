@@ -1,4 +1,4 @@
-import type { TabStart } from '../features/terminal/launch';
+import { connectWithLaunch, type TabStart } from '../features/terminal/launch';
 import { TerminalSession, type LocalTarget } from '../features/terminal/session';
 import { localTargetOf } from '../features/terminal/sessionKind';
 import { localTransport } from '../features/terminal/transport';
@@ -45,6 +45,9 @@ export function placeOf(session: TerminalSession, saved: Profile): TabPlace {
     : { kind: 'saved', profile: saved };
 }
 
+/** The folder a tab's shell is in now, to open the same target there again; none when unknown. */
+export const folderOf = (session: TerminalSession) => session.snapshot().directory || undefined;
+
 /** A tab on one of this PC's shells, not started yet. */
 export const localSession = (target: LocalTarget, at: LocalOpening, theme: ThemeDefinition) =>
   new TerminalSession(
@@ -57,7 +60,8 @@ export const localSession = (target: LocalTarget, at: LocalOpening, theme: Theme
 /**
  * Starts a local tab. One that was to start in a folder leaves no tab behind when it cannot,
  * for example because the folder is gone: `failed` gets the reason and closes the tab. A restored
- * tab starts again in the home folder and says why in the tab.
+ * tab starts again in the home folder and says why in the tab. A launch command is typed at the
+ * first prompt; the shell already starts in the folder, so the launch carries none.
  */
 export async function startLocal(
   session: TerminalSession,
@@ -65,7 +69,9 @@ export async function startLocal(
   failed: (message: string) => void,
 ) {
   at.opened?.(session);
-  await session.connect(null);
+  const launch = at.launch && { folder: '', command: at.launch.command };
+  if ((await connectWithLaunch(session, null, false, { launch })) === 'noPrompt' && launch)
+    session.notice(tr('app.useAgentLaunch.notTypedRestored', { line: launch.command }));
   const { status, message } = session.snapshot();
   if (!at.folder || status !== 'error') return;
   if (!at.restored) return failed(currentTranslation().render(message));

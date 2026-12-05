@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectWithLaunch, firstLine, typeAtPrompt, type PromptTarget } from './launch';
+import {
+  connectWithLaunch,
+  firstLine,
+  promptReady,
+  typeAtPrompt,
+  type PromptTarget,
+} from './launch';
 import type { TerminalSession } from './session';
 
 const times = { connectMs: 200, hookMs: 200, promptMs: 60, stepMs: 5 };
@@ -77,6 +83,21 @@ describe('typing a start command at the prompt', () => {
   });
 });
 
+describe('a prompt the shell reported', () => {
+  const prompt = (atPrompt: boolean, idle: boolean) => ({
+    atPrompt: () => atPrompt,
+    idle: () => idle,
+  });
+
+  it('takes a quiet themed prompt once the hook has reported the folder', () => {
+    // A themed PowerShell prompt such as "user ~\work  " ends in no prompt sign.
+    expect(promptReady(prompt(false, true), 'C:\work')).toBe(true);
+    expect(promptReady(prompt(false, true), null)).toBe(false);
+    expect(promptReady(prompt(false, false), 'C:\work')).toBe(false);
+    expect(promptReady(prompt(true, true), undefined)).toBe(true);
+  });
+});
+
 describe('starting a new tab', () => {
   function fakeSession(kind: string, profile: object = {}) {
     const typed: string[] = [];
@@ -88,7 +109,7 @@ describe('starting a new tab', () => {
       disposed: false,
       connect,
       snapshot: () => ({ status: 'connected' }),
-      directoryHookInstaller: { atPrompt: () => true },
+      directoryHookInstaller: { atPrompt: () => true, idle: () => true },
       send: (text: string) => void typed.push(text),
     } as unknown as TerminalSession;
     return { session, typed, connect };

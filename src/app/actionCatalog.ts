@@ -167,7 +167,7 @@ export const actionCatalog = [
         : c.narrow
           ? tooNarrow()
           : null,
-    // Like the tab menu: the same target again, as a new connection and a new shell.
+    // Like the tab menu: the same target again in the same folder, as a new connection and shell.
     run: (c) =>
       c.selected && c.split(c.selected, { groupId: c.workspace.focusedGroup.id, side: 'right' }),
   }),

@@ -9,7 +9,7 @@ import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import net from 'node:net';
-import { chooseTabMenu, showSidebarView } from './native-workspace.mjs';
+import { choosePalette, showSidebarView } from './native-workspace.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -44,10 +44,10 @@ export async function verifyNamedWorkspaceSsh({
     await page.getByRole('button', { name: `${name} 탭 닫기`, exact: true }).click();
     await expect(tabNamed(name)).toHaveCount(0);
   };
-  const saveFromTabMenu = async (name, check) => {
+  const saveFromPalette = async (name, check) => {
     // The save window reads the running tunnels the main window last polled (every 2s).
     for (let attempt = 0; ; attempt++) {
-      await chooseTabMenu(page, '작업 공간으로 저장');
+      await choosePalette(page, '지금 배치를 작업 공간으로 저장');
       const save = page.getByRole('dialog', { name: '작업 공간으로 저장' });
       if ((await check(save)) || attempt > 8) {
         await save.getByLabel('이름').fill(name);
@@ -119,7 +119,7 @@ export async function verifyNamedWorkspaceSsh({
   });
   await expect.poll(() => tunnelOn(tunnelPort), { timeout: 15000 }).toBeTruthy();
   const NAME = 'IX9 SSH';
-  await saveFromTabMenu(NAME, async (save) => {
+  await saveFromPalette(NAME, async (save) => {
     const box = save.getByRole('checkbox', { name: /IX9 터널/ });
     return (await box.count()) > 0 && (await box.isChecked());
   });
@@ -273,7 +273,7 @@ export async function verifyNamedWorkspaceSsh({
   await command(`cd '${folder}' && export IX9_MARK=kept && printf 'IX9_%s\\n' TMUX_IN`);
   await output('IX9_TMUX_IN');
   const TMUX = 'IX9 tmux 작업';
-  await saveFromTabMenu(TMUX, async () => true);
+  await saveFromPalette(TMUX, async () => true);
   saved = await readSaved(TMUX);
   assert.equal(saved.data.root.tabs[0].folder, undefined, 'a tmux tab saves no folder');
   await closeTab('IX9 tmux');
