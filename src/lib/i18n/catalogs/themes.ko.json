@@ -32,5 +32,7 @@
   "themes.category.white": "화이트",
   "themes.category.dark": "다크",
   "themes.category.retro": "레트로",
+  "themes.monochrome.light": "흰 바탕에 검은 글자와 연회색 프레임",
+  "themes.monochrome.dark": "검은 바탕에 흰 글자와 짙은 회색 프레임",
   "themes.category.terminal": "터미널"
 }

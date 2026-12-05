@@ -32,5 +32,7 @@
   "themes.category.white": "White",
   "themes.category.dark": "Dark",
   "themes.category.retro": "Retro",
+  "themes.monochrome.light": "Black on white with a light gray frame",
+  "themes.monochrome.dark": "White on black with a charcoal frame",
   "themes.category.terminal": "Terminal"
 }

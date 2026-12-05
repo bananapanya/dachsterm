@@ -1,4 +1,5 @@
 import { lightTheme } from './presets/light';
+import { terminalLightTheme, terminalDarkTheme } from './presets/monochrome';
 import { studioThemes } from './presets/studio';
 import type { ThemeDefinition } from './contract';
 import {
@@ -35,6 +36,8 @@ export const themes: readonly ThemeDefinition[] = [
   retroBlueDarkTheme,
   solarizedLightTheme,
   solarizedDarkTheme,
+  terminalLightTheme,
+  terminalDarkTheme,
   greenTheme,
   amberTheme,
   ...studioThemes,

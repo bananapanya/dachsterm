@@ -31,7 +31,7 @@ describe('theme contract', () => {
   it('preserves the classic default and safely falls back for unknown persisted IDs', () => {
     expect(defaultTheme.id).toBe('pms-retro-light');
     expect(new Set(themes.map((theme) => theme.id)).size).toBe(themes.length);
-    expect(themes).toHaveLength(23);
+    expect(themes).toHaveLength(25);
     expect(getTheme('removed')).toBe(defaultTheme);
     expect(getTheme(null)).toBe(defaultTheme);
     for (const theme of themes) {
@@ -72,20 +72,38 @@ describe('theme contract', () => {
     expect(chartTheme(alternative).series[0]).toBe('#345678');
     expect(themes.some((theme) => theme.id === alternative.id)).toBe(false);
   });
-  // Content on panel, sidebar and tab strip on subtle, title and status bars on app: each step
-  // recedes, so the regions read apart without hard lines (a lone panel colour looked like one sheet).
+  it.each([
+    ['terminal-light', '#FFFFFF', '#000000'],
+    ['terminal-dark', '#000000', '#FFFFFF'],
+  ])('%s pairs pure black and white with neutral gray surfaces', (id, background, foreground) => {
+    const theme = getTheme(id);
+    expect(theme.terminal).toMatchObject({ background, foreground });
+    for (const surface of Object.values(theme.color.surface)) {
+      const [r, g, b] = linearRgb(surface);
+      expect([r, g]).toEqual([g, b]);
+    }
+    expect(theme.foundations.font.ui).toBe(theme.foundations.font.mono);
+  });
   it.each(themes)('$name steps its surfaces from content out to the frame', (theme) => {
     const { panel, subtle, app } = theme.color.surface;
     expect(theme.terminal.background).toBe(panel);
     const [content, sidebar, frame] = [panel, subtle, app].map(oklab);
-    for (const step of [
-      content.lightness - sidebar.lightness,
-      sidebar.lightness - frame.lightness,
-    ]) {
-      expect(step).toBeGreaterThanOrEqual(2);
-      expect(step).toBeLessThanOrEqual(5);
+    // Black is already the floor. Lift the sidebar to charcoal, then use the usual
+    // small step for the title and status bars.
+    const pureBlack = content.lightness === 0;
+    if (pureBlack) {
+      expect(sidebar.lightness).toBeGreaterThanOrEqual(15);
+      expect(sidebar.lightness).toBeLessThanOrEqual(20);
+    } else {
+      expect(content.lightness - sidebar.lightness).toBeGreaterThanOrEqual(2);
+      expect(content.lightness - sidebar.lightness).toBeLessThanOrEqual(5);
+      expect(content.lightness - frame.lightness).toBeLessThanOrEqual(9);
     }
-    expect(content.lightness - frame.lightness).toBeLessThanOrEqual(9);
+    const outerStep = pureBlack
+      ? frame.lightness - sidebar.lightness
+      : sidebar.lightness - frame.lightness;
+    expect(outerStep).toBeGreaterThanOrEqual(2);
+    expect(outerStep).toBeLessThanOrEqual(5);
     // Gray paper has no meaningful hue. Where the base is tinted, keep that tint in
     // both surrounding bands (Mocha's official Mantle and Crust deliberately soften it).
     const chroma = Math.hypot(content.a, content.b);
