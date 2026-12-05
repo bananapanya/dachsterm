@@ -3,6 +3,7 @@
 // editor component (eslint enforces this).
 import * as monaco from 'monaco-editor';
 import type { EditorLines, EndNote, LineEdit } from '../../lib/editorLines';
+import type { ChangeMark, EditorKey, EditorMenuItem, LineZone } from '../../lib/editorLines';
 import type { DiffLines, DiffPick, DiffSideName } from './editorTypes';
 
 const noteClass = 'editor-end-note';
@@ -18,6 +19,173 @@ function listeners<T>() {
       return () => void set.delete(listener);
     },
     tell: (value: T) => set.forEach((listener) => listener(value)),
+  };
+}
+
+/** How far into the margin's decoration strip a press counts as one on a change mark. Monaco's
+ * folding control ignores the same first pixels, so the two never take each other's clicks. */
+const markStrip = 4;
+
+/** Each kind of change mark's classes; `editor.css` draws them with the theme's status colors. */
+const markClass = (kind: ChangeMark['kind'], above: boolean) =>
+  `editor-change editor-change-${kind}${above ? ' editor-change-above' : ''}`;
+
+const keyOf = ({ code, alt, shift }: EditorKey) =>
+  (alt ? monaco.KeyMod.Alt : 0) |
+  (shift ? monaco.KeyMod.Shift : 0) |
+  monaco.KeyCode[code as keyof typeof monaco.KeyCode];
+
+/**
+ * The parts of `EditorLines` that show changes against Git (GV.2): marks in the margin, room
+ * between lines for a change's removed lines, and menu entries with keys. Marks and the removal
+ * of a room wait while a character is composed, so the composed line is never drawn again under
+ * the user's hands.
+ */
+function changeParts(
+  editor: monaco.editor.IStandaloneCodeEditor,
+  model: monaco.editor.ITextModel,
+  composing: () => boolean,
+) {
+  const marks = editor.createDecorationsCollection();
+  const clicks = listeners<number>();
+  let waiting: ChangeMark[] | null = null;
+  const removals: (() => void)[] = [];
+  const escapes: (() => void)[] = [];
+  const zoneOpen = editor.createContextKey<boolean>('dachstermLineZone', false);
+  let zones = 0;
+  // Parts outside the editor may clear their marks after the editor itself has gone.
+  let gone = false;
+  const draw = (next: ChangeMark[]) => {
+    if (gone) return;
+    const count = model.getLineCount();
+    marks.set(
+      next.map(({ kind, from, to }) => {
+        const first = Math.min(Math.max(1, from), count);
+        const last = Math.min(Math.max(first, to), count);
+        return {
+          range: new monaco.Range(first, 1, last, 1),
+          options: {
+            isWholeLine: true,
+            linesDecorationsClassName: markClass(kind, kind === 'deleted' && from === 0),
+          },
+        };
+      }),
+    );
+  };
+  const flush = () => {
+    if (waiting) draw(waiting);
+    waiting = null;
+    removals.splice(0).forEach((remove) => remove());
+  };
+  editor.addCommand(monaco.KeyCode.Escape, () => escapes.at(-1)?.(), 'dachstermLineZone');
+  const subscriptions = [
+    editor.onDidCompositionEnd(flush),
+    editor.onMouseDown((event) => {
+      const { target } = event;
+      if (target.type !== monaco.editor.MouseTargetType.GUTTER_LINE_DECORATIONS) return;
+      if (!event.event.leftButton) return;
+      const into = target.detail.offsetX - (target.element?.offsetLeft ?? 0);
+      if (into < markStrip) clicks.tell(target.position.lineNumber);
+    }),
+  ];
+  const parts = {
+    moveCursor: (line: number) => {
+      const at = Math.min(Math.max(1, line), model.getLineCount());
+      editor.setPosition({ lineNumber: at, column: 1 });
+      editor.revealLineInCenterIfOutsideViewport(at);
+    },
+    setChangeMarks: (next: ChangeMark[]) => {
+      if (composing()) waiting = next;
+      else draw(next);
+    },
+    onChangeMarkClick: clicks.add,
+    addLineZone: (afterLine: number, rows: number, escape: () => void): LineZone => {
+      // As Monaco's own peek views: the room is an empty view zone, and what is shown in it is an
+      // overlay widget kept over it. View zones are hidden from screen readers and scroll sideways
+      // with the text; an overlay is neither.
+      const node = document.createElement('div');
+      node.className = 'editor-line-zone';
+      // Out of sight, but able to take the focus, until the editor draws the room.
+      node.style.top = '-100000px';
+      if (gone) return { node, remove: () => {} };
+      const id = `dachsterm.lineZone.${++zones}`;
+      const widget: monaco.editor.IOverlayWidget = {
+        getId: () => id,
+        getDomNode: () => node,
+        getPosition: () => null,
+      };
+      const place = () => {
+        const { width, contentLeft, verticalScrollbarWidth, minimap } = editor.getLayoutInfo();
+        const room = width - contentLeft - verticalScrollbarWidth - minimap.minimapWidth;
+        node.style.left = `${contentLeft}px`;
+        node.style.width = `${Math.max(0, room)}px`;
+      };
+      let zone = '';
+      editor.changeViewZones((accessor) => {
+        zone = accessor.addZone({
+          afterLineNumber: afterLine,
+          heightInLines: rows,
+          domNode: document.createElement('div'),
+          onDomNodeTop: (top) => {
+            node.style.top = `${top}px`;
+          },
+          onComputedHeight: (height) => {
+            node.style.height = `${height}px`;
+          },
+        });
+      });
+      editor.addOverlayWidget(widget);
+      place();
+      const layout = editor.onDidLayoutChange(place);
+      escapes.push(escape);
+      zoneOpen.set(true);
+      // The editor's own keys would act on the text; the room's buttons keep theirs. Function
+      // keys still reach the editor, so going to the next change works from inside the room.
+      const onKey = (event: KeyboardEvent) => {
+        if (!/^F\d+$/.test(event.key)) event.stopPropagation();
+        if (event.key === 'Escape') escape();
+      };
+      node.addEventListener('keydown', onKey);
+      let removed = false;
+      const remove = () => {
+        if (removed) return;
+        removed = true;
+        node.removeEventListener('keydown', onKey);
+        layout.dispose();
+        if (gone) return;
+        escapes.splice(escapes.indexOf(escape), 1);
+        zoneOpen.set(escapes.length > 0);
+        // A room that had the focus gives it back to the text, not to the page.
+        if (node.contains(document.activeElement)) editor.focus();
+        const take = () => {
+          if (gone) return;
+          editor.removeOverlayWidget(widget);
+          editor.changeViewZones((accessor) => accessor.removeZone(zone));
+        };
+        if (composing()) removals.push(take);
+        else take();
+      };
+      return { node, remove };
+    },
+    addKeyedMenuItem: ({ id, label, order, run }: EditorMenuItem, key: EditorKey) => {
+      const action = editor.addAction({
+        id,
+        label,
+        keybindings: [keyOf(key)],
+        contextMenuGroupId: 'dachsterm',
+        contextMenuOrder: order,
+        run,
+      });
+      return () => action.dispose();
+    },
+  };
+  return {
+    parts,
+    dispose: () => {
+      subscriptions.forEach((subscription) => subscription.dispose());
+      marks.clear();
+      gone = true;
+    },
   };
 }
 
@@ -86,6 +254,7 @@ export function editorLines(
       draw();
     }),
   ];
+  const changes = changeParts(editor, model, () => composing);
 
   const lines: EditorLines = {
     lineCount: () => model.getLineCount(),
@@ -109,10 +278,12 @@ export function editorLines(
       });
       return () => action.dispose();
     },
+    ...changes.parts,
   };
   return {
     lines,
     dispose: () => {
+      changes.dispose();
       dom?.removeEventListener('mousedown', onPress);
       subscriptions.forEach((subscription) => subscription.dispose());
       decorations.clear();

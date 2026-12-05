@@ -65,6 +65,8 @@ AW.0(8), 2026-12-05: 디버그 빌드를 시스템 ConPTY와 실행 파일 옆�
 
 `OpenConsole.exe`는 탭마다 `dachsterm.exe`의 자식으로 뜨고, 셸도 지금처럼 `dachsterm.exe`의 자식이다. 쿠버네티스 파드 터미널(`kube/terminal.rs`)도 같은 `portable-pty` 경로라 OpenConsole을 쓰지만 실측하지 않았다. 기존 로컬 탭 네이티브 검사 `scripts/test-local-native.mjs` 전체(PowerShell·cmd·WSL, 에이전트 파이프, WSL 자격 증명 포함)도 OpenConsole을 실은 빌드에서 통과했다.
 
+OpenConsole 뒤 보고(긴 시작 줄의 프롬프트 일부가 공백으로 보임), 2026-12-05 재실측: 원인은 크기 변경이다. OpenConsole은 크기가 바뀌면 커서 줄까지 스스로 다시 접고 화면을 다시 그리지 않는다(시스템 호스트는 전체를 다시 그린다). xterm은 기본값으로 커서 줄을 다시 접지 않아, 새 폭보다 긴 프롬프트의 뒷부분이 화면에서 잘린 채 다음 입력이 접힌 끝 뒤에 이어졌다. 명령 프롬프트 탭이 맞추기 전 크기(80×24)로 열려 첫 프롬프트 직후 좁게 맞춰질 때 나타나, 경로 즐겨찾기 검사가 OpenConsole 6/8, 시스템 ConPTY 0/8 실패했다. 콘솔 호스트 아래 터미널(Windows의 이 PC·파드 탭)에 xterm `reflowCursorLine`을 켜 고쳤고(`transport.consoleHost`) 고친 뒤 8/8·4/4 통과, 회귀 검사는 `test-local-conpty-native.mjs`에 더했다. 남은 차이 하나: 명령 프롬프트에서 한 글자씩 입력할 때 행에 한 칸 남은 자리의 넓은 글자(한글)가 그려지지 않는다(그런 줄 32/32, 시스템 0). 명령은 그대로 실행되고 다음 크기 변경 때 바로 그려지며, 한 번에 보내는 시작 줄·붙여넣기와 PowerShell·Git Bash에는 없다. 앱에서 피할 수 없고 영향이 작아 OpenConsole을 유지한다. ASCII 긴 줄(1.5·2·3배, 즉시·대기·크기 변경 직후, 줄·붙여넣기·한 글자씩)은 두 호스트가 같다. 상세는 `src-tauri/conpty/DACHSTERM-CONPTY.md`.
+
 남은 실측: Mac·Linux의 훅 셸(`sh`로 예상), SSH 탭에서 Claude Code가 앱의 답을 받아 스스로 보고하는지(ConPTY가 없으므로 될 것으로 예상, 실제 앱으로 확인), tmux 안, Codex `tui.notifications`의 OSC 9(턴 하나가 필요해 재지 않음), 쿠버네티스 파드 터미널의 OpenConsole 동작.
 
 ### 2.1 상태 신호 받기 (AW.1)

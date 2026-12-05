@@ -362,6 +362,7 @@ async function verifyGitWrite({ page, pane, command, shell, setStage }) {
     setStage('GV.4 file history and branch compare');
     await verifyFileHistory({ page, view, git, shell, work, rows, row, menu, dialog });
     await verifyLineStage({ page, view, git, shell, work, row, dialog, setStage });
+    await verifyChangeMarks({ page, view, git, shell, work, row, menu, dialog, setStage });
   } finally {
     shell(`rm -rf ${work} ${remote}`);
     await command('cd /tmp').catch(() => {});
@@ -405,6 +406,54 @@ async function verifyLineStage({ page, view, git, shell, work, row, dialog, setS
     console.log('PASS native chosen lines staged, discarded and unstaged from the SSH diff tab');
   } finally {
     shell(`cd ${work} && git reset -q -- lines.txt; git checkout -q -- lines.txt`);
+  }
+}
+
+/** GV.2: the file tab's change marks, one change staged and one discarded from its preview. */
+async function verifyChangeMarks({ page, view, git, shell, work, row, menu, dialog, setStage }) {
+  const file = `${work}/marks.txt`;
+  const lines = (text) => [...text].join('\\n') + '\\n';
+  shell(
+    `cd ${work} && printf '${lines('abcdefgh')}' > marks.txt && git add marks.txt && ` +
+      `git commit -qm marks && printf '${lines('aBcdefGhi')}' > marks.txt`,
+  );
+  const tab = page.locator(`[data-file-tab="${file}"]:visible`);
+  const marks = (kind) => tab.locator(`.editor-change-${kind}`);
+  // The start of a mark: Monaco's folding control takes the rest of the strip.
+  const press = (kind) =>
+    marks(kind)
+      .first()
+      .click({ position: { x: 1, y: 4 } });
+  const peek = tab.getByRole('region', { name: '변경 미리보기' });
+  try {
+    setStage('GV.2 change marks');
+    await view.getByRole('button', { name: 'Git 새로 고침' }).click();
+    await row('변경', 'marks.txt').click({ button: 'right' });
+    await menu('파일 열기');
+    await expect(marks('modified')).toHaveCount(2, { timeout: 15000 });
+    await expect(marks('added')).toHaveCount(1);
+    await press('modified');
+    await expect(peek).toContainText('변경 1/3');
+    await peek.getByRole('button', { name: '이 변경 stage', exact: true }).click();
+    await expect.poll(() => git('diff --cached -U0 -- marks.txt')).toContain('+B');
+    assert(!git('diff --cached -- marks.txt').includes('+G'), 'line G was staged too');
+    await expect(marks('modified')).toHaveCount(1);
+    await press('added');
+    await peek.getByRole('button', { name: '이 변경 되돌리기…', exact: true }).click();
+    await dialog('작업 트리의 변경 되돌리기')
+      .getByRole('button', { name: '되돌리기', exact: true })
+      .click();
+    await expect.poll(() => shell(`cat ${file}`).split('\n').join('')).toBe('aBcdefGh');
+    // The tab reads the file again, so the line Git removed is gone from it as well.
+    await expect(marks('added')).toHaveCount(0);
+    await expect(marks('modified')).toHaveCount(1);
+    console.log('PASS native change marks staged and discarded from the SSH file tab');
+  } finally {
+    await page
+      .getByRole('button', { name: 'marks.txt 탭 닫기' })
+      .click()
+      .catch(() => {});
+    shell(`cd ${work} && git reset -q -- marks.txt; git checkout -q -- marks.txt`);
   }
 }
 

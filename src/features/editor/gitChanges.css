@@ -1,0 +1,116 @@
+/* GV.2: lines changed against Git's index copy, beside the line numbers. Monaco draws each mark
+   as the whole decoration strip; the bar is drawn at its start, where a press opens the change
+   (Monaco's folding control takes the rest of the strip). Colors are the Git view's. */
+.editor-change {
+  --change-mark-width: 3px;
+  --change-mark-removed: 4px;
+}
+.editor-change::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--change-mark-width);
+  background: var(--color-status-warning);
+  content: '';
+  cursor: pointer;
+}
+.editor-change-added::before {
+  background: var(--color-status-success);
+}
+/* Removed lines have no line of their own: a short bar on the edge where they were. */
+.editor-change-deleted::before {
+  top: auto;
+  bottom: calc(var(--change-mark-removed) / -2);
+  width: calc(var(--change-mark-width) * 2);
+  height: var(--change-mark-removed);
+  background: var(--color-status-error);
+}
+.editor-change-deleted.editor-change-above::before {
+  top: 0;
+  bottom: auto;
+}
+
+/* The change opened between the lines. Monaco sizes the room; the lines scroll inside it. */
+.change-peek {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--font-small);
+}
+.change-peek:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: calc(var(--border-width-focus) * -1);
+}
+.change-peek-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-sm);
+}
+.change-peek-head button {
+  min-height: 0;
+  padding: var(--space-xxs) var(--space-sm);
+  font-size: var(--font-small);
+  line-height: var(--font-leading-tight);
+}
+.change-peek-title {
+  margin-right: var(--space-xs);
+  color: var(--color-text-secondary);
+}
+.change-peek-tools {
+  display: inline-flex;
+  gap: var(--space-xxs);
+  margin-left: auto;
+}
+.change-peek-head .change-peek-tool {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-xxs);
+  background: none;
+  color: inherit;
+}
+.change-peek-head .change-peek-tool:hover {
+  background: var(--color-action-hover);
+}
+.change-peek-tool[data-down] svg {
+  transform: rotate(180deg);
+}
+.change-peek-note {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--space-sm) var(--space-xxs);
+  color: var(--color-status-warning);
+}
+.change-peek-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  white-space: pre;
+}
+.change-peek-line {
+  padding: 0 var(--space-sm);
+}
+.change-peek-line[data-side='removed'] {
+  background: color-mix(in srgb, var(--color-status-error) 16%, transparent);
+}
+.change-peek-line[data-side='added'] {
+  background: color-mix(in srgb, var(--color-status-success) 16%, transparent);
+}
+.change-peek-sign {
+  display: inline-block;
+  width: 1.5em;
+  color: var(--color-text-secondary);
+}
+.change-peek-more {
+  padding: 0 var(--space-sm);
+  color: var(--color-text-secondary);
+}
