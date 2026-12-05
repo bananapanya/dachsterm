@@ -1,6 +1,8 @@
 import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { ContextMenu, type MenuPoint, type MenuRequest } from '../components/ContextMenu';
+import { AgentHookDialog } from '../features/agentMonitor/AgentHookDialog';
+import { hookMachineName, type HookRequest } from '../features/agentMonitor/agentHooks';
 import { kubeMenu } from '../features/kube/kubeModel';
 import type { HandoffOf } from '../lib/handoff';
 import { call, errorText } from '../lib/ipc';
@@ -9,6 +11,7 @@ import { highlightLibrary } from '../features/terminal/highlightStore';
 import { isRecording, logStatusOf } from '../features/terminal/logStatus';
 import type { TerminalSession } from '../features/terminal/session';
 import { capabilities } from '../features/terminal/sessionKind';
+import { tabMachine } from './agentSources';
 import { tabMenuEntries, type TabCommand } from './tabMenu';
 import { reviewable } from './useReviewTabs';
 import type { AgentCommand } from '../features/agents/agentHere';
@@ -61,6 +64,7 @@ export function useTabMenu({
   actions: TabActions;
 }) {
   const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const [hooks, setHooks] = useState<HookRequest | null>(null);
   const open = (key: string, at: MenuPoint) => {
     const group = groupOfTab(workspace.layout.root, key);
     if (!group) return;
@@ -111,6 +115,11 @@ export function useTabMenu({
       splitRight: () => session && actions.split(session, right),
       claude: () => startAgent('claude'),
       codex: () => startAgent('codex'),
+      agentHooks: () => {
+        const machine = session && tabMachine(session);
+        if (machine)
+          setHooks({ machine, name: hookMachineName({ id: machine, name: session.profile.name }) });
+      },
       detach: () => session && actions.detach(session),
       disconnect: () => void session?.disconnect(),
       reconnect: () => session && actions.reconnect(session),
@@ -152,6 +161,7 @@ export function useTabMenu({
           ? session.highlighter.enabled
           : null,
       agents: session?.kind === 'ssh' || session?.kind === 'local',
+      agentHooks: !!session && status === 'connected' && tabMachine(session) !== null,
       otherTabs: group.tabs.length - 1,
       narrow,
     });
@@ -160,13 +170,18 @@ export function useTabMenu({
       items: entries.map((entry) => ({ ...entry, run: run[entry.command] })),
     });
   };
-  const element = menu && (
-    <ContextMenu
-      label={tr('app.useTabMenu.tabMenu')}
-      at={menu.at}
-      items={menu.items}
-      close={() => setMenu(null)}
-    />
+  const element = (
+    <>
+      {menu && (
+        <ContextMenu
+          label={tr('app.useTabMenu.tabMenu')}
+          at={menu.at}
+          items={menu.items}
+          close={() => setMenu(null)}
+        />
+      )}
+      {hooks && <AgentHookDialog request={hooks} close={() => setHooks(null)} />}
+    </>
   );
   /** The tab menu's Close for the focused tab, for Command+W. False when no tab is open. */
   const closeFocused = () => {

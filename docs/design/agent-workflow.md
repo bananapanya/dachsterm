@@ -58,6 +58,7 @@
 
 - 이벤트: `agentHooks.ts`와 같다(UserPromptSubmit·PostToolUse → working, PermissionRequest·AskUserQuestion·권한 Notification → blocked, Stop → done, StopFailure → error, SubagentStart·SubagentStop). 여기에 `SessionStart`를 더해 세션 ID를 `OSC 777;DachsTerm;agent;session;claude;<UUID>`로 보낸다(§9의 재시작 복원이 쓴다. 입력 JSON의 `session_id`).
 - 명령: Windows는 PowerShell 5.1 한 줄(`[Console]::Out.Write(...)`, 세션 ID는 표준 입력의 JSON에서 읽음. `-Command` 아래에서 읽는 방법은 AW.1에서 확인), 그 밖은 지금 예시와 같은 `sh`. 기계의 OS로 고른다.
+  - AW.1 구현 기록: Claude Code 2.1.337은 Git Bash가 PATH에 있으면 훅을 `/usr/bin/bash -c`로 실행했다(위 실측표와 다름). 그래서 Windows 훅마다 `"shell": "powershell"`을 넣었고, 그러면 PowerShell 5.1로 돌며 `[Console]::In.ReadToEnd()`로 입력을 읽는다. 표지는 명령 끝 주석 `#dachsterm-status-hook`. 이 PC는 PowerShell 5.1이 인자 안 따옴표를 지우므로 JSON 대신 앱 데이터의 `agent-hooks/claude-status-hooks.json` 경로를 넘기고, WSL·SSH는 bash·zsh·fish 공통 따옴표로 JSON을 한 줄에 넣는다(서버에 파일을 남기지 않음). bash 4.2 이상은 `printf` 서식의 `\u001b`를 ESC로 바꾸므로 `sh` 명령은 역슬래시를 `%s` 인자에만 둔다.
 - 기존 훅 보존(3): 사용자의 훅 배열에 항목을 더할 뿐 바꾸거나 지우지 않는다. 앱이 넣은 항목은 명령 문자열의 고정 표지로 알아보고, 해제하면 그 항목만 지운다. 읽은 뒤 파일이 바뀌었으면 쓰지 않는다(`SetupError::ChangedMeanwhile`). 해석할 수 없는 설정 파일은 고치지 않고 오류로 알린다.
 - 입구(3): 터미널 탭 헤더 우클릭 `에이전트 상태 표시 설정…`(그 탭의 기계), AM 세션 우클릭의 기존 상태 줄 항목 옆, 설정 → 터미널의 기존 안내를 "설정한 기계 목록과 해제"로 바꾸고 복사용 예시는 접은 채 남긴다.
 - tmux: 신호가 tmux를 지나려면 기존 "tmux 설정 복사"가 그대로 필요하다. 앱은 tmux 설정을 바꾸지 않는다.

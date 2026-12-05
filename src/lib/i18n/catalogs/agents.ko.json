@@ -4,6 +4,7 @@
   "agents.agentHere.editTitle": "{agent} 즐겨찾기 수정",
   "agents.agentHere.favoriteName": "즐겨찾기 이름",
   "agents.agentHere.keepFavorite": "즐겨찾기에 추가(연결 목록에서 한 번에 시작)",
+  "agents.agentHere.statusHooksNote": "Claude Code에는 탭 상태 표시 훅을 --settings 시작 인자로 함께 넘깁니다. 기계의 설정 파일은 바꾸지 않습니다.",
   "agents.agentHere.title": "{agent} 시작",
   "agents.agentLaunchDialog.agentStart": "에이전트 시작",
   "agents.agentLaunchDialog.clearToUseLoginFolder": "비우면 로그인 폴더",

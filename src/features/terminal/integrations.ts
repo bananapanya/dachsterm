@@ -4,7 +4,13 @@ import { attachCommandMarks, commandNotice } from './commandMarks';
 import type { KittyKeyboard } from './kittyKeyboard';
 import { directoryFromOsc, terminalPreferences } from './preferences';
 import { osc52Notice, parseOsc52 } from './osc52';
-import { hookStatus, programStatusQueryReply, type ProgramStatus } from './programStatus';
+import {
+  agentSessionSignal,
+  hookStatus,
+  isAgentSessionReport,
+  programStatusQueryReply,
+  type ProgramStatus,
+} from './programStatus';
 import { isSubagentReport, subagentSignal } from './subagents';
 import { osc777Message, osc9Message, type AttentionReason } from './terminalNotify';
 
@@ -70,6 +76,12 @@ export function attachTerminalIntegrations(terminal: Terminal, host: Integration
     const hook = hookStatus(value);
     if (hook) {
       report(`state=${hook}:id=hook`);
+      return true;
+    }
+    // Before the subagent reports, which share the `agent;` prefix.
+    if (isAgentSessionReport(value)) {
+      const session = agentSessionSignal(value);
+      if (session && agent) agent.status.reportSession(session);
       return true;
     }
     if (isSubagentReport(value)) {

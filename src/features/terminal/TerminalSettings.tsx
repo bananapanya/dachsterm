@@ -14,7 +14,7 @@ import {
   useTerminalPreferences,
   type TerminalPreferences,
 } from './preferences';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import './terminalSettings.css';
 
 type Toggle = keyof {
@@ -22,7 +22,13 @@ type Toggle = keyof {
 };
 
 /** Terminal settings on their own, for a detached window that has no app settings. */
-export function TerminalSettings({ close }: { close: () => void }) {
+export function TerminalSettings({
+  close,
+  agentHooks,
+}: {
+  close: () => void;
+  agentHooks?: ReactNode;
+}) {
   return (
     <Dialog
       title={tr('terminal.terminalSettings.terminalSettings')}
@@ -30,7 +36,7 @@ export function TerminalSettings({ close }: { close: () => void }) {
       className="terminal-settings-dialog"
       close={close}
     >
-      <TerminalSettingsPanel />
+      <TerminalSettingsPanel agentHooks={agentHooks} />
     </Dialog>
   );
 }
@@ -41,7 +47,14 @@ export function TerminalSettings({ close }: { close: () => void }) {
  * Problems show inside the dialog, which has no pane. `openGit` is absent in a detached window,
  * which has no app settings to go to.
  */
-export function TerminalSettingsPanel({ openGit }: { openGit?: () => void }) {
+export function TerminalSettingsPanel({
+  openGit,
+  agentHooks,
+}: {
+  openGit?: () => void;
+  /** The machines with the agent status hooks, which the app lists (AW.1). */
+  agentHooks?: ReactNode;
+}) {
   const { fontSize, scrollback } = useTerminalDisplay();
   const preferences = useTerminalPreferences();
   const [message, setMessage] = useState('');
@@ -175,7 +188,7 @@ export function TerminalSettingsPanel({ openGit }: { openGit?: () => void }) {
       <HighlightSettings />
       <section className="dialog-section" aria-label={tr('terminal.terminalSettings.cliAgent')}>
         <h3>{tr('terminal.terminalSettings.cliAgent')}</h3>
-        <AgentHookGuide notice={setMessage} />
+        <AgentHookGuide notice={setMessage} machines={agentHooks} />
       </section>
       {message && <p role="status">{message}</p>}
     </>

@@ -1,62 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { agentHookExample, tmuxSettingsExample } from './agentHooks';
-import { hookStatus } from './programStatus';
+import { tmuxSettingsExample } from './agentHooks';
+import { agentSessionSignal, hookStatus, isAgentSessionReport } from './programStatus';
+import { isSubagentReport, subagentSignal } from './subagents';
 
-type Hooks = {
-  hooks: Record<string, { matcher?: string; hooks: { type: string; command: string }[] }[]>;
+/**
+ * What the status hooks print (the `agent-monitor` crate's `setup::hooks`, whose tests run them in
+ * `sh` and PowerShell and expect exactly these). The tab must read each of them.
+ */
+const printed = {
+  status: ['working', 'blocked', 'done', 'error'].map((s) => `DachsTerm;status;${s}`),
+  session: 'DachsTerm;agent;session;claude;0b5c5d55-2f86-4a39-9c39-3b1f6b2b7d11',
+  subagents: [
+    'DachsTerm;agent;start;agent-abc123;my-plugin/reviewer',
+    'DachsTerm;agent;stop;agent-abc123;my-plugin/reviewer',
+  ],
 };
 
-describe('agent hook example', () => {
-  const { hooks } = JSON.parse(agentHookExample) as Hooks;
-  const sequence = (event: string) => {
-    const { type, command } = hooks[event][0].hooks[0];
-    expect(type).toBe('command');
-    const output = /^printf '%s' '(.*)'$/.exec(command)![1];
-    return (JSON.parse(output) as { terminalSequence: string }).terminalSequence;
-  };
-
-  it.each([
-    ['UserPromptSubmit', 'working'],
-    ['PostToolUse', 'working'],
-    ['PermissionRequest', 'blocked'],
-    ['PreToolUse', 'blocked'],
-    ['Notification', 'blocked'],
-    ['Stop', 'done'],
-    ['StopFailure', 'error'],
-  ])('%s prints JSON the terminal reads as %s', (event, state) => {
-    const printed = sequence(event);
-    expect(printed.startsWith('\x1b]777;')).toBe(true);
-    expect(printed.endsWith('\x07')).toBe(true);
-    expect(hookStatus(printed.slice(6, -1))).toBe(state);
-  });
-
-  it('does not report an idle reminder as a program waiting for input', () => {
-    const types = hooks.Notification[0].matcher!.split('|');
-    expect(types).toContain('permission_prompt');
-    expect(types).not.toContain('idle_prompt');
-  });
-
-  it('marks only a question as waiting before a tool runs', () => {
-    expect(hooks.PreToolUse[0].matcher).toBe('AskUserQuestion');
-  });
-
-  it('has a shell-safe command with no single quote inside the JSON', () => {
-    for (const event of Object.keys(hooks).filter((e) => !e.startsWith('Subagent'))) {
-      const output = /^printf '%s' '(.*)'$/.exec(hooks[event][0].hooks[0].command)![1];
-      expect(output).not.toContain("'");
-    }
-  });
-
-  it('reports subagents from the hook input, with no tool beyond a POSIX shell (AC.8)', () => {
-    for (const [event, action] of [
-      ['SubagentStart', 'start'],
-      ['SubagentStop', 'stop'],
-    ]) {
-      const { matcher, hooks: list } = hooks[event][0];
-      expect(matcher).toBeUndefined();
-      expect(list[0].command).toContain(`DachsTerm;agent;${action};%s;%s`);
-      expect(list[0].command).not.toContain('jq');
-    }
+describe('agent status hooks', () => {
+  it('prints reports the tab reads', () => {
+    expect(printed.status.map(hookStatus)).toEqual(['working', 'blocked', 'done', 'error']);
+    expect(isAgentSessionReport(printed.session)).toBe(true);
+    expect(agentSessionSignal(printed.session)).toEqual({
+      program: 'claude',
+      sessionId: '0b5c5d55-2f86-4a39-9c39-3b1f6b2b7d11',
+    });
+    expect(printed.subagents.map(subagentSignal)).toEqual([
+      { action: 'start', id: 'agent-abc123', type: 'my-plugin/reviewer' },
+      { action: 'stop', id: 'agent-abc123', type: 'my-plugin/reviewer' },
+    ]);
+    // The session report shares the subagent prefix, so the tab reads it first.
+    expect(isSubagentReport(printed.session)).toBe(true);
+    expect(subagentSignal(printed.session)).toBeNull();
   });
 
   it('asks for the tmux settings the verification used', () => {

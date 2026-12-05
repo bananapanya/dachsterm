@@ -2,6 +2,7 @@
 //! servers of open SSH tabs. Reading the files and building the views is the `agent-monitor`
 //! crate's work; this module only reaches the machines. Reading changes and starts nothing; only
 //! the status line setup the user asks for writes (`statusline_setup`).
+pub mod hook_setup;
 mod sources;
 pub mod statusline_setup;
 

@@ -3,8 +3,11 @@ import { TerminalSession, type LocalTarget } from '../features/terminal/session'
 import { localTargetOf } from '../features/terminal/sessionKind';
 import { localTransport } from '../features/terminal/transport';
 import type { Profile } from '../lib/ipc';
+import { isMac } from '../lib/platform';
+import { localShell } from '../lib/shell';
 import { currentTranslation, tr } from '../lib/i18n';
 import type { ThemeDefinition } from '../themes/contract';
+import { hookedLaunch } from './agentHookLaunch';
 import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
 import type { Beside } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -61,7 +64,8 @@ export const localSession = (target: LocalTarget, at: LocalOpening, theme: Theme
  * Starts a local tab. One that was to start in a folder leaves no tab behind when it cannot,
  * for example because the folder is gone: `failed` gets the reason and closes the tab. A restored
  * tab starts again in the home folder and says why in the tab. A launch command is typed at the
- * first prompt; the shell already starts in the folder, so the launch carries none.
+ * first prompt, with the status hooks when it starts Claude Code; the shell already starts in the
+ * folder, so the launch carries none.
  */
 export async function startLocal(
   session: TerminalSession,
@@ -69,7 +73,10 @@ export async function startLocal(
   failed: (message: string) => void,
 ) {
   at.opened?.(session);
-  const launch = at.launch && { folder: '', command: at.launch.command };
+  const target = localTargetOf(session);
+  const where = { shell: target ? localShell(target, isMac) : 'posix', remote: false } as const;
+  const launch =
+    at.launch && (await hookedLaunch({ folder: '', command: at.launch.command }, where));
   if ((await connectWithLaunch(session, null, false, { launch })) === 'noPrompt' && launch)
     session.notice(tr('app.useAgentLaunch.notTypedRestored', { line: launch.command }));
   const { status, message } = session.snapshot();

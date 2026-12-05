@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-hooks-launch"
+description = "Enables the agent_hooks_launch command without any pre-configured scope."
+commands.allow = ["agent_hooks_launch"]
+
+[[permission]]
+identifier = "deny-agent-hooks-launch"
+description = "Denies the agent_hooks_launch command without any pre-configured scope."
+commands.deny = ["agent_hooks_launch"]

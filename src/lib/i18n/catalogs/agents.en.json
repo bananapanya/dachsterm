@@ -4,6 +4,7 @@
   "agents.agentHere.editTitle": "Edit {agent} favorite",
   "agents.agentHere.favoriteName": "Favorite name",
   "agents.agentHere.keepFavorite": "Add to favorites (start in one click from the connection list)",
+  "agents.agentHere.statusHooksNote": "Claude Code also gets the tab status hooks as a --settings start argument. No settings file on the machine changes.",
   "agents.agentHere.title": "Start {agent}",
   "agents.agentLaunchDialog.agentStart": "Agent Launch",
   "agents.agentLaunchDialog.clearToUseLoginFolder": "Clear to login folder",

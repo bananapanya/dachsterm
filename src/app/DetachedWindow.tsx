@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon';
 import { ToolbarMenu } from '../components/ToolbarMenu';
 import { StatusBar } from './StatusBar';
 import { TitleBar } from './TitleBar';
+import { AgentHookMachines } from '../features/agentMonitor/AgentHookMachines';
 import { TerminalSettings } from '../features/terminal/TerminalSettings';
 import { CommandPanel } from '../features/terminal/CommandPanel';
 import { StatusBadge, useProgramSummary } from '../features/terminal/StatusBadge';
@@ -135,7 +136,9 @@ export function DetachedWindow({ id }: { id: string }) {
         sending={input.sending}
         input={<InputScopeControl input={input} />}
       />
-      {settingsOpen && <TerminalSettings close={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <TerminalSettings close={() => setSettingsOpen(false)} agentHooks={<AgentHookMachines />} />
+      )}
       {commandsOpen && (
         <CommandPanel
           sessions={session ? [session] : []}

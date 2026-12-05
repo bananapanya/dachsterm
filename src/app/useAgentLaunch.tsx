@@ -7,10 +7,17 @@ import type { TerminalSession } from '../features/terminal/session';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { Profile } from '../lib/ipc';
 import { tr } from '../lib/i18n';
+import { hookedLaunch } from './agentHookLaunch';
 import { agentOpening, favoritePlaceOf, type FolderFavorite } from './folderFavorites';
 import { folderOf, type Opening, type TabPlace } from './tabOpening';
 import { useFolderFavorites } from './useFolderFavorites';
 import type { Beside } from './useWorkspaceLayout';
+
+/** A server's start, with the status hooks when it starts Claude Code (AW.1). */
+async function serverStart(session: TerminalSession, start: Opening): Promise<Opening> {
+  if (!start.launch || session.kind !== 'ssh') return start;
+  return { ...start, launch: await hookedLaunch(start.launch, { shell: 'posix', remote: true }) };
+}
 
 type Here = { place: TabPlace; session: TerminalSession; agent: AgentCommand; beside?: Beside };
 
@@ -47,9 +54,10 @@ export function useAgentLaunch(
     tree: { ask, favorites: favorites.rows },
     here: (place: TabPlace, session: TerminalSession, agent: AgentCommand, beside?: Beside) =>
       setHere({ place, session, agent, beside }),
-    connect(session: TerminalSession, secret: string | null, remember: boolean, start: Opening) {
-      start.opened?.(session);
-      void connectWithLaunch(session, secret, remember, start).then((result) => {
+    connect(session: TerminalSession, secret: string | null, remember: boolean, at: Opening) {
+      at.opened?.(session);
+      void serverStart(session, at).then(async (start) => {
+        const result = await connectWithLaunch(session, secret, remember, start);
         if (result !== 'noPrompt') return;
         const line = firstLine(start);
         // A restored workspace opens many tabs at once; each says it in its own tab instead.

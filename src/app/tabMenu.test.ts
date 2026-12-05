@@ -73,6 +73,13 @@ describe('tabMenuEntries', () => {
     expect(telnet).not.toContain('claude');
     expect(commands({ capabilities: capabilities({ kind: 'serial' }) })).not.toContain('claude');
   });
+  it("sets up the agent status hooks of a connected tab's machine (AW.1)", () => {
+    const entries = tabMenuEntries({ ...base, agentHooks: true });
+    const at = entries.findIndex((e) => e.command === 'agentHooks');
+    expect(entries[at - 1].command).toBe('codex');
+    expect(entries[at].label).toBe('에이전트 상태 표시 설정…');
+    expect(commands({})).not.toContain('agentHooks');
+  });
   it('leaves the window-wide layout, zoom and named workspaces to the palette', () => {
     const list = commands({});
     for (const gone of ['splitDown', 'zoom', 'columns', 'single', 'saveWorkspace'])

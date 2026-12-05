@@ -21,6 +21,8 @@ const directory = await realpath(await mkdtemp(path.join(tmpdir(), 'dachsterm-fa
 const workName = 'fav 작업';
 const work = path.join(directory, workName);
 await mkdir(work);
+// Claude Code gets the app's status hooks file (AW.1); the scratch path needs no quoting in cmd.
+const hooks = `--settings ${path.join(directory, 'agent-hooks', 'claude-status-hooks.json')}`;
 
 let opened;
 async function launch() {
@@ -134,7 +136,7 @@ try {
   });
 
   await closeNewTab(page, () => keepFromTab(page, 'Claude Code', '작업 클로드'), {
-    typed: 'claude',
+    typed: `claude ${hooks}`,
   });
   await showSidebarView(page, '연결');
   const claudeRow = favoriteRow(page, '작업 클로드');
@@ -142,7 +144,7 @@ try {
   await expect(claudeRow).toContainText('Claude Code');
   console.log('PASS a tab menu start is kept as a favorite and starts in the typed folder');
 
-  await closeNewTab(page, () => claudeRow.click(), { typed: 'claude' });
+  await closeNewTab(page, () => claudeRow.click(), { typed: `claude ${hooks}` });
   console.log('PASS one click on the favorite opens a new shell in its folder and starts claude');
 
   const tabs = page.locator('.session-tab');
@@ -160,7 +162,7 @@ try {
   await expect(edit).toHaveCount(0);
   await expect(tabs).toHaveCount(tabCount);
   await closeNewTab(page, () => claudeRow.click(), {
-    typed: 'claude --continue --dangerously-skip-permissions',
+    typed: `claude ${hooks} --continue --dangerously-skip-permissions`,
   });
   console.log(
     'PASS editing a favorite starts nothing, and the next click uses the new mode and start way',

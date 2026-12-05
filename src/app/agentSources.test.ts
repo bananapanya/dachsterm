@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { machineTab, sshSources } from './agentSources';
+import { machineTab, sshSources, tabMachine } from './agentSources';
 
 const tab = (
   kind: 'ssh' | 'local' | 'ftp',
@@ -50,5 +50,18 @@ describe('agent monitor machine tabs', () => {
     expect(machineTab(tabs, 'ssh:c1')?.profile.name).toBe('web');
     expect(machineTab(tabs, 'local')).toBeUndefined();
     expect(machineTab(tabs, 'ssh:gone')).toBeUndefined();
+  });
+});
+
+describe('the machine of a tab', () => {
+  it('is the inverse of finding a tab of a machine', () => {
+    const tabs = [
+      local('wsl:Ubuntu', 'wsl'),
+      local('pwsh', 'shell'),
+      tab('ssh', 'c1', 'connected'),
+    ];
+    expect(tabs.map(tabMachine)).toEqual(['wsl:Ubuntu', 'local', 'ssh:c1']);
+    for (const t of tabs) expect(machineTab(tabs, tabMachine(t)!)).toBe(t);
+    expect(tabMachine(tab('ftp', 'c3', 'connected'))).toBeNull();
   });
 });
