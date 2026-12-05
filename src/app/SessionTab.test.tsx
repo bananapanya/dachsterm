@@ -78,6 +78,18 @@ describe('session tab status', () => {
     expect(label()).toBe('연결됨');
   });
 
+  it('colors the name of a tab out of sight that wants the user, and not the open one (AW.3)', async () => {
+    const { render, report, host } = setup();
+    const tab = () => host.querySelector('.session-tab')!;
+    await render(false);
+    await report('state=working');
+    expect(tab().className).not.toMatch(/attention-/);
+    await report('state=blocked');
+    expect(tab().classList.contains('attention-blocked')).toBe(true);
+    await render(true);
+    expect(tab().className).not.toMatch(/attention-/);
+  });
+
   it('keeps showing a program that waits for the user when its tab is opened', async () => {
     const { render, report, label } = setup();
     await render(false);

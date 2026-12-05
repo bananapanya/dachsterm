@@ -68,6 +68,15 @@
 .session-tab.selected {
   background: var(--color-surface-panel);
 }
+.session-tab.attention-blocked [role='tab'] {
+  color: var(--color-status-warning);
+}
+.session-tab.attention-done [role='tab'] {
+  color: var(--color-status-success);
+}
+.session-tab.attention-error [role='tab'] {
+  color: var(--color-status-error);
+}
 .tab-strip.focused-group .session-tab.selected {
   border-bottom-color: var(--color-action-primary);
 }

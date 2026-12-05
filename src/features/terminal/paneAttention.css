@@ -1,0 +1,29 @@
+/* Drawn over the terminal, which would cover an inset shadow on the sides. */
+.pane-attention {
+  position: absolute;
+  inset: 0;
+  /* Above xterm's own layers, like the broadcast target outline. */
+  z-index: var(--layer-pane-flash);
+  border: var(--border-width-focus) solid var(--pane-attention-color);
+  pointer-events: none;
+}
+.pane-attention[data-state='blocked'] {
+  --pane-attention-color: var(--color-status-warning);
+  animation: pane-attention-pulse 1.6s ease-in-out infinite;
+}
+.pane-attention[data-state='done'] {
+  --pane-attention-color: var(--color-status-success);
+}
+.pane-attention[data-state='error'] {
+  --pane-attention-color: var(--color-status-error);
+}
+@keyframes pane-attention-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pane-attention[data-state='blocked'] {
+    animation: none;
+  }
+}

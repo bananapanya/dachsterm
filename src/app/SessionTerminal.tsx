@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore, type ComponentProps } from 'react';
+import { PaneAttention } from '../features/terminal/PaneAttention';
 import { TerminalPane } from '../features/terminal/TerminalPane';
 import { ForwardPortDialog } from '../features/tunnels/ForwardPortDialog';
 import { PromptBranch } from './PromptBranch';
@@ -15,6 +16,7 @@ export function SessionTerminal(props: ComponentProps<typeof TerminalPane>) {
     <>
       <TerminalPane {...props}>
         <PromptBranch session={session} active={active} />
+        <PaneAttention session={session} />
       </TerminalPane>
       {connected && state.serverLink && (
         <ForwardPortDialog

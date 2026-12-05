@@ -1,14 +1,11 @@
 import { onLocaleChange, tr } from '../lib/i18n';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { TerminalSession } from '../features/terminal/session';
-import {
-  programSummaryText,
-  StatusBadge,
-  useProgramSummary,
-} from '../features/terminal/StatusBadge';
+import { programSummaryText, StatusBadge } from '../features/terminal/StatusBadge';
+import { paneAttention } from '../features/terminal/attentionState';
+import { useShownProgram } from '../features/terminal/PaneAttention';
 import { SubagentBadge, subagentCountText, useSubagents } from '../features/terminal/SubagentBadge';
 import { isRecording, useLogStatus } from '../features/terminal/logStatus';
-import { useSignWaiting } from '../features/terminal/agentSign';
 import { capabilities } from '../features/terminal/sessionKind';
 import { gitSentence, gitTooltip } from '../features/git/gitStatus';
 import { gitStatusOf, useGitStatus } from '../features/git/useGitStatus';
@@ -52,7 +49,6 @@ export function SessionTab({
   close: () => void;
 }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
-  const summary = useProgramSummary(session.programStatus);
   const subagents = useSubagents(session.programStatus);
   const log = useLogStatus(capabilities(session).log ? session.connectionId : null);
   // Opening the tab counts as seeing a result, whichever way the user got here. A result arriving
@@ -66,8 +62,9 @@ export function SessionTab({
   useEffect(() => {
     if (active) gitStatusOf(session)?.request('activate');
   }, [active, session]);
-  const signing = useSignWaiting(session.agentSign, session.connectionId);
-  const program = state.status === 'connected' ? (signing ?? summary) : null;
+  const program = useShownProgram(session);
+  // The open tab's pane carries the outline; a tab out of sight colors its name instead.
+  const attention = active ? null : paneAttention(program);
   // The branch shows in the status bar; the tab carries it only for its name and tooltip.
   const label = [
     session.profile.name,
@@ -77,7 +74,7 @@ export function SessionTab({
   ].filter(Boolean);
   return (
     <div
-      className={`session-tab ${active ? 'selected' : ''}`}
+      className={`session-tab ${active ? 'selected' : ''} ${attention ? `attention-${attention}` : ''}`}
       data-tab-key={tabKey({ kind: 'session', tabId: session.tabId })}
     >
       <button

@@ -1,6 +1,7 @@
 // Isolated UI fixture. This is not part of the production entry point or an SSH test.
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { PaneAttention } from '../../../src/features/terminal/PaneAttention';
 import { TerminalPane } from '../../../src/features/terminal/TerminalPane';
 import { TerminalSession } from '../../../src/features/terminal/session';
 import { TerminalSettings } from '../../../src/features/terminal/TerminalSettings';
@@ -75,7 +76,10 @@ function Fixture() {
       <button onClick={() => setSettings(true)}>터미널 설정</button>
       {settings && <TerminalSettings close={() => setSettings(false)} />}
       <div style={{ height: 560, display: 'flex', flexDirection: 'column' }}>
-        <TerminalPane session={session} active={active} theme={theme} reconnect={() => {}} />
+        <TerminalPane session={session} active={active} theme={theme} reconnect={() => {}}>
+          {/* The app adds the outline the same way, in SessionTerminal. */}
+          <PaneAttention session={session} />
+        </TerminalPane>
       </div>
     </>
   );
