@@ -2,6 +2,12 @@ import { test, expect } from '@playwright/test';
 import { themes } from '../../src/themes/registry';
 import { openPreview } from './helpers';
 
+const rgb = (hex: string) =>
+  `rgb(${hex
+    .match(/[a-f\d]{2}/gi)!
+    .map((v) => parseInt(v, 16))
+    .join(', ')})`;
+
 test('every theme applies to the existing terminal and persists across reload', async ({
   page,
 }) => {
@@ -20,18 +26,27 @@ test('every theme applies to the existing terminal and persists across reload', 
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id);
     await expect(page.locator('html')).toHaveCSS('color-scheme', theme.colorScheme);
     expect(await page.evaluate(() => localStorage.getItem('dachsterm.theme'))).toBe(theme.id);
+    const { app, panel, subtle } = theme.color.surface;
+    const thumbnail = page.locator('.theme-card[data-selected="true"] .theme-thumbnail');
+    await expect(thumbnail.locator('.theme-mini-toolbar')).toHaveCSS('background-color', rgb(app));
+    await expect(thumbnail.locator('.theme-mini-sidebar')).toHaveCSS(
+      'background-color',
+      rgb(subtle),
+    );
+    await expect(thumbnail.locator('.theme-mini-terminal')).toHaveCSS(
+      'background-color',
+      rgb(panel),
+    );
     await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
-    const values = await page.locator('.xterm-scrollable-element').evaluate((element) => ({
-      terminal: getComputedStyle(element).backgroundColor,
-      frame: getComputedStyle(document.querySelector('.toolbar')!).backgroundColor,
-    }));
-    const rgb = (hex: string) =>
-      `rgb(${hex
-        .match(/[a-f\d]{2}/gi)!
-        .map((v) => parseInt(v, 16))
-        .join(', ')})`;
-    expect(values.terminal).toBe(rgb(theme.terminal.background));
-    expect(values.frame).toBe(rgb(theme.color.surface.app));
+    await expect(page.locator('.toolbar')).toHaveCSS('background-color', rgb(app));
+    await expect(page.locator('.status-bar')).toHaveCSS('background-color', rgb(app));
+    await expect(page.locator('.workspace-sidebar')).toHaveCSS('background-color', rgb(subtle));
+    await expect(page.locator('.tab-strip')).toHaveCSS('background-color', rgb(subtle));
+    await expect(page.locator('.session-tab.selected')).toHaveCSS('background-color', rgb(panel));
+    await expect(page.locator('.xterm-scrollable-element')).toHaveCSS(
+      'background-color',
+      rgb(panel),
+    );
     const selectedView = page.locator('.sidebar-tabs [aria-selected="true"]');
     await selectedView.hover();
     await expect(selectedView).toHaveCSS('background-color', rgb(theme.color.action.selected));

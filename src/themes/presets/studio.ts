@@ -1,15 +1,16 @@
 import { tr } from '../../lib/i18n';
 import { createTheme } from './create';
 
-// The two finishes in apple.com/kr/imac/'s color selector (silver has one finish).
+// Rear and front swatches from Apple's iMac selector, followed by the frame tone.
+// A richer tint of each finish gives the outer bands depth, even for pale yellow and silver.
 const finishes = [
-  ['Blue', '#547EAE', '#ACBFD8'],
-  ['Purple', '#827EB2', '#B8B2CF'],
-  ['Pink', '#DE5F7D', '#F3B5C3'],
-  ['Orange', '#E3704B', '#F5C1A7'],
-  ['Yellow', '#EDD142', '#F5E4AE'],
-  ['Green', '#3E935C', '#A4C2AE'],
-  ['Silver', '#E3E4E5', '#E3E4E5'],
+  ['Blue', '#547EAE', '#ACBFD8', '#C6DBEF'],
+  ['Purple', '#827EB2', '#B8B2CF', '#DAD3EB'],
+  ['Pink', '#DE5F7D', '#F3B5C3', '#F5CEDA'],
+  ['Orange', '#E3704B', '#F5C1A7', '#F3D3BD'],
+  ['Yellow', '#EDD142', '#F5E4AE', '#F0DFA4'],
+  ['Green', '#3E935C', '#A4C2AE', '#C6DFCE'],
+  ['Silver', '#E3E4E5', '#E3E4E5', '#D9DEE2'],
 ] as const;
 
 function mix(base: string, tint: string, amount: number) {
@@ -23,11 +24,12 @@ function mix(base: string, tint: string, amount: number) {
   return '#' + channels.join('');
 }
 
-export const studioThemes = finishes.map(([name, finish, front]) => {
-  const paper = mix('#FFFFFF', front, 0.24);
+export const studioThemes = finishes.map(([name, finish, front, frame]) => {
+  const paper = mix('#FFFFFF', front, 0.26);
   const ink = mix('#14191F', finish, 0.13);
-  const primary = mix(finish, '#101316', 0.66);
-  const muted = mix(ink, '#FFFFFF', 0.2);
+  const primary = mix(finish, '#101316', 0.71);
+  const muted = mix(ink, '#FFFFFF', 0.14);
+  const selectionTint = mix(finish, primary, 0.55);
   return createTheme({
     id: 'studio-' + name.toLowerCase(),
     name: 'Studio ' + name,
@@ -36,15 +38,15 @@ export const studioThemes = finishes.map(([name, finish, front]) => {
     get description() {
       return tr('themes.studio.description', { name });
     },
-    surfaces: [mix(paper, ink, 0.115), paper, mix(paper, ink, 0.055), mix(paper, front, 0.36)],
+    surfaces: [frame, paper, mix(paper, frame, 0.5), mix(paper, frame, 0.75)],
     text: [ink, muted],
     borders: [mix(paper, finish, 0.55), mix(paper, front, 0.6), mix(finish, '#30353A', 0.59)],
     primary,
     onAction: '#FFFFFF',
     accent: front,
     onAccent: ink,
-    interaction: [mix(paper, front, 0.32), mix(paper, front, 0.65), mix(paper, finish, 0.29)],
-    status: ['#245734', '#224F71', '#6C4516', '#8A3242'],
+    interaction: [frame, mix(frame, ink, 0.08), mix(frame, selectionTint, 0.24)],
+    status: ['#204D30', '#1D4765', '#623E13', '#7D2B3C'],
     ansi: [
       ink,
       '#942F47',

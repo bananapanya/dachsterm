@@ -1,7 +1,8 @@
 import { tr } from '../../lib/i18n';
 import type { ThemeDefinition } from '../contract';
 import { foundations } from '../foundations';
-const surface = { app: '#EDE8DD', panel: '#FFFCF5', subtle: '#F4F0E7', header: '#F1EADB' };
+// The original cream paper and canvas, with a warmer parchment edge around the window.
+const surface = { app: '#F1E7D3', panel: '#FFFCF5', subtle: '#F7F2E7', header: '#F1EADB' };
 const text = {
   primary: '#263447',
   secondary: '#4F5960',

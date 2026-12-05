@@ -7,14 +7,14 @@ import {
   draculaTheme,
   nordTheme,
   catppuccinTheme,
-  gruvboxLightTheme,
-  gruvboxDarkTheme,
   solarizedLightTheme,
   solarizedDarkTheme,
   greenTheme,
   amberTheme,
 } from './presets/collection';
 import {
+  gruvboxLightTheme,
+  gruvboxDarkTheme,
   retroLightTheme,
   retroDarkTheme,
   retroBlueLightTheme,

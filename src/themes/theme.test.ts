@@ -4,26 +4,28 @@ import { cssVariables } from './adapters/css';
 import { terminalFontFamily, terminalTheme } from './adapters/xterm';
 import { chartTheme } from './adapters/chart';
 import type { ThemeDefinition } from './contract';
-function contrast(a: string, b: string) {
-  const luminance = (hex: string) =>
-    hex
-      .match(/[a-f\d]{2}/gi)!
-      .map((x) => parseInt(x, 16) / 255)
-      .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
-      .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
-  const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (values[0] + 0.05) / (values[1] + 0.05);
-}
-// OKLab lightness on a 0-100 scale: equal steps look equal in light and dark themes alike.
-function lightness(hex: string) {
-  const [r, g, b] = hex
+function linearRgb(hex: string) {
+  return hex
     .match(/[a-f\d]{2}/gi)!
     .map((x) => parseInt(x, 16) / 255)
     .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+}
+function contrast(a: string, b: string) {
+  const luminance = (hex: string) =>
+    linearRgb(hex).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+function oklab(hex: string) {
+  const [r, g, b] = linearRgb(hex);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  return 100 * (0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s);
+  return {
+    lightness: 100 * (0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s),
+    a: 100 * (1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s),
+    b: 100 * (0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s),
+  };
 }
 describe('theme contract', () => {
   it('preserves the classic default and safely falls back for unknown persisted IDs', () => {
@@ -45,6 +47,20 @@ describe('theme contract', () => {
     expect(family.startsWith(defaultTheme.foundations.font.mono)).toBe(true);
     expect(family).toContain('Nerd Font Mono');
   });
+  it.each([
+    ['pms-retro-light', '#FFFCF5'],
+    ['github-light', '#FFFFFF'],
+    ['github-dark', '#0D1117'],
+    ['solarized-light', '#FDF6E3'],
+    ['solarized-dark', '#002B36'],
+    ['dracula', '#282A36'],
+    ['nord', '#2E3440'],
+    ['catppuccin-mocha', '#1E1E2E'],
+    ['gruvbox-light', '#FBF1C7'],
+    ['gruvbox-dark', '#282828'],
+  ])('%s uses its reference background for content', (id, base) => {
+    expect(getTheme(id).color.surface.panel).toBe(base);
+  });
   it('derives every renderer from an unregistered replacement definition', () => {
     const alternative: ThemeDefinition = structuredClone(defaultTheme);
     alternative.id = 'test-only';
@@ -60,11 +76,52 @@ describe('theme contract', () => {
   // recedes, so the regions read apart without hard lines (a lone panel colour looked like one sheet).
   it.each(themes)('$name steps its surfaces from content out to the frame', (theme) => {
     const { panel, subtle, app } = theme.color.surface;
-    const inward = lightness(panel) - lightness(subtle);
-    expect(inward, 'panel to subtle').toBeGreaterThanOrEqual(2);
-    expect(inward, 'panel to subtle').toBeLessThanOrEqual(5);
-    expect(lightness(subtle) - lightness(app), 'subtle to app').toBeGreaterThanOrEqual(2);
-    expect(lightness(panel) - lightness(app), 'panel to app').toBeLessThanOrEqual(9);
+    expect(theme.terminal.background).toBe(panel);
+    const [content, sidebar, frame] = [panel, subtle, app].map(oklab);
+    for (const step of [
+      content.lightness - sidebar.lightness,
+      sidebar.lightness - frame.lightness,
+    ]) {
+      expect(step).toBeGreaterThanOrEqual(2);
+      expect(step).toBeLessThanOrEqual(5);
+    }
+    expect(content.lightness - frame.lightness).toBeLessThanOrEqual(9);
+    // Gray paper has no meaningful hue. Where the base is tinted, keep that tint in
+    // both surrounding bands (Mocha's official Mantle and Crust deliberately soften it).
+    const chroma = Math.hypot(content.a, content.b);
+    if (chroma >= 1) {
+      for (const band of [sidebar, frame]) {
+        const tint = (content.a * band.a + content.b * band.b) / chroma;
+        expect(tint, 'base tint in surrounding band').toBeGreaterThan(chroma / 2);
+      }
+    }
+  });
+  it.each(themes)('$name distinguishes hover from the sidebar, press and selection', (theme) => {
+    const { action, surface } = theme.color;
+    const hover = oklab(action.hover);
+    for (const background of [surface.subtle, action.active, action.selected]) {
+      const other = oklab(background);
+      expect(
+        Math.hypot(hover.lightness - other.lightness, hover.a - other.a, hover.b - other.b),
+      ).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('carries each Studio finish through the sidebar and frame', () => {
+    for (const theme of themes.filter((theme) => theme.category === 'Studio')) {
+      const { surface, action } = theme.color;
+      const tones = [surface.panel, surface.subtle, surface.app].map(oklab);
+      const finish = oklab(action.accent);
+      const chroma = Math.hypot(finish.a, finish.b);
+      if (chroma < 1) {
+        for (const tone of tones) expect(Math.hypot(tone.a, tone.b), theme.name).toBeLessThan(1);
+      } else {
+        // Measure the part of each tint in the direction of its finish. Darkening with gray
+        // or adding saturation in an unrelated hue should not count as a stronger finish.
+        const tint = tones.map((tone) => (tone.a * finish.a + tone.b * finish.b) / chroma);
+        expect(tint[1] - tint[0], theme.name).toBeGreaterThan(0.7);
+        expect(tint[2] - tint[1], theme.name).toBeGreaterThan(0.7);
+      }
+    }
   });
   it.each(themes)('$name meets text, focus and meaningful input-boundary contrast', (theme) => {
     const { color, terminal } = theme;
