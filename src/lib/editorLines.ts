@@ -18,6 +18,18 @@ export type LineBarAction = { label: string; title?: string; run: () => void };
 export type LineBar = { line: number; actions: LineBarAction[] };
 
 /**
+ * A change against what Git holds (GV.2), drawn beside the line numbers: lines `from`..`to`, or
+ * for `deleted` the line the removed lines followed (0: they were above the first line).
+ */
+export type ChangeMark = { kind: 'added' | 'modified' | 'deleted'; from: number; to: number };
+
+/** A function key, with Alt or Shift, that runs an editor menu entry. */
+export type EditorKey = { code: `F${number}`; alt?: boolean; shift?: boolean };
+
+/** Room between two lines for a part's own view, such as a change's removed lines. */
+export type LineZone = { node: HTMLElement; remove: () => void };
+
+/**
  * What the parts a file tab adds to its editor (`EditorAddons`) read and draw. Lines count from 1.
  * Listeners return a function that removes them.
  */
@@ -32,6 +44,19 @@ export type EditorLines = {
   setEndNote(note: EndNote | null): void;
   /** A click on the note, with where it is drawn. */
   onEndNoteClick(listener: (anchor: DOMRect) => void): () => void;
+  /** Puts the cursor at the start of a line and scrolls it into view, selecting nothing. */
+  moveCursor(line: number): void;
+  /** Replaces every change mark. Held back while an input method composes a character. */
+  setChangeMarks(marks: ChangeMark[]): void;
+  /** A press on the change marks' strip of the margin, by line, marked or not. */
+  onChangeMarkClick(listener: (line: number) => void): () => void;
+  /**
+   * Room `rows` lines high after line `afterLine` (0: above the first), until removed. Escape in
+   * the editor or in the room calls `escape`. Removed only once no character is being composed.
+   */
+  addLineZone(afterLine: number, rows: number, escape: () => void): LineZone;
+  /** An entry in the right-click menu that `key` also runs while the editor has the focus. */
+  addKeyedMenuItem(item: EditorMenuItem, key: EditorKey): () => void;
   /** An entry in the editor's right-click menu, until the returned function removes it. */
   addMenuItem(item: EditorMenuItem): () => void;
   /**

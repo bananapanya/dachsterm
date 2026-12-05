@@ -59,6 +59,7 @@ export function createScreen(theme: ThemeDefinition, host: ScreenHost): Terminal
     screenReaderMode: true,
     // Decorations, which highlight rules color matches with, are a proposed API in xterm 6.
     allowProposedApi: true,
+    reflowCursorLine: transport.consoleHost,
   });
   const fit = new FitAddon();
   const search = new SearchAddon();

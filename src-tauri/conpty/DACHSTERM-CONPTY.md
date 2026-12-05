@@ -30,3 +30,30 @@ on Windows, the signer. Download again: `--fetch`. Update: change `version` (and
 only if the signature is Microsoft's, replace `LICENSE` and `NOTICE.md` from the
 matching tag, regenerate the notices, and repeat the local-tab measurements before
 committing.
+
+## Known differences from the system console host
+
+Measured with 1.25.261109001 in the debug app (hidden window, CDP), against the same build
+with the two files removed, in Command Prompt, Windows PowerShell 5.1 (PSReadLine) and Git Bash
+started from it; lines of 1.5, 2 and 3 times the width with Hangul and spaces, sent at once as a
+start line is, pasted, or typed a character at a time; right after the first prompt, after 2
+seconds, and right after a resize; 10 runs each.
+
+- Resize. This host reflows its own screen, the line with the cursor too, and does not draw it
+  again; the system host draws the whole screen again. xterm leaves the cursor line alone by
+  default, so a prompt wider than the new size was cut off on screen while the shell went on
+  writing after its wrapped end. It showed when a tab opened at xterm's unfitted 80×24 and was
+  fitted narrower right after its first prompt, as an agent start beside another tab is: the
+  folder favorites check failed 6 of 8 runs here and 0 of 8 under the system host. The app turns
+  on xterm's `reflowCursorLine` for every terminal under a console host (`consoleHost` in
+  `src/features/terminal/transport.ts`); the favorites check then passed 8 of 8 here and 4 of 4
+  under the system host. `scripts/test-local-conpty-native.mjs` checks a prompt wider than the
+  pane after a resize, which failed before the change.
+- Command Prompt's line editing. A wide character (Hangul, CJK) typed while one column is left
+  on the row is not drawn: the host sends only the cursor move, and the next character appears in
+  the third column of the next row. The command runs as typed, and the next resize draws the row
+  right. Typed a character at a time, every such line showed it (32 of 32; none under the system
+  host). A line sent in one write, as start lines and pastes are, is drawn whole, and PowerShell
+  and Git Bash draw their own lines. The app cannot avoid it; it is kept as a known difference.
+- Otherwise the same: ASCII lines in every case, and wide lines sent at once. Git Bash's own
+  line editing garbles long Hangul lines typed a character at a time under both hosts.

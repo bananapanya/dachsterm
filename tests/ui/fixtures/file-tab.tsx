@@ -7,6 +7,7 @@ import type { FileRead } from '../../../src/features/editor/fileRead';
 import type { ArchiveListing } from '../../../src/features/editor/preview/archiveModel';
 import type { GitFileDiff } from '../../../src/features/editor/gitFileDiff';
 import type { GitLinesResult } from '../../../src/features/editor/gitLines';
+import type { FilePlace } from '../../../src/features/editor/useGitBase';
 import type { GitRow } from '../../../src/features/git/gitViewModel';
 import type { BlameRead } from '../../../src/features/git/gitBlame';
 import type { ConflictRepo } from '../../../src/features/git/gitConflictStore';
@@ -88,6 +89,10 @@ declare global {
       applyAnswers?: GitLinesResult[];
       /** What a Git view would have told the tabs about repositories and their operations (GV.8). */
       conflictRepos?: ConflictRepo[];
+      /** `git_file_place` answers by path (GV.2); a path not here fails. */
+      places?: Record<string, FilePlace | { fail: string }>;
+      /** The path of every `git_file_place`, in order. */
+      placeCalls?: string[];
     };
     /** Lets a waiting `archive_list` answer. */
     __archiveRelease?: () => void;
@@ -196,6 +201,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         };
         if ('fail' in answer) throw answer.fail;
         return answer;
+      }
+      if (command === 'git_file_place') {
+        (state.placeCalls ??= []).push(args.path as string);
+        const answer = state.places?.[args.path as string];
+        if (!answer) throw `unexpected place of ${args.path}`;
+        if ('fail' in answer) throw answer.fail;
+        return structuredClone(answer);
       }
       if (command === 'git_apply') {
         (state.applies ??= []).push(structuredClone(args));

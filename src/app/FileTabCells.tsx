@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { FilePane } from '../features/editor/FilePane';
+import { GitChanges } from '../features/editor/GitChanges';
 import { GitDiffPane } from '../features/editor/GitDiffPane';
 import { diffTabTitle, type GitDiffTarget } from '../features/editor/gitFileDiff';
 import { useFileDirty } from '../features/editor/fileDocuments';
@@ -91,6 +92,7 @@ export function FileCell({
         <>
           <GitBlame {...props} openCommitFile={openCommitFile} />
           <GitConflicts {...props} openSides={openSides} />
+          <GitChanges {...props} />
         </>
       )}
     />
