@@ -1,8 +1,7 @@
 import { tr } from '../lib/i18n';
 import type { KubeMenu } from '../features/kube/kubeModel';
 import type { SessionCapabilities } from '../features/terminal/sessionKind';
-import { shortcutOf, titleOf } from './actionCatalog';
-import type { Preset } from './workspaceLayout';
+import { shortcutOf } from './actionCatalog';
 
 export type TabCommand =
   | 'search'
@@ -13,9 +12,10 @@ export type TabCommand =
   | 'sendBreak'
   | 'server'
   | 'review'
+  | 'newHere'
   | 'splitRight'
-  | 'splitDown'
-  | 'zoom'
+  | 'claude'
+  | 'codex'
   | 'detach'
   | 'disconnect'
   | 'reconnect'
@@ -25,11 +25,8 @@ export type TabCommand =
   | 'kube'
   | 'newChat'
   | 'copyChat'
-  | 'saveWorkspace'
-  | 'openWorkspace'
   | 'chatTerminal'
-  | 'chatWindow'
-  | Preset;
+  | 'chatWindow';
 export type TabMenuState = {
   /** What the tab's session supports, or null for a game or the preview. */
   capabilities: SessionCapabilities | null;
@@ -53,12 +50,10 @@ export type TabMenuState = {
   recording: boolean;
   /** Highlight rules run in this tab, or null when no rule exists or the tab has no terminal. */
   highlight?: boolean | null;
-  groupCount: number;
-  zoomed: boolean;
+  /** A shell where a CLI agent can start in a new tab: SSH or one of this PC's shells. */
+  agents?: boolean;
   /** Other tabs in the same group. */
   otherTabs: number;
-  /** All tabs in the window, which the arrange items lay out together. */
-  tabCount: number;
   /** A narrow window shows one group, so it cannot split. */
   narrow: boolean;
 };
@@ -142,18 +137,24 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
           : tr('app.tabMenu.closeKubernetesView'),
       disabled: state.connection !== 'live',
     });
+  // Opening the same target again, in the folder the tab's shell is in now. The window-wide layout,
+  // zoom and named workspaces live in the palette and shortcuts: they are not about this tab.
   const layout: TabMenuEntry[] = [];
   if (can?.split)
     layout.push(
-      { command: 'splitRight', label: tr('app.tabMenu.splitRight'), disabled: state.narrow },
-      { command: 'splitDown', label: tr('app.tabMenu.splitDown'), disabled: state.narrow },
+      { command: 'newHere', label: tr('app.tabMenu.newTabInSameFolder') },
+      {
+        command: 'splitRight',
+        label: tr('app.tabMenu.splitRightInSameFolder'),
+        shortcut: shortcutOf('tab.splitRight'),
+        disabled: state.narrow,
+      },
     );
-  layout.push({
-    command: 'zoom',
-    label: state.zoomed ? tr('app.tabMenu.restoreSplit') : tr('app.tabMenu.zoomIn'),
-    shortcut: shortcutOf('view.zoom'),
-    disabled: state.groupCount < 2,
-  });
+  if (can?.split && state.agents)
+    layout.push(
+      { command: 'claude', label: tr('app.tabMenu.claudeInSameFolder') },
+      { command: 'codex', label: tr('app.tabMenu.codexInSameFolder') },
+    );
   if (can?.detach)
     layout.push({
       command: 'detach',
@@ -167,20 +168,6 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       label: tr('app.tabMenu.splitToNewWindow'),
       disabled: !state.chatWindow,
     });
-  // The whole window at once: for two tabs or more, or to gather one tab out of a split. Named
-  // workspaces save or open the whole window too, and work with one tab or a narrow window.
-  const arrange: TabMenuEntry[] = [
-    ...((state.tabCount < 2 && state.groupCount < 2) || state.narrow
-      ? []
-      : ([
-          { command: 'columns', label: titleOf('layout.columns') },
-          { command: 'rows', label: titleOf('layout.rows') },
-          { command: 'grid', label: titleOf('layout.grid') },
-          { command: 'single', label: titleOf('layout.single'), disabled: state.groupCount < 2 },
-        ] satisfies TabMenuEntry[])),
-    { command: 'saveWorkspace', label: tr('app.tabMenu.saveAsWorkspace') },
-    { command: 'openWorkspace', label: tr('app.tabMenu.openWorkspace') },
-  ];
   const life: TabMenuEntry[] = [];
   if (state.connection === 'live')
     life.push({ command: 'disconnect', label: tr('app.tabMenu.disconnect') });
@@ -193,7 +180,7 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       disabled: state.otherTabs === 0,
     },
   );
-  return [view, layout, arrange, life]
+  return [view, layout, life]
     .filter((section) => section.length)
     .flatMap((section, i) =>
       section.map((entry, j) => (i > 0 && j === 0 ? { ...entry, separated: true } : entry)),

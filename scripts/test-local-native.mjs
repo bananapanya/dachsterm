@@ -1491,6 +1491,38 @@ try {
   await chooseTabMenu(page, '탭 닫기', splitShell);
   await expect(page.locator('.tab-strip')).toHaveCount(1);
   console.log('PASS Ctrl+Shift+Backslash splits the same shell to the right');
+  // The tab menu opens the same shell again in the folder it is in now, and starts an agent there.
+  // Claude Code in a new folder only asks whether to trust it, so closing the tab leaves nothing.
+  await command(
+    pane,
+    `Set-Location -LiteralPath '${scratch}'; Write-Output ('HERE' + '_CD')`,
+    'HERE_CD',
+  );
+  await showSidebarView(page, '파일');
+  await expect(localPath).toHaveAttribute('data-path', scratch, { timeout: 15000 });
+  await chooseTabMenu(page, '같은 경로로 오른쪽에 분할', pane);
+  await expect(page.locator('.tab-strip')).toHaveCount(2);
+  await command(splitShell, "Write-Output ('AT=' + (Get-Location).Path)", `AT=${scratch}`);
+  await chooseTabMenu(page, '탭 닫기', splitShell);
+  await expect(page.locator('.tab-strip')).toHaveCount(1);
+  console.log('PASS the tab menu splits the same shell in the folder it is in');
+  await chooseTabMenu(page, '같은 경로에서 Claude Code', pane);
+  const agentStart = page.getByRole('dialog', { name: 'Claude Code 시작', exact: true });
+  await expect(agentStart.getByRole('textbox', { name: '폴더' })).toHaveValue(scratch);
+  await agentStart.getByLabel('모드').selectOption('default');
+  await agentStart.getByLabel('시작 방식').selectOption('new');
+  await expect(agentStart.getByLabel('입력할 줄')).toHaveText('claude');
+  await agentStart.getByRole('button', { name: '시작', exact: true }).click();
+  await expect(page.locator('.tab-strip')).toHaveCount(2);
+  await expect(splitShell.locator('.xterm-accessibility-tree')).toContainText('claude', {
+    timeout: 20000,
+  });
+  await chooseTabMenu(page, '탭 닫기', splitShell);
+  await expect(page.locator('.tab-strip')).toHaveCount(1);
+  await showSidebarView(page, '연결');
+  console.log(
+    "PASS the tab menu starts Claude Code beside the shell, typed at the new shell's prompt",
+  );
   await page.getByRole('button', { name: 'Windows PowerShell 탭 닫기' }).click();
   await expect
     .poll(() =>

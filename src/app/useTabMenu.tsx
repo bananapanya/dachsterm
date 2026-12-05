@@ -11,12 +11,18 @@ import type { TerminalSession } from '../features/terminal/session';
 import { capabilities } from '../features/terminal/sessionKind';
 import { tabMenuEntries, type TabCommand } from './tabMenu';
 import { reviewable } from './useReviewTabs';
+import type { AgentCommand } from '../features/agents/agentHere';
 import type { Beside, Workspace } from './useWorkspaceLayout';
-import { allTabs, groupOfTab, groups, tabKey, type Preset } from './workspaceLayout';
+import { groupOfTab, tabKey } from './workspaceLayout';
 
 export type TabActions = {
-  /** Opens the same target again beside the group: a new connection and a new shell. */
-  split: (session: TerminalSession, beside: Beside) => void;
+  /**
+   * Opens the same target again in the folder the tab's shell is in, as a new connection and a new
+   * shell: beside the group, or as a tab of the focused group.
+   */
+  split: (session: TerminalSession, beside?: Beside) => void;
+  /** Asks how to start the agent, then starts it the same way as `split`. */
+  agent: (session: TerminalSession, agent: AgentCommand, beside?: Beside) => void;
   detach: (session: TerminalSession) => void;
   /** Opens the change review of the session's repository beside it. */
   server: (session: TerminalSession) => void;
@@ -40,10 +46,6 @@ export type TabActions = {
     toWindow: (key: string) => void;
     ask: (handoff: HandoffOf<'askAgent'>) => void;
   };
-  /** After the window's tabs were laid out again, to put focus back on a terminal. */
-  arranged: () => void;
-  /** Named workspaces: save the window's layout, or open the list of saved ones. */
-  workspaces: (which: 'save' | 'list') => void;
 };
 
 /** The tab header menu, shared by right-click, Shift+F10, the menu key and the ⋯ button. */
@@ -59,22 +61,18 @@ export function useTabMenu({
   actions: TabActions;
 }) {
   const [menu, setMenu] = useState<MenuRequest | null>(null);
-  const arrange = () =>
-    Object.fromEntries(
-      (['columns', 'rows', 'grid', 'single'] as Preset[]).map((preset) => [
-        preset,
-        () => {
-          workspace.preset(preset);
-          actions.arranged();
-        },
-      ]),
-    ) as Record<Preset, () => void>;
   const open = (key: string, at: MenuPoint) => {
     const group = groupOfTab(workspace.layout.root, key);
     if (!group) return;
     const session = sessionOf(key);
     const status = session?.snapshot().status;
     const select = () => workspace.select(group.id, key);
+    const right = { groupId: group.id, side: 'right' } as const;
+    // A narrow window shows one group, so an agent opens as a tab there.
+    const startAgent = (agent: AgentCommand) => {
+      if (narrow) select();
+      if (session) actions.agent(session, agent, narrow ? undefined : right);
+    };
     const run: Record<TabCommand, () => void> = {
       search: () => {
         select();
@@ -106,12 +104,13 @@ export function useTabMenu({
         ),
       server: () => session && actions.server(session),
       review: () => session && actions.review(session),
-      splitRight: () => session && actions.split(session, { groupId: group.id, side: 'right' }),
-      splitDown: () => session && actions.split(session, { groupId: group.id, side: 'bottom' }),
-      zoom: () => {
+      newHere: () => {
         select();
-        workspace.toggleZoom();
+        if (session) actions.split(session);
       },
+      splitRight: () => session && actions.split(session, right),
+      claude: () => startAgent('claude'),
+      codex: () => startAgent('codex'),
       detach: () => session && actions.detach(session),
       disconnect: () => void session?.disconnect(),
       reconnect: () => session && actions.reconnect(session),
@@ -125,9 +124,6 @@ export function useTabMenu({
         select();
         if (session) session.view.set({ kube: !session.view.snapshot().kube, kubeTerminal: false });
       },
-      ...arrange(),
-      saveWorkspace: () => actions.workspaces('save'),
-      openWorkspace: () => actions.workspaces('list'),
       closeOthers: () =>
         group.tabs.map(tabKey).forEach((other) => {
           if (other !== key) actions.close(other);
@@ -155,10 +151,8 @@ export function useTabMenu({
         session && can?.terminal && highlightLibrary().items.length
           ? session.highlighter.enabled
           : null,
-      groupCount: groups(workspace.layout.root).length,
-      zoomed: workspace.zoomed,
+      agents: session?.kind === 'ssh' || session?.kind === 'local',
       otherTabs: group.tabs.length - 1,
-      tabCount: allTabs(workspace.layout.root).length,
       narrow,
     });
     setMenu({

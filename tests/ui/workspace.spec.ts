@@ -1,5 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openGame, openPreview } from './helpers';
+
+/** Laying out every tab at once is in the palette, not in a tab's menu. */
+async function arrange(page: Page, title: string) {
+  await page.keyboard.press('Control+Shift+P');
+  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
+  await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill(title);
+  await palette.getByRole('option', { name: title }).click();
+  await expect(palette).toHaveCount(0);
+}
 
 for (const width of [1280, 800, 560, 360]) {
   test(`unified left sidebar, shortcuts and restart view at ${width}px`, async ({ page }) => {
@@ -66,9 +75,7 @@ test('a game fits a split group, pauses without the keyboard and keeps the previ
   await page.goto('/');
   await openPreview(page);
   await openGame(page, '블록 퍼즐');
-  // Laying out every tab at once is in the tab menu.
-  await page.getByRole('tab', { name: '블록 퍼즐', exact: true }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: '모든 탭 좌우' }).click();
+  await arrange(page, '모든 탭 좌우');
   const terminal = page.locator('.xterm');
   const game = page.getByRole('tabpanel', { name: '블록 퍼즐', exact: true });
   await expect(terminal).toBeVisible();
@@ -98,9 +105,7 @@ test('the start page opens in a saved split and the menus close after use', asyn
   await expect(page.locator('.tab-strip')).toHaveCount(4);
   await expect(page.getByRole('tab', { name: '시작하기', exact: true })).toHaveCount(0);
   await expect(menu).not.toHaveAttribute('open');
-  await page.getByRole('tab', { name: '터미널 미리보기', exact: true }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: '모든 탭 상하' }).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await arrange(page, '모든 탭 상하');
   await expect(page.locator('.tab-strip')).toHaveCount(2);
 });
 

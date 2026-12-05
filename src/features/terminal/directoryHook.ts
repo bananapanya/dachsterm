@@ -141,18 +141,21 @@ export class DirectoryHookInstaller {
     this.run++;
     this.filter.flush();
   }
-  /** Whether the shell waits at its prompt, idle, so text typed now reaches the shell. */
-  atPrompt() {
-    const terminal = this.host.terminal();
-    const buffer = terminal.buffer.active;
+  /** Whether nothing has been drawn or typed for a moment, outside a full-screen program. */
+  idle() {
+    const buffer = this.host.terminal().buffer.active;
     const now = Date.now();
     // Input may not have echoed yet on a slow link, and a program it starts must not get the hook.
-    if (
-      buffer.type !== 'normal' ||
-      now - this.lastOutput < quietBeforeTypingMs ||
-      now - this.lastInput < quietAfterInputMs
-    )
-      return false;
+    return (
+      buffer.type === 'normal' &&
+      now - this.lastOutput >= quietBeforeTypingMs &&
+      now - this.lastInput >= quietAfterInputMs
+    );
+  }
+  /** Whether the shell waits at its prompt, idle, so text typed now reaches the shell. */
+  atPrompt() {
+    if (!this.idle()) return false;
+    const buffer = this.host.terminal().buffer.active;
     const line = buffer.getLine(buffer.baseY + buffer.cursorY);
     return atShellPrompt(line?.translateToString(false, 0, buffer.cursorX) ?? '');
   }

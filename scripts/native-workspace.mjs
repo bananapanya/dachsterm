@@ -2,18 +2,24 @@
 import { expect } from '@playwright/test';
 
 /**
- * label: 좌우, 상하, 2 × 2 or 하나로. Laying out every tab is in any tab's menu; the focused
- * group's selected tab is used, since pressing another tab would move the focus first.
+ * Runs a palette item found by its title. Returns false, closing the palette, when the item is
+ * disabled, as laying out every tab is with nothing to lay out.
  */
+export async function choosePalette(page, title) {
+  await page.keyboard.press('ControlOrMeta+Shift+P');
+  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
+  await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill(title);
+  const item = palette.locator('[role="option"][aria-selected="true"]');
+  await expect(item).toContainText(title);
+  const run = (await item.getAttribute('aria-disabled')) !== 'true';
+  await page.keyboard.press(run ? 'Enter' : 'Escape');
+  await expect(palette).toHaveCount(0);
+  return run;
+}
+
+/** label: 좌우, 상하, 2 × 2 or 하나로. Laying out every tab is in the palette. */
 export async function arrangeTabs(page, label) {
-  await page
-    .locator('.tab-strip[data-focused-group="true"] [role="tab"][aria-selected="true"]')
-    .click({ button: 'right' });
-  const item = page.getByRole('menuitem', { name: `모든 탭 ${label}`, exact: true });
-  await page.getByRole('menu').waitFor();
-  // With nothing to lay out the menu leaves the items out (one tab) or disables them (one group).
-  if ((await item.count()) && (await item.isEnabled())) await item.click();
-  else await page.keyboard.press('Escape');
+  await choosePalette(page, `모든 탭 ${label}`);
 }
 
 /** Opens a game from the title bar's tools menu. */
