@@ -1,5 +1,7 @@
 import type { MonitorPalette } from '../../themes/adapters/agentMonitor';
+import type { AgentProgram } from '../../lib/agentResume';
 import type { Grid } from './grid';
+import { codexHeadroom, codexMap } from './codexCharacter';
 import { HATS, miniHatOf, miniMap } from './hats';
 import { busy, type Actor, type Pose, type SubActor } from './scene';
 
@@ -63,8 +65,12 @@ export function characterMap(f: Frame): string[] {
   return rows.map((r) => r.join(''));
 }
 
-/** Rows above the body a hat (or a raised hand) takes, for what is drawn over the character. */
-export function headroom(accessory: number) {
+/**
+ * Rows above the body a hat (or a raised hand) takes, for what is drawn over the character. A
+ * Codex session's character has its own shape ([`codexMap`]).
+ */
+export function headroom(accessory: number, program: AgentProgram = 'claude') {
+  if (program === 'codex') return codexHeadroom(accessory);
   const hat = HATS[accessory % HATS.length];
   const first = hat.findIndex((line) => /[^.]/.test(line));
   return first < 0 || first >= HEAD ? 1 : HEAD - first;
@@ -285,10 +291,11 @@ export function drawCharacter(
   if (move.glare && !move.moving && frame.eyes === 'open') frame.eyeDx = move.glare;
   const sx = grid.cw / 2;
   const sy = grid.ch / 2;
-  const body = move.flash ? p.title : p.character;
+  const codex = actor.session.program === 'codex';
+  const body = move.flash ? p.title : codex ? p.codex : p.character;
   const top = ground - CHARACTER_ROWS * sy;
   const left = x + dx * sx;
-  const map = characterMap(frame);
+  const map = codex ? codexMap(frame) : characterMap(frame);
   grid.pixels(map, left, top + dy * sy, lookColors(p, body));
   // A closed eye is a short line low in its pixel.
   map.forEach((row, r) => {

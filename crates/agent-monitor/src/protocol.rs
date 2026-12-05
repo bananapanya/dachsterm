@@ -3,10 +3,12 @@
 //! record is a header line `@@TAG args` and a body that ends at `\n@@<nonce>\n`, so a file that
 //! changes while it is read cannot shift the records after it.
 
+mod codex;
+
 use crate::discovery::{
     Chunk, Discovery, FileStat, RECENT_STATUSLINES, ReadRequest, RecentStatusline, subagent_id,
 };
-use crate::ended::{ENDED_DAYS, ENDED_LISTED, FoundEnded, HEAD_MAX};
+use crate::ended::{ENDED_DAYS, ENDED_LISTED, FoundEnded, HEAD_MAX, Program};
 
 /// Lists running sessions. Only `kill -0` and `/proc` decide whether a process runs; neither starts
 /// anything. `.key` files beside the session files are never opened.
@@ -86,8 +88,9 @@ fn ended_part(known: &[String]) -> String {
         list.push('\n');
     }
     format!(
-        "D={ENDED_DAYS}\nK={ENDED_LISTED}\nB={HEAD_MAX}\nW={}\n{ENDED}",
-        sh_quote(&list)
+        "D={ENDED_DAYS}\nK={ENDED_LISTED}\nB={HEAD_MAX}\nW={}\n{ENDED}{}",
+        sh_quote(&list),
+        codex::ENDED
     )
 }
 
@@ -108,12 +111,16 @@ pub fn parse_ended(output: &[u8], nonce: &str) -> Result<Option<Vec<FoundEnded>>
                 else {
                     continue;
                 };
-                list.push(FoundEnded {
-                    path: path.to_owned(),
+                let head = (!frame.body.is_empty()).then(|| frame.body.to_vec());
+                list.push(FoundEnded::new(
+                    Program::Claude,
+                    path.to_owned(),
                     modified,
-                    head: (!frame.body.is_empty()).then(|| frame.body.to_vec()),
-                    folder: None,
-                });
+                    head,
+                ));
+            }
+            (tag @ ("G" | "N"), Some(list)) => {
+                codex::ended_record(list, tag, frame.args, frame.body);
             }
             ("F", Some(list)) => {
                 if let (Some(last), Ok(dir)) = (list.last_mut(), std::str::from_utf8(frame.body)) {
@@ -154,14 +161,16 @@ pub fn read_script(nonce: &str, requests: &[ReadRequest]) -> String {
     script
 }
 
-/// Reads the ranges the last poll planned, then lists sessions: one round trip per poll. Both
-/// [`parse_chunks`] and [`parse_discovery`] take its output. With `ended`, the paths whose start
-/// the caller knows, it also lists the ended sessions' files for [`parse_ended`].
+/// Reads the ranges the last poll planned, then lists sessions, Codex's before Claude Code's:
+/// one round trip per poll. Both [`parse_chunks`] and [`parse_discovery`] take its output. With
+/// `ended`, the paths whose start the caller knows, it also lists the ended sessions' files for
+/// [`parse_ended`].
 pub fn poll_script(nonce: &str, requests: &[ReadRequest], ended: Option<&[String]>) -> String {
     let mut script = read_script(nonce, requests);
     if let Some(known) = ended {
         script.push_str(&ended_part(known));
     }
+    script.push_str(codex::DISCOVER);
     script.push_str(DISCOVER);
     script
 }
@@ -258,6 +267,9 @@ pub fn parse_discovery(output: &[u8], nonce: &str) -> Result<Discovery, String> 
                 {
                     discovery.recent.push(recent);
                 }
+            }
+            tag @ ("K" | "N") => {
+                codex::discovery_record(&mut discovery, tag, frame.args, frame.body);
             }
             _ => {}
         }

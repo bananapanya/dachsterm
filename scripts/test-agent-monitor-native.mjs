@@ -6,8 +6,14 @@
 // second made-up session of a live Linux process gets the same checks in that distribution's tab.
 // Without a running distribution those steps are skipped. On both machines the usage status line is
 // set up from the session menu and undone again (statusline-setup-check.mjs). A transcript with no
-// process is an ended session: its dim row continues it in a new tab in its own folder, where a
-// stand-in `claude` on PATH reports the folder and the arguments it got, so no real agent starts.
+// process is an ended session: its dim row continues it in a new tab in its own folder. The tab's
+// shell takes PATH from the system's settings, not from the app, so a stand-in on the app's PATH
+// is never found: an installed agent starts at its first screen with the made-up folder, with no
+// prompt, and the check ends that process (found by the session ID on its command line) before
+// the tab tells its folder. A made-up Codex folder
+// (CODEX_HOME) does the same for Codex (AW.7): a session whose writer lock a stand-in process holds
+// runs, with its turn, context and usage; a rollout nobody holds is an ended row continued with
+// `codex resume`; releasing the lock ends the first.
 import { expect } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -38,11 +44,6 @@ const transcript = path.join(project, `${sessionId}.jsonl`);
 const endedId = randomUUID();
 const endedWork = path.join(directory, 'am-ended');
 mkdirSync(endedWork);
-/** The stand-in `claude`, first on the app's PATH. */
-const bin = path.join(directory, 'bin');
-mkdirSync(bin);
-writeFileSync(path.join(bin, 'claude.cmd'), '@echo AMRESUME:%CD% %*\r\n');
-const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
 /** A process that lives until the check ends it, standing in for a Claude Code process. */
 const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], { stdio: 'ignore' });
 const now = Date.now();
@@ -146,6 +147,88 @@ write(
   }),
 );
 
+// Codex: a running session whose lock a PowerShell process holds as Codex does (LockFileEx), and an
+// ended one named in the session index.
+const codex = path.join(directory, 'codex');
+const codexId = randomUUID();
+const codexWork = path.join(directory, 'am-codex');
+mkdirSync(codexWork);
+const codexEndedId = randomUUID();
+const codexEndedWork = path.join(directory, 'am-codex-ended');
+mkdirSync(codexEndedWork);
+const day = new Date(now);
+const dayFolder = path.join(
+  codex,
+  'sessions',
+  String(day.getFullYear()),
+  String(day.getMonth() + 1).padStart(2, '0'),
+  String(day.getDate()).padStart(2, '0'),
+);
+const rollout = (id) => path.join(dayFolder, `rollout-2026-12-05T10-00-00-${id}.jsonl`);
+const record = (type, payload, ms = Date.now()) =>
+  `${JSON.stringify({ timestamp: iso(ms), type, payload })}\n`;
+const codexMeta = (id, cwd, ms) =>
+  record(
+    'session_meta',
+    { id, timestamp: iso(ms), cwd, originator: 'codex_cli_rs', cli_version: '0.155.1' },
+    ms,
+  );
+const codexRollout = rollout(codexId);
+write(
+  codexRollout,
+  codexMeta(codexId, codexWork, now) +
+    record('turn_context', { cwd: codexWork, model: 'gpt-fixture', effort: 'medium' }) +
+    record('event_msg', { type: 'task_started', turn_id: 't1' }) +
+    record('response_item', {
+      type: 'function_call',
+      name: 'exec_command',
+      arguments: JSON.stringify({ cmd: 'cargo test' }),
+      call_id: 'c1',
+    }) +
+    record('event_msg', {
+      type: 'token_count',
+      info: {
+        last_token_usage: { input_tokens: 67_000, output_tokens: 1_000, total_tokens: 68_000 },
+        model_context_window: 272_000,
+      },
+      rate_limits: {
+        primary: {
+          used_percent: 41,
+          window_minutes: 300,
+          resets_at: Math.floor(now / 1000) + 5400,
+        },
+        secondary: null,
+      },
+    }),
+);
+write(
+  rollout(codexEndedId),
+  codexMeta(codexEndedId, codexEndedWork, now - 7_200_000) +
+    record('response_item', {
+      type: 'message',
+      role: 'user',
+      content: [{ type: 'input_text', text: 'tidy the start page' }],
+    }),
+);
+write(
+  path.join(codex, 'session_index.jsonl'),
+  `${JSON.stringify({ id: codexEndedId, thread_name: 'start page', updated_at: iso(now) })}\n`,
+);
+const codexLock = path.join(codex, 'thread-writer-locks', `${codexId}.lock`);
+write(codexLock, '');
+write(path.join(codex, 'thread-writer-locks', `${codexEndedId}.lock`), '');
+const codexHolder = spawn(
+  'powershell.exe',
+  [
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    `$f = [IO.File]::Open('${codexLock}', 'Open', 'ReadWrite', 'ReadWrite'); $f.Lock(0, 1); 'held'; Start-Sleep 600`,
+  ],
+  { stdio: ['ignore', 'pipe', 'ignore'] },
+);
+await new Promise((resolve) => codexHolder.stdout.once('data', resolve));
+
 /** The first running distribution other than Docker's, or null. */
 const distro =
   spawnSync('wsl.exe', ['--list', '--running', '--quiet'], { encoding: 'utf16le' })
@@ -193,8 +276,8 @@ const app = await launchNativeApp({
   directory: path.join(directory, 'app'),
   env: {
     CLAUDE_CONFIG_DIR: claude,
+    CODEX_HOME: codex,
     WSLENV: [process.env.WSLENV, 'CLAUDE_CONFIG_DIR/p'].filter(Boolean).join(':'),
-    [pathKey]: [bin, process.env[pathKey]].filter(Boolean).join(path.delimiter),
   },
 });
 const { page } = app;
@@ -234,23 +317,63 @@ try {
   };
   await (await sessionMenu()).getByRole('menuitem', { name: '이 폴더에서 터미널 열기' }).click();
   await expect(shells).toHaveCount(2);
-  const shell = page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
-  const input = shell.locator('.xterm-helper-textarea');
-  await expect(shell.locator('.xterm-accessibility-tree')).toContainText(/\S/, { timeout: 15000 });
-  await input.focus();
-  await input.evaluate((element) => {
-    const data = new DataTransfer();
-    data.setData('text/plain', 'Write-Output ("AMPWD:" + (Get-Location).Path)');
-    element.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+  /** The shown PowerShell tab's screen, and its folder said on it as `AMPWD:<folder>`. */
+  const shell = () => page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
+  const sayFolder = async () => {
+    const input = shell().locator('.xterm-helper-textarea');
+    await input.focus();
+    await input.evaluate((element) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', 'Write-Output ("AMPWD:" + (Get-Location).Path)');
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await input.press('Enter');
+  };
+  /**
+   * Ends the agent the resume line of session `id` started, if one is installed: the processes
+   * whose command line holds the ID, with their children. Then the tab tells its folder. Returns
+   * those command lines: an agent's own screen can wipe the typed line off the tab.
+   */
+  const quitAndSayFolder = async (id) => {
+    const find = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${id}*' -and $_.Name -ne 'powershell.exe' } | ForEach-Object { "$($_.ProcessId)|$($_.CommandLine)" }`;
+    let found = [];
+    for (const end = Date.now() + 10_000; Date.now() < end && !found.length;) {
+      await page.waitForTimeout(1000);
+      found = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', find], {
+        encoding: 'utf8',
+        windowsHide: true,
+      })
+        .stdout.split(/\r?\n/)
+        .filter((line) => /^\d+\|/.test(line));
+    }
+    for (const line of found)
+      spawnSync('taskkill', ['/T', '/F', '/PID', line.split('|')[0]], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    await page.waitForTimeout(1000);
+    // An agent ended mid-screen leaves bracketed paste on, which Windows PowerShell's line editor
+    // does not read: the line is typed instead.
+    const input = shell().locator('.xterm-helper-textarea');
+    await input.focus();
+    await page.keyboard.type('Write-Output ("AMPWD:" + (Get-Location).Path)');
+    await input.press('Enter');
+    return found.map((line) => line.slice(line.indexOf('|') + 1));
+  };
+  /** The resume line ran: an agent started with it, or the tab shows it typed. */
+  const ran = async (started, screen, line) => {
+    if (started.length) expect(started.join('\n')).toContain(line.split(' ').slice(1).join(' '));
+    else await expect(screen).toContainText(line, { timeout: 15000 });
+  };
+  await expect(shell().locator('.xterm-accessibility-tree')).toContainText(/\S/, {
+    timeout: 15000,
   });
-  await input.press('Enter');
-  await expect(shell.locator('.xterm-accessibility-tree')).toContainText(
+  await sayFolder();
+  await expect(shell().locator('.xterm-accessibility-tree')).toContainText(
     `AMPWD:${realpathSync.native(work)}`,
-    {
-      timeout: 15000,
-    },
+    { timeout: 15000 },
   );
   console.log('PASS the session menu opens a terminal in the session folder');
   await (await sessionMenu()).getByRole('menuitem', { name: '같은 기계의 탭으로 이동' }).click();
@@ -264,15 +387,39 @@ try {
   console.log('PASS an ended session of this PC is listed under the table');
   await (await sessionMenu('am-ended')).getByRole('menuitem', { name: '이 세션 이어서' }).click();
   await expect(shells).toHaveCount(3);
-  const resumed = page
-    .getByRole('region', { name: 'Windows PowerShell 터미널', exact: true })
-    .locator('.xterm-accessibility-tree');
-  await expect(resumed).toContainText(`claude --resume ${endedId}`, { timeout: 15000 });
-  await expect(resumed).toContainText(
-    `AMRESUME:${realpathSync.native(endedWork)} --resume ${endedId}`,
-    { timeout: 15000 },
-  );
+  const resumed = shell().locator('.xterm-accessibility-tree');
+  await ran(await quitAndSayFolder(endedId), resumed, `claude --resume ${endedId}`);
+  await expect(resumed).toContainText(`AMPWD:${realpathSync.native(endedWork)}`, {
+    timeout: 20000,
+  });
   console.log('PASS continuing it types claude --resume in a new tab in its folder');
+
+  // 68,000 of Codex's 272,000 window: 25%, in a turn that has started and not ended.
+  await monitorTab.click();
+  await expect(summary).toContainText('am-codex working 25%', { timeout: 15_000 });
+  console.log('PASS a Codex session whose writer lock is held runs, with its turn and context');
+  const codexMenu = await sessionMenu('am-codex');
+  await expect(codexMenu.getByRole('menuitem', { name: '세션 ID 복사' })).toBeVisible();
+  await expect(codexMenu.getByRole('menuitem', { name: /사용 한도 표시/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  console.log('PASS the Codex session menu has no status line setup');
+  await expect(summary).toContainText('am-codex-ended ended', { timeout: 15_000 });
+  await (
+    await sessionMenu('am-codex-ended')
+  )
+    .getByRole('menuitem', { name: '이 세션 이어서' })
+    .click();
+  await expect(shells).toHaveCount(4);
+  const codexResumed = shell().locator('.xterm-accessibility-tree');
+  await ran(await quitAndSayFolder(codexEndedId), codexResumed, `codex resume ${codexEndedId}`);
+  await expect(codexResumed).toContainText(`AMPWD:${realpathSync.native(codexEndedWork)}`, {
+    timeout: 20000,
+  });
+  console.log('PASS continuing an ended Codex session types codex resume in its folder');
+  codexHolder.kill();
+  await monitorTab.click();
+  await expect(summary).not.toContainText('am-codex working', { timeout: 15_000 });
+  console.log('PASS the Codex session leaves when its lock is released');
 
   await checkStatusLineSetup({
     page,
@@ -347,6 +494,7 @@ try {
   console.log('PASS the session leaves when its process ends');
 } finally {
   holder.kill();
+  codexHolder.kill();
   wslHolder?.kill();
   if (wslWork) wsl('rmdir', wslWork);
   await app.stop();

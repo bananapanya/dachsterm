@@ -1,4 +1,5 @@
-//! Reads Claude Code's own files on a machine and turns them into what the agent monitor shows.
+//! Reads Claude Code's and Codex's own files on a machine and turns them into what the agent monitor
+//! shows.
 //!
 //! The crate never opens credentials (`*.key`, `.credentials.json`) and never calls a network
 //! service. Reading writes nothing: it reads session files, transcripts and the status line copies
@@ -6,6 +7,7 @@
 //! so that a status line script saves those copies. How the bytes arrive — direct file reads or the
 //! `sh` scripts in [`protocol`] — is the caller's choice.
 
+pub mod codex;
 mod discovery;
 mod ended;
 pub mod fs;
@@ -15,11 +17,14 @@ pub mod protocol;
 mod session_file;
 pub mod setup;
 mod statusline;
+mod track;
 mod transcript;
 mod view;
 
+pub use codex::{CodexLimits, CodexMonitor, CodexWindow};
 pub use discovery::{
-    Chunk, Discovery, FileStat, FoundSession, FoundSubagent, ReadRequest, RecentStatusline,
+    Chunk, Discovery, FileStat, FoundCodex, FoundSession, FoundSubagent, ReadRequest,
+    RecentStatusline,
 };
 pub use ended::{
     ENDED_DAYS, ENDED_LISTED, ENDED_MAX, EndedReader, EndedView, FoundEnded, HEAD_MAX, Head,
@@ -30,6 +35,6 @@ pub use session_file::{SessionFile, Status};
 pub use statusline::LimitWindow;
 pub use transcript::{Activity, Event, EventKind, Tokens};
 pub use view::{
-    Conflict, ContextView, LastUsage, MachineKind, MachineView, SessionView, Snapshot, State,
-    SubagentView, UsageView, Warning,
+    CodexUsageView, Conflict, ContextView, LastUsage, MachineKind, MachineView, SessionView,
+    Snapshot, State, SubagentView, UsageView, Warning,
 };

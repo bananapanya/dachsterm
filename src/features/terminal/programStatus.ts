@@ -1,3 +1,4 @@
+import type { AgentProgram } from '../../lib/agentResume';
 import { tr } from '../../lib/i18n';
 import { validId } from './programIds';
 import { TerminalSubagents } from './subagents';
@@ -28,7 +29,7 @@ export type ProgramSummary = {
 /** A state guessed for a program that reports nothing itself (AW.2, `localTabAgents.ts`). */
 export type ProgramEstimate = { state: 'working' | 'blocked' | 'done'; detail: string };
 /** Which agent conversation the tab runs, so it can be resumed later. */
-export type AgentSessionRef = { program: 'claude'; sessionId: string };
+export type AgentSessionRef = { program: AgentProgram; sessionId: string };
 
 export const programStatusQueryReply = '\x1b]7501;?\x1b\\';
 const states = new Set(['idle', 'working', 'done', 'blocked', 'error', 'clear']);

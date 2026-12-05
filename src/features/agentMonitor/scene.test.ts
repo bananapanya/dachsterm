@@ -6,6 +6,7 @@ import type { SessionView, Snapshot } from './types';
 const session = (over: Partial<SessionView> = {}): SessionView => ({
   key: 'local/s-1',
   machine: 'local',
+  program: 'claude',
   sessionId: 's-1',
   pid: 7,
   name: 'proj',
@@ -43,6 +44,7 @@ const snapshot = (sessions: SessionView[], at = 1000): Snapshot => ({
   usage: { fiveHour: null, sevenDay: null, rateLimitedUntil: null, source: null, asOf: null },
   conflicts: [],
   ended: [],
+  codexUsage: { primary: null, secondary: null, asOf: null, source: null },
 });
 
 describe('poses', () => {

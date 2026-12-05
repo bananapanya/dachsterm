@@ -1,9 +1,10 @@
 //! Reading this PC's files directly, for Windows where no `sh` is assumed.
 
 use crate::discovery::{
-    Chunk, Discovery, FileStat, RECENT_STATUSLINES, ReadRequest, RecentStatusline, subagent_id,
+    Chunk, Discovery, FileStat, FoundCodex, RECENT_STATUSLINES, ReadRequest, RecentStatusline,
+    subagent_id,
 };
-use crate::ended::{ENDED_LISTED, ENDED_MS, FoundEnded, HEAD_MAX, session_of};
+use crate::ended::{ENDED_LISTED, ENDED_MS, FoundEnded, HEAD_MAX, Program, session_of};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -129,7 +130,7 @@ pub fn ended(claude: &Path, now: i64, known: &[String]) -> Vec<FoundEnded> {
     let Ok(projects) = fs::read_dir(claude.join("projects")) else {
         return Vec::new();
     };
-    let mut files: Vec<(i64, PathBuf)> = projects
+    let files: Vec<(i64, PathBuf)> = projects
         .flatten()
         .filter_map(|project| fs::read_dir(project.path()).ok())
         .flat_map(|files| files.flatten())
@@ -142,6 +143,11 @@ pub fn ended(claude: &Path, now: i64, known: &[String]) -> Vec<FoundEnded> {
             (now - modified <= ENDED_MS).then_some((modified, path))
         })
         .collect();
+    found(Program::Claude, files, known)
+}
+
+/// The newest of `files`, `(modified, path)`, with the start of each unless its path is `known`.
+fn found(program: Program, mut files: Vec<(i64, PathBuf)>, known: &[String]) -> Vec<FoundEnded> {
     files.sort_by_key(|f| std::cmp::Reverse(f.0));
     files.truncate(ENDED_LISTED);
     files
@@ -149,12 +155,150 @@ pub fn ended(claude: &Path, now: i64, known: &[String]) -> Vec<FoundEnded> {
         .map(|(modified, path)| {
             let path = path.to_string_lossy().into_owned();
             let head = (!known.contains(&path)).then(|| read_head(&path));
-            FoundEnded {
-                path,
-                modified,
-                head,
-                folder: None,
+            FoundEnded::new(program, path, modified, head)
+        })
+        .collect()
+}
+
+/// Codex's rollouts, `<codex>/sessions/YYYY/MM/DD/rollout-*.jsonl`, with when each was written.
+fn rollouts(codex: &Path) -> Vec<(i64, PathBuf)> {
+    let dirs = |dir: &Path| -> Vec<PathBuf> {
+        fs::read_dir(dir)
+            .map(|e| {
+                e.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut files = Vec::new();
+    for year in dirs(&codex.join("sessions")) {
+        for month in dirs(&year) {
+            for day in dirs(&month) {
+                let Ok(entries) = fs::read_dir(&day) else {
+                    continue;
+                };
+                files.extend(entries.flatten().filter_map(|entry| {
+                    let path = entry.path();
+                    crate::codex::session_of(path.to_str()?)?;
+                    let meta = entry.metadata().ok().filter(|m| m.is_file())?;
+                    let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+                    Some((modified.as_millis() as i64, path))
+                }));
             }
+        }
+    }
+    files
+}
+
+/// The newest Codex rollouts written within the last days, as [`ended`] lists Claude Code's.
+pub fn codex_ended(codex: &Path, now: i64, known: &[String]) -> Vec<FoundEnded> {
+    let files: Vec<_> = rollouts(codex)
+        .into_iter()
+        .filter(|(modified, _)| now - modified <= ENDED_MS)
+        .collect();
+    let mut found = found(Program::Codex, files, known);
+    let names = codex_names(codex);
+    for file in &mut found {
+        let id = file.session().map(str::to_owned);
+        file.name = names
+            .iter()
+            .find(|(known, _)| Some(known) == id.as_ref())
+            .map(|(_, name)| name.clone());
+    }
+    found
+}
+
+/// The end of the session index, where the threads used lately are.
+const INDEX_TAIL: u64 = 256 * 1024;
+
+fn codex_names(codex: &Path) -> Vec<(String, String)> {
+    let Ok(mut file) = fs::File::open(codex.join("session_index.jsonl")) else {
+        return Vec::new();
+    };
+    let size = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut bytes = Vec::new();
+    if file
+        .seek(SeekFrom::Start(size.saturating_sub(INDEX_TAIL)))
+        .is_ok()
+    {
+        let _ = file.read_to_end(&mut bytes);
+    }
+    crate::codex::index_names(&bytes)
+}
+
+/// Whether a process holds a Codex writer lock. Codex takes it with `File::try_lock` (`LockFileEx`
+/// on Windows, `flock` elsewhere), so asking for a shared lock the same way fails while it is
+/// held. A lock taken here is let go at once; Codex taking it in that moment would be told the
+/// thread has a writer, as it is when two Codex processes open one thread.
+pub fn writer_held(path: &Path) -> bool {
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock))
+}
+
+/// A Codex session's rollout and when it was last written.
+pub fn codex_rollout(codex: &Path, id: &str) -> Option<(PathBuf, i64)> {
+    rollouts(codex)
+        .into_iter()
+        .find(|(_, path)| path.to_str().and_then(crate::codex::session_of) == Some(id))
+        .map(|(modified, path)| (path, modified))
+}
+
+/// The end of a rollout that is read for whether its last turn still runs.
+const TURN_TAIL: u64 = 256 * 1024;
+
+/// Whether a rollout's last turn is still going (`task_started` without `task_complete`), from
+/// its last records; None when they hold no turn. A record being written is left out.
+pub fn codex_turn_open(path: &Path) -> Option<bool> {
+    let mut file = fs::File::open(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    let start = size.saturating_sub(TURN_TAIL);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    let mut reader = if start > 0 {
+        crate::lines::LineReader::starting_mid_file()
+    } else {
+        crate::lines::LineReader::default()
+    };
+    let mut stats = crate::codex::CodexStats::default();
+    reader.feed(&bytes, |line| stats.record(line));
+    stats.turn_changed.map(|_| stats.turn_open)
+}
+
+/// This machine's running Codex sessions: those whose writer lock a process holds, and their
+/// rollouts. A lock without a rollout is a session not yet asked anything, which has nothing to
+/// show.
+pub fn codex_sessions(codex: &Path) -> Vec<FoundCodex> {
+    let Ok(locks) = fs::read_dir(codex.join("thread-writer-locks")) else {
+        return Vec::new();
+    };
+    let held: Vec<String> = locks
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let id = crate::codex::lock_session(name.to_str()?)?.to_owned();
+            writer_held(&entry.path()).then_some(id)
+        })
+        .collect();
+    if held.is_empty() {
+        return Vec::new();
+    }
+    let names = codex_names(codex);
+    let files = rollouts(codex);
+    held.into_iter()
+        .filter_map(|id| {
+            let (_, path) = files
+                .iter()
+                .find(|(_, p)| p.to_str().and_then(crate::codex::session_of) == Some(&id))?;
+            Some(FoundCodex {
+                rollout: stat(path)?,
+                name: names.iter().find(|(n, _)| *n == id).map(|(_, v)| v.clone()),
+                id,
+            })
         })
         .collect()
 }

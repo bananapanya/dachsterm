@@ -12,8 +12,8 @@ export type SessionColors = {
 
 /**
  * The agent monitor's colors. Every one comes from the theme's terminal colors, border and status
- * colors, so the monitor looks like that theme's terminal. Only the character keeps the mascot's
- * own color in every theme.
+ * colors, so the monitor looks like that theme's terminal. Only the characters keep their own
+ * colors in every theme: the mascot's, and a Codex session's.
  */
 export type MonitorPalette = {
   background: string;
@@ -34,6 +34,8 @@ export type MonitorPalette = {
   warningRgb: Rgb;
   sessions: SessionColors[];
   character: string;
+  /** A Codex session's character: its own fixed color, as the mascot's is. */
+  codex: string;
   /** The character's eyes: the darker of the terminal's text and background, as on its start screen. */
   eye: string;
   /** A glint on dark glasses, against `eye`. */
@@ -42,6 +44,7 @@ export type MonitorPalette = {
 };
 
 const character: Rgb = [217, 119, 87];
+const codex: Rgb = [96, 156, 214];
 const subagent: Rgb = [233, 168, 136];
 
 export const toRgb = (color: string): Rgb => {
@@ -118,6 +121,7 @@ export function agentMonitorPalette(theme: ThemeDefinition): MonitorPalette {
     warningRgb: toRgb(theme.color.status.warning),
     sessions,
     character: hex(character),
+    codex: hex(codex),
     eye: light ? t.foreground : t.background,
     glint: light ? t.background : t.foreground,
     subagent: hex(subagent),

@@ -26,12 +26,12 @@ fn transcript(cwd: &str, prompt: &str) -> String {
 }
 
 fn found(n: usize, modified: i64, head: Option<String>) -> FoundEnded {
-    FoundEnded {
-        path: format!("/h/.claude/projects/p/{}.jsonl", id(n)),
+    FoundEnded::new(
+        Program::Claude,
+        format!("/h/.claude/projects/p/{}.jsonl", id(n)),
         modified,
-        head: head.map(String::into_bytes),
-        folder: None,
-    }
+        head.map(String::into_bytes),
+    )
 }
 
 #[test]
@@ -283,6 +283,8 @@ fn the_listing_runs_under_sh() {
                 .arg("-c")
                 .arg(&script)
                 .env("CLAUDE_CONFIG_DIR", &claude)
+                // Not the user's own Codex rollouts.
+                .env("CODEX_HOME", format!("{root}/no codex"))
                 .output()
                 .unwrap();
             let files = crate::protocol::parse_ended(&output.stdout, "nonce1234")
@@ -323,10 +325,10 @@ fn the_listing_runs_under_sh() {
 }
 
 fn found_at(path: &Path, text: String) -> FoundEnded {
-    FoundEnded {
-        path: path.to_str().unwrap().replace('\\', "/"),
-        modified: NOW,
-        head: Some(text.into_bytes()),
-        folder: None,
-    }
+    FoundEnded::new(
+        Program::Claude,
+        path.to_str().unwrap().replace('\\', "/"),
+        NOW,
+        Some(text.into_bytes()),
+    )
 }

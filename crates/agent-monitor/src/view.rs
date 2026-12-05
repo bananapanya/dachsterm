@@ -1,6 +1,7 @@
 //! What the screen receives each poll. Field names are camelCase for the TypeScript side.
 
-use crate::ended::EndedView;
+use crate::codex::{CodexLimits, CodexWindow};
+use crate::ended::{EndedView, Program};
 use crate::statusline::LimitWindow;
 use crate::transcript::{Activity, Event, Tokens};
 use serde::Serialize;
@@ -78,7 +79,10 @@ pub struct SessionView {
     /// `<machine>/<sessionId>`: stable across polls.
     pub key: String,
     pub machine: String,
+    /// The agent the session is: Claude Code or Codex.
+    pub program: Program,
     pub session_id: String,
+    /// The session's process; 0 where the session's files do not tell it (Codex).
     pub pid: u32,
     pub name: String,
     pub title: Option<String>,
@@ -112,6 +116,23 @@ pub struct SessionView {
     pub limits: Option<(Option<LimitWindow>, Option<LimitWindow>)>,
     #[serde(skip)]
     pub rate_limited_until: Option<i64>,
+    /// A Codex session's usage limits from its last `token_count` record.
+    #[serde(skip)]
+    pub codex_limits: Option<CodexLimits>,
+}
+
+/// The account's Codex usage, from the newest rollout record that held it. Codex keeps it apart
+/// from Claude Code's: other windows, another account.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexUsageView {
+    pub primary: Option<CodexWindow>,
+    /// Null where the plan has one window only.
+    pub secondary: Option<CodexWindow>,
+    /// When the record was written.
+    pub as_of: Option<i64>,
+    /// The running session whose rollout gave the numbers.
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -154,6 +175,7 @@ pub struct Snapshot {
     pub conflicts: Vec<Conflict>,
     /// Every machine's sessions that have ended lately, newest first; filled in by the caller.
     pub ended: Vec<EndedView>,
+    pub codex_usage: CodexUsageView,
 }
 
 /// Two sessions writing the same file within this time are reported.
@@ -181,7 +203,32 @@ impl Snapshot {
             usage,
             conflicts,
             ended: Vec::new(),
+            codex_usage: CodexUsageView::default(),
         }
+    }
+
+    /// Sets the Codex usage from each machine's newest limits ([`crate::CodexMonitor`]). A window
+    /// whose reset has passed is left out.
+    pub fn with_codex(mut self, last: &[CodexLimits]) -> Self {
+        let at = self.at;
+        let window = |w: Option<CodexWindow>| w.filter(|w| w.resets_at.is_none_or(|r| r > at));
+        if let Some(newest) = last
+            .iter()
+            .filter(|l| window(l.primary).is_some() || window(l.secondary).is_some())
+            .max_by_key(|l| l.at)
+        {
+            self.codex_usage = CodexUsageView {
+                primary: window(newest.primary),
+                secondary: window(newest.secondary),
+                as_of: Some(newest.at),
+                source: self
+                    .sessions
+                    .iter()
+                    .find(|s| s.codex_limits.is_some_and(|l| l.at == newest.at))
+                    .map(|s| s.key.clone()),
+            };
+        }
+        self
     }
 }
 

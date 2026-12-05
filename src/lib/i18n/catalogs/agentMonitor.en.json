@@ -12,6 +12,7 @@
   "agentMonitor.playNote": "{busy} busy · {count} sessions",
   "agentMonitor.usageFiveHour": "5h",
   "agentMonitor.usageSevenDay": "7d",
+  "agentMonitor.usageCodex": "Codex {window}",
   "agentMonitor.usageUnknown": "no data",
   "agentMonitor.usageAsOf": "as of {span} ago",
   "agentMonitor.resetIn": "reset {span}",

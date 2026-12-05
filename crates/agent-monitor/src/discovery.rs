@@ -34,6 +34,15 @@ pub struct RecentStatusline {
     pub bytes: Vec<u8>,
 }
 
+/// A Codex session whose process holds its writer lock, and its rollout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundCodex {
+    pub id: String,
+    pub rollout: FileStat,
+    /// The thread's name in the session index, when it has one.
+    pub name: Option<String>,
+}
+
 /// How many of the newest status line copies are read for the last known usage.
 pub const RECENT_STATUSLINES: usize = 4;
 
@@ -45,6 +54,8 @@ pub struct Discovery {
     pub unreadable: u32,
     /// The newest status line copies, newest first, whether their session runs or not.
     pub recent: Vec<RecentStatusline>,
+    /// Running Codex sessions.
+    pub codex: Vec<FoundCodex>,
 }
 
 impl Discovery {

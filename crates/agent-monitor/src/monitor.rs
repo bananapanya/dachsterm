@@ -1,9 +1,10 @@
 //! One machine's sessions between polls: where each transcript was read up to, and what it said.
 
+use crate::codex::CodexMonitor;
 use crate::discovery::{Chunk, Discovery, ReadRequest, RecentStatusline};
-use crate::lines::LineReader;
 use crate::session_file::{SessionFile, Status};
 use crate::statusline::{self, Statusline};
+use crate::track::{Lines, Track};
 use crate::transcript::{Activity, Event, EventKind, TranscriptStats};
 use crate::view::{ContextView, LastUsage, SessionView, State, SubagentView, Warning};
 use serde::Deserialize;
@@ -35,59 +36,6 @@ impl Limits {
 /// Keeps one poll's script short: the rest waits for the next poll.
 const MAX_REQUESTS: usize = 48;
 
-struct Track {
-    path: String,
-    offset: u64,
-    size: u64,
-    reader: LineReader,
-    stats: TranscriptStats,
-    partial: bool,
-}
-
-impl Track {
-    fn new(path: &str, size: u64, window: u64, subagent: bool) -> Self {
-        let start = size.saturating_sub(window);
-        let reader = if start > 0 {
-            LineReader::starting_mid_file()
-        } else {
-            LineReader::default()
-        };
-        let mut stats = TranscriptStats::default();
-        stats.subagent = subagent;
-        Track {
-            path: path.to_owned(),
-            offset: start,
-            size,
-            reader,
-            stats,
-            partial: start > 0,
-        }
-    }
-
-    fn request(&self, max: u64) -> Option<ReadRequest> {
-        (self.offset < self.size).then(|| ReadRequest {
-            path: self.path.clone(),
-            offset: self.offset,
-            max: max.min(self.size - self.offset),
-        })
-    }
-
-    fn apply(&mut self, chunk: &Chunk, window: u64) {
-        if chunk.size < self.offset {
-            // Rewritten from the start: read it again.
-            *self = Track::new(&self.path, chunk.size, window, self.stats.subagent);
-            return;
-        }
-        self.size = self.size.max(chunk.size);
-        if chunk.offset != self.offset {
-            return;
-        }
-        let stats = &mut self.stats;
-        self.reader.feed(&chunk.bytes, |line| stats.record(line));
-        self.offset += chunk.bytes.len() as u64;
-    }
-}
-
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct SubagentMeta {
@@ -101,12 +49,30 @@ struct SubagentMeta {
 
 struct Subagent {
     meta: SubagentMeta,
-    track: Option<Track>,
+    track: Option<Track<TranscriptStats>>,
+}
+
+impl Lines for TranscriptStats {
+    fn record(&mut self, line: &[u8]) {
+        TranscriptStats::record(self, line);
+    }
+    fn fresh(&self) -> Self {
+        let mut stats = TranscriptStats::default();
+        stats.subagent = self.subagent;
+        stats
+    }
+}
+
+/// A transcript read from `window` bytes before its end.
+fn transcript(path: &str, size: u64, window: u64, subagent: bool) -> Track<TranscriptStats> {
+    let mut stats = TranscriptStats::default();
+    stats.subagent = subagent;
+    Track::new(path, size, window, stats)
 }
 
 struct Tracked {
     file: SessionFile,
-    transcript: Option<Track>,
+    transcript: Option<Track<TranscriptStats>>,
     subagents: BTreeMap<String, Subagent>,
     statusline: Option<Statusline>,
     /// Events the session file and subagent files tell, merged with the transcript's.
@@ -119,11 +85,14 @@ pub struct MachineMonitor {
     sessions: HashMap<String, Tracked>,
     seen_once: bool,
     last_usage: Option<LastUsage>,
+    codex: CodexMonitor,
 }
 
 impl MachineMonitor {
     /// Takes in what the machine has now and returns the byte ranges to read next.
-    pub fn plan(&mut self, discovery: Discovery, limits: Limits, now: i64) -> Vec<ReadRequest> {
+    pub fn plan(&mut self, mut discovery: Discovery, limits: Limits, now: i64) -> Vec<ReadRequest> {
+        let codex = std::mem::take(&mut discovery.codex);
+        self.codex.plan(codex, limits);
         let announce = self.seen_once;
         self.seen_once = true;
         self.keep_last_usage(&discovery.recent);
@@ -154,12 +123,9 @@ impl MachineMonitor {
             tracked.file = found.file;
             if let Some(stat) = found.transcript {
                 let track = tracked.transcript.get_or_insert_with(|| {
-                    Track::new(&stat.path, stat.size, limits.initial_window, false)
+                    transcript(&stat.path, stat.size, limits.initial_window, false)
                 });
-                track.size = track.size.max(stat.size);
-                if stat.size < track.offset {
-                    *track = Track::new(&stat.path, stat.size, limits.initial_window, false);
-                }
+                track.resize(stat.size, limits.initial_window);
             }
             tracked.statusline = found
                 .statusline
@@ -197,7 +163,7 @@ impl MachineMonitor {
                 entry.meta = meta;
                 if let Some(stat) = agent.transcript {
                     let track = entry.track.get_or_insert_with(|| {
-                        Track::new(&stat.path, stat.size, limits.initial_window / 4, true)
+                        transcript(&stat.path, stat.size, limits.initial_window / 4, true)
                     });
                     track.size = track.size.max(stat.size);
                 }
@@ -212,6 +178,16 @@ impl MachineMonitor {
     /// The newest usage numbers this machine's status line copies have held.
     pub fn last_usage(&self) -> Option<&LastUsage> {
         self.last_usage.as_ref()
+    }
+
+    /// The newest Codex usage limits this machine's rollouts have held.
+    pub fn codex_limits(&self) -> Option<crate::CodexLimits> {
+        self.codex.last_limits()
+    }
+
+    /// Codex rollouts of running sessions that are not ones this reader knows.
+    pub fn codex_unreadable(&self) -> u32 {
+        self.codex.unreadable()
     }
 
     /// `recent` is newest first. A copy without numbers (a session's first draw) is passed over,
@@ -240,8 +216,19 @@ impl MachineMonitor {
         }
     }
 
-    /// The ranges still unread, transcripts before subagents, within the poll's budget.
+    /// The ranges still unread, transcripts before subagents, then Codex rollouts, within the
+    /// poll's budget.
     pub fn requests(&self, limits: Limits) -> Vec<ReadRequest> {
+        let mut requests = self.claude_requests(limits);
+        let used: u64 = requests.iter().map(|r| r.max).sum();
+        requests.extend(
+            self.codex
+                .requests(limits, limits.poll_max.saturating_sub(used)),
+        );
+        requests
+    }
+
+    fn claude_requests(&self, limits: Limits) -> Vec<ReadRequest> {
         let mains = self
             .sessions
             .values()
@@ -289,13 +276,17 @@ impl MachineMonitor {
                 }
             }
         }
+        self.codex.apply(chunks, limits);
     }
 
     pub fn views(&self, machine: &str, now: i64) -> Vec<SessionView> {
-        self.sessions
+        let mut views: Vec<SessionView> = self
+            .sessions
             .values()
             .map(|tracked| view(machine, tracked, now))
-            .collect()
+            .collect();
+        views.extend(self.codex.views(machine, now));
+        views
     }
 }
 
@@ -377,6 +368,7 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
     let mut view = SessionView {
         key: format!("{machine}/{}", file.session_id),
         machine: machine.to_owned(),
+        program: crate::ended::Program::Claude,
         session_id: file.session_id.clone(),
         pid: file.pid,
         name: name(file, stats),
@@ -412,6 +404,7 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
         edited: stats.edited.iter().cloned().collect(),
         limits: line.map(|l| (l.five_hour, l.seven_day)),
         rate_limited_until: stats.rate_limited_until,
+        codex_limits: None,
     };
     view.warnings = warnings(&view, stats, now);
     view
@@ -449,7 +442,7 @@ const HIGH_CONTEXT: f64 = 80.0;
 const REPEATED_EDITS: usize = 8;
 const REPEATED_EDIT_MS: i64 = 15 * 60_000;
 
-fn warnings(view: &SessionView, stats: &TranscriptStats, now: i64) -> Vec<Warning> {
+pub(crate) fn warnings(view: &SessionView, stats: &TranscriptStats, now: i64) -> Vec<Warning> {
     let mut out = Vec::new();
     if view.state == State::Waiting
         && let Some(since) = view.state_since

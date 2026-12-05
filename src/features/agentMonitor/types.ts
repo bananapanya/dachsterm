@@ -58,7 +58,10 @@ export type SessionView = {
   /** `<machine>/<sessionId>`: the same across polls. */
   key: string;
   machine: string;
+  /** The agent the session is. */
+  program: AgentProgram;
   sessionId: string;
+  /** 0 where the session's files do not tell it (Codex). */
   pid: number;
   name: string;
   title: string | null;
@@ -99,13 +102,31 @@ export type UsageView = {
   asOf: number | null;
 };
 
+/** One of the account's Codex usage windows, as its rollouts record it. */
+export type CodexWindow = {
+  usedPercentage: number;
+  /** 300 for five hours, 10080 for a week. */
+  windowMinutes: number | null;
+  resetsAt: number | null;
+};
+/** Codex's own usage, apart from Claude Code's: another account, other windows. */
+export type CodexUsageView = {
+  primary: CodexWindow | null;
+  /** Null where the plan has one window only. */
+  secondary: CodexWindow | null;
+  /** When the rollout record that held them was written. */
+  asOf: number | null;
+  /** The running session whose rollout gave the numbers. */
+  source: string | null;
+};
+
 export type Conflict =
   | { kind: 'sameFile'; path: string; sessions: string[] }
   | { kind: 'sameFolder'; cwd: string; sessions: string[] };
 
 /**
  * A session that has ended lately: only what the start of its transcript says. `program` is what
- * continues it; Codex sessions come with the Codex monitor.
+ * continues it. A Codex session's `firstPrompt` is its thread's name when it has one.
  */
 export type EndedView = {
   /** `<machine>/<sessionId>`, as a running session's key. */
@@ -130,4 +151,5 @@ export type Snapshot = {
   conflicts: Conflict[];
   /** Each machine's ended sessions from its latest listing, newest first. */
   ended: EndedView[];
+  codexUsage: CodexUsageView;
 };

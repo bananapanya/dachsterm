@@ -78,9 +78,7 @@ export class ChatSession {
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return () => void this.listeners.delete(listener);
   };
   snapshot = () => this.state;
   private set(next: ChatState) {

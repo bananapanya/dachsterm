@@ -94,6 +94,7 @@ Codex: OSC 7501을 쓰지 않고 상태 훅도 없다. 이 PC 탭은 AW.2의 프
 - Claude: AM이 이미 읽는 `~/.claude/sessions/<pid>.json`의 `status`(busy·idle·waiting)를 쓴다. Codex: AW.7이 읽는 rollout 기록의 턴 경계.
 - 세션과 탭 잇기: 에이전트 프로세스에서 부모를 따라 올라가 탭의 셸 프로세스를 만나면 그 탭이다(실측: `claude.exe` ← `powershell.exe` ← `dachsterm.exe`). 탭은 `portable-pty`의 `Child::process_id()`로 셸 pid를 기억한다. Windows는 Toolhelp 스냅숏, Mac은 `ps -o ppid=`.
 - Codex는 프로세스(`codex.exe`)의 부모로 탭을 찾고, 그 탭 폴더에서 잠긴 rollout(§6) 중 가장 최근 것을 그 세션으로 본다. 같은 폴더에 Codex가 둘이면 추정하지 않는다.
+  - 구현(AW.7): 백엔드는 탭의 폴더를 모르므로 폴더 대신 잠금을 쥔 프로세스로 잇는다. Windows는 Restart Manager로, Mac은 `/usr/sbin/lsof`로 각 잠금 파일을 연 프로세스를 찾고, 그 프로세스의 부모 사슬로 탭을 찾는다. 한 프로세스가 잠금을 여럿 쥐면 rollout을 가장 늦게 쓴 세션을 쓴다. 한 탭 아래 Codex가 둘이면 기존 규칙대로 추정하지 않는다. rollout이 아직 없는 세션(시작 화면)은 잇지 않는다.
 - 대상은 이 PC 탭(Windows PowerShell·cmd·Git Bash, Mac 로컬 셸)만이다. WSL은 세션 파일의 pid가 Linux 쪽 번호(`pidDomain`)라 Windows 프로세스와 이을 수 없고, SSH는 셸 pid를 알 방법이 없다. 둘은 AW.1을 쓴다.
 - 갱신: 이 PC에 로컬 탭이 하나라도 있을 때만 2초마다 읽는다. 이전 읽기가 끝나기 전에 다음을 보내지 않는다. AM 화면 폴링과는 따로 돈다.
 - 상태 옮기기: busy → working, waiting → blocked, busy에서 idle로 바뀌면 done. 같은 탭에 OSC 7501이나 훅 보고가 있으면 추정은 쓰지 않는다. 추정임을 배지 설명에 적는다.
@@ -157,6 +158,7 @@ GE.9처럼 사용자가 누를 때만 쓴다(§11 #7).
 - `event_msg`의 `token_count`: `info.total_token_usage`·`last_token_usage`, `model_context_window`, 그리고 `rate_limits.{primary, secondary}.{used_percent, window_minutes, resets_at}`. 사용 한도가 기록 안에 있어 상태 줄 설정이 필요 없다. 관찰한 파일에서는 `secondary`가 비어 있었다.
 - `task_started`·`task_complete`로 턴 경계를 안다. 도구는 `function_call`·`custom_tool_call`이고 이름은 `exec`, `js`, `wait` 등이다. 파일 수정 도구가 따로 없어 고친 파일은 §4의 Git 기준으로만 안다.
 - 실행 중 판정: 쓰는 중인 세션은 `~/.codex/thread-writer-locks/<세션 ID>.lock`을 배타적으로 잡고 있다(이 PC에서 읽기가 "사용 중"으로 실패). Windows는 공유 없이 열어 보고 실패하면 실행 중으로 본다. Linux·Mac에서 같은 잠금이 `flock`인지는 미확인이다.
+  - 구현(AW.7): Codex는 `File::try_lock`(Unix `flock`, Windows `LockFileEx`)을 쓴다. 이 PC는 공유 잠금 시도가 막히는지로 본다. sh 스크립트(WSL·SSH·Mac)는 Linux면 `/proc/locks`의 FLOCK과 inode를, 없으면 `lsof`를, 둘 다 없으면 최근 10분 안에 쓴 rollout과 `codex` 프로세스가 있는지로 본다(마지막은 근사라서 끝난 세션이 잠시 실행 중으로 보일 수 있다). WSL Ubuntu 24.04에서 `flock`이 `/proc/locks`에 FLOCK으로 보임을 확인했다. CLI 0.155.1 시작 화면은 잠금 파일을 만들지만 rollout은 첫 요청 전까지 쓰지 않으므로 세션으로 보이지 않는다.
 - Codex 자체의 세션 기능: `codex agents`(공유 app-server 데몬의 세션 목록), `codex queue --thread <ID> --message <글>`(실행 중 세션에 메시지 넣기), `codex resume <ID>`.
 - 모르는 것: 버전별 형식 차이(이 PC CLI는 0.155.1, 최신 0.174.0), 큰 파일(관찰한 최대 13MiB)의 증분 비용.
 
