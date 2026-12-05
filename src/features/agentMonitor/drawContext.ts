@@ -16,7 +16,7 @@ const SIDE_MIN = 14;
 const PIPES_MAX = 30;
 /** The widest the scene grows, and the narrowest it takes beside the pipes rather than above. */
 const AMBIENT_MAX = 96;
-const AMBIENT_BESIDE = 20;
+const AMBIENT_BESIDE = 12;
 
 /**
  * The context zone: each session's tank and, beside it, its subagents' pipes at the bottom and
@@ -82,8 +82,10 @@ export function drawContext(
       grid.text(bx + 1, y, tr(poseLabel.compact), p.warning);
     if (side) {
       const sx0 = bx + tw + 1;
-      const across = subs.length > 0 && side >= PIPES_MAX + 2 + AMBIENT_BESIDE;
-      const pipes = Math.min(PIPES_MAX, side);
+      // Side by side the pipes take half the room, up to their widest; the scene takes the rest.
+      const across = subs.length > 0 && side >= SIDE_MIN + 2 + AMBIENT_BESIDE;
+      const half = Math.max(SIDE_MIN, Math.floor((side - 2) / 2));
+      const pipes = Math.min(PIPES_MAX, across ? half : side);
       const top = drawSubagentPipes(grid, subs, colors.stops, [sx0, y, pipes, th], t, nowMs);
       // Beside the pipes, or in the rows they leave with a blank row between.
       const ax = across ? sx0 + pipes + 2 : sx0 + 1;

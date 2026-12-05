@@ -1,4 +1,4 @@
-import type { Rgb } from '../../../themes/adapters/agentMonitor';
+import { toRgb, type Rgb } from '../../../themes/adapters/agentMonitor';
 import type { Grid } from '../grid';
 import type { Kind } from '../stream';
 import { dotCanvas, tone } from './canvas';
@@ -50,6 +50,8 @@ const SHAPES: [number, number][][] = [
   ],
 ];
 const QUEUE_MAX = 6;
+/** The well is about as wide as it is tall, in blocks, and stands in the middle of its area. */
+const WELL_SPARE = 4;
 const CLEAR_SECONDS = 0.35;
 
 /** A cell keeps what made it, not a color, so the colors follow the theme. */
@@ -222,9 +224,11 @@ export class Blocks implements Ambient {
       }
       this.clearing = [];
     }
-    // While it works with nothing to drop, a plain block now and then keeps the stack alive.
+    // With nothing to drop, a block in the session's colors now and then keeps the stack alive,
+    // more often while it works.
     this.idle += dt;
-    if (mood.working && !this.queue.length && !this.piece && this.idle > 2.5) this.enqueue('tool');
+    if (!this.queue.length && !this.piece && this.idle > (mood.working ? 1.2 : 3))
+      this.enqueue('session');
     if (!this.piece) {
       this.spawn();
       if (this.piece) this.idle = 0;
@@ -274,9 +278,19 @@ export class Blocks implements Ambient {
   }
 
   draw(grid: Grid, x: number, y: number, w: number, h: number, paints: Paints, t: number) {
-    this.fit(w, h * 2);
+    // A narrow well fills and clears rows; one as wide as the area would only ever lie flat.
+    const bw = Math.min(w - 2, Math.max(6, h * 2 + WELL_SPARE));
+    if (bw < 4) return;
+    this.fit(bw, h * 2);
     const canvas = dotCanvas(grid, x, y, w, h);
-    const { plot, fg } = canvas;
+    const ox = Math.floor((w - bw) / 2) * 2;
+    const plot = (i: number, j: number, c: Rgb, a = 1) => canvas.plot(ox + i, j, c, a);
+    const fg = canvas.fg;
+    const wall = toRgb(grid.palette.line);
+    for (let j = 0; j < canvas.rows; j += 2) {
+      plot(-2, j, wall);
+      plot(bw * 2 + 1, j, wall);
+    }
     const colorOf = (cell: Cell, r: number): Rgb =>
       cell === 'garbage'
         ? fg
@@ -318,6 +332,16 @@ export class Blocks implements Ambient {
       for (const [c, r] of piece.cells) block(piece.x + c, piece.y + r, color, 1);
     }
     for (const s of this.sparks) plot(s.x, s.y, colorOf(s.color, 0), Math.min(1, s.life * 1.5));
+    // What waits to drop, beside the well where there is room.
+    this.queue.slice(0, Math.floor(canvas.rows / 3)).forEach((cell, k) => {
+      for (const [di, dj] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ])
+        plot(bw * 2 + 4 + di, 1 + k * 3 + dj, colorOf(cell, 0), 0.9 - k * 0.12);
+    });
     canvas.flush();
   }
 }

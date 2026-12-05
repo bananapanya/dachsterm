@@ -150,8 +150,8 @@ export class Life implements Ambient {
         }
       if (this.sweep >= 1) this.sweep = -1;
     }
-    // An empty field seeds itself while the session works.
-    if (mood.working && this.alive.every((v) => !v)) this.soup();
+    // An empty field seeds itself.
+    if (this.alive.every((v) => !v)) this.soup();
     this.gen += dt * (mood.working ? FAST : SLOW);
     while (this.gen >= 1) {
       this.gen -= 1;

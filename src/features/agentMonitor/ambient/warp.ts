@@ -92,9 +92,9 @@ export class Warp implements Ambient {
     const shake = this.shake > 0 ? Math.sin(t * 60) * this.shake * 3 : 0;
     const cx = this.cols / 2 + shake;
     const cy = this.rows / 2;
-    // Dots are twice as tall as wide: the field is stretched across to look even.
-    const sx = this.cols / 2;
-    const sy = this.rows / 2;
+    // Dots are about as far apart down as across, so one scale serves both; a wide, low area
+    // shows a band of the field, as a window would.
+    const scale = Math.max(this.cols, this.rows) * 0.12;
     const speed = this.speed + this.jump * 2.5;
     const trail = Math.min(0.5, speed * 0.25);
     for (const s of this.stars) {
@@ -107,8 +107,8 @@ export class Warp implements Ambient {
       const steps = Math.max(1, Math.round(trail * 20 * near));
       for (let k = 0; k <= steps; k++) {
         const z = s.z + (k / steps) * trail * s.z;
-        const px = cx + (s.x / z) * sx * 0.25;
-        const py = cy + (s.y / z) * sy * 0.25;
+        const px = cx + (s.x / z) * scale;
+        const py = cy + (s.y / z) * scale;
         plot(px, py, color, (0.25 + near * 0.75) * (1 - k / (steps + 1)));
       }
     }

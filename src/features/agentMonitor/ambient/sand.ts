@@ -48,8 +48,8 @@ export function settle(
 }
 
 /**
- * The sand scene: while the session writes, sand pours from a wandering spout as fast as it
- * outputs, in the session's colors turning slowly, so the pile shows bands of time. Tool calls
+ * The sand scene: sand trickles from a wandering spout, and pours as fast as the session
+ * writes, in the session's colors turning slowly, so the pile shows bands of time. Tool calls
  * throw a handful in their kind's color, a failure throws red, a new request moves the spout,
  * a finished turn makes the surface glitter, and a compaction opens the floor.
  */
@@ -64,7 +64,6 @@ export class Sand implements Ambient {
   private spout = 0.5;
   private drain = 0;
   private glitter = 0;
-  private pouring = false;
 
   constructor(private readonly random: () => number) {}
 
@@ -102,8 +101,8 @@ export class Sand implements Ambient {
     // The spout wanders; it pours while the session works, faster as it writes faster.
     const wander = 0.5 + 0.38 * Math.sin(this.clock * 0.23) * Math.cos(this.clock * 0.07);
     this.spout += (wander - this.spout) * Math.min(1, dt * 0.5);
-    this.pouring = mood.working;
-    if (mood.working) this.owed += dt * Math.min(70, 4 + mood.outRate * 0.8);
+    // A thin trickle at rest, as much as the session writes while it works.
+    this.owed += dt * (mood.working ? Math.min(70, 4 + mood.outRate * 0.8) : 1.5);
     const c = Math.round(this.spout * (this.cols - 1));
     while (this.owed >= 1) {
       this.owed -= 1;
@@ -157,10 +156,9 @@ export class Sand implements Ambient {
       else if (surface && this.glitter > 0 && hash(i, frame, 3) > 0.7) color = fg;
       plot(c, r, color, this.moved[i] ? 1 : 0.82);
     }
-    // The spout: a short stream of light at the top while it pours.
+    // The spout: a short stream of light at the top.
     const sc = Math.round(this.spout * (this.cols - 1));
-    if (this.pouring)
-      for (let r = 0; r < 3; r++) plot(sc, r, mix(tone(paints.stops, 1), fg, 0.3), 0.9 - r * 0.25);
+    for (let r = 0; r < 3; r++) plot(sc, r, mix(tone(paints.stops, 1), fg, 0.3), 0.9 - r * 0.25);
     canvas.flush();
   }
 }

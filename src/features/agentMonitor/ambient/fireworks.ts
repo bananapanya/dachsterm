@@ -92,8 +92,7 @@ export class Fireworks implements Ambient {
         x,
         y,
         vx: Math.cos(angle) * speed,
-        // Dots are twice as tall as wide, so the burst is squashed to look round.
-        vy: Math.sin(angle) * speed * 1.6,
+        vy: Math.sin(angle) * speed,
         life,
         max: life,
         hue,
@@ -107,8 +106,8 @@ export class Fireworks implements Ambient {
     if (!this.cols) return;
     this.working = mood.working;
     this.idle += dt;
-    // Working without anything to show, a small shell goes up now and then.
-    if (mood.working && this.idle > 3 && !this.shells.length) {
+    // With nothing to show, a small shell goes up now and then, more often while it works.
+    if (this.idle > (mood.working ? 2.5 : 6) && !this.shells.length) {
       this.idle = 0;
       this.launch({ session: this.random() }, 'peony', 0.6);
     }
