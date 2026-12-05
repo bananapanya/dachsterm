@@ -35,6 +35,7 @@ import {
   checkRepositorySettings,
 } from './verify-git-settings.mjs';
 import { checkGitDiff } from './verify-git-diff.mjs';
+import { checkGitLines } from './verify-git-lines.mjs';
 import { checkDocumentEditor } from './verify-document-editor.mjs';
 import { checkFilePreview, fileOpener } from './verify-file-preview.mjs';
 import { checkLocalChats } from './verify-chat-native.mjs';
@@ -46,7 +47,8 @@ if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.
 // DX.15 Git status steps, `--drop-only` only the GE.2 file drop steps, `--drag-only` only the GE.3
 // drag out to the file manager, which moves the real pointer for a few seconds, and
 // `--file-tab-only` only the GE.5 file tab steps, `--git-settings-only` only the GE.10
-// Settings → Git steps, `--git-diff-only` only the GE.8 diff tab steps, and
+// Settings → Git steps, `--git-diff-only` only the GE.8 diff tab steps and the GV line steps after
+// them, `--git-lines-only` only those GV steps (line stage, file history, change marks, blame), and
 // `--document-editor-only` only the TL.4 steps, which open no terminal at all, and
 // `--file-preview-only` only the FV previews of pictures and documents. `--chat-only` runs
 // only the agent chats on this PC with the real, logged-in claude and codex (AC), which spend a
@@ -62,6 +64,7 @@ const credentialsOnly = process.argv.includes('--credentials-only');
 const gitOnly = process.argv.includes('--git-only');
 const gitSettingsOnly = process.argv.includes('--git-settings-only');
 const gitDiffOnly = process.argv.includes('--git-diff-only');
+const gitLinesOnly = process.argv.includes('--git-lines-only');
 const finished = Symbol('agent-only');
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-local-'));
 // The app's own git (DX.14 "this PC's credentials") reads only this file: no system or user
@@ -1242,6 +1245,7 @@ try {
     gitOnly ||
     gitSettingsOnly ||
     gitDiffOnly ||
+    gitLinesOnly ||
     dropOnly ||
     dragOnly ||
     fileTabOnly ||
@@ -1252,6 +1256,7 @@ try {
     if (gitOnly) await checkLocalGit(page, command, pane);
     if (gitSettingsOnly) await checkGitSettings(page, command, pane);
     if (gitDiffOnly) await checkGitDiff(page, command, pane, directory, () => openWslTab(page));
+    if (gitLinesOnly) await checkGitLines(page, command, pane, directory, () => openWslTab(page));
     if (dropOnly) await checkLocalDrop(page, command, pane);
     if (dragOnly) await checkDragOut(page, command, pane);
     if (filePreviewOnly) await checkFilePreview(page, command, pane, directory);
