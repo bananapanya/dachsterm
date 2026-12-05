@@ -19,6 +19,8 @@ import { fileHistoryItem } from './fileHistory';
 import { conflictRowItems, integrateRefItems, markResolved } from './gitIntegrate';
 import type { DiffBase } from './gitDiff';
 import type { GitWrite } from './useGitWrite';
+import { remotesItem, syncItem } from './gitRemote';
+import type { GitRemote } from './useGitRemote';
 
 type Open = { at: MenuPoint; label: string; items: MenuItem[] };
 
@@ -36,6 +38,7 @@ export function useGitViewMenu({
   configure,
   notice,
   write,
+  remote,
   ask,
   source,
   openers,
@@ -51,6 +54,8 @@ export function useGitViewMenu({
   configure?: () => void;
   notice: (text: string) => void;
   write: GitWrite;
+  /** Push that publishes a branch without an upstream, and sync (GV.7). */
+  remote: GitRemote;
   ask: (request: GitDialogRequest) => void;
   source: Source | null | undefined;
   openers: RowOpeners;
@@ -70,13 +75,15 @@ export function useGitViewMenu({
     return [
       { label: 'fetch', separated: true, run: type(networkCommands.fetch) },
       { label: 'pull', run: type(networkCommands.pull) },
-      { label: 'push', run: type(networkCommands.push) },
+      { label: 'push', run: remote.push },
+      syncItem(current, remote.sync),
       {
         label: tr('git.gitViewMenu.forcePushSafe'),
         danger: true,
         disabled: !current.branch,
         run: () => ask({ kind: 'forcePush' }),
       },
+      remotesItem(ask),
       {
         label: tr('git.gitViewMenu.switchBranch'),
         separated: true,

@@ -6,6 +6,7 @@ import type { DiffBase } from '../../../src/features/git/gitDiff';
 import type { GitRow, GitViewResult } from '../../../src/features/git/gitViewModel';
 import type { GitApplyResult } from '../../../src/features/git/gitWrite';
 import type { StashList } from '../../../src/features/git/gitManage';
+import type { RemoteList } from '../../../src/features/git/gitRemote';
 import type { WorktreeCheck, WorktreeList } from '../../../src/features/git/gitWorktree';
 import type { RunningAgent } from '../../../src/lib/agentSessions';
 import type { TerminalSession } from '../../../src/features/terminal/session';
@@ -58,6 +59,14 @@ declare global {
       buffer: 'normal' | 'alternate';
       /** What the view typed in the terminal. */
       sent: string[];
+      /** `git_remote_list`'s answer, or a message to fail with; none when absent (GV.7). */
+      remotes?: RemoteList | string;
+      /** `git_view`'s answer for other folders than the tab's. */
+      views?: Record<string, GitViewResult>;
+      /** A local tab's shell, when not WSL. */
+      localTarget?: { id: string; kind: 'shell' | 'wsl' };
+      /** The folders the view sent the file view to. */
+      addressed?: string[];
       /**
        * The tabs the view asked for: `file:<path>`, `diff:<group>:<path>`, `commit:<hash>:<path>`
        * or `compare:<left>:<right>:<old path>:<path>`, then if pinned.
@@ -82,7 +91,12 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
     invoke: async (command: string, args: Record<string, unknown>) => {
       state.calls.push({ command, args });
-      if (command === 'git_view') return structuredClone(state.result);
+      if (command === 'git_view')
+        return structuredClone(state.views?.[args.folder as string] ?? state.result);
+      if (command === 'git_remote_list') {
+        if (typeof state.remotes === 'string') throw state.remotes;
+        return structuredClone(state.remotes ?? { remotes: [], truncated: false });
+      }
       if (command === 'git_status') return { kind: 'notRepo', detail: '' };
       if (command === 'git_graph') return structuredClone(state.graph);
       if (command === 'git_file_log') {
@@ -149,7 +163,8 @@ const session = {
   kind: state.tab === 'none' ? 'ssh' : state.tab,
   connectionId: 'c1',
   profile: { protocol: state.tab === 'ftp' ? 'ftp' : 'ssh', name: '서버' },
-  localTarget: state.tab === 'local' ? { id: 'wsl:U', kind: 'wsl' } : undefined,
+  localTarget:
+    state.tab === 'local' ? (state.localTarget ?? { id: 'wsl:U', kind: 'wsl' }) : undefined,
   terminal: { focus: () => {}, buffer: { active: { type: state.buffer } } },
   send: (data: string) => state.sent.push(data),
   subscribe: (listener: () => void) => {
@@ -180,6 +195,12 @@ const { requestFileHistory } = await import('../../../src/lib/fileHistoryRequest
 const { sessionSource } = await import('../../../src/features/terminal/sessionKind');
 window.__gitHistory = (folder, path) =>
   requestFileHistory({ source: sessionSource(session)!, folder, path });
+const { onAddressRequest } = await import('../../../src/lib/addressRequest');
+state.addressed = [];
+if (state.tab !== 'none' && state.tab !== 'ftp')
+  onAddressRequest(sessionSource(session)!, (request) => {
+    if (request.kind === 'go') state.addressed!.push(request.folder);
+  });
 const { useShareRunningAgents } = await import('../../../src/lib/agentSessions');
 state.linked = [];
 const link = (what: string) => (path: string, extra?: string) =>

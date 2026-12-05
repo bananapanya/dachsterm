@@ -5,6 +5,7 @@ import { GitIntegrateDialog } from './GitIntegrateDialogs';
 import { isIntegrateRequest } from './gitIntegrate';
 import type { RefMenu } from './gitManage';
 import { GitManageDialog } from './GitManageDialogs';
+import { GitRemoteDialog } from './GitRemoteDialogs';
 import type { GitViewRepo } from './gitViewModel';
 import type { WorktreeLinks } from './gitWorktree';
 import { GitWorktreeDialog } from './GitWorktreeDialogs';
@@ -103,6 +104,9 @@ export function GitWriteDialog({
           links={worktrees}
         />
       );
+    case 'remotes':
+    case 'publish':
+      return <GitRemoteDialog request={request} repo={repo} close={close} write={write} />;
     case 'discard':
       return (
         <DiscardDialog

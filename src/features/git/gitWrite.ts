@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import type { GitIntegrateRequest, GitOperation, ResolveSide } from './gitIntegrate';
 import type { GitManageRequest } from './gitManage';
+import type { GitRemoteRequest } from './gitRemote';
 import type { GitWorktreeRequest } from './gitWorktree';
 /** What the Git view asks `git_apply` to do (`git_apply.rs`), and how its answers read. */
 export type GitAction =
@@ -43,7 +44,14 @@ export type GitAction =
       message: string;
     }
   /** GV.8. `check` stops when conflict markers are left in a file marked resolved. */
-  | { kind: 'resolve'; path: string; side: ResolveSide; check: boolean };
+  | { kind: 'resolve'; path: string; side: ResolveSide; check: boolean }
+  /** GV.7. The URL is checked by `urlProblem` here and by the backend again. */
+  | { kind: 'remoteAdd'; name: string; url: string }
+  | { kind: 'remoteRename'; from: string; to: string }
+  | { kind: 'remoteSetUrl'; name: string; url: string }
+  | { kind: 'remoteRemove'; name: string }
+  /** In a folder that is not a repository yet. */
+  | { kind: 'init' };
 
 export type GitApplyResult =
   | { kind: 'done'; commands: string[] }
@@ -193,7 +201,8 @@ export type GitDialogRequest =
   | { kind: 'stash' }
   | GitManageRequest
   | GitWorktreeRequest
-  | GitIntegrateRequest;
+  | GitIntegrateRequest
+  | GitRemoteRequest;
 
 export type GitLogEntry = {
   id: number;
