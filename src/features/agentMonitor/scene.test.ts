@@ -33,7 +33,6 @@ const session = (over: Partial<SessionView> = {}): SessionView => ({
   lastActivity: 0,
   subagents: [],
   events: [],
-  contextHistory: [],
   warnings: [],
   ...over,
 });

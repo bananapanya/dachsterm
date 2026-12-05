@@ -10,7 +10,7 @@ describe('the liquid tank', () => {
     }
   });
 
-  it('waves higher the more it is stirred, and a vial waves lower', () => {
+  it('waves higher the more it is stirred, and a draining tank waves higher', () => {
     const spread = (stir: number, swell = 1) => {
       let lo = Infinity;
       let hi = -Infinity;
@@ -22,7 +22,7 @@ describe('the liquid tank', () => {
       return hi - lo;
     };
     expect(spread(1)).toBeGreaterThan(spread(0) * 3);
-    expect(spread(1, 0.5)).toBeLessThan(spread(1) * 0.6);
+    expect(spread(1, 1.8)).toBeGreaterThan(spread(1) * 1.5);
   });
 
   it('keeps the level within the tank when the spring overshoots', () => {

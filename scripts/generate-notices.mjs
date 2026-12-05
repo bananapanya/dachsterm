@@ -31,6 +31,16 @@ const items = [...packages.values()]
     licenseFile: p.license_file,
     repository: p.repository,
   }));
+// The Windows app ships Microsoft's ConPTY host beside its executable (src-tauri/conpty).
+const conpty = JSON.parse(await readFile('src-tauri/conpty/conpty.json', 'utf8'));
+items.push({
+  ecosystem: 'nuget',
+  name: conpty.package,
+  version: conpty.version,
+  license: conpty.license,
+  root: path.resolve('src-tauri/conpty'),
+  repository: conpty.repository,
+});
 const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
 for (const [location, p] of Object.entries(lock.packages)) {
   // An optional package is a native add-on for running a library under Node (the PDF library's

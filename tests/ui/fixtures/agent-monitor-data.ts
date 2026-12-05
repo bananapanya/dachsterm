@@ -41,15 +41,10 @@ function session(
     lastActivity: now - 2000,
     subagents: [],
     events: [],
-    contextHistory: [],
     warnings: [],
     ...over,
   };
 }
-
-/** A context history from `[minutes ago, percent]` steps, for a window of `window` tokens. */
-const history = (now: number, window: number, steps: [number, number][]): [number, number][] =>
-  steps.map(([ago, percent]) => [now - ago * minute, Math.round((window * percent) / 100)]);
 
 const sub = (
   now: number,
@@ -92,22 +87,6 @@ export function sampleSnapshot(now: number): Snapshot {
         name: 'dachsterm',
         activity: { kind: 'tool', name: 'Edit', target: 'src/features/agentMonitor/scene.ts' },
         context: { used: 610_000, window: 1_000_000, windowKnown: true, percent: 61 },
-        contextHistory: history(now, 1_000_000, [
-          [47, 4],
-          [44, 9],
-          [41, 15],
-          [37, 22],
-          [33, 31],
-          [29, 38],
-          [26, 12],
-          [23, 19],
-          [19, 27],
-          [15, 36],
-          [11, 44],
-          [7, 52],
-          [3, 58],
-          [1, 61],
-        ]),
         subagents: [sub(now, 'x1', 'Explore', 'IPC 등록 위치 찾기', 90_000, 'claude-haiku-5-5')],
         events: events(now, [
           [120, 'prompt', null, 'AM.3 화면을 시안대로 이식해줘'],
@@ -123,13 +102,6 @@ export function sampleSnapshot(now: number): Snapshot {
         waitingFor: 'Bash: cargo test --workspace --locked',
         stateSince: now - 95_000,
         context: { used: 94_000, window: 200_000, windowKnown: false, percent: 47 },
-        contextHistory: history(now, 200_000, [
-          [6, 8],
-          [5, 20],
-          [4, 31],
-          [3, 40],
-          [2, 47],
-        ]),
         warnings: [{ kind: 'longWait', seconds: 95 }],
         events: events(now, [
           [100, 'tool', 'Bash', 'npm run typecheck'],
@@ -144,18 +116,6 @@ export function sampleSnapshot(now: number): Snapshot {
         model: 'claude-sonnet-5-5',
         activity: { kind: 'tool', name: 'Bash', target: 'cargo build --release' },
         context: { used: 166_000, window: 200_000, windowKnown: true, percent: 83 },
-        contextHistory: history(now, 200_000, [
-          [45, 10],
-          [40, 34],
-          [34, 58],
-          [28, 79],
-          [24, 92],
-          [22, 18],
-          [16, 41],
-          [10, 63],
-          [5, 77],
-          [1, 83],
-        ]),
         compactions: 1,
         subagents: [
           sub(now, 'y1', 'Plan', '전송 큐 리팩터 설계', 150_000, 'claude-fable-5-2'),

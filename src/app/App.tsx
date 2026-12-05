@@ -561,7 +561,7 @@ export function App() {
               startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
               openChat={(folder) => owner && chats.openFrom(owner, folder)}
               terminal={folders}
-              openReview={() => owner && reviews.open(owner)}
+              git={{ tabs, reviews, agent, workspace, tools, savedProfile }}
               analyzeFolder={(path) => owner && tools.server(owner, path)}
               workspaceFolder={actions.workspaceFolder}
               files={files}

@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import { isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { Icon } from '../../components/Icon';
 import { branchLabel } from './gitStatus';
 import type { GitViewRepo } from './gitViewModel';
@@ -9,12 +10,15 @@ export function GitViewHeader({
   refresh,
   more,
   switchBranch,
+  branchMenu,
   busy,
 }: {
   repo: GitViewRepo | null;
   refresh: () => void;
   more: (anchor: HTMLElement) => void;
   switchBranch: () => void;
+  /** The current branch's menu, on a right click of its button. */
+  branchMenu: (name: string, at: MenuPoint | HTMLElement) => void;
   busy: boolean;
 }) {
   const upstream =
@@ -35,6 +39,15 @@ export function GitViewHeader({
               data-tip={tr('git.gitViewHeader.switchBranch', { root: repo.root })}
               disabled={busy}
               onClick={switchBranch}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                if (repo.branch) branchMenu(repo.branch, { x: event.clientX, y: event.clientY });
+              }}
+              onKeyDown={(event) => {
+                if (!isMenuKey(event) || !repo.branch) return;
+                event.preventDefault();
+                branchMenu(repo.branch, event.currentTarget);
+              }}
             >
               <Icon name="branch" size={14} />
               <span className="git-view-branch-name">{branchLabel({ ...repo, entries: [] })}</span>

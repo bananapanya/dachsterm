@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-tag-list"
+description = "Enables the git_tag_list command without any pre-configured scope."
+commands.allow = ["git_tag_list"]
+
+[[permission]]
+identifier = "deny-git-tag-list"
+description = "Denies the git_tag_list command without any pre-configured scope."
+commands.deny = ["git_tag_list"]

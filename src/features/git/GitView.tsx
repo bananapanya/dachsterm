@@ -4,7 +4,7 @@ import { useHoverTips } from '../../components/HoverTips';
 import { ResizeHandle } from '../../components/ResizeHandle';
 import { editExternally } from '../../lib/externalEdit';
 import { subscribeGitChanges } from '../../lib/gitChanges';
-import { errorText } from '../../lib/ipc';
+import { call, errorText } from '../../lib/ipc';
 import { requestSettings } from '../../lib/settingsRequest';
 import { sameSource } from '../../lib/source';
 import type { TerminalSession } from '../terminal/session';
@@ -14,9 +14,12 @@ import type { CommitFileOrigin } from './commitGraphModel';
 import type { DiffFile } from './gitDiff';
 import { GitCommitBox } from './GitCommitBox';
 import { GitOutput } from './GitOutput';
+import { GitStashList } from './GitStashList';
 import { GitViewHeader } from './GitViewHeader';
 import { GitViewList } from './GitViewList';
 import { useGitViewMenu } from './GitViewMenu';
+import { GitWorktreeList } from './GitWorktreeList';
+import type { WorktreeLinks } from './gitWorktree';
 import { GitWriteDialog } from './GitWriteDialogs';
 import { networkCommands } from './gitWrite';
 import {
@@ -110,6 +113,7 @@ export function GitView({
   openFile,
   openDiff,
   openCommitFile,
+  worktrees,
 }: {
   session: TerminalSession | undefined;
   /** Opens the change review for this tab, where it can have one. */
@@ -117,6 +121,8 @@ export function GitView({
   openFile: (path: string, pinned: boolean) => void;
   openDiff: (row: GitRow, root: string, pinned: boolean) => void;
   openCommitFile: (file: DiffFile, origin: CommitFileOrigin, root: string, pinned: boolean) => void;
+  /** What a worktree row reaches in the rest of the window (AW.6). */
+  worktrees?: WorktreeLinks;
 }) {
   const model = useGitView(session);
   const { measure, ...panes } = useGitPanes();
@@ -236,6 +242,7 @@ export function GitView({
         refresh={refresh}
         more={menu.more}
         switchBranch={() => setDialog({ kind: 'checkout' })}
+        branchMenu={(name, at) => menu.ref({ kind: 'branch', name, current: true }, at)}
         busy={write.busy}
       />
       {repo && (
@@ -279,6 +286,39 @@ export function GitView({
               ) : (
                 <Empty title={tr('git.gitView.noChanges')} />
               )}
+              {repo && source && (
+                <GitStashList
+                  source={source}
+                  root={repo.root}
+                  version={`${repo.oid}
+${repo.entries.length}
+${graphRefresh}`}
+                  actions={{ busy: write.busy, ask: setDialog, apply: (a) => void write.apply(a) }}
+                  openMenu={menu.show}
+                  openFile={(file, origin, pinned) =>
+                    openCommitFile(file, origin, repo.root, pinned)
+                  }
+                />
+              )}
+              {repo && source && (
+                <GitWorktreeList
+                  source={source}
+                  root={repo.root}
+                  version={`${repo.oid}
+${repo.entries.length}
+${graphRefresh}`}
+                  links={worktrees}
+                  actions={{
+                    busy: write.busy,
+                    ask: setDialog,
+                    copy: (text) =>
+                      void call('clipboard_write_text', { text }).catch((e) =>
+                        setNotice(errorText(e)),
+                      ),
+                  }}
+                  openMenu={menu.show}
+                />
+              )}
               {repo?.truncated && (
                 <p className="git-view-note">{tr('git.gitView.manyChangesOnlyTheFirst')}</p>
               )}
@@ -315,6 +355,7 @@ export function GitView({
               refresh,
             }}
             openFile={(file, origin, pinned) => openCommitFile(file, origin, repo.root, pinned)}
+            refMenu={menu.ref}
           />
         )}
       </div>
@@ -328,6 +369,8 @@ export function GitView({
           close={() => setDialog(null)}
           write={write}
           ask={setDialog}
+          refMenu={menu.ref}
+          worktrees={worktrees}
         />
       )}
     </div>

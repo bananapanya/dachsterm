@@ -284,3 +284,34 @@ fn usage_comes_from_the_newest_copy_and_drops_windows_that_reset() {
     let usage = crate::Snapshot::build(NOW + 86_400_000, Vec::new(), views, &last).usage;
     assert_eq!(usage, crate::UsageView::default(), "every window has reset");
 }
+
+#[test]
+fn one_session_writing_a_file_under_two_spellings_is_no_conflict() {
+    let limits = Limits::LOCAL;
+    let edit = |i: u32, path: &str| {
+        format!(
+            "{{\"type\":\"assistant\",\"timestamp\":\"2026-12-03T12:34:5{i}.000Z\",\"message\":{{\"id\":\"e{i}\",\"content\":[{{\"type\":\"tool_use\",\"id\":\"t{i}\",\"name\":\"Edit\",\"input\":{{\"file_path\":\"{path}\"}}}}]}}}}\n"
+        )
+    };
+    let text = [edit(1, "E:/w/a.rs"), edit(2, "e:/w/A.rs")].concat();
+    let mut monitor = MachineMonitor::default();
+    monitor.plan(session("busy", text.len() as u64), limits, NOW);
+    monitor.apply(&[chunk(0, text.len() as u64, &text)], limits);
+    let mine = monitor.views("local", NOW).remove(0);
+    let at = mine.edited[1].1;
+    let files = |snapshot: crate::Snapshot| {
+        snapshot
+            .conflicts
+            .iter()
+            .filter(|c| matches!(c, crate::Conflict::SameFile { .. }))
+            .count()
+    };
+    let alone = crate::Snapshot::build(at, Vec::new(), vec![mine.clone()], &[]);
+    assert_eq!(files(alone), 0);
+
+    let mut other = mine.clone();
+    other.key = "local/s-2".into();
+    other.edited = vec![(r"E:\w\a.rs".into(), at)];
+    let both = crate::Snapshot::build(at, Vec::new(), vec![mine, other], &[]);
+    assert_eq!(files(both), 1);
+}

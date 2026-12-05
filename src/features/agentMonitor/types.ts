@@ -88,8 +88,6 @@ export type SessionView = {
   lastActivity: number | null;
   subagents: SubagentView[];
   events: AgentEvent[];
-  /** The context in use over time, `[ms, tokens]`, oldest first, one point per change. */
-  contextHistory: [number, number][];
   warnings: Warning[];
 };
 

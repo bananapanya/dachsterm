@@ -33,8 +33,10 @@ pub mod git_config;
 pub mod git_credential;
 pub mod git_diff;
 pub mod git_graph;
+pub mod git_lists;
 pub mod git_run;
 pub mod git_status;
+pub mod git_worktrees;
 mod highlights;
 pub mod hostkeys;
 pub mod inband;
@@ -341,6 +343,10 @@ pub fn run() {
             git_status::local::local_git_status,
             git_status::view::git_view,
             git_apply::git_apply,
+            git_lists::git_stash_list,
+            git_lists::git_tag_list,
+            git_worktrees::git_worktree_list,
+            git_worktrees::git_worktree_check,
             git_config::git_config_read,
             git_config::git_config_preview,
             git_config::git_config_write,

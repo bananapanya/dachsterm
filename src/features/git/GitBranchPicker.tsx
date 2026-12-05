@@ -1,9 +1,19 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import { isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { Dialog } from '../../components/Dialog';
 import { Icon, type IconName } from '../../components/Icon';
 import { call, errorText } from '../../lib/ipc';
 import type { GitRefs } from './gitDiff';
+import type { RefMenu, RefTarget, TagList } from './gitManage';
 import type { GitViewRepo } from './gitViewModel';
 import {
   branchChoices,
@@ -21,28 +31,46 @@ const headings = {
   get remote() {
     return tr('git.gitBranchPicker.remote');
   },
+  get tag() {
+    return tr('git.gitManage.tags');
+  },
 };
 const icons: Record<BranchPick['kind'], IconName> = {
   create: 'plus',
   local: 'branch',
   remote: 'cloud',
+  tag: 'tag',
 };
 const hint = (pick: BranchPick) =>
   pick.kind === 'remote' ? tr('git.gitBranchPicker.createBranchInTerminal') : '';
 
-/** Switching branches as a quick pick: type to narrow, arrows to move, Enter to go. */
+/** What a row's menu acts on. Creating a branch has none. */
+const targetOf = (pick: BranchPick): RefTarget | null =>
+  pick.kind === 'local'
+    ? { kind: 'branch', name: pick.name, current: false }
+    : pick.kind === 'create'
+      ? null
+      : { kind: pick.kind, name: pick.name };
+
+/**
+ * Switching branches as a quick pick: type to narrow, arrows to move, Enter to go. A branch's or
+ * tag's own actions are on its right-click menu (GV.5); a tag has nothing else to do here.
+ */
 export function GitBranchPicker({
   repo,
   close,
   write,
   ask,
+  refMenu,
 }: {
   repo: GitViewRepo;
   close: () => void;
   write: GitWrite;
   ask: (request: GitDialogRequest) => void;
+  refMenu: RefMenu;
 }) {
   const [refs, setRefs] = useState<GitRefs | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('');
   const [active, setActive] = useState(0);
@@ -58,6 +86,12 @@ export function GitBranchPicker({
       .catch((e) => {
         if (live) setError(errorText(e));
       });
+    // Tags are extra: the picker works without them.
+    void call<TagList>('git_tag_list', { source, root: repo.root })
+      .then((value) => {
+        if (live) setTags(value.tags);
+      })
+      .catch(() => {});
     return () => {
       live = false;
     };
@@ -65,13 +99,23 @@ export function GitBranchPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo.root]);
   const choices = useMemo(() => branchChoices(refs?.refs ?? [], repo.branch), [refs, repo.branch]);
-  const picks = useMemo(() => branchPicks(choices, filter), [choices, filter]);
+  const picks = useMemo(() => branchPicks(choices, filter, tags), [choices, filter, tags]);
   const at = Math.min(active, picks.length - 1);
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [at, picks]);
 
-  const choose = (pick: BranchPick) => {
+  const optionId = (index: number) => `${id}-${index}`;
+  const menuOf = (pick: BranchPick, at: MenuPoint | HTMLElement) => {
+    const target = targetOf(pick);
+    if (target) refMenu(target, at, close);
+  };
+  const choose = (pick: BranchPick, index: number) => {
+    if (pick.kind === 'tag') {
+      const option = document.getElementById(optionId(index));
+      if (option) menuOf(pick, option);
+      return;
+    }
     if (pick.kind === 'create') {
       ask({ kind: 'branchCreate', name: filter.trim() });
       return;
@@ -85,19 +129,25 @@ export function GitBranchPicker({
     if (command) void write.runInTerminal(command);
     else write.note(tr('git.gitBranchPicker.theBranchNameCannotBe'));
   };
-  const onKey = (event: KeyboardEvent) => {
+  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (isMenuKey(event)) {
+      const pick = picks[at];
+      const option = document.getElementById(optionId(at));
+      if (pick && option) {
+        event.preventDefault();
+        menuOf(pick, option);
+      }
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (picks.length)
         setActive((at + (event.key === 'ArrowDown' ? 1 : -1) + picks.length) % picks.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const pick = picks[at];
-      if (pick) choose(pick);
+      if (pick) choose(pick, at);
     }
   };
-  const optionId = (index: number) => `${id}-${index}`;
   return (
     <Dialog
       title={tr('git.gitBranchPicker.switchBranch')}
@@ -153,7 +203,12 @@ export function GitBranchPicker({
                 aria-selected={index === at}
                 className="git-branch-picker-option"
                 onPointerMove={() => setActive(index)}
-                onClick={() => choose(pick)}
+                onClick={() => choose(pick, index)}
+                onContextMenu={(event: MouseEvent) => {
+                  event.preventDefault();
+                  setActive(index);
+                  menuOf(pick, { x: event.clientX, y: event.clientY });
+                }}
               >
                 <Icon name={icons[pick.kind]} size={14} />
                 <span className="git-branch-picker-name">

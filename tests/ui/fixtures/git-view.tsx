@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import type { CommitDetail, GitGraphResult } from '../../../src/features/git/commitGraphModel';
 import type { GitRow, GitViewResult } from '../../../src/features/git/gitViewModel';
 import type { GitApplyResult } from '../../../src/features/git/gitWrite';
+import type { StashList } from '../../../src/features/git/gitManage';
+import type { WorktreeCheck, WorktreeList } from '../../../src/features/git/gitWorktree';
+import type { RunningAgent } from '../../../src/lib/agentSessions';
 import type { TerminalSession } from '../../../src/features/terminal/session';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
@@ -24,6 +27,25 @@ declare global {
       calls: { command: string; args: Record<string, unknown> }[];
       /** What `git_apply` answers, when it is not simply done. */
       applyResult?: GitApplyResult;
+      /** Answers for the next `git_apply` calls, in order, before `applyResult`. */
+      applyResults?: GitApplyResult[];
+      /** `git_stash_list`'s answer; none when absent. */
+      stashes?: StashList;
+      /** `git_tag_list`'s tags. */
+      tags?: string[];
+      /** `git_worktree_list`'s answer; one worktree when absent. */
+      worktrees?: WorktreeList;
+      /** `git_worktree_check`'s answer, or a message to fail with. */
+      worktreeCheck?: WorktreeCheck | string;
+      /** The branches `git_refs` says a worktree has checked out, as full refs. */
+      checkedOut?: string[];
+      /** Gives the view worktree links, whose uses are recorded in `linked`. */
+      links?: boolean;
+      /** The terminal tabs a worktree link reports inside any folder. */
+      tabsWithin?: string[];
+      /** What the agent monitor shares as running. */
+      agents?: RunningAgent[];
+      linked?: string[];
       /** The terminal's screen: `alternate` while a full-screen program runs. */
       buffer: 'normal' | 'alternate';
       /** What the view typed in the terminal. */
@@ -58,11 +80,41 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       )
         return null;
       if (command === 'git_apply')
-        return state.applyResult ?? { kind: 'done', commands: ['git add -A'] };
+        return (
+          state.applyResults?.shift() ??
+          state.applyResult ?? { kind: 'done', commands: ['git add -A'] }
+        );
+      if (command === 'git_stash_list')
+        return structuredClone(state.stashes ?? { stashes: [], truncated: false });
+      if (command === 'git_tag_list') return { tags: state.tags ?? [], truncated: false };
+      if (command === 'git_worktree_list')
+        return structuredClone(
+          state.worktrees ?? {
+            worktrees: [
+              {
+                path: '/srv/app',
+                branch: 'main',
+                main: true,
+                current: true,
+                locked: false,
+                prunable: false,
+                changes: null,
+                ahead: null,
+                behind: null,
+              },
+            ],
+          },
+        );
+      if (command === 'git_worktree_check') {
+        if (typeof state.worktreeCheck === 'string') throw state.worktreeCheck;
+        return structuredClone(
+          state.worktreeCheck ?? { changes: 0, links: [], linkCount: 0, linkError: null },
+        );
+      }
       if (command === 'git_refs')
         return {
           root: '/srv/app',
-          worktrees: [],
+          worktrees: (state.checkedOut ?? []).map((branch) => ({ path: '/x', branch })),
           refs: ['refs/heads/main', 'refs/heads/feat', 'refs/remotes/origin/only-remote'],
           truncated: false,
         };
@@ -104,11 +156,32 @@ window.__gitReconnect = () => {
 
 // Loaded after the stub, since `desktop` is read when the IPC module loads.
 const { GitView } = await import('../../../src/features/git/GitView');
+const { useShareRunningAgents } = await import('../../../src/lib/agentSessions');
+state.linked = [];
+const link = (what: string) => (path: string, extra?: string) =>
+  state.linked!.push([what, path, extra].filter(Boolean).join(':'));
+const worktrees = state.links
+  ? {
+      machine: 'ssh:c1',
+      style: 'posix' as const,
+      terminal: link('terminal'),
+      agent: link('agent'),
+      review: link('review'),
+      tabsWithin: () => state.tabsWithin ?? [],
+      goToSession: (session: RunningAgent) => state.linked!.push(`session:${session.sessionId}`),
+    }
+  : undefined;
+function Agents() {
+  useShareRunningAgents(state.agents ?? null);
+  return null;
+}
 applyTheme(getCurrentTheme());
 createRoot(document.getElementById('root')!).render(
   <div className="workspace-sidebar" style={{ width: 300, height: 480, display: 'flex' }}>
     <div className="sidebar-file-panel">
+      <Agents />
       <GitView
+        worktrees={worktrees}
         session={state.tab === 'none' ? undefined : session}
         review={state.reviewable ? () => (state.reviewed += 1) : undefined}
         openFile={(path, pinned) => state.opens.push([`file:${path}`, pinned])}
