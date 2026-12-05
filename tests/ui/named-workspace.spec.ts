@@ -196,7 +196,7 @@ test.describe('open window', () => {
     await expect(dialog).toContainText('지워졌거나 세션 탭이 없는 터널 1개는 켜지 않습니다.');
     await expect(dialog).toContainText('지금 열린 탭 3개는 닫지 않고 첫 칸에 둡니다.');
     await expect(dialog).toContainText('첫 프롬프트에 저장한 폴더로 가는 cd 한 줄만 입력합니다.');
-    const chats = dialog.getByRole('checkbox', { name: /채팅 2개를 새 대화로 시작/ });
+    const chats = dialog.getByRole('checkbox', { name: /채팅 2개 다시 열기/ });
     await expect(chats).not.toBeChecked();
     const tunnelBox = dialog.getByRole('checkbox', { name: 'db-t1 · 내 PC 8080 → db:5432' });
     await expect(tunnelBox).toBeChecked();

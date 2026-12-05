@@ -63,7 +63,7 @@ try {
   await input.press('Enter');
 
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: 'Claude Code 세션' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
   await expect
     .poll(sessionOf, {
       timeout: 30000,

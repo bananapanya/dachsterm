@@ -182,7 +182,7 @@ export const actionCatalog = [
         : tr('app.actionCatalog.selectConnectedSshTab'),
     run: (c) => c.selected && c.servers.open(c.selected),
   }),
-  titled('app.shortcutList.reviewChangesSshTab', {
+  titled('app.shortcutList.reviewChangesShellTab', {
     id: 'tab.review',
     group: 'tab',
     shortcut: { name: 'review' },

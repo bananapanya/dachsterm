@@ -25,7 +25,7 @@ test('the tools menu has the planned order and keeps the tunnel where it was', a
     '터널',
     'SSH 키 만들기',
     '문서 편집기',
-    'Claude Code 세션',
+    '에이전트 세션 모니터',
     '네트워크',
     '포트 개통',
     '포트 사용 여부',

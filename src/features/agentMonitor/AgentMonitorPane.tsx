@@ -10,7 +10,7 @@ import { useAgentPoll, type SshSource } from './useAgentPoll';
 import { publishUsage } from './usageFeed';
 
 /**
- * Claude Code sessions on this PC, its WSL distributions and the servers of open SSH tabs (AM).
+ * Claude Code and Codex sessions on this PC, its WSL distributions and the servers of open SSH tabs (AM).
  * Nothing is read while the tab is hidden.
  */
 export default function AgentMonitorPane({
