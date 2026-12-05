@@ -54,6 +54,7 @@
     "test:folder-favorites": "node scripts/test-folder-favorites-native.mjs",
     "test:app-resources": "node scripts/test-app-resources-native.mjs",
     "test:local-agent": "node scripts/test-local-agent-native.mjs",
+    "test:local-agent:live": "node scripts/test-local-agent-native.mjs --live",
     "test:agent-hooks": "node scripts/test-agent-hooks-native.mjs",
     "test:agent-channel": "node scripts/test-agent-channel-native.mjs",
     "test:agent-channel:real": "node scripts/test-agent-channel-native.mjs --real",
