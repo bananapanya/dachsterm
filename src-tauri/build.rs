@@ -140,6 +140,7 @@ fn main() {
             "git_file_log",
             "git_refs",
             "git_file_diff",
+            "git_file_place",
             "git_diff_files",
             "git_diff_file",
             "agent_sign_reply",

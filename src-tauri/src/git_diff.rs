@@ -4,6 +4,7 @@
 //! colour, relative paths). Diff text is returned to the window only and never logged.
 use crate::ui_text::MessageKey as Msg;
 mod parse;
+pub mod place;
 pub mod sides;
 #[cfg(test)]
 pub(crate) mod tests;

@@ -237,6 +237,7 @@ pub fn run() {
             git_history::git_file_log,
             git_diff::git_refs,
             git_diff::sides::git_file_diff,
+            git_diff::place::git_file_place,
             git_diff::git_diff_files,
             git_diff::git_diff_file,
             kube::kube_detect,

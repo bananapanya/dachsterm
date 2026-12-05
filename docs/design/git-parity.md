@@ -79,6 +79,7 @@
 - 파일 탭(GE.5, Monaco)에서 저장소 안 파일이면 HEAD(또는 index) 대비 추가·수정·삭제 줄을 여백에 표시한다. 색은 테마 토큰.
 - 표시를 누르면 그 자리에 작은 diff를 펼치고, 그 안에서 `이 변경 stage`·`되돌리기`(GV.1과 같은 경로).
 - 비교 원본은 파일을 열 때와 저장할 때 `git show :<경로>`로 한 번 읽는다. 타이핑마다 Git을 부르지 않고 편집기 안에서 diff를 다시 계산한다.
+- 구현(2026-12-05): 기준은 index다(`git_file_diff`의 index↔작업 트리 읽기, `git show :<경로>`와 같은 내용). 저장소 안 위치는 새 명령 `git_file_place`(파일 폴더에서 `rev-parse --show-toplevel --show-prefix`)로 한 번 찾고, index 사본은 열 때·저장한 뒤·그 저장소에 Git 변경 알림이 올 때 다시 읽는다. 줄 비교는 창에서(`lineChanges.ts`, Myers, 200만 단계를 넘으면 가운데를 한 변경으로), 입력이 250ms 멈춘 뒤 한다. index에 없는 파일(미추적·무시·충돌)·이진·2MiB 초과·디코딩 손실·탭과 다른 인코딩·FTP는 표시하지 않는다. 미리보기는 빈 view zone 위의 overlay widget이다(view zone은 화면 읽기 프로그램에서 숨겨진다). `다음 변경`·`이전 변경`은 Alt+F5·Shift+Alt+F5이고 그 변경의 미리보기를 연다. 켜고 끄기는 편집기 우클릭 메뉴, 기본 켜짐(`dachsterm.gitChanges.shown`).
 
 ### GV.3 blame
 
