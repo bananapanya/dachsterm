@@ -132,7 +132,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 - 한국어·영어 화면
 - 터미널과 차트까지 함께 바뀌는 테마 25종
 - 비밀정보 없는 설정 복구본과 진단 파일
-- 쉴 때 하는 로컬 미니게임 10종(컴퓨터 난이도 3단계의 체스·장기·오델로 포함. 서버에서는 아무것도 실행하지 않는다)
+- 쉴 때 하는 로컬 미니게임 11종(컴퓨터 난이도 3단계의 체스·장기·오델로 포함. 서버에서는 아무것도 실행하지 않는다)
 
 ![같은 화면을 네 가지 테마로 표시한 모음. 왼쪽 위부터 DachsTerm Classic, Retro Dark, GitHub White, Catppuccin Mocha.](docs/images/themes.png)
 
@@ -204,9 +204,10 @@ npm run tauri -- build --bundles app,dmg    # macOS 앱과 DMG
 ```text
 src/          React UI와 xterm 렌더링 (features/ 아래 기능별 폴더)
 src-tauri/    Rust 백엔드: SSH·SFTP·FTP, 전송 큐, 터널, 모니터링, 인증정보, SQLite
-crates/       SSH 엔진 실증 도구(ssh-probe)
+crates/       에이전트 세션 수집(agent-monitor), SSH 엔진 실증 도구(ssh-probe)
 tests/        Playwright UI 테스트, 실제 앱 검사, 실환경 테스트용 서버 구성
 scripts/      검사·빌드 스크립트와 Docker 기반 실환경 테스트 실행기
+vendor/       패치해 쓰는 외부 크레이트(ssh-key)
 ```
 
 React는 화면과 터미널 렌더링만 맡고 연결, 전송, 저장은 Rust가 소유한다. 버그 보고와 제안은 [이슈](https://github.com/splatoon-git/dachsterm-workspace/issues)로 받는다. 코드를 고치기 전에 [개발 가이드](docs/development.md)와 [구현 규칙](docs/engineering-rules.md)을 먼저 읽어 주기 바란다.

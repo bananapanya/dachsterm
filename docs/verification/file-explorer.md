@@ -56,7 +56,7 @@ flate2 = "1.1.11"     # 제품의 직접 의존성
 
 방법: 임시 크레이트의 측정 바이너리(`ignore` `WalkBuilder`, 내용은 `grep-searcher` + `grep-regex` 글자 그대로, 이진 파일은 첫 NUL에서 중단, 16MiB 넘는 파일 건너뜀). 첫 결과 시간은 시작부터 첫 일치까지, 전체 시간은 걷기가 끝날 때까지. 디스크 캐시는 비우지 않았다(macOS `purge`는 관리자 권한이 필요). 각 조건의 첫 실행도 표에 넣었다.
 
-대상: 이 저장소 작업 트리 `/Users/tdkim/Work/dachsterm-workspace`(`node_modules` 474MB, `target` 61GB).
+대상: MacBook의 이 저장소 작업 트리(`node_modules` 474MB, `target` 61GB).
 
 | 조건 | 걷는 항목 |
 |---|---:|
