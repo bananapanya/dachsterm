@@ -23,6 +23,7 @@ import {
 } from './gitFileDiff';
 import { SaveBanners } from './SaveBanners';
 import { FileTabBar, ViewSwitch } from './TextDocument';
+import { useGitLines } from './useGitLines';
 import './fileTab.css';
 
 export type GitDiffPaneProps = {
@@ -89,6 +90,7 @@ function GitDiffDocument({
     saved: adopt,
   });
   const { conflict } = saving;
+  const lines = useGitLines({ source, target, diff, live, dirty });
   const [mixedLineBreaks] = useState(
     () => modified.kind === 'text' && textFacts(modified.text).eol === '혼합',
   );
@@ -141,6 +143,7 @@ function GitDiffDocument({
         </p>
       )}
       <SaveBanners saving={saving} mixedLineBreaks={editable && mixedLineBreaks} />
+      {lines.view}
       {conflict && (
         <ConflictCard
           key={conflict.path + conflict.hash}
@@ -186,6 +189,7 @@ function GitDiffDocument({
           onReady={(handle) => {
             editor.current = handle;
           }}
+          onDiffReady={lines.attach}
           onDirtyChange={(next) => {
             setDirty(next);
             if (next) pin();

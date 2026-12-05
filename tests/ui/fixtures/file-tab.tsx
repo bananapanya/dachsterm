@@ -6,6 +6,7 @@ import { FileOpenContext } from '../../../src/components/fileOpen';
 import type { FileRead } from '../../../src/features/editor/fileRead';
 import type { ArchiveListing } from '../../../src/features/editor/preview/archiveModel';
 import type { GitFileDiff } from '../../../src/features/editor/gitFileDiff';
+import type { GitLinesResult } from '../../../src/features/editor/gitLines';
 import type { GitRow } from '../../../src/features/git/gitViewModel';
 import type { BlameRead } from '../../../src/features/git/gitBlame';
 import type { CommitDetail } from '../../../src/features/git/commitGraphModel';
@@ -80,6 +81,10 @@ declare global {
       details?: Record<string, CommitDetail>;
       /** Every archive command, in order, without its channel. */
       archiveCalls?: { command: string; args: Record<string, unknown> }[];
+      /** Every `git_apply` (GV.1's chosen lines), in order. */
+      applies?: Record<string, unknown>[];
+      /** Answers for the next `git_apply`; after these, each is done. */
+      applyAnswers?: GitLinesResult[];
     };
     /** Lets a waiting `archive_list` answer. */
     __archiveRelease?: () => void;
@@ -188,6 +193,10 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         };
         if ('fail' in answer) throw answer.fail;
         return answer;
+      }
+      if (command === 'git_apply') {
+        (state.applies ??= []).push(structuredClone(args));
+        return state.applyAnswers?.shift() ?? { kind: 'done', commands: [] };
       }
       if (command === 'git_file_diff') {
         state.diffCalls?.push(args);

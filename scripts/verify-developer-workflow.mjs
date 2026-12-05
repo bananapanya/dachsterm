@@ -361,10 +361,50 @@ async function verifyGitWrite({ page, pane, command, shell, setStage }) {
     await verifyWorktrees({ view, git, shell, work, menu, dialog });
     setStage('GV.4 file history and branch compare');
     await verifyFileHistory({ page, view, git, shell, work, rows, row, menu, dialog });
+    await verifyLineStage({ page, view, git, shell, work, row, dialog, setStage });
   } finally {
     shell(`rm -rf ${work} ${remote}`);
     await command('cd /tmp').catch(() => {});
     await showSidebarView(page, '연결').catch(() => {});
+  }
+}
+
+/** GV.1: chosen lines staged, discarded and unstaged from the diff tab, read back with git. */
+async function verifyLineStage({ page, view, git, shell, work, row, dialog, setStage }) {
+  const file = `${work}/lines.txt`;
+  const lines = (text) => [...text].join('\\n') + '\\n';
+  shell(
+    `cd ${work} && printf '${lines('abcdefgh')}' > lines.txt && git add lines.txt && ` +
+      `git commit -qm lines && printf '${lines('aBcdefGh')}' > lines.txt`,
+  );
+  const diff = page.locator(`[data-diff-tab="${file}"]:visible`);
+  const right = diff.locator('.editor.modified .view-lines:not(.line-delete)');
+  const lineMenu = async (text, item) => {
+    await right.getByText(text, { exact: true }).click({ button: 'right' });
+    const entry = page.getByRole('menuitem', { name: item, exact: true });
+    await expect(entry).toBeVisible();
+    // The editor's menu takes a click only 100ms after it is drawn.
+    await sleep(200);
+    await entry.click();
+  };
+  try {
+    setStage('GV.1 chosen lines');
+    await view.getByRole('button', { name: 'Git 새로 고침' }).click();
+    await row('변경', 'lines.txt').click();
+    await lineMenu('B', '이 변경 stage');
+    await expect.poll(() => git('diff --cached -U0 -- lines.txt')).toContain('+B');
+    assert(!git('diff --cached -- lines.txt').includes('+G'), 'line G was staged too');
+    await lineMenu('G', '이 변경 되돌리기…');
+    await dialog('작업 트리의 변경 되돌리기')
+      .getByRole('button', { name: '되돌리기', exact: true })
+      .click();
+    await expect.poll(() => shell(`cat ${file}`).split('\n').join('')).toBe('aBcdefgh');
+    await row('스테이지됨', 'lines.txt').click();
+    await lineMenu('B', '이 변경 unstage');
+    await expect.poll(() => git('diff --cached --name-only')).toBe('');
+    console.log('PASS native chosen lines staged, discarded and unstaged from the SSH diff tab');
+  } finally {
+    shell(`cd ${work} && git reset -q -- lines.txt; git checkout -q -- lines.txt`);
   }
 }
 

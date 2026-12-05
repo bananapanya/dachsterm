@@ -13,7 +13,7 @@ import { editorTheme } from '../../themes/adapters/editor';
 import { getCurrentTheme, subscribeTheme } from '../../themes/store';
 import type { CodeEditorProps, DiffEditorProps, EditorHandle } from './editorTypes';
 import { getEditorView, setEditorView, subscribeEditorView, type EditorView } from './editorView';
-import { editorLines } from './monacoLines';
+import { diffLines, editorLines } from './monacoLines';
 
 window.MonacoEnvironment = {
   getWorker(_workerId, label) {
@@ -268,6 +268,7 @@ export function MonacoDiffEditor(props: DiffEditorProps) {
       .getModifiedEditor()
       .addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => latest.current.onSave?.());
     latest.current.onReady?.(document.handle);
+    latest.current.onDiffReady?.(diffLines(editor));
     return () => {
       changes.dispose();
       document.dispose();

@@ -53,6 +53,26 @@
 - diff 탭(GE.8)의 선택 구간 우클릭: `선택한 줄 stage`·`unstage`·`되돌리기`. 변경 쪽 diff는 index↔작업 트리, 스테이지 쪽은 HEAD↔index.
 - 구현: 선택 줄로 부분 패치를 만들어 `git apply --cached`(stage), `git apply --cached -R`(unstage), `git apply -R`(되돌리기)로 적용한다. 패치는 표준 입력으로 넘긴다(`git_run`에 입력 인자 추가). 적용 전 `--check`로 확인하고 실패하면 아무것도 바꾸지 않는다.
 - 줄바꿈(CRLF)·인코딩이 섞인 파일과 이진 파일은 부분 stage를 막고 이유를 보인다.
+- GV.0 실측(2026-12-05, Git for Windows 2.51.2 · WSL Ubuntu 24.04 git 2.43.0 · Debian bookworm git 2.39.5 컨테이너. 패치는 `git diff` 출력에서 줄을 골라 표준 입력으로 넘김. 세 곳 결과가 같고 다른 곳만 따로 적음):
+
+  | 경우 | stage(`--cached`) · unstage(`--cached -R`) | 되돌리기(`-R`, 작업 트리) |
+  |---|---|---|
+  | LF, CRLF 커밋(`autocrlf=false`), CP949, EUC-KR+CRLF, 끝 줄바꿈 없음 | 고른 줄만, 바이트 그대로 | 같음 |
+  | CRLF 작업 트리 + `autocrlf=true` 또는 `eol=crlf` | 인덱스는 LF로, 고른 줄만 | 같음, CRLF 유지 |
+  | CRLF 작업 트리 + `autocrlf=input` | 같음 | **파일 전체가 LF로 바뀜** |
+  | CRLF·LF 섞임 + `autocrlf=false` | 고른 줄만 | 같음 |
+  | CRLF·LF 섞임 + `autocrlf=true` | 인덱스는 LF로(`add`가 이미 바꿈) | **파일 전체가 CRLF로 바뀜** |
+  | UTF-16 + `working-tree-encoding=UTF-16` | 인덱스는 UTF-8로, 고른 줄만 | WSL·Linux 같음. **Windows는 BOM 순서가 바뀜** |
+  | UTF-16(속성 없음), 이진 | Git이 `Binary files differ` → 고를 줄 없음 | 같음 |
+  | 새 파일: `add -N` 뒤 일부 stage | 됨. 실패 시 `rm --cached`로 미추적 복귀 | — |
+  | 새 파일 일부 unstage, 삭제 파일 일부 stage | `new/deleted file` 머리말이면 거부 → 일반 변경 머리말로 바꾸면 됨 | 삭제 파일 일부 되돌리기는 원래 머리말(그 줄로 새로 만듦) |
+  | 이름 바꾼 파일(`-M` 패치) 일부 unstage | 원래 머리말은 **이름 바꾸기까지 되돌림** → 새 경로의 일반 변경으로 바꾸면 내용만 | — |
+  | 권한 비트(Linux) | `old/new mode` 줄을 두면 권한도 stage됨 → 빼면 내용만 | — |
+  | `apply.whitespace=error`/`fix` 설정 | `--whitespace=nowarn`으로 영향 없음 | 같음 |
+  | `--check` 실패(낡은 패치) | 인덱스 그대로 | 같음 |
+
+  고른 줄 규칙: 지운 줄 뒤에 더한 줄이 오는 한 덩어리에서 두 수가 같으면 줄끼리 짝지어 고르고, 다르면 하나라도 고르면 덩어리 전체를 쓴다(어느 줄이 어느 줄을 바꿨는지 알 수 없어서). 더하기만·지우기만인 덩어리는 줄마다 고른다. 고르지 않은 변경은 패치를 적용할 쪽의 내용으로 문맥 줄이 되고, `\ No newline` 표지는 제 줄을 따라간다.
+- 구현(2026-12-05): 패치는 앱이 텍스트에서 만들지 않고 Git의 diff 바이트에서 고른다(`git_apply/lines/patch.rs`의 `pick`, Rust 단위 시험). 창은 줄 번호만 보낸다(`GitAction::Lines`). 막는 것: 이진·Git 필터(LFS 등)·복사·서브모듈(백엔드), 되돌리기에서 체크아웃 왕복(`hash-object -w` → `cat-file --filters`)이 작업 트리 바이트와 다른 파일(줄바꿈 표 굵은 칸), 창이 본 두 쪽 해시가 지금과 다를 때, 저장 안 한 수정·연결 끊김·디코딩 손실·CR만 있는 줄(편집기와 Git의 줄 번호가 달라짐, 창). CRLF·LF가 섞였을 뿐인 파일은 실측상 안전해 막지 않는다. 고른 곳이 없으면 커서가 있는 변경(Monaco가 보인 덩어리)을 쓴다.
 
 ### GV.2 편집기 여백의 변경 표시
 

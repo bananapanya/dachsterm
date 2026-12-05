@@ -112,6 +112,8 @@ pub enum GitAction {
     WorktreeRemove {
         path: String,
     },
+    /// GV.1: chosen lines of one file's diff. See `lines`.
+    Lines(lines::LineChoice),
 }
 
 /// What stopped an action, so the window can say what to do without reading Git's words.
@@ -134,6 +136,16 @@ pub enum FailReason {
     Dirty,
     /// A folder link inside the worktree could not be removed, so it was not deleted.
     Links,
+    /// Git sees a binary file, so it has no lines to choose.
+    Binary,
+    /// A filter (such as Git LFS) applies to the file, so Git's lines are not the tab's.
+    Filtered,
+    /// Writing the chosen lines back would change the line endings of the whole file.
+    LineEndings,
+    /// Not one plain file: a copy, a submodule, or a rename Git does not pair.
+    Unsupported,
+    /// None of the chosen lines is a change.
+    NoLines,
     Git,
 }
 
@@ -409,6 +421,9 @@ pub async fn apply(host: &GitHost, root: &str, action: &GitAction) -> Result<Git
         reason,
         detail: String::new(),
     };
+    if let GitAction::Lines(choice) = action {
+        return lines::apply(host, root, choice).await;
+    }
     let planned = plan(action)?;
     if matches!(
         action,
@@ -451,9 +466,13 @@ pub async fn git_apply(
     action: GitAction,
 ) -> Result<GitApplyResult> {
     let host = GitHost::resolve(&state.connections, &state.locals, &source).await?;
+    if let GitAction::Lines(choice) = &action {
+        return lines::apply_seen(state, source, &host, &root, choice).await;
+    }
     apply(&host, &root, &action).await
 }
 
+pub(crate) mod lines;
 mod manage;
 #[cfg(test)]
 mod tests;
