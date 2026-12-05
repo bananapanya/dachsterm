@@ -236,6 +236,7 @@ test.describe('opening a changed file', () => {
     expect(await menuItems(page)).toEqual([
       '파일 열기',
       'diff 열기',
+      '파일 기록',
       '스테이지',
       '변경 버리기…',
       '이 파일만 stash',

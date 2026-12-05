@@ -1,26 +1,43 @@
 import { tr } from '../lib/i18n';
 import { useState } from 'react';
+import { refLabel, sameBase, type DiffBase } from '../features/git/gitDiff';
+import { gitPath } from '../features/git/gitStatus';
 import { ReviewPane } from '../features/git/ReviewPane';
 import type { Delivery } from '../features/git/review';
 import { inputReach } from '../features/terminal/broadcastStatus';
 import type { TerminalSession } from '../features/terminal/session';
+import { sessionSource } from '../features/terminal/sessionKind';
+import type { Source } from '../lib/source';
 import { PlainTab } from './GroupTabBar';
 import type { Workspace } from './useWorkspaceLayout';
 import { groupOfTab, tabKey, type TabRef } from './workspaceLayout';
 
 /** The terminal a review was opened from. Its comments go there and nowhere else. */
-type Review = { id: string; tabId: string; connectionId: string; name: string; folder: string };
+type Review = {
+  id: string;
+  tabId: string;
+  connectionId: string;
+  name: string;
+  folder: string;
+  /** Where Git runs: the server, the WSL distribution or this PC. */
+  source: Source;
+  base: DiffBase;
+};
+const workingTree: DiffBase = { kind: 'workingTree' };
 type ReviewRef = Extract<TabRef, { kind: 'review' }>;
 
 const refOf = (review: Review): ReviewRef => ({ kind: 'review', id: review.id });
 const sessionKey = (tabId: string) => tabKey({ kind: 'session', tabId });
 
 /**
- * Whether the tab can open a review: null for tabs without one (not SSH), false while it cannot
- * yet (not connected, or the shell's folder is unknown).
+ * Whether the tab can open a review: null for tabs without one (not an SSH, WSL or this PC's
+ * shell), false while it cannot yet (not connected, or the shell's folder is unknown).
  */
-export function reviewable(session: TerminalSession | undefined) {
-  if (!session || session.kind !== 'ssh') return null;
+export function reviewable(
+  session: Pick<TerminalSession, 'kind' | 'snapshot' | 'connectionId' | 'localTarget'> | undefined,
+) {
+  const source = session && sessionSource(session);
+  if (!session || !source || source.kind === 'ftp') return null;
   const { status, directory } = session.snapshot();
   return status === 'connected' && !!directory;
 }
@@ -39,12 +56,25 @@ export function useReviewTabs({
   narrow: boolean;
 }) {
   const [reviews, setReviews] = useState<Review[]>([]);
-  /** `folder` is the tab's own unless another one of its machine is given, such as a worktree. */
-  const open = (session: TerminalSession, folder = session.snapshot().directory) => {
-    if (!reviewable(session) || !folder) return;
+  /**
+   * `folder` is the tab's own unless another one of its machine is given, such as a worktree.
+   * `base` is what to compare, the working tree unless given, such as two branches (GV.4).
+   */
+  const open = (
+    session: TerminalSession,
+    shown = session.snapshot().directory,
+    base: DiffBase = workingTree,
+  ) => {
+    const source = sessionSource(session);
+    if (!reviewable(session) || !shown || !source) return;
+    // A Windows shell may spell a folder with backslashes, which Git and the Git view write as `/`.
+    const folder = gitPath(shown);
     const existing = reviews.find(
       (r) =>
-        r.tabId === session.tabId && r.connectionId === session.connectionId && r.folder === folder,
+        r.tabId === session.tabId &&
+        r.connectionId === session.connectionId &&
+        r.folder === folder &&
+        sameBase(r.base, base),
     );
     if (existing) return workspace.open(refOf(existing));
     const review: Review = {
@@ -53,6 +83,8 @@ export function useReviewTabs({
       connectionId: session.connectionId,
       name: session.profile.name,
       folder,
+      source,
+      base,
     };
     setReviews((old) => [...old, review]);
     // Beside its terminal, so the comments and the prompt they fill are in view together.
@@ -78,7 +110,10 @@ export function useReviewTabs({
     return 'sent';
   };
   const find = (tab: ReviewRef) => reviews.find((r) => r.id === tab.id);
-  const titleOf = (review: Review) => tr('app.useReviewTabs.reviewChanges', { name: review.name });
+  const titleOf = ({ base, name }: Review) =>
+    base.kind === 'refs'
+      ? tr('app.useReviewTabs.compareRefs', { name, right: refLabel(base.right) })
+      : tr('app.useReviewTabs.reviewChanges', { name });
   /** Closes a review tab and forgets its list. False for a key that is not a review. */
   const close = (key: string) => {
     const review = reviews.find((r) => tabKey(refOf(r)) === key);
@@ -120,8 +155,9 @@ export function useReviewTabs({
       return (
         review && (
           <ReviewPane
-            connectionId={review.connectionId}
+            source={review.source}
             folder={review.folder}
+            base={review.base}
             target={review.name}
             send={(format) => deliver(review, format)}
           />

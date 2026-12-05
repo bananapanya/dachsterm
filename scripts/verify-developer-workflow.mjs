@@ -359,6 +359,8 @@ async function verifyGitWrite({ page, pane, command, shell, setStage }) {
 
     await verifyGitManage({ page, view, git, shell, work, remote, rows, row, menu, dialog });
     await verifyWorktrees({ view, git, shell, work, menu, dialog });
+    setStage('GV.4 file history and branch compare');
+    await verifyFileHistory({ page, view, git, shell, work, rows, row, menu, dialog });
   } finally {
     shell(`rm -rf ${work} ${remote}`);
     await command('cd /tmp').catch(() => {});
@@ -442,6 +444,74 @@ async function verifyGitManage({ page, view, git, shell, work, remote, rows, row
   await expect.poll(() => shell(`cat ${work}/.gitignore`)).toBe('*.txt');
   await expect(page.locator('#git-sidebar').getByText('new 1.txt')).toHaveCount(0);
   console.log('PASS native .gitignore line added on the server');
+}
+
+/**
+ * GV.4: a renamed file's history in the sidebar, one commit and two commits compared in diff tabs,
+ * and a branch compared with the current one in the change review.
+ */
+async function verifyFileHistory({ page, view, git, shell, work, rows, row, menu, dialog }) {
+  const refresh = () => view.getByRole('button', { name: 'Git 새로 고침' }).click();
+  const tabs = page.locator('.tab-strip [role="tab"]');
+  const closeTab = async (tab) => {
+    await tab.click({ button: 'right' });
+    await menu('탭 닫기');
+    await expect(tab).toHaveCount(0);
+  };
+  shell(
+    `cd ${work} && echo 1 > gv4-old.txt && git add gv4-old.txt && git commit -qm 'gv4 처음' && ` +
+      `git mv gv4-old.txt 'gv4 새 이름.txt' && git commit -qm 'gv4 이름 변경' && ` +
+      `echo 2 >> 'gv4 새 이름.txt' && git commit -qam 'gv4 수정' && echo 3 >> 'gv4 새 이름.txt'`,
+  );
+  await refresh();
+  await expect(rows('변경')).toContainText(['gv4 새 이름.txt'], { timeout: 15000 });
+  await row('변경', 'gv4 새 이름.txt').click({ button: 'right' });
+  await menu('파일 기록');
+  const history = view.getByRole('list', { name: '이 파일을 바꾼 커밋' });
+  await expect(history.locator('.git-row-name')).toHaveText(
+    ['gv4 수정', 'gv4 이름 변경', 'gv4 처음'],
+    {
+      timeout: 15000,
+    },
+  );
+  await expect(history.locator('.file-history-renamed')).toHaveCount(1);
+
+  // The oldest commit opens under the name the file had then.
+  await history.getByRole('button', { name: 'gv4 처음' }).dblclick();
+  const first = tabs.filter({ hasText: /^gv4-old\.txt/ });
+  await expect(first).toHaveCount(1);
+  await expect(page.locator('.file-diff-labels:visible').first()).toBeVisible();
+  await closeTab(first);
+
+  await history.getByRole('button', { name: 'gv4 수정' }).click({ modifiers: ['ControlOrMeta'] });
+  await history.getByRole('button', { name: 'gv4 처음' }).click({ modifiers: ['ControlOrMeta'] });
+  await history.getByRole('button', { name: 'gv4 처음' }).click({ button: 'right' });
+  await menu('선택한 커밋과 비교');
+  const pair = tabs.filter({ hasText: /^gv4 새 이름\.txt \(.+ ↔ .+\)/ });
+  await expect(pair).toHaveCount(1);
+  await closeTab(pair);
+  await view.getByRole('button', { name: '파일 기록 닫기' }).click();
+  await expect(view.locator('.git-view-branch')).toBeVisible();
+  console.log('PASS native file history follows a rename and opens one or two commits');
+
+  shell(
+    `cd ${work} && git stash -q && git checkout -q -b gv4-side && echo s > gv4-side.txt && ` +
+      `git add gv4-side.txt && git commit -qm 'gv4 side' && git checkout -q main && git stash pop -q`,
+  );
+  await refresh();
+  await view.locator('.git-view-branch').click();
+  await dialog('브랜치 전환')
+    .getByRole('option', { name: 'gv4-side', exact: true })
+    .click({ button: 'right' });
+  await menu('현재 브랜치와 비교');
+  const review = tabs.filter({ hasText: /^gv4-side 비교 · / });
+  await expect(review).toHaveCount(1);
+  await expect(
+    page.locator('.review-pane').getByRole('list', { name: '변경 파일' }).locator('.review-path'),
+  ).toHaveText(['gv4-side.txt'], { timeout: 15000 });
+  await closeTab(review);
+  git('branch -D gv4-side');
+  console.log('PASS native a branch compares with the current one from where they parted');
 }
 
 /** AW.6: a worktree made from the branch menu, shown in its group, and deleted only when clean. */

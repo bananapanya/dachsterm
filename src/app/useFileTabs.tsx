@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { UnsavedDialog } from '../features/editor/FileDialogs';
 import type { GitDiffTarget } from '../features/editor/gitFileDiff';
 import { BlameStatusItem } from '../features/git/BlameStatusItem';
-import type { CommitFileOrigin } from '../features/git/commitGraphModel';
-import type { DiffFile } from '../features/git/gitDiff';
-import { repoFilePath, type GitRow } from '../features/git/gitViewModel';
+import { repoFilePath } from '../features/git/gitViewModel';
 import { FileStatusItems } from '../features/editor/FileStatusItems';
 import { fileDocument, unsavedFileIds } from '../features/editor/fileDocuments';
 import { requestLine } from '../features/editor/lineRequests';
 import type { TerminalSession } from '../features/terminal/session';
 import { sessionSource } from '../features/terminal/sessionKind';
+import { fileHistoryOf, requestFileHistory } from '../lib/fileHistoryRequest';
 import { errorText } from '../lib/ipc';
 import { sameSource, type Source } from '../lib/source';
 import type { AppShortcut } from './appShortcuts';
@@ -23,7 +22,7 @@ import {
   type FileOwner,
   type FileTab,
 } from './FileTabCells';
-import { commitDiffTarget, diffTargetOf, sameDiffTarget } from './gitDiffTabs';
+import { commitDiffTarget, diffOpeners, sameDiffTarget } from './gitDiffTabs';
 import { sessionKey } from './tabOpening';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -50,7 +49,7 @@ const nameOf = (path: string) => path.split(windowsPath(path) ? /[\\/]/ : '/').p
 /** File tabs (GE.5), and where the file panels meet the workspace. */
 export type FileTabOpeners = Pick<
   ReturnType<typeof useFileTabs>,
-  'open' | 'openDiff' | 'openCommitFile'
+  'open' | 'openDiff' | 'openCommitFile' | 'openCompare'
 >;
 
 export function useFileTabs({
@@ -175,16 +174,7 @@ export function useFileTabs({
       },
     );
   };
-  /** Opens what a Git view row compares. A row with no diff, such as a conflict, opens nothing. */
-  const openDiff = (session: TerminalSession, row: GitRow, root: string, pinned: boolean) =>
-    showDiff(session, diffTargetOf(row, root), pinned);
-  const openCommitFile = (
-    session: TerminalSession,
-    file: DiffFile,
-    origin: CommitFileOrigin,
-    root: string,
-    pinned: boolean,
-  ) => showDiff(session, commitDiffTarget(file, origin, root), pinned);
+  const { openDiff, openCommitFile, openCompare } = diffOpeners(showDiff);
   const closeTabs = (ids: string[]) => {
     const closed = files.filter((item) => ids.includes(item.id));
     setFiles((old) => old.filter((item) => !ids.includes(item.id)));
@@ -239,6 +229,14 @@ export function useFileTabs({
     pickDocument,
     openDiff,
     openCommitFile,
+    openCompare,
+    /** The tab menu's "file history": null for a diff, an FTP file or one whose terminal closed. */
+    history: (key: string) => {
+      const file = fileOf(key);
+      const request =
+        file && !file.diff && sessionOf(file) && fileHistoryOf(file.source, file.path);
+      return request ? () => requestFileHistory(request) : null;
+    },
     close,
     dialog,
     /** Asks about unsaved files before the window closes. */

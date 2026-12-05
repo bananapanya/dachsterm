@@ -33,8 +33,12 @@ export type TabActions = {
   reconnect: (session: TerminalSession) => void;
   /** Closes any tab by its key, with the checks each kind needs. */
   close: (key: string) => void;
-  /** File tabs, which can read their file again. */
-  files: { reloadable: (key: string) => boolean; reload: (key: string) => void };
+  /** File tabs, which can read their file again and show its Git history. */
+  files: {
+    reloadable: (key: string) => boolean;
+    reload: (key: string) => void;
+    history: (key: string) => (() => void) | null;
+  };
   /**
    * Chat tabs, which can open another chat in the same place and copy their conversation, and
    * chats that take a terminal's selection as a draft.
@@ -125,6 +129,7 @@ export function useTabMenu({
       reconnect: () => session && actions.reconnect(session),
       close: () => actions.close(key),
       reload: () => actions.files.reload(key),
+      fileHistory: () => actions.files.history(key)?.(),
       newChat: () => actions.chat.again(key),
       copyChat: () => actions.chat.copy(key),
       chatTerminal: () => actions.chat.toTerminal(key),
@@ -147,6 +152,7 @@ export function useTabMenu({
           ? kubeMenu(session.profile.workspace, session.view.snapshot().kube)
           : null,
       reload: actions.files.reloadable(key),
+      history: !!actions.files.history(key),
       chat: actions.chat.owns(key),
       chatTerminal: actions.chat.terminal(key),
       chatWindow: actions.chat.owns(key) ? actions.chat.window(key) : null,

@@ -34,6 +34,7 @@ pub mod git_config;
 pub mod git_credential;
 pub mod git_diff;
 pub mod git_graph;
+pub mod git_history;
 pub mod git_lists;
 pub mod git_run;
 pub mod git_status;
@@ -360,6 +361,7 @@ pub fn run() {
             git_graph::git_commit_detail,
             git_blame::git_blame,
             git_blame::git_blame_cancel,
+            git_history::git_file_log,
             git_diff::git_refs,
             git_diff::sides::git_file_diff,
             git_diff::git_diff_files,

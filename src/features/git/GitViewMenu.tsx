@@ -14,6 +14,9 @@ import { rowExists, rowOpenItems, type RowOpeners } from './gitRowMenu';
 import { groupItems, rowItems, type FileActions, type GitActionItem } from './gitWriteMenu';
 import { networkCommands, type GitDialogRequest } from './gitWrite';
 import { pushRemote, refItems, rowManageItems, undoCommitItem, type RefMenu } from './gitManage';
+import { requestFileHistory } from '../../lib/fileHistoryRequest';
+import { fileHistoryItem } from './fileHistory';
+import type { DiffBase } from './gitDiff';
 import type { GitWrite } from './useGitWrite';
 
 type Open = { at: MenuPoint; label: string; items: MenuItem[] };
@@ -41,8 +44,8 @@ export function useGitViewMenu({
   tree: boolean;
   setTree: (tree: boolean) => void;
   refresh: () => void;
-  /** Absent where the tab cannot open a change review. */
-  review?: () => void;
+  /** Absent where the tab cannot open a change review. Without a base it reviews the working tree. */
+  review?: (base?: DiffBase) => void;
   /** Opens this repository's own `git config`. Absent outside a repository. */
   configure?: () => void;
   notice: (text: string) => void;
@@ -120,7 +123,7 @@ export function useGitViewMenu({
         { label: tr('git.gitViewMenu.refresh'), run: refresh },
         ...(repo ? repoItems(repo) : []),
         ...(review
-          ? [{ label: tr('git.gitViewMenu.reviewChanges'), run: review, separated: true }]
+          ? [{ label: tr('git.gitViewMenu.reviewChanges'), run: () => review(), separated: true }]
           : []),
         {
           label: tree ? tr('git.gitViewMenu.viewList') : tr('git.gitViewMenu.groupByFolder'),
@@ -159,6 +162,11 @@ export function useGitViewMenu({
       label: tr('git.gitViewMenu.workspace', { path: file.path }),
       items: [
         ...rowOpenItems(file, path, openers),
+        // An untracked file has no history yet.
+        fileHistoryItem(
+          () => source && requestFileHistory({ source, folder: repo.root, path: file.path }),
+          !source || !file.readable || file.group === 'untracked',
+        ),
         ...rowItems(file, files).map((item, index) =>
           index ? item : { ...item, separated: true },
         ),
@@ -218,6 +226,7 @@ export function useGitViewMenu({
       ask,
       type: (command) => void write.runInTerminal(command),
       remote: repo ? pushRemote(repo) : 'origin',
+      compare: review && ((ref) => review({ kind: 'refs', left: 'HEAD', right: ref })),
     });
     show(
       at,

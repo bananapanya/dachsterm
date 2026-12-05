@@ -108,7 +108,7 @@ function TabHeader() {
       review: none,
       reconnect: none,
       close: none,
-      files: { reloadable: () => false, reload: none },
+      files: { reloadable: () => false, reload: none, history: () => null },
       chat: {
         owns: () => false,
         again: none,

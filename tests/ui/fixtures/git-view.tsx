@@ -1,6 +1,8 @@
 // Isolated UI fixture. This is not part of the production entry point or an SSH test.
 import { createRoot } from 'react-dom/client';
 import type { CommitDetail, GitGraphResult } from '../../../src/features/git/commitGraphModel';
+import type { FileLog } from '../../../src/features/git/fileHistory';
+import type { DiffBase } from '../../../src/features/git/gitDiff';
 import type { GitRow, GitViewResult } from '../../../src/features/git/gitViewModel';
 import type { GitApplyResult } from '../../../src/features/git/gitWrite';
 import type { StashList } from '../../../src/features/git/gitManage';
@@ -24,6 +26,12 @@ declare global {
       directory: string | null;
       reviewable: boolean;
       reviewed: number;
+      /** The bases the review opened on, `null` for the working tree, then the folder if any. */
+      reviewBases?: [DiffBase | null, string | null][];
+      /** Gives the view the app's own review links, so a tab's kind decides them. */
+      appLinks?: boolean;
+      /** `git_file_log`'s answer, or a message to fail with. */
+      fileLog?: FileLog | string;
       calls: { command: string; args: Record<string, unknown> }[];
       /** What `git_apply` answers, when it is not simply done. */
       applyResult?: GitApplyResult;
@@ -50,11 +58,16 @@ declare global {
       buffer: 'normal' | 'alternate';
       /** What the view typed in the terminal. */
       sent: string[];
-      /** The tabs the view asked for: `file:<path>`, `diff:<group>:<path>`, or `commit:<hash>:<path>`, then if pinned. */
+      /**
+       * The tabs the view asked for: `file:<path>`, `diff:<group>:<path>`, `commit:<hash>:<path>`
+       * or `compare:<left>:<right>:<old path>:<path>`, then if pinned.
+       */
       opens: [string, boolean][];
     };
     /** The tab drops its connection and comes back with a new connection ID. */
     __gitReconnect: () => void;
+    /** Asks for a file's history on the tab's source, as a file tab or file panel row does. */
+    __gitHistory: (folder: string, path: string) => void;
   }
 }
 
@@ -63,6 +76,7 @@ state.calls = [];
 state.reviewed = 0;
 state.sent = [];
 state.opens = [];
+state.reviewBases = [];
 Object.defineProperty(window, 'isTauri', { value: true });
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
@@ -71,6 +85,10 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'git_view') return structuredClone(state.result);
       if (command === 'git_status') return { kind: 'notRepo', detail: '' };
       if (command === 'git_graph') return structuredClone(state.graph);
+      if (command === 'git_file_log') {
+        if (typeof state.fileLog === 'string') throw state.fileLog;
+        return structuredClone(state.fileLog ?? { kind: 'notRepo', detail: '' });
+      }
       if (command === 'git_commit_detail') {
         if (typeof state.detail === 'string') throw state.detail;
         return structuredClone(state.detail);
@@ -156,21 +174,43 @@ window.__gitReconnect = () => {
 
 // Loaded after the stub, since `desktop` is read when the IPC module loads.
 const { GitView } = await import('../../../src/features/git/GitView');
+const { FileHistoryHost } = await import('../../../src/features/git/FileHistoryPanel');
+const { gitLinks } = await import('../../../src/app/gitLinks');
+const { requestFileHistory } = await import('../../../src/lib/fileHistoryRequest');
+const { sessionSource } = await import('../../../src/features/terminal/sessionKind');
+window.__gitHistory = (folder, path) =>
+  requestFileHistory({ source: sessionSource(session)!, folder, path });
 const { useShareRunningAgents } = await import('../../../src/lib/agentSessions');
 state.linked = [];
 const link = (what: string) => (path: string, extra?: string) =>
   state.linked!.push([what, path, extra].filter(Boolean).join(':'));
-const worktrees = state.links
-  ? {
-      machine: 'ssh:c1',
-      style: 'posix' as const,
-      terminal: link('terminal'),
-      agent: link('agent'),
-      review: link('review'),
-      tabsWithin: () => state.tabsWithin ?? [],
-      goToSession: (session: RunningAgent) => state.linked!.push(`session:${session.sessionId}`),
-    }
-  : undefined;
+const reviewed = (base?: DiffBase, folder?: string) => {
+  state.reviewed += 1;
+  state.reviewBases!.push([base ?? null, folder ?? null]);
+};
+// The app's own links: the review opens wherever the tab's kind allows it.
+const app = gitLinks({
+  tabs: [session],
+  reviews: { open: (_tab, folder, base) => reviewed(base, folder) },
+  agent: { here: () => {} },
+  workspace: { open: () => {} },
+  tools: { open: () => {} },
+  savedProfile: (tab) => tab.profile,
+});
+const terminal = { openHere: () => {}, insertPath: () => {} };
+const worktrees = state.appLinks
+  ? app.worktrees(session, terminal)
+  : state.links
+    ? {
+        machine: 'ssh:c1',
+        style: 'posix' as const,
+        terminal: link('terminal'),
+        agent: link('agent'),
+        review: link('review'),
+        tabsWithin: () => state.tabsWithin ?? [],
+        goToSession: (session: RunningAgent) => state.linked!.push(`session:${session.sessionId}`),
+      }
+    : undefined;
 function Agents() {
   useShareRunningAgents(state.agents ?? null);
   return null;
@@ -180,18 +220,28 @@ createRoot(document.getElementById('root')!).render(
   <div className="workspace-sidebar" style={{ width: 300, height: 480, display: 'flex' }}>
     <div className="sidebar-file-panel">
       <Agents />
-      <GitView
-        worktrees={worktrees}
+      <FileHistoryHost
         session={state.tab === 'none' ? undefined : session}
-        review={state.reviewable ? () => (state.reviewed += 1) : undefined}
-        openFile={(path, pinned) => state.opens.push([`file:${path}`, pinned])}
-        openDiff={(row: GitRow, _root, pinned) =>
-          state.opens.push([`diff:${row.group}:${row.path}`, pinned])
-        }
-        openCommitFile={(file, origin, _root, pinned) =>
-          state.opens.push([`commit:${origin.hash}:${origin.parent}:${file.path}`, pinned])
-        }
-      />
+        openers={{
+          openCommitFile: (file, origin, _root, pinned) =>
+            state.opens.push([`commit:${origin.hash}:${origin.parent}:${file.path}`, pinned]),
+          openCompare: (file, left, right, _root, pinned) =>
+            state.opens.push([`compare:${left}:${right}:${file.oldPath}:${file.path}`, pinned]),
+        }}
+      >
+        <GitView
+          worktrees={worktrees}
+          session={state.tab === 'none' ? undefined : session}
+          review={state.appLinks ? app.review(session) : state.reviewable ? reviewed : undefined}
+          openFile={(path, pinned) => state.opens.push([`file:${path}`, pinned])}
+          openDiff={(row: GitRow, _root, pinned) =>
+            state.opens.push([`diff:${row.group}:${row.path}`, pinned])
+          }
+          openCommitFile={(file, origin, _root, pinned) =>
+            state.opens.push([`commit:${origin.hash}:${origin.parent}:${file.path}`, pinned])
+          }
+        />
+      </FileHistoryHost>
     </div>
   </div>,
 );

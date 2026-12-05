@@ -72,12 +72,18 @@ const files: Record<string, FileDiff> = {
   },
 };
 
-async function load(page: Page, width: number, delivery: Delivery, failRefs?: string) {
+async function load(
+  page: Page,
+  width: number,
+  delivery: Delivery,
+  failRefs?: string,
+  over: Partial<Window['__review']> = {},
+) {
   await page.addInitScript(
     (value) => {
       window.__review = value as typeof window.__review;
     },
-    { width, refs, list, files, delivery, failRefs, sent: [], calls: [], copied: [] },
+    { width, refs, list, files, delivery, failRefs, sent: [], calls: [], copied: [], ...over },
   );
   await page.goto('/tests/ui/fixtures/review.html');
 }
@@ -174,6 +180,32 @@ test('compares with a listed branch and switches worktrees', async ({ page }) =>
     .toEqual({ source: { kind: 'ssh', connectionId: 'c1' }, folder: '/srv/app-fix' });
   await expect.poll(async () => (await lastList())?.root).toBe('/srv/app-fix');
   await expect(page.getByRole('combobox', { name: '작업 폴더' })).toHaveValue('/srv/app-fix');
+});
+
+test('a WSL tab reviews what a branch changed since it left the current one', async ({ page }) => {
+  const source = { kind: 'local', targetId: 'wsl:Ubuntu' } as const;
+  const base = { kind: 'refs', left: 'HEAD', right: 'refs/heads/fix' } as const;
+  await load(page, 1100, 'sent', undefined, { source, base });
+  await expect(page.locator('.diff-row').first()).toBeVisible();
+  const select = page.getByRole('combobox', { name: '기준' });
+  await expect(select.locator('option:checked')).toHaveText('현재 브랜치에서 갈라진 뒤 fix의 변경');
+  const calls = (await state(page)).calls;
+  expect(calls[0]).toEqual({ command: 'git_refs', args: { source, folder: '/srv/app/src' } });
+  expect(calls.find((c) => c.command === 'git_diff_files')?.args).toEqual({
+    source,
+    root: '/srv/app',
+    base,
+  });
+  await expect
+    .poll(async () => (await state(page)).calls.find((c) => c.command === 'git_diff_file')?.args)
+    .toMatchObject({ source, base, path: 'src/a.ts' });
+  // The working tree is a pick away, and the comparison comes back from the same list.
+  await select.selectOption('');
+  const lastBase = async () =>
+    (await state(page)).calls.filter((c) => c.command === 'git_diff_files').at(-1)?.args.base;
+  await expect.poll(lastBase).toEqual({ kind: 'workingTree' });
+  await select.selectOption({ label: '현재 브랜치에서 갈라진 뒤 fix의 변경' });
+  await expect.poll(lastBase).toEqual(base);
 });
 
 test('collects comments on line ranges and pastes them without Enter', async ({ page }) => {
