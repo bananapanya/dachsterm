@@ -48,7 +48,7 @@ export const networkTools = [
   },
 ] as const;
 
-/** Watching the Claude Code sessions on this PC, WSL and the open servers (AM). */
+/** Watching the Claude Code and Codex sessions on this PC, WSL and the open servers (AM). */
 export const monitorTools = [
   {
     id: 'agentMonitor',

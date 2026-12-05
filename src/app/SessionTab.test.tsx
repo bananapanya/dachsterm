@@ -48,7 +48,7 @@ function setup() {
   const report = (body: string) => act(() => programStatus.report(body));
   // A connected tab shows a dot and names its state for screen readers; a program shows its badge.
   const label = () => host.querySelector('[role=tab] small, [role=tab] .sr-only')?.textContent;
-  return { programStatus, agentSign, render, report, label, host };
+  return { programStatus, agentSign, render, report, label, host, session };
 }
 const roots: Root[] = [];
 
@@ -149,5 +149,29 @@ describe('session tab status', () => {
     if (now.type !== 'agentSign') throw new Error('a sign request');
     await act(() => agentSign.answer(now, { decision: 'deny' }));
     expect(label()).toBe('연결됨');
+  });
+
+  it("closes on the first click though the group's focus would drop its badge", () => {
+    const { session } = setup();
+    const host = document.createElement('div');
+    const focusGroup = vi.fn();
+    const close = vi.fn();
+    const root = createRoot(host);
+    roots.push(root);
+    act(() =>
+      root.render(
+        // The tab bar focuses its group on a pointer press, which marks a result seen.
+        <div onPointerDown={focusGroup}>
+          <SessionTab session={session} active select={() => {}} close={close} />
+        </div>,
+      ),
+    );
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="server 탭 닫기"]')!;
+    act(() => {
+      button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      button.click();
+    });
+    expect(focusGroup).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
   });
 });

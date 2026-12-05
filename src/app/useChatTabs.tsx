@@ -1,5 +1,5 @@
 import { tr } from '../lib/i18n';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   forgetChat,
   loadChatHistory,
@@ -22,11 +22,8 @@ import {
 } from '../features/chat/chatPlaces';
 import { chatName, placeTitle, type ChatOrigin, type ChatPlace } from '../features/chat/chatPlace';
 import { ChatSession } from '../features/chat/chatSession';
-
-import { chatSummary } from '../features/chat/chatStatus';
 import { chatTranscript } from '../features/chat/chatText';
 import type { TerminalSession } from '../features/terminal/session';
-import { StatusBadge } from '../features/terminal/StatusBadge';
 import { call, errorText, type Profile, type Snapshot } from '../lib/ipc';
 import { chatReportOf, type AgentSource } from './agentStatus';
 import { sshChatPlace, targetOf, type ChatTarget } from './chatTarget';
@@ -34,7 +31,7 @@ import { useChatActivity } from './useActivitySources';
 import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher';
 import { ChatCell } from './ChatCell';
 import { useAskAgent } from './useAskAgent';
-import { PlainTab } from './GroupTabBar';
+import { ChatTab } from './ChatTab';
 import type { PastChat } from './PastChats';
 import type { ChatShortcuts } from './RecentChats';
 import type { ChatPlace as OpenChat } from './serverScope';
@@ -54,32 +51,6 @@ const workspaceOf = ({ place, folder, program }: Target): ChatWorkspace =>
   place.kind === 'ssh'
     ? { kind: 'ssh', profileId: place.profile.id, folder, program }
     : { kind: 'local', folder, program };
-
-function ChatTab({
-  chat,
-  active,
-  select,
-  close,
-}: {
-  chat: Chat;
-  active: boolean;
-  select: () => void;
-  close: () => void;
-}) {
-  const state = useSyncExternalStore(chat.session.subscribe, chat.session.snapshot);
-  const summary = chatSummary(state);
-  return (
-    <PlainTab
-      tabKey={tabKey(refOf(chat))}
-      title={chatName(chat.session)}
-      hint={summary?.detail || undefined}
-      badge={summary && <StatusBadge summary={summary} />}
-      active={active}
-      select={select}
-      close={close}
-    />
-  );
-}
 
 /**
  * Agent chat tabs (AC.1), their reports to the agent list (AC.4) and the title bar entry (§9.7).

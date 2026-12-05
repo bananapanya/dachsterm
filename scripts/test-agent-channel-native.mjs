@@ -218,7 +218,7 @@ ${(await screen(pane).textContent()).replace(/\s+/g, ' ')}`);
   await page.keyboard.press('Escape');
   console.log('PASS the activity list has who wrote to whom, without the message');
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: 'Claude Code 세션' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
   await expect(page.locator('.agent-monitor .sr-only')).toContainText(
     `${sender.name} → ${receiver.name}`,
     { timeout: 15000 },

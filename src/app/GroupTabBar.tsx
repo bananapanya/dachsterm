@@ -66,7 +66,12 @@ export function PlainTab({
         {badge}
       </button>
       {close && (
-        <button aria-label={tr('app.groupTabBar.tabClose', { title })} onClick={close}>
+        <button
+          aria-label={tr('app.groupTabBar.tabClose', { title })}
+          // As a session tab's: a badge going away with the group's focus would move it.
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={close}
+        >
           ×
         </button>
       )}

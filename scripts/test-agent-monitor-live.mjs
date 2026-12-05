@@ -106,7 +106,7 @@ try {
   pid = session.pid;
   console.log(`PASS the session started in the app's tab appears`);
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: 'Claude Code 세션' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
   // AW.5: the review's session scope reads the same transcript again; only paths come back.
   const changes = () =>
     page.evaluate(
@@ -151,7 +151,7 @@ try {
   await expect(review).toContainText('aw5-b.txt', { timeout: 15000 });
   console.log("PASS the session menu opens the review on the session's file, all with it off");
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: 'Claude Code 세션', exact: true }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터', exact: true }).click();
 
   // The status line runs after the reply; the account's limits come with a later redraw. Only the
   // names of the keys are printed, never the values the file holds.
