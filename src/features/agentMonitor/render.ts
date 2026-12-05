@@ -62,15 +62,7 @@ export function render(
   const timeline = scene.actors.length > 0 && waveRows > 0;
   if (timeline) rest -= lineRows;
   const contextRows = Math.max(10, Math.round(rest * 0.45));
-  grid.box(
-    0,
-    y,
-    cols,
-    contextRows,
-    tr('agentMonitor.zoneContext'),
-    '²',
-    tr('agentMonitor.contextNote'),
-  );
+  grid.box(0, y, cols, contextRows, tr('agentMonitor.zoneContext'), '²');
   drawContext(grid, scene, selected, [2, y + 1, cols - 4, contextRows - 2], nowMs, geometry);
   y += contextRows;
   let mark = 3;

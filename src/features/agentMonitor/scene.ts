@@ -1,4 +1,5 @@
 import { emberRate, nextOutRate, stepEmbers, type Ember } from './embers';
+import { pipeShare } from './pipe';
 import type { AgentEvent, EventKind, SessionView, Snapshot, SubagentView } from './types';
 import { addSample, type UsageSample } from './usage';
 
@@ -10,8 +11,6 @@ const SLEEP_MS = 5 * 60_000;
 const COMPACT_SHOW = 2.8;
 const SUBAGENT_LINGER = 1.6;
 const LOG_MAX = 300;
-/** A subagent vial is full at this many context tokens. */
-const SUBAGENT_FULL = 200_000;
 
 const toolPose: Record<string, Pose> = {
   Bash: 'bash',
@@ -54,6 +53,7 @@ export type SubActor = {
   view: SubagentView;
   x: number | null;
   phase: number;
+  /** How far its pipe reaches, easing toward its context's share. */
   level: number;
   /** Scene time it was seen finished; it blinks out after that. */
   doneAt: number | null;
@@ -264,11 +264,10 @@ export class Scene {
     this.clock += dt;
     for (const actor of this.actors) {
       const target = Math.min(1, actor.session.context.percent / 100);
-      for (const sub of actor.subs.values())
-        sub.level = still
-          ? Math.min(1, sub.view.contextUsed / SUBAGENT_FULL)
-          : sub.level +
-            (Math.min(1, sub.view.contextUsed / SUBAGENT_FULL) - sub.level) * Math.min(1, dt * 2);
+      for (const sub of actor.subs.values()) {
+        const share = pipeShare(sub.view.contextUsed);
+        sub.level = still ? share : sub.level + (share - sub.level) * Math.min(1, dt * 2);
+      }
       for (const [id, sub] of actor.subs)
         if (sub.doneAt !== null && this.clock - sub.doneAt > SUBAGENT_LINGER) actor.subs.delete(id);
       if (still) {

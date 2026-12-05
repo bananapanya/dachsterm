@@ -9,9 +9,6 @@ use std::collections::{HashMap, VecDeque};
 const EVENTS: usize = 40;
 const RECENT_TOOLS: usize = 24;
 const COUNTED_IDS: usize = 4096;
-/// Points of the context history; past this, every other one is dropped, so the history still
-/// reaches back to where reading began, more coarsely.
-pub const CONTEXT_HISTORY: usize = 240;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
@@ -93,8 +90,6 @@ pub struct TranscriptStats {
     pub recent_tools: VecDeque<ToolUse>,
     /// Files the session wrote, newest last, for the conflict check.
     pub edited: VecDeque<(String, i64)>,
-    /// The context in use over time, `(ms, tokens)`, oldest first, one point per change.
-    pub context_history: VecDeque<(i64, u64)>,
     open_tools: HashMap<String, (String, Option<String>)>,
     counted: HashMap<String, u64>,
     counted_order: VecDeque<String>,
@@ -143,7 +138,6 @@ impl TranscriptStats {
                     .and_then(Value::as_u64)
                 {
                     self.context_used = post;
-                    self.note_context(at);
                 }
                 self.event(Event {
                     at,
@@ -196,7 +190,6 @@ impl TranscriptStats {
             if (self.subagent || !sidechain) && input + creation + read > 0 {
                 self.context_used = input + creation + read;
                 self.max_context_seen = self.max_context_seen.max(self.context_used);
-                self.note_context(at);
             }
             let id = message
                 .get("id")
@@ -381,31 +374,6 @@ impl TranscriptStats {
             self.tokens.input += input;
             self.tokens.cache_creation += creation;
             self.tokens.cache_read += read;
-        }
-    }
-
-    /// Adds the context in use to its history when it changed. The records of one answer repeat
-    /// its context and add nothing.
-    fn note_context(&mut self, at: i64) {
-        let used = self.context_used;
-        if at == 0
-            || self
-                .context_history
-                .back()
-                .is_some_and(|&(_, last)| last == used)
-        {
-            return;
-        }
-        self.context_history.push_back((at, used));
-        if self.context_history.len() > CONTEXT_HISTORY {
-            // The later of each pair stays, so the low point right after a compaction is kept.
-            let last = self.context_history.len() - 1;
-            self.context_history = std::mem::take(&mut self.context_history)
-                .into_iter()
-                .enumerate()
-                .filter(|&(i, _)| i % 2 == 1 || i == last)
-                .map(|(_, point)| point)
-                .collect();
         }
     }
 

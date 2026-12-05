@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { subagentDoing, subagentSpan } from './drawSubagents';
+import { subagentDoing, subagentFacts, subagentSpan } from './drawSubagents';
 import type { SubagentView } from './types';
 
 const sub = (over: Partial<SubagentView>): SubagentView => ({
@@ -30,5 +30,11 @@ describe('subagent rows', () => {
     const tool = sub({ activity: { kind: 'tool', name: 'Grep', target: 'handler' } });
     expect(subagentDoing(tool).text).toBe('Grep handler');
     expect(subagentDoing(sub({})).text).toBe('');
+  });
+
+  it('tell the context and the time, leaving out what is not known yet', () => {
+    expect(subagentFacts(sub({ contextUsed: 216_000 }), 61_000)).toBe('216.0k · 1m');
+    expect(subagentFacts(sub({ contextUsed: 0 }), 61_000)).toBe('1m');
+    expect(subagentFacts(sub({ startedAt: null }), 61_000)).toBe('10.0k');
   });
 });

@@ -11,8 +11,8 @@ export function hash(a: number, b: number, c: number) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** The tank's scale marks, as shares of the context window; the chart beside it uses the same. */
-export const GUIDES = [0.25, 0.5, 0.75];
+/** The tank's scale marks, as shares of the context window. */
+const GUIDES = [0.25, 0.5, 0.75];
 /** Over this share the liquid warns. */
 export const WARN = 0.8;
 
@@ -21,8 +21,8 @@ export const stirOf = (activity: number) => Math.max(0, Math.min(1, activity / 1
 
 /**
  * The surface's height above the bottom at column `i`, in rows: two waves running against each
- * other, higher and faster the more the tank is stirred. `swell` scales the waves (a subagent's
- * vial is calmer, a draining tank rougher). An empty tank has no surface.
+ * other, higher and faster the more the tank is stirred. `swell` scales the waves (a draining tank
+ * is rougher). An empty tank has no surface.
  */
 export function surfaceAt(
   level: number,
@@ -75,10 +75,6 @@ export type Tank = {
   seed: number;
   stops: readonly Rgb[];
   selected?: boolean;
-  /** A subagent's small vial: lower waves, fewer bubbles, no warning marks or embers. */
-  mini?: boolean;
-  /** The subagent finished: drawn pale while it blinks out. */
-  flash?: boolean;
   /** The session is compacting its context: the surface churns and the bubbles go down. */
   draining?: boolean;
   particles?: readonly Particle[];
@@ -131,21 +127,19 @@ export function drawTank(
   }
   for (let i = 0; i <= last; i++) path(i, -1);
   g.fill();
-  const warn = !o.mini && o.level > WARN;
-  if (!o.mini) {
-    // The scale outside the left wall, and the warning share on both sides.
-    g.fillStyle = p.faint;
-    g.beginPath();
-    for (const share of GUIDES) path(-1, Math.round(rows * share));
-    g.fill();
-    g.fillStyle = paint(p.warningRgb, warn ? 0.9 : 0.5);
-    const mark = Math.round(rows * WARN);
-    dotAt(-1, mark);
-    dotAt(cols, mark);
-  }
+  const warn = o.level > WARN;
+  // The scale outside the left wall, and the warning share on both sides.
+  g.fillStyle = p.faint;
+  g.beginPath();
+  for (const share of GUIDES) path(-1, Math.round(rows * share));
+  g.fill();
+  g.fillStyle = paint(p.warningRgb, warn ? 0.9 : 0.5);
+  const mark = Math.round(rows * WARN);
+  dotAt(-1, mark);
+  dotAt(cols, mark);
 
   const stir = stirOf(o.activity);
-  const swell = (o.mini ? 0.5 : 1) * (o.draining ? 1.8 : 1);
+  const swell = o.draining ? 1.8 : 1;
   const level = Math.min(1, o.level) * rows;
   const tops: number[] = [0];
   for (let i = 1; i < last; i++) {
@@ -164,7 +158,7 @@ export function drawTank(
     c = mix(back, c, 0.55 + 0.45 * height);
     if (warn) c = mix(c, p.warningRgb, 0.3 + 0.35 * height);
     if (glow > 0) c = mix(c, fg, glow * 0.5 * height);
-    return o.flash ? mix(c, fg, 0.5) : c;
+    return c;
   };
   const frame = Math.floor(t * 20);
   // Row by row, so each row sets its color once.
@@ -196,7 +190,7 @@ export function drawTank(
     dot(i, j + 1, paint(mix(fg, shade(j), 0.4), 1));
   };
   if (o.level > 0.05 && stir > 0.02) {
-    const count = Math.ceil(stir * (o.mini ? 2 : 5));
+    const count = Math.ceil(stir * 5);
     for (let k = 0; k < count; k++) {
       const b = bubbleAt(k, o.seed, t, stir, level, o.draining);
       if (!b) continue;

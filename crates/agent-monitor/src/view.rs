@@ -104,8 +104,6 @@ pub struct SessionView {
     pub last_activity: Option<i64>,
     pub subagents: Vec<SubagentView>,
     pub events: Vec<Event>,
-    /// The context in use over time, `[ms, tokens]`, oldest first.
-    pub context_history: Vec<(i64, u64)>,
     pub warnings: Vec<Warning>,
     #[serde(skip)]
     pub edited: Vec<(String, i64)>,
@@ -233,10 +231,12 @@ fn conflicts(sessions: &[SessionView], at: i64) -> Vec<Conflict> {
     for session in sessions {
         let mut seen = Vec::new();
         for (path, when) in &session.edited {
-            if at - when <= CONFLICT_MS && !seen.contains(path) {
+            // One file written under two spellings is still one session's.
+            let path = normalize(path);
+            if at - when <= CONFLICT_MS && !seen.contains(&path) {
                 seen.push(path.clone());
                 files
-                    .entry((session.machine.clone(), normalize(path)))
+                    .entry((session.machine.clone(), path))
                     .or_default()
                     .push(session.key.clone());
             }
