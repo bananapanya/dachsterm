@@ -3,6 +3,7 @@
 // editor component (eslint enforces this).
 import * as monaco from 'monaco-editor';
 import type { EditorLines, EndNote, LineEdit } from '../../lib/editorLines';
+import type { DiffLines, DiffPick, DiffSideName } from './editorTypes';
 
 const noteClass = 'editor-end-note';
 const lineBreaks = /\r\n|\r|\n/g;
@@ -115,6 +116,65 @@ export function editorLines(
       dom?.removeEventListener('mousedown', onPress);
       subscriptions.forEach((subscription) => subscription.dispose());
       decorations.clear();
+    },
+  };
+}
+
+/** A selection's lines. One that ends at the start of a line does not take that line. */
+function selectedLines(selection: monaco.Selection) {
+  const { startLineNumber: start, endLineNumber: end, endColumn } = selection;
+  return { start, end: endColumn === 1 && end > start ? end - 1 : end };
+}
+
+const diffWait = 5000;
+
+/** The diff editor's side of `DiffLines`: its changes, and menu entries on both sides. */
+export function diffLines(diff: monaco.editor.IStandaloneDiffEditor): DiffLines {
+  const sides: [DiffSideName, monaco.editor.IStandaloneCodeEditor][] = [
+    ['original', diff.getOriginalEditor()],
+    ['modified', diff.getModifiedEditor()],
+  ];
+  const pickOf = (side: DiffSideName, editor: monaco.editor.IStandaloneCodeEditor): DiffPick => ({
+    side,
+    selections: (editor.getSelections() ?? [])
+      .filter((selection) => !selection.isEmpty())
+      .map(selectedLines),
+    cursor: editor.getPosition()?.lineNumber ?? 1,
+  });
+  /** The diff is computed in a worker; until then there are no changes to read. */
+  const computed = () =>
+    new Promise<monaco.editor.ILineChange[]>((resolve) => {
+      const now = diff.getLineChanges();
+      if (now) return resolve(now);
+      const done = (changes: monaco.editor.ILineChange[]) => {
+        clearTimeout(timer);
+        update.dispose();
+        resolve(changes);
+      };
+      const update = diff.onDidUpdateDiff(() => done(diff.getLineChanges() ?? []));
+      const timer = setTimeout(() => done([]), diffWait);
+    });
+  return {
+    changes: async () =>
+      (await computed()).map((change) => ({
+        originalStart: change.originalStartLineNumber,
+        originalEnd: change.originalEndLineNumber,
+        modifiedStart: change.modifiedStartLineNumber,
+        modifiedEnd: change.modifiedEndLineNumber,
+      })),
+    addMenuItem: ({ id, label, order, selection, run }) => {
+      const actions = sides.map(([side, editor]) =>
+        editor.addAction({
+          id,
+          label,
+          contextMenuGroupId: 'dachsterm',
+          contextMenuOrder: order,
+          // Also what hides the entry from the menu while it does not apply.
+          precondition: selection ? 'editorHasSelection' : '!editorHasSelection',
+          run: () => run(pickOf(side, editor)),
+        }),
+      );
+      return () => actions.forEach((action) => action.dispose());
     },
   };
 }
