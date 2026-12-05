@@ -148,6 +148,7 @@
     "allow-git-apply",
     "allow-git-stash-list",
     "allow-git-tag-list",
+    "allow-git-remote-list",
     "allow-git-worktree-list",
     "allow-git-worktree-check",
     "allow-kube-detect",

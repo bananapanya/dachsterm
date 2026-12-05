@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-remote-list"
+description = "Enables the git_remote_list command without any pre-configured scope."
+commands.allow = ["git_remote_list"]
+
+[[permission]]
+identifier = "deny-git-remote-list"
+description = "Denies the git_remote_list command without any pre-configured scope."
+commands.deny = ["git_remote_list"]

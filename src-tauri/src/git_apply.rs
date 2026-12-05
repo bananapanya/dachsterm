@@ -163,6 +163,25 @@ pub enum GitAction {
         side: ResolveSide,
         check: bool,
     },
+    /// GV.7. The URL is checked by `remote::check_url` first.
+    RemoteAdd {
+        name: String,
+        url: String,
+    },
+    RemoteRename {
+        from: String,
+        to: String,
+    },
+    /// The fetch URL, which push also uses unless the remote has a push URL of its own.
+    RemoteSetUrl {
+        name: String,
+        url: String,
+    },
+    RemoteRemove {
+        name: String,
+    },
+    /// `git init` in a folder that is not a repository yet.
+    Init,
 }
 
 /// What stopped an action, so the window can say what to do without reading Git's words.
@@ -396,6 +415,11 @@ fn plan(action: &GitAction) -> Result<Vec<Vec<String>>> {
         GitAction::WorktreeAdd { .. } | GitAction::WorktreeRemove { .. } => worktree::plan(action),
         GitAction::Resolve { path, .. } => check_paths(std::slice::from_ref(path)).map(|()| vec![]),
         other if integrate::handles(other) => integrate::plan(other),
+        GitAction::RemoteAdd { .. }
+        | GitAction::RemoteRename { .. }
+        | GitAction::RemoteSetUrl { .. }
+        | GitAction::RemoteRemove { .. }
+        | GitAction::Init => remote::plan(action),
         other => manage::plan(other),
     }
 }
@@ -546,6 +570,7 @@ mod conflict;
 mod integrate;
 pub(crate) mod lines;
 mod manage;
+pub mod remote;
 #[cfg(test)]
 mod tests;
 mod worktree;
