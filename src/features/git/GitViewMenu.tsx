@@ -16,6 +16,7 @@ import { networkCommands, type GitDialogRequest } from './gitWrite';
 import { pushRemote, refItems, rowManageItems, undoCommitItem, type RefMenu } from './gitManage';
 import { requestFileHistory } from '../../lib/fileHistoryRequest';
 import { fileHistoryItem } from './fileHistory';
+import { conflictRowItems, integrateRefItems, markResolved } from './gitIntegrate';
 import type { DiffBase } from './gitDiff';
 import type { GitWrite } from './useGitWrite';
 
@@ -60,6 +61,7 @@ export function useGitViewMenu({
     stage: (paths) => void write.apply({ kind: 'stage', paths }),
     unstage: (paths) => void write.apply({ kind: 'unstage', paths }),
     discard: (target) => ask({ kind: 'discard', target }),
+    markResolved: (path) => void markResolved(write.run, ask, path),
   };
   const repoItems = (current: GitViewRepo): MenuItem[] => {
     const type = (command: string) => () => void write.runInTerminal(command);
@@ -170,6 +172,7 @@ export function useGitViewMenu({
         ...rowItems(file, files).map((item, index) =>
           index ? item : { ...item, separated: true },
         ),
+        ...conflictRowItems(file, { busy: write.busy, ask, progress: repo.progress }),
         ...rowManageItems(file, {
           busy: write.busy,
           hasCommit: !!repo.oid,
@@ -227,6 +230,7 @@ export function useGitViewMenu({
       type: (command) => void write.runInTerminal(command),
       remote: repo ? pushRemote(repo) : 'origin',
       compare: review && ((ref) => review({ kind: 'refs', left: 'HEAD', right: ref })),
+      integrate: (target) => integrateRefItems(target, { busy: write.busy, ask, repo }),
     });
     show(
       at,

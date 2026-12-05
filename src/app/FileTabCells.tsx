@@ -4,6 +4,7 @@ import { GitDiffPane } from '../features/editor/GitDiffPane';
 import { diffTabTitle, type GitDiffTarget } from '../features/editor/gitFileDiff';
 import { useFileDirty } from '../features/editor/fileDocuments';
 import { GitBlame, type OpenBlameFile } from '../features/git/GitBlameAddon';
+import { GitConflicts, type OpenConflictSides } from '../features/git/GitConflictAddon';
 import type { TerminalSession } from '../features/terminal/session';
 import type { Source } from '../lib/source';
 import { PlainTab } from './GroupTabBar';
@@ -43,6 +44,7 @@ export function FileCell({
   pin,
   renamed,
   openCommitFile,
+  openSides,
 }: {
   file: FileTab;
   owner?: TerminalSession;
@@ -50,6 +52,8 @@ export function FileCell({
   renamed: (path: string) => void;
   /** Opens a file of the commit a line came from (GV.3). */
   openCommitFile: OpenBlameFile;
+  /** Opens an unresolved file's two sides side by side (GV.8). */
+  openSides: OpenConflictSides;
 }) {
   const snapshot = useSyncExternalStore(
     owner?.subscribe ?? noSubscribe,
@@ -83,7 +87,12 @@ export function FileCell({
       profileId={owner?.profile.id}
       pin={pin}
       renamed={renamed}
-      addons={(props) => <GitBlame {...props} openCommitFile={openCommitFile} />}
+      addons={(props) => (
+        <>
+          <GitBlame {...props} openCommitFile={openCommitFile} />
+          <GitConflicts {...props} openSides={openSides} />
+        </>
+      )}
     />
   );
 }

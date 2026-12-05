@@ -1,5 +1,6 @@
 //! The sidebar Git view's listing (GE.7): the same query as the status bar's, but with staged and
 //! unstaged sides apart and untracked files one by one instead of as folders.
+use super::progress::{self, Progress};
 use super::{MAX_ENTRIES, Record, StopReason, first_line, scan, status_commands};
 use crate::ui_text::MessageKey as Msg;
 use crate::{
@@ -30,6 +31,9 @@ pub struct ViewEntry {
     /// The name is valid UTF-8. Other names are shown with replacement characters and cannot be
     /// asked for, since the shown name is not the real one.
     pub readable: bool,
+    /// An unresolved file's two letters from Git (GV.8), such as `UU`, or `DU` when it was deleted
+    /// on our side. `None` for any other file.
+    pub conflict: Option<String>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -48,6 +52,8 @@ pub enum GitViewResult {
         entries: Vec<ViewEntry>,
         /// More than `MAX_ENTRIES` changes; only the first ones are listed.
         truncated: bool,
+        /// A merge, rebase, cherry-pick or revert that stopped part way (GV.6).
+        progress: Option<Progress>,
     },
     NotRepo {
         detail: String,
@@ -80,6 +86,7 @@ fn entry(record: &Record) -> ViewEntry {
             && record
                 .old_path
                 .is_none_or(|old| std::str::from_utf8(old).is_ok()),
+        conflict: (record.kind == b'u').then(|| String::from_utf8_lossy(record.xy).into_owned()),
     }
 }
 
@@ -99,6 +106,7 @@ fn parse(stdout: &[u8], spelled: Option<&str>) -> Option<GitViewResult> {
             .map(entry)
             .collect(),
         truncated: scanned.records.len() > MAX_ENTRIES,
+        progress: None,
     })
 }
 
@@ -122,7 +130,14 @@ pub async fn query(host: &GitHost, folder: &str) -> Result<GitViewResult> {
     };
     let commands = status_commands(&["--untracked-files=all"]);
     match git_read(host, folder, &commands, limits).await {
-        Ok(output) => outcome(host, &output, folder),
+        Ok(output) => {
+            let mut result = outcome(host, &output, folder)?;
+            if let GitViewResult::Repo { root, progress, .. } = &mut result {
+                // A view without the line is still a view: the query only adds to it.
+                *progress = progress::query(host, root).await.ok().flatten();
+            }
+            Ok(result)
+        }
         Err(Failure::TimedOut) => Ok(GitViewResult::Stopped {
             reason: StopReason::Timeout,
         }),
@@ -248,10 +263,11 @@ u UU N... 100644 100644 100644 100644 a b c conflict.txt\0\
             index: Some(Change::Renamed),
             worktree: None,
             readable: true,
+            conflict: None,
         };
         assert_eq!(
             serde_json::to_string(&entry).unwrap(),
-            r#"{"path":"a","oldPath":null,"index":"renamed","worktree":null,"readable":true}"#
+            r#"{"path":"a","oldPath":null,"index":"renamed","worktree":null,"readable":true,"conflict":null}"#
         );
     }
 

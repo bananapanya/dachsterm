@@ -11,6 +11,7 @@ import {
   openSettings,
   showSidebarView,
 } from './native-workspace.mjs';
+import { verifyMergeConflict } from './lib/git-conflict-stage.mjs';
 
 const repo = '/tmp/dachsterm-git-ui';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -202,6 +203,7 @@ export async function verifyDeveloperWorkflow({
     else await cleanup();
   }
   await verifyGitWrite({ page, pane, command, shell, setStage });
+  await verifyMergeConflict({ page, command, shell, setStage });
   await verifyAgentList({ page, pane, command, connectNewTab, invoke, setStage });
 }
 

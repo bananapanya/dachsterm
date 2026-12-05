@@ -1,0 +1,29 @@
+/* GV.6: the line of a merge, rebase, cherry-pick or revert stopped part way, shown only then. */
+.git-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+  margin: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--border-width-default) solid var(--color-status-warning);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-subtle);
+}
+.git-progress-text {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-small);
+}
+.git-progress-button[aria-disabled='true'] {
+  color: var(--color-text-disabled);
+}
+.git-progress-button[data-danger] {
+  color: var(--color-status-error);
+}
+.git-integrate-message {
+  width: 100%;
+  font-family: var(--font-mono);
+  resize: vertical;
+}

@@ -9,6 +9,7 @@ import type { GitFileDiff } from '../../../src/features/editor/gitFileDiff';
 import type { GitLinesResult } from '../../../src/features/editor/gitLines';
 import type { GitRow } from '../../../src/features/git/gitViewModel';
 import type { BlameRead } from '../../../src/features/git/gitBlame';
+import type { ConflictRepo } from '../../../src/features/git/gitConflictStore';
 import type { CommitDetail } from '../../../src/features/git/commitGraphModel';
 import { notifyGitChange } from '../../../src/lib/gitChanges';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
@@ -85,6 +86,8 @@ declare global {
       applies?: Record<string, unknown>[];
       /** Answers for the next `git_apply`; after these, each is done. */
       applyAnswers?: GitLinesResult[];
+      /** What a Git view would have told the tabs about repositories and their operations (GV.8). */
+      conflictRepos?: ConflictRepo[];
     };
     /** Lets a waiting `archive_list` answer. */
     __archiveRelease?: () => void;
@@ -252,6 +255,9 @@ const { tabKey } = await import('../../../src/app/workspaceLayout');
 const { HeaderMenus } = await import('../../../src/app/HeaderTools');
 const noSession = !!state.noSession;
 const noop = () => {};
+
+const { publishConflictRepo } = await import('../../../src/features/git/gitConflictStore');
+state.conflictRepos?.forEach(publishConflictRepo);
 
 state.notifyIndex = () =>
   notifyGitChange({

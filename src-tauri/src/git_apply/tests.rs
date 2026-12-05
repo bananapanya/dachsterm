@@ -210,6 +210,16 @@ fn results_serialize_for_the_window() {
         serde_json::to_string(&GitApplyResult::Done { commands: vec![] }).unwrap(),
         r#"{"kind":"done","commands":[]}"#
     );
+    assert_eq!(
+        serde_json::to_string(&GitApplyResult::Paused {
+            commands: vec![],
+            operation: Operation::CherryPick,
+            conflicts: 2,
+            detail: String::new(),
+        })
+        .unwrap(),
+        r#"{"kind":"paused","commands":[],"operation":"cherryPick","conflicts":2,"detail":""}"#
+    );
 }
 
 #[tokio::test]
@@ -725,5 +735,6 @@ async fn every_action_on_a_real_repository_inside_wsl() {
     let host = GitHost::local(target).await.unwrap();
     run_scenario(&host, &folder, &write).await;
     super::manage::tests::manage_scenario(&host, &folder, &write).await;
+    super::integrate::tests::integrate_scenario(&host, &folder, &write).await;
     sh("rm -rf \"$1\"", &[&folder]);
 }

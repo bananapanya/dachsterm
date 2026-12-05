@@ -27,11 +27,15 @@ use tokio::{
 /// A repository's own settings must not start a program, and optional locks would collide with
 /// the user's own Git commands. Pathspecs are read literally, so a file named `:(top)*` is that
 /// file and not a pattern. Clean filters depend on the repository's names, so `git_read` turns them
-/// off for the queries that start by themselves.
-const SAFE_ENV: [(&str, &str); 3] = [
+/// off for the queries that start by themselves. Nothing here has a terminal to type into, so a
+/// command that would open an editor (`merge --continue`, `rebase --continue`) keeps the message
+/// Git prepared instead of waiting: `:` is the editor Git does not start at all (GV.6).
+const SAFE_ENV: [(&str, &str); 5] = [
     ("LC_ALL", "C"),
     ("GIT_OPTIONAL_LOCKS", "0"),
     ("GIT_LITERAL_PATHSPECS", "1"),
+    ("GIT_EDITOR", ":"),
+    ("GIT_SEQUENCE_EDITOR", ":"),
 ];
 const SAFE_CONFIG: [&str; 2] = ["-c", "core.fsmonitor=false"];
 
@@ -573,6 +577,7 @@ mod tests {
         assert_eq!(text.matches("GIT_OPTIONAL_LOCKS=0").count(), 2);
         assert_eq!(text.matches("GIT_LITERAL_PATHSPECS=1").count(), 2);
         assert_eq!(text.matches("LC_ALL=C").count(), 2);
+        assert_eq!(text.matches("GIT_EDITOR=: ").count(), 2);
     }
 
     #[test]

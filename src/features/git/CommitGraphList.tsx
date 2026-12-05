@@ -11,6 +11,7 @@ import { call, errorText } from '../../lib/ipc';
 import type { Source } from '../../lib/source';
 import { CommitGraphDetail, CommitGraphLanes, CommitRefPill } from './CommitGraphParts';
 import { CommitHoverCard } from './CommitHoverCard';
+import { commitMenuItems } from './commitGraphMenu';
 import {
   graphStep,
   layoutGraph,
@@ -21,6 +22,7 @@ import {
   type GraphRow,
 } from './commitGraphModel';
 import type { DiffFile } from './gitDiff';
+import type { CommitActions } from './gitIntegrate';
 import { refTargetOf, type RefMenu } from './gitManage';
 import { repoFilePath } from './gitViewModel';
 import { useCommitDetail, type DetailState } from './useCommitGraph';
@@ -159,6 +161,7 @@ export function CommitList({
   notice,
   openFile,
   refMenu,
+  commitActions,
 }: {
   commits: GraphCommit[];
   source: Source;
@@ -166,6 +169,8 @@ export function CommitList({
   notice: (text: string) => void;
   openFile: (file: DiffFile, origin: CommitFileOrigin, pinned: boolean) => void;
   refMenu?: RefMenu;
+  /** What a commit's menu can do to the repository (GV.6). Absent, it only copies. */
+  commitActions?: CommitActions;
 }) {
   const { rows, columns } = useMemo(() => layoutGraph(commits), [commits]);
   const step = graphStep(columns);
@@ -199,10 +204,7 @@ export function CommitList({
       setMenu({
         at: point(at),
         label: tr('git.commitGraphList.workspace', { subject: commit.subject }),
-        items: [
-          { label: tr('git.commitGraphList.copyHash'), run: () => copy(commit.hash) },
-          { label: tr('git.commitGraphList.copyCommitTitle'), run: () => copy(commit.subject) },
-        ],
+        items: commitMenuItems(commit, copy, commitActions),
       }),
     hoverStart: show,
     hoverEnd: hide,

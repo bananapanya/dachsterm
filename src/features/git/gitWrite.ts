@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import type { GitIntegrateRequest, GitOperation, ResolveSide } from './gitIntegrate';
 import type { GitManageRequest } from './gitManage';
 import type { GitWorktreeRequest } from './gitWorktree';
 /** What the Git view asks `git_apply` to do (`git_apply.rs`), and how its answers read. */
@@ -25,7 +26,24 @@ export type GitAction =
   /** AW.6. `create` makes `branch` from HEAD; otherwise the existing branch is checked out. */
   | { kind: 'worktreeAdd'; path: string; branch: string; create: boolean }
   /** `path` as `worktree list` spells it. Never forced. */
-  | { kind: 'worktreeRemove'; path: string };
+  | { kind: 'worktreeRemove'; path: string }
+  /** GV.6. `name` and `onto` are full branch refs; `head` is the HEAD the view showed. */
+  | { kind: 'merge'; name: string; head: string }
+  | { kind: 'rebase'; onto: string; head: string }
+  | { kind: 'cherryPick'; commit: string; head: string }
+  /** An empty message keeps Git's own. */
+  | { kind: 'revert'; commit: string; head: string; message: string }
+  | { kind: 'checkoutCommit'; commit: string }
+  | { kind: 'branchAt'; name: string; commit: string; checkout: boolean }
+  /** A message on a continue commits with it instead of Git's; a rebase keeps each commit's. */
+  | {
+      kind: 'sequence';
+      operation: GitOperation;
+      step: 'continue' | 'skip' | 'abort';
+      message: string;
+    }
+  /** GV.8. `check` stops when conflict markers are left in a file marked resolved. */
+  | { kind: 'resolve'; path: string; side: ResolveSide; check: boolean };
 
 export type GitApplyResult =
   | { kind: 'done'; commands: string[] }
@@ -42,7 +60,18 @@ export type GitApplyResult =
         | 'exists'
         | 'dirty'
         | 'links'
+        | 'uncommitted'
+        | 'conflicts'
+        | 'markers'
         | 'git';
+      detail: string;
+    }
+  /** Git stopped part way and left `operation` in progress, usually for conflicts. */
+  | {
+      kind: 'paused';
+      commands: string[];
+      operation: GitOperation;
+      conflicts: number;
       detail: string;
     };
 
@@ -68,6 +97,15 @@ const failureAdvice = {
     return tr('git.gitWorktree.hasChanges');
   },
   links: '',
+  get uncommitted() {
+    return tr('git.gitIntegrate.uncommitted');
+  },
+  get conflicts() {
+    return tr('git.gitIntegrate.conflictsLeft');
+  },
+  get markers() {
+    return tr('git.gitIntegrate.markersLeft');
+  },
   git: '',
 };
 
@@ -154,13 +192,14 @@ export type GitDialogRequest =
   | { kind: 'tag' }
   | { kind: 'stash' }
   | GitManageRequest
-  | GitWorktreeRequest;
+  | GitWorktreeRequest
+  | GitIntegrateRequest;
 
 export type GitLogEntry = {
   id: number;
   command: string;
   where: 'app' | 'terminal';
   /** A typed command's result stays in the terminal, so it has none here. */
-  result: 'done' | 'failed' | 'typed';
+  result: 'done' | 'failed' | 'paused' | 'typed';
   detail: string;
 };

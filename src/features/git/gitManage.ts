@@ -140,6 +140,8 @@ export type RefActions = {
    * Absent where the tab cannot open a review.
    */
   compare?: (ref: string) => void;
+  /** Merge and rebase into the current branch (GV.6, `gitIntegrate.ts`). */
+  integrate?: (target: RefTarget) => MenuItem[];
 };
 
 const fullRef = (target: RefTarget) =>
@@ -176,6 +178,7 @@ export function refItems(target: RefTarget, actions: RefActions): MenuItem[] {
         hint: target.current ? tr('git.gitManage.currentBranchCannotBeDeleted') : undefined,
         run: () => ask({ kind: 'branchDelete', name: target.name, force: false }),
       },
+      ...(actions.integrate?.(target) ?? []),
       { ...addWorktreeItem(ask, busy, target), separated: true },
       ...compareItems(target, actions.compare),
     ];
@@ -189,6 +192,7 @@ export function refItems(target: RefTarget, actions: RefActions): MenuItem[] {
         hint: command ? undefined : tr('git.gitManage.cannotBeTypedSafely'),
         run: () => command && ask({ kind: 'remoteBranchDelete', name: target.name, command }),
       },
+      ...(actions.integrate?.(target) ?? []),
       ...compareItems(target, actions.compare),
     ];
   }

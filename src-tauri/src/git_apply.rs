@@ -1,5 +1,6 @@
 //! The Git view's changes to a repository (GE.9): stage, commit, discard, branch, stash and tag,
-//! and their management (GV.5, `manage`). Each runs through `git_run` with its safe settings, and
+//! their management (GV.5, `manage`), merge, rebase and the graph's commit actions (GV.6,
+//! `integrate`) and taking a side of a conflict (GV.8, `conflict`). Each runs through `git_run` with its safe settings, and
 //! paths are read literally after `--`.
 //! Fetch, pull and push have no command here: the window types them in the tab's terminal, where
 //! password and host key questions can be answered and the key and credential cards work.
@@ -14,6 +15,10 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+
+pub use crate::git_status::progress::Operation;
+pub use conflict::ResolveSide;
+pub use integrate::SequenceStep;
 
 /// A commit runs the repository's hooks, which can take a while.
 const TIMEOUT: Duration = Duration::from_secs(120);
@@ -114,6 +119,50 @@ pub enum GitAction {
     },
     /// GV.1: chosen lines of one file's diff. See `lines`.
     Lines(lines::LineChoice),
+    /// GV.6. `name` is a full branch ref, merged into the current branch while HEAD is `head`.
+    Merge {
+        name: String,
+        head: String,
+    },
+    /// The current branch replayed onto the full branch ref `onto`. Never interactive.
+    Rebase {
+        onto: String,
+        head: String,
+    },
+    CherryPick {
+        commit: String,
+        head: String,
+    },
+    /// An empty message keeps Git's own.
+    Revert {
+        commit: String,
+        head: String,
+        message: String,
+    },
+    /// A detached HEAD at `commit`.
+    CheckoutCommit {
+        commit: String,
+    },
+    /// A new branch at `commit`, switched to with `checkout`.
+    BranchAt {
+        name: String,
+        commit: String,
+        checkout: bool,
+    },
+    /// Continue, skip or abort what stopped part way. A message on a continue commits with it
+    /// instead of Git's own; a rebase keeps each commit's.
+    Sequence {
+        operation: Operation,
+        step: SequenceStep,
+        message: String,
+    },
+    /// GV.8. An unresolved file taken from one side, or marked resolved as it is; `check` stops
+    /// when conflict markers are left in it.
+    Resolve {
+        path: String,
+        side: ResolveSide,
+        check: bool,
+    },
 }
 
 /// What stopped an action, so the window can say what to do without reading Git's words.
@@ -146,6 +195,12 @@ pub enum FailReason {
     Unsupported,
     /// None of the chosen lines is a change.
     NoLines,
+    /// Changes not committed yet are in the way, as Git or a check before it found.
+    Uncommitted,
+    /// A continue while files are still unresolved.
+    Conflicts,
+    /// Conflict markers are still in the file being marked resolved.
+    Markers,
     Git,
 }
 
@@ -158,6 +213,13 @@ pub enum GitApplyResult {
     Failed {
         commands: Vec<String>,
         reason: FailReason,
+        detail: String,
+    },
+    /// Git stopped part way and left `operation` in progress, usually for `conflicts` files.
+    Paused {
+        commands: Vec<String>,
+        operation: Operation,
+        conflicts: u32,
         detail: String,
     },
 }
@@ -332,6 +394,8 @@ fn plan(action: &GitAction) -> Result<Vec<Vec<String>>> {
         GitAction::StashPop => Ok(vec![without_paths(["stash", "pop", "-q"])]),
         GitAction::Tag { name, message } => tag(name, message),
         GitAction::WorktreeAdd { .. } | GitAction::WorktreeRemove { .. } => worktree::plan(action),
+        GitAction::Resolve { path, .. } => check_paths(std::slice::from_ref(path)).map(|()| vec![]),
+        other if integrate::handles(other) => integrate::plan(other),
         other => manage::plan(other),
     }
 }
@@ -434,6 +498,12 @@ pub async fn apply(host: &GitHost, root: &str, action: &GitAction) -> Result<Git
     if let GitAction::IgnoreAdd { pattern } = action {
         return manage::ignore_add(host, root, pattern).await;
     }
+    if let GitAction::Resolve { path, side, check } = action {
+        return conflict::resolve(host, root, path, *side, *check).await;
+    }
+    if integrate::handles(action) {
+        return integrate::apply(host, root, action, planned).await;
+    }
     if let Some((revision, hash)) = manage::expected(action) {
         match manage::points_at(host, root, &revision, hash).await {
             Ok(true) => {}
@@ -472,6 +542,8 @@ pub async fn git_apply(
     apply(&host, &root, &action).await
 }
 
+mod conflict;
+mod integrate;
 pub(crate) mod lines;
 mod manage;
 #[cfg(test)]

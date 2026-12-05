@@ -13,6 +13,8 @@ export type FileActions = {
   stage(paths: string[] | null): void;
   unstage(paths: string[] | null): void;
   discard(target: DiscardTarget): void;
+  /** Stages an unresolved file, after a check for conflict markers left in it (GV.8). */
+  markResolved(path: string): void;
 };
 
 /** A staged rename is two index entries, and unstaging only the new name would leave the delete. */
@@ -36,7 +38,7 @@ export function rowItems(row: GitRow, actions: FileActions): GitActionItem[] {
         label: tr('git.gitWriteMenu.stageAsResolved'),
         icon: 'plus',
         disabled,
-        run: () => actions.stage([row.path]),
+        run: () => actions.markResolved(row.path),
       },
     ];
   const stage: GitActionItem = {

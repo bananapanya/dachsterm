@@ -152,7 +152,13 @@ describe('menus', () => {
     ...over,
   });
   const actions = (busy = false) =>
-    ({ busy, stage: vi.fn(), unstage: vi.fn(), discard: vi.fn() }) satisfies FileActions;
+    ({
+      busy,
+      stage: vi.fn(),
+      unstage: vi.fn(),
+      discard: vi.fn(),
+      markResolved: vi.fn(),
+    }) satisfies FileActions;
   const labels = (items: { label: string }[]) => items.map((item) => item.label);
 
   it('offers each group its own actions', () => {
