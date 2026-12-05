@@ -228,6 +228,8 @@ export function useNamedWorkspaces(sources: NamedWorkspaceSources) {
         beside,
         restored: true,
         ...(line ? { launch: { folder, command: line.command } } : {}),
+        // An agent that was in the agent channel joins again, with a new token (AW.10).
+        ...(line && tab.agent?.channel ? { channel: true as const } : {}),
         opened: (opened) => {
           session = opened;
           const bound = window ? { window: window.bounds ?? null } : {};

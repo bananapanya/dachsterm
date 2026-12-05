@@ -22,21 +22,28 @@ const serverShell = { shell: 'posix', remote: true } as const;
  * the agent channel (AW.10) does so once the connection is up, as its forward and token file need
  * it; a tmux session takes its line before that and stays out.
  */
-async function serverStart(session: TerminalSession, start: Opening): Promise<Opening> {
-  if (!start.launch || session.kind !== 'ssh') return start;
+async function serverStart(
+  session: TerminalSession,
+  start: Opening,
+): Promise<{ start: Opening; joined: () => boolean }> {
+  const alone = () => false;
+  if (!start.launch || session.kind !== 'ssh') return { start, joined: alone };
   const launch = await hookedLaunch(start.launch, serverShell);
-  if (!start.channel) return { ...start, launch };
+  if (!start.channel) return { start: { ...start, launch }, joined: alone };
   if (session.profile.tmuxSession) {
     session.notice(tr('agents.agentHere.channelTmux'));
-    return { ...start, launch };
+    return { start: { ...start, launch }, joined: alone };
   }
+  let joined = false;
   const ready = (typed: TerminalLaunch) =>
-    channelLaunch(session, typed, serverShell, {
-      kind: 'ssh',
-      connectionId: session.connectionId,
-      folder: typed.folder,
-    });
-  return { ...start, launch, ready };
+    channelLaunch(
+      session,
+      typed,
+      serverShell,
+      { kind: 'ssh', connectionId: session.connectionId, folder: typed.folder },
+      () => (joined = true),
+    );
+  return { start: { ...start, launch, ready }, joined: () => joined };
 }
 
 /** A tmux session outlives its connection, and with it the agent's place in the channel. */
@@ -98,9 +105,9 @@ export function useAgentLaunch(
     ) => setHere({ place, session, agent, beside, folder }),
     connect(session: TerminalSession, secret: string | null, remember: boolean, at: Opening) {
       at.opened?.(session);
-      void serverStart(session, at).then(async (start) => {
+      void serverStart(session, at).then(async ({ start, joined }) => {
         const result = await connectWithLaunch(session, secret, remember, start);
-        noteAgentStart(session, start.launch, result);
+        noteAgentStart(session, start.launch, result, joined());
         at.launched?.(result);
         if (result !== 'noPrompt') return;
         const line = firstLine(start);
