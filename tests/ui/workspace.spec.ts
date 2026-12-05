@@ -109,6 +109,20 @@ test('the start page opens in a saved split and the menus close after use', asyn
   await expect(page.locator('.tab-strip')).toHaveCount(2);
 });
 
+test('the start tab steps aside while a tool tab is open and comes back when it closes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const start = page.getByRole('tab', { name: '시작하기', exact: true });
+  await expect(start).toBeVisible();
+  await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
+  await page.getByRole('button', { name: 'Claude Code 세션', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Claude Code 세션', exact: true })).toBeVisible();
+  await expect(start).toHaveCount(0);
+  await page.getByRole('button', { name: 'Claude Code 세션 탭 닫기', exact: true }).click();
+  await expect(start).toBeVisible();
+});
+
 test('switching the sidebar preserves the existing terminal renderer', async ({ page }) => {
   await page.goto('/');
   await openPreview(page);

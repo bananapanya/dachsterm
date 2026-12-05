@@ -118,7 +118,7 @@ export function WorkspaceGrid({
   cellClass?: (tab: TabRef) => string;
   /** Shown at the start of a visible group's tab bar. */
   groupMark?: (group: GroupNode) => ReactNode;
-  /** The start page and its tab, offered while no terminal or preview is open. */
+  /** The start page and its tab, offered while no terminal, preview or tool tab is open. */
   start?: { tab: (selected: boolean, select: () => void) => ReactNode; page: ReactNode };
   /** A tab dropped outside the app window. Tabs that cannot leave simply stay. */
   detach: (key: string) => void;

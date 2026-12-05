@@ -612,7 +612,7 @@ export function App() {
                 />
               )}
               start={
-                tabs.length || hasPreview
+                tabs.length || hasPreview || tools.order.length
                   ? undefined
                   : {
                       tab: (active, select) => (
