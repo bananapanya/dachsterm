@@ -100,7 +100,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 
 **서버에서 개발하기**
 
-- Git 보기: 줄 단위 stage·커밋, 브랜치·태그·stash 관리, 병합·rebase·cherry-pick·revert, 작업 트리(worktree), 그래프, 파일 기록과 브랜치 비교, fetch·pull·push, 프롬프트 옆 브랜치 표시
+- Git 보기: 줄 단위 stage·커밋, 브랜치·태그·stash 관리, 병합·rebase·cherry-pick·revert, 작업 트리(worktree), 그래프, 파일 기록과 브랜치 비교, fetch·pull·push·동기화와 브랜치 게시, 원격 관리, 저장소 만들기·복제, 프롬프트 옆 브랜치 표시
 - 충돌 해결: 파일 탭에서 충돌 블록마다 고르는 버튼(현재 것·들어오는 것·둘 다·비교), 충돌 파일을 한쪽 내용으로 해결
 - 파일 탭 여백의 Git 변경 표시와 그 자리에서 stage·되돌리기, 줄별 작성자 보기
 - 변경 검토 탭(SSH·이 PC·WSL)과 줄 의견을 프롬프트로 보내기. 에이전트 세션이 바꾼 파일만 골라 보기
