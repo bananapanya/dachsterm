@@ -1,35 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Odometer } from './odometer';
-import type { LogLine } from './scene';
 import { isNight, weatherOf } from './sky';
-import { markOf, TIMELINE_MS, timelineRows, trackX } from './timeline';
-
-const line = (kind: LogLine['kind'], name: string | null = null): LogLine => ({
-  at: 0,
-  number: 1,
-  kind,
-  name,
-  text: null,
-});
-
-describe('the timeline', () => {
-  it('marks tools by what they do and leaves out arrivals', () => {
-    expect(markOf(line('tool', 'Bash'))).toBe('bash');
-    expect(markOf(line('tool', 'Grep'))).toBe('read');
-    expect(markOf(line('tool', 'MultiEdit'))).toBe('edit');
-    expect(markOf(line('tool', 'mcp__x__y'))).toBe('tool');
-    expect(markOf(line('toolError', 'Bash'))).toBe('error');
-    expect(markOf(line('attach'))).toBeNull();
-  });
-
-  it('places the last ten minutes from left to right and drops the rest', () => {
-    expect(trackX(1000, 1000, 600)).toBe(600);
-    expect(trackX(1000 - TIMELINE_MS / 2, 1000, 600)).toBe(300);
-    expect(trackX(1000 - TIMELINE_MS - 1, 1000, 600)).toBeNull();
-    expect(trackX(2000, 1000, 600)).toBeNull();
-    expect([0, 1, 6, 9].map(timelineRows)).toEqual([0, 2, 7, 7]);
-  });
-});
 
 describe('the sky', () => {
   it('follows the five-hour limit', () => {

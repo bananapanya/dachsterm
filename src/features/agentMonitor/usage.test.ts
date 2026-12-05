@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UsageView } from './types';
-import { totalSeries } from './drawUsage';
-import {
-  addSample,
-  familyOf,
-  limitsOf,
-  modelShares,
-  runOutAt,
-  usageAge,
-  type UsageSample,
-} from './usage';
+import { addSample, runOutAt, usageAge, type UsageSample } from './usage';
 
 const minute = 60_000;
 
@@ -75,46 +66,5 @@ describe('usage age', () => {
     expect(usageAge(view(0), 30_000)).toBeNull();
     expect(usageAge(view(null), 12 * minute)).toBeNull();
     expect(usageAge(view(0, false), 12 * minute)).toBeNull();
-  });
-});
-
-describe('usage zone values', () => {
-  it('orders the limits most used first and keeps them within 0 to 1', () => {
-    const usage: UsageView = {
-      fiveHour: { usedPercentage: 30, resetsAt: 1 },
-      sevenDay: { usedPercentage: 120, resetsAt: null },
-      rateLimitedUntil: null,
-      source: null,
-      asOf: null,
-    };
-    expect(limitsOf(usage)).toEqual([
-      { window: 'sevenDay', used: 1, resetsAt: null },
-      { window: 'fiveHour', used: 0.3, resetsAt: 1 },
-    ]);
-    expect(limitsOf({ ...usage, sevenDay: null }).map((l) => l.window)).toEqual(['fiveHour']);
-    expect(limitsOf(null)).toEqual([]);
-  });
-
-  it('sums output tokens per model family, the largest first', () => {
-    const session = (model: string | null, output: number) => ({ model, tokens: { output } });
-    expect(familyOf('claude-opus-4-1')).toBe('opus');
-    expect(familyOf('claude-mythos-1')).toBe('fable');
-    expect(familyOf('gpt-x')).toBeNull();
-    expect(
-      modelShares([
-        session('claude-sonnet-4', 10),
-        session('claude-opus-4-1', 30),
-        session('claude-sonnet-4-5', 25),
-        session(null, 99),
-        session('claude-haiku-4', 0),
-      ]),
-    ).toEqual([
-      { family: 'sonnet', output: 35 },
-      { family: 'opus', output: 30 },
-    ]);
-  });
-
-  it('adds the sessions series bucket by bucket', () => {
-    expect(totalSeries([[1, 2, 3], [10, 0, 5], []])).toEqual([11, 2, 8]);
   });
 });

@@ -1,4 +1,5 @@
 import { gradient, mix, paint, toRgb, type Rgb } from '../../themes/adapters/agentMonitor';
+import { dotGrid } from './dots';
 import type { Ember } from './embers';
 import type { Grid } from './grid';
 import type { Particle } from './scene';
@@ -98,34 +99,21 @@ export function drawTank(
   h: number,
   t: number,
 ) {
-  const { g, cw, ch, palette: p } = grid;
+  const { g, palette: p } = grid;
   const fg = p.foreground;
-  // Dots sit as braille does in a terminal: two across and four down in each cell, the four
-  // closer together than the gap to the next cell's, so the liquid shows bands. Row -1 is the
-  // bottom of the glass, in the tank's last cell row.
+  // Dots sit as braille does in a terminal, so the liquid shows bands. Row j counts up from the
+  // bottom; row -1 is the bottom of the glass, in the tank's last cell row.
   const cols = Math.max(4, w * 2);
   const rows = Math.max(4, h * 4 - 1);
-  const radius = Math.max(0.8, Math.min(cw * 0.16, ch * 0.075));
-  const centerX = (i: number) => (x + Math.floor(i / 2)) * cw + cw * (i & 1 ? 0.72 : 0.28);
-  const centerY = (j: number) => {
-    const k = j + 1;
-    return (y + h - 1 - Math.floor(k / 4)) * ch + ch * (0.8 - 0.19 * (k & 3));
-  };
-  const path = (i: number, j: number, r = radius) => {
-    const cx = centerX(i);
-    const cy = centerY(j);
-    g.moveTo(cx + r, cy);
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-  };
+  const dots = dotGrid(grid, x, y);
+  const radius = dots.radius;
+  const path = (i: number, j: number, r = radius) => dots.path(i, rows - 1 - j, r);
   const dotAt = (i: number, j: number) => {
     g.beginPath();
     path(i, j);
     g.fill();
   };
-  const dot = (i: number, j: number, color: string) => {
-    g.fillStyle = color;
-    dotAt(i, j);
-  };
+  const dot = (i: number, j: number, color: string) => dots.dot(i, rows - 1 - j, color);
 
   // The tube: walls of every other dot and a bottom row, as an outline of glass. Column 0 and the
   // last are the walls; the liquid fills the columns between.

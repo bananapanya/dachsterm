@@ -1,7 +1,7 @@
 import { tr, type MessageKey } from '../../lib/i18n';
 import { cellLength, centerWithin, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
-import { drawCharacter, drawMini, headroom, personalityOf } from './character';
+import { drawCharacter, drawMini, headroom, MINI_SCALE, personalityOf } from './character';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { MINI_HEAD } from './hats';
 import { Odometer } from './odometer';
@@ -283,16 +283,22 @@ export function drawPlay(
 
     // Subagents: small characters following their parent.
     [...actor.subs.values()].forEach((sub, i) => {
-      let tx = actor.x! + sw + sx * 2 + i * 12 * sx;
-      if (tx > x1 + sw - 10 * sx) tx = actor.x! - (i + 1) * 12 * sx;
+      const step = 12 * MINI_SCALE * sx;
+      let tx = actor.x! + sw + sx * 2 + i * step;
+      if (tx > x1 + sw - 10 * MINI_SCALE * sx) tx = actor.x! - (i + 1) * step;
       if (sub.x === null) sub.x = actor.x! + sw / 2;
       sub.x += (tx - sub.x) * Math.min(1, dt * 3);
       if (sub.doneAt !== null && Math.floor(t * 12) % 2) return;
       const active = sub.doneAt === null;
-      const hop = active && Math.floor(t * 5 + sub.phase) % 2 ? -2 : 0;
+      const hop = active && Math.floor(t * 5 + sub.phase) % 2 ? -1 : 0;
       drawMini(grid, sub, sub.x, ground + hop, active && f6 % 2 === 1, active);
       if (active)
-        grid.textAt(sub.x + 4 * sx, ground - (4 + MINI_HEAD) * sy - ch * 0.3, '·', p.magenta);
+        grid.textAt(
+          sub.x + 4 * MINI_SCALE * sx,
+          ground - (4 + MINI_HEAD) * MINI_SCALE * sy - ch * 0.5,
+          '·',
+          p.magenta,
+        );
     });
   });
   // Two sessions editing the same file: a bolt between them, above the other characters' bodies.
@@ -379,7 +385,9 @@ export function drawFill(
     const ly = y + th;
     if (sel) grid.band(bx, ly, room, 2, p.selection);
     const cx = grid.text(bx + 1, ly, String(actor.number), colors.accent);
-    grid.text(cx + 1, ly, actor.session.name, sel ? p.title : p.text, room - 3);
+    // The vials' letters share the name's row: with vials, the name stops at the tank's edge.
+    const nameRoom = subs.length ? tw : room;
+    grid.text(cx + 1, ly, actor.session.name, sel ? p.title : p.text, nameRoom - 3);
     const context = actor.session.context;
     const warn = context.percent > 80;
     let px = grid.text(

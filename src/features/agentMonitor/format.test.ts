@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fitColumns } from './drawBottom';
-import { columnTotal } from './drawUsage';
 import { cacheHit, cellLength, centerWithin, clipCells, formatCount, formatSpan } from './format';
 
 describe('grid text', () => {
@@ -40,18 +39,5 @@ describe('table columns', () => {
     const narrow = fitColumns(60).map((c) => c.key);
     expect(narrow).toEqual(expect.arrayContaining(['number', 'session', 'state', 'context']));
     expect(narrow).not.toContain('age');
-  });
-});
-
-describe('token graph columns', () => {
-  it('keep every bucket and end at the newest one', () => {
-    const series = Array.from({ length: 180 }, (_, i) => (i === 179 ? 7 : 1));
-    const columns = 100;
-    const all = Array.from({ length: columns }, (_, i) => columnTotal(series, i, columns));
-    expect(all.reduce((a, b) => a + b, 0)).toBe(179 + 7);
-    expect(all[columns - 1]).toBeGreaterThanOrEqual(7);
-    const wide = Array.from({ length: 360 }, (_, i) => columnTotal([1, 2, 3], i, 360));
-    expect(wide[0]).toBe(1);
-    expect(wide[359]).toBe(3);
   });
 });

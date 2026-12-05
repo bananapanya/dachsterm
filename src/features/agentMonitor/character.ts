@@ -314,6 +314,9 @@ function lookColors(p: MonitorPalette, body: string): Record<string, string> {
   };
 }
 
+/** A subagent's pixels are this share of a session character's: a child beside an adult. */
+export const MINI_SCALE = 0.6;
+
 /** A subagent's small character, its feet on `ground`; one of a type wears the same hat. */
 export function drawMini(
   grid: Grid,
@@ -324,11 +327,13 @@ export function drawMini(
   active: boolean,
 ) {
   const map = miniMap(miniHatOf(sub.view.agentType ?? sub.view.id), step);
-  const top = ground - map.length * (grid.ch / 2);
+  const top = ground - map.length * (grid.ch / 2) * MINI_SCALE;
   grid.pixels(
     map,
     x,
     top,
     lookColors(grid.palette, active ? grid.palette.subagent : grid.palette.title),
+    MINI_SCALE,
+    MINI_SCALE,
   );
 }

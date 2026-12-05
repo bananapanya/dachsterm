@@ -1,17 +1,15 @@
 import { tr } from '../../lib/i18n';
 import { drawFooter, drawLog, drawTable } from './drawBottom';
 import { drawFill, drawHeader, drawPlay, type Geometry } from './drawTop';
-import { drawUsage } from './drawUsage';
 import { cellLength } from './format';
 import type { Grid } from './grid';
 import { busy, poseOf, type Scene } from './scene';
 import { drawTimeline, timelineRows } from './timeline';
-import { usageAge } from './usage';
 
 export const MIN_COLS = 72;
 export const MIN_ROWS = 26;
 const PLAY_ROWS = 9;
-/** Narrower than this, the log and token graph give their room to the table. */
+/** Narrower than this, the log gives its room to the table. */
 const SIDE_COLS = 110;
 
 /** Draws one frame and returns where the selectable parts went. */
@@ -54,9 +52,13 @@ export function render(
   drawPlay(grid, scene, selected, [1, y + 1, cols - 2, PLAY_ROWS - 2], dt, nowMs, geometry);
   y += PLAY_ROWS;
   let rest = rows - 1 - y;
-  // The timeline only where the sessions below keep room for their rows and detail.
-  const lineRows = timelineRows(scene.actors.length) + 2;
-  const timeline = scene.actors.length > 0 && rest - lineRows >= 26;
+  // The timeline only where the fill and the sessions below keep room for their rows and detail:
+  // up to four rows of waves per session, as the waves need some height to swell, fewer when they
+  // do not fit.
+  const waveRows =
+    [4, 3, 2, 1].find((n) => rest - timelineRows(scene.actors.length, n) - 2 >= 22) ?? 0;
+  const lineRows = timelineRows(scene.actors.length, waveRows) + 2;
+  const timeline = scene.actors.length > 0 && waveRows > 0;
   if (timeline) rest -= lineRows;
   const fillRows = Math.max(10, Math.round(rest * 0.45));
   grid.box(0, y, cols, fillRows, tr('agentMonitor.zoneFill'), '²', tr('agentMonitor.fillNote'));
@@ -66,7 +68,7 @@ export function render(
   const next = () => '¹²³⁴⁵⁶'[mark++ - 1];
   if (timeline) {
     grid.box(0, y, cols, lineRows, tr('agentMonitor.zoneTimeline'), next());
-    drawTimeline(grid, scene, [2, y + 1, cols - 4, lineRows - 2], nowMs);
+    drawTimeline(grid, scene, [2, y + 1, cols - 4, lineRows - 2], nowMs, waveRows);
     y += lineRows;
   }
   const bottom = rows - 1 - y;
@@ -76,24 +78,8 @@ export function render(
   drawTable(grid, scene, selected, [2, y + 1, left - 4, bottom - 2], nowMs, geometry);
   if (side) {
     const right = cols - left;
-    // The usage rings need some height to read; the log keeps at least four rows.
-    const usageRows = Math.min(14, Math.max(6, Math.floor(bottom * 0.45)));
-    const withUsage = bottom - usageRows >= 4;
-    const logRows = withUsage ? bottom - usageRows : bottom;
-    grid.box(left, y, right, logRows, tr('agentMonitor.zoneLog'), next());
-    drawLog(grid, scene, [left + 2, y + 1, right - 4, logRows - 2]);
-    if (withUsage) {
-      grid.box(
-        left,
-        y + logRows,
-        right,
-        usageRows,
-        tr('agentMonitor.zoneUsage'),
-        next(),
-        usageAge(scene.snapshot?.usage ?? null, nowMs) ?? tr('agentMonitor.tokensNote'),
-      );
-      drawUsage(grid, scene, [left + 2, y + logRows + 1, right - 4, usageRows - 2], nowMs, dt);
-    }
+    grid.box(left, y, right, bottom, tr('agentMonitor.zoneLog'), next());
+    drawLog(grid, scene, [left + 2, y + 1, right - 4, bottom - 2]);
   }
   drawFooter(grid, scene, rows - 1);
   return geometry;
