@@ -139,6 +139,8 @@ export class ProgramStatus {
    * ends (AW.12). It is how a tab that never told its session still knows its agent.
    */
   private started: AgentRun | null = null;
+  /** A message the agent channel holds for this tab's agent (AW.10), until the user is back. */
+  private letter: { detail: string; seen: boolean } | null = null;
   private listeners = new Set<() => void>();
   /** The program's subagents as its hooks report them (AC.8). They end with the program. */
   readonly subagents = new TerminalSubagents();
@@ -171,8 +173,14 @@ export class ProgramStatus {
     const known = this.agentSession();
     const started = this.started;
     if (!known) return started && { ...started };
-    const mode = started?.program === known.program ? started.mode : undefined;
-    return { program: known.program, session: known.sessionId, ...(mode ? { mode } : {}) };
+    const same = started?.program === known.program;
+    const mode = same ? started.mode : undefined;
+    return {
+      program: known.program,
+      session: known.sessionId,
+      ...(mode ? { mode } : {}),
+      ...(same && started.channel ? { channel: true as const } : {}),
+    };
   }
   private changed() {
     const shown = [...this.records.values()].filter((r) => !this.seen.has(r.id));
@@ -183,6 +191,9 @@ export class ProgramStatus {
     // Any report, even an idle one, means the program speaks for itself.
     if (!this.records.size && this.guess && !this.guess.seen)
       next = { ...this.guess.estimate, estimated: true };
+    // Shown as a result to look at, under anything the program itself reports.
+    if (!next && this.letter && !this.letter.seen)
+      next = { state: 'done', detail: this.letter.detail };
     const same =
       next?.state === this.summary?.state &&
       next?.kind === this.summary?.kind &&
@@ -226,6 +237,11 @@ export class ProgramStatus {
     this.guess = estimate && { estimate, seen: false };
     this.changed();
   }
+  /** A message from another agent waits in the channel for this tab's agent. */
+  channelMessage(detail: string) {
+    this.letter = { detail: plainDetail(detail), seen: false };
+    this.changed();
+  }
   /** Shell prompt or connection end: the running program is gone, and its result remains. */
   programEnded() {
     for (const [id, record] of this.records)
@@ -241,12 +257,14 @@ export class ProgramStatus {
     for (const [id, record] of this.records)
       if (record.state === 'done' || record.state === 'error') this.seen.add(id);
     if (this.guess?.estimate.state === 'done') this.guess.seen = true;
+    if (this.letter) this.letter.seen = true;
     this.changed();
   }
   reset() {
     this.records.clear();
     this.seen.clear();
     this.guess = null;
+    this.letter = null;
     this.agent = null;
     this.reported = null;
     this.started = null;

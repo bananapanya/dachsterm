@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-channel-join"
+description = "Enables the agent_channel_join command without any pre-configured scope."
+commands.allow = ["agent_channel_join"]
+
+[[permission]]
+identifier = "deny-agent-channel-join"
+description = "Denies the agent_channel_join command without any pre-configured scope."
+commands.deny = ["agent_channel_join"]

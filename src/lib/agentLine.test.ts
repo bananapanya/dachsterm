@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   agentLine,
+  channelLine,
   MAX_AGENT_LINE,
   startsClaude,
   statusHookOptions,
+  type ChannelJoin,
   type LaunchHooks,
   type LineShell,
 } from './agentLine';
@@ -88,5 +90,97 @@ describe('agent start line', () => {
         { flag: '--mcp-config', value: "/tmp/it's.json" },
       ]),
     ).toBe(`claude --settings '{"a":1}' --mcp-config '/tmp/it'\\''s.json' --continue`);
+  });
+});
+
+describe('agent channel start line', () => {
+  const pc: ChannelJoin = {
+    member: '0123456789ab',
+    url: 'http://127.0.0.1:51234/mcp',
+    claudeConfig:
+      'C:\\Users\\Kim Lee\\AppData\\Roaming\\dachsterm\\agent-channel\\mcp-0123456789ab.json',
+    relay: null,
+    tokenFile: null,
+  };
+  const remote: ChannelJoin = {
+    member: '0123456789ab',
+    url: 'http://127.0.0.1:40111/mcp',
+    claudeConfig: null,
+    relay: null,
+    tokenFile: '~/.dachsterm/mcp-0123456789ab',
+  };
+  const linux: ChannelJoin = {
+    member: '0123456789ab',
+    url: 'http://127.0.0.1:51234/mcp',
+    claudeConfig: null,
+    relay: { exe: 'C:\\Program Files\\DachsTerm\\dachsterm.exe', port: 51234 },
+    tokenFile: null,
+  };
+  /** The word after the first `flag`, as the shell hands it to the program. */
+  const valueAfter = (text: string, flag: string) => {
+    const from = text.indexOf(`${flag} `) + flag.length + 1;
+    let at = from;
+    for (let quoted = false; at < text.length && (quoted || text[at] !== ' '); at++) {
+      if (text[at] === "'") quoted = !quoted;
+      else if (!quoted && text[at] === '\\') at++;
+    }
+    return readWord(text.slice(from, at));
+  };
+
+  it('names the config file on this PC, and the token stays in the shell environment', () => {
+    expect(channelLine('claude --continue', powershell, pc)).toBe(
+      `claude --mcp-config 'C:\\Users\\Kim Lee\\AppData\\Roaming\\dachsterm\\agent-channel\\mcp-0123456789ab.json' --continue`,
+    );
+    expect(channelLine('codex resume --last', cmd, pc)).toBe(
+      'codex -c "mcp_servers.dachsterm.url=http://127.0.0.1:51234/mcp" -c "mcp_servers.dachsterm.bearer_token_env_var=DACHSTERM_MCP_TOKEN" resume --last',
+    );
+  });
+
+  it('reads a server token from its file, so the line shows only the path', () => {
+    const typed = channelLine('claude', server, remote);
+    expect(
+      typed.startsWith(
+        'DACHSTERM_MCP_TOKEN=$(cat ~/.dachsterm/mcp-0123456789ab) claude --mcp-config ',
+      ),
+    ).toBe(true);
+    expect(JSON.parse(valueAfter(typed, '--mcp-config'))).toEqual({
+      mcpServers: {
+        dachsterm: {
+          type: 'http',
+          url: 'http://127.0.0.1:40111/mcp',
+          headers: { Authorization: 'Bearer ${DACHSTERM_MCP_TOKEN}' },
+        },
+      },
+    });
+    expect(channelLine('codex', server, remote)).toBe(
+      'DACHSTERM_MCP_TOKEN=$(cat ~/.dachsterm/mcp-0123456789ab) codex -c mcp_servers.dachsterm.url=http://127.0.0.1:40111/mcp -c mcp_servers.dachsterm.bearer_token_env_var=DACHSTERM_MCP_TOKEN',
+    );
+  });
+
+  it('runs the relay in WSL, which reaches this PC through interop', () => {
+    const claude = channelLine('claude', wsl, linux);
+    expect(claude).not.toContain('DACHSTERM_MCP_TOKEN=');
+    expect(JSON.parse(valueAfter(claude, '--mcp-config')).mcpServers.dachsterm).toEqual({
+      type: 'stdio',
+      command: 'sh',
+      args: [
+        '-c',
+        'exec "$(wslpath -u "$0")" mcp-relay 51234',
+        'C:\\Program Files\\DachsTerm\\dachsterm.exe',
+      ],
+    });
+    const codex = channelLine('codex', wsl, linux);
+    expect(valueAfter(codex, '-c')).toBe('mcp_servers.dachsterm.command=sh');
+    expect(valueAfter(codex.slice(codex.lastIndexOf(' -c ')), '-c')).toBe(
+      'mcp_servers.dachsterm.args=["-c","exec \\"$(wslpath -u \\"$0\\")\\" mcp-relay 51234","C:\\\\Program Files\\\\DachsTerm\\\\dachsterm.exe"]',
+    );
+  });
+
+  it('keeps a user -c, leaves other programs alone and refuses a strange token file', () => {
+    expect(channelLine('codex -c model=o3', server, remote)).toContain(
+      '-c mcp_servers.dachsterm.url=http://127.0.0.1:40111/mcp',
+    );
+    expect(channelLine('aider', server, remote)).toBe('aider');
+    expect(channelLine('claude', server, { ...remote, tokenFile: '~/x; rm -rf ~' })).toBe('claude');
   });
 });

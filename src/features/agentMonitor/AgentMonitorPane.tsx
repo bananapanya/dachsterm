@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAgentChannel } from '../../lib/agentChannel';
 import { useShareRunningAgents } from '../../lib/agentSessions';
 import { tr } from '../../lib/i18n';
 import { desktop } from '../../lib/ipc';
@@ -27,10 +28,19 @@ export default function AgentMonitorPane({
     publishUsage({ usage: next.usage, codexUsage: next.codexUsage, at: next.at });
   });
   useShareRunningAgents(visible ? snapshot?.sessions : null);
+  const channel = useAgentChannel();
   const note = !desktop
     ? tr('agentMonitor.desktopOnly')
     : error
       ? tr('agentMonitor.pollFailed', { error })
       : null;
-  return <AgentMonitorScreen snapshot={snapshot} visible={visible} note={note} links={links} />;
+  return (
+    <AgentMonitorScreen
+      snapshot={snapshot}
+      visible={visible}
+      note={note}
+      links={links}
+      channel={channel}
+    />
+  );
 }

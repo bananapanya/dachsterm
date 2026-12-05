@@ -1,8 +1,9 @@
 //! What the app does once at startup before the first window loads: opening the data folder and
 //! its stores, recovering interrupted transfers and edits, and registering the shared state.
 use crate::{
-    AppState, agent_monitor, archive_view, desktop_files, editor, file_search, git_blame,
-    git_config, kube, maintenance, resources, sftp, ssh, storage, ui_text, updates, vault,
+    AppState, agent_channel, agent_monitor, archive_view, desktop_files, editor, file_search,
+    git_blame, git_config, kube, maintenance, resources, sftp, ssh, storage, ui_text, updates,
+    vault,
 };
 use std::sync::{Arc, atomic::AtomicBool};
 use tauri::Manager;
@@ -70,6 +71,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     app.manage(file_search::Searches::default());
     app.manage(git_blame::Blames::default());
     app.manage(agent_monitor::AgentMonitors::default());
+    app.manage(agent_channel::AgentChannel::new(app.handle().clone()));
     app.manage(resources::Sampler::default());
     app.manage(AppState {
         instance_lock,

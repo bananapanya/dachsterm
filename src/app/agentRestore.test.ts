@@ -36,6 +36,18 @@ describe('what a start line the app typed says about its agent', () => {
     noteAgentStart({ programStatus: status }, { folder: '', command: 'codex' }, 'typed');
     expect(status.agentRun()).toEqual({ program: 'codex' });
   });
+
+  it('keeps that the agent joined the agent channel, never how', () => {
+    const status = new ProgramStatus();
+    const line = `claude --mcp-config 'C:\\Users\\Kim Lee\\mcp-0123456789ab.json' --resume ${id}`;
+    noteAgentStart({ programStatus: status }, { folder: '', command: line }, 'typed', true);
+    expect(status.agentRun()).toEqual({ program: 'claude', session: id, channel: true });
+    status.reportSession({ program: 'claude', sessionId: id });
+    expect(status.agentRun()).toEqual({ program: 'claude', session: id, channel: true });
+    const plain = new ProgramStatus();
+    noteAgentStart({ programStatus: plain }, { folder: '', command: 'codex' }, 'typed', false);
+    expect(plain.agentRun()).toEqual({ program: 'codex' });
+  });
 });
 
 describe('the line a restored tab types to continue its agent', () => {

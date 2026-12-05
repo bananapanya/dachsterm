@@ -1,4 +1,7 @@
 {
+  "agentMonitor.channelLeave": "Remove from the agent channel",
+  "agentMonitor.channelPaused": "The agent channel stopped: {first} and {second} kept exchanging messages without user input. Resume it from the right-click menu.",
+  "agentMonitor.channelResume": "Resume the agent channel",
   "agentMonitor.title": "Claude Code sessions",
   "agentMonitor.preparing": "Preparing the session monitor.",
   "agentMonitor.brand": "agents",

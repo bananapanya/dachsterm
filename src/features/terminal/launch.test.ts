@@ -83,6 +83,27 @@ describe('typing a start command at the prompt', () => {
   });
 });
 
+describe('a start line made at the prompt', () => {
+  it('makes the line once the connection is up, and types it only into the same shell', async () => {
+    const tab = fakeTab();
+    tab.status = 'connected';
+    tab.prompt = true;
+    const made = vi.fn(async () => 'TOKEN_FROM_FILE claude');
+    expect(await typeAtPrompt(tab.target, made, times)).toBe('typed');
+    expect(made).toHaveBeenCalledTimes(1);
+    expect(tab.typed).toEqual(['TOKEN_FROM_FILE claude\r']);
+    const gone = fakeTab();
+    gone.status = 'connected';
+    gone.prompt = true;
+    const slow = async () => {
+      gone.current = false;
+      return 'claude';
+    };
+    expect(await typeAtPrompt(gone.target, slow, times)).toBe('ended');
+    expect(gone.typed).toEqual([]);
+  });
+});
+
 describe('a prompt the shell reported', () => {
   const prompt = (atPrompt: boolean, idle: boolean) => ({
     atPrompt: () => atPrompt,

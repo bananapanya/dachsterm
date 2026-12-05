@@ -6,6 +6,7 @@ import {
   originOf,
   type ChatRecord,
 } from '../features/chat/chatHistory';
+import { channelChosen } from '../features/agents/agentHere';
 import { rememberFolder } from '../features/chat/chatFolders';
 import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
 import { opensAsChat, startOfChat, useChatDefaults } from '../features/chat/chatDefaults';
@@ -363,9 +364,11 @@ export function useChatTabs({
         if (!chat || place?.kind !== 'ssh' || !command) return;
         setChats((old) => old.filter((c) => c !== chat));
         workspace.close(key);
+        // The terminal's agent joins the agent channel when its last start did (AW.10).
+        const joins = channelChosen(chat.session.program) ? { channel: true as const } : {};
         openTab(
           { kind: 'saved', profile: place.profile },
-          { launch: { folder: folder ?? '', command } },
+          { ...joins, launch: { folder: folder ?? '', command } },
         );
       },
       /** Whether the chat can move to a window of its own now (AC.4). */
