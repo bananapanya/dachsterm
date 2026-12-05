@@ -24,17 +24,11 @@ pub fn discover(claude: &Path, alive: impl Fn(&crate::SessionFile) -> bool) -> D
                 .collect()
         })
         .unwrap_or_default();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        // `<pid>.json` only; the `<pid>.<hex>.key` files beside them are never opened.
-        let is_session = path.extension().is_some_and(|e| e == "json")
-            && path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()));
-        if !is_session {
-            continue;
-        }
+    for path in entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| is_session(p))
+    {
         let Ok(bytes) = fs::read(&path) else { continue };
         let Some(session) = discovery.add_session_file(&bytes) else {
             continue;
@@ -72,6 +66,29 @@ pub fn discover(claude: &Path, alive: impl Fn(&crate::SessionFile) -> bool) -> D
     }
     discovery.recent = recent(&claude.join("agent-monitor"));
     discovery
+}
+
+/// `<pid>.json` only; the `<pid>.<hex>.key` files beside them are never opened.
+fn is_session(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "json")
+        && path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Only the session files, for a caller that needs what each process says it is doing and not its
+/// transcript. Unreadable files are left out, as `discover` counts but does not show them.
+pub fn session_files(claude: &Path) -> Vec<crate::SessionFile> {
+    let Ok(entries) = fs::read_dir(claude.join("sessions")) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| is_session(p))
+        .filter_map(|path| crate::session_file::parse(&fs::read(path).ok()?).ok())
+        .collect()
 }
 
 /// The newest status line copies, newest first.
@@ -159,6 +176,14 @@ mod tests {
         );
         put("projects/p/live-1/subagents/agent-x1.jsonl", "{}\n");
         put("agent-monitor/live-1.json", r#"{"session_id":"live-1"}"#);
+
+        let files = session_files(&claude);
+        assert_eq!(files.len(), 2);
+        assert!(
+            files
+                .iter()
+                .any(|f| f.pid == 11 && f.session_id == "dead-1")
+        );
 
         let discovery = discover(&claude, |file| file.pid == 10);
         assert_eq!(discovery.sessions.len(), 1);

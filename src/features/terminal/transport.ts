@@ -43,6 +43,8 @@ export type TerminalTransport = {
   readonly windowsPaths: boolean;
   /** Agent marks, signing and tmux notices from programs in this shell. */
   readonly agent: boolean;
+  /** An agent's state is guessed from its own files: a shell of this PC, not WSL (AW.2). */
+  readonly agentEstimate: boolean;
   /** Addresses in the output become links, opened on the server or on this computer. */
   readonly links: 'remote' | 'local' | null;
   open(request: OpenRequest): Promise<unknown>;
@@ -90,6 +92,7 @@ export function remoteTransport(profile: Pick<Profile, 'protocol'>): TerminalTra
       programGuide: false,
       windowsPaths: false,
       agent: false,
+      agentEstimate: false,
       links: null,
     };
   return {
@@ -101,6 +104,7 @@ export function remoteTransport(profile: Pick<Profile, 'protocol'>): TerminalTra
     programGuide: true,
     windowsPaths: false,
     agent: true,
+    agentEstimate: false,
     links: 'remote',
     resize: (id, cols, rows) => call('terminal_resize', { id, cols, rows }),
   };
@@ -120,6 +124,7 @@ const telnetTransport: TerminalTransport = {
   programGuide: false,
   windowsPaths: false,
   agent: false,
+  agentEstimate: false,
   links: null,
   resize: (id, cols, rows) => call('terminal_resize', { id, cols, rows }),
 };
@@ -148,6 +153,7 @@ export function localTransport(target: LocalTarget, folder?: string): TerminalTr
     programGuide: true,
     windowsPaths: target.kind === 'shell',
     agent: true,
+    agentEstimate: target.kind === 'shell',
     links: 'local',
     open: ({ id, cols, rows, onEvent }) =>
       call('local_open', { id, targetId: target.id, folder, cols, rows, onEvent }),
@@ -171,6 +177,7 @@ export function podTransport(launch: PodTerminalLaunch): TerminalTransport {
     programGuide: false,
     windowsPaths: false,
     agent: false,
+    agentEstimate: false,
     links: null,
     open: ({ id, cols, rows, onEvent }) =>
       call('kube_terminal_open', { id, launch, cols, rows, onEvent }),

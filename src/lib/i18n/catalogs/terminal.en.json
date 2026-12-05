@@ -442,6 +442,7 @@
   "terminal.snippets.enterTheValueForPlaceholder": "Enter the placeholder value {name}.",
   "terminal.statusBadge.approvalRequired": "Approval needed",
   "terminal.statusBadge.authenticationRequired": "Authentication required",
+  "terminal.statusBadge.estimated": "Estimated from the agent's session file",
   "terminal.statusBadge.responseRequired": "Response needed",
   "terminal.subagents.agent": "agent",
   "terminal.subagents.count": "Sub {count}",

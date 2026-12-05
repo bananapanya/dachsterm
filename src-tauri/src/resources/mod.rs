@@ -25,7 +25,13 @@ mod process {
     pub fn is_webview(_: &str) -> bool {
         false
     }
+    pub fn started_ms(_: u32) -> Option<i64> {
+        None
+    }
 }
+/// The process list and start times, also used to find which local tab an agent runs in (AW.2).
+pub(crate) use process::{entries as processes, started_ms};
+pub(crate) use tree::Entry as Process;
 
 use crate::ui_text::MessageKey as Msg;
 use serde::Serialize;

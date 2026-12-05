@@ -113,6 +113,24 @@ pub fn entries() -> Vec<Entry> {
     }
 }
 
+/// When the process started, in milliseconds since the Unix epoch. `usage` has only Mach time.
+pub fn started_ms(pid: u32) -> Option<i64> {
+    // SAFETY: `proc_pidinfo` writes at most the size it is given into the local record.
+    unsafe {
+        let mut info: libc::proc_bsdinfo = std::mem::zeroed();
+        let size = size_of::<libc::proc_bsdinfo>() as c_int;
+        let read = libc::proc_pidinfo(
+            pid as c_int,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&raw mut info).cast(),
+            size,
+        );
+        (read == size)
+            .then(|| info.pbi_start_tvsec as i64 * 1000 + info.pbi_start_tvusec as i64 / 1000)
+    }
+}
+
 /// Start time, CPU time and physical footprint: the memory Activity Monitor shows for a process.
 pub fn usage(pid: u32) -> Option<Usage> {
     // SAFETY: the out structure is the V2 record the flavour asks for.
@@ -151,5 +169,11 @@ mod tests {
         assert!(!entry.name.is_empty());
         let used = usage(me).expect("own usage");
         assert!(used.memory > 0);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let started = started_ms(me).expect("own start");
+        assert!(started > 0 && started <= now);
     }
 }

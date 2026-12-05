@@ -47,6 +47,7 @@ function fakeTransport(overrides: Partial<TerminalTransport> = {}) {
     programGuide: true,
     windowsPaths: false,
     agent: false,
+    agentEstimate: false,
     links: null,
     open: async (request) => {
       opened.push(request);

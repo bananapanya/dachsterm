@@ -5,6 +5,7 @@ import { terminalPreferences } from './preferences';
 import { shellHook } from './shellHook';
 import { KittyKeyboard, modifiedEnter } from './kittyKeyboard';
 import { ProgramStatus } from './programStatus';
+import { LocalAgentLink } from './localTabAgents';
 import { PaneView } from './paneView';
 import { AgentSignQueue } from './agentSign';
 import { InputQueue } from './inputQueue';
@@ -91,6 +92,7 @@ export class TerminalSession {
   private screen?: TerminalScreen;
   private readonly keyboard = new KittyKeyboard();
   readonly programStatus = new ProgramStatus();
+  readonly localAgent = new LocalAgentLink(this.programStatus);
   readonly agentSign = new AgentSignQueue(this);
   readonly view = new PaneView();
   readonly inband = new InbandTransfer(this);
@@ -311,9 +313,12 @@ export class TerminalSession {
           authPrompt: null,
           guideProgram: null,
         });
-        if (event.status === 'closed' || event.status === 'error')
+        if (event.status === 'closed' || event.status === 'error') {
           this.programStatus.programEnded();
+          this.localAgent.follow(null);
+        }
         if (event.status === 'connected') {
+          this.localAgent.follow(this.transport.agentEstimate ? id : null);
           const screen = this.screen?.terminal;
           if (screen) this.resizeRemote(id, screen.cols, screen.rows);
           this.onConnected();
@@ -335,6 +340,7 @@ export class TerminalSession {
   }
   release() {
     this.disposed = true;
+    this.localAgent.follow(null);
     this.directoryHookInstaller.cancel();
     this.input.clear();
     this.screen?.highlighter.dispose();

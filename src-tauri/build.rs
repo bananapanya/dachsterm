@@ -226,6 +226,7 @@ fn main() {
             "agent_monitor_statusline_uninstall",
             "monitor_configure",
             "app_resources",
+            "local_tab_agents",
             "broadcast_status",
             "broadcast_set",
             "update_status",

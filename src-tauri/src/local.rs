@@ -43,8 +43,10 @@ pub struct Catalog {
 pub struct Control {
     pub(crate) input: mpsc::Sender<Input>,
     pub(crate) name: String,
-    /// The shell's process, for the app's resource view.
+    /// The shell's process, for the app's resource view and the agent estimate (AW.2).
     pid: Option<u32>,
+    /// A WSL tab: its programs' process IDs are Linux's, which no Windows process list shows.
+    wsl: bool,
     killer: Mutex<Box<dyn portable_pty::ChildKiller + Send + Sync>>,
     stopped: AtomicBool,
     exited: AtomicBool,
@@ -100,6 +102,13 @@ impl Locals {
         let entries = self.entries.lock().unwrap();
         let live = entries.iter().filter(|(_, c)| c.ready());
         live.filter_map(|(id, c)| Some((id.clone(), c.name.clone(), c.pid?)))
+            .collect()
+    }
+    /// Each open tab's ID and shell process, but WSL's.
+    pub(crate) fn native_shells(&self) -> Vec<(String, u32)> {
+        let entries = self.entries.lock().unwrap();
+        let live = entries.iter().filter(|(_, c)| c.ready() && !c.wsl);
+        live.filter_map(|(id, c)| Some((id.clone(), c.pid?)))
             .collect()
     }
     pub fn shutdown(&self) {
@@ -381,6 +390,7 @@ pub async fn local_open(
             input: tx,
             name: target.name.clone(),
             pid: child.process_id(),
+            wsl: target.kind == "wsl",
             killer: Mutex::new(child.clone_killer()),
             stopped: AtomicBool::new(false),
             exited: AtomicBool::new(false),

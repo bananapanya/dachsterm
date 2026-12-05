@@ -1,6 +1,6 @@
 # 에이전트 작업 흐름 — 설계안
 
-- 상태: 설계안(2026-12-05). AW.0 실측의 Windows 부분 완료(§2.0), AW.3 구현(2026-12-05), 나머지는 구현 전이다. §11의 사용자 결정은 모두 확정됐다.
+- 상태: 설계안(2026-12-05). AW.0 실측의 Windows 부분 완료(§2.0), AW.3 구현(2026-12-05), AW.2의 Claude 부분 구현(2026-12-05), 나머지는 구현 전이다. §11의 사용자 결정은 모두 확정됐다.
 - 범위: roadmap §6.21 (AW). IDE 기능은 넓히지 않고, CLI 에이전트를 쓰는 흐름과 재시작 뒤 작업 복원을 강화한다. VS Code 수준의 Git 기능은 [Git 기능 보강 설계안](git-parity.md)(GV)에서 따로 다룬다.
 
 ## 1. 목표와 경계
@@ -76,6 +76,7 @@ Codex: OSC 7501을 쓰지 않고 상태 훅도 없다. 이 PC 탭은 AW.2의 프
 - 대상은 이 PC 탭(Windows PowerShell·cmd·Git Bash, Mac 로컬 셸)만이다. WSL은 세션 파일의 pid가 Linux 쪽 번호(`pidDomain`)라 Windows 프로세스와 이을 수 없고, SSH는 셸 pid를 알 방법이 없다. 둘은 AW.1을 쓴다.
 - 갱신: 이 PC에 로컬 탭이 하나라도 있을 때만 2초마다 읽는다. 이전 읽기가 끝나기 전에 다음을 보내지 않는다. AM 화면 폴링과는 따로 돈다.
 - 상태 옮기기: busy → working, waiting → blocked, busy에서 idle로 바뀌면 done. 같은 탭에 OSC 7501이나 훅 보고가 있으면 추정은 쓰지 않는다. 추정임을 배지 설명에 적는다.
+- 구현(Claude 부분): 백엔드 `local_tab_agents.rs`의 `local_tab_agents` 명령이 WSL이 아닌 로컬 탭마다 셸 아래의 Claude 세션(`program`, `sessionId`, `status`, `waitingFor`)을 돌려준다. 프로세스 목록과 시작 시각은 RM의 `resources::processes`·`started_ms`(Windows Toolhelp, Mac libproc)를 쓴다. 부모가 자식보다 늦게 시작했으면 재사용된 ID로 보고 사슬을 끊고, 한 탭에 여럿이면 셸에 가장 가까운 것, 같은 거리면 추정하지 않는다. 화면은 `localTabAgents.ts`가 연결된 탭이 있을 때만 읽고(`LocalAgentLink`), 옮기기 규칙은 `estimateStep`, 보고와의 우선순위와 done 지우기는 `ProgramStatus.estimate`가 맡는다. done은 에이전트가 끝나도 남고 기존 규칙대로 지운다. 추정은 배지·테두리·현황판에만 쓰고 알림(활동 목록·OS 알림)은 보내지 않는다. 세션 ID는 `ProgramStatus.agentSession()`으로 읽는다(AW.12). Codex는 `Program`에 종류를 더하고 실행 중 프로세스를 `Running`으로 돌려주는 함수만 더하면 탭 잇기를 함께 쓴다.
 
 ### 2.3 칸 테두리와 탭 강조 (AW.3, 구현됨)
 
