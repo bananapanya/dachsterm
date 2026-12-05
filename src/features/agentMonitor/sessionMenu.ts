@@ -1,5 +1,5 @@
 import type { MenuItem } from '../../components/ContextMenu';
-import { resumeLine } from '../../lib/agentResume';
+import { resumeLine, type AgentProgram } from '../../lib/agentResume';
 import { tr } from '../../lib/i18n';
 import type { EndedView, SessionView } from './types';
 
@@ -14,6 +14,19 @@ export type SessionLinks = {
    * when no tab can be opened there. A failure that shows only later rejects with its reason.
    */
   resumeAt(machine: string, folder: string, line: string): (() => Promise<void>) | null;
+  /**
+   * Opens the change review of the session's folder on its machine, scoped to what the session
+   * changed (AW.5), or null when nothing there can read it (a server without a connected tab).
+   */
+  reviewAt(session: ReviewedSession): (() => Promise<void>) | null;
+};
+/** What a review needs of a running session. */
+export type ReviewedSession = {
+  machine: string;
+  program: AgentProgram;
+  sessionId: string;
+  name: string;
+  cwd: string;
 };
 
 /** A session's right-click menu. Nothing in it acts on the session itself: the monitor only reads. */
@@ -21,13 +34,26 @@ export function sessionMenu(
   session: SessionView,
   links: SessionLinks,
   copy: (text: string) => void,
+  fail: (failure: unknown) => void = () => {},
 ): MenuItem[] {
   const items: MenuItem[] = [];
   const tab = links.tabOf(session.machine);
   if (tab) items.push({ label: tr('agentMonitor.menuGoToTab'), run: tab });
-  const { cwd } = session;
-  const terminal = cwd ? links.terminalAt(session.machine, cwd) : null;
+  const { cwd, machine, program, sessionId, name } = session;
+  const terminal = cwd ? links.terminalAt(machine, cwd) : null;
   if (terminal) items.push({ label: tr('agentMonitor.menuTerminalHere'), run: terminal });
+  const review = cwd && links.reviewAt({ machine, program, sessionId, name, cwd });
+  if (cwd)
+    items.push(
+      review
+        ? { label: tr('agentMonitor.menuReview'), run: () => void review().catch(fail) }
+        : {
+            label: tr('agentMonitor.menuReview'),
+            disabled: true,
+            hint: tr('agentMonitor.menuReviewNoTab'),
+            run: () => {},
+          },
+    );
   if (cwd)
     items.push({
       label: tr('agentMonitor.menuCopyFolder'),

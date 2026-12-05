@@ -3,25 +3,36 @@ import { useState } from 'react';
 import { refLabel, sameBase, type DiffBase } from '../features/git/gitDiff';
 import { gitPath } from '../features/git/gitStatus';
 import { ReviewPane } from '../features/git/ReviewPane';
-import type { Delivery } from '../features/git/review';
-import { inputReach } from '../features/terminal/broadcastStatus';
+import type { ReviewSession } from '../features/git/sessionScope';
 import type { TerminalSession } from '../features/terminal/session';
 import { sessionSource } from '../features/terminal/sessionKind';
+import type { HandoffOf } from '../lib/handoff';
 import type { Source } from '../lib/source';
 import { PlainTab } from './GroupTabBar';
+import { deliverReview, type ReviewTarget } from './reviewDelivery';
 import type { Workspace } from './useWorkspaceLayout';
 import { groupOfTab, tabKey, type TabRef } from './workspaceLayout';
 
-/** The terminal a review was opened from. Its comments go there and nowhere else. */
+/**
+ * A review and where its comments go: the terminal it was opened from, and nowhere else, or the
+ * tab or chat running the agent session it was opened for.
+ */
 type Review = {
   id: string;
-  tabId: string;
-  connectionId: string;
+  to: ReviewTarget;
   name: string;
   folder: string;
   /** Where Git runs: the server, the WSL distribution or this PC. */
   source: Source;
   base: DiffBase;
+  session?: ReviewSession;
+};
+/** An agent session the monitor shows, to review in its folder (AW.5). */
+export type AgentReview = ReviewSession & {
+  source: Source;
+  name: string;
+  /** Where a chat running the session would be, or null where none runs. */
+  chat: HandoffOf<'askAgent'>['place'] | null;
 };
 const workingTree: DiffBase = { kind: 'workingTree' };
 type ReviewRef = Extract<TabRef, { kind: 'review' }>;
@@ -50,10 +61,13 @@ export function useReviewTabs({
   workspace,
   sessions,
   narrow,
+  chats,
 }: {
   workspace: Workspace;
   sessions: TerminalSession[];
   narrow: boolean;
+  /** The chat tabs, read when comments go to an agent session no tab runs. */
+  chats?: () => { askAgent(handoff: HandoffOf<'askAgent'>): boolean };
 }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   /**
@@ -71,16 +85,16 @@ export function useReviewTabs({
     const folder = gitPath(shown);
     const existing = reviews.find(
       (r) =>
-        r.tabId === session.tabId &&
-        r.connectionId === session.connectionId &&
+        r.to.kind === 'tab' &&
+        r.to.tabId === session.tabId &&
+        r.to.connectionId === session.connectionId &&
         r.folder === folder &&
         sameBase(r.base, base),
     );
     if (existing) return workspace.open(refOf(existing));
     const review: Review = {
       id: crypto.randomUUID(),
-      tabId: session.tabId,
-      connectionId: session.connectionId,
+      to: { kind: 'tab', tabId: session.tabId, connectionId: session.connectionId },
       name: session.profile.name,
       folder,
       source,
@@ -94,21 +108,49 @@ export function useReviewTabs({
       group && !narrow ? { groupId: group.id, side: 'right' } : undefined,
     );
   };
-  /** Pastes without Enter, and only into the same live connection the review was opened for. */
-  const deliver = (review: Review, format: (multiline: boolean) => string): Delivery => {
-    const session = sessions.find((t) => t.tabId === review.tabId);
-    if (!session) return 'closed';
-    if (session.connectionId !== review.connectionId) return 'changed';
-    if (session.snapshot().status !== 'connected') return 'disconnected';
-    if (inputReach(session.connectionId) > 1) return 'shared';
-    // Without bracketed paste a line break would run the line, so the text stays on one line.
-    session.terminal.paste(format(session.terminal.modes.bracketedPasteMode));
-    const key = sessionKey(session.tabId);
-    const group = groupOfTab(workspace.layout.root, key);
-    if (group) workspace.select(group.id, key);
-    requestAnimationFrame(() => session.terminal.focus());
-    return 'sent';
+  /**
+   * An agent session's review, in the session's folder on its machine, with its scope on. Its
+   * comments go to the tab or chat running the session when they are sent.
+   */
+  const openAgent = ({ source, name, chat, ...session }: AgentReview) => {
+    const folder = gitPath(session.cwd);
+    const existing = reviews.find(
+      (r) => r.session?.sessionId === session.sessionId && r.session.machine === session.machine,
+    );
+    if (existing) return workspace.open(refOf(existing));
+    const { machine, sessionId } = session;
+    const review: Review = {
+      id: crypto.randomUUID(),
+      to: { kind: 'agent', machine, sessionId, chat },
+      name,
+      folder,
+      source,
+      base: workingTree,
+      session,
+    };
+    setReviews((old) => [...old, review]);
+    workspace.open(refOf(review));
   };
+  /** Pastes without Enter, and only into a live connection that types into itself alone. */
+  const deliver = (review: Review, format: (multiline: boolean) => string) =>
+    deliverReview(review.to, {
+      tabs: sessions,
+      paste: (session) => {
+        // Without bracketed paste a line break would run the line, so the text stays on one line.
+        session.terminal.paste(format(session.terminal.modes.bracketedPasteMode));
+        const key = sessionKey(session.tabId);
+        const group = groupOfTab(workspace.layout.root, key);
+        if (group) workspace.select(group.id, key);
+        requestAnimationFrame(() => session.terminal.focus());
+      },
+      ask: (place, session) =>
+        !!chats?.().askAgent({
+          kind: 'askAgent',
+          place,
+          session,
+          draft: { title: titleOf(review), text: format(true) },
+        }),
+    });
   const find = (tab: ReviewRef) => reviews.find((r) => r.id === tab.id);
   const titleOf = ({ base, name }: Review) =>
     base.kind === 'refs'
@@ -125,6 +167,7 @@ export function useReviewTabs({
   return {
     order: reviews.map(refOf),
     open,
+    openAgent,
     close,
     /** The words on a review tab's header, for the palette. */
     title: (key: string) => {
@@ -133,8 +176,8 @@ export function useReviewTabs({
     },
     /** The terminal a focused review tab came from, so the sidebar and chats follow it. */
     owner: (key: string) => {
-      const review = reviews.find((r) => tabKey(refOf(r)) === key);
-      return review && sessions.find((t) => t.tabId === review.tabId);
+      const to = reviews.find((r) => tabKey(refOf(r)) === key)?.to;
+      return to?.kind === 'tab' ? sessions.find((t) => t.tabId === to.tabId) : undefined;
     },
     renderTab: (tab: ReviewRef, active: boolean, select: () => void) => {
       const review = find(tab);
@@ -158,6 +201,7 @@ export function useReviewTabs({
             source={review.source}
             folder={review.folder}
             base={review.base}
+            session={review.session}
             target={review.name}
             send={(format) => deliver(review, format)}
           />

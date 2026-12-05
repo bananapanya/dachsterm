@@ -273,3 +273,102 @@ test('fills a wide cell even when the diff is short', async ({ page }) => {
   const box = await page.locator('.review-pane').boundingBox();
   expect(box?.width).toBe(1100);
 });
+
+const sessionId = '0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a';
+const hash = '0123456789abcdef0123456789abcdef01234567';
+
+test("a Claude Code session's review shows only the files it edited", async ({ page }) => {
+  const session = { machine: 'ssh:c1', program: 'claude', sessionId, cwd: '/srv/app' } as const;
+  await load(page, 1100, 'unknown', undefined, {
+    session,
+    changes: {
+      kind: 'files',
+      // A relative path is read against the session's folder; a file elsewhere is left out.
+      paths: ['/srv/app/src/a.ts', 'gone.txt', '/srv/app/old.txt', '/srv/other/x.ts'],
+      partial: true,
+    },
+  });
+  const names = page.getByRole('list', { name: '변경 파일' }).locator('.review-path');
+  await expect(names).toHaveText(['src/a.ts', 'gone.txt', 'old.txt → 한글 이름.txt']);
+  await expect(page.locator('.review-summary')).toHaveText('파일 3개 · +4 −7');
+  const scope = page.getByRole('checkbox', { name: '이 세션이 바꾼 파일만' });
+  await expect(scope).toBeChecked();
+  const partial = page.getByRole('status').filter({ hasText: '일부만 확인됨' });
+  await expect(partial).toHaveAttribute('title', /500개/);
+  const asked = (await state(page)).calls.find((c) => c.command === 'agent_session_changes');
+  expect(asked?.args).toEqual({ machine: 'ssh:c1', program: 'claude', sessionId });
+
+  // Off: every change. On again, and on each refresh, the session's records are read again.
+  const reads = async () =>
+    (await state(page)).calls.filter((c) => c.command === 'agent_session_changes').length;
+  await scope.uncheck();
+  await expect(names).toHaveCount(8);
+  await expect(partial).toHaveCount(0);
+  await scope.check();
+  await expect(names).toHaveCount(3);
+  await expect.poll(reads).toBe(2);
+  await page.getByRole('button', { name: '새로 고침' }).click();
+  await expect.poll(reads).toBe(3);
+
+  // No tab is known to run the session: the comments go to the clipboard.
+  await page.getByRole('button', { name: '새 1행 선택', exact: true }).click();
+  await page.getByRole('textbox', { name: '의견' }).fill('확인');
+  await page.getByRole('textbox', { name: '의견' }).press('Enter');
+  await page.getByRole('button', { name: '프롬프트로 보내기 · 배포 서버' }).click();
+  await expect(page.locator('.review-message')).toHaveText(
+    '이 세션이 도는 탭을 찾지 못해 클립보드에 복사했습니다. 세션의 프롬프트에 붙여넣으세요.',
+  );
+  expect((await state(page)).copied).toEqual(['src/a.ts:1 확인']);
+});
+
+test('says so when none of the files the session edited changed', async ({ page }) => {
+  const session = { machine: 'ssh:c1', program: 'claude', sessionId, cwd: '/srv/app' } as const;
+  await load(page, 1100, 'sent', undefined, {
+    session,
+    changes: { kind: 'files', paths: ['/srv/app/README.md'], partial: false },
+  });
+  await expect(page.getByText('이 세션이 바꾼 파일에는 지금 변경이 없습니다.')).toBeVisible();
+  await expect(page.getByText('일부만 확인됨')).toHaveCount(0);
+});
+
+test("a Codex session's review starts from the commit the session started at", async ({ page }) => {
+  const session = { machine: 'local', program: 'codex', sessionId, cwd: '/srv/app' } as const;
+  const source = { kind: 'local', targetId: 'pwsh' } as const;
+  await load(page, 1100, 'chat', undefined, {
+    source,
+    session,
+    changes: { kind: 'commit', hash },
+  });
+  const lastBase = async () =>
+    (await state(page)).calls.filter((c) => c.command === 'git_diff_files').at(-1)?.args.base;
+  await expect.poll(lastBase).toEqual({ kind: 'commit', hash });
+  const select = page.getByRole('combobox', { name: '기준' });
+  await expect(select.locator('option:checked')).toHaveText('세션 시작 커밋 0123456부터');
+  const scope = page.getByRole('checkbox', { name: '이 세션 시작 이후 변경' });
+  await expect(scope).toBeChecked();
+  // Every change since then, the untracked ones too: Codex names no files.
+  await expect(page.getByRole('list', { name: '변경 파일' }).locator('li')).toHaveCount(8);
+  await scope.uncheck();
+  await expect.poll(lastBase).toEqual({ kind: 'workingTree' });
+  await select.selectOption({ label: '세션 시작 커밋 0123456부터' });
+  await expect(scope).toBeChecked();
+
+  // The chat running the session takes the comments.
+  await page.getByRole('button', { name: '새 1행 선택', exact: true }).click();
+  await page.getByRole('textbox', { name: '의견' }).fill('확인');
+  await page.getByRole('textbox', { name: '의견' }).press('Enter');
+  await page.getByRole('button', { name: '프롬프트로 보내기 · 배포 서버' }).click();
+  await expect(page.locator('.review-message')).toHaveText(
+    '에이전트 채팅의 입력창에 넣었습니다. 내용을 확인한 뒤 보내세요.',
+  );
+});
+
+test('a Codex session without a start commit keeps the working tree', async ({ page }) => {
+  const session = { machine: 'local', program: 'codex', sessionId, cwd: '/srv/app' } as const;
+  await load(page, 1100, 'sent', undefined, { session, changes: { kind: 'commit', hash: null } });
+  await expect(page.locator('.diff-row').first()).toBeVisible();
+  await expect(page.getByText('이 세션 기록에 시작 커밋이 없습니다.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '이 세션 시작 이후 변경' })).toBeDisabled();
+  const bases = (await state(page)).calls.filter((c) => c.command === 'git_diff_files');
+  expect(bases.map((c) => c.args.base)).toEqual([{ kind: 'workingTree' }]);
+});

@@ -15,6 +15,7 @@ import { sshSources } from './agentSources';
 import { useServerAdminTabs } from './useServerAdminTabs';
 import { PlainTab } from './GroupTabBar';
 import type { Opening, TabPlace } from './tabOpening';
+import type { AgentReview } from './useReviewTabs';
 import { toolStart, type ServerScope } from './serverScope';
 import { useSearchTab, type SearchLinks } from './useSearchTab';
 import type { Workspace } from './useWorkspaceLayout';
@@ -43,8 +44,11 @@ export function useToolTabs({
   profiles: Profile[];
   sessions: TerminalSession[];
   vaultReady: VaultReady;
-  /** What the search tab reaches, and a new tab on a place for the agent monitor. */
-  search: SearchLinks & { openTab: (place: TabPlace, opening: Opening) => void };
+  /** What the search tab reaches, and a new tab on a place and a session's review for the monitor. */
+  search: SearchLinks & {
+    openTab: (place: TabPlace, opening: Opening) => void;
+    reviews?: { openAgent(review: AgentReview): void };
+  };
 }) {
   const server = useServerAdminTabs(workspace, sessions);
   const [open, setOpen] = useState<TabToolId[]>([]);
@@ -133,6 +137,7 @@ export function useToolTabs({
               workspace,
               folders: searchLinks.folders,
               openTab: searchLinks.openTab,
+              reviews: searchLinks.reviews,
             })}
           />
         </Suspense>

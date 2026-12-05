@@ -77,6 +77,8 @@
   "agentMonitor.menuLabel": "세션 메뉴",
   "agentMonitor.menuGoToTab": "같은 기계의 탭으로 이동",
   "agentMonitor.menuTerminalHere": "이 폴더에서 터미널 열기",
+  "agentMonitor.menuReview": "이 세션의 변경 검토",
+  "agentMonitor.menuReviewNoTab": "이 서버에 연결된 탭이 없습니다",
   "agentMonitor.menuCopyFolder": "폴더 경로 복사",
   "agentMonitor.menuCopySession": "세션 ID 복사",
   "agentMonitor.menuResume": "이 세션 이어서",

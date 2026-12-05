@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { endedMenu, type SessionLinks } from './sessionMenu';
+import { endedMenu, sessionMenu, type ReviewedSession, type SessionLinks } from './sessionMenu';
 import type { EndedView, SessionView } from './types';
 
 const sessionId = '0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a';
@@ -17,13 +17,15 @@ const ended: EndedView = {
 
 function links(over: Partial<SessionLinks> = {}) {
   const resumed: string[][] = [];
+  const reviewed: ReviewedSession[] = [];
   const made: SessionLinks = {
     tabOf: () => null,
     terminalAt: () => null,
     resumeAt: (machine, folder, line) => async () => void resumed.push([machine, folder, line]),
+    reviewAt: (session) => async () => void reviewed.push(session),
     ...over,
   };
-  return { made, resumed };
+  return { made, resumed, reviewed };
 }
 const menu = (view: EndedView, made: SessionLinks, running?: SessionView, fail = vi.fn()) =>
   endedMenu(view, running, made, () => {}, fail);
@@ -64,6 +66,53 @@ describe('the ended session menu', () => {
       resumeAt: () => () => Promise.reject(new Error('no shell')),
     });
     menu(ended, failing.made, undefined, fail)[0].run();
+    await vi.waitFor(() => expect(fail).toHaveBeenCalled());
+  });
+});
+
+describe('the running session menu', () => {
+  const running = {
+    machine: 'ssh:c1',
+    program: 'codex',
+    sessionId,
+    name: 'fix login',
+    cwd: '/srv/app',
+  } as SessionView;
+  const labelled = (items: ReturnType<typeof sessionMenu>, label: string) =>
+    items.find((item) => item.label === label)!;
+
+  it("reviews the session's changes in its folder on its machine", () => {
+    const { made, reviewed } = links();
+    labelled(
+      sessionMenu(running, made, () => {}),
+      '이 세션의 변경 검토',
+    ).run();
+    expect(reviewed).toEqual([
+      { machine: 'ssh:c1', program: 'codex', sessionId, name: 'fix login', cwd: '/srv/app' },
+    ]);
+  });
+
+  it('says why a server without a connected tab cannot review', () => {
+    const item = labelled(
+      sessionMenu(running, links({ reviewAt: () => null }).made, () => {}),
+      '이 세션의 변경 검토',
+    );
+    expect(item.disabled).toBe(true);
+    expect(item.hint).toBe('이 서버에 연결된 탭이 없습니다');
+    // Without a folder there is nothing to review.
+    const labels = sessionMenu({ ...running, cwd: null }, links().made, () => {}).map(
+      (i) => i.label,
+    );
+    expect(labels).not.toContain('이 세션의 변경 검토');
+  });
+
+  it('shows why opening the review failed', async () => {
+    const fail = vi.fn();
+    const failing = links({ reviewAt: () => () => Promise.reject(new Error('no shell')) });
+    labelled(
+      sessionMenu(running, failing.made, () => {}, fail),
+      '이 세션의 변경 검토',
+    ).run();
     await vi.waitFor(() => expect(fail).toHaveBeenCalled());
   });
 });

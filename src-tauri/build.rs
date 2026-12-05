@@ -237,6 +237,7 @@ fn main() {
             "agent_hooks_uninstall",
             "agent_hooks_machines",
             "agent_hooks_launch",
+            "agent_session_changes",
             "monitor_configure",
             "app_resources",
             "local_tab_agents",

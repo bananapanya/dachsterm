@@ -310,6 +310,8 @@
   "git.review.targetTerminalHasReconnectedAnd": "Target terminal has reconnected and was not inserted. Please copy and paste.",
   "git.review.targetTerminalIsClosedAnd": "Target terminal is closed and not inserted. Please copy and paste.",
   "git.review.targetTerminalIsInSimultaneous": "The target terminal is currently in input mode, so we didn't insert it. Please copy and paste it.",
+  "git.review.filledChat": "Added to the agent chat's input. Review it, then send it.",
+  "git.review.copiedNoTab": "No tab is known to run this session, so the comments were copied. Paste them into the session's prompt.",
   "git.reviewNotes.addCommentForThisLine": "Opinions on this line · Add with Enter",
   "git.reviewNotes.addToList": "Add to list",
   "git.reviewNotes.clear": "Clear",
@@ -341,5 +343,13 @@
   "git.reviewPane.splitFrom": "Split off from {value1}",
   "git.reviewPane.tooLarge": "Too cursor",
   "git.reviewPane.viewInTerminal": "View in terminal: {value1} ",
-  "git.reviewPane.workingDirectory": "Working folder"
+  "git.reviewPane.workingDirectory": "Working folder",
+  "git.reviewScope.sessionFiles": "Only files this session changed",
+  "git.reviewScope.sinceStart": "Changes since this session started",
+  "git.reviewScope.sessionStart": "From the session start {commit}",
+  "git.reviewScope.reading": "Reading the session records…",
+  "git.reviewScope.partial": "Partly checked",
+  "git.reviewScope.partialWhy": "The records were read only in part or name more than 500 files, so some files this session changed may be missing from the list.",
+  "git.reviewScope.noCommit": "This session records no start commit.",
+  "git.reviewScope.noSessionChanges": "The files this session changed have no changes now."
 }

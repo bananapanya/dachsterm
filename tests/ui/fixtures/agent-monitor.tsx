@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AgentMonitorScreen } from '../../../src/features/agentMonitor/AgentMonitorScreen';
+import type { ReviewedSession } from '../../../src/features/agentMonitor/sessionMenu';
 import type { Snapshot } from '../../../src/features/agentMonitor/types';
 import { UserError } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
@@ -16,6 +17,8 @@ declare global {
     __sampleSnapshot: (now: number) => Snapshot;
     /** What "continue this session" asked to open, newest last. */
     __resumed: { machine: string; folder: string; line: string }[];
+    /** The sessions whose change review was asked for, newest last. */
+    __reviewed: ReviewedSession[];
   }
 }
 
@@ -36,6 +39,7 @@ if (theme) selectTheme(theme);
 applyTheme(getCurrentTheme());
 window.__sampleSnapshot = sample;
 window.__resumed = [];
+window.__reviewed = [];
 
 function Fixture() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sample(Date.now()));
@@ -60,6 +64,11 @@ function Fixture() {
           if (machine.startsWith('wsl:')) throw new UserError(`no shell of ${machine}`);
           window.__resumed.push({ machine, folder, line });
         },
+        // A server reviews only through its connected tab, which only `ssh:c1` has.
+        reviewAt: (session) =>
+          session.machine.startsWith('ssh:') && session.machine !== 'ssh:c1'
+            ? null
+            : async () => void window.__reviewed.push(session),
       }}
     />
   );

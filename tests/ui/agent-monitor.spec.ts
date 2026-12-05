@@ -178,3 +178,41 @@ test('shows Codex sessions beside Claude Code ones and continues an ended one', 
     },
   ]);
 });
+
+test("reviews a running session's changes in its folder, or says why it cannot", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const errors = await open(page);
+  const menu = page.getByRole('menu', { name: '세션 메뉴' });
+  const review = menu.getByRole('menuitem', { name: /이 세션의 변경 검토/ });
+  const canvas = page.locator('canvas');
+  await canvas.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+F10');
+  await review.click();
+  expect(await page.evaluate(() => window.__reviewed)).toEqual([
+    {
+      machine: 'local',
+      program: 'claude',
+      sessionId: 'a1',
+      name: 'dachsterm',
+      cwd: 'E:/Work/dachsterm',
+    },
+  ]);
+  // A server whose tab is gone: the item stays, saying why nothing opens.
+  await page.evaluate(() => {
+    const next = window.__sampleSnapshot(Date.now());
+    const sessions = next.sessions.map((s) =>
+      s.machine === 'ssh:c1' ? { ...s, machine: 'ssh:c2', key: `ssh:c2/${s.sessionId}` } : s,
+    );
+    window.__setSnapshot({ ...next, sessions });
+  });
+  await canvas.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+F10');
+  await expect(review).toBeDisabled();
+  await expect(review).toContainText('이 서버에 연결된 탭이 없습니다');
+  expect(await page.evaluate(() => window.__reviewed.length)).toBe(1);
+  expect(errors).toEqual([]);
+});

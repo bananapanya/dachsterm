@@ -3,6 +3,7 @@
 //! crate's work; this module only reaches the machines. Reading changes and starts nothing; only
 //! the status line setup the user asks for writes (`statusline_setup`).
 pub mod hook_setup;
+pub mod session_scope;
 mod sources;
 pub mod statusline_setup;
 pub mod usage_watch;
