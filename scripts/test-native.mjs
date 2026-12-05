@@ -38,6 +38,7 @@ import { verifyFileSave } from './verify-file-save.mjs';
 import { verifyEnglishScreens } from './verify-english-screens.mjs';
 import { checkServerDiff } from './verify-git-diff.mjs';
 import { verifyNamedWorkspaceSsh } from './verify-named-workspace-ssh.mjs';
+import { verifyMergeConflict } from './lib/git-conflict-stage.mjs';
 import { lastWorkOff } from './lib/native-app.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-native-'));
 const screenshots = path.resolve('test-results-native');
@@ -446,6 +447,12 @@ try {
     const asProbe = (script) =>
       docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
     await verifyGitWrite({ page, pane, command, shell: asProbe, setStage });
+    throw finishedEarly;
+  }
+  if (process.env.DACHSTERM_GIT_CONFLICT_ONLY === '1') {
+    const asProbe = (script) =>
+      docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
+    await verifyMergeConflict({ page, command, shell: asProbe, setStage });
     throw finishedEarly;
   }
   if (process.env.DACHSTERM_EDIT_ONLY === '1') {
@@ -1223,8 +1230,9 @@ async function reportFailure(error) {
     console.error(String(error.stack).match(/verify-tunnels\.mjs:\d+:\d+/)?.[0] ?? 'U3 failure');
   if (/^(AT|DX|GE\.(9|11)|GV|AW)/.test(stage))
     console.error(
-      String(error.stack).match(/verify-(agent-terminal|developer-workflow)\.mjs:\d+:\d+/)?.[0] ??
-        'agent failure',
+      String(error.stack).match(
+        /(verify-(agent-terminal|developer-workflow)|git-conflict-stage)\.mjs:\d+:\d+/,
+      )?.[0] ?? 'agent failure',
     );
   if (stage.startsWith('S1'))
     console.error(

@@ -24,7 +24,10 @@ export async function verifyMergeConflict({ page, command, shell, setStage }) {
     await command(`cd ${work}`);
     await showSidebarView(page, 'Git');
     await expect(view.locator('.git-view-branch')).toContainText('main', { timeout: 15000 });
-    await view.locator('.git-graph-ref[data-kind="branch"]', { hasText: 'gv6-side' }).click({
+    // The graph shows the current branch and its upstream until every branch is asked for, and a
+    // pill may show only its icon: its title names the branch.
+    await view.getByRole('button', { name: '표시 범위 자동' }).click();
+    await view.locator('.git-graph-ref[data-kind="branch"][title$=" gv6-side"]').click({
       button: 'right',
     });
     await menu('현재 브랜치(main)에 병합…');
@@ -66,6 +69,10 @@ export async function verifyMergeConflict({ page, command, shell, setStage }) {
     console.log('PASS native resolved file staged and the merge continued into a merge commit');
   } finally {
     shell(`rm -rf ${work}`);
+    await view
+      .getByRole('button', { name: '표시 범위 모두' })
+      .click()
+      .catch(() => {});
     await command('cd /tmp').catch(() => {});
     await showSidebarView(page, '연결').catch(() => {});
   }

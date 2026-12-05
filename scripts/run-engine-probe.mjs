@@ -30,6 +30,8 @@ if (process.argv.includes('--named-workspace-only')) env.DACHSTERM_NAMED_WORKSPA
 if (process.argv.includes('--git-diff-only')) env.DACHSTERM_GIT_DIFF_ONLY = '1';
 // `--git-write-only`: the Git view's actions on an SSH tab (GE.9, GV.1, GV.2, GV.4, GV.5, AW.6).
 if (process.argv.includes('--git-write-only')) env.DACHSTERM_GIT_WRITE_ONLY = '1';
+// `--git-conflict-only`: a merge stopped by a conflict, resolved in the file tab (GV.6, GV.8).
+if (process.argv.includes('--git-conflict-only')) env.DACHSTERM_GIT_CONFLICT_ONLY = '1';
 const keyInstallOnly = process.argv.includes('--key-install-only');
 if (keyInstallOnly) env.DACHSTERM_PROBE_KEY_INSTALL_ONLY = '1';
 // `--archive-only` (FX.6): looking inside archives on the server, with the server's Python.
