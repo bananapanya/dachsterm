@@ -116,7 +116,7 @@ try {
   await expect(pane.locator('.connection-message')).toContainText('연결됨', { timeout: 20000 });
 
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: 'Claude Code 세션' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
   const summary = page.locator('.agent-monitor .sr-only');
   // 30,000 of an assumed 200,000 window: 15%.
   await expect(summary).toContainText('am-server-work working 15%', { timeout: 20000 });
@@ -185,7 +185,7 @@ try {
   console.log('PASS the session menu opens a terminal on the server in its folder');
 
   docker(['exec', container, 'kill', pid]);
-  await page.getByRole('tab', { name: 'Claude Code 세션' }).click();
+  await page.getByRole('tab', { name: '에이전트 세션 모니터' }).click();
   await expect(summary).not.toContainText('am-server-work', { timeout: 20000 });
   console.log('PASS the session leaves when its process on the server ends');
 } finally {

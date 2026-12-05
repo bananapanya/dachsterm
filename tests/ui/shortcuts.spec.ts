@@ -22,7 +22,7 @@ const rows: [string, string][] = [
   ['칸 사이 포커스 이동', 'Ctrl+Alt + 방향키'],
   ['같은 경로로 오른쪽에 분할', 'Ctrl+Shift+\\'],
   ['서버 관리 (SSH 탭)', 'Ctrl+Shift+J'],
-  ['변경 검토 (SSH 탭)', 'Ctrl+Shift+G'],
+  ['변경 검토 (SSH·이 PC·WSL 셸 탭)', 'Ctrl+Shift+G'],
   ['동시 입력 중지 / 입력 받을 창 선택', 'Ctrl+Shift+M'],
   ['다음 입력 대기 탭으로 이동', 'Ctrl+Shift+.'],
   ['에이전트 채팅 (새 채팅 · 위치 · 열린 채팅)', 'Ctrl+Shift+A'],

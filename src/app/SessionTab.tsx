@@ -98,6 +98,9 @@ export function SessionTab({
       </button>
       <button
         aria-label={tr('app.sessionTab.tabClose', { name: session.profile.name })}
+        // Focusing the group would mark a result seen and drop its badge, moving this button
+        // away before the click ends.
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={close}
       >
         ×

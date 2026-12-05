@@ -371,7 +371,7 @@ const { page } = app;
 const summary = page.locator('.agent-monitor .sr-only');
 try {
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: 'Claude Code 세션' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
   await expect(page.locator('.agent-monitor canvas')).toBeVisible();
   // 40,000 of a 200,000 window from the status line: 20%.
   await expect(summary).toContainText('am-fixture working 20%', { timeout: 15_000 });
@@ -399,7 +399,7 @@ try {
   if (process.env.DACHSTERM_AM_SHOT) await page.screenshot({ path: process.env.DACHSTERM_AM_SHOT });
 
   // A local shell tab makes this PC's sessions offer its tab and a terminal in their folder.
-  const monitorTab = page.getByRole('tab', { name: 'Claude Code 세션' });
+  const monitorTab = page.getByRole('tab', { name: '에이전트 세션 모니터' });
   const shells = page.getByRole('tab', { name: /^Windows PowerShell/ });
   await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
   await expect(shells).toHaveCount(1);

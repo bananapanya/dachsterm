@@ -4,6 +4,7 @@ import { buildAgentCommand } from './agentOptions';
 import {
   channelChosen,
   lastChoice,
+  rememberChannel,
   rememberChoice,
   startFolderProblem,
   startsOf,
@@ -55,5 +56,16 @@ describe('agent start from a tab', () => {
     expect(lastChoice('claude')).toEqual({ program: 'claude', mode: 'plan', start: 'new' });
     localStorage.setItem('dachsterm.agentHere', '{"codex":{"channel":"yes"}}');
     expect(channelChosen('codex')).toBe(false);
+    // A preset's start changes only the channel, keeping the mode chosen elsewhere.
+    rememberChoice({ program: 'codex', mode: 'auto', start: 'new' });
+    rememberChannel('codex', true);
+    expect(lastChoice('codex')).toEqual({
+      program: 'codex',
+      mode: 'auto',
+      start: 'new',
+      channel: true,
+    });
+    rememberChannel('codex', false);
+    expect(lastChoice('codex')).toEqual({ program: 'codex', mode: 'auto', start: 'new' });
   });
 });

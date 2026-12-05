@@ -4,6 +4,7 @@ import { Dialog } from '../../components/Dialog';
 import type { Profile, TerminalLaunch } from '../../lib/ipc';
 import { startsClaude } from '../../lib/agentLine';
 import { startLine } from '../../lib/shell';
+import { channelChosen, isAgentCommand, rememberChannel } from './agentHere';
 import { dangerWarning, isDangerousCommand } from './agentOptions';
 import { folderProblem, nameProblem, needsName, presetCommand, readAgentPresets } from './presets';
 import './agents.css';
@@ -21,7 +22,8 @@ export function AgentLaunchDialog({
   profile: Profile;
   /** A folder picked in the file tree. Without one the user may type a folder. */
   folder?: string;
-  start: (launch: TerminalLaunch) => void;
+  /** `channel`: its agent joins the agent channel (AW.10). */
+  start: (launch: TerminalLaunch, channel: boolean) => void;
   close: () => void;
 }) {
   const [presets] = useState(readAgentPresets);
@@ -37,6 +39,11 @@ export function AgentLaunchDialog({
   const launch = command && !folderError ? { folder, command } : null;
   const tmux = profile.tmuxSession;
   const danger = isDangerousCommand(preset.command);
+  // Only `claude` and `codex` join the channel; a tmux session outlives its place in it.
+  const first = /^\S+/.exec(preset.command)?.[0];
+  const program = isAgentCommand(first) ? first : null;
+  const [joining, setJoining] = useState<Partial<Record<string, boolean>>>({});
+  const joins = !!program && !tmux && (joining[program] ?? channelChosen(program));
   return (
     <Dialog
       title={tr('agents.agentLaunchDialog.agentStart')}
@@ -47,7 +54,9 @@ export function AgentLaunchDialog({
         className="agent-launch"
         onSubmit={(e) => {
           e.preventDefault();
-          if (launch) start(launch);
+          if (!launch) return;
+          if (program && !tmux) rememberChannel(program, joins);
+          start(launch, joins);
         }}
       >
         {fixedFolder !== undefined ? (
@@ -117,6 +126,24 @@ export function AgentLaunchDialog({
         </div>
         {startsClaude(preset.command) && (
           <p className="field-help">{tr('agents.agentHere.statusHooksNote')}</p>
+        )}
+        {program && (
+          <>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={joins}
+                disabled={!!tmux}
+                onChange={(e) => setJoining({ ...joining, [program]: e.target.checked })}
+              />
+              {tr('agents.agentHere.joinChannel')}
+            </label>
+            {(joins || tmux) && (
+              <p className="field-help">
+                {tmux ? tr('agents.agentHere.channelTmux') : tr('agents.agentHere.channelNote')}
+              </p>
+            )}
+          </>
         )}
         <p className="field-help">
           {richText('agents.agentLaunchDialog.reconnectingWillNotRestartThe', {

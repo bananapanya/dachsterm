@@ -122,9 +122,10 @@ export function useAgentLaunch(
           <AgentLaunchDialog
             profile={asking.profile}
             folder={asking.folder}
-            start={(launch) => {
+            start={(launch, channel) => {
               setAsking(null);
-              open({ kind: 'saved', profile: asking.profile }, { launch });
+              const opening = { launch, ...(channel ? { channel: true as const } : {}) };
+              open({ kind: 'saved', profile: asking.profile }, opening);
             }}
             close={() => setAsking(null)}
           />
