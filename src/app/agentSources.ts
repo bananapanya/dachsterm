@@ -43,3 +43,14 @@ export function machineTab<T extends MachineTab>(
     return machine === 'local' ? target.kind === 'shell' : target.id === machine;
   });
 }
+
+/**
+ * The machine a tab's shell runs on, by the monitor's id, or null for a tab on none it reaches:
+ * `ssh:<connectionId>`, `wsl:<name>` or `local`. The inverse of `machineTab`.
+ */
+export function tabMachine(session: MachineTab): string | null {
+  if (session.kind === 'ssh') return `ssh:${session.connectionId}`;
+  const target = localTargetOf(session);
+  if (!target) return null;
+  return target.kind === 'wsl' ? target.id : 'local';
+}

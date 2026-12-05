@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { defaultChoice, Dialog } from '../../components/Dialog';
 import { tr } from '../../lib/i18n';
+import { startsClaude } from '../../lib/agentLine';
 import { startLine } from '../../lib/shell';
 import {
   buildAgentCommand,
@@ -143,6 +144,9 @@ export function AgentHereDialog({
             </span>
           )}
         </div>
+        {startsClaude(command) && (
+          <p className="field-help">{tr('agents.agentHere.statusHooksNote')}</p>
+        )}
         {favorite?.kind === 'offer' && (
           <label className="checkbox">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />

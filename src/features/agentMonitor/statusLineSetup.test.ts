@@ -90,6 +90,40 @@ describe('status line setup menu', () => {
     expect(items.map((i) => !!i.separated)).toEqual([false, true]);
   });
 
+  it("puts each machine's status hooks setup beside its status line items (AW.1)", () => {
+    const asked: { machine: string; name: string }[] = [];
+    const items = statusLineItems(
+      [
+        { machine: local, name: 'PC', status: status('changed') },
+        { machine: server, name: 'web', status: null },
+      ],
+      true,
+      () => {},
+      false,
+      (request) => asked.push(request),
+    );
+    expect(items.map((i) => i.label)).toEqual([
+      tr('agentMonitor.statusLineReinstallOn', { machine: 'PC' }),
+      tr('agentMonitor.statusLineUninstallOn', { machine: 'PC' }),
+      tr('agentMonitor.hooksSetupOn', { machine: 'PC' }),
+      tr('agentMonitor.statusLineInstallOn', { machine: 'web' }),
+      tr('agentMonitor.hooksSetupOn', { machine: 'web' }),
+    ]);
+    items[4].run();
+    expect(asked).toEqual([{ machine: 'ssh:c1', name: 'web' }]);
+    const one = statusLineItems(
+      [{ machine: local, name: 'PC', status: null }],
+      false,
+      () => {},
+      true,
+      () => {},
+    );
+    expect(one.map((i) => i.label)).toEqual([
+      tr('agentMonitor.statusLineInstall'),
+      tr('agentMonitor.hooksSetup'),
+    ]);
+  });
+
   it('gives up on a machine that answers late or fails', async () => {
     vi.useFakeTimers();
     try {

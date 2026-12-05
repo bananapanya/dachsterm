@@ -37,11 +37,18 @@ export function setupMachines(machines: MachineView[]): MachineView[] {
  * Each machine's setup state, `null` where the answer failed or came too late. The menu opens
  * after this, so a slow server costs at most `waitMs`.
  */
-export async function askStatuses(
+export const askStatuses = (
   machines: string[],
   ask: (machine: string) => Promise<StatusLineStatus>,
   waitMs = STATUS_WAIT_MS,
-): Promise<Map<string, StatusLineStatus | null>> {
+) => askEach(machines, ask, waitMs);
+
+/** Each machine's answer to `ask`, `null` where it failed or came after `waitMs`. */
+export async function askEach<T>(
+  machines: string[],
+  ask: (machine: string) => Promise<T>,
+  waitMs = STATUS_WAIT_MS,
+): Promise<Map<string, T | null>> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), waitMs);
@@ -57,13 +64,16 @@ export async function askStatuses(
 
 /**
  * The setup items for some machines. `named` writes each machine's name in its items, for a menu
- * that covers several. An unknown state offers setting up; the confirmation asks again.
+ * that covers several. An unknown state offers setting up; the confirmation asks again. With
+ * `hooks`, each machine's items end with its tab status hooks setup (AW.1), which reads the
+ * machine itself.
  */
 export function statusLineItems(
   targets: SetupTarget[],
   named: boolean,
   open: (request: StatusLineRequest) => void,
   separatedFirst: boolean,
+  hooks?: (request: { machine: string; name: string }) => void,
 ): MenuItem[] {
   const items: MenuItem[] = [];
   for (const { machine, name, status } of targets) {
@@ -86,6 +96,13 @@ export function statusLineItems(
         hint: tr('agentMonitor.statusLineInvalidHint'),
       });
     else group.push(item('install', 'agentMonitor.statusLineInstall'));
+    if (hooks)
+      group.push({
+        label: named
+          ? tr('agentMonitor.hooksSetupOn', { machine: name })
+          : tr('agentMonitor.hooksSetup'),
+        run: () => hooks({ machine: machine.id, name }),
+      });
     group[0] = { ...group[0], separated: items.length > 0 || separatedFirst };
     items.push(...group);
   }

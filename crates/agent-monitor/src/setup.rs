@@ -1,12 +1,14 @@
 //! Setting up, on the user's request, the status line copy the monitor reads for usage limits, and
 //! undoing it. This is the only part of the crate that plans writes; the caller carries them out on
-//! the machine, directly ([`local`]) or through `sh` ([`shell`]).
+//! the machine, directly ([`local`]) or through `sh` ([`shell`]). The tab status hooks ([`hooks`])
+//! are planned the same way and carried out by the same callers.
 //!
 //! Setting up writes a script beside `settings.json`, keeps the `statusLine` value it replaces in a
 //! record file, and points `statusLine` at the script. The script runs the replaced command, so
 //! the status line the user had keeps working. Undoing puts the kept value back. Only
 //! `settings.json`, the record and the script are read: never credentials.
 
+pub mod hooks;
 pub mod local;
 mod scripts;
 mod settings;
@@ -119,8 +121,8 @@ struct Look<'a> {
     exists: bool,
 }
 
-fn look<'a>(found: &'a Found, flavor: Flavor) -> Result<Look<'a>, SetupError> {
-    let command = flavor.command(&found.dir)?;
+/// `settings.json` as text and its top-level entries; empty when there is no file.
+fn settings_of(found: &Found) -> Result<(&str, Entries<'_>), SetupError> {
     if found.settings_unreadable {
         return Err(SetupError::TooLarge);
     }
@@ -135,6 +137,12 @@ fn look<'a>(found: &'a Found, flavor: Flavor) -> Result<Look<'a>, SetupError> {
     } else {
         Entries::parse(text).ok_or(SetupError::InvalidSettings)?
     };
+    Ok((text, entries))
+}
+
+fn look<'a>(found: &'a Found, flavor: Flavor) -> Result<Look<'a>, SetupError> {
+    let command = flavor.command(&found.dir)?;
+    let (text, entries) = settings_of(found)?;
     let record: Option<Record> = found
         .record
         .as_deref()

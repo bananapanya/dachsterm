@@ -123,6 +123,27 @@ describe('terminal integrations', () => {
     saveTerminalPreferences({ programStatus: true });
   });
 
+  it('keeps the session the status hooks report ahead of the one found running (AW.1)', async () => {
+    const { status, write } = setup();
+    const id = '0b5c5d55-2f86-4a39-9c39-3b1f6b2b7d11';
+    status.estimate(null, { program: 'claude', sessionId: 'found-by-process' });
+    await write(`\x1b]777;DachsTerm;agent;session;claude;${id}\x07`);
+    expect(status.agentSession()).toEqual({ program: 'claude', sessionId: id });
+    // `/clear` starts another session in the same program.
+    const next = 'a1b2c3d4-0000-4000-8000-000000000001';
+    await write(`\x1b]777;DachsTerm;agent;session;claude;${next}\x1b\\`);
+    expect(status.agentSession()?.sessionId).toBe(next);
+    // Only a UUID is kept, and a malformed report reaches nothing else.
+    for (const bad of ['codex;' + id, 'claude;x;y', `claude;${id};x`, 'claude;../x'])
+      await write(`\x1b]777;DachsTerm;agent;session;${bad}\x07`);
+    expect(status.agentSession()?.sessionId).toBe(next);
+    expect(status.subagents.snapshot()).toEqual([]);
+    // The program ends at the shell prompt; the running one is then found again.
+    await write('\x1b]133;A\x07');
+    status.estimate(null, { program: 'claude', sessionId: 'found-by-process' });
+    expect(status.agentSession()?.sessionId).toBe('found-by-process');
+  });
+
   it('ignores a hook status while the setting is off', async () => {
     const { status, write } = setup();
     saveTerminalPreferences({ programStatus: false });

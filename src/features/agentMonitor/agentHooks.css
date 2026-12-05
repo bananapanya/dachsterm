@@ -1,0 +1,14 @@
+/* The machines whose Claude Code settings have the tab status hooks, each with its removal. */
+.agent-hook-machines ul {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  list-style: none;
+}
+.agent-hook-machines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}

@@ -2,6 +2,7 @@ import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import type { Profile, TerminalLaunch } from '../../lib/ipc';
+import { startsClaude } from '../../lib/agentLine';
 import { startLine } from '../../lib/shell';
 import { dangerWarning, isDangerousCommand } from './agentOptions';
 import { folderProblem, nameProblem, needsName, presetCommand, readAgentPresets } from './presets';
@@ -114,6 +115,9 @@ export function AgentLaunchDialog({
             </span>
           )}
         </div>
+        {startsClaude(preset.command) && (
+          <p className="field-help">{tr('agents.agentHere.statusHooksNote')}</p>
+        )}
         <p className="field-help">
           {richText('agents.agentLaunchDialog.reconnectingWillNotRestartThe', {
             value1: tmux

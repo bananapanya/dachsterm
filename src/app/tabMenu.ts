@@ -16,6 +16,7 @@ export type TabCommand =
   | 'splitRight'
   | 'claude'
   | 'codex'
+  | 'agentHooks'
   | 'detach'
   | 'disconnect'
   | 'reconnect'
@@ -52,6 +53,8 @@ export type TabMenuState = {
   highlight?: boolean | null;
   /** A shell where a CLI agent can start in a new tab: SSH or one of this PC's shells. */
   agents?: boolean;
+  /** A connected shell whose machine can take the agent status hooks (AW.1). */
+  agentHooks?: boolean;
   /** Other tabs in the same group. */
   otherTabs: number;
   /** A narrow window shows one group, so it cannot split. */
@@ -155,6 +158,8 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       { command: 'claude', label: tr('app.tabMenu.claudeInSameFolder') },
       { command: 'codex', label: tr('app.tabMenu.codexInSameFolder') },
     );
+  if (state.agentHooks)
+    layout.push({ command: 'agentHooks', label: tr('app.tabMenu.agentStatusSetup') });
   if (can?.detach)
     layout.push({
       command: 'detach',

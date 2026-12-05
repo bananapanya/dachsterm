@@ -1,12 +1,13 @@
 //! The status line setup for usage limits, on a machine the monitor reads, when the user asks for
 //! it. What changes is the `agent-monitor` crate's `setup`; this module reaches the machine the same
-//! way reading does: this PC's files directly on Windows, `sh` everywhere else.
+//! way reading does: this PC's files directly on Windows, `sh` everywhere else. The tab status hooks
+//! (`hook_setup`) reach the machine through the same functions.
 use super::{AgentMonitors, sources::Source};
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use agent_monitor::setup::{self, Flavor, Found, Plan, SetupError, Status};
 use tauri::State;
 
-enum Target {
+pub(super) enum Target {
     /// This PC on Windows: its Claude Code folder.
     #[cfg(windows)]
     Files(std::path::PathBuf),
@@ -14,7 +15,7 @@ enum Target {
 }
 
 impl Target {
-    fn flavor(&self) -> Flavor {
+    pub(super) fn flavor(&self) -> Flavor {
         match self {
             #[cfg(windows)]
             Target::Files(_) => Flavor::PowerShell,
@@ -25,7 +26,11 @@ impl Target {
 
 /// `machine` is a `MachineView` id from `agent_monitor_poll`: `local`, `wsl:<name>` or
 /// `ssh:<connection id>`. A WSL distribution must be running already: none is started for this.
-async fn target(state: &AppState, monitors: &AgentMonitors, machine: &str) -> Result<Target> {
+pub(super) async fn target(
+    state: &AppState,
+    monitors: &AgentMonitors,
+    machine: &str,
+) -> Result<Target> {
     if machine == "local" {
         #[cfg(windows)]
         let local = Target::Files(super::sources::claude_dir()?);
@@ -46,7 +51,7 @@ async fn target(state: &AppState, monitors: &AgentMonitors, machine: &str) -> Re
     Err(Msg::NATIVE_AGENT_MONITOR_STATUS_LINE_UNKNOWN_MACHINE.into())
 }
 
-fn message(error: SetupError) -> String {
+pub(super) fn message(error: SetupError) -> String {
     match error {
         SetupError::InvalidSettings => Msg::NATIVE_AGENT_MONITOR_STATUS_LINE_INVALID_SETTINGS,
         SetupError::TooLarge => Msg::NATIVE_AGENT_MONITOR_STATUS_LINE_TOO_LARGE,
@@ -63,7 +68,7 @@ fn nonce() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }
 
-async fn probe(target: &Target) -> Result<Found> {
+pub(super) async fn probe(target: &Target) -> Result<Found> {
     let script_name = target.flavor().script_name();
     match target {
         #[cfg(windows)]
@@ -84,7 +89,7 @@ async fn probe(target: &Target) -> Result<Found> {
     }
 }
 
-async fn apply(target: &Target, found: Found, plan: Plan) -> Result<()> {
+pub(super) async fn apply(target: &Target, found: Found, plan: Plan) -> Result<()> {
     match target {
         #[cfg(windows)]
         Target::Files(dir) => {

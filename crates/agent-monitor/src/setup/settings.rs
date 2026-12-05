@@ -113,6 +113,21 @@ impl Layout {
         )
     }
 
+    /// An array's text, its items (JSON texts) one level deeper than `level`.
+    pub fn array(&self, items: &[String], level: usize) -> String {
+        if items.is_empty() {
+            return "[]".to_owned();
+        }
+        let inner = self.indent.repeat(level + 1);
+        let lines: Vec<String> = items.iter().map(|item| format!("{inner}{item}")).collect();
+        format!(
+            "[{nl}{}{nl}{}]",
+            lines.join(&format!(",{}", self.newline)),
+            self.indent.repeat(level),
+            nl = self.newline
+        )
+    }
+
     /// The whole file: the top-level object and a final line ending.
     pub fn file(&self, entries: &Entries) -> String {
         format!("{}{}", self.object(entries, 0), self.newline)

@@ -12,6 +12,7 @@ import {
 import resting from '../assets/brand/dachs-resting.webp';
 import { Dialog } from '../components/Dialog';
 import { Icon, type IconName } from '../components/Icon';
+import { AgentHookMachines } from '../features/agentMonitor/AgentHookMachines';
 import { AgentPresetSettings } from '../features/agents/AgentPresetSettings';
 import { LocalAgentSettings } from '../features/agents/LocalAgentSettings';
 import { claudeChatModels } from '../features/agents/agentOptions';
@@ -181,7 +182,9 @@ function SettingsWindow({
         </select>
       </label>
     ),
-    terminal: <TerminalSettingsPanel openGit={() => choose('git')} />,
+    terminal: (
+      <TerminalSettingsPanel openGit={() => choose('git')} agentHooks={<AgentHookMachines />} />
+    ),
     git: <GitSettingsSection session={session} repo={request?.repo} />,
     agents: (
       <>

@@ -40,6 +40,7 @@ if ($Native) {
   Invoke-Check 'npm.cmd' @('run', 'test:folder-favorites')
   Invoke-Check 'npm.cmd' @('run', 'test:app-resources')
   Invoke-Check 'npm.cmd' @('run', 'test:local-agent')
+  Invoke-Check 'npm.cmd' @('run', 'test:agent-hooks')
   Invoke-Check 'npm.cmd' @('run', 'test:local-conpty')
   Invoke-Check 'node' @('scripts/test-maintenance-native.mjs')
   Invoke-Check 'node' @('scripts/test-agent-monitor-native.mjs')

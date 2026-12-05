@@ -3,6 +3,7 @@ import { defaultChoice, Dialog } from '../../components/Dialog';
 import { tr, type MessageKey } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
 import type { StatusLineRequest, StatusLineStatus } from './statusLineSetup';
+import './setupFiles.css';
 
 type Stage =
   | { kind: 'checking' }
@@ -11,7 +12,8 @@ type Stage =
   | { kind: 'done'; status: StatusLineStatus }
   | { kind: 'failed'; error: string; status: StatusLineStatus | null };
 
-function Files({ rows }: { rows: [MessageKey, string][] }) {
+/** Paths and values a setup changes, one row each. */
+export function SetupFiles({ rows }: { rows: [MessageKey, string][] }) {
   return (
     <dl className="agent-monitor-setup-files">
       {rows.map(([label, value]) => (
@@ -29,7 +31,7 @@ function InstallChanges({ status }: { status: StatusLineStatus }) {
   return (
     <>
       <p>{tr('agentMonitor.statusLineInstallIntro')}</p>
-      <Files
+      <SetupFiles
         rows={[
           ['agentMonitor.statusLineScript', status.script],
           ['agentMonitor.statusLineSettings', status.settings],
@@ -64,7 +66,7 @@ function UninstallChanges({ status }: { status: StatusLineStatus }) {
     <>
       <p>{tr('agentMonitor.statusLineUninstallIntro')}</p>
       {!status.ours && <p>{tr('agentMonitor.statusLineKeepsOther')}</p>}
-      <Files rows={rows} />
+      <SetupFiles rows={rows} />
       <p>{tr('agentMonitor.statusLineKeepsData')}</p>
     </>
   );

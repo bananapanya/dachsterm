@@ -253,6 +253,7 @@
   "app.tabMenu.closeKubernetesView": "Close Kubernetes Screen",
   "app.tabMenu.closeOtherTabs": "Close other tabs",
   "app.tabMenu.codexInSameFolder": "Codex in the same folder…",
+  "app.tabMenu.agentStatusSetup": "Agent status display setup…",
   "app.tabMenu.copyConversation": "Copy Conversation",
   "app.tabMenu.disconnect": "Disconnect Connection",
   "app.tabMenu.mergeAllTabs": "All tabs in one pane",

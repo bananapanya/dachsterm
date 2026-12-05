@@ -1355,6 +1355,7 @@
   "native.macMenu.maximize": "Zoom",
   "native.locale.unsupported": "Unsupported display language.",
   "native.locale.saveFailed": "Could not set the display language.",
+  "native.agentMonitor.hooksNotInstalled": "Agent status hooks are not set up on this machine.",
   "native.agentMonitor.noHome": "Could not find the home folder.",
   "native.agentMonitor.outputTooLarge": "Too much to read; this refresh was skipped.",
   "native.agentMonitor.readFailed": "Could not read session information.",

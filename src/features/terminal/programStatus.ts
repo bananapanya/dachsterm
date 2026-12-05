@@ -67,6 +67,20 @@ export function hookStatus(value: string) {
   return match ? match[1] : null;
 }
 
+const sessionReport = 'DachsTerm;agent;session;';
+/** Whether an OSC 777 text is the agent session report of the status hooks, well formed or not. */
+export const isAgentSessionReport = (value: string) => value.startsWith(sessionReport);
+
+/**
+ * `DachsTerm;agent;session;claude;<session id>`, which the status hooks' `SessionStart` sends
+ * (AW.1). Null when malformed: only a UUID is kept, as it is later typed at a prompt to resume.
+ */
+export function agentSessionSignal(value: string): AgentSessionRef | null {
+  const match =
+    /^DachsTerm;agent;session;claude;([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(value);
+  return match ? { program: 'claude', sessionId: match[1] } : null;
+}
+
 /** Returns the report, or null to ignore it. The caller handles the `?` query. */
 export function parseProgramReport(body: string): Report | null {
   if (body.length > maxSequence) return null;
@@ -112,6 +126,8 @@ export class ProgramStatus {
   /** Used only while the program has reported nothing itself, and hidden once seen like a record. */
   private guess: { estimate: ProgramEstimate; seen: boolean } | null = null;
   private agent: AgentSessionRef | null = null;
+  /** The session the agent's hooks reported, which outranks the one found running. */
+  private reported: AgentSessionRef | null = null;
   private listeners = new Set<() => void>();
   /** The program's subagents as its hooks report them (AC.8). They end with the program. */
   readonly subagents = new TerminalSubagents();
@@ -122,8 +138,15 @@ export class ProgramStatus {
     };
   };
   snapshot = () => this.summary;
-  /** The agent session last found running in this tab (AW.2), or null. */
-  agentSession = () => this.agent;
+  /**
+   * The agent session this tab runs: the one its hooks reported (AW.1), else the one last found
+   * running in it (AW.2), or null.
+   */
+  agentSession = () => this.reported ?? this.agent;
+  /** The session the agent's `SessionStart` hook reported. It is forgotten when the program ends. */
+  reportSession(session: AgentSessionRef) {
+    this.reported = session;
+  }
   private changed() {
     const shown = [...this.records.values()].filter((r) => !this.seen.has(r.id));
     const state = priority.find((s) => shown.some((r) => r.state === s));
@@ -177,6 +200,7 @@ export class ProgramStatus {
     for (const [id, record] of this.records)
       if (record.state === 'working' || record.state === 'blocked') this.records.delete(id);
     if (this.guess?.estimate.state !== 'done') this.guess = null;
+    this.reported = null;
     this.subagents.clear();
     this.changed();
   }
@@ -192,6 +216,7 @@ export class ProgramStatus {
     this.seen.clear();
     this.guess = null;
     this.agent = null;
+    this.reported = null;
     this.subagents.clear();
     this.changed();
   }
