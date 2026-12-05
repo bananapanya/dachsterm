@@ -1,0 +1,57 @@
+/* AW.6: the worktree group of the Git view and its dialogs. */
+.git-worktree-row {
+  padding-left: var(--space-sm);
+  cursor: pointer;
+}
+.git-worktree-row[data-current] .git-row-name {
+  font-weight: var(--font-weight-semibold);
+}
+.git-worktree-flag {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.git-worktree-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.git-worktree-agents {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-hair);
+  color: var(--color-status-info);
+}
+.git-worktree-changes {
+  color: var(--color-status-warning);
+}
+.git-worktree-sync {
+  font-family: var(--font-mono);
+}
+.git-worktree-blocks {
+  margin: 0;
+  padding-left: var(--space-lg);
+  color: var(--color-status-error);
+}
+.git-worktree-links {
+  max-height: 120px;
+  overflow: auto;
+  margin: 0;
+  padding-left: var(--space-lg);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+}
+.git-worktree-mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.git-worktree-after {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}

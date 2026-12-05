@@ -358,6 +358,7 @@ async function verifyGitWrite({ page, pane, command, shell, setStage }) {
     console.log('PASS native force push uses --force-with-lease after its confirmation');
 
     await verifyGitManage({ page, view, git, shell, work, remote, rows, row, menu, dialog });
+    await verifyWorktrees({ view, git, shell, work, menu, dialog });
   } finally {
     shell(`rm -rf ${work} ${remote}`);
     await command('cd /tmp').catch(() => {});
@@ -441,6 +442,49 @@ async function verifyGitManage({ page, view, git, shell, work, remote, rows, row
   await expect.poll(() => shell(`cat ${work}/.gitignore`)).toBe('*.txt');
   await expect(page.locator('#git-sidebar').getByText('new 1.txt')).toHaveCount(0);
   console.log('PASS native .gitignore line added on the server');
+}
+
+/** AW.6: a worktree made from the branch menu, shown in its group, and deleted only when clean. */
+async function verifyWorktrees({ view, git, shell, work, menu, dialog }) {
+  const path = `${work}-aw6-wt`;
+  const refresh = () => view.getByRole('button', { name: 'Git 새로 고침' }).click();
+  const group = view.getByRole('region', { name: '작업 트리', exact: true });
+  const row = group.locator('.git-worktree-row').filter({ hasText: 'dachsterm-git-write-aw6-wt' });
+  shell(`rm -rf ${path}`);
+  try {
+    await expect(group).toHaveCount(0);
+    await view.locator('.git-view-branch').click({ button: 'right' });
+    await menu('새 작업 트리…');
+    const form = dialog('새 작업 트리');
+    await form.getByRole('textbox', { name: '브랜치 이름' }).fill('aw6-wt');
+    await expect(form.getByRole('textbox', { name: '경로' })).toHaveValue(path);
+    await form.getByRole('button', { name: '만들기', exact: true }).click();
+    await expect.poll(() => git('worktree list --porcelain')).toContain(`worktree ${path}`);
+    await expect(row).toContainText('aw6-wt', { timeout: 15000 });
+    console.log('PASS native worktree made beside the repository from the branch menu');
+
+    shell(`echo u > ${path}/loose.txt`);
+    await refresh();
+    await row.click({ button: 'right' });
+    await menu('작업 트리 삭제…');
+    const blocked = dialog('작업 트리 삭제');
+    await expect(blocked.getByRole('alert')).toContainText('커밋하지 않은 변경이 1개');
+    await expect(blocked.getByRole('button', { name: '삭제', exact: true })).toBeDisabled();
+    await blocked.getByRole('button', { name: '취소', exact: true }).click();
+    shell(`rm ${path}/loose.txt`);
+    await refresh();
+    await row.click({ button: 'right' });
+    await menu('작업 트리 삭제…');
+    const ask = dialog('작업 트리 삭제');
+    await ask.getByRole('checkbox', { name: /aw6-wt 브랜치도 삭제/ }).check();
+    await ask.getByRole('button', { name: '삭제', exact: true }).click();
+    await expect.poll(() => git('worktree list --porcelain')).not.toContain(path);
+    await expect.poll(() => git('branch --list aw6-wt')).toBe('');
+    await expect(group).toHaveCount(0);
+    console.log('PASS native worktree delete refused with changes, then removed with its branch');
+  } finally {
+    shell(`rm -rf ${path}; git -C ${work} worktree prune`);
+  }
 }
 
 /** GE.11: the badge on the prompt line, against what the app shows of the cursor's own line. */

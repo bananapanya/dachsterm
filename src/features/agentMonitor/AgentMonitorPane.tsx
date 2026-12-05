@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useShareRunningAgents } from '../../lib/agentSessions';
 import { tr } from '../../lib/i18n';
 import { desktop } from '../../lib/ipc';
 import { AgentMonitorScreen } from './AgentMonitorScreen';
@@ -21,6 +22,7 @@ export default function AgentMonitorPane({
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const error = useAgentPoll(sources, visible, setSnapshot);
+  useShareRunningAgents(visible ? snapshot?.sessions : null);
   const note = !desktop
     ? tr('agentMonitor.desktopOnly')
     : error

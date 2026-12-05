@@ -137,7 +137,7 @@ test('a branch in the picker deletes with -d, and asks again before -D', async (
   await page.locator('.git-view-branch').click();
   const picker = dialog(page, '브랜치 전환');
   await picker.getByRole('option', { name: 'feat', exact: true }).click({ button: 'right' });
-  await expect(menuItems(page)).toHaveText(['이름 바꾸기…', '삭제…']);
+  await expect(menuItems(page)).toHaveText(['이름 바꾸기…', '삭제…', '새 작업 트리…']);
   await choose(page, '삭제…');
   await expect(picker).toHaveCount(0);
   const ask = dialog(page, '브랜치 삭제');
@@ -213,7 +213,7 @@ test('tags: the picker lists them and a graph pill opens the same menu', async (
   await page.locator('.git-graph-ref[data-kind="branch"]', { hasText: 'feat' }).click({
     button: 'right',
   });
-  await expect(menuItems(page)).toHaveText(['이름 바꾸기…', '삭제…']);
+  await expect(menuItems(page)).toHaveText(['이름 바꾸기…', '삭제…', '새 작업 트리…']);
   await page.keyboard.press('Escape');
   // The rest of the row still opens the commit's own menu.
   await page.locator('.git-graph-subject', { hasText: 'root' }).click({ button: 'right' });

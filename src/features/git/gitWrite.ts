@@ -1,5 +1,6 @@
 import { tr } from '../../lib/i18n';
 import type { GitManageRequest } from './gitManage';
+import type { GitWorktreeRequest } from './gitWorktree';
 /** What the Git view asks `git_apply` to do (`git_apply.rs`), and how its answers read. */
 export type GitAction =
   | { kind: 'stage'; paths: string[] | null }
@@ -20,14 +21,28 @@ export type GitAction =
   | { kind: 'stashDrop'; index: number; hash: string }
   | { kind: 'stashPaths'; paths: string[]; includeUntracked: boolean }
   | { kind: 'tagDelete'; name: string }
-  | { kind: 'ignoreAdd'; pattern: string };
+  | { kind: 'ignoreAdd'; pattern: string }
+  /** AW.6. `create` makes `branch` from HEAD; otherwise the existing branch is checked out. */
+  | { kind: 'worktreeAdd'; path: string; branch: string; create: boolean }
+  /** `path` as `worktree list` spells it. Never forced. */
+  | { kind: 'worktreeRemove'; path: string };
 
 export type GitApplyResult =
   | { kind: 'done'; commands: string[] }
   | {
       kind: 'failed';
       commands: string[];
-      reason: 'identity' | 'noGit' | 'timeout' | 'tooLarge' | 'notMerged' | 'changed' | 'git';
+      reason:
+        | 'identity'
+        | 'noGit'
+        | 'timeout'
+        | 'tooLarge'
+        | 'notMerged'
+        | 'changed'
+        | 'exists'
+        | 'dirty'
+        | 'links'
+        | 'git';
       detail: string;
     };
 
@@ -46,6 +61,13 @@ const failureAdvice = {
   get changed() {
     return tr('git.gitManage.listChanged');
   },
+  get exists() {
+    return tr('git.gitWorktree.pathExists');
+  },
+  get dirty() {
+    return tr('git.gitWorktree.hasChanges');
+  },
+  links: '',
   git: '',
 };
 
@@ -131,7 +153,8 @@ export type GitDialogRequest =
   | { kind: 'checkout' }
   | { kind: 'tag' }
   | { kind: 'stash' }
-  | GitManageRequest;
+  | GitManageRequest
+  | GitWorktreeRequest;
 
 export type GitLogEntry = {
   id: number;

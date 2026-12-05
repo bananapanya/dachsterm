@@ -12,7 +12,14 @@ import { folderOf, type Opening, type TabPlace } from './tabOpening';
 import { useFolderFavorites } from './useFolderFavorites';
 import type { Beside } from './useWorkspaceLayout';
 
-type Here = { place: TabPlace; session: TerminalSession; agent: AgentCommand; beside?: Beside };
+type Here = {
+  place: TabPlace;
+  session: TerminalSession;
+  agent: AgentCommand;
+  beside?: Beside;
+  /** Where to start instead of the tab's own folder, such as a worktree's. */
+  folder?: string;
+};
 
 /**
  * Starting an agent: the confirmation from the agent presets, then a new terminal tab that runs
@@ -45,8 +52,13 @@ export function useAgentLaunch(
     ask,
     /** What the connection tree shows and starts. */
     tree: { ask, favorites: favorites.rows },
-    here: (place: TabPlace, session: TerminalSession, agent: AgentCommand, beside?: Beside) =>
-      setHere({ place, session, agent, beside }),
+    here: (
+      place: TabPlace,
+      session: TerminalSession,
+      agent: AgentCommand,
+      beside?: Beside,
+      folder?: string,
+    ) => setHere({ place, session, agent, beside, folder }),
     connect(session: TerminalSession, secret: string | null, remember: boolean, start: Opening) {
       start.opened?.(session);
       void connectWithLaunch(session, secret, remember, start).then((result) => {
@@ -75,7 +87,7 @@ export function useAgentLaunch(
             agent={here.agent}
             sessionName={here.session.profile.name}
             remote={here.place.kind === 'saved'}
-            folder={folderOf(here.session)}
+            folder={here.folder ?? folderOf(here.session)}
             favorite={herePlace ? { kind: 'offer' } : undefined}
             start={({ command, folder, choice, favorite }) => {
               if (herePlace && favorite !== null) {
