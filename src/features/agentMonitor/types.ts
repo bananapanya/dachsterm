@@ -1,5 +1,7 @@
 /** What `agent_monitor_poll` returns: the `agent-monitor` crate's `Snapshot`, in camelCase. */
 
+import type { AgentProgram } from '../../lib/agentResume';
+
 export type MachineKind = 'local' | 'wsl' | 'ssh';
 export type MachineView = {
   id: string;
@@ -103,10 +105,31 @@ export type Conflict =
   | { kind: 'sameFile'; path: string; sessions: string[] }
   | { kind: 'sameFolder'; cwd: string; sessions: string[] };
 
+/**
+ * A session that has ended lately: only what the start of its transcript says. `program` is what
+ * continues it; Codex sessions come with the Codex monitor.
+ */
+export type EndedView = {
+  /** `<machine>/<sessionId>`, as a running session's key. */
+  key: string;
+  machine: string;
+  program: AgentProgram;
+  sessionId: string;
+  cwd: string;
+  gitBranch: string | null;
+  firstPrompt: string | null;
+  /** When the transcript was last written, in ms. */
+  modified: number;
+  /** False when the folder is gone; null when it could not be checked. */
+  folderExists: boolean | null;
+};
+
 export type Snapshot = {
   at: number;
   machines: MachineView[];
   sessions: SessionView[];
   usage: UsageView;
   conflicts: Conflict[];
+  /** Each machine's ended sessions from its latest listing, newest first. */
+  ended: EndedView[];
 };

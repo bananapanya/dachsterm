@@ -2,7 +2,7 @@
 //! Mac, a WSL distribution, an SSH server). Reading never starts a WSL distribution: only the ones
 //! already running are listed.
 use crate::{remote_exec, ssh::Host, storage::Result, ui_text::MessageKey as Msg};
-use agent_monitor::{Chunk, Discovery, Limits, ReadRequest, protocol};
+use agent_monitor::{Chunk, Discovery, FoundEnded, Limits, ReadRequest, protocol};
 use russh::client;
 use std::{
     process::Stdio,
@@ -23,6 +23,10 @@ const OUTPUT_SLACK: u64 = 4 << 20;
 /// The setup reads `settings.json` and the record, each at most `SETTINGS_MAX`.
 const SETUP_OUTPUT_MAX: usize = 3 * agent_monitor::setup::SETTINGS_MAX;
 
+/// What one poll read: the planned ranges, the running sessions, and the ended sessions' files when
+/// they were asked for.
+pub type Polled = (Vec<Chunk>, Discovery, Option<Vec<FoundEnded>>);
+
 pub enum Source {
     Local,
     // Only Windows runs a command in it; elsewhere listing WSL fails first.
@@ -38,14 +42,18 @@ impl Source {
         }
     }
 
-    /// Reads the ranges the last poll planned and lists the sessions, in one run.
-    pub async fn poll(&self, pending: &[ReadRequest]) -> Result<(Vec<Chunk>, Discovery)> {
+    /// Reads the ranges the last poll planned and lists the sessions, in one run. With `ended`, the
+    /// paths whose start is known, the same run lists the ended sessions' files.
+    pub async fn poll(&self, pending: &[ReadRequest], ended: Option<&[String]>) -> Result<Polled> {
         let nonce = uuid::Uuid::new_v4().simple().to_string();
-        let output = self.run(protocol::poll_script(&nonce, pending)).await?;
+        let output = self
+            .run(protocol::poll_script(&nonce, pending, ended))
+            .await?;
         let bad = |_| String::from(Msg::NATIVE_AGENT_MONITOR_READ_FAILED);
         Ok((
             protocol::parse_chunks(&output, &nonce).map_err(bad)?,
             protocol::parse_discovery(&output, &nonce).map_err(bad)?,
+            protocol::parse_ended(&output, &nonce).map_err(bad)?,
         ))
     }
 
@@ -213,20 +221,35 @@ async fn list_running() -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// This PC on Windows: the files are read in place and the processes asked directly.
+/// This PC on Windows: the files are read in place and the processes asked directly. The ended
+/// sessions are listed only when `ended` is given.
 #[cfg(windows)]
 pub fn read_local(
-    monitor: &mut agent_monitor::MachineMonitor,
+    machine: &mut super::Machine,
     id: &str,
     now: i64,
-) -> Result<(Vec<agent_monitor::SessionView>, u32)> {
+    ended: bool,
+) -> Result<super::Read> {
     let claude = claude_dir()?;
     let discovery = agent_monitor::fs::discover(&claude, alive);
     let unreadable = discovery.unreadable;
+    let live = super::live_ids(&discovery);
+    let monitor = &mut machine.monitor;
     let requests = monitor.plan(discovery, Limits::LOCAL, now);
     let chunks = agent_monitor::fs::read(&requests);
     monitor.apply(&chunks, Limits::LOCAL);
-    Ok((monitor.views(id, now), unreadable))
+    let ended = ended.then(|| {
+        let found = agent_monitor::fs::ended(&claude, now, &machine.ended.known());
+        let live: Vec<&str> = live.iter().map(String::as_str).collect();
+        machine.ended.views(id, found, &live, now, |dir| {
+            Some(std::path::Path::new(dir).is_dir())
+        })
+    });
+    Ok(super::Read {
+        views: machine.monitor.views(id, now),
+        unreadable,
+        ended,
+    })
 }
 
 /// This PC's Claude Code folder: `CLAUDE_CONFIG_DIR`, or `.claude` in the user's folder. Claude

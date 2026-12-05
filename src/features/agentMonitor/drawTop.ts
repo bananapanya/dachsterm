@@ -155,6 +155,8 @@ export type Geometry = {
   play?: { y0: number; y1: number };
   context?: { x0: number; slot: number; y0: number; y1: number };
   table?: { x0: number; x1: number; y0: number };
+  /** The ended sessions' rows: `first` is the ended session in the top one. */
+  ended?: { y0: number; first: number; rows: number };
 };
 
 const characterWidth = (grid: Grid) => 18 * (grid.cw / 2);

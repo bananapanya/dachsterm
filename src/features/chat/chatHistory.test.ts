@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { originOf, type ChatRecord } from './chatHistory';
-import { resumeLine } from './chatPlace';
 
 const session = '0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a';
 const record: ChatRecord = {
@@ -20,12 +19,5 @@ describe('chat history', () => {
     // On this PC the agent ended with the app; only its session is left.
     expect(originOf({ ...record, profileId: null }).reopen).toBe(false);
     expect(originOf({ ...record, session: null }).session).toBe('');
-  });
-
-  it('hands a terminal only a session the agent named', () => {
-    expect(resumeLine('claude', session)).toBe(`claude --resume ${session}`);
-    expect(resumeLine('codex', session)).toBe(`codex resume ${session}`);
-    for (const bad of ['', 's1', `${session}; rm -rf ~`, '$(reboot)'])
-      expect(resumeLine('claude', bad)).toBeNull();
   });
 });

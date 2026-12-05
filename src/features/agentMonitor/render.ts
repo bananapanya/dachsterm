@@ -94,7 +94,10 @@ export function render(
   return geometry;
 }
 
-/** The session under a click, by the column of the context zone, the nearest character or the table row. */
+/**
+ * The session under a click, by the column of the context zone, the nearest character or the table
+ * row. An ended session's row gives its place after the running ones.
+ */
 export function pick(
   geometry: Geometry,
   scene: Scene,
@@ -121,6 +124,9 @@ export function pick(
   if (table && my >= table.y0 && mx >= table.x0 && mx <= table.x1) {
     const row = Math.floor((my - table.y0) / grid.ch);
     if (row >= 0 && row < count) return row;
+    const { ended } = geometry;
+    const endedRow = ended ? Math.floor((my - ended.y0) / grid.ch) : -1;
+    if (ended && endedRow >= 0 && endedRow < ended.rows) return count + ended.first + endedRow;
   }
   return null;
 }

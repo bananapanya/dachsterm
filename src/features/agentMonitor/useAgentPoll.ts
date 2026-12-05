@@ -4,6 +4,8 @@ import type { Snapshot } from './types';
 
 /** How long after one read ends the next begins. */
 const INTERVAL_MS = 2000;
+/** How often a read also lists the ended sessions; the first read after opening always does. */
+const ENDED_MS = 30_000;
 
 /** A connected SSH tab's connection, whose server the monitor reads. */
 export type SshSource = { connectionId: string; label: string };
@@ -11,7 +13,8 @@ export type SshSource = { connectionId: string; label: string };
 /**
  * Reads the sessions every two seconds while `active` and the window is shown. A read starts only
  * after the previous one ended, so a slow server never piles up requests. `sources` is asked at
- * each read, so tabs opened or closed meanwhile count.
+ * each read, so tabs opened or closed meanwhile count. The ended sessions are listed in the same
+ * read when the monitor opens and every half minute after.
  */
 export function useAgentPoll(
   sources: () => SshSource[],
@@ -27,6 +30,7 @@ export function useAgentPoll(
     if (!active || !desktop) return;
     let stopped = false;
     let timer: number | undefined;
+    let endedAt = -Infinity;
     const run = async () => {
       timer = undefined;
       if (stopped) return;
@@ -35,10 +39,13 @@ export function useAgentPoll(
         return;
       }
       try {
+        const ended = Date.now() - endedAt >= ENDED_MS;
         const snapshot = await call<Snapshot>('agent_monitor_poll', {
           ssh: latest.current.sources(),
           wsl: true,
+          ended,
         });
+        if (ended) endedAt = Date.now();
         if (stopped) return;
         setError(null);
         latest.current.receive(snapshot);

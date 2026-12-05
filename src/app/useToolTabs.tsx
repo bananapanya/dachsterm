@@ -10,11 +10,11 @@ import type { VaultReady } from '../features/tools/useSource';
 import type { TerminalSession } from '../features/terminal/session';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
-import { machineTab, sshSources } from './agentSources';
-import { openHereBlocked } from './folderActions';
+import { agentMonitorLinks } from './agentMonitorLinks';
+import { sshSources } from './agentSources';
 import { useServerAdminTabs } from './useServerAdminTabs';
 import { PlainTab } from './GroupTabBar';
-import { sessionRef } from './tabOpening';
+import type { Opening, TabPlace } from './tabOpening';
 import { toolStart, type ServerScope } from './serverScope';
 import { useSearchTab, type SearchLinks } from './useSearchTab';
 import type { Workspace } from './useWorkspaceLayout';
@@ -43,7 +43,8 @@ export function useToolTabs({
   profiles: Profile[];
   sessions: TerminalSession[];
   vaultReady: VaultReady;
-  search: SearchLinks;
+  /** What the search tab reaches, and a new tab on a place for the agent monitor. */
+  search: SearchLinks & { openTab: (place: TabPlace, opening: Opening) => void };
 }) {
   const server = useServerAdminTabs(workspace, sessions);
   const [open, setOpen] = useState<TabToolId[]>([]);
@@ -121,18 +122,13 @@ export function useToolTabs({
           <AgentMonitorPane
             sources={() => sshSources(sessions)}
             visible={visible}
-            links={{
-              tabOf: (machine) => {
-                const tab = machineTab(sessions, machine);
-                return tab ? () => workspace.open(sessionRef(tab)) : null;
-              },
-              terminalAt: (machine, folder) => {
-                const tab = machineTab(sessions, machine);
-                return tab && !openHereBlocked(tab)
-                  ? () => searchLinks.folders.openHere(tab, folder)
-                  : null;
-              },
-            }}
+            links={agentMonitorLinks({
+              sessions,
+              profiles,
+              workspace,
+              folders: searchLinks.folders,
+              openTab: searchLinks.openTab,
+            })}
           />
         </Suspense>
       ) : (

@@ -1,5 +1,13 @@
 import { emberRate, nextOutRate, stepEmbers, type Ember } from './embers';
-import type { AgentEvent, EventKind, SessionView, Snapshot, SubagentView } from './types';
+import { pickEnded } from './ended';
+import type {
+  AgentEvent,
+  EndedView,
+  EventKind,
+  SessionView,
+  Snapshot,
+  SubagentView,
+} from './types';
 import { addSample, type UsageSample } from './usage';
 
 /** What a character does on screen, from the session's state and its current tool. */
@@ -105,6 +113,8 @@ export class Scene {
   snapshot: Snapshot | null = null;
   /** Readings of the five-hour limit, for its pace. */
   usage: UsageSample[] = [];
+  /** The ended sessions drawn under the table, after the running ones in the selection order. */
+  ended: EndedView[] = [];
   private seen = new Set<string>();
 
   constructor(private readonly random: () => number = Math.random) {}
@@ -133,6 +143,7 @@ export class Scene {
         text: gone.session.name,
       });
     this.actors = next;
+    this.ended = pickEnded(snapshot.ended, snapshot.sessions, snapshot.at);
     this.collectEvents();
   }
 

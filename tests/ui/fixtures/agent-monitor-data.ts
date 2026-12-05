@@ -1,6 +1,7 @@
 // Made-up sessions for the agent monitor fixture. Not read from any machine.
 import type {
   AgentEvent,
+  EndedView,
   SessionView,
   Snapshot,
   SubagentView,
@@ -193,5 +194,39 @@ export function sampleSnapshot(now: number): Snapshot {
         sessions: ['local/a1', 'local/a2'],
       },
     ],
+    ended: [
+      ended(now, 'local', 1, 'E:/Work/old-feature', 3 * 60, true, '로그인 화면 고쳐줘'),
+      ended(now, 'ssh:c1', 2, '/srv/gone-app', 26 * 60, false, 'deploy script'),
+      ended(now, 'wsl:Ubuntu-24.04', 3, '/home/u/notes', 50 * 60, null, null),
+      // Running again: left out of the rows.
+      { ...ended(now, 'local', 4, 'E:/Work/again', 90, true, null), sessionId: 'a2' },
+      // Older than a week.
+      ended(now, 'local', 5, 'E:/Work/too-old', 8 * 24 * 60, true, null),
+    ],
+  };
+}
+
+/** The UUID of made-up ended session `n`. */
+export const endedId = (n: number) => `0f8e5f8c-3a6b-4c1e-9d2a-${String(n).padStart(12, '0')}`;
+
+function ended(
+  now: number,
+  machine: string,
+  n: number,
+  cwd: string,
+  minutesAgo: number,
+  folderExists: boolean | null,
+  firstPrompt: string | null,
+): EndedView {
+  return {
+    key: `${machine}/${endedId(n)}`,
+    machine,
+    program: 'claude',
+    sessionId: endedId(n),
+    cwd,
+    gitBranch: n === 1 ? 'feat/login' : null,
+    firstPrompt,
+    modified: now - minutesAgo * minute,
+    folderExists,
   };
 }

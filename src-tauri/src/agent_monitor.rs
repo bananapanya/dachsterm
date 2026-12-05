@@ -7,7 +7,8 @@ pub mod statusline_setup;
 
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use agent_monitor::{
-    LastUsage, MachineKind, MachineMonitor, MachineView, ReadRequest, SessionView, Snapshot,
+    Discovery, EndedReader, EndedView, LastUsage, MachineKind, MachineMonitor, MachineView,
+    ReadRequest, SessionView, Snapshot,
 };
 use serde::Deserialize;
 use sources::Source;
@@ -43,6 +44,8 @@ struct Slot {
     last: Vec<SessionView>,
     /// The newest usage numbers the machine's status line copies held, kept while it is read.
     usage: Option<LastUsage>,
+    /// The sessions that ended lately, from the last read that listed them.
+    ended: Vec<EndedView>,
 }
 
 #[derive(Default)]
@@ -52,6 +55,23 @@ struct Machine {
     pending: Vec<ReadRequest>,
     /// The first transcript ranges were read in the same poll that found the sessions.
     primed: bool,
+    ended: EndedReader,
+}
+
+/// What reading one machine found.
+struct Read {
+    views: Vec<SessionView>,
+    unreadable: u32,
+    /// None when the ended sessions were not asked for this time.
+    ended: Option<Vec<EndedView>>,
+}
+
+fn live_ids(discovery: &Discovery) -> Vec<String> {
+    discovery
+        .sessions
+        .iter()
+        .map(|s| s.file.session_id.clone())
+        .collect()
 }
 
 struct Job {
@@ -82,6 +102,7 @@ pub async fn agent_monitor_poll(
     monitors: State<'_, AgentMonitors>,
     ssh: Vec<SshSource>,
     wsl: bool,
+    ended: Option<bool>,
 ) -> Result<Snapshot> {
     if ssh.len() > SSH_MAX {
         return Err(Msg::NATIVE_AGENT_MONITOR_TOO_MANY_SOURCES.into());
@@ -121,10 +142,12 @@ pub async fn agent_monitor_poll(
             source: reader,
         });
     }
-    Ok(poll(&monitors, jobs).await)
+    Ok(poll(&monitors, jobs, ended.unwrap_or(false)).await)
 }
 
-async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>) -> Snapshot {
+/// `ended`: also list each machine's ended sessions. The screen asks for them when the monitor
+/// opens and every half minute, not every poll.
+async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>, ended: bool) -> Snapshot {
     let now = now_ms();
     let mut running = Vec::new();
     {
@@ -136,16 +159,19 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>) -> Snapshot {
                 view: job.view.clone(),
                 last: Vec::new(),
                 usage: None,
+                ended: Vec::new(),
             });
             slot.view.label = job.view.label;
             slot.view.error = job.view.error;
             if slot.view.error.is_some() {
                 slot.last.clear();
+                slot.ended.clear();
             }
             if let Some(source) = job.source
                 && let Some(machine) = slot.machine.take()
             {
-                let task = tauri::async_runtime::spawn(read(machine, source, job.id.clone(), now));
+                let task =
+                    tauri::async_runtime::spawn(read(machine, source, job.id.clone(), now, ended));
                 running.push((job.id, task));
             }
         }
@@ -164,10 +190,13 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>) -> Snapshot {
                 slot.usage = machine.monitor.last_usage().cloned();
                 slot.machine = Some(machine);
                 match outcome {
-                    Ok((views, unreadable)) => {
-                        slot.last = views;
-                        slot.view.unreadable = unreadable;
+                    Ok(read) => {
+                        slot.last = read.views;
+                        slot.view.unreadable = read.unreadable;
                         slot.view.error = None;
+                        if let Some(ended) = read.ended {
+                            slot.ended = ended;
+                        }
                     }
                     Err(error) => slot.view.error = Some(error),
                 }
@@ -189,10 +218,17 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>) -> Snapshot {
         .values()
         .filter_map(|slot| slot.usage.clone())
         .collect();
-    Snapshot::build(now, machines, sessions, &usage)
+    let mut ended: Vec<EndedView> = slots
+        .values()
+        .flat_map(|slot| slot.ended.iter().cloned())
+        .collect();
+    ended.sort_by_key(|e| std::cmp::Reverse(e.modified));
+    let mut snapshot = Snapshot::build(now, machines, sessions, &usage);
+    snapshot.ended = ended;
+    snapshot
 }
 
-type Outcome = Result<(Vec<SessionView>, u32)>;
+type Outcome = Result<Read>;
 
 /// Reads one machine. The monitor travels with the task and comes back with the result.
 async fn read(
@@ -200,11 +236,12 @@ async fn read(
     source: Source,
     id: String,
     now: i64,
+    ended: bool,
 ) -> (Box<Machine>, Outcome) {
     #[cfg(windows)]
     if let Source::Local = source {
         return tauri::async_runtime::spawn_blocking(move || {
-            let outcome = sources::read_local(&mut machine.monitor, &id, now);
+            let outcome = sources::read_local(&mut machine, &id, now, ended);
             (machine, outcome)
         })
         .await
@@ -218,8 +255,10 @@ async fn read(
     let limits = source.limits();
     let outcome = async {
         let pending = std::mem::take(&mut machine.pending);
-        let (chunks, discovery) = source.poll(&pending).await?;
+        let known = ended.then(|| machine.ended.known());
+        let (chunks, discovery, found) = source.poll(&pending, known.as_deref()).await?;
         let unreadable = discovery.unreadable;
+        let live = live_ids(&discovery);
         machine.monitor.apply(&chunks, limits);
         machine.pending = machine.monitor.plan(discovery, limits, now);
         // A machine first seen shows its transcripts in this poll, not the next.
@@ -229,7 +268,16 @@ async fn read(
             machine.pending = machine.monitor.requests(limits);
         }
         machine.primed = true;
-        Ok((machine.monitor.views(&id, now), unreadable))
+        let ended = found.map(|found| {
+            let live: Vec<&str> = live.iter().map(String::as_str).collect();
+            // The script checked the folders where it read.
+            machine.ended.views(&id, found, &live, now, |_| None)
+        });
+        Ok(Read {
+            views: machine.monitor.views(&id, now),
+            unreadable,
+            ended,
+        })
     }
     .await;
     (machine, outcome)

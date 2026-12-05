@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AgentMonitorScreen } from '../../../src/features/agentMonitor/AgentMonitorScreen';
 import type { Snapshot } from '../../../src/features/agentMonitor/types';
+import { UserError } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme, selectTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
@@ -13,20 +14,28 @@ declare global {
   interface Window {
     __setSnapshot: (snapshot: Snapshot | null) => void;
     __sampleSnapshot: (now: number) => Snapshot;
+    /** What "continue this session" asked to open, newest last. */
+    __resumed: { machine: string; folder: string; line: string }[];
   }
 }
 
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme');
-// `?live` feeds new events every 1.5 seconds; `&usage=90` sets the five-hour usage.
+// `?live` feeds new events every 1.5 seconds; `&usage=90` sets the five-hour usage; `&ended` adds
+// the ended sessions under the table.
 const live = params.has('live');
+const sample = (now: number): Snapshot => {
+  const snapshot = sampleSnapshot(now);
+  return params.has('ended') ? snapshot : { ...snapshot, ended: [] };
+};
 const usage = params.get('usage');
 if (theme) selectTheme(theme);
 applyTheme(getCurrentTheme());
-window.__sampleSnapshot = sampleSnapshot;
+window.__sampleSnapshot = sample;
+window.__resumed = [];
 
 function Fixture() {
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sampleSnapshot(Date.now()));
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sample(Date.now()));
   window.__setSnapshot = setSnapshot;
   useEffect(() => {
     if (!live) return;
@@ -43,6 +52,11 @@ function Fixture() {
         // Only the SSH server's session, the last one, has a tab.
         tabOf: (machine) => (machine === 'ssh:c1' ? () => {} : null),
         terminalAt: () => null,
+        // A WSL distribution's shell cannot be found, to show why continuing failed.
+        resumeAt: (machine, folder, line) => async () => {
+          if (machine.startsWith('wsl:')) throw new UserError(`no shell of ${machine}`);
+          window.__resumed.push({ machine, folder, line });
+        },
       }}
     />
   );
