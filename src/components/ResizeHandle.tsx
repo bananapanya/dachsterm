@@ -10,6 +10,8 @@ export function ResizeHandle({
   style,
   className = '',
   onReset,
+  onStart,
+  onEnd,
 }: {
   value: number;
   min: number;
@@ -22,6 +24,9 @@ export function ResizeHandle({
   className?: string;
   /** Double click: return to the default size. */
   onReset?: () => void;
+  /** A pointer drag starts; `alone` when Alt is held. Keyboard moves have no start or end. */
+  onStart?: (alone: boolean) => void;
+  onEnd?: () => void;
 }) {
   return (
     <div
@@ -49,6 +54,7 @@ export function ResizeHandle({
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
+        onStart?.(e.altKey);
         const start = horizontal ? e.clientY : e.clientX;
         const target = e.currentTarget;
         const move = (event: PointerEvent) =>
@@ -62,6 +68,7 @@ export function ResizeHandle({
             ),
           );
         const end = () => {
+          onEnd?.();
           target.removeEventListener('pointermove', move);
           target.removeEventListener('pointerup', end);
           target.removeEventListener('pointercancel', end);

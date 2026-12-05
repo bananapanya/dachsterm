@@ -62,6 +62,7 @@
 | AW | 에이전트 작업 흐름([설계안](design/agent-workflow.md), roadmap §6.21). AW.3 칸 테두리·탭 이름 색 구현(`PaneAttention.tsx`, `attentionState.ts`, `SessionTab`): Windows에서 typecheck·eslint·prettier, vitest `attentionState`·`PaneAttention`·`SessionTab`·`tokens` 14, Playwright `pane-attention.spec.ts` 2 통과(미커밋 트리) | AW.3 실제 앱 화면(Windows·Mac)과 16개 테마 확인. AW.0~AW.2, AW.4~AW.11 |
 | MEM | 메모리 점검(2026-12-05). 디버그 빌드 실측(네트워크 기록을 켜지 않은 원시 CDP. Playwright 연결은 IPC 응답을 렌더러에 쌓아 수치가 부풀므로 쓰지 않음): 로컬 PowerShell 탭 열고 닫기 30회 뒤 렌더러 93MB에서 멈춤, TUI식 다시 그리기 3분·줄 쏟기 2분에도 렌더러 90~145MB에서 머묾, GC 뒤 JS 힙 10MB 안팎, Rust 9~13MB. 실사용 앱(Claude Code 탭 4개) 15분 동안 렌더러 420~440MB, Rust 18MB에서 크게 변하지 않음. 고침: OS 알림을 한 번 띄운 탭·채팅이 닫은 뒤에도 알림 제한기의 `Map`에 남던 누수(`WeakMap`), AM 줄 버퍼가 버린 긴 줄의 용량(최대 8MiB)을 세션 끝까지 들고 있던 것 | 후보(사용자 결정 전): 채팅 `items`·서브에이전트 단계 상한과 목록 가상화, 숨긴 탭의 `FailedCommandMarks` 갱신 중지, 터미널 출력 IPC를 숫자 배열 JSON 대신 바이너리로, AM 서브에이전트 누적 정리, 상시 `screenReaderMode` 비용 |
 | RM | 앱 리소스 표시(roadmap §6.22) 구현: Rust `resources/`(프로세스 트리를 앱 본체·WebView·로컬 셸·기타로 나눠 CPU·메모리, SSH 첫 TCP 스트림·Telnet 소켓 바이트 계수, `app_resources`), 상태 줄 오른쪽 앱 합계와 구성별·탭별 표(`AppResources.tsx`·`resourceUsage.ts`), 왼쪽 포커스 탭 값. `listeners_windows`의 프로세스 이름 목록을 공용 `process_windows::entries`로 옮김. Windows: clippy, `cargo test` `resources`·`listeners`·`telnet` 30, typecheck·lint·format, vitest `monitoring`·i18n·토큰, 실제 앱 `npm run test:app-resources` PASS 5(앱 CPU·메모리, 셸 탭 값, PowerShell 200MB·바쁜 루프가 탭에 잡힘 273MB·6.2%, 구성 표 WebView 6개, 종료 뒤 2.6MB로 복귀), 실제 OpenSSH `npm run probe:engine` PASS 76(새 단계: 연결 계수기가 터미널 출력 약 400kB를 수신으로 셈, 앞 단계의 SFTP 큐 포함 누적 수신 208MB·송신 272MB). `-Native` 게이트에 추가 | Mac 실기기(M.47), Telnet·FTP 탭 실제 앱 |
+| TW.11 | 한 줄로 이어진 분할선 함께 움직이기(roadmap §6.8, 사용자 요청): `app/dividerLinks.ts`(같은 방향·같은 선 2px 이내·끝과 끝이 맞닿은 분할선 묶기, 묶음의 공통 범위로 이동, 끄는 중 8px 안이면 이웃 선에 붙기, 균등), `ResizeHandle`의 끌기 시작·끝(`Alt`면 하나만), `WorkspaceGrid`·`useWorkspaceLayout`. Windows: typecheck·lint·format, vitest `dividerLinks` 6·`workspaceLayout`·`workspaceDrop`(99), Playwright `workspace-grid.spec` 16(새 시험: 2 × 2 함께 끌기, `Alt` 하나만, 키보드, 붙은 뒤 함께, 더블클릭 균등). `test-native.mjs`의 2 × 2 분할선 단언을 네 칸 변경으로 고치고 끌기 방향을 왼쪽으로 바꿈(오른쪽으로 끌면 아래 오른쪽 칸이 함께 좁아져 이어지는 탭 끌기가 최소 폭 때문에 나누지 않고 합침). 실제 OpenSSH `npm run test:native -- --reuse-build` PASS 79 | Mac에서 `Option` 끌기(M.14 범위) |
 | 구조 | [architecture-review](architecture-review.md)의 열린 ID(B1, B3·B5·U5 나머지, B4, B8, U1~U3, U6, T5) | ID 단위 별도 작업 |
 
 ## 다음 첫 행동
@@ -101,7 +102,7 @@
 | 에이전트 터미널 | AT.0~AT.8 | 구현. 로그인된 CLI 에이전트로 AT.5 합격, AT.8 WSL 확인 | AT.7 Mac(M.13) |
 | 개발자 작업 흐름 | DX.0~DX.16 | SSH 키 전달·승인, tmux, Git 상태·검토, 에이전트 시작·현황, HTTPS Git 자격 증명, 로컬·WSL agent 구현 | 수동 확인, M.15 |
 | 쿠버네티스 | KV.0~KV.13 | 구현·kind 실측. Windows 실제 앱(KV.1~KV.5, KV.8, KV.9), Mac 패키지 앱(KV.9 런타임 탭, KV.11~KV.13) | KV.4 kind 실측·실제 앱, KV.10 실환경, Windows 실제 앱(KV.11~KV.13), Mac(M.23) |
-| 터미널 작업 공간 | TW.1~TW.10 | 구현. 동시 입력·조작표·설정·대화상자 정리 | Docker 네이티브, M.14 |
+| 터미널 작업 공간 | TW.1~TW.11 | 구현. 동시 입력·조작표·설정·대화상자 정리, 한 줄로 이어진 분할선 함께 움직이기(TW.11) | Docker 네이티브, M.14 |
 | Git·편집 | GE.1~GE.15 | 구현·문서. Windows GE 범위 회귀 통과 | GE.3, GE.4, GE.8, M.16~M.20 |
 | 도구 메뉴 | TL.0~TL.10 | 터널·SSH 키·문서 편집기·네트워크 도구 구현, Windows 실제 앱 검증 | M.21, M.22, 표준 사용자 계정 |
 | 에이전트 채팅 | AC.0~AC.11 | 구현, Windows에서 이 PC 채팅을 실제 CLI로 확인 | SSH 서버의 실제 CLI, HTTPS 자격 증명, 훅, 패키지 앱, Mac |

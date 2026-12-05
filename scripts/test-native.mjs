@@ -742,7 +742,9 @@ try {
   const handle = await divider.boundingBox();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
-  await page.mouse.move(handle.x + 120, handle.y + handle.height / 2, { steps: 12 });
+  // Leftwards: the bottom row's divider moves along, and the right column stays wide enough for
+  // the tab drag below to split it.
+  await page.mouse.move(handle.x - 120, handle.y + handle.height / 2, { steps: 12 });
   await page.mouse.up();
   await sleep(200);
   const after = [];
@@ -750,9 +752,10 @@ try {
     after.push(
       await expectPtyMatchesTerminal(page.locator('.terminal-pane:not([hidden])').nth(i), command),
     );
+  // In 2 × 2 the top and bottom rows' dividers are one line, so all four groups change width.
   assert(
-    after.filter((size, i) => size.cols !== before[i].cols).length === 2,
-    'dragging a divider resizes exactly the two groups beside it',
+    after.filter((size, i) => size.cols !== before[i].cols).length === 4,
+    'dragging a divider moves the line through both rows',
   );
   await page.screenshot({ path: path.join(screenshots, 'split-divider.png') });
   stage = 'split layout tab drag';
