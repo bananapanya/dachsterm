@@ -67,6 +67,9 @@ pub enum DiffBase {
     /// What `right` changed since it parted from `left`, as `git diff left...right` (GV.4). Each is
     /// a revision `check_revision` accepts. The working tree takes no part.
     Refs { left: String, right: String },
+    /// The commit an agent session started at, against the working tree (AW.5). Only a full
+    /// 40-digit hash, as the session's record names it.
+    Commit { hash: String },
 }
 
 /// What a base comes to once Git has named its commits: one side and the working tree, or two
@@ -285,7 +288,22 @@ async fn resolve(
             let commands = between_commands(left, right);
             git_run(host, root, &commands, limits(MAX_REFS_OUTPUT)).await?
         }
+        DiffBase::Commit { hash } => {
+            let known = vec![
+                "rev-parse".into(),
+                "--verify".into(),
+                "-q".into(),
+                format!("{hash}^{{commit}}"),
+            ];
+            git_run(host, root, &[known], limits(MAX_REFS_OUTPUT)).await?
+        }
     };
+    // The folder is reachable but the commit is not in this repository.
+    if matches!(base, DiffBase::Commit { .. }) && !matches!(reply.exit, Some(0) | Some(2)) {
+        return Err(Failure::Other(
+            Msg::NATIVE_GIT_DIFF_COULD_NOT_FIND_THE_COMMIT.to_string(),
+        ));
+    }
     if reply.exit != Some(0) {
         return Err(base_missing(reply.exit));
     }
@@ -363,6 +381,8 @@ fn check_base(base: &DiffBase) -> Result<()> {
         DiffBase::WorkingTree => Ok(()),
         DiffBase::Branch { reference } => check_ref(reference),
         DiffBase::Refs { left, right } => check_revision(left).and(check_revision(right)),
+        DiffBase::Commit { hash } if agent_monitor::session_changes::valid_commit(hash) => Ok(()),
+        DiffBase::Commit { .. } => Err(Msg::NATIVE_GIT_GRAPH_THE_COMMIT_HASH_IS_INVALID.into()),
     }
 }
 

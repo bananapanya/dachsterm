@@ -1,4 +1,4 @@
-import { connectWithLaunch, type TabStart } from '../features/terminal/launch';
+import { connectWithLaunch, type LaunchResult, type TabStart } from '../features/terminal/launch';
 import { TerminalSession, type LocalTarget } from '../features/terminal/session';
 import { localTargetOf } from '../features/terminal/sessionKind';
 import { localTransport, type ChannelSeat } from '../features/terminal/transport';
@@ -9,6 +9,7 @@ import { currentTranslation, tr } from '../lib/i18n';
 import type { ThemeDefinition } from '../themes/contract';
 import { channelLaunch } from './agentChannelLaunch';
 import { hookedLaunch } from './agentHookLaunch';
+import { noteAgentStart } from './agentRestore';
 import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
 import type { Beside } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -28,6 +29,8 @@ export type Opening = TabStart & {
   beside?: Beside;
   /** Called once the tab exists, before it connects. */
   opened?: (session: TerminalSession) => void;
+  /** Called once the start line was typed, or could not be, or the tab has none to type. */
+  launched?: (result: LaunchResult) => void;
   /**
    * Opened by a saved workspace (IX.9): a shell of this PC whose folder is gone starts in the home
    * folder instead of leaving no tab, and a folder line that could not be typed is told in the tab.
@@ -97,11 +100,15 @@ export async function startLocal(
     hooked && seat && place
       ? await channelLaunch(session, hooked, where, place, (member) => (seat.member = member))
       : hooked;
-  if ((await connectWithLaunch(session, null, false, { launch })) === 'noPrompt' && launch)
+  const result = await connectWithLaunch(session, null, false, { launch });
+  noteAgentStart(session, launch, result, !!seat?.member);
+  if (result === 'noPrompt' && launch)
     session.notice(tr('app.useAgentLaunch.notTypedRestored', { line: launch.command }));
   const { status, message } = session.snapshot();
-  if (!at.folder || status !== 'error') return;
+  if (!at.folder || status !== 'error') return void at.launched?.(result);
   if (!at.restored) return failed(currentTranslation().render(message));
+  // Away from its folder, a restored agent would continue another conversation: none is typed.
   await session.reconnect(null, session.profile);
   session.notice(tr('app.tabOpening.savedFolderOpenedHome', { reason: message }));
+  at.launched?.('ended');
 }

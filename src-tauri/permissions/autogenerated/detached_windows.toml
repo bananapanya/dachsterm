@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-detached-windows"
+description = "Enables the detached_windows command without any pre-configured scope."
+commands.allow = ["detached_windows"]
+
+[[permission]]
+identifier = "deny-detached-windows"
+description = "Denies the detached_windows command without any pre-configured scope."
+commands.deny = ["detached_windows"]

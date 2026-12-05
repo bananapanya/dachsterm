@@ -79,6 +79,8 @@ export type ThemeDefinition = {
   colorScheme: 'light' | 'dark';
   foundations: Foundations;
   color: {
+    // panel: content (terminal, selected tab, dialogs). subtle: sidebar and tab strip, one step back.
+    // app: the frame (title and status bars), a further step back. header: raised chips and strips.
     surface: { app: string; panel: string; subtle: string; header: string };
     text: {
       primary: string;

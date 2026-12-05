@@ -7,7 +7,9 @@ export type DiffBase =
    * What `right` changed since it parted from `left` (`git diff left...right`, GV.4). Each is
    * `HEAD`, a full hash or a full ref name. The working tree takes no part.
    */
-  | { kind: 'refs'; left: string; right: string };
+  | { kind: 'refs'; left: string; right: string }
+  /** The commit an agent session started at (40 hex digits), against the working tree (AW.5). */
+  | { kind: 'commit'; hash: string };
 export type GitWorktree = { path: string; branch: string | null };
 export type GitRefs = {
   root: string;
@@ -45,6 +47,7 @@ export const refLabel = (ref: string) => ref.replace(/^refs\/(heads|remotes|tags
 export function sameBase(a: DiffBase, b: DiffBase) {
   if (a.kind === 'branch') return b.kind === 'branch' && a.ref === b.ref;
   if (a.kind === 'refs') return b.kind === 'refs' && a.left === b.left && a.right === b.right;
+  if (a.kind === 'commit') return b.kind === 'commit' && a.hash === b.hash;
   return a.kind === b.kind;
 }
 
@@ -97,7 +100,9 @@ export function terminalCommand(base: DiffBase, file: DiffFile) {
       ? 'HEAD'
       : base.kind === 'refs'
         ? shellQuote(`${base.left}...${base.right}`)
-        : `"$(git merge-base HEAD ${shellQuote(refLabel(base.ref))})"`;
+        : base.kind === 'commit'
+          ? shellQuote(base.hash)
+          : `"$(git merge-base HEAD ${shellQuote(refLabel(base.ref))})"`;
   const paths = file.oldPath ? `${shellQuote(file.oldPath)} ${path}` : path;
   return `git diff ${from} -- ${paths}`;
 }

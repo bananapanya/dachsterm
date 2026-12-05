@@ -42,6 +42,7 @@ const plan = (tabs: PlannedTab[], tunnels: TunnelConfig[] = []): RestorePlan => 
   root: { type: 'group', id: 'g', tabs: [], active: '' },
   focused: 'g',
   tabs,
+  windows: [],
   tunnels,
   skipped: { deleted: [], shells: [], serial: [], programs: [], tunnels: 0 },
 });

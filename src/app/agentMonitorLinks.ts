@@ -1,6 +1,6 @@
 import type { SessionLinks } from '../features/agentMonitor/sessionMenu';
 import type { TerminalSession } from '../features/terminal/session';
-import { localTargetOf } from '../features/terminal/sessionKind';
+import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/sessionTypes';
 import { tr } from '../lib/i18n';
 import { call, UserError, type Profile } from '../lib/ipc';
@@ -10,6 +10,7 @@ import { machineTab } from './agentSources';
 import { openHereBlocked, type FolderTerminal } from './folderActions';
 import { agentOpening } from './folderFavorites';
 import { placeOf, sessionRef, type Opening, type TabPlace } from './tabOpening';
+import type { AgentReview } from './useReviewTabs';
 import type { Workspace } from './useWorkspaceLayout';
 
 type Links = {
@@ -20,6 +21,7 @@ type Links = {
   openTab: (place: TabPlace, opening: Opening) => void;
   /** This PC's shells and WSL distributions, asked when a machine has no tab to copy. */
   locals?: () => Promise<readonly LocalTarget[]>;
+  reviews?: { openAgent(review: AgentReview): void };
 };
 
 const askLocals = async () => (await call<LocalCatalog>('local_targets')).targets;
@@ -58,7 +60,16 @@ export function agentMonitorLinks({
   folders,
   openTab,
   locals = askLocals,
+  reviews,
 }: Links): SessionLinks {
+  /** The shell a new tab of this PC or a WSL distribution starts, without a tab of it open. */
+  const localTarget = async (machine: string) => {
+    const tab = machineTab(sessions, machine);
+    const own = tab && localTargetOf(tab);
+    const target = localTargetFor(machine, own, own ? [] : await locals());
+    if (!target) throw new UserError(tr('agentMonitor.resumeNoShell', { machine }));
+    return target;
+  };
   return {
     tabOf: (machine) => {
       const tab = machineTab(sessions, machine);
@@ -78,11 +89,27 @@ export function agentMonitorLinks({
           openTab(place, agentOpening(place, folder, line, undefined, joins(line)));
       }
       return async () => {
-        const own = tab && localTargetOf(tab);
-        const target = localTargetFor(machine, own, own ? [] : await locals());
-        if (!target) throw new UserError(tr('agentMonitor.resumeNoShell', { machine }));
-        const place: TabPlace = { kind: 'local', target };
+        const place: TabPlace = { kind: 'local', target: await localTarget(machine) };
         openTab(place, agentOpening(place, folder, line, undefined, joins(line)));
+      };
+    },
+    // Git runs where the session does: a server through a connected tab, this PC and WSL even
+    // without one. A chat of the session can only be on this PC or that tab's server.
+    reviewAt: (session) => {
+      if (!reviews) return null;
+      const { machine } = session;
+      if (machine.startsWith('ssh:')) {
+        const tab = machineTab(sessions, machine);
+        const source = tab && tab.snapshot().status === 'connected' && sessionSource(tab);
+        if (!tab || !source) return null;
+        const chat = { kind: 'ssh', profileId: tab.profile.id } as const;
+        return async () => reviews.openAgent({ ...session, source, chat });
+      }
+      return async () => {
+        const target = await localTarget(machine);
+        const source = { kind: 'local', targetId: target.id } as const;
+        const chat = machine === 'local' ? ({ kind: 'local' } as const) : null;
+        reviews.openAgent({ ...session, source, chat });
       };
     },
   };

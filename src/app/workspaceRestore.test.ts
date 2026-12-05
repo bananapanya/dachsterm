@@ -4,6 +4,7 @@ import type { TunnelConfig } from '../features/tunnels/tunnelConfig';
 import { blankProfile, type Profile } from '../lib/ipc';
 import { groups, type Layout, type LayoutNode, type TabRef } from './workspaceLayout';
 import {
+  agentTabs,
   openIn,
   restorePlan,
   restoreShape,
@@ -32,7 +33,7 @@ const config = (id: string, profileId = 'p1'): TunnelConfig => ({
   targetPort: 5432,
   autoStart: false,
 });
-const saved = (id: string, folder?: string): SavedTab => ({
+const saved = (id: string, folder?: string): Extract<SavedTab, { kind: 'saved' }> => ({
   kind: 'saved',
   profileId: id,
   label: `saved-${id}`,
@@ -164,6 +165,59 @@ describe('planning a restore', () => {
     expect(nothing.tabs).toEqual([]);
     expect(groups(nothing.root)).toHaveLength(1);
     expect(nothing.focused).toBe(groups(nothing.root)[0].id);
+  });
+
+  it('reads format 1 as it is, and format 2 with agents, chat histories and windows', () => {
+    const v1 = restorePlan(workspace(group([saved('p1', '/srv')])), sources(), ids());
+    expect(v1.tabs).toEqual([expect.objectContaining({ kind: 'saved', folder: '/srv' })]);
+    expect(v1.tabs[0]).not.toHaveProperty('agent');
+    expect(v1.windows).toEqual([]);
+    const agent = { program: 'codex' as const, mode: 'auto' };
+    const bounds = { x: 10, y: 20, width: 900, height: 600 };
+    const v2 = restorePlan(
+      workspace(
+        group([
+          { ...saved('p1'), agent },
+          { kind: 'local', targetId: 'pwsh', label: 'pwsh', folder: 'C:/w', agent },
+          {
+            kind: 'chat',
+            place: { kind: 'local' },
+            label: '이 PC',
+            folder: '',
+            program: 'claude',
+            history: 'h1',
+          },
+        ]),
+        {
+          v: 2,
+          tunnels: ['t2'],
+          windows: [{ tab: { ...saved('p2'), agent }, bounds }, { tab: saved('gone') }],
+        },
+      ),
+      sources(),
+      ids(),
+    );
+    expect(v2.tabs.map((t) => (t.kind === 'chat' ? t.history : t.agent))).toEqual([
+      agent,
+      agent,
+      'h1',
+    ]);
+    expect(v2.windows).toEqual([
+      { tab: expect.objectContaining({ profile: expect.objectContaining({ id: 'p2' }) }), bounds },
+    ]);
+    // A window's connection counts as opened, so its tunnels come along; a deleted one is skipped.
+    expect(v2.tunnels.map((t) => t.id)).toEqual(['t2']);
+    expect(v2.skipped.deleted).toEqual(['saved-gone']);
+    expect(agentTabs(v2)).toBe(3);
+    // Every tab in windows leaves the main window's one group empty.
+    const windowsOnly = restorePlan(
+      workspace({ type: 'group', tabs: [], active: 0 }, { v: 2, windows: [{ tab: saved('p1') }] }),
+      sources(),
+      ids(),
+    );
+    expect(windowsOnly.tabs).toEqual([]);
+    expect(windowsOnly.windows).toHaveLength(1);
+    expect(groups(windowsOnly.root)).toHaveLength(1);
   });
 
   it('says how many names it does not list', () => {

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AgentMonitorScreen } from '../../../src/features/agentMonitor/AgentMonitorScreen';
+import type { ReviewedSession } from '../../../src/features/agentMonitor/sessionMenu';
 import type { Snapshot } from '../../../src/features/agentMonitor/types';
 import type { ChannelState } from '../../../src/lib/agentChannel';
 import { UserError } from '../../../src/lib/ipc';
@@ -20,6 +21,8 @@ declare global {
     /** The agent channel as the screen sees it, and what its menu asked of it. */
     __setChannel: (state: ChannelState) => void;
     __channelCalls: string[];
+    /** The sessions whose change review was asked for, newest last. */
+    __reviewed: ReviewedSession[];
   }
 }
 const noChannel: ChannelState = { port: null, paused: null, members: [], messages: [] };
@@ -42,6 +45,7 @@ applyTheme(getCurrentTheme());
 window.__sampleSnapshot = sample;
 window.__resumed = [];
 window.__channelCalls = [];
+window.__reviewed = [];
 
 function Fixture() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sample(Date.now()));
@@ -74,6 +78,11 @@ function Fixture() {
           if (machine.startsWith('wsl:')) throw new UserError(`no shell of ${machine}`);
           window.__resumed.push({ machine, folder, line });
         },
+        // A server reviews only through its connected tab, which only `ssh:c1` has.
+        reviewAt: (session) =>
+          session.machine.startsWith('ssh:') && session.machine !== 'ssh:c1'
+            ? null
+            : async () => void window.__reviewed.push(session),
       }}
     />
   );

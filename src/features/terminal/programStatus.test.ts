@@ -151,3 +151,40 @@ describe('program status records', () => {
     expect(status.snapshot()).toBe(first);
   });
 });
+
+describe('the agent a tab runs, for continuing it after a restart', () => {
+  const id = '0b6c1f2e-8d3a-4c5b-9e7f-1a2b3c4d5e6f';
+
+  it('knows an agent the app started, and the session its hooks report with the mode kept', () => {
+    const status = new ProgramStatus();
+    expect(status.agentRun()).toBeNull();
+    status.noteStart({ program: 'claude', mode: 'plan' });
+    expect(status.agentRun()).toEqual({ program: 'claude', mode: 'plan' });
+    status.reportSession({ program: 'claude', sessionId: id });
+    expect(status.agentRun()).toEqual({ program: 'claude', session: id, mode: 'plan' });
+  });
+
+  it('takes the program from a report that names it', () => {
+    const status = new ProgramStatus();
+    status.report('state=working:app=claude-code');
+    expect(status.agentRun()).toEqual({ program: 'claude' });
+    status.report('state=working:app=terraform');
+    expect(status.agentRun()).toEqual({ program: 'claude' });
+  });
+
+  it('forgets the agent the user quit: a prompt, the connection ending or the agent gone', () => {
+    const status = new ProgramStatus();
+    status.noteStart({ program: 'codex', session: id });
+    status.programEnded();
+    expect(status.agentRun()).toBeNull();
+    status.noteStart({ program: 'claude' });
+    status.estimate(null, { program: 'claude', sessionId: id });
+    expect(status.agentRun()).toEqual({ program: 'claude', session: id });
+    // The agent seen running is gone, though no prompt said so.
+    status.estimate(null, null);
+    expect(status.agentRun()).toBeNull();
+    status.noteStart({ program: 'claude' });
+    status.reset();
+    expect(status.agentRun()).toBeNull();
+  });
+});

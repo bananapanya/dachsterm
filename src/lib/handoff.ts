@@ -64,6 +64,11 @@ export type Handoff =
       folder?: string;
       /** Made by the app (`lib/agentDraft.ts`): within 16 KiB, server output in code blocks. */
       draft: { title: string; text: string };
+      /**
+       * The agent session the draft is for (AW.5): only the chat running it takes the draft, and
+       * nothing asks which chat.
+       */
+      session?: string;
     }
   /** A folder of a tab's files to search under, by file name or by content. Nothing runs yet. */
   | { kind: 'fileSearch'; source: Source; root: string; mode: 'name' | 'content' };

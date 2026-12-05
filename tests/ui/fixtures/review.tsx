@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { DiffBase, DiffList, FileDiff, GitRefs } from '../../../src/features/git/gitDiff';
 import type { Source } from '../../../src/lib/source';
 import type { Delivery } from '../../../src/features/git/review';
+import type { ReviewSession, SessionChanges } from '../../../src/features/git/sessionScope';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
@@ -22,6 +23,9 @@ declare global {
       delivery: Delivery;
       /** The error `git_refs` answers with, as for a folder outside a repository. */
       failRefs?: string;
+      /** The agent session the monitor opened the review for, and what its records say. */
+      session?: ReviewSession;
+      changes?: SessionChanges;
       /** What the pane asked to paste, as it would for bracketed paste and for a plain shell. */
       sent: { multiline: string; plain: string }[];
       calls: { command: string; args: Record<string, unknown> }[];
@@ -47,6 +51,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           root: args.folder === '/srv/app/src' ? state.refs.root : args.folder,
         };
       if (command === 'git_diff_files') return structuredClone(state.list);
+      if (command === 'agent_session_changes') return structuredClone(state.changes);
       if (command === 'git_diff_file')
         return structuredClone(state.files[args.path as string] ?? { kind: 'text', text: '' });
       if (command === 'clipboard_write_text') {
@@ -66,6 +71,7 @@ createRoot(document.getElementById('root')!).render(
     <ReviewPane
       source={state.source ?? { kind: 'ssh', connectionId: 'c1' }}
       base={state.base}
+      session={state.session}
       folder="/srv/app/src"
       target="배포 서버"
       send={(format) => {

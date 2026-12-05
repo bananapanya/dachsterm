@@ -80,6 +80,8 @@
   "agentMonitor.menuLabel": "Session menu",
   "agentMonitor.menuGoToTab": "Go to a tab on its machine",
   "agentMonitor.menuTerminalHere": "Open a terminal in this folder",
+  "agentMonitor.menuReview": "Review this session's changes",
+  "agentMonitor.menuReviewNoTab": "No tab is connected to this server",
   "agentMonitor.menuCopyFolder": "Copy folder path",
   "agentMonitor.menuCopySession": "Copy session ID",
   "agentMonitor.menuResume": "Continue this session",

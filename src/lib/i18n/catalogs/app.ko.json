@@ -412,5 +412,21 @@
   "app.workspaceSnapshot.overflow": "64개를 넘는 탭 {count}개",
   "app.workspaceSnapshot.routeLocal": "내 PC {port} → {host}:{target}",
   "app.workspaceSnapshot.routeRemote": "서버 {port} → {host}:{target}",
-  "app.workspaceSnapshot.tab": "탭"
+  "app.workspaceSnapshot.tab": "탭",
+  "app.lastWork.agents": "에이전트 이어 하기",
+  "app.lastWork.description": "지난번에 열려 있던 창과 탭을 같은 배치와 폴더로 다시 엽니다.",
+  "app.lastWork.dismiss": "열지 않음",
+  "app.lastWork.failed": "지난 작업을 열지 못했습니다: {reason}",
+  "app.lastWork.generalSummary": "앱을 시작할 때 할 일을 정합니다.",
+  "app.lastWork.help": "탭·배치·폴더가 바뀔 때마다 지난 작업으로 저장하고, 앱이 갑자기 꺼져도 마지막 저장이 남습니다. 에이전트 이어 하기를 켜면 에이전트를 쓰던 탭에 이어 하는 명령 한 줄을 입력해 실행합니다. 세션을 알면 그 세션을, 모르면 그 폴더의 가장 최근 대화를 잇습니다. 스크롤백, 입력한 명령, 대화 내용, 비밀은 저장하지 않습니다.",
+  "app.lastWork.latest": "세션을 몰라 그 폴더의 가장 최근 대화로 이었습니다.",
+  "app.lastWork.restore": "지난 작업 복원(탭 {tabs}개, 에이전트 {agents}개)",
+  "app.lastWork.stalled": "지난 두 번의 시작에서 복원을 끝내지 못해 바로 열지 않았습니다.",
+  "app.lastWork.start": "시작할 때 지난 작업",
+  "app.lastWork.startAsk": "묻기",
+  "app.lastWork.startOff": "안 함",
+  "app.lastWork.startRestore": "바로 복원",
+  "app.lastWork.title": "지난 작업",
+  "app.lastWork.windowFailed": "독립 창으로 옮기지 못해 탭으로 두었습니다.",
+  "app.workspaceOpenDialog.agents": "에이전트 {count}개 이어 하기 (에이전트를 쓰던 탭에 이어 하는 명령 한 줄을 입력해 실행합니다.)"
 }

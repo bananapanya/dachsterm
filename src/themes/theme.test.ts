@@ -14,6 +14,17 @@ function contrast(a: string, b: string) {
   const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
+// OKLab lightness on a 0-100 scale: equal steps look equal in light and dark themes alike.
+function lightness(hex: string) {
+  const [r, g, b] = hex
+    .match(/[a-f\d]{2}/gi)!
+    .map((x) => parseInt(x, 16) / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return 100 * (0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s);
+}
 describe('theme contract', () => {
   it('preserves the classic default and safely falls back for unknown persisted IDs', () => {
     expect(defaultTheme.id).toBe('pms-retro-light');
@@ -44,6 +55,16 @@ describe('theme contract', () => {
     expect(terminalTheme(alternative).background).toBe('#234567');
     expect(chartTheme(alternative).series[0]).toBe('#345678');
     expect(themes.some((theme) => theme.id === alternative.id)).toBe(false);
+  });
+  // Content on panel, sidebar and tab strip on subtle, title and status bars on app: each step
+  // recedes, so the regions read apart without hard lines (a lone panel colour looked like one sheet).
+  it.each(themes)('$name steps its surfaces from content out to the frame', (theme) => {
+    const { panel, subtle, app } = theme.color.surface;
+    const inward = lightness(panel) - lightness(subtle);
+    expect(inward, 'panel to subtle').toBeGreaterThanOrEqual(2);
+    expect(inward, 'panel to subtle').toBeLessThanOrEqual(5);
+    expect(lightness(subtle) - lightness(app), 'subtle to app').toBeGreaterThanOrEqual(2);
+    expect(lightness(panel) - lightness(app), 'panel to app').toBeLessThanOrEqual(9);
   });
   it.each(themes)('$name meets text, focus and meaningful input-boundary contrast', (theme) => {
     const { color, terminal } = theme;

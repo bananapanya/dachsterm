@@ -1,0 +1,27 @@
+.last-work-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+  padding: var(--space-md) var(--space-lg);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-subtle);
+}
+.last-work-card > svg {
+  color: var(--color-action-primary);
+  flex: none;
+}
+.last-work-card > div {
+  flex: 1;
+  min-width: 0;
+}
+.last-work-card strong {
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-semibold);
+}
+.last-work-card p {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+}

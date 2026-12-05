@@ -20,7 +20,7 @@ use std::{
     sync::Arc,
 };
 use tokio::{
-    io::{self, AsyncRead, AsyncReadExt},
+    io::{self, AsyncRead, AsyncReadExt, AsyncWriteExt},
     process::Command,
 };
 
@@ -36,6 +36,9 @@ const SAFE_ENV: [(&str, &str); 3] = [
 const SAFE_CONFIG: [&str; 2] = ["-c", "core.fsmonitor=false"];
 
 const MAX_ERROR: u64 = 64 * 1024;
+/// What `git_run_input` hands Git on stdin at most: a patch of two sides of the largest file a
+/// diff tab shows, with room for its lines' marks.
+pub(crate) const MAX_INPUT: usize = 8 * 1024 * 1024;
 /// The exit code of a command `sh` could not find. This PC's missing git reports the same.
 pub(crate) const NO_GIT: u32 = 127;
 
@@ -173,9 +176,23 @@ async fn read_capped<R: AsyncRead + Unpin>(
 }
 
 /// One process, its output cut at the limit. The process is killed when the call is dropped.
-async fn process(mut command: Command, max_output: usize) -> std::result::Result<Output, Failure> {
+async fn process(command: Command, max_output: usize) -> std::result::Result<Output, Failure> {
+    process_with(command, None, max_output).await
+}
+
+/// `process`, with `input` on stdin followed by its end. It is written while the output is read,
+/// so a process that answers before it has read everything does not stop both sides.
+async fn process_with(
+    mut command: Command,
+    input: Option<&[u8]>,
+    max_output: usize,
+) -> std::result::Result<Output, Failure> {
     command
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
@@ -189,8 +206,16 @@ async fn process(mut command: Command, max_output: usize) -> std::result::Result
             Msg::NATIVE_GIT_RUN_FAILED_TO_READ_GIT_OUTPUT.into(),
         ));
     };
+    let stdin = child.stdin.take();
+    let write = async {
+        if let (Some(input), Some(mut stdin)) = (input, stdin) {
+            // A process that stopped reading reports why through its exit code and stderr.
+            let _ = stdin.write_all(input).await;
+        }
+    };
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    let (read_out, read_err) = tokio::join!(
+    let ((), read_out, read_err) = tokio::join!(
+        write,
         read_capped(&mut stdout, max_output as u64 + 1, &mut out),
         read_capped(&mut stderr, MAX_ERROR, &mut err),
     );
@@ -301,6 +326,68 @@ pub async fn git_run(
     limits: Limits,
 ) -> std::result::Result<Output, Failure> {
     run(host, folder, None, commands, limits).await
+}
+
+/// One Git command in `folder` with `input` on its stdin, such as a patch for `git apply -`. Over
+/// SSH it goes through the exec channel's stdin, so the input never lands on a command line.
+pub async fn git_run_input(
+    host: &GitHost,
+    folder: &str,
+    command: &[String],
+    input: &[u8],
+    limits: Limits,
+) -> std::result::Result<Output, Failure> {
+    host.check_folder(folder).map_err(Failure::Other)?;
+    if input.len() > MAX_INPUT {
+        return Err(Failure::Other(Msg::NATIVE_GIT_RUN_INPUT_TOO_LARGE.into()));
+    }
+    let work = async {
+        match host {
+            GitHost::Remote(handle) => {
+                // `run_with_input` needs a script of one line.
+                let line = format!(
+                    "cd -- {} || exit 2; {}",
+                    quote(folder),
+                    shell_command(command)
+                );
+                if line.contains(['\n', '\r']) {
+                    return Err(Failure::Other(
+                        Msg::NATIVE_GIT_APPLY_PATH_IS_NOT_WITHIN_THE.into(),
+                    ));
+                }
+                remote_exec::run_with_input(handle, &line, input, limits)
+                    .await?
+                    .ok_or_else(|| Failure::Other(Msg::NATIVE_GIT_RUN_NEEDS_POSIX_SHELL.into()))
+            }
+            GitHost::Wsl(target) => {
+                let mut wsl = Command::new(&target.program);
+                wsl.args(wsl_args(target, script(folder, None, &[command.to_vec()])));
+                process_with(wsl, Some(input), limits.max_output).await
+            }
+            GitHost::Native(None) => Ok(Output {
+                stdout: Vec::new(),
+                stderr: host.no_git_text().as_bytes().to_vec(),
+                exit: Some(NO_GIT),
+            }),
+            GitHost::Native(Some(program)) => {
+                if !tokio::fs::metadata(folder).await.is_ok_and(|m| m.is_dir()) {
+                    return Ok(Output {
+                        stdout: Vec::new(),
+                        stderr: Msg::NATIVE_GIT_RUN_CANNOT_ENTER_FOLDER
+                            .text()
+                            .as_bytes()
+                            .to_vec(),
+                        exit: Some(2),
+                    });
+                }
+                let native = native_command(program, folder, command);
+                process_with(native, Some(input), limits.max_output).await
+            }
+        }
+    };
+    tokio::time::timeout(limits.timeout, work)
+        .await
+        .unwrap_or(Err(Failure::TimedOut))
 }
 
 /// A POSIX `sh` script run in `folder` over SSH or in WSL, with the same limits as Git. This PC
@@ -587,5 +674,26 @@ mod tests {
             .unwrap();
         assert!(small.stdout.starts_with(b"diff\ngit version"));
         std::fs::remove_dir_all(&repo).unwrap();
+    }
+
+    /// Runs this PC's real git; skipped where none is installed.
+    #[tokio::test]
+    async fn input_reaches_git_on_stdin_within_its_limit() {
+        let Some(host) = real_git() else { return };
+        let folder = std::env::temp_dir();
+        let folder = folder.to_str().unwrap();
+        let hash = args(["hash-object", "--stdin"]);
+        let done = git_run_input(&host, folder, &hash, b"abc", LIMITS)
+            .await
+            .unwrap();
+        assert_eq!(
+            (done.exit, done.stdout.as_slice()),
+            (Some(0), &b"f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f\n"[..])
+        );
+        let large = vec![b'a'; MAX_INPUT + 1];
+        assert!(matches!(
+            git_run_input(&host, folder, &hash, &large, LIMITS).await,
+            Err(Failure::Other(_))
+        ));
     }
 }

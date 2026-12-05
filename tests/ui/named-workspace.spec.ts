@@ -203,7 +203,7 @@ test.describe('open window', () => {
     // Open is the default choice: Enter opens with what is checked.
     await expect(dialog.getByRole('button', { name: '열기' })).toBeFocused();
     await page.keyboard.press('Enter');
-    expect(await calls(page)).toEqual([['open', { chats: false, tunnels: ['t1'] }]]);
+    expect(await calls(page)).toEqual([['open', { chats: false, tunnels: ['t1'], agents: true }]]);
     expect(await page.evaluate(() => window.__namedWorkspaceClosed)).toBe(true);
   });
 
@@ -214,7 +214,38 @@ test.describe('open window', () => {
     await dialog.getByRole('checkbox', { name: /채팅 2개/ }).check();
     await dialog.getByRole('checkbox', { name: /db-t1/ }).uncheck();
     await dialog.getByRole('button', { name: '열기' }).click();
-    expect(await calls(page)).toEqual([['open', { chats: true, tunnels: [] }]]);
+    expect(await calls(page)).toEqual([['open', { chats: true, tunnels: [], agents: true }]]);
+    // Without an agent in its tabs, the window does not ask about agents.
+    await expect(dialog.getByRole('checkbox', { name: /이어 하기/ })).toHaveCount(0);
+  });
+
+  test('continues agents as the settings say, and can leave them out', async ({ page }) => {
+    const agent = { program: 'claude' as const, session: '0b6c1f2e-8d3a-4c5b-9e7f-1a2b3c4d5e6f' };
+    const withAgents: SavedWorkspace = {
+      v: 2,
+      root: {
+        type: 'group',
+        active: 0,
+        tabs: [
+          { kind: 'saved', profileId: 'p1', label: 'prod-web', folder: '/srv/app', agent },
+          { kind: 'local', targetId: 'pwsh', label: 'PowerShell 7', agent: { program: 'codex' } },
+        ],
+      },
+      focused: 0,
+      tunnels: [],
+      folders: [],
+    };
+    await show(page, openFixture({ saved: withAgents, existing: 0 }));
+    const dialog = page.getByRole('dialog', { name: '작업 공간 열기 · 운영' });
+    const agents = dialog.getByRole('checkbox', { name: /에이전트 2개 이어 하기/ });
+    await expect(agents).toBeChecked();
+    await agents.uncheck();
+    await dialog.getByRole('button', { name: '열기' }).click();
+    expect(await calls(page)).toEqual([['open', { chats: false, tunnels: [], agents: false }]]);
+    // With "continue agents" off in the settings, the box starts unchecked.
+    await page.evaluate(() => localStorage.setItem('dachsterm.lastWork.agents', 'false'));
+    await page.reload();
+    await expect(page.getByRole('checkbox', { name: /에이전트 2개 이어 하기/ })).not.toBeChecked();
   });
 
   test('cannot open when everything is skipped', async ({ page }) => {

@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon';
 import { desktop } from '../lib/ipc';
 import greeting from '../assets/brand/dachs-greeting.webp';
 import { shortcutOf } from './actionCatalog';
+import { LastWorkCard } from './LastWorkCard';
 import './palette.css';
 
 export function Welcome({
@@ -40,6 +41,7 @@ export function Welcome({
         </div>
         <img className="welcome-dachs" src={greeting} alt="" draggable={false} />
       </div>
+      <LastWorkCard />
       <div className="welcome-section-title">
         <h2>{t('welcome.quick')}</h2>
         <span>{t('welcome.tools')}</span>

@@ -2,6 +2,7 @@ import { chatPrograms, type ChatProgram } from '../features/chat/chatPlaces';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { TunnelConfig } from '../features/tunnels/tunnelConfig';
 import { tr, type MessageKey } from '../lib/i18n';
+import type { AgentRun } from '../lib/agentResume';
 import type { Profile } from '../lib/ipc';
 import {
   allTabs,
@@ -18,17 +19,28 @@ import {
   type MakeId,
   type TabRef,
 } from './workspaceLayout';
-import type { SavedNode, SavedTab, SavedWorkspace } from './workspaceSnapshot';
+import type { SavedNode, SavedTab, SavedWorkspace, WindowBounds } from './workspaceSnapshot';
 
 /** Where a restored tab goes: its group, its place among the group's restored tabs, and whether it shows. */
 export type Slot = { groupId: string; order: number; active: boolean };
 /** A saved tab resolved against what exists now. */
 export type ResolvedTab = { label: string } & (
-  | { kind: 'saved'; profile: Profile; folder?: string }
-  | { kind: 'local'; target: LocalTarget; cluster: boolean; folder?: string }
-  | { kind: 'chat'; profile: Profile | null; folder: string; program: ChatProgram }
+  | { kind: 'saved'; profile: Profile; folder?: string; agent?: AgentRun }
+  | { kind: 'local'; target: LocalTarget; cluster: boolean; folder?: string; agent?: AgentRun }
+  | {
+      kind: 'chat';
+      profile: Profile | null;
+      folder: string;
+      program: ChatProgram;
+      history?: string;
+    }
 );
 export type PlannedTab = ResolvedTab & { slot: Slot };
+/** An independent window to open again, with its tab on a saved connection (AW.12). */
+export type PlannedWindow = {
+  tab: Extract<ResolvedTab, { kind: 'saved' }>;
+  bounds?: WindowBounds;
+};
 export type Skipped = {
   /** Saved sessions deleted since, by the name they had. */
   deleted: string[];
@@ -47,6 +59,7 @@ export type RestorePlan = {
   focused: string;
   /** In saved order: groups depth first, then each group's order. */
   tabs: PlannedTab[];
+  windows: PlannedWindow[];
   tunnels: TunnelConfig[];
   skipped: Skipped;
 };
@@ -62,15 +75,22 @@ const defaultId: MakeId = () => crypto.randomUUID();
 const isProgram = (value: string): value is ChatProgram =>
   (chatPrograms as readonly string[]).includes(value);
 
+/** The tabs a plan continues an agent in: terminal tabs and windows that ran one. */
+export const agentTabs = (plan: Pick<RestorePlan, 'tabs' | 'windows'>) =>
+  [...plan.tabs, ...plan.windows.map((w) => w.tab)].filter((t) => t.kind !== 'chat' && t.agent)
+    .length;
+
 /** How many things a plan leaves out, for the confirmation window. */
 export const skippedCount = (s: Skipped) =>
   s.deleted.length + s.shells.length + s.serial.length + s.programs.length + s.tunnels;
 
 function resolve(tab: SavedTab, sources: PlanSources, skipped: Skipped): ResolvedTab | null {
+  const agent = tab.kind !== 'chat' && tab.agent ? { agent: tab.agent } : {};
   if (tab.kind === 'local') {
     const target = sources.locals.find((t) => t.id === tab.targetId);
     if (!target) return (void skipped.shells.push(tab.label), null);
-    return { kind: 'local', label: tab.label, target, cluster: !!tab.cluster, folder: tab.folder };
+    const cluster = !!tab.cluster;
+    return { kind: 'local', label: tab.label, target, cluster, folder: tab.folder, ...agent };
   }
   if (tab.kind === 'chat') {
     if (!isProgram(tab.program)) return (void skipped.programs.push(tab.label), null);
@@ -79,13 +99,15 @@ function resolve(tab: SavedTab, sources: PlanSources, skipped: Skipped): Resolve
         ? sources.profiles.find((p) => p.id === (tab.place as { profileId: string }).profileId)
         : null;
     if (profile === undefined) return (void skipped.deleted.push(tab.label), null);
-    return { kind: 'chat', label: tab.label, profile, folder: tab.folder, program: tab.program };
+    const history = tab.history ? { history: tab.history } : {};
+    const { label, folder, program } = tab;
+    return { kind: 'chat', label, profile, folder, program, ...history };
   }
   const profile = sources.profiles.find((p) => p.id === tab.profileId);
   if (!profile) return (void skipped.deleted.push(tab.label), null);
   if (profile.protocol === 'serial' && sources.open.has(profile.id))
     return (void skipped.serial.push(profile.name), null);
-  return { kind: 'saved', label: profile.name, profile, folder: tab.folder };
+  return { kind: 'saved', label: profile.name, profile, folder: tab.folder, ...agent };
 }
 
 /**
@@ -139,7 +161,16 @@ export function restorePlan(
     };
   };
   const root = build(saved.root) ?? { type: 'group', id: makeId(), tabs: [], active: '' };
-  const opened = new Set(tabs.flatMap((t) => (t.kind === 'saved' ? [t.profile.id] : [])));
+  const windows = (saved.windows ?? []).flatMap((w): PlannedWindow[] => {
+    const tab = resolve(w.tab, sources, skipped);
+    if (tab?.kind !== 'saved') return [];
+    return [{ tab, ...(w.bounds ? { bounds: w.bounds } : {}) }];
+  });
+  const opened = new Set(
+    [...tabs, ...windows.map((w) => w.tab)].flatMap((t) =>
+      t.kind === 'saved' ? [t.profile.id] : [],
+    ),
+  );
   const tunnels = saved.tunnels.flatMap((id) => {
     const config = sources.configs.find((c) => c.id === id);
     if (config && opened.has(config.profileId)) return [config];
@@ -150,6 +181,7 @@ export function restorePlan(
     root,
     focused: focused ?? first ?? groups(root)[0].id,
     tabs,
+    windows,
     tunnels,
     skipped,
   };

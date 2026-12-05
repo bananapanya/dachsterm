@@ -38,6 +38,41 @@ export type CodeEditorProps = {
 
 export type DiffLayout = 'split' | 'inline';
 
+export type DiffSideName = 'original' | 'modified';
+
+/** One change the diff shows, in lines from 1. A side without lines has `end` 0 and `start` the
+ * line it follows (0 before the first). */
+export type DiffChange = {
+  originalStart: number;
+  originalEnd: number;
+  modifiedStart: number;
+  modifiedEnd: number;
+};
+
+/** Where a diff's menu was opened: the side, its non-empty selections and the cursor's line. */
+export type DiffPick = {
+  side: DiffSideName;
+  selections: { start: number; end: number }[];
+  cursor: number;
+};
+
+export type DiffMenuItem = {
+  id: string;
+  label: string;
+  order: number;
+  /** Shown only while a side has a selection, or only while it has none. */
+  selection: boolean;
+  run: (pick: DiffPick) => void;
+};
+
+/** What a diff tab may read from its two sides and add to their right-click menus (GV.1). */
+export type DiffLines = {
+  /** Once the diff has been computed. */
+  changes(): Promise<DiffChange[]>;
+  /** On both sides, until the returned function removes it. */
+  addMenuItem(item: DiffMenuItem): () => void;
+};
+
 export type DiffEditorProps = {
   original: string;
   modified: string;
@@ -51,4 +86,5 @@ export type DiffEditorProps = {
   onDirtyChange?: (dirty: boolean) => void;
   onSave?: () => void;
   onReady?: (handle: EditorHandle) => void;
+  onDiffReady?: (lines: DiffLines) => void;
 };

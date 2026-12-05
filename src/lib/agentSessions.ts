@@ -32,6 +32,8 @@ const snapshot = () => current;
 
 /** The monitor's latest sessions, or null while the monitor is not reading. */
 export const useRunningAgents = () => useSyncExternalStore(subscribe, snapshot);
+/** The same outside a component, such as a restore asking which sessions still run (AW.12). */
+export const runningAgentsNow = snapshot;
 
 /**
  * Shares the monitor's sessions while it reads them. Null, and the monitor closing, take them

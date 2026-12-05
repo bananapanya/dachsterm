@@ -559,3 +559,92 @@ async fn compares_two_revisions_from_where_they_parted() {
     assert!(list(&host, &root, &missing).await.is_err());
     std::fs::remove_dir_all(&repo).unwrap();
 }
+
+#[test]
+fn a_session_commit_is_forty_hex_digits() {
+    let hash = "0123456789abcdef0123456789abcdef01234567";
+    let parsed: DiffBase =
+        serde_json::from_str(&format!(r#"{{"kind":"commit","hash":"{hash}"}}"#)).unwrap();
+    assert_eq!(parsed, DiffBase::Commit { hash: hash.into() });
+    assert!(check_base(&parsed).is_ok());
+    for bad in [
+        &hash[..39],
+        &format!("{hash}0"),
+        &"a".repeat(64),
+        &hash.to_uppercase(),
+        "HEAD",
+        "--output=x",
+        "refs/heads/main",
+    ] {
+        let base = DiffBase::Commit { hash: bad.into() };
+        assert!(check_base(&base).is_err(), "{bad}");
+    }
+}
+
+/// AW.5: a Codex session's start commit on this PC's real git lists what changed since, committed
+/// or not, with the files not yet tracked, and reads one file's diff from there.
+#[tokio::test]
+async fn compares_the_working_tree_with_a_session_commit() {
+    let Some(program) = crate::git_credential::git_program() else {
+        return;
+    };
+    let repo = std::env::temp_dir().join(format!("dachsterm-since-{} 한글", std::process::id()));
+    let _ = std::fs::remove_dir_all(&repo);
+    std::fs::create_dir_all(&repo).unwrap();
+    let root = repo.to_str().unwrap().replace('\\', "/");
+    let host = GitHost::Native(Some(program.clone()));
+    git(&repo, &["init", "-q", "-b", "main"]);
+    std::fs::write(repo.join("kept.txt"), "k\n").unwrap();
+    std::fs::write(repo.join("edited.txt"), "a\n").unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "start"]);
+    let start = std::process::Command::new(&program)
+        .current_dir(&repo)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    let hash = String::from_utf8(start.stdout).unwrap().trim().to_string();
+    // The session committed one change and left another uncommitted, and a new file untracked.
+    std::fs::write(repo.join("committed.txt"), "c\n").unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "session"]);
+    std::fs::write(repo.join("edited.txt"), "a\nb\n").unwrap();
+    std::fs::write(repo.join("새 파일.txt"), "u\n").unwrap();
+
+    let base = DiffBase::Commit { hash: hash.clone() };
+    let DiffList::Files { files, .. } = list(&host, &root, &base).await.unwrap() else {
+        panic!("stopped");
+    };
+    let mut changed: Vec<_> = files.iter().map(|f| (f.path.as_str(), f.change)).collect();
+    changed.sort_by_key(|f| f.0.to_string());
+    assert_eq!(
+        changed,
+        vec![
+            ("committed.txt", Change::Added),
+            ("edited.txt", Change::Modified),
+            ("새 파일.txt", Change::Untracked),
+        ]
+    );
+    let request = FileRequest {
+        root: &root,
+        base: &base,
+        path: "committed.txt",
+        old_path: None,
+        untracked: false,
+    };
+    let FileDiff::Text { text } = file(&host, request).await.unwrap() else {
+        panic!("not text");
+    };
+    assert!(
+        text.contains("+++ b/committed.txt") && text.contains("\n+c\n"),
+        "{text}"
+    );
+    let missing = DiffBase::Commit {
+        hash: "0123456789abcdef0123456789abcdef01234567".into(),
+    };
+    assert_eq!(
+        list(&host, &root, &missing).await.err().as_deref(),
+        Some("세션이 시작한 커밋을 이 저장소에서 찾을 수 없습니다.")
+    );
+    std::fs::remove_dir_all(&repo).unwrap();
+}

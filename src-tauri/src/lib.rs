@@ -98,6 +98,7 @@ mod updates;
 pub mod vault;
 #[cfg(windows)]
 mod webview_runtime;
+mod window_restore;
 pub mod windows;
 mod workspace;
 mod x11;
@@ -405,6 +406,9 @@ pub fn run() {
             named_workspaces::named_workspace_get,
             named_workspaces::named_workspace_save,
             named_workspaces::named_workspace_delete,
+            named_workspaces::last_work_get,
+            named_workspaces::last_work_mark,
+            named_workspaces::last_work_save,
             broadcast::broadcast_status,
             broadcast::broadcast_set,
             vault::vault_status,
@@ -444,6 +448,7 @@ pub fn run() {
             agent_channel::commands::agent_channel_state,
             agent_channel::commands::agent_channel_resume,
             agent_channel::commands::agent_channel_input,
+            agent_monitor::session_scope::agent_session_changes,
             session_management::session_templates,
             session_management::template_save,
             session_management::session_batch,
@@ -490,6 +495,8 @@ pub fn run() {
             commands::terminal_resize,
             windows::detach_terminal,
             windows::detached_info,
+            window_restore::detached_report,
+            window_restore::detached_windows,
             windows::attach_terminal,
             archive::archive_run,
             archive_view::archive_list,

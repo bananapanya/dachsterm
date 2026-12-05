@@ -6,9 +6,12 @@ export type ReviewNote = LineRange & { id: string; path: string; text: string };
 
 /**
  * Why a prompt was not filled in. The review never types into a terminal other than the one it
- * was opened for, and never into one that would pass the text on to other panes.
+ * was opened for, and never into one that would pass the text on to other panes. A review opened
+ * for an agent session fills the tab or the chat running it (`chat`), or, when neither is known,
+ * leaves the text on the clipboard (`unknown`).
  */
-export type Delivery = 'sent' | 'closed' | 'changed' | 'disconnected' | 'shared';
+export type Delivery =
+  'sent' | 'closed' | 'changed' | 'disconnected' | 'shared' | 'chat' | 'unknown';
 export const deliveryText: Record<Delivery, string> = {
   get sent() {
     return tr('git.review.promptInsertedPleaseReviewThe');
@@ -24,6 +27,12 @@ export const deliveryText: Record<Delivery, string> = {
   },
   get shared() {
     return tr('git.review.targetTerminalIsInSimultaneous');
+  },
+  get chat() {
+    return tr('git.review.filledChat');
+  },
+  get unknown() {
+    return tr('git.review.copiedNoTab');
   },
 };
 

@@ -1,5 +1,6 @@
 {
   "settings.title": "Settings",
+  "settings.general": "General",
   "settings.language": "Language",
   "settings.categories": "Settings categories",
   "settings.languageHelp": "Choose the display language for the session list and SSH sign-in.",

@@ -2,32 +2,55 @@ import type { ChatWorkspace } from '../features/chat/chatPlaces';
 import type { TerminalSession } from '../features/terminal/session';
 import type { TunnelStatus } from '../features/tunnels/serverPorts';
 import { belongsTo, isActive, type TunnelConfig } from '../features/tunnels/tunnelConfig';
+import type { AgentRun } from '../lib/agentResume';
 import { tr, type MessageKey } from '../lib/i18n';
 import type { NamedFolder } from '../lib/workspaceFolders';
 import { localClusterOf } from './connectionSections';
 import { tabKey, type GroupNode, type Layout, type LayoutNode } from './workspaceLayout';
 
 /**
- * A named workspace as `named_workspace_*` keeps it (IX.9). It holds identifiers, positions,
- * folders and names only: never a secret, a reference to one, a command or terminal output. The
- * backend refuses any other field.
+ * A named workspace as `named_workspace_*` keeps it (IX.9), and the last work (AW.12). It holds
+ * identifiers, positions, folders and names only: never a secret, a reference to one, a command or
+ * terminal output. The backend refuses any other field. Format 2 adds a terminal tab's agent, a
+ * chat's history entry and independent windows; a format 1 one reads as it is.
  */
 export type SavedChatPlace = { kind: 'ssh'; profileId: string } | { kind: 'local' };
 export type SavedTab =
-  | { kind: 'saved'; profileId: string; label: string; folder?: string }
-  | { kind: 'local'; targetId: string; label: string; cluster?: true; folder?: string }
-  | { kind: 'chat'; place: SavedChatPlace; label: string; folder: string; program: string };
+  | { kind: 'saved'; profileId: string; label: string; folder?: string; agent?: AgentRun }
+  | {
+      kind: 'local';
+      targetId: string;
+      label: string;
+      cluster?: true;
+      folder?: string;
+      agent?: AgentRun;
+    }
+  | {
+      kind: 'chat';
+      place: SavedChatPlace;
+      label: string;
+      folder: string;
+      program: string;
+      /** The chat's entry in the chat history, which it continues from (AC.9). */
+      history?: string;
+    };
+/** A window's place and inner size in logical pixels. */
+export type WindowBounds = { x: number; y: number; width: number; height: number };
+/** An independent terminal window: its one tab, and where it was when that is known. */
+export type SavedWindow = { tab: Extract<SavedTab, { kind: 'saved' }>; bounds?: WindowBounds };
 export type SavedNode =
   | { type: 'group'; tabs: SavedTab[]; active: number }
   | { type: 'split'; dir: 'row' | 'column'; sizes: number[]; children: SavedNode[] };
 export type SavedWorkspace = {
-  v: 1;
+  v: 1 | 2;
+  /** One empty group when every tab is in a window of its own. */
   root: SavedNode;
   /** The focused group's number, counting groups depth first. */
   focused: number;
   /** Saved tunnel configurations started once their session's tab connects. */
   tunnels: string[];
   folders: NamedFolder[];
+  windows?: SavedWindow[];
 };
 export type NamedWorkspaceEntry = { id: string; name: string; updated: number };
 export type NamedWorkspace = NamedWorkspaceEntry & { data: SavedWorkspace };
@@ -54,13 +77,19 @@ type SessionLike = Pick<
   TerminalSession,
   'tabId' | 'kind' | 'profile' | 'localTarget' | 'fileLocation' | 'snapshot'
 > & { connectionId: string };
-/** A chat tab as it would open again: its place, folder and program, and its header. */
-export type ChatOf = (id: string) => (ChatWorkspace & { label: string }) | undefined;
+/** A chat tab as it would open again: its place, folder, program and history entry, and header. */
+export type ChatOf = (
+  id: string,
+) => (ChatWorkspace & { label: string; history?: string }) | undefined;
 
-export type CaptureSources = {
-  sessions: readonly SessionLike[];
+export type CaptureSources<S extends SessionLike = SessionLike> = {
+  sessions: readonly S[];
   /** Chat tabs; absent where chats are not kept. */
   chat?: ChatOf;
+  /** A terminal tab's agent (AW.12); absent where agents are not kept. */
+  agent?: (session: S) => AgentRun | undefined;
+  /** The folder a tab was restored with, while it does not know its own yet. */
+  folder?: (session: S) => string | undefined;
 };
 
 /** A tunnel offered for saving: one of a saved configuration, running on a tab being saved. */
@@ -83,21 +112,36 @@ const hasControl = (text: string) => /\p{Cc}/u.test(text);
 export const shortLabel = (text: string) =>
   [...text].slice(0, MAX_LABEL).join('') || tr('app.workspaceSnapshot.tab');
 
-/** The folder a terminal tab should open in again, or none for its login or home folder. */
-export function folderOf(session: SessionLike): string | undefined {
-  const { kind, profile } = session;
-  if (kind === 'ssh' && (profile.tmuxSession || profile.workspace === 'kubernetes')) return;
-  if (kind !== 'ssh' && kind !== 'local') return;
-  if (kind === 'local' && localClusterOf(profile)) return;
-  const folder = session.fileLocation() ?? session.snapshot().directory ?? undefined;
-  return folder && !hasControl(folder) && new TextEncoder().encode(folder).length <= 4096
-    ? folder
-    : undefined;
+/** Whether a tab's shell is one an agent can be typed into again: SSH or this PC's, no cluster. */
+function canResume({ kind, profile }: SessionLike) {
+  if (kind === 'ssh') return profile.workspace !== 'kubernetes';
+  return kind === 'local' && !localClusterOf(profile);
 }
 
-function savedSession(session: SessionLike): SavedTab | UnsavedKind {
-  const folder = folderOf(session);
-  const at = folder ? { folder } : {};
+/** Whether a tab opens in a folder again: tmux, the Kubernetes workspace and a cluster do not. */
+function keepsFolder({ kind, profile }: SessionLike) {
+  if (kind === 'ssh') return !profile.tmuxSession && profile.workspace !== 'kubernetes';
+  return kind === 'local' && !localClusterOf(profile);
+}
+
+const pathOk = (folder: string | null | undefined): folder is string =>
+  !!folder && !hasControl(folder) && new TextEncoder().encode(folder).length <= 4096;
+
+/** The folder a terminal tab should open in again, or none for its login or home folder. */
+export function folderOf(session: SessionLike): string | undefined {
+  if (!keepsFolder(session)) return;
+  const folder = session.fileLocation() ?? session.snapshot().directory;
+  return pathOk(folder) ? folder : undefined;
+}
+
+function savedSession<S extends SessionLike>(
+  session: S,
+  sources: CaptureSources<S>,
+): SavedTab | UnsavedKind {
+  const restored = keepsFolder(session) ? sources.folder?.(session) : undefined;
+  const folder = folderOf(session) ?? (pathOk(restored) ? restored : undefined);
+  const agent = canResume(session) ? sources.agent?.(session) : undefined;
+  const at = { ...(folder ? { folder } : {}), ...(agent ? { agent } : {}) };
   if (session.kind === 'pod') return 'pod';
   if (session.kind === 'local' && session.localTarget) {
     const cluster = localClusterOf(session.profile) ? { cluster: true as const } : {};
@@ -113,13 +157,17 @@ function savedSession(session: SessionLike): SavedTab | UnsavedKind {
   };
 }
 
-function savedGroup(group: GroupNode, sources: CaptureSources, capture: Capture) {
+function savedGroup<S extends SessionLike>(
+  group: GroupNode,
+  sources: CaptureSources<S>,
+  capture: Capture,
+) {
   const kept: { tab: SavedTab; key: string }[] = [];
   for (const ref of group.tabs) {
     let saved: SavedTab | UnsavedKind;
     if (ref.kind === 'session') {
       const session = sources.sessions.find((s) => s.tabId === ref.tabId);
-      saved = session ? savedSession(session) : 'pod';
+      saved = session ? savedSession(session, sources) : 'pod';
     } else if (ref.kind === 'chat') {
       const chat = sources.chat?.(ref.id);
       saved = chat
@@ -130,6 +178,7 @@ function savedGroup(group: GroupNode, sources: CaptureSources, capture: Capture)
             label: shortLabel(chat.label),
             folder: chat.folder,
             program: chat.program,
+            ...(chat.history ? { history: chat.history } : {}),
           }
         : 'chat';
     } else saved = ref.kind === 'diff' ? 'file' : ref.kind;
@@ -145,9 +194,9 @@ function savedGroup(group: GroupNode, sources: CaptureSources, capture: Capture)
  * shells, and chat tabs when `chat` is given, in their groups. Groups left without a tab go, and a
  * split left with one child becomes that child.
  */
-export function captureWorkspace(
+export function captureWorkspace<S extends SessionLike>(
   layout: Layout,
-  sources: CaptureSources,
+  sources: CaptureSources<S>,
   running: { tunnels: readonly TunnelStatus[]; configs: readonly TunnelConfig[] } = {
     tunnels: [],
     configs: [],
@@ -208,7 +257,7 @@ export function captureWorkspace(
     const choice = { config, label: shortLabel(config.name) };
     (config.autoStart ? capture.autoStart : capture.tunnels).push(choice);
   }
-  capture.data = { v: 1, root, focused, tunnels: [], folders: [] };
+  capture.data = { v: 2, root, focused, tunnels: [], folders: [] };
   return capture;
 }
 
