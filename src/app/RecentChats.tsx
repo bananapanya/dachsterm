@@ -1,15 +1,7 @@
 import { useTranslation } from '../lib/i18n';
-import { useState } from 'react';
-import {
-  anchorBelow,
-  ContextMenu,
-  isMenuKey,
-  type MenuItem,
-  type MenuPoint,
-} from '../components/ContextMenu';
-import { Icon } from '../components/Icon';
 import type { ChatProgram } from '../features/chat/chatPlaces';
 import type { Profile } from '../lib/ipc';
+import { ShortcutRows } from './ShortcutRows';
 
 /** A workspace a chat was opened in, as the connection tree lists it. */
 export type RecentChat = {
@@ -44,62 +36,38 @@ export type ChatShortcuts = {
  */
 export function RecentChats({ rows }: { rows: RecentChat[] }) {
   const t = useTranslation();
-  const [menu, setMenu] = useState<{ at: MenuPoint; row: RecentChat } | null>(null);
-  const items = (row: RecentChat): MenuItem[] => [
-    { label: row.open ? t('tree.goChat') : t('tree.openChat'), shortcut: 'Enter', run: row.go },
-    ...(row.open ? [{ label: t('tree.newChat'), run: row.again }] : []),
-    { label: t('tree.forgetChat'), separated: true, run: row.forget },
-  ];
   return (
-    <>
-      <ul className="recent-chats" aria-label={t('tree.chats')}>
-        {rows.map((row) => (
-          <li key={row.key} className="recent-chat">
-            <button
-              className="recent-chat-target"
-              onClick={row.go}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setMenu({ at: { x: e.clientX, y: e.clientY }, row });
-              }}
-              onKeyDown={(e) => {
-                if (!isMenuKey(e)) return;
-                e.preventDefault();
-                setMenu({ at: anchorBelow(e.currentTarget), row });
-              }}
-              title={t(row.open ? 'tree.chatGoHint' : 'tree.chatOpenHint', {
-                place: `${row.program} · ${row.title} · ${row.detail}`,
-              })}
-            >
-              <Icon name="chat" size={14} />
-              <strong>{row.title}</strong>
-              <span className="row-detail">{row.detail}</span>
-              <small className="recent-chat-program">{row.program}</small>
-              {row.open && <small className="recent-chat-open">{t('tree.chatOpen')}</small>}
-            </button>
-            <button
-              className="recent-chat-forget"
-              aria-label={t('tree.chatRemove', {
-                name: row.title,
-                detail: row.detail,
-                program: row.program,
-              })}
-              title={t('tree.forgetChat')}
-              onClick={row.forget}
-            >
-              <Icon name="close" size={12} />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {menu && (
-        <ContextMenu
-          label={t('tree.chatActions', { name: menu.row.title })}
-          at={menu.at}
-          items={items(menu.row)}
-          close={() => setMenu(null)}
-        />
-      )}
-    </>
+    <ShortcutRows
+      label={t('tree.chats')}
+      rows={rows.map((row) => ({
+        key: row.key,
+        icon: 'chat',
+        title: row.title,
+        detail: row.detail,
+        badge: row.program,
+        note: row.open ? t('tree.chatOpen') : undefined,
+        hint: t(row.open ? 'tree.chatGoHint' : 'tree.chatOpenHint', {
+          place: `${row.program} · ${row.title} · ${row.detail}`,
+        }),
+        go: row.go,
+        menuLabel: t('tree.chatActions', { name: row.title }),
+        items: () => [
+          {
+            label: row.open ? t('tree.goChat') : t('tree.openChat'),
+            shortcut: 'Enter',
+            run: row.go,
+          },
+          ...(row.open ? [{ label: t('tree.newChat'), run: row.again }] : []),
+          { label: t('tree.forgetChat'), separated: true, run: row.forget },
+        ],
+        removeLabel: t('tree.chatRemove', {
+          name: row.title,
+          detail: row.detail,
+          program: row.program,
+        }),
+        removeTitle: t('tree.forgetChat'),
+        remove: row.forget,
+      }))}
+    />
   );
 }

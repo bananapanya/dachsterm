@@ -28,23 +28,33 @@ function savedChoices(): Record<string, unknown> {
     : {};
 }
 
+/** A stored `{ mode, start }` read as a choice; an unknown or missing part is the plain option. */
+export function choiceOf(command: AgentCommand, entry: unknown): AgentChoice {
+  const { mode, start } = (entry && typeof entry === 'object' ? entry : {}) as {
+    mode?: unknown;
+    start?: unknown;
+  };
+  return {
+    program: command,
+    mode: modesOf(command).some((m) => m.id === mode) ? (mode as string) : modesOf(command)[0].id,
+    start: startsOf(command).some((s) => s.id === start)
+      ? (start as string)
+      : startsOf(command)[0].id,
+  };
+}
+
 /** The mode and start way last used with an agent, or its plain first options. */
 export function lastChoice(command: AgentCommand): AgentChoice {
-  const plain = { program: command, mode: modesOf(command)[0].id, start: startsOf(command)[0].id };
   try {
-    const entry = savedChoices()[command];
-    if (!entry || typeof entry !== 'object') return plain;
-    const { mode, start } = entry as { mode?: unknown; start?: unknown };
-    return {
-      program: command,
-      mode: modesOf(command).some((m) => m.id === mode) ? (mode as string) : plain.mode,
-      start: startsOf(command).some((s) => s.id === start) ? (start as string) : plain.start,
-    };
+    return choiceOf(command, savedChoices()[command]);
   } catch {
     // Blocked storage or a damaged value: the plain options still start the agent.
-    return plain;
+    return choiceOf(command, null);
   }
 }
+
+export const isAgentCommand = (value: unknown): value is AgentCommand =>
+  value === 'claude' || value === 'codex';
 
 export function rememberChoice(choice: AgentChoice) {
   try {
@@ -65,4 +75,20 @@ export function rememberChoice(choice: AgentChoice) {
 export function startFolderProblem(remote: boolean, folder: string): string | null {
   if (remote) return folderProblem(folder);
   return /\p{Cc}/u.test(folder) || folder.length > 4096 ? tr('lib.shell.checkFolderPath') : null;
+}
+
+export const MAX_FAVORITE_NAME = 60;
+
+/** Whether a folder favorite's name cannot be kept. */
+export const favoriteNameProblem = (name: string) =>
+  !name.trim() || name.length > MAX_FAVORITE_NAME || /\p{Cc}/u.test(name);
+
+/** The name a favorite gets when none is typed: the folder's last part, else the session's. */
+export function defaultFavoriteName(folder: string, sessionName: string) {
+  const last =
+    folder
+      .split(/[\\/]+/)
+      .filter(Boolean)
+      .pop() ?? '';
+  return (last || sessionName).slice(0, MAX_FAVORITE_NAME);
 }

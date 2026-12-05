@@ -29,12 +29,13 @@ import {
   type TreeFolder,
 } from './connectionSections';
 import { RecentChats, type ChatShortcuts } from './RecentChats';
+import { ShortcutRows, type ShortcutRow } from './ShortcutRows';
 import './connectionTree.css';
 
 export type TreeActions = {
   connect: (profile: Profile) => void;
-  /** Asks for a folder and a preset, then starts a CLI agent in a new SSH tab. */
-  startAgent: (profile: Profile) => void;
+  /** Asking for a folder and a preset to start a CLI agent in a new SSH tab; folder favorites. */
+  agents: { ask: (profile: Profile) => void; favorites: ShortcutRow[] };
   /** Opening a session as a chat, and the workspaces chats were opened in. */
   chats: ChatShortcuts;
   edit: (profile: Profile) => void;
@@ -136,7 +137,7 @@ export function ConnectionTree({
     ...((p.protocol ?? 'ssh') === 'ssh'
       ? [
           { label: t('tree.chat'), shortcut: enter(true, p), run: () => actions.chats.ask(p) },
-          { label: t('tree.agent'), run: () => actions.startAgent(p) },
+          { label: t('tree.agent'), run: () => actions.agents.ask(p) },
           ...(handoff.can('portOpenCheck')
             ? [
                 {
@@ -313,6 +314,8 @@ export function ConnectionTree({
   );
 
   const searching = term !== '';
+  const folderStars = actions.agents.favorites;
+  const starred = sections.favorites.length + folderStars.length;
   return (
     <div className="conn-tree">
       {searching ? (
@@ -325,14 +328,11 @@ export function ConnectionTree({
         </section>
       ) : (
         <>
-          {sections.favorites.length > 0 &&
-            section(
-              'favorites',
-              t('tree.favorites'),
-              'star',
-              sections.favorites.length,
-              sections.favorites.map((p) => row(p, 1, 'favorite')),
-            )}
+          {starred > 0 &&
+            section('favorites', t('tree.favorites'), 'star', starred, [
+              ...sections.favorites.map((p) => row(p, 1, 'favorite')),
+              <ShortcutRows key="folders" label={t('tree.favorites')} rows={folderStars} />,
+            ])}
           {sections.recent.length > 0 &&
             section(
               'recent',

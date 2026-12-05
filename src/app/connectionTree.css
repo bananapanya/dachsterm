@@ -124,7 +124,7 @@
 .conn-tree .profile-target,
 .conn-tree .profile-shortcut-target,
 .conn-tree .local-target,
-.conn-tree .recent-chat-target {
+.conn-tree .tree-shortcut-target {
   display: flex;
   justify-content: flex-start;
   width: 100%;
@@ -143,25 +143,25 @@
 .conn-tree .profile-target:hover,
 .conn-tree .profile-shortcut-target:hover,
 .conn-tree .local-target:hover:enabled,
-.recent-chat:hover {
+.tree-shortcut:hover {
   background: var(--color-surface-panel);
 }
 .conn-tree .profile-target:focus-visible,
 .conn-tree .profile-shortcut-target:focus-visible,
 .conn-tree .local-target:focus-visible,
-.conn-tree .recent-chat-target:focus-visible {
+.conn-tree .tree-shortcut-target:focus-visible {
   outline-offset: calc(-1 * var(--border-width-focus));
 }
 .conn-tree .profile-target svg,
 .conn-tree .profile-shortcut-target svg,
 .conn-tree .local-target svg,
-.conn-tree .recent-chat-target svg {
+.conn-tree .tree-shortcut-target svg {
   flex-shrink: 0;
   color: var(--color-text-secondary);
 }
 .profile-target strong,
 .profile-shortcut-target strong,
-.recent-chat-target strong,
+.tree-shortcut-target strong,
 .local-target span {
   flex: 0 1 auto;
   min-width: 0;
@@ -186,34 +186,34 @@
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
 }
-/* Recent chat workspaces: the row opens, the ✕ beside it shows on hover or focus. */
-.recent-chats {
+/* Shortcut rows (recent chats, folder favorites): the row opens, the ✕ beside it shows on hover or focus. */
+.tree-shortcuts {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.recent-chat {
+.tree-shortcut {
   display: flex;
   align-items: center;
   border-radius: var(--radius-small);
 }
-.conn-tree .recent-chat-target {
+.conn-tree .tree-shortcut-target {
   flex: 1;
   min-width: 0;
   padding-right: var(--space-xxs);
 }
-.recent-chat-program {
+.tree-shortcut-badge {
   flex-shrink: 0;
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--font-caption);
 }
-.recent-chat-open {
+.tree-shortcut-note {
   flex-shrink: 0;
   color: var(--color-action-primary);
   font-size: var(--font-caption);
 }
-.recent-chat-forget {
+.tree-shortcut-remove {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
@@ -225,11 +225,11 @@
   color: var(--color-text-secondary);
   opacity: 0;
 }
-.recent-chat:hover .recent-chat-forget,
-.recent-chat:focus-within .recent-chat-forget {
+.tree-shortcut:hover .tree-shortcut-remove,
+.tree-shortcut:focus-within .tree-shortcut-remove {
   opacity: 1;
 }
-.recent-chat-forget:hover {
+.tree-shortcut-remove:hover {
   color: var(--color-text-primary);
 }
 .tree-note,

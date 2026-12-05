@@ -215,7 +215,7 @@ export function App() {
     workspace.open(sessionRef(session), opening.beside);
     agent.connect(session, value, remember, opening);
   }
-  const agent = useAgentLaunch((place, opening) => openTab(place, opening));
+  const agent = useAgentLaunch((p, o) => openTab(p, o), snapshot.profiles, localCatalog.targets);
   function openLocal(target: LocalTarget, at: LocalOpening = {}) {
     const session = localSession(target, at, theme);
     setTabs((previous) => [...previous, session]);
@@ -531,7 +531,7 @@ export function App() {
                   toggle={tree.toggle}
                   actions={{
                     connect: (p) => requestConnect(p),
-                    startAgent: (p) => agent.ask(p),
+                    agents: agent.tree,
                     chats: chats.tree,
                     edit: setForm,
                     toggleFavorite: (p) =>

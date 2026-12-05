@@ -43,6 +43,7 @@
     "test:session-log": "node scripts/test-session-log-native.mjs",
     "test:connect": "node scripts/test-connect-native.mjs",
     "test:named-workspace": "node scripts/test-named-workspace-native.mjs",
+    "test:folder-favorites": "node scripts/test-folder-favorites-native.mjs",
     "test:import-detect": "node scripts/test-import-detect-native.mjs",
     "test:ui": "playwright test",
     "audit:ui": "node scripts/audit-ui.mjs",

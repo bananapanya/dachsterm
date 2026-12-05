@@ -1,5 +1,9 @@
 {
   "agents.agentHere.clearToUseHomeFolder": "Leave empty for the home folder",
+  "agents.agentHere.checkName": "A favorite name has 1 to 60 characters and no line breaks.",
+  "agents.agentHere.editTitle": "Edit {agent} favorite",
+  "agents.agentHere.favoriteName": "Favorite name",
+  "agents.agentHere.keepFavorite": "Add to favorites (start in one click from the connection list)",
   "agents.agentHere.title": "Start {agent}",
   "agents.agentLaunchDialog.agentStart": "Agent Launch",
   "agents.agentLaunchDialog.clearToUseLoginFolder": "Clear to login folder",

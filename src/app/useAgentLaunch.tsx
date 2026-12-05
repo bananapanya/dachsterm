@@ -4,9 +4,12 @@ import { AgentHereDialog } from '../features/agents/AgentHereDialog';
 import type { AgentCommand } from '../features/agents/agentHere';
 import { connectWithLaunch, firstLine } from '../features/terminal/launch';
 import type { TerminalSession } from '../features/terminal/session';
+import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { Profile } from '../lib/ipc';
 import { tr } from '../lib/i18n';
+import { agentOpening, favoritePlaceOf, type FolderFavorite } from './folderFavorites';
 import { folderOf, type Opening, type TabPlace } from './tabOpening';
+import { useFolderFavorites } from './useFolderFavorites';
 import type { Beside } from './useWorkspaceLayout';
 
 type Here = { place: TabPlace; session: TerminalSession; agent: AgentCommand; beside?: Beside };
@@ -15,15 +18,33 @@ type Here = { place: TabPlace; session: TerminalSession; agent: AgentCommand; be
  * Starting an agent: the confirmation from the agent presets, then a new terminal tab that runs
  * the command once. The two features meet only here. A tab that only starts in a folder connects
  * the same way, and shows the same note when its line could not be typed. From a tab's menu, the
- * agent starts on the same target in the folder that tab's shell is in.
+ * agent starts on the same target in the folder that tab's shell is in, and that start can be kept
+ * as a folder favorite of the connection tree.
  */
-export function useAgentLaunch(open: (place: TabPlace, opening: Opening) => void) {
+export function useAgentLaunch(
+  open: (place: TabPlace, opening: Opening) => void,
+  profiles: readonly Profile[],
+  locals: readonly LocalTarget[],
+) {
   const [asking, setAsking] = useState<{ profile: Profile; folder?: string } | null>(null);
   const [here, setHere] = useState<Here | null>(null);
+  const [editing, setEditing] = useState<{ favorite: FolderFavorite; placeName: string } | null>(
+    null,
+  );
   const [missed, setMissed] = useState<{ session: TerminalSession; line: string } | null>(null);
+  const favorites = useFolderFavorites({
+    profiles,
+    locals,
+    open,
+    edit: (favorite, placeName) => setEditing({ favorite, placeName }),
+  });
+  const ask = (profile: Profile, folder?: string) => setAsking({ profile, folder });
+  const herePlace = here && favoritePlaceOf(here.place);
   return {
     /** Asks first; `folder` comes from the file tree, otherwise the user may type one. */
-    ask: (profile: Profile, folder?: string) => setAsking({ profile, folder }),
+    ask,
+    /** What the connection tree shows and starts. */
+    tree: { ask, favorites: favorites.rows },
     here: (place: TabPlace, session: TerminalSession, agent: AgentCommand, beside?: Beside) =>
       setHere({ place, session, agent, beside }),
     connect(session: TerminalSession, secret: string | null, remember: boolean, start: Opening) {
@@ -55,18 +76,46 @@ export function useAgentLaunch(open: (place: TabPlace, opening: Opening) => void
             sessionName={here.session.profile.name}
             remote={here.place.kind === 'saved'}
             folder={folderOf(here.session)}
-            start={(command, folder) => {
+            favorite={herePlace ? { kind: 'offer' } : undefined}
+            start={({ command, folder, choice, favorite }) => {
+              if (herePlace && favorite !== null) {
+                const agent = { ...choice, program: here.agent };
+                const id = crypto.randomUUID();
+                const failed = favorites.keep({
+                  id,
+                  name: favorite,
+                  place: herePlace,
+                  folder,
+                  agent,
+                });
+                if (failed) return failed;
+              }
               setHere(null);
-              const { place, beside } = here;
-              // A server shell gets `cd` and the command in one line; this PC's starts in the folder.
-              open(
-                place,
-                place.kind === 'saved'
-                  ? { beside, launch: { folder, command } }
-                  : { beside, folder: folder || undefined, launch: { folder: '', command } },
-              );
+              open(here.place, agentOpening(here.place, folder, command, here.beside));
             }}
             close={() => setHere(null)}
+          />
+        )}
+        {editing && (
+          <AgentHereDialog
+            agent={editing.favorite.agent.program}
+            sessionName={editing.placeName}
+            remote={editing.favorite.place.kind === 'saved'}
+            folder={editing.favorite.folder}
+            favorite={{ kind: 'edit', name: editing.favorite.name, choice: editing.favorite.agent }}
+            start={({ folder, choice, favorite }) => {
+              const { favorite: kept } = editing;
+              const agent = { ...choice, program: kept.agent.program };
+              const failed = favorites.keep({
+                ...kept,
+                name: favorite ?? kept.name,
+                folder,
+                agent,
+              });
+              if (failed) return failed;
+              setEditing(null);
+            }}
+            close={() => setEditing(null)}
           />
         )}
         {missed && (

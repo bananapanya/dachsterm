@@ -147,7 +147,7 @@ function Page() {
             toggle={() => {}}
             actions={{
               connect: () => {},
-              startAgent: () => {},
+              agents: { ask: () => {}, favorites: [] },
               chats: { ask: () => {}, opens: () => false, recent: [] },
               edit: () => {},
               toggleFavorite: () => {},

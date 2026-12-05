@@ -2,9 +2,17 @@ import { useState } from 'react';
 import { defaultChoice, Dialog } from '../../components/Dialog';
 import { tr } from '../../lib/i18n';
 import { startLine } from '../../lib/shell';
-import { buildAgentCommand, dangerWarning, isDangerousCommand } from './agentOptions';
 import {
+  buildAgentCommand,
+  dangerWarning,
+  isDangerousCommand,
+  type AgentChoice,
+} from './agentOptions';
+import {
+  defaultFavoriteName,
+  favoriteNameProblem,
   lastChoice,
+  MAX_FAVORITE_NAME,
   modesOf,
   rememberChoice,
   startFolderProblem,
@@ -13,17 +21,28 @@ import {
 } from './agentHere';
 import './agents.css';
 
-const agentNames: Record<AgentCommand, string> = { claude: 'Claude Code', codex: 'Codex' };
+export const agentNames: Record<AgentCommand, string> = { claude: 'Claude Code', codex: 'Codex' };
+
+/** What the dialog ends with: the line to run, and the favorite to keep when one was asked for. */
+export type AgentHereResult = {
+  command: string;
+  folder: string;
+  choice: AgentChoice;
+  /** The favorite's name, or null when none is kept. */
+  favorite: string | null;
+};
 
 /**
  * Starting Claude Code or Codex from a tab, in the folder its shell is in now. The mode and start
- * way are the ones last used with that agent, so a usual start is one Enter.
+ * way are the ones last used with that agent, so a usual start is one Enter. The start can also be
+ * kept as a folder favorite; `edit` changes such a favorite without starting anything.
  */
 export function AgentHereDialog({
   agent,
   sessionName,
   remote,
   folder: knownFolder,
+  favorite,
   start,
   close,
 }: {
@@ -33,18 +52,32 @@ export function AgentHereDialog({
   remote: boolean;
   /** The tab's folder, or nothing while its shell has not reported one. */
   folder?: string;
-  start: (command: string, folder: string) => void;
+  /** Offers to keep the start as a favorite, or edits a kept one; none where none can be kept. */
+  favorite?: { kind: 'offer' } | { kind: 'edit'; name: string; choice: AgentChoice };
+  /** Returns why it could not be done, which the dialog then shows and stays open. */
+  start: (result: AgentHereResult) => string | void;
   close: () => void;
 }) {
-  const [choice, setChoice] = useState(() => lastChoice(agent));
+  const editing = favorite?.kind === 'edit' ? favorite : null;
+  const [choice, setChoice] = useState(() => editing?.choice ?? lastChoice(agent));
   const [typed, setTyped] = useState(knownFolder ?? '');
+  const [keep, setKeep] = useState(!!editing);
+  const [name, setName] = useState(editing?.name ?? '');
+  const [failed, setFailed] = useState<string | null>(null);
   const folder = typed.trim();
+  const keptName = name.trim() || defaultFavoriteName(folder, sessionName);
   const problem = startFolderProblem(remote, folder);
+  const nameProblem =
+    keep && favoriteNameProblem(keptName) ? tr('agents.agentHere.checkName') : null;
   const command = buildAgentCommand(choice);
   const danger = isDangerousCommand(command);
   return (
     <Dialog
-      title={tr('agents.agentHere.title', { agent: agentNames[agent] })}
+      title={
+        editing
+          ? tr('agents.agentHere.editTitle', { agent: agentNames[agent] })
+          : tr('agents.agentHere.title', { agent: agentNames[agent] })
+      }
       description={sessionName}
       close={close}
     >
@@ -52,9 +85,9 @@ export function AgentHereDialog({
         className="agent-launch"
         onSubmit={(e) => {
           e.preventDefault();
-          if (problem) return;
-          rememberChoice(choice);
-          start(command, folder);
+          if (problem || nameProblem) return;
+          if (!editing) rememberChoice(choice);
+          setFailed(start({ command, folder, choice, favorite: keep ? keptName : null }) || null);
         }}
       >
         <label>
@@ -110,6 +143,30 @@ export function AgentHereDialog({
             </span>
           )}
         </div>
+        {favorite?.kind === 'offer' && (
+          <label className="checkbox">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+            {tr('agents.agentHere.keepFavorite')}
+          </label>
+        )}
+        {keep && (
+          <label>
+            {tr('agents.agentHere.favoriteName')}
+            <input
+              value={name}
+              placeholder={defaultFavoriteName(folder, sessionName)}
+              maxLength={MAX_FAVORITE_NAME}
+              aria-invalid={!!nameProblem}
+              onChange={(e) => setName(e.target.value)}
+            />
+            {nameProblem && <span className="field-help agent-launch-error">{nameProblem}</span>}
+          </label>
+        )}
+        {failed && (
+          <p role="alert" className="field-help agent-launch-error">
+            {failed}
+          </p>
+        )}
         <div className="form-actions">
           <button type="button" onClick={close}>
             {tr('common.cancel')}
@@ -117,10 +174,10 @@ export function AgentHereDialog({
           <button
             className="primary"
             // Without a folder yet, the folder field takes the focus.
-            ref={knownFolder ? defaultChoice : undefined}
-            disabled={!!problem}
+            ref={knownFolder || editing ? defaultChoice : undefined}
+            disabled={!!problem || !!nameProblem}
           >
-            {tr('common.start')}
+            {editing ? tr('common.save') : tr('common.start')}
           </button>
         </div>
       </form>

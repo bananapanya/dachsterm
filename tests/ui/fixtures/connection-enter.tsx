@@ -51,7 +51,7 @@ function Fixture() {
   const [asking, setAsking] = useState<Profile | null>(null);
   const actions: TreeActions = {
     connect: setAsking,
-    startAgent: ignore,
+    agents: { ask: ignore, favorites: [] },
     chats: { ask: (p) => state.chats.push(p.id), opens: (p) => opensAsChat(p), recent: [] },
     edit: ignore,
     toggleFavorite: ignore,
