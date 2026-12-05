@@ -10,6 +10,7 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 
 | 범위 | 마지막 기록 |
 |---|---|
+| T.8 창 모양과 Studio 테마 | `0f1c611`의 Chromium·WebKit에서 두 창의 독립 설정, 저장 복원, 터미널 배경 픽셀 검사가 통과했다. [전체 CI](https://github.com/splatoon-git/dachsterm-workspace/actions/runs/47517634354)는 브라우저 검사 905개 중 902개 통과. Chromium의 에이전트 훅 안내·세션 메뉴·Git 줄 작성자 3건이 실패해 다음 단계로 넘어가지 않았다. [동일 앱 소스의 별도 검사](https://github.com/splatoon-git/dachsterm-workspace/actions/runs/47519552903)에서 Apple Silicon용 DachsTerm.app 빌드, Vitest 2,197개, 테마·투명도 UI 31개와 Clippy가 통과했다. 후속 Rust 테스트는 Git 이름 변경 이력의 임시 경로 비교 한 건이 실패했다(동일 경로의 /private/var와 /var 표기 차이). Mac에서 실제 SSH 창의 유리 재질과 가독성 확인은 M.48에 남겨뒀다. |
 | macOS CI | 실행 `47256378692`(`395ed3c`) 성공. 그 앞 `c154201`의 실행 `47227322477`은 Playwright 1건(`local-files.spec.ts`)으로 실패해 Rust 단계까지 가지 못했다. 빌드와 자동 테스트만 |
 | T 버튼 대비 | macOS 27.2.1 arm64, `8d462f1`. `npx vitest run src/themes` 56건 통과. Playwright에서 16개 테마의 전송·삭제 버튼 기본·호버·누름 대비가 모두 4.5:1 이상. 시작·설정·연결·채팅 등 18개 화면의 활성 버튼 호버·누름 상태도 Chromium·WebKit 각각 3,552회 측정해 기준 미달 0건. `npm run tauri -- build --debug --bundles app`으로 만든 앱을 격리 데이터로 열어 Classic 시작 화면의 연결 버튼과 선택 탭을 창 캡처로 확인. 나머지 테마의 패키지 앱 조작과 Windows 실기기는 대기 |
 | N.2 앱 아이콘 | macOS 27.2.1 arm64, `d56e96d` 위 미커밋 아이콘 변경에서 `npm run icons`와 `npm run tauri -- build --debug --bundles app` 종료 0. Info.plist가 지정한 `Resources/icon.icns`가 생성본과 바이트 단위로 일치했다. Dock 실표시는 미확인 |

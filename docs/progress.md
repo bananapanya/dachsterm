@@ -16,7 +16,7 @@
 
 | ID | 내용 | 필요한 것 / 막힌 이유 |
 |---|---|---|
-| T.8 | 모든 창의 리퀴드 글라스·배경 투명도와 Studio 7종. `windows.rs`·`src/themes/`. Windows에서 23종의 대비와 열린 창·재시작 검사, 실제 SSH 분리 창의 설정 반영과 연결 유지 확인. | [Mac M.48](verification/macos-readiness.md): 메인·분리 창의 바탕화면 비침과 스크롤 중 가독성 확인. |
+| T.8 | 모든 창의 리퀴드 글라스·배경 투명도와 Studio 7종. `windows.rs`·`src/themes/`. Windows에서 23종의 대비, 터미널 뒤 배경 픽셀, 실제 SSH 분리 창의 설정 반영과 연결 유지 확인. Apple Silicon 앱 빌드 및 macOS 테마·투명도 UI 31개 통과. | [Mac M.48](verification/macos-readiness.md): 메인·분리 창의 바탕화면 비침과 스크롤 중 가독성 확인. |
 | CG.6 | Windows NSIS 실제 업데이트와 `cfg(windows)` 설치 경로(설치 전 세션 정리). Mac 0.5.1(ad hoc) → 0.5.3(Developer ID) 실제 업데이트와 설치 경로의 세션 정리, 이전 Keychain 항목 접근, 관리자 권한 위치 설치. 설치된 0.5.3이 공개된 0.5.4(새 키 서명 확인됨)를 실제로 받는지 | Windows PC, Mac 실기기. [app-updates](verification/app-updates.md)의 "남은 확인". Windows: 이 PC에는 사용자가 쓰는 설치본(0.5.5)이 등록·실행 중이라, 업데이트 시험이 그 설치와 데이터 폴더를 건드리지 않도록 사용자 결정을 기다린다(2026-12-05) |
 | 후원 | GitHub Sponsors 프로필 승인·공개 확인(2026-12-04, API `isPublic: true`, 후원 페이지 비로그인 200). 저장소 Sponsor 버튼(`.github/FUNDING.yml`), README 후원 절, 설정 → 업데이트의 "후원 페이지 열기"(`url_open`으로 `github.com/sponsors/splatoon-git`)는 `v0.5.4`부터 들어 있다 | Windows 실제 앱에서 브라우저가 후원 페이지로 열림(2026-12-05). 남은 것: Mac |
 | 5.3 | Mac Developer ID 서명·공증: `v0.5.2` 릴리스 CI에서 앱 공증 `Accepted`, DMG 공증·티켓, `codesign`·`spctl`·`stapler` 확인 통과. 공개 전 초안의 DMG(격리 속성 부여)·DMG 안 앱·업데이트 파일 안 앱 모두 `spctl` `source=Notarized Developer ID`, `stapler validate` 통과. 사람이 Chrome으로 받은 0.5.3 DMG에서 `/Applications`로 옮겨 실행했다(2026-11-30). 격리 속성(`com.apple.quarantine`, Chrome)이 있는 상태로 Gatekeeper 평가를 거쳐 실행됐고 `spctl` `source=Notarized Developer ID`. "확인 없이 열기"를 거치지 않았다(사용자 "되네"). 첫 실행 창의 정확한 문구는 기록하지 않았다. 남은 것: 서명 앱의 M.29(Keychain 창) 재확인 | Mac 실기기 |
@@ -91,7 +91,7 @@
 | 안정화·배포 | 5.1~5.3 | Windows 자동 검사·NSIS 설치 검사 통과. 5.1 측정에서 결함 2건 수정(출력 펌프, 시간 제한) | 5.1, 5.2, 5.3 |
 | SSH 작업 확장 | 6.1~6.7 | 폴더 전송·큐, 스니펫, 세션 로그, 점프 호스트, 세션 관리·이관, 명령 도우미 구현·Windows 실제 검증. 6.7 PodTree는 KV로 대체돼 제거 | 물리 IME, 외부 실파일, Mac |
 | 게임 | G.1~G.10 (G.8.Q1·Q2 포함) | 미니게임·모험·서바이버·보드게임과 간식 골목 구현. G.7·G.8·G.10 렌더링·경로 탐색 최적화, [Mac 프레임 측정과 패키지 확인](verification/macos-readiness.md#g7g8g10-닥스게임-프레임-측정) | 최적화 후 Windows 실측, G.8.6 장시간·사람 평가, Mac 나머지 |
-| 테마 | T.1~T.7 | 16종의 주요 버튼·링크·선택 탭·구분선 정돈. 전송·삭제 버튼의 기본·호버·누름 대비 4.5:1 이상. [Mac 검증](verification/macos-readiness.md)에서 Classic 패키지 앱 시작 화면 확인. 표면 단계(2026-12-05): 제목·상태 줄이 터미널과 같은 `panel`이라 화면이 한 장처럼 보이던 것을 내용 `panel` → 사이드바·탭 줄 `subtle` → 제목·상태 줄 `app`으로 한 단계씩 물러나게 바꿈(16종 `subtle`·`app` 값 조정, Retro Light·Retro Blue Light 호버, `theme.test.ts`에 단계 검사). vitest `src/themes` 74·Playwright `themes`·`terminal-contrast` 22 통과, 브라우저 화면 16종 비교 | Windows 앱 버튼 확인, T.5~T.7 패키지 앱 프롬프트 확인, 표면 단계 실제 앱·Mac 화면 |
+| 테마 | T.1~T.8 | Studio 7종을 포함한 23종. 기존 16종의 주요 버튼·링크·선택 탭·구분선 정돈. 전송·삭제 버튼의 기본·호버·누름 대비 4.5:1 이상. [Mac 검증](verification/macos-readiness.md)에서 Classic 패키지 앱 시작 화면 확인. 표면 단계(2026-12-05): 제목·상태 줄이 터미널과 같은 `panel`이라 화면이 한 장처럼 보이던 것을 내용 `panel` → 사이드바·탭 줄 `subtle` → 제목·상태 줄 `app`으로 한 단계씩 물러나게 바꿈(16종 `subtle`·`app` 값 조정, Retro Light·Retro Blue Light 호버, `theme.test.ts`에 단계 검사). vitest `src/themes` 74·Playwright `themes`·`terminal-contrast` 22 통과, 브라우저 화면 16종 비교 | Windows 앱 버튼 확인, T.5~T.7 패키지 앱 프롬프트 확인, 표면 단계 실제 앱·Mac 화면 |
 | 작업 공간 UI | U.1~U.3 | 로컬 PTY·WSL, 통합 UI, 버튼·터널 설정 정리. Windows 검증 | Mac |
 | 터미널 구조 | U4 | transport 분리와 FTP 탭 xterm 제거, 세션 종류 추론 정리 완료(`transport.ts`, `session.kind`, `sessionKind.ts`). Windows `probe:engine`과 실제 앱 SSH·로컬·FTP·파드 탭 확인 | Mac |
 | 보안 | S.1(RSA·인증·터미널 기본기), S.1~S.12(보안 점검) | `ring` RSA 대체, 점검 수정분(S.7 포함) `dev` 병합, Mac 게이트 통과 | S.7 실제 OpenSSH 왕복, Windows 확인 |
