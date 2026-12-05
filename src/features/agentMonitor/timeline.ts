@@ -3,6 +3,7 @@ import { paint, toRgb, type Rgb } from '../../themes/adapters/agentMonitor';
 import { dotGrid } from './dots';
 import { sessionColors } from './drawTop';
 import { cellLength, formatSpan } from './format';
+import { kindColors, kindRgb } from './kindColors';
 import type { Grid } from './grid';
 import { busy, poseOf, type Actor, type Scene } from './scene';
 import { inTurnAt, kindOf, sampleAt, streamOf, type Call, type Kind } from './stream';
@@ -49,19 +50,8 @@ export function drawTimeline(
   const [x, y, w] = area;
   const p = grid.palette;
   const t = scene.clock;
-  const color: Record<Kind | 'error', string> = {
-    bash: p.yellow,
-    read: p.blue,
-    edit: p.green,
-    web: p.cyan,
-    agent: p.magenta,
-    tool: p.dim,
-    error: p.error,
-  };
-  const rgb = Object.fromEntries(Object.entries(color).map(([k, c]) => [k, toRgb(c)])) as Record<
-    Kind | 'error',
-    Rgb
-  >;
+  const color = kindColors(p);
+  const rgb = kindRgb(p);
   const fg = p.foreground;
   const now = nowMs / 1000;
   const nameWidth = Math.max(8, Math.min(18, Math.floor(w / 4)));
