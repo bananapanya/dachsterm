@@ -8,7 +8,7 @@ use crate::{AppState, git_run::GitHost, storage::Result};
 /// and the file panel's rows against it. Git prints the real path instead, which differs for a
 /// Windows short name (`ADMINI~1`), a `subst` drive or a symbolic link on the way. Removing the
 /// prefix Git reports from the folder gives the same root as the shell sees it.
-pub(super) fn root_as_shell_spells(folder: &str, rev_parse: &str) -> String {
+pub(crate) fn root_as_shell_spells(folder: &str, rev_parse: &str) -> String {
     let mut lines = rev_parse.lines().map(|l| l.trim_end_matches('\r'));
     let toplevel = lines.next().unwrap_or_default().to_string();
     let depth = lines
