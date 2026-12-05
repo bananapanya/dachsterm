@@ -11,7 +11,9 @@ const unsafeCharacters =
  */
 export class NotificationLimiter {
   private lastApp = -Infinity;
-  private lastTab = new Map<object, number>();
+  // Weak: the owners are tabs, terminals and chats, and a closed one must not stay alive here
+  // with its whole scrollback or conversation.
+  private lastTab = new WeakMap<object, number>();
   allow(tab: object, now: number) {
     if (now - this.lastApp < appIntervalMs) return false;
     if (now - (this.lastTab.get(tab) ?? -Infinity) < tabIntervalMs) return false;

@@ -24,6 +24,11 @@ describe('notification limits', () => {
     expect(limiter.allow(tab, 1000)).toBe(false);
     expect(limiter.allow(tab, 2000)).toBe(true);
   });
+
+  it('does not keep a closed tab alive', () => {
+    // The owners hold a terminal with its scrollback; a strong map kept every notified tab.
+    expect(Reflect.get(new NotificationLimiter(), 'lastTab')).toBeInstanceOf(WeakMap);
+  });
 });
 
 describe('notification text', () => {

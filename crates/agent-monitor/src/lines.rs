@@ -29,7 +29,9 @@ impl LineReader {
             if self.skip_first || self.discarding {
                 self.skip_first = false;
                 self.discarding = false;
-                self.pending.clear();
+                // Not `clear`, which would keep the dropped line's capacity, up to `MAX_LINE`,
+                // for as long as the session lives.
+                self.pending = Vec::new();
                 continue;
             }
             if self.pending.is_empty() {
@@ -44,7 +46,7 @@ impl LineReader {
             return;
         }
         if self.pending.len() + bytes.len() > MAX_LINE {
-            self.pending.clear();
+            self.pending = Vec::new();
             self.discarding = true;
         } else {
             self.pending.extend_from_slice(bytes);
@@ -139,6 +141,20 @@ mod tests {
         let big = vec![b'x'; MAX_LINE + 1];
         assert!(collect(&mut reader, &[&big]).is_empty());
         assert_eq!(collect(&mut reader, &[b"still x\nok\n"]), ["ok"]);
+    }
+
+    #[test]
+    fn frees_a_dropped_line() {
+        let mut reader = LineReader::default();
+        let half = vec![b'x'; MAX_LINE / 2 + 1];
+        assert!(collect(&mut reader, &[&half]).is_empty());
+        assert!(reader.pending.capacity() > MAX_LINE / 2);
+        assert!(collect(&mut reader, &[&half]).is_empty());
+        assert_eq!(reader.pending.capacity(), 0);
+
+        let mut reader = LineReader::starting_mid_file();
+        assert!(collect(&mut reader, &[&half, b"\n"]).is_empty());
+        assert_eq!(reader.pending.capacity(), 0);
     }
 
     #[test]
