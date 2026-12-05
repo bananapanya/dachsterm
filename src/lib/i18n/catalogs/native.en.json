@@ -401,6 +401,8 @@
   "native.gitApply.stashDescription": "stash explanation",
   "native.gitApply.tagDescription": "Tag description",
   "native.gitApply.theValueIsTooLong": "{what} is too long or invalid.",
+  "native.gitBlame.lineAuthors": "line authors",
+  "native.gitBlame.theFilePathIsInvalid": "The file path for reading line authors is invalid.",
   "native.gitConfig.containsAnInvalidValue": "Value invalid for {key}.",
   "native.gitConfig.exceededTheMaximumNumberOf": "Exceeded the number of items that can be changed at once.",
   "native.gitConfig.failedToReadGitConfiguration": "Failed to read Git configuration.",

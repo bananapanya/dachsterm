@@ -28,9 +28,9 @@ export default ts.config(
     },
   },
   {
-    // Later work uses features/editor's boundary, so replacing the component stays in one file.
+    // Later work uses features/editor's boundary, so replacing the component stays in these files.
     files: ['**/*.{ts,tsx,js,mjs}'],
-    ignores: ['src/features/editor/MonacoEditors.tsx'],
+    ignores: ['src/features/editor/MonacoEditors.tsx', 'src/features/editor/monacoLines.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

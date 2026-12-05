@@ -29,6 +29,7 @@ pub mod file_search;
 mod file_write;
 pub mod ftp;
 pub mod git_apply;
+pub mod git_blame;
 pub mod git_config;
 pub mod git_credential;
 pub mod git_diff;
@@ -133,6 +134,7 @@ async fn finish_sessions(app: tauri::AppHandle) {
     let state = app.state::<AppState>();
     state.kube_terminals.shutdown();
     app.state::<file_search::Searches>().cancel_all();
+    app.state::<git_blame::Blames>().cancel_all();
     state.locals.shutdown();
     state.connections.shutdown();
     let forwards = app.state::<kube::PortForwards>().inner().clone();
@@ -257,6 +259,7 @@ pub fn run() {
             app.manage(kube::PortForwards::default());
             app.manage(archive_view::Scans::default());
             app.manage(file_search::Searches::default());
+            app.manage(git_blame::Blames::default());
             app.manage(agent_monitor::AgentMonitors::default());
             app.manage(resources::Sampler::default());
             app.manage(AppState {
@@ -355,6 +358,8 @@ pub fn run() {
             git_config::program::git_program_set,
             git_graph::git_graph,
             git_graph::git_commit_detail,
+            git_blame::git_blame,
+            git_blame::git_blame_cancel,
             git_diff::git_refs,
             git_diff::sides::git_file_diff,
             git_diff::git_diff_files,
