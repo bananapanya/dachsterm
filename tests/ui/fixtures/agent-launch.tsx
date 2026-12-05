@@ -11,19 +11,24 @@ declare global {
     __tmux: string;
     __folder: string | undefined;
     __launch: TerminalLaunch | null;
+    __channel: boolean | null;
     __closed: boolean;
   }
 }
 
 applyTheme(getCurrentTheme());
 window.__launch = null;
+window.__channel = null;
 window.__closed = false;
 
 createRoot(document.getElementById('root')!).render(
   <AgentLaunchDialog
     profile={{ ...blankProfile(), name: '개발 서버', tmuxSession: window.__tmux }}
     folder={window.__folder}
-    start={(launch) => (window.__launch = launch)}
+    start={(launch, channel) => {
+      window.__launch = launch;
+      window.__channel = channel;
+    }}
     close={() => (window.__closed = true)}
   />,
 );

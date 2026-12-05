@@ -188,3 +188,35 @@ test('presets are edited in settings, saved only when valid, and kept after relo
   await page.getByRole('button', { name: '기본값으로 되돌리기', exact: true }).click();
   await expect(names).toHaveCount(4);
 });
+
+test('a claude or codex preset may join the agent channel, remembered for each agent', async ({
+  page,
+}) => {
+  let dialog = await open(page, '', '/srv/app');
+  const join = dialog.getByRole('checkbox', { name: '에이전트 채널 참여' });
+  await expect(join).not.toBeChecked();
+  await join.check();
+  await expect(dialog).toContainText('peers·send·inbox');
+  await dialog.getByRole('button', { name: '시작', exact: true }).click();
+  expect(await page.evaluate(() => window.__channel)).toBe(true);
+  // The start window from a tab menu offers the same choice for the same agent.
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('dachsterm.agentHere')!).claude),
+  ).toMatchObject({ channel: true });
+  await page.reload();
+  await expect(join).toBeChecked();
+  await join.uncheck();
+  await dialog.getByRole('button', { name: '시작', exact: true }).click();
+  expect(await page.evaluate(() => window.__channel)).toBe(false);
+
+  // A tmux session does not join; another program has no such choice.
+  await page.evaluate(() =>
+    localStorage.setItem('dachsterm.agentHere', '{"claude":{"channel":true}}'),
+  );
+  dialog = await open(page, 'work', '/srv/app');
+  await expect(join).toBeDisabled();
+  await expect(join).not.toBeChecked();
+  await expect(dialog).toContainText('tmux');
+  await dialog.getByRole('button', { name: '시작', exact: true }).click();
+  expect(await page.evaluate(() => window.__channel)).toBe(false);
+});

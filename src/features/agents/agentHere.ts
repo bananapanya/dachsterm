@@ -64,6 +64,17 @@ export const channelChosen = (command: AgentCommand) => lastChoice(command).chan
 export const isAgentCommand = (value: unknown): value is AgentCommand =>
   value === 'claude' || value === 'codex';
 
+/** Remembers only whether the agent joins the agent channel, as a start from a preset chooses. */
+export function rememberChannel(command: AgentCommand, joins: boolean) {
+  const last = lastChoice(command);
+  rememberChoice({
+    program: last.program,
+    mode: last.mode,
+    start: last.start,
+    ...(joins ? { channel: true } : {}),
+  });
+}
+
 export function rememberChoice(choice: AgentChoice) {
   try {
     const { mode, start, channel } = choice;
