@@ -1,4 +1,6 @@
 {
+  "agents.agentHere.clearToUseHomeFolder": "Leave empty for the home folder",
+  "agents.agentHere.title": "Start {agent}",
   "agents.agentLaunchDialog.agentStart": "Agent Launch",
   "agents.agentLaunchDialog.clearToUseLoginFolder": "Clear to login folder",
   "agents.agentLaunchDialog.commandToExecute": "Command to execute",

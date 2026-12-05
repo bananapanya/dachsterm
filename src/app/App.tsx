@@ -69,7 +69,7 @@ import { useSessionBadges } from './SessionBadges';
 import { TitleBar } from './TitleBar';
 import { SidebarTabs, type SidebarView } from './SidebarTabs';
 import { ConnectionTree, useFolded } from './ConnectionTree';
-import { localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
+import { folderOf, localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
 import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
 import { readSetting, saveSetting } from '../lib/saveSetting';
@@ -215,7 +215,7 @@ export function App() {
     workspace.open(sessionRef(session), opening.beside);
     agent.connect(session, value, remember, opening);
   }
-  const agent = useAgentLaunch((p, launch) => requestConnect(p, undefined, { launch }));
+  const agent = useAgentLaunch((place, opening) => openTab(place, opening));
   function openLocal(target: LocalTarget, at: LocalOpening = {}) {
     const session = localSession(target, at, theme);
     setTabs((previous) => [...previous, session]);
@@ -302,7 +302,8 @@ export function App() {
     narrow,
     sessionOf: (key) => tabs.find((t) => sessionKey(t) === key),
     actions: {
-      split: (t, beside) => openLike(t, { beside }),
+      split: (t, beside) => openLike(t, { beside, folder: folderOf(t) }),
+      agent: (t, which, beside) => agent.here(placeOf(t, savedProfile(t)), t, which, beside),
       detach: (t) => void detach(t),
       review: (t) => reviews.open(t),
       server: tools.server,
@@ -310,8 +311,6 @@ export function App() {
       close: closeKey,
       files,
       chat: chats.menu,
-      arranged: focusActiveTerminal,
-      workspaces: (which) => actions.workspaces(which),
     },
   });
   const agents = useAgentBoard({ tabs, chats, selected, open: workspace.open, fail: setError });
@@ -335,7 +334,7 @@ export function App() {
       chats,
       input,
       agents,
-      split: (t, beside) => openLike(t, { beside }),
+      split: (t, beside) => openLike(t, { beside, folder: folderOf(t) }),
       folders,
       arranged: focusActiveTerminal,
       tool: (id) => tools.open(id, scope),

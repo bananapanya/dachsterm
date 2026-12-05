@@ -271,7 +271,7 @@ test.describe('list window', () => {
     await show(page, { view: 'list', entries: [], details: {} });
     const dialog = page.getByRole('dialog', { name: '작업 공간' });
     await expect(dialog).toContainText(
-      '저장한 작업 공간이 없습니다. 탭 메뉴나 팔레트의 지금 배치를 작업 공간으로 저장…으로 저장하세요.',
+      '저장한 작업 공간이 없습니다. 팔레트의 지금 배치를 작업 공간으로 저장…으로 저장하세요.',
     );
   });
 

@@ -1,4 +1,6 @@
 {
+  "agents.agentHere.clearToUseHomeFolder": "비우면 홈 폴더",
+  "agents.agentHere.title": "{agent} 시작",
   "agents.agentLaunchDialog.agentStart": "에이전트 시작",
   "agents.agentLaunchDialog.clearToUseLoginFolder": "비우면 로그인 폴더",
   "agents.agentLaunchDialog.commandToExecute": "실행할 명령",

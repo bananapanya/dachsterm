@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
-import { chooseTabMenu, focusPane, showSidebarView } from './native-workspace.mjs';
+import { chooseTabMenu, choosePalette, focusPane, showSidebarView } from './native-workspace.mjs';
 
 const windows = process.platform === 'win32';
 const executable =
@@ -109,7 +109,7 @@ try {
   await shellButton(page).click();
   await expect(panes(page)).toHaveCount(1);
   await ready(panes(page).first());
-  await chooseTabMenu(page, '오른쪽으로 분할');
+  await chooseTabMenu(page, '같은 경로로 오른쪽에 분할');
   await expect(panes(page)).toHaveCount(2);
   let [left, right] = await panesInOrder(page);
   await ready(right);
@@ -121,7 +121,7 @@ try {
       .getByLabel('로컬 경로', { exact: true }),
   ).toHaveAttribute('data-path', folder, { timeout: 15000 });
 
-  await chooseTabMenu(page, '작업 공간으로 저장', right);
+  await choosePalette(page, '지금 배치를 작업 공간으로 저장');
   const save = page.getByRole('dialog', { name: '작업 공간으로 저장' });
   await expect(save.getByRole('heading', { name: '저장할 탭 2개' })).toBeVisible();
   await expect(save).toContainText(folder);

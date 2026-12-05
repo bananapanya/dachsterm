@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { buildAgentCommand } from './agentOptions';
+import { lastChoice, rememberChoice, startFolderProblem, startsOf } from './agentHere';
+
+beforeEach(() => localStorage.clear());
+
+describe('agent start from a tab', () => {
+  it('offers the plain options first, then the ones last used with each agent', () => {
+    expect(lastChoice('claude')).toEqual({ program: 'claude', mode: 'default', start: 'new' });
+    rememberChoice({ program: 'claude', mode: 'skip', start: 'continue' });
+    rememberChoice({ program: 'codex', mode: 'bypass', start: 'new' });
+    expect(buildAgentCommand(lastChoice('claude'))).toBe(
+      'claude --continue --dangerously-skip-permissions',
+    );
+    expect(buildAgentCommand(lastChoice('codex'))).toBe(
+      'codex --dangerously-bypass-approvals-and-sandbox',
+    );
+  });
+
+  it('falls back to the plain options for a damaged or unknown saved value', () => {
+    localStorage.setItem('dachsterm.agentHere', '{"claude":{"mode":"gone","start":7}}');
+    expect(lastChoice('claude')).toEqual({ program: 'claude', mode: 'default', start: 'new' });
+    localStorage.setItem('dachsterm.agentHere', 'not json');
+    expect(lastChoice('codex')).toEqual({ program: 'codex', mode: 'default', start: 'new' });
+    rememberChoice({ program: 'codex', mode: 'auto', start: 'new' });
+    expect(lastChoice('codex').mode).toBe('auto');
+  });
+
+  it('never offers a start way that needs a name', () => {
+    expect(startsOf('claude').map((s) => s.id)).toEqual(['new', 'continue', 'pick']);
+  });
+
+  it('wants an absolute server folder but takes any folder of this PC', () => {
+    expect(startFolderProblem(true, '')).toBeNull();
+    expect(startFolderProblem(true, '/srv/app')).toBeNull();
+    expect(startFolderProblem(true, 'srv/app')).not.toBeNull();
+    expect(startFolderProblem(false, 'C:\\work\\app')).toBeNull();
+    expect(startFolderProblem(false, 'C:\\work\nrm')).not.toBeNull();
+  });
+});

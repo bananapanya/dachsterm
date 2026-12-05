@@ -86,6 +86,26 @@ export class HangulReplacement {
   }
 }
 
+const caretKeys = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
+
+/**
+ * In screen reader mode xterm sends these keys but leaves their default action, which moves the
+ * caret inside its textarea. The next composition is then written before the caret while xterm
+ * reads the composed text from the end of the textarea, so moving left and typing 다 after 한글
+ * sent 글. The terminal's cursor is the program's to move; the textarea's caret stays at the end.
+ */
+export const movesTextareaCaret = (key: { key: string; keyCode: number; isComposing: boolean }) =>
+  !key.isComposing && key.keyCode !== 229 && caretKeys.has(key.key);
+
 /** Shift for double consonants and the like arrives between the keys of one syllable. */
 const modifiers = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'FnLock', 'OS']);
 
@@ -111,6 +131,7 @@ export function attachHangulInput(terminal: Terminal, host: HTMLElement) {
   };
   const keydown = (event: KeyboardEvent) => {
     if (!fromTextarea(event)) return;
+    if (movesTextareaCaret(event)) event.preventDefault();
     send(state.keydown(event));
     show();
     setTimeout(() => state.keyEnded(), 0);

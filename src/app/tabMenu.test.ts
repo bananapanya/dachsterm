@@ -11,25 +11,12 @@ const base: TabMenuState = {
   review: true,
   connection: 'live',
   recording: false,
-  groupCount: 2,
-  zoomed: false,
+  agents: true,
   otherTabs: 1,
-  tabCount: 1,
   narrow: false,
 };
-const arrangeCommands: string[] = [
-  'columns',
-  'rows',
-  'grid',
-  'single',
-  'saveWorkspace',
-  'openWorkspace',
-];
-const all = (state: Partial<TabMenuState>) =>
-  tabMenuEntries({ ...base, ...state }).map((entry) => entry.command);
-/** The menu without the window-wide arrange items, which every kind of tab shares. */
 const commands = (state: Partial<TabMenuState>) =>
-  all(state).filter((command) => !arrangeCommands.includes(command));
+  tabMenuEntries({ ...base, ...state }).map((entry) => entry.command);
 
 describe('capabilities', () => {
   it('lets only SSH leave the window or report server load', () => {
@@ -56,29 +43,43 @@ describe('tabMenuEntries', () => {
       'log',
       'guide',
       'review',
+      'newHere',
       'splitRight',
-      'splitDown',
-      'zoom',
+      'claude',
+      'codex',
       'detach',
-      'columns',
-      'rows',
-      'grid',
-      'single',
-      'saveWorkspace',
-      'openWorkspace',
       'disconnect',
       'close',
       'closeOthers',
     ]);
     expect(entries.filter((e) => e.separated).map((e) => e.command)).toEqual([
-      'splitRight',
-      'columns',
+      'newHere',
       'disconnect',
     ]);
   });
+  it('opens the same target in the same folder, and starts an agent there', () => {
+    const labels = tabMenuEntries(base)
+      .filter((e) => ['newHere', 'splitRight', 'claude', 'codex'].includes(e.command))
+      .map((e) => e.label);
+    expect(labels).toEqual([
+      '같은 경로에 새 탭',
+      '같은 경로로 오른쪽에 분할',
+      '같은 경로에서 Claude Code…',
+      '같은 경로에서 Codex…',
+    ]);
+    // A telnet tab opens again but runs no agent; a serial line opens nothing again.
+    const telnet = commands({ capabilities: capabilities({ kind: 'telnet' }), agents: false });
+    expect(telnet).toContain('newHere');
+    expect(telnet).not.toContain('claude');
+    expect(commands({ capabilities: capabilities({ kind: 'serial' }) })).not.toContain('claude');
+  });
+  it('leaves the window-wide layout, zoom and named workspaces to the palette', () => {
+    const list = commands({});
+    for (const gone of ['splitDown', 'zoom', 'columns', 'single', 'saveWorkspace'])
+      expect(list).not.toContain(gone);
+  });
   it('hides terminal-only items on an FTP tab', () => {
     expect(commands({ capabilities: capabilities(ftp), review: null })).toEqual([
-      'zoom',
       'disconnect',
       'close',
       'closeOthers',
@@ -87,7 +88,6 @@ describe('tabMenuEntries', () => {
   it('keeps search but not logs, guides or splitting on a pod tab', () => {
     expect(commands({ capabilities: capabilities(pod), review: null })).toEqual([
       'search',
-      'zoom',
       'disconnect',
       'close',
       'closeOthers',
@@ -104,9 +104,8 @@ describe('tabMenuEntries', () => {
     expect(entries.map((e) => e.command)).not.toContain('disconnect');
     expect(entries.find((e) => e.command === 'detach')?.disabled).toBe(true);
   });
-  it('gives games only layout and closing', () => {
+  it('gives games only closing', () => {
     expect(commands({ capabilities: null, connection: null, review: null })).toEqual([
-      'zoom',
       'close',
       'closeOthers',
     ]);
@@ -150,40 +149,10 @@ describe('tabMenuEntries', () => {
   });
 
   it('disables what cannot apply', () => {
-    const entries = tabMenuEntries({ ...base, groupCount: 1, otherTabs: 0, narrow: true });
+    const entries = tabMenuEntries({ ...base, otherTabs: 0, narrow: true });
     const disabled = entries.filter((e) => e.disabled).map((e) => e.command);
-    expect(disabled).toEqual(['splitRight', 'splitDown', 'zoom', 'closeOthers']);
-  });
-  it('lays out every tab at once with two tabs or a split to gather', () => {
-    const entries = tabMenuEntries({ ...base, tabCount: 3 });
-    const arrange = entries.filter((e) => arrangeCommands.includes(e.command));
-    expect(arrange.map((e) => e.label)).toEqual([
-      '모든 탭 좌우',
-      '모든 탭 상하',
-      '모든 탭 2 × 2',
-      '모든 탭 하나로',
-      '작업 공간으로 저장…',
-      '작업 공간 열기…',
-    ]);
-    expect(arrange[0].separated).toBe(true);
-    expect(all({ tabCount: 3, narrow: true })).not.toContain('columns');
-    expect(all({ tabCount: 1, groupCount: 1 })).not.toContain('columns');
-    // One tab left in a split can still be gathered into one group.
-    expect(all({ tabCount: 1, groupCount: 2 })).toContain('single');
-    expect(tabMenuEntries({ ...base, tabCount: 2, groupCount: 1 }).at(-6)?.disabled).toBe(true);
-  });
-  it('offers saving and opening a named workspace with one tab and in a narrow window too', () => {
-    for (const state of [
-      { tabCount: 1, groupCount: 1 },
-      { tabCount: 3, narrow: true },
-    ]) {
-      const entries = tabMenuEntries({ ...base, ...state });
-      const named = entries.filter((e) => e.command.endsWith('Workspace'));
-      expect(named.map((e) => [e.command, e.label, !!e.separated])).toEqual([
-        ['saveWorkspace', '작업 공간으로 저장…', true],
-        ['openWorkspace', '작업 공간 열기…', false],
-      ]);
-    }
+    // A narrow window shows one group: a new tab and an agent still open, as tabs there.
+    expect(disabled).toEqual(['splitRight', 'closeOthers']);
   });
   it('offers the change review on SSH tabs, disabled until the shell folder is known', () => {
     const entry = (review: boolean | null) =>
@@ -203,8 +172,7 @@ describe('tabMenuEntries', () => {
   });
 
   it('names the state it is in', () => {
-    const labels = tabMenuEntries({ ...base, zoomed: true, recording: true }).map((e) => e.label);
-    expect(labels).toContain('분할 복원');
+    const labels = tabMenuEntries({ ...base, recording: true }).map((e) => e.label);
     expect(labels).toContain('세션 기록 · 기록 중…');
   });
 

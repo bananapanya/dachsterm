@@ -9,7 +9,7 @@ export type SessionCapabilities = {
   log: boolean;
   /** Program guides apply. A pod tab runs one fixed command. */
   guide: boolean;
-  /** "Split right/down" can open the same target again. */
+  /** The tab menu and "split right" can open the same target again. */
   split: boolean;
   /** Can move to a separate window. Only SSH connections can be handed over. */
   detach: boolean;

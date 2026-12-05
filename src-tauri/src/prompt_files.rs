@@ -27,7 +27,7 @@ const MAX_FILES: usize = 10;
 /// Checked before encoding. A clipboard image is held in memory at four bytes per pixel.
 const MAX_IMAGE_PIXELS: usize = 40_000_000;
 const MAX_NAME_CHARS: usize = 100;
-const KEEP_SECONDS: u64 = 7 * 24 * 60 * 60;
+pub(crate) const KEEP_SECONDS: u64 = 7 * 24 * 60 * 60;
 const FILE_TIMEOUT: Duration = Duration::from_secs(60);
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(10);
 const CLIPBOARD_NAME: &str = "clipboard.png";
@@ -69,7 +69,7 @@ fn civil(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
-fn stored_name(original: &str, unix_seconds: u64, random: &str) -> String {
+pub(crate) fn stored_name(original: &str, unix_seconds: u64, random: &str) -> String {
     let (year, month, day) = civil((unix_seconds / 86_400) as i64);
     let second = unix_seconds % 86_400;
     format!(
@@ -82,7 +82,7 @@ fn stored_name(original: &str, unix_seconds: u64, random: &str) -> String {
 }
 
 /// Only names this module made are ever deleted, so a user's file in this folder stays.
-fn is_stored_name(name: &str) -> bool {
+pub(crate) fn is_stored_name(name: &str) -> bool {
     let b = name.as_bytes();
     let digits = |r: std::ops::Range<usize>| b[r].iter().all(u8::is_ascii_digit);
     b.len() > 25
@@ -97,7 +97,7 @@ fn is_stored_name(name: &str) -> bool {
         && b[25..].iter().all(|c| name_char(*c))
 }
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |t| t.as_secs())

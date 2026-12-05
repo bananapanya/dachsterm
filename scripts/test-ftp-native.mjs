@@ -287,21 +287,9 @@ try {
     await expect(panes[protocol].locator('.xterm, .xterm-helper-textarea')).toHaveCount(0);
   await tabOf('ftp').click({ button: 'right' });
   const menu = page.getByRole('menu', { name: '탭 메뉴' });
-  // No terminal items on a file tab: search, logs, guides and splitting with a new shell. The
-  // whole-window layouts are offered because the window has two tabs, and so are the named
-  // workspaces (IX.9), which keep file tabs too.
-  await expect(menu.getByRole('menuitem')).toHaveText([
-    /^이 창 확대/,
-    '모든 탭 좌우',
-    '모든 탭 상하',
-    '모든 탭 2 × 2',
-    '모든 탭 하나로',
-    '작업 공간으로 저장…',
-    '작업 공간 열기…',
-    '연결 종료',
-    '탭 닫기',
-    '다른 탭 닫기',
-  ]);
+  // No terminal items on a file tab: search, logs, guides and opening a new shell. The
+  // whole-window layouts and named workspaces are in the palette, not in a tab's menu.
+  await expect(menu.getByRole('menuitem')).toHaveText(['연결 종료', '탭 닫기', '다른 탭 닫기']);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   const before = { ftp: await idOf('ftp'), ftps: await idOf('ftps') };
