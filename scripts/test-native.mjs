@@ -26,7 +26,12 @@ import {
 } from './native-workspace.mjs';
 import { verifyTerminalBasics } from './verify-terminal-basics.mjs';
 import { verifyAgentTerminal } from './verify-agent-terminal.mjs';
-import { verifyAgentLaunch, verifyDeveloperWorkflow } from './verify-developer-workflow.mjs';
+import {
+  verifyAgentLaunch,
+  verifyDeveloperWorkflow,
+  verifyGitWrite,
+  verifyRemotes,
+} from './verify-developer-workflow.mjs';
 import { verifyTunnels } from './verify-tunnels.mjs';
 import { verifyEditSaveCard } from './verify-edit-save-card.mjs';
 import { fileOpener, verifyServerOpenByDefault } from './verify-file-preview.mjs';
@@ -34,6 +39,7 @@ import { verifyFileSave } from './verify-file-save.mjs';
 import { verifyEnglishScreens } from './verify-english-screens.mjs';
 import { checkServerDiff } from './verify-git-diff.mjs';
 import { verifyNamedWorkspaceSsh } from './verify-named-workspace-ssh.mjs';
+import { verifyMergeConflict } from './lib/git-conflict-stage.mjs';
 import { lastWorkOff } from './lib/native-app.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-native-'));
 const screenshots = path.resolve('test-results-native');
@@ -436,6 +442,32 @@ try {
       docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
     stage = 'GE.8 SSH tab diff';
     await checkServerDiff({ page, command, output, asProbe });
+    throw finishedEarly;
+  }
+  if (process.env.DACHSTERM_GIT_WRITE_ONLY === '1') {
+    const asProbe = (script) =>
+      docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
+    await verifyGitWrite({ page, pane, command, shell: asProbe, setStage });
+    throw finishedEarly;
+  }
+  if (process.env.DACHSTERM_GIT_REMOTE_ONLY === '1') {
+    const asProbe = (script) =>
+      docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
+    await showSidebarView(page, 'Git');
+    await verifyRemotes({
+      view: page.locator('#git-sidebar'),
+      shell: asProbe,
+      command,
+      menu: (name) => page.getByRole('menuitem', { name, exact: true }).click(),
+      dialog: (name) => page.getByRole('dialog', { name, exact: true }),
+      setStage,
+    });
+    throw finishedEarly;
+  }
+  if (process.env.DACHSTERM_GIT_CONFLICT_ONLY === '1') {
+    const asProbe = (script) =>
+      docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
+    await verifyMergeConflict({ page, command, shell: asProbe, setStage });
     throw finishedEarly;
   }
   if (process.env.DACHSTERM_EDIT_ONLY === '1') {
@@ -1211,10 +1243,11 @@ async function reportFailure(error) {
     );
   if (stage.startsWith('U3'))
     console.error(String(error.stack).match(/verify-tunnels\.mjs:\d+:\d+/)?.[0] ?? 'U3 failure');
-  if (stage.startsWith('AT') || stage.startsWith('DX'))
+  if (/^(AT|DX|GE\.(9|11)|GV|AW)/.test(stage))
     console.error(
-      String(error.stack).match(/verify-(agent-terminal|developer-workflow)\.mjs:\d+:\d+/)?.[0] ??
-        'agent failure',
+      String(error.stack).match(
+        /(verify-(agent-terminal|developer-workflow)|git-conflict-stage)\.mjs:\d+:\d+/,
+      )?.[0] ?? 'agent failure',
     );
   if (stage.startsWith('S1'))
     console.error(
@@ -1240,6 +1273,8 @@ async function reportFailure(error) {
       stage === 'selective multi input' ||
       stage.startsWith('I18N.3') ||
       stage.startsWith('GE.8') ||
+      // The Git view's steps show only the scratch repository's names.
+      /^(GE\.9|GV\.|AW\.6)/.test(stage) ||
       stage.startsWith('AT.'))
   )
     await page.screenshot({ path: path.join(screenshots, 'failure.png') }).catch(() => {});

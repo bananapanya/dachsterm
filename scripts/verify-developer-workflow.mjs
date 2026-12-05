@@ -207,8 +207,11 @@ export async function verifyDeveloperWorkflow({
   await verifyAgentList({ page, pane, command, connectNewTab, invoke, setStage });
 }
 
-/** GE.9: each action of the Git view in the real app, read back with the server's own git. */
-async function verifyGitWrite({ page, pane, command, shell, setStage }) {
+/**
+ * GE.9: each action of the Git view in the real app, read back with the server's own git. Also run
+ * alone by test-native.mjs with `--git-write-only` (`npm run test:git-write:ssh`).
+ */
+export async function verifyGitWrite({ page, pane, command, shell, setStage }) {
   const work = '/tmp/dachsterm-git-write';
   const remote = `${work}-remote.git`;
   const git = (args) => shell(`git -C ${work} ${args}`);
@@ -359,7 +362,9 @@ async function verifyGitWrite({ page, pane, command, shell, setStage }) {
       .toBe('rewritten');
     console.log('PASS native force push uses --force-with-lease after its confirmation');
 
+    setStage('GV.5 branch, tag, stash and commit management');
     await verifyGitManage({ page, view, git, shell, work, remote, rows, row, menu, dialog });
+    setStage('AW.6 worktrees');
     await verifyWorktrees({ view, git, shell, work, menu, dialog });
     setStage('GV.4 file history and branch compare');
     await verifyFileHistory({ page, view, git, shell, work, rows, row, menu, dialog });
@@ -378,7 +383,7 @@ async function verifyLineStage({ page, view, git, shell, work, row, dialog, setS
   const file = `${work}/lines.txt`;
   const lines = (text) => [...text].join('\\n') + '\\n';
   shell(
-    `cd ${work} && printf '${lines('abcdefgh')}' > lines.txt && git add lines.txt && ` +
+    `cd ${work} && printf '${lines('abcdefgh')}' > lines.txt && git add -f lines.txt && ` +
       `git commit -qm lines && printf '${lines('aBcdefGh')}' > lines.txt`,
   );
   const diff = page.locator(`[data-diff-tab="${file}"]:visible`);
@@ -417,7 +422,7 @@ async function verifyChangeMarks({ page, view, git, shell, work, row, menu, dial
   const file = `${work}/marks.txt`;
   const lines = (text) => [...text].join('\\n') + '\\n';
   shell(
-    `cd ${work} && printf '${lines('abcdefgh')}' > marks.txt && git add marks.txt && ` +
+    `cd ${work} && printf '${lines('abcdefgh')}' > marks.txt && git add -f marks.txt && ` +
       `git commit -qm marks && printf '${lines('aBcdefGhi')}' > marks.txt`,
   );
   const tab = page.locator(`[data-file-tab="${file}"]:visible`);
@@ -460,8 +465,11 @@ async function verifyChangeMarks({ page, view, git, shell, work, row, menu, dial
   }
 }
 
-/** GV.7: a local bare repository added as a remote, then the branch published and synced. */
-async function verifyRemotes({ view, shell, command, menu, dialog, setStage }) {
+/**
+ * GV.7: a local bare repository added as a remote, then the branch published and synced. Also run
+ * alone by test-native.mjs with `--git-remote-only` (`npm run test:git-remote:ssh`).
+ */
+export async function verifyRemotes({ view, shell, command, menu, dialog, setStage }) {
   const repo = '/tmp/dachsterm-git-remote';
   const bare = `${repo}-bare.git`;
   const branch = 'gv7/게시';
@@ -526,7 +534,10 @@ async function verifyGitManage({ page, view, git, shell, work, remote, rows, row
   const refresh = () => view.getByRole('button', { name: 'Git 새로 고침' }).click();
   const fromPicker = async (name, item) => {
     await view.locator('.git-view-branch').click();
-    const option = dialog('브랜치 전환').getByRole('option', { name, exact: true });
+    // A remote branch's row also names its hint, so the row is found by its name's own text.
+    const option = dialog('브랜치 전환')
+      .getByRole('option')
+      .filter({ has: page.getByText(name, { exact: true }) });
     await option.click({ button: 'right' });
     await menu(item);
   };
@@ -546,6 +557,9 @@ async function verifyGitManage({ page, view, git, shell, work, remote, rows, row
   await dialog('브랜치 삭제').getByRole('button', { name: '삭제', exact: true }).click();
   await dialog('브랜치 강제 삭제').getByRole('button', { name: '강제 삭제 (-D)' }).click();
   await expect.poll(() => git('branch --list gv5-side')).toBe('');
+  // The force push above rewrote main's last commit, so the renamed branch's commit is no longer
+  // in main and -d would refuse it. Pointed at main, it is merged and -d alone deletes it.
+  git('branch -f gv5-renamed main');
   await fromPicker('gv5-renamed', '삭제…');
   await dialog('브랜치 삭제').getByRole('button', { name: '삭제', exact: true }).click();
   await expect.poll(() => git('branch --list gv5-renamed')).toBe('');
@@ -611,8 +625,9 @@ async function verifyFileHistory({ page, view, git, shell, work, rows, row, menu
     await menu('탭 닫기');
     await expect(tab).toHaveCount(0);
   };
+  // GV.5 left a .gitignore of `*.txt`, so new files are added with -f.
   shell(
-    `cd ${work} && echo 1 > gv4-old.txt && git add gv4-old.txt && git commit -qm 'gv4 처음' && ` +
+    `cd ${work} && echo 1 > gv4-old.txt && git add -f gv4-old.txt && git commit -qm 'gv4 처음' && ` +
       `git mv gv4-old.txt 'gv4 새 이름.txt' && git commit -qm 'gv4 이름 변경' && ` +
       `echo 2 >> 'gv4 새 이름.txt' && git commit -qam 'gv4 수정' && echo 3 >> 'gv4 새 이름.txt'`,
   );
@@ -649,7 +664,7 @@ async function verifyFileHistory({ page, view, git, shell, work, rows, row, menu
 
   shell(
     `cd ${work} && git stash -q && git checkout -q -b gv4-side && echo s > gv4-side.txt && ` +
-      `git add gv4-side.txt && git commit -qm 'gv4 side' && git checkout -q main && git stash pop -q`,
+      `git add -f gv4-side.txt && git commit -qm 'gv4 side' && git checkout -q main && git stash pop -q`,
   );
   await refresh();
   await view.locator('.git-view-branch').click();
@@ -659,9 +674,10 @@ async function verifyFileHistory({ page, view, git, shell, work, rows, row, menu
   await menu('현재 브랜치와 비교');
   const review = tabs.filter({ hasText: /^gv4-side 비교 · / });
   await expect(review).toHaveCount(1);
-  await expect(
-    page.locator('.review-pane').getByRole('list', { name: '변경 파일' }).locator('.review-path'),
-  ).toHaveText(['gv4-side.txt'], { timeout: 15000 });
+  // Beside the terminal the review is narrow, and its files are a drop-down rather than a list.
+  const compared = page.locator('.review-pane');
+  await expect(compared).toContainText('파일 1개', { timeout: 15000 });
+  await expect(compared).toContainText('gv4-side.txt');
   await closeTab(review);
   git('branch -D gv4-side');
   console.log('PASS native a branch compares with the current one from where they parted');

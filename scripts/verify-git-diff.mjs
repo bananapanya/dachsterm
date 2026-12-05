@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { showSidebarView } from './native-workspace.mjs';
+import { checkLinesThisPc, checkLinesWsl } from './verify-git-lines.mjs';
 
 const cell = '.pane-cell:not([hidden]) ';
 
@@ -248,6 +249,7 @@ export async function checkServerDiff({ page, command, output, asProbe }) {
 
 export async function checkGitDiff(page, command, pane, directory, openWsl) {
   await checkThisPc(page, command, pane, directory);
+  await checkLinesThisPc(page, command, pane, directory);
   await showSidebarView(page, '연결');
   const wsl = await openWsl();
   if (!wsl) {
@@ -255,4 +257,5 @@ export async function checkGitDiff(page, command, pane, directory, openWsl) {
     return;
   }
   await checkWsl(page, command, wsl);
+  await checkLinesWsl(page, command, wsl);
 }

@@ -35,9 +35,12 @@ import {
   checkRepositorySettings,
 } from './verify-git-settings.mjs';
 import { checkGitDiff } from './verify-git-diff.mjs';
+import { checkGitLines } from './verify-git-lines.mjs';
+import { checkGitStart } from './verify-git-start.mjs';
 import { checkDocumentEditor } from './verify-document-editor.mjs';
 import { checkFilePreview, fileOpener } from './verify-file-preview.mjs';
-import { checkLocalChats } from './verify-chat-native.mjs';
+import { checkChatApprovals, checkLocalChats } from './verify-chat-native.mjs';
+import { checkLimitAlert, writeLimitCopy } from './verify-limit-alert.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
@@ -46,12 +49,18 @@ if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.
 // DX.15 Git status steps, `--drop-only` only the GE.2 file drop steps, `--drag-only` only the GE.3
 // drag out to the file manager, which moves the real pointer for a few seconds, and
 // `--file-tab-only` only the GE.5 file tab steps, `--git-settings-only` only the GE.10
-// Settings → Git steps, `--git-diff-only` only the GE.8 diff tab steps, and
+// Settings → Git steps, `--git-diff-only` only the GE.8 diff tab steps and the GV line steps after
+// them, `--git-lines-only` only those GV steps (line stage, file history, change marks, blame),
+// `--git-start-only` only the GV.7 repository start and clone in a folder that is none, and
 // `--document-editor-only` only the TL.4 steps, which open no terminal at all, and
 // `--file-preview-only` only the FV previews of pictures and documents. `--chat-only` runs
 // only the agent chats on this PC with the real, logged-in claude and codex (AC), which spend a
 // few small turns of those accounts.
 const chatOnly = process.argv.includes('--chat-only');
+// `--chat-approvals-only`: one claude turn whose approval is answered from the title bar (AW.8).
+const chatApprovalsOnly = process.argv.includes('--chat-approvals-only');
+// `--limit-alert-only`: the limit alert from a made-up Claude Code folder (AW.8).
+const limitAlertOnly = process.argv.includes('--limit-alert-only');
 const filePreviewOnly = process.argv.includes('--file-preview-only');
 const documentEditorOnly = process.argv.includes('--document-editor-only');
 const agentOnly = process.argv.includes('--agent-only');
@@ -62,6 +71,8 @@ const credentialsOnly = process.argv.includes('--credentials-only');
 const gitOnly = process.argv.includes('--git-only');
 const gitSettingsOnly = process.argv.includes('--git-settings-only');
 const gitDiffOnly = process.argv.includes('--git-diff-only');
+const gitLinesOnly = process.argv.includes('--git-lines-only');
+const gitStartOnly = process.argv.includes('--git-start-only');
 const finished = Symbol('agent-only');
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-local-'));
 // The app's own git (DX.14 "this PC's credentials") reads only this file: no system or user
@@ -74,6 +85,8 @@ await writeFile(
   `[credential]\n\thelper = "store --file '${gitStore.replaceAll('\\', '/')}'"\n`,
 );
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const madeUpClaude = path.join(directory, 'claude');
+if (limitAlertOnly) writeLimitCopy(madeUpClaude, 50);
 let app, opened;
 async function launch() {
   opened = await launchNativeApp({
@@ -89,6 +102,9 @@ async function launch() {
       ...(filePreviewOnly ? { DACHSTERM_TEST_OPENER: await fileOpener(directory) } : {}),
       // Only these steps need it: WSL's git then writes to the scratch file as well.
       ...(gitSettingsOnly ? { WSLENV: 'GIT_CONFIG_GLOBAL/p' } : {}),
+      ...(limitAlertOnly
+        ? { CLAUDE_CONFIG_DIR: madeUpClaude, CODEX_HOME: path.join(directory, 'codex') }
+        : {}),
     },
   });
   app = opened.app;
@@ -1187,6 +1203,14 @@ try {
     await checkDocumentEditor(page, directory, app.pid);
     throw finished;
   }
+  if (chatApprovalsOnly) {
+    await checkChatApprovals({ page, directory });
+    throw finished;
+  }
+  if (limitAlertOnly) {
+    await checkLimitAlert(page, madeUpClaude);
+    throw finished;
+  }
   if (chatOnly) {
     // The restart keeps the app data folder, so the chat history is there again.
     const relaunch = async () => {
@@ -1242,6 +1266,8 @@ try {
     gitOnly ||
     gitSettingsOnly ||
     gitDiffOnly ||
+    gitLinesOnly ||
+    gitStartOnly ||
     dropOnly ||
     dragOnly ||
     fileTabOnly ||
@@ -1252,6 +1278,8 @@ try {
     if (gitOnly) await checkLocalGit(page, command, pane);
     if (gitSettingsOnly) await checkGitSettings(page, command, pane);
     if (gitDiffOnly) await checkGitDiff(page, command, pane, directory, () => openWslTab(page));
+    if (gitLinesOnly) await checkGitLines(page, command, pane, directory, () => openWslTab(page));
+    if (gitStartOnly) await checkGitStart(page, command, pane, directory);
     if (dropOnly) await checkLocalDrop(page, command, pane);
     if (dragOnly) await checkDragOut(page, command, pane);
     if (filePreviewOnly) await checkFilePreview(page, command, pane, directory);

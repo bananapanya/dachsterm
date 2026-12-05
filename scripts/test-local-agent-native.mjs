@@ -23,8 +23,15 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
+import { checkLiveAgents } from './lib/local-agent-live.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
+// `--live`: the real claude and codex instead, one short turn each (AW.1, AW.2, AW.7). Off by
+// default, so no gate spends the accounts' turns.
+if (process.argv.includes('--live')) {
+  await checkLiveAgents();
+  process.exit(0);
+}
 
 const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-local-agent-'));
 const claude = path.join(directory, 'claude');

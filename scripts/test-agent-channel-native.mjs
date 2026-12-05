@@ -11,6 +11,12 @@
 // app typed: two short turns of the user's accounts. `DACHSTERM_CODEX_MODEL` picks Codex's model
 // for an account that refuses the default one. Both run in a made-up folder under the temporary
 // folder; nothing in the user's settings is read or changed.
+//
+// `--wsl` starts Codex from a WSL tab instead, where it joins through the app's relay
+// (`dachsterm.exe mcp-relay <port>` run through WSL interop, with the token only in the variable
+// `wsl.exe` was started with). The line the app typed is run again in that tab with the stand-in
+// (with node of the distribution) in front of it; it reads 'ping' from its inbox and sends 'pong'
+// back. Claude Code stays in Command Prompt.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,6 +28,8 @@ import { chooseTabMenu } from './native-workspace.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 const real = process.argv.includes('--real');
+const wsl = process.argv.includes('--wsl');
+if (real && wsl) throw new Error('--real and --wsl are separate runs.');
 
 // Run from inside a Claude Code session, the app would hand its markers to the `claude` it starts.
 for (const key of Object.keys(process.env))
@@ -69,6 +77,30 @@ if (real) {
     );
 }
 
+/** The first WSL distribution with `node`, and a scratch folder of its own, or null. */
+function wslPlace() {
+  const list = spawnSync('wsl.exe', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true });
+  for (const name of (list.stdout ?? '').split(/\r?\n/).map((n) => n.replace(/\0/g, '').trim())) {
+    if (!name || name.startsWith('docker-desktop')) continue;
+    const run = (...command) =>
+      spawnSync('wsl.exe', ['-d', name, '--', ...command], { encoding: 'utf8', windowsHide: true });
+    if (run('sh', '-c', 'command -v node').status !== 0) continue;
+    return { name, folder: run('mktemp', '-d').stdout.trim(), run };
+  }
+  return null;
+}
+const distribution = wsl ? wslPlace() : null;
+if (wsl && !distribution) {
+  console.log('WAIT no WSL distribution has node: nothing was checked');
+  rmSync(directory, { recursive: true, force: true });
+  process.exit(0);
+}
+/** The stand-in as the distribution reaches it. `wsl.exe` drops backslashes from arguments. */
+const standinFile = fileURLToPath(new URL('./lib/mcp-standin.mjs', import.meta.url));
+const wslStandin =
+  distribution &&
+  distribution.run('wslpath', '-u', standinFile.replaceAll(path.sep, '/')).stdout.trim();
+
 let pinned = 0;
 /** The pane `open` adds, pinned by a mark of its own. */
 async function newPane(page, open) {
@@ -83,12 +115,12 @@ async function newPane(page, open) {
   return page.locator(`[data-pinned="${mark}"]`);
 }
 
-/** Starts an agent from the first tab's menu in the work folder, joining the channel. */
-async function startJoined(page, shell, title) {
+/** Starts an agent from a tab's menu in the work folder, joining the channel. */
+async function startJoined(page, shell, title, folder = work) {
   return newPane(page, async () => {
     await chooseTabMenu(page, `같은 경로에서 ${title}`, shell);
     const dialog = page.getByRole('dialog', { name: `${title} 시작`, exact: true });
-    await dialog.getByRole('textbox', { name: '폴더' }).fill(work);
+    await dialog.getByRole('textbox', { name: '폴더' }).fill(folder);
     await dialog.getByLabel('시작 방식').selectOption('new');
     await dialog.getByRole('checkbox', { name: '에이전트 채널 참여' }).check();
     await dialog.getByRole('button', { name: '시작', exact: true }).click();
@@ -96,6 +128,7 @@ async function startJoined(page, shell, title) {
 }
 
 const screen = (pane) => pane.locator('.xterm-accessibility-tree');
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let opened;
 /** What the screens and the channel show, printed when a step fails. */
 let explain = async () => {};
@@ -115,12 +148,40 @@ try {
       console.log(`--- screen
 ${(await screen(pane).textContent()).replace(/\s+/g, ' ')}`);
   };
-  const codex = await startJoined(page, shell, 'Codex');
-  panes.push(codex);
-  await expect.poll(async () => (await state()).members.length, { timeout: 20000 }).toBe(1);
-  const claude = await startJoined(page, shell, 'Claude Code');
-  panes.push(claude);
-  await expect.poll(async () => (await state()).members.length, { timeout: 20000 }).toBe(2);
+  let codex, claude;
+  if (wsl) {
+    // Claude Code first, while Command Prompt is the tab in front; it waits for a peer.
+    claude = await startJoined(page, shell, 'Claude Code');
+    panes.push(claude);
+    await expect.poll(async () => (await state()).members.length, { timeout: 20000 }).toBe(1);
+    const title = `${distribution.name} 새 터미널 열기`;
+    const linux = await newPane(page, () =>
+      page.locator('.local-targets').getByTitle(title).click(),
+    );
+    await expect(screen(linux)).toHaveText(/[$#]/, { timeout: 20000 });
+    panes.push(linux);
+    codex = await startJoined(page, linux, 'Codex', distribution.folder);
+    panes.push(codex);
+    await expect.poll(async () => (await state()).members.length, { timeout: 20000 }).toBe(2);
+    // A Linux shell looks for `codex` only on its PATH, where the stand-in is not. Whatever the
+    // app's line started is stopped, and the same line runs again with the stand-in in front, in
+    // the same tab: the shell, and the `wsl.exe` holding the token, are the ones the app started.
+    await expect(screen(codex)).toContainText('mcp-relay', { timeout: 20000 });
+    await sleep(3000);
+    const input = codex.locator('.xterm-helper-textarea');
+    await input.focus();
+    await page.keyboard.press('Control+C');
+    await sleep(500);
+    await page.keyboard.type(`eval "node '${wslStandin}' $(fc -ln -1)"`);
+    await page.keyboard.press('Enter');
+  } else {
+    codex = await startJoined(page, shell, 'Codex');
+    panes.push(codex);
+    await expect.poll(async () => (await state()).members.length, { timeout: 20000 }).toBe(1);
+    claude = await startJoined(page, shell, 'Claude Code');
+    panes.push(claude);
+    await expect.poll(async () => (await state()).members.length, { timeout: 20000 }).toBe(2);
+  }
   const { port } = await state();
   expect(port).toBeGreaterThan(0);
   console.log(`PASS both agents joined from the start window; the channel listens on ${port}`);
@@ -174,10 +235,20 @@ ${(await screen(pane).textContent()).replace(/\s+/g, ' ')}`);
   await expect(screen(codex)).toContainText(real ? /ping/i : 'inbox: ping (marked', {
     timeout: real ? 180000 : 30000,
   });
-  if (!real) await expect(screen(claude)).toContainText('sent to');
+  // With --wsl Claude Code's tab is behind the others, and its screen is not read; the channel's
+  // own message list shows what it sent.
+  if (!real && !wsl) await expect(screen(claude)).toContainText('sent to');
   console.log(`PASS ${real ? 'the real codex' : 'the codex stand-in'} read 'ping' from its inbox`);
-  for (const pane of [shell, codex, claude])
-    expect(await screen(pane).textContent()).not.toMatch(/[0-9a-f]{64}/);
+  if (wsl) {
+    await expect(screen(codex)).toContainText('connected: stdio');
+    await expect
+      .poll(async () => (await state()).messages.map((m) => m.summary), { timeout: 30000 })
+      .toEqual([expect.stringMatching(/ping/), expect.stringMatching(/pong/)]);
+    const answer = (await state()).messages[1];
+    expect([answer.from.name, answer.to.name]).toEqual([receiver.name, sender.name]);
+    console.log("PASS through the WSL relay the codex stand-in sent 'pong' back");
+  }
+  for (const pane of panes) expect(await screen(pane).textContent()).not.toMatch(/[0-9a-f]{64}/);
   console.log('PASS no screen shows a token');
 
   // Closing a tab leaves the channel; with no one left the port closes.
@@ -205,6 +276,7 @@ ${(await screen(pane).textContent()).replace(/\s+/g, ' ')}`);
   throw error;
 } finally {
   await opened?.stop({ force: true });
+  distribution?.run('rm', '-rf', distribution.folder);
   // WebView2's processes may still hold the profile for a moment after the app has ended.
   rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 }
