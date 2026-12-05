@@ -1,6 +1,7 @@
 import { richText, tr } from '../lib/i18n';
 import { useTranslation } from '../lib/i18n';
 import { useSyncExternalStore, type ReactNode } from 'react';
+import { AppResources, TabResources } from '../features/monitoring/AppResources';
 import { MonitorBar } from '../features/monitoring/MonitorBar';
 import { ProgramGuide } from '../features/terminal/CommandGuide';
 import { isRecording, useLogStatus } from '../features/terminal/logStatus';
@@ -122,6 +123,7 @@ export function StatusBar({
         ) : session ? (
           <>
             <Target key={session.connectionId} session={session} />
+            <TabResources session={session} />
             <GitStatusItem session={session} showGit={showGit} />
           </>
         ) : (
@@ -141,6 +143,7 @@ export function StatusBar({
         {session && can?.log && <Recording key={`log-${session.connectionId}`} session={session} />}
         {input}
         {session && can?.monitor && <MonitorBar key={session.connectionId} session={session} />}
+        {agents && <AppResources />}
       </div>
     </footer>
   );

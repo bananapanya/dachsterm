@@ -76,6 +76,20 @@ impl Connections {
             .cloned()
             .ok_or(Msg::SSH_CLOSED.into())
     }
+    /// Each connection's ID, session name and protocol.
+    pub fn profiles(&self) -> Vec<(String, String, String)> {
+        let entries = self.entries.lock().unwrap();
+        entries
+            .iter()
+            .map(|(id, c)| {
+                (
+                    id.clone(),
+                    c.profile.name.clone(),
+                    c.profile.protocol.clone(),
+                )
+            })
+            .collect()
+    }
     pub fn shutdown(&self) {
         for c in self.entries.lock().unwrap().values() {
             let _ = c.stop.send(true);

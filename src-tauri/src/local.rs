@@ -43,6 +43,8 @@ pub struct Catalog {
 pub struct Control {
     pub(crate) input: mpsc::Sender<Input>,
     pub(crate) name: String,
+    /// The shell's process, for the app's resource view.
+    pid: Option<u32>,
     killer: Mutex<Box<dyn portable_pty::ChildKiller + Send + Sync>>,
     stopped: AtomicBool,
     exited: AtomicBool,
@@ -92,6 +94,13 @@ impl Locals {
             .get(id)
             .cloned()
             .ok_or(Msg::NATIVE_LOCAL_REFRESH_THE_LOCAL_LIST.into())
+    }
+    /// Each open tab's ID, name and shell process.
+    pub(crate) fn shells(&self) -> Vec<(String, String, u32)> {
+        let entries = self.entries.lock().unwrap();
+        let live = entries.iter().filter(|(_, c)| c.ready());
+        live.filter_map(|(id, c)| Some((id.clone(), c.name.clone(), c.pid?)))
+            .collect()
     }
     pub fn shutdown(&self) {
         self.closing.store(true, Ordering::SeqCst);
@@ -371,6 +380,7 @@ pub async fn local_open(
         let control = Arc::new(Control {
             input: tx,
             name: target.name.clone(),
+            pid: child.process_id(),
             killer: Mutex::new(child.clone_killer()),
             stopped: AtomicBool::new(false),
             exited: AtomicBool::new(false),

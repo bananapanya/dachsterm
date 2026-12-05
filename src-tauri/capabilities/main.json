@@ -66,6 +66,7 @@
     "allow-config-apply",
     "allow-monitor-get",
     "allow-monitor-configure",
+    "allow-app-resources",
     "allow-agent-monitor-poll",
     "allow-agent-monitor-statusline-status",
     "allow-agent-monitor-statusline-install",

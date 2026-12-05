@@ -1,0 +1,88 @@
+.app-resources {
+  display: flex;
+  align-items: center;
+}
+.app-resources-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.app-resources-bar b {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+.app-resources-details {
+  position: absolute;
+  z-index: var(--layer-popover);
+  right: var(--space-md);
+  bottom: calc(100% + var(--space-sm));
+  width: min(560px, calc(100vw - 2 * var(--space-lg)));
+  max-height: min(420px, 70vh);
+  overflow: auto;
+  padding: var(--space-md) var(--space-lg);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-panel);
+  box-shadow: var(--shadow-popup);
+  white-space: normal;
+}
+.app-resources-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.app-resources-heading strong {
+  font-size: var(--font-small);
+  color: var(--color-text-primary);
+}
+.app-resources-table {
+  width: 100%;
+  margin-top: var(--space-md);
+  border-collapse: collapse;
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+.app-resources-table th,
+.app-resources-table td {
+  padding: var(--space-xxs) var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+  text-align: right;
+  white-space: nowrap;
+}
+.app-resources-table th:first-child {
+  max-width: 200px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-primary);
+}
+.app-resources-table thead th {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+.app-resources-total th,
+.app-resources-total td {
+  font-weight: var(--font-weight-semibold);
+  border-bottom: 0;
+}
+.app-resources-network {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  margin: var(--space-md) 0 0;
+  font-size: var(--font-caption);
+  color: var(--color-text-primary);
+}
+.app-resources-network small {
+  color: var(--color-text-secondary);
+}
+.status-tab-resources {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}

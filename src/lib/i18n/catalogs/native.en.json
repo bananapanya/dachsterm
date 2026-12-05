@@ -775,6 +775,7 @@
   "native.remoteExec.theServerRejectedTheRemote": "The server rejected the remote command.",
   "native.remoteName.anItemWithTheSame": "There is an item with the same name on the server within one folder: {sent}",
   "native.remotePorts.cannotReadPortListOn": "This server cannot read the port list.",
+  "native.resources.failedToReadUsage": "Could not read the app's resource use.",
   "native.route.cannotOpenJumpChannelCheck": "Cannot open jump channel. Please verify forwarding is allowed and the destination is correct.",
   "native.route.jumpHostConnectionTimeout": "Jump host channel timeout",
   "native.route.jumpPathIsEmpty": "Jump host path is empty.",

@@ -775,6 +775,7 @@
   "native.remoteExec.theServerRejectedTheRemote": "서버가 원격 명령을 거부했습니다.",
   "native.remoteName.anItemWithTheSame": "서버에서 같은 이름이 되는 항목이 한 폴더에 있습니다: {sent}",
   "native.remotePorts.cannotReadPortListOn": "이 서버에서는 포트 목록을 읽을 수 없습니다.",
+  "native.resources.failedToReadUsage": "앱 사용량을 읽지 못했습니다.",
   "native.route.cannotOpenJumpChannelCheck": "경유 채널을 열 수 없습니다. 포워딩 허용과 목적지를 확인하세요.",
   "native.route.jumpHostConnectionTimeout": "경유 채널 시간 초과",
   "native.route.jumpPathIsEmpty": "경유 경로가 비어 있습니다.",

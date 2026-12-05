@@ -198,7 +198,11 @@ pub(crate) async fn open(
                     first_hop::open(&hop, proxy_secret.take(), &hop_sink, &mut channels.replies)
                         .await?;
                 stderr = opened.stderr;
-                opened.stream
+                let counter = crate::resources::traffic::counter(id);
+                Box::new(crate::resources::traffic::Counted::new(
+                    opened.stream,
+                    counter,
+                ))
             };
             let secret = match secret {
                 Some(s) => s,

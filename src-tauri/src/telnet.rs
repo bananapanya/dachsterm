@@ -5,6 +5,7 @@
 use crate::ui_text::MessageKey as Msg;
 mod protocol;
 
+use crate::resources::traffic::Counted;
 use crate::{
     ssh::{Connections, Event, Input, Receivers, Sink},
     storage::{Profile, Result, Store},
@@ -18,7 +19,10 @@ use std::{
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::{TcpStream, tcp::OwnedReadHalf},
+    net::{
+        TcpStream,
+        tcp::{OwnedReadHalf, OwnedWriteHalf},
+    },
     sync::mpsc,
     time::timeout,
 };
@@ -28,7 +32,7 @@ const MAX_REPLIES: usize = 256;
 
 /// Reads the socket and hands the screen only data; negotiation answers go to the writer.
 struct Reader {
-    socket: OwnedReadHalf,
+    socket: Counted<OwnedReadHalf>,
     telnet: Arc<Mutex<Telnet>>,
     replies: mpsc::Sender<Vec<u8>>,
     buffer: Vec<u8>,
@@ -57,7 +61,7 @@ impl Source for Reader {
     }
 }
 
-async fn write(socket: &mut tokio::net::tcp::OwnedWriteHalf, bytes: &[u8]) -> Result<()> {
+async fn write(socket: &mut Counted<OwnedWriteHalf>, bytes: &[u8]) -> Result<()> {
     match timeout(Duration::from_secs(10), socket.write_all(bytes)).await {
         Ok(Ok(())) => Ok(()),
         _ => Err(Msg::NATIVE_TELNET_FAILED_TO_SEND_INPUT_TO.into()),
@@ -82,7 +86,10 @@ pub(crate) async fn run(
     .map_err(|_| Msg::NATIVE_TELNET_UNABLE_TO_CONNECT_TO_TELNET.format(&[("place", &place)]))?;
     // Typing goes out a key at a time; Nagle would hold each key back for an ACK.
     let _ = stream.set_nodelay(true);
-    let (socket, mut writer) = stream.into_split();
+    let (socket, writer) = stream.into_split();
+    let counter = crate::resources::traffic::counter(&id);
+    let socket = Counted::new(socket, counter.clone());
+    let mut writer = Counted::new(writer, counter);
     let telnet = Arc::new(Mutex::new(Telnet::new(80, 24)));
     let (replies, mut answers) = mpsc::channel(MAX_REPLIES);
     let flooded = Arc::new(std::sync::atomic::AtomicBool::new(false));

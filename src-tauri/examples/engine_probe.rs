@@ -12,6 +12,7 @@ mod search_checks;
 mod workspace_checks;
 use dachsterm::{
     credentials, hostkeys,
+    resources::traffic,
     ssh::{Connections, Event, Input},
     storage::{Profile, Store},
 };
@@ -411,6 +412,31 @@ async fn run() -> Result<()> {
     assert!(store.profile(&p.id)?.last_connected.is_some());
     println!(
         "PASS product first-host acceptance / known_hosts / PTY UTF-8 / resize / COLORTERM / recent timestamp"
+    );
+    // The app's resource view (RM) counts the bytes on the connection's one TCP stream, which
+    // carries the terminal and every channel the checks above opened.
+    let counted = |id: &str| {
+        traffic::connections()
+            .get(id)
+            .copied()
+            .ok_or("no traffic counter for the connection")
+    };
+    let before = counted(&first.id)?;
+    // About 400 kB of terminal output: base64 of 300 000 zero bytes, one line per 76 characters.
+    first
+        .send("head -c 300000 /dev/zero | base64; printf '\\nBYTES_DONE\\n'\n")
+        .await?;
+    first.marker("BYTES_DONE\r\n").await?;
+    let after = counted(&first.id)?;
+    assert!(
+        after.received - before.received >= 400_000,
+        "output bytes not counted"
+    );
+    assert!(after.sent > before.sent, "input bytes not counted");
+    assert!(traffic::total().received >= after.received);
+    println!(
+        "PASS app resource view counts the connection's bytes ({} received, {} sent)",
+        after.received, after.sent
     );
     let mut bad = begin(
         &manager,
