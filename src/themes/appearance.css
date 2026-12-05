@@ -1,3 +1,8 @@
+.live-terminal .xterm .xterm-viewport,
+.terminal-preview .xterm .xterm-viewport {
+  /* xterm's stylesheet paints black behind the theme-controlled scrollable element. */
+  background-color: var(--window-underlay, var(--terminal-background));
+}
 .window-appearance {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(100px, 1fr);

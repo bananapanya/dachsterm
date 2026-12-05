@@ -43,4 +43,27 @@ test('glass and background transparency are independent across windows and resta
     .poll(() => toolbar.evaluate((el) => getComputedStyle(el).backgroundColor))
     .toMatch(/, 0\)$/);
   await expect(page.locator('.preview-wrap')).toHaveCSS('background-color', /, 0\)$/);
+  await page.keyboard.press('Escape');
+  // Paint a known backdrop beneath the app, then sample a blank terminal cell. Inspecting the
+  // pane alone misses opaque layers supplied by xterm between the text and the desktop.
+  await page.addStyleTag({ content: 'html { background: #184268; }' });
+  const screen = await page.locator('.xterm-screen').boundingBox();
+  if (!screen) throw new Error('Missing terminal screen');
+  const pixel = await page.screenshot({
+    clip: {
+      x: Math.floor(screen.x + screen.width / 2),
+      y: Math.floor(screen.y + screen.height - 8),
+      width: 1,
+      height: 1,
+    },
+  });
+  const painted = await page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  }, pixel.toString('base64'));
+  expect(painted).toEqual([24, 66, 104, 255]);
 });
