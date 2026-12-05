@@ -4539,6 +4539,14 @@
       "license": "MIT",
       "repository": null,
       "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "Microsoft.Windows.Console.ConPTY",
+      "version": "1.25.261109001",
+      "license": "MIT",
+      "repository": "https://github.com/microsoft/terminal",
+      "licenseTextsFound": 2
     }
   ],
   "missingLicenseTexts": 0

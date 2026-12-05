@@ -32,6 +32,8 @@ try {
   $binary = Join-Path $target 'dachsterm.exe'
   if (-not (Test-Path -LiteralPath $binary)) { throw 'Installed binary is missing' }
   if (-not (Test-Path -LiteralPath (Join-Path $target 'THIRD_PARTY_NOTICES.txt'))) { throw 'Third-party notices are missing from the installation' }
+  # Local tabs run under this ConPTY host (src-tauri/conpty); without it they fall back to the system's.
+  foreach ($file in @('conpty.dll', 'OpenConsole.exe')) { if (-not (Test-Path -LiteralPath (Join-Path $target $file))) { throw "$file is missing from the installation" } }
   $installed = $true
   $registered = Get-ItemProperty -LiteralPath $registry
   if ($registered.DisplayVersion -ne $Version -or $registered.InstallLocation.Trim('"') -ne $target) { throw 'Installed registry metadata mismatch' }
@@ -76,7 +78,7 @@ try {
     $uninstaller = Join-Path $target 'uninstall.exe'
     $remove = Start-Process -FilePath $uninstaller -ArgumentList @('/S', "_?=$target") -WindowStyle Hidden -PassThru
     if (-not $remove.WaitForExit(60000)) { Write-Error 'Uninstaller timeout' }
-    if ($remove.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $target 'dachsterm.exe')) -or (Test-Path -LiteralPath $registry)) { Write-Error 'Uninstall validation failed' }
+    if ($remove.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $target 'dachsterm.exe')) -or (Test-Path -LiteralPath (Join-Path $target 'OpenConsole.exe')) -or (Test-Path -LiteralPath $registry)) { Write-Error 'Uninstall validation failed' }
     else { Write-Output 'PASS uninstall removes test installation and registration; application data retained' }
   }
 }
