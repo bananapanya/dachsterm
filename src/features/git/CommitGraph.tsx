@@ -7,6 +7,7 @@ import type { TerminalSession } from '../terminal/session';
 import { CommitList } from './CommitGraphList';
 import { graphMax, graphStopped, type CommitFileOrigin, type GraphScope } from './commitGraphModel';
 import type { DiffFile } from './gitDiff';
+import type { CommitActions } from './gitIntegrate';
 import type { RefMenu } from './gitManage';
 import { moveFocus } from './GitViewList';
 import { useCommitGraph } from './useCommitGraph';
@@ -45,6 +46,8 @@ export type GitGraphActions = {
   pull: () => void;
   push: () => void;
   refresh: () => void;
+  /** What a commit's menu can do to the repository (GV.6). */
+  commit?: CommitActions;
 };
 
 type OpenCommitFile = (file: DiffFile, origin: CommitFileOrigin, pinned: boolean) => void;
@@ -57,6 +60,7 @@ function Body({
   notice,
   openFile,
   refMenu,
+  commitActions,
 }: {
   source: Source;
   folder: string;
@@ -65,6 +69,7 @@ function Body({
   notice: (text: string) => void;
   openFile: OpenCommitFile;
   refMenu?: RefMenu;
+  commitActions?: CommitActions;
 }) {
   const graph = useCommitGraph({ source, folder, version, scope });
   const { result, error } = graph;
@@ -96,6 +101,7 @@ function Body({
         notice={notice}
         openFile={openFile}
         refMenu={refMenu}
+        commitActions={commitActions}
       />
       {result.hasMore &&
         (graph.canLoadMore ? (
@@ -133,7 +139,10 @@ function Tool({
   );
 }
 
-/** The Git view's history (GE.14): read-only, and only asked for while it is open. */
+/**
+ * The Git view's history (GE.14), only asked for while it is open. A commit's menu can act on the
+ * repository (GV.6).
+ */
 export function CommitGraph({
   session,
   folder,
@@ -249,6 +258,7 @@ export function CommitGraph({
             notice={notice}
             openFile={openFile}
             refMenu={refMenu}
+            commitActions={actions.commit}
           />
         </div>
       )}

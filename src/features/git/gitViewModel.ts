@@ -1,5 +1,6 @@
 import { onLocaleChange, tr } from '../../lib/i18n';
 import type { DiffChange } from './gitDiff';
+import type { GitProgress } from './gitIntegrate';
 import type { GitRepo } from './gitStatus';
 
 /** The `git_view` reply (`git_status/view.rs`) and how its files read in the sidebar. */
@@ -10,8 +11,14 @@ export type GitViewEntry = {
   worktree: DiffChange | null;
   /** False when the name is not UTF-8: it shows, but the shown name cannot be asked for. */
   readable: boolean;
+  /** An unresolved file's two letters from Git (GV.8): `UU`, or `DU` when our side deleted it. */
+  conflict?: string | null;
 };
-export type GitViewRepo = Omit<GitRepo, 'entries'> & { entries: GitViewEntry[] };
+export type GitViewRepo = Omit<GitRepo, 'entries'> & {
+  entries: GitViewEntry[];
+  /** A merge, rebase, cherry-pick or revert that stopped part way (GV.6). */
+  progress?: GitProgress | null;
+};
 export type GitViewResult =
   | GitViewRepo
   | { kind: 'notRepo'; detail: string }
@@ -27,6 +34,8 @@ export type GitRow = {
   oldPath: string | null;
   change: DiffChange;
   readable: boolean;
+  /** As on `GitViewEntry`, for a row of the conflict group. */
+  conflict?: string | null;
 };
 export type GitGroup = { id: GitGroupId; label: string; rows: GitRow[] };
 
@@ -54,6 +63,7 @@ export function groupEntries(entries: GitViewEntry[]): GitGroup[] {
       oldPath: entry.oldPath,
       change,
       readable: entry.readable,
+      conflict: entry.conflict ?? null,
     });
   for (const entry of entries) {
     if (entry.index === 'conflict') add(entry, 'conflict', 'conflict');

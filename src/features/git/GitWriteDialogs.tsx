@@ -1,6 +1,8 @@
 import { richText, tr } from '../../lib/i18n';
 import { Confirm, FormDialog, text } from './GitDialogParts';
 import { GitBranchPicker } from './GitBranchPicker';
+import { GitIntegrateDialog } from './GitIntegrateDialogs';
+import { isIntegrateRequest } from './gitIntegrate';
 import type { RefMenu } from './gitManage';
 import { GitManageDialog } from './GitManageDialogs';
 import type { GitViewRepo } from './gitViewModel';
@@ -212,7 +214,9 @@ export function GitWriteDialog({
         </FormDialog>
       );
     default:
-      return (
+      return isIntegrateRequest(request) ? (
+        <GitIntegrateDialog request={request} close={close} write={write} />
+      ) : (
         <GitManageDialog request={request} repo={repo} close={close} write={write} ask={ask} />
       );
   }

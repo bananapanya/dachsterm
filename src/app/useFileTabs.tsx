@@ -22,7 +22,7 @@ import {
   type FileOwner,
   type FileTab,
 } from './FileTabCells';
-import { commitDiffTarget, diffOpeners, sameDiffTarget } from './gitDiffTabs';
+import { commitDiffTarget, diffOpeners, sameDiffTarget, stagesDiffTarget } from './gitDiffTabs';
 import { sessionKey } from './tabOpening';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -298,6 +298,7 @@ export function useFileTabs({
             openCommitFile={(commitFile, origin, root, pinned) =>
               showDiff(file, commitDiffTarget(commitFile, origin, root), pinned)
             }
+            openSides={(root, path) => showDiff(file, stagesDiffTarget(root, path), true)}
             renamed={(path) =>
               setFiles((old) =>
                 old.map((item) =>

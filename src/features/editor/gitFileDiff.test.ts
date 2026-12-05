@@ -28,6 +28,9 @@ describe('what a diff tab compares', () => {
     expect(sideLabels(refs)).toEqual(['aaaaaaa', 'v1']);
     expect(diffTabTitle('a.ts', refs)).toBe('a.ts (aaaaaaa ↔ v1)');
     expect(editsWorktree(refs)).toBe(false);
+    expect(sideLabels({ kind: 'stages' })).toEqual(['현재 것', '들어오는 것']);
+    expect(diffTabTitle('a.ts', { kind: 'stages' })).toBe('a.ts (현재 ↔ 들어오는)');
+    expect(editsWorktree({ kind: 'stages' })).toBe(false);
   });
 
   it('titles the tab', () => {

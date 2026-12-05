@@ -635,9 +635,16 @@ test('a commit copies its hash and subject, and the keyboard opens it', async ({
   await expect
     .poll(async () => (await state(page)).calls.find((c) => c.command === 'clipboard_write_text'))
     .toEqual({ command: 'clipboard_write_text', args: { text: hash('b') } });
-  // No menu item changes the repository.
+  // The actions that change the repository come after copying, and each asks first (GV.6).
   await row(page, 'root').click({ button: 'right' });
-  await expect(page.getByRole('menuitem')).toHaveText(['해시 복사', '제목 복사']);
+  await expect(page.getByRole('menuitem')).toHaveText([
+    '해시 복사',
+    '제목 복사',
+    'cherry-pick…',
+    '되돌리는 커밋 만들기…',
+    '이 커밋으로 checkout…',
+    '여기서 브랜치 만들기…',
+  ]);
   await page.keyboard.press('Escape');
 
   await row(page, 'merge feature').focus();

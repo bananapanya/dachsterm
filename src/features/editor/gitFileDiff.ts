@@ -15,7 +15,9 @@ export type DiffCompare =
   /** A commit against its first parent. `parent` is null for a root commit. */
   | { kind: 'commit'; hash: string; parent: string | null }
   /** Any two commits, branches or tags (GV.4): `HEAD`, a full hash or a full ref name. */
-  | { kind: 'refs'; left: string; right: string };
+  | { kind: 'refs'; left: string; right: string }
+  /** An unresolved file's two sides (GV.8): ours, stage 2, against theirs, stage 3. */
+  | { kind: 'stages' };
 
 export type GitDiffTarget = {
   /** The repository root. */
@@ -55,6 +57,8 @@ export function sideLabels(compare: DiffCompare): [string, string] {
       shortHash(compare.hash),
     ];
   if (compare.kind === 'headIndex') return ['HEAD', tr('editor.gitFileDiff.index')];
+  if (compare.kind === 'stages')
+    return [tr('editor.gitFileDiff.ours'), tr('editor.gitFileDiff.theirs')];
   if (compare.kind === 'indexWorktree')
     return [tr('editor.gitFileDiff.index'), tr('editor.gitFileDiff.workspaceTree')];
   return [tr('common.none'), tr('editor.gitFileDiff.workspaceTree')];
@@ -65,6 +69,7 @@ export function diffTabTitle(name: string, compare: DiffCompare) {
   if (compare.kind === 'refs')
     return `${name} (${revisionLabel(compare.left)} ↔ ${revisionLabel(compare.right)})`;
   if (compare.kind === 'headIndex') return `${name} ↔ HEAD`;
+  if (compare.kind === 'stages') return tr('editor.gitFileDiff.stagesTitle', { name });
   if (compare.kind === 'indexWorktree') return tr('editor.gitFileDiff.index2', { name });
   return tr('editor.gitFileDiff.newFile', { name });
 }

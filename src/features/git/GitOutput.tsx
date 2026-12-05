@@ -8,6 +8,9 @@ const resultLabel = {
   get failed() {
     return tr('git.gitOutput.failed');
   },
+  get paused() {
+    return tr('git.gitOutput.paused');
+  },
   get typed() {
     return tr('git.gitOutput.enterInTerminal');
   },

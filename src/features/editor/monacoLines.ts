@@ -1,10 +1,18 @@
 // The editor side of `EditorLines`: what parts added to a file tab, such as Git line authors,
-// read from the text and draw on it. With `MonacoEditors.tsx`, the only file that imports the
-// editor component (eslint enforces this).
+// read from the text and draw on it. With `MonacoEditors.tsx` and `monacoLineBars.ts`, the only
+// files that import the editor component (eslint enforces this).
 import * as monaco from 'monaco-editor';
-import type { EditorLines, EndNote, LineEdit } from '../../lib/editorLines';
-import type { ChangeMark, EditorKey, EditorMenuItem, LineZone } from '../../lib/editorLines';
+import type {
+  ChangeMark,
+  EditorKey,
+  EditorLines,
+  EditorMenuItem,
+  EndNote,
+  LineEdit,
+  LineZone,
+} from '../../lib/editorLines';
 import type { DiffLines, DiffPick, DiffSideName } from './editorTypes';
+import { lineBars, replaceLines } from './monacoLineBars';
 
 const noteClass = 'editor-end-note';
 const lineBreaks = /\r\n|\r|\n/g;
@@ -201,6 +209,7 @@ export function editorLines(
   // Text drawn into the line being composed would move the composition under the user's hands.
   let composing = false;
   let lastLine = editor.getPosition()?.lineNumber ?? 1;
+  const bars = lineBars(editor, model, () => composing);
 
   const draw = () => {
     if (!note || composing || note.line > model.getLineCount()) {
@@ -252,6 +261,7 @@ export function editorLines(
     editor.onDidCompositionEnd(() => {
       composing = false;
       draw();
+      bars.draw();
     }),
   ];
   const changes = changeParts(editor, model, () => composing);
@@ -278,6 +288,8 @@ export function editorLines(
       });
       return () => action.dispose();
     },
+    replaceLines: (from, to, lines) => replaceLines(editor, model, from, to, lines),
+    setLineBars: bars.set,
     ...changes.parts,
   };
   return {
@@ -287,6 +299,7 @@ export function editorLines(
       dom?.removeEventListener('mousedown', onPress);
       subscriptions.forEach((subscription) => subscription.dispose());
       decorations.clear();
+      bars.stop();
     },
   };
 }
