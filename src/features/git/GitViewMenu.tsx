@@ -13,6 +13,7 @@ import { repoFilePath, type GitGroup, type GitRow, type GitViewRepo } from './gi
 import { rowExists, rowOpenItems, type RowOpeners } from './gitRowMenu';
 import { groupItems, rowItems, type FileActions, type GitActionItem } from './gitWriteMenu';
 import { networkCommands, type GitDialogRequest } from './gitWrite';
+import { pushRemote, refItems, rowManageItems, undoCommitItem, type RefMenu } from './gitManage';
 import type { GitWrite } from './useGitWrite';
 
 type Open = { at: MenuPoint; label: string; items: MenuItem[] };
@@ -146,6 +147,7 @@ export function useGitViewMenu({
             });
           },
         },
+        undoCommitItem(repo, write.busy, ask),
       ],
     });
   const row = (file: GitRow, at: MenuPoint | HTMLElement) => {
@@ -160,6 +162,12 @@ export function useGitViewMenu({
         ...rowItems(file, files).map((item, index) =>
           index ? item : { ...item, separated: true },
         ),
+        ...rowManageItems(file, {
+          busy: write.busy,
+          hasCommit: !!repo.oid,
+          ask,
+          apply: (action) => void write.apply(action),
+        }),
         {
           label: tr('git.gitViewMenu.copyPath'),
           separated: true,
@@ -202,8 +210,29 @@ export function useGitViewMenu({
     return [...open, ...rowItems(file, files).reverse()];
   };
   const groupButtons = (target: GitGroup) => groupItems(target, files).reverse();
+  const show = (at: MenuPoint | HTMLElement, label: string, items: MenuItem[]) =>
+    setOpen({ at: point(at), label, items });
+  const ref: RefMenu = (target, at, before) => {
+    const items = refItems(target, {
+      busy: write.busy,
+      ask,
+      type: (command) => void write.runInTerminal(command),
+      remote: repo ? pushRemote(repo) : 'origin',
+    });
+    show(
+      at,
+      tr('git.gitManage.refMenu', { name: target.name }),
+      items.map((item) => ({
+        ...item,
+        run: () => {
+          before?.();
+          item.run();
+        },
+      })),
+    );
+  };
   const menu = open && (
     <ContextMenu at={open.at} items={open.items} label={open.label} close={() => setOpen(null)} />
   );
-  return { more, commitMore, row, group, rowButtons, groupButtons, menu };
+  return { more, commitMore, row, group, rowButtons, groupButtons, ref, show, menu };
 }

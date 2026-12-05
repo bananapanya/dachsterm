@@ -245,13 +245,16 @@ async fn refuses_ftp_before_running_anything() {
 }
 
 /// Writes one file into the repository, wherever that is.
-type WriteFile<'a> = &'a dyn Fn(&str, &str);
+pub(super) type WriteFile<'a> = &'a dyn Fn(&str, &str);
 
 fn sides(entry: &ViewEntry) -> (&str, Option<Change>, Option<Change>) {
     (entry.path.as_str(), entry.index, entry.worktree)
 }
 
-async fn listed(host: &GitHost, root: &str) -> Vec<(String, Option<Change>, Option<Change>)> {
+pub(super) async fn listed(
+    host: &GitHost,
+    root: &str,
+) -> Vec<(String, Option<Change>, Option<Change>)> {
     let GitViewResult::Repo { entries, .. } = query(host, root).await.unwrap() else {
         panic!("not a repository");
     };
@@ -264,14 +267,14 @@ async fn listed(host: &GitHost, root: &str) -> Vec<(String, Option<Change>, Opti
     found
 }
 
-async fn head(host: &GitHost, root: &str) -> (Option<String>, Option<String>) {
+pub(super) async fn head(host: &GitHost, root: &str) -> (Option<String>, Option<String>) {
     let GitViewResult::Repo { branch, oid, .. } = query(host, root).await.unwrap() else {
         panic!("not a repository");
     };
     (branch, oid)
 }
 
-async fn done(host: &GitHost, root: &str, action: GitAction) -> Vec<String> {
+pub(super) async fn done(host: &GitHost, root: &str, action: GitAction) -> Vec<String> {
     match apply(host, root, &action).await.unwrap() {
         GitApplyResult::Done { commands } => commands,
         other => panic!("{action:?}: {other:?}"),
@@ -532,7 +535,7 @@ fn native_git(folder: &Path, command: &[&str]) {
 }
 
 /// A new repository of this PC's git that ignores the user's own hooks and signing settings.
-fn native_repo(label: &str) -> (GitHost, PathBuf, String) {
+pub(super) fn native_repo(label: &str) -> (GitHost, PathBuf, String) {
     let program = crate::git_credential::git_program().unwrap();
     let repo = std::env::temp_dir().join(format!(
         "dachsterm-apply-{label}-{} 한글",
@@ -555,7 +558,7 @@ fn native_repo(label: &str) -> (GitHost, PathBuf, String) {
     (GitHost::Native(Some(program)), repo, root)
 }
 
-fn has_git() -> bool {
+pub(super) fn has_git() -> bool {
     crate::git_credential::git_program().is_some()
 }
 
@@ -721,5 +724,6 @@ async fn every_action_on_a_real_repository_inside_wsl() {
         |file: &str, text: &str| sh("printf '%s' \"$3\" > \"$1/$2\"", &[&folder, file, text]);
     let host = GitHost::local(target).await.unwrap();
     run_scenario(&host, &folder, &write).await;
+    super::manage::tests::manage_scenario(&host, &folder, &write).await;
     sh("rm -rf \"$1\"", &[&folder]);
 }

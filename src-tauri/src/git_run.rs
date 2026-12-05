@@ -303,6 +303,38 @@ pub async fn git_run(
     run(host, folder, None, commands, limits).await
 }
 
+/// A POSIX `sh` script run in `folder` over SSH or in WSL, with the same limits as Git. This PC
+/// may have no shell, so a caller does the work itself there and this refuses it.
+pub(crate) async fn sh_run(
+    host: &GitHost,
+    folder: &str,
+    body: &str,
+    limits: Limits,
+) -> std::result::Result<Output, Failure> {
+    host.check_folder(folder).map_err(Failure::Other)?;
+    let script = format!(
+        "cd -- {} || exit 2
+{body}",
+        quote(folder)
+    );
+    let work = async {
+        match host {
+            GitHost::Remote(handle) => remote_exec::run(handle, &script, limits).await,
+            GitHost::Wsl(target) => {
+                let mut command = Command::new(&target.program);
+                command.args(wsl_args(target, script));
+                process(command, limits.max_output).await
+            }
+            GitHost::Native(_) => Err(Failure::Other(
+                Msg::NATIVE_GIT_RUN_FAILED_TO_EXECUTE_GIT.format(&[("e", &"sh")]),
+            )),
+        }
+    };
+    tokio::time::timeout(limits.timeout, work)
+        .await
+        .unwrap_or(Err(Failure::TimedOut))
+}
+
 const FILTER_REFUSED: Msg = Msg::NATIVE_GIT_RUN_COULD_NOT_SAFELY_DISABLE_GIT;
 
 /// Every filter setting and where it came from. `--includes` because a repository's config can

@@ -1,0 +1,30 @@
+/* GV.5: the stash group of the Git view and the management dialogs. */
+.git-stash-row {
+  padding-left: var(--space-sm);
+  cursor: pointer;
+}
+.git-stash-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.git-stash-files {
+  padding-bottom: var(--space-xs);
+}
+.git-stash-files .git-row {
+  padding-left: calc(var(--space-sm) + var(--space-md));
+  cursor: pointer;
+}
+.git-ignore-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.git-ignore-choices code {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.git-manage-warning {
+  color: var(--color-status-warning);
+}

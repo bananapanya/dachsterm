@@ -7,6 +7,7 @@ import type { TerminalSession } from '../terminal/session';
 import { CommitList } from './CommitGraphList';
 import { graphMax, graphStopped, type CommitFileOrigin, type GraphScope } from './commitGraphModel';
 import type { DiffFile } from './gitDiff';
+import type { RefMenu } from './gitManage';
 import { moveFocus } from './GitViewList';
 import { useCommitGraph } from './useCommitGraph';
 import './commitGraph.css';
@@ -55,6 +56,7 @@ function Body({
   scope,
   notice,
   openFile,
+  refMenu,
 }: {
   source: Source;
   folder: string;
@@ -62,6 +64,7 @@ function Body({
   scope: GraphScope;
   notice: (text: string) => void;
   openFile: OpenCommitFile;
+  refMenu?: RefMenu;
 }) {
   const graph = useCommitGraph({ source, folder, version, scope });
   const { result, error } = graph;
@@ -92,6 +95,7 @@ function Body({
         folder={folder}
         notice={notice}
         openFile={openFile}
+        refMenu={refMenu}
       />
       {result.hasMore &&
         (graph.canLoadMore ? (
@@ -139,6 +143,7 @@ export function CommitGraph({
   setOpen,
   actions,
   openFile,
+  refMenu,
 }: {
   /** The parent remounts this per connection, so the source read here stays the right one. */
   session: TerminalSession;
@@ -149,6 +154,8 @@ export function CommitGraph({
   setOpen: (open: boolean) => void;
   actions: GitGraphActions;
   openFile: OpenCommitFile;
+  /** A branch's or tag's menu, from its pill (GV.5). */
+  refMenu?: RefMenu;
 }) {
   const [source] = useState(() => sessionSource(session));
   const [scope, setScope] = useState(readScope);
@@ -241,6 +248,7 @@ export function CommitGraph({
             scope={scope}
             notice={notice}
             openFile={openFile}
+            refMenu={refMenu}
           />
         </div>
       )}

@@ -356,11 +356,91 @@ async function verifyGitWrite({ page, pane, command, shell, setStage }) {
       .poll(() => shell(`git --git-dir ${remote} log -1 --format=%s main`))
       .toBe('rewritten');
     console.log('PASS native force push uses --force-with-lease after its confirmation');
+
+    await verifyGitManage({ page, view, git, shell, work, remote, rows, row, menu, dialog });
   } finally {
     shell(`rm -rf ${work} ${remote}`);
     await command('cd /tmp').catch(() => {});
     await showSidebarView(page, '연결').catch(() => {});
   }
+}
+
+/** GV.5: the right-click management actions, on the repository `verifyGitWrite` left behind. */
+async function verifyGitManage({ page, view, git, shell, work, remote, rows, row, menu, dialog }) {
+  const refresh = () => view.getByRole('button', { name: 'Git 새로 고침' }).click();
+  const fromPicker = async (name, item) => {
+    await view.locator('.git-view-branch').click();
+    const option = dialog('브랜치 전환').getByRole('option', { name, exact: true });
+    await option.click({ button: 'right' });
+    await menu(item);
+  };
+  const remoteGit = (args) => shell(`git --git-dir ${remote} ${args}`);
+
+  await fromPicker('ge9/작업', '이름 바꾸기…');
+  await dialog('브랜치 이름 바꾸기').getByRole('textbox', { name: '새 이름' }).fill('gv5-renamed');
+  await dialog('브랜치 이름 바꾸기')
+    .getByRole('button', { name: '이름 바꾸기', exact: true })
+    .click();
+  await expect.poll(() => git('branch --list gv5-renamed')).toContain('gv5-renamed');
+  shell(
+    `cd ${work} && git checkout -q -b gv5-side && echo s > side.txt && git add side.txt && ` +
+      `git commit -qm side && git checkout -q main`,
+  );
+  await fromPicker('gv5-side', '삭제…');
+  await dialog('브랜치 삭제').getByRole('button', { name: '삭제', exact: true }).click();
+  await dialog('브랜치 강제 삭제').getByRole('button', { name: '강제 삭제 (-D)' }).click();
+  await expect.poll(() => git('branch --list gv5-side')).toBe('');
+  await fromPicker('gv5-renamed', '삭제…');
+  await dialog('브랜치 삭제').getByRole('button', { name: '삭제', exact: true }).click();
+  await expect.poll(() => git('branch --list gv5-renamed')).toBe('');
+  console.log('PASS native branch rename, delete with -d, and -D only after its own question');
+
+  shell(`cd ${work} && git push -q origin main:gv5-remote && git fetch -q`);
+  await fromPicker('origin/gv5-remote', '원격에서 삭제…');
+  const remoteDelete = dialog('원격 브랜치 삭제');
+  await expect(remoteDelete.locator('pre')).toHaveText('git push origin --delete gv5-remote');
+  await remoteDelete.getByRole('button', { name: '원격에서 삭제', exact: true }).click();
+  await expect.poll(() => remoteGit('branch --list gv5-remote')).toBe('');
+  await fromPicker('v9', '원격에 push (origin)');
+  await expect.poll(() => remoteGit('tag -l v9')).toBe('v9');
+  await fromPicker('v9', '삭제…');
+  await dialog('태그 삭제').getByRole('button', { name: '삭제', exact: true }).click();
+  await expect.poll(() => git('tag -l v9')).toBe('');
+  console.log('PASS native remote branch delete and tag push typed in the terminal, tag delete');
+
+  shell(`echo c >> ${work}/edit.txt`);
+  await refresh();
+  await expect(rows('변경')).toHaveText(['edit.txt'], { timeout: 15000 });
+  await row('변경', 'edit.txt').click({ button: 'right' });
+  await menu('이 파일만 stash');
+  await expect(rows('변경')).toHaveCount(0);
+  const stash = view.getByRole('region', { name: 'stash', exact: true });
+  await stash.locator('.git-stash-row').first().click({ button: 'right' });
+  await menu('꺼내기');
+  await expect(rows('변경')).toHaveText(['edit.txt']);
+  assert.equal(git('stash list'), '');
+  await expect(stash).toHaveCount(0);
+  console.log('PASS native one file stashed from its row and popped from the stash group');
+
+  shell(`cd ${work} && echo u > undo.txt && git add undo.txt && git commit -qm undo-me`);
+  await refresh();
+  await view.getByRole('button', { name: '커밋 더 보기' }).click();
+  await menu('마지막 커밋 취소…');
+  const undo = dialog('마지막 커밋 취소');
+  await expect(undo.getByRole('note')).toHaveCount(0);
+  await undo.getByRole('button', { name: '커밋 취소', exact: true }).click();
+  await expect.poll(() => git('log -1 --format=%s')).toBe('rewritten');
+  await expect(rows('스테이지됨')).toHaveText(['undo.txt']);
+  console.log('PASS native undo of an unpushed commit leaves its changes staged');
+
+  await row('추적 안 함', 'new 1.txt').click({ button: 'right' });
+  await menu('.gitignore에 추가…');
+  const ignore = dialog('.gitignore에 추가');
+  await ignore.getByRole('radio', { name: /이 확장자의 모든 파일/ }).check();
+  await ignore.getByRole('button', { name: '추가', exact: true }).click();
+  await expect.poll(() => shell(`cat ${work}/.gitignore`)).toBe('*.txt');
+  await expect(page.locator('#git-sidebar').getByText('new 1.txt')).toHaveCount(0);
+  console.log('PASS native .gitignore line added on the server');
 }
 
 /** GE.11: the badge on the prompt line, against what the app shows of the cursor's own line. */

@@ -87,8 +87,9 @@ export function useGitWrite({
   const running = useRef(false);
   const source = session ? sessionSource(session) : null;
 
-  const apply = async (action: GitAction) => {
-    if (!session || !store || !repo || !source || running.current) return false;
+  /** Runs one action and gives Git's answer, or null when it did not run or its tab moved on. */
+  const run = async (action: GitAction): Promise<GitApplyResult | null> => {
+    if (!session || !store || !repo || !source || running.current) return null;
     running.current = true;
     setBusy(true);
     notice('');
@@ -96,15 +97,15 @@ export function useGitWrite({
     const id = session.connectionId;
     try {
       const result = await call<GitApplyResult>('git_apply', { source, root: repo.root, action });
-      if (id !== session.connectionId) return false;
+      if (id !== session.connectionId) return null;
       store.add(logEntries(result));
-      if (result.kind === 'done') return true;
+      if (result.kind === 'done') return result;
       notice(failureText(result));
       setIdentityMissing(result.reason === 'identity');
-      return false;
+      return result;
     } catch (e) {
       notice(errorText(e));
-      return false;
+      return null;
     } finally {
       running.current = false;
       setBusy(false);
@@ -112,6 +113,7 @@ export function useGitWrite({
       notifyGitChange({ kind: 'index', source, root: repo.root });
     }
   };
+  const apply = async (action: GitAction) => (await run(action))?.kind === 'done';
 
   /** Types a line the user has seen or asked for, without looking at the terminal again. */
   const typeCommand = (command: string) => {
@@ -139,6 +141,7 @@ export function useGitWrite({
     setDraft: store?.setDraft ?? (() => {}),
     log: store?.log ?? [],
     apply,
+    run,
     runInTerminal,
     typeCommand,
     note: notice,

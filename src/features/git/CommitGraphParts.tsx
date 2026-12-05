@@ -172,7 +172,8 @@ function CommitFile({
   );
 }
 
-function DetailBody({
+/** The files of an opened commit, or why there are none. The stash list shows its entries' too. */
+export function DetailBody({
   state,
   open,
   menu,

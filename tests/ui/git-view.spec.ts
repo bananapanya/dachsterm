@@ -238,6 +238,7 @@ test.describe('opening a changed file', () => {
       'diff 열기',
       '스테이지',
       '변경 버리기…',
+      '이 파일만 stash',
       '경로 복사',
       '외부 편집기로 열기',
     ]);
