@@ -21,6 +21,8 @@ export const activitySources = [
   'transfer',
   'tunnel',
   'update',
+  /** The agents' usage limits (AW.8). */
+  'agent',
 ] as const;
 export type ActivitySource = (typeof activitySources)[number];
 export const activityLevels = ['info', 'attention', 'error'] as const;

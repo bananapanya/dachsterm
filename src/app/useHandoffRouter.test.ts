@@ -16,6 +16,7 @@ const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
   focusWindow: vi.fn(() => Promise.resolve(true)),
   tunnels: vi.fn(),
   update: vi.fn(),
+  agentMonitor: vi.fn(),
   installKey: vi.fn(),
   portOpenCheck: vi.fn(),
   forwardPort: vi.fn(() => true),

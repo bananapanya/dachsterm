@@ -420,6 +420,7 @@ pub fn run() {
             resources::app_resources,
             local_tab_agents::local_tab_agents,
             agent_monitor::agent_monitor_poll,
+            agent_monitor::usage_watch::agent_monitor_usage,
             agent_monitor::statusline_setup::agent_monitor_statusline_status,
             agent_monitor::statusline_setup::agent_monitor_statusline_install,
             agent_monitor::statusline_setup::agent_monitor_statusline_uninstall,

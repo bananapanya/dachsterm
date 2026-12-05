@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { Window } from '@tauri-apps/api/window';
+import { listen } from '@tauri-apps/api/event';
 import type { TerminalSession } from '../features/terminal/session';
 import { desktop, errorText } from '../lib/ipc';
 import {
@@ -13,6 +12,7 @@ import {
 } from './agentRows';
 import { agentReportOf, watchAgentReport, type AgentSource } from './agentStatus';
 import { focusWindow } from './windowFocus';
+import { watchWindows } from './windowGone';
 import type { TabRef } from './workspaceLayout';
 import { focusActiveTerminal } from './WorkspaceGrid';
 
@@ -68,39 +68,20 @@ function useWindowRows() {
   );
   useEffect(() => {
     if (!desktop) return;
-    const watched = new Map<string, Promise<UnlistenFn>>();
-    const closed = (label: string) => {
-      drop(label);
-      void watched.get(label)?.then((stop) => stop());
-      watched.delete(label);
-    };
-    const watch = (label: string) => {
-      if (watched.has(label)) return;
-      const stop = listen('tauri://destroyed', () => closed(label), {
-        target: { kind: 'Window', label },
-      });
-      watched.set(label, stop);
-      // A window destroyed before this listener started sends no event, so look once.
-      void stop
-        .then(() => Window.getByLabel(label))
-        .then((window) => {
-          if (!window) closed(label);
-        })
-        .catch(() => closed(label));
-    };
+    const windows = watchWindows(drop);
     const status = listen<unknown>(agentStatusEvent, (event) => {
       const message = parseAgentStatus(event.payload);
       if (!message) return;
       const { window: label, report } = message;
       if (!report) return drop(label);
-      watch(label);
+      windows.watch(label);
       setRows((old) =>
         new Map(old).set(label, { ...report, key: `window:${label}`, window: label }),
       );
     });
     return () => {
       void status.then((stop) => stop());
-      watched.forEach((stop) => void stop.then((unlisten) => unlisten()));
+      windows.stop();
     };
   }, [drop]);
   return { rows, drop };

@@ -32,6 +32,8 @@ export type Handoff =
     }
   | { kind: 'tunnels' }
   | { kind: 'update' }
+  /** The agent monitor, where a usage limit was seen (AW.8). */
+  | { kind: 'agentMonitor' }
   | {
       kind: 'installKey';
       /** The private key file. Its public part goes to the server; the trial login needs both. */

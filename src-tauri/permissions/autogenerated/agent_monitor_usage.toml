@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-monitor-usage"
+description = "Enables the agent_monitor_usage command without any pre-configured scope."
+commands.allow = ["agent_monitor_usage"]
+
+[[permission]]
+identifier = "deny-agent-monitor-usage"
+description = "Denies the agent_monitor_usage command without any pre-configured scope."
+commands.deny = ["agent_monitor_usage"]

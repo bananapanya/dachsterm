@@ -225,6 +225,7 @@ fn main() {
             "config_apply",
             "monitor_get",
             "agent_monitor_poll",
+            "agent_monitor_usage",
             "agent_monitor_statusline_status",
             "agent_monitor_statusline_install",
             "agent_monitor_statusline_uninstall",

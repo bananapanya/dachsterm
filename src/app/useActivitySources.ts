@@ -19,6 +19,7 @@ import { listenToWindows, recordActivity, reportActivity } from '../lib/activity
 import { tr } from '../lib/i18n';
 import { call, desktop } from '../lib/ipc';
 import { runningTunnels } from './runningTunnels';
+import { useLimitActivity } from './useLimitActivity';
 
 /** The switch for OS notifications of program states also covers the app's other events. */
 const osAllowed = () => terminalPreferences().osNotifications;
@@ -154,6 +155,7 @@ export function useActivitySources(sessions: readonly TerminalSession[]) {
   useEffect(() => listenToWindows(), []);
   useBackgroundActivity(sessions);
   useUpdateActivity();
+  useLimitActivity();
 }
 
 /** A chat's waits and finished turns (AC.4), as the list and OS notifications show them. */

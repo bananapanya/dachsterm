@@ -19,6 +19,7 @@ pub mod setup;
 mod statusline;
 mod track;
 mod transcript;
+pub mod usage;
 mod view;
 
 pub use codex::{CodexLimits, CodexMonitor, CodexWindow};

@@ -92,7 +92,12 @@ export function useToolTabs({
     /** Opens the search tab on a folder, as the palette asks. */
     search: (place: HandoffOf<'fileSearch'>) => void search.receive(place),
     /** The router's targets that end in a tool tab (`useHandoffRouter`). */
-    handoffTargets: { serviceCheck: receive, portOpenCheck: receive, fileSearch: search.receive },
+    handoffTargets: {
+      serviceCheck: receive,
+      portOpenCheck: receive,
+      fileSearch: search.receive,
+      agentMonitor: () => openTool('agentMonitor'),
+    },
     close,
     /** The words on a tool tab's header, for the palette. */
     title: (key: string) => search.title(key) ?? toolTitle(key) ?? server.title(key),
