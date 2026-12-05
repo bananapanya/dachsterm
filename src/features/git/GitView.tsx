@@ -15,6 +15,7 @@ import type { DiffBase, DiffFile } from './gitDiff';
 import { GitCommitBox } from './GitCommitBox';
 import { GitOutput } from './GitOutput';
 import { GitProgressLine } from './GitProgressLine';
+import { GitStartRepo } from './GitStartRepo';
 import { GitStashList } from './GitStashList';
 import { GitViewHeader } from './GitViewHeader';
 import { GitViewList } from './GitViewList';
@@ -33,6 +34,7 @@ import {
 } from './gitViewModel';
 import type { GitDialogRequest } from './gitWrite';
 import { useGitPanes } from './useGitPanes';
+import { useGitRemote } from './useGitRemote';
 import { useGitView } from './useGitView';
 import { useGitWrite } from './useGitWrite';
 import './gitView.css';
@@ -83,14 +85,18 @@ function ResultBody({
   result,
   remote,
   retry,
+  notRepo,
   children,
 }: {
   result: GitViewResult;
   remote: boolean;
   retry: () => void;
+  /** What a folder that is not a repository offers instead (GV.7). */
+  notRepo?: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (result.kind === 'repo') return children;
+  if (result.kind === 'notRepo' && notRepo) return notRepo;
   if (result.kind === 'notRepo')
     return <Empty title={tr('git.gitView.notAGitRepository')} text={result.detail || undefined} />;
   if (result.kind === 'stopped')
@@ -160,6 +166,7 @@ export function GitView({
     notice: setNotice,
     ask: setDialog,
   });
+  const remote = useGitRemote({ session, repo, write, ask: setDialog });
   const menu = useGitViewMenu({
     repo,
     groups,
@@ -176,6 +183,7 @@ export function GitView({
         : undefined,
     notice: setNotice,
     write,
+    remote,
     ask: setDialog,
     source,
     openers: {
@@ -274,7 +282,12 @@ export function GitView({
       <div className="git-view-panes" ref={measure}>
         <div className="git-view-body" style={repo ? panes.bodyStyle : undefined}>
           {model.result ? (
-            <ResultBody result={model.result} remote={model.remote} retry={model.refresh}>
+            <ResultBody
+              result={model.result}
+              remote={model.remote}
+              retry={model.refresh}
+              notRepo={session && <GitStartRepo session={session} view={model} write={write} />}
+            >
               {groups.length ? (
                 <GitViewList
                   groups={groups}
@@ -353,7 +366,7 @@ ${graphRefresh}`}
             actions={{
               fetch: () => void write.runInTerminal(networkCommands.fetch),
               pull: () => void write.runInTerminal(networkCommands.pull),
-              push: () => void write.runInTerminal(networkCommands.push),
+              push: remote.push,
               refresh,
               commit: { busy: write.busy, ask: setDialog, repo },
             }}

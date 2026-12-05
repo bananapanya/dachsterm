@@ -1,0 +1,54 @@
+/* GV.7: the remote dialogs and what a folder without a repository offers. */
+.git-remote-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-small);
+}
+.git-remote-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-hair);
+  padding: var(--space-xs) var(--space-sm);
+  cursor: pointer;
+}
+.git-remote-row + .git-remote-row {
+  border-top: var(--border-width-default) solid var(--color-border-default);
+}
+.git-remote-row:hover {
+  background: var(--color-surface-subtle);
+}
+.git-remote-row:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+.git-remote-row code,
+.git-remote-row small {
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.git-remote-row code {
+  font-family: var(--font-mono);
+}
+.git-remote-row .git-remote-hidden {
+  color: var(--color-status-warning);
+}
+.git-remote-help {
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.git-remote-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.git-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+}

@@ -105,6 +105,7 @@ fn main() {
             "git_apply",
             "git_stash_list",
             "git_tag_list",
+            "git_remote_list",
             "git_worktree_list",
             "git_worktree_check",
             "kube_detect",
