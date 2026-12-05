@@ -1,6 +1,6 @@
 # 에이전트 작업 흐름 — 설계안
 
-- 상태: 설계안(2026-12-05). AW.0 실측의 Windows 부분 완료(§2.0), AW.3 구현(2026-12-05), AW.2의 Claude 부분 구현(2026-12-05), 나머지는 구현 전이다. §11의 사용자 결정은 모두 확정됐다.
+- 상태: 설계안(2026-12-05). AW.0 실측의 Windows 부분 완료(§2.0), AW.3 구현(2026-12-05), AW.2의 Claude 부분 구현(2026-12-05), AW.0(8) 통과와 AW.1의 OpenConsole 싣기(2026-12-05), 나머지는 구현 전이다. §11의 사용자 결정은 모두 확정됐다.
 - 범위: roadmap §6.21 (AW). IDE 기능은 넓히지 않고, CLI 에이전트를 쓰는 흐름과 재시작 뒤 작업 복원을 강화한다. VS Code 수준의 Git 기능은 [Git 기능 보강 설계안](git-parity.md)(GV)에서 따로 다룬다.
 
 ## 1. 목표와 경계
@@ -8,7 +8,7 @@
 지금 상태(2026-12-05 코드 확인):
 
 - 탭 상태 표시는 OSC 7501과 훅이 보내는 `OSC 777;DachsTerm;status;<상태>`로 켜진다(`features/terminal/integrations.ts`, `programStatus.ts`). 앱은 OSC 7501 질의(`ESC]7501;?`)에 답한다. 훅 예시는 설정 → 터미널의 "tmux 안에서 CLI 에이전트 상태 표시"에 복사용으로만 있고 명령이 `printf`라 sh 전용이다.
-- 이 PC의 PowerShell 탭에서 `claude`를 실행하면 탭에 아무 상태도 보이지 않는다. 원인은 §2.0의 실측대로 시스템 ConPTY가 앱의 질의 답을 Claude Code에 전달하지 못하기 때문이다.
+- 이 PC의 PowerShell 탭에서 `claude`를 실행하면 탭에 아무 상태도 보이지 않았다. 원인은 §2.0의 실측대로 시스템 ConPTY가 앱의 질의 답을 Claude Code에 전달하지 못하기 때문이다. AW.0(8)을 통과해 최신 OpenConsole을 실었으므로(§2.1의 1) Windows 이 PC·WSL 탭에서도 Claude Code가 스스로 상태를 보고한다.
 - 상태는 탭 헤더의 작은 배지(`StatusBadge`), 에이전트 현황판, 알림, 그리고 AW.3의 칸 테두리로 보인다.
 - 에이전트 모니터(AM)는 살아 있는 세션만 보인다. 프로세스가 끝나면 다음 폴링에서 목록에서 빠진다(`crates/agent-monitor/src/monitor.rs`의 `retain`). 세션이 고친 파일(`SessionView.edited`, 최근 24개)은 충돌 감지에만 쓰이고 `#[serde(skip)]`이라 화면에 오지 않는다. 기록은 끝에서부터 일부만 읽는다(이 PC 16MiB, WSL·Mac 8MiB, SSH 2MiB).
 - 특정 세션을 이어 하는 명령은 채팅의 "터미널로 넘기기"(`chatSession.ts`의 `resumeLine`, UUID 검사)에만 있다. 에이전트 시작 창의 `--resume`은 CLI의 고르기 화면을 띄운다.
@@ -44,13 +44,34 @@
 | 이 PC 탭의 프로세스 사슬 | 실행 중인 Claude 세션 셋 모두 `claude.exe` ← `powershell.exe` ← `dachsterm.exe` |
 | Codex 0.155.1 시작 화면 | OSC 7501을 묻지 않는다. OSC 8 링크, 포커스 보고(`?1004`), win32 입력 모드(`?9001`)만 쓴다 |
 
-남은 실측: Mac·Linux의 훅 셸(`sh`로 예상), SSH 탭에서 Claude Code가 앱의 답을 받아 스스로 보고하는지(ConPTY가 없으므로 될 것으로 예상, 실제 앱으로 확인), WSL 탭(`wsl.exe`가 ConPTY 아래라 이 PC 탭과 같을 것으로 예상), tmux 안, Codex `tui.notifications`의 OSC 9(턴 하나가 필요해 재지 않음), 최신 OpenConsole을 앱에 실었을 때 한글 IME·크기 변경·출력 ACK·성능(AW.0(8)).
+AW.0(8), 2026-12-05: 디버그 빌드를 시스템 ConPTY와 실행 파일 옆에 `conpty.dll`·`OpenConsole.exe`(NuGet `Microsoft.Windows.Console.ConPTY` 1.25.261109001)를 둔 것으로 나눠 숨긴 창 + CDP로 같은 단계를 돌렸다. 회귀는 없고 판정은 통과다.
+
+| 항목 | 시스템 ConPTY | OpenConsole |
+|---|---|---|
+| PowerShell·cmd·WSL(Ubuntu-24.04) 탭 열기·명령·`exit` 종료, PowerShell 안 Git Bash(앱에 Git Bash 대상은 없다) | 통과 | 통과 |
+| 한글 IME(`Input.imeSetComposition`·`insertText`), ASCII와 한글 위로 `←` 뒤 조합(PowerShell·Git Bash·WSL) | 통과 | 통과 |
+| 붙여넣기 `✓ 😀 漢字`(PowerShell 5.1) | `✓`·`😀`가 빈칸 | 그대로 |
+| 여러 줄 붙여넣기(WSL bash, 괄호 붙여넣기 켜짐) | Enter 뒤에도 실행되지 않음 | Enter 전에는 보류, Enter에 두 줄 실행 |
+| `Ctrl+C`(PowerShell 반복, cmd `ping`, WSL·Git Bash `sleep` → 130) | 통과 | 통과 |
+| 조합 키: PSReadLine `Ctrl+Home`·`Alt+.`·`Ctrl+Backspace`, bash `Alt+B`·`Ctrl+A`·`Ctrl+W` | 통과 | 통과 |
+| 크기 변경 5회(넓게·좁게): `stty size`와 그린 칸 일치, 250자 줄 접힘 행 수, 되풀이 변경 뒤 중복 없음, `less`·Claude Code 시작 화면 다시 그리기 | 통과 | 통과(화면 같음) |
+| 대량 출력 + ACK: cmd `type` 40MB / WSL `cat` 40MB / WSL `seq 1 3000000`(26MB) | 36.7초 / 22.9초 / 18.2초 | 29.3초 / 21.8초 / 15.9초 |
+| 색(24비트·256)과 OSC 8·7·133·777·9·1337·7501(PowerShell·WSL), 프롬프트 훅의 1337·133 | 전달 | 전달 |
+| 마우스 SGR 보고 / 포커스 보고(`?1004`, WSL `read`) | 전달 / 오지 않음 | 전달 / 오지 않음 |
+| Claude Code 2.1.337(PowerShell): `ESC]7501;?` 질의, 앱의 답, `state=idle:app=claude-code` 보고 | 질의·답만, 보고 없음 | 셋 다 |
+| Claude Code 2.1.258(WSL) | 질의도 보이지 않음 | 셋 다 |
+| 탭 닫기·`exit`·앱 종료 뒤 콘솔 호스트 | 남지 않음 | 남지 않음 |
+| 앱 리소스 표시(RM) | `conhost.exe`는 `기타 하위 프로세스` | `OpenConsole.exe`도 `기타 하위 프로세스`(셸 탭에 묶이지 않는 것은 전과 같다) |
+
+`OpenConsole.exe`는 탭마다 `dachsterm.exe`의 자식으로 뜨고, 셸도 지금처럼 `dachsterm.exe`의 자식이다. 쿠버네티스 파드 터미널(`kube/terminal.rs`)도 같은 `portable-pty` 경로라 OpenConsole을 쓰지만 실측하지 않았다. 기존 로컬 탭 네이티브 검사 `scripts/test-local-native.mjs` 전체(PowerShell·cmd·WSL, 에이전트 파이프, WSL 자격 증명 포함)도 OpenConsole을 실은 빌드에서 통과했다.
+
+남은 실측: Mac·Linux의 훅 셸(`sh`로 예상), SSH 탭에서 Claude Code가 앱의 답을 받아 스스로 보고하는지(ConPTY가 없으므로 될 것으로 예상, 실제 앱으로 확인), tmux 안, Codex `tui.notifications`의 OSC 9(턴 하나가 필요해 재지 않음), 쿠버네티스 파드 터미널의 OpenConsole 동작.
 
 ### 2.1 상태 신호 받기 (AW.1)
 
 경로가 셋이다. 위에서부터 쓸 수 있는 것을 쓴다.
 
-1. **Claude Code의 OSC 7501(설정 없음).** SSH 탭은 앱이 이미 답하므로 추가 작업 없이 동작할 것으로 본다(실제 앱 확인 필요). Windows 이 PC·WSL 탭은 시스템 ConPTY가 답을 막는다. 앱에 최신 `conpty.dll`·`OpenConsole.exe`(MIT, Windows Terminal 배포본)를 함께 실으면 `portable-pty`가 그것을 쓰고 답이 전달된다. 단 모든 이 PC 탭의 콘솔 호스트가 바뀌므로 AW.0(8)을 통과한 뒤에만 싣는다(§11 #9).
+1. **Claude Code의 OSC 7501(설정 없음).** SSH 탭은 앱이 이미 답하므로 추가 작업 없이 동작할 것으로 본다(실제 앱 확인 필요). Windows 이 PC·WSL 탭은 시스템 ConPTY가 답을 막는다. 그래서 AW.0(8)을 통과한 최신 `conpty.dll`·`OpenConsole.exe`(MIT, Microsoft 서명 NuGet 배포본)를 실행 파일 옆에 싣는다(§11 #9). `portable-pty`가 그것을 쓰고 답이 전달된다. 파일·버전·해시·갱신 절차는 `src-tauri/conpty/`(`DACHSTERM-CONPTY.md`, `conpty.json`, `scripts/fetch-conpty.mjs`), 놓는 곳은 `tauri.windows.conf.json`의 `bundle.resources`(개발 실행·디버그 빌드·NSIS 모두 실행 파일 옆, macOS는 읽지 않음)다. `conpty.dll`이 읽히지 않으면 `portable-pty`가 시스템 ConPTY로, `OpenConsole.exe`가 없으면 `conpty.dll`이 시스템 `conhost.exe`로 내려간다. 회귀 검사는 `npm run test:local-conpty`.
 2. **앱이 시작하는 에이전트의 훅(설정 파일 변경 없음).** 에이전트 시작·경로 즐겨찾기·재시작 복원으로 띄우는 `claude`에 `--settings '<JSON>'`으로 상태 훅을 넘긴다. 사용자의 `settings.json`은 건드리지 않는다. tmux 안처럼 OSC 7501이 닿지 않는 곳을 이 경로가 채운다.
 3. **사용자가 손으로 띄우는 `claude`의 훅(설정 파일에 씀, 사용자가 고를 때만).** 이 PC, 실행 중인 WSL 배포판, 연결된 SSH 탭의 서버에 상태 훅을 설치·해제한다. 기계를 고르는 방식과 쓰는 경로는 AM의 `agent_monitor/statusline_setup.rs`를 그대로 쓰고, 설정 쓰기 로직은 `crates/agent-monitor`의 `setup`에 훅 항목을 더한다.
 
@@ -223,8 +244,8 @@ GE.9처럼 사용자가 누를 때만 쓴다(§11 #7).
 
 | ID | 내용 | 선행 |
 |---|---|---|
-| AW.0 | 실측. Windows 부분 완료(§2.0, §5, §6, §8.0). 남은 것: (1) Mac·Linux 훅 셸, SSH·WSL·tmux 탭에서 OSC 7501 답과 `terminalSequence` 도달(실제 앱) (3) Codex 잠금의 Linux·Mac 동작, `tui.notifications` (8) 최신 OpenConsole을 실은 디버그 빌드에서 한글 IME·크기 변경·ACK·대량 출력·Claude Code 상태 보고 | — |
-| AW.1 | 상태 신호 받기: 시작 인자 훅, 설정 파일 훅 설치·해제, (AW.0(8) 통과 뒤) OpenConsole 싣기 | AW.0(1)(8) |
+| AW.0 | 실측. Windows 부분 완료(§2.0, §5, §6, §8.0). 남은 것: (1) Mac·Linux 훅 셸, SSH·WSL·tmux 탭에서 OSC 7501 답과 `terminalSequence` 도달(실제 앱) (3) Codex 잠금의 Linux·Mac 동작, `tui.notifications` (8)은 통과(§2.0) | — |
+| AW.1 | 상태 신호 받기: 시작 인자 훅, 설정 파일 훅 설치·해제, OpenConsole 싣기(구현됨) | AW.0(1) |
 | AW.2 | 이 PC 탭의 설정 없는 추정(Claude·Codex) | — |
 | AW.3 | 칸 테두리와 탭 강조(구현됨) | — |
 | AW.4 | 지난 세션 이어 하기 | — |
@@ -259,7 +280,7 @@ GE.9처럼 사용자가 누를 때만 쓴다(§11 #7).
 | 6 | 채팅 승인을 목록에서 바로 허용할지 | 허용과 거부만. 편집은 미리보기를 펼친 뒤에만 |
 | 7 | worktree 만들기·삭제 | **push처럼 사용자가 누를 때만 한다. 앱이 스스로 Git을 바꾸지 않는다**(처음엔 "만들지 않음"으로 정했다가 같은 날 사용자가 고침) |
 | 8 | 세션 간 소통 | **Claude Code의 에이전트 간 소통을 칸이 넉넉할 때 표시한다(AW.9). MCP는 에이전트 간 소통 채널로 진행한다(AW.10)** |
-| 9 | 최신 `conpty.dll`·`OpenConsole.exe`를 앱에 실을지(이 PC 탭 전체의 콘솔 호스트가 바뀜) | AW.0(8)을 통과하면 싣는다. 통과 전에는 훅(AW.1의 2·3)과 추정(AW.2)으로 채운다. 통과하지 못하면 싣지 않고 이 상태를 유지한다 |
+| 9 | 최신 `conpty.dll`·`OpenConsole.exe`를 앱에 실을지(이 PC 탭 전체의 콘솔 호스트가 바뀜) | AW.0(8)을 통과하면 싣는다. 통과 전에는 훅(AW.1의 2·3)과 추정(AW.2)으로 채운다. 통과하지 못하면 싣지 않고 이 상태를 유지한다. → 2026-12-05 AW.0(8) 통과(회귀 없음, §2.0), 1.25.261109001을 실었다 |
 | 10 | 재시작 복원의 기본값 | `바로 복원`, 에이전트 이어 하기 켬. 설정에서 `묻기`·`안 함`으로 바꿀 수 있다 |
 
 ## 12. 검증

@@ -46,6 +46,7 @@
     "test:folder-favorites": "node scripts/test-folder-favorites-native.mjs",
     "test:app-resources": "node scripts/test-app-resources-native.mjs",
     "test:local-agent": "node scripts/test-local-agent-native.mjs",
+    "test:local-conpty": "node scripts/test-local-conpty-native.mjs",
     "test:import-detect": "node scripts/test-import-detect-native.mjs",
     "test:ui": "playwright test",
     "audit:ui": "node scripts/audit-ui.mjs",
