@@ -9,7 +9,11 @@
   min-height: 36px;
   padding: 0 0 0 var(--space-md);
   border-bottom: var(--border-width-default) solid var(--color-border-default);
-  background: var(--color-surface-app);
+  background: var(--window-app, var(--color-surface-app));
+  background-image: var(--glass-glint, none);
+  background-size: var(--glass-span, auto);
+  background-position: var(--reflection-x, center);
+  box-shadow: var(--glass-rim, none);
   user-select: none;
   -webkit-user-select: none;
 }

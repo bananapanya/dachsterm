@@ -4,6 +4,8 @@ import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/sessionTypes';
 import { tr } from '../lib/i18n';
 import { call, UserError, type Profile } from '../lib/ipc';
+import { channelChosen } from '../features/agents/agentHere';
+import { channelProgramOf } from './agentChannelLaunch';
 import { machineTab } from './agentSources';
 import { openHereBlocked, type FolderTerminal } from './folderActions';
 import { agentOpening } from './folderFavorites';
@@ -23,6 +25,12 @@ type Links = {
 };
 
 const askLocals = async () => (await call<LocalCatalog>('local_targets')).targets;
+
+/** A continued session joins the agent channel when its agent's last start did (AW.10). */
+const joins = (line: string) => {
+  const program = channelProgramOf(line);
+  return !!program && channelChosen(program);
+};
 
 /**
  * The shell of this PC (`local`) or of a WSL distribution (`wsl:<name>`) that a new tab opens: the
@@ -77,11 +85,12 @@ export function agentMonitorLinks({
         if (!tab || openHereBlocked(tab)) return null;
         const saved = profiles.find((p) => p.id === tab.profile.id) ?? tab.profile;
         const place = placeOf(tab, saved);
-        return async () => openTab(place, agentOpening(place, folder, line));
+        return async () =>
+          openTab(place, agentOpening(place, folder, line, undefined, joins(line)));
       }
       return async () => {
         const place: TabPlace = { kind: 'local', target: await localTarget(machine) };
-        openTab(place, agentOpening(place, folder, line));
+        openTab(place, agentOpening(place, folder, line, undefined, joins(line)));
       };
     },
     // Git runs where the session does: a server through a connected tab, this PC and WSL even

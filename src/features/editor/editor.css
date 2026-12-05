@@ -18,3 +18,29 @@
   color: var(--color-text-secondary);
   cursor: pointer;
 }
+
+/* A row of buttons above a line, such as a conflict block's choices (GV.8). It sits in space the
+   editor keeps free between lines, so it never covers the text or the cursor. */
+.editor-line-bar {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: var(--font-small);
+}
+.editor-line-bar button {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.editor-line-bar button:hover {
+  background: transparent;
+  color: var(--color-action-primary);
+  text-decoration: underline;
+}

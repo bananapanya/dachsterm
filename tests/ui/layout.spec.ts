@@ -54,7 +54,7 @@ test('replacement theme updates existing UI and terminal without component chang
     const { themes } = await import(modulePath);
     const theme = structuredClone(themes[0]);
     theme.id = 'test-only';
-    theme.color.surface.panel = '#E0F1E5';
+    theme.color.surface.app = '#E0F1E5';
     theme.terminal.background = '#D5E4F0';
     themes.push(theme);
     localStorage.setItem('dachsterm.theme', theme.id);

@@ -57,7 +57,7 @@
   align-items: center;
   gap: var(--space-xs);
   padding: 0 var(--space-xs-plus);
-  background: var(--color-surface-header);
+  background: var(--color-surface-app);
   border-bottom: var(--border-width-default) solid var(--color-border-default);
 }
 .theme-mini-toolbar > i {

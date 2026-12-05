@@ -1,5 +1,11 @@
 /* The command palette: one search line near the top and the results under it. */
 dialog.command-palette {
+  background-color: var(--glass-popup, var(--color-surface-panel));
+  background-image: var(--glass-glint, none);
+  background-size: var(--glass-span, auto);
+  background-position: var(--reflection-x, center);
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
   --palette-top: 12vh;
   top: var(--palette-top);
   bottom: auto;

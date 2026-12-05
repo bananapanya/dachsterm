@@ -24,6 +24,12 @@ import './agents.css';
 
 export const agentNames: Record<AgentCommand, string> = { claude: 'Claude Code', codex: 'Codex' };
 
+const withoutChannel = ({ program, mode, start }: AgentChoice): AgentChoice => ({
+  program,
+  mode,
+  start,
+});
+
 /** What the dialog ends with: the line to run, and the favorite to keep when one was asked for. */
 export type AgentHereResult = {
   command: string;
@@ -44,6 +50,7 @@ export function AgentHereDialog({
   remote,
   folder: knownFolder,
   favorite,
+  channelBlocked,
   start,
   close,
 }: {
@@ -55,6 +62,8 @@ export function AgentHereDialog({
   folder?: string;
   /** Offers to keep the start as a favorite, or edits a kept one; none where none can be kept. */
   favorite?: { kind: 'offer' } | { kind: 'edit'; name: string; choice: AgentChoice };
+  /** Why this tab's agent cannot join the agent channel, which then stays off. */
+  channelBlocked?: string;
   /** Returns why it could not be done, which the dialog then shows and stays open. */
   start: (result: AgentHereResult) => string | void;
   close: () => void;
@@ -71,6 +80,7 @@ export function AgentHereDialog({
   const nameProblem =
     keep && favoriteNameProblem(keptName) ? tr('agents.agentHere.checkName') : null;
   const command = buildAgentCommand(choice);
+  const joins = !!choice.channel && !channelBlocked;
   const danger = isDangerousCommand(command);
   return (
     <Dialog
@@ -88,7 +98,10 @@ export function AgentHereDialog({
           e.preventDefault();
           if (problem || nameProblem) return;
           if (!editing) rememberChoice(choice);
-          setFailed(start({ command, folder, choice, favorite: keep ? keptName : null }) || null);
+          const chosen = joins ? choice : withoutChannel(choice);
+          setFailed(
+            start({ command, folder, choice: chosen, favorite: keep ? keptName : null }) || null,
+          );
         }}
       >
         <label>
@@ -146,6 +159,20 @@ export function AgentHereDialog({
         </div>
         {startsClaude(command) && (
           <p className="field-help">{tr('agents.agentHere.statusHooksNote')}</p>
+        )}
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={joins}
+            disabled={!!channelBlocked}
+            onChange={(e) =>
+              setChoice(e.target.checked ? { ...choice, channel: true } : withoutChannel(choice))
+            }
+          />
+          {tr('agents.agentHere.joinChannel')}
+        </label>
+        {(joins || channelBlocked) && (
+          <p className="field-help">{channelBlocked ?? tr('agents.agentHere.channelNote')}</p>
         )}
         {favorite?.kind === 'offer' && (
           <label className="checkbox">

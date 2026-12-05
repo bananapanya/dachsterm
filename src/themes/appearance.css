@@ -1,0 +1,60 @@
+.live-terminal .xterm .xterm-viewport,
+.terminal-preview .xterm .xterm-viewport {
+  /* xterm's stylesheet paints black behind the theme-controlled scrollable element. */
+  background-color: var(--window-underlay, var(--terminal-background));
+}
+.window-appearance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 1fr);
+  gap: var(--space-sm) var(--space-lg);
+  align-items: center;
+  margin: 0 0 var(--space-lg);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.window-appearance legend {
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: var(--space-sm);
+}
+.window-glass-toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+}
+.window-glass-toggle input {
+  width: auto;
+  margin: 0;
+}
+.window-appearance output {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.window-appearance input {
+  accent-color: var(--color-action-primary);
+}
+.window-appearance p {
+  grid-column: 1 / -1;
+}
+.glass-fallback {
+  display: none;
+}
+:root[data-native-glass='unavailable'] .glass-fallback {
+  display: block;
+}
+:root[data-glass='true'] {
+  --glass-tab-radius: var(--radius-small);
+  --glass-span: 160% 100%;
+  --glass-edge: color-mix(in srgb, var(--color-document-paper) 65%, transparent);
+  --glass-glint: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--color-document-paper) 28%, transparent),
+    transparent 46%,
+    color-mix(in srgb, var(--color-action-accent) 14%, transparent)
+  );
+  --glass-rim: inset 0 1px var(--glass-edge), inset 0 -1px var(--color-border-subtle);
+  --glass-popup: color-mix(in srgb, var(--color-surface-panel) 80%, transparent);
+  --glass-blur: saturate(1.35) blur(14px);
+}

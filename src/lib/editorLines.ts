@@ -11,6 +11,12 @@ export type EndNote = { line: number; text: string };
 
 export type EditorMenuItem = { id: string; label: string; order: number; run: () => void };
 
+/** A button of a `LineBar`. */
+export type LineBarAction = { label: string; title?: string; run: () => void };
+
+/** A row of buttons drawn above line `line`, between lines of the text, such as a conflict's choices. */
+export type LineBar = { line: number; actions: LineBarAction[] };
+
 /**
  * A change against what Git holds (GV.2), drawn beside the line numbers: lines `from`..`to`, or
  * for `deleted` the line the removed lines followed (0: they were above the first line).
@@ -53,6 +59,16 @@ export type EditorLines = {
   addKeyedMenuItem(item: EditorMenuItem, key: EditorKey): () => void;
   /** An entry in the editor's right-click menu, until the returned function removes it. */
   addMenuItem(item: EditorMenuItem): () => void;
+  /**
+   * Lines `from`..`to` replaced by `lines`, joined with the text's own line ending; no lines
+   * removes them. One step the user can undo. Nothing happens in a read-only editor.
+   */
+  replaceLines(from: number, to: number, lines: string[]): void;
+  /**
+   * The rows of buttons to draw, replacing the last ones; an empty list removes them. Not drawn in
+   * a read-only editor, and not drawn again while an input method composes a character.
+   */
+  setLineBars(bars: LineBar[]): void;
 };
 
 /** What a file tab gives the parts the app adds to its text editor, such as line authors (GV.3). */

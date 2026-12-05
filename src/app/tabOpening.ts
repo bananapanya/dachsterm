@@ -1,12 +1,13 @@
 import { connectWithLaunch, type LaunchResult, type TabStart } from '../features/terminal/launch';
 import { TerminalSession, type LocalTarget } from '../features/terminal/session';
 import { localTargetOf } from '../features/terminal/sessionKind';
-import { localTransport } from '../features/terminal/transport';
+import { localTransport, type ChannelSeat } from '../features/terminal/transport';
 import type { Profile } from '../lib/ipc';
 import { isMac } from '../lib/platform';
 import { localShell } from '../lib/shell';
 import { currentTranslation, tr } from '../lib/i18n';
 import type { ThemeDefinition } from '../themes/contract';
+import { channelLaunch } from './agentChannelLaunch';
 import { hookedLaunch } from './agentHookLaunch';
 import { noteAgentStart } from './agentRestore';
 import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
@@ -35,6 +36,8 @@ export type Opening = TabStart & {
    * folder instead of leaving no tab, and a folder line that could not be typed is told in the tab.
    */
   restored?: true;
+  /** Its agent joins the agent channel (AW.10). */
+  channel?: true;
 };
 export type LocalOpening = Opening & { cluster?: LocalClusterProfile };
 
@@ -54,13 +57,22 @@ export function placeOf(session: TerminalSession, saved: Profile): TabPlace {
 /** The folder a tab's shell is in now, to open the same target there again; none when unknown. */
 export const folderOf = (session: TerminalSession) => session.snapshot().directory || undefined;
 
+/** The channel seat of a local tab that joins, shared by its making and its start. */
+const seats = new WeakMap<LocalOpening, ChannelSeat>();
+function seatOf(at: LocalOpening) {
+  if (!at.channel) return undefined;
+  const seat: ChannelSeat = { member: null };
+  seats.set(at, seat);
+  return seat;
+}
+
 /** A tab on one of this PC's shells, not started yet. */
 export const localSession = (target: LocalTarget, at: LocalOpening, theme: ThemeDefinition) =>
   new TerminalSession(
     localTabProfile(target, at.cluster),
     theme,
     () => {},
-    localTransport(target, at.folder),
+    localTransport(target, at.folder, seatOf(at)),
   );
 
 /**
@@ -78,10 +90,18 @@ export async function startLocal(
   at.opened?.(session);
   const target = localTargetOf(session);
   const where = { shell: target ? localShell(target, isMac) : 'posix', remote: false } as const;
-  const launch =
+  const hooked =
     at.launch && (await hookedLaunch({ folder: '', command: at.launch.command }, where));
+  // The agent joins before the shell starts, so the shell starts with the member's token.
+  const seat = seats.get(at);
+  const place =
+    target && ({ kind: 'local', targetId: target.id, folder: at.folder ?? null } as const);
+  const launch =
+    hooked && seat && place
+      ? await channelLaunch(session, hooked, where, place, (member) => (seat.member = member))
+      : hooked;
   const result = await connectWithLaunch(session, null, false, { launch });
-  noteAgentStart(session, launch, result);
+  noteAgentStart(session, launch, result, !!seat?.member);
   if (result === 'noPrompt' && launch)
     session.notice(tr('app.useAgentLaunch.notTypedRestored', { line: launch.command }));
   const { status, message } = session.snapshot();

@@ -10,14 +10,14 @@ export const whiteTheme = createTheme({
   get description() {
     return tr('themes.collection.brightWhiteWithCalmBlue');
   },
-  surfaces: ['#E8EAEC', '#FFFFFF', '#F2F4F6', '#EAEEF2'],
+  surfaces: ['#E2EAF1', '#FFFFFF', '#F1F5F9', '#EAEEF2'],
   text: ['#1F2328', '#525B66'],
   borders: ['#D1D9E0', '#DFE4E9', '#7C858F'],
   primary: '#125EBB',
   onAction: '#FFFFFF',
   accent: '#DDF4FF',
   onAccent: '#0550AE',
-  interaction: ['#EAEEF2', '#D8E2EE', '#DDF4FF'],
+  interaction: ['#E6EDF4', '#D8E2EE', '#D7EAFB'],
   status: ['#116329', '#0550AE', '#864800', '#A40E26'],
   ansi: [
     '#1F2328',
@@ -47,7 +47,7 @@ export const darkTheme = createTheme({
   get description() {
     return tr('themes.collection.aDeepBlackWorkspaceWith');
   },
-  surfaces: ['#010409', '#0D1117', '#070C12', '#161B22'],
+  surfaces: ['#010409', '#0D1117', '#060C14', '#161B22'],
   text: ['#E6EDF3', '#9DA7B3'],
   borders: ['#30363D', '#252B32', '#717D8A'],
   primary: '#79C0FF',
@@ -84,7 +84,7 @@ export const draculaTheme = createTheme({
   get description() {
     return tr('themes.collection.purpleNightWithVibrantPink');
   },
-  surfaces: ['#1A1A24', '#282A36', '#20222D', '#303341'],
+  surfaces: ['#191625', '#282A36', '#20212F', '#303341'],
   text: ['#F8F8F2', '#B7BED8'],
   borders: ['#44475A', '#3C3E4F', '#858BA8'],
   primary: '#CFB1FB',
@@ -121,14 +121,14 @@ export const nordTheme = createTheme({
   get description() {
     return tr('themes.collection.northernEuropeanTealWithFrosty');
   },
-  surfaces: ['#1F242E', '#2E3440', '#262C37', '#343C49'],
+  surfaces: ['#1B2232', '#2E3440', '#232B3B', '#343C49'],
   text: ['#ECEFF4', '#C2CBD8'],
   borders: ['#4C566A', '#434C5D', '#8794AA'],
   primary: '#92C7D5',
   onAction: '#242933',
   accent: '#EBCB8B',
   onAccent: '#242933',
-  interaction: ['#3B4252', '#434C5E', '#434C5E'],
+  interaction: ['#3B4252', '#434C5E', '#354D5B'],
   status: ['#A3BE8C', '#88C0D0', '#EBCB8B', '#E99AA2'],
   ansi: [
     '#242933',
@@ -158,7 +158,7 @@ export const catppuccinTheme = createTheme({
   get description() {
     return tr('themes.collection.softMochaWithLavenderPastel');
   },
-  surfaces: ['#10101A', '#1E1E2E', '#171724', '#272738'],
+  surfaces: ['#11111B', '#1E1E2E', '#181825', '#272738'],
   text: ['#CDD6F4', '#BAC2DE'],
   borders: ['#45475A', '#393B4D', '#7F849C'],
   primary: '#CEABF7',
@@ -187,81 +187,6 @@ export const catppuccinTheme = createTheme({
   ],
 });
 
-export const gruvboxLightTheme = createTheme({
-  id: 'gruvbox-light',
-  name: 'Gruvbox Light',
-  category: '레트로',
-  colorScheme: 'light',
-  get description() {
-    return tr('themes.collection.vintagePaperLookWithOlive');
-  },
-  surfaces: ['#E8DBB2', '#FBF1C7', '#F1E5BC', '#EBDDB2'],
-  text: ['#3C3836', '#5E5449'],
-  borders: ['#BDAE93', '#D0C2A3', '#89755B'],
-  primary: '#913B09',
-  onAction: '#FFFFFF',
-  accent: '#D5B65A',
-  onAccent: '#3C3836',
-  interaction: ['#EBDDB2', '#DDCEA4', '#DFD3AD'],
-  status: ['#526000', '#075B68', '#814500', '#9D0006'],
-  terminalBackground: '#FFFEFA',
-  ansi: [
-    '#3C3836',
-    '#9D0006',
-    '#747B28',
-    '#805500',
-    '#30808F',
-    '#8F3F71',
-    '#4A815F',
-    '#665C54',
-    '#665C54',
-    '#AB2117',
-    '#526000',
-    '#814500',
-    '#075B68',
-    '#7C305E',
-    '#316648',
-    '#3C3836',
-  ],
-});
-
-export const gruvboxDarkTheme = createTheme({
-  id: 'gruvbox-dark',
-  name: 'Gruvbox Dark',
-  category: '레트로',
-  colorScheme: 'dark',
-  get description() {
-    return tr('themes.collection.warmCharcoalWithMustardAnd');
-  },
-  surfaces: ['#16191A', '#282828', '#202020', '#32302F'],
-  text: ['#EBDBB2', '#CBBCA2'],
-  borders: ['#504945', '#443F3C', '#928374'],
-  primary: '#FABD2F',
-  onAction: '#282828',
-  accent: '#FE8019',
-  onAccent: '#282828',
-  interaction: ['#3C3836', '#504945', '#504737'],
-  status: ['#B8BB26', '#83C0AA', '#FABD2F', '#FB8374'],
-  ansi: [
-    '#1D2021',
-    '#FB8374',
-    '#B8BB26',
-    '#FABD2F',
-    '#83A598',
-    '#D3869B',
-    '#8EC07C',
-    '#EBDBB2',
-    '#BDAE93',
-    '#FFA192',
-    '#D1D45B',
-    '#FFD76C',
-    '#A9C9BD',
-    '#EBADC0',
-    '#B4DCA6',
-    '#FBF1C7',
-  ],
-});
-
 export const solarizedLightTheme = createTheme({
   id: 'solarized-light',
   name: 'Solarized Light',
@@ -270,24 +195,23 @@ export const solarizedLightTheme = createTheme({
   get description() {
     return tr('themes.collection.ivoryBackgroundWithEmeraldInk');
   },
-  surfaces: ['#EAE4D1', '#FDF6E3', '#F1EBD8', '#EEE8D5'],
+  surfaces: ['#E7DDC5', '#FDF6E3', '#EEE8D5', '#ECE4CE'],
   text: ['#073642', '#4D6066'],
-  borders: ['#C6C5B4', '#D6D4C2', '#79857B'],
+  borders: ['#C6C5B4', '#D6D4C2', '#717D74'],
   primary: '#155F8B',
   onAction: '#FFFFFF',
   accent: '#E1CA83',
   onAccent: '#073642',
-  interaction: ['#E8E3D0', '#DCD8C6', '#D8E6DF'],
-  status: ['#596800', '#176A79', '#895A00', '#B52D29'],
-  terminalBackground: '#FFFEFA',
+  interaction: ['#E7E0CA', '#DCD6BC', '#D5E4DA'],
+  status: ['#596800', '#176A79', '#845500', '#B52D29'],
   ansi: [
     '#073642',
     '#B52D29',
-    '#6F7C22',
+    '#697620',
     '#895A00',
-    '#347CA7',
+    '#31759E',
     '#A13575',
-    '#2E827C',
+    '#2C7B76',
     '#52666C',
     '#586E75',
     '#A92B28',
@@ -308,7 +232,7 @@ export const solarizedDarkTheme = createTheme({
   get description() {
     return tr('themes.collection.deepTealWithRefinedTerminal');
   },
-  surfaces: ['#001A24', '#002B36', '#00232D', '#073642'],
+  surfaces: ['#051A27', '#002B36', '#03222E', '#073642'],
   text: ['#EEE8D5', '#B0C2BF'],
   borders: ['#28505B', '#1C4550', '#658A91'],
   primary: '#72C4EB',
@@ -345,7 +269,7 @@ export const greenTheme = createTheme({
   get description() {
     return tr('themes.collection.greenGlowOnBlackScreen');
   },
-  surfaces: ['#030604', '#08110B', '#030C06', '#102016'],
+  surfaces: ['#010703', '#08110B', '#020D07', '#102016'],
   text: ['#B8F7CA', '#8EC59F'],
   borders: ['#254B32', '#1C3A26', '#528562'],
   primary: '#70EB96',
@@ -383,7 +307,7 @@ export const amberTheme = createTheme({
   get description() {
     return tr('themes.collection.orangishHueOfAnOld');
   },
-  surfaces: ['#0B0702', '#181006', '#120B03', '#251B0E'],
+  surfaces: ['#0D0601', '#181006', '#150A02', '#251B0E'],
   text: ['#FFDCA0', '#D3B580'],
   borders: ['#514029', '#40321E', '#947749'],
   primary: '#FFC166',

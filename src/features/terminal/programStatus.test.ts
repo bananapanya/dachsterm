@@ -188,3 +188,22 @@ describe('the agent a tab runs, for continuing it after a restart', () => {
     expect(status.agentRun()).toBeNull();
   });
 });
+
+describe('a message waiting in the agent channel', () => {
+  it('shows as a result until the user is back, under what the program reports', () => {
+    const status = new ProgramStatus();
+    status.channelMessage('에이전트 채널 메시지: 서버 · app → 이 PC · web');
+    expect(status.snapshot()).toEqual({
+      state: 'done',
+      detail: '에이전트 채널 메시지: 서버 · app → 이 PC · web',
+    });
+    status.report('state=working:id=run');
+    expect(status.snapshot()?.state).toBe('working');
+    status.acknowledge();
+    status.programEnded();
+    expect(status.snapshot()).toBeNull();
+    status.channelMessage('next');
+    status.reset();
+    expect(status.snapshot()).toBeNull();
+  });
+});

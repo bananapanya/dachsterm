@@ -52,7 +52,9 @@ export function useFolderFavorites({
     const place = tabPlaceOf(f, profiles, locals);
     const agent = agentNames[f.agent.program];
     const detail = `${placeNameOf(f)} · ${f.folder || '~'}`;
-    const go = () => place && open(place, agentOpening(place, f.folder, favoriteCommand(f)));
+    const go = () =>
+      place &&
+      open(place, agentOpening(place, f.folder, favoriteCommand(f), undefined, f.agent.channel));
     const remove = () => void save(list.filter((other) => other.id !== f.id));
     return {
       key: f.id,

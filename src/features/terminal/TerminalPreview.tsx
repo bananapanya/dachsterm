@@ -1,5 +1,6 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { hasTransparentBackground, subscribeAppearance } from '../../themes/appearance';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
@@ -10,6 +11,7 @@ import {
 } from '../../themes/adapters/xterm';
 import type { ThemeDefinition } from '../../themes/contract';
 export function TerminalPreview({ theme }: { theme: ThemeDefinition }) {
+  const transparent = useSyncExternalStore(subscribeAppearance, hasTransparentBackground);
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<Terminal | null>(null);
   useEffect(() => {
@@ -54,10 +56,10 @@ export function TerminalPreview({ theme }: { theme: ThemeDefinition }) {
   }, []);
   useEffect(() => {
     if (instance.current) {
-      instance.current.options.theme = terminalTheme(theme);
+      instance.current.options.theme = terminalTheme(theme, transparent);
       instance.current.options.fontFamily = terminalFontFamily(theme);
     }
-  }, [theme]);
+  }, [theme, transparent]);
   return (
     <div
       className="terminal-preview"

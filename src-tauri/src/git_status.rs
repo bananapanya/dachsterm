@@ -3,6 +3,7 @@
 //! `git_read`, so its program-free settings apply to every query.
 use crate::ui_text::MessageKey as Msg;
 pub mod local;
+pub mod progress;
 pub mod view;
 
 use crate::{

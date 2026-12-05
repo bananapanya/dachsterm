@@ -319,9 +319,11 @@ pub(crate) fn route_secrets(state: &AppState, profile: &Profile) -> Result<crate
     Ok(crate::ssh::Secrets { hops, proxy })
 }
 #[tauri::command]
-pub fn disconnect(state: State<AppState>, id: String) -> Result<()> {
+pub fn disconnect(app: tauri::AppHandle, state: State<AppState>, id: String) -> Result<()> {
     if let Ok(c) = state.connections.control(&id) {
-        let _ = c.stop.send(true);
+        crate::agent_channel::before_disconnect(&app, &id, move || {
+            let _ = c.stop.send(true);
+        });
     }
     Ok(())
 }

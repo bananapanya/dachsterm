@@ -11,6 +11,7 @@ import { ChatCell } from './ChatCell';
 import { TitleBar } from './TitleBar';
 import { useChatActivity } from './useActivitySources';
 import './detachedChat.css';
+import { useTheme } from '../themes/useTheme';
 
 /** What the main window handed over, checked before the chat is built on it. */
 function isHandover(value: unknown, id: string): value is ChatHandover {
@@ -34,6 +35,7 @@ function isHandover(value: unknown, id: string): value is ChatHandover {
  * activity list and the OS, and ends the chat when it closes, as closing the tab would.
  */
 export function DetachedChatWindow({ id }: { id: string }) {
+  useTheme();
   useLocale();
   const [session, setSession] = useState<ChatSession | null>(null);
   const [error, setError] = useState('');

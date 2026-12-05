@@ -64,7 +64,7 @@ SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀
 필수 계약:
 
 - 의미 기반 색상은 기본·hover·active·selected·disabled·focus 상태를 포함한다.
-- 표면은 내용(`panel`: 터미널·선택 탭·대화상자) → 사이드바·탭 줄(`subtle`) → 바깥 틀(`app`: 제목 줄·상태 줄) 순서로 한 단계씩 물러난다. 라이트·다크 모두 바깥으로 갈수록 어둡고, 한 단계는 OKLab 명도로 2~5, 내용과 틀의 차이는 9 이하다(`theme.test.ts`). 단일 배경처럼 보이지도, 경계가 강하게 끊기지도 않게 하기 위해서다.
+- 터미널·선택 탭·대화상자(`panel`)에는 테마의 기준 표면색을 쓴다. 사이드바·탭 줄(`subtle`)과 제목·상태 줄(`app`)은 같은 팔레트 안에서 색조와 채도를 골라 바깥으로 갈수록 한 단계씩 어둡게 한다. OKLab 명도 차이는 한 단계에 2~5, 내용과 틀 사이에 최대 9다. 순검정 작업면인 Terminal Dark는 바깥으로 갈수록 밝아진다. 사이드바를 숯빛 회색으로 올리고 제목·상태 줄에서 명도를 2~5 더 높인다. Studio는 바깥으로 갈수록 마감색이 짙어지고 Silver는 은회색을 유지한다. 설정 미리보기도 실제 창과 같은 표면색을 쓴다.
 - 토큰 이름은 색상명이 아니라 역할을 표현한다. 예: `--color-action-primary`, `--color-surface-panel`.
 - CSS 변수와 xterm.js 테마는 같은 정의에서 파생한다. 색상 사본을 두지 않는다.
 - 터미널 배경·전경·커서·선택 영역·ANSI 16색을 명시하고 실제 TUI 가독성을 확인한다. 차트의 계열·축·격자·툴팁도 토큰이다.
@@ -93,8 +93,9 @@ SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀
 ### 2.6 여러 테마 (T)
 
 - 기존 크림색 화면을 `DachsTerm Classic` 기본값으로 보존하고 저장 ID `pms-retro-light`를 유지한다.
-- 제공: GitHub White·Dark, Solarized Light·Dark, Dracula, Nord, Catppuccin Mocha, Gruvbox Light·Dark, Retro Light·Dark, Retro Blue Light·Dark, Terminal Green·Amber.
+- 제공: GitHub White·Dark, Solarized Light·Dark, Dracula, Nord, Catppuccin Mocha, Gruvbox Light·Dark, Retro Light·Dark, Retro Blue Light·Dark, Terminal Light·Dark·Green·Amber.
 - 공식 팔레트를 참고해 의미 토큰과 ANSI 대비를 조정한다. 공식 포트나 원본 복제라고 표기하지 않는다.
+- T.8: iMac 마감색을 참고한 Studio 7종과, 테마에서 독립적인 리퀴드 글라스·배경 투명도 전역 설정. 기본값은 끔·0%이며 메인 창과 분리한 터미널 창이 함께 따른다.
 - 설정의 미리보기 카드에서 고르면 UI·열린 xterm·차트에 즉시 반영하고 저장해 새 창·재시작 때 복원한다. 알 수 없는 ID는 기본값, 저장 실패는 화면에 알린다. 레이아웃과 마스코트는 공통이다.
 
 ## 3. 기술 구조

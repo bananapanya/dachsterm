@@ -85,6 +85,17 @@ struct Job {
     source: Option<Source>,
 }
 
+impl AgentMonitors {
+    /// The sessions the last read found on a machine, for the agent channel's `peers` (AW.10).
+    pub(crate) fn sessions(&self, machine: &str) -> Vec<SessionView> {
+        let slots = self.slots.lock().unwrap();
+        slots
+            .get(machine)
+            .map(|s| s.last.clone())
+            .unwrap_or_default()
+    }
+}
+
 fn machine_view(id: &str, label: &str, kind: MachineKind, error: Option<String>) -> MachineView {
     MachineView {
         id: id.to_owned(),

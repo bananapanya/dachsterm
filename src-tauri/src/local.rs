@@ -298,11 +298,15 @@ fn size(cols: u16, rows: u16) -> Result<PtySize> {
     })
 }
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn local_open(
     state: State<'_, AppState>,
+    agent_channel: State<'_, crate::agent_channel::AgentChannel>,
     id: String,
     target_id: String,
     folder: Option<String>,
+    // A member of the agent channel (AW.10) whose token this shell starts with.
+    channel: Option<String>,
     cols: u16,
     rows: u16,
     on_event: Channel<Event>,
@@ -351,6 +355,13 @@ pub async fn local_open(
         .cloned()
         .chain(agent_env.into_iter().flatten())
         .collect();
+    if let Some(member) = channel {
+        env.extend(crate::agent_channel::commands::local_env(
+            &agent_channel,
+            &member,
+            &id,
+        ));
+    }
     let credentials = crate::git_credential::wsl::start(store.clone(), &target, &env, sink).await?;
     let credentials = credentials.map(|c| {
         env.extend(c.env);

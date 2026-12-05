@@ -8,7 +8,7 @@
   min-height: 24px;
   padding: 0 var(--space-md);
   border-top: var(--border-width-default) solid var(--color-border-default);
-  background: var(--color-surface-app);
+  background: var(--window-app, var(--color-surface-app));
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   white-space: nowrap;
