@@ -1119,6 +1119,7 @@ dependencies = [
  "icu_normalizer",
  "ignore",
  "keyring",
+ "libc",
  "md5",
  "objc2",
  "objc2-app-kit",

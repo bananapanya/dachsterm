@@ -225,6 +225,7 @@ fn main() {
             "agent_monitor_statusline_install",
             "agent_monitor_statusline_uninstall",
             "monitor_configure",
+            "app_resources",
             "broadcast_status",
             "broadcast_set",
             "update_status",

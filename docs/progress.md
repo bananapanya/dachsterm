@@ -61,6 +61,7 @@
 | FF | 경로 즐겨찾기(roadmap §6.20) 구현: 탭 메뉴 `같은 경로에서 Claude Code…`·`Codex…` 창의 `즐겨찾기에 추가`, 연결 트리 `즐겨찾기` 구역의 행(한 번 누르면 같은 대상 새 탭에서 그 폴더·모드·시작 방식으로 시작, 우클릭 시작·수정·해제, ✕). `app/folderFavorites.ts`·`useFolderFavorites.ts`·`ShortcutRows.tsx`(최근 채팅 행과 공용), 저장 `dachsterm.folderFavorites`. Windows: typecheck·lint·format, vitest `folderFavorites`·`agentHere`·`connectionSections`·i18n·토큰, Playwright `agent-here`·`connection-enter`·`chat-launcher`·`server-scope`, 실제 앱 `npm run test:folder-favorites` PASS 6(명령 프롬프트, 실제 claude·codex를 임시 폴더에서 시작 직후 닫음: 입력 줄의 폴더·인자, `--dangerously-skip-permissions`·`--dangerously-bypass-approvals-and-sandbox`, 재시작 뒤 유지, 해제). `-Native` 게이트에 추가 | 실행 안 함: SSH 세션 즐겨찾기의 실제 OpenSSH 시작(같은 `launch` 경로), PowerShell·WSL 탭에서의 즐겨찾기 시작, Mac 실기기 |
 | AW | 에이전트 작업 흐름([설계안](design/agent-workflow.md), roadmap §6.21). AW.3 칸 테두리·탭 이름 색 구현(`PaneAttention.tsx`, `attentionState.ts`, `SessionTab`): Windows에서 typecheck·eslint·prettier, vitest `attentionState`·`PaneAttention`·`SessionTab`·`tokens` 14, Playwright `pane-attention.spec.ts` 2 통과(미커밋 트리) | AW.3 실제 앱 화면(Windows·Mac)과 16개 테마 확인. AW.0~AW.2, AW.4~AW.11 |
 | MEM | 메모리 점검(2026-12-05). 디버그 빌드 실측(네트워크 기록을 켜지 않은 원시 CDP. Playwright 연결은 IPC 응답을 렌더러에 쌓아 수치가 부풀므로 쓰지 않음): 로컬 PowerShell 탭 열고 닫기 30회 뒤 렌더러 93MB에서 멈춤, TUI식 다시 그리기 3분·줄 쏟기 2분에도 렌더러 90~145MB에서 머묾, GC 뒤 JS 힙 10MB 안팎, Rust 9~13MB. 실사용 앱(Claude Code 탭 4개) 15분 동안 렌더러 420~440MB, Rust 18MB에서 크게 변하지 않음. 고침: OS 알림을 한 번 띄운 탭·채팅이 닫은 뒤에도 알림 제한기의 `Map`에 남던 누수(`WeakMap`), AM 줄 버퍼가 버린 긴 줄의 용량(최대 8MiB)을 세션 끝까지 들고 있던 것 | 후보(사용자 결정 전): 채팅 `items`·서브에이전트 단계 상한과 목록 가상화, 숨긴 탭의 `FailedCommandMarks` 갱신 중지, 터미널 출력 IPC를 숫자 배열 JSON 대신 바이너리로, AM 서브에이전트 누적 정리, 상시 `screenReaderMode` 비용 |
+| RM | 앱 리소스 표시(roadmap §6.22) 구현: Rust `resources/`(프로세스 트리를 앱 본체·WebView·로컬 셸·기타로 나눠 CPU·메모리, SSH 첫 TCP 스트림·Telnet 소켓 바이트 계수, `app_resources`), 상태 줄 오른쪽 앱 합계와 구성별·탭별 표(`AppResources.tsx`·`resourceUsage.ts`), 왼쪽 포커스 탭 값. `listeners_windows`의 프로세스 이름 목록을 공용 `process_windows::entries`로 옮김. Windows: clippy, `cargo test` `resources`·`listeners`·`telnet` 30, typecheck·lint·format, vitest `monitoring`·i18n·토큰, 실제 앱 `npm run test:app-resources` PASS 5(앱 CPU·메모리, 셸 탭 값, PowerShell 200MB·바쁜 루프가 탭에 잡힘 273MB·6.2%, 구성 표 WebView 6개, 종료 뒤 2.6MB로 복귀), 실제 OpenSSH `npm run probe:engine` PASS 76(새 단계: 연결 계수기가 터미널 출력 약 400kB를 수신으로 셈, 앞 단계의 SFTP 큐 포함 누적 수신 208MB·송신 272MB). `-Native` 게이트에 추가 | Mac 실기기(M.47), Telnet·FTP 탭 실제 앱 |
 | 구조 | [architecture-review](architecture-review.md)의 열린 ID(B1, B3·B5·U5 나머지, B4, B8, U1~U3, U6, T5) | ID 단위 별도 작업 |
 
 ## 다음 첫 행동
@@ -112,6 +113,7 @@
 | 표시 언어 | I18N.1~I18N.3 | 구현, I18N.1·I18N.2는 Windows 앱과 실제 OpenSSH 검증, I18N.3은 Windows 자동 검사 | I18N.3 실제 앱·Mac 빌드, Mac |
 | macOS | M.1~M.45 | M.2~M.10 코드 수정·구현, M.26·M.27 수정 | 실기기 확인(macos-readiness) |
 | 에이전트 모니터 | AM.0~AM.9 | AM.0~AM.7·AM.9 구현, Windows 자동·실제 앱 검사 | 상태 줄 실값, SSH 서버 실환경, Mac, 후속 항목, AM.8(선택) |
+| 앱 리소스 표시 | RM | 구현, Windows 실제 앱 검사 | Mac(M.47) |
 
 ## 알려진 제한
 

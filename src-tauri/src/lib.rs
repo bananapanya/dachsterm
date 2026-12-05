@@ -60,6 +60,7 @@ mod prompt_local;
 mod remote_exec;
 mod remote_name;
 mod remote_ports;
+pub mod resources;
 pub mod routes;
 mod rsa_auth;
 pub mod serial;
@@ -254,6 +255,7 @@ pub fn run() {
             app.manage(archive_view::Scans::default());
             app.manage(file_search::Searches::default());
             app.manage(agent_monitor::AgentMonitors::default());
+            app.manage(resources::Sampler::default());
             app.manage(AppState {
                 instance_lock,
                 locals: Arc::default(),
@@ -408,6 +410,7 @@ pub fn run() {
             session_transfer::approval::config_apply,
             monitoring::monitor_get,
             monitoring::monitor_configure,
+            resources::app_resources,
             agent_monitor::agent_monitor_poll,
             agent_monitor::statusline_setup::agent_monitor_statusline_status,
             agent_monitor::statusline_setup::agent_monitor_statusline_install,

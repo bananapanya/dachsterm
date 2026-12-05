@@ -11,17 +11,13 @@ use std::{
     net::{Ipv4Addr, Ipv6Addr},
 };
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, INVALID_HANDLE_VALUE, NO_ERROR},
+    Foundation::{ERROR_INSUFFICIENT_BUFFER, NO_ERROR},
     NetworkManagement::IpHelper::{
         GetExtendedTcpTable, GetExtendedUdpTable, MIB_TCP6ROW_OWNER_PID, MIB_TCPROW_OWNER_PID,
         MIB_UDP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, TCP_TABLE_OWNER_PID_LISTENER,
         UDP_TABLE_OWNER_PID,
     },
     Networking::WinSock::{AF_INET, AF_INET6},
-    System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
-        TH32CS_SNAPPROCESS,
-    },
 };
 
 const FAILED: Msg = Msg::NATIVE_LISTENERS_WINDOWS_FAILED_TO_READ_PORT_LIST;
@@ -82,26 +78,10 @@ fn udp(family: u32) -> Result<Vec<u32>> {
 
 /// Process ID to executable name.
 fn process_names() -> HashMap<u32, String> {
-    let mut names = HashMap::new();
-    // SAFETY: the snapshot is checked, the entry's `dwSize` is set as the API requires, and the
-    // handle is closed on the only path out.
-    unsafe {
-        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snapshot == INVALID_HANDLE_VALUE {
-            return names;
-        }
-        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
-        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
-        let mut more = Process32FirstW(snapshot, &mut entry) != 0;
-        while more {
-            let name = &entry.szExeFile;
-            let end = name.iter().position(|c| *c == 0).unwrap_or(name.len());
-            names.insert(entry.th32ProcessID, String::from_utf16_lossy(&name[..end]));
-            more = Process32NextW(snapshot, &mut entry) != 0;
-        }
-        CloseHandle(snapshot);
-    }
-    names
+    crate::resources::process_windows::entries()
+        .into_iter()
+        .map(|e| (e.pid, e.name))
+        .collect()
 }
 
 pub fn list() -> Result<Vec<Listener>> {
