@@ -4,7 +4,8 @@ import type { Grid } from '../grid';
 
 /**
  * Dots to draw in one area, gathered by color and drawn at the end, so a scene of thousands of
- * dots sets each color once. Dot (i, j) counts from the area's top left; dots outside are dropped.
+ * dots sets each color once. Dot (i, j) counts from the area's top left; dots outside are dropped,
+ * and a dot drawn twice takes the later color.
  */
 export function dotCanvas(grid: Grid, x: number, y: number, w: number, h: number) {
   const cols = w * 2;
@@ -12,27 +13,30 @@ export function dotCanvas(grid: Grid, x: number, y: number, w: number, h: number
   const dots = dotGrid(grid, x, y);
   const back = toRgb(grid.palette.background);
   const fg = grid.palette.foreground;
-  const byColor = new Map<string, number[]>();
+  const colorAt = new Map<number, string>();
   /** Dot (i, j) in `c`, `a` of the way from the background: faint dots blend into it. */
   const plot = (i: number, j: number, c: Rgb, a = 1) => {
     const ii = Math.round(i);
     const jj = Math.round(j);
     if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || a <= 0.03) return;
     // Sixteen steps of fade are enough, and keep the colors few.
-    const key = paint(mix(back, c, Math.round(Math.min(1, a) * 16) / 16), 1);
-    let list = byColor.get(key);
-    if (!list) byColor.set(key, (list = []));
-    list.push(ii, jj);
+    colorAt.set(jj * cols + ii, paint(mix(back, c, Math.round(Math.min(1, a) * 16) / 16), 1));
   };
   const flush = () => {
+    const byColor = new Map<string, number[]>();
+    for (const [at, color] of colorAt) {
+      let list = byColor.get(color);
+      if (!list) byColor.set(color, (list = []));
+      list.push(at);
+    }
     const g = grid.g;
     for (const [color, list] of byColor) {
       g.fillStyle = color;
       g.beginPath();
-      for (let k = 0; k < list.length; k += 2) dots.path(list[k], list[k + 1]);
+      for (const at of list) dots.path(at % cols, Math.floor(at / cols));
       g.fill();
     }
-    byColor.clear();
+    colorAt.clear();
   };
   return { cols, rows, plot, flush, back, fg };
 }

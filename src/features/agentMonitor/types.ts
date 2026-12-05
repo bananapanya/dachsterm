@@ -1,6 +1,7 @@
 /** What `agent_monitor_poll` returns: the `agent-monitor` crate's `Snapshot`, in camelCase. */
 
 import type { AgentProgram } from '../../lib/agentResume';
+import type { AgentMessage } from './agentMessages';
 
 export type MachineKind = 'local' | 'wsl' | 'ssh';
 export type MachineView = {
@@ -89,6 +90,8 @@ export type SessionView = {
   subagents: SubagentView[];
   events: AgentEvent[];
   warnings: Warning[];
+  /** Messages the session or its subagents sent or received lately, oldest first. */
+  messages: AgentMessage[];
 };
 
 export type LimitWindow = { usedPercentage: number; resetsAt: number | null };

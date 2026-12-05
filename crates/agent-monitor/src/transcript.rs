@@ -1,6 +1,7 @@
 //! What one transcript (`<sessionId>.jsonl`, or a subagent's) says, built up line by line.
 
 use crate::lines::parse_timestamp;
+use crate::messages::{self, MESSAGES_KEPT, Note};
 use crate::session_file::clip;
 use serde::Serialize;
 use serde_json::Value;
@@ -90,6 +91,8 @@ pub struct TranscriptStats {
     pub recent_tools: VecDeque<ToolUse>,
     /// Files the session wrote, newest last, for the conflict check.
     pub edited: VecDeque<(String, i64)>,
+    /// Messages to and from other agents, newest last.
+    pub messages: VecDeque<Note>,
     open_tools: HashMap<String, (String, Option<String>)>,
     counted: HashMap<String, u64>,
     counted_order: VecDeque<String>,
@@ -145,6 +148,17 @@ impl TranscriptStats {
                     name: None,
                     text: None,
                 });
+            }
+            Some("queue-operation")
+                if value.get("operation").and_then(Value::as_str) == Some("enqueue") =>
+            {
+                if let Some(note) = value
+                    .get("content")
+                    .and_then(Value::as_str)
+                    .and_then(|content| messages::received(content, at))
+                {
+                    push_bounded(&mut self.messages, note, MESSAGES_KEPT);
+                }
             }
             Some("cost-state") => {
                 self.cost_usd = value
@@ -233,6 +247,13 @@ impl TranscriptStats {
             let target = block
                 .get("input")
                 .and_then(|input| tool_target(&name, input));
+            if name == "SendMessage"
+                && let Some(note) = block
+                    .get("input")
+                    .and_then(|input| messages::sent(input, at))
+            {
+                push_bounded(&mut self.messages, note, MESSAGES_KEPT);
+            }
             if let Some(id) = block.get("id").and_then(Value::as_str) {
                 if self.open_tools.len() > 256 {
                     self.open_tools.clear();

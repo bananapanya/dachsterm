@@ -6,8 +6,12 @@ import {
   type LimitMemory,
   type LimitSource,
 } from '../features/agentMonitor/limitAlerts';
-import type { LimitWindow, UsageView } from '../features/agentMonitor/types';
-import { lastMonitorUsage, watchUsage } from '../features/agentMonitor/usageFeed';
+import type { CodexUsageView, LimitWindow } from '../features/agentMonitor/types';
+import {
+  lastMonitorUsage,
+  watchUsage,
+  type AccountUsage,
+} from '../features/agentMonitor/usageFeed';
 import { terminalPreferences } from '../features/terminal/preferences';
 import { reportActivity, type ActivityLevel, type NewActivity } from '../lib/activity';
 import type { AgentProgram } from '../lib/agentResume';
@@ -19,13 +23,21 @@ const READ_MS = 60_000;
 
 /** Claude Code's numbers as the monitor shows them: per account, the newest of every machine. */
 const claude: LimitSource = { program: 'claude', machine: '' };
+/** Codex's, from its session records: also per account, the newest of every machine read. */
+const codex: LimitSource = { program: 'codex', machine: '' };
 
-/**
- * The five-hour windows a reading holds, each with whose it is. Codex keeps its own numbers in its
- * session records; once the monitor reads them (AW.7) they join here as one more source.
- */
-const windowsOf = (usage: UsageView): { source: LimitSource; window: LimitWindow | null }[] => [
-  { source: claude, window: usage.fiveHour },
+/** Codex's five-hour window, whichever of its two it is. */
+function codexFiveHour(usage: CodexUsageView): LimitWindow | null {
+  const window = [usage.primary, usage.secondary].find((w) => w?.windowMinutes === 300);
+  return window ? { usedPercentage: window.usedPercentage, resetsAt: window.resetsAt } : null;
+}
+
+/** The five-hour windows a reading holds, each with whose it is. */
+export const windowsOf = (
+  reading: AccountUsage,
+): { source: LimitSource; window: LimitWindow | null }[] => [
+  { source: claude, window: reading.usage.fiveHour },
+  { source: codex, window: codexFiveHour(reading.codexUsage) },
 ];
 
 /** The products whose limits these are: the names the monitor itself shows them under. */
@@ -84,8 +96,8 @@ function reportLimit(event: LimitEvent) {
 /**
  * Usage limit alerts (AW.8): crossing 90% of the five-hour limit, reaching it, and its reset after.
  * The monitor's readings count as they come, servers included. When it has not read for a minute,
- * closed or with the window hidden, this PC's and WSL's status line copies are read instead, one
- * request after another; servers are not asked then. Like the transfer and tunnel alerts, reading
+ * closed or with the window hidden, this PC's and WSL's status line copies and newest Codex
+ * rollouts are read instead, one request after another; servers are not asked then. Like the transfer and tunnel alerts, reading
  * goes on while the window is hidden, since that is when an OS notification is worth most.
  */
 export function useLimitActivity() {
@@ -94,20 +106,20 @@ export function useLimitActivity() {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let memory: LimitMemory = new Map();
-    const judge = (usage: UsageView, now: number) => {
-      for (const { source, window } of windowsOf(usage)) {
+    const judge = (reading: AccountUsage, now: number) => {
+      for (const { source, window } of windowsOf(reading)) {
         const next = limitEvents(memory, source, window, now);
         memory = next.memory;
         next.events.forEach(reportLimit);
       }
     };
-    const stop = watchUsage(({ usage, at }) => judge(usage, at));
+    const stop = watchUsage((reading) => judge(reading, reading.at));
     const read = async () => {
       const shown = lastMonitorUsage();
       if (!shown || Date.now() - shown.at >= READ_MS) {
         try {
-          const usage = await call<UsageView>('agent_monitor_usage');
-          if (alive) judge(usage, Date.now());
+          const reading = await call<AccountUsage>('agent_monitor_usage');
+          if (alive) judge(reading, Date.now());
         } catch {
           // The next reading tries again; the alert comes a minute late at worst.
         }

@@ -11,6 +11,7 @@ import { getCurrentTheme, subscribeTheme } from '../../themes/store';
 import { ContextMenu, isMenuKey, type MenuRequest } from '../../components/ContextMenu';
 import { tr } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
+import { messageText, readingMessages } from './agentMessages';
 import { endedName, pickEnded } from './ended';
 import { Grid } from './grid';
 import { pick, render } from './render';
@@ -21,6 +22,8 @@ import { useStatusLineSetup } from './useStatusLineSetup';
 import './agentMonitor.css';
 
 const FRAME = 1 / 30;
+/** The screen reader's summary ends with this many of the latest messages between agents. */
+const SUMMARY_MESSAGES = 3;
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -70,6 +73,10 @@ export function AgentMonitorScreen({
     ...(snapshot ? pickEnded(snapshot.ended, snapshot.sessions, snapshot.at) : []).map(
       (e) => `${endedName(e)} ended`,
     ),
+    // The latest messages between agents, as the log zone shows them.
+    ...readingMessages(snapshot?.sessions ?? [])
+      .slice(-SUMMARY_MESSAGES)
+      .map(messageText),
   ].join(', ');
 
   useEffect(() => {

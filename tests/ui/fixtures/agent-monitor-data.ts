@@ -42,6 +42,7 @@ function session(
     subagents: [],
     events: [],
     warnings: [],
+    messages: [],
     ...over,
   };
 }
@@ -207,6 +208,51 @@ export function withCodex(snapshot: Snapshot, now: number): Snapshot {
       asOf: now - 20_000,
       source: running.key,
     },
+  };
+}
+
+/**
+ * The sample with messages between agents: the first session tells the second (both list it), its
+ * subagent reports to it, and the second writes to a session that is not running. IDs carry `now`,
+ * so each new sample's messages are new to the screen.
+ */
+export function withMessages(snapshot: Snapshot, now: number): Snapshot {
+  const [lead, worker] = snapshot.sessions;
+  const side = (s: SessionView, agent: string | null = null, name = s.name) => ({
+    session: s.key,
+    agent,
+    name,
+  });
+  const merge = {
+    id: `merge-${now}`,
+    at: now - 1500,
+    from: side(lead),
+    to: side(worker),
+    summary: 'Merge done, all checks green',
+  };
+  const found = {
+    id: `found-${now}`,
+    at: now - 30_000,
+    from: side(lead, 'x1', 'IPC lookup'),
+    to: side(lead),
+    summary: 'generate_handler is in lib.rs',
+  };
+  const away = {
+    id: `away-${now}`,
+    at: now - 60_000,
+    from: side(worker),
+    to: { session: null, agent: null, name: 'gone-worker' },
+    summary: 'Please rebase onto dev',
+  };
+  return {
+    ...snapshot,
+    sessions: snapshot.sessions.map((s) =>
+      s === lead
+        ? { ...s, messages: [found, merge] }
+        : s === worker
+          ? { ...s, messages: [away, merge] }
+          : s,
+    ),
   };
 }
 

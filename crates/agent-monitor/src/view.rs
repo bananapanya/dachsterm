@@ -2,6 +2,7 @@
 
 use crate::codex::{CodexLimits, CodexWindow};
 use crate::ended::{EndedView, Program};
+use crate::messages::MessageView;
 use crate::statusline::LimitWindow;
 use crate::transcript::{Activity, Event, Tokens};
 use serde::Serialize;
@@ -110,6 +111,8 @@ pub struct SessionView {
     pub subagents: Vec<SubagentView>,
     pub events: Vec<Event>,
     pub warnings: Vec<Warning>,
+    /// Messages the session or its subagents sent or received lately, oldest first.
+    pub messages: Vec<MessageView>,
     #[serde(skip)]
     pub edited: Vec<(String, i64)>,
     #[serde(skip)]

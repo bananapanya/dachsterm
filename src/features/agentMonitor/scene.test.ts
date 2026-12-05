@@ -34,6 +34,7 @@ const session = (over: Partial<SessionView> = {}): SessionView => ({
   subagents: [],
   events: [],
   warnings: [],
+  messages: [],
   ...over,
 });
 
