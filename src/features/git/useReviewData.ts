@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
+import type { Source } from '../../lib/source';
 import {
   sameBase,
   type DiffBase,
@@ -19,10 +20,16 @@ const failed = (e: unknown) => ({ state: 'error', message: errorText(e) }) as co
  * worktree or the file, or refreshes. There is no polling. Each reply is filed under the request
  * it answers, so a late reply never shows for a newer choice.
  */
-export function useReviewData(connectionId: string, folder: string) {
+export function useReviewData(source: Source, folder: string, start?: DiffBase) {
   const [refs, setRefs] = useState<Loaded<GitRefs>>(loading);
   const [root, setRoot] = useState('');
-  const [base, setBase] = useState<DiffBase>({ kind: 'workingTree' });
+  const [base, setBase] = useState<DiffBase>(start ?? { kind: 'workingTree' });
+  // The tab keeps one source for its life; a new object each render must not ask again.
+  const from = useRef(source);
+  const key = JSON.stringify(source);
+  useEffect(() => {
+    from.current = source;
+  });
   const [round, setRound] = useState(0);
   const [listed, setListed] = useState<{ key: string; list: Loaded<DiffList> } | null>(null);
   const [path, setPath] = useState<string | null>(null);
@@ -31,10 +38,7 @@ export function useReviewData(connectionId: string, folder: string) {
 
   useEffect(() => {
     const ticket = ++latestRefs.current;
-    void call<GitRefs>('git_refs', {
-      source: { kind: 'ssh', connectionId },
-      folder: root || folder,
-    })
+    void call<GitRefs>('git_refs', { source: from.current, folder: root || folder })
       .then((value) => {
         if (ticket !== latestRefs.current) return;
         setRefs({ state: 'ready', value });
@@ -49,13 +53,13 @@ export function useReviewData(connectionId: string, folder: string) {
       });
     // `root` is read when a round starts; choosing a worktree sets it and starts a round itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectionId, folder, round]);
+  }, [key, folder, round]);
 
   const listKey = root ? JSON.stringify([root, base, round]) : '';
   useEffect(() => {
     if (!listKey) return;
     let current = true;
-    void call<DiffList>('git_diff_files', { id: connectionId, root, base })
+    void call<DiffList>('git_diff_files', { source: from.current, root, base })
       .then((list) => {
         if (!current) return;
         setListed({ key: listKey, list: { state: 'ready', value: list } });
@@ -74,7 +78,7 @@ export function useReviewData(connectionId: string, folder: string) {
     };
     // The key names everything the request uses.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectionId, listKey]);
+  }, [key, listKey]);
 
   const list = !listKey ? null : listed?.key === listKey ? listed.list : loading;
   const files = list?.state === 'ready' && list.value.kind === 'files' ? list.value.files : [];
@@ -85,7 +89,7 @@ export function useReviewData(connectionId: string, folder: string) {
   useEffect(() => {
     if (!current || !fileKey || diffs.has(fileKey)) return;
     void call<FileDiff>('git_diff_file', {
-      id: connectionId,
+      source: from.current,
       root,
       base,
       path: current.path,
@@ -97,7 +101,7 @@ export function useReviewData(connectionId: string, folder: string) {
       .then((loaded) => setDiffs((old) => new Map(old).set(fileKey, loaded)));
     // The key names everything the request uses; `diffs` only says whether it was asked before.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectionId, fileKey]);
+  }, [key, fileKey]);
 
   return {
     refs,

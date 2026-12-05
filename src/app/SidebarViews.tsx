@@ -1,3 +1,4 @@
+import { FileHistoryHost } from '../features/git/FileHistoryPanel';
 import { GitView } from '../features/git/GitView';
 import type { TerminalSession } from '../features/terminal/session';
 import type { FolderMenuActions, FolderTerminal } from './folderActions';
@@ -62,16 +63,28 @@ export function SidebarViews({
       >
         {/* Mounted only while open: its query lists every untracked file. */}
         {view === 'git' && (
-          <GitView
+          <FileHistoryHost
             session={session}
-            review={links.review(session)}
-            worktrees={session && links.worktrees(session, terminal)}
-            openFile={(path, pinned) => session && files.open(session, path, pinned)}
-            openDiff={(row, root, pinned) => session && files.openDiff(session, row, root, pinned)}
-            openCommitFile={(file, origin, root, pinned) =>
-              session && files.openCommitFile(session, file, origin, root, pinned)
-            }
-          />
+            openers={{
+              openCommitFile: (file, origin, root, pinned) =>
+                session && files.openCommitFile(session, file, origin, root, pinned),
+              openCompare: (file, left, right, root, pinned) =>
+                session && files.openCompare(session, file, left, right, root, pinned),
+            }}
+          >
+            <GitView
+              session={session}
+              review={links.review(session)}
+              worktrees={session && links.worktrees(session, terminal)}
+              openFile={(path, pinned) => session && files.open(session, path, pinned)}
+              openDiff={(row, root, pinned) =>
+                session && files.openDiff(session, row, root, pinned)
+              }
+              openCommitFile={(file, origin, root, pinned) =>
+                session && files.openCommitFile(session, file, origin, root, pinned)
+              }
+            />
+          </FileHistoryHost>
         )}
       </div>
     </>

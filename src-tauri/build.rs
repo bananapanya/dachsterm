@@ -136,6 +136,7 @@ fn main() {
             "git_commit_detail",
             "git_blame",
             "git_blame_cancel",
+            "git_file_log",
             "git_refs",
             "git_file_diff",
             "git_diff_files",

@@ -1,7 +1,7 @@
 //! Both sides of one changed file, for the diff tab (GE.8). What Git holds is read as a blob, which
 //! runs no filter or textconv. The working tree is read the way a file tab reads it, so the hash
 //! it returns is the one `file_write` compares when the tab saves.
-use super::{DiffBase, MAX_FILE, base_object, check_path, checked, limits};
+use super::{MAX_FILE, check_path, check_revision, checked, head_object, limits};
 use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
@@ -35,6 +35,11 @@ pub enum Compare {
     Commit {
         hash: String,
         parent: Option<String>,
+    },
+    /// Any two commits, branches or tags (GV.4): `old_path` is the name on the left.
+    Refs {
+        left: String,
+        right: String,
     },
 }
 
@@ -182,9 +187,7 @@ async fn git_sides(
         }
         Compare::HeadIndex => {
             // Before the first commit this is the empty tree, so every file reads as new.
-            let tree = base_object(host, root, &DiffBase::WorkingTree)
-                .await
-                .map_err(failure_text)?;
+            let tree = head_object(host, root).await.map_err(failure_text)?;
             let old = lookup(host, root, tree_lookup(&tree, left)).await?;
             let new = lookup(host, root, index_lookup(path)).await?;
             let original = blob_side(host, root, name, old).await?;
@@ -200,6 +203,17 @@ async fn git_sides(
                 None => None,
             };
             let new = lookup(host, root, tree_lookup(hash, path)).await?;
+            let original = blob_side(host, root, name, old).await?;
+            Ok((original, Some(blob_side(host, root, name, new).await?)))
+        }
+        Compare::Refs {
+            left: from,
+            right: to,
+        } => {
+            check_revision(from)?;
+            check_revision(to)?;
+            let old = lookup(host, root, tree_lookup(from, left)).await?;
+            let new = lookup(host, root, tree_lookup(to, path)).await?;
             let original = blob_side(host, root, name, old).await?;
             Ok((original, Some(blob_side(host, root, name, new).await?)))
         }
@@ -280,6 +294,16 @@ mod tests {
         let parsed: Compare = serde_json::from_str(r#"{"kind":"headIndex"}"#).unwrap();
         assert_eq!(parsed, Compare::HeadIndex);
         assert!(serde_json::from_str::<Compare>(r#"{"kind":"branch"}"#).is_err());
+        let parsed: Compare =
+            serde_json::from_str(r#"{"kind":"refs","left":"HEAD","right":"refs/tags/v1"}"#)
+                .unwrap();
+        assert_eq!(
+            parsed,
+            Compare::Refs {
+                left: "HEAD".into(),
+                right: "refs/tags/v1".into()
+            }
+        );
         let parsed: Compare =
             serde_json::from_str(r#"{"kind":"commit","hash":"h","parent":null}"#).unwrap();
         assert_eq!(
@@ -441,7 +465,7 @@ mod tests {
         assert_eq!(right, Some(Side::Absent));
 
         let first = Compare::Commit {
-            hash: one,
+            hash: one.clone(),
             parent: None,
         };
         let (left, right) = git_sides(&host, &root, "old.txt", None, &first)
@@ -449,6 +473,37 @@ mod tests {
             .unwrap();
         assert_eq!(left, Side::Absent);
         assert_eq!(text(&right.unwrap()), "first\n");
+
+        // Two revisions, a branch and a tag among them, read the file under each one's own name.
+        git(&repo, &["tag", "v1", &one]);
+        let refs = Compare::Refs {
+            left: "refs/tags/v1".into(),
+            right: "refs/heads/main".into(),
+        };
+        let (left, right) = git_sides(&host, &root, "new.txt", Some("old.txt"), &refs)
+            .await
+            .unwrap();
+        assert_eq!(text(&left), "first\n");
+        assert_eq!(text(&right.unwrap()), "first\n");
+        let (left, right) = git_sides(&host, &root, "gone.txt", None, &refs)
+            .await
+            .unwrap();
+        assert_eq!((text(&left), right), ("gone\n", Some(Side::Absent)));
+        for (left, right) in [
+            ("--all", "HEAD"),
+            ("HEAD", "main"),
+            ("HEAD", "refs/tags/x..y"),
+        ] {
+            let refs = Compare::Refs {
+                left: left.into(),
+                right: right.into(),
+            };
+            assert!(
+                git_sides(&host, &root, "new.txt", None, &refs)
+                    .await
+                    .is_err()
+            );
+        }
 
         let bad = Compare::Commit {
             hash: "--all".into(),

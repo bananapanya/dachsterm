@@ -1,22 +1,23 @@
 //! Read-only diff of a repository for the review tab (DX.6), run through `git_run` like every
-//! other Git query (GE.7). It adds the switches that keep a repository's own settings from
+//! other Git query (GE.7), so a tab of this PC or WSL reads it the same way as a server's. It adds the switches that keep a repository's own settings from
 //! starting a program (external diff, textconv) or changing the format the app parses (prefixes,
 //! colour, relative paths). Diff text is returned to the window only and never logged.
 use crate::ui_text::MessageKey as Msg;
 mod parse;
 pub mod sides;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::{
     AppState,
+    git_graph::check_hash,
     git_run::{GitHost, SizeGuard, args, git_run, git_run_guarded},
     git_status::{StopReason, first_line},
     remote_exec::{Failure, Limits, Output},
     source::Source,
     storage::Result,
 };
-pub(crate) use parse::{change, parse_list};
+pub(crate) use parse::{change, parse_list, text};
 use parse::{parse_file, parse_refs};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -52,7 +53,7 @@ fn diff() -> Vec<String> {
     ])
 }
 
-/// What the working tree is compared with.
+/// What the review compares: the working tree with a commit, or two commits.
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DiffBase {
@@ -63,6 +64,25 @@ pub enum DiffBase {
         #[serde(rename = "ref")]
         reference: String,
     },
+    /// What `right` changed since it parted from `left`, as `git diff left...right` (GV.4). Each is
+    /// a revision `check_revision` accepts. The working tree takes no part.
+    Refs { left: String, right: String },
+}
+
+/// What a base comes to once Git has named its commits: one side and the working tree, or two
+/// commits. A base that compares two commits, such as one commit with its parent, maps to `Commits`.
+enum Sides {
+    Worktree(String),
+    Commits(String, String),
+}
+
+impl Sides {
+    fn objects(&self) -> Vec<String> {
+        match self {
+            Sides::Worktree(object) => vec![object.clone()],
+            Sides::Commits(left, right) => vec![left.clone(), right.clone()],
+        }
+    }
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -137,13 +157,13 @@ pub enum FileDiff {
     TimedOut,
 }
 
-/// Only names under the two namespaces the app lists, with nothing a ref name may not contain
-/// (git-check-ref-format). The script then checks the ref exists before using it.
-pub(crate) fn check_ref(reference: &str) -> Result<()> {
-    let name = reference
-        .strip_prefix("refs/heads/")
-        .or_else(|| reference.strip_prefix("refs/remotes/"));
-    let valid = name.is_some_and(|name| {
+/// A full name under one of `namespaces`, with nothing a ref name may not contain
+/// (git-check-ref-format).
+fn valid_ref(reference: &str, namespaces: &[&str]) -> bool {
+    let name = namespaces
+        .iter()
+        .find_map(|namespace| reference.strip_prefix(namespace));
+    name.is_some_and(|name| {
         !name.is_empty()
             && reference.len() <= 1024
             && !name.chars().any(|c| {
@@ -156,7 +176,24 @@ pub(crate) fn check_ref(reference: &str) -> Result<()> {
             && !reference.ends_with('.')
             && !reference.ends_with(".lock")
             && !reference.contains("/.")
-    });
+    })
+}
+
+/// Only names under the two namespaces the app lists. The script then checks the ref exists
+/// before using it.
+pub(crate) fn check_ref(reference: &str) -> Result<()> {
+    if !valid_ref(reference, &["refs/heads/", "refs/remotes/"]) {
+        return Err(Msg::NATIVE_GIT_DIFF_THE_BRANCH_NAME_FOR_COMPARISON.into());
+    }
+    Ok(())
+}
+
+/// One side of a comparison of two commits: `HEAD`, a full object name, or a full branch, remote
+/// branch or tag name. None of them can be read as an option or as a revision range.
+pub(crate) fn check_revision(revision: &str) -> Result<()> {
+    let valid = revision == "HEAD"
+        || check_hash(revision).is_ok()
+        || valid_ref(revision, &["refs/heads/", "refs/remotes/", "refs/tags/"]);
     if !valid {
         return Err(Msg::NATIVE_GIT_DIFF_THE_BRANCH_NAME_FOR_COMPARISON.into());
     }
@@ -164,7 +201,7 @@ pub(crate) fn check_ref(reference: &str) -> Result<()> {
 }
 
 /// A path the file list gave, relative to the root and staying inside it.
-fn check_path(path: &str) -> Result<()> {
+pub(crate) fn check_path(path: &str) -> Result<()> {
     let valid = !path.is_empty()
         && path.len() <= MAX_PATH
         && !path.starts_with('/')
@@ -195,57 +232,107 @@ fn object_name(stdout: &[u8]) -> String {
     String::from_utf8_lossy(last).trim().to_string()
 }
 
-/// The commit or tree the working tree is compared with: HEAD or, before the first commit, the
-/// empty tree; or the merge base of HEAD and a branch.
-async fn base_object(
+/// HEAD, or the empty tree before the first commit.
+pub(crate) async fn head_object(
     host: &GitHost,
     root: &str,
-    base: &DiffBase,
 ) -> std::result::Result<String, Failure> {
-    let reply = match base {
-        DiffBase::WorkingTree => {
-            let head = args(["rev-parse", "--verify", "-q", "HEAD^{commit}"]);
-            let found = git_run(host, root, &[head], limits(MAX_REFS_OUTPUT)).await?;
-            if found.exit == Some(0) {
-                return Ok(object_name(&found.stdout));
-            }
-            if found.exit == Some(2) {
-                return Err(base_missing(found.exit));
-            }
-            let empty = args(["hash-object", "-t", "tree", "/dev/null"]);
-            git_run(host, root, &[empty], limits(MAX_REFS_OUTPUT)).await?
-        }
-        DiffBase::Branch { reference } => {
-            let known = args(["show-ref", "--verify", "-q", "--end-of-options", reference]);
-            let merge_base = args(["merge-base", "--end-of-options", "HEAD", reference]);
-            git_run(host, root, &[known, merge_base], limits(MAX_REFS_OUTPUT)).await?
-        }
-    };
+    let head = args(["rev-parse", "--verify", "-q", "HEAD^{commit}"]);
+    let found = git_run(host, root, &[head], limits(MAX_REFS_OUTPUT)).await?;
+    if found.exit == Some(0) {
+        return Ok(object_name(&found.stdout));
+    }
+    if found.exit == Some(2) {
+        return Err(base_missing(found.exit));
+    }
+    let empty = args(["hash-object", "-t", "tree", "/dev/null"]);
+    let reply = git_run(host, root, &[empty], limits(MAX_REFS_OUTPUT)).await?;
     if reply.exit != Some(0) {
         return Err(base_missing(reply.exit));
     }
     Ok(object_name(&reply.stdout))
 }
 
-fn list_commands(base: &str) -> Vec<Vec<String>> {
+/// The merge base of two revisions, then the commit `right` names. Both are known to exist once
+/// this passes, and neither can change while the review reads the files.
+fn between_commands(left: &str, right: &str) -> [Vec<String>; 2] {
+    [
+        args(["merge-base", "--end-of-options", left, right]),
+        vec![
+            "rev-parse".into(),
+            "--verify".into(),
+            "-q".into(),
+            format!("{right}^{{commit}}"),
+        ],
+    ]
+}
+
+/// The objects the base names: HEAD or the merge base of HEAD and a branch against the working
+/// tree, or the merge base of two revisions against the second.
+async fn resolve(
+    host: &GitHost,
+    root: &str,
+    base: &DiffBase,
+) -> std::result::Result<Sides, Failure> {
+    let reply = match base {
+        DiffBase::WorkingTree => return Ok(Sides::Worktree(head_object(host, root).await?)),
+        DiffBase::Branch { reference } => {
+            let known = args(["show-ref", "--verify", "-q", "--end-of-options", reference]);
+            let merge_base = args(["merge-base", "--end-of-options", "HEAD", reference]);
+            git_run(host, root, &[known, merge_base], limits(MAX_REFS_OUTPUT)).await?
+        }
+        DiffBase::Refs { left, right } => {
+            let commands = between_commands(left, right);
+            git_run(host, root, &commands, limits(MAX_REFS_OUTPUT)).await?
+        }
+    };
+    if reply.exit != Some(0) {
+        return Err(base_missing(reply.exit));
+    }
+    if let DiffBase::Refs { .. } = base {
+        let mut names = reply.stdout.split(|b| *b == 0);
+        let left = names
+            .next()
+            .map(|n| String::from_utf8_lossy(n).trim().to_string());
+        let right = names
+            .next()
+            .map(|n| String::from_utf8_lossy(n).trim().to_string());
+        return match (left, right) {
+            (Some(left), Some(right))
+                if check_hash(&left).is_ok() && check_hash(&right).is_ok() =>
+            {
+                Ok(Sides::Commits(left, right))
+            }
+            _ => Err(base_missing(reply.exit)),
+        };
+    }
+    Ok(Sides::Worktree(object_name(&reply.stdout)))
+}
+
+/// Untracked files belong to the working tree, so only a comparison with it lists them.
+fn list_commands(sides: &Sides) -> Vec<Vec<String>> {
     let compare = |mode: &str| {
         let mut command = diff();
-        command.extend(args([mode, "-z", "--end-of-options", base, "--"]));
+        command.extend(args([mode, "-z", "--end-of-options"]));
+        command.extend(sides.objects());
+        command.push("--".into());
         command
     };
-    vec![
-        compare("--name-status"),
-        compare("--numstat"),
-        args(["ls-files", "--others", "--exclude-standard", "-z"]),
-    ]
+    let mut commands = vec![compare("--name-status"), compare("--numstat")];
+    if let Sides::Worktree(_) = sides {
+        commands.push(args(["ls-files", "--others", "--exclude-standard", "-z"]));
+    }
+    commands
 }
 
 const PREFIXES: [&str; 2] = ["--src-prefix=a/", "--dst-prefix=b/"];
 
-fn file_commands(base: &str, path: &str, old_path: Option<&str>) -> Vec<Vec<String>> {
+fn file_commands(sides: &Sides, path: &str, old_path: Option<&str>) -> Vec<Vec<String>> {
     let mut command = diff();
     command.extend(args(PREFIXES));
-    command.extend(args(["--end-of-options", base, "--"]));
+    command.push("--end-of-options".into());
+    command.extend(sides.objects());
+    command.push("--".into());
     command.extend(old_path.map(String::from));
     command.push(path.to_string());
     vec![command]
@@ -275,6 +362,7 @@ fn check_base(base: &DiffBase) -> Result<()> {
     match base {
         DiffBase::WorkingTree => Ok(()),
         DiffBase::Branch { reference } => check_ref(reference),
+        DiffBase::Refs { left, right } => check_revision(left).and(check_revision(right)),
     }
 }
 
@@ -299,8 +387,8 @@ async fn list_output(
     root: &str,
     base: &DiffBase,
 ) -> std::result::Result<Vec<u8>, Failure> {
-    let object = base_object(host, root, base).await?;
-    let output = git_run(host, root, &list_commands(&object), limits(MAX_LIST_OUTPUT)).await?;
+    let sides = resolve(host, root, base).await?;
+    let output = git_run(host, root, &list_commands(&sides), limits(MAX_LIST_OUTPUT)).await?;
     checked(output, Msg::NATIVE_GIT_DIFF_LIST_OF_CHANGED_FILES.text()).map_err(Failure::Other)
 }
 
@@ -346,9 +434,17 @@ async fn file_output(
     let mut output = if untracked {
         git_run_guarded(host, root, &guard, &untracked_commands(path), limits).await?
     } else {
-        let object = base_object(host, root, base).await?;
-        let commands = file_commands(&object, path, old_path);
-        git_run_guarded(host, root, &guard, &commands, limits).await?
+        let sides = resolve(host, root, base).await?;
+        let commands = file_commands(&sides, path, old_path);
+        if let Sides::Commits(..) = sides {
+            // No working tree file to measure: the output limit stops a large one. The line the
+            // guard would have written comes first, as `parse_file` reads it.
+            let mut output = git_run(host, root, &commands, limits).await?;
+            output.stdout.splice(0..0, b"diff\n".iter().copied());
+            output
+        } else {
+            git_run_guarded(host, root, &guard, &commands, limits).await?
+        }
     };
     // `--no-index` exits 1 when the two sides differ, which they always do here.
     if untracked && output.exit == Some(1) {
@@ -385,17 +481,18 @@ pub async fn git_refs(
 #[tauri::command]
 pub async fn git_diff_files(
     state: tauri::State<'_, AppState>,
-    id: String,
+    source: Source,
     root: String,
     base: DiffBase,
 ) -> Result<DiffList> {
-    list(&GitHost::ssh(&state.connections, &id)?, &root, &base).await
+    let host = GitHost::resolve(&state.connections, &state.locals, &source).await?;
+    list(&host, &root, &base).await
 }
 
 #[tauri::command]
 pub async fn git_diff_file(
     state: tauri::State<'_, AppState>,
-    id: String,
+    source: Source,
     root: String,
     base: DiffBase,
     path: String,
@@ -409,5 +506,6 @@ pub async fn git_diff_file(
         old_path: old_path.as_deref(),
         untracked,
     };
-    file(&GitHost::ssh(&state.connections, &id)?, request).await
+    let host = GitHost::resolve(&state.connections, &state.locals, &source).await?;
+    file(&host, request).await
 }

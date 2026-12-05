@@ -3,6 +3,8 @@ import { useLayoutEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { FileDecorationsContext, type FileDecorations } from '../components/fileDecorations';
 import { FileOpenContext } from '../components/fileOpen';
 import { localTargetOf, sessionSource } from '../features/terminal/sessionKind';
+import { fileHistoryItem } from '../features/git/fileHistory';
+import { fileHistoryOf, requestFileHistory } from '../lib/fileHistoryRequest';
 import { useGitFileMarks } from '../features/git/useGitStatus';
 import { SidebarFiles as FileSidebar } from '../features/files/SidebarFiles';
 import type { TerminalSession } from '../features/terminal/session';
@@ -66,6 +68,14 @@ export function SidebarFiles({
               // records it itself, to come back to it after a tab switch.
               session.rememberFileLocation(folder);
               marks?.listed(folder);
+            },
+            // A file of the repository the tree shows, outside the ignored and untracked ones.
+            fileActions: (path) => {
+              const source = sessionSource(session);
+              const request = source && marks?.tracked(path) && fileHistoryOf(source, path);
+              return request
+                ? [{ ...fileHistoryItem(() => requestFileHistory(request)), separated: true }]
+                : [];
             },
             folderActions: (path) =>
               folderMenu(session, path, {

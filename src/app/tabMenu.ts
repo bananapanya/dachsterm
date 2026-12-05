@@ -23,6 +23,7 @@ export type TabCommand =
   | 'close'
   | 'closeOthers'
   | 'reload'
+  | 'fileHistory'
   | 'kube'
   | 'newChat'
   | 'copyChat'
@@ -37,6 +38,8 @@ export type TabMenuState = {
   kube?: KubeMenu | null;
   /** A file tab, which can read its file again. */
   reload?: boolean;
+  /** A file tab whose file can show its Git history (GV.4). */
+  history?: boolean;
   /** An agent chat, which can open another chat in the same place or copy its conversation. */
   chat?: boolean;
   /** A server chat that can go on in a terminal: false during a turn, null for other tabs. */
@@ -119,6 +122,7 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
       disabled: !state.review,
     });
   if (state.reload) view.push({ command: 'reload', label: tr('app.tabMenu.reloadFile') });
+  if (state.history) view.push({ command: 'fileHistory', label: tr('git.fileHistory.menu') });
   if (state.chat)
     view.push(
       { command: 'newChat', label: tr('app.tabMenu.newChatAtSameLocation') },

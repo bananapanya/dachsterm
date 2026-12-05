@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TerminalSession } from '../features/terminal/session';
 import { diskOf, gitLinks, monitorMachine, pathStyleOf, tabsWithin } from './gitLinks';
+import { reviewable } from './useReviewTabs';
 
 type Fake = {
   kind: 'ssh' | 'local' | 'pod';
@@ -105,13 +106,33 @@ describe('gitLinks', () => {
     links.review!('/srv/app-x');
     expect(d.reviews.open).toHaveBeenCalledWith(view, '/srv/app-x');
   });
-  it('a tab that only attaches to tmux cannot start elsewhere, and a local tab has no review yet', () => {
+  it('a tab that only attaches to tmux cannot start elsewhere', () => {
     const tmux = tab({ kind: 'ssh', tmux: 'main', directory: '/srv/app' });
     const links = gitLinks(deps([tmux])).worktrees(tmux, terminal);
     expect(links.terminal).toBeUndefined();
     expect(links.agent).toBeUndefined();
-    const local = tab({ kind: 'local', target: { id: 'x', kind: 'shell' }, directory: 'C:/a' });
-    expect(gitLinks(deps([local])).worktrees(local, terminal).review).toBeUndefined();
+  });
+  it('this PC and WSL tabs open the review too, of the working tree or of two revisions', () => {
+    for (const target of [
+      { id: 'x', kind: 'shell' },
+      { id: 'wsl:U', kind: 'wsl' },
+    ] as const) {
+      const local = tab({ kind: 'local', target, directory: 'C:/a' });
+      const d = deps([local]);
+      gitLinks(d).worktrees(local, terminal).review!('C:/a-x');
+      expect(d.reviews.open).toHaveBeenLastCalledWith(local, 'C:/a-x');
+      const review = gitLinks(d).review(local)!;
+      review();
+      expect(d.reviews.open).toHaveBeenLastCalledWith(local, undefined, undefined);
+      review({ kind: 'refs', left: 'HEAD', right: 'refs/heads/feat' });
+      expect(d.reviews.open).toHaveBeenLastCalledWith(local, undefined, {
+        kind: 'refs',
+        left: 'HEAD',
+        right: 'refs/heads/feat',
+      });
+    }
+    const pod = tab({ kind: 'pod', directory: '/app' });
+    expect(gitLinks(deps([pod])).review(pod)).toBeUndefined();
   });
   it('goes to the tab the session runs in, or to the monitor', () => {
     const view = tab({ kind: 'local', name: 'view', target: { id: 'x', kind: 'shell' } });
@@ -123,5 +144,19 @@ describe('gitLinks', () => {
     expect(d.workspace.open).toHaveBeenCalledWith({ kind: 'session', tabId: 'tab-run' });
     links.goToSession({ ...session, sessionId: 's2' });
     expect(d.tools.open).toHaveBeenCalledWith('agentMonitor');
+  });
+});
+
+describe('reviewable', () => {
+  it('is null where Git cannot run, and false until the shell is connected in a folder', () => {
+    expect(reviewable(tab({ kind: 'ssh', directory: '/srv' }))).toBe(true);
+    const shell = { id: 'pwsh', kind: 'shell' } as const;
+    expect(reviewable(tab({ kind: 'local', target: shell, directory: 'C:/a' }))).toBe(true);
+    const wsl = { id: 'wsl:U', kind: 'wsl' } as const;
+    expect(reviewable(tab({ kind: 'local', target: wsl, directory: null }))).toBe(false);
+    expect(reviewable(tab({ kind: 'pod', directory: '/srv' }))).toBeNull();
+    const ftp = { ...tab({ kind: 'ssh', directory: '/srv' }), kind: 'ftp' } as TerminalSession;
+    expect(reviewable(ftp)).toBeNull();
+    expect(reviewable(undefined)).toBeNull();
   });
 });

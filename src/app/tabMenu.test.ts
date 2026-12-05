@@ -111,6 +111,18 @@ describe('tabMenuEntries', () => {
     expect(entries.map((e) => e.command)).not.toContain('disconnect');
     expect(entries.find((e) => e.command === 'detach')?.disabled).toBe(true);
   });
+  it('offers a file tab its Git history after reloading, only where it has one', () => {
+    const file = { capabilities: null, connection: null, review: null, reload: true } as const;
+    expect(commands({ ...file, history: true })).toEqual([
+      'reload',
+      'fileHistory',
+      'close',
+      'closeOthers',
+    ]);
+    expect(commands({ ...file, history: false })).not.toContain('fileHistory');
+    const item = tabMenuEntries({ ...base, ...file, history: true })[1];
+    expect(item?.label).toBe('파일 기록');
+  });
   it('gives games only closing', () => {
     expect(commands({ capabilities: null, connection: null, review: null })).toEqual([
       'close',

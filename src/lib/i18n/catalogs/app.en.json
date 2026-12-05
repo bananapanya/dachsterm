@@ -331,6 +331,7 @@
   "app.useLimitActivity.used": "{percent}% used",
   "app.useNamedWorkspaces.tunnelFailed": "Could not start the workspace tunnel '{name}'",
   "app.useReviewTabs.reviewChanges": "Change Review · {name}",
+  "app.useReviewTabs.compareRefs": "Compare {right} · {name}",
   "app.useSearchTab.folder": "Folder to search",
   "app.useSearchTab.gone": "The tab showing these files was closed, so the search cannot continue. Open it again from the file view.",
   "app.useSearchTab.title": "Search",

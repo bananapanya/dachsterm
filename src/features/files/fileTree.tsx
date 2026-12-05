@@ -133,6 +133,7 @@ export function useFileTree<T extends FileEntry>(
         disabled: !path || !byDefault,
         run: () => byDefault?.(),
       },
+      ...((path && decorations?.fileActions?.(path)) || []),
     ],
     toggle(folder: string) {
       const expanded = new Set(tree.expanded);

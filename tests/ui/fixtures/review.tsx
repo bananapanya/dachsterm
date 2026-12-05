@@ -1,6 +1,7 @@
 // Isolated UI fixture. This is not part of the production entry point or an SSH test.
 import { createRoot } from 'react-dom/client';
-import type { DiffList, FileDiff, GitRefs } from '../../../src/features/git/gitDiff';
+import type { DiffBase, DiffList, FileDiff, GitRefs } from '../../../src/features/git/gitDiff';
+import type { Source } from '../../../src/lib/source';
 import type { Delivery } from '../../../src/features/git/review';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
@@ -12,6 +13,9 @@ declare global {
   interface Window {
     __review: {
       width: number;
+      /** The tab's source and the base it opened on; an SSH tab's working tree by default. */
+      source?: Source;
+      base?: DiffBase;
       refs: GitRefs;
       list: DiffList;
       files: Record<string, FileDiff>;
@@ -60,7 +64,8 @@ applyTheme(getCurrentTheme());
 createRoot(document.getElementById('root')!).render(
   <div className="pane-cell" style={{ position: 'relative', width: state.width, height: 560 }}>
     <ReviewPane
-      connectionId="c1"
+      source={state.source ?? { kind: 'ssh', connectionId: 'c1' }}
+      base={state.base}
       folder="/srv/app/src"
       target="배포 서버"
       send={(format) => {

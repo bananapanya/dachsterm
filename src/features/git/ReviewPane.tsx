@@ -2,6 +2,7 @@ import { richText, tr } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { call, errorText } from '../../lib/ipc';
+import type { Source } from '../../lib/source';
 import { DiffView, type RowSelection } from './DiffView';
 import {
   changeLabel,
@@ -9,6 +10,7 @@ import {
   refLabel,
   sizeText,
   terminalCommand,
+  type DiffBase,
   type DiffFile,
 } from './gitDiff';
 import { deliveryText, promptText, type Delivery, type ReviewNote } from './review';
@@ -21,6 +23,12 @@ import './review.css';
 const SPLIT_WIDTH = 900;
 /** Below this width the file list becomes a drop-down above the diff. */
 const LIST_WIDTH = 640;
+/** The base choice of a review opened on two revisions. Branch choices are full ref names. */
+const COMPARED = '@compare';
+
+function baseValue(base: DiffBase) {
+  return base.kind === 'branch' ? base.ref : base.kind === 'refs' ? COMPARED : '';
+}
 
 const counts = (file: DiffFile) =>
   file.binary
@@ -116,19 +124,23 @@ function Unshown({
  * its prompt. Read-only: nothing here changes the repository.
  */
 export function ReviewPane({
-  connectionId,
+  source,
   folder,
+  base,
   target,
   send,
 }: {
-  connectionId: string;
+  /** Where Git runs: a server, WSL or this PC. */
+  source: Source;
   folder: string;
+  /** What the review starts on: the working tree, unless it was opened to compare two revisions. */
+  base?: DiffBase;
   /** The terminal the comments go to, fixed when the review opened. */
   target: string;
   /** Pastes into the target without Enter, given the text for its paste mode. */
   send: (format: (multiline: boolean) => string) => Delivery;
 }) {
-  const data = useReviewData(connectionId, folder);
+  const data = useReviewData(source, folder, base);
   const { ref, width } = useWidth();
   const split = width >= SPLIT_WIDTH;
   const [notes, setNotes] = useState<ReviewNote[]>([]);
@@ -269,14 +281,24 @@ export function ReviewPane({
         <label>
           {tr('git.reviewPane.base')}
           <select
-            value={data.base.kind === 'branch' ? data.base.ref : ''}
-            onChange={(e) =>
-              data.chooseBase(
-                e.target.value ? { kind: 'branch', ref: e.target.value } : { kind: 'workingTree' },
-              )
-            }
+            value={baseValue(data.base)}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value === COMPARED && base) data.chooseBase(base);
+              else if (value) data.chooseBase({ kind: 'branch', ref: value });
+              else data.chooseBase({ kind: 'workingTree' });
+            }}
           >
             <option value="">{tr('git.reviewPane.headUncommittedChanges')}</option>
+            {base?.kind === 'refs' && (
+              <option value={COMPARED}>
+                {tr('git.reviewPane.comparedRefs', {
+                  left:
+                    base.left === 'HEAD' ? tr('git.reviewPane.currentBranch') : refLabel(base.left),
+                  right: refLabel(base.right),
+                })}
+              </option>
+            )}
             {refs?.refs.map((name) => (
               <option key={name} value={name}>
                 {richText('git.reviewPane.splitFrom', { value1: refLabel(name) })}

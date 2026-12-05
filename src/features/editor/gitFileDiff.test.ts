@@ -24,6 +24,10 @@ describe('what a diff tab compares', () => {
     expect(sideLabels({ kind: 'headIndex' })).toEqual(['HEAD', '인덱스']);
     expect(sideLabels({ kind: 'indexWorktree', deleted: false })).toEqual(['인덱스', '작업 트리']);
     expect(sideLabels({ kind: 'untracked' })).toEqual(['없음', '작업 트리']);
+    const refs = { kind: 'refs', left: 'a'.repeat(40), right: 'refs/tags/v1' } as const;
+    expect(sideLabels(refs)).toEqual(['aaaaaaa', 'v1']);
+    expect(diffTabTitle('a.ts', refs)).toBe('a.ts (aaaaaaa ↔ v1)');
+    expect(editsWorktree(refs)).toBe(false);
   });
 
   it('titles the tab', () => {

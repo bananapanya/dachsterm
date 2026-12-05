@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GitRow } from '../features/git/gitViewModel';
-import { commitDiffTarget, diffTargetOf, sameDiffTarget } from './gitDiffTabs';
+import { commitDiffTarget, diffTargetOf, refsDiffTarget, sameDiffTarget } from './gitDiffTabs';
 
 const row = (over: Partial<GitRow>): GitRow => ({
   key: 'k',
@@ -102,5 +102,24 @@ describe('a commit file', () => {
 
   it('a name that is not UTF-8 cannot be asked for', () => {
     expect(commitDiffTarget({ ...file, readable: false }, origin, '/r')).toBeNull();
+  });
+});
+
+describe('two revisions of a file (GV.4)', () => {
+  it('reads the left side under its old name, and is one tab per pair', () => {
+    const file = { path: 'src/new.ts', oldPath: 'old.ts' };
+    const a = refsDiffTarget(file, 'a'.repeat(40), 'b'.repeat(40), '/srv/app');
+    expect(a).toEqual({
+      folder: '/srv/app',
+      path: 'src/new.ts',
+      oldPath: 'old.ts',
+      compare: { kind: 'refs', left: 'a'.repeat(40), right: 'b'.repeat(40) },
+    });
+    expect(
+      sameDiffTarget(a, refsDiffTarget(file, 'a'.repeat(40), 'b'.repeat(40), '/srv/app')),
+    ).toBe(true);
+    expect(
+      sameDiffTarget(a, refsDiffTarget(file, 'c'.repeat(40), 'b'.repeat(40), '/srv/app')),
+    ).toBe(false);
   });
 });
