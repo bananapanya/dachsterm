@@ -143,7 +143,17 @@ const serialTransport: TerminalTransport = {
  * One of this computer's shells. A Windows shell only takes its hook at launch. `folder` is where
  * the first shell starts; a reconnect starts at home, as an SSH tab is not sent to its folder twice.
  */
-export function localTransport(target: LocalTarget, folder?: string): TerminalTransport {
+/**
+ * A local tab's place in the agent channel (AW.10): the member joined before the shell starts, so
+ * the shell starts with its token. Filled once by the tab's start; a reopened shell has none.
+ */
+export type ChannelSeat = { member: string | null };
+
+export function localTransport(
+  target: LocalTarget,
+  folder?: string,
+  seat?: ChannelSeat,
+): TerminalTransport {
   const transport: TerminalTransport = {
     kind: 'local',
     localTarget: target,
@@ -156,12 +166,20 @@ export function localTransport(target: LocalTarget, folder?: string): TerminalTr
     agentEstimate: target.kind === 'shell',
     links: 'local',
     open: ({ id, cols, rows, onEvent }) =>
-      call('local_open', { id, targetId: target.id, folder, cols, rows, onEvent }),
+      call('local_open', {
+        id,
+        targetId: target.id,
+        folder,
+        channel: seat?.member ?? null,
+        cols,
+        rows,
+        onEvent,
+      }),
     input: (id, data) => call('local_input', { id, data }),
     ack: (id, seq) => call('local_ack', { id, seq }),
     resize: (id, cols, rows) => call('local_resize', { id, cols, rows }),
     close: (id) => call('local_close', { id }),
-    reopen: () => (folder ? localTransport(target) : transport),
+    reopen: () => (folder || seat ? localTransport(target) : transport),
   };
   return transport;
 }

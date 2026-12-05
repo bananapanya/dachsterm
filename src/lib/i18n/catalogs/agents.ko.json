@@ -1,8 +1,11 @@
 {
+  "agents.agentHere.channelNote": "다른 참여 세션과 짧은 메시지를 주고받는 MCP 서버(peers·send·inbox)를 시작 인자로 넘깁니다. 메시지는 받는 에이전트가 inbox를 부를 때만 전달됩니다.",
+  "agents.agentHere.channelTmux": "tmux 세션을 쓰는 연결은 에이전트가 연결보다 오래 남으므로 채널에 참여하지 않습니다.",
   "agents.agentHere.clearToUseHomeFolder": "비우면 홈 폴더",
   "agents.agentHere.checkName": "즐겨찾기 이름은 1~60자이고 줄바꿈을 넣을 수 없습니다.",
   "agents.agentHere.editTitle": "{agent} 즐겨찾기 수정",
   "agents.agentHere.favoriteName": "즐겨찾기 이름",
+  "agents.agentHere.joinChannel": "에이전트 채널 참여",
   "agents.agentHere.keepFavorite": "즐겨찾기에 추가(연결 목록에서 한 번에 시작)",
   "agents.agentHere.statusHooksNote": "Claude Code에는 탭 상태 표시 훅을 --settings 시작 인자로 함께 넘깁니다. 기계의 설정 파일은 바꾸지 않습니다.",
   "agents.agentHere.title": "{agent} 시작",

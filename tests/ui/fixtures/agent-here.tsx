@@ -15,6 +15,7 @@ declare global {
     __remote: boolean;
     __folder: string | undefined;
     __favorite: Parameters<typeof AgentHereDialog>[0]['favorite'];
+    __channelBlocked: string | undefined;
     /** What `start` answers: a reason keeps the dialog open. */
     __fail: string | null;
     __started: AgentHereResult | null;
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
     remote={window.__remote}
     folder={window.__folder}
     favorite={window.__favorite}
+    channelBlocked={window.__channelBlocked}
     start={(result) => {
       window.__started = result;
       return window.__fail ?? undefined;

@@ -178,3 +178,60 @@ test('shows Codex sessions beside Claude Code ones and continues an ended one', 
     },
   ]);
 });
+
+test('takes a session out of the agent channel and resumes a stopped channel', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const errors = await open(page);
+  const key = await page.evaluate(() => window.__sampleSnapshot(Date.now()).sessions[0].key);
+  await page.evaluate((session) => {
+    const at = Date.now();
+    window.__setChannel({
+      port: 51234,
+      paused: ['서버 · app', '이 PC · web'],
+      members: [
+        {
+          member: '0123456789ab',
+          tab: '7d3c1f9e-0000-4000-8000-000000000001',
+          name: '이 PC · web',
+          program: 'claude',
+          machine: 'local',
+          ready: true,
+          session,
+          methods: ['initialize', 'tools/list'],
+        },
+      ],
+      messages: [
+        {
+          id: 'channel-1',
+          at,
+          from: { session: null, agent: null, name: '서버 · app' },
+          to: { session, agent: null, name: '이 PC · web' },
+          summary: '빌드 끝났어요',
+        },
+      ],
+    });
+  }, key);
+  // The monitor says the channel stopped, and its messages read like the others.
+  await expect(
+    page.getByText(/에이전트 채널이 멈췄습니다: 서버 · app와 이 PC · web/),
+  ).toBeVisible();
+  await expect(page.locator('.sr-only')).toContainText('서버 · app → 이 PC · web: 빌드 끝났어요');
+  const menu = page.getByRole('menu', { name: '세션 메뉴' });
+  await page.locator('canvas').focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+F10');
+  await menu.getByRole('menuitem', { name: '에이전트 채널에서 빼기' }).click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+F10');
+  await menu.getByRole('menuitem', { name: '에이전트 채널 다시 켜기' }).click();
+  // Another session is not in the channel: only the resume is offered.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: '에이전트 채널에서 빼기' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '에이전트 채널 다시 켜기' })).toBeVisible();
+  expect(await page.evaluate(() => window.__channelCalls)).toEqual([
+    'leave 0123456789ab',
+    'resume',
+  ]);
+  expect(errors).toEqual([]);
+});

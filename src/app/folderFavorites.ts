@@ -129,10 +129,12 @@ export function agentOpening(
   folder: string,
   command: string,
   beside?: Opening['beside'],
+  channel?: boolean,
 ): Opening {
+  const joins = channel ? { channel: true as const } : {};
   return place.kind === 'saved'
-    ? { beside, launch: { folder, command } }
-    : { beside, folder: folder || undefined, launch: { folder: '', command } };
+    ? { ...joins, beside, launch: { folder, command } }
+    : { ...joins, beside, folder: folder || undefined, launch: { folder: '', command } };
 }
 
 export const favoriteCommand = (favorite: FolderFavorite) => buildAgentCommand(favorite.agent);

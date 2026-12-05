@@ -67,6 +67,9 @@ ignore = "=0.4.35"
 grep-searcher = "=0.1.18"
 grep-regex = "=0.1.15"
 md5 = "0.8.1"
+# The agent channel's local MCP endpoint (AW.10) reads HTTP/1.1 requests itself, with its own size
+# and time limits. hyper's server half would add `httpdate`; the parser alone is already in the graph.
+httparse = "=1.10.1"
 zmodem2 = "0.7.3"
 
 # The local tabs' agent pipe (DX.13) needs a DACL for the current user, and the port list (TL.7)

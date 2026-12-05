@@ -11,6 +11,8 @@ import { getCurrentTheme, subscribeTheme } from '../../themes/store';
 import { ContextMenu, isMenuKey, type MenuRequest } from '../../components/ContextMenu';
 import { tr } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
+import type { ChannelView } from '../../lib/agentChannel';
+import { channelItems } from './channelMenu';
 import { messageText, readingMessages } from './agentMessages';
 import { endedName, pickEnded } from './ended';
 import { Grid } from './grid';
@@ -36,11 +38,14 @@ export function AgentMonitorScreen({
   visible,
   note,
   links,
+  channel,
 }: {
   snapshot: Snapshot | null;
   visible: boolean;
   note: string | null;
   links: SessionLinks;
+  /** The agent channel (AW.10): its messages join the feed, and its menu items the session's. */
+  channel: ChannelView;
 }) {
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   /** Why continuing an ended session failed, until the next one is tried. */
@@ -57,15 +62,30 @@ export function AgentMonitorScreen({
     geometry: {} as ReturnType<typeof render>,
   });
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme);
+  const latest = useRef(channel);
+  useEffect(() => {
+    latest.current = channel;
+  });
+  // The agent channel's messages join the same feed as the transcripts' (AW.10).
+  const { messages } = channel.state;
+  useEffect(() => {
+    scene.current.messages.add('channel', messages, Date.now());
+    view.current.dirty = true;
+  }, [messages]);
 
   useEffect(() => {
     if (!snapshot) return;
     scene.current.receive(snapshot);
+    // A new read may match the channel's members with sessions.
+    if (latest.current.state.members.length) latest.current.refresh();
     const state = view.current;
     const count = scene.current.actors.length + scene.current.ended.length;
     state.selected = Math.min(state.selected, Math.max(0, count - 1));
     state.dirty = true;
   }, [snapshot]);
+  const { paused: between } = channel.state;
+  const paused =
+    between && tr('agentMonitor.channelPaused', { first: between[0], second: between[1] });
   const summary = [
     ...(snapshot?.sessions ?? []).map(
       (s) => `${s.name} ${s.state} ${Math.round(s.context.percent)}%`,
@@ -74,7 +94,8 @@ export function AgentMonitorScreen({
       (e) => `${endedName(e)} ended`,
     ),
     // The latest messages between agents, as the log zone shows them.
-    ...readingMessages(snapshot?.sessions ?? [])
+    ...[...readingMessages(snapshot?.sessions ?? []), ...messages]
+      .sort((a, b) => a.at - b.at)
       .slice(-SUMMARY_MESSAGES)
       .map(messageText),
   ].join(', ');
@@ -141,7 +162,10 @@ export function AgentMonitorScreen({
     select(index);
     const copy = (text: string) => void call('clipboard_write_text', { text });
     if (actor) {
-      const items = sessionMenu(actor.session, links, copy);
+      const items = [
+        ...sessionMenu(actor.session, links, copy),
+        ...channelItems(actor.session.key, latest.current),
+      ];
       // The status line setup is Claude Code's: a Codex session's menu goes without it.
       if (actor.session.program === 'codex') return void setMenu({ at, items });
       return void setup.open(at, items, actor.session.machine);
@@ -194,7 +218,7 @@ export function AgentMonitorScreen({
     const at = { x: event.clientX, y: event.clientY };
     // Empty space: the status line setup of every machine shown.
     if (hit !== null) openMenu(hit, at);
-    else void setup.open(at, [], null);
+    else void setup.open(at, channelItems(null, latest.current), null);
   };
 
   return (
@@ -210,7 +234,9 @@ export function AgentMonitorScreen({
         onContextMenu={onContextMenu}
       />
       <p className="sr-only">{summary}</p>
-      {(note ?? problem) && <p className="agent-monitor-note">{note ?? problem}</p>}
+      {(note ?? problem ?? paused) && (
+        <p className="agent-monitor-note">{note ?? problem ?? paused}</p>
+      )}
       {menu && (
         <ContextMenu
           at={menu.at}

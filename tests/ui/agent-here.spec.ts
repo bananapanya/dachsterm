@@ -105,7 +105,9 @@ test('a start can be kept as a folder favorite, named after its folder unless ty
 
 test('a tab whose place cannot be kept offers no favorite', async ({ page }) => {
   await open(page, { agent: 'codex', remote: false, folder: 'C:\\work' });
-  await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
+  await expect(
+    page.getByRole('dialog').getByRole('checkbox', { name: /즐겨찾기에 추가/ }),
+  ).toHaveCount(0);
 });
 
 test('editing a favorite saves without starting, and stays open on a refusal', async ({ page }) => {
@@ -123,7 +125,7 @@ test('editing a favorite saves without starting, and stays open on a refusal', a
   const dialog = page.getByRole('dialog', { name: 'Codex 즐겨찾기 수정', exact: true });
   await expect(dialog.getByLabel('모드')).toHaveValue('auto');
   await expect(dialog.getByLabel('시작 방식')).toHaveValue('continue');
-  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox', { name: /즐겨찾기에 추가/ })).toHaveCount(0);
   const name = dialog.getByRole('textbox', { name: '즐겨찾기 이름' });
   await expect(name).toHaveValue('web');
   await name.fill('');
@@ -131,4 +133,35 @@ test('editing a favorite saves without starting, and stays open on a refusal', a
   expect((await started(page))?.favorite).toBe('web');
   await expect(dialog.getByRole('alert')).toHaveText('즐겨찾기를 저장하지 못했습니다.');
   expect(await page.evaluate(() => window.__closed)).toBe(false);
+});
+
+test('joining the agent channel is a choice kept for each agent, off for a tmux session', async ({
+  page,
+}) => {
+  await open(page, { agent: 'codex', remote: false, folder: 'C:\\work' });
+  const dialog = page.getByRole('dialog', { name: 'Codex 시작', exact: true });
+  const join = dialog.getByRole('checkbox', { name: '에이전트 채널 참여' });
+  await expect(join).not.toBeChecked();
+  await join.check();
+  await expect(dialog.getByText(/peers·send·inbox/)).toBeVisible();
+  // The line shown stays the agent's own: the channel's options are added when it starts.
+  await expect(dialog.getByLabel('입력할 줄')).toHaveText('codex');
+  await dialog.getByRole('button', { name: '시작', exact: true }).click();
+  expect((await started(page))?.choice).toMatchObject({ program: 'codex', channel: true });
+  await page.reload();
+  await expect(join).toBeChecked();
+  await page.evaluate(() => localStorage.setItem('dachsterm.agentHere', '{}'));
+  await page.reload();
+  await expect(join).not.toBeChecked();
+
+  await page.evaluate(() =>
+    localStorage.setItem('dachsterm.agentHere', '{"codex":{"channel":true}}'),
+  );
+  await page.addInitScript(() => (window.__channelBlocked = 'tmux 세션은 참여하지 않습니다.'));
+  await page.reload();
+  await expect(join).toBeDisabled();
+  await expect(join).not.toBeChecked();
+  await expect(dialog.getByText('tmux 세션은 참여하지 않습니다.')).toBeVisible();
+  await dialog.getByRole('button', { name: '시작', exact: true }).click();
+  expect((await started(page))?.choice.channel).toBeUndefined();
 });

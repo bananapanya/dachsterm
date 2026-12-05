@@ -1,4 +1,7 @@
 {
+  "agentMonitor.channelLeave": "에이전트 채널에서 빼기",
+  "agentMonitor.channelPaused": "에이전트 채널이 멈췄습니다: {first}와 {second}가 사용자 입력 없이 메시지를 계속 주고받았습니다. 우클릭 메뉴에서 다시 켤 수 있습니다.",
+  "agentMonitor.channelResume": "에이전트 채널 다시 켜기",
   "agentMonitor.title": "Claude Code 세션",
   "agentMonitor.preparing": "세션 모니터를 준비하는 중입니다.",
   "agentMonitor.brand": "agents",

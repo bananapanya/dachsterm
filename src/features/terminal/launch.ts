@@ -34,7 +34,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export async function typeAtPrompt(
   target: PromptTarget,
-  text: string,
+  text: string | (() => Promise<string>),
   times = launchTimes,
 ): Promise<LaunchResult> {
   let deadline = Date.now() + times.connectMs;
@@ -49,7 +49,10 @@ export async function typeAtPrompt(
       deadline = Date.now() + (next === 'hook' ? times.hookMs : times.promptMs);
     }
     if (phase === 'prompt' && target.atPrompt()) {
-      target.type(`${text}\r`);
+      // A line made only now, such as one that needs the connection, is made once.
+      const line = typeof text === 'string' ? text : await text();
+      if (!target.current()) return 'ended';
+      target.type(`${line}\r`);
       return 'typed';
     }
     if (Date.now() > deadline) return 'noPrompt';
@@ -68,7 +71,15 @@ export const promptReady = (
 ) => prompt.atPrompt() || (!!directory && prompt.idle());
 
 /** How a new tab starts: a command that runs once, or only the folder its shell starts in. */
-export type TabStart = { launch?: TerminalLaunch; folder?: string };
+export type TabStart = {
+  launch?: TerminalLaunch;
+  folder?: string;
+  /**
+   * Makes the launch's final line once the shell waits at its prompt, as the agent channel's
+   * line needs the connection (AW.10). Not used for a tmux session, which takes its line first.
+   */
+  ready?: (launch: TerminalLaunch) => Promise<TerminalLaunch>;
+};
 
 /** The line a plain shell gets at its first prompt for this start; empty when it gets none. */
 export const firstLine = ({ launch, folder }: TabStart) =>
@@ -96,14 +107,17 @@ export async function connectWithLaunch(
   const typed = launch || (session.kind === 'ssh' && !tmuxSession && workspace !== 'kubernetes');
   const line = typed ? firstLine(start) : '';
   if (!line) return 'none';
+  const { ready } = start;
+  const text =
+    launch && ready ? async () => firstLine({ ...start, launch: await ready(launch) }) : line;
   const id = session.connectionId;
   return typeAtPrompt(
     {
       state: session.snapshot,
       current: () => !session.disposed && session.connectionId === id,
       atPrompt: () => promptReady(session.directoryHookInstaller, session.snapshot().directory),
-      type: (text) => session.send(text),
+      type: (typed) => session.send(typed),
     },
-    line,
+    text,
   );
 }

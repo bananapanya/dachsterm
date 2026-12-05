@@ -1,4 +1,5 @@
 use crate::ui_text::MessageKey as Msg;
+pub mod agent_channel;
 mod agent_filter;
 pub mod agent_forward;
 pub mod agent_keys;
@@ -132,6 +133,7 @@ pub struct AppState {
 /// Closes every connection and terminal and saves the session logs, before the app quits or an
 /// update replaces it. The caller sets `AppState::closing` first, so this runs once.
 async fn finish_sessions(app: tauri::AppHandle) {
+    agent_channel::finish(&app).await;
     let state = app.state::<AppState>();
     state.kube_terminals.shutdown();
     app.state::<file_search::Searches>().cancel_all();
@@ -262,6 +264,7 @@ pub fn run() {
             app.manage(file_search::Searches::default());
             app.manage(git_blame::Blames::default());
             app.manage(agent_monitor::AgentMonitors::default());
+            app.manage(agent_channel::AgentChannel::new(app.handle().clone()));
             app.manage(resources::Sampler::default());
             app.manage(AppState {
                 instance_lock,
@@ -436,6 +439,11 @@ pub fn run() {
             agent_monitor::hook_setup::agent_hooks_uninstall,
             agent_monitor::hook_setup::agent_hooks_machines,
             agent_monitor::hook_setup::agent_hooks_launch,
+            agent_channel::commands::agent_channel_join,
+            agent_channel::commands::agent_channel_leave,
+            agent_channel::commands::agent_channel_state,
+            agent_channel::commands::agent_channel_resume,
+            agent_channel::commands::agent_channel_input,
             session_management::session_templates,
             session_management::template_save,
             session_management::session_batch,
