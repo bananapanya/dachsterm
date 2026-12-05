@@ -1,59 +1,83 @@
 # 에이전트 작업 흐름 — 설계안
 
-- 상태: 설계안(2026-12-05). AW.3 구현(2026-12-05), 나머지는 구현 전이다. §10의 사용자 결정은 2026-12-05에 확정했다.
-- 범위: roadmap §6.21 (AW). IDE 기능은 넓히지 않고, CLI 에이전트를 쓰는 흐름만 강화한다.
+- 상태: 설계안(2026-12-05). AW.0 실측의 Windows 부분 완료(§2.0), AW.3 구현(2026-12-05), 나머지는 구현 전이다. §10의 사용자 결정 중 #9·#10이 남아 있다.
+- 범위: roadmap §6.21 (AW). IDE 기능은 넓히지 않고, CLI 에이전트를 쓰는 흐름과 재시작 뒤 작업 복원을 강화한다. VS Code 수준의 Git 기능은 [Git 기능 보강 설계안](git-parity.md)(GV)에서 따로 다룬다.
 
 ## 1. 목표와 경계
 
 지금 상태(2026-12-05 코드 확인):
 
-- 탭 상태 표시는 OSC 7501과 훅이 보내는 `OSC 777;DachsTerm;status;<상태>`로만 켜진다(`features/terminal/integrations.ts`, `programStatus.ts`). Claude Code는 둘 다 스스로 보내지 않는다. 훅 예시는 설정 → 터미널의 "tmux 안에서 CLI 에이전트 상태 표시"에 복사용으로만 있고 명령이 `printf`라 sh 전용이다. 그래서 이 PC의 PowerShell 탭에서 `claude`를 실행하면 탭에 아무 상태도 보이지 않는다.
-- 상태는 탭 헤더의 작은 배지(`StatusBadge`), 에이전트 현황판, 알림으로만 보인다. 칸 테두리를 강조하는 표시는 없다.
+- 탭 상태 표시는 OSC 7501과 훅이 보내는 `OSC 777;DachsTerm;status;<상태>`로 켜진다(`features/terminal/integrations.ts`, `programStatus.ts`). 앱은 OSC 7501 질의(`ESC]7501;?`)에 답한다. 훅 예시는 설정 → 터미널의 "tmux 안에서 CLI 에이전트 상태 표시"에 복사용으로만 있고 명령이 `printf`라 sh 전용이다.
+- 이 PC의 PowerShell 탭에서 `claude`를 실행하면 탭에 아무 상태도 보이지 않는다. 원인은 §2.0의 실측대로 시스템 ConPTY가 앱의 질의 답을 Claude Code에 전달하지 못하기 때문이다.
+- 상태는 탭 헤더의 작은 배지(`StatusBadge`), 에이전트 현황판, 알림, 그리고 AW.3의 칸 테두리로 보인다.
 - 에이전트 모니터(AM)는 살아 있는 세션만 보인다. 프로세스가 끝나면 다음 폴링에서 목록에서 빠진다(`crates/agent-monitor/src/monitor.rs`의 `retain`). 세션이 고친 파일(`SessionView.edited`, 최근 24개)은 충돌 감지에만 쓰이고 `#[serde(skip)]`이라 화면에 오지 않는다. 기록은 끝에서부터 일부만 읽는다(이 PC 16MiB, WSL·Mac 8MiB, SSH 2MiB).
 - 특정 세션을 이어 하는 명령은 채팅의 "터미널로 넘기기"(`chatSession.ts`의 `resumeLine`, UUID 검사)에만 있다. 에이전트 시작 창의 `--resume`은 CLI의 고르기 화면을 띄운다.
 - 리뷰 탭(DX.6)에는 줄 메모와 "프롬프트로 보내기"(원래 터미널에 Enter 없이 붙여넣기)가 이미 있다. 단 SSH 탭 전용이고(`git_diff_files`가 `GitHost::ssh`만 받음), 기준은 작업 트리 대 HEAD 또는 브랜치 분기점뿐이다.
-- worktree는 목록 조회만 있다(`git_refs`). 시작은 `claude --worktree {name}`으로 되지만 비교·병합·삭제 경로가 없다.
+- worktree는 목록 조회만 있다(`git_refs`). 시작은 `claude --worktree {name}`으로 되지만 만들기·삭제 경로가 없다.
 - AM에는 Codex가 없다. `~/.codex`를 읽는 코드는 앱 전체에 없다.
 - AM 사용 한도와 채팅 승인은 활동 목록·알림에 이어져 있지 않다. AM 폴링은 모니터 탭이 보일 때만 돈다.
 - 앱에는 외부 프로그램이 접속하는 제어용 리스너(MCP, HTTP)가 없다.
+- 재시작 뒤 복원은 이름 있는 작업 공간(IX.9)을 사용자가 열 때만 한다. 시작할 때 자동 복원하지 않고(IX 결정 7), 명령을 다시 실행하지 않으며, 채팅은 새 대화로 연다. 독립 창의 탭은 저장하지 않는다.
 
-원칙(기존과 같음):
+원칙:
 
 - 앱은 모델을 직접 호출하지 않는다. 사용자의 CLI를 실행하거나 그 기록을 읽기만 한다.
-- 서버에 프로그램을 설치하거나 상주시키지 않는다. 설정 파일을 바꾸는 것은 사용자가 고른 경우에만 하고, 바꾸기 전 내용을 보관해 해제할 때 되돌린다(AM 사용 한도 표시 설정과 같은 방식).
-- 넘겨받은 쪽은 값을 채운 화면만 연다. 실행·전송은 사용자가 한다.
+- 서버에 프로그램을 설치하거나 상주시키지 않는다. 설정 파일을 바꾸는 것은 사용자가 고른 경우에만 하고, 바꾸기 전 내용을 보관해 해제할 때 되돌린다(AM 사용 한도 표시 설정과 같은 방식). 앱이 시작하는 에이전트에는 설정 파일 대신 시작 인자로 넘긴다.
+- 넘겨받은 쪽은 값을 채운 화면만 연다. 실행·전송은 사용자가 한다. 예외는 사용자가 켠 재시작 복원의 에이전트 이어 하기 한 줄뿐이다(§9).
 - 상시 버튼을 늘리지 않는다. 상태는 있을 때만 보이고, 조작은 대상의 우클릭 메뉴에 둔다.
 - 대화 내용은 화면에 필요한 만큼만 메모리에 두고 저장하지 않는다.
-- Git은 보이기만 한다. 이 영역은 Git 쓰기 동작(병합, 브랜치·worktree 삭제 등)을 새로 만들지 않는다. Git 제어는 사용자나 Claude Code·Codex가 한다(2026-12-05 사용자 결정). 기존 GE.9 쓰기는 그대로 둔다.
+- Git 쓰기는 기존 GE.9처럼 사용자가 누를 때만 한다. 앱이 스스로 Git을 바꾸지 않는다(2026-12-05 사용자 결정).
 
 ## 2. 탭 상태 표시 (AW.1~AW.3)
 
-### 2.1 상태 훅 설정 (AW.1)
+### 2.0 실측 결과 (AW.0, 2026-12-05, Windows 11 26300)
 
-훅 예시를 복사하는 대신, 앱이 그 기계의 Claude Code 설정에 상태 훅을 넣는다.
+모델을 호출하지 않는 방법으로만 쟀다: `SessionStart` 훅, 시작 화면만 보고 종료, 프롬프트 없이 `--resume`. 도구는 시스템 `CreatePseudoConsole`을 직접 부르는 가상 터미널(앱의 `portable-pty`와 같은 경로)과 최신 OpenConsole을 함께 싣는 pywinpty.
 
-- 대상: 이 PC, 실행 중인 WSL 배포판, 연결된 SSH 탭의 서버. 기계를 고르는 방식과 쓰는 경로는 AM의 `agent_monitor/statusline_setup.rs`(이 PC Windows는 파일 직접, 그 밖은 `sh`)를 그대로 쓴다. 설정 쓰기 로직은 `crates/agent-monitor`의 `setup`에 훅 항목을 더한다.
-- 쓰는 것: `~/.claude/settings.json`의 `hooks`에 `agentHooks.ts`와 같은 이벤트(UserPromptSubmit·PostToolUse → working, PermissionRequest·AskUserQuestion·권한 Notification → blocked, Stop → done, StopFailure → error, SubagentStart·SubagentStop)를 더한다. 훅의 JSON 출력 `terminalSequence`로 신호를 보낸다. 신호를 Claude Code가 자기 화면에 쓰므로 셸 종류와 무관하게 탭까지 온다.
-- 명령: sh는 지금 예시와 같은 고정 출력이다. Windows는 셸에 기대지 않게 `~/.claude/agent-monitor/` 아래 스크립트 하나를 두고 상태를 인자로 부른다(상태 줄 설정의 `.ps1`과 같은 방식). 어떤 셸이 훅 명령을 실행하는지는 AW.0(1)에서 정한다.
-- 기존 훅 보존: 사용자의 훅 배열에 항목을 더할 뿐 바꾸거나 지우지 않는다. 앱이 넣은 항목은 명령 문자열의 고정 표지로 알아보고, 해제하면 그 항목만 지운다. 읽은 뒤 파일이 바뀌었으면 쓰지 않는다(`SetupError::ChangedMeanwhile`). 해석할 수 없는 설정 파일은 고치지 않고 오류로 알린다.
-- 입구:
-  - 터미널 탭 헤더 우클릭 `에이전트 상태 표시 설정…`: 그 탭의 기계를 대상으로 한다.
-  - AM 세션 우클릭의 기존 상태 줄 항목 옆.
-  - 설정 → 터미널의 기존 안내는 "설정한 기계 목록과 해제"로 바꾸고, 복사용 예시는 접은 채로 남긴다.
+| 항목 | 결과 |
+|---|---|
+| 훅 명령을 실행하는 셸(Claude Code 2.1.337, Windows) | `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "<명령>"`(Windows PowerShell 5.1). Git Bash가 있어도 같다. 지금 `printf` 예시는 Windows에서 실패한다 |
+| 훅의 `terminalSequence` | PowerShell용 명령(`[Console]::Out.Write('{"terminalSequence":"\u001b]777;DachsTerm;status;done\u0007"}')`)으로 시스템 ConPTY를 지나 출력에 온다 |
+| Claude Code의 OSC 7501 | 시작할 때 `ESC]7501;?`로 묻는다. 답을 받으면 훅 없이 스스로 `ESC]7501;state=idle:app=claude-code`를 보낸다(최신 OpenConsole에서 확인) |
+| 시스템 ConPTY의 답 전달 | 질의는 밖으로 나오지만, 앱이 입력 쪽에 쓴 답(ST·BEL 끝 모두)은 Claude Code에 닿지 않아 상태 보고가 시작되지 않는다. 이 PC 탭에 상태가 안 보이는 원인이다 |
+| `portable-pty` 0.9.0 | 실행 파일 옆의 `conpty.dll`(과 `OpenConsole.exe`)을 먼저 읽고, 없으면 시스템 ConPTY를 쓴다(`psuedocon.rs`). 플래그는 `RESIZE_QUIRK`·`WIN32_INPUT_MODE`, `PASSTHROUGH_MODE`는 쓰지 않는다 |
+| 이 PC 탭의 프로세스 사슬 | 실행 중인 Claude 세션 셋 모두 `claude.exe` ← `powershell.exe` ← `dachsterm.exe` |
+| Codex 0.155.1 시작 화면 | OSC 7501을 묻지 않는다. OSC 8 링크, 포커스 보고(`?1004`), win32 입력 모드(`?9001`)만 쓴다 |
+
+남은 실측: Mac·Linux의 훅 셸(`sh`로 예상), SSH 탭에서 Claude Code가 앱의 답을 받아 스스로 보고하는지(ConPTY가 없으므로 될 것으로 예상, 실제 앱으로 확인), WSL 탭(`wsl.exe`가 ConPTY 아래라 이 PC 탭과 같을 것으로 예상), tmux 안, Codex `tui.notifications`의 OSC 9(턴 하나가 필요해 재지 않음), 최신 OpenConsole을 앱에 실었을 때 한글 IME·크기 변경·출력 ACK·성능(AW.0(8)).
+
+### 2.1 상태 신호 받기 (AW.1)
+
+경로가 셋이다. 위에서부터 쓸 수 있는 것을 쓴다.
+
+1. **Claude Code의 OSC 7501(설정 없음).** SSH 탭은 앱이 이미 답하므로 추가 작업 없이 동작할 것으로 본다(실제 앱 확인 필요). Windows 이 PC·WSL 탭은 시스템 ConPTY가 답을 막는다. 앱에 최신 `conpty.dll`·`OpenConsole.exe`(MIT, Windows Terminal 배포본)를 함께 실으면 `portable-pty`가 그것을 쓰고 답이 전달된다. 단 모든 이 PC 탭의 콘솔 호스트가 바뀌므로 AW.0(8)을 통과한 뒤에만 싣는다(§10 #9).
+2. **앱이 시작하는 에이전트의 훅(설정 파일 변경 없음).** 에이전트 시작·경로 즐겨찾기·재시작 복원으로 띄우는 `claude`에 `--settings '<JSON>'`으로 상태 훅을 넘긴다. 사용자의 `settings.json`은 건드리지 않는다. tmux 안처럼 OSC 7501이 닿지 않는 곳을 이 경로가 채운다.
+3. **사용자가 손으로 띄우는 `claude`의 훅(설정 파일에 씀, 사용자가 고를 때만).** 이 PC, 실행 중인 WSL 배포판, 연결된 SSH 탭의 서버에 상태 훅을 설치·해제한다. 기계를 고르는 방식과 쓰는 경로는 AM의 `agent_monitor/statusline_setup.rs`를 그대로 쓰고, 설정 쓰기 로직은 `crates/agent-monitor`의 `setup`에 훅 항목을 더한다.
+
+훅 내용(2와 3 공통):
+
+- 이벤트: `agentHooks.ts`와 같다(UserPromptSubmit·PostToolUse → working, PermissionRequest·AskUserQuestion·권한 Notification → blocked, Stop → done, StopFailure → error, SubagentStart·SubagentStop). 여기에 `SessionStart`를 더해 세션 ID를 `OSC 777;DachsTerm;agent;session;claude;<UUID>`로 보낸다(§9의 재시작 복원이 쓴다. 입력 JSON의 `session_id`).
+- 명령: Windows는 PowerShell 5.1 한 줄(`[Console]::Out.Write(...)`, 세션 ID는 표준 입력의 JSON에서 읽음. `-Command` 아래에서 읽는 방법은 AW.1에서 확인), 그 밖은 지금 예시와 같은 `sh`. 기계의 OS로 고른다.
+- 기존 훅 보존(3): 사용자의 훅 배열에 항목을 더할 뿐 바꾸거나 지우지 않는다. 앱이 넣은 항목은 명령 문자열의 고정 표지로 알아보고, 해제하면 그 항목만 지운다. 읽은 뒤 파일이 바뀌었으면 쓰지 않는다(`SetupError::ChangedMeanwhile`). 해석할 수 없는 설정 파일은 고치지 않고 오류로 알린다.
+- 입구(3): 터미널 탭 헤더 우클릭 `에이전트 상태 표시 설정…`(그 탭의 기계), AM 세션 우클릭의 기존 상태 줄 항목 옆, 설정 → 터미널의 기존 안내를 "설정한 기계 목록과 해제"로 바꾸고 복사용 예시는 접은 채 남긴다.
 - tmux: 신호가 tmux를 지나려면 기존 "tmux 설정 복사"가 그대로 필요하다. 앱은 tmux 설정을 바꾸지 않는다.
-- roadmap AT의 제외 항목 "서버 설정·훅 자동 변경"과 충돌한다. 2026-12-05 사용자 결정으로 "사용자가 고른 경우에만, 보관 후 복원"만큼 좁혔다(§10 #1).
+- roadmap AT의 제외 "서버 설정·훅 자동 변경"은 2026-12-05 사용자 결정으로 "사용자가 고른 경우에만, 보관 후 복원"만큼 좁혔다(§10 #1).
+- 같은 탭에 OSC 7501 보고와 훅 보고가 함께 오면 기존 `ProgramStatus`가 기록 ID(훅은 `hook`)로 나눠 우선순위대로 보인다. 새 규칙은 없다.
+
+Codex: OSC 7501을 쓰지 않고 상태 훅도 없다. 이 PC 탭은 AW.2의 프로세스 사슬과 AW.7의 기록(`task_started`·`task_complete`)으로 상태를 추정한다. Codex의 `tui.notifications`(OSC 9)가 ConPTY를 지나 오면 기존 OSC 9 처리(활동 목록)가 받는다(미확인).
 
 ### 2.2 설정 없는 추정 (AW.2)
 
-훅을 설정하지 않은 이 PC 탭에서도 대략의 상태를 보인다.
+훅도 OSC 7501도 없는 이 PC 탭에서 대략의 상태를 보인다. §10 #9로 OpenConsole을 실으면 Claude Code는 1번 경로로 넘어가고, 이 추정은 Codex와 OSC 7501을 모르는 에이전트용으로 남는다.
 
-- AM이 이미 읽는 `~/.claude/sessions/<pid>.json`의 상태(working·waiting·idle)를 쓴다.
-- 세션과 탭 잇기: 세션 파일의 `pid`에서 부모 프로세스를 따라 올라가 탭이 띄운 셸 프로세스를 만나면 그 탭이다. Windows는 Toolhelp 스냅숏, Mac은 `ps -o ppid=`. ConPTY 아래 실제 부모 사슬은 AW.0(2)에서 확인한다.
-- 대상은 첫 구현에서 이 PC 탭(Windows PowerShell·cmd·Git Bash, Mac 로컬 셸)만이다. WSL은 세션 파일의 pid가 Linux 쪽 번호라 Windows 프로세스와 이을 수 없고, SSH는 셸 pid를 알 방법이 없다. 둘은 AW.1을 쓴다.
-- 갱신: 이 PC에 로컬 탭이 하나라도 있을 때만 `sessions` 폴더를 2초마다 읽는다. 이전 읽기가 끝나기 전에 다음을 보내지 않는다. AM 화면 폴링과는 따로 돈다.
-- 상태 옮기기: working → working, waiting → blocked, working에서 idle로 바뀌면 done. 같은 탭에 훅이나 OSC 7501 보고가 있으면 추정은 쓰지 않는다. 추정임을 배지 설명에 적는다.
+- Claude: AM이 이미 읽는 `~/.claude/sessions/<pid>.json`의 `status`(busy·idle·waiting)를 쓴다. Codex: AW.7이 읽는 rollout 기록의 턴 경계.
+- 세션과 탭 잇기: 에이전트 프로세스에서 부모를 따라 올라가 탭의 셸 프로세스를 만나면 그 탭이다(실측: `claude.exe` ← `powershell.exe` ← `dachsterm.exe`). 탭은 `portable-pty`의 `Child::process_id()`로 셸 pid를 기억한다. Windows는 Toolhelp 스냅숏, Mac은 `ps -o ppid=`.
+- Codex는 프로세스(`codex.exe`)의 부모로 탭을 찾고, 그 탭 폴더에서 잠긴 rollout(§6) 중 가장 최근 것을 그 세션으로 본다. 같은 폴더에 Codex가 둘이면 추정하지 않는다.
+- 대상은 이 PC 탭(Windows PowerShell·cmd·Git Bash, Mac 로컬 셸)만이다. WSL은 세션 파일의 pid가 Linux 쪽 번호(`pidDomain`)라 Windows 프로세스와 이을 수 없고, SSH는 셸 pid를 알 방법이 없다. 둘은 AW.1을 쓴다.
+- 갱신: 이 PC에 로컬 탭이 하나라도 있을 때만 2초마다 읽는다. 이전 읽기가 끝나기 전에 다음을 보내지 않는다. AM 화면 폴링과는 따로 돈다.
+- 상태 옮기기: busy → working, waiting → blocked, busy에서 idle로 바뀌면 done. 같은 탭에 OSC 7501이나 훅 보고가 있으면 추정은 쓰지 않는다. 추정임을 배지 설명에 적는다.
 
-### 2.3 칸 테두리와 탭 강조 (AW.3)
+### 2.3 칸 테두리와 탭 강조 (AW.3, 구현됨)
 
 | 상태 | 보이는 칸 | 보이지 않는 탭 |
 |---|---|---|
@@ -63,19 +87,18 @@
 | working | 테두리 없음(배지만) | 변화 없음 |
 
 - done·error 표시는 기존 배지 규칙을 그대로 따른다(§10 #2): 다른 탭에 있다가 그 탭을 열거나 터미널에 초점이 들어오면 지우고, 쓰고 있던 칸에 도착한 결과는 사용자가 키를 누를 때까지 남는다. blocked는 상태가 바뀔 때까지 남는다. 강조색(`action.primary`)은 초점 칸의 윗줄과 겹쳐 쓰지 않았다.
-- 구현(AW.3): 테두리는 `features/terminal/PaneAttention.tsx`가 `TerminalPane` 안에 겹쳐 그린다(`SessionTerminal`이 넣으므로 독립 창에도 나온다). 셀 클래스로 하지 않은 것은 `App.tsx`가 탭마다 상태를 구독하지 않기 때문이다. 탭 이름 색은 `SessionTab`의 `attention-*` 클래스와 `workspaceGrid.css`. 배지와 같은 "보일 상태"(서명 요청 우선, 연결된 탭만)는 `useShownProgram`으로 함께 쓴다.
-- 색은 테마 토큰만 쓴다. 테두리 두께는 기초 토큰에서 고른다. OS의 움직임 줄이기 설정이면 깜빡임 없이 색만 둔다.
-- 기존 `programStatus` 설정이 꺼져 있으면 테두리도 없다. 이것만 따로 끄는 설정은 두지 않는다.
-- 기존 신호(OSC 7501, tmux 훅)만으로도 동작하므로 AW.1·AW.2보다 먼저 할 수 있다.
+- 구현: 테두리는 `features/terminal/PaneAttention.tsx`가 `TerminalPane` 안에 겹쳐 그린다(`SessionTerminal`이 넣으므로 독립 창에도 나온다). 셀 클래스로 하지 않은 것은 `App.tsx`가 탭마다 상태를 구독하지 않기 때문이다. 탭 이름 색은 `SessionTab`의 `attention-*` 클래스와 `workspaceGrid.css`. 배지와 같은 "보일 상태"(서명 요청 우선, 연결된 탭만)는 `useShownProgram`으로 함께 쓴다.
+- 색은 테마 토큰만 쓴다. OS의 움직임 줄이기 설정이면 깜빡임 없이 색만 둔다. 기존 `programStatus` 설정이 꺼져 있으면 테두리도 없다.
 
 ## 3. 지난 세션 이어 하기 (AW.4)
 
 - AM에 "최근 끝난 세션"을 더한다. 기계마다 `~/.claude/projects/*/*.jsonl` 중 최근에 바뀐 것을 최대 20개, 7일 안에서 고른다(§10 #4). 살아 있는 세션은 빼고, 파일마다 시작 부분의 `cwd`·`gitBranch`와 첫 요청 한 줄, 수정 시각만 읽는다. 대화 본문은 읽지 않는다.
 - 읽기는 AM 폴링과 같은 출처 경로를 쓰되, 모니터를 열 때와 30초마다만 한다. SSH 출처는 연결된 탭이 있을 때만 읽는다(지금 AM과 같음).
 - 화면: sessions 구역 표 아래에 흐린 행으로 둔다. play·context 구역에는 그리지 않는다.
-- 우클릭 `이 세션 이어서`: 그 기계에 새 탭을 열고 그 폴더에서 `claude --resume <세션 ID>`를 입력한다. 명령 줄은 채팅의 `resumeLine`을 `lib`로 내려 함께 쓴다(UUID 검사 포함). 탭 열기와 입력은 경로 즐겨찾기의 `launch`를 쓴다. 이 PC·WSL은 탭이 없어도 새로 열고, SSH는 그 연결의 프로필로 연다.
+- 우클릭 `이 세션 이어서`: 그 기계에 새 탭을 열고 **그 세션의 `cwd`에서** `claude --resume <세션 ID>`를 입력한다. 실측: 다른 폴더에서 `--resume <ID>`를 실행해도 대화는 불러오지만 세션은 실행한 폴더에서 이어진다. 그러므로 폴더를 반드시 맞춘다. 처음 쓰는 폴더면 Claude Code의 폴더 신뢰 질문이 먼저 나온다(사용자가 답한다).
+- 명령 줄은 채팅의 `resumeLine`을 `lib`로 내려 함께 쓴다(UUID 검사 포함). 탭 열기와 입력은 경로 즐겨찾기의 `launch`를 쓴다. 이 PC·WSL은 탭이 없어도 새로 열고, SSH는 그 연결의 프로필로 연다.
 - 폴더가 사라졌으면 열지 않고 이유를 보인다. 같은 세션이 이미 살아 있으면 메뉴 대신 `탭으로 이동`을 보인다.
-- Codex 세션은 AW.7 뒤에 `codex resume <ID>`로 같은 메뉴를 쓴다.
+- Codex 세션은 AW.7 뒤에 `codex resume <ID>`로 같은 메뉴를 쓴다(`resume`은 UUID 또는 세션 이름을 받는다).
 
 ## 4. 검토 루프 (AW.5)
 
@@ -89,23 +112,29 @@ DX.6 리뷰 탭을 넓힌다. 새 화면을 만들지 않는다.
 - 보내는 곳: 리뷰 탭의 "프롬프트로 보내기"는 지금 "리뷰 탭을 연 터미널"로만 간다. AM에서 열었으면 그 세션이 도는 탭(AW.2 연결 또는 훅이 보고한 탭)으로 보낸다. 탭을 모르면 복사만 한다. 채팅 세션이면 IX.5의 `askAgent`로 입력창에 채운다.
 - 파일 크기: `ReviewPane.tsx`는 346줄이다. 범위 선택 UI는 새 파일로 뺀다.
 
-## 5. worktree 보기 (AW.6)
+## 5. worktree (AW.6)
 
-- Git 사이드바에 `작업 트리` 묶음을 둔다. worktree가 둘 이상일 때만 보인다. 행마다 경로, 브랜치, 미커밋 변경 수, 현재 브랜치 대비 앞선·뒤진 커밋 수, 그 안에서 도는 AM 세션(세션 `cwd`가 그 경로 아래).
-- 데이터는 기존 `git_refs`의 worktree 목록에 worktree별 상태 조회를 더한다. 조회는 Git 보기의 기존 규칙대로 사건이 있을 때만 하고 폴링하지 않는다.
-- 행 우클릭은 보기와 이동만 둔다: `이 폴더에서 터미널 열기`, `변경 검토`(리뷰 탭의 작업 폴더를 그 경로로), `경로 복사`, AM 세션이 있으면 `세션으로 이동`.
-- 병합·삭제·브랜치 정리는 두지 않는다. 사용자가 터미널에서 하거나 에이전트에게 맡긴다.
+GE.9처럼 사용자가 누를 때만 쓴다(§10 #7).
+
+- 보기: Git 사이드바에 `작업 트리` 묶음을 둔다. worktree가 둘 이상일 때만 보인다. 행마다 경로, 브랜치, 미커밋 변경 수, 현재 브랜치 대비 앞선·뒤진 커밋 수, 그 안에서 도는 AM 세션(세션 `cwd`가 그 경로 아래). 데이터는 기존 `git_refs`의 worktree 목록에 worktree별 상태 조회를 더하고, Git 보기의 기존 규칙대로 사건이 있을 때만 조회한다.
+- 행 우클릭: `이 폴더에서 터미널 열기`, `여기서 에이전트 시작…`(기존 에이전트 시작 창을 그 폴더로), `변경 검토`(리뷰 탭의 작업 폴더를 그 경로로), `경로 복사`, AM 세션이 있으면 `세션으로 이동`, `작업 트리 삭제…`.
+- 만들기: `작업 트리` 묶음 머리와 브랜치 행 우클릭의 `새 작업 트리…`. 창에서 새 브랜치(현재 커밋에서) 또는 기존 브랜치를 고르고, 경로는 기본값 `<저장소 폴더>-<브랜치>`(저장소 옆)를 쓴다. 경로가 이미 있으면 막는다. 만든 뒤 창의 체크 상자로 `터미널 열기`·`에이전트 시작`을 이어서 한다.
+- 삭제: 확인 창을 거친다. 미커밋 변경(추적·미추적)이 있거나 그 안에서 AM 세션이 돌거나 그 경로를 연 탭이 있으면 막고 이유를 보인다. `--force`는 쓰지 않는다. 병합된 브랜치면 `git branch -d`도 함께 할지 체크 상자로 고른다(기본 꺼짐).
+- **junction 안전(실측):** Git for Windows 2.51.2에서 무시된 `node_modules`가 다른 폴더를 가리키는 junction인 worktree를 `git worktree remove`(`--force` 없이)로 지우자 **junction 대상 폴더의 파일까지 지워졌다.** 그래서 이 PC Windows 저장소는 지우기 전에 worktree 안의 재분석 지점(junction·심볼릭 링크)을 찾고, 있으면 목록을 보여 준 뒤 링크만 끊고(디렉터리 링크 제거, 대상은 건드리지 않음) 나서 지운다. 링크를 끊지 못하면 지우지 않는다. WSL·SSH 저장소는 Linux Git이라 해당하지 않는다.
+- 실행: `GitAction`에 `WorktreeAdd`, `WorktreeRemove`, `BranchDelete`를 더해 `git_apply`의 exec 경로로 한다. 네트워크가 필요 없어 터미널을 거치지 않는다.
 
 ## 6. Codex를 AM에 (AW.7)
 
-이 PC의 `~/.codex` 실측(2026-12-05, 세션 40개, 레코드 구조만 확인):
+이 PC의 `~/.codex` 실측(2026-12-05, 세션 40개, 레코드 구조만 확인, Codex CLI 0.155.1):
 
 - 위치: `~/.codex/sessions/YYYY/MM/DD/rollout-<시각>-<ID>.jsonl`. 목록용 `session_index.jsonl`에 `{id, thread_name, updated_at}`가 있다.
 - `session_meta`: `id`, `cwd`, `git.{commit_hash, branch, repository_url}`, `cli_version`, `context_window`, `originator`(`Codex Desktop`, `dachsterm` 등), `source`.
 - `turn_context`: `model`, `effort`, `approval_policy`, `sandbox_policy`.
 - `event_msg`의 `token_count`: `info.total_token_usage`·`last_token_usage`, `model_context_window`, 그리고 `rate_limits.{primary, secondary}.{used_percent, window_minutes, resets_at}`. 사용 한도가 기록 안에 있어 상태 줄 설정이 필요 없다. 관찰한 파일에서는 `secondary`가 비어 있었다.
 - `task_started`·`task_complete`로 턴 경계를 안다. 도구는 `function_call`·`custom_tool_call`이고 이름은 `exec`, `js`, `wait` 등이다. 파일 수정 도구가 따로 없어 고친 파일은 §4의 Git 기준으로만 안다.
-- 모르는 것: 실행 중 판정(Claude의 `sessions/<pid>.json` 같은 파일이 없다), 버전별 형식 차이, 큰 파일(관찰한 최대 13MiB)의 증분 비용. AW.0(3)에서 확인한다.
+- 실행 중 판정: 쓰는 중인 세션은 `~/.codex/thread-writer-locks/<세션 ID>.lock`을 배타적으로 잡고 있다(이 PC에서 읽기가 "사용 중"으로 실패). Windows는 공유 없이 열어 보고 실패하면 실행 중으로 본다. Linux·Mac에서 같은 잠금이 `flock`인지는 미확인이다.
+- Codex 자체의 세션 기능: `codex agents`(공유 app-server 데몬의 세션 목록), `codex queue --thread <ID> --message <글>`(실행 중 세션에 메시지 넣기), `codex resume <ID>`.
+- 모르는 것: 버전별 형식 차이(이 PC CLI는 0.155.1, 최신 0.174.0), 큰 파일(관찰한 최대 13MiB)의 증분 비용.
 
 구현:
 
@@ -121,12 +150,18 @@ DX.6 리뷰 탭을 넓힌다. 새 화면을 만들지 않는다.
 
 ## 8. 에이전트 간 소통
 
-AW.1~AW.8만으로는 세션끼리 서로를 모른다. 이 절은 (1) Claude Code가 이미 하는 에이전트 간 소통을 보이고, (2) 서로 다른 세션·CLI·기계 사이의 소통 채널을 만든다.
+### 8.0 실측 결과 (AW.0, 2026-12-05)
+
+- Claude Code에는 같은 기계의 세션 사이 통신이 이미 있다. 세션 파일의 `messagingSocketPath`는 `\\.\pipe\LOCAL\cc-msg-<hex>`(Windows named pipe, 같은 로그인 세션 안), `peerProtocol: 1`, `peerFeatures: ["notify_idle", "artifact_yield"]`.
+- 보내는 쪽 기록: `SendMessage` 도구 호출. 입력은 `{to, message, summary}` 또는 `{to, recipient, recipient_kind, type, content, message, summary}`이고 `recipient_kind`는 `agent`·`name`·`session`이 보였다.
+- 받는 쪽 기록: `queue-operation` 레코드(`operation: enqueue|dequeue|remove`)의 `content`가 `<cross-session-message from="…">`(다른 세션에서), `<agent-message from="<에이전트 ID>">`(팀 에이전트에서), `<task-notification>`으로 시작한다.
+- `~/.claude/teams`는 이 PC에서 비어 있었다.
 
 ### 8.1 소통 표시 (AW.9)
 
-- 출처: Claude Code 기록의 `SendMessage` 도구 호출. 이 PC 기록(2026-12-05)에서 입력은 `{to, message, summary}`와 `{to, recipient, recipient_kind, type, content, message, summary}` 두 모양이 보였다. 서브에이전트 시작(`Agent`)은 AM이 이미 읽는다. 받는 쪽 기록 형식(`queue-operation`·`attachment` 레코드에 들어오는지)과 `~/.claude/teams` 구조는 AW.0(4)에서 확인한다. AW.10 채널의 메시지도 같은 표시를 쓴다.
+- 출처: 보낸 쪽은 `SendMessage` 호출(받는 쪽 `to`, 종류 `recipient_kind`, `summary`), 받은 쪽은 `queue-operation` `enqueue`의 `<cross-session-message from>`·`<agent-message from>` 머리. 서브에이전트 시작(`Agent`)은 AM이 이미 읽는다. AW.10 채널의 메시지도 같은 표시를 쓴다.
 - 보관: 보낸 쪽, 받는 쪽, 시각, `summary`(없으면 메시지 첫 줄) 200자. 본문은 두지 않는다. 세션마다 최근 30개, 메모리에만.
+- 받는 쪽 `to`·`from`을 AM의 세션·서브에이전트와 맞추지 못하면 이름 그대로 보인다(캐릭터 없이 로그 줄만).
 - 화면:
   - play 구역: 칸이 넉넉하면 보낸 캐릭터에서 받는 캐릭터로 점선이 잠깐 이어지고 말풍선에 요약 한 줄이 뜬다. 칸이 모자라면 그리지 않는다.
   - log 구역: `보낸 쪽 → 받는 쪽: 요약` 한 줄. 줄 폭이 모자라면 요약을 줄인다.
@@ -135,55 +170,83 @@ AW.1~AW.8만으로는 세션끼리 서로를 모른다. 이 절은 (1) Claude Co
 
 ### 8.2 소통 채널 MCP (AW.10)
 
-서로 다른 세션 사이(이 PC의 Claude Code ↔ 서버의 Codex 등)에 메시지를 주고받게 한다. 사용자 결정(2026-12-05): 에이전트 사이의 소통 용도라면 진행한다. 앱 기능을 에이전트에게 내주는 일반 제어 API는 아니다.
+같은 기계의 Claude Code끼리는 §8.0의 자체 통신이 있으므로, 이 채널은 그것이 닿지 않는 곳을 잇는다: Claude Code ↔ Codex, 이 PC ↔ SSH 서버, 서버 ↔ 서버. 사용자 결정(2026-12-05): 에이전트 사이의 소통 용도라면 진행한다. 앱 기능을 에이전트에게 내주는 일반 제어 API는 아니다.
 
 - 도구 셋만 둔다.
   - `peers`: 채널에 참여한 세션 목록. 이름, 기계, CLI 종류, 상태, `cwd`, 브랜치, 최근 고친 파일(AM이 가진 값).
   - `send(to, message)`: 다른 참여 세션에 메시지를 보낸다.
   - `inbox`: 받은 메시지를 읽는다.
   - 파일·로그·터미널·터널·비밀에 닿는 도구는 두지 않는다.
-- 참여: 앱이 시작하는 에이전트(에이전트 시작, 경로 즐겨찾기, 채팅)에 `에이전트 채널 참여` 선택을 둔다. 앱은 시작 명령에 MCP 설정을 인자로 넘긴다(Claude `--mcp-config`, Codex는 `-c` 설정 덮어쓰기. AW.0(7)). 사용자의 설정 파일은 바꾸지 않는다. 손으로 시작한 세션은 참여하지 않는다.
-- 전달: 받는 쪽이 `inbox`를 부를 때만 전달한다. 앱이 터미널에 글을 입력하거나 대화에 끼워 넣지 않는다. 메시지가 오면 받는 세션의 탭에 AW.3 표시와 활동 목록 항목을 남겨 사용자가 알 수 있게 한다. CLI가 MCP 알림을 받아 스스로 확인하는 방식이 있는지는 AW.0(7)에서 본다.
+- 참여: 앱이 시작하는 에이전트(에이전트 시작, 경로 즐겨찾기, 채팅, 재시작 복원)에 `에이전트 채널 참여` 선택을 둔다. 사용자의 설정 파일은 바꾸지 않는다. 손으로 시작한 세션은 참여하지 않는다. 시작 인자(실측, 둘 다 시작할 때 `initialize`·`tools/list`까지 접속):
+  - Claude: `--mcp-config '<JSON>'`, 서버 항목 `{"type":"http","url":…,"headers":{"Authorization":"Bearer ${DACHSTERM_MCP_TOKEN}"}}`. 헤더의 `${…}`를 환경 변수로 바꾼다.
+  - Codex: `-c mcp_servers.dachsterm.url="…" -c mcp_servers.dachsterm.bearer_token_env_var="DACHSTERM_MCP_TOKEN"`.
+  - 토큰은 명령 인자나 화면에 나오지 않게 환경 변수로 넘긴다. 이 PC·WSL 탭은 앱이 시작 줄 앞에 셸에 맞는 방식으로 넣는다(앱이 띄운 셸이라 셸 환경을 쓸 수 있다). SSH 탭은 채널의 `env` 요청을 채널을 열 때만 보낼 수 있으므로, 토큰을 SFTP로 서버의 `~/.dachsterm/mcp-<탭>`(0600)에 올리고 시작 줄을 `DACHSTERM_MCP_TOKEN=$(cat ~/.dachsterm/mcp-<탭>) claude …`로 입력한다. 화면과 셸 기록에는 파일 경로만 남는다. 파일은 탭이 닫히거나 채널에서 빠질 때 지운다(AT.5 첨부 업로드와 같은 경로).
+- 전달: 받는 쪽이 `inbox`를 부를 때만 전달한다. 앱이 터미널에 글을 입력하거나 대화에 끼워 넣지 않는다(Codex의 `codex queue`, Claude의 자체 통신처럼 대화에 바로 넣는 방식은 쓰지 않는다). 메시지가 오면 받는 세션의 탭에 AW.3 표시와 활동 목록 항목을 남겨 사용자가 알 수 있게 한다.
 - 연결:
   - 앱이 이 PC의 `127.0.0.1` 임의 포트에 MCP(streamable HTTP)를 연다.
   - SSH 서버의 세션은 그 연결의 원격 포워드로 서버의 `127.0.0.1` 포트를 앱으로 잇는다(기존 터널의 `tcpip_forward`). 서버에 설치하는 것은 없다.
-  - 세션마다 임의 토큰을 만들고 요청 헤더로 받는다. 같은 서버의 다른 사용자가 포트에 닿아도 토큰이 없으면 거부한다. 토큰은 명령 인자가 아니라 환경 변수로 넘겨 프로세스 목록에 보이지 않게 한다(헤더의 환경 변수 치환 지원은 AW.0(7)).
+  - 세션마다 임의 토큰을 만들고 `Authorization` 헤더로 받는다. 같은 서버의 다른 사용자가 포트에 닿아도 토큰이 없으면 거부한다.
   - 연결이 끊기거나 탭이 닫히면 그 세션은 채널에서 빠진다.
 - 안전:
   - 메시지는 8KiB 상한. 세션마다 분당 10개.
   - 두 세션이 사용자 입력 없이 계속 주고받으면(기본 20개) 채널을 멈추고 AM과 활동 목록에 알린다. 사용자가 다시 켠다.
   - `inbox` 결과는 보낸 세션을 밝히고 "다른 에이전트가 보낸 메시지"임을 표시한다. 받는 에이전트의 권한 설정과 승인은 그대로 적용된다.
   - 모든 메시지는 AW.9 표시에 보이고 저장하지 않는다. AM 세션 우클릭으로 그 세션을 채널에서 뺄 수 있다(앱 채널의 조작이며 에이전트 세션 조작이 아니다).
-- Claude Code 세션 파일의 `messagingSocketPath`·`peerProtocol`·`peerFeatures`가 Claude Code 자체의 세션 간 통신이면(AW.0(6)), 같은 기계의 Claude Code끼리는 그 기능을 보이고 AW.10은 다른 CLI·다른 기계 사이에 집중한다.
 - roadmap §6.5 AT의 제외 "외부 제어 API"와는 별개다. 채널은 앱 화면·연결을 조작하지 못한다.
 
-## 9. 작업 ID와 순서
+## 9. 재시작 뒤 복원 (AW.12)
+
+사용자 요청(2026-12-05): 앱이 강제 종료되든 X로 닫히든 열려 있던 창·탭을 다시 띄우고, Claude Code를 쓰던 탭은 이어서 접속한다.
+
+- 바탕: IX.9 작업 공간의 저장 모양(`app/workspaceSnapshot.ts`, `storage/named_workspaces.rs`)과 복원 경로(탭 열기, 인증 창 대기열, 금고 재시도, 폴더 `cd`, 터널, 채팅)를 그대로 쓴다. 새로 만드는 것은 자동 저장, 에이전트 이어 하기, 독립 창이다.
+- 자동 저장: 탭·배치·폴더가 바뀔 때마다(2초 모아서) 이름 없는 예약 행 하나(`지난 작업`)에 덮어쓴다. 이름 있는 작업 공간 목록에는 나오지 않는다. 정상 종료 때도 마지막으로 한 번 쓴다. 강제 종료는 마지막 자동 저장이 남는다. 그래서 둘을 구분할 필요가 없다.
+- 저장 모양 `v: 2`: `v: 1`에 다음을 더한다. `v: 1` 행은 그대로 읽는다.
+  - 터미널 탭의 `agent?: { program: 'claude' | 'codex', session?: UUID }`.
+  - 독립 창: 창마다 탭 하나와 창 위치·크기.
+- 에이전트 세션 알기(탭마다, 위에서부터):
+  - 훅이 보낸 `OSC 777;DachsTerm;agent;session;claude;<UUID>`(§2.1). SSH·WSL 탭도 된다.
+  - 이 PC 탭: AW.2의 프로세스 사슬로 찾은 Claude 세션 파일의 `sessionId`, Codex는 잠긴 rollout의 ID.
+  - 모르면 프로그램만 기억한다(OSC 7501 `app=claude-code` 보고, 또는 시작 줄이 앱이 입력한 에이전트 명령).
+- 복원할 때(탭마다):
+  - 탭을 열고 저장한 폴더에서 시작한다(IX.9와 같음).
+  - 에이전트가 있었으면 그 폴더에서 이어 하는 명령 한 줄을 입력하고 실행한다. 세션 ID를 알면 `claude --resume <ID>`·`codex resume <ID>`, 모르면 그 폴더의 가장 최근 대화인 `claude --continue`·`codex resume --last`이고, 모르는 경우는 탭에 "그 폴더의 가장 최근 대화로 이었습니다"를 알린다. 사용자가 말한 `--continue`보다 `--resume <ID>`를 먼저 쓰는 것은 같은 폴더에 세션이 여럿일 때 다른 대화가 열리지 않게 하기 위해서다.
+  - 같은 세션이 아직 살아 있으면(AM이 보는 세션, 또는 tmux 세션에 다시 붙은 탭) 입력하지 않는다. tmux 프로필은 에이전트가 tmux 안에서 계속 돌므로 다시 붙기만 한다.
+  - 앱이 시작한 에이전트였으면 시작할 때의 모드 인자(예: `--permission-mode`)를 그대로 붙인다. 손으로 띄운 것은 모드를 모르므로 붙이지 않는다.
+  - 채팅 탭은 새 대화가 아니라 AC.9의 `이어가기`로 연다.
+  - 인증·OTP·호스트 키 확인은 평소대로 묻는다. 비밀은 저장하지 않는다.
+- 시작할 때: 설정 → 일반 `시작할 때 지난 작업` = `바로 복원 | 묻기 | 안 함`(§10 #10). `묻기`는 시작 화면에 "지난 작업 복원(탭 N개, 에이전트 M개)" 카드를 두고 모달을 띄우지 않는다. `에이전트 이어 하기`는 따로 끌 수 있다(끄면 탭과 폴더만 복원).
+- 저장하지 않는 것: 스크롤백, 입력한 명령, 셸 환경, 대화 내용, 비밀. 파드 셸·파일·비교·검토·도구·게임·미리보기 탭은 IX.9처럼 저장하지 않는다.
+- IX 결정 7("시작할 때 자동 복원하지 않는다")과 IX.9의 "명령을 다시 실행하지 않는다"를 이 기능이 바꾼다. 바꾸는 범위는 이 설정을 켠 경우의 `지난 작업`과 에이전트 이어 하기 한 줄뿐이고, 이름 있는 작업 공간을 여는 동작은 그대로다.
+
+## 10. 작업 ID와 순서
 
 | ID | 내용 | 선행 |
 |---|---|---|
-| AW.0 | 실측. (1) Windows·Mac·Linux에서 Claude Code 훅 명령을 실행하는 셸과, `terminalSequence`가 PowerShell·cmd·Git Bash·WSL·SSH·tmux 탭에 오는지 (2) ConPTY·Mac 로컬 탭에서 `claude` pid의 부모 사슬 (3) Codex 실행 중 판정, 증분 읽기, 버전 차이, Codex 화면이 보내는 알림 신호 (4) Claude Code의 `SendMessage` 받는 쪽 기록 형식과 `~/.claude/teams` 구조 (5) `claude --resume <ID>`를 다른 폴더에서 실행할 때 (6) Claude Code 세션 파일의 `messagingSocketPath`·`peer*` 필드가 무엇인지(§8.2) (7) Claude·Codex에 시작 인자로 HTTP MCP를 넘기는 방법, 헤더의 환경 변수 치환, MCP 알림으로 받은 메시지를 스스로 확인하는지 | — |
-| AW.1 | 상태 훅 설정·해제 | AW.0(1) |
-| AW.2 | 이 PC 탭의 설정 없는 추정 | AW.0(2) |
-| AW.3 | 칸 테두리와 탭 강조 | — |
-| AW.4 | 지난 세션 이어 하기 | AW.0(5) |
+| AW.0 | 실측. Windows 부분 완료(§2.0, §5, §6, §8.0). 남은 것: (1) Mac·Linux 훅 셸, SSH·WSL·tmux 탭에서 OSC 7501 답과 `terminalSequence` 도달(실제 앱) (3) Codex 잠금의 Linux·Mac 동작, `tui.notifications` (8) 최신 OpenConsole을 실은 디버그 빌드에서 한글 IME·크기 변경·ACK·대량 출력·Claude Code 상태 보고 | — |
+| AW.1 | 상태 신호 받기: 시작 인자 훅, 설정 파일 훅 설치·해제, (결정 #9 뒤) OpenConsole 싣기 | AW.0(1)(8) |
+| AW.2 | 이 PC 탭의 설정 없는 추정(Claude·Codex) | — |
+| AW.3 | 칸 테두리와 탭 강조(구현됨) | — |
+| AW.4 | 지난 세션 이어 하기 | — |
 | AW.5 | 검토 루프(로컬·WSL 리뷰 탭, 세션 범위, 보내는 곳) | AW.2 또는 AW.1(보내는 곳), Codex 범위는 AW.7 |
-| AW.6 | worktree 보기 | — |
+| AW.6 | worktree 보기·만들기·삭제(junction 안전) | — |
 | AW.7 | Codex를 AM에 | AW.0(3) |
 | AW.8 | 사용 한도 알림, 채팅 승인 모아 보기 | 사용 한도의 Codex 부분은 AW.7 |
-| AW.9 | 에이전트 간 소통 표시 | AW.0(4) |
-| AW.10 | 에이전트 소통 채널 MCP | AW.0(6)(7), AW.9 |
+| AW.9 | 에이전트 간 소통 표시 | — |
+| AW.10 | 에이전트 소통 채널 MCP | AW.9 |
+| AW.12 | 재시작 뒤 복원(자동 저장, 에이전트 이어 하기, 독립 창) | AW.1(SSH 세션 ID), AW.2(이 PC 세션 ID). 탭·폴더 복원만은 선행 없음 |
 | AW.11 | 사용 안내서, 회귀, Mac 실기기 | 전부 |
 
-순서: AW.3(기존 신호만으로 바로 효과) → AW.0 → AW.1 → AW.2 → AW.4 → AW.5 → AW.6·AW.7·AW.8·AW.9는 서로 독립 → AW.10 → AW.11.
+순서: AW.2 → AW.1 → AW.12 → AW.4 → AW.5 → AW.6·AW.7·AW.8·AW.9는 서로 독립 → AW.10 → AW.11. AW.12를 앞으로 당긴 것은 사용자가 바로 체감하는 요청이고 AW.1·AW.2가 만드는 세션 ID를 그대로 쓰기 때문이다.
 
 다른 열린 ID와의 관계:
 
 - AM 후속 "미커밋 변경 수, AT.3·IX.3 알림 연결"은 AW.6·AW.8이 일부 맡는다. AM 후속 "Codex 등은 후속 후보"는 AW.7이다.
-- `App.tsx`에 줄을 더하지 않는다. 새 우클릭 항목은 `sessionMenu.ts`, 탭 메뉴 구성, Git 사이드바 쪽에 둔다.
+- IX.9 작업 공간의 저장 모양을 `v: 2`로 올린다. 이름 있는 작업 공간도 같은 모양을 쓰므로 이름 있는 작업 공간에도 에이전트 이어 하기가 생긴다(여는 확인 창에서 끌 수 있게 한다).
+- `App.tsx`에 줄을 더하지 않는다. 새 우클릭 항목은 `sessionMenu.ts`, 탭 메뉴 구성, Git 사이드바 쪽에, 자동 저장은 `useNamedWorkspaces` 옆 새 훅에 둔다.
 
-## 10. 사용자 결정
+## 11. 사용자 결정
 
-2026-12-05 사용자가 제안대로 확정했고, 아래 굵은 글씨는 제안과 달라진 것이다.
+2026-12-05 사용자가 #1~#8을 제안대로 확정했고, 굵은 글씨는 제안과 달라진 것이다. #9·#10은 결정 대기다.
 
 | # | 결정할 것 | 확정 |
 |---|---|---|
@@ -193,14 +256,16 @@ AW.1~AW.8만으로는 세션끼리 서로를 모른다. 이 절은 (1) Claude Co
 | 4 | 끝난 세션 표시 수와 기간 | 기계마다 20개, 7일 |
 | 5 | Codex 세션 캐릭터 | Claude 캐릭터와 구별되는 별도 모양 |
 | 6 | 채팅 승인을 목록에서 바로 허용할지 | 허용과 거부만. 편집은 미리보기를 펼친 뒤에만 |
-| 7 | worktree 병합·삭제 | **만들지 않는다. Git은 표시만 하고 제어는 사용자나 에이전트가 한다** |
+| 7 | worktree 만들기·삭제 | **push처럼 사용자가 누를 때만 한다. 앱이 스스로 Git을 바꾸지 않는다**(처음엔 "만들지 않음"으로 정했다가 같은 날 사용자가 고침) |
 | 8 | 세션 간 소통 | **Claude Code의 에이전트 간 소통을 칸이 넉넉할 때 표시한다(AW.9). MCP는 에이전트 간 소통 채널로 진행한다(AW.10)** |
+| 9 | 최신 `conpty.dll`·`OpenConsole.exe`를 앱에 실을지(이 PC 탭 전체의 콘솔 호스트가 바뀜) | 제안: AW.0(8)을 통과하면 싣는다. 통과 전에는 훅(AW.1의 2·3)과 추정(AW.2)으로 채운다 |
+| 10 | 재시작 복원의 기본값 | 제안: `바로 복원`, 에이전트 이어 하기 켬. 설정에서 `묻기`·`안 함`으로 바꿀 수 있다 |
 
-## 11. 검증
+## 12. 검증
 
-- 단위(vitest): 상태 옮기기 규칙(추정과 보고의 우선순위, done 지우기), 끝난 세션 고르기(개수·기간·살아 있는 세션 제외), `resumeLine` 공용화, 리뷰 세션 범위 거르기, worktree 행 상태 계산, 소통 표시의 칸 부족 시 생략.
-- 크레이트(cargo test): 훅 설정 병합·해제(기존 훅 보존, 표지 인식, 바뀐 파일 거부, 해석 불가 파일), Codex 레코드 해석(알 수 없는 레코드 건너뛰기, 쓰는 중인 마지막 줄 보류, `rate_limits` 비어 있음), `DiffBase::Commit` 검사, `SendMessage` 해석, MCP 채널(토큰 거부, 상한, 고리 멈춤, 연결 끊김 때 빠짐).
-- UI(Playwright): 칸 테두리가 상태별로 나오고 초점에서 done이 지워지는지, 보이지 않는 탭 이름 색, 테마 16종 토큰 게이트(기존 테스트), 승인 펼침.
-- 실환경: AW.1은 이 PC PowerShell·cmd·Git Bash, WSL, Docker OpenSSH, tmux 각각에서 실제 `claude`를 실행해 상태가 탭에 오는지 본다. AW.2는 이 PC 탭에서 실제 `claude`로 본다. AW.7은 실제 `codex`로 본다. AW.10은 이 PC의 Claude Code와 Docker OpenSSH 서버의 Codex가 채널로 메시지를 주고받는지 본다. 새 네이티브 검사는 `launchNativeApp`을 쓰고 `verify-windows.ps1 -Native`에 연결한다.
-- Mac: 훅 실행 셸, 로컬 탭 부모 사슬, 칸 깜빡임과 움직임 줄이기를 실기기에서 확인하고 macos-readiness에 M 항목으로 더한다.
+- 단위(vitest): 상태 옮기기 규칙(추정과 보고의 우선순위, done 지우기), 끝난 세션 고르기(개수·기간·살아 있는 세션 제외), `resumeLine` 공용화, 이어 하기 명령 고르기(ID 유무, tmux, 살아 있는 세션), 저장 모양 `v: 1`→`v: 2` 읽기, 리뷰 세션 범위 거르기, worktree 행 상태와 삭제 막기 조건, 소통 표시의 칸 부족 시 생략.
+- 크레이트·Rust(cargo test): 훅 설정 병합·해제(기존 훅 보존, 표지 인식, 바뀐 파일 거부, 해석 불가 파일, PowerShell·sh 명령), Codex 레코드 해석(알 수 없는 레코드 건너뛰기, 쓰는 중인 마지막 줄 보류, `rate_limits` 비어 있음, 잠금 판정), `DiffBase::Commit` 검사, `SendMessage`·`queue-operation` 해석, MCP 채널(토큰 거부, 상한, 고리 멈춤, 연결 끊김 때 빠짐), worktree 삭제 전 재분석 지점 처리(임시 폴더에 junction을 만들어 대상이 남는지).
+- UI(Playwright): 칸 테두리(구현됨), 보이지 않는 탭 이름 색(구현됨), 승인 펼침, worktree 만들기·삭제 창, 시작 화면의 복원 카드.
+- 실환경: AW.1은 이 PC PowerShell·cmd·Git Bash, WSL, Docker OpenSSH, tmux 각각에서 실제 `claude`로 상태가 탭에 오는지 본다. AW.2는 이 PC 탭에서 실제 `claude`·`codex`로 본다. AW.12는 디버그 앱을 강제 종료한 뒤 다시 띄워 탭·폴더·독립 창과 Claude 세션 이어 하기를 본다(프롬프트를 보내지 않고 대화가 불러와지는지만). AW.10은 이 PC의 Claude Code와 Docker OpenSSH 서버의 Codex가 채널로 메시지를 주고받는지 본다. 새 네이티브 검사는 `launchNativeApp`을 쓰고 `verify-windows.ps1 -Native`에 연결한다.
+- Mac: 훅 실행 셸, 로컬 탭 부모 사슬, 칸 깜빡임과 움직임 줄이기, 강제 종료 뒤 복원을 실기기에서 확인하고 macos-readiness에 M 항목으로 더한다.
 - 완료 기준: 각 ID는 자동 검사와 해당 실환경 확인이 끝나야 완료다. 구현만 끝나면 검증 대기다.
