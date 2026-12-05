@@ -24,7 +24,7 @@ export default function AgentMonitorPane({
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const error = useAgentPoll(sources, visible, (next) => {
     setSnapshot(next);
-    publishUsage({ usage: next.usage, at: next.at });
+    publishUsage({ usage: next.usage, codexUsage: next.codexUsage, at: next.at });
   });
   useShareRunningAgents(visible ? snapshot?.sessions : null);
   const note = !desktop

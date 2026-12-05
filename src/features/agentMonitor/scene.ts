@@ -6,6 +6,7 @@ import {
   type AmbientName,
   type Pulse,
 } from './ambient';
+import { MessageFeed, readingMessages } from './agentMessages';
 import { emberRate, nextOutRate, stepEmbers, type Ember } from './embers';
 import { pickEnded } from './ended';
 import { pipeShare } from './pipe';
@@ -139,6 +140,10 @@ export class Scene {
   usage: UsageSample[] = [];
   /** The ended sessions drawn under the table, after the running ones in the selection order. */
   ended: EndedView[] = [];
+  /** Messages between agents, from the sessions' records and the app's agent channel. */
+  readonly messages = new MessageFeed();
+  /** The last step was told to keep still (reduced motion). */
+  still = false;
   private seen = new Set<string>();
 
   constructor(private readonly random: () => number = Math.random) {}
@@ -168,6 +173,7 @@ export class Scene {
       });
     this.actors = next;
     this.ended = pickEnded(snapshot.ended, snapshot.sessions, snapshot.at);
+    this.messages.add('transcript', readingMessages(snapshot.sessions), snapshot.at);
     this.collectEvents();
   }
 
@@ -306,6 +312,7 @@ export class Scene {
    */
   step(dt: number, nowMs: number, still: boolean) {
     this.clock += dt;
+    this.still = still;
     for (const actor of this.actors) {
       const target = Math.min(1, actor.session.context.percent / 100);
       for (const sub of actor.subs.values()) {

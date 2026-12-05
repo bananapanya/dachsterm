@@ -1,10 +1,15 @@
 import { tr } from '../../lib/i18n';
 import { poseLabel } from './drawTop';
+import type { FedMessage } from './agentMessages';
+import { drawMessageList } from './drawMessages';
 import { drawSubagents } from './drawSubagents';
 import { formatSpan, modelLabel, programName } from './format';
 import type { Grid } from './grid';
 import { poseOf, type Actor } from './scene';
 import type { Warning } from './types';
+
+/** Rows the detail keeps for the latest messages when its subagents would take them. */
+const MESSAGE_ROWS = 3;
 
 /** The state column: a waiting session counts its wait and turns the warning color after a minute. */
 export function stateLabel(grid: Grid, actor: Actor, t: number, nowMs: number): [string, string] {
@@ -51,6 +56,7 @@ export function drawDetail(
   area: number[],
   t: number,
   nowMs: number,
+  messages: readonly FedMessage[] = [],
 ) {
   const [x, y0, w, h] = area;
   const p = grid.palette;
@@ -85,9 +91,9 @@ export function drawDetail(
   }
   for (const warning of s.warnings) line('!', warningText(warning, nowMs), p.warning);
   for (const conflict of conflicts) line('⇄', conflict, p.warning);
-  // The subagents first, a row each at least; the prompt and the model keep the rows after them
-  // when the subagents' second rows would take those.
-  const after = (s.lastPrompt ? 1 : 0) + 1;
+  // The subagents first, a row each at least; the prompt, the model and a few messages keep the
+  // rows after them when the subagents' second rows would take those.
+  const after = (s.lastPrompt ? 1 : 0) + 1 + Math.min(MESSAGE_ROWS, messages.length);
   const subsEnd = Math.min(end, Math.max(y + s.subagents.length, end - after));
   y = drawSubagents(grid, s.subagents, x, y, w, subsEnd, t, nowMs);
   line(tr('agentMonitor.detailPrompt'), s.lastPrompt ?? '');
@@ -96,6 +102,7 @@ export function drawDetail(
     .filter(Boolean)
     .join('  ');
   line(tr('agentMonitor.detailModel'), facts, p.dim);
+  y = drawMessageList(grid, messages, x, y, w, end);
   const notes = [
     s.partial ? tr('agentMonitor.partial') : '',
     s.context.windowKnown ? '' : `~ ${tr('agentMonitor.estimated')}`,

@@ -205,6 +205,7 @@ fn view(machine: &str, id: &str, session: &Session, now: i64) -> SessionView {
         subagents: Vec::new(),
         events: base.events.iter().rev().take(30).rev().cloned().collect(),
         warnings: Vec::new(),
+        messages: Vec::new(),
         edited: Vec::new(),
         limits: None,
         codex_limits: stats.limits,

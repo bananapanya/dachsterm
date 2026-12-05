@@ -269,6 +269,26 @@ pub fn codex_turn_open(path: &Path) -> Option<bool> {
     stats.turn_changed.map(|_| stats.turn_open)
 }
 
+/// The account's Codex usage limits from the newest rollouts written within the last days: the
+/// last `token_count` record in the end of the newest one that has one, of the newest `files`.
+/// Nothing else of the rollouts is read.
+pub fn codex_last_limits(codex: &Path, now: i64, files: usize) -> Option<crate::CodexLimits> {
+    let mut newest: Vec<_> = rollouts(codex)
+        .into_iter()
+        .filter(|(modified, _)| now - modified <= ENDED_MS)
+        .collect();
+    newest.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+    newest.into_iter().take(files).find_map(|(_, path)| {
+        let mut file = fs::File::open(path).ok()?;
+        let size = file.metadata().ok()?.len();
+        let start = size.saturating_sub(crate::usage::CODEX_TAIL);
+        file.seek(SeekFrom::Start(start)).ok()?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).ok()?;
+        crate::usage::codex_limits_in(&bytes, start > 0)
+    })
+}
+
 /// This machine's running Codex sessions: those whose writer lock a process holds, and their
 /// rollouts. A lock without a rollout is a session not yet asked anything, which has nothing to
 /// show.

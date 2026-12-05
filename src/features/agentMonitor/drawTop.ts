@@ -2,6 +2,7 @@ import { tr, type MessageKey } from '../../lib/i18n';
 import { cellLength, centerWithin, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
 import { drawCharacter, drawMini, headroom, MINI_SCALE, personalityOf } from './character';
+import { drawMessageLines } from './drawMessages';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { MINI_HEAD } from './hats';
 import { Odometer } from './odometer';
@@ -309,4 +310,5 @@ export function drawPlay(
     if (left.x === null || right.x === null || right.x - left.x < sw) return;
     drawSpark(grid, left.x + sw, right.x, ground - 5.5 * sy, t, i + 1);
   });
+  drawMessageLines(grid, scene, area, ground, nowMs);
 }

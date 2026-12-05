@@ -13,7 +13,10 @@
 // the tab tells its folder. A made-up Codex folder
 // (CODEX_HOME) does the same for Codex (AW.7): a session whose writer lock a stand-in process holds
 // runs, with its turn, context and usage; a rollout nobody holds is an ended row continued with
-// `codex resume`; releasing the lock ends the first.
+// `codex resume`; releasing the lock ends the first. The session messages a second made-up
+// session, whose transcript has the message queued, and its subagent reports back: each message
+// is told once, by who sent it to whom (AW.9). The light usage reading of the limit alerts has
+// both programs' limits (AW.8).
 import { expect } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -46,6 +49,15 @@ const endedWork = path.join(directory, 'am-ended');
 mkdirSync(endedWork);
 /** A process that lives until the check ends it, standing in for a Claude Code process. */
 const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], { stdio: 'ignore' });
+/** A second session, which the first sends a message to. */
+const peerHolder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], {
+  stdio: 'ignore',
+});
+const peerId = randomUUID();
+const peerWork = path.join(directory, 'am-peer');
+mkdirSync(peerWork);
+/** A session's messaging socket, as Claude Code names it in the session file. */
+const pipe = (name) => `\\\\.\\pipe\\LOCAL\\cc-msg-${name}`;
 const now = Date.now();
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -83,6 +95,21 @@ write(
     startedAt: now,
     status: 'busy',
     version: '2.1.80',
+    messagingSocketPath: pipe('am-lead'),
+  }),
+);
+write(
+  path.join(claude, 'sessions', `${peerHolder.pid}.json`),
+  JSON.stringify({
+    pid: peerHolder.pid,
+    sessionId: peerId,
+    cwd: peerWork,
+    startedAt: now + 1,
+    status: 'idle',
+    version: '2.1.80',
+    name: 'am-peer',
+    nameSource: 'user',
+    messagingSocketPath: pipe('am-peer'),
   }),
 );
 write(path.join(claude, 'sessions', `${holder.pid}.0123abcd.key`), 'never read');
@@ -117,6 +144,66 @@ write(
   transcript,
   `${JSON.stringify({ type: 'user', timestamp: iso(now), message: { role: 'user', content: 'check the monitor' } })}\n` +
     assistant('m1', 40_000, 'npm run typecheck'),
+);
+// The message both sides recorded, and the subagent's report queued for the session.
+const told = 'Merged feat/am-fixture into dev.\nAll checks pass.';
+appendFileSync(
+  transcript,
+  [
+    {
+      type: 'assistant',
+      timestamp: iso(now + 1000),
+      message: {
+        id: 'm-send',
+        model: 'claude-opus-5-5',
+        content: [
+          {
+            type: 'tool_use',
+            id: 't-send',
+            name: 'SendMessage',
+            input: {
+              to: `uds:${pipe('am-peer')}`,
+              recipient: `uds:${pipe('am-peer')}`,
+              recipient_kind: 'session',
+              type: 'message',
+              content: 'Merged',
+              message: told,
+              summary: 'Merge is done',
+            },
+          },
+        ],
+      },
+    },
+    {
+      type: 'queue-operation',
+      operation: 'enqueue',
+      timestamp: iso(now + 2000),
+      sessionId,
+      content: '<agent-message from="a1">\nFound the poll command.\n</agent-message>',
+    },
+  ]
+    .map((line) => `${JSON.stringify(line)}\n`)
+    .join(''),
+);
+write(
+  path.join(claude, 'projects', 'E--Work-am-peer', `${peerId}.jsonl`),
+  [
+    {
+      type: 'queue-operation',
+      operation: 'enqueue',
+      timestamp: iso(now + 1100),
+      sessionId: peerId,
+      content: `<cross-session-message from="uds:${pipe('am-lead')}" from-name="am-fixture" from-mode="bypass">\n${told}\n</cross-session-message>`,
+    },
+    {
+      type: 'queue-operation',
+      operation: 'dequeue',
+      timestamp: iso(now + 1200),
+      sessionId: peerId,
+    },
+  ]
+    .map((line) => `${JSON.stringify(line)}\n`)
+    .join(''),
 );
 write(
   path.join(claude, 'projects', 'E--Work-am-ended', `${endedId}.jsonl`),
@@ -293,6 +380,21 @@ try {
   appendFileSync(transcript, assistant('m2', 100_000, 'cargo test'));
   await expect(summary).toContainText('am-fixture working 50%', { timeout: 15_000 });
   console.log('PASS appended transcript records are read');
+
+  await expect(summary).toContainText('am-fixture → am-peer: Merge is done', { timeout: 15_000 });
+  await expect(summary).toContainText(
+    'find the poll command → am-fixture: Found the poll command.',
+  );
+  expect((await summary.innerText()).split('Merge is done').length).toBe(2);
+  console.log(
+    'PASS a message both sessions recorded is told once, and a subagent report by its task',
+  );
+  // What the limit alerts read while the monitor does not: the status line copy's 42% and the
+  // Codex rollout's 41% of its five-hour window.
+  const light = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('agent_monitor_usage'));
+  expect(light.usage.fiveHour.usedPercentage).toBe(42);
+  expect(light.codexUsage.primary).toMatchObject({ usedPercentage: 41, windowMinutes: 300 });
+  console.log("PASS the light usage reading has Claude Code's and Codex's limits apart");
 
   if (process.env.DACHSTERM_AM_SHOT) await page.screenshot({ path: process.env.DACHSTERM_AM_SHOT });
 
@@ -489,11 +591,13 @@ try {
   } else console.log('SKIP WSL steps: no running distribution');
 
   holder.kill();
+  peerHolder.kill();
   await monitorTab.click();
   await expect(summary).not.toContainText('am-fixture', { timeout: 15_000 });
   console.log('PASS the session leaves when its process ends');
 } finally {
   holder.kill();
+  peerHolder.kill();
   codexHolder.kill();
   wslHolder?.kill();
   if (wslWork) wsl('rmdir', wslWork);
