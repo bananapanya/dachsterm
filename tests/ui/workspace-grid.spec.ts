@@ -107,20 +107,64 @@ test('dragging a divider resizes both sides, stops at the minimum and saves the 
   expect(Math.abs(equal.width - before.width)).toBeLessThanOrEqual(1);
 });
 
-test('the keyboard resizes a focused divider and each split keeps its own size', async ({
+test('the keyboard resizes a focused divider and the dividers on its line', async ({ page }) => {
+  await preset(page, 'grid');
+  // Top row's vertical divider, the horizontal one between the rows, then the bottom row's.
+  const handles = page.getByRole('separator', { name: '칸 크기 조절' });
+  const value = async (index: number) =>
+    Number(await handles.nth(index).getAttribute('aria-valuenow'));
+  const [first, middle, second] = [await value(0), await value(1), await value(2)];
+  await handles.nth(0).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => value(0)).toBe(first + 10);
+  expect(await value(2)).toBe(second + 10);
+  expect(await value(1)).toBe(middle);
+  await expect(handles.nth(0)).toBeFocused();
+});
+
+test('in 2 × 2 the top and bottom dividers on one line move together, Alt moves one', async ({
   page,
 }) => {
   await preset(page, 'grid');
   const handles = page.getByRole('separator', { name: '칸 크기 조절' });
-  const value = async (index: number) =>
-    Number(await handles.nth(index).getAttribute('aria-valuenow'));
-  const first = await value(0);
-  const second = await value(1);
-  await handles.nth(0).focus();
+  /** Drags the top row's divider by `dx` pixels from where it is. */
+  async function dragTop(dx: number, alt = false) {
+    const at = (await handles.nth(0).boundingBox())!;
+    const y = at.y + at.height / 2;
+    await page.mouse.move(at.x + 3, y);
+    if (alt) await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(at.x + 3 + dx, y, { steps: 4 });
+    await page.mouse.up();
+    if (alt) await page.keyboard.up('Alt');
+  }
+  const width = async (name: string) => Math.round((await box(page, name)).width);
+  const start = await width('a');
+  expect(await width('c')).toBe(start);
+
+  await dragTop(80);
+  expect(await width('a')).toBe(start + 80);
+  expect(await width('c')).toBe(start + 80);
+
+  await dragTop(-60, true);
+  expect(await width('a')).toBe(start + 20);
+  expect(await width('c')).toBe(start + 80);
+  // Apart, each moves alone.
+  await handles.nth(2).focus();
   await page.keyboard.press('ArrowRight');
-  await expect.poll(() => value(0)).toBe(first + 10);
-  expect(await value(1)).toBe(second);
-  await expect(handles.nth(0)).toBeFocused();
+  expect(await width('a')).toBe(start + 20);
+  expect(await width('c')).toBe(start + 90);
+
+  // Brought within a few pixels of the bottom one, it lands on its line and they move as one.
+  await dragTop(66);
+  expect(await width('a')).toBe(start + 90);
+  await dragTop(-40);
+  expect(await width('a')).toBe(start + 50);
+  expect(await width('c')).toBe(start + 50);
+
+  await handles.nth(2).dblclick();
+  expect(await width('a')).toBe(start);
+  expect(await width('c')).toBe(start);
 });
 
 test('double clicking a blank tab bar zooms the group and again restores it', async ({ page }) => {

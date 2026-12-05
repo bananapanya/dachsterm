@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyDrop, type DropTarget } from './workspaceDrop';
-import { adjacentGroup, equalize, resize, type Divider } from './workspaceGeometry';
+import { equalizeLinked, resizeLinked, type DividerRef } from './dividerLinks';
+import { adjacentGroup } from './workspaceGeometry';
 import {
   openDocument,
   pinDocument,
@@ -98,12 +99,20 @@ export function useWorkspaceLayout() {
         setZoomRequested(false);
         setLayout((l) => applyPreset(l, preset));
       },
-      resizeDivider: (divider: Pick<Divider, 'path' | 'index'>, px: number, canvas: Size) =>
+      /** Moves `divider` and the dividers of `links` that continue its line as one. */
+      resizeDivider: (
+        divider: DividerRef,
+        links: readonly DividerRef[],
+        px: number,
+        canvas: Size,
+        snap: boolean,
+      ) =>
         setLayout((l) => {
-          const root = resize(l.root, divider, px, canvas);
+          const root = resizeLinked(l.root, divider, links, px, canvas, snap);
           return root === l.root ? l : { ...l, root };
         }),
-      equalizeSplit: (path: number[]) => setLayout((l) => ({ ...l, root: equalize(l.root, path) })),
+      equalizeDividers: (links: readonly DividerRef[]) =>
+        setLayout((l) => ({ ...l, root: equalizeLinked(l.root, links) })),
       moveFocus: (direction: Side) =>
         setLayout((l) => {
           const next = adjacentGroup(l.root, l.focused, direction);

@@ -13,6 +13,7 @@ import { GroupTabBar } from './GroupTabBar';
 import { useTabDrag } from './useTabDrag';
 import type { Workspace } from './useWorkspaceLayout';
 import { dropPreviewRect } from './workspaceDrop';
+import { linkedDividers, type DividerRef } from './dividerLinks';
 import { dividerRange, dividers, rects, type Rect } from './workspaceGeometry';
 import {
   displayRoot,
@@ -128,6 +129,8 @@ export function WorkspaceGrid({
   const { layout, zoomed } = workspace;
   const canvasRef = useRef<HTMLDivElement>(null);
   const canvas = useElementSize(canvasRef);
+  /** The dividers a pointer drag moves, fixed when it starts. */
+  const dragLinks = useRef<{ key: string; links: readonly DividerRef[] } | null>(null);
   const root = displayRoot(layout, { zoomed, narrow });
   const drag = useTabDrag({
     canvas: canvasRef,
@@ -219,17 +222,36 @@ export function WorkspaceGrid({
       {dividers(root).map((divider) => {
         const range = dividerRange(root, divider, canvas);
         const row = divider.dir === 'row';
+        const key = `${divider.path.join('.')}:${divider.index}`;
+        const held = () => (dragLinks.current?.key === key ? dragLinks.current : null);
         return (
           <ResizeHandle
-            key={`${divider.path.join('.')}:${divider.index}`}
+            key={key}
             className="pane-divider"
             label={tr('app.workspaceGrid.resizeCell')}
             horizontal={!row}
             value={range?.value ?? 0}
             min={range ? Math.min(range.min, range.max) : 0}
             max={range?.max ?? 0}
-            onChange={(px) => workspace.resizeDivider(divider, px, canvas)}
-            onReset={() => workspace.equalizeSplit(divider.path)}
+            // Dividers that continue this one's line move with it; Alt moves it alone. A drag fixes
+            // the line at its start and lands on a neighbour's line it comes close to.
+            onStart={(alone) => {
+              const links = alone ? [divider] : linkedDividers(root, divider, canvas);
+              dragLinks.current = { key, links };
+            }}
+            onEnd={() => {
+              dragLinks.current = null;
+            }}
+            onChange={(px) =>
+              workspace.resizeDivider(
+                divider,
+                held()?.links ?? linkedDividers(root, divider, canvas),
+                px,
+                canvas,
+                !!held(),
+              )
+            }
+            onReset={() => workspace.equalizeDividers(linkedDividers(root, divider, canvas))}
             style={
               row
                 ? {
