@@ -33,6 +33,7 @@ import {
 } from '../lib/settingsRequest';
 import { ThemePicker } from '../themes/ThemePicker';
 import { GitSettingsSection } from './GitSettingsSection';
+import { LastWorkStartSettings } from './LastWorkStartSettings';
 import { useNarrowViewport } from './useNarrowViewport';
 import './settingsDialog.css';
 import { saveSetting } from '../lib/saveSetting';
@@ -53,6 +54,14 @@ const entries: Entry[] = [
     icon: 'terminal',
     get summary() {
       return tr('app.settingsDialog.appliesInstantlyToAllTerminals');
+    },
+  },
+  {
+    id: 'general',
+    label: 'settings.general',
+    icon: 'settings',
+    get summary() {
+      return tr('app.lastWork.generalSummary');
     },
   },
   { id: 'language', label: 'settings.language', icon: 'settings', summary: '' },
@@ -164,6 +173,7 @@ function SettingsWindow({
   const entry = entries.find((e) => e.id === section)!;
   const content: Record<SettingsSection, ReactNode> = {
     appearance: <ThemePicker />,
+    general: <LastWorkStartSettings />,
     language: (
       <label>
         {t('settings.language')}

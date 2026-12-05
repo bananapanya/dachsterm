@@ -4,6 +4,8 @@
 //! One row per workspace; the layout tree is one JSON value because it is always read and written
 //! whole. Adding this table changes no existing one, so the schema version stays: an older app
 //! ignores a table it does not know. A change to this table's columns raises the version.
+//! Format 2 (AW.12) adds the agent a terminal tab ran, a chat's history entry and the independent
+//! windows. A format 1 row reads as it is; an older app refuses format 2 as newer.
 use super::{Result, Store, db_error};
 use crate::ui_text::MessageKey as Msg;
 use rusqlite::{OptionalExtension, params};
@@ -21,7 +23,8 @@ const MAX_PATH: usize = 4096;
 const MAX_ID: usize = 300;
 const MAX_DATA: usize = 64 * 1024;
 /// The format this app writes in `data`. A newer one is not read down.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
+const MAX_WINDOWS: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -33,6 +36,47 @@ pub struct Data {
     /// Saved tunnel configurations to start once their session's tab connects.
     pub tunnels: Vec<String>,
     pub folders: Vec<Folder>,
+    /// Independent windows, one tab each (format 2). The main window's `root` may then be empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<Window>,
+}
+
+/// An independent terminal window: its tab, and where it was on screen when that is known.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Window {
+    pub tab: Tab,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<Bounds>,
+}
+
+/// A window's place and inner size in logical pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AgentProgram {
+    Claude,
+    Codex,
+}
+
+/// The agent a terminal tab ran (format 2): its program, the conversation when known, and the mode
+/// the app started it in. Never a command line: the app builds the line again from these.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Agent {
+    pub program: AgentProgram,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -67,6 +111,8 @@ pub enum Tab {
         label: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         folder: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<Agent>,
     },
     /// One of this PC's shells, or the local cluster on one.
     Local {
@@ -77,13 +123,17 @@ pub enum Tab {
         cluster: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         folder: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<Agent>,
     },
-    /// An agent chat, which opens as a new conversation.
+    /// An agent chat: a new conversation, or with `history` the chat the app ran before (AC.9).
     Chat {
         place: ChatPlace,
         label: String,
         folder: String,
         program: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        history: Option<String>,
     },
 }
 
@@ -152,39 +202,90 @@ pub fn checked_name(name: &str) -> Result<String> {
     Ok(name.into())
 }
 
+/// A conversation is typed at a prompt to continue it, so only a UUID is kept; a mode is an ID of
+/// the app's own start options.
+pub fn check_agent(agent: &Agent) -> bool {
+    let uuid = |s: &String| {
+        uuid::Uuid::parse_str(s).is_ok_and(|u| u.hyphenated().to_string() == s.to_lowercase())
+    };
+    let mode = |m: &String| {
+        (1..=32).contains(&m.len())
+            && m.starts_with(|c: char| c.is_ascii_lowercase())
+            && m.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+    };
+    agent.session.iter().all(uuid) && agent.mode.iter().all(mode)
+}
+
+/// Whether a tab uses a part only format 2 has.
+fn newer_parts(tab: &Tab) -> bool {
+    match tab {
+        Tab::Saved { agent, .. } | Tab::Local { agent, .. } => agent.is_some(),
+        Tab::Chat { history, .. } => history.is_some(),
+    }
+}
+
 fn check_tab(tab: &Tab) -> bool {
     match tab {
         Tab::Saved {
             profile_id,
             label,
             folder,
+            agent,
         } => {
             plain(profile_id, MAX_ID)
                 && plain(label, MAX_LABEL)
                 && folder.iter().all(|f| plain(f, MAX_PATH))
+                && agent.iter().all(check_agent)
         }
         Tab::Local {
             target_id,
             label,
             folder,
+            agent,
             ..
         } => {
             plain(target_id, MAX_ID)
                 && plain(label, MAX_LABEL)
                 && folder.iter().all(|f| plain(f, MAX_PATH))
+                && agent.iter().all(check_agent)
         }
         Tab::Chat {
             place,
             label,
             folder,
             program,
+            history,
         } => {
             let place = match place {
                 ChatPlace::Ssh { profile_id } => plain(profile_id, MAX_ID),
                 ChatPlace::Local {} => true,
             };
-            place && plain(label, MAX_LABEL) && path(folder) && plain(program, 64)
+            place
+                && plain(label, MAX_LABEL)
+                && path(folder)
+                && plain(program, 64)
+                && history.iter().all(|h| plain(h, MAX_ID))
         }
+    }
+}
+
+/// A window keeps one tab on a saved connection, the only kind that moves to a window of its own.
+fn check_window(window: &Window) -> bool {
+    let bounds = window.bounds.iter().all(|b| {
+        [b.x, b.y, b.width, b.height]
+            .iter()
+            .all(|v| v.is_finite() && v.abs() <= 100_000.0)
+            && b.width > 0.0
+            && b.height > 0.0
+    });
+    matches!(window.tab, Tab::Saved { .. }) && check_tab(&window.tab) && bounds
+}
+
+/// Collects every tab of a tree, to see which format parts it uses.
+fn tabs_of<'a>(node: &'a Node, out: &mut Vec<&'a Tab>) {
+    match node {
+        Node::Group { tabs, .. } => out.extend(tabs),
+        Node::Split { children, .. } => children.iter().for_each(|c| tabs_of(c, out)),
     }
 }
 
@@ -197,7 +298,10 @@ fn check_node(node: &Node, depth: usize, groups: &mut usize, tabs: &mut usize) -
         Node::Group { tabs: list, active } => {
             *groups += 1;
             *tabs += list.len();
-            !list.is_empty() && *active < list.len() && list.iter().all(check_tab)
+            // An empty main window is the root group alone, left by tabs that all went to windows.
+            (!list.is_empty() || depth == 0 && *active == 0)
+                && (*active < list.len() || list.is_empty())
+                && list.iter().all(check_tab)
         }
         Node::Split {
             sizes, children, ..
@@ -234,8 +338,18 @@ pub fn validate(data: &Data) -> Result<()> {
                 .iter()
                 .any(|o| o.place == f.place && o.path == f.path)
         });
-    let ok = data.v == FORMAT
-        && check_node(&data.root, 0, &mut groups, &mut tabs)
+    let mut kept = Vec::new();
+    tabs_of(&data.root, &mut kept);
+    kept.extend(data.windows.iter().map(|w| &w.tab));
+    let newer = !data.windows.is_empty() || kept.into_iter().any(newer_parts);
+    let shape = check_node(&data.root, 0, &mut groups, &mut tabs);
+    let empty_root = tabs == 0;
+    tabs += data.windows.len();
+    let ok = (data.v == FORMAT || data.v == 1 && !newer)
+        && shape
+        && (!empty_root || !data.windows.is_empty())
+        && data.windows.len() <= MAX_WINDOWS
+        && data.windows.iter().all(check_window)
         && groups <= MAX_GROUPS
         && (1..=MAX_TABS).contains(&tabs)
         && data.focused < groups
@@ -264,12 +378,26 @@ pub fn parse(value: serde_json::Value) -> Result<Data> {
     Ok(data)
 }
 
-/// Creates the table inside `Store::open`'s schema transaction.
+/// Creates the tables inside `Store::open`'s schema transaction: the named workspaces, and the one
+/// unnamed row of the last work (AW.12, `last_work.rs`), which the named list never shows.
 pub(super) fn create(tx: &rusqlite::Transaction) -> Result<()> {
     tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS named_workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, data TEXT NOT NULL, updated INTEGER NOT NULL);",
+        "CREATE TABLE IF NOT EXISTS named_workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, data TEXT NOT NULL, updated INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS last_work(slot INTEGER PRIMARY KEY CHECK(slot=0), data TEXT NOT NULL, updated INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0);",
     )
     .map_err(db_error)
+}
+
+/// Reads a stored `data` value. A damaged one is an error that names it, never an empty workspace.
+pub(super) fn read_stored(text: &str, name: &str) -> Result<Data> {
+    let damaged = || Msg::NATIVE_NAMED_WORKSPACES_DAMAGED.format(&[("name", &name)]);
+    let value: serde_json::Value = serde_json::from_str(text).map_err(|_| damaged())?;
+    if value["v"].as_u64().is_some_and(|v| v > u64::from(FORMAT)) {
+        return Err(NEWER.into());
+    }
+    let data: Data = serde_json::from_value(value).map_err(|_| damaged())?;
+    validate(&data).map_err(|_| damaged())?;
+    Ok(data)
 }
 
 impl Store {
@@ -309,13 +437,7 @@ impl Store {
             .optional()
             .map_err(db_error)?;
         let (name, data, updated) = row.ok_or(Msg::NATIVE_NAMED_WORKSPACES_NOT_FOUND.text())?;
-        let damaged = || Msg::NATIVE_NAMED_WORKSPACES_DAMAGED.format(&[("name", &name)]);
-        let value: serde_json::Value = serde_json::from_str(&data).map_err(|_| damaged())?;
-        if value["v"].as_u64().is_some_and(|v| v > u64::from(FORMAT)) {
-            return Err(NEWER.into());
-        }
-        let data: Data = serde_json::from_value(value).map_err(|_| damaged())?;
-        validate(&data).map_err(|_| damaged())?;
+        let data = read_stored(&data, &name)?;
         Ok(Workspace {
             id: id.into(),
             name,
@@ -494,13 +616,112 @@ mod tests {
         }
         assert!(parse(with(|v| v["root"] = deep)).is_err());
         assert!(
-            parse(with(|v| v["v"] = json!(2)))
+            parse(with(|v| v["v"] = json!(3)))
                 .unwrap_err()
                 .contains("더 새로운 버전")
         );
         assert!(checked_name(&"가".repeat(61)).is_err());
         assert!(checked_name("이름\n").is_ok());
         assert!(checked_name("a\u{7}b").is_err());
+    }
+
+    fn agent_tab() -> serde_json::Value {
+        json!({ "kind": "local", "targetId": "default-shell", "label": "pwsh", "folder": "/home/me/work",
+            "agent": { "program": "claude", "session": "0b6c1f2e-8d3a-4c5b-9e7f-1a2b3c4d5e6f", "mode": "accept-edits" } })
+    }
+    fn format_two() -> serde_json::Value {
+        json!({
+            "v": 2,
+            "root": { "type": "group", "active": 0, "tabs": [agent_tab(),
+                { "kind": "chat", "place": { "kind": "local" }, "label": "이 PC", "folder": "/tmp", "program": "claude", "history": "h1" }] },
+            "focused": 0,
+            "tunnels": [],
+            "folders": [],
+            "windows": [{ "tab": { "kind": "saved", "profileId": "p1", "label": "prod", "agent": { "program": "codex" } },
+                "bounds": { "x": 10.0, "y": 20.0, "width": 900.0, "height": 600.0 } }]
+        })
+    }
+
+    #[test]
+    fn format_two_keeps_agents_chats_and_windows_and_format_one_still_reads() {
+        let (_dir, store) = store();
+        let data = parse(format_two()).unwrap();
+        let entry = store.save_named_workspace(None, "에이전트", &data).unwrap();
+        assert_eq!(store.named_workspace(&entry.id).unwrap().data, data);
+        assert_eq!(serde_json::to_value(&data).unwrap(), format_two());
+        // A format 1 row from before reads unchanged.
+        let old = store
+            .save_named_workspace(None, "예전", &parse(sample()).unwrap())
+            .unwrap();
+        assert_eq!(store.named_workspace(&old.id).unwrap().data.v, 1);
+        // Everything can sit in windows, leaving the main window's one group empty.
+        let only_windows = {
+            let mut v = format_two();
+            v["root"] = json!({ "type": "group", "active": 0, "tabs": [] });
+            v
+        };
+        assert!(parse(only_windows.clone()).is_ok());
+        let bad = [
+            // Format 1 has none of the new parts.
+            {
+                let mut v = format_two();
+                v["v"] = json!(1);
+                v
+            },
+            {
+                let mut v = sample();
+                v["root"]["children"][1]["tabs"][0]["history"] = json!("h");
+                v
+            },
+            // No command line, unknown program or a session that is not a UUID.
+            {
+                let mut v = format_two();
+                v["root"]["tabs"][0]["agent"]["command"] = json!("claude");
+                v
+            },
+            {
+                let mut v = format_two();
+                v["root"]["tabs"][0]["agent"]["program"] = json!("bash");
+                v
+            },
+            {
+                let mut v = format_two();
+                v["root"]["tabs"][0]["agent"]["session"] = json!("x; rm -rf /");
+                v
+            },
+            {
+                let mut v = format_two();
+                v["root"]["tabs"][0]["agent"]["mode"] = json!("--yolo");
+                v
+            },
+            // A window holds a saved connection, with a size that is a size.
+            {
+                let mut v = format_two();
+                v["windows"][0]["tab"] = agent_tab();
+                v
+            },
+            {
+                let mut v = format_two();
+                v["windows"][0]["bounds"]["width"] = json!(0.0);
+                v
+            },
+            // An empty main window needs a window to hold the tabs.
+            {
+                let mut v = only_windows.clone();
+                v["windows"] = json!([]);
+                v
+            },
+            // Only the root group may be empty.
+            {
+                let mut v = sample();
+                v["v"] = json!(2);
+                v["root"]["children"][0]["tabs"] = json!([]);
+                v
+            },
+        ];
+        for value in bad {
+            assert_eq!(parse(value.clone()).unwrap_err(), INVALID.text(), "{value}");
+        }
     }
 
     #[test]
@@ -583,7 +804,7 @@ mod tests {
             .unwrap()
             .execute(
                 "UPDATE named_workspaces SET data=?",
-                [with(|v| v["v"] = json!(2)).to_string()],
+                [with(|v| v["v"] = json!(3)).to_string()],
             )
             .unwrap();
         assert!(

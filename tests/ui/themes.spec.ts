@@ -23,7 +23,7 @@ test('every theme applies to the existing terminal and persists across reload', 
     await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
     const values = await page.locator('.xterm-scrollable-element').evaluate((element) => ({
       terminal: getComputedStyle(element).backgroundColor,
-      panel: getComputedStyle(document.querySelector('.toolbar')!).backgroundColor,
+      frame: getComputedStyle(document.querySelector('.toolbar')!).backgroundColor,
     }));
     const rgb = (hex: string) =>
       `rgb(${hex
@@ -31,7 +31,7 @@ test('every theme applies to the existing terminal and persists across reload', 
         .map((v) => parseInt(v, 16))
         .join(', ')})`;
     expect(values.terminal).toBe(rgb(theme.terminal.background));
-    expect(values.panel).toBe(rgb(theme.color.surface.panel));
+    expect(values.frame).toBe(rgb(theme.color.surface.app));
     const selectedView = page.locator('.sidebar-tabs [aria-selected="true"]');
     await selectedView.hover();
     await expect(selectedView).toHaveCSS('background-color', rgb(theme.color.action.selected));

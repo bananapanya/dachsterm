@@ -73,6 +73,7 @@ import { folderOf, localSession, placeOf, sessionKey, sessionRef, startLocal } f
 import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
 import { readSetting, saveSetting } from '../lib/saveSetting';
+import { detachTerminal, type WindowBounds } from './detachTerminal';
 const GamePane = lazy(() => import('../features/games/GamePane'));
 import { games, type GameId } from '../features/games/catalog';
 export function App() {
@@ -86,7 +87,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(
     () => window.innerWidth > 700 && readSetting('dachsterm.sidebar') !== 'false',
   );
-  // No tab survives a restart, so the file view would open empty.
+  // Restored tabs connect after the window shows, so the file view would open empty.
   const [sidebarView, setSidebarView] = useState<SidebarView>('connections');
   const closeDrawer = () => window.innerWidth <= 700 && setSidebarOpen(false);
   // A new SSH connection shows its files, but a drawer must not cover a narrow window's terminal.
@@ -234,14 +235,9 @@ export function App() {
       connect(profile, null, existing, false, opening);
     else auth.ask({ profile, session: existing, opening });
   }
-  async function detach(session: TerminalSession) {
+  async function detach(session: TerminalSession, bounds?: WindowBounds) {
     try {
-      await call('detach_terminal', {
-        id: session.connectionId,
-        profile: session.profile,
-        cols: session.terminal.cols,
-        rows: session.terminal.rows,
-      });
+      await detachTerminal(session, bounds);
       session.release();
       setTabs((previous) => previous.filter((t) => t !== session));
       workspace.close(sessionKey(session));
@@ -351,7 +347,7 @@ export function App() {
     closeTab: tabMenu.closeFocused,
     sessions: tabs,
     store: { profiles: snapshot.profiles, refresh },
-    tabs: { openTab, locals: localCatalog.targets, workspace, chats },
+    tabs: { openTab, locals: localCatalog.targets, workspace, chats, detach },
     palette: () => ({
       profiles: snapshot.profiles,
       connect: (p) => requestConnect(p),

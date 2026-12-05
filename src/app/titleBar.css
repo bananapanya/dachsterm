@@ -1,4 +1,5 @@
-/* One 36px line: the window's title bar and the app header together. */
+/* One 36px line: the window's title bar and the app header together. It and the status bar take
+   the app surface, the outer frame; the sidebar and tab strip sit one step in, content on panel. */
 .toolbar {
   display: flex;
   flex-shrink: 0;
@@ -8,7 +9,7 @@
   min-height: 36px;
   padding: 0 0 0 var(--space-md);
   border-bottom: var(--border-width-default) solid var(--color-border-default);
-  background: var(--color-surface-panel);
+  background: var(--color-surface-app);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -60,7 +61,7 @@
 .tools > button:hover,
 .tools > .chat-launcher > button:hover,
 .tools .toolbar-menu > summary:hover {
-  background: var(--color-surface-subtle);
+  background: var(--color-surface-panel);
 }
 /* Icon buttons: what the old view and tools menus held, one per action. */
 .tools > .header-icon,
@@ -105,7 +106,7 @@
   color: var(--color-text-primary);
 }
 .window-buttons button:hover {
-  background: var(--color-surface-subtle);
+  background: var(--color-surface-panel);
 }
 .window-buttons .window-close:hover {
   background: var(--color-status-error);

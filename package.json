@@ -43,6 +43,7 @@
     "test:session-log": "node scripts/test-session-log-native.mjs",
     "test:connect": "node scripts/test-connect-native.mjs",
     "test:named-workspace": "node scripts/test-named-workspace-native.mjs",
+    "test:last-work": "node scripts/test-last-work-native.mjs",
     "test:folder-favorites": "node scripts/test-folder-favorites-native.mjs",
     "test:app-resources": "node scripts/test-app-resources-native.mjs",
     "test:local-agent": "node scripts/test-local-agent-native.mjs",

@@ -57,7 +57,7 @@ pub async fn chat_detach(
         Outlet::Moving(Vec::new()),
     );
     let url = format!("index.html?chat={id}");
-    if let Err(error) = crate::windows::open_window(&app, &label, url, &title) {
+    if let Err(error) = crate::windows::open_window(&app, &label, url, &title, None) {
         state.chats.moving.lock().unwrap().remove(&id);
         if let Outlet::Tab(channel) = before {
             chat.show_in(channel);

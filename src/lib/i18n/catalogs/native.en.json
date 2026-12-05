@@ -693,6 +693,7 @@
   "native.monitoring.invalidCpuMetricFormat": "CPU format error",
   "native.monitoring.linuxIndependentChannelCollection": "Linux · Independent Channel Collection",
   "native.monitoring.memavailableNotSupported": "MemAvailable not supported",
+  "native.lastWork.name": "Last work",
   "native.monitoring.metricCollectionTimeout": "Metric collection timeout",
   "native.monitoring.monitoringDisabled": "Monitoring disabled",
   "native.monitoring.noCpuMetricsAvailable": "CPU metrics unavailable",

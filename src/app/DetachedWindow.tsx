@@ -21,6 +21,8 @@ import { StatusBadge, useProgramSummary } from '../features/terminal/StatusBadge
 import { SubagentBadge, useSubagents } from '../features/terminal/SubagentBadge';
 import { useSignWaiting } from '../features/terminal/agentSign';
 import { useAgentStatusReport } from './agentStatus';
+import type { WindowStart } from './lastWorkCapture';
+import { useDetachedReport } from './useDetachedReport';
 function DetachedProgramStatus({ session }: { session: TerminalSession }) {
   const summary = useProgramSummary(session.programStatus);
   const shown = useSignWaiting(session.agentSign, session.connectionId) ?? summary;
@@ -36,6 +38,7 @@ export function DetachedWindow({ id }: { id: string }) {
   useLocale();
   const theme = useTheme();
   const [session, setSession] = useState<TerminalSession | null>(null);
+  const [seed, setSeed] = useState<WindowStart>();
   const [error, setError] = useState('');
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -43,6 +46,7 @@ export function DetachedWindow({ id }: { id: string }) {
   // One pane is never a group of its own, but a group that reaches it still shows and can stop.
   const input = useInputScope(session ? [session.connectionId] : []);
   useAgentStatusReport(session);
+  useDetachedReport(session, id, seed);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
@@ -68,12 +72,15 @@ export function DetachedWindow({ id }: { id: string }) {
   useEffect(() => {
     let disposed = false;
     let current: TerminalSession | undefined;
-    void call<{ profile: Profile; cols: number; rows: number }>('detached_info', { id })
+    type Info = { profile: Profile; cols: number; rows: number; restore?: WindowStart };
+    void call<Info>('detached_info', { id })
       .then(async (info) => {
         if (disposed) return;
         current = new TerminalSession(info.profile, theme, () => {});
         await current.attach(id, info.cols, info.rows);
-        if (!disposed) setSession(current);
+        if (disposed) return;
+        setSeed(info.restore);
+        setSession(current);
       })
       .catch((e) => setError(errorText(e)));
     return () => {

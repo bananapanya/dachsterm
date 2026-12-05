@@ -1,4 +1,4 @@
-import type { AgentProgram } from '../../lib/agentResume';
+import type { AgentProgram, AgentRun } from '../../lib/agentResume';
 import { tr } from '../../lib/i18n';
 import { validId } from './programIds';
 import { TerminalSubagents } from './subagents';
@@ -114,6 +114,12 @@ export function parseProgramReport(body: string): Report | null {
   return record;
 }
 
+/** The agent a report's `app` names, such as Claude Code's `claude-code`. */
+const programOfApp = (app: string | undefined): AgentProgram | null =>
+  app
+    ? ((/^(claude|codex)/i.exec(app)?.[1].toLowerCase() as AgentProgram | undefined) ?? null)
+    : null;
+
 const plainDetail = (text: string) => text.replace(hiddenCharacters, '').slice(0, maxDetail);
 const detailOf = (record: ProgramRecord) =>
   plainDetail([record.title, record.msg].filter(Boolean).join(' · '));
@@ -128,6 +134,11 @@ export class ProgramStatus {
   private agent: AgentSessionRef | null = null;
   /** The session the agent's hooks reported, which outranks the one found running. */
   private reported: AgentSessionRef | null = null;
+  /**
+   * The agent the app typed a start line for, or that named itself in a report, until the program
+   * ends (AW.12). It is how a tab that never told its session still knows its agent.
+   */
+  private started: AgentRun | null = null;
   private listeners = new Set<() => void>();
   /** The program's subagents as its hooks report them (AC.8). They end with the program. */
   readonly subagents = new TerminalSubagents();
@@ -146,6 +157,22 @@ export class ProgramStatus {
   /** The session the agent's `SessionStart` hook reported. It is forgotten when the program ends. */
   reportSession(session: AgentSessionRef) {
     this.reported = session;
+  }
+  /** The app typed a start line for this agent; it is forgotten when the program ends. */
+  noteStart(run: AgentRun) {
+    this.started = { ...run };
+  }
+  /**
+   * The agent running in this tab as far as the app knows: its session when known, the mode the
+   * app started it in, or only its program. Null once the program ends, so an agent the user quit
+   * is not continued after a restart; an app that dies keeps what was saved just before.
+   */
+  agentRun(): AgentRun | null {
+    const known = this.agentSession();
+    const started = this.started;
+    if (!known) return started && { ...started };
+    const mode = started?.program === known.program ? started.mode : undefined;
+    return { program: known.program, session: known.sessionId, ...(mode ? { mode } : {}) };
   }
   private changed() {
     const shown = [...this.records.values()].filter((r) => !this.seen.has(r.id));
@@ -179,6 +206,8 @@ export class ProgramStatus {
       this.records.delete(report.id);
       this.seen.delete(report.id);
       this.records.set(report.id, report);
+      const program = programOfApp(report.app);
+      if (program && this.started?.program !== program) this.started = { program };
       if (this.records.size > maxRecords) {
         const oldest = this.records.keys().next().value;
         if (oldest !== undefined) this.records.delete(oldest);
@@ -188,6 +217,8 @@ export class ProgramStatus {
   }
   /** The guessed state, or null when there is none. Repeating the same state changes nothing. */
   estimate(next: ProgramEstimate | null, agent: AgentSessionRef | null) {
+    // The agent seen running is gone, though no prompt said so (a shell without the app's hook).
+    if (this.agent && !agent) this.started = null;
     this.agent = agent;
     const estimate = next && { ...next, detail: plainDetail(next.detail) };
     const before = this.guess?.estimate;
@@ -201,6 +232,7 @@ export class ProgramStatus {
       if (record.state === 'working' || record.state === 'blocked') this.records.delete(id);
     if (this.guess?.estimate.state !== 'done') this.guess = null;
     this.reported = null;
+    this.started = null;
     this.subagents.clear();
     this.changed();
   }
@@ -217,6 +249,7 @@ export class ProgramStatus {
     this.guess = null;
     this.agent = null;
     this.reported = null;
+    this.started = null;
     this.subagents.clear();
     this.changed();
   }

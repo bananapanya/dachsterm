@@ -97,17 +97,17 @@ mod updates;
 pub mod vault;
 #[cfg(windows)]
 mod webview_runtime;
+mod window_restore;
 pub mod windows;
 mod workspace;
 mod x11;
 use std::{
     path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, atomic::AtomicBool},
 };
-use tauri::Manager;
+mod app_events;
+mod app_setup;
+pub(crate) use app_events::finish_sessions;
 pub struct AppState {
     pub instance_lock: std::fs::File,
     pub locals: Arc<local::Locals>,
@@ -128,40 +128,6 @@ pub struct AppState {
     pub known_hosts: Vec<PathBuf>,
     pub mutation: std::sync::Mutex<()>,
     pub closing: AtomicBool,
-}
-/// Closes every connection and terminal and saves the session logs, before the app quits or an
-/// update replaces it. The caller sets `AppState::closing` first, so this runs once.
-async fn finish_sessions(app: tauri::AppHandle) {
-    let state = app.state::<AppState>();
-    state.kube_terminals.shutdown();
-    app.state::<file_search::Searches>().cancel_all();
-    app.state::<git_blame::Blames>().cancel_all();
-    state.locals.shutdown();
-    state.connections.shutdown();
-    let forwards = app.state::<kube::PortForwards>().inner().clone();
-    forwards.shutdown();
-    let connections = state.connections.clone();
-    let kube_terminals = state.kube_terminals.clone();
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(3), async {
-        while !connections.entries.lock().unwrap().is_empty()
-            || !kube_terminals.is_empty()
-            || !forwards.is_empty()
-        {
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
-    })
-    .await;
-    let logs = connections.logs.clone();
-    let _ = tauri::async_runtime::spawn_blocking(move || {
-        if !logs.shutdown() {
-            rfd::MessageDialog::new()
-                .set_title(Msg::NATIVE_LIB_SESSION_LOG_STORAGE_TIMEOUT.text())
-                .set_description(Msg::NATIVE_LIB_LOG_STORAGE_DID_NOT_COMPLETE.text())
-                .set_level(rfd::MessageLevel::Warning)
-                .show();
-        }
-    })
-    .await;
 }
 pub fn run() {
     #[cfg(target_os = "macos")]
@@ -197,101 +163,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         // Only `updates` uses this. The webview gets none of its commands.
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| {
-            let directory = app.path().app_data_dir()?;
-            // Integration tests isolate all local state; release builds ignore this variable.
-            #[cfg(debug_assertions)]
-            let directory = std::env::var_os("DACHSTERM_TEST_DATA_DIR")
-                .map(PathBuf::from)
-                .unwrap_or(directory);
-            std::fs::create_dir_all(&directory)?;
-            let instance_lock =
-                maintenance::instance_lock(&directory).map_err(std::io::Error::other)?;
-            let mut known_hosts = vec![directory.join("known_hosts")];
-            if let Some(home) = dirs::home_dir() {
-                known_hosts.push(home.join(".ssh/known_hosts"));
-            }
-            let store = Arc::new(
-                storage::Store::open(&directory.join("sessions.sqlite3"))
-                    .map_err(std::io::Error::other)?,
-            );
-            ui_text::load_locale(&store);
-            #[cfg(target_os = "macos")]
-            app.set_menu(macos_menu::build(app.handle())?)?;
-            git_config::program::load(&store);
-            let transfers = Arc::new(sftp::Transfers::default());
-            transfers
-                .recover(store.clone())
-                .map_err(std::io::Error::other)?;
-            if let Ok(value) = store.setting("window")
-                && let Ok(size) = serde_json::from_str::<(f64, f64)>(&value)
-                && (560.0..=3840.0).contains(&size.0)
-                && (480.0..=2160.0).contains(&size.1)
-                && let Some(window) = app.get_webview_window("main")
-            {
-                let _ = window.set_size(tauri::LogicalSize::new(size.0, size.1));
-            }
-            let connections = Arc::new(ssh::Connections::default());
-            let editors = Arc::new(editor::Editors::default());
-            editors.recover(&directory.join("edits"));
-            desktop_files::clear_fetched(&directory);
-            {
-                let editors = editors.clone();
-                let connections = connections.clone();
-                tauri::async_runtime::spawn(async move {
-                    editors.watch(connections);
-                });
-            }
-            let vault = Arc::new(vault::Vault::default());
-            {
-                let vault = vault.clone();
-                tauri::async_runtime::spawn(async move {
-                    loop {
-                        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-                        vault.expire();
-                    }
-                });
-            }
-            app.manage(updates::Updates::default());
-            app.manage(kube::Slots::default());
-            app.manage(kube::WatchSlots::default());
-            app.manage(kube::AiTargets::default());
-            app.manage(kube::LogSearches::default());
-            app.manage(kube::PortForwards::default());
-            app.manage(archive_view::Scans::default());
-            app.manage(file_search::Searches::default());
-            app.manage(git_blame::Blames::default());
-            app.manage(agent_monitor::AgentMonitors::default());
-            app.manage(resources::Sampler::default());
-            app.manage(AppState {
-                instance_lock,
-                locals: Arc::default(),
-                kube_terminals: Arc::default(),
-                file_clipboard: Default::default(),
-                broadcast: Default::default(),
-                vault,
-                detached: Default::default(),
-                monitors: Arc::default(),
-                tunnels: Arc::default(),
-                transfers,
-                editors,
-                drag_outs: Default::default(),
-                directory,
-                store,
-                connections,
-                chats: Arc::default(),
-                known_hosts,
-                mutation: std::sync::Mutex::new(()),
-                closing: AtomicBool::new(false),
-            });
-            #[cfg(windows)]
-            webview_runtime::warn_if_outdated();
-            #[cfg(all(debug_assertions, target_os = "macos"))]
-            if let Some(port) = test_channel::port() {
-                test_channel::start(app.handle(), port);
-            }
-            Ok(())
-        })
+        .setup(app_setup::setup)
         .invoke_handler(tauri::generate_handler![
             ui_text::ui_set_locale,
             session_log::commands::log_status,
@@ -403,6 +275,9 @@ pub fn run() {
             named_workspaces::named_workspace_get,
             named_workspaces::named_workspace_save,
             named_workspaces::named_workspace_delete,
+            named_workspaces::last_work_get,
+            named_workspaces::last_work_mark,
+            named_workspaces::last_work_save,
             broadcast::broadcast_status,
             broadcast::broadcast_set,
             vault::vault_status,
@@ -484,6 +359,8 @@ pub fn run() {
             commands::terminal_resize,
             windows::detach_terminal,
             windows::detached_info,
+            window_restore::detached_report,
+            window_restore::detached_windows,
             windows::attach_terminal,
             archive::archive_run,
             archive_view::archive_list,
@@ -533,60 +410,5 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    app.run(|app, event| {
-        if let tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::CloseRequested { .. },
-            ..
-        } = &event
-            && label == "main"
-            && let Some(window) = app.get_webview_window(label)
-            && let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor())
-        {
-            let logical = size.to_logical::<f64>(scale);
-            if let Ok(value) = serde_json::to_string(&(logical.width, logical.height)) {
-                let _ = app.state::<AppState>().store.set_setting("window", &value);
-            }
-        }
-
-        if let tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Destroyed,
-            ..
-        } = &event
-            && let Some(id) = label.strip_prefix("terminal-")
-        {
-            let state = app.state::<AppState>();
-            if let Ok(c) = state.connections.control(id) {
-                let _ = c.stop.send(true);
-            }
-            state.detached.lock().unwrap().remove(id);
-        }
-        if let tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Destroyed,
-            ..
-        } = &event
-            && let Some(id) = chat::window::of_window(label)
-        {
-            chat::window::closed(app, id.to_string());
-        }
-
-        if let tauri::RunEvent::ExitRequested { api, .. } = event {
-            let state = app.state::<AppState>();
-            if !state.closing.swap(true, Ordering::SeqCst) {
-                api.prevent_exit();
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    finish_sessions(app.clone()).await;
-                    app.exit(0);
-                });
-            }
-        } else if let tauri::RunEvent::Exit = event {
-            app.state::<AppState>().locals.shutdown();
-            app.state::<AppState>().chats.shutdown();
-            app.state::<AppState>().connections.shutdown();
-            desktop_files::clear_fetched(&app.state::<AppState>().directory);
-        }
-    });
+    app.run(app_events::on_run_event);
 }
