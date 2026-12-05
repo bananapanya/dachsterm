@@ -13,6 +13,8 @@ vi.mock('../../lib/ipc', async (original) => ({
   ...(await original<typeof import('../../lib/ipc')>()),
   call: vi.fn(() => Promise.resolve()),
 }));
+// The tabs are checked as on Windows, where this computer's terminals run under a console host.
+vi.mock('../../lib/platform', () => ({ isMac: false, isWindows: true }));
 
 const ssh = { ...blankProfile(), id: 'p1', protocol: 'ssh' as const };
 const ftp = { ...ssh, protocol: 'ftps' as const };
@@ -175,6 +177,23 @@ describe('terminal transports', () => {
       ['local', 'typed', true, false, true, false, true, 'local'],
       ['pod', 'none', false, false, false, false, false, null],
     ]);
+  });
+
+  // A prompt wider than the new size stayed cut off on screen while the shell wrote after its
+  // wrapped end, since OpenConsole reflows that line on a resize and does not draw it again.
+  it('reflows the cursor line only for terminals under a Windows console host', () => {
+    expect(
+      [
+        remoteTransport(ssh),
+        remoteTransport(ftp),
+        remoteTransport({ protocol: 'telnet' }),
+        remoteTransport({ protocol: 'serial' }),
+        localTransport(shell),
+        localTransport(wsl),
+        localTransport(shell, 'C:\\work'),
+        podTransport(launch),
+      ].map((t) => t.consoleHost),
+    ).toEqual([false, false, false, false, true, true, true, true]);
   });
 
   it('carries the target only on its own kind', () => {
