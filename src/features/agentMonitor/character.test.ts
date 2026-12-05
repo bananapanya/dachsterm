@@ -8,7 +8,8 @@ import {
   type Frame,
   type Personality,
 } from './character';
-import { MINI_HATS, miniHatOf, miniMap } from './hats';
+import { codexHeadroom, codexMap } from './codexCharacter';
+import { HATS, MINI_HATS, miniHatOf, miniMap } from './hats';
 
 const plain: Frame = {
   eyes: 'open',
@@ -118,5 +119,49 @@ describe('the character', () => {
     const kinds = ['Explore', 'Plan', 'general-purpose', 'code-reviewer', 'a1', 'b2', 'c3', 'd4'];
     expect(new Set(kinds.map(miniHatOf)).size).toBeGreaterThan(3);
     for (const k of kinds) expect(miniHatOf(k)).toBeLessThan(MINI_HATS.length);
+  });
+});
+
+describe("a Codex session's character", () => {
+  it('is its own shape in the same frame size', () => {
+    const map = codexMap(plain);
+    const claude = characterMap(plain);
+    expect(map).toHaveLength(claude.length);
+    expect(map.every((row) => row.length === 18)).toBe(true);
+    expect(map).not.toEqual(claude);
+    // An antenna, a visor with two lights for eyes, a round pod and two legs.
+    expect(map.slice(1)).toEqual([
+      '........cc........',
+      '........##........',
+      '.....########.....',
+      '....#oowoowoo#....',
+      '..##############..',
+      '.....########.....',
+      '......##..##......',
+    ]);
+  });
+
+  it('closes its eyes, looks aside, raises its arms and steps', () => {
+    expect(codexMap({ ...plain, eyes: 'closed' })[4]).not.toContain('w');
+    expect(codexMap({ ...plain, eyeDx: 1 })[4].indexOf('w')).toBe(
+      codexMap(plain)[4].indexOf('w') + 1,
+    );
+    const up = codexMap({ ...plain, left: 'up', right: 'up' });
+    expect(up[2][1]).toBe('#');
+    expect(up[2][16]).toBe('#');
+    expect(codexMap({ ...plain, legs: 'step' })[7]).not.toEqual(codexMap(plain)[7]);
+    // Pressed down, the antenna stays on the pod.
+    const squashed = codexMap({ ...plain, squash: true });
+    expect(squashed[2]).toBe('........cc........');
+    expect(squashed[3]).toBe('........##........');
+  });
+
+  it('wears every hat and keeps room over it', () => {
+    HATS.forEach((_, accessory) => {
+      const map = codexMap({ ...plain, accessory });
+      expect(map).toHaveLength(8);
+      expect(codexHeadroom(accessory)).toBeGreaterThanOrEqual(2);
+      expect(codexHeadroom(accessory)).toBeLessThanOrEqual(3);
+    });
   });
 });

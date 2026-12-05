@@ -4,8 +4,10 @@
 //! parent processes up. WSL tabs are left out: their programs' process IDs are Linux's.
 //!
 //! Each kind of agent says how it is found ([`Program`]): Claude Code by its session files, whose
-//! name is the process ID. Another kind adds a variant and a function that lists its running
-//! processes as [`Running`]; tying them to tabs is the same for all.
+//! name is the process ID; Codex by the process holding a session's writer lock (`codex`). Each
+//! lists its running processes as [`Running`]; tying them to tabs is the same for all.
+mod codex;
+
 use crate::{AppState, resources, storage::Result, ui_text::MessageKey as Msg};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -18,6 +20,7 @@ const MAX_DEPTH: usize = 16;
 #[serde(rename_all = "camelCase")]
 pub enum Program {
     Claude,
+    Codex,
 }
 
 /// One agent process running on this PC, before it is tied to a tab.
@@ -115,11 +118,12 @@ fn claude(started: impl Fn(u32) -> Option<i64>) -> Result<Vec<Running>> {
 }
 
 fn read(shells: Vec<(String, u32)>) -> Result<Vec<TabAgent>> {
-    let running = claude(resources::started_ms)?;
+    let processes = resources::processes();
+    let mut running = claude(resources::started_ms)?;
+    running.extend(codex::running(&processes));
     if running.is_empty() {
         return Ok(Vec::new());
     }
-    let processes = resources::processes();
     let pids: Vec<u32> = shells.iter().map(|(_, pid)| *pid).collect();
     let found = assign(&processes, &pids, running, resources::started_ms);
     Ok(shells
@@ -244,6 +248,46 @@ mod tests {
             assign(&processes, &[20], vec![agent(30, "old")], started),
             [None]
         );
+    }
+
+    #[test]
+    fn a_codex_process_is_tied_to_its_tab_by_the_session_it_holds() {
+        use codex::{Held, by_process};
+        let held = |id: &str, pids: Vec<u32>, modified| Held {
+            id: id.into(),
+            pids,
+            modified,
+            status: Some(::agent_monitor::Status::Idle),
+        };
+        // codex (30) holds its thread and an agent's it started later; the desktop app's codex
+        // (60) holds another, and no tab's shell started it.
+        let running = by_process(vec![
+            held("thread", vec![30], 200),
+            held("agent", vec![30], 100),
+            held("desktop", vec![60], 300),
+        ]);
+        assert_eq!(running.len(), 2);
+        assert!(running.iter().all(|r| r.program == Program::Codex));
+        // powershell (20) ← node (25) ← codex (30); cmd (21) ← claude (31).
+        let processes = [
+            process(20, 10),
+            process(21, 10),
+            process(25, 20),
+            process(30, 25),
+            process(31, 21),
+            process(60, 50),
+        ];
+        let mut all = running;
+        all.push(agent(31, "claude"));
+        let found = assign(&processes, &[20, 21], all, |_| None);
+        assert_eq!(
+            found.iter().map(session).collect::<Vec<_>>(),
+            [Some("thread"), Some("claude")]
+        );
+        // Two Codex sessions in one tab, side by side: neither is the tab's.
+        let processes = [process(20, 10), process(30, 20), process(31, 20)];
+        let two = by_process(vec![held("a", vec![30], 1), held("b", vec![31], 2)]);
+        assert_eq!(assign(&processes, &[20], two, |_| None), [None]);
     }
 
     #[test]

@@ -4,9 +4,11 @@ import type { AgentSessionRef, ProgramEstimate, ProgramStatus } from './programS
 
 /**
  * A state for an agent in one of this PC's tabs that reports nothing to the terminal (AW.2):
- * Claude Code under the system's ConPTY never hears the app's answer to its status query. The
- * backend ties each running agent to the tab whose shell it runs under and reads what the agent's
- * own file says (`local_tab_agents`).
+ * Claude Code under the system's ConPTY never hears the app's answer to its status query, and
+ * Codex has no status report at all. The backend ties each running agent to the tab whose shell it
+ * runs under and reads what the agent's own files say (`local_tab_agents`): Claude Code's session
+ * file, or for Codex (`program: 'codex'`) whether its rollout's last turn has ended, as busy or
+ * idle.
  */
 export type TabAgent = AgentSessionRef & {
   /** The tab's terminal ID. */

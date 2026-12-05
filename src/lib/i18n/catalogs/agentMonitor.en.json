@@ -13,6 +13,7 @@
   "agentMonitor.contextNote": "level, line = context and its history · waves, bubbles = activity · embers = output",
   "agentMonitor.usageFiveHour": "5h",
   "agentMonitor.usageSevenDay": "7d",
+  "agentMonitor.usageCodex": "Codex {window}",
   "agentMonitor.usageUnknown": "no data",
   "agentMonitor.usageAsOf": "as of {span} ago",
   "agentMonitor.resetIn": "reset {span}",

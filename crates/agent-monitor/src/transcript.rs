@@ -412,6 +412,17 @@ impl TranscriptStats {
     pub fn event(&mut self, event: Event) {
         push_bounded(&mut self.events, event, EVENTS);
     }
+
+    /// A tool call among the recent ones, for the repeated failure check.
+    pub(crate) fn note_tool(&mut self, name: &str, target: Option<String>, at: i64) {
+        let tool = ToolUse {
+            name: name.to_owned(),
+            target,
+            error: false,
+            at,
+        };
+        push_bounded(&mut self.recent_tools, tool, RECENT_TOOLS);
+    }
 }
 
 fn push_bounded<T>(queue: &mut VecDeque<T>, item: T, max: usize) {

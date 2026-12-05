@@ -133,8 +133,12 @@ export function AgentMonitorScreen({
     if (!actor && !gone) return;
     select(index);
     const copy = (text: string) => void call('clipboard_write_text', { text });
-    if (actor)
-      return void setup.open(at, sessionMenu(actor.session, links, copy), actor.session.machine);
+    if (actor) {
+      const items = sessionMenu(actor.session, links, copy);
+      // The status line setup is Claude Code's: a Codex session's menu goes without it.
+      if (actor.session.program === 'codex') return void setMenu({ at, items });
+      return void setup.open(at, items, actor.session.machine);
+    }
     setProblem(null);
     const running = actors.find((a) => a.session.sessionId === gone.sessionId)?.session;
     const fail = (failure: unknown) => setProblem(errorText(failure));

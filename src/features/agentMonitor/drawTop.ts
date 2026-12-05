@@ -7,7 +7,7 @@ import { MINI_HEAD } from './hats';
 import { Odometer } from './odometer';
 import { drawSky, weatherOf } from './sky';
 import { clashesOf, drawSpark, glaresOf } from './spark';
-import { runOutAt, usageAge } from './usage';
+import { codexWindows, runOutAt, usageAge } from './usage';
 import type { LimitWindow, MachineView } from './types';
 
 export const poseLabel: Record<Pose | 'compact', MessageKey> = {
@@ -125,6 +125,12 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, dt: number, 
       2,
     ],
   ];
+  const codex = codexWindows(snapshot?.codexUsage);
+  // Only Codex running and nothing known of Claude Code's limits: its unknowns are left out.
+  const claude = limits || scene.actors.some((a) => a.session.program !== 'codex');
+  if (!claude && codex.length) windows.length = 0;
+  for (const window of codex)
+    windows.push([usageParts(window.label, window.limit, nowMs), window.limit.usedPercentage, 3]);
   let room = true;
   for (const [parts, percent, stops] of windows) {
     room = room && cx + usageWidth(parts) <= end;
@@ -240,7 +246,7 @@ export function drawPlay(
     const center = actor.x + sw / 2;
     const look = personalityOf(actor.number, actor.key);
     // Above the hat, with room for a hop.
-    const by = ground - (6 + headroom(look.accessory)) * sy - ch * 0.55;
+    const by = ground - (6 + headroom(look.accessory, actor.session.program)) * sy - ch * 0.55;
     let bubble = '';
     let color = p.dim;
     if (compacting) [bubble, color] = [`${tr(poseLabel.compact)}…`, p.warning];

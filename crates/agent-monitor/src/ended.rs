@@ -19,17 +19,19 @@ pub const ENDED_LISTED: usize = ENDED_MAX + 12;
 /// request longer than this (a pasted file) leaves the row without it.
 pub const HEAD_MAX: u64 = 64 * 1024;
 
-/// The program whose session it is: what continues it. Codex sessions add a variant here, and the
-/// screen's `resumeLine` already knows `codex resume <ID>`.
+/// The program whose session it is: what continues it (`claude --resume <ID>`,
+/// `codex resume <ID>`), and what reads its files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Program {
     Claude,
+    Codex,
 }
 
 /// A transcript among a machine's newest, as the reader found it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundEnded {
+    pub program: Program,
     pub path: String,
     /// Last written, milliseconds since the epoch.
     pub modified: i64,
@@ -38,6 +40,29 @@ pub struct FoundEnded {
     /// The folder a shell script took from the start of the file, and whether it exists. None where
     /// the caller checks the folder itself (this PC on Windows).
     pub folder: Option<(String, bool)>,
+    /// A Codex thread's name in its session index.
+    pub name: Option<String>,
+}
+
+impl FoundEnded {
+    pub fn new(program: Program, path: String, modified: i64, head: Option<Vec<u8>>) -> Self {
+        FoundEnded {
+            program,
+            path,
+            modified,
+            head,
+            folder: None,
+            name: None,
+        }
+    }
+
+    /// The session the file is of, by its name.
+    pub fn session(&self) -> Option<&str> {
+        match self.program {
+            Program::Claude => session_of(&self.path),
+            Program::Codex => crate::codex::session_of(&self.path),
+        }
+    }
 }
 
 /// What the start of a transcript says.
@@ -69,12 +94,16 @@ pub struct EndedView {
 pub fn session_of(path: &str) -> Option<&str> {
     let name = path.rsplit(['/', '\\']).next()?;
     let id = name.strip_suffix(".jsonl")?;
-    let uuid = id.len() == 36
+    is_uuid(id).then_some(id)
+}
+
+/// `8-4-4-4-12` hexadecimal digits.
+pub(crate) fn is_uuid(id: &str) -> bool {
+    id.len() == 36
         && id.char_indices().all(|(i, c)| match i {
             8 | 13 | 18 | 23 => c == '-',
             _ => c.is_ascii_hexdigit(),
-        });
-    uuid.then_some(id)
+        })
 }
 
 /// Reads complete lines only: the last piece of a cut head, or of a line being written, is left
@@ -110,6 +139,16 @@ pub fn parse_head(bytes: &[u8]) -> Option<Head> {
     Some(Head {
         cwd: cwd?,
         git_branch,
+        first_prompt,
+    })
+}
+
+/// The start of a Codex rollout: its `session_meta` names the folder.
+fn codex_head(bytes: &[u8]) -> Option<Head> {
+    let (meta, first_prompt) = crate::codex::parse_head(bytes)?;
+    Some(Head {
+        cwd: meta.cwd?,
+        git_branch: meta.git_branch,
         first_prompt,
     })
 }
@@ -166,14 +205,18 @@ impl EndedReader {
             if views.len() == ENDED_MAX {
                 break;
             }
-            let Some(id) = session_of(&file.path) else {
+            let Some(id) = file.session() else {
                 continue;
             };
             if live.contains(&id) || now - file.modified > ENDED_MS {
                 continue;
             }
             if let Some(bytes) = &file.head {
-                self.heads.insert(file.path.clone(), parse_head(bytes));
+                let head = match file.program {
+                    Program::Claude => parse_head(bytes),
+                    Program::Codex => codex_head(bytes),
+                };
+                self.heads.insert(file.path.clone(), head);
             }
             let Some(Some(head)) = self.heads.get(&file.path) else {
                 continue;
@@ -186,11 +229,12 @@ impl EndedReader {
             views.push(EndedView {
                 key: format!("{machine}/{id}"),
                 machine: machine.to_owned(),
-                program: Program::Claude,
+                program: file.program,
                 session_id: id.to_owned(),
                 cwd: head.cwd.clone(),
                 git_branch: head.git_branch.clone(),
-                first_prompt: head.first_prompt.clone(),
+                // A Codex thread's name says what it is about, as a first request does.
+                first_prompt: file.name.clone().or_else(|| head.first_prompt.clone()),
                 modified: file.modified,
                 folder_exists,
             });

@@ -4,11 +4,22 @@
 // waiting → idle. The tab's badge must go working → blocked → done with the pane outlined, and the
 // backend must tie the tab to the session ID. With `claude` installed, the real CLI is then started
 // in the tab with the same folder and quit at its first screen, without a prompt: if it writes its
-// session file there, the tab must be tied to its session ID too.
+// session file there, the tab must be tied to its session ID too. Codex (AW.7) is a process named
+// `codex` holding a session's writer lock in a made-up Codex folder (CODEX_HOME): a copy of Node
+// under that name keeps the lock file open, and the session's rollout starts and ends a turn.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
@@ -24,6 +35,33 @@ const holder = path.join(directory, 'holder.js');
 writeFileSync(holder, "console.log('AW2PID=' + process.pid);\nsetInterval(() => {}, 1000);\n");
 const sessionId = randomUUID();
 const startedAt = Date.now();
+const codex = path.join(directory, 'codex');
+const codexId = randomUUID();
+const codexLock = path.join(codex, 'thread-writer-locks', `${codexId}.lock`);
+const codexRollout = path.join(
+  codex,
+  'sessions',
+  '2026',
+  '12',
+  '05',
+  `rollout-2026-12-05T10-00-00-${codexId}.jsonl`,
+);
+mkdirSync(path.dirname(codexLock), { recursive: true });
+mkdirSync(path.dirname(codexRollout), { recursive: true });
+writeFileSync(codexLock, '');
+const codexRecord = (type, payload) =>
+  `${JSON.stringify({ timestamp: new Date().toISOString(), type, payload })}\n`;
+/** Node under Codex's process name, so the backend looks for Codex sessions at all. */
+const codexExe = path.join(directory, 'bin', 'codex.exe');
+mkdirSync(path.dirname(codexExe));
+copyFileSync(process.execPath, codexExe);
+const codexHolder = path.join(directory, 'codex-holder.js');
+// Keeps the session's lock file open, as Codex does while it writes the session.
+writeFileSync(
+  codexHolder,
+  `require('fs').openSync(${JSON.stringify(codexLock)}, 'r+');\n` +
+    "console.log('AW7PID=' + process.pid);\nsetInterval(() => {}, 1000);\n",
+);
 
 const writeSession = (pid, status, waitingFor) =>
   writeFileSync(
@@ -57,7 +95,10 @@ async function sessionFile(ms) {
 
 let opened;
 try {
-  opened = await launchNativeApp({ directory, env: { CLAUDE_CONFIG_DIR: claude } });
+  opened = await launchNativeApp({
+    directory,
+    env: { CLAUDE_CONFIG_DIR: claude, CODEX_HOME: codex },
+  });
   const { page } = opened;
   const invoke = (command) =>
     page.evaluate((name) => window.__TAURI_INTERNALS__.invoke(name), command);
@@ -111,6 +152,32 @@ try {
   await expect(badge).toHaveCount(0, { timeout: 10000 });
   rmSync(path.join(sessions, `${pid}.json`), { force: true });
   console.log('PASS an ended process ties nothing, and a key clears the result');
+
+  writeFileSync(
+    codexRollout,
+    codexRecord('session_meta', { id: codexId, cwd: directory, cli_version: '0.155.1' }) +
+      codexRecord('event_msg', { type: 'task_started', turn_id: 't1' }),
+  );
+  await input.focus();
+  await page.keyboard.type(`& '${codexExe}' '${codexHolder}'`);
+  await page.keyboard.press('Enter');
+  await expect(screen).toContainText(/AW7PID=\d+/, { timeout: 15000 });
+  const codexPid = Number(/AW7PID=(\d+)/.exec(await screen.textContent())[1]);
+  started.push([codexPid, 'codex.exe']);
+  await expect(badge).toHaveText('작업 중', { timeout: 10000 });
+  expect(await invoke('local_tab_agents')).toEqual([
+    expect.objectContaining({ program: 'codex', sessionId: codexId, status: 'busy' }),
+  ]);
+  console.log('PASS a codex process holding a session lock ties the tab to it, in its turn');
+  appendFileSync(codexRollout, codexRecord('event_msg', { type: 'task_complete', turn_id: 't1' }));
+  await expect(badge).toHaveText('완료', { timeout: 10000 });
+  console.log('PASS the turn ending shows done');
+  await input.focus();
+  await page.keyboard.press('Control+C');
+  await expect.poll(() => invoke('local_tab_agents'), { timeout: 10000 }).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(badge).toHaveCount(0, { timeout: 10000 });
+  console.log('PASS the codex process ending ties nothing');
 
   const found = spawnSync('where.exe', ['claude'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
   if (!found) console.log('WAIT claude is not installed: the real CLI was not tried');

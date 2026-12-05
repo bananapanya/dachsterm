@@ -1,3 +1,4 @@
+import type { AgentProgram } from '../../lib/agentResume';
 /** Short numbers and spans for a fixed-width grid. */
 
 export const formatCount = (n: number) =>
@@ -8,6 +9,9 @@ export const formatCount = (n: number) =>
       : String(Math.round(n));
 
 /** A model without its `claude-` prefix, and the reasoning effort it answered with. */
+/** The agent a session is, where it is not the one most are: `Codex`, a name not translated. */
+export const programName = (program: AgentProgram) => (program === 'codex' ? 'Codex' : '');
+
 export const modelLabel = (model: string | null, effort: string | null) =>
   [(model ?? '').replace(/^claude-/, ''), effort ?? ''].filter(Boolean).join(' ');
 

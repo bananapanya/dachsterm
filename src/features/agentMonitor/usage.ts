@@ -1,6 +1,6 @@
 import { tr } from '../../lib/i18n';
 import { formatSpan } from './format';
-import type { UsageView } from './types';
+import type { CodexUsageView, LimitWindow, UsageView } from './types';
 
 /** A reading of the five-hour limit, kept to tell how fast it is being used. */
 export type UsageSample = { at: number; percent: number };
@@ -46,4 +46,25 @@ export function usageAge(usage: UsageView | null, nowMs: number): string | null 
   return age < STALE_USAGE_MS
     ? null
     : tr('agentMonitor.usageAsOf', { span: formatSpan(age / 1000) });
+}
+
+/** A window's length as its label: `5h`, `7d`, `90m`. */
+export function windowLabel(minutes: number | null) {
+  if (minutes === null || minutes <= 0) return '?';
+  if (minutes % 1440 === 0) return `${minutes / 1440}d`;
+  if (minutes % 60 === 0) return `${minutes / 60}h`;
+  return `${minutes}m`;
+}
+
+/**
+ * Codex's usage windows to show beside Claude Code's, the first labelled with the program: none
+ * when no rollout has told them, and no second one where the plan has none.
+ */
+export function codexWindows(usage: CodexUsageView | null | undefined) {
+  const windows = [usage?.primary, usage?.secondary].filter((w) => !!w);
+  return windows.map((w, i) => {
+    const length = windowLabel(w.windowMinutes);
+    const limit: LimitWindow = { usedPercentage: w.usedPercentage, resetsAt: w.resetsAt };
+    return { label: i ? length : tr('agentMonitor.usageCodex', { window: length }), limit };
+  });
 }

@@ -220,7 +220,9 @@ export function drawFooter(grid: Grid, scene: Scene, y: number) {
     cx = grid.text(cx, y, key, p.warning);
     cx = grid.text(cx + 1, y, label, p.dim) + 3;
   }
+  // The hint is the status line setup's, which only Claude Code has.
   const usage = scene.snapshot?.usage;
-  if (usage && !usage.fiveHour && !usage.sevenDay)
+  const claude = scene.actors.some((a) => a.session.program === 'claude');
+  if (claude && usage && !usage.fiveHour && !usage.sevenDay)
     grid.text(cx, y, tr('agentMonitor.usageHint'), p.dim, grid.cols - cx - 1);
 }

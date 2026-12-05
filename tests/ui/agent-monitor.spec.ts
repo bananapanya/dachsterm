@@ -142,3 +142,39 @@ test('lists ended sessions under the table and continues one in its folder', asy
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });
+
+test('shows Codex sessions beside Claude Code ones and continues an ended one', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  for (const theme of ['github-dark', 'pms-retro-light']) {
+    const errors = await open(page, theme, '&ended&codex');
+    const summary = page.locator('.sr-only');
+    await expect(summary).toContainText('pocket-api working 25%');
+    await expect(summary).toContainText('pocket-web ended, old-feature ended');
+    await expect.poll(() => colors(page)).toBeGreaterThan(40);
+    expect(errors).toEqual([]);
+  }
+  const menu = page.getByRole('menu', { name: '세션 메뉴' });
+  const canvas = page.locator('canvas');
+  await canvas.focus();
+  // The Codex session is the fifth running one: its menu has the session's own items.
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: '세션 ID 복사' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: '폴더 경로 복사' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // The ended Codex session, the newest ended row, continues with Codex in its folder.
+  await canvas.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+F10');
+  await menu.getByRole('menuitem', { name: /이 세션 이어서/ }).click();
+  expect(await page.evaluate(() => window.__resumed)).toEqual([
+    {
+      machine: 'local',
+      folder: 'E:/Work/pocket-web',
+      line: 'codex resume 0f8e5f8c-3a6b-4c1e-9d2a-000000000006',
+    },
+  ]);
+});

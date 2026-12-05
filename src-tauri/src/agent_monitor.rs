@@ -1,5 +1,5 @@
-//! Agent monitor (AM): Claude Code sessions on this PC, in its running WSL distributions and on the
-//! servers of open SSH tabs. Reading the files and building the views is the `agent-monitor`
+//! Agent monitor (AM): Claude Code and Codex sessions on this PC, in its running WSL distributions
+//! and on the servers of open SSH tabs. Reading the files and building the views is the `agent-monitor`
 //! crate's work; this module only reaches the machines. Reading changes and starts nothing; only
 //! the status line setup the user asks for writes (`statusline_setup`).
 mod sources;
@@ -7,12 +7,12 @@ pub mod statusline_setup;
 
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use agent_monitor::{
-    Discovery, EndedReader, EndedView, LastUsage, MachineKind, MachineMonitor, MachineView,
-    ReadRequest, SessionView, Snapshot,
+    CodexLimits, Discovery, EndedReader, EndedView, LastUsage, MachineKind, MachineMonitor,
+    MachineView, ReadRequest, SessionView, Snapshot,
 };
 use serde::Deserialize;
 use sources::Source;
-pub(crate) use sources::claude_dir;
+pub(crate) use sources::{claude_dir, codex_dir};
 use std::{
     collections::HashMap,
     sync::Mutex,
@@ -44,6 +44,8 @@ struct Slot {
     last: Vec<SessionView>,
     /// The newest usage numbers the machine's status line copies held, kept while it is read.
     usage: Option<LastUsage>,
+    /// The newest Codex usage limits the machine's rollouts held, likewise.
+    codex: Option<CodexLimits>,
     /// The sessions that ended lately, from the last read that listed them.
     ended: Vec<EndedView>,
 }
@@ -66,11 +68,11 @@ struct Read {
     ended: Option<Vec<EndedView>>,
 }
 
+/// The sessions running on the machine, Claude Code's and Codex's.
 fn live_ids(discovery: &Discovery) -> Vec<String> {
-    discovery
-        .sessions
-        .iter()
-        .map(|s| s.file.session_id.clone())
+    let claude = discovery.sessions.iter().map(|s| s.file.session_id.clone());
+    claude
+        .chain(discovery.codex.iter().map(|s| s.id.clone()))
         .collect()
 }
 
@@ -159,6 +161,7 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>, ended: bool) -> Snapshot
                 view: job.view.clone(),
                 last: Vec::new(),
                 usage: None,
+                codex: None,
                 ended: Vec::new(),
             });
             slot.view.label = job.view.label;
@@ -188,6 +191,7 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>, ended: bool) -> Snapshot
         match result {
             Ok((machine, outcome)) => {
                 slot.usage = machine.monitor.last_usage().cloned();
+                slot.codex = machine.monitor.codex_limits();
                 slot.machine = Some(machine);
                 match outcome {
                     Ok(read) => {
@@ -223,7 +227,8 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>, ended: bool) -> Snapshot
         .flat_map(|slot| slot.ended.iter().cloned())
         .collect();
     ended.sort_by_key(|e| std::cmp::Reverse(e.modified));
-    let mut snapshot = Snapshot::build(now, machines, sessions, &usage);
+    let codex: Vec<CodexLimits> = slots.values().filter_map(|slot| slot.codex).collect();
+    let mut snapshot = Snapshot::build(now, machines, sessions, &usage).with_codex(&codex);
     snapshot.ended = ended;
     snapshot
 }
@@ -275,7 +280,7 @@ async fn read(
         });
         Ok(Read {
             views: machine.monitor.views(&id, now),
-            unreadable,
+            unreadable: unreadable + machine.monitor.codex_unreadable(),
             ended,
         })
     }

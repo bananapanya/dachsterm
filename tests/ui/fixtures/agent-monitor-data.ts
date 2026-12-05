@@ -15,6 +15,7 @@ function session(
 ): SessionView {
   return {
     machine: 'local',
+    program: 'claude',
     sessionId: over.key.split('/')[1],
     pid: 100,
     title: null,
@@ -203,6 +204,49 @@ export function sampleSnapshot(now: number): Snapshot {
       // Older than a week.
       ended(now, 'local', 5, 'E:/Work/too-old', 8 * 24 * 60, true, null),
     ],
+    codexUsage: { primary: null, secondary: null, asOf: null, source: null },
+  };
+}
+
+/**
+ * The sample with a running Codex session after the others, a Codex session that ended an hour
+ * ago (its row named by its thread) and Codex's own usage, a plan with one window.
+ */
+export function withCodex(snapshot: Snapshot, now: number): Snapshot {
+  const id = '019a6f1e-7c2d-7b3e-8f4a-5b6c7d8e9f00';
+  const running = session(now, {
+    key: `local/${id}`,
+    name: 'pocket-api',
+    program: 'codex',
+    pid: 0,
+    title: '로그 회전 추가',
+    entrypoint: 'codex_cli_rs',
+    version: '0.155.1',
+    model: 'gpt-6.2-astra',
+    effort: 'medium',
+    context: { used: 68_000, window: 272_000, windowKnown: true, percent: 25 },
+    tokens: { input: 52_000, output: 9_400, cacheRead: 410_000, cacheCreation: 0 },
+    tools: 6,
+    errors: 0,
+    lastPrompt: '로그 파일이 커지지 않게 회전 추가해줘',
+    gitBranch: 'feat/log-rotate',
+    activity: { kind: 'tool', name: 'exec_command', target: 'cargo test' },
+    events: events(now, [[20, 'tool', 'exec_command', 'cargo test']]),
+  });
+  const gone: EndedView = {
+    ...ended(now, 'local', 6, 'E:/Work/pocket-web', 60, true, '첫 화면 정리'),
+    program: 'codex',
+  };
+  return {
+    ...snapshot,
+    sessions: [...snapshot.sessions, running],
+    ended: [...snapshot.ended, gone],
+    codexUsage: {
+      primary: { usedPercentage: 41, windowMinutes: 300, resetsAt: now + 95 * minute },
+      secondary: null,
+      asOf: now - 20_000,
+      source: running.key,
+    },
   };
 }
 

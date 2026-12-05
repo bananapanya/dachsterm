@@ -7,7 +7,7 @@ import { UserError } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme, selectTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
-import { sampleSnapshot } from './agent-monitor-data';
+import { sampleSnapshot, withCodex } from './agent-monitor-data';
 import { liveFeed } from './agent-monitor-live';
 
 declare global {
@@ -22,10 +22,11 @@ declare global {
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme');
 // `?live` feeds new events every 1.5 seconds; `&usage=90` sets the five-hour usage; `&ended` adds
-// the ended sessions under the table.
+// the ended sessions under the table; `&codex` adds Codex sessions and usage.
 const live = params.has('live');
 const sample = (now: number): Snapshot => {
-  const snapshot = sampleSnapshot(now);
+  const base = sampleSnapshot(now);
+  const snapshot = params.has('codex') ? withCodex(base, now) : base;
   return params.has('ended') ? snapshot : { ...snapshot, ended: [] };
 };
 const usage = params.get('usage');

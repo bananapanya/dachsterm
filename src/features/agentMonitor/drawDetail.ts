@@ -1,7 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { poseLabel } from './drawTop';
 import { drawSubagents } from './drawSubagents';
-import { formatSpan, modelLabel } from './format';
+import { formatSpan, modelLabel, programName } from './format';
 import type { Grid } from './grid';
 import { poseOf, type Actor } from './scene';
 import type { Warning } from './types';
@@ -92,7 +92,9 @@ export function drawDetail(
   y = drawSubagents(grid, s.subagents, x, y, w, subsEnd, t, nowMs);
   line(tr('agentMonitor.detailPrompt'), s.lastPrompt ?? '');
   const model = modelLabel(s.model, s.effort);
-  const facts = [model, s.gitBranch && `⎇ ${s.gitBranch}`, s.cwd].filter(Boolean).join('  ');
+  const facts = [programName(s.program), model, s.gitBranch && `⎇ ${s.gitBranch}`, s.cwd]
+    .filter(Boolean)
+    .join('  ');
   line(tr('agentMonitor.detailModel'), facts, p.dim);
   const notes = [
     s.partial ? tr('agentMonitor.partial') : '',

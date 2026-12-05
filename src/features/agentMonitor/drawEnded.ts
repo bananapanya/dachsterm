@@ -1,7 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { endedName } from './ended';
 import { machineName, type Geometry } from './drawTop';
-import { clipCells, clockTime, formatSpan } from './format';
+import { clipCells, clockTime, formatSpan, programName } from './format';
 import type { Grid } from './grid';
 import type { EndedView, MachineView } from './types';
 
@@ -67,7 +67,9 @@ function drawFacts(grid: Grid, e: EndedView, x: number, y: number, w: number) {
   let cx = x;
   if (e.folderExists === false)
     cx = grid.text(cx, y, tr('agentMonitor.endedFolderGone'), p.warning, w) + 1;
-  const words = [e.gitBranch && `⎇ ${e.gitBranch}`, e.firstPrompt].filter(Boolean).join('  ');
+  const words = [programName(e.program), e.gitBranch && `⎇ ${e.gitBranch}`, e.firstPrompt]
+    .filter(Boolean)
+    .join('  ');
   grid.text(cx, y, words, p.dim, w - (cx - x));
 }
 
@@ -87,6 +89,7 @@ export function drawEndedDetail(grid: Grid, e: EndedView, area: number[], nowMs:
     [e.cwd, e.folderExists === false ? p.warning : p.text],
     [
       [
+        programName(e.program),
         e.gitBranch && `⎇ ${e.gitBranch}`,
         tr('agentMonitor.endedWritten', { time: clockTime(e.modified) }),
         tr('agentMonitor.endedAgo', { span: formatSpan((nowMs - e.modified) / 1000) }),

@@ -231,15 +231,20 @@ pub fn read_local(
     ended: bool,
 ) -> Result<super::Read> {
     let claude = claude_dir()?;
-    let discovery = agent_monitor::fs::discover(&claude, alive);
+    let codex = codex_dir()?;
+    let mut discovery = agent_monitor::fs::discover(&claude, alive);
+    discovery.codex = agent_monitor::fs::codex_sessions(&codex);
     let unreadable = discovery.unreadable;
     let live = super::live_ids(&discovery);
     let monitor = &mut machine.monitor;
     let requests = monitor.plan(discovery, Limits::LOCAL, now);
     let chunks = agent_monitor::fs::read(&requests);
     monitor.apply(&chunks, Limits::LOCAL);
+    let unreadable = unreadable + monitor.codex_unreadable();
     let ended = ended.then(|| {
-        let found = agent_monitor::fs::ended(&claude, now, &machine.ended.known());
+        let known = machine.ended.known();
+        let mut found = agent_monitor::fs::ended(&claude, now, &known);
+        found.extend(agent_monitor::fs::codex_ended(&codex, now, &known));
         let live: Vec<&str> = live.iter().map(String::as_str).collect();
         machine.ended.views(id, found, &live, now, |dir| {
             Some(std::path::Path::new(dir).is_dir())
@@ -262,6 +267,18 @@ pub fn claude_dir() -> Result<std::path::PathBuf> {
             std::env::var_os(home).ok_or(Msg::NATIVE_AGENT_MONITOR_NO_HOME.text())?,
         )
         .join(".claude"),
+    })
+}
+
+/// This PC's Codex folder: `CODEX_HOME`, or `.codex` in the user's folder, as Codex itself reads.
+pub fn codex_dir() -> Result<std::path::PathBuf> {
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    Ok(match std::env::var_os("CODEX_HOME") {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => std::path::PathBuf::from(
+            std::env::var_os(home).ok_or(Msg::NATIVE_AGENT_MONITOR_NO_HOME.text())?,
+        )
+        .join(".codex"),
     })
 }
 
