@@ -21,18 +21,30 @@ import {
   type GraphRow,
 } from './commitGraphModel';
 import type { DiffFile } from './gitDiff';
+import { refTargetOf, type RefMenu } from './gitManage';
 import { repoFilePath } from './gitViewModel';
 import { useCommitDetail, type DetailState } from './useCommitGraph';
 import { useCommitHover } from './useCommitHover';
 
 const maxPills = 3;
 
-function RefPills({ refs }: { refs: GraphRef[] }) {
+/** A pill's right click opens its branch's or tag's menu instead of the commit's. */
+function RefPills({ refs, refMenu }: { refs: GraphRef[]; refMenu?: RefMenu }) {
   if (!refs.length) return null;
   const pills = rowRefs(refs);
   const rest = pills.slice(maxPills);
+  const onContextMenu = (event: MouseEvent<HTMLElement>) => {
+    const pill = (event.target as Element).closest('.git-graph-ref');
+    const index = pill ? [...event.currentTarget.children].indexOf(pill) : -1;
+    const item = index >= 0 && index < maxPills ? pills[index]?.item : undefined;
+    const target = item && refTargetOf(item);
+    if (!target || !refMenu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    refMenu(target, { x: event.clientX, y: event.clientY });
+  };
   return (
-    <span className="git-graph-refs">
+    <span className="git-graph-refs" onContextMenu={onContextMenu}>
       {pills.slice(0, maxPills).map((pill) => (
         <CommitRefPill
           key={`${pill.item.kind}:${pill.item.name}`}
@@ -58,6 +70,7 @@ type RowHandlers = {
   hoverClose: () => void;
   openFile: (file: DiffFile, commit: GraphCommit, pinned: boolean) => void;
   fileMenu: (file: DiffFile, at: MenuPoint | HTMLElement) => void;
+  refMenu?: RefMenu;
 };
 
 function Row({
@@ -120,7 +133,7 @@ function Row({
       >
         <CommitGraphLanes row={row} columns={columns} step={step} current={current} />
         <span className="git-graph-subject">{commit.subject}</span>
-        <RefPills refs={commit.refs} />
+        <RefPills refs={commit.refs} refMenu={on.refMenu} />
       </div>
       {opened && (
         <CommitGraphDetail
@@ -145,12 +158,14 @@ export function CommitList({
   folder,
   notice,
   openFile,
+  refMenu,
 }: {
   commits: GraphCommit[];
   source: Source;
   folder: string;
   notice: (text: string) => void;
   openFile: (file: DiffFile, origin: CommitFileOrigin, pinned: boolean) => void;
+  refMenu?: RefMenu;
 }) {
   const { rows, columns } = useMemo(() => layoutGraph(commits), [commits]);
   const step = graphStep(columns);
@@ -179,6 +194,7 @@ export function CommitList({
   const openedCommit = commits.find((commit) => commit.hash === opened);
   const on: RowHandlers = {
     toggle,
+    refMenu,
     commitMenu: (commit, at) =>
       setMenu({
         at: point(at),

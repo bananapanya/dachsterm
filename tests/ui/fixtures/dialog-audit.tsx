@@ -82,7 +82,16 @@ function GitDialog({
   const write = useGitWrite({ session: undefined, repo, refresh: noop, notice: noop, ask: noop });
   const request =
     kind === 'discard' ? { kind, target: { paths: [longPath], untracked: [longPath] } } : { kind };
-  return <GitWriteDialog request={request} repo={repo} close={noop} write={write} ask={noop} />;
+  return (
+    <GitWriteDialog
+      request={request}
+      repo={repo}
+      close={noop}
+      write={write}
+      ask={noop}
+      refMenu={noop}
+    />
+  );
 }
 
 function Harness() {

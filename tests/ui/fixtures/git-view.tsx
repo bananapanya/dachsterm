@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { CommitDetail, GitGraphResult } from '../../../src/features/git/commitGraphModel';
 import type { GitRow, GitViewResult } from '../../../src/features/git/gitViewModel';
 import type { GitApplyResult } from '../../../src/features/git/gitWrite';
+import type { StashList } from '../../../src/features/git/gitManage';
 import type { TerminalSession } from '../../../src/features/terminal/session';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
@@ -24,6 +25,12 @@ declare global {
       calls: { command: string; args: Record<string, unknown> }[];
       /** What `git_apply` answers, when it is not simply done. */
       applyResult?: GitApplyResult;
+      /** Answers for the next `git_apply` calls, in order, before `applyResult`. */
+      applyResults?: GitApplyResult[];
+      /** `git_stash_list`'s answer; none when absent. */
+      stashes?: StashList;
+      /** `git_tag_list`'s tags. */
+      tags?: string[];
       /** The terminal's screen: `alternate` while a full-screen program runs. */
       buffer: 'normal' | 'alternate';
       /** What the view typed in the terminal. */
@@ -58,7 +65,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       )
         return null;
       if (command === 'git_apply')
-        return state.applyResult ?? { kind: 'done', commands: ['git add -A'] };
+        return (
+          state.applyResults?.shift() ??
+          state.applyResult ?? { kind: 'done', commands: ['git add -A'] }
+        );
+      if (command === 'git_stash_list')
+        return structuredClone(state.stashes ?? { stashes: [], truncated: false });
+      if (command === 'git_tag_list') return { tags: state.tags ?? [], truncated: false };
       if (command === 'git_refs')
         return {
           root: '/srv/app',

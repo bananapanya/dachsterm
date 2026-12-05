@@ -103,6 +103,8 @@ fn main() {
             "local_git_status",
             "git_view",
             "git_apply",
+            "git_stash_list",
+            "git_tag_list",
             "kube_detect",
             "kube_save",
             "kube_snapshot",

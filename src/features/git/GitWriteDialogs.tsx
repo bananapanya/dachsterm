@@ -1,50 +1,13 @@
 import { richText, tr } from '../../lib/i18n';
-import type { FormEvent, ReactNode } from 'react';
-import { defaultChoice, Dialog } from '../../components/Dialog';
+import { Confirm, FormDialog, text } from './GitDialogParts';
 import { GitBranchPicker } from './GitBranchPicker';
+import type { RefMenu } from './gitManage';
+import { GitManageDialog } from './GitManageDialogs';
 import type { GitViewRepo } from './gitViewModel';
 import { networkCommands, type DiscardTarget, type GitDialogRequest } from './gitWrite';
 import type { GitWrite } from './useGitWrite';
 
 const maxListed = 200;
-
-/** A yes-or-no question. The answer that loses nothing is the one already chosen. */
-function Confirm({
-  title,
-  action,
-  danger,
-  children,
-  close,
-  confirm,
-}: {
-  title: string;
-  action: string;
-  danger?: boolean;
-  children: ReactNode;
-  close: () => void;
-  confirm: () => void;
-}) {
-  return (
-    <Dialog title={title} size="small" close={close}>
-      {children}
-      <div className="form-actions">
-        <button type="button" ref={defaultChoice} onClick={close}>
-          {tr('common.cancel')}
-        </button>
-        <button
-          type="button"
-          className={danger ? 'danger' : 'primary'}
-          onClick={() => {
-            close();
-            confirm();
-          }}
-        >
-          {action}
-        </button>
-      </div>
-    </Dialog>
-  );
-}
 
 function DiscardDialog({
   target,
@@ -103,45 +66,6 @@ function DiscardDialog({
   );
 }
 
-/** A form that closes itself and reports through the view, where the next action starts clean. */
-function FormDialog({
-  title,
-  action,
-  close,
-  submit,
-  children,
-}: {
-  title: string;
-  action: string;
-  close: () => void;
-  submit: (form: FormData) => void;
-  children: ReactNode;
-}) {
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    close();
-    submit(form);
-  };
-  return (
-    <Dialog title={title} size="small" close={close}>
-      <form onSubmit={onSubmit}>
-        {children}
-        <div className="form-actions">
-          <button type="button" onClick={close}>
-            {tr('common.cancel')}
-          </button>
-          <button type="submit" className="primary">
-            {action}
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-const text = (form: FormData, name: string) => String(form.get(name) ?? '');
-
 /** The dialog one Git action asked for. */
 export function GitWriteDialog({
   request,
@@ -149,12 +73,15 @@ export function GitWriteDialog({
   close,
   write,
   ask,
+  refMenu,
 }: {
   request: GitDialogRequest;
   repo: GitViewRepo;
   close: () => void;
   write: GitWrite;
   ask: (request: GitDialogRequest) => void;
+  /** Opens a branch's or tag's menu from the branch picker. */
+  refMenu: RefMenu;
 }) {
   switch (request.kind) {
     case 'discard':
@@ -196,7 +123,9 @@ export function GitWriteDialog({
         </Confirm>
       );
     case 'checkout':
-      return <GitBranchPicker repo={repo} close={close} write={write} ask={ask} />;
+      return (
+        <GitBranchPicker repo={repo} close={close} write={write} ask={ask} refMenu={refMenu} />
+      );
     case 'branchCreate':
       return (
         <FormDialog
@@ -264,6 +193,10 @@ export function GitWriteDialog({
             {tr('git.gitWriteDialogs.excludeFileFromTracking')}
           </label>
         </FormDialog>
+      );
+    default:
+      return (
+        <GitManageDialog request={request} repo={repo} close={close} write={write} ask={ask} />
       );
   }
 }

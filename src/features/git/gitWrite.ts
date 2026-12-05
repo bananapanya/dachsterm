@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import type { GitManageRequest } from './gitManage';
 /** What the Git view asks `git_apply` to do (`git_apply.rs`), and how its answers read. */
 export type GitAction =
   | { kind: 'stage'; paths: string[] | null }
@@ -9,14 +10,24 @@ export type GitAction =
   | { kind: 'checkout'; branch: string }
   | { kind: 'stashPush'; message: string; includeUntracked: boolean }
   | { kind: 'stashPop' }
-  | { kind: 'tag'; name: string; message: string };
+  | { kind: 'tag'; name: string; message: string }
+  /** GV.5. `force` is `-D`, chosen separately after `-d` said the branch is not merged. */
+  | { kind: 'branchDelete'; name: string; force: boolean }
+  | { kind: 'branchRename'; from: string; to: string }
+  /** `head` is the commit the view showed; Git is not asked when HEAD has moved since. */
+  | { kind: 'undoCommit'; head: string }
+  | { kind: 'stashApply'; index: number; hash: string; pop: boolean }
+  | { kind: 'stashDrop'; index: number; hash: string }
+  | { kind: 'stashPaths'; paths: string[]; includeUntracked: boolean }
+  | { kind: 'tagDelete'; name: string }
+  | { kind: 'ignoreAdd'; pattern: string };
 
 export type GitApplyResult =
   | { kind: 'done'; commands: string[] }
   | {
       kind: 'failed';
       commands: string[];
-      reason: 'identity' | 'noGit' | 'timeout' | 'tooLarge' | 'git';
+      reason: 'identity' | 'noGit' | 'timeout' | 'tooLarge' | 'notMerged' | 'changed' | 'git';
       detail: string;
     };
 
@@ -30,6 +41,10 @@ const failureAdvice = {
   },
   get tooLarge() {
     return tr('git.gitWrite.gitOutputWasTooLarge');
+  },
+  notMerged: '',
+  get changed() {
+    return tr('git.gitManage.listChanged');
   },
   git: '',
 };
@@ -79,16 +94,24 @@ export function branchChoices(refs: string[], current: string | null): BranchCho
   return { local: heads.filter((name) => name !== current), remote };
 }
 
-export type BranchPick = { kind: 'create' | 'local' | 'remote'; name: string };
+export type BranchPick = { kind: 'create' | 'local' | 'remote' | 'tag'; name: string };
 
-/** The rows of the branch picker, narrowed by what was typed. Creating one is always offered. */
-export function branchPicks(choices: BranchChoices, filter: string): BranchPick[] {
+/**
+ * The rows of the branch picker, narrowed by what was typed. Creating one is always offered. Tags
+ * come last: choosing one opens its menu.
+ */
+export function branchPicks(
+  choices: BranchChoices,
+  filter: string,
+  tags: readonly string[] = [],
+): BranchPick[] {
   const wanted = filter.trim().toLowerCase();
   const matches = (name: string) => name.toLowerCase().includes(wanted);
   return [
     { kind: 'create', name: '' },
     ...choices.local.filter(matches).map((name): BranchPick => ({ kind: 'local', name })),
     ...choices.remote.filter(matches).map((name): BranchPick => ({ kind: 'remote', name })),
+    ...tags.filter(matches).map((name): BranchPick => ({ kind: 'tag', name })),
   ];
 }
 
@@ -107,7 +130,8 @@ export type GitDialogRequest =
   | { kind: 'branchCreate'; name?: string }
   | { kind: 'checkout' }
   | { kind: 'tag' }
-  | { kind: 'stash' };
+  | { kind: 'stash' }
+  | GitManageRequest;
 
 export type GitLogEntry = {
   id: number;

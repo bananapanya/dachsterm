@@ -131,6 +131,8 @@
     "allow-local-git-status",
     "allow-git-view",
     "allow-git-apply",
+    "allow-git-stash-list",
+    "allow-git-tag-list",
     "allow-kube-detect",
     "allow-kube-save",
     "allow-kube-snapshot",
