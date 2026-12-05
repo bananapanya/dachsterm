@@ -27,8 +27,26 @@ export const testBinary = () =>
  * person, or for a real pointer, which reaches only a window on screen. `env` adds to the app's
  * environment, and `stderr` receives what the app writes there. `stop()` closes the app as a user would and kills it only if it does not end;
  * `stop({ force: true })` kills it at once with its children, as a crash would.
+ *
+ * The app reopens the last work at start; a script that restarts the app with the same data would
+ * find its tabs back. That setting is turned off on the first start of a data folder unless
+ * `lastWork` is true, so it holds from the next start on (the first start has no last work).
  */
-export async function launchNativeApp({
+export async function launchNativeApp(options) {
+  const opened = await launchPage(options);
+  if (!options.lastWork) await lastWorkOff(opened.page);
+  return opened;
+}
+
+/** Turns off reopening the last work at start, for scripts that restart the app themselves. */
+export async function lastWorkOff(page) {
+  await page.evaluate(() => {
+    if (!localStorage.getItem('dachsterm.lastWork.start'))
+      localStorage.setItem('dachsterm.lastWork.start', 'off');
+  });
+}
+
+async function launchPage({
   executable = testBinary(),
   directory,
   visible = false,

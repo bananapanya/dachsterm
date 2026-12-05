@@ -2,19 +2,21 @@ import { useState } from 'react';
 import { defaultChoice, Dialog } from '../components/Dialog';
 import { useTranslation } from '../lib/i18n';
 import { composingEnter } from './WorkspaceSaveDialog';
-import { skippedLines, type PlannedTab, type RestorePlan } from './workspaceRestore';
+import { readLastWorkSettings } from './lastWorkSettings';
+import { agentTabs, skippedLines, type PlannedTab, type RestorePlan } from './workspaceRestore';
 import { tunnelRoute } from './workspaceSnapshot';
 import './namedWorkspaces.css';
 
-/** What the user chose to start along with the tabs. */
-export type OpenChoice = { chats: boolean; tunnels: string[] };
+/** What the user chose to start along with the tabs, and whether agents continue (AW.12). */
+export type OpenChoice = { chats: boolean; tunnels: string[]; agents: boolean };
 
 const line = (tab: PlannedTab) => `${tab.label}${tab.folder ? ` · ${tab.folder}` : ''}`;
 
 /**
  * Asks before a workspace opens: the tabs it opens, what it leaves out and why, the open tabs it
- * keeps, and the chats and tunnels to start. Chats start unchecked, since a chat runs its agent
- * program; saved tunnels start checked, and only once their tab connects.
+ * keeps, and the chats, tunnels and agents to start. Chats start unchecked, since a chat runs its
+ * agent program; saved tunnels start checked, and only once their tab connects. Continuing agents
+ * starts as the settings' "continue agents" is.
  */
 export function WorkspaceOpenDialog({
   name,
@@ -36,6 +38,7 @@ export function WorkspaceOpenDialog({
   const t = useTranslation();
   const [chats, setChats] = useState(false);
   const [tunnels, setTunnels] = useState(() => new Set(plan?.tunnels.map((t) => t.id)));
+  const [agents, setAgents] = useState(() => readLastWorkSettings().agents);
   if (!plan)
     return (
       <Dialog title={t('app.workspaceOpenDialog.title', { name })} size="small" close={close}>
@@ -63,7 +66,7 @@ export function WorkspaceOpenDialog({
           e.preventDefault();
           if (nothing) return;
           close();
-          open({ chats, tunnels: [...tunnels] });
+          open({ chats, tunnels: [...tunnels], agents });
         }}
       >
         <section aria-label={t('app.workspaceOpenDialog.tabsToOpen')}>
@@ -86,6 +89,12 @@ export function WorkspaceOpenDialog({
           <label className="checkbox">
             <input type="checkbox" checked={chats} onChange={(e) => setChats(e.target.checked)} />
             {t('app.workspaceOpenDialog.chats', { count: chatTabs.length })}
+          </label>
+        )}
+        {agentTabs(plan) > 0 && (
+          <label className="checkbox">
+            <input type="checkbox" checked={agents} onChange={(e) => setAgents(e.target.checked)} />
+            {t('app.workspaceOpenDialog.agents', { count: agentTabs(plan) })}
           </label>
         )}
         {plan.tunnels.length > 0 && (

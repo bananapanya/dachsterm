@@ -8,6 +8,7 @@ import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { Profile } from '../lib/ipc';
 import { tr } from '../lib/i18n';
 import { hookedLaunch } from './agentHookLaunch';
+import { noteAgentStart } from './agentRestore';
 import { agentOpening, favoritePlaceOf, type FolderFavorite } from './folderFavorites';
 import { folderOf, type Opening, type TabPlace } from './tabOpening';
 import { useFolderFavorites } from './useFolderFavorites';
@@ -70,6 +71,8 @@ export function useAgentLaunch(
       at.opened?.(session);
       void serverStart(session, at).then(async (start) => {
         const result = await connectWithLaunch(session, secret, remember, start);
+        noteAgentStart(session, start.launch, result);
+        at.launched?.(result);
         if (result !== 'noPrompt') return;
         const line = firstLine(start);
         // A restored workspace opens many tabs at once; each says it in its own tab instead.

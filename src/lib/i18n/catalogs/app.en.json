@@ -406,5 +406,21 @@
   "app.workspaceSnapshot.overflow": "{count} tabs over the limit of 64",
   "app.workspaceSnapshot.routeLocal": "My PC {port} → {host}:{target}",
   "app.workspaceSnapshot.routeRemote": "Server {port} → {host}:{target}",
-  "app.workspaceSnapshot.tab": "Tab"
+  "app.workspaceSnapshot.tab": "Tab",
+  "app.lastWork.agents": "Continue agents",
+  "app.lastWork.description": "Opens the windows and tabs that were open last time, in the same layout and folders.",
+  "app.lastWork.dismiss": "Not now",
+  "app.lastWork.failed": "Could not open the last work: {reason}",
+  "app.lastWork.generalSummary": "Sets what the app does when it starts.",
+  "app.lastWork.help": "The last work is saved whenever tabs, layout or folders change, and the last save stays even if the app ends suddenly. With Continue agents on, a tab that ran an agent gets one line typed and run to continue it: its session when known, otherwise the folder's most recent conversation. Scrollback, typed commands, conversations and secrets are not saved.",
+  "app.lastWork.latest": "The session was not known, so the folder's most recent conversation was continued.",
+  "app.lastWork.restore": "Restore last work ({tabs} tabs, {agents} agents)",
+  "app.lastWork.stalled": "The last two starts did not finish restoring, so it was not opened right away.",
+  "app.lastWork.start": "Last work at start",
+  "app.lastWork.startAsk": "Ask",
+  "app.lastWork.startOff": "Don't restore",
+  "app.lastWork.startRestore": "Restore right away",
+  "app.lastWork.title": "Last work",
+  "app.lastWork.windowFailed": "Could not move it to a window of its own, so it stays a tab.",
+  "app.workspaceOpenDialog.agents": "Continue {count} agents (types and runs one line in each tab that ran an agent.)"
 }

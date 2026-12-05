@@ -114,7 +114,7 @@ describe('capturing the window as a workspace', () => {
   it('keeps terminal tabs by ID in their groups, drops a group left empty, and counts the rest', () => {
     const capture = captureWorkspace(layout, { sessions });
     expect(capture.data).toEqual({
-      v: 1,
+      v: 2,
       root: {
         type: 'split',
         dir: 'row',
@@ -205,6 +205,44 @@ describe('capturing the window as a workspace', () => {
         program: 'claude',
       },
       { kind: 'chat', place: { kind: 'local' }, label: '이 PC', folder: '', program: 'codex' },
+    ]);
+  });
+
+  it("keeps a terminal tab's agent where one can be typed again, and a chat's history entry", () => {
+    const agent = { program: 'claude' as const, session: '0b6c1f2e-8d3a-4c5b-9e7f-1a2b3c4d5e6f' };
+    const agents = captureWorkspace(layout, { sessions, agent: () => agent });
+    const [first, second] = agents.data!.root.type === 'split' ? agents.data!.root.children : [];
+    // SSH and this PC's shell keep it; a cluster tab and a serial line never had a shell to type to.
+    expect(first.type === 'group' && first.tabs.map((t) => 'agent' in t && t.agent)).toEqual([
+      agent,
+      agent,
+    ]);
+    expect(second.type === 'group' && second.tabs.some((t) => 'agent' in t)).toBe(false);
+    const chat = () => ({
+      kind: 'local' as const,
+      folder: '/w',
+      program: 'claude' as const,
+      label: '이 PC',
+      history: 'h1',
+    });
+    const chatLayout: Layout = { root: group('g', [{ kind: 'chat', id: 'c' }]), focused: 'g' };
+    expect(captureWorkspace(chatLayout, { sessions, chat }).tabs).toEqual([
+      expect.objectContaining({ kind: 'chat', history: 'h1' }),
+    ]);
+  });
+
+  it('keeps the folder a restored tab was saved with until the tab knows its own', () => {
+    const fresh = fake({ tabId: 'n', kind: 'ssh', profile: profile('p9') });
+    const known = fake({ tabId: 'k', kind: 'ssh', profile: profile('p8'), directory: '/now' });
+    const tmux = fake({ tabId: 't', kind: 'ssh', profile: profile('p7', { tmuxSession: 'main' }) });
+    const capture = captureWorkspace(
+      { root: group('g', [session('n'), session('k'), session('t')]), focused: 'g' },
+      { sessions: [fresh, known, tmux], folder: () => '/saved' },
+    );
+    expect(capture.tabs.map((t) => (t.kind === 'saved' ? t.folder : null))).toEqual([
+      '/saved',
+      '/now',
+      undefined,
     ]);
   });
 

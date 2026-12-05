@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-detached-report"
+description = "Enables the detached_report command without any pre-configured scope."
+commands.allow = ["detached_report"]
+
+[[permission]]
+identifier = "deny-detached-report"
+description = "Denies the detached_report command without any pre-configured scope."
+commands.deny = ["detached_report"]
