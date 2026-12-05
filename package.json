@@ -53,6 +53,7 @@
     "test:agent-hooks": "node scripts/test-agent-hooks-native.mjs",
     "test:agent-channel": "node scripts/test-agent-channel-native.mjs",
     "test:agent-channel:real": "node scripts/test-agent-channel-native.mjs --real",
+    "test:agent-channel:wsl": "node scripts/test-agent-channel-native.mjs --wsl",
     "test:agent-channel:ssh": "node scripts/test-agent-channel-ssh-native.mjs",
     "test:local-conpty": "node scripts/test-local-conpty-native.mjs",
     "test:import-detect": "node scripts/test-import-detect-native.mjs",
