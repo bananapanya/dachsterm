@@ -73,6 +73,19 @@ try {
   const session = await sessionOf();
   pid = session.pid;
   console.log(`PASS the session started in the app's tab appears`);
+  // AW.5: the review's session scope reads the same transcript again; only paths come back.
+  const changes = await page.evaluate(
+    (sessionId) =>
+      window.__TAURI_INTERNALS__.invoke('agent_session_changes', {
+        machine: 'local',
+        program: 'claude',
+        sessionId,
+      }),
+    session.sessionId,
+  );
+  expect(changes.kind).toBe('files');
+  expect(Array.isArray(changes.paths) && typeof changes.partial === 'boolean').toBe(true);
+  console.log(`PASS the session's edited files are read again (${changes.paths.length})`);
 
   // The status line runs after the reply; the account's limits come with a later redraw. Only the
   // names of the keys are printed, never the values the file holds.

@@ -14,6 +14,7 @@ pub mod fs;
 mod lines;
 mod monitor;
 pub mod protocol;
+pub mod session_changes;
 mod session_file;
 pub mod setup;
 mod statusline;

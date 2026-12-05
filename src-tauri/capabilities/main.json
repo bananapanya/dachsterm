@@ -78,6 +78,7 @@
     "allow-agent-hooks-uninstall",
     "allow-agent-hooks-machines",
     "allow-agent-hooks-launch",
+    "allow-agent-session-changes",
     "core:window:allow-close",
     "allow-edit-close",
     "allow-vault-status",

@@ -15,6 +15,8 @@ import {
 } from './gitDiff';
 import { deliveryText, promptText, type Delivery, type ReviewNote } from './review';
 import { NoteComposer, NoteList } from './ReviewNotes';
+import { BaseChoice, ScopeControl, useSessionScope } from './ReviewScope';
+import type { ReviewSession } from './sessionScope';
 import { parseUnifiedDiff, selectionRange, splitRows, unifiedRows, type Row } from './unifiedDiff';
 import { useReviewData, type ReviewData } from './useReviewData';
 import './review.css';
@@ -23,12 +25,6 @@ import './review.css';
 const SPLIT_WIDTH = 900;
 /** Below this width the file list becomes a drop-down above the diff. */
 const LIST_WIDTH = 640;
-/** The base choice of a review opened on two revisions. Branch choices are full ref names. */
-const COMPARED = '@compare';
-
-function baseValue(base: DiffBase) {
-  return base.kind === 'branch' ? base.ref : base.kind === 'refs' ? COMPARED : '';
-}
 
 const counts = (file: DiffFile) =>
   file.binary
@@ -127,6 +123,7 @@ export function ReviewPane({
   source,
   folder,
   base,
+  session,
   target,
   send,
 }: {
@@ -135,12 +132,15 @@ export function ReviewPane({
   folder: string;
   /** What the review starts on: the working tree, unless it was opened to compare two revisions. */
   base?: DiffBase;
-  /** The terminal the comments go to, fixed when the review opened. */
+  /** The agent session the monitor opened the review for: its changes can be shown alone. */
+  session?: ReviewSession;
+  /** The terminal or session the comments go to, fixed when the review opened. */
   target: string;
   /** Pastes into the target without Enter, given the text for its paste mode. */
   send: (format: (multiline: boolean) => string) => Delivery;
 }) {
-  const data = useReviewData(source, folder, base);
+  const scope = useSessionScope(session);
+  const data = useReviewData(source, folder, base, scope.filter);
   const { ref, width } = useWidth();
   const split = width >= SPLIT_WIDTH;
   const [notes, setNotes] = useState<ReviewNote[]>([]);
@@ -158,9 +158,9 @@ export function ReviewPane({
   // A selection belongs to the rows it was made on; another file or layout drops it.
   const picked = selection?.rows === rows ? selection : null;
   const range = picked && selectionRange(rows, picked.from, picked.to);
-  const copy = (text: string) =>
+  const copy = (text: string, done = tr('git.reviewPane.copied')) =>
     void call('clipboard_write_text', { text })
-      .then(() => setMessage({ text: tr('git.reviewPane.copied'), alert: false }))
+      .then(() => setMessage({ text: done, alert: false }))
       .catch((e) => setMessage({ text: errorText(e), alert: true }));
   const refs = data.refs.state === 'ready' ? data.refs.value : null;
   const list = data.list?.state === 'ready' ? data.list.value : null;
@@ -192,7 +192,12 @@ export function ReviewPane({
           })}
         </p>
       );
-    if (!data.files.length) return <p className="review-empty">{tr('git.reviewPane.noChanges')}</p>;
+    if (!data.files.length)
+      return (
+        <p className="review-empty">
+          {tr(data.hidden ? 'git.reviewScope.noSessionChanges' : 'git.reviewPane.noChanges')}
+        </p>
+      );
     const current = data.current;
     let content;
     if (!current) content = <p className="review-empty">{tr('git.reviewPane.selectAFile')}</p>;
@@ -278,34 +283,8 @@ export function ReviewPane({
   return (
     <div className="review-pane" ref={ref}>
       <div className="review-bar">
-        <label>
-          {tr('git.reviewPane.base')}
-          <select
-            value={baseValue(data.base)}
-            onChange={(e) => {
-              const value = e.target.value;
-              if (value === COMPARED && base) data.chooseBase(base);
-              else if (value) data.chooseBase({ kind: 'branch', ref: value });
-              else data.chooseBase({ kind: 'workingTree' });
-            }}
-          >
-            <option value="">{tr('git.reviewPane.headUncommittedChanges')}</option>
-            {base?.kind === 'refs' && (
-              <option value={COMPARED}>
-                {tr('git.reviewPane.comparedRefs', {
-                  left:
-                    base.left === 'HEAD' ? tr('git.reviewPane.currentBranch') : refLabel(base.left),
-                  right: refLabel(base.right),
-                })}
-              </option>
-            )}
-            {refs?.refs.map((name) => (
-              <option key={name} value={name}>
-                {richText('git.reviewPane.splitFrom', { value1: refLabel(name) })}
-              </option>
-            ))}
-          </select>
-        </label>
+        <BaseChoice data={data} start={base} commit={scope.commit} />
+        <ScopeControl scope={scope} data={data} />
         {refs && refs.worktrees.length > 1 && (
           <label>
             {tr('git.reviewPane.workingDirectory')}
@@ -334,7 +313,10 @@ export function ReviewPane({
           className="review-refresh"
           aria-label={tr('git.reviewPane.refresh')}
           title={tr('git.reviewPane.refresh')}
-          onClick={data.refresh}
+          onClick={() => {
+            data.refresh();
+            scope.refresh();
+          }}
         >
           <Icon name="refresh" size={14} />
         </button>
@@ -359,7 +341,12 @@ export function ReviewPane({
           copy={() => copy(promptText(notes, true))}
           send={() => {
             const result = send((multiline) => promptText(notes, multiline));
-            setMessage({ text: deliveryText[result], alert: result !== 'sent' });
+            // No tab is known to run the session: the comments go to the clipboard instead.
+            if (result === 'unknown') return copy(promptText(notes, true), deliveryText.unknown);
+            setMessage({
+              text: deliveryText[result],
+              alert: result !== 'sent' && result !== 'chat',
+            });
           }}
         />
       )}

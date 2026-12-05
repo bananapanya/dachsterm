@@ -48,12 +48,23 @@ export function useAskAgent({
     chats.filter(
       (c) => inPlace(c.session.place, ask.place) && c.session.snapshot().phase !== 'ended',
     );
-  /** Throws `UserError` when the session the draft is for was deleted. */
+  /**
+   * Throws `UserError` when the session the draft is for was deleted. With an agent session, the
+   * chat running it gets the draft at once; false when no open chat runs it.
+   */
   const ask = (handoff: Ask) => {
     const { place } = handoff;
     const profile = place.kind === 'ssh' ? profiles.find((p) => p.id === place.profileId) : null;
     if (profile === undefined) throw new UserError(chatGone());
+    if (handoff.session) {
+      const chat = there(handoff).find((c) => c.session.snapshot().session === handoff.session);
+      if (!chat) return false;
+      show(chat);
+      chat.session.drafts.offer(handoff.draft.text);
+      return true;
+    }
     setAsking({ ask: handoff, profile, step: there(handoff).length ? 'choose' : 'new' });
+    return true;
   };
   const close = () => setAsking(null);
   if (!asking) return { ask, dialog: null };

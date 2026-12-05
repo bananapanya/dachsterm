@@ -31,6 +31,17 @@
 .review-summary {
   color: var(--color-text-secondary);
 }
+/* A review opened for an agent session: its scope and whether its records were read whole. */
+.review-scope-note {
+  color: var(--color-text-secondary);
+}
+.review-scope-note[title] {
+  cursor: help;
+  text-decoration: underline dotted;
+}
+.review-scope-note[role='alert'] {
+  color: var(--color-status-error);
+}
 .review-refresh {
   margin-left: auto;
 }

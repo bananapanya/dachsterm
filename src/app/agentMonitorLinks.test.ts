@@ -5,6 +5,7 @@ import type { LocalTarget } from '../features/terminal/sessionTypes';
 import { UserError, type Profile } from '../lib/ipc';
 import { agentMonitorLinks } from './agentMonitorLinks';
 import type { Opening, TabPlace } from './tabOpening';
+import type { AgentReview } from './useReviewTabs';
 
 const pwsh: LocalTarget = { id: 'pwsh', name: 'PowerShell 7', kind: 'shell', follow: 'launch' };
 const cmd: LocalTarget = { id: 'cmd', name: 'cmd', kind: 'shell', follow: 'none' };
@@ -12,8 +13,13 @@ const ubuntu: LocalTarget = { id: 'wsl:Ubuntu', name: 'Ubuntu', kind: 'wsl', fol
 const line = 'claude --resume 0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a';
 
 const profile = (over: Partial<Profile> = {}) => ({ id: 'p1', name: 'web', ...over }) as Profile;
-const sshTab = (over: Partial<Profile> = {}) =>
-  ({ kind: 'ssh', connectionId: 'c1', profile: profile(over) }) as unknown as TerminalSession;
+const sshTab = (over: Partial<Profile> = {}, status = 'connected') =>
+  ({
+    kind: 'ssh',
+    connectionId: 'c1',
+    profile: profile(over),
+    snapshot: () => ({ status }),
+  }) as unknown as TerminalSession;
 const localTab = (target: LocalTarget) =>
   ({
     kind: 'local',
@@ -24,6 +30,7 @@ const localTab = (target: LocalTarget) =>
 
 function links(sessions: TerminalSession[], profiles: Profile[] = []) {
   const opened: [TabPlace, Opening][] = [];
+  const reviewed: AgentReview[] = [];
   const locals = vi.fn(async () => [cmd, pwsh, ubuntu]);
   const made = agentMonitorLinks({
     sessions,
@@ -32,8 +39,9 @@ function links(sessions: TerminalSession[], profiles: Profile[] = []) {
     folders: { openHere: () => {} },
     openTab: (place, opening) => void opened.push([place, opening]),
     locals,
+    reviews: { openAgent: (review) => void reviewed.push(review) },
   });
-  return { made, opened, locals };
+  return { made, opened, locals, reviewed };
 }
 
 describe('continuing an ended session from the monitor', () => {
@@ -77,5 +85,45 @@ describe('continuing an ended session from the monitor', () => {
     const run = made.resumeAt('wsl:Gone', '/home/u', line)!();
     await expect(run).rejects.toBeInstanceOf(UserError);
     expect(opened).toEqual([]);
+  });
+});
+
+describe("reviewing a running session's changes from the monitor", () => {
+  const session = (machine: string, cwd: string) => ({
+    machine,
+    program: 'claude' as const,
+    sessionId: '0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a',
+    name: 'fix login',
+    cwd,
+  });
+
+  it("reads a server through its connected tab, where the tab's chats would be", async () => {
+    const { made, reviewed } = links([sshTab()]);
+    await made.reviewAt(session('ssh:c1', '/srv/app'))!();
+    expect(reviewed).toEqual([
+      {
+        ...session('ssh:c1', '/srv/app'),
+        source: { kind: 'ssh', connectionId: 'c1' },
+        chat: { kind: 'ssh', profileId: 'p1' },
+      },
+    ]);
+  });
+
+  it('cannot read a server without a connected tab', () => {
+    expect(links([]).made.reviewAt(session('ssh:c1', '/srv/app'))).toBeNull();
+    expect(links([sshTab({}, 'closed')]).made.reviewAt(session('ssh:c1', '/a'))).toBeNull();
+  });
+
+  it('reads this PC and a distribution without a tab; only this PC has chats', async () => {
+    const { made, reviewed } = links([]);
+    await made.reviewAt(session('local', 'E:\\Work\\app'))!();
+    await made.reviewAt(session('wsl:Ubuntu', '/home/u/app'))!();
+    expect(reviewed.map((r) => [r.source, r.chat])).toEqual([
+      [{ kind: 'local', targetId: 'cmd' }, { kind: 'local' }],
+      [{ kind: 'local', targetId: 'wsl:Ubuntu' }, null],
+    ]);
+    await expect(made.reviewAt(session('wsl:Gone', '/home/u'))!()).rejects.toBeInstanceOf(
+      UserError,
+    );
   });
 });

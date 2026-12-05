@@ -83,7 +83,7 @@ impl Source {
         }
     }
 
-    async fn run(&self, script: String) -> Result<Vec<u8>> {
+    pub(super) async fn run(&self, script: String) -> Result<Vec<u8>> {
         let max = self.limits().poll_max + OUTPUT_SLACK;
         match self {
             Source::Ssh(handle) => {

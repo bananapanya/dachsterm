@@ -436,6 +436,7 @@ pub fn run() {
             agent_monitor::hook_setup::agent_hooks_uninstall,
             agent_monitor::hook_setup::agent_hooks_machines,
             agent_monitor::hook_setup::agent_hooks_launch,
+            agent_monitor::session_scope::agent_session_changes,
             session_management::session_templates,
             session_management::template_save,
             session_management::session_batch,

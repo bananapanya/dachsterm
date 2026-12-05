@@ -275,14 +275,14 @@ export function App() {
     openTab(placeOf(t, savedProfile(t)), opening);
   const folders = folderTerminal(openLike, workspace.open);
   const kubeTabs = useKubeTabs({ workspace, theme, tabs, setTabs, closeTab });
-  const reviews = useReviewTabs({ workspace, sessions: tabs, narrow });
+  const reviews = useReviewTabs({ workspace, sessions: tabs, narrow, chats: () => chats });
   const files = useFileTabs({ workspace, sessions: tabs, narrow, fail: setError });
   const tools = useToolTabs({
     workspace,
     profiles: snapshot.profiles,
     sessions: tabs,
     vaultReady: vault.ready,
-    search: { files, folders, showFiles: () => void showSidebar('files'), openTab },
+    search: { files, folders, showFiles: () => void showSidebar('files'), openTab, reviews },
   });
   const focusedKey = workspace.focusedGroup.active;
   const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);

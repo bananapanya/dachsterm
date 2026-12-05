@@ -18,9 +18,15 @@ const failed = (e: unknown) => ({ state: 'error', message: errorText(e) }) as co
 /**
  * What the review shows, asked for only when the user opens the tab, changes the base, the
  * worktree or the file, or refreshes. There is no polling. Each reply is filed under the request
- * it answers, so a late reply never shows for a newer choice.
+ * it answers, so a late reply never shows for a newer choice. `filter` narrows the list shown in a
+ * repository, such as to the files an agent session edited (AW.5).
  */
-export function useReviewData(source: Source, folder: string, start?: DiffBase) {
+export function useReviewData(
+  source: Source,
+  folder: string,
+  start?: DiffBase,
+  filter?: (root: string) => (file: DiffFile) => boolean,
+) {
   const [refs, setRefs] = useState<Loaded<GitRefs>>(loading);
   const [root, setRoot] = useState('');
   const [base, setBase] = useState<DiffBase>(start ?? { kind: 'workingTree' });
@@ -81,8 +87,11 @@ export function useReviewData(source: Source, folder: string, start?: DiffBase) 
   }, [key, listKey]);
 
   const list = !listKey ? null : listed?.key === listKey ? listed.list : loading;
-  const files = list?.state === 'ready' && list.value.kind === 'files' ? list.value.files : [];
-  const current = files.find((f) => f.path === path) ?? null;
+  const all = list?.state === 'ready' && list.value.kind === 'files' ? list.value.files : [];
+  const keep = filter?.(root);
+  const files = keep ? all.filter(keep) : all;
+  // A file the filter hides gives way to the first one shown.
+  const current = files.find((f) => f.path === path) ?? files.find((f) => f.readable) ?? null;
   const fileKey =
     current?.readable && JSON.stringify([listKey, current.oldPath, current.path, current.change]);
 
@@ -109,6 +118,8 @@ export function useReviewData(source: Source, folder: string, start?: DiffBase) 
     base,
     list,
     files,
+    /** How many changed files the filter hides. */
+    hidden: all.length - files.length,
     current,
     file: fileKey ? (diffs.get(fileKey) ?? loading) : null,
     chooseBase: (next: DiffBase) => setBase((old) => (sameBase(old, next) ? old : next)),
