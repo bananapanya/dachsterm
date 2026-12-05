@@ -91,9 +91,9 @@ describe('a prompt the shell reported', () => {
 
   it('takes a quiet themed prompt once the hook has reported the folder', () => {
     // A themed PowerShell prompt such as "user ~\work  " ends in no prompt sign.
-    expect(promptReady(prompt(false, true), 'C:\work')).toBe(true);
+    expect(promptReady(prompt(false, true), 'C:\\work')).toBe(true);
     expect(promptReady(prompt(false, true), null)).toBe(false);
-    expect(promptReady(prompt(false, false), 'C:\work')).toBe(false);
+    expect(promptReady(prompt(false, false), 'C:\\work')).toBe(false);
     expect(promptReady(prompt(true, true), undefined)).toBe(true);
   });
 });
