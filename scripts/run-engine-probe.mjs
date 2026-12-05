@@ -27,6 +27,8 @@ if (process.argv.includes('--credentials-only')) env.DACHSTERM_PROBE_CREDENTIALS
 // `--named-workspace-only` (IX.9) and `--git-diff-only` (GE.8): SSH tab checks of the native run.
 if (process.argv.includes('--named-workspace-only')) env.DACHSTERM_NAMED_WORKSPACE_ONLY = '1';
 if (process.argv.includes('--git-diff-only')) env.DACHSTERM_GIT_DIFF_ONLY = '1';
+// `--git-write-only`: the Git view's actions on an SSH tab (GE.9, GV.1, GV.2, GV.4, GV.5, AW.6).
+if (process.argv.includes('--git-write-only')) env.DACHSTERM_GIT_WRITE_ONLY = '1';
 const keyInstallOnly = process.argv.includes('--key-install-only');
 if (keyInstallOnly) env.DACHSTERM_PROBE_KEY_INSTALL_ONLY = '1';
 // `--archive-only` (FX.6): looking inside archives on the server, with the server's Python.
