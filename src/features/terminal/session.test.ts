@@ -49,6 +49,7 @@ function fakeTransport(overrides: Partial<TerminalTransport> = {}) {
     agent: false,
     agentEstimate: false,
     links: null,
+    consoleHost: false,
     open: async (request) => {
       opened.push(request);
       calls.push(['open', request.id, request.cols, request.rows]);

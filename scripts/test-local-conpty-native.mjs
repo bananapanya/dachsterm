@@ -1,11 +1,12 @@
 // The ConPTY host the Windows app ships beside its executable (src-tauri/conpty), in the built app
 // (WebView2). A Windows PowerShell tab must run under the OpenConsole.exe the app started, and a
 // program there that asks the terminal `ESC]7501;?` in raw mode, as Claude Code does, must receive
-// the app's reply: the system's console host does not pass it on. Closing the tab ends that host,
-// and so does closing the app.
+// the app's reply: the system's console host does not pass it on. A Command Prompt whose prompt is
+// wider than the pane after a resize keeps it whole. Closing the tab ends that host, and so does
+// closing the app.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp, testBinary } from './lib/native-app.mjs';
@@ -92,6 +93,30 @@ try {
   )[1];
   expect(answer, "the program receives the app's OSC 7501 reply").toBe('reply');
   console.log("PASS a raw-mode program receives the app's OSC 7501 reply");
+
+  // On a resize this host reflows the line with the cursor and does not draw the screen again, so
+  // the app's terminal must reflow that line too: otherwise a prompt wider than the pane is cut off
+  // on screen while cmd goes on typing after its wrapped end. Hangul puts wide cells in that part.
+  const cmd = page.getByRole('region', { name: '명령 프롬프트 터미널', exact: true });
+  await page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기').click();
+  await expect(cmd.locator('.xterm-accessibility-tree')).toContainText('>', { timeout: 15000 });
+  const deep = path.join(directory, `긴 폴더 ${'x'.repeat(24)}`);
+  mkdirSync(deep);
+  const flat = (text) => text.replace(/\s+/g, '');
+  const shown = () => cmd.locator('.xterm-accessibility-tree').textContent().then(flat);
+  await run(cmd, `cd /d "${deep}"`);
+  await expect.poll(shown, { timeout: 15000 }).toContain(flat(`${deep}>`));
+  const wide = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  await page.setViewportSize({ width: Math.round(wide.width / 2), height: wide.height });
+  // The pane fits after the window settles; the shell must hear the new size before typing.
+  await page.waitForTimeout(1500);
+  await run(cmd, 'echo WRAPPED_PROMPT');
+  await expect.poll(shown, { timeout: 15000 }).toContain(flat(`${deep}>echo WRAPPED_PROMPT`));
+  await page.setViewportSize(wide);
+  await page.getByRole('button', { name: '명령 프롬프트 탭 닫기', exact: true }).click();
+  console.log(
+    'PASS a prompt wider than the pane after a resize stays whole before the next command',
+  );
 
   await page.getByRole('button', { name: 'Windows PowerShell 탭 닫기', exact: true }).click();
   await expect.poll(() => hosts.filter(running), { timeout: 15000 }).toEqual([]);
