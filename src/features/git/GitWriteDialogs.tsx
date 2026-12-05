@@ -4,6 +4,8 @@ import { GitBranchPicker } from './GitBranchPicker';
 import type { RefMenu } from './gitManage';
 import { GitManageDialog } from './GitManageDialogs';
 import type { GitViewRepo } from './gitViewModel';
+import type { WorktreeLinks } from './gitWorktree';
+import { GitWorktreeDialog } from './GitWorktreeDialogs';
 import { networkCommands, type DiscardTarget, type GitDialogRequest } from './gitWrite';
 import type { GitWrite } from './useGitWrite';
 
@@ -74,6 +76,7 @@ export function GitWriteDialog({
   write,
   ask,
   refMenu,
+  worktrees,
 }: {
   request: GitDialogRequest;
   repo: GitViewRepo;
@@ -82,8 +85,22 @@ export function GitWriteDialog({
   ask: (request: GitDialogRequest) => void;
   /** Opens a branch's or tag's menu from the branch picker. */
   refMenu: RefMenu;
+  /** What a new or deleted worktree reaches in the rest of the window. */
+  worktrees?: WorktreeLinks;
 }) {
   switch (request.kind) {
+    case 'worktreeAdd':
+    case 'worktreeRemove':
+      return (
+        <GitWorktreeDialog
+          request={request}
+          repo={repo}
+          close={close}
+          write={write}
+          ask={ask}
+          links={worktrees}
+        />
+      );
     case 'discard':
       return (
         <DiscardDialog

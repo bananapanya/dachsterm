@@ -102,6 +102,16 @@ pub enum GitAction {
     IgnoreAdd {
         pattern: String,
     },
+    /// AW.6. With `create`, a new branch `branch` from HEAD; otherwise the existing `branch`.
+    WorktreeAdd {
+        path: String,
+        branch: String,
+        create: bool,
+    },
+    /// Without `--force`. `path` is as `worktree list` spells it.
+    WorktreeRemove {
+        path: String,
+    },
 }
 
 /// What stopped an action, so the window can say what to do without reading Git's words.
@@ -118,6 +128,12 @@ pub enum FailReason {
     NotMerged,
     /// The stash entry or HEAD the window showed is no longer there.
     Changed,
+    /// The new worktree's path is already taken.
+    Exists,
+    /// The worktree has uncommitted changes, untracked files included.
+    Dirty,
+    /// A folder link inside the worktree could not be removed, so it was not deleted.
+    Links,
     Git,
 }
 
@@ -303,6 +319,7 @@ fn plan(action: &GitAction) -> Result<Vec<Vec<String>>> {
         } => stash_push(message, *include_untracked),
         GitAction::StashPop => Ok(vec![without_paths(["stash", "pop", "-q"])]),
         GitAction::Tag { name, message } => tag(name, message),
+        GitAction::WorktreeAdd { .. } | GitAction::WorktreeRemove { .. } => worktree::plan(action),
         other => manage::plan(other),
     }
 }
@@ -393,6 +410,12 @@ pub async fn apply(host: &GitHost, root: &str, action: &GitAction) -> Result<Git
         detail: String::new(),
     };
     let planned = plan(action)?;
+    if matches!(
+        action,
+        GitAction::WorktreeAdd { .. } | GitAction::WorktreeRemove { .. }
+    ) {
+        return worktree::apply(host, root, action, planned).await;
+    }
     if let GitAction::IgnoreAdd { pattern } = action {
         return manage::ignore_add(host, root, pattern).await;
     }
@@ -434,3 +457,4 @@ pub async fn git_apply(
 mod manage;
 #[cfg(test)]
 mod tests;
+mod worktree;

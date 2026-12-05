@@ -2,6 +2,7 @@ import { tr } from '../../lib/i18n';
 import type { MenuItem, MenuPoint } from '../../components/ContextMenu';
 import type { GraphRef } from './commitGraphModel';
 import { splitPath, type GitRow, type GitViewRepo } from './gitViewModel';
+import { addWorktreeItem } from './gitWorktree';
 import {
   safeTerminalWord,
   type GitAction,
@@ -153,6 +154,7 @@ export function refItems(target: RefTarget, actions: RefActions): MenuItem[] {
         hint: target.current ? tr('git.gitManage.currentBranchCannotBeDeleted') : undefined,
         run: () => ask({ kind: 'branchDelete', name: target.name, force: false }),
       },
+      { ...addWorktreeItem(ask, busy, target), separated: true },
     ];
   if (target.kind === 'remote') {
     const command = remoteDeleteCommand(target.name);

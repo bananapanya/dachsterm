@@ -95,7 +95,7 @@ impl GitHost {
     }
 
     /// A shell reports the folder it is in, so it must be absolute. WSL folders are Linux paths.
-    fn check_folder(&self, folder: &str) -> Result<()> {
+    pub(crate) fn check_folder(&self, folder: &str) -> Result<()> {
         if !matches!(self, Self::Native(_)) {
             return check_folder(folder);
         }

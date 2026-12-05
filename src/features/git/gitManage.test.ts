@@ -107,10 +107,16 @@ describe('ignoreChoices', () => {
 });
 
 describe('refItems', () => {
-  it('a branch renames and deletes, but not when it is the current one', () => {
+  it('a branch renames, deletes and gets a worktree, but is not deleted when current', () => {
     const actions = refActions();
     const items = refItems({ kind: 'branch', name: 'feat', current: false }, actions);
-    expect(labels(items)).toEqual(['이름 바꾸기…', '삭제…']);
+    expect(labels(items)).toEqual(['이름 바꾸기…', '삭제…', '새 작업 트리…']);
+    items[2]!.run();
+    expect(actions.ask).toHaveBeenCalledWith({
+      kind: 'worktreeAdd',
+      branch: 'feat',
+      current: false,
+    });
     items[1]!.run();
     expect(actions.ask).toHaveBeenCalledWith({ kind: 'branchDelete', name: 'feat', force: false });
     items[0]!.run();

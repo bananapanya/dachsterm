@@ -4,7 +4,7 @@ import { useHoverTips } from '../../components/HoverTips';
 import { ResizeHandle } from '../../components/ResizeHandle';
 import { editExternally } from '../../lib/externalEdit';
 import { subscribeGitChanges } from '../../lib/gitChanges';
-import { errorText } from '../../lib/ipc';
+import { call, errorText } from '../../lib/ipc';
 import { requestSettings } from '../../lib/settingsRequest';
 import { sameSource } from '../../lib/source';
 import type { TerminalSession } from '../terminal/session';
@@ -18,6 +18,8 @@ import { GitStashList } from './GitStashList';
 import { GitViewHeader } from './GitViewHeader';
 import { GitViewList } from './GitViewList';
 import { useGitViewMenu } from './GitViewMenu';
+import { GitWorktreeList } from './GitWorktreeList';
+import type { WorktreeLinks } from './gitWorktree';
 import { GitWriteDialog } from './GitWriteDialogs';
 import { networkCommands } from './gitWrite';
 import {
@@ -111,6 +113,7 @@ export function GitView({
   openFile,
   openDiff,
   openCommitFile,
+  worktrees,
 }: {
   session: TerminalSession | undefined;
   /** Opens the change review for this tab, where it can have one. */
@@ -118,6 +121,8 @@ export function GitView({
   openFile: (path: string, pinned: boolean) => void;
   openDiff: (row: GitRow, root: string, pinned: boolean) => void;
   openCommitFile: (file: DiffFile, origin: CommitFileOrigin, root: string, pinned: boolean) => void;
+  /** What a worktree row reaches in the rest of the window (AW.6). */
+  worktrees?: WorktreeLinks;
 }) {
   const model = useGitView(session);
   const { measure, ...panes } = useGitPanes();
@@ -295,6 +300,25 @@ ${graphRefresh}`}
                   }
                 />
               )}
+              {repo && source && (
+                <GitWorktreeList
+                  source={source}
+                  root={repo.root}
+                  version={`${repo.oid}
+${repo.entries.length}
+${graphRefresh}`}
+                  links={worktrees}
+                  actions={{
+                    busy: write.busy,
+                    ask: setDialog,
+                    copy: (text) =>
+                      void call('clipboard_write_text', { text }).catch((e) =>
+                        setNotice(errorText(e)),
+                      ),
+                  }}
+                  openMenu={menu.show}
+                />
+              )}
               {repo?.truncated && (
                 <p className="git-view-note">{tr('git.gitView.manyChangesOnlyTheFirst')}</p>
               )}
@@ -346,6 +370,7 @@ ${graphRefresh}`}
           write={write}
           ask={setDialog}
           refMenu={menu.ref}
+          worktrees={worktrees}
         />
       )}
     </div>

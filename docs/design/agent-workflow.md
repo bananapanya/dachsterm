@@ -145,6 +145,7 @@ GE.9처럼 사용자가 누를 때만 쓴다(§11 #7).
 - 삭제: 확인 창을 거친다. 미커밋 변경(추적·미추적)이 있거나 그 안에서 AM 세션이 돌거나 그 경로를 연 탭이 있으면 막고 이유를 보인다. `--force`는 쓰지 않는다. 병합된 브랜치면 `git branch -d`도 함께 할지 체크 상자로 고른다(기본 꺼짐).
 - **junction 안전(실측):** Git for Windows 2.51.2에서 무시된 `node_modules`가 다른 폴더를 가리키는 junction인 worktree를 `git worktree remove`(`--force` 없이)로 지우자 **junction 대상 폴더의 파일까지 지워졌다.** 그래서 이 PC Windows 저장소는 지우기 전에 worktree 안의 재분석 지점(junction·심볼릭 링크)을 찾고, 있으면 목록을 보여 준 뒤 링크만 끊고(디렉터리 링크 제거, 대상은 건드리지 않음) 나서 지운다. 링크를 끊지 못하면 지우지 않는다. WSL·SSH 저장소는 Linux Git이라 해당하지 않는다.
 - 실행: `GitAction`에 `WorktreeAdd`, `WorktreeRemove`, `BranchDelete`를 더해 `git_apply`의 exec 경로로 한다. 네트워크가 필요 없어 터미널을 거치지 않는다.
+- 구현에서 정한 것(AW.6): `BranchDelete`는 GV.5의 것을 그대로 쓴다. 조회는 `git_worktree_list`(worktree마다 `status`와 보이는 HEAD 대비 `rev-list --left-right --count`, worktree가 하나면 묻지 않음)와 삭제 창이 열릴 때의 `git_worktree_check`(변경 수, 폴더 링크 목록) 두 명령이다. 삭제는 백엔드도 목록에 있는 연결 worktree인지, 보고 있는 worktree가 아닌지, 변경이 없는지를 다시 확인한 뒤 한다. 찾는 링크는 디렉터리 junction·디렉터리 심볼릭 링크(이름 대리 재분석 지점)이고 파일 링크는 Git에 맡긴다. 200만 항목을 넘거나 읽지 못하는 폴더가 있으면 지우지 않는다. macOS·Linux의 이 PC 저장소는 링크를 끊지 않는다(`cfg`, Mac 미확인). AM 세션은 모니터 탭이 보이는 동안만 `lib/agentSessions`로 공유되고, 삭제 막기는 그 세션과 같은 기계에서 그 폴더 안을 연 터미널 탭으로 한다. AW.2 추정은 따로 쓰지 않는다: 에이전트를 띄운 탭은 그 폴더를 연 탭으로 이미 잡힌다. `세션으로 이동`은 AW.2가 그 세션을 이어 둔 탭, 없으면 모니터 탭으로 간다. 브랜치 함께 삭제 체크 상자는 그 worktree의 앞선 커밋이 0일 때만 보인다. `변경 검토`는 `reviewable`(지금 SSH 탭만)을 따른다.
 
 ## 6. Codex를 AM에 (AW.7)
 
