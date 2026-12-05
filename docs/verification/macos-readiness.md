@@ -18,7 +18,7 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-04, 위와 같은 트리에서 모두 종료 0. `probe:engine`은 `PASS` 74줄(큐·NFD·SFTP·터널·모니터링·Git·tmux·Keychain·금고·agent 전달·HTTPS 자격 증명·LFS 포함). 앞의 두 실행은 Docker 오류(컨테이너가 Created·Dead에 멈추고 `docker rm` 실패)로 끝났고, 다른 프로젝트의 kind 노드를 멈춘 뒤 통과 |
 | Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | CG 각 브랜치 병합 전 통과. 이후 바뀐 `connect_probe.rs`·`proxy_command.rs`의 Mac 컴파일과 `probe:connect`는 대기 |
 
-Playwright는 Mac에서도 대부분 Chromium으로 실행된다. WebKit은 `*.webkit.spec.ts`만 macOS에서 실행하며 WKWebView 앱 결과를 대신하지 않는다.
+Playwright는 Mac에서도 대부분 Chromium으로 실행된다. macOS에서는 WebKit으로 `*.webkit.spec.ts`와 창 모양 설정 검사(`window-appearance.spec.ts`)도 실행한다. WKWebView 앱 결과는 실기기에서 따로 기록한다.
 
 ### G.5 간식 타임
 
@@ -107,6 +107,7 @@ macOS 27.2.1 arm64, Node 26.0.0, `143f4ba` 위 G.5 미커밋 변경에서 확인
 | M.45 | 중간 | 대기 | FX.5 파일 내용 찾기: 찾기 탭의 `이름 \| 내용` 전환과 `정규식` 옵션, 파일별로 묶은 줄 결과, 줄을 누르면 편집기가 그 줄에서 열림, 팔레트 `파일 내용 찾기…` | 자동 검사와 실제 OpenSSH: Rust 시험, Playwright(Chromium, 옵션 체크박스는 WebKit 엔진), 이 Mac의 `rg` 15.1.0으로 만든 명령 줄 실행, Docker의 OpenSSH 서버에서 GNU `grep` 방식의 내용 검색·상한·출력 없는 `grep`의 중지 뒤 프로세스 정리 3건([기록](file-explorer.md#fx5-파일-내용-찾기)). 앱은 띄우지 않음 | 사람이 `.app`에서: 내용 결과의 줄을 누르면 편집기가 그 줄로 스크롤하고 줄을 선택하는지(Markdown은 원문 보기로), 옵션 체크박스가 WKWebView에서 보이는지(WebKit에서 폭 0이던 결함을 고쳤다), 한글 조합 중 `Enter`가 검색을 시작하지 않는지, 큰 폴더에서 숨김·무시 파일을 포함한 내용 찾기(약 10초 규모)의 진행 표시와 `중지` |
 | M.46 | 중간 | 대기 | AM 에이전트 모니터: 도구 메뉴 `Claude Code 세션` 탭, 이 Mac의 세션을 `/bin/sh` 스크립트로 읽기(프로세스 생존은 `kill -0`), SSH 탭 서버의 세션, 세션 우클릭 메뉴(같은 기계의 탭으로 이동, 이 폴더에서 터미널 열기) | Windows에서만 확인: 크레이트 시험(`sh` 스크립트를 실제로 돌리는 `cfg(unix)` 시험은 Windows에서 컴파일되지 않음), WSL `dash`로 같은 스크립트, Playwright(Chromium), Windows 실제 앱 검사([기록](agent-monitor.md)). Mac 빌드 안 함 | `verify-macos.sh`로 크레이트의 `cfg(unix)` 시험과 macOS 컴파일(상태 줄 사본 시각을 BSD `stat -f %m`으로 읽는 분기 포함). 사람이 `.app`에서: Finder로 실행한 앱이 이 Mac에서 실행 중인 Claude Code 세션을 보여 주는지, 세션이 끝난 뒤 맨 윗줄 사용률에 `N분 전 기준`이 붙는지, 기록이 늘면 따라가고 프로세스가 끝나면 사라지는지, WKWebView 캔버스에서 한글·격자 폭이 맞는지, 움직임 줄이기 설정에서 애니메이션이 멈추는지, 우클릭 메뉴의 `이 폴더에서 터미널 열기`가 그 폴더에서 셸을 여는지 |
 | M.47 | 중간 | 대기 | RM 앱 리소스 표시: libproc으로 앱 프로세스 트리와 CPU(Mach 시간 단위 환산)·물리 사용량을 읽고, launchd가 띄운 WebKit 프로세스는 `responsibility_get_pid_responsible_for_pid`(실행 중 `dlsym`)로 앱에 귀속 | Windows에서만 확인: 트리 분류·집계 단위 시험, Windows 실제 앱 검사. `process_macos.rs`는 Mac에서 컴파일·실행된 적 없음 | `verify-macos.sh`로 컴파일과 `process_macos` 시험(자기 프로세스 읽기). 사람이 `.app`에서: 상태 줄 오른쪽 사용량이 활성 상태 보기의 DachsTerm 합계와 비슷한지, 상세 표의 `화면(WebView)` 프로세스 수가 0이 아닌지(0이면 책임 프로세스 조회가 안 되는 것), 이 Mac 셸 탭에서 `yes > /dev/null`을 돌리면 탭 값의 CPU가 오르고 멈추면 내려가는지 |
+| M.48 | 중간 | 대기 | T.8 모든 창의 글라스·배경 투명도, Studio 7종 | Mac 실기기 미검증 | 밝은 바탕과 어두운 바탕에서 SSH 창을 분리하고 메인 창에서 글라스를 켜고 끈 뒤 투명도를 조절한다. 두 창의 글자·커서·ANSI 선택 영역, 창 이동·스크롤과 재시작 복원을 확인한다. macOS 26 이상은 Liquid Glass, 이전 지원 버전은 반투명 사이드바 재질을 확인한다. |
 
 ### Phase 기본 기능
 

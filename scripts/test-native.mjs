@@ -351,6 +351,72 @@ try {
   const setStage = (value) => {
     stage = value;
   };
+  async function verifyDetachedAppearance() {
+    stage = 'detached window ownership';
+    await command("printf 'BEFORE_DETACH\\n'");
+    await output('BEFORE_DETACH');
+    const mainPage = page;
+    const detachedId = await pane().getAttribute('data-connection-id');
+    // Beyond the window edge. CDP reports the position, so a real OS drag remains a manual check.
+    const selectedTab = page.locator('.tab-strip').getByRole('tab', { selected: true });
+    await dragTab(page, selectedTab, -40, 300);
+    let detachedPage;
+    for (let i = 0; i < 60; i++) {
+      detachedPage = browser
+        .contexts()
+        .flatMap((c) => c.pages())
+        .find((p) => p.url().includes(`detached=${detachedId}`));
+      if (detachedPage) break;
+      await sleep(200);
+    }
+    assert(detachedPage);
+    page = detachedPage;
+    await connected();
+    await output('BEFORE_DETACH');
+    await command("printf 'AFTER_DETACH\\n'");
+    await output('AFTER_DETACH');
+    assert((await page.locator('.files').boundingBox()).x < (await pane().boundingBox()).x);
+    await page.keyboard.press('F11');
+    await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(true);
+    await expect(page.locator('.files')).toBeHidden();
+    await expect(page.locator('footer.status-bar')).toBeVisible();
+    await page.keyboard.press('F11');
+    await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(false);
+    await expect(page.locator('.files')).toBeVisible();
+    // The settings window reopens on the category seen last, so pick the themes.
+    await openSettings(mainPage, '테마');
+    const glass = mainPage.getByRole('checkbox', { name: '리퀴드 글라스 효과' });
+    const transparency = mainPage.getByRole('slider', { name: /배경 투명도/ });
+    await glass.check();
+    await transparency.press('End');
+    await expect(detachedPage.locator('html')).toHaveAttribute('data-glass', 'true');
+    await expect(detachedPage.locator('html')).toHaveAttribute('data-native-glass', 'true');
+    await expect(mainPage.locator('html')).toHaveAttribute('data-native-glass', 'true');
+    await expect(pane()).toHaveCSS('background-color', /, 0\)$/);
+    await glass.uncheck();
+    await expect(detachedPage.locator('html')).toHaveAttribute('data-glass', 'false');
+    await expect(detachedPage.locator('html')).toHaveAttribute('data-native-glass', 'false');
+    await expect(pane()).toHaveCSS('background-color', /, 0\)$/);
+    await transparency.press('Home');
+    await mainPage.getByRole('radio', { name: /Terminal Green/ }).check();
+    await expect
+      .poll(() => detachedPage.evaluate(() => localStorage.getItem('dachsterm.theme')))
+      .toBe('terminal-green');
+    await expect
+      .poll(() => detachedPage.evaluate(() => document.documentElement.dataset.theme))
+      .toBe(await mainPage.evaluate(() => document.documentElement.dataset.theme));
+    await command("printf 'THEME_KEEP_CONNECTION\\n'");
+    await output('THEME_KEEP_CONNECTION');
+    await mainPage.getByRole('radio', { name: /DachsTerm Classic/ }).check();
+    await mainPage.keyboard.press('Escape');
+    console.log('PASS native SSH detached window glass, transparency and theme without disconnect');
+    return { mainPage, detachedId };
+  }
+  if (process.env.DACHSTERM_APPEARANCE_ONLY === '1') {
+    const result = await verifyDetachedAppearance();
+    page = result.mainPage;
+    throw finishedEarly;
+  }
   if (process.env.DACHSTERM_NAMED_WORKSPACE_ONLY === '1') {
     await verifyNamedWorkspaceSsh({
       page,
@@ -883,51 +949,7 @@ try {
     '한글 편집 확인',
   );
   console.log('PASS native search/font/scrollback/resize / top/htop/vim Korean editing');
-  stage = 'detached window ownership';
-  await command("printf 'BEFORE_DETACH\\n'");
-  await output('BEFORE_DETACH');
-  const mainPage = page;
-  const detachedId = await pane().getAttribute('data-connection-id');
-  // Beyond the window edge. CDP reports the position, so a real OS drag remains a manual check.
-  const selectedTab = page.locator('.tab-strip').getByRole('tab', { selected: true });
-  await dragTab(page, selectedTab, -40, 300);
-  let detachedPage;
-  for (let i = 0; i < 60; i++) {
-    detachedPage = browser
-      .contexts()
-      .flatMap((c) => c.pages())
-      .find((p) => p.url().includes(`detached=${detachedId}`));
-    if (detachedPage) break;
-    await sleep(200);
-  }
-  assert(detachedPage);
-  page = detachedPage;
-  await connected();
-  await output('BEFORE_DETACH');
-  await command("printf 'AFTER_DETACH\\n'");
-  await output('AFTER_DETACH');
-  assert((await page.locator('.files').boundingBox()).x < (await pane().boundingBox()).x);
-  await page.keyboard.press('F11');
-  await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(true);
-  await expect(page.locator('.files')).toBeHidden();
-  await expect(page.locator('footer.status-bar')).toBeVisible();
-  await page.keyboard.press('F11');
-  await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(false);
-  await expect(page.locator('.files')).toBeVisible();
-  // The settings window reopens on the category seen last, so pick the themes.
-  await openSettings(mainPage, '테마');
-  await mainPage.getByRole('radio', { name: /Terminal Green/ }).check();
-  await expect
-    .poll(() => detachedPage.evaluate(() => localStorage.getItem('dachsterm.theme')))
-    .toBe('terminal-green');
-  await expect
-    .poll(() => detachedPage.evaluate(() => document.documentElement.dataset.theme))
-    .toBe(await mainPage.evaluate(() => document.documentElement.dataset.theme));
-  await command("printf 'THEME_KEEP_CONNECTION\\n'");
-  await output('THEME_KEEP_CONNECTION');
-  await mainPage.getByRole('radio', { name: /DachsTerm Classic/ }).check();
-  await mainPage.keyboard.press('Escape');
-  console.log('PASS native SSH detached window theme synchronization without disconnect');
+  const { mainPage, detachedId } = await verifyDetachedAppearance();
 
   // One title bar: no system frame, the app's own buttons and the connection's name.
   expect(await invoke('plugin:window|is_decorated')).toBe(false);

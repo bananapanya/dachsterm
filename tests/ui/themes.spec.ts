@@ -40,9 +40,9 @@ test('every theme applies to the existing terminal and persists across reload', 
     await page.screenshot({ path: `test-results/theme-${theme.id}.png` });
   }
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'terminal-amber');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-silver');
   await page.getByRole('button', { name: '설정', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'Terminal Amber', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Studio Silver', exact: true })).toBeChecked();
 });
 
 test('theme synchronizes across open windows, new windows and storage removal', async ({

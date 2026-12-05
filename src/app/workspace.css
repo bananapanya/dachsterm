@@ -52,7 +52,7 @@ dialog .tunnel-list-actions > button {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--color-surface-subtle);
+  background: var(--window-subtle, var(--color-surface-subtle));
 }
 .workspace-sidebar[hidden],
 .workspace-sidebar [hidden] {
@@ -87,6 +87,7 @@ dialog .tunnel-list-actions > button {
   flex: 1;
   min-height: 0;
   width: 100%;
+  background: transparent;
 }
 .sidebar-backdrop {
   display: none;

@@ -1,4 +1,11 @@
 {
+  "themes.appearance.windows": "Appearance for all windows",
+  "themes.appearance.fallback": "Only the in-app glass effect is available in this window.",
+  "themes.appearance.glass": "Liquid Glass effect",
+  "themes.appearance.transparency": "Background transparency",
+  "themes.appearance.unsaved": "Applied to this window, but the settings could not be saved.",
+  "themes.category.studio": "Studio",
+  "themes.studio.description": "Light {name} surfaces with deep tonal accents",
   "themes.collection.aDeepBlackWorkspaceWith": "Black workspace and sharp blue",
   "themes.collection.brightWhiteWithCalmBlue": "Sharp white and calm blue",
   "themes.collection.deepTealWithRefinedTerminal": "Deep teal and restrained terminal colors",

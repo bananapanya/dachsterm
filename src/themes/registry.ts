@@ -1,4 +1,5 @@
 import { lightTheme } from './presets/light';
+import { studioThemes } from './presets/studio';
 import type { ThemeDefinition } from './contract';
 import {
   whiteTheme,
@@ -36,6 +37,7 @@ export const themes: readonly ThemeDefinition[] = [
   solarizedDarkTheme,
   greenTheme,
   amberTheme,
+  ...studioThemes,
 ];
 export const defaultTheme = lightTheme;
 export function getTheme(id?: string | null): ThemeDefinition {

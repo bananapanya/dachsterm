@@ -154,6 +154,7 @@ pub fn open_window(
     let (size, at) = place(app, bounds);
     let builder = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(url.into()))
         .title(format!("{title} — DachsTerm"))
+        .transparent(true)
         .inner_size(size.0, size.1)
         .min_inner_size(560.0, 480.0);
     let builder = match at {
@@ -193,6 +194,18 @@ pub fn open_window(
     result.map(|_| ()).map_err(|error| {
         Msg::NATIVE_WINDOWS_CANNOT_OPEN_A_STANDALONE_WINDOW.format(&[("error", &error)])
     })
+}
+
+#[tauri::command]
+pub fn window_glass(window: tauri::WebviewWindow, enabled: bool) -> tauri::Result<()> {
+    use tauri::window::{Effect, EffectsBuilder};
+    // Tauri selects the supported material for the current OS, including the pre-26 Mac fallback.
+    window.set_effects(enabled.then(|| {
+        EffectsBuilder::new()
+            .effects([Effect::LiquidGlassRegular, Effect::Sidebar, Effect::Acrylic])
+            .interactive(true)
+            .build()
+    }))
 }
 
 #[tauri::command]

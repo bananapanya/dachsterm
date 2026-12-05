@@ -11,6 +11,7 @@ import {
 } from 'react';
 import '@xterm/xterm/css/xterm.css';
 import type { ThemeDefinition } from '../../themes/contract';
+import { hasTransparentBackground, subscribeAppearance } from '../../themes/appearance';
 import type { TerminalSession } from './session';
 import { call, errorText } from '../../lib/ipc';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
@@ -81,6 +82,7 @@ export function TerminalPane({
   const { fontSize, scrollback } = useTerminalDisplay();
   const [paste, setPaste] = useState<{ id: string; text: string } | null>(null);
   const preferences = useTerminalPreferences();
+  const transparent = useSyncExternalStore(subscribeAppearance, hasTransparentBackground);
   const reach = useInputReach(session.connectionId);
   const pane = useRef<HTMLElement>(null);
   const attachments = usePromptAttachments(session, active, pane);
@@ -220,8 +222,8 @@ export function TerminalPane({
     session.useOptionAsMeta(preferences.macOptionAsMeta);
   }, [session, preferences.macOptionAsMeta]);
   useEffect(() => {
-    session.applyTheme(theme);
-  }, [session, theme]);
+    session.applyTheme(theme, transparent);
+  }, [session, theme, transparent]);
   useEffect(() => {
     session.configure(fontSize, scrollback);
     if (active) return afterRendererResumes(() => fitTerminal(session));

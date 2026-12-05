@@ -1,7 +1,16 @@
 import type { ITerminalOptions, ITheme } from '@xterm/xterm';
 import type { ThemeDefinition } from '../contract';
-export function terminalTheme(theme: ThemeDefinition): ITheme {
-  return { ...theme.terminal };
+import { hasTransparentBackground } from '../appearance';
+export function terminalTheme(
+  theme: ThemeDefinition,
+  transparent = hasTransparentBackground(),
+): ITheme {
+  // The pane paints the adjustable fill once, including its padding. An opaque xterm viewport
+  // would cover it; two partially transparent layers would double the fill under the text.
+  return {
+    ...theme.terminal,
+    background: transparent ? theme.terminal.background + '00' : theme.terminal.background,
+  };
 }
 
 /**
@@ -10,7 +19,7 @@ export function terminalTheme(theme: ThemeDefinition): ITheme {
  * dark on black in a light theme, so xterm adjusts the text where a pair falls short.
  */
 export function terminalColorOptions(theme: ThemeDefinition): ITerminalOptions {
-  return { theme: terminalTheme(theme), minimumContrastRatio: 4.5 };
+  return { theme: terminalTheme(theme), allowTransparency: true, minimumContrastRatio: 4.5 };
 }
 
 /**

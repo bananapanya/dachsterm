@@ -95,6 +95,7 @@ SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀
 - 기존 크림색 화면을 `DachsTerm Classic` 기본값으로 보존하고 저장 ID `pms-retro-light`를 유지한다.
 - 제공: GitHub White·Dark, Solarized Light·Dark, Dracula, Nord, Catppuccin Mocha, Gruvbox Light·Dark, Retro Light·Dark, Retro Blue Light·Dark, Terminal Green·Amber.
 - 공식 팔레트를 참고해 의미 토큰과 ANSI 대비를 조정한다. 공식 포트나 원본 복제라고 표기하지 않는다.
+- T.8: iMac 마감색을 참고한 Studio 7종과, 테마에서 독립적인 리퀴드 글라스·배경 투명도 전역 설정. 기본값은 끔·0%이며 메인 창과 분리한 터미널 창이 함께 따른다.
 - 설정의 미리보기 카드에서 고르면 UI·열린 xterm·차트에 즉시 반영하고 저장해 새 창·재시작 때 복원한다. 알 수 없는 ID는 기본값, 저장 실패는 화면에 알린다. 레이아웃과 마스코트는 공통이다.
 
 ## 3. 기술 구조
