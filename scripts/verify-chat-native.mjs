@@ -174,6 +174,32 @@ export async function checkLocalChats({ page, directory, relaunch }) {
 }
 
 /**
+ * AW.8: a chat's waiting approval is gathered under the title bar's chat popover, and allowing it
+ * there runs the command. One turn of claude. Run by `test-local-native.mjs --chat-approvals-only`.
+ */
+export async function checkChatApprovals({ page, directory }) {
+  const folder = await mkdtemp(path.join(directory, 'chat-'));
+  const note = path.join(folder, 'note.txt');
+  const pane = await openChat(page, 'claude', folder);
+  await send(pane, NOTE);
+  await expect(pane.getByRole('group', { name: /승인 요청/ })).toBeVisible({ timeout: TURN });
+  // The title bar's button says how many wait.
+  await page.getByRole('button', { name: '에이전트 채팅 · 입력 대기 1', exact: true }).click();
+  const popover = page.getByRole('region', { name: '에이전트 채팅', exact: true });
+  const waiting = popover.getByRole('region', { name: '승인 대기', exact: true });
+  const row = waiting.getByRole('group', { name: /승인 요청$/ });
+  await expect(row).toHaveCount(1);
+  await expect(waiting).toContainText(folder);
+  await row.getByRole('button', { name: '허용', exact: true }).click();
+  await expect(waiting).toHaveCount(0, { timeout: 15_000 });
+  await page.keyboard.press('Escape');
+  await settled(pane);
+  await expect.poll(() => existsSync(note), { timeout: 30_000 }).toBe(true);
+  console.log('PASS claude: the waiting approval is in the title bar popover and allowed there');
+  await chooseTabMenu(page, '탭 닫기');
+}
+
+/**
  * A stand-in for `claude` on the OpenSSH fixture (design §9.6): it speaks the stream-json the chat
  * reads, and runs each message as a shell command, answering `RESULT_OK` or `RESULT_FAIL`. SSH,
  * the runner and the forwarded agent are real; only the agent CLI is not, so a pass here is the

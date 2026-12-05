@@ -28,6 +28,8 @@
     "test:file-preview": "node scripts/test-local-native.mjs --file-preview-only",
     "test:document-editor": "node scripts/test-local-native.mjs --document-editor-only",
     "test:chat-native": "node scripts/test-local-native.mjs --chat-only",
+    "test:chat-approvals": "node scripts/test-local-native.mjs --chat-approvals-only",
+    "test:limit-alert": "node scripts/test-local-native.mjs --limit-alert-only",
     "test:agent-monitor:ssh": "node scripts/test-agent-monitor-ssh-native.mjs",
     "test:agent-monitor:live": "node scripts/test-agent-monitor-live.mjs",
     "test:git-settings": "node scripts/test-local-native.mjs --git-settings-only",

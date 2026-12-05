@@ -39,7 +39,8 @@ import { checkGitLines } from './verify-git-lines.mjs';
 import { checkGitStart } from './verify-git-start.mjs';
 import { checkDocumentEditor } from './verify-document-editor.mjs';
 import { checkFilePreview, fileOpener } from './verify-file-preview.mjs';
-import { checkLocalChats } from './verify-chat-native.mjs';
+import { checkChatApprovals, checkLocalChats } from './verify-chat-native.mjs';
+import { checkLimitAlert, writeLimitCopy } from './verify-limit-alert.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
@@ -56,6 +57,10 @@ if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.
 // only the agent chats on this PC with the real, logged-in claude and codex (AC), which spend a
 // few small turns of those accounts.
 const chatOnly = process.argv.includes('--chat-only');
+// `--chat-approvals-only`: one claude turn whose approval is answered from the title bar (AW.8).
+const chatApprovalsOnly = process.argv.includes('--chat-approvals-only');
+// `--limit-alert-only`: the limit alert from a made-up Claude Code folder (AW.8).
+const limitAlertOnly = process.argv.includes('--limit-alert-only');
 const filePreviewOnly = process.argv.includes('--file-preview-only');
 const documentEditorOnly = process.argv.includes('--document-editor-only');
 const agentOnly = process.argv.includes('--agent-only');
@@ -80,6 +85,8 @@ await writeFile(
   `[credential]\n\thelper = "store --file '${gitStore.replaceAll('\\', '/')}'"\n`,
 );
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const madeUpClaude = path.join(directory, 'claude');
+if (limitAlertOnly) writeLimitCopy(madeUpClaude, 50);
 let app, opened;
 async function launch() {
   opened = await launchNativeApp({
@@ -95,6 +102,9 @@ async function launch() {
       ...(filePreviewOnly ? { DACHSTERM_TEST_OPENER: await fileOpener(directory) } : {}),
       // Only these steps need it: WSL's git then writes to the scratch file as well.
       ...(gitSettingsOnly ? { WSLENV: 'GIT_CONFIG_GLOBAL/p' } : {}),
+      ...(limitAlertOnly
+        ? { CLAUDE_CONFIG_DIR: madeUpClaude, CODEX_HOME: path.join(directory, 'codex') }
+        : {}),
     },
   });
   app = opened.app;
@@ -1191,6 +1201,14 @@ try {
   const page = await launch();
   if (documentEditorOnly) {
     await checkDocumentEditor(page, directory, app.pid);
+    throw finished;
+  }
+  if (chatApprovalsOnly) {
+    await checkChatApprovals({ page, directory });
+    throw finished;
+  }
+  if (limitAlertOnly) {
+    await checkLimitAlert(page, madeUpClaude);
     throw finished;
   }
   if (chatOnly) {
