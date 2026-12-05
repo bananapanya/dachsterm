@@ -21,7 +21,10 @@ export const useProgramSummary = (status: ProgramStatus) =>
 
 export function programSummaryText(summary: ProgramSummary) {
   const kind = summary.kind && kindLabels[summary.kind];
-  return [programStateLabels[summary.state], kind, summary.detail].filter(Boolean).join(' · ');
+  const estimated = summary.estimated && tr('terminal.statusBadge.estimated');
+  return [programStateLabels[summary.state], kind, summary.detail, estimated]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Words carry the meaning and color only reinforces it. */

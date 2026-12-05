@@ -442,6 +442,7 @@
   "terminal.snippets.enterTheValueForPlaceholder": "자리표시자 {name} 값을 입력하세요.",
   "terminal.statusBadge.approvalRequired": "승인 필요",
   "terminal.statusBadge.authenticationRequired": "인증 필요",
+  "terminal.statusBadge.estimated": "에이전트 세션 파일로 추정",
   "terminal.statusBadge.responseRequired": "답변 필요",
   "terminal.subagents.agent": "에이전트",
   "terminal.subagents.count": "서브 {count}",

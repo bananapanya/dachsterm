@@ -11,6 +11,7 @@ use agent_monitor::{
 };
 use serde::Deserialize;
 use sources::Source;
+pub(crate) use sources::claude_dir;
 use std::{
     collections::HashMap,
     sync::Mutex,

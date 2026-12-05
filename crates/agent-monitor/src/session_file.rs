@@ -46,6 +46,16 @@ struct Raw {
     proc_start: Option<String>,
 }
 
+impl SessionFile {
+    /// Whether the process now holding `pid` started well after this session did: the session's
+    /// own process has ended and the system gave its ID to a later one. A minute allows for the
+    /// gap between starting the process and writing the file.
+    pub fn taken_over(&self, process_started_ms: i64) -> bool {
+        self.started_at
+            .is_some_and(|started| process_started_ms > started + 60_000)
+    }
+}
+
 /// Session IDs end up in file names the scripts look for, so only UUID-like text is accepted.
 pub fn valid_session_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
@@ -107,6 +117,16 @@ mod tests {
         let file = parse(old).unwrap();
         assert_eq!(file.status, None);
         assert_eq!(file.proc_start, None);
+    }
+
+    #[test]
+    fn tells_a_process_id_taken_over_by_a_later_process() {
+        let file = parse(br#"{"pid":7,"sessionId":"s","startedAt":100000}"#).unwrap();
+        assert!(!file.taken_over(99_000));
+        assert!(!file.taken_over(160_000));
+        assert!(file.taken_over(160_001));
+        let unknown = parse(br#"{"pid":7,"sessionId":"s"}"#).unwrap();
+        assert!(!unknown.taken_over(i64::MAX));
     }
 
     #[test]

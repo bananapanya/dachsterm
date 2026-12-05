@@ -45,6 +45,7 @@ mod local_agent;
 mod local_files;
 mod local_links;
 mod local_start;
+mod local_tab_agents;
 mod login_only;
 #[cfg(target_os = "macos")]
 mod login_path;
@@ -411,6 +412,7 @@ pub fn run() {
             monitoring::monitor_get,
             monitoring::monitor_configure,
             resources::app_resources,
+            local_tab_agents::local_tab_agents,
             agent_monitor::agent_monitor_poll,
             agent_monitor::statusline_setup::agent_monitor_statusline_status,
             agent_monitor::statusline_setup::agent_monitor_statusline_install,

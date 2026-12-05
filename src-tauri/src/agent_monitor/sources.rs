@@ -229,13 +229,14 @@ pub fn read_local(
     Ok((monitor.views(id, now), unreadable))
 }
 
-/// This PC's Claude Code folder on Windows: `CLAUDE_CONFIG_DIR`, or `.claude` in the user's folder.
-#[cfg(windows)]
+/// This PC's Claude Code folder: `CLAUDE_CONFIG_DIR`, or `.claude` in the user's folder. Claude
+/// Code itself follows the same variable.
 pub fn claude_dir() -> Result<std::path::PathBuf> {
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     Ok(match std::env::var_os("CLAUDE_CONFIG_DIR") {
         Some(dir) => std::path::PathBuf::from(dir),
         None => std::path::PathBuf::from(
-            std::env::var_os("USERPROFILE").ok_or(Msg::NATIVE_AGENT_MONITOR_NO_HOME.text())?,
+            std::env::var_os(home).ok_or(Msg::NATIVE_AGENT_MONITOR_NO_HOME.text())?,
         )
         .join(".claude"),
     })
@@ -272,7 +273,6 @@ fn alive(file: &agent_monitor::SessionFile) -> bool {
             (ticks / 10_000) as i64 - EPOCH_DIFFERENCE_MS
         });
         CloseHandle(handle);
-        let reused = matches!((created_ms, file.started_at), (Some(c), Some(s)) if c > s + 60_000);
-        running && !reused
+        running && !created_ms.is_some_and(|c| file.taken_over(c))
     }
 }

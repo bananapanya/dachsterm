@@ -78,6 +78,12 @@ pub fn usage(pid: u32) -> Option<Usage> {
     }
 }
 
+/// When the process started, in milliseconds since the Unix epoch.
+pub fn started_ms(pid: u32) -> Option<i64> {
+    const EPOCH_DIFFERENCE_MS: i64 = 11_644_473_600_000;
+    usage(pid).map(|u| (u.start / 10_000) as i64 - EPOCH_DIFFERENCE_MS)
+}
+
 pub fn is_webview(name: &str) -> bool {
     name.eq_ignore_ascii_case("msedgewebview2.exe")
 }

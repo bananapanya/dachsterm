@@ -22,7 +22,13 @@ export type ProgramSummary = {
   kind?: ProgramKind;
   /** Plain text for a tooltip. Hidden and direction-control characters are already removed. */
   detail: string;
+  /** Guessed from the agent's own files, since the program reports nothing to the terminal. */
+  estimated?: boolean;
 };
+/** A state guessed for a program that reports nothing itself (AW.2, `localTabAgents.ts`). */
+export type ProgramEstimate = { state: 'working' | 'blocked' | 'done'; detail: string };
+/** Which agent conversation the tab runs, so it can be resumed later. */
+export type AgentSessionRef = { program: 'claude'; sessionId: string };
 
 export const programStatusQueryReply = '\x1b]7501;?\x1b\\';
 const states = new Set(['idle', 'working', 'done', 'blocked', 'error', 'clear']);
@@ -93,16 +99,18 @@ export function parseProgramReport(body: string): Report | null {
   return record;
 }
 
-function detailOf(record: ProgramRecord) {
-  const text = [record.title, record.msg].filter(Boolean).join(' · ');
-  return text.replace(hiddenCharacters, '').slice(0, maxDetail);
-}
+const plainDetail = (text: string) => text.replace(hiddenCharacters, '').slice(0, maxDetail);
+const detailOf = (record: ProgramRecord) =>
+  plainDetail([record.title, record.msg].filter(Boolean).join(' · '));
 
 export class ProgramStatus {
   private records = new Map<string, ProgramRecord>();
   /** A finished state stays stored, but the user has seen it and the tab stops showing it. */
   private seen = new Set<string>();
   private summary: ProgramSummary | null = null;
+  /** Used only while the program has reported nothing itself, and hidden once seen like a record. */
+  private guess: { estimate: ProgramEstimate; seen: boolean } | null = null;
+  private agent: AgentSessionRef | null = null;
   private listeners = new Set<() => void>();
   /** The program's subagents as its hooks report them (AC.8). They end with the program. */
   readonly subagents = new TerminalSubagents();
@@ -113,15 +121,22 @@ export class ProgramStatus {
     };
   };
   snapshot = () => this.summary;
+  /** The agent session last found running in this tab (AW.2), or null. */
+  agentSession = () => this.agent;
   private changed() {
     const shown = [...this.records.values()].filter((r) => !this.seen.has(r.id));
     const state = priority.find((s) => shown.some((r) => r.state === s));
     const top = state && shown.filter((r) => r.state === state).at(-1);
-    const next = top && state ? { state, kind: top.kind, detail: detailOf(top) } : null;
+    let next: ProgramSummary | null =
+      top && state ? { state, kind: top.kind, detail: detailOf(top) } : null;
+    // Any report, even an idle one, means the program speaks for itself.
+    if (!this.records.size && this.guess && !this.guess.seen)
+      next = { ...this.guess.estimate, estimated: true };
     const same =
       next?.state === this.summary?.state &&
       next?.kind === this.summary?.kind &&
-      next?.detail === this.summary?.detail;
+      next?.detail === this.summary?.detail &&
+      next?.estimated === this.summary?.estimated;
     if (same) return;
     this.summary = next;
     this.listeners.forEach((listener) => listener());
@@ -147,10 +162,20 @@ export class ProgramStatus {
     }
     this.changed();
   }
+  /** The guessed state, or null when there is none. Repeating the same state changes nothing. */
+  estimate(next: ProgramEstimate | null, agent: AgentSessionRef | null) {
+    this.agent = agent;
+    const estimate = next && { ...next, detail: plainDetail(next.detail) };
+    const before = this.guess?.estimate;
+    if (estimate?.state === before?.state && estimate?.detail === before?.detail) return;
+    this.guess = estimate && { estimate, seen: false };
+    this.changed();
+  }
   /** Shell prompt or connection end: the running program is gone, and its result remains. */
   programEnded() {
     for (const [id, record] of this.records)
       if (record.state === 'working' || record.state === 'blocked') this.records.delete(id);
+    if (this.guess?.estimate.state !== 'done') this.guess = null;
     this.subagents.clear();
     this.changed();
   }
@@ -158,11 +183,14 @@ export class ProgramStatus {
   acknowledge() {
     for (const [id, record] of this.records)
       if (record.state === 'done' || record.state === 'error') this.seen.add(id);
+    if (this.guess?.estimate.state === 'done') this.guess.seen = true;
     this.changed();
   }
   reset() {
     this.records.clear();
     this.seen.clear();
+    this.guess = null;
+    this.agent = null;
     this.subagents.clear();
     this.changed();
   }
