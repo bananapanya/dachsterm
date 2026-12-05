@@ -10,7 +10,7 @@ export const whiteTheme = createTheme({
   get description() {
     return tr('themes.collection.brightWhiteWithCalmBlue');
   },
-  surfaces: ['#F6F8FA', '#FFFFFF', '#F6F8FA', '#EAEEF2'],
+  surfaces: ['#E8EAEC', '#FFFFFF', '#F2F4F6', '#EAEEF2'],
   text: ['#1F2328', '#525B66'],
   borders: ['#D1D9E0', '#DFE4E9', '#7C858F'],
   primary: '#125EBB',
@@ -47,7 +47,7 @@ export const darkTheme = createTheme({
   get description() {
     return tr('themes.collection.aDeepBlackWorkspaceWith');
   },
-  surfaces: ['#010409', '#0D1117', '#10151C', '#161B22'],
+  surfaces: ['#010409', '#0D1117', '#070C12', '#161B22'],
   text: ['#E6EDF3', '#9DA7B3'],
   borders: ['#30363D', '#252B32', '#717D8A'],
   primary: '#79C0FF',
@@ -84,7 +84,7 @@ export const draculaTheme = createTheme({
   get description() {
     return tr('themes.collection.purpleNightWithVibrantPink');
   },
-  surfaces: ['#21222C', '#282A36', '#242631', '#303341'],
+  surfaces: ['#1A1A24', '#282A36', '#20222D', '#303341'],
   text: ['#F8F8F2', '#B7BED8'],
   borders: ['#44475A', '#3C3E4F', '#858BA8'],
   primary: '#CFB1FB',
@@ -121,7 +121,7 @@ export const nordTheme = createTheme({
   get description() {
     return tr('themes.collection.northernEuropeanTealWithFrosty');
   },
-  surfaces: ['#242933', '#2E3440', '#292F3A', '#343C49'],
+  surfaces: ['#1F242E', '#2E3440', '#262C37', '#343C49'],
   text: ['#ECEFF4', '#C2CBD8'],
   borders: ['#4C566A', '#434C5D', '#8794AA'],
   primary: '#92C7D5',
@@ -158,7 +158,7 @@ export const catppuccinTheme = createTheme({
   get description() {
     return tr('themes.collection.softMochaWithLavenderPastel');
   },
-  surfaces: ['#11111B', '#1E1E2E', '#181825', '#272738'],
+  surfaces: ['#10101A', '#1E1E2E', '#171724', '#272738'],
   text: ['#CDD6F4', '#BAC2DE'],
   borders: ['#45475A', '#393B4D', '#7F849C'],
   primary: '#CEABF7',
@@ -195,7 +195,7 @@ export const gruvboxLightTheme = createTheme({
   get description() {
     return tr('themes.collection.vintagePaperLookWithOlive');
   },
-  surfaces: ['#F2E5BC', '#FBF1C7', '#F4E8BF', '#EBDDB2'],
+  surfaces: ['#E8DBB2', '#FBF1C7', '#F1E5BC', '#EBDDB2'],
   text: ['#3C3836', '#5E5449'],
   borders: ['#BDAE93', '#D0C2A3', '#89755B'],
   primary: '#913B09',
@@ -233,7 +233,7 @@ export const gruvboxDarkTheme = createTheme({
   get description() {
     return tr('themes.collection.warmCharcoalWithMustardAnd');
   },
-  surfaces: ['#1D2021', '#282828', '#242424', '#32302F'],
+  surfaces: ['#16191A', '#282828', '#202020', '#32302F'],
   text: ['#EBDBB2', '#CBBCA2'],
   borders: ['#504945', '#443F3C', '#928374'],
   primary: '#FABD2F',
@@ -270,7 +270,7 @@ export const solarizedLightTheme = createTheme({
   get description() {
     return tr('themes.collection.ivoryBackgroundWithEmeraldInk');
   },
-  surfaces: ['#EEE8D5', '#FDF6E3', '#F5EFDC', '#EEE8D5'],
+  surfaces: ['#EAE4D1', '#FDF6E3', '#F1EBD8', '#EEE8D5'],
   text: ['#073642', '#4D6066'],
   borders: ['#C6C5B4', '#D6D4C2', '#79857B'],
   primary: '#155F8B',
@@ -308,7 +308,7 @@ export const solarizedDarkTheme = createTheme({
   get description() {
     return tr('themes.collection.deepTealWithRefinedTerminal');
   },
-  surfaces: ['#00212B', '#002B36', '#002630', '#073642'],
+  surfaces: ['#001A24', '#002B36', '#00232D', '#073642'],
   text: ['#EEE8D5', '#B0C2BF'],
   borders: ['#28505B', '#1C4550', '#658A91'],
   primary: '#72C4EB',
@@ -345,7 +345,7 @@ export const greenTheme = createTheme({
   get description() {
     return tr('themes.collection.greenGlowOnBlackScreen');
   },
-  surfaces: ['#050A07', '#08110B', '#0B170F', '#102016'],
+  surfaces: ['#030604', '#08110B', '#030C06', '#102016'],
   text: ['#B8F7CA', '#8EC59F'],
   borders: ['#254B32', '#1C3A26', '#528562'],
   primary: '#70EB96',
@@ -383,7 +383,7 @@ export const amberTheme = createTheme({
   get description() {
     return tr('themes.collection.orangishHueOfAnOld');
   },
-  surfaces: ['#100B05', '#181006', '#1C1409', '#251B0E'],
+  surfaces: ['#0B0702', '#181006', '#120B03', '#251B0E'],
   text: ['#FFDCA0', '#D3B580'],
   borders: ['#514029', '#40321E', '#947749'],
   primary: '#FFC166',

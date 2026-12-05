@@ -10,14 +10,14 @@ export const retroLightTheme = createTheme({
   get description() {
     return tr('themes.retro.creamPaperToneWithTerracotta');
   },
-  surfaces: ['#F6EBD5', '#FFF9EE', '#FBF2E2', '#F3E7D2'],
+  surfaces: ['#F0E5CF', '#FFF9EE', '#F6EDDD', '#F3E7D2'],
   text: ['#49382F', '#655B54'],
   borders: ['#CDD2BD', '#DCDECC', '#7E856B'],
   primary: '#934526',
   onAction: '#FFF9EE',
   accent: '#D8A64B',
   onAccent: '#2F231D',
-  interaction: ['#F8EFDB', '#E5D9C4', '#DBDDCB'],
+  interaction: ['#EEE5D1', '#E5D9C4', '#DBDDCB'],
   status: ['#556D45', '#396F6D', '#885D17', '#B1412E'],
   terminalBackground: '#FFFCF5',
   ansi: [
@@ -86,14 +86,14 @@ export const retroBlueLightTheme = createTheme({
   get description() {
     return tr('themes.retro.creamPaperToneWithFaded');
   },
-  surfaces: ['#F5EBD8', '#FFF9ED', '#FAF2E3', '#EBE3D2'],
+  surfaces: ['#EDE3D0', '#FFF9ED', '#F5EDDE', '#EBE3D2'],
   text: ['#33495B', '#535F66'],
   borders: ['#D5DDE0', '#E2E5E4', '#64829A'],
   primary: '#365E76',
   onAction: '#FFF9ED',
   accent: '#D9A65A',
   onAccent: '#1F2F3D',
-  interaction: ['#F8EFDD', '#E2DBCC', '#E1E5E4'],
+  interaction: ['#EEE5D3', '#E2DBCC', '#E1E5E4'],
   status: ['#446C51', '#2C6A7E', '#845B19', '#A44538'],
   terminalBackground: '#FFFCF5',
   ansi: [

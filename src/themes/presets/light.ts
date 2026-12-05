@@ -1,7 +1,7 @@
 import { tr } from '../../lib/i18n';
 import type { ThemeDefinition } from '../contract';
 import { foundations } from '../foundations';
-const surface = { app: '#F7F2E7', panel: '#FFFCF5', subtle: '#FBF7EE', header: '#F1EADB' };
+const surface = { app: '#EDE8DD', panel: '#FFFCF5', subtle: '#F4F0E7', header: '#F1EADB' };
 const text = {
   primary: '#263447',
   secondary: '#4F5960',
