@@ -43,6 +43,16 @@ export class Grid {
     this.rows = Math.floor(height / this.ch);
   }
 
+  /**
+   * Resizes when the size differs. A frame can run after the page changes size but before the
+   * resize observer does, and would otherwise be drawn at the old size.
+   */
+  fit(width: number, height: number, ratio: number) {
+    if (width !== this.width || height !== this.height || ratio !== this.ratio) {
+      this.resize(width, height, ratio);
+    }
+  }
+
   /** The grid's font family at `px` pixels, for glyphs drawn smaller than a cell. */
   fontOf(px: number) {
     return `${px}px ${this.family}`;

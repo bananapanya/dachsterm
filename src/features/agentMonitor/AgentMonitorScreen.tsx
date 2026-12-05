@@ -138,7 +138,9 @@ export function AgentMonitorScreen({
       // Reduced motion: values change only when a read brings new ones.
       if (still && !state.dirty) return;
       const g = grid.current;
-      if (!g) return;
+      const box = frame.current;
+      if (!g || !box) return;
+      g.fit(box.clientWidth, box.clientHeight, window.devicePixelRatio || 1);
       const now = Date.now();
       scene.current.step(dt, now, still);
       state.geometry = render(g, scene.current, state.selected, dt, now, state.paused);

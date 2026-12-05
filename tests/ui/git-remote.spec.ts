@@ -3,6 +3,7 @@ import type { GitGraphResult } from '../../src/features/git/commitGraphModel';
 import type { RemoteList } from '../../src/features/git/gitRemote';
 import type { GitViewResult } from '../../src/features/git/gitViewModel';
 import type {} from './fixtures/git-view';
+import { windowsUserAgent } from './helpers';
 
 // GV.7: remotes, publishing a branch, sync, and a folder that is not a repository yet.
 const graph: GitGraphResult = { kind: 'graph', hasMore: false, commits: [] };
@@ -195,15 +196,18 @@ test('sync pulls then pushes, joined for the shell of the tab', async ({ page })
   await typed(page, 'git pull && git push');
 });
 
-test('sync in Windows PowerShell does not use &&', async ({ page }) => {
-  await open(page, {
-    tab: 'local',
-    localTarget: { id: 'powershell', kind: 'shell' },
-    directory: 'C:\\work\\app',
-    result: repo({ root: 'C:/work/app' }),
+test.describe('on Windows', () => {
+  test.use({ userAgent: windowsUserAgent });
+  test('sync in Windows PowerShell does not use &&', async ({ page }) => {
+    await open(page, {
+      tab: 'local',
+      localTarget: { id: 'powershell', kind: 'shell' },
+      directory: 'C:\\work\\app',
+      result: repo({ root: 'C:/work/app' }),
+    });
+    await more(page, '동기화 (pull 뒤 push)');
+    await typed(page, 'git pull; if ($?) { git push }');
   });
-  await more(page, '동기화 (pull 뒤 push)');
-  await typed(page, 'git pull; if ($?) { git push }');
 });
 
 test('sync waits for an upstream', async ({ page }) => {

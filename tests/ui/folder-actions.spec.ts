@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from './fixtures/folder-actions';
+import { windowsUserAgent } from './helpers';
 
 const here = '여기서 터미널 열기';
 const insert = '터미널에 경로 넣기';
@@ -166,10 +167,7 @@ test('a folder of a server, a local shell or WSL can be searched, an FTP one can
 
 // A Windows PC's own shells: each reads a typed path its own way.
 test.describe('on Windows', () => {
-  test.use({
-    userAgent:
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
-  });
+  test.use({ userAgent: windowsUserAgent });
   for (const [tab, quoted] of [
     ['pwsh', "'C:\\Users\\u\\my dir'"],
     ['cmd', '"C:\\Users\\u\\my dir"'],

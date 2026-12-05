@@ -137,7 +137,9 @@ test('line authors stay off until the menu turns them on, and follow the cursor'
 
   // Typing is followed in the editor: the line is not committed as it reads now, and Git is not
   // asked again. Enter at the start of a line keeps that line's author below the new one.
-  await page.keyboard.press('Control+Home');
+  // Ctrl+Home is not the start of the text on a Mac: click the first line and go to its start.
+  await firstLine(page).click();
+  await page.keyboard.press('Home');
   await page.keyboard.type('x');
   await expect(note(page)).toHaveText('아직 커밋되지 않음');
   await page.keyboard.press('Backspace');

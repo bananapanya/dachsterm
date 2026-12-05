@@ -11,6 +11,9 @@ const rgb = (hex: string) =>
 test('every theme applies to the existing terminal and persists across reload', async ({
   page,
 }) => {
+  // Every theme is checked in turn with a screenshot each: past the default 30 seconds on a slow
+  // runner as themes are added.
+  test.setTimeout(120_000);
   await page.goto('/');
   await openPreview(page);
   await expect(page.locator('.xterm-screen')).toBeVisible();

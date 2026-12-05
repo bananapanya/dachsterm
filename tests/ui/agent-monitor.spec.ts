@@ -208,10 +208,14 @@ test("reviews a running session's changes in its folder, or says why it cannot",
     );
     window.__setSnapshot({ ...next, sessions });
   });
-  await canvas.focus();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Shift+F10');
-  await expect(review).toBeDisabled();
+  // The new read reaches the screen after a render: until then the menu is the old session's.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await canvas.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Shift+F10');
+    await expect(review).toBeDisabled({ timeout: 500 });
+  }).toPass();
   await expect(review).toContainText('이 서버에 연결된 탭이 없습니다');
   expect(await page.evaluate(() => window.__reviewed.length)).toBe(1);
   expect(errors).toEqual([]);

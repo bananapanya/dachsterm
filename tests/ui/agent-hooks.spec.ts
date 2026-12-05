@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from './fixtures/agent-hooks';
+import { windowsUserAgent } from './helpers';
 
 async function open(page: Page) {
   await page.goto('/tests/ui/fixtures/agent-hooks.html');
@@ -54,18 +55,23 @@ test('the terminal settings list the set-up machines, and remove from one', asyn
   expect(await calls(page)).toContainEqual({ command: 'agent_hooks_uninstall', machine: 'ssh:c1' });
 });
 
-test('the copy examples stay folded until opened, then show each form', async ({ page }) => {
-  await open(page);
-  const examples = page.locator('details.agent-hook-guide');
-  await expect(examples).not.toHaveAttribute('open');
-  expect((await calls(page)).map((c) => c.command)).not.toContain('agent_hooks_launch');
-  await examples.locator('summary').click();
-  await expect(examples.locator('pre').first()).toContainText('sh-form');
-  await expect(
-    examples.getByRole('button', { name: 'macOS·Linux·WSL·서버(sh) 훅 복사' }),
-  ).toBeVisible();
-  // The browser here is not a Mac, so the Windows form is offered too.
-  await expect(examples.getByRole('button', { name: 'Windows(PowerShell) 훅 복사' })).toBeVisible();
-  await expect(examples).toContainText('ps-form');
-  await expect(examples).toContainText('allow-passthrough');
+test.describe('on Windows', () => {
+  test.use({ userAgent: windowsUserAgent });
+  test('the copy examples stay folded until opened, then show each form', async ({ page }) => {
+    await open(page);
+    const examples = page.locator('details.agent-hook-guide');
+    await expect(examples).not.toHaveAttribute('open');
+    expect((await calls(page)).map((c) => c.command)).not.toContain('agent_hooks_launch');
+    await examples.locator('summary').click();
+    await expect(examples.locator('pre').first()).toContainText('sh-form');
+    await expect(
+      examples.getByRole('button', { name: 'macOS·Linux·WSL·서버(sh) 훅 복사' }),
+    ).toBeVisible();
+    // Not on a Mac, so the Windows form is offered too.
+    await expect(
+      examples.getByRole('button', { name: 'Windows(PowerShell) 훅 복사' }),
+    ).toBeVisible();
+    await expect(examples).toContainText('ps-form');
+    await expect(examples).toContainText('allow-passthrough');
+  });
 });

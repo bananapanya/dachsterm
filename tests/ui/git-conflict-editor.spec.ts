@@ -95,7 +95,7 @@ test('each block has its own choices, named for the branches, and a choice is on
   expect(await markers(page)).toBe(2);
   await expect(lines(page)).toContainText('toptheirsmiddle');
   // The focus stays in the text, so the undo key works at once.
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(bars(page)).toHaveCount(2);
   expect(await markers(page)).toBe(4);
 
