@@ -1,6 +1,15 @@
+import {
+  AMBIENT_TURN,
+  createAmbient,
+  nextAmbient,
+  type Ambient,
+  type AmbientName,
+  type Pulse,
+} from './ambient';
 import { emberRate, nextOutRate, stepEmbers, type Ember } from './embers';
 import { pickEnded } from './ended';
 import { pipeShare } from './pipe';
+import { kindOf } from './stream';
 import type {
   AgentEvent,
   EndedView,
@@ -90,6 +99,12 @@ export type Actor = {
   glowAt: number;
   /** When the session was last read, in ms. */
   seenAt: number;
+  /** The scene beside the tank, which one it is, and the scene time it began. */
+  ambient: Ambient;
+  ambientName: AmbientName;
+  ambientSince: number;
+  /** Events up to this time (ms) were there when the session appeared: scenes skip them. */
+  feedFrom: number;
 };
 
 export type LogKind = EventKind | 'attach' | 'end';
@@ -100,6 +115,15 @@ export type LogLine = {
   name: string | null;
   text: string | null;
 };
+
+/** What a session's event means to its scene, if anything. */
+function pulseOf(e: AgentEvent): Pulse | null {
+  if (e.kind === 'tool') return { kind: 'tool', tool: kindOf(e.name ?? '') };
+  if (e.kind === 'toolError') return { kind: 'error' };
+  if (e.kind === 'prompt') return { kind: 'prompt' };
+  if (e.kind === 'compact') return { kind: 'compact' };
+  return null;
+}
 
 const eventKey = (session: string, e: AgentEvent) =>
   `${session}|${e.at}|${e.kind}|${e.name}|${e.text}`;
@@ -155,6 +179,7 @@ export class Scene {
     // Placed at the session's start, so a first read puts each session before its own events.
     const started = Math.min(at, session.startedAt ?? at);
     this.push({ at: started, number, kind: 'attach', name: session.model, text: session.name });
+    const ambientName = nextAmbient(null, this.random());
     return {
       key: session.key,
       number,
@@ -173,6 +198,10 @@ export class Scene {
       emberOwed: 0,
       glowAt: -1,
       seenAt: at,
+      ambient: createAmbient(ambientName, Math.floor(this.random() * 2 ** 31)),
+      ambientName,
+      ambientSince: this.clock,
+      feedFrom: at,
     };
   }
 
@@ -186,6 +215,8 @@ export class Scene {
     );
     actor.seenAt = at;
     if (session.state === 'working' && before.state !== 'working') actor.glowAt = this.clock;
+    if (before.state === 'working' && session.state !== 'working')
+      actor.ambient.feed({ kind: 'turnEnd' });
     if (session.tools > before.tools) {
       const n = Math.min(4, session.tools - before.tools);
       actor.activity += 0.5;
@@ -228,6 +259,8 @@ export class Scene {
         const key = eventKey(actor.key, event);
         live.add(key);
         if (this.seen.has(key)) continue;
+        const pulse = event.at > actor.feedFrom ? pulseOf(event) : null;
+        if (pulse) actor.ambient.feed(pulse);
         this.push({
           at: event.at,
           number: actor.number,
@@ -291,6 +324,7 @@ export class Scene {
         continue;
       }
       const working = busy(poseOf(actor.session, nowMs));
+      this.stepAmbient(actor, dt, working);
       actor.activity *= Math.exp(-dt * 0.7);
       if (working) actor.activity = Math.max(actor.activity, 0.3);
       actor.activity = Math.min(actor.activity, 2.2);
@@ -310,6 +344,16 @@ export class Scene {
       if (working && this.random() < dt * 1.2) this.burst(actor, 1, 0);
       if (working && this.random() < dt * 0.6) this.burst(actor, 0, 1);
     }
+  }
+
+  /** Runs the actor's scene, and hands over to another scene when its turn is up. */
+  private stepAmbient(actor: Actor, dt: number, working: boolean) {
+    if (this.clock - actor.ambientSince > AMBIENT_TURN) {
+      actor.ambientName = nextAmbient(actor.ambientName, this.random());
+      actor.ambient = createAmbient(actor.ambientName, Math.floor(this.random() * 2 ** 31));
+      actor.ambientSince = this.clock;
+    }
+    actor.ambient.step(dt, { working, outRate: actor.outRate });
   }
 
   private moveParticles(actor: Actor, dt: number) {

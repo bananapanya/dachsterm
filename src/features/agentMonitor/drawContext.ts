@@ -2,6 +2,7 @@ import { tr } from '../../lib/i18n';
 import { glowOf } from './embers';
 import { modelLabel } from './format';
 import type { Grid } from './grid';
+import { kindRgb } from './kindColors';
 import { drawSubagentPipes } from './drawSubagents';
 import { poseLabel, sessionColors, type Geometry } from './drawTop';
 import type { Scene } from './scene';
@@ -13,8 +14,14 @@ const TANK_MAX = 14;
 const SIDE_MIN = 14;
 /** The widest the subagents' pipes grow; their labels share the width. */
 const PIPES_MAX = 30;
+/** The widest the scene grows, and the narrowest it takes beside the pipes rather than above. */
+const AMBIENT_MAX = 96;
+const AMBIENT_BESIDE = 12;
 
-/** The context zone: each session's tank and, beside it, its subagents' pipes. */
+/**
+ * The context zone: each session's tank and, beside it, its subagents' pipes at the bottom and
+ * its scene: beside the pipes where the slot is wide, in the rows above them where it is not.
+ */
 export function drawContext(
   grid: Grid,
   scene: Scene,
@@ -40,11 +47,10 @@ export function drawContext(
     if (sx + 6 > x + w) return;
     const colors = sessionColors(grid, actor);
     const subs = [...actor.subs.values()];
-    const beside = subs.length > 0;
     // As narrow as a gauge, however wide the slot: a wide tank reads as a pool, not a tube.
-    const tw = Math.min(TANK_MAX, Math.max(6, slot - 2 - (beside ? SIDE_MIN + 1 : 0)));
-    const room0 = Math.min(PIPES_MAX, slot - 3 - tw);
-    const side = beside && room0 >= 8 ? room0 : 0;
+    const tw = Math.min(TANK_MAX, Math.max(6, slot - 3 - SIDE_MIN));
+    const room0 = Math.min(PIPES_MAX + 2 + AMBIENT_MAX, slot - 3 - tw);
+    const side = room0 >= 8 ? room0 : 0;
     const th = h - 2;
     const sel = k === selected;
     // The tank stands in the middle of the slot, or at its left with the room beside it; the
@@ -74,7 +80,20 @@ export function drawContext(
     );
     if (actor.compactUntil > t && Math.floor(t * 4) % 2)
       grid.text(bx + 1, y, tr(poseLabel.compact), p.warning);
-    if (side) drawSubagentPipes(grid, subs, colors.stops, [bx + tw + 1, y, side, th], t, nowMs);
+    if (side) {
+      const sx0 = bx + tw + 1;
+      // Side by side the pipes take half the room, up to their widest; the scene takes the rest.
+      const across = subs.length > 0 && side >= SIDE_MIN + 2 + AMBIENT_BESIDE;
+      const half = Math.max(SIDE_MIN, Math.floor((side - 2) / 2));
+      const pipes = Math.min(PIPES_MAX, across ? half : side);
+      const top = drawSubagentPipes(grid, subs, colors.stops, [sx0, y, pipes, th], t, nowMs);
+      // Beside the pipes, or in the rows they leave with a blank row between.
+      const ax = across ? sx0 + pipes + 2 : sx0 + 1;
+      const ah = across ? th : top - y - (top < y + th ? 1 : 0);
+      const aw = Math.min(AMBIENT_MAX, sx0 + side - ax);
+      const paints = { stops: colors.stops, kinds: kindRgb(p) };
+      if (aw >= 4 && ah >= 2) actor.ambient.draw(grid, ax, y, aw, ah, paints, t);
+    }
     const ly = y + th;
     const context = actor.session.context;
     if (sel) grid.band(bx, ly, room, 2, p.selection);

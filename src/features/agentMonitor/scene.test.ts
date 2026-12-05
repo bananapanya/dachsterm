@@ -134,6 +134,22 @@ describe('the scene', () => {
     expect(actor.embers).toEqual([]);
   });
 
+  it('passes the events after a session appeared, and the end of its turn, to its scene', () => {
+    const scene = new Scene(() => 0.5);
+    const old = { at: 500, kind: 'tool' as const, name: 'Read', text: 'a' };
+    scene.receive(snapshot([session({ events: [old] })], 1000));
+    const fed: unknown[] = [];
+    scene.actors[0].ambient = { feed: (p) => fed.push(p), step: () => {}, draw: () => {} };
+    const later = [
+      old,
+      { at: 1500, kind: 'tool' as const, name: 'Edit', text: 'b' },
+      { at: 1600, kind: 'toolError' as const, name: 'Bash', text: 'c' },
+      { at: 1700, kind: 'waiting' as const, name: null, text: null },
+    ];
+    scene.receive(snapshot([session({ events: later, state: 'idle' })], 2000));
+    expect(fed).toEqual([{ kind: 'turnEnd' }, { kind: 'tool', tool: 'edit' }, { kind: 'error' }]);
+  });
+
   it('keeps a finished subagent briefly, then lets it go', () => {
     const scene = new Scene(() => 0.5);
     const sub = {

@@ -121,7 +121,7 @@ const PIPE_LAYOUTS: { height: 1 | 2; gap: number }[] = [
  * A session's subagents beside its tank in the context zone, bottom up, each as the tank's own
  * label sits under it: a pipe across the width whose liquid reaches as far as the context it
  * holds, and under it the state, the context and time, and the task. A bracket joins the pipes;
- * the top one counts the rest when they do not all fit.
+ * the top one counts the rest when they do not all fit. Returns the first row it drew in.
  */
 export function drawSubagentPipes(
   grid: Grid,
@@ -133,14 +133,14 @@ export function drawSubagentPipes(
 ) {
   const [x, y, w, h] = area;
   const p = grid.palette;
-  if (!subs.length || w < 4 || h < 2) return;
+  if (!subs.length || w < 4 || h < 2) return y + h;
   const layout =
     PIPE_LAYOUTS.find((l) => subs.length * (l.height + 1 + l.gap) - l.gap <= h) ??
     PIPE_LAYOUTS[PIPE_LAYOUTS.length - 1];
   const { height, gap } = layout;
   const unit = height + 1 + gap;
   const fit = Math.min(subs.length, Math.floor((h + gap) / unit));
-  if (!fit) return;
+  if (!fit) return y + h;
   // Pipe k's first row, counted up from the bottom of the area.
   const rowOf = (k: number) => y + h - 1 - height - k * unit;
   // A bracket from the bottom pipe to the top one, a branch at each.
@@ -185,4 +185,5 @@ export function drawSubagentPipes(
     const task = view.description ?? view.agentType ?? '';
     grid.text(cx + 2, ly, task, p.dim, Math.max(0, x + w - cx - 2));
   });
+  return rowOf(fit - 1);
 }
