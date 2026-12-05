@@ -335,6 +335,7 @@ async fn lines(
     match apply(host, root, choice).await.unwrap() {
         GitApplyResult::Done { commands } => Ok(commands),
         GitApplyResult::Failed { reason, .. } => Err(reason),
+        GitApplyResult::Paused { .. } => unreachable!("chosen lines never start a merge"),
     }
 }
 

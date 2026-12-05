@@ -6,7 +6,13 @@ export type AgentProgram = 'claude' | 'codex';
  * known, and the mode the app started it in (an ID of the agent start's modes). Never a command
  * line, so a saved one cannot carry anything but these to the prompt it is typed at.
  */
-export type AgentRun = { program: AgentProgram; session?: string; mode?: string };
+export type AgentRun = {
+  program: AgentProgram;
+  session?: string;
+  mode?: string;
+  /** It joined the agent channel (AW.10): a restored tab joins again, with a new token. */
+  channel?: true;
+};
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** Whether a value is an agent's session ID, the only thing typed after `--resume`. */

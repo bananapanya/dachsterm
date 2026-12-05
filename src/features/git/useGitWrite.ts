@@ -11,6 +11,7 @@ import {
   type GitDialogRequest,
   type GitLogEntry,
 } from './gitWrite';
+import { pausedText } from './gitIntegrate';
 import type { GitViewRepo } from './gitViewModel';
 
 const maxLog = 50;
@@ -52,15 +53,20 @@ function storeOf(session: TerminalSession) {
 }
 const noStore = { subscribe: () => () => {}, snapshot: () => 0 };
 
+/** What the view says about an action that did not simply finish. */
+function resultText(result: Exclude<GitApplyResult, { kind: 'done' }>) {
+  return result.kind === 'paused' ? pausedText(result) : failureText(result);
+}
+
 function logEntries(result: GitApplyResult): Omit<GitLogEntry, 'id'>[] {
   const last = result.commands.length - 1;
   return result.commands.map((command, index) => {
-    const failed = result.kind === 'failed' && index === last;
+    const ended = result.kind !== 'done' && index === last;
     return {
       command,
       where: 'app',
-      result: failed ? 'failed' : 'done',
-      detail: failed ? failureText(result) : '',
+      result: ended ? (result.kind === 'paused' ? 'paused' : 'failed') : 'done',
+      detail: ended ? resultText(result) : '',
     };
   });
 }
@@ -100,8 +106,8 @@ export function useGitWrite({
       if (id !== session.connectionId) return null;
       store.add(logEntries(result));
       if (result.kind === 'done') return result;
-      notice(failureText(result));
-      setIdentityMissing(result.reason === 'identity');
+      notice(resultText(result));
+      setIdentityMissing(result.kind === 'failed' && result.reason === 'identity');
       return result;
     } catch (e) {
       notice(errorText(e));

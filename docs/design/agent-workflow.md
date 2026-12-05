@@ -65,6 +65,8 @@ AW.0(8), 2026-12-05: 디버그 빌드를 시스템 ConPTY와 실행 파일 옆�
 
 `OpenConsole.exe`는 탭마다 `dachsterm.exe`의 자식으로 뜨고, 셸도 지금처럼 `dachsterm.exe`의 자식이다. 쿠버네티스 파드 터미널(`kube/terminal.rs`)도 같은 `portable-pty` 경로라 OpenConsole을 쓰지만 실측하지 않았다. 기존 로컬 탭 네이티브 검사 `scripts/test-local-native.mjs` 전체(PowerShell·cmd·WSL, 에이전트 파이프, WSL 자격 증명 포함)도 OpenConsole을 실은 빌드에서 통과했다.
 
+OpenConsole 뒤 보고(긴 시작 줄의 프롬프트 일부가 공백으로 보임), 2026-12-05 재실측: 원인은 크기 변경이다. OpenConsole은 크기가 바뀌면 커서 줄까지 스스로 다시 접고 화면을 다시 그리지 않는다(시스템 호스트는 전체를 다시 그린다). xterm은 기본값으로 커서 줄을 다시 접지 않아, 새 폭보다 긴 프롬프트의 뒷부분이 화면에서 잘린 채 다음 입력이 접힌 끝 뒤에 이어졌다. 명령 프롬프트 탭이 맞추기 전 크기(80×24)로 열려 첫 프롬프트 직후 좁게 맞춰질 때 나타나, 경로 즐겨찾기 검사가 OpenConsole 6/8, 시스템 ConPTY 0/8 실패했다. 콘솔 호스트 아래 터미널(Windows의 이 PC·파드 탭)에 xterm `reflowCursorLine`을 켜 고쳤고(`transport.consoleHost`) 고친 뒤 8/8·4/4 통과, 회귀 검사는 `test-local-conpty-native.mjs`에 더했다. 남은 차이 하나: 명령 프롬프트에서 한 글자씩 입력할 때 행에 한 칸 남은 자리의 넓은 글자(한글)가 그려지지 않는다(그런 줄 32/32, 시스템 0). 명령은 그대로 실행되고 다음 크기 변경 때 바로 그려지며, 한 번에 보내는 시작 줄·붙여넣기와 PowerShell·Git Bash에는 없다. 앱에서 피할 수 없고 영향이 작아 OpenConsole을 유지한다. ASCII 긴 줄(1.5·2·3배, 즉시·대기·크기 변경 직후, 줄·붙여넣기·한 글자씩)은 두 호스트가 같다. 상세는 `src-tauri/conpty/DACHSTERM-CONPTY.md`.
+
 남은 실측: Mac·Linux의 훅 셸(`sh`로 예상), SSH 탭에서 Claude Code가 앱의 답을 받아 스스로 보고하는지(ConPTY가 없으므로 될 것으로 예상, 실제 앱으로 확인), tmux 안, Codex `tui.notifications`의 OSC 9(턴 하나가 필요해 재지 않음), 쿠버네티스 파드 터미널의 OpenConsole 동작.
 
 ### 2.1 상태 신호 받기 (AW.1)
@@ -223,6 +225,18 @@ GE.9처럼 사용자가 누를 때만 쓴다(§11 #7).
   - `inbox` 결과는 보낸 세션을 밝히고 "다른 에이전트가 보낸 메시지"임을 표시한다. 받는 에이전트의 권한 설정과 승인은 그대로 적용된다.
   - 모든 메시지는 AW.9 표시에 보이고 저장하지 않는다. AM 세션 우클릭으로 그 세션을 채널에서 뺄 수 있다(앱 채널의 조작이며 에이전트 세션 조작이 아니다).
 - roadmap §6.5 AT의 제외 "외부 제어 API"와는 별개다. 채널은 앱 화면·연결을 조작하지 못한다.
+
+구현에서 정한 것(위 설계와 다른 곳 포함, 코드는 `src-tauri/src/agent_channel/`, `src/lib/agentLine.ts`의 `channelLine`):
+
+- 토큰 전달:
+  - 이 PC 탭은 시작 줄 앞에 넣지 않고 `local_open`이 셸 환경 변수로 준다. 셸을 띄우기 전에 참여하므로 줄에는 토큰이 전혀 없다.
+  - 이 PC의 Claude는 `--mcp-config`에 JSON 대신 앱 데이터 폴더의 `agent-channel/mcp-<참여 ID>.json`을 준다. Windows PowerShell 5.1이 인자 속 큰따옴표를 지우기 때문이다. 파일에는 토큰이 아니라 `${DACHSTERM_MCP_TOKEN}`만 있다.
+  - WSL(NAT 모드)은 Windows의 루프백에 닿지 못한다. 그래서 MCP 서버 항목을 stdio로 두고 interop로 `dachsterm.exe mcp-relay <포트>`를 실행한다. 토큰은 wsl.exe가 받은 환경을 Windows 프로그램이 물려받는 방식으로 가며, WSLENV에는 넣지 않는다.
+  - 서버 파일 이름은 탭 ID가 아니라 참여 ID(`~/.dachsterm/mcp-<12자리 hex>`)다. 연결을 끊기 전에 지우고, 7일 넘은 같은 이름 파일은 다음 참여 때 지운다.
+- tmux 프로필은 참여하지 않는다. 에이전트가 연결보다 오래 살아 채널 자리를 지킬 수 없기 때문이다. 시작 창에서 체크박스가 꺼지고 이유가 보인다.
+- 고리 판정: 두 참여자 쌍마다 보낸 수를 센다. 둘 중 한 탭에 사용자가 키를 입력하면(xterm `onData`, 3초에 한 번 `agent_channel_input`) 그 쌍의 수를 0으로 되돌린다. 20번째에 채널 전체를 멈추고 `send`는 거부한다. 멈춤 알림 활동 항목은 AM을 열고, AM 우클릭(세션이나 빈 곳)의 "에이전트 채널 다시 켜기"로 켜면 모든 수가 0이 된다.
+- 요청 검사 순서: `Origin` 헤더가 있으면 403 → `Host`가 `127.0.0.1:<포트>`·`localhost:<포트>`가 아니면 403 → 토큰이 없거나 틀리면 401(본문 없음). 토큰은 SHA-256 다이제스트를 상수 시간으로 비교한다. 요청 상한은 헤더 16KiB, 본문 64KiB, 요청 10초, 연결 32개(포워드당 8개)다. 실제 Claude Code·Codex는 `Origin` 없이 접속했다(Windows 실측).
+- 재시작 복원(AW.12): 저장한 `agent`에 `channel`(참여 여부만)을 두고, 복원한 탭은 새 토큰으로 다시 참여한다. 채팅·AM 이어 하기·즐겨찾기는 에이전트별로 기억한 선택을 따른다.
 
 ## 9. 재시작 뒤 복원 (AW.12)
 

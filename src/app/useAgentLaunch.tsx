@@ -5,8 +5,9 @@ import type { AgentCommand } from '../features/agents/agentHere';
 import { connectWithLaunch, firstLine } from '../features/terminal/launch';
 import type { TerminalSession } from '../features/terminal/session';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
-import type { Profile } from '../lib/ipc';
+import type { Profile, TerminalLaunch } from '../lib/ipc';
 import { tr } from '../lib/i18n';
+import { channelLaunch } from './agentChannelLaunch';
 import { hookedLaunch } from './agentHookLaunch';
 import { noteAgentStart } from './agentRestore';
 import { agentOpening, favoritePlaceOf, type FolderFavorite } from './folderFavorites';
@@ -14,11 +15,42 @@ import { folderOf, type Opening, type TabPlace } from './tabOpening';
 import { useFolderFavorites } from './useFolderFavorites';
 import type { Beside } from './useWorkspaceLayout';
 
-/** A server's start, with the status hooks when it starts Claude Code (AW.1). */
-async function serverStart(session: TerminalSession, start: Opening): Promise<Opening> {
-  if (!start.launch || session.kind !== 'ssh') return start;
-  return { ...start, launch: await hookedLaunch(start.launch, { shell: 'posix', remote: true }) };
+const serverShell = { shell: 'posix', remote: true } as const;
+
+/**
+ * A server's start, with the status hooks when it starts Claude Code (AW.1). An agent that joins
+ * the agent channel (AW.10) does so once the connection is up, as its forward and token file need
+ * it; a tmux session takes its line before that and stays out.
+ */
+async function serverStart(
+  session: TerminalSession,
+  start: Opening,
+): Promise<{ start: Opening; joined: () => boolean }> {
+  const alone = () => false;
+  if (!start.launch || session.kind !== 'ssh') return { start, joined: alone };
+  const launch = await hookedLaunch(start.launch, serverShell);
+  if (!start.channel) return { start: { ...start, launch }, joined: alone };
+  if (session.profile.tmuxSession) {
+    session.notice(tr('agents.agentHere.channelTmux'));
+    return { start: { ...start, launch }, joined: alone };
+  }
+  let joined = false;
+  const ready = (typed: TerminalLaunch) =>
+    channelLaunch(
+      session,
+      typed,
+      serverShell,
+      { kind: 'ssh', connectionId: session.connectionId, folder: typed.folder },
+      () => (joined = true),
+    );
+  return { start: { ...start, launch, ready }, joined: () => joined };
 }
+
+/** A tmux session outlives its connection, and with it the agent's place in the channel. */
+const channelBlocked = (place: TabPlace) =>
+  place.kind === 'saved' && place.profile.tmuxSession
+    ? tr('agents.agentHere.channelTmux')
+    : undefined;
 
 type Here = {
   place: TabPlace;
@@ -55,6 +87,10 @@ export function useAgentLaunch(
   });
   const ask = (profile: Profile, folder?: string) => setAsking({ profile, folder });
   const herePlace = here && favoritePlaceOf(here.place);
+  const editingBlocked = ({ place }: FolderFavorite) =>
+    place.kind === 'saved' && profiles.find((p) => p.id === place.profileId)?.tmuxSession
+      ? tr('agents.agentHere.channelTmux')
+      : undefined;
   return {
     /** Asks first; `folder` comes from the file tree, otherwise the user may type one. */
     ask,
@@ -69,9 +105,9 @@ export function useAgentLaunch(
     ) => setHere({ place, session, agent, beside, folder }),
     connect(session: TerminalSession, secret: string | null, remember: boolean, at: Opening) {
       at.opened?.(session);
-      void serverStart(session, at).then(async (start) => {
+      void serverStart(session, at).then(async ({ start, joined }) => {
         const result = await connectWithLaunch(session, secret, remember, start);
-        noteAgentStart(session, start.launch, result);
+        noteAgentStart(session, start.launch, result, joined());
         at.launched?.(result);
         if (result !== 'noPrompt') return;
         const line = firstLine(start);
@@ -100,6 +136,7 @@ export function useAgentLaunch(
             remote={here.place.kind === 'saved'}
             folder={here.folder ?? folderOf(here.session)}
             favorite={herePlace ? { kind: 'offer' } : undefined}
+            channelBlocked={channelBlocked(here.place)}
             start={({ command, folder, choice, favorite }) => {
               if (herePlace && favorite !== null) {
                 const agent = { ...choice, program: here.agent };
@@ -114,7 +151,8 @@ export function useAgentLaunch(
                 if (failed) return failed;
               }
               setHere(null);
-              open(here.place, agentOpening(here.place, folder, command, here.beside));
+              const { place, beside } = here;
+              open(place, agentOpening(place, folder, command, beside, choice.channel));
             }}
             close={() => setHere(null)}
           />
@@ -126,6 +164,7 @@ export function useAgentLaunch(
             remote={editing.favorite.place.kind === 'saved'}
             folder={editing.favorite.folder}
             favorite={{ kind: 'edit', name: editing.favorite.name, choice: editing.favorite.agent }}
+            channelBlocked={editingBlocked(editing.favorite)}
             start={({ folder, choice, favorite }) => {
               const { favorite: kept } = editing;
               const agent = { ...choice, program: kept.agent.program };

@@ -23,6 +23,7 @@ if (process.argv.includes('--jumps')) env.DACHSTERM_PROBE_JUMPS = '1';
 if (process.argv.includes('--agent-only')) env.DACHSTERM_AGENT_ONLY = '1';
 if (process.argv.includes('--language-only')) env.DACHSTERM_LANGUAGE_ONLY = '1';
 if (process.argv.includes('--edit-only')) env.DACHSTERM_EDIT_ONLY = '1';
+if (process.argv.includes('--appearance-only')) env.DACHSTERM_APPEARANCE_ONLY = '1';
 if (process.argv.includes('--credentials-only')) env.DACHSTERM_PROBE_CREDENTIALS_ONLY = '1';
 // `--named-workspace-only` (IX.9) and `--git-diff-only` (GE.8): SSH tab checks of the native run.
 if (process.argv.includes('--named-workspace-only')) env.DACHSTERM_NAMED_WORKSPACE_ONLY = '1';

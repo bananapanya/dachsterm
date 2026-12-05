@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildAgentCommand } from './agentOptions';
-import { lastChoice, rememberChoice, startFolderProblem, startsOf } from './agentHere';
+import {
+  channelChosen,
+  lastChoice,
+  rememberChoice,
+  startFolderProblem,
+  startsOf,
+} from './agentHere';
 
 beforeEach(() => localStorage.clear());
 
@@ -37,5 +43,17 @@ describe('agent start from a tab', () => {
     expect(startFolderProblem(true, 'srv/app')).not.toBeNull();
     expect(startFolderProblem(false, 'C:\\work\\app')).toBeNull();
     expect(startFolderProblem(false, 'C:\\work\nrm')).not.toBeNull();
+  });
+
+  it('remembers joining the agent channel for each agent', () => {
+    expect(channelChosen('claude')).toBe(false);
+    rememberChoice({ program: 'claude', mode: 'default', start: 'new', channel: true });
+    expect(lastChoice('claude').channel).toBe(true);
+    expect(channelChosen('claude')).toBe(true);
+    expect(channelChosen('codex')).toBe(false);
+    rememberChoice({ program: 'claude', mode: 'plan', start: 'new' });
+    expect(lastChoice('claude')).toEqual({ program: 'claude', mode: 'plan', start: 'new' });
+    localStorage.setItem('dachsterm.agentHere', '{"codex":{"channel":"yes"}}');
+    expect(channelChosen('codex')).toBe(false);
   });
 });

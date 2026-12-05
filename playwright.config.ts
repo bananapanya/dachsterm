@@ -12,7 +12,13 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: webkit },
     ...(process.platform === 'darwin'
-      ? [{ name: 'webkit', use: { browserName: 'webkit' as const }, testMatch: webkit }]
+      ? [
+          {
+            name: 'webkit',
+            use: { browserName: 'webkit' as const },
+            testMatch: [webkit, /window-appearance\.spec\.ts$/],
+          },
+        ]
       : []),
   ],
   webServer: {

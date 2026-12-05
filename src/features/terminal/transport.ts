@@ -1,5 +1,6 @@
 import type { Channel } from '@tauri-apps/api/core';
 import { call, type PodTerminalLaunch, type Profile, type TerminalLaunch } from '../../lib/ipc';
+import { isWindows } from '../../lib/platform';
 import type { DirectoryHookMode } from './directoryHook';
 import type { SessionKind } from './sessionKind';
 import type { LocalTarget, SessionEvent } from './sessionTypes';
@@ -47,6 +48,13 @@ export type TerminalTransport = {
   readonly agentEstimate: boolean;
   /** Addresses in the output become links, opened on the server or on this computer. */
   readonly links: 'remote' | 'local' | null;
+  /**
+   * Windows' console host sits between the tab and the program. On a resize it reflows its own
+   * screen, the line with the cursor too, and the bundled OpenConsole does not draw it again, so
+   * xterm must reflow that line as well: otherwise a prompt wider than the new size is cut off on
+   * screen while the shell goes on writing after its wrapped end.
+   */
+  readonly consoleHost: boolean;
   open(request: OpenRequest): Promise<unknown>;
   input(id: string, data: string): Promise<unknown>;
   ack(id: string, seq: number): Promise<unknown>;
@@ -94,6 +102,7 @@ export function remoteTransport(profile: Pick<Profile, 'protocol'>): TerminalTra
       agent: false,
       agentEstimate: false,
       links: null,
+      consoleHost: false,
     };
   return {
     ...sshCommands,
@@ -106,6 +115,7 @@ export function remoteTransport(profile: Pick<Profile, 'protocol'>): TerminalTra
     agent: true,
     agentEstimate: false,
     links: 'remote',
+    consoleHost: false,
     resize: (id, cols, rows) => call('terminal_resize', { id, cols, rows }),
   };
 }
@@ -126,6 +136,7 @@ const telnetTransport: TerminalTransport = {
   agent: false,
   agentEstimate: false,
   links: null,
+  consoleHost: false,
   resize: (id, cols, rows) => call('terminal_resize', { id, cols, rows }),
 };
 
@@ -143,7 +154,17 @@ const serialTransport: TerminalTransport = {
  * One of this computer's shells. A Windows shell only takes its hook at launch. `folder` is where
  * the first shell starts; a reconnect starts at home, as an SSH tab is not sent to its folder twice.
  */
-export function localTransport(target: LocalTarget, folder?: string): TerminalTransport {
+/**
+ * A local tab's place in the agent channel (AW.10): the member joined before the shell starts, so
+ * the shell starts with its token. Filled once by the tab's start; a reopened shell has none.
+ */
+export type ChannelSeat = { member: string | null };
+
+export function localTransport(
+  target: LocalTarget,
+  folder?: string,
+  seat?: ChannelSeat,
+): TerminalTransport {
   const transport: TerminalTransport = {
     kind: 'local',
     localTarget: target,
@@ -155,13 +176,22 @@ export function localTransport(target: LocalTarget, folder?: string): TerminalTr
     agent: true,
     agentEstimate: target.kind === 'shell',
     links: 'local',
+    consoleHost: isWindows,
     open: ({ id, cols, rows, onEvent }) =>
-      call('local_open', { id, targetId: target.id, folder, cols, rows, onEvent }),
+      call('local_open', {
+        id,
+        targetId: target.id,
+        folder,
+        channel: seat?.member ?? null,
+        cols,
+        rows,
+        onEvent,
+      }),
     input: (id, data) => call('local_input', { id, data }),
     ack: (id, seq) => call('local_ack', { id, seq }),
     resize: (id, cols, rows) => call('local_resize', { id, cols, rows }),
     close: (id) => call('local_close', { id }),
-    reopen: () => (folder ? localTransport(target) : transport),
+    reopen: () => (folder || seat ? localTransport(target) : transport),
   };
   return transport;
 }
@@ -179,6 +209,8 @@ export function podTransport(launch: PodTerminalLaunch): TerminalTransport {
     agent: false,
     agentEstimate: false,
     links: null,
+    // kubectl runs on this computer, under the same console host as a local shell.
+    consoleHost: isWindows,
     open: ({ id, cols, rows, onEvent }) =>
       call('kube_terminal_open', { id, launch, cols, rows, onEvent }),
     input: (id, data) => call('kube_terminal_input', { id, data }),

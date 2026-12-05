@@ -1,4 +1,11 @@
 {
+  "themes.appearance.windows": "모든 창의 모양",
+  "themes.appearance.fallback": "이 창에서는 앱 안의 유리 효과만 사용할 수 있습니다.",
+  "themes.appearance.glass": "리퀴드 글라스 효과",
+  "themes.appearance.transparency": "배경 투명도",
+  "themes.appearance.unsaved": "이 창에는 적용했지만 설정을 저장하지 못했습니다.",
+  "themes.category.studio": "스튜디오",
+  "themes.studio.description": "{name} 색상의 밝은 표면과 짙은 강조색",
   "themes.collection.aDeepBlackWorkspaceWith": "흑연색 작업 공간과 또렷한 블루",
   "themes.collection.brightWhiteWithCalmBlue": "선명한 화이트와 차분한 블루",
   "themes.collection.deepTealWithRefinedTerminal": "깊은 청록색과 절제된 터미널 색상",
@@ -25,5 +32,7 @@
   "themes.category.white": "화이트",
   "themes.category.dark": "다크",
   "themes.category.retro": "레트로",
+  "themes.monochrome.light": "흰 바탕에 검은 글자와 연회색 프레임",
+  "themes.monochrome.dark": "검은 바탕에 흰 글자와 짙은 회색 프레임",
   "themes.category.terminal": "터미널"
 }

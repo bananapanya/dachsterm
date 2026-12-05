@@ -1,4 +1,5 @@
 use crate::ui_text::MessageKey as Msg;
+pub mod agent_channel;
 mod agent_filter;
 pub mod agent_forward;
 pub mod agent_keys;
@@ -312,6 +313,11 @@ pub fn run() {
             agent_monitor::hook_setup::agent_hooks_uninstall,
             agent_monitor::hook_setup::agent_hooks_machines,
             agent_monitor::hook_setup::agent_hooks_launch,
+            agent_channel::commands::agent_channel_join,
+            agent_channel::commands::agent_channel_leave,
+            agent_channel::commands::agent_channel_state,
+            agent_channel::commands::agent_channel_resume,
+            agent_channel::commands::agent_channel_input,
             agent_monitor::session_scope::agent_session_changes,
             session_management::session_templates,
             session_management::template_save,
@@ -359,6 +365,7 @@ pub fn run() {
             commands::terminal_resize,
             windows::detach_terminal,
             windows::detached_info,
+            windows::window_glass,
             window_restore::detached_report,
             window_restore::detached_windows,
             windows::attach_terminal,

@@ -8,6 +8,7 @@ use tauri::Manager;
 /// Closes every connection and terminal and saves the session logs, before the app quits or an
 /// update replaces it. The caller sets `AppState::closing` first, so this runs once.
 pub(crate) async fn finish_sessions(app: tauri::AppHandle) {
+    crate::agent_channel::finish(&app).await;
     let state = app.state::<AppState>();
     state.kube_terminals.shutdown();
     app.state::<file_search::Searches>().cancel_all();

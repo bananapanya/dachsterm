@@ -36,15 +36,19 @@ export function agentStartOf(command: string): AgentRun | null {
   return { program, ...(session ? { session } : {}), ...(mode ? { mode } : {}) };
 }
 
-/** Notes the agent a typed start line runs, once it was typed or handed to tmux. */
+/**
+ * Notes the agent a typed start line runs, once it was typed or handed to tmux, and whether it
+ * joined the agent channel (AW.10).
+ */
 export function noteAgentStart(
   session: Pick<TerminalSession, 'programStatus'>,
   launch: TerminalLaunch | undefined,
   result: LaunchResult,
+  channel = false,
 ) {
   if (!launch || (result !== 'typed' && result !== 'sent')) return;
   const run = agentStartOf(launch.command);
-  if (run) session.programStatus.noteStart(run);
+  if (run) session.programStatus.noteStart(channel ? { ...run, channel: true } : run);
 }
 
 export type ResumeContext = {

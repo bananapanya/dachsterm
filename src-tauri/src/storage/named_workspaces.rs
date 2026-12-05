@@ -77,6 +77,9 @@ pub struct Agent {
     pub session: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
+    /// It joined the agent channel (AW.10). Only the choice: a restored tab joins with a new token.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub channel: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -637,7 +640,7 @@ mod tests {
             "focused": 0,
             "tunnels": [],
             "folders": [],
-            "windows": [{ "tab": { "kind": "saved", "profileId": "p1", "label": "prod", "agent": { "program": "codex" } },
+            "windows": [{ "tab": { "kind": "saved", "profileId": "p1", "label": "prod", "agent": { "program": "codex", "channel": true } },
                 "bounds": { "x": 10.0, "y": 20.0, "width": 900.0, "height": 600.0 } }]
         })
     }
@@ -692,6 +695,12 @@ mod tests {
             {
                 let mut v = format_two();
                 v["root"]["tabs"][0]["agent"]["mode"] = json!("--yolo");
+                v
+            },
+            // The channel is a choice, never a token.
+            {
+                let mut v = format_two();
+                v["root"]["tabs"][0]["agent"]["channel"] = json!("0123456789abcdef");
                 v
             },
             // A window holds a saved connection, with a size that is a size.

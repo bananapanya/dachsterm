@@ -13,6 +13,8 @@ vi.mock('../../lib/ipc', async (original) => ({
   ...(await original<typeof import('../../lib/ipc')>()),
   call: vi.fn(() => Promise.resolve()),
 }));
+// The tabs are checked as on Windows, where this computer's terminals run under a console host.
+vi.mock('../../lib/platform', () => ({ isMac: false, isWindows: true }));
 
 const ssh = { ...blankProfile(), id: 'p1', protocol: 'ssh' as const };
 const ftp = { ...ssh, protocol: 'ftps' as const };
@@ -115,7 +117,7 @@ describe('terminal transports', () => {
 
   it("runs this computer's shell through the local commands", async () => {
     expect(await commands(localTransport(shell))).toEqual([
-      ['local_open', { id: 'x', targetId: 'pwsh', cols: 80, rows: 24, onEvent }],
+      ['local_open', { id: 'x', targetId: 'pwsh', channel: null, cols: 80, rows: 24, onEvent }],
       ['local_input', { id: 'x', data: 'ls' }],
       ['local_ack', { id: 'x', seq: 3 }],
       ['local_resize', { id: 'x', cols: 100, rows: 30 }],
@@ -127,7 +129,15 @@ describe('terminal transports', () => {
     const started = localTransport(shell, 'C:\\work\\my dir');
     expect((await commands(started))[0]).toEqual([
       'local_open',
-      { id: 'x', targetId: 'pwsh', folder: 'C:\\work\\my dir', cols: 80, rows: 24, onEvent },
+      {
+        id: 'x',
+        targetId: 'pwsh',
+        folder: 'C:\\work\\my dir',
+        channel: null,
+        cols: 80,
+        rows: 24,
+        onEvent,
+      },
     ]);
     const again = started.reopen(blankProfile());
     expect(again.localTarget).toBe(shell);
@@ -175,6 +185,23 @@ describe('terminal transports', () => {
       ['local', 'typed', true, false, true, false, true, 'local'],
       ['pod', 'none', false, false, false, false, false, null],
     ]);
+  });
+
+  // A prompt wider than the new size stayed cut off on screen while the shell wrote after its
+  // wrapped end, since OpenConsole reflows that line on a resize and does not draw it again.
+  it('reflows the cursor line only for terminals under a Windows console host', () => {
+    expect(
+      [
+        remoteTransport(ssh),
+        remoteTransport(ftp),
+        remoteTransport({ protocol: 'telnet' }),
+        remoteTransport({ protocol: 'serial' }),
+        localTransport(shell),
+        localTransport(wsl),
+        localTransport(shell, 'C:\\work'),
+        podTransport(launch),
+      ].map((t) => t.consoleHost),
+    ).toEqual([false, false, false, false, true, true, true, true]);
   });
 
   it('carries the target only on its own kind', () => {

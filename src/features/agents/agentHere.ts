@@ -30,11 +30,13 @@ function savedChoices(): Record<string, unknown> {
 
 /** A stored `{ mode, start }` read as a choice; an unknown or missing part is the plain option. */
 export function choiceOf(command: AgentCommand, entry: unknown): AgentChoice {
-  const { mode, start } = (entry && typeof entry === 'object' ? entry : {}) as {
+  const { mode, start, channel } = (entry && typeof entry === 'object' ? entry : {}) as {
     mode?: unknown;
     start?: unknown;
+    channel?: unknown;
   };
   return {
+    ...(channel === true ? { channel } : {}),
     program: command,
     mode: modesOf(command).some((m) => m.id === mode) ? (mode as string) : modesOf(command)[0].id,
     start: startsOf(command).some((s) => s.id === start)
@@ -53,15 +55,21 @@ export function lastChoice(command: AgentCommand): AgentChoice {
   }
 }
 
+/**
+ * Whether the agent last started from the agent start window joined the agent channel (AW.10).
+ * Continuing a session from the monitor or a chat in a terminal follows the same choice.
+ */
+export const channelChosen = (command: AgentCommand) => lastChoice(command).channel === true;
+
 export const isAgentCommand = (value: unknown): value is AgentCommand =>
   value === 'claude' || value === 'codex';
 
 export function rememberChoice(choice: AgentChoice) {
   try {
-    const { mode, start } = choice;
+    const { mode, start, channel } = choice;
     localStorage.setItem(
       choiceKey,
-      JSON.stringify({ ...savedChoices(), [choice.program]: { mode, start } }),
+      JSON.stringify({ ...savedChoices(), [choice.program]: { mode, start, channel } }),
     );
   } catch {
     // Not remembered: the next start offers the plain options again.

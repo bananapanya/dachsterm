@@ -41,6 +41,8 @@ pub enum Compare {
         left: String,
         right: String,
     },
+    /// An unresolved file's two sides (GV.8): ours, stage 2, against theirs, stage 3.
+    Stages,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -110,6 +112,24 @@ fn parse_entry(stdout: &[u8]) -> Option<Entry> {
         let head = std::str::from_utf8(head).ok()?;
         match head.split(' ').collect::<Vec<_>>()[..] {
             [mode, "blob" | "commit", object] | [mode, object, "0"] => Some(Entry {
+                mode: mode.to_string(),
+                object: object.to_string(),
+            }),
+            _ => None,
+        }
+    })
+}
+
+/// One stage of an unresolved file from `ls-files --stage`. A side that deleted it has none.
+fn parse_stage(stdout: &[u8], stage: &str) -> Option<Entry> {
+    stdout.split(|byte| *byte == 0).find_map(|record| {
+        let head = record.split(|byte| *byte == b'\t').next()?;
+        match std::str::from_utf8(head)
+            .ok()?
+            .split(' ')
+            .collect::<Vec<_>>()[..]
+        {
+            [mode, object, found] if found == stage => Some(Entry {
                 mode: mode.to_string(),
                 object: object.to_string(),
             }),
@@ -217,6 +237,15 @@ async fn git_sides(
             let original = blob_side(host, root, name, old).await?;
             Ok((original, Some(blob_side(host, root, name, new).await?)))
         }
+        Compare::Stages => {
+            let output = git_run(host, root, &[index_lookup(path)], limits(MAX_LOOKUP_OUTPUT))
+                .await
+                .map_err(failure_text)?;
+            let listing = checked(output, Msg::NATIVE_SIDES_GIT_ITEM_TO.text())?;
+            let ours = blob_side(host, root, name, parse_stage(&listing, "2")).await?;
+            let theirs = blob_side(host, root, name, parse_stage(&listing, "3")).await?;
+            Ok((ours, Some(theirs)))
+        }
     }
 }
 
@@ -275,6 +304,12 @@ mod tests {
         );
         let conflict = format!("100644 {OID} 1\tf\0100644 {OID} 2\tf\0100644 {OID} 3\tf\0");
         assert_eq!(parse_entry(conflict.as_bytes()), None);
+        let deleted_by_us = format!("100644 {OID} 1\tf\0100755 {OID} 3\tf\0");
+        assert_eq!(parse_stage(deleted_by_us.as_bytes(), "2"), None);
+        assert_eq!(
+            parse_stage(deleted_by_us.as_bytes(), "3").unwrap().mode,
+            "100755"
+        );
     }
 
     #[test]

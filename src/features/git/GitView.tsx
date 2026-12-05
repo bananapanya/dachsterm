@@ -14,6 +14,7 @@ import type { CommitFileOrigin } from './commitGraphModel';
 import type { DiffBase, DiffFile } from './gitDiff';
 import { GitCommitBox } from './GitCommitBox';
 import { GitOutput } from './GitOutput';
+import { GitProgressLine } from './GitProgressLine';
 import { GitStashList } from './GitStashList';
 import { GitViewHeader } from './GitViewHeader';
 import { GitViewList } from './GitViewList';
@@ -245,6 +246,7 @@ export function GitView({
         branchMenu={(name, at) => menu.ref({ kind: 'branch', name, current: true }, at)}
         busy={write.busy}
       />
+      {repo && <GitProgressLine repo={repo} source={source} write={write} ask={setDialog} />}
       {repo && (
         <GitCommitBox
           draft={write.draft}
@@ -353,6 +355,7 @@ ${graphRefresh}`}
               pull: () => void write.runInTerminal(networkCommands.pull),
               push: () => void write.runInTerminal(networkCommands.push),
               refresh,
+              commit: { busy: write.busy, ask: setDialog, repo },
             }}
             openFile={(file, origin, pinned) => openCommitFile(file, origin, repo.root, pinned)}
             refMenu={menu.ref}

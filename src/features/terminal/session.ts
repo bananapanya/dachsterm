@@ -223,9 +223,9 @@ export class TerminalSession {
   notice(message: string) {
     this.update({ ...this.current, message });
   }
-  applyTheme(theme: ThemeDefinition) {
+  applyTheme(theme: ThemeDefinition, transparent?: boolean) {
     this.theme = theme;
-    this.terminal.options.theme = terminalTheme(theme);
+    this.terminal.options.theme = terminalTheme(theme, transparent);
     this.terminal.options.fontFamily = terminalFontFamily(theme);
     this.highlighter.setTheme(theme);
   }

@@ -13,7 +13,13 @@ export type AgentProgram = {
   modes: readonly AgentOption[];
   starts: readonly AgentOption[];
 };
-export type AgentChoice = { program: string; mode: string; start: string };
+export type AgentChoice = {
+  program: string;
+  mode: string;
+  start: string;
+  /** Joins the agent channel (AW.10). Absent means not. */
+  channel?: true;
+};
 
 const plainMode: AgentOption = {
   id: 'default',

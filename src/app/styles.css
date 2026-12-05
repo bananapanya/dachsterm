@@ -8,7 +8,7 @@
 body {
   margin: 0;
   color: var(--color-text-primary);
-  background: var(--color-surface-app);
+  background: var(--window-underlay, var(--color-surface-app));
   font: var(--font-small) / var(--font-leading-normal) var(--font-ui);
 }
 button,
@@ -232,7 +232,7 @@ small {
   min-height: 0;
   flex-direction: column;
   padding: var(--space-lg);
-  background: var(--color-surface-panel);
+  background: var(--window-terminal, var(--color-surface-panel));
 }
 .preview-notice {
   color: var(--color-text-secondary);
@@ -364,7 +364,7 @@ label.checkbox {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--color-surface-panel);
+  background: var(--window-terminal, var(--color-surface-panel));
 }
 .terminal-pane[hidden] {
   display: none;
@@ -416,7 +416,7 @@ button {
 }
 .files {
   border: 0;
-  background: var(--color-surface-subtle);
+  background: var(--window-subtle, var(--color-surface-subtle));
 }
 .panel-title {
   padding: var(--space-lg-plus) var(--space-lg) var(--space-lg);
@@ -449,7 +449,7 @@ button {
   cursor: row-resize;
 }
 main {
-  background: var(--color-surface-panel);
+  background: var(--window-underlay, var(--color-surface-panel));
 }
 .active-tab {
   padding: 0 var(--space-lg-plus);

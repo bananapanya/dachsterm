@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { AgentMonitorScreen } from '../../../src/features/agentMonitor/AgentMonitorScreen';
 import type { ReviewedSession } from '../../../src/features/agentMonitor/sessionMenu';
 import type { Snapshot } from '../../../src/features/agentMonitor/types';
+import type { ChannelState } from '../../../src/lib/agentChannel';
 import { UserError } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme, selectTheme } from '../../../src/themes/store';
@@ -17,10 +18,14 @@ declare global {
     __sampleSnapshot: (now: number) => Snapshot;
     /** What "continue this session" asked to open, newest last. */
     __resumed: { machine: string; folder: string; line: string }[];
+    /** The agent channel as the screen sees it, and what its menu asked of it. */
+    __setChannel: (state: ChannelState) => void;
+    __channelCalls: string[];
     /** The sessions whose change review was asked for, newest last. */
     __reviewed: ReviewedSession[];
   }
 }
+const noChannel: ChannelState = { port: null, paused: null, members: [], messages: [] };
 
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme');
@@ -39,11 +44,14 @@ if (theme) selectTheme(theme);
 applyTheme(getCurrentTheme());
 window.__sampleSnapshot = sample;
 window.__resumed = [];
+window.__channelCalls = [];
 window.__reviewed = [];
 
 function Fixture() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sample(Date.now()));
   window.__setSnapshot = setSnapshot;
+  const [channel, setChannel] = useState(noChannel);
+  window.__setChannel = setChannel;
   useEffect(() => {
     if (!live) return;
     const next = liveFeed(Date.now(), usage === null ? null : Number(usage));
@@ -55,6 +63,12 @@ function Fixture() {
       snapshot={snapshot}
       visible
       note={null}
+      channel={{
+        state: channel,
+        leave: (member) => window.__channelCalls.push(`leave ${member}`),
+        resume: () => window.__channelCalls.push('resume'),
+        refresh: () => {},
+      }}
       links={{
         // Only the SSH server's session, the last one, has a tab.
         tabOf: (machine) => (machine === 'ssh:c1' ? () => {} : null),

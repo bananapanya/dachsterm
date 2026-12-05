@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-channel-state"
+description = "Enables the agent_channel_state command without any pre-configured scope."
+commands.allow = ["agent_channel_state"]
+
+[[permission]]
+identifier = "deny-agent-channel-state"
+description = "Denies the agent_channel_state command without any pre-configured scope."
+commands.deny = ["agent_channel_state"]

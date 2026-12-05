@@ -50,6 +50,14 @@ export function refsDiffTarget(
   };
 }
 
+/** An unresolved file's two sides, ours against theirs (GV.8). */
+export const stagesDiffTarget = (root: string, path: string): GitDiffTarget => ({
+  folder: root,
+  path,
+  oldPath: null,
+  compare: { kind: 'stages' },
+});
+
 function sameCompare(a: GitDiffTarget['compare'], b: GitDiffTarget['compare']) {
   if (a.kind === 'commit') return b.kind === 'commit' && a.hash === b.hash;
   if (a.kind === 'refs') return b.kind === 'refs' && a.left === b.left && a.right === b.right;
