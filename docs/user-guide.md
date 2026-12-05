@@ -1648,15 +1648,20 @@ SSH로 접속한 서버의 `kubectl`이나 이 컴퓨터의 kubeconfig로 클러
 
 **설정 → 테마**에서 미리보기 카드를 고르면 저장 버튼 없이 현재 창과 열린 터미널에 바로 반영되고, 다음 실행에도 유지된다.
 
+**모든 창의 모양**에서 **리퀴드 글라스 효과**와 **배경 투명도**를 각각 조절한다. 글라스 효과는 제목 줄·선택 탭·명령 팔레트에 유리 질감을 더한다. 배경 투명도는 0%에서 불투명하며, 값을 높이면 창 뒤가 더 많이 비친다. 터미널 글자와 커서에는 투명도가 적용되지 않는다. 두 값은 테마를 바꿔도 유지되며 분리한 터미널 창에도 바로 반영된다.
+
 | 분류   | 테마                                                                                    |
 | ------ | --------------------------------------------------------------------------------------- |
 | 기본   | DachsTerm Classic                                                                       |
 | 화이트 | GitHub White, Solarized Light                                                           |
 | 다크   | GitHub Dark, Dracula, Nord, Catppuccin Mocha                                            |
 | 레트로 | Gruvbox Light, Gruvbox Dark, Retro Light, Retro Dark, Retro Blue Light, Retro Blue Dark |
-| 터미널 | Solarized Dark, Terminal Green, Terminal Amber                                          |
+| 터미널 | Solarized Dark, Terminal Light, Terminal Dark, Terminal Green, Terminal Amber           |
+| 스튜디오 | Studio Blue, Purple, Pink, Orange, Yellow, Green, Silver |
 
-공식 팔레트를 참고한 DachsTerm용 변형이며, 작은 글자와 TUI 대비를 위해 일부 색상을 조정했다. 서버가 직접 지정하는 truecolor는 바꾸지 않는다.
+**Terminal Light**는 흰 바탕에 검은 글자, **Terminal Dark**는 검은 바탕에 흰 글자를 표시한다. 사이드바와 제목 줄은 두 단계의 회색으로 구분되고, 명령 출력의 ANSI 색은 유지된다.
+
+공식 팔레트를 참고한 테마는 작은 글자와 TUI 대비를 위해 일부 색상을 조정했다. 서버가 직접 지정하는 truecolor는 바꾸지 않는다.
 
 ## 로컬 게임
 

@@ -4,7 +4,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--color-border-default);
+  background: var(--window-underlay, var(--color-border-default));
 }
 .pane-cell {
   position: absolute;
@@ -12,7 +12,11 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--color-surface-panel);
+  background: var(--window-underlay, var(--color-surface-panel));
+}
+.start-cell,
+.empty-cell {
+  background: var(--window-panel, var(--color-surface-panel));
 }
 .pane-cell[hidden] {
   display: none;
@@ -48,7 +52,7 @@
   padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  background: var(--color-surface-subtle);
+  background: var(--window-subtle, var(--color-surface-subtle));
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
 }
 .session-tab {
@@ -66,7 +70,12 @@
   -webkit-user-select: none;
 }
 .session-tab.selected {
-  background: var(--color-surface-panel);
+  background: var(--window-panel, var(--color-surface-panel));
+  background-image: var(--glass-glint, none);
+  background-size: var(--glass-span, auto);
+  background-position: var(--reflection-x, center);
+  border-radius: var(--glass-tab-radius, 0);
+  box-shadow: var(--glass-rim, none);
 }
 .session-tab.attention-blocked [role='tab'] {
   color: var(--color-status-warning);

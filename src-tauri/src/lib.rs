@@ -365,6 +365,7 @@ pub fn run() {
             commands::terminal_resize,
             windows::detach_terminal,
             windows::detached_info,
+            windows::window_glass,
             window_restore::detached_report,
             window_restore::detached_windows,
             windows::attach_terminal,

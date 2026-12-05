@@ -1,4 +1,6 @@
 import { lightTheme } from './presets/light';
+import { terminalLightTheme, terminalDarkTheme } from './presets/monochrome';
+import { studioThemes } from './presets/studio';
 import type { ThemeDefinition } from './contract';
 import {
   whiteTheme,
@@ -6,14 +8,14 @@ import {
   draculaTheme,
   nordTheme,
   catppuccinTheme,
-  gruvboxLightTheme,
-  gruvboxDarkTheme,
   solarizedLightTheme,
   solarizedDarkTheme,
   greenTheme,
   amberTheme,
 } from './presets/collection';
 import {
+  gruvboxLightTheme,
+  gruvboxDarkTheme,
   retroLightTheme,
   retroDarkTheme,
   retroBlueLightTheme,
@@ -34,8 +36,11 @@ export const themes: readonly ThemeDefinition[] = [
   retroBlueDarkTheme,
   solarizedLightTheme,
   solarizedDarkTheme,
+  terminalLightTheme,
+  terminalDarkTheme,
   greenTheme,
   amberTheme,
+  ...studioThemes,
 ];
 export const defaultTheme = lightTheme;
 export function getTheme(id?: string | null): ThemeDefinition {

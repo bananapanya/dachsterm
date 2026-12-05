@@ -117,7 +117,7 @@ describe('terminal transports', () => {
 
   it("runs this computer's shell through the local commands", async () => {
     expect(await commands(localTransport(shell))).toEqual([
-      ['local_open', { id: 'x', targetId: 'pwsh', cols: 80, rows: 24, onEvent }],
+      ['local_open', { id: 'x', targetId: 'pwsh', channel: null, cols: 80, rows: 24, onEvent }],
       ['local_input', { id: 'x', data: 'ls' }],
       ['local_ack', { id: 'x', seq: 3 }],
       ['local_resize', { id: 'x', cols: 100, rows: 30 }],
@@ -129,7 +129,15 @@ describe('terminal transports', () => {
     const started = localTransport(shell, 'C:\\work\\my dir');
     expect((await commands(started))[0]).toEqual([
       'local_open',
-      { id: 'x', targetId: 'pwsh', folder: 'C:\\work\\my dir', cols: 80, rows: 24, onEvent },
+      {
+        id: 'x',
+        targetId: 'pwsh',
+        folder: 'C:\\work\\my dir',
+        channel: null,
+        cols: 80,
+        rows: 24,
+        onEvent,
+      },
     ]);
     const again = started.reopen(blankProfile());
     expect(again.localTarget).toBe(shell);

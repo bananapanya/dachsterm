@@ -26,6 +26,7 @@ const allowed = {
   'src/themes/contract.ts': 'theme category ids, translated by key in ThemePicker',
   'src/themes/presets/collection.ts': 'theme category ids',
   'src/themes/presets/light.ts': 'theme category ids',
+  'src/themes/presets/monochrome.ts': 'theme category ids',
   'src/themes/presets/retro.ts': 'theme category ids',
 };
 /** Folders whose copy has not moved to the catalogs yet. Empty since I18N.3. */

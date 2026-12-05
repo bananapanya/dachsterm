@@ -52,6 +52,7 @@
     "allow-edit-session-auto",
     "allow-detach-terminal",
     "allow-detached-info",
+    "allow-window-glass",
     "allow-detached-report",
     "allow-detached-windows",
     "allow-attach-terminal",

@@ -34,7 +34,6 @@ type Palette = Pick<ThemeDefinition, 'id' | 'name' | 'description' | 'category' 
     string,
   ];
   monoUI?: boolean;
-  terminalBackground?: string;
 };
 
 /** Only theme definitions contain palette values; every renderer shares this contract. */
@@ -96,7 +95,7 @@ export function createTheme(p: Palette): ThemeDefinition {
       document: { paper: '#FFFFFF', ink: '#1F2328' },
     },
     terminal: {
-      background: p.terminalBackground ?? panel,
+      background: panel,
       foreground: primary,
       cursor: p.primary,
       cursorAccent: p.onAction,

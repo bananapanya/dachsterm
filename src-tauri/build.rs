@@ -218,6 +218,7 @@ fn main() {
             "edit_session_auto",
             "detach_terminal",
             "detached_info",
+            "window_glass",
             "detached_report",
             "detached_windows",
             "attach_terminal",

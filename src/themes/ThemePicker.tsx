@@ -5,8 +5,10 @@ import { useTheme } from './useTheme';
 import { selectTheme } from './store';
 import { cssVariables } from './adapters/css';
 import './picker.css';
+import { WindowAppearanceSettings } from './WindowAppearanceSettings';
 
 const categoryLabels = {
+  Studio: 'themes.category.studio',
   기본: 'themes.category.default',
   화이트: 'themes.category.white',
   다크: 'themes.category.dark',
@@ -18,6 +20,7 @@ export function ThemePicker() {
   const [saved, setSaved] = useState(true);
   return (
     <section className="theme-settings" aria-label={tr('themes.themePicker.themeSettings')}>
+      <WindowAppearanceSettings />
       <fieldset className="theme-picker">
         <legend>{tr('themes.themePicker.themeSelection')}</legend>
         <div className="theme-grid">
