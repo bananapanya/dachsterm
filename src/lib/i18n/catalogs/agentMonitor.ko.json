@@ -10,7 +10,6 @@
   "agentMonitor.zoneTimeline": "timeline",
   "agentMonitor.streamAgo": "{span} 전",
   "agentMonitor.playNote": "작업 {busy} · 세션 {count}",
-  "agentMonitor.contextNote": "수위·선 = 컨텍스트와 그 기록 · 물결·기포 = 활동 · 불티 = 출력",
   "agentMonitor.usageFiveHour": "5h",
   "agentMonitor.usageSevenDay": "7d",
   "agentMonitor.usageUnknown": "정보 없음",
