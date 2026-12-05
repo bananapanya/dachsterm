@@ -8,16 +8,6 @@ import type {
 
 const minute = 60_000;
 
-function series(seed: number, busy: number) {
-  let v = 0;
-  let s = seed;
-  return Array.from({ length: 180 }, () => {
-    s = (s * 9301 + 49297) % 233280;
-    v = Math.max(0, v * 0.6 + (s / 233280 < busy ? (s % 4000) + 500 : 0));
-    return Math.round(v);
-  });
-}
-
 function session(
   now: number,
   over: Partial<SessionView> & Pick<SessionView, 'key' | 'name'>,
@@ -48,7 +38,6 @@ function session(
     lastActivity: now - 2000,
     subagents: [],
     events: [],
-    series: series(over.name.length * 31, 0.35),
     warnings: [],
     ...over,
   };
@@ -141,7 +130,6 @@ export function sampleSnapshot(now: number): Snapshot {
         stateSince: now - 12 * minute,
         lastActivity: now - 12 * minute,
         context: { used: 18_000, window: 200_000, windowKnown: false, percent: 9 },
-        series: series(7, 0.03),
         events: events(now, [[720, 'tool', 'Read', '/etc/nginx/nginx.conf']]),
       }),
     ],

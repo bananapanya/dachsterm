@@ -53,10 +53,6 @@ fn counts_one_answer_once_across_its_records() {
             target: Some("cargo test --locked…".into())
         })
     );
-    // 10 input + 100 creation + 5 output, then 35 more output.
-    let series = stats.series(parse_timestamp(T0).unwrap());
-    assert_eq!(series.last(), Some(&150));
-    assert_eq!(series.len(), BUCKETS);
 }
 
 #[test]
@@ -133,26 +129,4 @@ fn targets_are_short_and_only_for_known_tools() {
     assert_eq!(tool_target("TodoWrite", &input), None);
     let long = serde_json::json!({"command": "y".repeat(500)});
     assert_eq!(tool_target("Bash", &long).unwrap().chars().count(), 161);
-}
-
-#[test]
-fn old_buckets_fall_out_of_the_series() {
-    let mut stats = TranscriptStats::default();
-    let old = assistant(
-        "a",
-        "2026-12-03T10:00:00.000Z",
-        (5, 0, 0, 0),
-        r#"{"type":"text","text":"x"}"#,
-        "null",
-    );
-    let new = assistant(
-        "b",
-        T0,
-        (7, 0, 0, 0),
-        r#"{"type":"text","text":"x"}"#,
-        "null",
-    );
-    feed(&mut stats, &[&old, &new]);
-    let series = stats.series(parse_timestamp(T0).unwrap());
-    assert_eq!(series.iter().sum::<u64>(), 7);
 }

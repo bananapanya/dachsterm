@@ -9,9 +9,6 @@ use std::collections::{HashMap, VecDeque};
 const EVENTS: usize = 40;
 const RECENT_TOOLS: usize = 24;
 const COUNTED_IDS: usize = 4096;
-/// Token buckets of ten seconds, half an hour back.
-pub const BUCKET_MS: i64 = 10_000;
-pub const BUCKETS: usize = 180;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
@@ -88,7 +85,6 @@ pub struct TranscriptStats {
     pub recent_tools: VecDeque<ToolUse>,
     /// Files the session wrote, newest last, for the conflict check.
     pub edited: VecDeque<(String, i64)>,
-    buckets: VecDeque<(i64, u64)>,
     open_tools: HashMap<String, (String, Option<String>)>,
     counted: HashMap<String, u64>,
     counted_order: VecDeque<String>,
@@ -186,8 +182,7 @@ impl TranscriptStats {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_owned();
-            let added = self.count(id, input, creation, read, output);
-            self.add_tokens(at, added);
+            self.count(id, input, creation, read, output);
         }
         if let Some(limits) = value.get("quotaLimits")
             && limits.get("status").and_then(Value::as_str) == Some("rejected")
@@ -343,9 +338,9 @@ impl TranscriptStats {
         });
     }
 
-    /// Tokens one answer adds. An answer is written as several records with the same message ID;
+    /// Adds one answer's tokens. An answer is written as several records with the same message ID;
     /// input counts once and output grows to its final value.
-    fn count(&mut self, id: String, input: u64, creation: u64, read: u64, output: u64) -> u64 {
+    fn count(&mut self, id: String, input: u64, creation: u64, read: u64, output: u64) {
         let previous = self.counted.get(&id).copied();
         let fresh = previous.is_none();
         let output_added = output.saturating_sub(previous.unwrap_or(0));
@@ -365,40 +360,7 @@ impl TranscriptStats {
             self.tokens.input += input;
             self.tokens.cache_creation += creation;
             self.tokens.cache_read += read;
-            input + creation + output_added
-        } else {
-            output_added
         }
-    }
-
-    fn add_tokens(&mut self, at: i64, amount: u64) {
-        if amount == 0 || at == 0 {
-            return;
-        }
-        let bucket = at.div_euclid(BUCKET_MS);
-        match self.buckets.iter_mut().rev().find(|(b, _)| *b == bucket) {
-            Some((_, total)) => *total += amount,
-            None => {
-                self.buckets.push_back((bucket, amount));
-                self.buckets.make_contiguous().sort_by_key(|(b, _)| *b);
-                while self.buckets.len() > BUCKETS {
-                    self.buckets.pop_front();
-                }
-            }
-        }
-    }
-
-    /// New tokens per ten-second bucket, oldest first, ending at the bucket of `now`.
-    pub fn series(&self, now: i64) -> Vec<u64> {
-        let last = now.div_euclid(BUCKET_MS);
-        let first = last - BUCKETS as i64 + 1;
-        let mut out = vec![0; BUCKETS];
-        for &(bucket, total) in &self.buckets {
-            if (first..=last).contains(&bucket) {
-                out[(bucket - first) as usize] += total;
-            }
-        }
-        out
     }
 
     pub fn event(&mut self, event: Event) {

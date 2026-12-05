@@ -100,7 +100,6 @@ pub struct SessionView {
     pub last_activity: Option<i64>,
     pub subagents: Vec<SubagentView>,
     pub events: Vec<Event>,
-    pub series: Vec<u64>,
     pub warnings: Vec<Warning>,
     #[serde(skip)]
     pub edited: Vec<(String, i64)>,

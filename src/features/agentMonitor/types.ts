@@ -79,8 +79,6 @@ export type SessionView = {
   lastActivity: number | null;
   subagents: SubagentView[];
   events: AgentEvent[];
-  /** New tokens per ten seconds, oldest first, for the last half hour. */
-  series: number[];
   warnings: Warning[];
 };
 
@@ -106,6 +104,3 @@ export type Snapshot = {
   usage: UsageView;
   conflicts: Conflict[];
 };
-
-/** Seconds per bucket of `SessionView.series`. */
-export const SERIES_STEP = 10;
