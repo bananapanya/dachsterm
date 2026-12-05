@@ -362,6 +362,7 @@ async function verifyGitWrite({ page, pane, command, shell, setStage }) {
     setStage('GV.4 file history and branch compare');
     await verifyFileHistory({ page, view, git, shell, work, rows, row, menu, dialog });
     await verifyLineStage({ page, view, git, shell, work, row, dialog, setStage });
+    await verifyRemotes({ view, shell, command, menu, dialog, setStage });
   } finally {
     shell(`rm -rf ${work} ${remote}`);
     await command('cd /tmp').catch(() => {});
@@ -405,6 +406,67 @@ async function verifyLineStage({ page, view, git, shell, work, row, dialog, setS
     console.log('PASS native chosen lines staged, discarded and unstaged from the SSH diff tab');
   } finally {
     shell(`cd ${work} && git reset -q -- lines.txt; git checkout -q -- lines.txt`);
+  }
+}
+
+/** GV.7: a local bare repository added as a remote, then the branch published and synced. */
+async function verifyRemotes({ view, shell, command, menu, dialog, setStage }) {
+  const repo = '/tmp/dachsterm-git-remote';
+  const bare = `${repo}-bare.git`;
+  const branch = 'gv7/게시';
+  const git = (args) => shell(`git -C ${repo} ${args}`);
+  const pushed = () => shell(`git --git-dir ${bare} log -1 --format=%s ${branch}`);
+  const more = async (item) => {
+    await view.getByRole('button', { name: 'Git 더 보기' }).click();
+    await menu(item);
+  };
+  shell(
+    `rm -rf ${repo} ${bare}; git init -q --bare ${bare} && mkdir -p ${repo} && cd ${repo} && ` +
+      `git init -q && git checkout -q -b ${branch} && git config user.email p@example.invalid && ` +
+      `git config user.name p && echo a > a.txt && git add . && git commit -qm first`,
+  );
+  try {
+    setStage('GV.7 remote add');
+    await command(`cd ${repo}`);
+    await expect(view.locator('.git-view-branch')).toContainText(branch, { timeout: 15000 });
+    await more('원격 관리…');
+    const manage = dialog('원격 관리');
+    await manage.getByRole('button', { name: '원격 추가…' }).click();
+    const add = dialog('원격 추가');
+    const url = add.getByRole('textbox', { name: 'URL' });
+    await url.fill('https://u:pw@example.invalid/x.git');
+    await add.getByRole('button', { name: '추가', exact: true }).click();
+    await expect(add.getByRole('alert')).toContainText('비밀번호나 토큰');
+    await url.fill(bare);
+    await add.getByRole('button', { name: '추가', exact: true }).click();
+    await expect(manage.getByRole('button', { name: 'origin 원격 작업' })).toContainText(bare);
+    assert.equal(git('remote get-url origin'), bare);
+    await manage.getByRole('button', { name: '닫기', exact: true }).click();
+
+    setStage('GV.7 publish');
+    await more('push');
+    await expect.poll(pushed).toBe('first');
+    await expect.poll(() => git('rev-parse --abbrev-ref @{upstream}')).toBe(`origin/${branch}`);
+
+    setStage('GV.7 sync');
+    git('commit -qam second --allow-empty');
+    await sleep(1000);
+    // Sync waits for the view to read the upstream the publish set.
+    const sync = view.page().getByRole('menuitem', { name: /^동기화/ });
+    await expect
+      .poll(async () => {
+        await view.getByRole('button', { name: 'Git 새로 고침' }).click();
+        await view.getByRole('button', { name: 'Git 더 보기' }).click();
+        if (await sync.isEnabled()) return true;
+        await view.page().keyboard.press('Escape');
+        return false;
+      })
+      .toBe(true);
+    await sync.click();
+    await expect.poll(pushed).toBe('second');
+    console.log('PASS native remote add refuses a password URL, then publish -u and sync typed');
+  } finally {
+    shell(`rm -rf ${repo} ${bare}`);
   }
 }
 

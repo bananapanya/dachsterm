@@ -221,6 +221,7 @@ pub fn run() {
             git_apply::git_apply,
             git_lists::git_stash_list,
             git_lists::git_tag_list,
+            git_apply::remote::git_remote_list,
             git_worktrees::git_worktree_list,
             git_worktrees::git_worktree_check,
             git_config::git_config_read,

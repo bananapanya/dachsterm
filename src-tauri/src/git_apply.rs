@@ -114,6 +114,25 @@ pub enum GitAction {
     },
     /// GV.1: chosen lines of one file's diff. See `lines`.
     Lines(lines::LineChoice),
+    /// GV.7. The URL is checked by `remote::check_url` first.
+    RemoteAdd {
+        name: String,
+        url: String,
+    },
+    RemoteRename {
+        from: String,
+        to: String,
+    },
+    /// The fetch URL, which push also uses unless the remote has a push URL of its own.
+    RemoteSetUrl {
+        name: String,
+        url: String,
+    },
+    RemoteRemove {
+        name: String,
+    },
+    /// `git init` in a folder that is not a repository yet.
+    Init,
 }
 
 /// What stopped an action, so the window can say what to do without reading Git's words.
@@ -332,6 +351,11 @@ fn plan(action: &GitAction) -> Result<Vec<Vec<String>>> {
         GitAction::StashPop => Ok(vec![without_paths(["stash", "pop", "-q"])]),
         GitAction::Tag { name, message } => tag(name, message),
         GitAction::WorktreeAdd { .. } | GitAction::WorktreeRemove { .. } => worktree::plan(action),
+        GitAction::RemoteAdd { .. }
+        | GitAction::RemoteRename { .. }
+        | GitAction::RemoteSetUrl { .. }
+        | GitAction::RemoteRemove { .. }
+        | GitAction::Init => remote::plan(action),
         other => manage::plan(other),
     }
 }
@@ -474,6 +498,7 @@ pub async fn git_apply(
 
 pub(crate) mod lines;
 mod manage;
+pub mod remote;
 #[cfg(test)]
 mod tests;
 mod worktree;

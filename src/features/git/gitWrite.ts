@@ -1,5 +1,6 @@
 import { tr } from '../../lib/i18n';
 import type { GitManageRequest } from './gitManage';
+import type { GitRemoteRequest } from './gitRemote';
 import type { GitWorktreeRequest } from './gitWorktree';
 /** What the Git view asks `git_apply` to do (`git_apply.rs`), and how its answers read. */
 export type GitAction =
@@ -25,7 +26,14 @@ export type GitAction =
   /** AW.6. `create` makes `branch` from HEAD; otherwise the existing branch is checked out. */
   | { kind: 'worktreeAdd'; path: string; branch: string; create: boolean }
   /** `path` as `worktree list` spells it. Never forced. */
-  | { kind: 'worktreeRemove'; path: string };
+  | { kind: 'worktreeRemove'; path: string }
+  /** GV.7. The URL is checked by `urlProblem` here and by the backend again. */
+  | { kind: 'remoteAdd'; name: string; url: string }
+  | { kind: 'remoteRename'; from: string; to: string }
+  | { kind: 'remoteSetUrl'; name: string; url: string }
+  | { kind: 'remoteRemove'; name: string }
+  /** In a folder that is not a repository yet. */
+  | { kind: 'init' };
 
 export type GitApplyResult =
   | { kind: 'done'; commands: string[] }
@@ -154,7 +162,8 @@ export type GitDialogRequest =
   | { kind: 'tag' }
   | { kind: 'stash' }
   | GitManageRequest
-  | GitWorktreeRequest;
+  | GitWorktreeRequest
+  | GitRemoteRequest;
 
 export type GitLogEntry = {
   id: number;

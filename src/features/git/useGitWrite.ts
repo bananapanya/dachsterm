@@ -87,16 +87,20 @@ export function useGitWrite({
   const running = useRef(false);
   const source = session ? sessionSource(session) : null;
 
-  /** Runs one action and gives Git's answer, or null when it did not run or its tab moved on. */
-  const run = async (action: GitAction): Promise<GitApplyResult | null> => {
-    if (!session || !store || !repo || !source || running.current) return null;
+  /**
+   * Runs one action and gives Git's answer, or null when it did not run or its tab moved on. `at`
+   * is a folder that is not a repository yet, for `init`.
+   */
+  const run = async (action: GitAction, at?: string): Promise<GitApplyResult | null> => {
+    const root = at ?? repo?.root;
+    if (!session || !store || !root || !source || running.current) return null;
     running.current = true;
     setBusy(true);
     notice('');
     setIdentityMissing(false);
     const id = session.connectionId;
     try {
-      const result = await call<GitApplyResult>('git_apply', { source, root: repo.root, action });
+      const result = await call<GitApplyResult>('git_apply', { source, root, action });
       if (id !== session.connectionId) return null;
       store.add(logEntries(result));
       if (result.kind === 'done') return result;
@@ -110,7 +114,7 @@ export function useGitWrite({
       running.current = false;
       setBusy(false);
       refresh();
-      notifyGitChange({ kind: 'index', source, root: repo.root });
+      notifyGitChange({ kind: 'index', source, root });
     }
   };
   const apply = async (action: GitAction) => (await run(action))?.kind === 'done';
