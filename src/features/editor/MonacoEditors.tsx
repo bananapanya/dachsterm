@@ -1,6 +1,6 @@
 import { tr } from '../../lib/i18n';
-// The only file that imports the editor component (eslint enforces this). Load it through
-// `CodeEditor.tsx`, which keeps it out of the first screen's bundle.
+// With `monacoLines.ts`, the only file that imports the editor component (eslint enforces this).
+// Load it through `CodeEditor.tsx`, which keeps it out of the first screen's bundle.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import * as monaco from 'monaco-editor';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
@@ -13,6 +13,7 @@ import { editorTheme } from '../../themes/adapters/editor';
 import { getCurrentTheme, subscribeTheme } from '../../themes/store';
 import type { CodeEditorProps, DiffEditorProps, EditorHandle } from './editorTypes';
 import { getEditorView, setEditorView, subscribeEditorView, type EditorView } from './editorView';
+import { editorLines } from './monacoLines';
 
 window.MonacoEnvironment = {
   getWorker(_workerId, label) {
@@ -85,10 +86,11 @@ function addViewActions(editor: monaco.editor.IStandaloneCodeEditor) {
  * back to the same value after undo, so undoing every edit also clears the unsaved mark.
  */
 function documentHandle(
-  editor: monaco.editor.ICodeEditor,
+  editor: monaco.editor.IStandaloneCodeEditor,
   model: monaco.editor.ITextModel,
   report: (dirty: boolean) => void,
 ) {
+  const lines = editorLines(editor, model);
   let clean = model.getAlternativeVersionId();
   let dirty = false;
   const update = () => {
@@ -124,8 +126,14 @@ function documentHandle(
       editor.setSelection(new monaco.Range(at, 1, at, model.getLineMaxColumn(at)));
       editor.revealLineInCenter(at);
     },
+    ...lines.lines,
   };
-  return { handle, update, resetClean: () => handle.markClean(handle.version()) };
+  return {
+    handle,
+    update,
+    resetClean: () => handle.markClean(handle.version()),
+    dispose: lines.dispose,
+  };
 }
 
 /** Monaco has one theme per window, so every editor can re-register it safely. */
@@ -180,6 +188,7 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
     latest.current.onReady?.(document.handle);
     return () => {
       changes.dispose();
+      document.dispose();
       editorRef.current = null;
       // The editor first: a model disposed while still attached makes Monaco report an error.
       editor.dispose();
@@ -261,6 +270,7 @@ export function MonacoDiffEditor(props: DiffEditorProps) {
     latest.current.onReady?.(document.handle);
     return () => {
       changes.dispose();
+      document.dispose();
       editorRef.current = null;
       modelsRef.current = null;
       editor.dispose();

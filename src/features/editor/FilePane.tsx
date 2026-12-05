@@ -10,6 +10,7 @@ import { forgetLine } from './lineRequests';
 import { Notice, Preview } from './FileViews';
 import { forgetArchive } from './preview/archiveListing';
 import { ArchiveView } from './preview/ArchiveView';
+import type { EditorAddons } from '../../lib/editorLines';
 import { TextDocument } from './TextDocument';
 import './fileTab.css';
 
@@ -25,12 +26,24 @@ export type FilePaneProps = {
   pin: () => void;
   /** A save under another name: the tab now shows that file. */
   renamed: (path: string) => void;
+  /** Parts the app adds to a text file's editor, such as Git line authors. */
+  addons?: EditorAddons;
 };
 
 type Opening = { text: string; failed: boolean } | null;
 
 /** A file shown in a tab: the first bytes decide the view, not the name alone. */
-export function FilePane({ id, source, path, name, live, profileId, pin, renamed }: FilePaneProps) {
+export function FilePane({
+  id,
+  source,
+  path,
+  name,
+  live,
+  profileId,
+  pin,
+  renamed,
+  addons,
+}: FilePaneProps) {
   const { state, openLarge, chooseEncoding, chosenEncoding, reload, adopt } = useFileRead(
     source,
     path,
@@ -110,6 +123,7 @@ export function FilePane({ id, source, path, name, live, profileId, pin, renamed
           chooseEncoding={chooseEncoding}
           reread={reload}
           pin={pin}
+          addons={addons}
           moved={(target) => {
             adopt(target);
             renamed(target);

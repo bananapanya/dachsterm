@@ -401,6 +401,8 @@
   "native.gitApply.stashDescription": "stash 설명",
   "native.gitApply.tagDescription": "태그 설명",
   "native.gitApply.theValueIsTooLong": "{what}가 너무 길거나 올바르지 않습니다.",
+  "native.gitBlame.lineAuthors": "줄별 작성자를",
+  "native.gitBlame.theFilePathIsInvalid": "작성자를 읽을 파일 경로가 올바르지 않습니다.",
   "native.gitConfig.containsAnInvalidValue": "{key}에 쓸 수 없는 값입니다.",
   "native.gitConfig.exceededTheMaximumNumberOf": "한 번에 바꿀 수 있는 항목 수를 넘었습니다.",
   "native.gitConfig.failedToReadGitConfiguration": "Git 설정을 읽지 못했습니다.",

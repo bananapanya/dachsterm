@@ -134,6 +134,8 @@ fn main() {
             "git_program_set",
             "git_graph",
             "git_commit_detail",
+            "git_blame",
+            "git_blame_cancel",
             "git_refs",
             "git_file_diff",
             "git_diff_files",

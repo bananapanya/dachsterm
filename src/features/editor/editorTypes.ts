@@ -1,5 +1,6 @@
 // What the app may know about the editor. No type here names the editor component, so replacing
 // the component stays inside `MonacoEditors.tsx`.
+import type { EditorLines } from '../../lib/editorLines';
 
 export type LineBreak = 'LF' | 'CRLF';
 export type Indent = { tabs: boolean; size: number };
@@ -18,7 +19,7 @@ export type EditorHandle = {
   setIndent(indent: Indent): Promise<void>;
   /** Scrolls a line (from 1) to the middle and selects it, without taking the focus. */
   revealLine(line: number): void;
-};
+} & EditorLines;
 
 export type CodeEditorProps = {
   /** Replaces the text when it differs from the editor's, without reporting a change. */

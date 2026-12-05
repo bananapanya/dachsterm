@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import type { Source } from '../../lib/source';
 import { CodeEditor, DiffEditor } from './CodeEditor';
 import { ConflictCard } from './ConflictCard';
+import type { EditorAddons } from '../../lib/editorLines';
 import type { EditorHandle, Indent, LineBreak } from './editorTypes';
 import { ConfirmDialog, SaveAsDialog } from './FileDialogs';
 import { setFileDocument } from './fileDocuments';
@@ -87,6 +88,7 @@ export function TextDocument({
   reread,
   pin,
   moved,
+  addons,
 }: {
   id: string;
   file: TextFile;
@@ -100,6 +102,7 @@ export function TextDocument({
   /** The first edit keeps the tab, as a preview would be replaced by the next file opened. */
   pin: () => void;
   moved: (path: string) => void;
+  addons?: EditorAddons;
 }) {
   const markdown = isMarkdown(name) && !file.large;
   const json = isJson(name) && !file.large;
@@ -111,7 +114,9 @@ export function TextDocument({
   const [sourceOpened, setSourceOpened] = useState(() => !markdown || hasLineRequest(id));
   const [renderedText, setRenderedText] = useState(file.text);
   const editor = useRef<EditorHandle | null>(null);
-  const [ready, setReady] = useState(false);
+  const [handle, setHandle] = useState<EditorHandle | null>(null);
+  const ready = handle !== null;
+  const [saves, setSaves] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [facts, setFacts] = useState(() => textFacts(file.text));
   const [saveAsOpen, setSaveAsOpen] = useState(false);
@@ -125,6 +130,7 @@ export function TextDocument({
     hash: file.hash,
     editor,
     moved,
+    saved: () => setSaves((count) => count + 1),
   });
   const { conflict } = saving;
 
@@ -327,9 +333,9 @@ export function TextDocument({
             language={language}
             readOnly={!editable}
             ariaLabel={tr('editor.textDocument.content', { name })}
-            onReady={(handle) => {
-              editor.current = handle;
-              setReady(true);
+            onReady={(next) => {
+              editor.current = next;
+              setHandle(next);
             }}
             onDirtyChange={(next) => {
               setDirty(next);
@@ -339,6 +345,7 @@ export function TextDocument({
           />
         </div>
       )}
+      {handle && addons?.({ id, editor: handle, source, path, encoding: file.encoding, saves })}
       {saveAsOpen && (
         <SaveAsDialog
           path={path}
