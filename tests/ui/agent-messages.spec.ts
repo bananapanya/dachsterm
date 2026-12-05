@@ -41,7 +41,7 @@ const drawAfterNewSample = (page: Page) =>
     w.__drawn = [];
     w.__dashes = 0;
     w.__setSnapshot(w.__sampleSnapshot(Date.now()));
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     const canvas = document.querySelector('canvas')!;
     const half = canvas.clientWidth / 2;
     const rows = (keep: (d: Drawn) => boolean) => {
