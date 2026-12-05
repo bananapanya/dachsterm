@@ -7,6 +7,7 @@ mod access;
 mod chats;
 mod git_credentials;
 mod key_values;
+pub mod last_work;
 mod login;
 pub mod named_workspaces;
 mod open_as;

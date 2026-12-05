@@ -330,15 +330,15 @@ export function useChatTabs({
         />
       )),
     close,
-    /** A chat tab as a saved workspace keeps it: place, folder, agent and header (IX.9). */
+    /** A chat tab as a saved workspace keeps it: place, folder, agent, history and header. */
     savedOf: (id: string) => {
-      const chat = chats.find((c) => c.id === id);
-      return chat && { ...workspaceOf(chat.session), label: chatName(chat.session) };
+      const session = chats.find((c) => c.id === id)?.session;
+      return session && { ...workspaceOf(session), label: chatName(session), history: session.id };
     },
-    /** A saved workspace's chat, as a new conversation in one group. Gives its tab key. */
-    restore: (target: Target, beside: Beside) => {
+    /** A saved chat in one group: continued from the history (AW.12), else a new conversation. */
+    restore: (target: Target, beside: Beside, origin?: ChatOrigin) => {
       const id = crypto.randomUUID();
-      open(target, undefined, undefined, { beside, id });
+      open(target, undefined, origin, { beside, id });
       return tabKey({ kind: 'chat', id });
     },
     /** What the tab menu offers on a chat tab. */

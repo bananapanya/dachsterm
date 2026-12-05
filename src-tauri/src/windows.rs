@@ -2,7 +2,8 @@ use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     ssh::{Event, Sink},
-    storage::{Profile, Result},
+    storage::{Profile, Result, named_workspaces::Bounds},
+    window_restore::{WindowState, place},
 };
 use serde::Serialize;
 use std::{
@@ -91,7 +92,13 @@ pub struct Detached {
     pub profile: Profile,
     pub cols: u32,
     pub rows: u32,
+    /// The tab's folder and agent as its window last reported them, for the last work (AW.12).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restore: Option<WindowState>,
 }
+/// Moves a tab to a window of its own. A restored one (AW.12) comes back where it was, with the
+/// folder and agent its tab had.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn detach_terminal(
     app: tauri::AppHandle,
@@ -101,7 +108,12 @@ pub async fn detach_terminal(
     profile: Profile,
     cols: u32,
     rows: u32,
+    bounds: Option<Bounds>,
+    restore: Option<WindowState>,
 ) -> Result<()> {
+    if restore.as_ref().is_some_and(|r| !r.valid()) {
+        return Err(Msg::NATIVE_NAMED_WORKSPACES_INVALID.into());
+    }
     let c = state.connections.control(&id)?;
     c.broker.check(window.label())?;
     state.connections.terminal_ready(&id)?;
@@ -119,22 +131,35 @@ pub async fn detach_terminal(
             profile: profile.clone(),
             cols,
             rows,
+            restore,
         },
     );
     let url = format!("index.html?detached={id}");
-    if let Err(error) = open_window(&app, &label, url, &profile.name) {
+    if let Err(error) = open_window(&app, &label, url, &profile.name, bounds) {
         state.detached.lock().unwrap().remove(&id);
         return Err(error);
     }
     Ok(())
 }
 /// Opens a window of its own for one tab: a terminal, or an agent chat (AC.4). Linux has no
-/// window options of its own here; it takes Tauri's defaults.
-pub fn open_window(app: &tauri::AppHandle, label: &str, url: String, title: &str) -> Result<()> {
+/// window options of its own here; it takes Tauri's defaults. `bounds` puts a restored window back
+/// where it was, when that place is still on a screen.
+pub fn open_window(
+    app: &tauri::AppHandle,
+    label: &str,
+    url: String,
+    title: &str,
+    bounds: Option<Bounds>,
+) -> Result<()> {
+    let (size, at) = place(app, bounds);
     let builder = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(url.into()))
         .title(format!("{title} — DachsTerm"))
-        .inner_size(1000.0, 700.0)
+        .inner_size(size.0, size.1)
         .min_inner_size(560.0, 480.0);
+    let builder = match at {
+        Some((x, y)) => builder.position(x, y),
+        None => builder,
+    };
     // The page draws one title bar, as in the main window (tauri.windows/macos.conf.json).
     #[cfg(windows)]
     let builder = builder.decorations(false);

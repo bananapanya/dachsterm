@@ -693,6 +693,7 @@
   "native.monitoring.invalidCpuMetricFormat": "CPU 형식 오류",
   "native.monitoring.linuxIndependentChannelCollection": "Linux · 독립 채널 수집",
   "native.monitoring.memavailableNotSupported": "MemAvailable 미지원",
+  "native.lastWork.name": "지난 작업",
   "native.monitoring.metricCollectionTimeout": "지표 수집 시간 초과",
   "native.monitoring.monitoringDisabled": "모니터링 꺼짐",
   "native.monitoring.noCpuMetricsAvailable": "CPU 지표 없음",

@@ -34,6 +34,7 @@ import { verifyFileSave } from './verify-file-save.mjs';
 import { verifyEnglishScreens } from './verify-english-screens.mjs';
 import { checkServerDiff } from './verify-git-diff.mjs';
 import { verifyNamedWorkspaceSsh } from './verify-named-workspace-ssh.mjs';
+import { lastWorkOff } from './lib/native-app.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-native-'));
 const screenshots = path.resolve('test-results-native');
 await mkdir(screenshots, { recursive: true });
@@ -94,6 +95,8 @@ async function launch() {
   assert(page);
   page.setDefaultTimeout(12000);
   await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
+  // This script restarts the app on the same data and expects it empty, as before the last work.
+  await lastWorkOff(page);
 }
 async function invoke(command, args = {}) {
   return page.evaluate(({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args), {
