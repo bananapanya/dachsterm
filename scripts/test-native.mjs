@@ -30,6 +30,7 @@ import {
   verifyAgentLaunch,
   verifyDeveloperWorkflow,
   verifyGitWrite,
+  verifyRemotes,
 } from './verify-developer-workflow.mjs';
 import { verifyTunnels } from './verify-tunnels.mjs';
 import { verifyEditSaveCard } from './verify-edit-save-card.mjs';
@@ -447,6 +448,20 @@ try {
     const asProbe = (script) =>
       docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
     await verifyGitWrite({ page, pane, command, shell: asProbe, setStage });
+    throw finishedEarly;
+  }
+  if (process.env.DACHSTERM_GIT_REMOTE_ONLY === '1') {
+    const asProbe = (script) =>
+      docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
+    await showSidebarView(page, 'Git');
+    await verifyRemotes({
+      view: page.locator('#git-sidebar'),
+      shell: asProbe,
+      command,
+      menu: (name) => page.getByRole('menuitem', { name, exact: true }).click(),
+      dialog: (name) => page.getByRole('dialog', { name, exact: true }),
+      setStage,
+    });
     throw finishedEarly;
   }
   if (process.env.DACHSTERM_GIT_CONFLICT_ONLY === '1') {

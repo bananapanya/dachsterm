@@ -465,8 +465,11 @@ async function verifyChangeMarks({ page, view, git, shell, work, row, menu, dial
   }
 }
 
-/** GV.7: a local bare repository added as a remote, then the branch published and synced. */
-async function verifyRemotes({ view, shell, command, menu, dialog, setStage }) {
+/**
+ * GV.7: a local bare repository added as a remote, then the branch published and synced. Also run
+ * alone by test-native.mjs with `--git-remote-only` (`npm run test:git-remote:ssh`).
+ */
+export async function verifyRemotes({ view, shell, command, menu, dialog, setStage }) {
   const repo = '/tmp/dachsterm-git-remote';
   const bare = `${repo}-bare.git`;
   const branch = 'gv7/게시';
