@@ -40,6 +40,9 @@ export type SubagentView = {
   id: string;
   agentType: string | null;
   description: string | null;
+  model: string | null;
+  effort: string | null;
+  startedAt: number | null;
   finished: boolean;
   depth: number;
   activity: Activity;
@@ -66,6 +69,7 @@ export type SessionView = {
   startedAt: number | null;
   activity: Activity;
   model: string | null;
+  effort: string | null;
   context: { used: number; window: number; windowKnown: boolean; percent: number };
   tokens: Tokens;
   /** Reading began partway through a long transcript: totals cover only what was read. */
@@ -79,6 +83,8 @@ export type SessionView = {
   lastActivity: number | null;
   subagents: SubagentView[];
   events: AgentEvent[];
+  /** The context in use over time, `[ms, tokens]`, oldest first, one point per change. */
+  contextHistory: [number, number][];
   warnings: Warning[];
 };
 

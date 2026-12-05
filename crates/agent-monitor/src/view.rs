@@ -59,6 +59,9 @@ pub struct SubagentView {
     pub id: String,
     pub agent_type: Option<String>,
     pub description: Option<String>,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub started_at: Option<i64>,
     pub finished: bool,
     pub depth: u32,
     pub activity: Activity,
@@ -87,6 +90,7 @@ pub struct SessionView {
     pub started_at: Option<i64>,
     pub activity: Activity,
     pub model: Option<String>,
+    pub effort: Option<String>,
     pub context: ContextView,
     pub tokens: Tokens,
     /// Reading began partway through a long transcript: totals cover only what was read.
@@ -100,6 +104,8 @@ pub struct SessionView {
     pub last_activity: Option<i64>,
     pub subagents: Vec<SubagentView>,
     pub events: Vec<Event>,
+    /// The context in use over time, `[ms, tokens]`, oldest first.
+    pub context_history: Vec<(i64, u64)>,
     pub warnings: Vec<Warning>,
     #[serde(skip)]
     pub edited: Vec<(String, i64)>,

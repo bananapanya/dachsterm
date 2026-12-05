@@ -45,19 +45,21 @@ struct Track {
 }
 
 impl Track {
-    fn new(path: &str, size: u64, window: u64) -> Self {
+    fn new(path: &str, size: u64, window: u64, subagent: bool) -> Self {
         let start = size.saturating_sub(window);
         let reader = if start > 0 {
             LineReader::starting_mid_file()
         } else {
             LineReader::default()
         };
+        let mut stats = TranscriptStats::default();
+        stats.subagent = subagent;
         Track {
             path: path.to_owned(),
             offset: start,
             size,
             reader,
-            stats: TranscriptStats::default(),
+            stats,
             partial: start > 0,
         }
     }
@@ -73,7 +75,7 @@ impl Track {
     fn apply(&mut self, chunk: &Chunk, window: u64) {
         if chunk.size < self.offset {
             // Rewritten from the start: read it again.
-            *self = Track::new(&self.path, chunk.size, window);
+            *self = Track::new(&self.path, chunk.size, window, self.stats.subagent);
             return;
         }
         self.size = self.size.max(chunk.size);
@@ -91,6 +93,7 @@ impl Track {
 struct SubagentMeta {
     agent_type: Option<String>,
     description: Option<String>,
+    model: Option<String>,
     #[serde(default)]
     finished: bool,
     spawn_depth: Option<u32>,
@@ -151,11 +154,11 @@ impl MachineMonitor {
             tracked.file = found.file;
             if let Some(stat) = found.transcript {
                 let track = tracked.transcript.get_or_insert_with(|| {
-                    Track::new(&stat.path, stat.size, limits.initial_window)
+                    Track::new(&stat.path, stat.size, limits.initial_window, false)
                 });
                 track.size = track.size.max(stat.size);
                 if stat.size < track.offset {
-                    *track = Track::new(&stat.path, stat.size, limits.initial_window);
+                    *track = Track::new(&stat.path, stat.size, limits.initial_window, false);
                 }
             }
             tracked.statusline = found
@@ -194,7 +197,7 @@ impl MachineMonitor {
                 entry.meta = meta;
                 if let Some(stat) = agent.transcript {
                     let track = entry.track.get_or_insert_with(|| {
-                        Track::new(&stat.path, stat.size, limits.initial_window / 4)
+                        Track::new(&stat.path, stat.size, limits.initial_window / 4, true)
                     });
                     track.size = track.size.max(stat.size);
                 }
@@ -345,6 +348,12 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
                 id: id.clone(),
                 agent_type: agent.meta.agent_type.clone(),
                 description: agent.meta.description.clone(),
+                // The transcript names the model that answered; the record, the one asked for.
+                model: stats
+                    .and_then(|s| s.model.clone())
+                    .or_else(|| agent.meta.model.clone()),
+                effort: stats.and_then(|s| s.effort.clone()),
+                started_at: stats.and_then(|s| s.first_activity),
                 finished: agent.meta.finished,
                 depth: agent.meta.spawn_depth.unwrap_or(1),
                 activity: if agent.meta.finished {
@@ -381,6 +390,7 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
         started_at: file.started_at,
         activity,
         model: stats.model.clone(),
+        effort: stats.effort.clone(),
         context: ContextView {
             used: stats.context_used,
             window,
@@ -398,6 +408,7 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
         last_activity: stats.last_activity,
         subagents,
         events,
+        context_history: stats.context_history.iter().copied().collect(),
         warnings: Vec::new(),
         edited: stats.edited.iter().cloned().collect(),
         limits: line.map(|l| (l.five_hour, l.seven_day)),

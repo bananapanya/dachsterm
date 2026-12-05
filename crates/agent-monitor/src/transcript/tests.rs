@@ -130,3 +130,83 @@ fn targets_are_short_and_only_for_known_tools() {
     let long = serde_json::json!({"command": "y".repeat(500)});
     assert_eq!(tool_target("Bash", &long).unwrap().chars().count(), 161);
 }
+
+#[test]
+fn context_history_has_one_point_per_change_and_the_drop_of_a_compaction() {
+    let mut stats = TranscriptStats::default();
+    let text = r#"{"type":"text","text":"x"}"#;
+    let first = assistant("a", T0, (10, 0, 1000, 5), text, "null");
+    let again = assistant("a", T0, (10, 0, 1000, 40), text, "null");
+    let later = assistant(
+        "b",
+        "2026-12-03T12:01:00.000Z",
+        (10, 500, 1000, 5),
+        text,
+        "null",
+    );
+    let compact = r#"{"type":"system","subtype":"compact_boundary","timestamp":"2026-12-03T12:02:00.000Z","compactMetadata":{"postTokens":300}}"#;
+    feed(&mut stats, &[&first, &again, &later, compact]);
+    let t0 = parse_timestamp(T0).unwrap();
+    assert_eq!(
+        Vec::from(stats.context_history.clone()),
+        vec![(t0, 1010), (t0 + 60_000, 1510), (t0 + 120_000, 300)]
+    );
+}
+
+#[test]
+fn a_long_context_history_thins_out_but_keeps_its_ends() {
+    let mut stats = TranscriptStats::default();
+    for i in 0..=CONTEXT_HISTORY as u64 {
+        stats.context_used = 1000 + i;
+        stats.note_context(1 + i as i64);
+    }
+    let history = &stats.context_history;
+    assert!(history.len() <= CONTEXT_HISTORY / 2 + 1);
+    assert_eq!(
+        history.back(),
+        Some(&(1 + CONTEXT_HISTORY as i64, 1000 + CONTEXT_HISTORY as u64))
+    );
+    assert_eq!(history.front(), Some(&(2, 1001)));
+}
+
+#[test]
+fn effort_is_the_turn_s_own_when_set_and_the_first_activity_is_kept() {
+    let mut stats = TranscriptStats::default();
+    let text = r#"{"type":"text","text":"x"}"#;
+    let plain = assistant("a", T0, (1, 0, 0, 1), text, "null").replacen(
+        r#"{"type":"assistant","#,
+        r#"{"type":"assistant","effort":"high","#,
+        1,
+    );
+    let turn = assistant("b", "2026-12-03T12:05:00.000Z", (1, 0, 0, 1), text, "null").replacen(
+        r#"{"type":"assistant","#,
+        r#"{"type":"assistant","effort":"high","perTurnEffort":"max","#,
+        1,
+    );
+    feed(&mut stats, &[&plain]);
+    assert_eq!(stats.effort.as_deref(), Some("high"));
+    feed(&mut stats, &[&turn]);
+    assert_eq!(stats.effort.as_deref(), Some("max"));
+    assert_eq!(stats.first_activity, parse_timestamp(T0));
+}
+
+#[test]
+fn a_subagent_s_own_transcript_counts_its_side_chain_context() {
+    let sidechain = assistant(
+        "a",
+        T0,
+        (10, 0, 1000, 5),
+        r#"{"type":"text","text":"x"}"#,
+        "null",
+    )
+    .replace(r#""isSidechain":false"#, r#""isSidechain":true"#);
+    let mut session = TranscriptStats::default();
+    feed(&mut session, &[&sidechain]);
+    assert_eq!(session.context_used, 0);
+    let mut subagent = TranscriptStats {
+        subagent: true,
+        ..TranscriptStats::default()
+    };
+    feed(&mut subagent, &[&sidechain]);
+    assert_eq!(subagent.context_used, 1010);
+}

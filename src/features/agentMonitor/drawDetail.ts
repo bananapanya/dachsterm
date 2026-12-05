@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { poseLabel } from './drawTop';
-import { formatCount, formatSpan } from './format';
+import { drawSubagents } from './drawSubagents';
+import { formatSpan, modelLabel } from './format';
 import type { Grid } from './grid';
 import { poseOf, type Actor } from './scene';
 import type { Warning } from './types';
@@ -42,7 +43,7 @@ export function warningText(warning: Warning, nowMs: number) {
   }
 }
 
-/** The selected session under the table: what it does now, what it was asked, and its subagents. */
+/** The selected session under the table: what it does now, its warnings and subagents, what it was asked. */
 export function drawDetail(
   grid: Grid,
   actor: Actor,
@@ -82,36 +83,20 @@ export function drawDetail(
     grid.text(cx + 1, y, doing, p.text, w - (cx - x) - 1);
     y++;
   }
+  for (const warning of s.warnings) line('!', warningText(warning, nowMs), p.warning);
+  for (const conflict of conflicts) line('⇄', conflict, p.warning);
+  // The subagents first, a row each at least; the prompt and the model keep the rows after them
+  // when the subagents' second rows would take those.
+  const after = (s.lastPrompt ? 1 : 0) + 1;
+  const subsEnd = Math.min(end, Math.max(y + s.subagents.length, end - after));
+  y = drawSubagents(grid, s.subagents, x, y, w, subsEnd, t, nowMs);
   line(tr('agentMonitor.detailPrompt'), s.lastPrompt ?? '');
-  const model = (s.model ?? '').replace(/^claude-/, '');
+  const model = modelLabel(s.model, s.effort);
   const facts = [model, s.gitBranch && `⎇ ${s.gitBranch}`, s.cwd].filter(Boolean).join('  ');
   line(tr('agentMonitor.detailModel'), facts, p.dim);
   const notes = [
     s.partial ? tr('agentMonitor.partial') : '',
     s.context.windowKnown ? '' : `~ ${tr('agentMonitor.estimated')}`,
   ].filter(Boolean);
-  for (const warning of s.warnings) line('!', warningText(warning, nowMs), p.warning);
-  for (const conflict of conflicts) line('⇄', conflict, p.warning);
-  for (const sub of s.subagents) {
-    if (y >= end) break;
-    const last = sub === s.subagents[s.subagents.length - 1];
-    let sx = grid.text(
-      x,
-      y,
-      `${'  '.repeat(Math.max(0, sub.depth - 1))}${last ? '└ ' : '├ '}`,
-      p.dim,
-    );
-    sx = grid.text(sx, y, (sub.agentType ?? '?').padEnd(10), sub.finished ? p.dim : p.magenta, 11);
-    grid.text(
-      sx,
-      y,
-      sub.description ?? '',
-      sub.finished ? p.dim : p.text,
-      Math.max(0, w - (sx - x) - 14),
-    );
-    const stats = `${sub.tools} · ${formatCount(sub.contextUsed)}`;
-    grid.text(x + w - 12, y, stats, sub.errors ? p.error : p.dim, 12);
-    y++;
-  }
   if (notes.length && y < end) grid.text(x, y, notes.join(' · '), p.dim, w);
 }

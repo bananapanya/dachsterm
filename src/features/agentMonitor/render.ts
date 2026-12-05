@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { drawFooter, drawLog, drawTable } from './drawBottom';
-import { drawFill, drawHeader, drawPlay, type Geometry } from './drawTop';
+import { drawContext } from './drawContext';
+import { drawHeader, drawPlay, type Geometry } from './drawTop';
 import { cellLength } from './format';
 import type { Grid } from './grid';
 import { busy, poseOf, type Scene } from './scene';
@@ -52,7 +53,7 @@ export function render(
   drawPlay(grid, scene, selected, [1, y + 1, cols - 2, PLAY_ROWS - 2], dt, nowMs, geometry);
   y += PLAY_ROWS;
   let rest = rows - 1 - y;
-  // The timeline only where the fill and the sessions below keep room for their rows and detail:
+  // The timeline only where the context zone and the sessions below keep room for their rows and detail:
   // up to four rows of waves per session, as the waves need some height to swell, fewer when they
   // do not fit.
   const waveRows =
@@ -60,10 +61,18 @@ export function render(
   const lineRows = timelineRows(scene.actors.length, waveRows) + 2;
   const timeline = scene.actors.length > 0 && waveRows > 0;
   if (timeline) rest -= lineRows;
-  const fillRows = Math.max(10, Math.round(rest * 0.45));
-  grid.box(0, y, cols, fillRows, tr('agentMonitor.zoneFill'), '²', tr('agentMonitor.fillNote'));
-  drawFill(grid, scene, selected, [2, y + 1, cols - 4, fillRows - 2], geometry);
-  y += fillRows;
+  const contextRows = Math.max(10, Math.round(rest * 0.45));
+  grid.box(
+    0,
+    y,
+    cols,
+    contextRows,
+    tr('agentMonitor.zoneContext'),
+    '²',
+    tr('agentMonitor.contextNote'),
+  );
+  drawContext(grid, scene, selected, [2, y + 1, cols - 4, contextRows - 2], nowMs, geometry);
+  y += contextRows;
   let mark = 3;
   const next = () => '¹²³⁴⁵⁶'[mark++ - 1];
   if (timeline) {
@@ -85,7 +94,7 @@ export function render(
   return geometry;
 }
 
-/** The session under a click, by the column of the fill zone, the nearest character or the table row. */
+/** The session under a click, by the column of the context zone, the nearest character or the table row. */
 export function pick(
   geometry: Geometry,
   scene: Scene,
@@ -94,9 +103,9 @@ export function pick(
   my: number,
 ): number | null {
   const count = scene.actors.length;
-  const { fill, play, table } = geometry;
-  if (fill && my >= fill.y0 && my <= fill.y1) {
-    const k = Math.floor((mx - fill.x0) / fill.slot);
+  const { context, play, table } = geometry;
+  if (context && my >= context.y0 && my <= context.y1) {
+    const k = Math.floor((mx - context.x0) / context.slot);
     if (k >= 0 && k < count) return k;
   }
   if (play && my >= play.y0 && my <= play.y1) {

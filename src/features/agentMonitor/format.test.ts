@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { fitColumns } from './drawBottom';
-import { cacheHit, cellLength, centerWithin, clipCells, formatCount, formatSpan } from './format';
+import {
+  cacheHit,
+  cellLength,
+  centerWithin,
+  clipCells,
+  formatCount,
+  formatSpan,
+  modelLabel,
+} from './format';
 
 describe('grid text', () => {
   it('counts Hangul as two cells and clips to whole cells', () => {
@@ -24,6 +32,13 @@ describe('grid text', () => {
     expect(formatSpan(42)).toBe('42s');
     expect(formatSpan(3 * 3600 + 5 * 60)).toBe('3h05');
     expect(formatSpan(2 * 86400 + 4 * 3600)).toBe('2d4h');
+  });
+
+  it('names a model without its prefix, with the effort it answered with', () => {
+    expect(modelLabel('claude-fable-5-2', 'medium')).toBe('fable-5-2 medium');
+    expect(modelLabel('claude-opus-5-5', null)).toBe('opus-5-5');
+    expect(modelLabel(null, 'high')).toBe('high');
+    expect(modelLabel(null, null)).toBe('');
   });
 
   it('gives the cache hit rate only once input was seen', () => {

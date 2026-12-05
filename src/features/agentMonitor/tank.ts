@@ -11,6 +11,11 @@ export function hash(a: number, b: number, c: number) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/** The tank's scale marks, as shares of the context window; the chart beside it uses the same. */
+export const GUIDES = [0.25, 0.5, 0.75];
+/** Over this share the liquid warns. */
+export const WARN = 0.8;
+
 /** How stirred a tank is, 0 to 1, from an actor's activity (which peaks near 2.2). */
 export const stirOf = (activity: number) => Math.max(0, Math.min(1, activity / 1.5));
 
@@ -126,10 +131,15 @@ export function drawTank(
   }
   for (let i = 0; i <= last; i++) path(i, -1);
   g.fill();
-  const warn = !o.mini && o.level > 0.8;
+  const warn = !o.mini && o.level > WARN;
   if (!o.mini) {
+    // The scale outside the left wall, and the warning share on both sides.
+    g.fillStyle = p.faint;
+    g.beginPath();
+    for (const share of GUIDES) path(-1, Math.round(rows * share));
+    g.fill();
     g.fillStyle = paint(p.warningRgb, warn ? 0.9 : 0.5);
-    const mark = Math.round(rows * 0.8);
+    const mark = Math.round(rows * WARN);
     dotAt(-1, mark);
     dotAt(cols, mark);
   }

@@ -19,6 +19,7 @@ const session = (over: Partial<SessionView> = {}): SessionView => ({
   startedAt: 0,
   activity: { kind: 'thinking' },
   model: 'claude-opus-5-5',
+  effort: null,
   context: { used: 100_000, window: 200_000, windowKnown: false, percent: 50 },
   tokens: { input: 10, output: 20, cacheRead: 30, cacheCreation: 40 },
   partial: false,
@@ -31,6 +32,7 @@ const session = (over: Partial<SessionView> = {}): SessionView => ({
   lastActivity: 0,
   subagents: [],
   events: [],
+  contextHistory: [],
   warnings: [],
   ...over,
 });
@@ -145,6 +147,9 @@ describe('the scene', () => {
       errors: 0,
       contextUsed: 100_000,
       lastActivity: null,
+      model: null,
+      effort: null,
+      startedAt: null,
     };
     scene.receive(snapshot([session({ subagents: [sub] })]));
     scene.receive(snapshot([session({ subagents: [{ ...sub, finished: true }] })]));

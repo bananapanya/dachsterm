@@ -7,6 +7,10 @@ export const formatCount = (n: number) =>
       ? `${(n / 1e3).toFixed(1)}k`
       : String(Math.round(n));
 
+/** A model without its `claude-` prefix, and the reasoning effort it answered with. */
+export const modelLabel = (model: string | null, effort: string | null) =>
+  [(model ?? '').replace(/^claude-/, ''), effort ?? ''].filter(Boolean).join(' ');
+
 /** `42s`, `7m`, `3h05`, `2d4h`. */
 export function formatSpan(seconds: number) {
   const s = Math.max(0, seconds);
