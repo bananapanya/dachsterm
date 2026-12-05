@@ -80,7 +80,9 @@ async function closeNewTab(page, start, { typed: line, args }) {
     window.__typedWatch = new MutationObserver(() =>
       document.querySelectorAll('.xterm-accessibility-tree').forEach((tree) => {
         const pane = tree.closest('section');
-        if (pane && tree.textContent?.includes(typed)) pane.dataset.typed = 'yes';
+        // A wrapped row may end in padding, so spaces are left out of both sides.
+        const flat = (text) => text.replace(/\s+/g, '');
+        if (pane && flat(tree.textContent ?? '').includes(flat(typed))) pane.dataset.typed = 'yes';
       }),
     );
     window.__typedWatch.observe(document.body, {

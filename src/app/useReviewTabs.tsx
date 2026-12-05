@@ -39,9 +39,9 @@ export function useReviewTabs({
   narrow: boolean;
 }) {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const open = (session: TerminalSession) => {
-    if (!reviewable(session)) return;
-    const folder = session.snapshot().directory!;
+  /** `folder` is the tab's own unless another one of its machine is given, such as a worktree. */
+  const open = (session: TerminalSession, folder = session.snapshot().directory) => {
+    if (!reviewable(session) || !folder) return;
     const existing = reviews.find(
       (r) =>
         r.tabId === session.tabId && r.connectionId === session.connectionId && r.folder === folder,

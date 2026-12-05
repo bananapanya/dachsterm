@@ -1,10 +1,10 @@
 import { GitView } from '../features/git/GitView';
 import type { TerminalSession } from '../features/terminal/session';
 import type { FolderMenuActions, FolderTerminal } from './folderActions';
+import { gitLinks, type GitLinkDeps } from './gitLinks';
 import { SidebarFiles } from './SidebarFiles';
 import type { SidebarView } from './SidebarTabs';
 import type { FileTabOpeners } from './useFileTabs';
-import { reviewable } from './useReviewTabs';
 
 /** The sidebar's file and Git views, the two that follow the selected tab. */
 export function SidebarViews({
@@ -16,7 +16,7 @@ export function SidebarViews({
   analyzeFolder,
   workspaceFolder,
   terminal,
-  openReview,
+  git,
   files,
 }: {
   view: SidebarView;
@@ -28,9 +28,11 @@ export function SidebarViews({
   /** The open named workspace's folder items for a tab's folders (IX.9). */
   workspaceFolder: (session: TerminalSession) => FolderMenuActions['workspaceFolder'];
   terminal: FolderTerminal;
-  openReview: () => void;
+  /** What the Git view reaches in the rest of the window. */
+  git: GitLinkDeps;
   files: FileTabOpeners;
 }) {
+  const links = gitLinks(git);
   return (
     <>
       <div
@@ -62,7 +64,8 @@ export function SidebarViews({
         {view === 'git' && (
           <GitView
             session={session}
-            review={reviewable(session) ? openReview : undefined}
+            review={links.review(session)}
+            worktrees={session && links.worktrees(session, terminal)}
             openFile={(path, pinned) => session && files.open(session, path, pinned)}
             openDiff={(row, root, pinned) => session && files.openDiff(session, row, root, pinned)}
             openCommitFile={(file, origin, root, pinned) =>

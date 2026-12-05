@@ -408,7 +408,6 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
         last_activity: stats.last_activity,
         subagents,
         events,
-        context_history: stats.context_history.iter().copied().collect(),
         warnings: Vec::new(),
         edited: stats.edited.iter().cloned().collect(),
         limits: line.map(|l| (l.five_hour, l.seven_day)),

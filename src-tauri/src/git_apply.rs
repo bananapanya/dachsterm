@@ -1,5 +1,6 @@
-//! The Git view's changes to a repository (GE.9): stage, commit, discard, branch, stash and tag.
-//! Each runs through `git_run` with its safe settings, and paths are read literally after `--`.
+//! The Git view's changes to a repository (GE.9): stage, commit, discard, branch, stash and tag,
+//! and their management (GV.5, `manage`). Each runs through `git_run` with its safe settings, and
+//! paths are read literally after `--`.
 //! Fetch, pull and push have no command here: the window types them in the tab's terminal, where
 //! password and host key questions can be answered and the key and credential cards work.
 use crate::ui_text::MessageKey as Msg;
@@ -63,6 +64,54 @@ pub enum GitAction {
         name: String,
         message: String,
     },
+    /// `-d`, or `-D` with `force`, which also deletes commits no other branch has. Not the current
+    /// branch's: Git refuses that itself.
+    BranchDelete {
+        name: String,
+        force: bool,
+    },
+    BranchRename {
+        from: String,
+        to: String,
+    },
+    /// `reset --soft HEAD~1`, when HEAD is still the commit the window showed.
+    UndoCommit {
+        head: String,
+    },
+    /// `stash apply`, or `stash pop` with `pop`. `hash` is what the list showed at `index`: a list
+    /// that changed since is not acted on.
+    StashApply {
+        index: u32,
+        hash: String,
+        pop: bool,
+    },
+    StashDrop {
+        index: u32,
+        hash: String,
+    },
+    /// Only these files. An untracked one needs `include_untracked`.
+    #[serde(rename_all = "camelCase")]
+    StashPaths {
+        paths: Vec<String>,
+        include_untracked: bool,
+    },
+    TagDelete {
+        name: String,
+    },
+    /// One line added to the root `.gitignore`. Not a Git command: see `manage::ignore_add`.
+    IgnoreAdd {
+        pattern: String,
+    },
+    /// AW.6. With `create`, a new branch `branch` from HEAD; otherwise the existing `branch`.
+    WorktreeAdd {
+        path: String,
+        branch: String,
+        create: bool,
+    },
+    /// Without `--force`. `path` is as `worktree list` spells it.
+    WorktreeRemove {
+        path: String,
+    },
 }
 
 /// What stopped an action, so the window can say what to do without reading Git's words.
@@ -74,6 +123,17 @@ pub enum FailReason {
     NoGit,
     Timeout,
     TooLarge,
+    /// A branch delete without force failed and the branch is not merged into HEAD, so `-D`
+    /// is the choice left.
+    NotMerged,
+    /// The stash entry or HEAD the window showed is no longer there.
+    Changed,
+    /// The new worktree's path is already taken.
+    Exists,
+    /// The worktree has uncommitted changes, untracked files included.
+    Dirty,
+    /// A folder link inside the worktree could not be removed, so it was not deleted.
+    Links,
     Git,
 }
 
@@ -259,16 +319,24 @@ fn plan(action: &GitAction) -> Result<Vec<Vec<String>>> {
         } => stash_push(message, *include_untracked),
         GitAction::StashPop => Ok(vec![without_paths(["stash", "pop", "-q"])]),
         GitAction::Tag { name, message } => tag(name, message),
+        GitAction::WorktreeAdd { .. } | GitAction::WorktreeRemove { .. } => worktree::plan(action),
+        other => manage::plan(other),
     }
 }
 
 /// One line for the output area. A message is the user's own text and is not repeated there.
+/// `branch -m` renames instead, and its names stay.
 fn shown(command: &[String]) -> String {
     let mut parts = vec!["git"];
     let mut hide = false;
-    for arg in command.iter().filter(|arg| *arg != MAGIC_PATHSPECS) {
+    let mut args = command
+        .iter()
+        .filter(|arg| *arg != MAGIC_PATHSPECS)
+        .peekable();
+    let messages = args.peek().is_some_and(|verb| *verb != "branch");
+    for arg in args {
         parts.push(if hide { "…" } else { arg });
-        hide = arg == "-m";
+        hide = messages && arg == "-m";
     }
     let text = parts.join(" ");
     let mut line: String = text
@@ -315,6 +383,10 @@ async fn failed(
         FailReason::NoGit
     } else if matches!(action, GitAction::Commit { .. }) && identity_missing(host, root).await {
         FailReason::Identity
+    } else if let GitAction::BranchDelete { name, force: false } = action
+        && manage::unmerged(host, root, name).await
+    {
+        FailReason::NotMerged
     } else {
         FailReason::Git
     };
@@ -337,7 +409,26 @@ pub async fn apply(host: &GitHost, root: &str, action: &GitAction) -> Result<Git
         reason,
         detail: String::new(),
     };
-    for command in plan(action)? {
+    let planned = plan(action)?;
+    if matches!(
+        action,
+        GitAction::WorktreeAdd { .. } | GitAction::WorktreeRemove { .. }
+    ) {
+        return worktree::apply(host, root, action, planned).await;
+    }
+    if let GitAction::IgnoreAdd { pattern } = action {
+        return manage::ignore_add(host, root, pattern).await;
+    }
+    if let Some((revision, hash)) = manage::expected(action) {
+        match manage::points_at(host, root, &revision, hash).await {
+            Ok(true) => {}
+            Ok(false) => return Ok(stopped(Vec::new(), FailReason::Changed)),
+            Err(Failure::TimedOut) => return Ok(stopped(Vec::new(), FailReason::Timeout)),
+            Err(Failure::TooLarge) => return Ok(stopped(Vec::new(), FailReason::TooLarge)),
+            Err(Failure::Other(message)) => return Err(message),
+        }
+    }
+    for command in planned {
         commands.push(shown(&command));
         let output = match git_run(host, root, std::slice::from_ref(&command), limits).await {
             Ok(output) => output,
@@ -363,5 +454,7 @@ pub async fn git_apply(
     apply(&host, &root, &action).await
 }
 
+mod manage;
 #[cfg(test)]
 mod tests;
+mod worktree;

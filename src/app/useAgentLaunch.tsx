@@ -19,7 +19,14 @@ async function serverStart(session: TerminalSession, start: Opening): Promise<Op
   return { ...start, launch: await hookedLaunch(start.launch, { shell: 'posix', remote: true }) };
 }
 
-type Here = { place: TabPlace; session: TerminalSession; agent: AgentCommand; beside?: Beside };
+type Here = {
+  place: TabPlace;
+  session: TerminalSession;
+  agent: AgentCommand;
+  beside?: Beside;
+  /** Where to start instead of the tab's own folder, such as a worktree's. */
+  folder?: string;
+};
 
 /**
  * Starting an agent: the confirmation from the agent presets, then a new terminal tab that runs
@@ -52,8 +59,13 @@ export function useAgentLaunch(
     ask,
     /** What the connection tree shows and starts. */
     tree: { ask, favorites: favorites.rows },
-    here: (place: TabPlace, session: TerminalSession, agent: AgentCommand, beside?: Beside) =>
-      setHere({ place, session, agent, beside }),
+    here: (
+      place: TabPlace,
+      session: TerminalSession,
+      agent: AgentCommand,
+      beside?: Beside,
+      folder?: string,
+    ) => setHere({ place, session, agent, beside, folder }),
     connect(session: TerminalSession, secret: string | null, remember: boolean, at: Opening) {
       at.opened?.(session);
       void serverStart(session, at).then(async (start) => {
@@ -83,7 +95,7 @@ export function useAgentLaunch(
             agent={here.agent}
             sessionName={here.session.profile.name}
             remote={here.place.kind === 'saved'}
-            folder={folderOf(here.session)}
+            folder={here.folder ?? folderOf(here.session)}
             favorite={herePlace ? { kind: 'offer' } : undefined}
             start={({ command, folder, choice, favorite }) => {
               if (herePlace && favorite !== null) {
