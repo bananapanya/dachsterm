@@ -15,6 +15,7 @@ use tauri::State;
 
 /// This PC's running Codex sessions and the process holding each: the agent monitor's use figures
 /// need the process, which Codex's own files do not name.
+#[cfg(windows)]
 pub(crate) fn codex_processes(processes: &[resources::Process]) -> Vec<(String, u32)> {
     codex::running(processes)
         .into_iter()
