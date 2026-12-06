@@ -5,6 +5,7 @@ pub mod agent_forward;
 pub mod agent_keys;
 mod agent_monitor;
 mod agent_relay;
+mod api;
 mod approval;
 pub mod archive;
 pub mod archive_view;
@@ -167,6 +168,15 @@ pub fn run() {
         .setup(app_setup::setup)
         .invoke_handler(tauri::generate_handler![
             ui_text::ui_set_locale,
+            api::commands::api_collection_pick,
+            api::commands::api_collection_list,
+            api::commands::api_collection_create,
+            api::commands::api_collection_open,
+            api::commands::api_collection_close,
+            api::commands::api_collection_reveal,
+            api::commands::api_tree,
+            api::commands::api_item_read,
+            api::commands::api_tree_apply,
             session_log::commands::log_status,
             session_log::commands::log_pick,
             session_log::commands::log_start,

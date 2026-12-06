@@ -1,5 +1,7 @@
 import baseKo from './ko.json' with { type: 'json' };
 import baseEn from './en.json' with { type: 'json' };
+import apiKo from './catalogs/api.ko.json' with { type: 'json' };
+import apiEn from './catalogs/api.en.json' with { type: 'json' };
 import agentsKo from './catalogs/agents.ko.json' with { type: 'json' };
 import agentsEn from './catalogs/agents.en.json' with { type: 'json' };
 import agentMonitorKo from './catalogs/agentMonitor.ko.json' with { type: 'json' };
@@ -47,6 +49,7 @@ import updatesEn from './catalogs/updates.en.json' with { type: 'json' };
 
 export const ko = {
   ...baseKo,
+  ...apiKo,
   ...agentsKo,
   ...agentMonitorKo,
   ...appKo,
@@ -72,6 +75,7 @@ export const ko = {
 };
 export const en = {
   ...baseEn,
+  ...apiEn,
   ...agentsEn,
   ...agentMonitorEn,
   ...appEn,

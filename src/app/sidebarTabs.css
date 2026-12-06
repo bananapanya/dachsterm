@@ -1,5 +1,6 @@
-/* The sidebar's top line: two view tabs, then the search box. */
+/* Keep all four view names reachable when the sidebar is narrowed. */
 .sidebar-head {
+  container-type: inline-size;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -26,6 +27,14 @@
   background: transparent;
   color: var(--color-text-secondary);
   font-size: var(--font-small);
+}
+@container (max-width: 260px) {
+  .sidebar-tabs [role='tab'] svg {
+    display: none;
+  }
+  .sidebar-tabs [role='tab'] {
+    padding-inline: var(--space-xs);
+  }
 }
 .sidebar-tabs [role='tab']:hover:enabled:not([aria-selected='true']) {
   background: transparent;

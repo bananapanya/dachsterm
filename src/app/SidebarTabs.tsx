@@ -3,21 +3,22 @@ import { Icon } from '../components/Icon';
 import { shortcutOf, type ActionId } from './actionCatalog';
 import './sidebarTabs.css';
 
-export type SidebarView = 'connections' | 'files' | 'git';
+export type SidebarView = 'connections' | 'files' | 'git' | 'api';
 const views: [
   SidebarView,
-  'tree.connections' | 'tree.files' | 'Git',
-  'server' | 'folder' | 'branch',
+  'tree.connections' | 'tree.files' | 'Git' | 'API',
+  'server' | 'folder' | 'branch' | 'snippet',
   string,
   ActionId?,
 ][] = [
   ['connections', 'tree.connections', 'server', 'session-sidebar', 'view.sidebar'],
   ['files', 'tree.files', 'folder', 'file-sidebar', 'view.files'],
   ['git', 'Git', 'branch', 'git-sidebar'],
+  ['api', 'API', 'snippet', 'api-sidebar'],
 ];
 
 /**
- * The top line of the sidebar: the connections, files and Git views as tabs. Adding is in the
+ * The top line of the sidebar switches views. Adding is in the
  * connection tree's section menus, and the sidebar folds from the title bar or Ctrl/Cmd+Shift+B.
  */
 export function SidebarTabs({
@@ -51,7 +52,7 @@ export function SidebarTabs({
         }}
       >
         {views.map(([id, key, icon, panel, keys]) => {
-          const label = key === 'Git' ? key : t(key);
+          const label = key === 'Git' || key === 'API' ? key : t(key);
           return (
             <button
               key={id}

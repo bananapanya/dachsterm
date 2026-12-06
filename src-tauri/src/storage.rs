@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Mutex};
 use uuid::Uuid;
 mod access;
+mod api_collections;
 mod chats;
 mod git_credentials;
 mod key_values;
@@ -305,6 +306,7 @@ impl Store {
             CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY, name TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, data TEXT NOT NULL, group_id TEXT REFERENCES groups(id) ON DELETE SET NULL, secret_ref TEXT, last_connected INTEGER);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS api_collections(path TEXT PRIMARY KEY NOT NULL);
             CREATE TABLE IF NOT EXISTS credential_gc(id TEXT PRIMARY KEY);
             PRAGMA user_version=3;").map_err(db_error)?;
         if version < 4 {

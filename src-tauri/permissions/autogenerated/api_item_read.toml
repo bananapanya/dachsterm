@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-item-read"
+description = "Enables the api_item_read command without any pre-configured scope."
+commands.allow = ["api_item_read"]
+
+[[permission]]
+identifier = "deny-api-item-read"
+description = "Denies the api_item_read command without any pre-configured scope."
+commands.deny = ["api_item_read"]

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { FileHistoryHost } from '../features/git/FileHistoryPanel';
 import { GitView } from '../features/git/GitView';
 import type { TerminalSession } from '../features/terminal/session';
@@ -7,8 +8,10 @@ import { SidebarFiles } from './SidebarFiles';
 import type { SidebarView } from './SidebarTabs';
 import type { FileTabOpeners } from './useFileTabs';
 
-/** The sidebar's file and Git views, the two that follow the selected tab. */
+const ApiSidebar = lazy(() => import('../features/api/ApiSidebar'));
+
 export function SidebarViews({
+  visible,
   view,
   session,
   showConnections,
@@ -20,6 +23,7 @@ export function SidebarViews({
   git,
   files,
 }: {
+  visible: boolean;
   view: SidebarView;
   session: TerminalSession | undefined;
   showConnections: () => void;
@@ -85,6 +89,19 @@ export function SidebarViews({
               }
             />
           </FileHistoryHost>
+        )}
+      </div>
+      <div
+        id="api-sidebar"
+        className="sidebar-file-panel"
+        role="tabpanel"
+        aria-labelledby="sidebar-tab-api"
+        hidden={view !== 'api'}
+      >
+        {visible && view === 'api' && (
+          <Suspense fallback={null}>
+            <ApiSidebar />
+          </Suspense>
         )}
       </div>
     </>
