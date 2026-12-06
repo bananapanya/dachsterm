@@ -96,11 +96,12 @@ test('template completion accepts a scope variable and imported JSON schemas val
   await address.press('ControlOrMeta+a');
   await page.keyboard.insertText('http://');
   await address.pressSequentially('{{ho');
+  // Monaco uses option on macOS and listitem on Windows for the same labelled suggestion.
   const option = page
     .getByRole('listbox', { name: 'Suggest' })
-    .getByRole('listitem', { name: 'host, Variable', exact: true });
-  await expect(option.first()).toBeVisible();
-  await option.first().click();
+    .getByLabel('host, Variable', { exact: true });
+  await expect(option).toBeVisible();
+  await option.click();
   await expect(page.getByTestId('api-url').locator('.view-line')).toContainText('{{host}}');
   await page.getByRole('tab', { name: 'Body', exact: true }).click();
   await expect(

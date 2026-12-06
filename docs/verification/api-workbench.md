@@ -142,3 +142,15 @@ MacBook에서 WKWebView 요청 탭, Keychain 영구 쿠키 복원과 파일 선�
 API 사이드바의 추가 메뉴나 파일 드롭으로 OpenAPI 3.0·3.1, Swagger 2.0, Postman 컬렉션 v2.0·v2.1과 Postman 환경을 읽는다. URL로 제공하는 스펙도 가져올 수 있다. 컬렉션은 선택한 상위 폴더 아래에 새로 만들고 Postman 환경은 선택한 열린 컬렉션에 추가한다. 보고서에 생성 수, 변경된 이름, 변환하지 못한 항목과 위치를 표시한다. 같은 문서 안의 스키마 참조를 해석하며 외부 참조는 보고서에 남긴다. Postman 스크립트는 문서에 보존하고 단순 환경 변수 설정 패턴만 추출 규칙으로 변환한다.
 
 curl 명령은 새 컬렉션으로 가져오거나 열린 요청의 주소에 붙여 넣고 확인해 편집본을 바꿀 수 있다. 컬렉션 우클릭으로 Postman v2.1을 저장하고, 보내기 메뉴에서 요청을 curl로 복사한다. 비밀 참조는 값을 해석하기 전에 내보낸다.
+
+### AP.3·AP.4 Windows 검증
+
+- Windows 11 x64에서 제품 커밋 `8035c9c`를 `npm run tauri -- build --debug --no-bundle`로 빌드했다. `npm run test:api-native` 12개 시나리오가 통과했다. WebView2에서 루프백 URL의 OpenAPI를 가져와 만든 요청과 보고서를 확인했다. Postman 환경의 임시 비밀 값이 공유 파일과 보고서에 없는지, 내보낸 컬렉션이 v2.1인지 확인했다. curl 붙여 넣기와 교체 확인 뒤 화면의 메서드와 저장한 파일의 URL을 대조했다.
+- 같은 실행 파일에서 환경 편집기로 비밀 변수를 설정하고, 로그인 응답에서 추출한 값을 다음 요청 경로에 사용했다. 수신 서버에서 Bearer 값과 연번을 확인했고 미리보기 뒤에도 첫 전송의 연번이 `001`이었다.
+- `cargo test -p dachsterm --lib --locked api:: -- --include-ignored` 53건이 통과했다. Credential Manager를 실제로 사용해 비밀 값의 저장·조회·삭제를 확인했다. 요청 범위 우선순위, 순환·깊이 제한, 동적 값 캐시와 서명, JSONPath·XPath 추출, 다른 출처로의 비밀 값 재전송 차단, 형식별 변환과 실패한 가져오기의 파일 정리를 포함한다.
+
+같은 Windows 앱의 격리된 WebView2에서 [OpenAPI 3.0.0 공식 Petstore YAML 원본](https://raw.githubusercontent.com/OAI/OpenAPI-Specification/3.0.0/examples/v3.0/petstore.yaml)을 파일로 가져왔다. 생성된 요청 3개(`listPets`, `createPets`, `showPetById`), 폴더 1개, 서버 환경 1개를 디스크와 트리에서 대조했다. 가져오기 경고는 0개였고 Postman v2.1로 내보낸 뒤 새 컬렉션으로 다시 가져와도 요청 3개가 유지됐다.
+
+### AP.3·AP.4 CI
+
+첫 macOS 전체 CI에서 Chromium 자동완성 시험 1건이 실패했다. 실패 화면에는 기대한 변수가 표시됐고 Monaco가 제안 항목의 접근성 역할을 Windows에서는 `listitem`, macOS에서는 `option`으로 제공했다. 시험이 목록 안에서 같은 접근성 이름으로 항목을 선택하도록 고친 뒤 Windows Chromium에서 재시도 없이 4회 연속 통과했다. [첫 macOS 전체 실행](https://github.com/bananapanya/dachsterm/actions/runs/47650561778)
