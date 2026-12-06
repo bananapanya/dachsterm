@@ -3,10 +3,13 @@ import { call, errorText } from '../../../lib/ipc';
 import type { Source } from '../../../lib/sourceLink';
 import type { HttpResponse } from '../response/types';
 import { authScope, checked, wireRequest, type RequestData, type Snapshot } from './model';
+import { isBlankDraft } from './draft';
+import type { RequestFolder } from '../collections/requestFolder';
 
 type State = { base: Snapshot | null; draft: RequestData | null; conflict: Snapshot | null };
 type Action =
   | { kind: 'read'; snapshot: Snapshot }
+  | { kind: 'readDraft'; snapshot: Snapshot }
   | { kind: 'useDisk' }
   | { kind: 'edit'; update: (d: RequestData) => RequestData }
   | { kind: 'saved'; snapshot: Snapshot; sent: RequestData }
@@ -37,12 +40,18 @@ export function requestState(state: State, action: Action): State {
       if (state.base && !equal(state.base.document, state.draft))
         return { ...state, conflict: action.snapshot };
       return { base: action.snapshot, draft: action.snapshot.document, conflict: null };
+    case 'readDraft':
+      return {
+        base: action.snapshot,
+        draft: state.draft ?? action.snapshot.document,
+        conflict: null,
+      };
   }
 }
 export type DraftLocation = { root: string; path: string };
 export type NewRequest = {
   initial: RequestData;
-  saveAs: (doc: RequestData) => Promise<DraftLocation | null>;
+  saveAs: (doc: RequestData, folder?: RequestFolder) => Promise<DraftLocation | null>;
   saved: (location: DraftLocation) => void;
 };
 export function useRequest(
@@ -52,7 +61,16 @@ export function useRequest(
   inheritedOrigin: string,
   create?: NewRequest,
 ) {
-  const [state, dispatch] = useReducer(requestState, initial);
+  const seed = create?.initial;
+  const [state, dispatch] = useReducer(requestState, seed, (document): State =>
+    document
+      ? {
+          base: { document, revision: '', inheritedHeaders: [], inheritedAuth: null },
+          draft: document,
+          conflict: null,
+        }
+      : initial,
+  );
   const scope = JSON.stringify([
     environment,
     state.draft?.settings?.origin || inheritedOrigin,
@@ -71,9 +89,9 @@ export function useRequest(
   const [loaded, setLoaded] = useState('');
   const runId = useRef<string | null>(null);
   const savingNow = useRef(false);
-  const seed = create?.initial;
   const dirty = useMemo(
-    () => !!seed || (!!state.base && !equal(state.base.document, state.draft)),
+    () =>
+      (!!seed && !isBlankDraft(seed)) || (!!state.base && !equal(state.base.document, state.draft)),
     [seed, state.base, state.draft],
   );
   useEffect(() => {
@@ -84,7 +102,11 @@ export function useRequest(
       try {
         const snap = checked(await call<Snapshot>('api_request_read', { root, path }));
         if (connected && revision.current === n) {
-          dispatch({ kind: 'read', snapshot: seed ? { ...snap, document: seed } : snap });
+          dispatch(
+            seed
+              ? { kind: 'readDraft', snapshot: { ...snap, document: seed } }
+              : { kind: 'read', snapshot: snap },
+          );
           setLoaded(target);
           setReadError('');
         }
@@ -117,7 +139,7 @@ export function useRequest(
       }
     };
   }, []);
-  async function save(overwrite = false) {
+  async function save(overwrite = false, folder?: RequestFolder) {
     const { draft, base, conflict } = state;
     if (loaded !== target || !base || !draft || savingNow.current || (conflict && !overwrite))
       return;
@@ -128,7 +150,7 @@ export function useRequest(
     setNotice('');
     try {
       if (create) {
-        const location = await create.saveAs(draft);
+        const location = await create.saveAs(draft, folder);
         if (!location) return;
         const snapshot = checked(await call<Snapshot>('api_request_read', location));
         dispatch({ kind: 'saved', snapshot, sent: draft });
@@ -182,6 +204,7 @@ export function useRequest(
             ? { ...request, refreshOauth: true, saveOauthAs: refreshToken.saveAs || null }
             : request,
           source,
+          originProfile: state.draft.settings?.origin || inheritedOrigin,
           environment,
           secret,
           id,
@@ -209,7 +232,10 @@ export function useRequest(
         window.dispatchEvent(new Event('dachsterm-api-changed'));
       }
     } catch (e) {
-      if (runId.current === id) setNotice(errorText(e));
+      if (runId.current === id) {
+        setNotice(errorText(e));
+        window.dispatchEvent(new Event('dachsterm-api-changed'));
+      }
     } finally {
       if (runId.current === id) {
         runId.current = null;

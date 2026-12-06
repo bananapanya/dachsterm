@@ -326,7 +326,11 @@ pub async fn api_mock_start(
     Ok(port)
 }
 #[tauri::command]
-pub async fn api_mock_stop(state: State<'_, AppState>, root: String, name: String) -> Result<()> {
+pub async fn api_mock_stop(
+    state: State<'_, AppState>,
+    root: String,
+    name: String,
+) -> Result<Option<server::Traffic>> {
     let running = state
         .api_runtime
         .mocks
@@ -338,8 +342,9 @@ pub async fn api_mock_stop(state: State<'_, AppState>, root: String, name: Strin
         drop(run.target);
         let _ = run.stop.send(());
         let _ = run.done.await;
+        return Ok(Some(run.status.lock().unwrap().clone()));
     }
-    Ok(())
+    Ok(None)
 }
 #[tauri::command]
 pub fn api_mock_status(

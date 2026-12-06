@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { SourcePicker } from '../../../components/SourcePicker';
+import { TcpContext } from './TcpContext';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import { useRequest } from '../request/useRequest';
@@ -186,7 +186,11 @@ export default function TcpPane({ root, path, active, onDirtyChange, ...sources 
         {socket.live ? (
           <button onClick={socket.close}>{t('api.tcp.disconnect')}</button>
         ) : (
-          <button disabled={!origin.source || !c.port} onClick={() => act(() => connect(false))}>
+          <button
+            className="primary"
+            disabled={!origin.source || !c.port}
+            onClick={() => act(() => connect(false))}
+          >
             {t('api.tcp.connect')}
           </button>
         )}
@@ -197,23 +201,15 @@ export default function TcpPane({ root, path, active, onDirtyChange, ...sources 
           </output>
         )}
       </header>
-      <fieldset disabled={socket.live}>
-        <SourcePicker
-          source={origin.picker}
-          profiles={sources.profiles}
-          live={sources.live}
-          inheritance={origin.inherit}
-        />
-        <label>
-          {t('api.tcp.environment')}
-          <select value={env} onChange={(e) => chooseEnv(e.target.value)}>
-            <option value="">{t('api.tcp.none')}</option>
-            {vars?.environments.map((e) => (
-              <option key={e.name}>{e.name}</option>
-            ))}
-          </select>
-        </label>
-      </fieldset>
+      <TcpContext
+        disabled={socket.live}
+        origin={origin}
+        env={env}
+        environments={vars?.environments ?? []}
+        chooseEnv={chooseEnv}
+        profiles={sources.profiles}
+        live={sources.live}
+      />
       {(req.notice || error || socket.error || varError) && (
         <p role="alert">{[req.notice, error, socket.error, varError].filter(Boolean).join(' ')}</p>
       )}
@@ -296,6 +292,7 @@ export default function TcpPane({ root, path, active, onDirtyChange, ...sources 
             )}
           </div>
           <ol className="tcp-log" aria-label={t('api.tcp.messages')}>
+            {!rows.length && <li className="tcp-empty">{t('api.tcp.emptyMessages')}</li>}
             {rows.map((e) => (
               <TrafficEntry key={e.seq} entry={e} view={view} />
             ))}
@@ -339,6 +336,7 @@ export default function TcpPane({ root, path, active, onDirtyChange, ...sources 
           ) : (
             <textarea
               aria-label={t('api.tcp.message')}
+              placeholder={t('api.tcp.message')}
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />

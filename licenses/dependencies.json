@@ -4918,6 +4918,14 @@
     },
     {
       "ecosystem": "npm",
+      "name": "prettier",
+      "version": "3.9.10",
+      "license": "MIT",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
       "name": "process-nextick-args",
       "version": "2.0.1",
       "license": "MIT",

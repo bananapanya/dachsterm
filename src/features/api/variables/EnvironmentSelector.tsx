@@ -8,12 +8,14 @@ export function EnvironmentSelector({
   name,
   select,
   edit,
+  emptyLabel,
 }: {
   active: boolean;
   environments: Environment[];
   name: string;
   select: (s: string) => void;
   edit?: () => void;
+  emptyLabel?: string;
 }) {
   const t = useTranslation();
   const control = useRef<HTMLSelectElement>(null);
@@ -52,7 +54,7 @@ export function EnvironmentSelector({
         else select(e.target.value.slice(4));
       }}
     >
-      <option value="">{t('api.vars.noEnvironment')}</option>
+      <option value="">{emptyLabel ?? t('api.vars.noEnvironment')}</option>
       {name && !environments.some((e) => e.name === name) && (
         <option disabled value={'env:' + name}>
           {name}

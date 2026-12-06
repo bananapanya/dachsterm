@@ -1,18 +1,23 @@
 import { saveSetting } from '../../lib/saveSetting';
-// How text is drawn in every editor: whitespace marks and word wrap. Not per file, so a preference
-// set in one tab holds in the next.
+// Shared text appearance. A null size follows the active theme.
 
-export type EditorView = { whitespace: boolean; wrap: boolean };
+export type EditorView = { whitespace: boolean; wrap: boolean; fontSize: number | null };
+export const editorFontSizes = Array.from({ length: 23 }, (_, index) => 10 + index);
 
 const KEY = 'dachsterm.editor.view';
-const defaults: EditorView = { whitespace: false, wrap: false };
+const defaults: EditorView = { whitespace: false, wrap: false, fontSize: null };
 
 function read(): EditorView {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (saved && typeof saved === 'object') {
-      const { whitespace, wrap } = saved as Record<string, unknown>;
-      return { whitespace: whitespace === true, wrap: wrap === true };
+      const { whitespace, wrap, fontSize } = saved as Record<string, unknown>;
+      return {
+        whitespace: whitespace === true,
+        wrap: wrap === true,
+        fontSize:
+          typeof fontSize === 'number' && editorFontSizes.includes(fontSize) ? fontSize : null,
+      };
     }
   } catch {
     // Unreadable or blocked storage is the same as never having chosen.

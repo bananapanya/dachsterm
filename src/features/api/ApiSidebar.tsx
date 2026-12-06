@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useFileDrop } from '../../lib/fileDrop';
 import { ImportDialog, exportPostman } from './exchange/ImportDialog';
 import {
-  anchorBelow,
   ContextMenu,
   type MenuItem,
   type MenuPoint,
@@ -11,37 +10,49 @@ import {
 import { Icon } from '../../components/Icon';
 import { useTranslation } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
-import { CollectionDialog, type CollectionForm } from './collections/CollectionDialog';
+import {
+  CollectionDialog,
+  itemNameForm,
+  type CollectionForm,
+} from './collections/CollectionDialog';
+import NewCollectionDialog from './collections/NewCollectionDialog';
+import { expandFiledFolder, onRequestFiled } from './collections/requestFolder';
 import { SequenceReset } from './variables/SequenceReset';
 import { RequestHistory } from './collections/RequestHistory';
+import {
+  CollectionToolbar,
+  SidebarActions,
+  type ApiSidebarView,
+} from './collections/SidebarActions';
 import { CollectionTreeView } from './collections/CollectionTreeView';
 import {
-  folderName,
   changedItemPath,
   type RelocateApiRequest,
   rowKey,
-  visibleRows,
   type ApiRow,
   type OpenApiRequest,
   type TreeAction,
   type TreeItem,
 } from './collections/model';
 import { useCollections } from './collections/useCollections';
-import { MockList } from './mock/MockList';
+import { useCollectionCatalog } from './mock/MockList';
 import { mockFromFolder } from './mock/model';
 import './api.css';
-
-import { LoadList } from './load/LoadList';
+import { documentRows } from './load/LoadList';
 import { initial as newLoad, query as loadQuery, savedEvent } from './load/model';
 export default function ApiSidebar({
   originAccess,
   openRequest,
+  newRequest,
+  openServerMeasurement,
   relocate,
   task,
   handled,
 }: {
   originAccess?: import('./request/useRequestOrigin').OriginAccess;
   openRequest: OpenApiRequest;
+  newRequest: () => void;
+  openServerMeasurement: () => void;
   relocate?: RelocateApiRequest;
   task?: { action: 'find' | 'import' } | null;
   handled?: () => void;
@@ -50,6 +61,7 @@ export default function ApiSidebar({
   const { collections, problem, setProblem, refresh } = useCollections();
   const [expansion, setExpansion] = useState(new Map<string, boolean>());
   const [query, setQuery] = useState('');
+  const [view, setView] = useState<ApiSidebarView>('collections');
   const [importSource, setImportSource] = useState<{
     dropPath?: string;
     mergeRoot?: string;
@@ -80,9 +92,11 @@ export default function ApiSidebar({
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const [sequenceRoot, setSequenceRoot] = useState<string | null>(null);
   const [form, setForm] = useState<CollectionForm | null>(null);
+  const [creatingCollection, setCreatingCollection] = useState(false);
+  const catalogs = useCollectionCatalog(collections);
   const rows = useMemo(
-    () => visibleRows(collections ?? [], expansion, query),
-    [collections, expansion, query],
+    () => documentRows(collections ?? [], catalogs, expansion, query),
+    [collections, catalogs, expansion, query],
   );
   const report = (failure: unknown) => setProblem(errorText(failure));
 
@@ -103,24 +117,22 @@ export default function ApiSidebar({
     if (action.kind === 'move') expand(destinationRoot ?? root, action.parent);
     await refresh();
   }
-  async function pick(create: boolean) {
+  function opened(path: string) {
+    setQuery('');
+    expand(path, '');
+    void refresh();
+  }
+  useEffect(
+    () =>
+      onRequestFiled((folder) => {
+        setQuery('');
+        setExpansion((current) => expandFiledFolder(current, folder));
+      }),
+    [],
+  );
+  async function pick() {
     const root = await call<string | null>('api_collection_pick');
-    if (!root) return;
-    const opened = async (path: string) => {
-      setQuery('');
-      expand(path, '');
-      await refresh();
-    };
-    if (create)
-      setForm({
-        kind: 'name',
-        title: 'api.createCollection',
-        action: 'api.create',
-        initial: folderName(root),
-        description: root,
-        submit: async (name) => opened(await call<string>('api_collection_create', { root, name })),
-      });
-    else await opened(await call<string>('api_collection_open', { root }));
+    if (root) opened(await call<string>('api_collection_open', { root }));
   }
 
   const source = (row: ApiRow) => setForm({ kind: 'source', row });
@@ -261,14 +273,7 @@ export default function ApiSidebar({
         const title = kind === 'rename' ? 'api.rename' : 'api.duplicate';
         items.push({
           label: t(title),
-          run: () =>
-            setForm({
-              kind: 'name',
-              title,
-              action: title,
-              initial: kind === 'rename' ? name : t('api.copyName', { name }),
-              submit: (value) => apply(root, { kind, path, name: value }),
-            }),
+          run: () => setForm(itemNameForm(row, kind, apply)),
         });
       }
       items.push({
@@ -284,35 +289,29 @@ export default function ApiSidebar({
 
   return (
     <section ref={host} className="api-sidebar" aria-label={t('api.collections')}>
-      <header className="api-toolbar">
-        <strong>{t('api.collections')}</strong>
-        <button
-          type="button"
-          aria-haspopup="menu"
-          title={t('api.addCollection')}
-          aria-label={t('api.addCollection')}
-          onClick={(event) =>
-            setMenu({
-              at: anchorBelow(event.currentTarget),
-              items: [
-                { label: t('api.createCollection'), run: () => void pick(true).catch(report) },
-                { label: t('api.openCollection'), run: () => void pick(false).catch(report) },
-                { label: t('api.exchange.import'), run: () => setImportSource({}) },
-              ],
-            })
-          }
-        >
-          <Icon name="plus" size={16} />
-        </button>
-        <button
-          type="button"
-          title={t('common.refresh')}
-          aria-label={t('common.refresh')}
-          onClick={() => void refresh()}
-        >
-          <Icon name="refresh" size={15} />
-        </button>
-      </header>
+      <SidebarActions
+        newRequest={newRequest}
+        measure={openServerMeasurement}
+        importFile={() => setImportSource({})}
+        view={view}
+        choose={setView}
+      />
+      {view === 'history' && collections && (
+        <RequestHistory collections={collections} open={openRequest} full />
+      )}
+      <CollectionToolbar
+        refresh={() => void refresh()}
+        add={(at) =>
+          setMenu({
+            at,
+            items: [
+              { label: t('api.createCollection'), run: () => setCreatingCollection(true) },
+              { label: t('api.openCollection'), run: () => void pick().catch(report) },
+              { label: t('api.exchange.import'), run: () => setImportSource({}) },
+            ],
+          })
+        }
+      />
       <label className="api-search">
         <Icon name="search" size={14} />
         <input
@@ -333,8 +332,21 @@ export default function ApiSidebar({
         <CollectionTreeView
           rows={rows}
           searching={!!query.trim()}
+          rename={(row) => setForm(itemNameForm(row, 'rename', apply))}
           menu={itemMenu}
-          activate={(row) => (row.error ? source(row) : openRequest(row))}
+          activate={(row) =>
+            row.document
+              ? openRequest({
+                  root: row.root,
+                  path: row.name,
+                  name: row.name,
+                  method: row.method,
+                  documentKind: row.document.kind,
+                })
+              : row.error
+                ? source(row)
+                : openRequest(row)
+          }
           toggle={(row) => {
             expand(row.root, row.path, !row.expanded);
             if (!row.expanded) void refresh();
@@ -348,18 +360,28 @@ export default function ApiSidebar({
           </p>
         )
       )}
-      {collections
-        ?.filter((c) => c.tree)
+      {catalogs
+        .filter((c) => c.error && collections?.some((item) => item.root === c.root))
         .map((c) => (
-          <div key={c.root}>
-            <MockList root={c.root} open={openRequest} />
-            <LoadList root={c.root} open={openRequest} />
-          </div>
+          <p className="api-problem" key={c.root} role="alert">
+            {c.error}
+          </p>
         ))}
-      {!!collections?.length && <RequestHistory collections={collections} open={openRequest} />}
+      {view === 'collections' && collections && (
+        <RequestHistory collections={collections} open={openRequest} />
+      )}
       {menu && <ContextMenu {...menu} close={() => setMenu(null)} label={t('api.menu')} />}
       {sequenceRoot && <SequenceReset root={sequenceRoot} close={() => setSequenceRoot(null)} />}
       {form && <CollectionDialog form={form} close={() => setForm(null)} />}
+      {creatingCollection && (
+        <NewCollectionDialog
+          cancel={() => setCreatingCollection(false)}
+          created={(root) => {
+            setCreatingCollection(false);
+            opened(root);
+          }}
+        />
+      )}
       {importSource && (
         <ImportDialog
           originAccess={originAccess}

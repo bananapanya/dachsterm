@@ -51,6 +51,7 @@
   "api.tcp.reload": "디스크 버전 열기",
   "api.tcp.overwrite": "변경 덮어쓰기",
   "api.tcp.messages": "메시지",
+  "api.tcp.emptyMessages": "주고받은 메시지가 여기에 표시됩니다.",
   "api.tcp.settings": "연결 설정",
   "api.tcp.mock": "TCP Mock",
   "api.tcp.loopback": "이 PC의 127.0.0.1에서 접속을 받습니다. 포트 0은 사용 가능한 포트를 선택합니다.",

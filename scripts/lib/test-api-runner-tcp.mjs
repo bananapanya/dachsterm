@@ -51,7 +51,9 @@ export async function testRunnerTcp(page, root, port) {
   await page.getByRole('menuitem', { name: '실행…', exact: true }).click();
   const pane = page.locator('.api-runner:visible');
   await pane.getByRole('button', { name: '실행', exact: true }).click();
-  await expect(pane).toContainText('총 2건 · 통과 2 · 실패 0');
+  await expect(pane.locator('.api-run-report-metrics')).toHaveAccessibleName(
+    /^총 2건 · 통과 2 · 실패 0/,
+  );
   const cells = pane.getByRole('button', { name: /^통과 ·/ });
   const detail = pane.locator('.api-run-cell');
   await cells.first().click();

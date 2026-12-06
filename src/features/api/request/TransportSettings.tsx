@@ -30,12 +30,12 @@ export function TransportSettings({
         </select>
       </label>
       <label className="api-check">
+        <span>{t('api.transport.compression')}</span>
         <input
           type="checkbox"
           checked={settings.compression !== false}
           onChange={(e) => update({ ...settings, compression: e.target.checked })}
         />
-        {t('api.transport.compression')}
       </label>
       {remote ? (
         <p>{t('api.transport.sshDirect')}</p>

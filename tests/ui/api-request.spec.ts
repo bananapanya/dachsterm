@@ -40,16 +40,50 @@ test('dirty edits survive focus reload and can be saved against the new revision
   page,
 }) => {
   const method = page.getByRole('combobox', { name: '메서드' });
-  await method.fill('POST');
+  await method.selectOption('POST');
   await page.evaluate(() => (window as unknown as Fixture).requestFixture.external('PATCH'));
   await expect(method).toHaveValue('POST');
   await page.getByRole('button', { name: '내 수정으로 저장' }).click();
   await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'false');
-  await method.fill('PUT');
+  await method.selectOption('PUT');
   await page.evaluate(() => (window as unknown as Fixture).requestFixture.external('DELETE'));
   await page.getByRole('button', { name: '디스크 버전 열기' }).click();
   await expect(method).toHaveValue('DELETE');
   await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'false');
+});
+test('the method menu lists standard verbs and accepts a saved or typed extension method', async ({
+  page,
+}) => {
+  const method = page.getByRole('combobox', { name: '메서드', exact: true });
+  await expect(method.locator('option')).toHaveText([
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'HEAD',
+    'OPTIONS',
+    '사용자 지정…',
+  ]);
+  const custom = page.getByRole('textbox', { name: '사용자 지정 메서드' });
+  await page.evaluate(() => (window as unknown as Fixture).requestFixture.external('PROPFIND'));
+  await expect(custom).toHaveValue('PROPFIND');
+  await method.selectOption('GET');
+  await expect(custom).toHaveCount(0);
+  await method.selectOption({ label: '사용자 지정…' });
+  await expect(custom).toBeFocused();
+  await custom.pressSequentially('GET-INFO');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as Fixture).requestFixture.calls.find(
+            (c) => c.command === 'api_request_save',
+          )?.args.document?.method,
+      ),
+    )
+    .toBe('GET-INFO');
 });
 test('a bearer credential stays out of saved request metadata', async ({ page }) => {
   await page.getByRole('tab', { name: 'Auth', exact: true }).click();
@@ -114,7 +148,7 @@ test('SOAP editors select a version and save only the WS-Security secret referen
   page,
 }) => {
   await page.getByRole('tab', { name: 'Body', exact: true }).click();
-  await page.getByLabel('본문 종류').selectOption('soap');
+  await page.getByRole('radio', { name: 'SOAP', exact: true }).check();
   await expect(page.getByRole('tab', { name: 'Envelope', exact: true })).toBeVisible();
   await page.getByLabel('SOAP 버전').selectOption('1.2');
   await page.getByLabel('SOAPAction').fill('urn:catalog:quote');
@@ -151,6 +185,8 @@ test('request origin inherits the collection and environment and can explicitly 
   await page.goto('/tests/ui/fixtures/api-request.html?origin=web');
   const send = page.getByRole('button', { name: '보내기', exact: true });
   const env = page.getByRole('combobox', { name: '환경', exact: true });
+  await expect(page.getByText('변수 환경', { exact: true })).toBeVisible();
+  await expect(env.locator('option:checked')).toHaveText('선택 안 함');
   await send.click();
   await expect(page.getByText('스테이징 경유', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '타임라인' }).click();
@@ -160,8 +196,8 @@ test('request origin inherits the collection and environment and can explicitly 
   await env.selectOption('env:prod');
   await send.click();
   await expect(page.getByText('이름 해석', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '이 PC', exact: true }).click();
-  await page.getByRole('radio', { name: '로컬', exact: true }).check();
+  await page.getByRole('tab', { name: '설정', exact: true }).click();
+  await page.getByRole('radio', { name: '직접 연결', exact: true }).check();
   await env.selectOption('');
   await send.click();
   await expect(page.getByText('이름 해석', { exact: true })).toBeVisible();
@@ -185,7 +221,7 @@ test('a deleted SSH origin blocks sending until the user selects an available or
   const send = page.getByRole('button', { name: '보내기', exact: true });
   await expect(send).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText('removed');
-  await page.getByRole('radio', { name: '리모트' }).check();
+  await page.getByRole('radio', { name: 'SSH 서버 경유' }).check();
   await page.getByRole('button', { name: '세션 선택' }).click();
   await page.getByRole('button', { name: /스테이징.*연결됨/ }).click();
   await send.click();

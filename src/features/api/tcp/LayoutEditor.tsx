@@ -123,7 +123,7 @@ export function LayoutEditor({
     }
   }
   return (
-    <Dialog title={t('api.tcp.layouts')} close={close}>
+    <Dialog className="tcp-layout-editor" title={t('api.tcp.layouts')} close={close}>
       <label>
         {t('api.tcp.layout')}
         <select
@@ -149,7 +149,7 @@ export function LayoutEditor({
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button onClick={close}>{t('common.cancel')}</button>
-        <button disabled={saving || !name.trim()} onClick={() => void save()}>
+        <button className="primary" disabled={saving || !name.trim()} onClick={() => void save()}>
           {t('common.save')}
         </button>
       </div>

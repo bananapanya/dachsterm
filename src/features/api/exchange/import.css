@@ -1,0 +1,74 @@
+.api-import-source {
+  display: flex;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-import-source > button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding-inline: var(--space-md);
+}
+.api-import-source > button[aria-pressed='true'] {
+  font-weight: var(--font-weight-semibold);
+  box-shadow: inset 0 calc(-1 * var(--border-width-focus)) var(--color-action-primary);
+}
+.api-import-file {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border: var(--border-width-default) dashed var(--color-border-default);
+  border-radius: var(--radius-small);
+}
+.api-import-file span,
+.api-import-file summary {
+  color: var(--color-text-secondary);
+}
+.api-import-file button {
+  justify-self: start;
+}
+.api-import-file details {
+  margin-top: var(--space-sm);
+}
+.api-import-file details button {
+  margin-top: var(--space-xs);
+}
+.api-import-dialog textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+}
+.api-import-file[data-over='true'] {
+  border-color: var(--color-focus-ring);
+  background: var(--color-action-hover);
+}
+
+.api-import-connection {
+  margin-block: var(--space-sm);
+}
+.api-reimport-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+.api-reimport-dialog .api-import-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+}
+.api-reimport-dialog textarea {
+  max-height: 28vh;
+  resize: vertical;
+}
+.api-merge-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-merge-changes li {
+  padding: var(--space-xs) 0;
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-merge-changes span {
+  overflow-wrap: anywhere;
+}

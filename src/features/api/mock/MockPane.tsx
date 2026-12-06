@@ -1,19 +1,14 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Icon } from '../../../components/Icon';
 import { Dialog } from '../../../components/Dialog';
 import { call, errorText } from '../../../lib/ipc';
 import { useTranslation } from '../../../lib/i18n';
 import type { OriginAccess } from '../request/useRequestOrigin';
 import type { RequestData } from '../request/model';
 import { useSelectedEnvironment } from '../variables/state';
-import {
-  mockChanged,
-  newRoute,
-  type MockEvent,
-  type MockSnapshot,
-  type Spec,
-  type Traffic,
-} from './model';
+import { mockChanged, newRoute, type MockSnapshot, type Spec, type Traffic } from './model';
 import { remember, remembered } from './restore';
+import { MockTraffic } from './MockTraffic';
 import { RouteEditor } from './RouteEditor';
 import './mock.css';
 
@@ -46,7 +41,8 @@ export default function MockPane({
   const [remote, setRemote] = useState(''),
     [remotePort, setRemotePort] = useState(0);
   const [environment] = useSelectedEnvironment(root);
-  const [detail, setDetail] = useState<MockEvent | null>(null);
+  const [lastTraffic, setLastTraffic] = useState<Traffic | null>(null);
+  const listenerRevision = useRef(0);
   const [auto, setAuto] = useState(() => remembered(root, name));
   const [invalid, setInvalid] = useState(false);
   const dirty = invalid || (!!base && JSON.stringify(base.document) !== JSON.stringify(doc));
@@ -77,9 +73,13 @@ export default function MockPane({
     let alive = true,
       timer: ReturnType<typeof setTimeout>;
     async function poll() {
+      const requested = listenerRevision.current;
       try {
         const v = await call<Traffic | null>('api_mock_status', { root, name });
-        if (alive) setTraffic(v);
+        if (alive && requested === listenerRevision.current) {
+          setTraffic(v);
+          if (v) setLastTraffic(v);
+        }
       } catch (e) {
         if (alive) setError(errorText(e));
       } finally {
@@ -136,14 +136,19 @@ export default function MockPane({
       },
     });
     remember(root, name, auto && !remote ? { root, name, ...options } : undefined);
-    setTraffic(await call<Traffic>('api_mock_status', { root, name }));
+    listenerRevision.current++;
+    const started = await call<Traffic>('api_mock_status', { root, name });
+    setLastTraffic(started);
+    setTraffic(started);
     window.dispatchEvent(new Event(mockChanged));
   }
   function toggle() {
     if (!doc || busy || invalid) return;
     if (traffic)
       void act(async () => {
-        await call('api_mock_stop', { root, name });
+        const stopped = await call<Traffic | null>('api_mock_stop', { root, name });
+        listenerRevision.current++;
+        if (stopped) setLastTraffic(stopped);
         setTraffic(null);
         remember(root, name);
         window.dispatchEvent(new Event(mockChanged));
@@ -163,15 +168,17 @@ export default function MockPane({
     setDoc((current) => current && { ...current, ...fields });
   return (
     <section className="api-mock-pane">
-      <header>
+      <header className="api-mock-heading">
+        <Icon name="server" size={18} />
         <strong>{name}</strong>
-        <span>
+        <span className="api-mock-status" data-running={!!traffic}>
           {traffic
             ? ':' + traffic.port + ' · ' + t('api.mock.ready', { count: traffic.count })
             : t('api.mock.stopped')}
           {traffic?.remotePort ? ' · SSH :' + traffic.remotePort : ''}
         </span>
-        <button disabled={!doc || busy || invalid} onClick={toggle}>
+        <button className="primary" disabled={!doc || busy || invalid} onClick={toggle}>
+          <Icon name={traffic ? 'pause' : 'play'} size={13} />
           {t(traffic ? 'api.mock.stop' : 'api.mock.start')}
         </button>
         <button disabled={!dirty || busy || !!traffic || invalid} onClick={() => void act(save)}>
@@ -192,6 +199,7 @@ export default function MockPane({
           </button>
         ))}
       </nav>
+      {traffic && tab !== 'log' && <p className="api-muted">{t('api.mock.busyEdit')}</p>}
       {tab === 'rules' && doc && (
         <RouteEditor
           routes={doc.routes}
@@ -201,7 +209,7 @@ export default function MockPane({
         />
       )}
       {tab === 'settings' && doc && (
-        <fieldset disabled={busy || !!traffic}>
+        <fieldset className="api-mock-settings" disabled={busy || !!traffic}>
           <label>
             <input
               type="checkbox"
@@ -291,15 +299,27 @@ export default function MockPane({
           )}
         </fieldset>
       )}
-      {tab === 'log' && (
-        <div>
-          {!traffic?.log.length && <p>{t('api.mock.empty')}</p>}
-          {traffic?.log.map((e, i) => (
-            <button key={i} onClick={() => setDetail(e)}>
-              {e.time} · {e.method} {e.path} · {e.status} · {e.elapsedMs} ms {e.upstream ? '↗' : ''}
-            </button>
-          ))}
-        </div>
+      {tab === 'log' && doc && (
+        <MockTraffic
+          traffic={traffic ?? lastTraffic}
+          makeRule={(entry) => {
+            const route = newRoute(entry.method, entry.path);
+            route.rules[0].responses = [{ status: entry.status, body: entry.responseBody }];
+            patch({ routes: [route, ...doc.routes] });
+            setTab('rules');
+          }}
+          makeDraft={(entry) => {
+            const snapshot = traffic ?? lastTraffic;
+            if (!snapshot) return;
+            makeRequest({
+              name: entry.path,
+              method: entry.method,
+              url: snapshot.origin + entry.path,
+              body: { type: 'text', text: entry.requestBody },
+              settings: { origin: 'local' },
+            });
+          }}
+        />
       )}
       {confirm && doc && (
         <Dialog size="small" title={t('api.mock.start')} close={() => setConfirm(false)}>
@@ -314,38 +334,6 @@ export default function MockPane({
               }}
             >
               {t('api.mock.start')}
-            </button>
-          </div>
-        </Dialog>
-      )}
-      {detail && doc && (
-        <Dialog title={detail.method + ' ' + detail.path} close={() => setDetail(null)}>
-          <pre>{JSON.stringify(detail, null, 2)}</pre>
-          <div className="form-actions">
-            <button
-              onClick={() => {
-                const route = newRoute(detail.method, detail.path);
-                route.rules[0].responses = [{ status: detail.status, body: detail.responseBody }];
-                patch({ routes: [route, ...doc.routes] });
-                setDetail(null);
-                setTab('rules');
-              }}
-            >
-              {t('api.mock.ruleFromLog')}
-            </button>
-            <button
-              onClick={() => {
-                makeRequest({
-                  name: detail.path,
-                  method: detail.method,
-                  url: doc.protocol + '://127.0.0.1:' + (traffic?.port ?? doc.port) + detail.path,
-                  body: { type: 'text', text: detail.requestBody },
-                  settings: { origin: 'local' },
-                });
-                setDetail(null);
-              }}
-            >
-              {t('api.mock.draftFromLog')}
             </button>
           </div>
         </Dialog>

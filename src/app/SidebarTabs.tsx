@@ -24,9 +24,11 @@ const views: [
 export function SidebarTabs({
   view,
   choose,
+  enterApi,
 }: {
   view: SidebarView;
   choose: (view: SidebarView) => void;
+  enterApi: (keepSidebar: boolean) => void;
 }) {
   const t = useTranslation();
   return (
@@ -48,6 +50,7 @@ export function SidebarTabs({
                 : (at + step + views.length) % views.length;
           const next = views[index][0];
           choose(next);
+          if (next === 'api') enterApi(true);
           document.getElementById(`sidebar-tab-${next}`)?.focus();
         }}
       >
@@ -62,7 +65,10 @@ export function SidebarTabs({
               aria-selected={view === id}
               aria-controls={panel}
               tabIndex={view === id ? 0 : -1}
-              onClick={() => choose(id)}
+              onClick={() => {
+                choose(id);
+                if (id === 'api') enterApi(false);
+              }}
             >
               <Icon name={icon} size={14} />
               {label}

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { hitTest, type DropTarget, type TabEdge } from './workspaceDrop';
 import { groupOfTab, type Layout, type LayoutNode } from './workspaceLayout';
+import {
+  folderAt,
+  markFolder,
+  tabFolderActions,
+} from '../features/api/collections/requestFolderDrag';
 
 const DRAG_THRESHOLD = 5;
 
@@ -80,8 +85,10 @@ export function useTabDrag(options: DragOptions) {
     const title = tab.querySelector('[role="tab"]')?.textContent?.trim() ?? '';
     let active = false;
     let target: DropTarget | null = null;
+    let folderRow: HTMLElement | null = null;
 
     const stop = () => {
+      folderRow = markFolder(folderRow, null);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
@@ -103,6 +110,8 @@ export function useTabDrag(options: DragOptions) {
         tab.classList.add('dragged');
       }
       const { canvas, layout, root, allowSplit } = latest.current;
+      if (tabFolderActions.has(key))
+        folderRow = markFolder(folderRow, folderAt(e.clientX, e.clientY)?.row ?? null);
       const element = canvas.current;
       const source = groupOfTab(layout.root, key);
       if (!element || !source) {
@@ -143,7 +152,10 @@ export function useTabDrag(options: DragOptions) {
       if (!dragged) return;
       swallowNextClick();
       const { drop, detach, finished } = latest.current;
-      if (dropped?.zone === 'outside') detach(key);
+      const save = tabFolderActions.get(key);
+      const destination = save && folderAt(e.clientX, e.clientY);
+      if (destination && save) save(destination.folder);
+      else if (dropped?.zone === 'outside') detach(key);
       else if (dropped) drop(key, dropped);
       finished();
     };

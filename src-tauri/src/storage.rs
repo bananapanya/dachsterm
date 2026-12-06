@@ -5,6 +5,9 @@ use std::{path::Path, sync::Mutex};
 use uuid::Uuid;
 mod access;
 mod api_collections;
+mod api_history;
+pub use api_history::ApiHistoryEntry;
+pub(crate) use api_history::HISTORY_LIMIT;
 mod chats;
 mod git_credentials;
 mod key_values;
@@ -13,6 +16,7 @@ mod login;
 pub mod named_workspaces;
 mod open_as;
 mod proxy;
+mod schema;
 mod serial;
 mod target;
 mod transfer_records;
@@ -286,40 +290,7 @@ impl Store {
         connection
             .busy_timeout(std::time::Duration::from_secs(5))
             .map_err(db_error)?;
-        let version: i64 = connection
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .map_err(db_error)?;
-        if version > 5 {
-            return Err(Msg::NATIVE_STORAGE_DATABASE_CREATED_IN_THE_NEW.into());
-        }
-        let integrity: String = connection
-            .query_row("PRAGMA quick_check", [], |r| r.get(0))
-            .map_err(db_error)?;
-        if integrity != "ok" {
-            return Err(Msg::NATIVE_STORAGE_SESSION_DATABASE_IS_CORRUPTED_KEEP.into());
-        }
-        connection
-            .execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;")
-            .map_err(db_error)?;
-        let tx = connection.transaction().map_err(db_error)?;
-        tx.execute_batch("
-            CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY, name TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, data TEXT NOT NULL, group_id TEXT REFERENCES groups(id) ON DELETE SET NULL, secret_ref TEXT, last_connected INTEGER);
-            CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS api_collections(path TEXT PRIMARY KEY NOT NULL);
-            CREATE TABLE IF NOT EXISTS credential_gc(id TEXT PRIMARY KEY);
-            PRAGMA user_version=3;").map_err(db_error)?;
-        if version < 4 {
-            let has_parent: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('groups') WHERE name='parent_id')",[],|r|r.get(0)).map_err(db_error)?;
-            if !has_parent {
-                tx.execute_batch("ALTER TABLE groups ADD COLUMN parent_id TEXT REFERENCES groups(id) ON DELETE SET NULL; ALTER TABLE groups ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;").map_err(db_error)?;
-            }
-        }
-        named_workspaces::create(&tx)?;
-        // Version 5 (AC.9): the chats the app has run.
-        tx.execute_batch(&format!("{}PRAGMA user_version=5;", chats::SCHEMA))
-            .map_err(db_error)?;
-        tx.commit().map_err(db_error)?;
+        schema::prepare(&mut connection)?;
         Ok(Self(Mutex::new(connection)))
     }
     pub fn list(&self) -> Result<Snapshot> {
@@ -854,7 +825,7 @@ pub(crate) mod tests {
                 .unwrap()
                 .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            5
+            6
         );
     }
     #[test]

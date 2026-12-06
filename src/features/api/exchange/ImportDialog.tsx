@@ -1,42 +1,17 @@
-import { useEffect, useState } from 'react';
+import './import.css';
+import { ImportReport, MergePreview, type Preview, type Report } from './ImportResults';
+import { useFileDrop } from '../../../lib/fileDrop';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../../../components/Dialog';
-import { useTranslation, type MessageKey } from '../../../lib/i18n';
+import { useTranslation } from '../../../lib/i18n';
 import { call, errorText, UserError } from '../../../lib/ipc';
-import type { OpenCollection } from '../collections/model';
+import { folderName, type OpenCollection } from '../collections/model';
 import { isCurl, parseCurl } from './curl';
 import { SourcePicker } from '../../../components/SourcePicker';
 import { useSource } from '../../../lib/useSource';
 import type { OriginAccess } from '../request/useRequestOrigin';
 
-type ImportSource = string | { brunoDirectory: string };
-type Issue = { kind: string; location: string };
-type Preview = {
-  revision: string;
-  changes: { kind: 'add' | 'update' | 'missing'; path: string }[];
-  issues: Issue[];
-};
-type Report = {
-  root: string;
-  folders: number;
-  requests: number;
-  environments: number;
-  renamed: { from: string; to: string }[];
-  issues: Issue[];
-};
-const issueKeys: Record<string, MessageKey> = {
-  auth: 'api.exchange.issueAuth',
-  script: 'api.exchange.issueScript',
-  secret: 'api.exchange.issueSecret',
-  reference: 'api.exchange.issueRef',
-  body: 'api.request.body',
-  parameter: 'api.request.params',
-  security: 'api.request.auth',
-  server: 'api.exchange.server',
-  item: 'api.request.request',
-  example: 'api.request.example',
-  tag: 'api.exchange.tag',
-  variable: 'api.exchange.variable',
-};
+type ImportSource = { name: string; text: string } | { brunoDirectory: string };
 function isEnvironment(text: string) {
   if (!text.trimStart().startsWith('{')) return false;
   try {
@@ -66,13 +41,14 @@ export function ImportDialog({
 }) {
   const t = useTranslation();
   const origin = useSource(originAccess?.vaultReady ?? (async () => true));
-  const [source, setSource] = useState<'file' | 'url' | 'paste' | 'bruno'>(
-    dropPath ? 'file' : 'paste',
-  );
+  const [source, setSource] = useState<'file' | 'url' | 'paste' | 'bruno'>('file');
   const [bruno, setBruno] = useState('');
-  const [text, setText] = useState(''),
+  const [filename, setFilename] = useState('');
+  const [pasted, setPasted] = useState(''),
+    [fileText, setFileText] = useState(''),
     [url, setUrl] = useState(''),
     [root, setRoot] = useState('');
+  const text = source === 'paste' ? pasted : fileText;
   const [busy, setBusy] = useState(!!dropPath),
     [error, setError] = useState('');
   const [merge, setMerge] = useState<{
@@ -102,16 +78,35 @@ export function ImportDialog({
     }
   }
   const [report, setReport] = useState<Report | null>(null);
+  const [inputPath, setInputPath] = useState(dropPath ? { path: dropPath } : null);
+  const fileZone = useRef<HTMLDivElement>(null);
+  const over = useFileDrop(
+    fileZone,
+    (paths) => {
+      if (paths.length === 1) {
+        setError('');
+        setBusy(true);
+        setInputPath({ path: paths[0] });
+      } else setError(t('api.exchange.oneFile'));
+    },
+    !busy && !report && !merge,
+  );
   useEffect(() => {
-    if (!dropPath) return;
+    if (!inputPath) return;
     let live = true;
-    call<ImportSource>('api_exchange_read', { path: dropPath })
+    call<ImportSource>('api_exchange_read', { ...inputPath, specOnly: !!mergeRoot })
       .then(
         (value) => {
           if (!live) return;
-          if (typeof value === 'string') setText(value);
-          else {
+          if ('text' in value) {
+            setFileText(value.text);
+            setFilename(value.name);
+            setSource('file');
+            setBruno('');
+          } else {
             setBruno(value.brunoDirectory);
+            setFilename('');
+            setFileText('');
             setSource('bruno');
           }
         },
@@ -125,17 +120,29 @@ export function ImportDialog({
     return () => {
       live = false;
     };
-  }, [dropPath]);
-  async function choose() {
+  }, [inputPath, mergeRoot]);
+  async function choose(folder = false) {
     setBusy(true);
     setError('');
     try {
-      if (source === 'bruno') {
+      if (folder) {
         const directory = await call<string | null>('api_collection_pick');
-        if (directory) setBruno(directory);
+        if (directory) {
+          setBruno(directory);
+          setSource('bruno');
+          setFileText('');
+          setFilename('');
+        }
       } else {
-        const file = await call<ImportSource | null>('api_exchange_read');
-        if (typeof file === 'string') setText(file);
+        const file = await call<ImportSource | null>('api_exchange_read', {
+          specOnly: !!mergeRoot,
+        });
+        if (file && 'text' in file) {
+          setFileText(file.text);
+          setBruno('');
+          setFilename(file.name);
+          setSource('file');
+        }
       }
     } catch (e) {
       setError(errorText(e));
@@ -169,13 +176,12 @@ export function ImportDialog({
       const environment = source !== 'bruno' && isEnvironment(raw);
       if (environment && !destination) throw new UserError(t('api.exchange.needCollection'));
       if (environment && source === 'url') {
-        setText(raw);
+        setPasted(raw);
         setSource('paste');
         return;
       }
       const parsed = isCurl(raw) ? parseCurl(raw) : null;
-      const directory = environment ? null : await call<string | null>('api_collection_pick');
-      if (!directory && !environment) return;
+      const directory = null;
       const result = parsed
         ? await call<Report>('api_exchange_import_curl', { directory, document: parsed.document })
         : await call<Report>('api_exchange_import', {
@@ -191,7 +197,8 @@ export function ImportDialog({
           ...parsed.omitted.map((location) => ({ kind: 'option', location })),
         );
       setReport(result);
-      setText('');
+      setPasted('');
+      setFileText('');
       done(result.root);
     } catch (e) {
       setError(errorText(e));
@@ -201,6 +208,15 @@ export function ImportDialog({
   }
   return (
     <Dialog
+      className={mergeRoot ? 'api-import-dialog api-reimport-dialog' : 'api-import-dialog'}
+      description={
+        mergeRoot
+          ? t('api.exchange.updateTarget', {
+              name:
+                collections.find((c) => c.root === mergeRoot)?.tree?.name ?? folderName(mergeRoot),
+            })
+          : undefined
+      }
       title={t(
         mergeRoot
           ? 'api.exchange.reimport'
@@ -214,136 +230,98 @@ export function ImportDialog({
     >
       {error && <p role="alert">{error}</p>}
       {merge ? (
-        <>
-          <p>{mergeRoot}</p>
-          {!merge.preview.changes.length && <p>{t('api.exchange.noChanges')}</p>}
-          <ul>
-            {merge.preview.changes.map(({ kind, path }) => (
-              <li key={path}>
-                {t(`api.exchange.${kind}`)} · {path}
-              </li>
-            ))}
-          </ul>
-          {merge.preview.issues.length > 0 && (
-            <ul>
-              {merge.preview.issues.map((v, i) => (
-                <li key={i}>
-                  {t(issueKeys[v.kind] ?? 'api.exchange.unsupported')} · {v.location}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="form-actions">
-            <button disabled={busy} onClick={close}>
-              {t('common.cancel')}
-            </button>
-            <button
-              className="primary"
-              disabled={busy || !merge.preview.changes.length}
-              onClick={() => void applyMerge()}
-            >
-              {t('api.exchange.mergeApply')}
-            </button>
-          </div>
-        </>
+        <MergePreview
+          preview={merge.preview}
+          busy={busy}
+          back={() => setMerge(null)}
+          apply={() => void applyMerge()}
+        />
       ) : report ? (
-        <>
-          <p>
-            {t('api.exchange.counts', {
-              requests: report.requests,
-              folders: report.folders,
-              environments: report.environments,
-            })}
-          </p>
-          <p>{report.root}</p>
-          {!!report.renamed.length && (
-            <>
-              <h3>{t('api.exchange.renamed')}</h3>
-              <ul>
-                {report.renamed.map((r, i) => (
-                  <li key={i}>
-                    {r.from} → {r.to}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {!!report.issues.length && (
-            <>
-              <h3>{t('api.exchange.issues')}</h3>
-              <ul>
-                {report.issues.map((r, i) => (
-                  <li key={i}>
-                    {t(issueKeys[r.kind] ?? 'api.exchange.unsupported')} · {r.location}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <div className="form-actions">
-            <button onClick={close}>{t('common.close')}</button>
-          </div>
-        </>
+        <ImportReport
+          report={report}
+          collection={
+            collections.find((c) => c.root === report.root)?.tree?.name ?? folderName(report.root)
+          }
+          close={close}
+        />
       ) : (
         <>
-          <label>
-            {t('api.exchange.source')}
-            <select
-              disabled={busy}
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value as typeof source);
-                setText('');
-                setBruno('');
-                setError('');
-              }}
-            >
-              <option value="paste">{t('api.exchange.paste')}</option>
-              <option value="file">{t('api.exchange.file')}</option>
-              <option value="url">URL</option>
-              {!mergeRoot && <option value="bruno">{t('api.exchange.brunoFolder')}</option>}
-            </select>
-          </label>
-          {(source === 'file' || source === 'bruno') && (
-            <button disabled={busy} onClick={() => void choose()}>
-              {t(source === 'bruno' ? 'api.exchange.brunoFolder' : 'api.exchange.choose')}
-            </button>
-          )}
-          {source === 'bruno' ? (
-            <p>{bruno}</p>
+          <div className="api-import-source" role="group" aria-label={t('api.exchange.source')}>
+            {(['file', 'url', 'paste'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={source === kind || (source === 'bruno' && kind === 'file')}
+                disabled={busy}
+                onClick={() => {
+                  setSource(kind === 'file' && bruno ? 'bruno' : kind);
+                  setError('');
+                }}
+              >
+                {kind === 'url'
+                  ? 'URL'
+                  : t(kind === 'file' ? 'api.exchange.file' : 'api.exchange.paste')}
+              </button>
+            ))}
+          </div>
+          {source === 'bruno' || source === 'file' ? (
+            <div ref={fileZone} className="api-import-file" data-over={over}>
+              <strong>
+                {filename ||
+                  (bruno && folderName(bruno)) ||
+                  t(mergeRoot ? 'api.exchange.specFile' : 'api.exchange.filePrompt')}
+              </strong>
+              {!mergeRoot && <span>{t('api.exchange.formats')}</span>}
+              <button type="button" disabled={busy} onClick={() => void choose()}>
+                {t('api.exchange.choose')}
+              </button>
+              {!mergeRoot && (
+                <details>
+                  <summary>{t('api.exchange.folderImport')}</summary>
+                  <button type="button" disabled={busy} onClick={() => void choose(true)}>
+                    {t('api.exchange.brunoFolder')}
+                  </button>
+                </details>
+              )}
+            </div>
           ) : source === 'url' ? (
             <>
-              {originAccess && (
-                <SourcePicker
-                  source={origin}
-                  profiles={originAccess.profiles}
-                  live={originAccess.live}
-                />
-              )}
               <label>
-                URL
+                {mergeRoot ? t('api.exchange.specUrl') : 'URL'}
                 <input
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://"
                 />
               </label>
+              {originAccess && (
+                <details className="api-import-connection">
+                  <summary>{t('api.origin.connection')}</summary>
+                  <SourcePicker
+                    labels={{
+                      legend: t('api.origin.connection'),
+                      local: t('api.request.local'),
+                      remote: t('api.origin.throughSsh'),
+                    }}
+                    source={origin}
+                    profiles={originAccess.profiles}
+                    live={originAccess.live}
+                  />
+                </details>
+              )}
             </>
           ) : (
             <label>
-              {t('api.exchange.definition')}
+              {t(mergeRoot ? 'api.exchange.specText' : 'api.exchange.definition')}
               <textarea
-                readOnly={source === 'file'}
                 spellCheck={false}
-                rows={7}
+                rows={mergeRoot ? 5 : 7}
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => setPasted(e.target.value)}
               />
             </label>
           )}
-          {mergeRoot ? (
-            <p>{mergeRoot}</p>
-          ) : env ? (
+          {!mergeRoot && env ? (
             <label>
               {t('api.collections')}
               <select value={destination ?? ''} onChange={(e) => setRoot(e.target.value)}>
@@ -354,9 +332,7 @@ export function ImportDialog({
                 ))}
               </select>
             </label>
-          ) : (
-            <p>{t('api.exchange.destination')}</p>
-          )}
+          ) : null}
           <div className="form-actions">
             <button disabled={busy} onClick={close}>
               {t('common.cancel')}

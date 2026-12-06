@@ -24,30 +24,32 @@ export function SoapFields({
   const t = useTranslation(),
     set = (v: Partial<Soap>) => patch({ soap: { ...soap, ...v } });
   return (
-    <div className="api-fields">
-      <label>
-        {t('api.soap.version')}
-        <select
-          value={soap.version}
-          onChange={(e) => {
-            const version = e.target.value as Soap['version'];
-            patch({
-              soap: { ...soap, version },
-              body: {
-                type: 'xml',
-                text: text.replaceAll(envelopes[soap.version], envelopes[version]),
-              },
-            });
-          }}
-        >
-          <option>1.1</option>
-          <option>1.2</option>
-        </select>
-      </label>
-      <label>
-        SOAPAction
-        <input value={soap.action} onChange={(e) => set({ action: e.target.value })} />
-      </label>
+    <div className="api-soap-fields">
+      <div className="api-soap-options">
+        <label>
+          {t('api.soap.version')}
+          <select
+            value={soap.version}
+            onChange={(e) => {
+              const version = e.target.value as Soap['version'];
+              patch({
+                soap: { ...soap, version },
+                body: {
+                  type: 'xml',
+                  text: text.replaceAll(envelopes[soap.version], envelopes[version]),
+                },
+              });
+            }}
+          >
+            <option>1.1</option>
+            <option>1.2</option>
+          </select>
+        </label>
+        <label>
+          SOAPAction
+          <input value={soap.action} onChange={(e) => set({ action: e.target.value })} />
+        </label>
+      </div>
       <nav className="api-section-tabs">
         {(['envelope', 'headers', 'security'] as const).map((k) => (
           <button aria-pressed={k === tab} key={k} onClick={() => setTab(k)}>
@@ -56,7 +58,7 @@ export function SoapFields({
         ))}
       </nav>
       {tab === 'security' && (
-        <>
+        <div className="api-fields">
           <label>
             UsernameToken
             <select
@@ -94,7 +96,7 @@ export function SoapFields({
             />
             Timestamp
           </label>
-        </>
+        </div>
       )}
     </div>
   );

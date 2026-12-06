@@ -51,6 +51,7 @@
   "api.tcp.reload": "Reload from disk",
   "api.tcp.overwrite": "Overwrite changes",
   "api.tcp.messages": "Messages",
+  "api.tcp.emptyMessages": "Sent and received messages appear here.",
   "api.tcp.settings": "Connection settings",
   "api.tcp.mock": "TCP mock",
   "api.tcp.loopback": "Listens on 127.0.0.1 on this computer. Port 0 selects an available port.",

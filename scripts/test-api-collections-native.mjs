@@ -5,10 +5,22 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 import { launchNativeApp } from './lib/native-app.mjs';
+import {
+  seedLegacyHistory,
+  testHistoryMigration,
+  checkHistoryRestart,
+} from './lib/test-api-history.mjs';
 import { testApiRunner } from './lib/test-api-runner.mjs';
 import { testApiVariables } from './lib/test-api-variables.mjs';
+import { testApiSoap } from './lib/test-api-soap.mjs';
+import { testMockTraffic } from './lib/test-api-mock-traffic.mjs';
 import { testApiLoad } from './lib/test-api-load.mjs';
-import { testApiRequest } from './lib/test-api-request.mjs';
+import {
+  testApiRequest,
+  testFirstRequest,
+  testSaveFirstCollection,
+} from './lib/test-api-request.mjs';
+import { testApiServerPerformance } from './lib/test-api-server-performance.mjs';
 import { testApiTcp } from './lib/test-api-tcp.mjs';
 import { testApiExchange } from './lib/test-api-exchange.mjs';
 import { answerPicker } from './lib/native-picker.mjs';
@@ -18,7 +30,7 @@ if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.
 
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-api-'));
 const data = path.join(directory, 'app');
-const orders = path.join(directory, '주문');
+const orders = path.join(directory, '주문 모음');
 const archive = path.join(directory, '보관');
 const moved = path.join(directory, '옮긴 주문');
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
@@ -48,13 +60,25 @@ const create = async (parent, action, name) => {
   await expect(dialog).toBeHidden();
 };
 try {
-  await Promise.all([mkdir(data), mkdir(orders), mkdir(archive)]);
+  await Promise.all([mkdir(data), mkdir(archive)]);
+  await seedLegacyHistory(data);
   await launch();
   await showSidebarView(page, 'API');
-  await pickFolder('새 컬렉션 만들기', orders);
+  await testFirstRequest(page);
+  await showSidebarView(page, 'API');
+  await testHistoryMigration(page, data);
+  await testApiServerPerformance(page);
+  await showSidebarView(page, 'API');
+  await testSaveFirstCollection(page, data);
+  await page.getByRole('button', { name: '컬렉션 추가' }).click();
+  await page.getByRole('menuitem', { name: '새 컬렉션 만들기' }).click();
   const nameDialog = page.getByRole('dialog', { name: '새 컬렉션 만들기' });
-  await expect(nameDialog.getByRole('textbox')).toHaveValue('주문');
+  await expect(nameDialog.getByRole('textbox')).toBeFocused();
+  await expect(nameDialog.getByRole('textbox')).toHaveValue('');
   await nameDialog.getByRole('textbox').fill('주문 모음');
+  await nameDialog.getByRole('button', { name: '위치 변경…' }).click();
+  answerPicker(app.app.pid, '새 컬렉션을 만들 상위 폴더 선택', directory);
+  await expect(nameDialog.locator('output')).toContainText(path.basename(directory));
   await nameDialog.getByRole('button', { name: '만들기', exact: true }).click();
   await expect(item('주문 모음')).toBeVisible();
   const [root] = await invoke('api_collection_list');
@@ -147,6 +171,7 @@ try {
   await launch();
   await showSidebarView(page, 'API');
   await expect(item('주문 모음')).toBeVisible();
+  await checkHistoryRestart(page, data);
   await item('접수').click();
   await expect(item('집계')).toContainText('PUT');
   await menu('주문 모음', '목록에서 닫기');
@@ -164,10 +189,12 @@ try {
   );
   await testApiTcp(page, newRoot);
   await testApiRequest(page, newRoot, path.join('접수', file), path.join(data, 'api', manifest.id));
-  await testApiExchange(page, app.app.pid, directory);
+  await testApiExchange(page);
   await testApiVariables(page, newRoot);
   await testApiRunner(page, app.app.pid, directory);
   await testApiLoad(page, newRoot, null, '', data);
+  await testApiSoap(page);
+  await testMockTraffic(page, newRoot);
 } finally {
   try {
     await app?.stop();

@@ -307,12 +307,13 @@ pub async fn api_exchange_import(
     bruno_directory: Option<String>,
 ) -> Result<Report> {
     let text = Zeroizing::new(text);
-    with_collections(app, move |store| {
+    super::commands::with_collection_state(app, move |state| {
+        let store = &state.store;
         let mut report = Report::default();
         if let Some(source) = bruno_directory {
             let plan = bruno::read(Path::new(&source), &mut report)?;
-            let target = Path::new(directory.as_deref().ok_or(files::INVALID_TARGET)?);
-            let path = materialize(target, plan, &mut report)?;
+            let target = super::commands::collection_parent(state, directory.as_deref())?;
+            let path = materialize(&target, plan, &mut report)?;
             report.root = register(store, path_text(&path)?, None)?;
             return Ok(report);
         }
@@ -341,7 +342,7 @@ pub async fn api_exchange_import(
                 postman::collection(&doc, &mut report)?
             };
             let path = materialize(
-                Path::new(directory.as_deref().ok_or(files::INVALID_TARGET)?),
+                &super::commands::collection_parent(state, directory.as_deref())?,
                 plan,
                 &mut report,
             )?;
@@ -363,10 +364,11 @@ pub async fn api_exchange_export(app: AppHandle, root: String) -> Result<String>
 #[tauri::command]
 pub async fn api_exchange_import_curl(
     app: AppHandle,
-    directory: String,
+    directory: Option<String>,
     document: Value,
 ) -> Result<Report> {
-    with_collections(app, move |store| {
+    super::commands::with_collection_state(app, move |state| {
+        let store = &state.store;
         let mut report = Report::default();
         let node = curl::request(&document, &mut report)?;
         let plan = Plan {
@@ -374,7 +376,11 @@ pub async fn api_exchange_import_curl(
             items: vec![node],
             environments: vec![],
         };
-        let path = materialize(Path::new(&directory), plan, &mut report)?;
+        let path = materialize(
+            &super::commands::collection_parent(state, directory.as_deref())?,
+            plan,
+            &mut report,
+        )?;
         report.root = register(store, path_text(&path)?, None)?;
         Ok(report)
     })

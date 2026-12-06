@@ -4,9 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from '@playwright/test';
-import { answerPicker } from './native-picker.mjs';
 
-export async function testApiExchange(page, pid, parent) {
+export async function testApiExchange(page) {
   const invoke = (name, args) =>
     page.evaluate(([n, a]) => window.__TAURI_INTERNALS__.invoke(n, a), [name, args]);
   const spec = {
@@ -36,14 +35,12 @@ export async function testApiExchange(page, pid, parent) {
     await page.getByRole('button', { name: '컬렉션 추가' }).click();
     await page.getByRole('menuitem', { name: '가져오기', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('가져올 위치').selectOption('url');
+    await dialog.getByRole('button', { name: 'URL', exact: true }).click();
     await dialog
       .getByRole('textbox', { name: 'URL' })
       .fill('http://127.0.0.1:' + server.address().port + '/spec');
     await dialog.getByRole('button', { name: '가져오기', exact: true }).click();
-    // Picker automation is synchronous; let the local server flush the spec before starting it.
     await expect.poll(() => served).toBe(true);
-    answerPicker(pid, 'API 컬렉션 폴더 선택', parent);
     await expect(dialog).toContainText('요청 1개');
     await dialog.getByRole('button', { name: '닫기', exact: true }).click();
     const root = (await invoke('api_collection_list')).find((p) => p.endsWith('Catalog Exchange'));
@@ -73,7 +70,7 @@ export async function testApiExchange(page, pid, parent) {
     if ((await folder.getAttribute('aria-expanded')) === 'false') await folder.click();
     await page.getByRole('treeitem').filter({ hasText: 'List items' }).dblclick();
     const editor = page
-      .locator('.api-request-editor:visible')
+      .locator('.api-request-shell:visible')
       .filter({ has: page.locator('.api-request-title', { hasText: 'List items' }) });
     const address = editor.getByTestId('api-url').getByRole('textbox');
     await address.focus();

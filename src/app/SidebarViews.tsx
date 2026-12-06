@@ -26,7 +26,7 @@ export function SidebarViews({
 }: {
   api: Pick<
     ReturnType<typeof import('./useApiTabs').useApiTabs>,
-    'open' | 'relocate' | 'sidebarTask' | 'sidebarDone' | 'originAccess'
+    'open' | 'relocate' | 'sidebarTask' | 'sidebarDone' | 'originAccess' | 'actions'
   >;
   visible: boolean;
   view: SidebarView;
@@ -108,6 +108,8 @@ export function SidebarViews({
             <ApiSidebar
               originAccess={api.originAccess}
               openRequest={api.open}
+              newRequest={api.actions.newRequest}
+              openServerMeasurement={api.actions.openServerMeasurement}
               relocate={api.relocate}
               task={api.sidebarTask}
               handled={api.sidebarDone}

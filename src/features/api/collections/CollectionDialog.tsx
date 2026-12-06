@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { defaultChoice, Dialog } from '../../../components/Dialog';
-import { useTranslation, type MessageKey } from '../../../lib/i18n';
+import { tr, useTranslation, type MessageKey } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
-import type { ApiRow } from './model';
+import type { ApiRow, TreeAction } from './model';
 
 export type CollectionForm =
   | {
@@ -15,6 +15,21 @@ export type CollectionForm =
     }
   | { kind: 'delete'; row: ApiRow; submit(): Promise<void> }
   | { kind: 'source'; row: ApiRow };
+
+export function itemNameForm(
+  row: ApiRow,
+  kind: 'rename' | 'duplicate',
+  apply: (root: string, action: TreeAction) => Promise<void>,
+): CollectionForm {
+  const title = kind === 'rename' ? 'api.rename' : 'api.duplicate';
+  return {
+    kind: 'name',
+    title,
+    action: title,
+    initial: kind === 'rename' ? row.name : tr('api.copyName', { name: row.name }),
+    submit: (name) => apply(row.root, { kind, path: row.path, name }),
+  };
+}
 
 function SourceDialog({ row, close }: { row: ApiRow; close(): void }) {
   const t = useTranslation();

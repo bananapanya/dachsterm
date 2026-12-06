@@ -85,6 +85,18 @@ describe('request fields', () => {
       wireRequest({ ...doc, body: { type: 'text', text: 'one\ntwo' } }, snapshot).body?.text,
     ).toBe('one\ntwo');
   });
+  it('opens portable rules that omit inapplicable fields and rejects invalid typed rules', () => {
+    const withChecks = (checks: unknown) =>
+      ({ ...snapshot, document: { ...doc, checks } }) as Snapshot;
+    const status = { target: 'status', op: 'eq', expected: '200' };
+    const exists = { target: 'header', op: 'exists', selector: 'Content-Type' };
+    expect(checked(withChecks([status, exists])).document.checks).toEqual([
+      { ...status, label: '', selector: '' },
+      { ...exists, label: '', expected: '' },
+    ]);
+    expect(() => checked(withChecks([{ ...status, selector: 12 }]))).toThrow('checks[0].selector');
+    expect(() => checked(withChecks([{ target: 'status', op: 'eq' }]))).toThrow();
+  });
   it('rejects malformed persisted fields before rendering them', () => {
     expect(() =>
       checked({

@@ -5,30 +5,36 @@ import { SourcePicker } from '../../../components/SourcePicker';
 import { useRequestOrigin, type OriginAccess } from './useRequestOrigin';
 import { effectiveOrigin } from './origin';
 import { SendRequest } from './SendRequest';
+import { readSetting, saveSetting } from '../../../lib/saveSetting';
 import { Icon } from '../../../components/Icon';
 import { ResizeHandle } from '../../../components/ResizeHandle';
 import { useTranslation } from '../../../lib/i18n';
 import { TemplateEditor } from '../variables/TemplateEditor';
-import { EnvironmentSelector } from '../variables/EnvironmentSelector';
+import { MethodPicker, RequestContext } from './RequestControls';
+import { SaveRequestButton } from './SaveRequestButton';
 import { useSelectedEnvironment, useVariableState } from '../variables/state';
 import ResponsePane from '../response/ResponsePane';
-import { privateField, publicExample, queryRows, type RequestData } from './model';
-import RequestFields, { sections, type Section } from './RequestFields';
+import { privateField, publicExample, queryRows, type RequestData, type Row } from './model';
+import RequestFields, { type Section } from './RequestFields';
+import { RequestSections } from './RequestSections';
 import { useRequest, type NewRequest } from './useRequest';
 import { useCurlPaste } from '../exchange/useCurl';
 import { exportCurl } from '../exchange/curl';
 import './request.css';
 
 type Props = OriginAccess & {
+  tabKey?: string;
   create?: NewRequest;
   root: string;
   path: string;
   active: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onEditEnvironment?: () => void;
+  onMeasure?: (draft: RequestData, inherited?: Row[]) => void;
   onMetadata?: (method: string, name: string, production: string | null) => void;
 };
 export default function RequestPane({
+  tabKey,
   create,
   profiles,
   live,
@@ -36,9 +42,8 @@ export default function RequestPane({
   root,
   path,
   active,
-  onDirtyChange,
-  onMetadata,
-  onEditEnvironment,
+  onMeasure,
+  ...actions
 }: Props) {
   const t = useTranslation(),
     id = useId();
@@ -62,7 +67,7 @@ export default function RequestPane({
   const urlHandle = useRef<{ getValue(): string } | null>(null),
     host = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<Section>('params');
-  const [side, setSide] = useState(false),
+  const [side, setSide] = useState(() => readSetting('dachsterm.api.responsePosition') === 'right'),
     [extent, setExtent] = useState({ width: 0, height: 0 });
   const [split, setSplit] = useState(0.5);
   const [example, setExample] = useState<string | null>(null);
@@ -79,15 +84,17 @@ export default function RequestPane({
       variables: [],
     }));
   });
-  const metadata = (conflict ?? base)?.document;
+  const displayedMethod = draft?.method;
+  const displayedName = (conflict ?? base)?.document.name;
   const production = env?.production ? env.name : null;
   const reportMetadata = useEffectEvent((method: string, name: string, warning: string | null) =>
-    onMetadata?.(method, name, warning),
+    actions.onMetadata?.(method, name, warning),
   );
   useEffect(() => {
-    if (metadata) reportMetadata(metadata.method, metadata.name, production);
-  }, [metadata, production]);
-  const changed = useEffectEvent(onDirtyChange);
+    if (displayedMethod && displayedName)
+      reportMetadata(displayedMethod, displayedName, production);
+  }, [displayedMethod, displayedName, production]);
+  const changed = useEffectEvent(actions.onDirtyChange);
   useEffect(() => {
     changed(req.dirty);
   }, [req.dirty]);
@@ -98,6 +105,7 @@ export default function RequestPane({
       e.altKey ||
       e.shiftKey ||
       e.isComposing ||
+      (e.key === 'Enter' && e.target instanceof Element && e.target.closest('.api-bulk-editor')) ||
       document.querySelector('dialog[open]')
     )
       return;
@@ -129,87 +137,54 @@ export default function RequestPane({
     ? { gridTemplateColumns: percent + ' var(--space-xs) minmax(0,1fr)' }
     : { gridTemplateRows: percent + ' var(--space-xs) minmax(0,1fr)' };
   const patch = (fields: Partial<RequestData>) => req.edit((doc) => ({ ...doc, ...fields }));
-  return (
-    <div
-      className="api-request-pane"
-      ref={host}
-      style={response ? grid : undefined}
-      data-side={side}
+  const orientation = (
+    <button
+      className="api-orientation"
+      title={t(side ? 'api.request.below' : 'api.request.beside')}
+      aria-label={t(side ? 'api.request.below' : 'api.request.beside')}
+      onClick={() => {
+        saveSetting('dachsterm.api.responsePosition', side ? 'below' : 'right');
+        setSide(!side);
+      }}
     >
-      <section className="api-request-editor">
-        {req.notice && <p role="alert">{req.notice}</p>}
-        {conflict && (
-          <div className="api-conflict" role="alert">
-            <span>{t('api.request.conflict')}</span>
-            <button onClick={req.useDisk}>{t('api.request.reload')}</button>
-            <button disabled={req.saving} onClick={() => void req.save(true)}>
-              {t('api.request.overwrite')}
-            </button>
+      <Icon name="grid" size={14} />
+    </button>
+  );
+  return (
+    <div className="api-request-shell">
+      {draft && base && (
+        <header className="api-request-chrome">
+          {' '}
+          <div className="api-request-title">
+            <span className="api-request-path" title={root + '/' + path}>
+              {[
+                root.split(/[\\/]/).filter(Boolean).at(-1),
+                ...path.split('/').slice(0, -1),
+                draft.name,
+              ]
+                .filter(Boolean)
+                .join(' › ')}
+            </span>
+            <RequestContext
+              origin={origin.picker.mode === 'remote' ? origin.label : undefined}
+              showOrigin={() => setSection('settings')}
+              active={active}
+              environments={environmentState.state?.environments ?? []}
+              name={environment}
+              select={selectEnvironment}
+              edit={actions.onEditEnvironment}
+            />
+            <SaveRequestButton
+              tabKey={tabKey}
+              draft={!!create}
+              disabled={!req.dirty || req.saving || !!conflict}
+              save={(folder) => void req.save(false, folder)}
+            />
           </div>
-        )}
-        {!draft || !base ? (
-          !req.notice && <p role="status">{t('api.request.loading')}</p>
-        ) : (
-          <>
-            <div className="api-request-title">
-              <span title={root + '/' + path}>
-                {[
-                  root.split(/[\\/]/).filter(Boolean).at(-1),
-                  ...path.split('/').slice(0, -1),
-                  draft.name,
-                ]
-                  .filter(Boolean)
-                  .join(' › ')}
-              </span>
-              <button title={t('tools.sourcePicker.origin')} onClick={() => setSection('settings')}>
-                {origin.label}
-              </button>
-              <EnvironmentSelector
-                active={active}
-                environments={environmentState.state?.environments ?? []}
-                name={environment}
-                select={selectEnvironment}
-                edit={onEditEnvironment}
-              />
-              <button
-                aria-label={t('common.save')}
-                title={t('common.save')}
-                disabled={!req.dirty || req.saving || !!conflict}
-                onClick={() => void req.save()}
-              >
-                {t('common.save')}
-              </button>
-            </div>
-            {(section === 'settings' || origin.needsAttention || origin.missing) && (
-              <div className="api-origin">
-                <SourcePicker
-                  source={origin.picker}
-                  profiles={profiles}
-                  live={live}
-                  disconnected={origin.needsAttention && origin.picker.link.status === 'none'}
-                  inheritance={{
-                    ...origin.inherit,
-                    label: t('api.origin.inherit', { name: origin.inherit.label }),
-                  }}
-                />
-                {origin.missing && <span role="alert">{origin.label}</span>}
-              </div>
-            )}
-            {environmentState.error && <p role="alert">{environmentState.error}</p>}
-            <div className="api-request-address">
-              <input
-                aria-label={t('api.request.method')}
-                list={id + '-methods'}
-                value={draft.method}
-                onChange={(e) => patch({ method: e.target.value })}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <datalist id={id + '-methods'}>
-                {['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </datalist>
+          {environmentState.error && <p role="alert">{environmentState.error}</p>}
+          <div className="api-request-address">
+            <div className="api-address-input">
+              <MethodPicker value={draft.method} change={(method) => patch({ method })} />
               <div className="api-url-editor" data-testid="api-url" onPasteCapture={curl.paste}>
                 <TemplateEditor
                   root={root}
@@ -233,95 +208,111 @@ export default function RequestPane({
                   onSave={() => void req.save()}
                 />
               </div>
-              <SendRequest
-                running={req.running}
-                ready={!!origin.source}
-                send={send}
-                cancel={req.cancel}
-                copy={() =>
-                  void Promise.resolve()
-                    .then(() =>
-                      navigator.clipboard.writeText(
-                        exportCurl(
-                          draft,
-                          base,
-                          req.secret,
-                          environmentState.state?.collectionVerifyTls,
-                        ),
+            </div>
+            <SendRequest
+              running={req.running}
+              measure={onMeasure && (() => onMeasure(draft, base?.inheritedHeaders))}
+              ready={!!origin.source}
+              send={send}
+              cancel={req.cancel}
+              copy={() =>
+                void Promise.resolve()
+                  .then(() =>
+                    navigator.clipboard.writeText(
+                      exportCurl(
+                        draft,
+                        base,
+                        req.secret,
+                        environmentState.state?.collectionVerifyTls,
                       ),
-                    )
-                    .catch(curl.fail)
-                }
-              />
+                    ),
+                  )
+                  .catch(curl.fail)
+              }
+            />
+          </div>
+        </header>
+      )}
+      <div className="api-request-pane" ref={host} style={grid} data-side={side}>
+        <section className="api-request-editor">
+          {req.notice && <p role="alert">{req.notice}</p>}
+          {conflict && (
+            <div className="api-conflict" role="alert">
+              <span>{t('api.request.conflict')}</span>
+              <button onClick={req.useDisk}>{t('api.request.reload')}</button>
+              <button disabled={req.saving} onClick={() => void req.save(true)}>
+                {t('api.request.overwrite')}
+              </button>
             </div>
-            <nav className="api-section-tabs" role="tablist" aria-label={t('api.request.request')}>
-              {sections.map((k) => (
-                <button
-                  role="tab"
-                  aria-selected={section === k}
-                  aria-controls={id + '-fields'}
-                  id={id + '-' + k}
-                  key={k}
-                  onClick={() => setSection(k)}
-                >
-                  {k === 'body' && draft.soap ? t('api.soap.envelope') : t(`api.request.${k}`)}
-                  {k === 'headers' && draft.headers?.length
-                    ? ' (' + draft.headers.length + ')'
-                    : ''}
-                </button>
-              ))}
-            </nav>
-            <div
-              className="api-request-fields"
-              role="tabpanel"
-              id={id + '-fields'}
-              aria-labelledby={id + '-' + section}
-            >
-              <RequestFields
-                collectionVerifyTls={environmentState.state?.collectionVerifyTls ?? true}
-                refreshToken={(saveAs) =>
-                  void req.send(origin.source, origin.name, false, { saveAs })
-                }
-                tokenExpiry={req.tokenExpiry(origin.source)}
-                canRefresh={!!origin.source && !req.running}
-                remote={origin.picker.mode === 'remote'}
-                root={root}
-                path={path}
-                environment={environment || null}
-                section={section}
-                doc={draft}
-                base={base}
-                secret={req.secret}
-                setSecret={req.setSecret}
-                patch={patch}
-                save={() => void req.save()}
-              />
-            </div>
-          </>
-        )}
-      </section>
-      {response && (
-        <>
-          <ResizeHandle
-            value={axis * split}
-            min={axis * 0.15}
-            max={axis * 0.85}
-            onChange={(value) => {
-              if (axis) setSplit(value / axis);
-            }}
-            label={t('api.request.resize')}
-            horizontal={!side}
-            onReset={() => setSplit(0.5)}
-          />
+          )}
+          {!draft || !base ? (
+            !req.notice && <p role="status">{t('api.request.loading')}</p>
+          ) : (
+            <>
+              <RequestSections id={id} section={section} setSection={setSection} draft={draft} />
+              <div
+                className="api-request-fields"
+                role="tabpanel"
+                id={id + '-fields'}
+                aria-labelledby={id + '-' + section}
+              >
+                {(section === 'settings' || origin.needsAttention || origin.missing) && (
+                  <div className="api-origin">
+                    <SourcePicker
+                      source={origin.picker}
+                      labels={{
+                        legend: t('api.origin.connection'),
+                        local: t('api.request.local'),
+                        remote: t('api.origin.throughSsh'),
+                      }}
+                      profiles={profiles}
+                      live={live}
+                      disconnected={origin.needsAttention && origin.picker.link.status === 'none'}
+                      inheritance={{
+                        ...origin.inherit,
+                        label: t('api.origin.inherit', { name: origin.inherit.label }),
+                      }}
+                    />
+                    {origin.missing && <span role="alert">{origin.label}</span>}
+                  </div>
+                )}
+                <RequestFields
+                  collectionVerifyTls={environmentState.state?.collectionVerifyTls ?? true}
+                  refreshToken={(saveAs) =>
+                    void req.send(origin.source, origin.name, false, { saveAs })
+                  }
+                  tokenExpiry={req.tokenExpiry(origin.source)}
+                  canRefresh={!!origin.source && !req.running}
+                  remote={origin.picker.mode === 'remote'}
+                  root={root}
+                  path={path}
+                  environment={environment || null}
+                  section={section}
+                  doc={draft}
+                  base={base}
+                  secret={req.secret}
+                  setSecret={req.setSecret}
+                  patch={patch}
+                  save={() => void req.save()}
+                />
+              </div>
+            </>
+          )}
+        </section>
+        <ResizeHandle
+          value={axis * split}
+          min={axis * 0.15}
+          max={axis * 0.85}
+          onChange={(value) => {
+            if (axis) setSplit(value / axis);
+          }}
+          label={t('api.request.resize')}
+          horizontal={!side}
+          onReset={() => setSplit(0.5)}
+        />
+        {response ? (
           <div className="api-response-slot">
-            <button
-              className="api-orientation"
-              title={t(side ? 'api.request.below' : 'api.request.beside')}
-              aria-label={t(side ? 'api.request.below' : 'api.request.beside')}
-              onClick={() => setSide((v) => !v)}
-            >
-              <Icon name="grid" size={14} />
-            </button>
+            {orientation}
             <ResponsePane
               response={response}
               previous={req.responses[1] ?? null}
@@ -369,8 +360,16 @@ export default function RequestPane({
               }
             />
           </div>
-        </>
-      )}
+        ) : (
+          <div className="api-response-empty">
+            <header>
+              <strong>{t('api.response')}</strong>
+              {orientation}
+            </header>
+            <p>{t(req.running ? 'api.response.waiting' : 'api.response.beforeSend')}</p>
+          </div>
+        )}
+      </div>
       {curl.dialog}
       {example !== null && response && (
         <ExampleDialog

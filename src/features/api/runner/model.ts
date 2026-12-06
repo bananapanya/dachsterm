@@ -1,6 +1,6 @@
 import type { TreeItem } from '../collections/model';
 
-export type Choice = { path: string; name: string; selected: boolean };
+export type Choice = { path: string; name: string; method: string | null; selected: boolean };
 export function requests(items: TreeItem[], scope: string): Choice[] {
   const result: Choice[] = [];
   function visit(nodes: TreeItem[]) {
@@ -8,7 +8,7 @@ export function requests(items: TreeItem[], scope: string): Choice[] {
       if (n.error) continue;
       if (n.kind === 'folder') visit(n.children);
       else if (!scope || n.path.startsWith(scope + '/'))
-        result.push({ path: n.path, name: n.name, selected: true });
+        result.push({ path: n.path, name: n.name, method: n.method, selected: true });
     }
   }
   visit(items);

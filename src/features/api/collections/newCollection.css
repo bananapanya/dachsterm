@@ -1,0 +1,23 @@
+.api-collection-parent {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin: var(--space-md) 0;
+  padding: 0;
+  border: 0;
+}
+.api-collection-parent output {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.api-collection-parent > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.api-collection-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}

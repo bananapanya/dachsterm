@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import { formatBytes } from '../../../lib/formatBytes';
@@ -15,24 +16,54 @@ type Cookie = { name: string; domain: string; path: string; secure: boolean };
 function Headers({ values }: { values: HttpHeader[] }) {
   const t = useTranslation();
   const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState<HttpHeader | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  async function copy(header: HttpHeader) {
+    setFailed(false);
+    try {
+      await navigator.clipboard.writeText(header.value);
+      setCopied(header);
+    } catch {
+      setFailed(true);
+    }
+  }
   return (
     <>
       {failed && <p role="alert">{t('api.copyFailed')}</p>}
-      <table className="api-headers">
+      <span className="sr-only" role="status">
+        {copied && t('api.request.copiedHeaderValue', { name: copied.name })}
+      </span>
+      <table className="api-headers" aria-label={t('api.response.headers')}>
+        <colgroup>
+          <col className="api-header-name" />
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">{t('api.request.key')}</th>
+            <th scope="col">{t('api.request.value')}</th>
+          </tr>
+        </thead>
         <tbody>
           {values.map((h, i) => (
             <tr key={i}>
               <th scope="row">{h.name}</th>
               <td>
-                <button
-                  type="button"
-                  title={t('api.copyValue')}
-                  onClick={() =>
-                    void navigator.clipboard.writeText(h.value).catch(() => setFailed(true))
-                  }
-                >
-                  {h.value}
-                </button>
+                <div className="api-header-value">
+                  <span>{h.value}</span>
+                  <button
+                    type="button"
+                    title={t('api.request.copyHeaderValue', { name: h.name })}
+                    aria-label={t('api.request.copyHeaderValue', { name: h.name })}
+                    onClick={() => void copy(h)}
+                  >
+                    <Icon name={copied === h ? 'check' : 'copy'} size={13} />
+                  </button>
+                </div>
               </td>
             </tr>
           ))}
@@ -162,24 +193,38 @@ export default function ResponsePane({
   }
   return (
     <section aria-label={t('api.response')} className="api-response">
-      <div className="api-response-summary">
-        <strong data-status={Math.floor(response.status / 100)}>
-          {response.status} {response.reason}
-        </strong>{' '}
-        <span>{response.elapsedMs.toFixed(1)} ms</span>{' '}
-        <span>
-          {response.truncated && '≥ '}
-          {formatBytes(response.size)}
-        </span>
-        {response.sourceName && <span>{t('api.origin.via', { name: response.sourceName })}</span>}
-        {response.tlsUnverified && <strong className="api-warning">{t('api.unverified')}</strong>}
-        {!!response.extractionErrors?.length && (
-          <button className="api-warning" onClick={() => setSection('checks')}>
-            {t('api.vars.extractionErrors', { count: response.extractionErrors.length })}
-          </button>
-        )}
-        {onSaveExample && <button onClick={onSaveExample}>{t('api.saveExample')}</button>}
-      </div>
+      <header className="api-response-header">
+        <nav className="api-response-nav" aria-label={t('api.response')}>
+          {sections
+            .filter(
+              (s) => s !== 'checks' || response.extractionErrors?.length || response.checks?.length,
+            )
+            .map((s) => (
+              <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
+                {t(`api.response.${s}`)}
+                {s === 'headers' && ` (${response.headers.length})`}
+              </button>
+            ))}
+        </nav>
+        <div className="api-response-summary">
+          <strong data-status={Math.floor(response.status / 100)}>
+            {response.status} {response.reason}
+          </strong>{' '}
+          <span>{response.elapsedMs.toFixed(1)} ms</span>{' '}
+          <span>
+            {response.truncated && '≥ '}
+            {formatBytes(response.size)}
+          </span>
+          {response.sourceName && <span>{t('api.origin.via', { name: response.sourceName })}</span>}
+          {response.tlsUnverified && <strong className="api-warning">{t('api.unverified')}</strong>}
+          {!!response.extractionErrors?.length && (
+            <button className="api-warning" onClick={() => setSection('checks')}>
+              {t('api.vars.extractionErrors', { count: response.extractionErrors.length })}
+            </button>
+          )}
+          {onSaveExample && <button onClick={onSaveExample}>{t('api.saveExample')}</button>}
+        </div>
+      </header>
       {fault && (
         <div role="alert" className="api-warning">
           <strong>SOAP Fault · {fault.code}</strong>
@@ -192,18 +237,6 @@ export default function ResponsePane({
           )}
         </div>
       )}
-      <nav className="api-response-nav" aria-label={t('api.response')}>
-        {sections
-          .filter(
-            (s) => s !== 'checks' || response.extractionErrors?.length || response.checks?.length,
-          )
-          .map((s) => (
-            <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
-              {t(`api.response.${s}`)}
-              {s === 'headers' && ` (${response.headers.length})`}
-            </button>
-          ))}
-      </nav>
       {section === 'body' && (
         <ResponseBody
           key={generation}

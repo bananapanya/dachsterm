@@ -212,6 +212,7 @@ impl Job<'_> {
             false,
             Some(o.environment.clone()),
             Some(o.source.clone()),
+            None,
         )
         .await?;
         let Some(execution::SendResult::Exchange(outcome)) = msg else {

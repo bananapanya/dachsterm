@@ -168,12 +168,16 @@ export default function EnvironmentMatrix({
           change={(origin) => update({ ...env, origin })}
         />
       </div>
-      <div className="api-env-scroll">
+      <div
+        className="api-env-scroll"
+        role="region"
+        aria-label={t('api.vars.environments')}
+        tabIndex={0}
+      >
         <table className="api-env-matrix">
           <thead>
             <tr>
               <th scope="col">{t('api.vars.variable')}</th>
-              <th scope="col">{t('api.request.description')}</th>
               {all.map((e, i) => (
                 <th
                   key={e.name}
@@ -190,6 +194,7 @@ export default function EnvironmentMatrix({
                   )}
                 </th>
               ))}
+              <th scope="col">{t('api.request.description')}</th>
               <th aria-label={t('common.delete')} />
             </tr>
           </thead>
@@ -214,15 +219,6 @@ export default function EnvironmentMatrix({
                     />
                   )}
                 </th>
-                <td>
-                  {index >= 0 && (
-                    <input
-                      aria-label={t('api.request.rowDescription', { row: n + 1 })}
-                      value={row.description ?? ''}
-                      onChange={(e) => replace(index, { ...row, description: e.target.value })}
-                    />
-                  )}
-                </td>
                 <td>
                   {index < 0 ? (
                     <button onClick={() => replace(index, { name: row.name, value: '' })}>
@@ -255,6 +251,15 @@ export default function EnvironmentMatrix({
                     </td>
                   );
                 })}
+                <td>
+                  {index >= 0 && (
+                    <input
+                      aria-label={t('api.request.rowDescription', { row: n + 1 })}
+                      value={row.description ?? ''}
+                      onChange={(e) => replace(index, { ...row, description: e.target.value })}
+                    />
+                  )}
+                </td>
                 <td>
                   {index >= 0 && (
                     <button

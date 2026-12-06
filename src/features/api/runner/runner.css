@@ -3,61 +3,264 @@
   height: 100%;
   min-width: 0;
   overflow: auto;
-  padding: var(--space-md);
+  container-type: inline-size;
+  container-name: api-runner;
   color: var(--color-text-primary);
   background: var(--color-surface-panel);
   font-size: var(--font-small);
 }
-.api-run-config {
-  min-width: 0;
-  border: 0;
-  margin: var(--space-md) 0;
-  padding: 0;
-}
-.api-runner legend,
-.api-runner h3,
-.api-runner h4 {
-  font-weight: var(--font-weight-semibold);
-  margin: var(--space-sm) 0;
-}
-.api-runner button,
-.api-runner select,
-.api-runner input[type='number'] {
-  color: var(--color-text-primary);
+.api-run-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--layer-raised);
   background: var(--color-surface-panel);
-  border: var(--border-width-default) solid var(--color-border-subtle);
-  border-radius: var(--radius-small);
-  padding: var(--space-xs) var(--space-sm);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-default);
+  padding: var(--space-xs) var(--space-md);
 }
-.api-runner button[aria-pressed='true'] {
-  border-color: var(--color-action-accent);
-}
-.api-runner button:disabled {
-  opacity: 0.5;
-}
+.api-run-modes,
+.api-run-views,
 .api-run-bar,
-.api-run-row {
+.api-run-start {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-sm);
-  margin: var(--space-sm) 0;
+}
+.api-run-modes button {
+  min-height: 32px;
+  padding-inline: var(--space-sm);
+  border: 0;
+  border-bottom: var(--border-width-focus) solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.api-run-modes button[aria-pressed='true'] {
+  border-bottom-color: var(--color-action-primary);
+  font-weight: var(--font-weight-semibold);
+}
+.api-run-toolbar button:disabled {
+  opacity: 0.5;
+}
+.api-run-functional {
+  padding: var(--space-md);
+}
+.api-run-config {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.api-run-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.8fr);
+  align-items: start;
+  gap: var(--space-lg);
+}
+.api-run-selection,
+.api-run-settings {
+  min-width: 0;
+}
+.api-run-list-head,
+.api-run-list-head label,
+.api-run-order-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.api-run-list-head {
+  justify-content: space-between;
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-default);
+  background: var(--color-surface-subtle);
+}
+.api-run-list-head label,
+.api-run-settings h3 {
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-semibold);
+}
+.api-run-list-head span,
+.api-run-settings header p,
+.api-run-start > span {
+  color: var(--color-text-secondary);
+}
+.api-run-functional input[type='checkbox'] {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--color-action-primary);
+}
+.api-run-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .api-run-row {
+  display: grid;
+  grid-template-columns: 1rem minmax(2.4rem, max-content) 7ch minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 32px;
+  padding: var(--space-xxs) var(--space-sm);
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
-  padding: var(--space-xs) 0;
 }
-.api-run-row label {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.api-run-row .api-method {
+  justify-self: start;
+}
+.api-run-order-actions {
+  gap: 0;
+}
+.api-run-row:focus-within,
+.api-run-row:hover {
+  background: var(--color-surface-subtle);
+}
+.api-run-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-run-row button {
+  flex: none;
+  min-height: 24px;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.api-run-row button:disabled {
+  opacity: 0.35;
 }
 .api-run-drag {
   touch-action: none;
   cursor: grab;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
 }
-.api-runner input[type='number'] {
-  width: 7em;
+.api-run-drag span {
+  margin-inline-end: var(--space-xxs);
+}
+.api-run-settings {
+  display: grid;
+  gap: var(--space-md);
+  padding-inline-start: var(--space-lg);
+  border-inline-start: var(--border-width-default) solid var(--color-border-subtle);
+  container-type: inline-size;
+}
+.api-run-settings header p {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-text-secondary);
+}
+.api-run-settings h3 {
+  font-size: var(--font-body);
+}
+.api-run-settings h4 {
+  font-size: inherit;
+}
+.api-run-field,
+.api-run-data,
+.api-run-advanced > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-xs);
+}
+.api-run-field,
+.api-run-data h4 {
+  font-weight: var(--font-weight-medium);
+}
+.api-run-field :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-weight: normal;
+}
+.api-run-numbers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+@container (min-width: 23rem) {
+  .api-run-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.api-run-data > button {
+  justify-self: start;
+}
+.api-run-data > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+.api-run-data > div button {
+  min-height: 24px;
+}
+.api-run-advanced {
+  padding-block: var(--space-sm);
+  border-block: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-run-advanced summary {
+  cursor: pointer;
+  padding: var(--space-xs) 0;
+}
+.api-run-advanced > div {
+  gap: var(--space-md);
+  margin-block: var(--space-sm);
+}
+.api-run-advanced .tool-source {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xs);
+  margin: 0;
+}
+.api-run-advanced .tool-source legend {
+  float: none;
+  min-height: 0;
+  margin: 0 0 var(--space-xs);
+  color: var(--color-text-primary);
+}
+.api-run-advanced .tool-source label {
+  min-height: 24px;
+}
+.api-run-cookie {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.api-run-bar {
+  margin: var(--space-sm) 0;
+}
+.api-run-start {
+  justify-content: space-between;
+}
+.api-run-start button {
+  color: var(--color-text-on-action);
+  background: var(--color-action-primary);
+  border-color: transparent;
+  min-width: 5em;
+}
+.api-run-performance > .api-server-measure {
+  height: auto;
+  overflow: visible;
+}
+@container api-runner (max-width: 42rem) {
+  .api-run-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .api-run-settings {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    padding-block-start: var(--space-md);
+    border-block-start: var(--border-width-default) solid var(--color-border-subtle);
+  }
 }
 .api-run-matrix {
   max-width: 100%;
@@ -87,4 +290,210 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.api-run-views button[aria-pressed='true'] {
+  border-color: var(--color-action-primary);
+  color: var(--color-action-primary);
+  font-weight: var(--font-weight-semibold);
+}
+.api-run-report {
+  max-width: 70rem;
+  min-width: 0;
+  margin-inline: auto;
+}
+.api-run-report-top,
+.api-run-report-tools,
+.api-run-report-detail,
+.api-run-report-history,
+.api-run-report-export,
+.api-run-report-export button,
+.api-run-report-request,
+.api-run-report-verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.api-run-report-top,
+.api-run-report-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.api-run-report-top {
+  padding-block: var(--space-sm) var(--space-md);
+}
+.api-run-report-top h2,
+.api-run-report-tools h3,
+.api-run-report-detail h3,
+.api-run-report-payload h4,
+.api-run-report-metrics dd {
+  margin: 0;
+}
+.api-run-report-top h2 {
+  font-size: var(--font-heading);
+}
+.api-run-report-tools h3,
+.api-run-report-detail h3 {
+  font-size: var(--font-body);
+}
+.api-run-report-history,
+.api-run-report-metrics dt,
+.api-run-report-detail > span,
+.api-run-report-meta,
+.api-run-report-time,
+.api-run-report-empty {
+  color: var(--color-text-secondary);
+}
+.api-run-report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr));
+  margin: 0 0 var(--space-lg);
+  gap: var(--border-width-default);
+  overflow: hidden;
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-medium);
+  background: var(--color-border-subtle);
+}
+.api-run-report-metrics > div {
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface-panel);
+}
+.api-run-report-metrics dd {
+  font-size: var(--font-heading);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.api-run-report-metrics small {
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+}
+.api-run-report-tools {
+  margin-bottom: var(--space-sm);
+}
+.api-run-report-export {
+  gap: var(--space-xs);
+}
+.api-run-report .api-run-matrix {
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-medium);
+}
+.api-run-report .api-run-matrix table {
+  width: 100%;
+  border-spacing: 0;
+}
+.api-run-report .api-run-matrix th,
+.api-run-report .api-run-matrix td {
+  border: 0;
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-run-report .api-run-matrix tr:last-child td,
+.api-run-report .api-run-matrix tbody tr:last-child th {
+  border-bottom: 0;
+}
+.api-run-report .api-run-matrix thead th {
+  background: var(--color-surface-subtle);
+  padding: var(--space-sm);
+  font-weight: var(--font-weight-semibold);
+}
+.api-run-report .api-run-matrix th:first-child {
+  width: 4.2rem;
+  min-width: 3.5rem;
+  white-space: nowrap;
+  text-align: center;
+}
+.api-run-report .api-run-matrix tbody th {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+.api-run-report .api-run-matrix td {
+  padding: var(--space-xxs) var(--space-xs);
+  min-width: 8rem;
+}
+.api-run-report .api-run-matrix td > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  background: transparent;
+  border: var(--border-width-default) solid transparent;
+  padding: var(--space-xs) var(--space-sm);
+}
+.api-run-report .api-run-matrix td > button:hover,
+.api-run-report .api-run-matrix td > button[aria-pressed='true'] {
+  background: var(--color-surface-subtle);
+}
+.api-run-report .api-run-matrix td > button[aria-pressed='true'] {
+  border-color: var(--color-action-primary);
+}
+.api-run-report-request {
+  min-width: 7rem;
+}
+.api-run-report-request small {
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+}
+.api-run-report-verdict {
+  gap: var(--space-xs);
+  font-weight: var(--font-weight-semibold);
+}
+.api-run-report [data-passed='true'] {
+  color: var(--color-status-success);
+}
+.api-run-report [data-passed='false'] {
+  color: var(--color-status-error);
+}
+.api-run-report-time,
+.api-run-report-meta {
+  font-variant-numeric: tabular-nums;
+}
+.api-run-report .api-run-cell {
+  margin: var(--space-lg) 0;
+  padding: var(--space-md);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-medium);
+}
+.api-run-report-detail > span {
+  margin-inline-start: auto;
+}
+.api-run-report-meta {
+  margin: var(--space-xs) 0 var(--space-md);
+}
+.api-run-report-payload {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.api-run-report-payload pre {
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-sm);
+  min-height: 3rem;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-small);
+}
+.api-run-report-checks {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-sm) 0 0;
+}
+@container (max-width: 36rem) {
+  .api-run-report-metrics {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .api-run-report-metrics > div {
+    grid-column: span 2;
+  }
+  .api-run-report-metrics > div:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .api-run-report-payload {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .api-run-report-top {
+    align-items: flex-start;
+  }
+  .api-run-report-history {
+    flex-wrap: wrap;
+  }
 }

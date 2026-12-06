@@ -64,7 +64,7 @@ export function CertificateEditor({
     }
   }
   return (
-    <Dialog title={t('api.cert.title')} close={() => !busy && close()}>
+    <Dialog className="api-cert-dialog" title={t('api.cert.title')} close={() => !busy && close()}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -72,7 +72,7 @@ export function CertificateEditor({
         }}
       >
         <fieldset className="api-fields" disabled={busy}>
-          <label>
+          <label className="api-cert-verify">
             <input
               type="checkbox"
               checked={verifyTls}
@@ -137,7 +137,7 @@ export function CertificateEditor({
           <button type="button" disabled={busy} onClick={close}>
             {t('common.cancel')}
           </button>
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="primary" disabled={busy}>
             {t('common.save')}
           </button>
         </div>

@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText, UserError } from '../../../lib/ipc';
 import { privateField, type Row } from './model';
+import { bulkText, parseBulkRows } from './bulkRows';
 
 export function CollectionFile({
   root,
@@ -82,21 +83,68 @@ export function RequestRows({
   change,
   kind,
   root,
+  automatic = [],
+  inherited = [],
 }: {
   rows: Row[];
   change: (rows: Row[]) => void;
   kind: 'headers' | 'params' | 'form' | 'multipart' | 'variables';
   root: string;
+  automatic?: Row[];
+  inherited?: Row[];
 }) {
   const t = useTranslation();
   const id = useId();
-  const header = kind === 'headers',
-    multipart = kind === 'multipart';
+  const [showAutomatic, setShowAutomatic] = useState(false);
+  const header = kind === 'headers';
+  const multipart = kind === 'multipart';
+  const inlineAdd = header || kind === 'params';
+  const descriptions = inlineAdd || kind === 'variables';
+  const editable = inlineAdd ? [...rows, { name: '', value: '' }] : rows;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [invalidLine, setInvalidLine] = useState<number | null>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const bulkButton = useRef<HTMLButtonElement>(null);
+  const editing = draft !== null && inlineAdd;
+  useEffect(() => {
+    if (editing) textarea.current?.focus();
+  }, [editing]);
+  function closeBulk() {
+    setDraft(null);
+    setInvalidLine(null);
+    requestAnimationFrame(() => bulkButton.current?.focus());
+  }
+  function applyBulk() {
+    if (draft === null) return;
+    const result = parseBulkRows(draft, rows, header);
+    if ('line' in result) {
+      setInvalidLine(result.line);
+      textarea.current?.focus();
+      return;
+    }
+    if (draft !== bulkText(rows)) change(result.rows);
+    closeBulk();
+  }
   function patch(index: number, fields: Partial<Row>) {
-    change(rows.map((r, i) => (i === index ? { ...r, ...fields } : r)));
+    if (index === rows.length) change([...rows, { name: '', value: '', ...fields }]);
+    else change(rows.map((r, i) => (i === index ? { ...r, ...fields } : r)));
+  }
+  function readOnlyRows(values: Row[], source: 'inherited' | 'automatic') {
+    return values.map((h, i) => (
+      <tr className="api-derived-header" key={source + i}>
+        <td aria-hidden="true">
+          <Icon name="lock" size={12} />
+        </td>
+        <th scope="row">{h.name}</th>
+        <td>{privateField(h.name) ? '••••' : h.value}</td>
+        <td colSpan={2}>
+          {t(source === 'inherited' ? 'api.request.inherited' : 'api.request.automatic')}
+        </td>
+      </tr>
+    ));
   }
   return (
-    <div className="api-entry-rows">
+    <div className="api-entry-rows" data-kind={kind}>
       {header && (
         <>
           <datalist id={id + '-headers'}>
@@ -111,66 +159,200 @@ export function RequestRows({
           </datalist>
         </>
       )}
-      {rows.map((row, i) => (
-        <div className="api-entry-row" key={i}>
-          <input
-            type="checkbox"
-            aria-label={t('api.request.enableRow', { row: i + 1 })}
-            checked={row.enabled !== false}
-            onChange={(e) => patch(i, { enabled: e.target.checked })}
-          />
-          <input
-            aria-label={t('api.request.rowName', { row: i + 1 })}
-            placeholder={t('common.name')}
-            list={header ? id + '-headers' : undefined}
-            value={row.name}
-            onChange={(e) => patch(i, { name: e.target.value })}
-          />
-          {multipart && (
-            <select
-              aria-label={t('api.request.partType')}
-              value={row.file === undefined ? 'text' : 'file'}
-              onChange={(e) => patch(i, { file: e.target.value === 'file' ? '' : undefined })}
+      {inlineAdd && !editing && (
+        <div className="api-entry-toolbar">
+          {automatic.length > 0 && (
+            <button
+              type="button"
+              className="api-auto-headers"
+              aria-expanded={showAutomatic}
+              aria-controls={id + '-automatic'}
+              onClick={() => setShowAutomatic(!showAutomatic)}
             >
-              <option value="text">{t('api.request.text')}</option>
-              <option value="file">{t('api.request.file')}</option>
-            </select>
-          )}
-          {multipart && row.file !== undefined ? (
-            <CollectionFile root={root} value={row.file} onChange={(file) => patch(i, { file })} />
-          ) : (
-            <input
-              aria-label={t('api.request.rowValue', { row: i + 1 })}
-              type={privateField(row.name) ? 'password' : 'text'}
-              autoComplete="off"
-              placeholder={t('api.request.value')}
-              list={header && row.name.toLowerCase() === 'content-type' ? id + '-mime' : undefined}
-              value={row.value}
-              onChange={(e) => patch(i, { value: e.target.value })}
-            />
-          )}
-          {(header || kind === 'params' || kind === 'variables') && (
-            <input
-              aria-label={t('api.request.rowDescription', { row: i + 1 })}
-              placeholder={t('api.request.description')}
-              value={row.description ?? ''}
-              onChange={(e) => patch(i, { description: e.target.value })}
-            />
+              <span aria-hidden="true">{showAutomatic ? '▾' : '▸'}</span>
+              {t('api.request.automaticHeaders', { count: automatic.length })}
+            </button>
           )}
           <button
-            className="api-row-remove"
-            aria-label={t('api.request.removeRow', { row: i + 1 })}
-            title={t('common.delete')}
-            onClick={() => change(rows.filter((_, j) => j !== i))}
+            type="button"
+            className="api-bulk-button"
+            ref={bulkButton}
+            onClick={() => {
+              setDraft(bulkText(rows));
+              setInvalidLine(null);
+            }}
           >
-            <Icon name="close" size={14} />
+            {t('api.request.bulkEdit')}
           </button>
         </div>
-      ))}
-      <button className="api-add-row" onClick={() => change([...rows, { name: '', value: '' }])}>
-        <Icon name="plus" size={14} />
-        {t('api.request.addRow')}
-      </button>
+      )}
+      {editing && (
+        <div className="api-bulk-editor">
+          <label htmlFor={id + '-bulk'}>{t('api.request.bulkEdit')}</label>
+          <p id={id + '-bulk-help'}>{t('api.request.bulkHelp')}</p>
+          <textarea
+            id={id + '-bulk'}
+            ref={textarea}
+            spellCheck={false}
+            value={draft}
+            aria-describedby={id + '-bulk-help'}
+            aria-invalid={invalidLine !== null}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setInvalidLine(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                closeBulk();
+              }
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                applyBulk();
+              }
+            }}
+          />
+          {invalidLine !== null && (
+            <p role="alert">{t('api.request.bulkInvalid', { line: invalidLine })}</p>
+          )}
+          <div className="api-bulk-actions">
+            <button type="button" onClick={closeBulk}>
+              {t('common.cancel')}
+            </button>
+            <button type="button" className="primary" onClick={applyBulk}>
+              {t('api.request.bulkApply')}
+            </button>
+          </div>
+        </div>
+      )}
+      <table hidden={editing} className="api-entry-table" aria-label={t(`api.request.${kind}`)}>
+        <colgroup>
+          <col className="api-entry-check-col" />
+          <col className="api-entry-key-col" />
+          {multipart && <col className="api-entry-type-col" />}
+          <col />
+          {descriptions && <col className="api-entry-description-col" />}
+          <col className="api-entry-remove-col" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr-only">{t('api.request.enabled')}</span>
+            </th>
+            <th scope="col">{t('api.request.key')}</th>
+            {multipart && <th scope="col">{t('api.request.partType')}</th>}
+            <th scope="col">{t('api.request.value')}</th>
+            {descriptions && <th scope="col">{t('api.request.description')}</th>}
+            <th scope="col">
+              <span className="sr-only">{t('common.delete')}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {editable.map((row, i) => {
+            const draft = i === rows.length;
+            return (
+              <tr key={i} className="api-entry-row" data-disabled={row.enabled === false}>
+                <td>
+                  {!draft && (
+                    <input
+                      type="checkbox"
+                      aria-label={t('api.request.enableRow', { row: i + 1 })}
+                      checked={row.enabled !== false}
+                      onChange={(e) => patch(i, { enabled: e.target.checked })}
+                    />
+                  )}
+                </td>
+                <td>
+                  <input
+                    aria-label={t('api.request.rowName', { row: i + 1 })}
+                    placeholder={t('api.request.key')}
+                    list={header ? id + '-headers' : undefined}
+                    value={row.name}
+                    onChange={(e) => patch(i, { name: e.target.value })}
+                  />
+                </td>
+                {multipart && (
+                  <td>
+                    <select
+                      aria-label={t('api.request.partType')}
+                      value={row.file === undefined ? 'text' : 'file'}
+                      onChange={(e) =>
+                        patch(i, { file: e.target.value === 'file' ? '' : undefined })
+                      }
+                    >
+                      <option value="text">{t('api.request.text')}</option>
+                      <option value="file">{t('api.request.file')}</option>
+                    </select>
+                  </td>
+                )}
+                <td>
+                  {multipart && row.file !== undefined ? (
+                    <CollectionFile
+                      root={root}
+                      value={row.file}
+                      onChange={(file) => patch(i, { file })}
+                    />
+                  ) : (
+                    <input
+                      aria-label={t('api.request.rowValue', { row: i + 1 })}
+                      type={privateField(row.name) ? 'password' : 'text'}
+                      autoComplete="off"
+                      placeholder={t('api.request.value')}
+                      list={
+                        header && row.name.toLowerCase() === 'content-type'
+                          ? id + '-mime'
+                          : undefined
+                      }
+                      value={row.value}
+                      onChange={(e) => patch(i, { value: e.target.value })}
+                    />
+                  )}
+                </td>
+                {descriptions && (
+                  <td>
+                    <input
+                      aria-label={t('api.request.rowDescription', { row: i + 1 })}
+                      placeholder={t('api.request.description')}
+                      value={row.description ?? ''}
+                      onChange={(e) => patch(i, { description: e.target.value })}
+                    />
+                  </td>
+                )}
+                <td>
+                  {!draft && (
+                    <button
+                      type="button"
+                      className="api-row-remove"
+                      aria-label={t('api.request.removeRow', { row: i + 1 })}
+                      title={t('common.delete')}
+                      onClick={() => change(rows.filter((_, j) => j !== i))}
+                    >
+                      <Icon name="close" size={13} />
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+          {readOnlyRows(inherited, 'inherited')}
+        </tbody>
+        {header && (
+          <tbody hidden={!showAutomatic} id={id + '-automatic'}>
+            {readOnlyRows(automatic, 'automatic')}
+          </tbody>
+        )}
+      </table>
+      {!inlineAdd && (
+        <button
+          type="button"
+          className="api-add-row"
+          onClick={() => change([...rows, { name: '', value: '' }])}
+        >
+          <Icon name="plus" size={14} />
+          {t('api.request.addRow')}
+        </button>
+      )}
     </div>
   );
 }

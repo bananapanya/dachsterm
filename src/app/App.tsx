@@ -491,7 +491,7 @@ export function App() {
               }
             }}
           >
-            <SidebarTabs view={sidebarView} choose={setSidebarView} />
+            <SidebarTabs view={sidebarView} choose={setSidebarView} enterApi={api.enter} />
             <aside
               id="session-sidebar"
               className="sessions connections-view"

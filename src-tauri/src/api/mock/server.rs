@@ -49,6 +49,7 @@ pub struct Event {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Traffic {
+    origin: String,
     pub(super) port: u16,
     pub(super) remote_port: Option<u16>,
     pub(super) count: u64,
@@ -211,11 +212,26 @@ impl Service {
                 .timeout(Duration::from_secs(20))
                 .build()
                 .map_err(|_| Msg::NATIVE_API_HTTP_EXCHANGE)?;
+            let client_addr = match spec.bind {
+                std::net::IpAddr::V4(ip) if ip.is_unspecified() => {
+                    std::net::Ipv4Addr::LOCALHOST.into()
+                }
+                std::net::IpAddr::V6(ip) if ip.is_unspecified() => {
+                    std::net::Ipv6Addr::LOCALHOST.into()
+                }
+                ip => ip,
+            };
+            let origin = format!(
+                "{}://{}",
+                spec.protocol,
+                std::net::SocketAddr::new(client_addr, port)
+            );
             Ok(Arc::new(Self {
                 spec,
                 variables,
                 files: attachments,
                 traffic: Arc::new(Mutex::new(Traffic {
+                    origin,
                     port,
                     remote_port: None,
                     count: 0,

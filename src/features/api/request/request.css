@@ -15,31 +15,42 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 .api-request-title,
 .api-request-address,
 .api-section-tabs,
 .api-field-bar,
-.api-entry-row,
 .api-file-field,
 .api-check,
 .api-add-row,
-.api-path-field,
-.api-derived-header {
+.api-path-field {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
 }
 .api-request-title {
+  flex-wrap: wrap;
   padding: var(--space-xs) var(--space-md);
   color: var(--color-text-secondary);
 }
-.api-request-title > span {
+.api-request-path {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
+  flex: 1 1 12ch;
+}
+.api-request-context {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: 100%;
+  white-space: nowrap;
+}
+.api-request-context :is(button, select) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .api-origin {
   padding: var(--space-xs) var(--space-md);
@@ -54,8 +65,12 @@
   padding: 0 var(--space-md) var(--space-sm);
   gap: var(--space-xs);
 }
-.api-request-address > input {
-  width: 8ch;
+.api-method-picker {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.api-method-picker :is(input, select) {
+  width: 12ch;
   font-family: var(--font-mono);
   min-width: 0;
 }
@@ -109,7 +124,7 @@
   border-radius: 0;
   border-bottom: var(--border-width-focus) solid transparent;
 }
-.api-section-tabs > button[aria-selected='true'] {
+.api-section-tabs > button:is([aria-selected='true'], [aria-pressed='true']) {
   border-bottom-color: var(--color-action-primary);
   font-weight: var(--font-weight-semibold);
 }
@@ -158,25 +173,152 @@
 .api-entry-rows {
   display: grid;
   gap: var(--space-xs);
+  min-width: 0;
 }
-.api-add-row {
+.api-add-row,
+.api-auto-headers {
   justify-self: start;
   color: var(--color-text-secondary);
 }
-.api-entry-row {
+.api-auto-headers {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-xs);
+  border: 0;
+  background: transparent;
+  padding: 0 var(--space-xs);
+}
+.api-entry-toolbar,
+.api-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.api-bulk-button {
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.api-bulk-editor {
+  display: grid;
   min-width: 0;
+  gap: var(--space-xs);
 }
-.api-entry-row > input:not([type='checkbox']),
-.api-entry-row > .api-file-field {
-  flex: 1;
+.api-bulk-editor label {
+  font-weight: var(--font-weight-semibold);
+}
+.api-bulk-editor p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.api-bulk-editor textarea {
+  resize: vertical;
+  min-height: 8em;
+  padding: var(--space-sm);
+  border: var(--border-width-default) solid var(--color-border-input);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-panel);
+  color: var(--color-text-primary);
+  font-size: var(--font-small);
+  line-height: var(--font-leading-normal);
+  font-family: var(--font-mono);
+}
+.api-bulk-actions {
+  justify-content: flex-end;
+}
+.api-entry-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+.api-entry-check-col,
+.api-entry-remove-col {
+  width: 28px;
+}
+.api-entry-key-col {
+  width: 27%;
+}
+.api-entry-type-col {
+  width: max(17%, 64px);
+}
+.api-entry-description-col {
+  width: 25%;
+}
+.api-entry-table :is(th, td) {
+  padding: 0;
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  overflow-wrap: anywhere;
+}
+.api-entry-table thead th {
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-semibold);
+}
+.api-entry-table td:first-child,
+.api-entry-table td:last-child:not([colspan]) {
+  text-align: center;
+}
+.api-entry-row :is(input:not([type='checkbox']), select) {
+  display: block;
+  width: 100%;
   min-width: 0;
-  width: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0 var(--space-sm);
+  background: transparent;
 }
-.api-entry-row > input[placeholder]:nth-last-child(2) {
-  flex-grow: 1;
+.api-entry-row :is(input:not([type='checkbox']), select):focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--border-width-focus));
 }
-.api-row-remove,
+.api-entry-row[data-disabled='true'] :is(input:not([type='checkbox']), select) {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+.api-entry-row:focus-within,
+.api-entry-row:hover {
+  background: var(--color-surface-subtle);
+}
+.api-entry-row .api-row-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-secondary);
+}
+.api-derived-header > :is(th, td) {
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-text-secondary);
+  font-weight: normal;
+}
+.api-derived-header > :first-child {
+  padding-inline: 0;
+}
+.api-request-pane input[type='checkbox'] {
+  accent-color: var(--color-action-primary);
+  width: 1rem;
+  min-width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  margin: 0;
+  justify-self: center;
+  flex: none;
+}
+.api-fields:not(.api-request-settings) > label:has(> input[type='checkbox']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  justify-self: start;
+  width: fit-content;
+  white-space: nowrap;
+}
 .api-file-field button {
   width: 28px;
   flex: none;
@@ -191,14 +333,6 @@
 }
 .api-file-field [role='alert'] {
   flex-basis: 100%;
-}
-.api-derived-header {
-  padding: var(--space-xs) 0;
-  color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
-}
-.api-derived-header span:first-child {
-  min-width: 12ch;
 }
 .api-field-bar {
   margin-bottom: var(--space-sm);
@@ -230,7 +364,353 @@
   color: var(--color-text-secondary);
   margin: 0;
 }
+.api-body-fields {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  height: 100%;
+}
+.api-body-fields > :not(.api-body-editor) {
+  flex: none;
+}
 .api-body-editor {
-  height: calc(100% - 44px);
-  min-height: 7em;
+  flex: 1 0 7em;
+  min-width: 0;
+}
+.api-soap-options,
+.api-soap-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.api-soap-options {
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+}
+.api-soap-options label:last-child {
+  flex: 1 1 18em;
+}
+.api-soap-options input {
+  flex: 1;
+  min-width: 8em;
+}
+.api-soap-fields .api-section-tabs {
+  margin-block: var(--space-xs);
+  padding-inline: 0;
+}
+.api-field-bar {
+  flex-wrap: wrap;
+}
+.api-response-empty {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  font-size: var(--font-small);
+  color: var(--color-text-secondary);
+}
+.api-response-empty strong {
+  padding: var(--space-xs) var(--space-md);
+  color: var(--color-text-primary);
+}
+.api-response-empty p {
+  place-self: center;
+  padding-inline: var(--space-md);
+}
+.api-request-shell
+  :is(.api-request-title, .api-request-address, .api-section-tabs, .api-request-fields)
+  :is(button, select, input:not([type='checkbox']):not([type='radio'])) {
+  min-height: 28px;
+  font-size: inherit;
+}
+.api-request-title {
+  min-height: 32px;
+}
+.api-method-picker select {
+  height: 32px;
+  padding-block: 0;
+}
+.api-request-address .api-send > button {
+  height: 32px;
+}
+.api-send > button:first-child {
+  min-width: 5.5em;
+}
+
+.api-check-rules {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+.api-check-rule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: var(--space-sm);
+  min-width: 0;
+  max-width: 66rem;
+  margin: 0;
+  padding: var(--space-md);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+}
+.api-check-rule legend {
+  padding-inline: var(--space-xs);
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+}
+.api-check-rule label {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-xs);
+}
+.api-check-rule label :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.api-rule-remove {
+  justify-self: end;
+}
+
+.api-request-fields {
+  container-type: inline-size;
+}
+.api-auth-layout {
+  display: grid;
+  grid-template-columns: minmax(12em, 24%) minmax(0, 1fr);
+  gap: var(--space-lg);
+  min-height: 100%;
+  align-content: start;
+}
+.api-auth-type {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+  padding-inline-end: var(--space-lg);
+  border-inline-end: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-auth-type label {
+  display: grid;
+  gap: var(--space-xs);
+}
+.api-auth-type select {
+  width: 100%;
+}
+.api-auth-credentials {
+  width: 100%;
+  max-width: 56em;
+  align-content: start;
+}
+.api-auth-credentials > label:not(.api-check),
+.api-secret-field {
+  display: grid;
+  grid-template-columns: minmax(7em, 1fr) minmax(0, 1.75fr);
+  align-items: center;
+  gap: var(--space-sm);
+}
+.api-secret-input {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  position: relative;
+}
+.api-secret-input input,
+.api-secret-input button {
+  grid-row: 1;
+}
+.api-secret-input input {
+  width: 100%;
+  grid-column: 1 / -1;
+  padding-inline-end: var(--space-xxl);
+}
+.api-secret-input button {
+  grid-column: 2;
+  border: 0;
+  padding: var(--space-xs);
+  margin-inline-end: var(--space-xs);
+  background: transparent;
+}
+.api-secret-input button[aria-pressed='true'] {
+  color: var(--color-action-primary);
+}
+.api-auth-variable {
+  color: var(--color-text-secondary);
+}
+.api-auth-variable input {
+  width: 100%;
+  margin-block-start: var(--space-xs);
+}
+.api-body-kinds {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+}
+.api-body-kinds label {
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+.api-body-kinds input[type='radio'] {
+  width: 1em;
+  height: 1em;
+  min-height: 0;
+  margin: 0;
+}
+.api-body-kinds select {
+  width: auto;
+}
+.api-body-fields > .api-field-bar {
+  padding-block-end: var(--space-xs);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-request-settings {
+  max-width: 78em;
+  gap: 0;
+}
+.api-request-settings > label:not(.api-check),
+.api-request-settings > label.api-check {
+  display: grid;
+  width: 100%;
+  justify-self: stretch;
+  grid-template-columns: minmax(12em, 1fr) minmax(9em, 28%);
+  gap: var(--space-md);
+  align-items: center;
+  min-height: 36px;
+  padding-block: var(--space-xs);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-request-settings input[type='number'] {
+  width: min(100%, 13ch);
+}
+.api-request-settings > .api-check input {
+  grid-area: 1 / 2;
+  justify-self: start;
+  appearance: none;
+  width: 2.1em;
+  height: 1.16em;
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-panel);
+  cursor: pointer;
+}
+.api-request-settings > .api-check input::after {
+  content: '';
+  display: block;
+  width: 0.8em;
+  height: 0.8em;
+  margin: var(--space-xxs);
+  border-radius: var(--radius-full);
+  background: var(--color-text-secondary);
+}
+.api-request-settings > .api-check input:checked {
+  background: var(--color-action-primary);
+}
+.api-request-settings > .api-check input:checked::after {
+  margin-inline-start: 0;
+  transform: translateX(1em);
+  background: var(--color-text-on-action);
+}
+@container (max-width: 39rem) {
+  .api-auth-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+  }
+  .api-auth-type {
+    border-inline-end: 0;
+    border-block-end: var(--border-width-default) solid var(--color-border-subtle);
+    padding: 0 0 var(--space-sm);
+  }
+  .api-auth-type select {
+    width: min(100%, 22em);
+  }
+}
+@container (max-width: 25rem) {
+  .api-auth-credentials > label:not(.api-check),
+  .api-secret-field {
+    grid-template-columns: 1fr;
+    gap: var(--space-xs);
+  }
+  .api-request-settings > label:not(.api-check),
+  .api-request-settings > label.api-check {
+    grid-template-columns: minmax(6em, 1fr) minmax(5em, 1fr);
+    gap: var(--space-xs);
+  }
+}
+
+.api-address-input {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+}
+.api-address-input:focus-within {
+  border-color: var(--color-focus-ring);
+}
+.api-address-input .api-url-editor {
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+}
+.api-address-input .api-method-picker {
+  border-inline-end: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-address-input .api-method-picker select {
+  border: 0;
+  border-radius: 0;
+  font-weight: var(--font-weight-semibold);
+}
+.api-address-input .api-method-picker :is(input, select) {
+  width: 10.5ch;
+}
+.api-body-editor {
+  overflow: hidden;
+}
+
+.api-section-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-start: var(--space-xs);
+  vertical-align: middle;
+  background: var(--color-status-success);
+  border-radius: var(--radius-full);
+}
+
+.api-request-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  background: var(--color-surface-panel);
+  font-size: var(--font-small);
+}
+.api-request-chrome {
+  flex: none;
+}
+.api-request-shell > .api-request-pane {
+  flex: 1;
+  height: auto;
+}
+.api-secret-input input::-ms-reveal {
+  display: none;
+}
+.api-response-empty > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.api-section-tabs {
+  scrollbar-width: thin;
+}
+.api-response-slot:has(.api-response) {
+  overflow: hidden;
 }

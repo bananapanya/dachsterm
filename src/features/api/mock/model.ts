@@ -40,7 +40,13 @@ export type Spec = {
   routes: Route[];
 };
 export type MockSnapshot = { document: Spec; revision: string };
-export type Traffic = { port: number; remotePort: number | null; count: number; log: MockEvent[] };
+export type Traffic = {
+  origin: string;
+  port: number;
+  remotePort: number | null;
+  count: number;
+  log: MockEvent[];
+};
 export type MockEvent = {
   method: string;
   path: string;

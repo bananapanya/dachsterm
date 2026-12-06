@@ -37,9 +37,13 @@ pub(super) async fn with_collection_state<T: Send + 'static>(
 }
 
 #[tauri::command]
-pub async fn api_collection_pick() -> Result<Option<String>> {
+pub async fn api_collection_pick(purpose: Option<String>) -> Result<Option<String>> {
+    let title = match purpose.as_deref() {
+        Some("parent") => Msg::NATIVE_API_ROOT_PICK_PARENT,
+        _ => Msg::NATIVE_API_ROOT_PICK,
+    };
     rfd::AsyncFileDialog::new()
-        .set_title(Msg::NATIVE_API_ROOT_PICK.text())
+        .set_title(title.text())
         .pick_folder()
         .await
         .map(|entry| path_text(entry.path()).map(str::to_owned))
@@ -54,6 +58,45 @@ pub async fn api_collection_list(app: AppHandle) -> Result<Vec<String>> {
 #[tauri::command]
 pub async fn api_collection_create(app: AppHandle, root: String, name: String) -> Result<String> {
     with_collections(app, move |store| register(store, &root, Some(&name))).await
+}
+
+pub(super) fn collection_parent(
+    state: &crate::AppState,
+    parent: Option<&str>,
+) -> Result<std::path::PathBuf> {
+    if let Some(path) = parent {
+        return collection::canonical_root(std::path::Path::new(path));
+    }
+    let dir = state.directory.join("api-collections");
+    std::fs::create_dir_all(&dir).map_err(crate::failure::disk)?;
+    collection::canonical_root(&dir)
+}
+
+#[tauri::command]
+pub async fn api_collection_new(
+    app: AppHandle,
+    name: String,
+    parent: Option<String>,
+) -> Result<String> {
+    with_collection_state(app, move |state| {
+        let name = name.trim();
+        super::files::validate_name(name)?;
+        let parent = collection_parent(state, parent.as_deref())?;
+        for ancestor in parent.ancestors() {
+            if super::files::nested_collection(ancestor)? {
+                return Err(super::files::INVALID_TARGET.into());
+            }
+        }
+        let root = parent.join(name);
+        let staging = tempfile::Builder::new()
+            .prefix(".collection-")
+            .tempdir_in(&parent)
+            .map_err(crate::failure::disk)?;
+        collection::create(staging.path(), name)?;
+        super::mutations::rename_new(staging.path(), &root)?;
+        register(&state.store, path_text(&root)?, None)
+    })
+    .await
 }
 
 #[tauri::command]

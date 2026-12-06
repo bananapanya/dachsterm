@@ -88,9 +88,11 @@ export function SourcePicker({
   profiles,
   live,
   inheritance,
+  labels,
   disconnected = false,
 }: {
   disconnected?: boolean;
+  labels?: { legend: string; local: string; remote: string };
   inheritance?: { active: boolean; label: string; select: () => void };
   source: SourceControl;
   profiles: Profile[];
@@ -102,7 +104,7 @@ export function SourcePicker({
   return (
     <>
       <fieldset className="tool-source">
-        <legend>{tr('tools.sourcePicker.origin')}</legend>
+        <legend>{labels?.legend ?? tr('tools.sourcePicker.origin')}</legend>
         {inheritance && (
           <label>
             <input
@@ -121,7 +123,7 @@ export function SourcePicker({
             checked={!inheritance?.active && mode === 'local'}
             onChange={source.chooseLocal}
           />
-          {tr('tree.local')}
+          {labels?.local ?? tr('tree.local')}
         </label>
         <label>
           <input
@@ -130,7 +132,7 @@ export function SourcePicker({
             checked={!inheritance?.active && mode === 'remote'}
             onChange={source.chooseRemote}
           />
-          {tr('tools.sourcePicker.remote')}
+          {labels?.remote ?? tr('tools.sourcePicker.remote')}
         </label>
         {!inheritance?.active && mode === 'remote' && (
           <SessionSelect

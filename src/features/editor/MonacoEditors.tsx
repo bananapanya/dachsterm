@@ -38,10 +38,11 @@ window.MonacoEnvironment = {
   },
 };
 
-function fontOptions(theme: ThemeDefinition) {
+function fontOptions(theme: ThemeDefinition, size: number | null, singleLine = false) {
+  const font = theme.foundations.font;
   return {
-    fontFamily: theme.foundations.font.mono,
-    fontSize: Number.parseFloat(theme.foundations.font.body),
+    fontFamily: singleLine ? font.ui : font.mono,
+    fontSize: singleLine ? Number.parseFloat(font.small) : (size ?? Number.parseFloat(font.body)),
   };
 }
 
@@ -181,7 +182,7 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
     const model = monaco.editor.createModel(first.value, first.language);
     const editor = monaco.editor.create(host.current, {
       ...sharedOptions,
-      ...fontOptions(first.theme),
+      ...fontOptions(first.theme, first.view.fontSize, first.singleLine),
       ...viewOptions(first.view),
       model,
       readOnly: first.readOnly,
@@ -197,6 +198,7 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
             overviewRulerLanes: 0,
             wordWrap: 'off',
             renderLineHighlight: 'none',
+            links: false,
             contextmenu: false,
             fixedOverflowWidgets: true,
             tabIndex: 0,
@@ -252,8 +254,8 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
     editorRef.current?.updateOptions({ readOnly, ariaLabel });
   }, [readOnly, ariaLabel]);
   useEffect(() => {
-    editorRef.current?.updateOptions(fontOptions(theme));
-  }, [theme]);
+    editorRef.current?.updateOptions(fontOptions(theme, view.fontSize, props.singleLine));
+  }, [theme, view.fontSize, props.singleLine]);
   useEffect(() => {
     if (!props.singleLine) editorRef.current?.updateOptions(viewOptions(view));
   }, [view, props.singleLine]);
@@ -279,7 +281,17 @@ export function MonacoDiffEditor(props: DiffEditorProps) {
   const resetClean = useRef<() => void>(() => {});
   const applyingValue = useRef(false);
   const theme = useEditorTheme();
-  const initial = useRef({ original, modified, language, layout, readOnly, ariaLabel, theme });
+  const { fontSize } = useSyncExternalStore(subscribeEditorView, getEditorView);
+  const initial = useRef({
+    original,
+    modified,
+    language,
+    layout,
+    readOnly,
+    ariaLabel,
+    theme,
+    fontSize,
+  });
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
@@ -294,7 +306,7 @@ export function MonacoDiffEditor(props: DiffEditorProps) {
     };
     const editor = monaco.editor.createDiffEditor(host.current, {
       ...sharedOptions,
-      ...fontOptions(first.theme),
+      ...fontOptions(first.theme, first.fontSize),
       renderSideBySide: first.layout === 'split',
       // The layout is the user's choice; do not switch it for a narrow pane.
       useInlineViewWhenSpaceIsLimited: false,
@@ -356,8 +368,8 @@ export function MonacoDiffEditor(props: DiffEditorProps) {
     });
   }, [layout, readOnly, ariaLabel]);
   useEffect(() => {
-    editorRef.current?.updateOptions(fontOptions(theme));
-  }, [theme]);
+    editorRef.current?.updateOptions(fontOptions(theme, fontSize));
+  }, [theme, fontSize]);
 
   return <div ref={host} className="editor-host" />;
 }

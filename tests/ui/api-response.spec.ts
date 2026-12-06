@@ -47,13 +47,13 @@ test('XML honors the charset, XPath finds a value, and Raw and Compare render th
   await expect(rows).toContainText('�');
   await response.getByLabel('표시 인코딩').selectOption('euc-kr');
   await expect(rows).toContainText('주문');
-  const view = response.getByLabel('본문 표시 방식');
-  await view.selectOption('raw');
+  const view = response.getByRole('group', { name: '본문 표시 방식' });
+  await view.getByRole('button', { name: '원문', exact: true }).click();
   await expect(response.locator('.view-lines')).toContainText('<label>주문</label>');
   await expect(response.locator('.view-lines')).toContainText('<revision>v1</revision>');
   await send.click();
   await expect(xpath).toBeVisible();
-  await view.selectOption('diff');
+  await view.getByRole('button', { name: '이전 응답과 비교', exact: true }).click();
   const diff = response.locator('.monaco-diff-editor');
   await expect(diff).toBeVisible();
   await expect(diff).toContainText('v1');
@@ -68,4 +68,26 @@ test('a SOAP fault code, reason and expanded detail identify an application erro
   await expect(alert).toContainText('SOAP Fault · s:Client');
   await expect(alert).toContainText('Missing SKU');
   await expect(alert.locator('pre')).toContainText('<sku>9</sku>');
+});
+
+test('HTML responses preserve the original source and offer formatted code and a sandboxed preview', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-request.html?response=html');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const response = page.getByRole('region', { name: '응답', exact: true });
+  await expect(response.getByLabel('XPath')).toHaveCount(0);
+  const lines = response.locator('.view-lines .view-line');
+  await expect(response.getByRole('button', { name: '서식 보기', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect.poll(() => lines.count()).toBeGreaterThan(1);
+  await response.getByRole('button', { name: '미리보기', exact: true }).click();
+  await expect(response.frameLocator('iframe').locator('pre')).toHaveText('A  B', {
+    useInnerText: true,
+  });
+  await response.getByRole('button', { name: '원문', exact: true }).click();
+  await expect(lines).toHaveCount(1);
+  await expect(lines.first()).toContainText('<!doctype html>');
 });

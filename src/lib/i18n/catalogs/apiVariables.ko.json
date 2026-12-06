@@ -2,6 +2,8 @@
   "api.request.variables": "변수·추출",
   "api.response.checks": "검증",
   "api.vars.environment": "환경",
+  "api.vars.variableEnvironment": "변수 환경",
+  "api.vars.notSelected": "선택 안 함",
   "api.vars.environments": "환경 편집",
   "api.vars.editEnvironment": "환경 편집…",
   "api.vars.noEnvironment": "환경 없음",

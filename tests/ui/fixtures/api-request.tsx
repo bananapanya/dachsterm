@@ -1,3 +1,4 @@
+import type { Cell, Message, Result } from '../../../src/features/api/runner/model';
 import type { VariableState, EnvRow } from '../../../src/features/api/variables/state';
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
@@ -20,6 +21,20 @@ if (new URLSearchParams(location.search).has('schema')) {
     text: '{"qty":"many"}',
     schema: { type: 'object', properties: { qty: { type: 'integer' } } },
   };
+}
+const tcpFixture = new URLSearchParams(location.search).has('tcp');
+if (tcpFixture) snap.document.name = 'Inventory TCP';
+const headerTableSample = new URLSearchParams(location.search).has('headerTable');
+if (headerTableSample) {
+  snap.document.url = 'https://example.test/orders?limit=25&sort=created_at';
+  snap.document.headers = [
+    { name: 'Accept', value: 'application/json', description: 'JSON 응답' },
+    { name: 'X-Client', value: 'desktop', description: '호출 앱' },
+  ];
+  snap.inheritedHeaders = [
+    { name: 'Authorization', value: 'sample-masked-content' },
+    { name: 'Accept-Language', value: 'ko-KR' },
+  ];
 }
 let rev = 1;
 let variables: VariableState = {
@@ -50,6 +65,12 @@ let variables: VariableState = {
 const calls: { command: string; args: Record<string, unknown> }[] = [];
 function responseBody() {
   const sample = new URLSearchParams(location.search).get('response');
+  if (sample === 'html')
+    return {
+      bytes:
+        '<!doctype html><html><body><article><p>hello</p><pre>A  B</pre></article></body></html>',
+      mime: 'text/html; charset=utf-8',
+    };
   if (sample === 'fault')
     return {
       bytes:
@@ -72,6 +93,7 @@ function responseBody() {
   }
   return { bytes: '{}', mime: 'application/json' };
 }
+const runState = new URLSearchParams(location.search).get('runState');
 const callbacks = new Map<number, (event: unknown) => void>();
 Object.defineProperty(window, 'isTauri', { value: true });
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
@@ -128,6 +150,81 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           })),
         };
       }
+      if (command === 'api_tree') {
+        const entries = [
+          ['orders', '주문 조회', 'GET'],
+          ['create', '주문 생성', 'POST'],
+          ['detail', '상세 조회', 'GET'],
+          ['change', '수량 변경', 'PATCH'],
+        ];
+        return {
+          id: 'orders',
+          name: 'Orders',
+          items: entries.map(([path, name, method], seq) => ({
+            path: path + '.req.json',
+            name,
+            method,
+            seq,
+            kind: 'request',
+            children: [],
+            error: null,
+          })),
+        };
+      }
+      if (command === 'api_runner_results' || command === 'api_tcp_layouts') return [];
+      if (command === 'api_runner_start') {
+        const steps = args.steps as { path: string }[];
+        const { repeats } = args.options as { repeats: number };
+        const report: Result = {
+          id: String(args.id),
+          timestamp: Date.now(),
+          environment: '',
+          requests: steps.map((step) => step.path),
+          iterations: repeats,
+          cancelled: false,
+          cells: [],
+        };
+        const emit = callbacks.get((args.events as { id: number }).id);
+        for (let iteration = 0; iteration < repeats; iteration++) {
+          steps.forEach((step, n) => {
+            const passed = runState !== 'mixed' || n !== 1;
+            const cell: Cell = {
+              iteration,
+              step: n,
+              passed,
+              status: passed ? 200 : 503,
+              elapsedMs: 32 + n * 9 + iteration,
+              size: passed ? 186 : 42,
+              checks: [{ label: 'HTTP 200', passed }],
+              extractionErrors: 0,
+            };
+            const msg: Message = {
+              cell,
+              error: null,
+              detail: {
+                method: n === 1 ? 'POST' : 'GET',
+                url: 'https://orders.test/' + step.path.split('.')[0],
+                sent: 'Accept: application/json',
+                received: passed ? '{"orders":12}' : '{"error":"temporarily unavailable"}',
+              },
+            };
+            emit?.({ index: report.cells.length, message: msg });
+            report.cells.push(cell);
+          });
+        }
+        return report;
+      }
+      if (command === 'api_request_read' && runState === 'invalid')
+        return {
+          ...snap,
+          document: {
+            ...snap.document,
+            checks: [{ target: 'status', op: 'eq', expected: '200', selector: 42 }],
+          },
+        };
+      if (command === 'api_cookies') return [];
+      if (command === 'api_runner_data')
+        return { name: 'orders.csv', rows: [{ item: 'a' }, { item: 'b' }] };
       if (command === 'api_request_read') return structuredClone(snap);
       if (command === 'api_request_save') {
         if (args.revision !== snap.revision) return { status: 'conflict', snapshot: snap };
@@ -149,7 +246,17 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           truncated: false,
           tlsUnverified: false,
           bodyBase64: btoa(bytes),
-          headers: [{ name: 'Content-Type', value: mime }],
+          headers: [
+            { name: 'Content-Type', value: mime },
+            ...(headerTableSample
+              ? [
+                  { name: 'Cache-Control', value: 'private, max-age=60' },
+                  { name: 'Vary', value: 'Accept-Encoding' },
+                  { name: 'Vary', value: 'Accept-Language' },
+                  { name: 'X-Request-Id', value: '6ec87219'.repeat(13) },
+                ]
+              : []),
+          ],
           timeline: [
             {
               url: request.url,
@@ -191,13 +298,21 @@ const profiles = [{ ...blankProfile(), id: 'web', name: '스테이징', host: 'w
 const access = { profiles, live: () => true, vaultReady: async () => true };
 const { default: VariablePane } = await import('../../../src/features/api/variables/VariablePane');
 const { default: ApiWorkspacePane } = await import('../../../src/app/ApiWorkspacePane');
+const TcpPane = tcpFixture ? (await import('../../../src/features/api/tcp/TcpPane')).default : null;
+const RunnerPane = new URLSearchParams(location.search).has('runner')
+  ? (await import('../../../src/features/api/runner/RunnerPane')).default
+  : null;
 applyTheme(getCurrentTheme());
 function Fixture() {
   const [dirty, setDirty] = useState(false);
   const [env, setEnv] = useState(false);
   return (
     <div style={{ height: '85vh', width: '100%' }} data-dirty={dirty}>
-      {env ? (
+      {TcpPane ? (
+        <TcpPane {...access} root={root} path={path} active onDirtyChange={setDirty} />
+      ) : RunnerPane ? (
+        <RunnerPane sources={access} root={root} path="" active />
+      ) : env ? (
         <VariablePane profiles={profiles} root={root} path="" active onDirtyChange={setDirty} />
       ) : (
         <ApiWorkspacePane

@@ -6,10 +6,11 @@ export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: Chec
   const edit = (index: number, patch: Partial<CheckRule>) =>
     change(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   return (
-    <div className="api-fields">
+    <div className="api-check-rules">
       {rows.map((r, i) => (
-        <fieldset key={i}>
-          <label>
+        <fieldset key={i} className="api-check-rule">
+          <legend>{t('api.check.ruleNumber', { number: i + 1 })}</legend>
+          <label className="api-rule-name">
             {t('common.name')}
             <input value={r.label} onChange={(e) => edit(i, { label: e.target.value })} />
           </label>
@@ -70,12 +71,16 @@ export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: Chec
               )}
             </>
           )}
-          <button onClick={() => change(rows.filter((_, n) => i !== n))}>
+          <button
+            className="api-rule-remove"
+            onClick={() => change(rows.filter((_, n) => i !== n))}
+          >
             {t('common.delete')}
           </button>
         </fieldset>
       ))}
       <button
+        className="api-add-row"
         onClick={() =>
           change([
             ...rows,

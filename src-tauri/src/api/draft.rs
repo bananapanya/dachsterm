@@ -31,6 +31,7 @@ pub async fn api_request_create(
     root: String,
     name: String,
     document: Value,
+    parent: Option<String>,
 ) -> Result<String> {
     with_collections(app, move |store| {
         let root = registered(store, &root)?;
@@ -53,16 +54,22 @@ pub async fn api_request_create(
         )?;
         let before = request::read(&stage, &path)?;
         request::save(&stage, &path, document, &before.revision)?;
+        let parent = parent.unwrap_or_default();
+        let relative = if parent.is_empty() {
+            path.clone()
+        } else {
+            format!("{parent}/{path}")
+        };
         mutations::apply(
             &stage,
             &root,
             mutations::TreeAction::Move {
-                path: path.clone(),
-                parent: String::new(),
+                path,
+                parent,
                 before: None,
             },
         )?;
-        Ok(path)
+        Ok(relative)
     })
     .await
 }

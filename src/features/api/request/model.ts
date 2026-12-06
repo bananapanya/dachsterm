@@ -1,6 +1,8 @@
 import { tr } from '../../../lib/i18n';
 import { effectiveAuth } from './credentials';
 export { effectiveAuth, authScope, publicExample, publicXml, privateField } from './credentials';
+import { invalidCheckPath, normalizeCheckRules, type CheckRule } from './checkRules';
+export { checkTargets, checkOps, type CheckRule } from './checkRules';
 import { UserError } from '../../../lib/ipc';
 
 import { validTcp, type Config as TcpConfig } from '../tcp/model';
@@ -84,39 +86,6 @@ export type Settings = Partial<typeof defaultSettings> & {
   httpVersion?: 'auto' | 'http1';
   proxy?: RequestProxy;
 };
-export const checkTargets = [
-  'status',
-  'time',
-  'header',
-  'jsonPath',
-  'xPath',
-  'body',
-  'size',
-  'field',
-  'hex',
-  'schema',
-] as const;
-export const checkOps = [
-  'eq',
-  'ne',
-  'contains',
-  'regex',
-  'exists',
-  'missing',
-  'gt',
-  'gte',
-  'lt',
-  'lte',
-  'range',
-  'lengthGt',
-] as const;
-export type CheckRule = {
-  target: (typeof checkTargets)[number];
-  selector: string;
-  op: (typeof checkOps)[number];
-  expected: string;
-  label: string;
-};
 export type RequestData = {
   soap?: Soap | null;
   checks?: CheckRule[];
@@ -188,16 +157,6 @@ function validDocument(d: RequestData) {
     isRecord(d) &&
     [d.name, d.method, d.url].every((v) => typeof v === 'string') &&
     [d.headers, d.params, d.variables, d.preRequest].every((v) => v === undefined || isRows(v)) &&
-    (d.checks == null ||
-      (Array.isArray(d.checks) &&
-        d.checks.length <= 256 &&
-        d.checks.every(
-          (r) =>
-            isRecord(r) &&
-            checkTargets.includes(r.target) &&
-            checkOps.includes(r.op) &&
-            [r.label, r.selector, r.expected].every((s) => typeof s === 'string'),
-        ))) &&
     (d.extract == null ||
       (Array.isArray(d.extract) &&
         d.extract.every(
@@ -253,13 +212,18 @@ function validDocument(d: RequestData) {
   );
 }
 export function checked(snapshot: Snapshot) {
+  const field = invalidCheckPath(snapshot.document?.checks);
+  if (field) throw new UserError(tr('api.runner.invalidCheck', { field }));
   if (
     !validDocument(snapshot.document) ||
     !isRows(snapshot.inheritedHeaders) ||
     (snapshot.inheritedAuth != null && !isAuth(snapshot.inheritedAuth))
   )
     throw new UserError(tr('api.request.invalid'));
-  return snapshot;
+  const checks = normalizeCheckRules(snapshot.document.checks);
+  return checks === snapshot.document.checks
+    ? snapshot
+    : { ...snapshot, document: { ...snapshot.document, checks } };
 }
 function splitUrl(url: string) {
   const delimiters = templateParts(

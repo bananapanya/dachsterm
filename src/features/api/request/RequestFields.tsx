@@ -6,10 +6,8 @@ import {
   defaultSettings,
   inheritedRows,
   pathNames,
-  privateField,
   queryRows,
   withQuery,
-  type BodyKind,
   type RequestData,
   type Row,
   type Snapshot,
@@ -19,8 +17,10 @@ import { RequestVariables } from '../variables/RequestVariables';
 import { TemplateEditor } from '../variables/TemplateEditor';
 import { formatBody } from './formatBody';
 import { SoapFields, soapTemplate } from './SoapFields';
+import { BodyTypePicker } from './BodyTypePicker';
 import { AuthFields } from './RequestAuth';
 import { ChecksEditor } from './ChecksEditor';
+import { EditorFontSize } from '../EditorFontSize';
 export const sections = [
   'params',
   'headers',
@@ -68,34 +68,32 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
     }
   }
   return (
-    <>
+    <div className="api-body-fields">
       <div className="api-field-bar">
-        <label>
-          {t('api.request.bodyType')}
-          <select
-            value={doc.soap ? 'soap' : bodyType}
-            onChange={(e) => {
-              setProblem('');
-              if (e.target.value === 'soap') {
-                patch({
-                  method: 'POST',
-                  soap: { version: '1.1', action: '' },
-                  body: { type: 'xml', text: soapTemplate() },
-                });
-                setSoapTab('envelope');
-              } else patch({ soap: null, body: { type: e.target.value as BodyKind } });
-            }}
-          >
-            <option value="soap">SOAP</option>
-            {(['none', 'json', 'xml', 'text', 'form', 'multipart', 'binary'] as const).map((v) => (
-              <option key={v} value={v}>
-                {t(`api.request.${v}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <BodyTypePicker
+          type={doc.soap ? 'soap' : bodyType}
+          change={(type) => {
+            setProblem('');
+            if (type === 'soap') {
+              patch({
+                method: 'POST',
+                soap: { version: '1.1', action: '' },
+                body: { type: 'xml', text: bodyType === 'xml' && text ? text : soapTemplate() },
+              });
+              setSoapTab('envelope');
+            } else if (
+              ['json', 'xml', 'text'].includes(type) &&
+              ['json', 'xml', 'text'].includes(bodyType)
+            ) {
+              patch({ soap: null, body: { ...body, type } });
+            } else patch({ soap: null, body: { type } });
+          }}
+        />
         {(bodyType === 'json' || bodyType === 'xml') && (!doc.soap || soapTab === 'envelope') && (
           <button onClick={format}>{t('api.request.format')}</button>
+        )}
+        {['json', 'xml', 'text'].includes(bodyType) && (!doc.soap || soapTab !== 'security') && (
+          <EditorFontSize />
         )}
       </div>
       {problem && <p role="alert">{problem}</p>}
@@ -148,7 +146,7 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
           change={(rows) => patch({ body: { ...body, rows } })}
         />
       )}
-    </>
+    </div>
   );
 }
 function RequestSettings({ doc, patch, root, remote, collectionVerifyTls }: Props) {
@@ -158,7 +156,7 @@ function RequestSettings({ doc, patch, root, remote, collectionVerifyTls }: Prop
     patch({ settings: { ...doc.settings, [key]: value } });
   }
   return (
-    <div className="api-fields">
+    <div className="api-fields api-request-settings">
       {(['timeoutMs', 'connectTimeoutMs', 'maxRedirects', 'maxResponseBytes'] as const).map((k) => (
         <label key={k}>
           {t(`api.request.${k}`)}
@@ -176,8 +174,8 @@ function RequestSettings({ doc, patch, root, remote, collectionVerifyTls }: Prop
       ))}
       {(['followRedirects', 'cookies'] as const).map((k) => (
         <label key={k} className="api-check">
+          <span>{t(`api.request.${k}`)}</span>
           <input type="checkbox" checked={s[k]} onChange={(e) => set(k, e.target.checked)} />
-          {t(`api.request.${k}`)}
         </label>
       ))}
       <TransportSettings
@@ -288,24 +286,13 @@ export default function RequestFields(props: Props) {
   if (doc.body && doc.body.type !== 'none')
     defaults.push({ name: 'Content-Type', value: t('api.request.atSend') });
   return (
-    <>
-      <RequestRows
-        kind="headers"
-        root={root}
-        rows={doc.headers ?? []}
-        change={(headers) => patch({ headers })}
-      />
-      {[...inherited, ...defaults.filter((h) => !existing.has(h.name.toLowerCase()))].map(
-        (h, i) => (
-          <div key={i} className="api-derived-header">
-            <span>{h.name}</span>
-            <span>{privateField(h.name) ? '••••' : h.value}</span>
-            <small>
-              {t(i < inherited.length ? 'api.request.inherited' : 'api.request.automatic')}
-            </small>
-          </div>
-        ),
-      )}
-    </>
+    <RequestRows
+      kind="headers"
+      root={root}
+      rows={doc.headers ?? []}
+      change={(headers) => patch({ headers })}
+      inherited={inherited}
+      automatic={defaults.filter((h) => !existing.has(h.name.toLowerCase()))}
+    />
   );
 }

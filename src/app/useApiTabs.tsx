@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { defaultChoice, Dialog } from '../components/Dialog';
 import { tr } from '../lib/i18n';
 import { PlainTab } from './GroupTabBar';
+import { focusSelectedTab } from './WorkspaceGrid';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 import type { ApiRequestLocation } from '../features/api/collections/model';
@@ -10,11 +11,15 @@ import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import type { VaultReady } from '../lib/useSource';
 import type { RequestData } from '../features/api/request/model';
+import { blankRequest, isBlankDraft } from '../features/api/request/draft';
+import { storeRequest } from '../features/api/collections/requestFolder';
 import type { DraftLocation } from '../features/api/request/useRequest';
 import { restoreMocks } from '../features/api/mock/restore';
+import { measurementSeed, type MeasurementSeed } from '../features/api/load/measurementSeed';
 const LoadPane = lazy(() => import('../features/api/load/LoadPane'));
+const ServerMeasurement = lazy(() => import('../features/api/load/ServerMeasurement'));
 const RunnerPane = lazy(() => import('../features/api/runner/RunnerPane'));
-const MockPane = lazy(() => import('../features/api/mock/MockPane'));
+const MockPane = lazy(() => import('./ApiMockWorkspacePane'));
 const SaveDraftDialog = lazy(() => import('../features/api/collections/SaveDraftDialog'));
 const VariablePane = lazy(() => import('../features/api/variables/VariablePane'));
 const TcpPane = lazy(() => import('../features/api/tcp/TcpPane'));
@@ -24,6 +29,7 @@ type Entry = ApiRequestLocation & {
   id: string;
   dirty: boolean;
   initial?: RequestData;
+  measurement?: MeasurementSeed;
   production?: string | null;
 };
 const ref = (id: string): ApiTab => ({ kind: 'api', id });
@@ -39,6 +45,7 @@ export function useApiTabs(
     void restoreMocks(fail);
   }, [fail]);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const recent = useRef<string[]>([]);
   const [saveAs, setSaveAs] = useState<{
     root: string;
     document: RequestData;
@@ -52,6 +59,7 @@ export function useApiTabs(
   const hasUnsaved = entries.some((e) => e.dirty);
   const find = (key: string) => entries.find((e) => tabKey(ref(e.id)) === key);
   const forget = (entry: Entry) => {
+    recent.current = recent.current.filter((id) => id !== entry.id);
     setEntries((old) => old.filter((e) => e.id !== entry.id));
     workspace.close(tabKey(ref(entry.id)));
   };
@@ -83,11 +91,16 @@ export function useApiTabs(
     confirm?.finish(discard);
     setConfirm(null);
   };
-  function open(location: ApiRequestLocation, newTab = false) {
+  function open(location: ApiRequestLocation & { measurement?: MeasurementSeed }, newTab = false) {
+    if (location.initial) {
+      draft(location.initial, location.root);
+      return;
+    }
     const current =
       !newTab &&
       entries.find(
         (e) =>
+          !e.measurement &&
           e.root === location.root &&
           e.path === location.path &&
           e.documentKind === location.documentKind,
@@ -97,16 +110,41 @@ export function useApiTabs(
     workspace.open(ref(id));
     closeDrawer();
   }
-  function draft(initial: RequestData, root: string) {
+  function draft(initial: RequestData, root: string, keepSidebar = false) {
     const id = crypto.randomUUID();
     setEntries((old) => [
       ...old,
-      { root, path: '', name: initial.name, method: initial.method, initial, id, dirty: true },
+      {
+        root,
+        path: '',
+        name: initial.name,
+        method: initial.method,
+        initial,
+        id,
+        dirty: !isBlankDraft(initial),
+      },
     ]);
     workspace.open(ref(id));
-    closeDrawer();
+    if (!keepSidebar) closeDrawer();
+  }
+  function openMeasurement(measurement?: MeasurementSeed) {
+    open(
+      {
+        root: '',
+        path: '',
+        name: tr('api.load.serverMeasurement'),
+        method: null,
+        documentKind: 'serverMeasurement',
+        measurement,
+      },
+      !!measurement,
+    );
   }
   const focused = find(workspace.focusedGroup.active ?? '');
+  const focusedId = focused?.id;
+  useEffect(() => {
+    if (focusedId) recent.current = [focusedId, ...recent.current.filter((id) => id !== focusedId)];
+  }, [focusedId]);
   const receive = ({ url, profileId }: HandoffOf<'apiRequest'>) =>
     draft(
       {
@@ -119,12 +157,22 @@ export function useApiTabs(
     );
   return {
     receive,
+    enter(keepSidebar: boolean) {
+      const entry = focused ?? entries.find((e) => e.id === recent.current[0]) ?? entries.at(-1);
+      if (entry) {
+        workspace.open(ref(entry.id));
+        if (!keepSidebar) closeDrawer();
+      } else {
+        draft(blankRequest(), '', keepSidebar);
+      }
+      if (!keepSidebar) focusSelectedTab();
+    },
     sidebarTask,
     originAccess: sources,
     sidebarDone: () => setSidebarTask(null),
     actions: {
-      newRequest: () =>
-        draft({ name: tr('api.newDraft'), method: 'GET', url: '' }, focused?.root ?? ''),
+      newRequest: () => draft(blankRequest(), focused?.root ?? ''),
+      openServerMeasurement: () => openMeasurement(),
       sidebar: (action: 'find' | 'import') => {
         setSidebarTask({ action });
         showSidebar();
@@ -188,7 +236,9 @@ export function useApiTabs(
       return (
         entry && (
           <Suspense fallback={null}>
-            {entry.documentKind === 'load' ? (
+            {entry.documentKind === 'serverMeasurement' ? (
+              <ServerMeasurement initial={entry.measurement} />
+            ) : entry.documentKind === 'load' ? (
               <LoadPane
                 root={entry.root}
                 name={entry.name}
@@ -236,11 +286,17 @@ export function useApiTabs(
             ) : (
               <ApiPane
                 {...sources}
+                onMeasure={(doc, inherited) => openMeasurement(measurementSeed(doc, inherited))}
+                tabKey={tabKey(tab)}
                 create={
                   entry.initial && {
                     initial: entry.initial,
-                    saveAs: (document) =>
-                      new Promise((finish) => setSaveAs({ root: entry.root, document, finish })),
+                    saveAs: (document, folder) =>
+                      folder
+                        ? storeRequest(folder, document)
+                        : new Promise((finish) =>
+                            setSaveAs({ root: entry.root, document, finish }),
+                          ),
                     saved: (location) =>
                       setEntries((old) =>
                         old.map((e) =>

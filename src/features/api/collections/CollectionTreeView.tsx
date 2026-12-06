@@ -1,8 +1,18 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
 import { anchorBelow, isMenuKey, type MenuPoint } from '../../../components/ContextMenu';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { treeKey, typeAhead } from '../../../lib/treeNavigation';
+import type { SidebarRow } from '../load/LoadList';
+import { onRequestFiled } from './requestFolder';
 import {
   dropAction,
   parentOf,
@@ -14,16 +24,26 @@ import {
 
 type Gesture = { source: ApiRow; pointer: number; x: number; y: number; active: boolean };
 type Props = {
-  rows: ApiRow[];
+  rows: SidebarRow[];
   searching: boolean;
   toggle(row: ApiRow): void;
-  activate(row: ApiRow): void;
+  activate(row: SidebarRow): void;
+  rename(row: ApiRow): void;
   menu(row: ApiRow, point: MenuPoint): void;
   move(root: string, target: string, action: MoveAction): void;
 };
 
-export function CollectionTreeView({ rows, searching, toggle, activate, menu, move }: Props) {
+export function CollectionTreeView({
+  rows,
+  searching,
+  toggle,
+  activate,
+  menu,
+  move,
+  rename,
+}: Props) {
   const t = useTranslation();
+  const movableRows = useMemo(() => rows.filter((r) => !r.document), [rows]);
   const list = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const [selected, select] = useState<string | null>(null);
@@ -33,6 +53,22 @@ export function CollectionTreeView({ rows, searching, toggle, activate, menu, mo
   const gesture = useRef<Gesture | null>(null);
   const [over, setOver] = useState<DropPoint | null>(null);
   const ignoreClick = useRef(false);
+  const filed = useRef<string | null>(null);
+  useEffect(
+    () =>
+      onRequestFiled(({ root, path }) => {
+        filed.current = rowKey(root, path);
+      }),
+    [],
+  );
+  useLayoutEffect(() => {
+    const button = filed.current && buttons.current.get(filed.current);
+    if (button) {
+      filed.current = null;
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: 'nearest' });
+    }
+  }, [rows]);
 
   useLayoutEffect(() => {
     if (stop && focused.current && document.activeElement === document.body)
@@ -42,12 +78,13 @@ export function CollectionTreeView({ rows, searching, toggle, activate, menu, mo
   function pointAt(event: PointerEvent) {
     const element = document
       .elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>('[data-api-row]');
+      ?.closest('.api-tree-item')
+      ?.querySelector<HTMLElement>('[data-api-row]');
     const row =
       element &&
       list.current?.contains(element) &&
       rows.find((r) => r.key === element.dataset.apiRow);
-    if (!element || !row) return null;
+    if (!element || !row || row.document) return null;
     const rect = element.getBoundingClientRect();
     const y = (event.clientY - rect.top) / rect.height;
     const side =
@@ -84,7 +121,7 @@ export function CollectionTreeView({ rows, searching, toggle, activate, menu, mo
         g.active = true;
         ignoreClick.current = true;
         const point = pointAt(event);
-        setOver(point && dropAction(g.source, point, rows) ? point : null);
+        setOver(point && dropAction(g.source, point, movableRows) ? point : null);
         const bounds = list.current!.getBoundingClientRect();
         if (event.clientY < bounds.top + 16) list.current!.scrollTop -= 16;
         else if (event.clientY > bounds.bottom - 16) list.current!.scrollTop += 16;
@@ -95,7 +132,7 @@ export function CollectionTreeView({ rows, searching, toggle, activate, menu, mo
         endDrag();
         if (!g.active) return;
         const point = pointAt(event);
-        const action = point && dropAction(g.source, point, rows);
+        const action = point && dropAction(g.source, point, movableRows);
         if (point && action) move(g.source.root, point.row.root, action);
       }}
       onPointerCancel={endDrag}
@@ -104,122 +141,167 @@ export function CollectionTreeView({ rows, searching, toggle, activate, menu, mo
       {rows.map((row, index) => {
         const directory = row.kind !== 'request';
         return (
-          <button
-            type="button"
-            key={row.key}
-            role="treeitem"
-            className="api-tree-row"
-            data-api-row={row.key}
-            data-drop={over?.row.key === row.key ? over.side : undefined}
-            aria-level={row.depth + 1}
-            aria-selected={row.key === stop}
-            aria-expanded={directory ? row.expanded : undefined}
-            title={row.error || row.path || row.root}
-            tabIndex={row.key === stop ? 0 : -1}
-            style={{ '--api-depth': row.depth } as CSSProperties}
-            ref={(element) => {
-              if (element) buttons.current.set(row.key, element);
-              else buttons.current.delete(row.key);
-            }}
-            onFocus={() => select(row.key)}
-            onClick={() => {
-              if (ignoreClick.current) {
+          <div className="api-tree-item" key={row.key} role="none">
+            <button
+              type="button"
+              role="treeitem"
+              className="api-tree-row"
+              data-api-row={row.key}
+              data-request-folder={directory && !row.error ? true : undefined}
+              data-drop={over?.row.key === row.key ? over.side : undefined}
+              aria-level={row.depth + 1}
+              aria-selected={row.key === stop}
+              aria-expanded={directory ? row.expanded : undefined}
+              aria-label={row.document?.name}
+              aria-description={(row.document && row.method) || undefined}
+              title={row.document ? row.name : row.error || row.path || row.root}
+              tabIndex={row.key === stop ? 0 : -1}
+              style={{ '--api-depth': row.depth } as CSSProperties}
+              ref={(element) => {
+                if (element) buttons.current.set(row.key, element);
+                else buttons.current.delete(row.key);
+              }}
+              onFocus={() => select(row.key)}
+              onClick={() => {
+                if (ignoreClick.current) {
+                  ignoreClick.current = false;
+                  return;
+                }
+                select(row.key);
+                if (row.document) activate(row);
+                else if (directory && !searching) toggle(row);
+              }}
+              onDoubleClick={() => {
+                if (!row.document && (!directory || row.error)) activate(row);
+              }}
+              onContextMenu={(event) => {
+                if (row.document) return;
+                event.preventDefault();
+                event.currentTarget.focus();
+                menu(row, { x: event.clientX, y: event.clientY });
+              }}
+              onPointerDown={(event) => {
                 ignoreClick.current = false;
-                return;
-              }
-              select(row.key);
-              if (directory && !searching) toggle(row);
-            }}
-            onDoubleClick={() => {
-              if (!directory || row.error) activate(row);
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              event.currentTarget.focus();
-              menu(row, { x: event.clientX, y: event.clientY });
-            }}
-            onPointerDown={(event) => {
-              ignoreClick.current = false;
-              if (event.button !== 0 || !event.isPrimary || searching || !row.path || row.error)
-                return;
-              // Tauri reserves native drag/drop for files. Pointer capture works in both webviews.
-              event.currentTarget.setPointerCapture(event.pointerId);
-              gesture.current = {
-                source: row,
-                pointer: event.pointerId,
-                x: event.clientX,
-                y: event.clientY,
-                active: false,
-              };
-            }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (event.key === 'Escape' && gesture.current?.active) {
+                if (
+                  row.document ||
+                  event.button !== 0 ||
+                  !event.isPrimary ||
+                  searching ||
+                  !row.path ||
+                  row.error
+                )
+                  return;
+                // Tauri reserves native drag/drop for files. Pointer capture works in both webviews.
+                event.currentTarget.setPointerCapture(event.pointerId);
+                gesture.current = {
+                  source: row,
+                  pointer: event.pointerId,
+                  x: event.clientX,
+                  y: event.clientY,
+                  active: false,
+                };
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === 'F2' && !row.document && row.path && !row.error) {
+                  event.preventDefault();
+                  rename(row);
+                  return;
+                }
+                if (event.key === 'Escape' && gesture.current?.active) {
+                  event.preventDefault();
+                  endDrag();
+                  return;
+                }
+                if (!row.document && isMenuKey(event)) {
+                  event.preventDefault();
+                  menu(row, anchorBelow(event.currentTarget));
+                  return;
+                }
+                if (event.key === 'Enter' && (!directory || row.error)) {
+                  event.preventDefault();
+                  activate(row);
+                  return;
+                }
+                const typing = event.timeStamp - typed.current.at < 1000;
+                const key = treeKey(event, typing);
+                if (!key) return;
                 event.preventDefault();
-                endDrag();
-                return;
-              }
-              if (isMenuKey(event)) {
-                event.preventDefault();
-                menu(row, anchorBelow(event.currentTarget));
-                return;
-              }
-              if (event.key === 'Enter' && (!directory || row.error)) {
-                event.preventDefault();
-                activate(row);
-                return;
-              }
-              const typing = event.timeStamp - typed.current.at < 1000;
-              const key = treeKey(event, typing);
-              if (!key) return;
-              event.preventDefault();
-              let next: ApiRow | undefined;
-              if (key.kind === 'move')
-                next =
-                  rows[
-                    { next: index + 1, previous: index - 1, first: 0, last: rows.length - 1 }[
-                      key.to
-                    ]
-                  ];
-              else if (key.kind === 'right') {
-                if (directory && !row.expanded) toggle(row);
-                else if (rows[index + 1]?.depth > row.depth) next = rows[index + 1];
-              } else if (key.kind === 'left') {
-                if (row.expanded && !searching) toggle(row);
-                else if (row.path)
-                  buttons.current.get(rowKey(row.root, parentOf(row.path)))?.focus();
-              } else {
-                const labels = rows.map((r) => r.name);
-                let text = (typing ? typed.current.text : '') + key.text;
-                let found = typeAhead(labels, index, text);
-                if (found < 0 && text !== key.text)
-                  found = typeAhead(labels, index, (text = key.text));
-                typed.current = { text, at: event.timeStamp };
-                next = rows[found];
-              }
-              if (next) buttons.current.get(next.key)?.focus();
-            }}
-          >
-            {directory ? (
-              <>
-                <span className="api-chevron" data-expanded={row.expanded}>
-                  <Icon name="chevron" size={12} />
+                let next: ApiRow | undefined;
+                if (key.kind === 'move')
+                  next =
+                    rows[
+                      { next: index + 1, previous: index - 1, first: 0, last: rows.length - 1 }[
+                        key.to
+                      ]
+                    ];
+                else if (key.kind === 'right') {
+                  if (directory && !row.expanded) toggle(row);
+                  else if (rows[index + 1]?.depth > row.depth) next = rows[index + 1];
+                } else if (key.kind === 'left') {
+                  if (row.expanded && !searching) toggle(row);
+                  else if (row.path)
+                    buttons.current
+                      .get(rowKey(row.root, row.document ? '' : parentOf(row.path)))
+                      ?.focus();
+                } else {
+                  const labels = rows.map((r) => r.name);
+                  let text = (typing ? typed.current.text : '') + key.text;
+                  let found = typeAhead(labels, index, text);
+                  if (found < 0 && text !== key.text)
+                    found = typeAhead(labels, index, (text = key.text));
+                  typed.current = { text, at: event.timeStamp };
+                  next = rows[found];
+                }
+                if (next) buttons.current.get(next.key)?.focus();
+              }}
+            >
+              {row.document ? (
+                <span className="api-method api-document-kind" data-method={row.method}>
+                  <Icon name={row.document.kind === 'mock' ? 'server' : 'activity'} size={12} />
+                  {row.method}
                 </span>
-                <Icon name="folder" size={15} />
-              </>
-            ) : (
-              <span className="api-method" data-method={row.method}>
-                {row.method || <Icon name="file" size={14} />}
-              </span>
+              ) : directory ? (
+                <>
+                  <span className="api-chevron" data-expanded={row.expanded}>
+                    <Icon name="chevron" size={12} />
+                  </span>
+                  <Icon name="folder" size={15} />
+                </>
+              ) : (
+                <span className="api-method" data-method={row.method}>
+                  {row.method || <Icon name="file" size={14} />}
+                </span>
+              )}
+              <span className="api-row-name">{row.name}</span>
+              {row.document?.live && (
+                <small className="api-document-live">
+                  :{row.document.live.port} ·{' '}
+                  {t('api.mock.ready', { count: row.document.live.count })}
+                </small>
+              )}
+              {row.specRemoved && <small>{t('api.exchange.missing')}</small>}
+              {row.error && (
+                <span className="api-row-error" aria-label={t('api.invalid')}>
+                  !
+                </span>
+              )}
+            </button>
+            {directory && (
+              <button
+                type="button"
+                className="api-tree-menu"
+                aria-label={t('api.rowActions', { name: row.name })}
+                title={t('api.rowActions', { name: row.name })}
+                aria-haspopup="menu"
+                tabIndex={row.key === stop ? 0 : -1}
+                onFocus={() => select(row.key)}
+                onClick={(event) => menu(row, anchorBelow(event.currentTarget))}
+              >
+                <Icon name="more" size={15} />
+              </button>
             )}
-            <span className="api-row-name">{row.name}</span>
-            {row.specRemoved && <small>{t('api.exchange.missing')}</small>}
-            {row.error && (
-              <span className="api-row-error" aria-label={t('api.invalid')}>
-                !
-              </span>
-            )}
-          </button>
+          </div>
         );
       })}
     </div>

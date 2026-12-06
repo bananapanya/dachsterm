@@ -92,7 +92,10 @@ export async function testApiRunner(page, pid, directory) {
     await expect(confirmation).toBeVisible();
     assert.deepEqual(seen, []);
     await confirmation.getByRole('button', { name: '실행', exact: true }).click();
-    await expect(pane).toContainText('총 4건 · 통과 4 · 실패 0', { timeout: 15000 });
+    await expect(pane.locator('.api-run-report-metrics')).toHaveAccessibleName(
+      /^총 4건 · 통과 4 · 실패 0/,
+      { timeout: 15000 },
+    );
     await expect(pane.getByRole('button', { name: '결과 내보내기' })).toBeVisible();
     assert.deepEqual(seen, [
       ['/two', 'A'],
@@ -106,32 +109,51 @@ export async function testApiRunner(page, pid, directory) {
       .click();
     await expect(pane).toContainText('HTTP 200');
     await expect(pane).toContainText(responseOnly);
-    stage = 'AP.10 saved summary and JUnit export';
+    stage = 'AP.10 saved summary and JSON, HTML and JUnit export';
     const [recent] = await invoke('api_runner_results', { root });
     const saved = await invoke('api_runner_result', { root, id: recent.id });
     assert.equal(saved.cells.length, 4);
     assert.ok(!JSON.stringify(saved).includes(responseOnly));
-    await pane.getByRole('combobox', { name: '결과 파일 형식' }).selectOption('junit');
-    const exported = path.join(directory, 'runner-junit.xml');
-    await pane.getByRole('button', { name: '결과 내보내기' }).click();
-    answerPicker(pid, '실행 결과 저장', exported, 'run-' + saved.timestamp + '.xml');
-    await expect
-      .poll(() => readFile(exported, 'utf8').catch(() => ''), { timeout: 10000 })
-      .toContain('tests="4" failures="0"');
+    for (const format of ['json', 'html', 'junit']) {
+      const extension = format === 'junit' ? 'xml' : format;
+      await pane.getByRole('combobox', { name: '결과 파일 형식' }).selectOption(format);
+      const output = path.join(directory, 'runner-result.' + extension);
+      await pane.getByRole('button', { name: '결과 내보내기' }).click();
+      answerPicker(pid, '실행 결과 저장', output, 'run-' + saved.timestamp + '.' + extension);
+      const read = () => readFile(output, 'utf8');
+      await expect.poll(() => read().catch(() => ''), { timeout: 10000 }).not.toBe('');
+      const content = await read();
+      assert.ok(!content.includes(responseOnly));
+      if (format === 'json') assert.deepEqual(JSON.parse(content).cells, saved.cells);
+      else if (format === 'html')
+        assert.equal(
+          await page.evaluate(
+            (html) =>
+              new DOMParser().parseFromString(html, 'text/html').querySelectorAll('tbody tr')
+                .length,
+            content,
+          ),
+          4,
+        );
+      else assert.ok(content.includes('tests="4" failures="0"'));
+    }
     console.log(
-      'PASS native collection runner reorders requests, confirms production, binds CSV rows, reports check results and exports JUnit without retaining the response body',
+      'PASS native collection runner reorders requests, confirms production, binds CSV rows, reports checks and exports four results to JSON, standalone HTML and JUnit without retaining response bodies',
     );
 
     stage = 'AP.10 stop-iteration policy and cancellation';
     failSecond = true;
     await pane.getByRole('button', { name: '실행 설정' }).click();
+    await pane.locator('summary').filter({ hasText: '고급 설정' }).click();
     await pane.getByLabel('실패 시').selectOption('stopIteration');
     const runConfirmed = async () => {
       await pane.getByRole('button', { name: '실행', exact: true }).click();
       await confirmation.getByRole('button', { name: '실행', exact: true }).click();
     };
     await runConfirmed();
-    await expect(pane).toContainText('총 2건 · 통과 0 · 실패 2');
+    await expect(pane.locator('.api-run-report-metrics')).toHaveAccessibleName(
+      /^총 2건 · 통과 0 · 실패 2/,
+    );
     assert.deepEqual(seen.slice(4), [
       ['/two', 'A'],
       ['/two', 'B'],
@@ -148,6 +170,38 @@ export async function testApiRunner(page, pid, directory) {
       'PASS failed step skips the rest of its iteration and stopping an active run cancels its delay',
     );
 
+    stage = 'AP.10 JSON rows and failure policies';
+    failSecond = true;
+    await pane.getByRole('button', { name: '실행 설정' }).click();
+    await pane.getByLabel('요청 사이 지연 (ms)').fill('0');
+    const jsonFile = path.join(directory, 'runner-rows.json');
+    await writeFile(jsonFile, JSON.stringify([{ batchRow: 'C' }, { batchRow: 'D' }]));
+    await pane.getByRole('button', { name: 'CSV·JSON 데이터 선택' }).click();
+    answerPicker(pid, '실행 데이터 선택', jsonFile);
+    await expect(pane).toContainText('runner-rows.json · 2행');
+    const before = seen.length;
+    await pane.getByLabel('실패 시').selectOption('stop');
+    await runConfirmed();
+    await expect(pane.locator('.api-run-report-metrics')).toHaveAccessibleName(
+      /^총 1건 · 통과 0 · 실패 1/,
+    );
+    assert.deepEqual(seen.slice(before), [['/two', 'C']]);
+    await pane.getByRole('button', { name: '실행 설정' }).click();
+    await pane.getByLabel('실패 시').selectOption('continue');
+    await runConfirmed();
+    await expect(pane.locator('.api-run-report-metrics')).toHaveAccessibleName(
+      /^총 4건 · 통과 2 · 실패 2/,
+    );
+    assert.deepEqual(seen.slice(before + 1), [
+      ['/two', 'C'],
+      ['/one', 'C'],
+      ['/two', 'D'],
+      ['/one', 'D'],
+    ]);
+    console.log(
+      'PASS JSON row data and both stop-run and continue policies matched requests recorded by the server',
+    );
+
     stage = 'AP.13 reimport preview and apply';
     const revised = {
       ...spec,
@@ -155,6 +209,7 @@ export async function testApiRunner(page, pid, directory) {
     };
     await menu('스펙 다시 가져오기…');
     const dialog = page.getByRole('dialog', { name: '스펙 다시 가져오기…' });
+    await dialog.getByRole('button', { name: '붙여 넣기', exact: true }).click();
     await dialog.getByRole('textbox').fill(JSON.stringify(revised));
     await dialog.getByRole('button', { name: '변경 목록 보기' }).click();
     await expect(dialog).toContainText('스펙에 없음 · ' + two.path);

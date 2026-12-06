@@ -26,6 +26,7 @@ export type IconName =
   | 'paste'
   | 'edit'
   | 'rename'
+  | 'eye'
   | 'lock'
   | 'key'
   | 'archive'
@@ -60,6 +61,7 @@ export type IconName =
   | 'play'
   | 'wrapLines';
 const paths: Record<IconName, string> = {
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   expand: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
   collapse: 'M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5',
   pause: 'M8 5v14 M16 5v14',

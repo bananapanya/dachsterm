@@ -1,5 +1,6 @@
 import { Channel } from '@tauri-apps/api/core';
 import { useEffect, useRef, useState } from 'react';
+import { tr } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import type { Source } from '../../../lib/sourceLink';
 import { checked, wireRequest, type Snapshot } from '../request/model';
@@ -83,16 +84,19 @@ export function useRun(root: string) {
     setResult(initial);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let buffered: Message['cell'][] = [];
+    let preparing = '';
     try {
       const steps = [];
       for (const path of paths) {
         if (session.stopped) break;
+        preparing = path;
         const snap = checked(await call<Snapshot>('api_request_read', { root, path }));
         steps.push({
           path,
           request: snap.document.tcp ? snap.document : wireRequest(snap.document, snap),
         });
       }
+      preparing = '';
       if (session.stopped) {
         if (ticket.current === session) setResult(null);
         return;
@@ -130,11 +134,14 @@ export function useRun(root: string) {
           ].slice(0, 50),
         );
       }
+      return true;
     } catch (e) {
       if (ticket.current === session) {
-        setError(errorText(e));
+        const reason = errorText(e);
+        setError(preparing ? tr('api.runner.prepareError', { path: preparing, reason }) : reason);
         setResult(null);
       }
+      return false;
     } finally {
       clearTimeout(timer);
       if (ticket.current === session) {

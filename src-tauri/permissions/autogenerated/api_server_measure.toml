@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-server-measure"
+description = "Enables the api_server_measure command without any pre-configured scope."
+commands.allow = ["api_server_measure"]
+
+[[permission]]
+identifier = "deny-api-server-measure"
+description = "Denies the api_server_measure command without any pre-configured scope."
+commands.deny = ["api_server_measure"]

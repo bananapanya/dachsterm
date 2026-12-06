@@ -1,4 +1,23 @@
 import { expect, test } from '@playwright/test';
+test('mock routes can be reordered with a pointer or keyboard before saving', async ({ page }) => {
+  await page.goto('/tests/ui/fixtures/api-performance.html');
+  const pattern = page.getByLabel('경로 패턴', { exact: true });
+  await pattern.fill('/first');
+  await page.getByRole('button', { name: '라우트 추가' }).click();
+  await pattern.fill('/second');
+  const routes = page.getByRole('group', { name: '라우트', exact: true });
+  const rows = routes.getByRole('listitem');
+  await rows.nth(1).locator('.api-mock-drag').dragTo(rows.nth(0));
+  await expect(rows.nth(0)).toContainText('/second');
+  await expect(pattern).toHaveValue('/second');
+  await routes.getByRole('button', { name: '라우트 아래로' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rows.nth(0)).toContainText('/first');
+  await expect(pattern).toHaveValue('/second');
+  expect(
+    JSON.parse(await page.getByTestId('routes').innerText()).map((r: { path: string }) => r.path),
+  ).toEqual(['/first', '/second']);
+});
 test('mock condition and sequential replies can be edited and reprioritized', async ({ page }) => {
   await page.goto('/tests/ui/fixtures/api-performance.html');
   await page.getByRole('button', { name: '조건 추가' }).click();
@@ -20,7 +39,54 @@ test('dashboard filters a request and exposes cumulative latency bins', async ({
   const dash = page.locator('.api-load-dashboard');
   await dash.getByLabel('요청 흐름').selectOption('orders.req.json');
   await expect(dash.getByRole('img', { name: /p50 ms, p95 ms/ })).toBeVisible();
+  await dash.getByText('시간축과 구간 선택').press('Enter');
+  const cursor = dash.getByRole('slider', { name: /조회 시각/ });
+  await cursor.press('Home');
+  await dash.getByRole('button', { name: '구간 시작 지정' }).press('Enter');
+  await cursor.press('ArrowRight');
+  await dash.getByRole('button', { name: '구간 끝 지정' }).press('Enter');
+  await expect(dash.getByRole('button', { name: '구간 선택 해제' })).toBeVisible();
   await dash.getByText('분포', { exact: true }).click();
   await expect(dash.getByRole('columnheader', { name: 'CDF %' })).toBeVisible();
   await expect(dash.getByRole('cell', { name: '75', exact: true })).toBeVisible();
+});
+
+test('server results chart and error rate describe the completed HTTP samples', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/tests/ui/fixtures/server-measurement.html');
+  await page.getByLabel('서버 URL').fill('https://example.test/orders');
+  await page.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('6');
+  await page.getByRole('button', { name: '실행', exact: true }).click();
+  const results = page.getByRole('region', { name: '측정 결과' });
+  await expect(results.getByRole('status')).toHaveText('완료');
+  await expect(results.getByRole('progressbar', { name: '완료 요청' })).toHaveAttribute(
+    'value',
+    '6',
+  );
+  await expect(results.getByRole('img', { name: /요청 6건의 소요 시간/ })).toBeVisible();
+  await expect(results.getByRole('definition').filter({ hasText: '1건 (16.67%)' })).toBeVisible();
+  await expect(results.getByRole('row', { name: /3 500 86 ms HTTP 오류/ })).toBeVisible();
+  await expect(results.locator('dt', { hasText: '응답 시간 p95' }).locator('..')).toContainText(
+    '122 ms',
+  );
+  const pane = page.getByTestId('api-server-measure');
+  expect(await pane.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test('server measurement shows progress while waiting and can be stopped from the keyboard', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/server-measurement.html?slow');
+  await page.getByLabel('서버 URL').fill('https://example.test/orders');
+  await page.getByRole('button', { name: '실행', exact: true }).press('Enter');
+  const results = page.getByRole('region', { name: '측정 결과' });
+  await expect(results.getByRole('status')).toHaveText('실행 중');
+  await expect(results.getByRole('progressbar')).toHaveAttribute('value', '1');
+  await expect(results.getByText(/경과 [1-9.\d]+초/)).toBeVisible();
+  await page.getByRole('button', { name: '중단', exact: true }).press('Enter');
+  await expect(results.getByRole('status')).toHaveText('중단');
+  await expect(page.getByLabel('서버 URL')).toBeEnabled();
+  await expect(results.getByRole('progressbar')).not.toHaveAttribute('value', '12');
 });

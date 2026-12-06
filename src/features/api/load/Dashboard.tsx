@@ -5,6 +5,7 @@ import { useTranslation } from '../../../lib/i18n';
 import { number, pointMetric, pct, rate, type Event, type Point, type Metric } from './model';
 import { latencies, columns, headings, metricRows } from './report';
 import { Observers } from './Observers';
+import { TimelineNavigation } from './TimelineNavigation';
 
 type Line = { label: string; values: (number | null)[] };
 function graph(
@@ -174,6 +175,9 @@ export function Dashboard({
           ))}
         </select>
       </label>
+      {points.length > 0 && (
+        <TimelineNavigation seconds={x} cursor={cursor} move={setHover} select={setRange} />
+      )}
       {points.length > 0 && (
         <div className="api-load-graphs">
           {chart([

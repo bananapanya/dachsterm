@@ -58,7 +58,12 @@ export async function testApiLoad(page, root, profileId = null, namespace = '', 
     await catalog('save', { name, document: spec });
     await showSidebarView(page, 'API');
     await page.evaluate(() => window.dispatchEvent(new Event('dachsterm.api.loads')));
-    await page.getByRole('button', { name: '▥ ' + name, exact: true }).click();
+    const collection = page.getByRole('treeitem', {
+      name: (await invoke('api_tree', { root })).name,
+      exact: true,
+    });
+    if ((await collection.getAttribute('aria-expanded')) === 'false') await collection.click();
+    await page.getByRole('treeitem', { name, exact: true }).click();
     const pane = page.getByTestId('api-load-pane');
     await pane.getByRole('button', { name: '실행', exact: true }).click();
     let history;

@@ -18,6 +18,7 @@ mod mutations;
 mod request;
 pub(crate) mod runner;
 pub(crate) mod runtime;
+pub(crate) mod server_measure;
 pub(super) mod soap;
 pub(crate) mod tcp;
 mod vars;

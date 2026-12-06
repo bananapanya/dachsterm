@@ -1,9 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { useTranslation } from '../../../lib/i18n';
 import { useApiEditors } from '../ApiEditors';
+import { EditorFontSize } from '../EditorFontSize';
 import { responseBytes, responseText, contentType } from './responseModel';
 import { ResponseTree } from './ResponseTree';
+import { formatBody } from '../request/formatBody';
 import type { AddCheck, AddExtraction, HttpResponse } from './types';
 
 const inlineTags = [
@@ -76,12 +78,58 @@ export function ResponseBody(props: BodyProps) {
     );
   return <DecodedBody {...props} />;
 }
+function FormattedCode({
+  source,
+  language,
+}: {
+  source: string;
+  language: 'json' | 'xml' | 'html';
+}) {
+  const t = useTranslation();
+  const { CodeEditor } = useApiEditors();
+  type FormatResult = { text: string } | { failed: true };
+  const [html, setHtml] = useState<{ source: string; result: FormatResult } | null>(null);
+  useEffect(() => {
+    if (language !== 'html') return;
+    const worker = new Worker(new URL('./formatHtml.worker.ts', import.meta.url), {
+      type: 'module',
+    });
+    worker.onmessage = ({ data }: MessageEvent<FormatResult>) => setHtml({ source, result: data });
+    worker.onerror = () => setHtml({ source, result: { failed: true } });
+    worker.postMessage(source);
+    return () => worker.terminate();
+  }, [source, language]);
+  const formatted = useMemo((): FormatResult | null => {
+    if (language === 'html') return null;
+    try {
+      return { text: formatBody(language, source) };
+    } catch {
+      return { failed: true };
+    }
+  }, [language, source]);
+  const result = language === 'html' && html?.source === source ? html.result : formatted;
+  if (!result)
+    return (
+      <p className="api-response-details" role="status">
+        {t('api.formatting')}
+      </p>
+    );
+  if ('failed' in result)
+    return (
+      <p className="api-response-details" role="alert">
+        {t('api.request.formatInvalid')}
+      </p>
+    );
+  return (
+    <CodeEditor value={result.text} language={language} readOnly ariaLabel={t('api.formatted')} />
+  );
+}
 function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: BodyProps) {
   const t = useTranslation(),
     { CodeEditor, DiffEditor, Pdf } = useApiEditors();
   const mime = contentType(response);
   const binary = /^(image\/|application\/pdf)/i.test(mime);
-  const [mode, setMode] = useState<'raw' | 'pretty' | 'preview' | 'diff'>(
+  const [mode, setMode] = useState<'raw' | 'pretty' | 'formatted' | 'preview' | 'diff'>(
     binary ? 'preview' : 'pretty',
   );
   const pendingFind = useRef(false);
@@ -95,11 +143,13 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
     () => (binary && mode === 'preview' ? '' : responseText(bytes, mime, encoding)),
     [bytes, mime, encoding, mode, binary],
   );
-  const xml = /xml/i.test(mime) || source.trimStart().startsWith('<');
+  const isHtml =
+    /^text\/html\b/i.test(mime) || /^\s*(?:<!doctype\s+html\b|<html[\s>])/i.test(source);
+  const xml = !isHtml && (/xml/i.test(mime) || source.trimStart().startsWith('<'));
   const structured = xml || /json/i.test(mime) || /^[{[]/.test(source.trimStart());
   const preview =
     /^text\/html\b|^image\/(?:png|jpeg|webp|gif|bmp|avif)\b|^application\/pdf\b/i.test(mime);
-  const language = xml ? 'xml' : structured ? 'json' : 'plaintext';
+  const language = isHtml ? 'html' : xml ? 'xml' : structured ? 'json' : 'plaintext';
   const formatted = mode === 'pretty' && structured;
   const large = bytes.length > 2 * 1024 * 1024;
   const html = useMemo(
@@ -114,7 +164,11 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
     [previous, mode, encoding],
   );
   const actual =
-    (mode === 'preview' && !preview) || (mode === 'pretty' && !structured) ? 'raw' : mode;
+    mode === 'pretty' && isHtml
+      ? 'formatted'
+      : (mode === 'preview' && !preview) || (mode === 'pretty' && !structured)
+        ? 'raw'
+        : mode;
   return (
     <div
       className="api-response-body"
@@ -139,16 +193,29 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
         </div>
       )}
       <div className="api-body-tools">
-        <select
-          value={actual}
-          aria-label={t('api.bodyView')}
-          onChange={(e) => setMode(e.target.value as typeof mode)}
-        >
-          {structured && <option value="pretty">{t('api.pretty')}</option>}
-          <option value="raw">{t('api.raw')}</option>
-          {preview && <option value="preview">{t('api.preview')}</option>}
-          {previous && <option value="diff">{t('api.compare')}</option>}
-        </select>
+        <div className="api-response-modes" role="group" aria-label={t('api.bodyView')}>
+          {(
+            [
+              ['formatted', 'api.formatted', structured || isHtml],
+              ['raw', 'api.raw', true],
+              ['pretty', 'api.pretty', structured],
+              ['preview', 'api.preview', preview],
+              ['diff', 'api.compare', !!previous],
+            ] as const
+          )
+            .filter(([, , available]) => available)
+            .map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={actual === key}
+                onClick={() => setMode(key)}
+              >
+                {t(label)}
+              </button>
+            ))}
+        </div>
+        {actual !== 'pretty' && actual !== 'preview' && <EditorFontSize />}
         {formatted && (
           <input
             aria-label={xml ? 'XPath' : 'JSONPath'}
@@ -184,6 +251,14 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
             filter={filter}
             xml={xml}
           />
+        )
+      ) : actual === 'formatted' && language !== 'plaintext' ? (
+        large && !showLarge ? (
+          <button className="api-expand-large" onClick={() => setShowLarge(true)}>
+            {t('api.openFormatted')}
+          </button>
+        ) : (
+          <FormattedCode source={source} language={language} />
         )
       ) : actual === 'preview' ? (
         html !== null ? (

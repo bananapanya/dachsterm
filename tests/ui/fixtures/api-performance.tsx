@@ -1,3 +1,4 @@
+import { ApiEditorProvider } from '../../../src/app/ApiEditorProvider';
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 import { applyTheme } from '../../../src/themes/adapters/css';
@@ -54,4 +55,8 @@ function MetricFixture() {
   );
 }
 applyTheme(getCurrentTheme());
-createRoot(document.getElementById('root')!).render(<MetricFixture />);
+createRoot(document.getElementById('root')!).render(
+  <ApiEditorProvider>
+    <MetricFixture />
+  </ApiEditorProvider>,
+);

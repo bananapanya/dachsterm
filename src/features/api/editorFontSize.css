@@ -1,0 +1,10 @@
+.api-editor-font-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+.api-field-bar:has(.api-editor-font-size),
+.api-body-tools:has(.api-editor-font-size) {
+  flex-wrap: wrap;
+}

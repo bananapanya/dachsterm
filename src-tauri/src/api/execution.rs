@@ -120,6 +120,7 @@ pub async fn api_send(
     save_to_file: bool,
     environment: Option<String>,
     source: Option<SourceArg>,
+    origin_profile: Option<String>,
 ) -> Result<Option<SendResult>> {
     let secret = Zeroizing::new(secret);
     let state = app.state::<AppState>();
@@ -189,6 +190,22 @@ pub async fn api_send(
         } else {
             request.method.clone()
         };
+        let history_origin = if matches!(source, Some(SourceArg::Remote { .. })) {
+            // Never reopen a remote request as a local request after a profile was removed.
+            Some(
+                origin_profile
+                    .filter(|v| uuid::Uuid::parse_str(v).is_ok())
+                    .unwrap_or_else(|| "unavailable".into()),
+            )
+        } else {
+            None
+        };
+        let (history_scope, history_dir) = if path.is_empty() {
+            (String::new(), state.directory.join("api"))
+        } else {
+            (context.id.clone(), context.private.clone())
+        };
+        let history_store = state.store.clone();
         let link_id = match source {
             Some(SourceArg::Remote { connection_id }) => {
                 let remote = state
@@ -233,6 +250,12 @@ pub async fn api_send(
             }
             return Ok(Some(SendResult::Token { oauth }));
         }
+        let attempted_url = if sensitive || request.masks.url {
+            "••••".to_owned()
+        } else {
+            request.masks.redact(request.url.clone())
+        };
+        let started = std::time::Instant::now();
         let send = state.api_runtime.engine.send(
             request,
             &secret,
@@ -241,8 +264,30 @@ pub async fn api_send(
             destination.as_deref(),
         );
         let response = match link_id {
-            Some(id) => state.connections.net.while_active(&id, send).await?,
-            None => send.await?,
+            Some(id) => state.connections.net.while_active(&id, send).await,
+            None => send.await,
+        };
+        let response = match response {
+            Ok(response) => response,
+            Err(error) => {
+                if !batch {
+                    let entry = history::Entry::new(
+                        path,
+                        history_origin,
+                        method,
+                        &attempted_url,
+                        0,
+                        started.elapsed().as_secs_f64() * 1000.0,
+                    );
+                    state
+                        .api_runtime
+                        .history(move || {
+                            history::append(&history_store, &history_scope, &history_dir, entry)
+                        })
+                        .await?;
+                }
+                return Err(error);
+            }
         };
         let (response, checks) = if assertions.is_empty() {
             (response, vec![])
@@ -273,11 +318,12 @@ pub async fn api_send(
             })
             .await?
         };
-        let history_error = if path.is_empty() || batch {
+        let history_error = if batch {
             None
         } else {
             let entry = history::Entry::new(
                 path,
+                history_origin,
                 method,
                 response
                     .timeline
@@ -288,7 +334,9 @@ pub async fn api_send(
             );
             state
                 .api_runtime
-                .history(move || history::append(&context.private, entry))
+                .history(move || {
+                    history::append(&history_store, &history_scope, &history_dir, entry)
+                })
                 .await
                 .err()
         };
@@ -333,11 +381,37 @@ pub async fn api_cookies_clear(app: AppHandle, root: String) -> Result<()> {
         .await
 }
 
+async fn access_history<T: Send + 'static>(
+    app: &AppHandle,
+    root: String,
+    work: impl FnOnce(&crate::storage::Store, &str) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    let state = app.state::<AppState>();
+    let (scope, dir) = if root.is_empty() {
+        (String::new(), state.directory.join("api"))
+    } else {
+        let context = context(app, root, None).await?;
+        (context.id, context.private)
+    };
+    let store = state.store.clone();
+    state
+        .api_runtime
+        .history(move || {
+            history::migrate(&store, &scope, &dir)?;
+            work(&store, &scope)
+        })
+        .await
+}
+
 #[tauri::command]
 pub async fn api_history(app: AppHandle, root: String) -> Result<Vec<history::Entry>> {
-    let context = context(&app, root, None).await?;
-    app.state::<AppState>()
-        .api_runtime
-        .history(move || history::list(&context.private))
-        .await
+    access_history(&app, root, |store, scope| store.api_history(scope)).await
+}
+
+#[tauri::command]
+pub async fn api_history_delete(app: AppHandle, root: String, id: i64) -> Result<()> {
+    access_history(&app, root, move |store, scope| {
+        store.delete_api_history(scope, id)
+    })
+    .await
 }

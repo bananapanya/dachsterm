@@ -52,6 +52,7 @@
   padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: thin;
   background: var(--window-subtle, var(--color-surface-subtle));
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
 }

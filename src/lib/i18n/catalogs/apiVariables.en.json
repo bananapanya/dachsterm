@@ -2,6 +2,8 @@
   "api.request.variables": "Variables & extraction",
   "api.response.checks": "Checks",
   "api.vars.environment": "Environment",
+  "api.vars.variableEnvironment": "Variable environment",
+  "api.vars.notSelected": "None selected",
   "api.vars.environments": "Environments",
   "api.vars.editEnvironment": "Edit environments…",
   "api.vars.noEnvironment": "No environment",

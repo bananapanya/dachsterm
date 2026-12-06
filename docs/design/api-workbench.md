@@ -92,9 +92,10 @@
 
 ### 3.2 컬렉션 폴더에 두지 않는 것
 
-아래는 앱 데이터 폴더의 `api/<컬렉션 ID>/`에 둔다. 컬렉션을 Git에 넣어도 개인 기록과 비밀이 따라가지 않게 하기 위해서다.
+일반 요청의 전송 기록은 앱 데이터의 `sessions.sqlite3`에 자동 저장한다. 미저장 요청과 각 컬렉션별로 최근 500건을 보관한다. 기록에는 메서드, 쿼리 값을 가린 URL, 상태, 소요 시간, 전송 시각과 해당 요청의 상대 경로·출발지만 남는다. 각 행을 삭제할 수 있다. 기존 `history.json`은 처음 읽을 때 SQLite로 이관한다.
 
-- 요청 기록: 최근 500건, 비밀 값은 가린 채 저장
+다음 개인 데이터는 컬렉션을 Git에 넣어도 공유되지 않도록 앱 데이터의 `api/<컬렉션 ID>/` 또는 OS 보안 저장소에 보관한다.
+
 - 쿠키 저장소: 컬렉션별, 지우기 가능
 - 실행기·부하 결과(§8·§9)
 - `$seq` 카운터의 현재 값
@@ -632,7 +633,7 @@ src-tauri/src/api/
   runner.rs          실행기
   load/              스케줄러, 사용자 태스크, 히스토그램 집계, 기준 판정, 결과 저장·보고서
   import/            openapi, postman, bruno, insomnia, har, wsdl
-  history.rs         요청 기록, 실행 기록 (앱 데이터)
+  history.rs         요청 기록의 비밀 마스킹과 기존 파일 이관 (SQLite 저장은 storage/api_history.rs)
 ```
 
 - 연결층은 `net_tools/dial.rs`를 쓴다. HTTP 쪽에서 필요한 것(스트림 반환, 취소)이 공용으로 부족하면 `dial.rs`를 넓히고 복사하지 않는다.
@@ -642,7 +643,7 @@ src-tauri/src/api/
 - IPC 명령 초안(이름은 동작대로. 등록은 engineering-rules §5의 네 곳):
   - 컬렉션: `api_collection_open`, `api_collection_create`, `api_collection_close`, `api_collection_list`, `api_tree`, `api_item_read`, `api_item_write`, `api_item_move`, `api_item_delete`
   - 변수: `api_resolve_preview`, `api_secret_set`, `api_secret_clear`
-  - 보내기: `api_send`, `api_send_cancel`, `api_history`, `api_cookies`, `api_cookies_clear`
+  - 보내기: `api_send`, `api_send_cancel`, `api_history`, `api_history_delete`, `api_cookies`, `api_cookies_clear`
   - TCP: `api_tcp_open`, `api_tcp_send`, `api_tcp_close`
   - Mock: `api_mock_start`, `api_mock_stop`, `api_mock_status`
   - 실행: `api_run_start`, `api_run_stop`, `api_load_start`, `api_load_adjust`, `api_load_stop`, `api_results`, `api_result_read`, `api_result_export`

@@ -33,7 +33,8 @@ export type ApiRow = {
 };
 
 export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name'> & {
-  documentKind?: 'variables' | 'mock' | 'runner' | 'load';
+  initial?: import('../request/model').RequestData;
+  documentKind?: 'variables' | 'mock' | 'runner' | 'load' | 'serverMeasurement';
 };
 export type OpenApiRequest = (location: ApiRequestLocation, newTab?: boolean) => void;
 

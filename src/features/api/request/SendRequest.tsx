@@ -8,12 +8,14 @@ export function SendRequest({
   send,
   cancel,
   copy,
+  measure,
 }: {
   running: boolean;
   ready: boolean;
   send: (file?: boolean) => void;
   cancel: () => void;
   copy: () => void;
+  measure?: () => void;
 }) {
   const t = useTranslation();
   const [menu, setMenu] = useState(false);
@@ -53,6 +55,17 @@ export function SendRequest({
       </button>
       {menu && (
         <div className="api-send-menu" role="menu">
+          {measure && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                measure();
+              }}
+            >
+              {t('api.measure.openRequest')}
+            </button>
+          )}
           <button
             role="menuitem"
             onClick={() => {

@@ -15,7 +15,10 @@ const INVALID: Msg = Msg::NATIVE_API_EXCHANGE_SOURCE;
 #[derive(serde::Serialize)]
 #[serde(untagged)]
 pub enum ImportSource {
-    Text(String),
+    File {
+        name: String,
+        text: String,
+    },
     Bruno {
         #[serde(rename = "brunoDirectory")]
         directory: String,
@@ -26,18 +29,22 @@ pub enum ImportSource {
 pub async fn api_exchange_read(
     app: AppHandle,
     path: Option<String>,
+    spec_only: Option<bool>,
 ) -> Result<Option<ImportSource>> {
+    let spec_only = spec_only.unwrap_or(false);
     let file = match path {
         Some(path) => PathBuf::from(path),
         None => {
-            let Some(selected) = rfd::AsyncFileDialog::new()
-                .add_filter(
+            let dialog = rfd::AsyncFileDialog::new();
+            let dialog = if spec_only {
+                dialog.add_filter("OpenAPI / WSDL", &["json", "yaml", "yml", "wsdl", "xml"])
+            } else {
+                dialog.add_filter(
                     "OpenAPI / WSDL / Postman / Insomnia / HAR / curl",
                     &["json", "yaml", "yml", "txt", "curl", "har", "wsdl", "xml"],
                 )
-                .pick_file()
-                .await
-            else {
+            };
+            let Some(selected) = dialog.pick_file().await else {
                 return Ok(None);
             };
             selected.path().into()
@@ -45,7 +52,11 @@ pub async fn api_exchange_read(
     };
     blocking(app, move |_| {
         let meta = fs::symlink_metadata(&file).map_err(disk)?;
-        if meta.is_dir() && !files::is_link(&meta) && file.join("bruno.json").is_file() {
+        if !spec_only
+            && meta.is_dir()
+            && !files::is_link(&meta)
+            && file.join("bruno.json").is_file()
+        {
             return Ok(Some(ImportSource::Bruno {
                 directory: super::path_text(&file)?.to_owned(),
             }));
@@ -53,7 +64,14 @@ pub async fn api_exchange_read(
         if !meta.is_file() || files::is_link(&meta) || meta.len() > LIMIT as u64 {
             return Err(INVALID.into());
         }
-        Ok(Some(ImportSource::Text(wsdl_source::read(&file)?)))
+        Ok(Some(ImportSource::File {
+            name: file
+                .file_name()
+                .and_then(|s| s.to_str())
+                .ok_or(INVALID)?
+                .into(),
+            text: wsdl_source::read(&file)?,
+        }))
     })
     .await
 }
