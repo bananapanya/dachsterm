@@ -1,0 +1,31 @@
+[workspace]
+
+[package]
+name = "api-dependency-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+http2 = ["dep:h2", "dep:http", "dep:tokio"]
+yaml-org = ["dep:yaml_serde"]
+yaml-saphyr = ["dep:serde-saphyr"]
+histogram = ["dep:hdrhistogram"]
+certificate = ["dep:rcgen"]
+pfx = ["dep:p12-keystore"]
+jsonpath = ["dep:serde_json_path"]
+xpath = ["dep:sxd-document", "dep:sxd-xpath"]
+
+[dependencies]
+serde_json = "=1.0.154"
+h2 = { version = "=0.4.21", optional = true }
+http = { version = "=1.5.0", optional = true }
+tokio = { version = "=1.54.1", optional = true, features = ["rt", "io-util", "macros"] }
+yaml_serde = { version = "=0.10.7", optional = true }
+serde-saphyr = { version = "=2.2.0", default-features = false, features = ["deserialize"], optional = true }
+hdrhistogram = { version = "=7.6.0", default-features = false, optional = true }
+rcgen = { version = "=0.14.11", default-features = false, features = ["ring", "zeroize"], optional = true }
+p12-keystore = { version = "=0.4.2", default-features = false, optional = true }
+serde_json_path = { version = "=0.7.2", default-features = false, optional = true }
+sxd-document = { version = "=0.3.2", optional = true }
+sxd-xpath = { version = "=0.4.2", optional = true }
