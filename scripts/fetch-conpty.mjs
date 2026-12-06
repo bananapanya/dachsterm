@@ -25,18 +25,27 @@ function checkSigner(file) {
   if (process.platform !== 'win32') return;
   const script =
     '$s = Get-AuthenticodeSignature -LiteralPath $env:CONPTY_FILE; "$($s.Status)|$($s.SignerCertificate.Subject)"';
+  // Started from PowerShell 7, as the CI step is, PSModulePath lists PowerShell 7's own modules
+  // first, and Windows PowerShell then fails to load Get-AuthenticodeSignature from them. Without
+  // the variable it uses its own.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'psmodulepath'),
+  );
   const result = spawnSync(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-Command', script],
     {
       encoding: 'utf8',
       windowsHide: true,
-      env: { ...process.env, CONPTY_FILE: file },
+      env: { ...env, CONPTY_FILE: file },
     },
   );
-  const [status, subject] = result.stdout.trim().split('|');
+  const [status, subject] = (result.stdout ?? '').trim().split('|');
   if (status !== 'Valid' || subject !== manifest.signer)
-    throw new Error(`${path.basename(file)}: signature ${status}, signer ${subject}`);
+    throw new Error(
+      `${path.basename(file)}: signature ${status}, signer ${subject}` +
+        (result.stderr?.trim() ? `\n${result.stderr.trim()}` : ''),
+    );
 }
 
 async function checkFile(name, file) {
