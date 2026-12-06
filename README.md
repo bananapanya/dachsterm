@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/splatoon-git/dachsterm-workspace/releases/latest"><img src="https://img.shields.io/github/v/release/splatoon-git/dachsterm-workspace?include_prereleases&label=release" alt="최신 릴리스"></a>
-  <a href="https://github.com/splatoon-git/dachsterm-workspace/actions/workflows/windows.yml"><img src="https://github.com/splatoon-git/dachsterm-workspace/actions/workflows/windows.yml/badge.svg" alt="Windows verification"></a>
-  <a href="https://github.com/splatoon-git/dachsterm-workspace/actions/workflows/macos.yml"><img src="https://github.com/splatoon-git/dachsterm-workspace/actions/workflows/macos.yml/badge.svg" alt="macOS verification"></a>
+  <a href="https://github.com/bananapanya/dachsterm/releases/latest"><img src="https://img.shields.io/github/v/release/bananapanya/dachsterm?include_prereleases&label=release" alt="최신 릴리스"></a>
+  <a href="https://github.com/bananapanya/dachsterm/actions/workflows/windows.yml"><img src="https://github.com/bananapanya/dachsterm/actions/workflows/windows.yml/badge.svg" alt="Windows verification"></a>
+  <a href="https://github.com/bananapanya/dachsterm/actions/workflows/macos.yml"><img src="https://github.com/bananapanya/dachsterm/actions/workflows/macos.yml/badge.svg" alt="macOS verification"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache License 2.0"></a>
 </p>
 
@@ -39,11 +39,11 @@ DachsTerm은 서버 작업에 필요한 도구를 한 앱에 모은 무료 SSH �
 - **비밀은 OS에 맡긴다.** 비밀번호와 Passphrase는 Windows 자격 증명 관리자와 macOS 키체인에 보관하고 앱의 DB에는 참조만 둔다.
 
 > [!NOTE]
-> **0.x 베타다.** 화면은 한국어와 영어를 제공한다(**설정 → 언어**). Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/splatoon-git/dachsterm-workspace/issues)로 알려 주면 좋다.
+> **0.x 베타다.** 화면은 한국어와 영어를 제공한다(**설정 → 언어**). Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/bananapanya/dachsterm/issues)로 알려 주면 좋다.
 
 ## 설치
 
-[최신 릴리스](https://github.com/splatoon-git/dachsterm-workspace/releases/latest)에서 OS에 맞는 파일을 받는다.
+[최신 릴리스](https://github.com/bananapanya/dachsterm/releases/latest)에서 OS에 맞는 파일을 받는다.
 
 | OS | 파일 |
 |---|---|
@@ -171,7 +171,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 - SSH 키 전달과 Git 자격 증명 전달은 요청마다 창 안에서 승인을 받는다.
 - 업데이트는 배포 서명이 맞을 때만 설치하고, 확인 요청에는 세션·계정 정보가 들어가지 않는다.
 
-자세한 동작은 [사용 안내서](docs/user-guide.md#인증정보-보관)에 있다. 보안 문제는 공개 이슈 대신 저장소의 [Security 탭](https://github.com/splatoon-git/dachsterm-workspace/security)에서 비공개로 신고해 주기 바란다.
+자세한 동작은 [사용 안내서](docs/user-guide.md#인증정보-보관)에 있다. 보안 문제는 공개 이슈 대신 저장소의 [Security 탭](https://github.com/bananapanya/dachsterm/security)에서 비공개로 신고해 주기 바란다.
 
 ## 문서
 
@@ -186,8 +186,8 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 **필요 환경**: [Node.js](https://nodejs.org/) 24 이상, [rustup](https://rustup.rs/)(툴체인은 `rust-toolchain.toml`이 지정), [Tauri 요구 사항](https://v2.tauri.app/start/prerequisites/)의 OS별 도구.
 
 ```sh
-git clone https://github.com/splatoon-git/dachsterm-workspace.git
-cd dachsterm-workspace
+git clone https://github.com/bananapanya/dachsterm.git
+cd dachsterm
 npm ci
 npm run tauri -- dev                        # 네이티브 앱 개발 실행
 npm run dev                                 # 브라우저에서 UI만 실행 (백엔드 없음)
@@ -210,7 +210,7 @@ scripts/      검사·빌드 스크립트와 Docker 기반 실환경 테스트 �
 vendor/       패치해 쓰는 외부 크레이트(ssh-key)
 ```
 
-React는 화면과 터미널 렌더링만 맡고 연결, 전송, 저장은 Rust가 소유한다. 버그 보고와 제안은 [이슈](https://github.com/splatoon-git/dachsterm-workspace/issues)로 받는다. 코드를 고치기 전에 [개발 가이드](docs/development.md)와 [구현 규칙](docs/engineering-rules.md)을 먼저 읽어 주기 바란다.
+React는 화면과 터미널 렌더링만 맡고 연결, 전송, 저장은 Rust가 소유한다. 버그 보고와 제안은 [이슈](https://github.com/bananapanya/dachsterm/issues)로 받는다. 코드를 고치기 전에 [개발 가이드](docs/development.md)와 [구현 규칙](docs/engineering-rules.md)을 먼저 읽어 주기 바란다.
 
 ## 후원
 
