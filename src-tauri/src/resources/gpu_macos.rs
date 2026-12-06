@@ -56,7 +56,11 @@ impl Key {
     fn new(text: &std::ffi::CStr) -> Option<Key> {
         // SAFETY: a NUL-terminated literal in UTF-8.
         let made = unsafe { CFStringCreateWithCString(std::ptr::null(), text.as_ptr(), UTF8) };
-        (!made.is_null()).then_some(Key(made))
+        if made.is_null() {
+            None
+        } else {
+            Some(Key(made))
+        }
     }
 }
 impl Drop for Key {
@@ -82,7 +86,11 @@ impl Property {
     fn of(entry: IoObject, key: &Key) -> Option<Property> {
         // SAFETY: the entry is a live registry object and the key a live string.
         let found = unsafe { IORegistryEntryCreateCFProperty(entry, key.0, std::ptr::null(), 0) };
-        (!found.is_null()).then_some(Property(found))
+        if found.is_null() {
+            None
+        } else {
+            Some(Property(found))
+        }
     }
     fn is(&self, kind: unsafe extern "C" fn() -> usize) -> bool {
         // SAFETY: the object is a live CoreFoundation object.
@@ -220,6 +228,20 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_registry_property_returns_none() {
+        unsafe extern "C" {
+            fn IORegistryGetRootEntry(main: u32) -> IoObject;
+        }
+        let key = Key::new(c"DachsTermMissingTestProperty").unwrap();
+        // SAFETY: the root entry belongs to this caller and is released after the lookup.
+        let entry = unsafe { IORegistryGetRootEntry(0) };
+        assert_ne!(entry, 0);
+        let property = Property::of(entry, &key);
+        unsafe { IOObjectRelease(entry) };
+        assert!(property.is_none());
+    }
 
     #[test]
     fn reads_the_creator_process() {

@@ -1,4 +1,5 @@
 //! Phase 0 laboratory binary. No desktop commands or persisted credentials.
+mod http;
 mod socks;
 use anyhow::{Context, Result, ensure};
 use russh::{
@@ -57,12 +58,18 @@ fn value(key: &str) -> Result<String> {
         .map_err(|_| anyhow::anyhow!("missing fixture input"))
 }
 async fn connect(pin: Vec<u8>) -> Result<(Session, mpsc::Receiver<Channel<client::Msg>>)> {
-    let (tx, rx) = mpsc::channel(4);
     let config = client::Config {
         inactivity_timeout: Some(Duration::from_secs(20)),
         channel_buffer_size: 16,
         ..Default::default()
     };
+    connect_with_config(pin, config).await
+}
+async fn connect_with_config(
+    pin: Vec<u8>,
+    config: client::Config,
+) -> Result<(Session, mpsc::Receiver<Channel<client::Msg>>)> {
+    let (tx, rx) = mpsc::channel(4);
     let port: u16 = value("PORT")?.parse()?;
     let session = timeout(
         Duration::from_secs(10),
@@ -446,6 +453,11 @@ fn ssh2_comparison() -> Result<()> {
 }
 async fn run() -> Result<()> {
     let pin = PublicKey::from_openssh(&value("HOST_KEY")?)?.to_bytes()?;
+    if std::env::args().nth(1).as_deref() == Some("--http") {
+        return timeout(Duration::from_secs(120), http::measure(pin))
+            .await
+            .context("HTTP measurement timed out")?;
+    }
     for (name, operation) in [
         ("authentication and PTY", 0),
         ("concurrent SFTP and cancel", 1),
@@ -474,5 +486,5 @@ async fn main() {
         eprintln!("FAIL SSH probe; see last RUN/PASS stage (error payload redacted)");
         std::process::exit(1);
     }
-    println!("PASS all implemented Windows/Linux OpenSSH probes");
+    println!("PASS requested OpenSSH probe completed");
 }

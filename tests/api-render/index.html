@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <title>API 작업대 렌더링 실측</title>
+  <button type="button">실측 시작</button>
+  <pre aria-live="polite"></pre>
+  <script src="measure.js"></script>
+  <script>
+    const button = document.querySelector('button');
+    const result = document.querySelector('pre');
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        result.textContent = JSON.stringify(await globalThis.measureApiRendering(), null, 2);
+      } catch (error) {
+        result.textContent = String(error);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  </script>
+</html>

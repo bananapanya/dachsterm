@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import path from 'node:path';
 const name = `dachsterm-probe-${randomUUID()}`;
+const measureHttp = process.argv.includes('--http');
+const httpFixture = `${name}-http`;
 const env = {
   ...process.env,
   PATH: `${path.join(homedir(), '.cargo', 'bin')}${path.delimiter}${process.env.PATH}`,
@@ -21,9 +23,18 @@ async function run(command, args, options = {}) {
     );
   });
 }
+async function waitForFixture(args, label) {
+  for (let i = 0; i < 60; i++) {
+    if (spawnSync('docker', args, { stdio: 'ignore', timeout: 3000 }).status === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`${label} startup timeout`);
+}
 let created = false;
+let httpCreated = false;
 try {
-  await run('cargo', ['build', '--locked', '-p', 'dachsterm-ssh-probe']);
+  const profile = measureHttp ? ['--release'] : [];
+  await run('cargo', ['build', ...profile, '--locked', '-p', 'dachsterm-ssh-probe']);
   await run('docker', ['build', '-t', 'dachsterm-openssh-probe', 'tests/openssh']);
   capture([
     'run',
@@ -40,45 +51,69 @@ try {
     'dachsterm-openssh-probe',
   ]);
   created = true;
-  let ready = false;
-  for (let i = 0; i < 60; i++) {
-    const result = spawnSync('docker', ['exec', name, 'test', '-f', '/run/probe/ready'], {
-      stdio: 'ignore',
-    });
-    if (result.status === 0) {
-      ready = true;
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+  await waitForFixture(['exec', name, 'test', '-f', '/run/probe/ready'], 'OpenSSH');
+  if (measureHttp) {
+    await run('docker', [
+      'build',
+      '-f',
+      'tests/openssh/http.Dockerfile',
+      '-t',
+      'dachsterm-probe-http',
+      'tests/openssh',
+    ]);
+    // Only sshd's container can reach this loopback endpoint. Publish no HTTP ports.
+    await run('docker', [
+      'run',
+      '-d',
+      '--rm',
+      '--name',
+      httpFixture,
+      '--network',
+      `container:${name}`,
+      'dachsterm-probe-http',
+    ]);
+    httpCreated = true;
+    await waitForFixture(
+      ['exec', httpFixture, 'wget', '-qO', '/dev/null', 'http://127.0.0.1:9080/small'],
+      'HTTP',
+    );
+    env.DACHSTERM_PROBE_HTTP_CERT = capture(['exec', httpFixture, 'cat', '/dev/shm/http.pem']);
   }
-  if (!ready) throw new Error('OpenSSH fixture startup timeout');
   env.DACHSTERM_PROBE_PORT = capture(['port', name, '22/tcp']).split(':').at(-1);
-  for (const [key, file] of [
+  const inputs = [
     ['PASSWORD', 'password'],
-    ['PASSPHRASE', 'passphrase'],
-    ['PLAIN_KEY', 'plain'],
-    ['ENCRYPTED_KEY', 'encrypted'],
     ['HOST_KEY', 'host.pub'],
-    ['RSA_HOST_KEY', 'host_rsa.pub'],
-  ])
+  ];
+  if (!measureHttp)
+    inputs.push(
+      ['PASSPHRASE', 'passphrase'],
+      ['PLAIN_KEY', 'plain'],
+      ['ENCRYPTED_KEY', 'encrypted'],
+      ['RSA_HOST_KEY', 'host_rsa.pub'],
+    );
+  for (const [key, file] of inputs)
     env[`DACHSTERM_PROBE_${key}`] = capture(['exec', name, 'cat', `/run/probe/${file}`]);
   // Secrets exist only in the ephemeral fixture and this process/child environment; never print them.
   await run(
     path.resolve(
-      'target',
-      'debug',
+      process.env.CARGO_TARGET_DIR ?? 'target',
+      measureHttp ? 'release' : 'debug',
       `dachsterm-ssh-probe${process.platform === 'win32' ? '.exe' : ''}`,
     ),
-    [],
+    measureHttp ? ['--http'] : [],
     { timeout: 180_000 },
   );
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
 } finally {
-  if (created) {
-    capture(['rm', '-f', name]);
-    console.log('PASS fixture removed (keys, credentials and remote files destroyed)');
+  try {
+    if (httpCreated) capture(['rm', '-f', httpFixture]);
+  } finally {
+    if (created) {
+      capture(['rm', '-f', name]);
+      console.log('PASS fixture removed (keys, credentials and remote files destroyed)');
+    }
   }
   for (const key of Object.keys(env)) if (key.startsWith('DACHSTERM_PROBE_')) delete env[key];
 }

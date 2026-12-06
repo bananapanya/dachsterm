@@ -6,7 +6,7 @@
 
 ## 1. 목표와 범위
 
-SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀티 터미널, 터널링, 서버 상태 모니터링을 한 앱에 제공한다. 별도 백엔드 서버, 서버 에이전트, 계정 없이 동작하는 무료 개인용 앱이다.
+SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀티 터미널, 터널링, 서버 상태 모니터링을 한 앱에 제공한다. [API 작업대](#624-api-작업대-ap)에서는 이 PC나 연결된 SSH 서버를 출발지로 요청을 보내고 응답을 확인한다. 별도 백엔드 서버, 서버 에이전트, 계정 없이 동작하는 무료 개인용 앱이다.
 
 **Windows와 macOS는 모두 출시 대상이다.** macOS는 Apple Silicon만 지원한다. macOS 배포본은 Developer ID로 서명하고 공증한다(Apple Developer Program 개인 등록, 절차는 [개발 가이드](development.md#macos-서명과-공증)). 개발은 주로 Windows에서 하고 macOS 네이티브 빌드와 OS 전용 동작은 MacBook에서 따로 검증한다. Mac 검증을 배포 직전으로 몰지 않는다. 남은 Mac 항목(M.*)은 [macOS 준비 상태](verification/macos-readiness.md)를 따른다.
 
