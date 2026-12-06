@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CheckRow, Outcome } from './portCheck';
 import { rowOffers } from './rowOffers';
-import type { Source } from './sourceLink';
+import type { Source } from '../../lib/sourceLink';
 
 const row = (outcome: Outcome, method: CheckRow['method'] = 'direct'): CheckRow => ({
   host: '10.0.0.5',

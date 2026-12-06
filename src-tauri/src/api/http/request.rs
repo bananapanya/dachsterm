@@ -88,7 +88,8 @@ fn add(headers: &mut HeaderMap, name: &str, value: &str, append: bool) -> Result
     Ok(())
 }
 
-pub(super) struct Exchange<'a> {
+pub(in crate::api) struct Exchange<'a> {
+    pub digest: Option<header::HeaderValue>,
     pub url: Url,
     pub method: Method,
     pub include_body: bool,
@@ -113,6 +114,7 @@ impl<'a> Exchange<'a> {
             }
         }
         Ok(Self {
+            digest: None,
             url,
             method,
             include_body: true,
@@ -122,6 +124,7 @@ impl<'a> Exchange<'a> {
         })
     }
     pub fn redirect(&mut self, location: &str, status: u16) -> Result<()> {
+        self.digest = None;
         let mut next = checked(self.url.join(location).map_err(|_| INVALID)?)?;
         next.set_fragment(None);
         let to_get = (status == 303 && self.method != Method::HEAD)
@@ -188,7 +191,12 @@ impl<'a> Exchange<'a> {
             concat!("DachsTerm/", env!("CARGO_PKG_VERSION")),
             false,
         )?;
-        add(headers, "accept-encoding", "identity", false)?;
+        let encoding = if self.input.settings.compression {
+            "gzip, deflate, br"
+        } else {
+            "identity"
+        };
+        add(headers, "accept-encoding", encoding, false)?;
         if let Some(ty) = payload.content_type.as_deref() {
             add(headers, "content-type", ty, false)?;
         }
@@ -254,6 +262,11 @@ impl<'a> Exchange<'a> {
         if self.credentials {
             let auth = &self.input.auth;
             match auth.kind {
+                AuthKind::Digest => {
+                    if let Some(value) = &self.digest {
+                        headers.insert(header::AUTHORIZATION, value.clone());
+                    }
+                }
                 AuthKind::Basic => {
                     let pair = Zeroizing::new(format!("{}:{}", auth.username, self.secret));
                     let val = Zeroizing::new(format!("Basic {}", STANDARD.encode(pair.as_bytes())));

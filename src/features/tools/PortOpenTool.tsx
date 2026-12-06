@@ -9,7 +9,7 @@ import { checkSummary, rowText, type CheckRow, type CheckStart } from './portChe
 import { RowTrace } from './RouteTraceSection';
 import { forwardBlockHint, rowOffers } from './rowOffers';
 import { hostPort } from './serviceCheck';
-import type { Source } from './sourceLink';
+import type { Source } from '../../lib/sourceLink';
 import { usePortCheck } from './usePortCheck';
 
 type Confirmation = Extract<CheckStart, { state: 'needsConfirmation' }>;

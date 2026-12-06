@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import type { ServiceFormat, ServiceReport } from './serviceCheck';
-import type { Source } from './sourceLink';
+import type { Source } from '../../lib/sourceLink';
 
 export type CheckedService = {
   report: ServiceReport;
   source: Source;
   sourceName: string;
+  profileId: string | null;
   /** Tells one check's result apart from the next, for what is kept beside it. */
   id: string;
 };
@@ -33,7 +34,13 @@ export function useServiceCheck() {
   );
 
   const start = useCallback(
-    async (source: Source, sourceName: string, target: string, format: ServiceFormat) => {
+    async (
+      source: Source,
+      sourceName: string,
+      profileId: string | null,
+      target: string,
+      format: ServiceFormat,
+    ) => {
       const jobId = crypto.randomUUID();
       job.current = jobId;
       setRunning(true);
@@ -48,7 +55,7 @@ export function useServiceCheck() {
           jobId,
         });
         if (job.current !== jobId) return;
-        if (report) setChecked({ report, source, sourceName, id: jobId });
+        if (report) setChecked({ report, source, sourceName, profileId, id: jobId });
         else setCancelled(true);
       } catch (e) {
         if (job.current === jobId) setError(errorText(e));

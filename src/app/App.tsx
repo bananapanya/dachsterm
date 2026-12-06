@@ -262,7 +262,6 @@ export function App() {
     else if (game) closeGame(game.id);
     else if (![api, reviews, files, tools, chats].some((t) => t.close(key))) workspace.close(key);
   };
-  /** A new tab on a saved connection or a shell of this PC; `opening.folder` is where it starts. */
   const openTab = (place: TabPlace, opening: Opening = {}) =>
     place.kind === 'local'
       ? openLocal(place.target, { ...opening, cluster: place.cluster })
@@ -271,7 +270,6 @@ export function App() {
     openTab(placeOf(t, savedProfile(t)), opening);
   const folders = folderTerminal(openLike, workspace.open);
   const kubeTabs = useKubeTabs({ workspace, theme, tabs, setTabs, closeTab });
-  const api = useApiTabs(workspace, closeDrawer);
   const reviews = useReviewTabs({ workspace, sessions: tabs, narrow, chats: () => chats });
   const files = useFileTabs({ workspace, sessions: tabs, narrow, fail: setError });
   const tools = useToolTabs({
@@ -281,6 +279,7 @@ export function App() {
     vaultReady: vault.ready,
     search: { files, folders, showFiles: () => void showSidebar('files'), openTab, reviews },
   });
+  const api = useApiTabs(workspace, closeDrawer, tools.sources, () => showSidebar('api'), setError);
   const focusedKey = workspace.focusedGroup.active;
   const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);
   const activeGame = focusedTab?.kind === 'game' ? focusedTab.id : null;
@@ -313,7 +312,6 @@ export function App() {
   });
   const agents = useAgentBoard({ tabs, chats, selected, open: workspace.open, fail: setError });
   const activeSession = (group: GroupNode) => tabs.find((t) => sessionKey(t) === group.active);
-  // Only panes on screen take part: zoom and a narrow window leave one group in view.
   const input = useInputScope(
     useInputPanes(
       groups(displayRoot(workspace.layout, { zoomed: workspace.zoomed, narrow })),
@@ -329,6 +327,7 @@ export function App() {
       sidebar: { toggle: toggleSidebar, show: (view, search) => void showSidebar(view, search) },
       reviews,
       servers: { open: tools.server },
+      api: api.actions,
       chats,
       input,
       agents,
@@ -365,6 +364,7 @@ export function App() {
     {
       ...actions.handoffTargets,
       ...tools.handoffTargets,
+      apiRequest: api.receive,
       ...handoffPlaces({
         workspace,
         sessions: tabs,

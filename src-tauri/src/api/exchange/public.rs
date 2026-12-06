@@ -1,6 +1,8 @@
 //! Shared redaction and URL construction for format adapters. Preserve a reference
 //! to a secret, but never copy its literal from the source document.
 use super::*;
+use regex::Regex;
+use std::sync::LazyLock;
 
 pub(super) fn private(name: &str) -> bool {
     request::sensitive_name(name)
@@ -164,6 +166,10 @@ pub(super) fn json(value: &mut Value, report: &mut Report, loc: &str) {
 }
 
 pub(super) fn raw_body(text: &str, report: &mut Report, loc: &str) -> String {
+    if crate::api::soap::has_password(text) {
+        report.warn("secret", loc);
+        return String::new();
+    }
     if let Ok(mut data) = serde_json::from_str::<Value>(text) {
         let mut local = Report::default();
         json(&mut data, &mut local, loc);
@@ -268,4 +274,16 @@ pub(super) fn address(
         url.push_str(fragment);
     }
     url
+}
+
+static ASSIGN_SECRET: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)(?:(?:['"]?(?:password|passwd|secret|api[_-]?key|token|authorization|private[_-]?key|passphrase)['"]?)\s*[:=,]\s*)['"][^'"\r\n]*['"]"#).unwrap()
+});
+
+pub(super) fn script(text: &str, report: &mut Report, location: &str) -> String {
+    let safe = ASSIGN_SECRET.replace_all(text, "[redacted]");
+    if safe != text {
+        report.warn("secret", location);
+    }
+    format!("\n\n~~~~javascript\n{safe}\n~~~~")
 }

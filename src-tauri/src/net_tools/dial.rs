@@ -188,8 +188,9 @@ pub struct RemoteDialer {
     gate: Arc<Gate>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub enum Dialer {
+    #[default]
     Local,
     Remote(RemoteDialer),
 }

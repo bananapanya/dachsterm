@@ -1,21 +1,49 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import type { Environment } from './state';
 
 export function EnvironmentSelector({
+  active,
   environments,
   name,
   select,
   edit,
 }: {
+  active: boolean;
   environments: Environment[];
   name: string;
   select: (s: string) => void;
   edit?: () => void;
 }) {
   const t = useTranslation();
+  const control = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!active) return;
+    const focus = () => control.current?.focus();
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        (!event.ctrlKey && !event.metaKey) ||
+        event.shiftKey ||
+        event.altKey ||
+        event.key.toLowerCase() !== 'e' ||
+        event.isComposing ||
+        document.querySelector('dialog[open]')
+      )
+        return;
+      event.preventDefault();
+      focus();
+    };
+    window.addEventListener('keydown', shortcut, true);
+    window.addEventListener('dachsterm.api.environment', focus);
+    return () => {
+      window.removeEventListener('keydown', shortcut, true);
+      window.removeEventListener('dachsterm.api.environment', focus);
+    };
+  }, [active]);
   const production = environments.some((e) => e.name === name && e.production);
   return (
     <select
+      ref={control}
       className={production ? 'api-production' : undefined}
       aria-label={t('api.vars.environment')}
       value={name ? 'env:' + name : ''}

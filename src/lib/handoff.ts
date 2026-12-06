@@ -7,6 +7,7 @@ import type { Source } from './source';
  * list. The receiving side fills its screen and leaves running it to the user.
  */
 export type Handoff =
+  | { kind: 'apiRequest'; url: string; profileId: string | null }
   | {
       kind: 'serviceCheck';
       /** host:port or a URL, as the service check's target field takes it. */

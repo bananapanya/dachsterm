@@ -3,6 +3,7 @@ pub(crate) mod edit;
 #[cfg(test)]
 mod tests;
 
+use super::http::identity;
 use super::{
     collection,
     commands::with_collection_state,
@@ -205,10 +206,18 @@ impl Scopes {
     }
     fn snapshot(&self, path: &str) -> Result<Value> {
         let locals = self.locals()?;
+        let collection = files::read_json(&self.root.join("collection.json"))?;
+        let origin = collection
+            .get("origin")
+            .map(|v| v.as_str().ok_or(INVALID))
+            .transpose()?;
         let mut snap = json!({
+            "collectionVerifyTls":locals["verifyTls"].as_bool().unwrap_or(true),
+            "clientCertificates":locals.get("clientCertificates").cloned().unwrap_or(json!([])),
             "environments":self.environments(&locals)?,
             "globals":rows(&optional_file(&self.global)?)?,
-            "collection":rows(&files::read_json(&self.root.join("collection.json"))?)?,
+            "collection":rows(&collection)?,
+            "collectionOrigin":origin.unwrap_or(""),
             "folder":if path.is_empty(){vec![]}else{rows(&optional_file(&self.folder(path)?)?)?}
         });
         let mut digest = Sha256::new();
@@ -219,10 +228,56 @@ impl Scopes {
     }
 }
 
+pub(super) fn apply_tls(
+    root: &Path,
+    data: &Path,
+    settings: &mut super::http::model::Settings,
+) -> Result<()> {
+    let locals = Scopes::new(root, data)?.locals()?;
+    let bindings: Vec<_> = serde_json::from_value(
+        locals
+            .get("clientCertificates")
+            .cloned()
+            .unwrap_or(json!([])),
+    )
+    .map_err(|_| PRIVATE)?;
+    identity::validate(&bindings)?;
+    settings.client_certificates = bindings;
+    settings
+        .verify_tls
+        .get_or_insert(locals["verifyTls"].as_bool().unwrap_or(true));
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn api_certificates_save(
+    app: AppHandle,
+    root: String,
+    path: String,
+    revision: String,
+    bindings: Vec<identity::Binding>,
+    verify_tls: Option<bool>,
+) -> Result<()> {
+    with_collection_state(app, move |state| {
+        identity::validate(&bindings)?;
+        let scopes = Scopes::new(&registered(&state.store, &root)?, &state.directory)?;
+        if scopes.snapshot(&path)?["revision"] != revision {
+            return Err(Msg::NATIVE_API_ENV_CHANGED.into());
+        }
+        let mut locals = scopes.locals()?;
+        locals["clientCertificates"] = json!(bindings);
+        if let Some(verify) = verify_tls {
+            locals["verifyTls"] = json!(verify);
+        }
+        files::write_json(&scopes.private.join("variables.json"), &locals, true)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn api_variable_state(app: AppHandle, root: String, path: String) -> Result<Value> {
     with_collection_state(app, move |state| {
-        Scopes::new(&registered(&state.store, &root)?, &state.directory)?.snapshot(&path)
+        Scopes::new(&super::draft::root(state, &root)?, &state.directory)?.snapshot(&path)
     })
     .await
 }
@@ -269,6 +324,10 @@ fn extend(bindings: &mut Bindings, doc: &Value, source: &str) -> Result<()> {
         );
     }
     Ok(())
+}
+
+pub(super) fn production(root: &Path, data: &Path, name: &str) -> Result<bool> {
+    Ok(!name.is_empty() && Scopes::new(root, data)?.environment(name)?["production"] == true)
 }
 
 pub(super) fn bindings(
@@ -345,6 +404,9 @@ impl Scopes {
             &files::read_json(&self.root.join("collection.json"))?,
             "collection",
         )?;
+        if path.is_empty() {
+            return Ok(bindings);
+        }
         let file = files::resolve(&self.root, path)?;
         let parent = file
             .parent()
@@ -387,10 +449,10 @@ pub(super) fn store_extracted(
         values.insert(name.into(), Zeroizing::new(value.into()));
         return Ok(());
     }
-    if scope != "environment" || environment.is_empty() {
+    if !matches!(scope, "environment" | "secret") || environment.is_empty() {
         return Err(INVALID.into());
     }
-    edit::extracted(&scopes, environment, name, value)
+    edit::extracted(&scopes, environment, name, value, scope == "secret")
 }
 
 fn counters(path: &Path) -> Result<Value> {

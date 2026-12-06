@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const rows: [string, string][] = [
   ['새 연결', 'Ctrl+Shift+N'],
+  ['새 API 요청', 'Ctrl+Alt+N'],
   ['로컬 터미널', 'Ctrl+Shift+L'],
   ['명령 (스니펫·기본 명령)', 'Ctrl+Shift+S'],
   ['터널', 'Ctrl+Shift+U'],

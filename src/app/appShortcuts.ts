@@ -11,6 +11,7 @@ export type AppShortcut =
   | { name: 'zoom' }
   | { name: 'local' }
   | { name: 'newConnection' }
+  | { name: 'newApi' }
   | { name: 'sidebar' }
   | { name: 'terminalSearch' }
   | { name: 'sessionSearch' }

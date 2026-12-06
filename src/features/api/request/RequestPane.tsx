@@ -1,6 +1,10 @@
-import { contentType, responseBytes, responseText } from '../response/responseModel';
+import { ExampleDialog } from './ExampleDialog';
+import { exampleFromResponse } from './credentials';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import { Dialog } from '../../../components/Dialog';
+import { SourcePicker } from '../../../components/SourcePicker';
+import { useRequestOrigin, type OriginAccess } from './useRequestOrigin';
+import { effectiveOrigin } from './origin';
+import { SendRequest } from './SendRequest';
 import { Icon } from '../../../components/Icon';
 import { ResizeHandle } from '../../../components/ResizeHandle';
 import { useTranslation } from '../../../lib/i18n';
@@ -8,14 +12,15 @@ import { TemplateEditor } from '../variables/TemplateEditor';
 import { EnvironmentSelector } from '../variables/EnvironmentSelector';
 import { useSelectedEnvironment, useVariableState } from '../variables/state';
 import ResponsePane from '../response/ResponsePane';
-import { publicExample, queryRows, type RequestData } from './model';
+import { privateField, publicExample, queryRows, type RequestData } from './model';
 import RequestFields, { sections, type Section } from './RequestFields';
-import { useRequest } from './useRequest';
+import { useRequest, type NewRequest } from './useRequest';
 import { useCurlPaste } from '../exchange/useCurl';
 import { exportCurl } from '../exchange/curl';
 import './request.css';
 
-type Props = {
+type Props = OriginAccess & {
+  create?: NewRequest;
   root: string;
   path: string;
   active: boolean;
@@ -24,6 +29,10 @@ type Props = {
   onMetadata?: (method: string, name: string, production: string | null) => void;
 };
 export default function RequestPane({
+  create,
+  profiles,
+  live,
+  vaultReady,
   root,
   path,
   active,
@@ -35,16 +44,28 @@ export default function RequestPane({
     id = useId();
   const [environment, selectEnvironment] = useSelectedEnvironment(root);
   const environmentState = useVariableState(root, '');
-  const req = useRequest(root, path, environment || null);
+  const env = environmentState.state?.environments.find((entry) => entry.name === environment);
+  const inherited = effectiveOrigin(
+    undefined,
+    env?.origin,
+    environmentState.state?.collectionOrigin,
+  );
+  const req = useRequest(root, path, environment || null, inherited, create);
+  const origin = useRequestOrigin(
+    { profiles, live, vaultReady },
+    req.draft?.settings?.origin ?? '',
+    inherited,
+    !!req.draft && !!environmentState.state && !environmentState.error && (!environment || !!env),
+    (value) => req.edit((doc) => ({ ...doc, settings: { ...doc.settings, origin: value } })),
+  );
+  const send = (file = false) => req.send(origin.source, origin.name, file);
   const urlHandle = useRef<{ getValue(): string } | null>(null),
     host = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<Section>('params');
   const [side, setSide] = useState(false),
     [extent, setExtent] = useState({ width: 0, height: 0 });
   const [split, setSplit] = useState(0.5);
-  const [menu, setMenu] = useState(false),
-    [example, setExample] = useState<string | null>(null);
-  const sendMenu = useRef<HTMLDivElement>(null);
+  const [example, setExample] = useState<string | null>(null);
   const { base, draft, conflict } = req;
   const curl = useCurlPaste((doc) => {
     req.setSecret('');
@@ -59,9 +80,7 @@ export default function RequestPane({
     }));
   });
   const metadata = (conflict ?? base)?.document;
-  const production =
-    environmentState.state?.environments.find((e) => e.name === environment && e.production)
-      ?.name ?? null;
+  const production = env?.production ? env.name : null;
   const reportMetadata = useEffectEvent((method: string, name: string, warning: string | null) =>
     onMetadata?.(method, name, warning),
   );
@@ -86,7 +105,7 @@ export default function RequestPane({
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
-    if (e.key === 'Enter') void req.send();
+    if (e.key === 'Enter') void send();
     else if (req.dirty) void req.save();
   });
   useEffect(() => {
@@ -103,21 +122,6 @@ export default function RequestPane({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    if (!menu) return;
-    const dismiss = (e: PointerEvent) => {
-      if (!sendMenu.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu(false);
-    };
-    window.addEventListener('pointerdown', dismiss);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('pointerdown', dismiss);
-      window.removeEventListener('keydown', key);
-    };
-  }, [menu]);
   const axis = side ? extent.width : extent.height;
   const response = req.responses[0];
   const percent = split * 100 + '%';
@@ -153,10 +157,15 @@ export default function RequestPane({
                   root.split(/[\\/]/).filter(Boolean).at(-1),
                   ...path.split('/').slice(0, -1),
                   draft.name,
-                ].join(' › ')}
+                ]
+                  .filter(Boolean)
+                  .join(' › ')}
               </span>
-              <small>{t('api.request.local')}</small>
+              <button title={t('tools.sourcePicker.origin')} onClick={() => setSection('settings')}>
+                {origin.label}
+              </button>
               <EnvironmentSelector
+                active={active}
                 environments={environmentState.state?.environments ?? []}
                 name={environment}
                 select={selectEnvironment}
@@ -171,6 +180,22 @@ export default function RequestPane({
                 {t('common.save')}
               </button>
             </div>
+            {(section === 'settings' || origin.needsAttention || origin.missing) && (
+              <div className="api-origin">
+                <SourcePicker
+                  source={origin.picker}
+                  profiles={profiles}
+                  live={live}
+                  disconnected={origin.needsAttention && origin.picker.link.status === 'none'}
+                  inheritance={{
+                    ...origin.inherit,
+                    label: t('api.origin.inherit', { name: origin.inherit.label }),
+                  }}
+                />
+                {origin.missing && <span role="alert">{origin.label}</span>}
+              </div>
+            )}
+            {environmentState.error && <p role="alert">{environmentState.error}</p>}
             <div className="api-request-address">
               <input
                 aria-label={t('api.request.method')}
@@ -208,50 +233,26 @@ export default function RequestPane({
                   onSave={() => void req.save()}
                 />
               </div>
-              <div className="api-send" ref={sendMenu}>
-                {req.running ? (
-                  <button onClick={() => void req.cancel()}>{t('common.cancel')}</button>
-                ) : (
-                  <button className="primary" onClick={() => void req.send()}>
-                    {t('api.request.send')}
-                  </button>
-                )}
-                <button
-                  aria-label={t('api.request.sendOptions')}
-                  aria-expanded={menu}
-                  aria-haspopup="menu"
-                  disabled={req.running}
-                  onClick={() => setMenu((v) => !v)}
-                >
-                  <Icon name="chevron" size={14} />
-                </button>
-                {menu && (
-                  <div className="api-send-menu" role="menu">
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        setMenu(false);
-                        void Promise.resolve()
-                          .then(() =>
-                            navigator.clipboard.writeText(exportCurl(draft, base, req.secret)),
-                          )
-                          .catch(curl.fail);
-                      }}
-                    >
-                      {t('api.copyCurl')}
-                    </button>
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        setMenu(false);
-                        void req.send(true);
-                      }}
-                    >
-                      {t('api.request.sendToFile')}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <SendRequest
+                running={req.running}
+                ready={!!origin.source}
+                send={send}
+                cancel={req.cancel}
+                copy={() =>
+                  void Promise.resolve()
+                    .then(() =>
+                      navigator.clipboard.writeText(
+                        exportCurl(
+                          draft,
+                          base,
+                          req.secret,
+                          environmentState.state?.collectionVerifyTls,
+                        ),
+                      ),
+                    )
+                    .catch(curl.fail)
+                }
+              />
             </div>
             <nav className="api-section-tabs" role="tablist" aria-label={t('api.request.request')}>
               {sections.map((k) => (
@@ -263,7 +264,7 @@ export default function RequestPane({
                   key={k}
                   onClick={() => setSection(k)}
                 >
-                  {t(`api.request.${k}`)}
+                  {k === 'body' && draft.soap ? t('api.soap.envelope') : t(`api.request.${k}`)}
                   {k === 'headers' && draft.headers?.length
                     ? ' (' + draft.headers.length + ')'
                     : ''}
@@ -277,6 +278,13 @@ export default function RequestPane({
               aria-labelledby={id + '-' + section}
             >
               <RequestFields
+                collectionVerifyTls={environmentState.state?.collectionVerifyTls ?? true}
+                refreshToken={(saveAs) =>
+                  void req.send(origin.source, origin.name, false, { saveAs })
+                }
+                tokenExpiry={req.tokenExpiry(origin.source)}
+                canRefresh={!!origin.source && !req.running}
+                remote={origin.picker.mode === 'remote'}
                 root={root}
                 path={path}
                 environment={environment || null}
@@ -318,7 +326,28 @@ export default function RequestPane({
               response={response}
               previous={req.responses[1] ?? null}
               root={root}
-              onSaveToFile={() => void req.send(true)}
+              onSaveToFile={() => void send(true)}
+              onCheck={(target, selector, value) => {
+                const safe =
+                  value !== null &&
+                  value.length <= 8192 &&
+                  !response.sensitive &&
+                  !privateField(selector);
+                req.edit((d) => ({
+                  ...d,
+                  checks: [
+                    ...(d.checks ?? []),
+                    {
+                      label: '',
+                      target,
+                      selector,
+                      op: safe ? 'eq' : 'exists',
+                      expected: safe ? value : '',
+                    },
+                  ],
+                }));
+                setSection('checks');
+              }}
               onExtract={(source, expression, name) => {
                 req.edit((d) => ({
                   ...d,
@@ -330,26 +359,12 @@ export default function RequestPane({
                 response.sensitive
                   ? undefined
                   : () => {
-                      const mime = contentType(response);
-                      // Pre-fill small, complete JSON examples. Other formats may contain arbitrary credentials.
-                      let body = '';
-                      if (
-                        /json/i.test(mime) &&
-                        !response.truncated &&
-                        response.size <= 256 * 1024
-                      ) {
-                        const text = responseText(responseBytes(response.bodyBase64), mime, '');
-                        try {
-                          JSON.parse(text);
-                          body = publicExample(text, req.secret, [
-                            ...(draft?.headers ?? []),
-                            ...(base?.inheritedHeaders ?? []),
-                          ]);
-                        } catch {
-                          /* Leave the review field empty for malformed JSON. */
-                        }
-                      }
-                      setExample(body);
+                      setExample(
+                        exampleFromResponse(response, req.secret, [
+                          ...(draft?.headers ?? []),
+                          ...(base?.inheritedHeaders ?? []),
+                        ]),
+                      );
                     }
               }
             />
@@ -358,40 +373,27 @@ export default function RequestPane({
       )}
       {curl.dialog}
       {example !== null && response && (
-        <Dialog
-          title={t('api.request.example')}
-          description={t('api.request.exampleHint')}
+        <ExampleDialog
+          value={example}
+          change={setExample}
           close={() => setExample(null)}
-        >
-          <label>
-            {t('api.request.exampleBody')}
-            <textarea value={example} onChange={(e) => setExample(e.target.value)} />
-          </label>
-          <div className="form-actions">
-            <button onClick={() => setExample(null)}>{t('common.cancel')}</button>
-            <button
-              className="primary"
-              onClick={() => {
-                req.edit((d) => ({
-                  ...d,
-                  examples: [
-                    ...(d.examples ?? []),
-                    {
-                      status: response.status,
-                      body: publicExample(example, req.secret, [
-                        ...(d.headers ?? []),
-                        ...(base?.inheritedHeaders ?? []),
-                      ]),
-                    },
-                  ],
-                }));
-                setExample(null);
-              }}
-            >
-              {t('common.add')}
-            </button>
-          </div>
-        </Dialog>
+          save={() => {
+            req.edit((d) => ({
+              ...d,
+              examples: [
+                ...(d.examples ?? []),
+                {
+                  status: response.status,
+                  body: publicExample(example, req.secret, [
+                    ...(d.headers ?? []),
+                    ...(base?.inheritedHeaders ?? []),
+                  ]),
+                },
+              ],
+            }));
+            setExample(null);
+          }}
+        />
       )}
     </div>
   );

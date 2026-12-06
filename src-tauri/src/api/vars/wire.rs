@@ -128,11 +128,21 @@ fn headers(eval: &mut Resolver<'_>, rows: &mut [Field], masks: &mut Masks) -> Re
 
 pub(in crate::api) fn prepare(
     bindings: Bindings,
-    mut input: RequestInput,
+    input: RequestInput,
     secret: Zeroizing<String>,
     private: &Path,
 ) -> Result<(RequestInput, Zeroizing<String>)> {
-    if input.extract.len() > 128 {
+    prepare_run(bindings, input, secret, private, None)
+}
+
+pub(in crate::api) fn prepare_run(
+    bindings: Bindings,
+    mut input: RequestInput,
+    secret: Zeroizing<String>,
+    private: &Path,
+    sequences: Option<&super::Sequences>,
+) -> Result<(RequestInput, Zeroizing<String>)> {
+    if input.extract.len() > 128 || input.checks.len() > 256 {
         return Err(Msg::NATIVE_API_VARS_LIMIT.into());
     }
     let template = RequestInput {
@@ -142,7 +152,11 @@ pub(in crate::api) fn prepare(
         ..Default::default()
     };
     let mut eval = Resolver::new(bindings, &template, private, false);
+    eval.sequences = sequences;
     eval.pre_request(&template.pre_request)?;
+    for rule in &mut input.checks {
+        field(&mut eval, &mut rule.expected)?;
+    }
     let address = address(&mut eval, &input.url, &input.path_params)?;
     input.url = address.text;
     let masks = &mut input.masks;
@@ -168,13 +182,49 @@ pub(in crate::api) fn prepare(
         masks.url = true;
     }
     field(&mut eval, &mut input.auth.username)?;
+    field(&mut eval, &mut input.auth.token_url)?;
+    field(&mut eval, &mut input.auth.client_id)?;
+    field(&mut eval, &mut input.auth.scope)?;
+    field(&mut eval, &mut input.auth.resource_password)?;
+    for binding in &mut input.settings.client_certificates {
+        if !binding.password_variable.is_empty()
+            && let Ok(value) = eval.render(&format!("{{{{{}}}}}", binding.password_variable))
+            && value.secret
+        {
+            binding.password = Zeroizing::new(value.text);
+        }
+    }
     // The TLS options and attachment roots remain subject to HTTP-layer validation.
     field(&mut eval, &mut input.settings.ca_file)?;
+    if let Some(proxy) = &mut input.settings.proxy {
+        field(&mut eval, &mut proxy.host)?;
+        field(&mut eval, &mut proxy.username)?;
+        field(&mut eval, &mut proxy.password)?;
+    }
     let secret = if secret.is_empty() {
         Zeroizing::new(eval.render(&input.auth.secret)?.text)
     } else {
         secret
     };
+    if let Some(mut soap) = input.soap.take() {
+        field(&mut eval, &mut soap.username)?;
+        input.masks.body |= field(&mut eval, &mut soap.headers)?;
+        if field(&mut eval, &mut soap.action)? {
+            input.masks.header_values.insert("soapaction".into());
+            input.masks.header_values.insert("content-type".into());
+        }
+        let password = if soap.security != crate::api::soap::Security::None {
+            crate::api::env::valid_key(&soap.password_variable)?;
+            let value = eval.render(&format!("{{{{{}}}}}", soap.password_variable))?;
+            if !value.secret {
+                return Err(Msg::NATIVE_API_SOAP_ENVELOPE.into());
+            }
+            Zeroizing::new(value.text)
+        } else {
+            Zeroizing::new(String::new())
+        };
+        crate::api::soap::apply(&mut input, soap, &password)?;
+    }
     let mut secrets: Vec<_> = eval
         .memo
         .into_values()
@@ -186,6 +236,6 @@ pub(in crate::api) fn prepare(
     }
     secrets.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     secrets.dedup();
-    masks.secrets = secrets.into_iter().map(Zeroizing::new).collect();
+    input.masks.secrets = secrets.into_iter().map(Zeroizing::new).collect();
     Ok((input, secret))
 }

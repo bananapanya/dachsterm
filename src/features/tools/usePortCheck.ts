@@ -9,7 +9,7 @@ import {
   type CheckStart,
   type CheckState,
 } from './portCheck';
-import type { Source } from './sourceLink';
+import type { Source } from '../../lib/sourceLink';
 
 export type CheckRequest = {
   source: Source;

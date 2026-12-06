@@ -106,6 +106,9 @@ describe('blocked writes', () => {
     searchLogs: vi.fn(),
     copyTree: vi.fn(),
     openPort: vi.fn(),
+    services: null,
+    handoff: { can: () => false, send: vi.fn() },
+    profileId: null,
     openDetail: vi.fn(),
   });
   const group = (id: string) => ({ type: 'group', group: { id, count: 2 } }) as unknown as TreeRow;

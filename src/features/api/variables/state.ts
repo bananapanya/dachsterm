@@ -17,11 +17,21 @@ export type Environment = {
   variables: EnvRow[];
 };
 export type VariableState = {
+  collectionVerifyTls?: boolean;
+  clientCertificates?: CertificateBinding[];
   environments: Environment[];
   globals: Row[];
   collection: Row[];
+  collectionOrigin: string;
   folder: Row[];
   revision: string;
+};
+export type CertificateBinding = {
+  host: string;
+  certificate: string;
+  key: string;
+  format: 'pem' | 'pfx';
+  passwordVariable: string;
 };
 export const variablesChanged = 'dachsterm-api-variables';
 const selected = new Map<string, string>();

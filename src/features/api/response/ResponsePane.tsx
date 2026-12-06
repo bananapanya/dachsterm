@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import { formatBytes } from '../../../lib/formatBytes';
 import { ResponseBody } from './ResponseBody';
 import { curlOf } from './responseModel';
-import type { AddExtraction, HttpHeader, HttpHop, HttpResponse } from './types';
+import { soapFault } from './soapFault';
+import type { AddCheck, AddExtraction, HttpHeader, HttpHop, HttpResponse } from './types';
 import './response.css';
 
 const sections = ['body', 'headers', 'cookies', 'timeline', 'sent', 'checks'] as const;
@@ -99,20 +100,24 @@ function Timeline({ hops }: { hops: HttpHop[] }) {
   return (
     <div className="api-response-details">
       {hops.map((hop, i) => {
-        const total = timing.reduce((n, k) => n + hop[k], 0);
+        const total = timing.reduce((n, k) => n + (hop[k] ?? 0), 0);
         return (
           <section key={i}>
             <h3>
               {hop.status} · {hop.url}
             </h3>
+            {hop.httpVersion && <span>{hop.httpVersion} </span>}
             {hop.reused && <span>{t('api.reused')}</span>}
-            {timing.map((k) => (
-              <div className="api-timing" key={k}>
-                <span>{t(`api.${k}`)}</span>
-                <meter min={0} max={total || 1} value={hop[k]} />
-                <span>{hop[k].toFixed(1)} ms</span>
-              </div>
-            ))}
+            {timing.map(
+              (k) =>
+                hop[k] != null && (
+                  <div className="api-timing" key={k}>
+                    <span>{t(`api.${k}`)}</span>
+                    <meter min={0} max={total || 1} value={hop[k]} />
+                    <span>{hop[k].toFixed(1)} ms</span>
+                  </div>
+                ),
+            )}
             {hop.tlsVersion && (
               <details>
                 <summary>{hop.tlsVersion}</summary>
@@ -131,17 +136,20 @@ export default function ResponsePane({
   root,
   onSaveToFile,
   onSaveExample,
+  onCheck,
   onExtract,
 }: {
   response: HttpResponse;
   previous: HttpResponse | null;
   root: string;
   onSaveToFile: () => void;
+  onCheck?: AddCheck;
   onExtract?: AddExtraction;
   onSaveExample?: () => void;
 }) {
   const t = useTranslation();
   const [section, setSection] = useState<(typeof sections)[number]>('body');
+  const fault = useMemo(() => soapFault(response), [response]);
   const [error, setError] = useState('');
   // Reset body-local display state when another request completes.
   const [shown, setShown] = useState(response);
@@ -149,7 +157,8 @@ export default function ResponsePane({
   if (shown !== response) {
     setShown(response);
     setGeneration(generation + 1);
-    if (section === 'checks' && !response.extractionErrors?.length) setSection('body');
+    if (section === 'checks' && !response.extractionErrors?.length && !response.checks?.length)
+      setSection('body');
   }
   return (
     <section aria-label={t('api.response')} className="api-response">
@@ -162,6 +171,7 @@ export default function ResponsePane({
           {response.truncated && '≥ '}
           {formatBytes(response.size)}
         </span>
+        {response.sourceName && <span>{t('api.origin.via', { name: response.sourceName })}</span>}
         {response.tlsUnverified && <strong className="api-warning">{t('api.unverified')}</strong>}
         {!!response.extractionErrors?.length && (
           <button className="api-warning" onClick={() => setSection('checks')}>
@@ -170,9 +180,23 @@ export default function ResponsePane({
         )}
         {onSaveExample && <button onClick={onSaveExample}>{t('api.saveExample')}</button>}
       </div>
+      {fault && (
+        <div role="alert" className="api-warning">
+          <strong>SOAP Fault · {fault.code}</strong>
+          <p>{fault.reason}</p>
+          {fault.detail && (
+            <details open>
+              <summary>{t('api.soap.detail')}</summary>
+              <pre>{fault.detail}</pre>
+            </details>
+          )}
+        </div>
+      )}
       <nav className="api-response-nav" aria-label={t('api.response')}>
         {sections
-          .filter((s) => s !== 'checks' || response.extractionErrors?.length)
+          .filter(
+            (s) => s !== 'checks' || response.extractionErrors?.length || response.checks?.length,
+          )
           .map((s) => (
             <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
               {t(`api.response.${s}`)}
@@ -183,6 +207,7 @@ export default function ResponsePane({
       {section === 'body' && (
         <ResponseBody
           key={generation}
+          onCheck={onCheck}
           onExtract={onExtract}
           response={response}
           previous={previous}
@@ -192,6 +217,11 @@ export default function ResponsePane({
       {section === 'checks' && (
         <div className="api-response-details">
           <ul>
+            {response.checks?.map((c, i) => (
+              <li key={'c' + i}>
+                {t(c.passed ? 'api.check.pass' : 'api.check.fail')} · {c.label}
+              </li>
+            ))}
             {response.extractionErrors?.map((e, i) => (
               <li key={i}>{e}</li>
             ))}

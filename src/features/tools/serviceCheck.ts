@@ -1,4 +1,5 @@
 import { onLocaleChange, tr } from '../../lib/i18n';
+import { httpEndpoint } from '../../lib/httpEndpoint';
 import { outcomeLabel, type Outcome } from './portCheck';
 
 /** One service check's answer. The backend decides what it means; this only words it. */
@@ -44,6 +45,7 @@ export type HttpReply = {
 export type ServiceReport = {
   host: string;
   port: number;
+  path: string;
   outcome: Outcome;
   detail: string | null;
   service: Service;
@@ -234,3 +236,10 @@ export function serviceSteps(report: ServiceReport): [string, string][] {
 /** What a port check's row becomes as a target, with an IPv6 address in brackets. */
 export const hostPort = (host: string, port: number) =>
   `${host.includes(':') ? `[${host}]` : host}:${port}`;
+
+/** A result's observed scheme, destination and actual checked path, including its query. */
+export function serviceRequestUrl(report: ServiceReport): string | null {
+  if (report.service !== 'http' && report.service !== 'https') return null;
+  const root = httpEndpoint(report.host, report.port, report.service);
+  return root && root.slice(0, -1) + report.path;
+}

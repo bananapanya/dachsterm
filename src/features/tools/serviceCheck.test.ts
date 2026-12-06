@@ -3,6 +3,7 @@ import { hostPort, serviceSteps, serviceSummary, type ServiceReport } from './se
 
 const report = (over: Partial<ServiceReport> = {}): ServiceReport => ({
   host: 'api.example.com',
+  path: '/',
   port: 443,
   outcome: 'open',
   detail: null,

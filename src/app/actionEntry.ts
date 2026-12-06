@@ -34,6 +34,14 @@ export type ActionContext = {
   chats: { toggleLauncher(): void };
   input: { shortcut(): void };
   agents: { next(): void };
+  api: {
+    newRequest(): void;
+    sidebar(action: 'find' | 'import'): void;
+    requestFocused: boolean;
+    mockFocused: boolean;
+    toggleMock(): void;
+    environment(): void;
+  };
   split(session: TerminalSession, beside: Beside): void;
   folders: FolderTerminal;
   /** After the arrange items, which leave focus where the menu or the palette was. */

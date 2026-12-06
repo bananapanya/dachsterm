@@ -1,8 +1,8 @@
 //! Declarative response selectors. Only a successfully selected value reaches the variable store.
-mod json;
+pub(super) mod json;
 #[cfg(test)]
 mod tests;
-mod xml;
+pub(super) mod xml;
 
 use super::http::Response;
 use crate::{storage::Result, ui_text::MessageKey as Msg};
@@ -32,7 +32,7 @@ struct Selectors<'a> {
     xml: OnceCell<Option<xml::Document>>,
 }
 
-fn decode(bytes: &[u8], headers: &HeaderMap) -> String {
+pub(super) fn decode(bytes: &[u8], headers: &HeaderMap) -> String {
     let charset = headers
         .get(CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())

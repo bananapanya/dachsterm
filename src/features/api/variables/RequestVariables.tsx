@@ -38,17 +38,24 @@ export function RequestVariables({
               value={rule.source}
               onChange={(e) => update(i, { source: e.target.value as Extraction['source'] })}
             >
-              {extractionSources.map((k) => (
-                <option value={k} key={k}>
-                  {t(`api.vars.source.${k}`)}
-                </option>
-              ))}
+              {extractionSources
+                .filter((k) =>
+                  doc.method === 'TCP'
+                    ? ['regex', 'field', 'hex'].includes(k)
+                    : !['field', 'hex'].includes(k),
+                )
+                .map((k) => (
+                  <option value={k} key={k}>
+                    {t(`api.vars.source.${k}`)}
+                  </option>
+                ))}
             </select>
             <input
               aria-label={t('api.vars.expression')}
               disabled={rule.source === 'status'}
               value={rule.expression}
-              placeholder={t('api.vars.expression')}
+              title={rule.source === 'xPath' ? t('api.soap.xpath') : undefined}
+              placeholder={rule.source === 'hex' ? '0:4' : t('api.vars.expression')}
               onChange={(e) => update(i, { expression: e.target.value })}
             />
             <input
@@ -82,7 +89,12 @@ export function RequestVariables({
             patch({
               extract: [
                 ...rules,
-                { source: 'jsonPath', expression: '', name: '', scope: 'runtime' },
+                {
+                  source: doc.method === 'TCP' ? 'field' : 'jsonPath',
+                  expression: '',
+                  name: '',
+                  scope: 'runtime',
+                },
               ],
             })
           }

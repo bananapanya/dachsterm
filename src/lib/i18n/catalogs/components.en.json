@@ -1,4 +1,6 @@
 {
+  "components.apiRequestMenu.open": "Send request…",
+  "components.apiRequestMenu.port": "Send request… (port {port})",
   "components.fileDecorations.childChangesDetected": "Child changes present",
   "components.fileDecorations.conflict": "Conflict",
   "components.fileDecorations.edit": "Edit",

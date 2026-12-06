@@ -105,10 +105,10 @@ fn a_workload_with_no_ready_replicas_counts_zero() {
 
 #[test]
 fn services_join_their_endpoints() {
-    let text = "Service\tweb\tapi\tClusterIP\tapp=api,tier=front,\n\
-                Endpoints\tweb\tapi\t..\t.\n\
-                Service\tweb\theadless\tClusterIP\t\n\
-                Endpoints\tkube-system\torphan\t.\t\n";
+    let text = "Service\tweb\tapi\tClusterIP\tapp=api,tier=front,\tfd00::1\t80:http:,8443:https-web:,\n\
+                Endpoints\tweb\tapi\t..\t.\t\t\n\
+                Service\tweb\theadless\tClusterIP\t\tNone\t8080:web:http,\n\
+                Endpoints\tkube-system\torphan\t.\t\t\t\n";
     let Some(Data::Services(items)) = parse(Kind::Services, text, "") else {
         panic!("services");
     };
@@ -120,6 +120,18 @@ fn services_join_their_endpoints() {
         (2, 1)
     );
     assert!(items[1].selector.is_empty());
+    let api = serde_json::to_value(&items[0]).unwrap();
+    assert_eq!(
+        api["address"],
+        serde_json::json!({
+            "host": "fd00::1",
+            "ports": [{"port": 80, "tls": false}, {"port": 8443, "tls": true}]
+        })
+    );
+    assert_eq!(
+        serde_json::to_value(&items[1]).unwrap()["address"]["host"],
+        "headless.web.svc"
+    );
 }
 
 #[test]

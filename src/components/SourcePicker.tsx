@@ -1,10 +1,11 @@
-import { tr } from '../../lib/i18n';
+import './sourcePicker.css';
+import { tr } from '../lib/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
-import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
-import { Icon } from '../../components/Icon';
-import { userAtHost, type Profile } from '../../lib/ipc';
-import { filterSessions } from './sourceLink';
-import type { SourceControl } from './useSource';
+import { AuthPromptCard, HostKeyCard } from './ConnectionCards';
+import { Icon } from './Icon';
+import { userAtHost, type Profile } from '../lib/ipc';
+import { filterSessions } from '../lib/sourceLink';
+import type { SourceControl } from '../lib/useSource';
 
 function SessionSelect({
   profiles,
@@ -86,23 +87,38 @@ export function SourcePicker({
   source,
   profiles,
   live,
+  inheritance,
+  disconnected = false,
 }: {
+  disconnected?: boolean;
+  inheritance?: { active: boolean; label: string; select: () => void };
   source: SourceControl;
   profiles: Profile[];
   live: (profileId: string) => boolean;
 }) {
   const group = useId();
   const { link, mode } = source;
-  const ended = link.status === 'closed' || link.status === 'error';
+  const ended = disconnected || link.status === 'closed' || link.status === 'error';
   return (
     <>
       <fieldset className="tool-source">
         <legend>{tr('tools.sourcePicker.origin')}</legend>
+        {inheritance && (
+          <label>
+            <input
+              type="radio"
+              name={group}
+              checked={inheritance.active}
+              onChange={inheritance.select}
+            />
+            {inheritance.label}
+          </label>
+        )}
         <label>
           <input
             type="radio"
             name={group}
-            checked={mode === 'local'}
+            checked={!inheritance?.active && mode === 'local'}
             onChange={source.chooseLocal}
           />
           {tr('tree.local')}
@@ -111,12 +127,12 @@ export function SourcePicker({
           <input
             type="radio"
             name={group}
-            checked={mode === 'remote'}
+            checked={!inheritance?.active && mode === 'remote'}
             onChange={source.chooseRemote}
           />
           {tr('tools.sourcePicker.remote')}
         </label>
-        {mode === 'remote' && (
+        {!inheritance?.active && mode === 'remote' && (
           <SessionSelect
             profiles={profiles}
             live={live}

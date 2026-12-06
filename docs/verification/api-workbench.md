@@ -160,3 +160,52 @@ Windows 전체 CI는 제품 커밋 `8035c9c`에서 통과했다. Vitest 2,304건
 Windows 11 로컬에서 `CI=true`로 `scripts/verify-windows.ps1` 전체 게이트도 통과했다. 제품 소스는 `8035c9c`이며 Chromium UI 시험 934건이 재시도 없이 통과했다.
 
 자동완성 시험을 수정한 `27c764b`의 Apple Silicon CI에서 `bash scripts/verify-macos.sh --package`가 통과했다. Vitest 2,304건, Playwright 942건, Rust 앱 라이브러리 1,152건 통과·16건 무시였고 디버그 `DachsTerm.app`을 생성했다. MacBook에서의 WKWebView·Keychain·파일 선택기 실기기 확인은 AP.14에 남아 있다. [macOS 전체 게이트와 앱 번들](https://github.com/bananapanya/dachsterm/actions/runs/47652275740/job/146090821070)
+
+## AP.5~AP.13 기능과 Windows 실측
+
+2026-12-06 Windows 11 x64에서 테스트 전용 앱 데이터, 임시 컬렉션과 Docker의 OpenSSH를 사용했다. 기능별 진입점은 [사용 안내서](../user-guide.md#api-작업대)에 있다.
+
+| 작업 | 구현 위치 | 확인한 동작 |
+|---|---|---|
+| AP.5 출발지 | `request/useRequestOrigin.ts`, `api/draft.rs`, `net_tools/link.rs` | `npm run test:api-ssh -- --reuse-build`로 세션 메뉴의 미저장 요청에서 컨테이너 전용 DNS 이름을 호출해 200과 본문을 받았다. 컬렉션에 저장한 뒤 URL·프로필 ID를 읽어 비교했다. 터미널을 닫은 뒤에도 같은 프로필로 인증해 응답을 받았다. |
+| AP.6 전송과 인증 | `api/http/`, `variables/CertificateEditor.tsx` | Rust 루프백 시험에서 Digest가 메서드·URI를 사용해 재전송하는지, OAuth2 두 grant의 만료·갱신과 토큰 마스킹, PEM과 PFX 각각의 상호 TLS 인증을 확인했다. Playwright로 컬렉션 기본 TLS 검증 설정과 개별 요청 재정의를 확인했다. |
+| AP.7 Mock | `api/mock/`, `features/api/mock/` | Rust 실제 루프백 서버에서 경로 우선순위, 조건별 상태 코드, 순차 응답과 종료를 확인했다. Windows 실제 앱의 Mock에 OpenSSH 서버에서 원격 포워딩을 통해 접근해 경로 인자를 담은 응답을 받았다. |
+| AP.8 SOAP | `api/soap.rs`, `api/exchange/wsdl.rs` | Rust에서 WSDL의 SOAP 1.1·1.2와 상대 XSD 파일을 변환했다. Chromium에서 요청 편집·저장과 Fault 코드·이유·상세를 확인했다. |
+| AP.9 TCP | `api/tcp/`, `features/api/tcp/` | `npm run test:api-native`가 Windows WebView2에서 TCP 문서를 열고 앱의 루프백 TCP Mock에 메시지를 보내 응답을 받았다. |
+| AP.10 실행기 | `api/runner.rs`, `api/checks.rs`, `features/api/runner/` | 같은 실제 앱에서 요청 순서를 바꾸고 운영 환경을 확인한 뒤 CSV 2행으로 HTTP 요청 4건을 보냈다. 검증 결과, 실패 시 다음 반복으로 이동, 대기 중 취소, JUnit 내보내기와 기록에 민감한 본문이 없는지 확인했다. |
+| AP.11·12 측정 | `api/load/`, `api/load_records.rs`, `features/api/load/` | Rust에서 3초간 초당 100회, 응답 10건 중 1건은 40ms 지연인 Mock을 측정했다. 도착 건수가 목표의 ±2%에 들고 실제 시작·예정 시각의 지연 분포를 구분하는지 검사했다. WebView2에서 짧은 실행을 끝내고 기록·기준선을 다시 읽었다. |
+| AP.12 서버 지표 | `api/load/observers.rs`, `monitoring.rs`, `kube/` | 실제 OpenSSH 세션의 CPU·메모리가 측정 시간축에 저장됐다. `node scripts/verify-api-kube.mjs`를 사용한 별도 kind·OpenSSH·WebView2 검증에서 8초 실행 중 CoreDNS 파드의 CPU 2m, 메모리 13,631,488바이트, 재시작 0회를 기록했다. 재시작 횟수를 kubectl 조회와 대조했다. |
+| AP.13 가져오기 | `api/exchange/`, `features/api/exchange/` | HAR·Insomnia v4·Bruno 변환을 Rust 회귀로 확인했다. Windows 실제 앱에서 OpenAPI 변경 목록을 미리 보고 적용한 뒤 직접 편집한 헤더와 검증 조건이 남아 있음을 확인했다. |
+
+Windows 라이브러리 테스트 실행 파일에 앱과 같은 공용 컨트롤 v6 매니페스트를 연결했다. 매니페스트가 빠지면 테스트가 시작되기 전에 Windows가 `TaskDialogIndirect`를 찾지 못해 `0xc0000139`로 종료됐다. 수정 후 정규 Cargo 경로로 API 회귀를 실행했다.
+
+kind 검증용 클러스터와 SSH 컨테이너는 정리했다. 첫 시도에서 남은 Windows 임시 WebView 캐시 한 곳은 자동 승인 검토에서 삭제를 거부해 남아 있다.
+
+### 로컬 자동 검사
+
+- Windows에서 TypeScript 타입 검사, ESLint, Prettier 검사, Vite 프로덕션 빌드를 통과했다. Vitest 2,312건이 통과했다.
+- Windows에서 Rust 포맷·workspace Clippy를 확인하고 `cargo test --workspace --locked`를 실행했다. 앱 라이브러리 1,148건, 에이전트 모니터 103건, SSH 프로브 1건이 통과했다. 기본 제외 24건은 이 합계에 포함하지 않았다. 이 가운데 API Windows 자격 증명 저장소 시험 2건을 따로 실행해 비밀 변수의 공유 파일 비노출, 영구 쿠키의 재시작 복원·키 정리를 확인했다.
+- Chromium 전수 실행 첫 회에 935건이 통과하고 5건이 실패했다. 새 API 단축키를 기대 목록에 추가한 뒤 실패했던 모험·채팅·테마·단축키 파일 26건이 모두 통과했다. 별도로 Mock 규칙 편집·대시보드 분포 UI 2건을 확인했다.
+- npm·Rust 의존성 감사를 통과했다. Windows와 macOS를 합친 의존성 624개의 라이선스 고지를 생성했고 누락된 본문은 0건이었다.
+
+### 성능 결과의 측정 범위
+
+성능 발생기는 같은 앱 프로세스에서 실행 중인 루프백 HTTP·SOAP Mock의 규칙 처리 시간을 잰다. 외부 전달이 설정된 Mock은 성능 대상으로 선택할 수 없다. 송수신량은 본문 크기다. 실제 서버나 SSH 경로의 부하, TCP·TLS 연결 시간과 네트워크 처리량은 이 측정의 적용 범위 밖이다. SSH·파드 지표는 독립 구독으로 수집해 같은 시간축에 표시한다. HTTP·SOAP·TCP 단건 요청과 순차 실행기는 각자의 실제 전송 경로를 사용한다.
+
+시간축 파일은 실행당 최대 64MiB다. 원시 CSV를 켰을 때에도 입력 행의 실제 값과 인증정보는 실행 조건에 저장하지 않는다. 같은 조건을 불러올 때 CSV·JSON 입력 파일은 다시 선택한다. 오류 표본에는 요청 파일명·상태·처리 시간·크기와 오류 유형이 포함된다.
+
+## AP.14 수동 검증
+
+아래 표는 실행할 절차와 판정 기준이다. MacBook의 Apple Silicon 실기기 결과는 대기 중이다. 실행할 때 OS·앱 버전, 사용한 출발지, 실제 결과를 기록한다.
+
+| 환경 | 절차 | 화면·데이터에서 확인할 항목 |
+|---|---|---|
+| Windows 11 · Apple Silicon MacBook | 폴더 선택기로 한글·공백이 있는 컬렉션을 만들고 파일을 가져온다. 종료 후 다시 연다. | 컬렉션 경로와 내용이 유지되고 외부 수정과 다시 가져오기 변경 목록이 표시된다. |
+| Credential Manager · Keychain | 서로 다른 환경에 같은 이름의 비밀 변수를 만들고 환경을 바꿔 같은 요청을 보낸다. 앱 재시작 후 반복한다. | 수신 서비스가 선택한 환경의 값으로 인증한다. 요청 파일·예제·내보낸 파일에 실제 비밀 값이 없다. |
+| 실제 OpenSSH | 서버에서만 접근할 수 있는 HTTP 서비스를 터널과 SSH 출발지에서 각각 호출한 뒤 연결을 끊는다. | 요청이 지정한 출발지에서 도착한다. 종료한 세션의 요청은 중단되고 다시 연결한 뒤 새 요청이 성공한다. |
+| Windows · kind와 OpenSSH | 검사 앱을 빌드하고 `npm run kube:fixture -- ap12-observe up`, 같은 클러스터의 `metrics-on`, `node scripts/verify-api-kube.mjs` 순서로 실행한다. 검사 뒤 같은 클러스터의 `down`을 실행한다. | 저장한 부하 기록에 SSH 서버 CPU·메모리와 `kube-system` 파드의 CPU·메모리가 있다. CoreDNS 파드의 재시작 수가 별도 kubectl 조회와 일치한다. |
+| 로컬 SOAP · TCP 서비스 | WSDL과 상대 경로 XSD를 가져와 SOAP 1.1·1.2 및 Fault를 보낸다. TCP는 길이 접두사와 분할 수신을 확인한다. | SOAPAction·Envelope·Fault 상세와 TCP 프레임 경계가 수신 서비스의 기록과 일치한다. |
+| macOS 방화벽 | 루프백의 Mock을 시작하고 정지한다. 이어 LAN 바인드로 시작해 macOS가 묻는 경우 허용·거부를 각각 확인한다. | 표시된 주소에서 의도한 범위로만 접속할 수 있고, 정지 뒤 포트와 원격 포워딩이 닫힌다. |
+| WKWebView · WebView2 | API 탭에서 Monaco XML과 한글을 편집한 뒤 Mock 부하 시험을 짧게 실행한다. 탭을 전환하고 결과를 다시 연다. | 입력·탭 순서가 유지되고 그래프와 p95가 갱신된다. 정지 후 수신 건수가 더 늘지 않는다. 저장한 결과의 시간·건수가 종료 화면과 일치한다. |
+
+사용 절차는 [사용 안내서의 API 작업대](../user-guide.md#api-작업대)에서 확인한다.

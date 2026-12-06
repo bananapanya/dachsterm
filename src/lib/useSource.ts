@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { Profile } from '../../lib/ipc';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { Profile } from './ipc';
 import { SourceLink, sourceOf, type SourceMode } from './sourceLink';
 
 /** False when the vault has to unlock first; `retry` then runs once it has. */
@@ -10,10 +10,27 @@ export function useSource(vaultReady: VaultReady) {
   const [link] = useState(() => new SourceLink());
   const state = useSyncExternalStore(link.subscribe, link.snapshot);
   const [mode, setMode] = useState<SourceMode>('local');
-  useEffect(() => () => link.release(), [link]);
-  async function pick(profile: Profile) {
-    if (profile.hasSecret && !(await vaultReady(() => void pick(profile)))) return;
-    await link.open(profile);
+  const pending = useRef(0);
+  useEffect(
+    () => () => {
+      pending.current++;
+      link.release();
+    },
+    [link],
+  );
+  function release() {
+    pending.current++;
+    link.release();
+  }
+  function pick(profile: Profile) {
+    const version = ++pending.current;
+    if (link.snapshot().profile?.id !== profile.id) link.release();
+    async function open() {
+      if (version !== pending.current) return;
+      if (profile.hasSecret && !(await vaultReady(() => void open()))) return;
+      if (version === pending.current) await link.open(profile);
+    }
+    void open();
   }
   return {
     mode,
@@ -21,16 +38,16 @@ export function useSource(vaultReady: VaultReady) {
     source: sourceOf(mode, state),
     chooseLocal: () => {
       setMode('local');
-      link.release();
+      release();
     },
     chooseRemote: () => setMode('remote'),
-    pick: (profile: Profile) => void pick(profile),
+    pick,
     retry: () => {
       if (state.profile) void pick(state.profile);
     },
     trust: (accept: boolean) => void link.trust(accept),
     reply: (responses: string[]) => link.reply(responses),
-    cancel: () => link.release(),
+    cancel: release,
   };
 }
 export type SourceControl = ReturnType<typeof useSource>;

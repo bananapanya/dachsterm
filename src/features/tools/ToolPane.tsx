@@ -6,9 +6,9 @@ import { networkTools, type NetworkToolId } from './catalog';
 import { PortOpenTool } from './PortOpenTool';
 import { PortUseTool } from './PortUseTool';
 import { ServiceTool } from './ServiceTool';
-import { SourcePicker } from './SourcePicker';
-import type { VaultReady } from './useSource';
-import { useSource } from './useSource';
+import { SourcePicker } from '../../components/SourcePicker';
+import type { VaultReady } from '../../lib/useSource';
+import { useSource } from '../../lib/useSource';
 import './tools.css';
 
 /** What another feature can send a tool: a value for its form and the source to check from. */
@@ -96,6 +96,7 @@ export default function ToolPane({
         <PortUseTool control={source} />
       ) : (
         <ServiceTool
+          profileId={remote?.id ?? null}
           source={source.source}
           sourceName={sourceName}
           handoff={handoff?.kind === 'serviceCheck' ? handoff : null}

@@ -13,9 +13,21 @@ fn auth(v: &Value, report: &mut Report) -> Option<Value> {
     let attribute = |key: &str, value: String| json!({"key":key,"value":value,"type":"string"});
     match string(v, "type") {
         "" | "inherit" => None,
-        "basic" => Some(
-            json!({"type":"basic","basic":[attribute("username",string(v,"username").into()),attribute("password",safe("password"))]}),
+        kind @ ("basic" | "digest") => Some(
+            json!({"type":kind,(kind):[attribute("username",string(v,"username").into()),attribute("password",safe("password"))]}),
         ),
+        "oauth2" => {
+            let client = safe("secret");
+            let password =
+                public::field("password", string(v, "resourcePassword"), true, report, "");
+            let url = public::address(string(v, "tokenUrl"), None, "", report, "");
+            Some(json!({"type":"oauth2","oauth2":[
+                attribute("grant_type",if v["grant"]=="password"{"password_credentials"}else{"client_credentials"}.into()),
+                attribute("accessTokenUrl",url),attribute("scope",string(v,"scope").into()),
+                attribute("clientId",string(v,"clientId").into()),attribute("clientSecret",client),
+                attribute("username",string(v,"username").into()),attribute("password",password),attribute("addTokenTo","header".into())
+            ]}))
+        }
         "bearer" => Some(json!({"type":"bearer","bearer":[attribute("token",safe("token"))]})),
         "apiKey" => Some(
             json!({"type":"apikey","apikey":[attribute("key",string(v,"name").into()),attribute("value",safe("value")),attribute("in",string(v,"location").into())]}),

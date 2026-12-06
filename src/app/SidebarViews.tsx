@@ -24,7 +24,10 @@ export function SidebarViews({
   git,
   files,
 }: {
-  api: Pick<ReturnType<typeof import('./useApiTabs').useApiTabs>, 'open' | 'relocate'>;
+  api: Pick<
+    ReturnType<typeof import('./useApiTabs').useApiTabs>,
+    'open' | 'relocate' | 'sidebarTask' | 'sidebarDone' | 'originAccess'
+  >;
   visible: boolean;
   view: SidebarView;
   session: TerminalSession | undefined;
@@ -102,7 +105,13 @@ export function SidebarViews({
       >
         {visible && view === 'api' && (
           <Suspense fallback={null}>
-            <ApiSidebar openRequest={api.open} relocate={api.relocate} />
+            <ApiSidebar
+              originAccess={api.originAccess}
+              openRequest={api.open}
+              relocate={api.relocate}
+              task={api.sidebarTask}
+              handled={api.sidebarDone}
+            />
           </Suspense>
         )}
       </div>

@@ -5,6 +5,7 @@ export type TreeItem = {
   kind: 'folder' | 'request';
   seq: number;
   method: string | null;
+  specRemoved?: boolean;
   error: string | null;
   children: TreeItem[];
 };
@@ -13,6 +14,7 @@ export type CollectionTree = { id: string; name: string; items: TreeItem[] };
 export type OpenCollection = { root: string; tree: CollectionTree | null; error: string | null };
 export type TreeAction =
   | { kind: 'create'; parent: string; itemKind: TreeItem['kind']; name: string }
+  | { kind: 'createTcp'; parent: string; name: string }
   | { kind: 'rename' | 'duplicate'; path: string; name: string }
   | { kind: 'delete'; path: string }
   | { kind: 'move'; path: string; parent: string; before?: string };
@@ -23,6 +25,7 @@ export type ApiRow = {
   name: string;
   kind: TreeItem['kind'] | 'collection';
   method: string | null;
+  specRemoved?: boolean;
   error: string | null;
   depth: number;
   key: string;
@@ -30,7 +33,7 @@ export type ApiRow = {
 };
 
 export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name'> & {
-  documentKind?: 'variables';
+  documentKind?: 'variables' | 'mock' | 'runner' | 'load';
 };
 export type OpenApiRequest = (location: ApiRequestLocation, newTab?: boolean) => void;
 
@@ -67,7 +70,7 @@ export function visibleRows(
     }
     row.expanded = wanted ? true : (expansion.get(row.key) ?? row.kind === 'collection');
     if (row.expanded) {
-      for (const { path, name, kind, method, error, children: nested } of children) {
+      for (const { path, name, kind, method, specRemoved, error, children: nested } of children) {
         visit(
           {
             root: row.root,
@@ -75,6 +78,7 @@ export function visibleRows(
             name,
             kind,
             method,
+            specRemoved,
             error,
             depth: row.depth + 1,
             key: rowKey(row.root, path),

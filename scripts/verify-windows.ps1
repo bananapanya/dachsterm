@@ -42,6 +42,7 @@ if ($Native) {
   Invoke-Check 'npm.cmd' @('run', 'test:folder-favorites')
   Invoke-Check 'npm.cmd' @('run', 'test:app-resources')
   Invoke-Check 'npm.cmd' @('run', 'test:api-native')
+  Invoke-Check 'npm.cmd' @('run', 'test:api-ssh', '--', '--reuse-build')
   Invoke-Check 'npm.cmd' @('run', 'test:local-agent')
   Invoke-Check 'npm.cmd' @('run', 'test:agent-hooks')
   Invoke-Check 'npm.cmd' @('run', 'test:agent-channel')

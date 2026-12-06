@@ -1,11 +1,16 @@
 use super::{
     collection,
     commands::{with_collection_state, with_collections},
-    env, extraction, files, history, http, registered, request,
+    draft, env, extraction, files, history, http, registered, request,
     runtime::CookieSummary,
     vars,
 };
-use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
+use crate::{
+    AppState,
+    net_tools::{SourceArg, dial::Dialer},
+    storage::Result,
+    ui_text::MessageKey as Msg,
+};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -18,8 +23,8 @@ pub async fn api_request_read(
     root: String,
     path: String,
 ) -> Result<request::Snapshot> {
-    with_collections(app, move |store| {
-        request::read(&registered(store, &root)?, &path)
+    with_collection_state(app, move |state| {
+        request::read(&super::draft::root(state, &root)?, &path)
     })
     .await
 }
@@ -54,7 +59,7 @@ pub async fn api_resolve_preview(
     text: String,
 ) -> Result<vars::Preview> {
     with_collection_state(app, move |state| {
-        let root = registered(&state.store, &root)?;
+        let root = draft::root(state, &root)?;
         let (id, _) = collection::identity(&root)?;
         let bindings = env::bindings(state, &root, &path, environment.as_deref().unwrap_or(""))?;
         vars::preview(
@@ -68,17 +73,18 @@ pub async fn api_resolve_preview(
 }
 
 async fn context(app: &AppHandle, root: String, path: Option<String>) -> Result<Context> {
-    let data = app.state::<AppState>().directory.clone();
-    with_collections(app.clone(), move |store| {
-        let root = registered(store, &root)?;
+    with_collection_state(app.clone(), move |state| {
+        let root = draft::root(state, &root)?;
         let (id, _) = collection::identity(&root)?;
-        if let Some(path) = path {
+        if let Some(path) = path
+            && !path.is_empty()
+        {
             if !path.ends_with(".req.json") {
                 return Err(files::INVALID_TARGET.into());
             }
             files::read_json(&files::resolve(&root, &path)?)?;
         }
-        let private = data.join("api").join(&id);
+        let private = state.directory.join("api").join(&id);
         Ok(Context { root, id, private })
     })
     .await
@@ -88,11 +94,18 @@ async fn context(app: &AppHandle, root: String, path: Option<String>) -> Result<
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
     #[serde(flatten)]
-    response: http::Response,
-    extraction_errors: Vec<String>,
-    sensitive: bool,
+    pub(super) response: http::Response,
+    pub(super) extraction_errors: Vec<String>,
+    pub(super) checks: Vec<super::checks::Verdict>,
+    pub(super) sensitive: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     history_error: Option<String>,
+}
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum SendResult {
+    Exchange(Box<Outcome>),
+    Token { oauth: http::oauth::TokenInfo },
 }
 
 #[tauri::command]
@@ -106,7 +119,8 @@ pub async fn api_send(
     secret: String,
     save_to_file: bool,
     environment: Option<String>,
-) -> Result<Option<Outcome>> {
+    source: Option<SourceArg>,
+) -> Result<Option<SendResult>> {
     let secret = Zeroizing::new(secret);
     let state = app.state::<AppState>();
     let mut run = state.api_runtime.start(id)?;
@@ -125,17 +139,33 @@ pub async fn api_send(
         } else {
             None
         };
+        let batch = request.runner_row.is_some();
         let prepare_root = root.clone();
         let prepare_path = path.clone();
         let prepare_id = context.id.clone();
         let selected = environment.unwrap_or_default();
         let prepare_env = selected.clone();
         let (mut request, secret) = with_collection_state(app.clone(), move |state| {
-            let root = registered(&state.store, &prepare_root)?;
+            let root = draft::root(state, &prepare_root)?;
             if collection::identity(&root)?.0 != prepare_id {
                 return Err(files::INVALID_TARGET.into());
             }
-            let bindings = env::bindings(state, &root, &prepare_path, &prepare_env)?;
+            let mut request = request;
+            env::apply_tls(&root, &state.directory, &mut request.settings)?;
+            let mut bindings = env::bindings(state, &root, &prepare_path, &prepare_env)?;
+            if let Some(row) = request.runner_row.take() {
+                for (key, value) in row {
+                    env::valid_key(&key)?;
+                    bindings.insert(
+                        key.clone(),
+                        vars::Binding {
+                            secret: super::request::sensitive_name(&key),
+                            value,
+                            source: "runtime".into(),
+                        },
+                    );
+                }
+            }
             vars::prepare(
                 bindings,
                 request,
@@ -144,31 +174,92 @@ pub async fn api_send(
             )
         })
         .await?;
+        let assertions = std::mem::take(&mut request.checks);
+        let schemas = std::mem::take(&mut request.response_schemas);
+        if assertions.len() > 256 {
+            return Err(files::INVALID_METADATA.into());
+        }
         let rules = std::mem::take(&mut request.extract);
-        let sensitive =
-            request.masks.sensitive() || !request.auth.secret.is_empty() || !rules.is_empty();
+        let sensitive = request.masks.sensitive()
+            || !secret.is_empty()
+            || matches!(request.auth.kind, http::model::AuthKind::Oauth2)
+            || !rules.is_empty();
         let method = if request.masks.method {
             "••••".into()
         } else {
             request.method.clone()
         };
-        let response = state
-            .api_runtime
-            .engine
-            .send(
-                request,
-                &secret,
-                &jar,
-                &context.root,
-                destination.as_deref(),
-            )
-            .await?;
+        let link_id = match source {
+            Some(SourceArg::Remote { connection_id }) => {
+                let remote = state
+                    .connections
+                    .net
+                    .dialer(&state.connections, &connection_id)?;
+                request.dialer = Dialer::Remote(remote);
+                Some(connection_id)
+            }
+            Some(SourceArg::Local) | None => None,
+        };
+        if request.refresh_oauth {
+            let timeout = request.settings.timeout_ms.clamp(1, 600_000);
+            let get = async {
+                tokio::time::timeout(
+                    std::time::Duration::from_millis(timeout),
+                    state.api_runtime.engine.oauth_token(
+                        &request,
+                        &secret,
+                        &jar,
+                        &context.root,
+                        true,
+                    ),
+                )
+                .await
+                .map_err(|_| Msg::NATIVE_API_HTTP_TIMEOUT)?
+            };
+            let token = match link_id {
+                Some(id) => state.connections.net.while_active(&id, get).await?,
+                None => get.await?,
+            };
+            let oauth = token.info();
+            if let Some(name) = request.save_oauth_as.filter(|s| !s.is_empty()) {
+                with_collection_state(app.clone(), move |state| {
+                    let root = registered(&state.store, &root)?;
+                    if collection::identity(&root)?.0 != context.id {
+                        return Err(files::INVALID_TARGET.into());
+                    }
+                    env::store_extracted(state, &root, &selected, &name, &token.value, "secret")
+                })
+                .await?;
+            }
+            return Ok(Some(SendResult::Token { oauth }));
+        }
+        let send = state.api_runtime.engine.send(
+            request,
+            &secret,
+            &jar,
+            &context.root,
+            destination.as_deref(),
+        );
+        let response = match link_id {
+            Some(id) => state.connections.net.while_active(&id, send).await?,
+            None => send.await?,
+        };
+        let (response, checks) = if assertions.is_empty() {
+            (response, vec![])
+        } else {
+            tokio::task::spawn_blocking(move || {
+                let checks = super::checks::http(&assertions, &response, &schemas);
+                (response, checks)
+            })
+            .await
+            .map_err(|_| files::INVALID_METADATA)?
+        };
         let (response, extraction_errors) = if rules.is_empty() {
             (response, Vec::new())
         } else {
             let expected = context.id.clone();
             with_collection_state(app.clone(), move |state| {
-                let current = registered(&state.store, &root).and_then(|dir| {
+                let current = draft::root(state, &root).and_then(|dir| {
                     if collection::identity(&dir)?.0 != expected {
                         return Err(files::INVALID_TARGET.into());
                     }
@@ -182,27 +273,32 @@ pub async fn api_send(
             })
             .await?
         };
-        let entry = history::Entry::new(
-            path,
-            method,
-            response
-                .timeline
-                .first()
-                .map_or(&response.sent.url, |hop| &hop.url),
-            response.status,
-            response.elapsed_ms,
-        );
-        let history_error = state
-            .api_runtime
-            .history(move || history::append(&context.private, entry))
-            .await
-            .err();
-        Ok(Some(Outcome {
+        let history_error = if path.is_empty() || batch {
+            None
+        } else {
+            let entry = history::Entry::new(
+                path,
+                method,
+                response
+                    .timeline
+                    .first()
+                    .map_or(&response.sent.url, |hop| &hop.url),
+                response.status,
+                response.elapsed_ms,
+            );
+            state
+                .api_runtime
+                .history(move || history::append(&context.private, entry))
+                .await
+                .err()
+        };
+        Ok(Some(SendResult::Exchange(Box::new(Outcome {
             response,
             extraction_errors,
+            checks,
             sensitive,
             history_error,
-        }))
+        }))))
     };
     tokio::select! {
         biased;

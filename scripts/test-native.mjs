@@ -418,6 +418,12 @@ try {
     console.log('PASS native SSH detached window glass, transparency and theme without disconnect');
     return { mainPage, detachedId };
   }
+  if (process.env.DACHSTERM_API_ONLY === '1') {
+    stage = 'SSH API request';
+    const { testApiSsh } = await import('./lib/test-api-ssh.mjs');
+    await testApiSsh({ page, docker, container: probe('CONTAINER'), directory, invoke, setStage });
+    throw finishedEarly;
+  }
   if (process.env.DACHSTERM_APPEARANCE_ONLY === '1') {
     const result = await verifyDetachedAppearance();
     page = result.mainPage;

@@ -1,0 +1,30 @@
+.api-mock-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  height: 100%;
+  overflow: auto;
+}
+.api-mock-pane header,
+.api-mock-pane nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.api-mock-pane fieldset,
+.api-mock-pane label {
+  display: grid;
+  gap: var(--space-xs);
+}
+.api-mock-pane fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  gap: var(--space-sm);
+}
+.api-mock-pane textarea {
+  width: 100%;
+  resize: vertical;
+}

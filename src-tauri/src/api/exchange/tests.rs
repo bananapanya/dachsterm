@@ -77,6 +77,27 @@ paths:
 }
 
 #[test]
+fn openapi_security_schemes_select_digest_or_supported_oauth_flows() {
+    let spec = json!({"openapi":"3.1.0","info":{"title":"Auth","version":"1"},"servers":[{"url":"https://example.test/v2"}],
+        "components":{"securitySchemes":{
+            "Digest":{"type":"http","scheme":"Digest"},
+            "OAuth":{"type":"oauth2","flows":{"password":{"tokenUrl":"oauth/token","scopes":{"read":"Read"}}}}
+        }},
+        "security":[{"Digest":[]}],"paths":{"/list":{"get":{"security":[{"OAuth":["read"]}],"responses":{}}}}});
+    let plan = openapi::convert(&spec, None, &mut Report::default()).unwrap();
+    assert_eq!(plan.meta["auth"]["type"], "digest");
+    assert_eq!(
+        plan.items[0].meta["auth"]["resourcePassword"],
+        "{{OAuth_password}}"
+    );
+    assert_eq!(plan.items[0].meta["auth"]["scope"], "read");
+    let vars = &plan.environments[0]["variables"];
+    assert!(rows(vars).any(|row| row["name"] == "OAuth_tokenUrl"
+        && row["value"] == "https://example.test/v2/oauth/token"));
+    assert!(rows(vars).any(|row| row["name"] == "OAuth_password" && row["secret"] == true));
+}
+
+#[test]
 fn supports_swagger_and_ref_cycles_are_reported_without_fetching() {
     let doc = json!({"swagger":"2.0","info":{"title":"old"},"host":"demo.test","basePath":"/api","schemes":["http","https"],
         "definitions":{"Node":{"type":"object","properties":{"child":{"$ref":"#/definitions/Node"},"outside":{"$ref":"file:other.yaml"}}}},
@@ -125,6 +146,52 @@ fn postman_roundtrip_preserves_tree_and_masks_literals() {
     assert_eq!(copied.meta["examples"][0]["status"], 201);
     assert_eq!(copied.meta["method"], "POST");
     assert_eq!(copied.meta["url"], req["url"]);
+}
+
+#[test]
+fn digest_and_oauth2_postman_roundtrip_preserves_configuration_and_omits_tokens() {
+    for grant in ["client_credentials", "password_credentials"] {
+        let input = json!({"info":{"name":"auth","schema":postman::SCHEMA},"item":[
+            {"name":"Digest","request":{"method":"GET","url":"https://example.test","auth":{"type":"digest","digest":{"username":"reader","password":"{{digestKey}}"}}}},
+            {"name":"OAuth","request":{"method":"GET","url":"https://example.test","auth":{"type":"oauth2","oauth2":{
+                "grant_type":grant,"accessTokenUrl":"https://example.test/token","clientId":"desktop","clientSecret":"{{clientKey}}",
+                "username":"reader","password":"fixture-sensitive","accessToken":"fixture-sensitive","scope":"read"
+            }}}}
+        ]});
+        let mut report = Report::default();
+        let plan = postman::collection(&input, &mut report).unwrap();
+        assert!(report.excluded_values.contains("fixture-sensitive"));
+        let expected = plan
+            .items
+            .iter()
+            .map(|item| item.meta["auth"].clone())
+            .collect::<Vec<_>>();
+        assert_eq!(expected[0]["type"], "digest");
+        assert_eq!(expected[0]["password"], "{{digestKey}}");
+        assert_eq!(
+            expected[1]["grant"],
+            if grant == "client_credentials" {
+                "clientCredentials"
+            } else {
+                "password"
+            }
+        );
+        assert_eq!(expected[1]["secret"], "{{clientKey}}");
+        let (_t, dir) = disk();
+        let root = materialize(&dir, plan, &mut report).unwrap();
+        let exported = export::collection(&root).unwrap();
+        assert!(!exported.contains("fixture-sensitive"));
+        let again =
+            postman::collection(&parse(&exported).unwrap(), &mut Report::default()).unwrap();
+        assert_eq!(
+            expected,
+            again
+                .items
+                .iter()
+                .map(|item| item.meta["auth"].clone())
+                .collect::<Vec<_>>()
+        );
+    }
 }
 
 #[test]
@@ -232,4 +299,81 @@ fn normalizes_imported_environment_names_and_rejects_nested_collection() {
     ] {
         assert!(public::attachment(raw).is_none());
     }
+}
+
+#[test]
+fn har_import_strips_browser_credentials_and_keeps_form_fields() {
+    let mut report = Report::default();
+    let input = json!({"log":{"version":"1.2","entries":[{"request":{
+        "method":"POST","url":"https://example.test/a?token=archive-private",
+        "headers":[{"name":":authority","value":"example.test"},{"name":"X-View","value":"yes"}],
+        "cookies":[{"name":"sid","value":"archive-cookie"}],"queryString":[{"name":"token","value":"archive-private"}],
+        "postData":{"mimeType":"application/x-www-form-urlencoded","text":"quantity=2&password=archive-private"}
+    }}]}});
+    let plan = archives::har(&input, &mut report).unwrap();
+    let node = &plan.items[0].meta;
+    assert_eq!(node["url"], "https://example.test/a?token=");
+    assert_eq!(node["body"]["rows"][0]["value"], "2");
+    assert_eq!(node["headers"].as_array().unwrap().len(), 1);
+    assert!(!node.to_string().contains("archive-private"));
+    assert!(report.issues.iter().any(|i| i.kind == "secret"));
+}
+
+#[test]
+fn insomnia_v4_keeps_tree_and_resolves_overrides_in_the_child_environment() {
+    let mut report = Report::default();
+    let input = json!({"__export_format":4,"resources":[
+        {"_type":"request","_id":"q","parentId":"g","name":"sample","method":"GET","url":"{{ _.base }}/demo", "parameters":[{"name":"p","value":"1"}]},
+        {"_type":"workspace","_id":"w","name":"Workspace"},
+        {"_type":"request_group","_id":"g","name":"Folder","parentId":"w"},
+        {"_type":"environment","_id":"e","name":"Base","parentId":"w","data":{"base":"a","token":"archive-private"}},
+        {"_type":"environment","_id":"e2","name":"Test","parentId":"e","data":{"base":"b"}}
+    ]});
+    let plan = archives::insomnia(&input, &mut report).unwrap();
+    assert_eq!(plan.meta["name"], "Workspace");
+    assert_eq!(plan.items[0].meta["name"], "Folder");
+    assert_eq!(
+        plan.items[0].children.as_ref().unwrap()[0].meta["url"],
+        "{{base}}/demo?p=1"
+    );
+    assert_eq!(plan.environments[1]["variables"][0]["value"], "b");
+    assert_eq!(plan.environments[1]["variables"][1]["secret"], true);
+    assert!(!plan.environments[1].to_string().contains("archive-private"));
+}
+
+#[test]
+fn bruno_folder_keeps_order_disabled_rows_and_scripts_as_docs() {
+    let (_temp, dir) = disk();
+    fs::write(
+        dir.join("bruno.json"),
+        r#"{"version":"1","name":"Workbench"}"#,
+    )
+    .unwrap();
+    let nested = dir.join("Items");
+    fs::create_dir(&nested).unwrap();
+    fs::create_dir(dir.join("environments")).unwrap();
+    fs::write(
+        dir.join("environments").join("Development.bru"),
+        "vars {\n  region: dev\n}\nvars:secret [\n  serviceKey\n]\n",
+    )
+    .unwrap();
+    fs::write(nested.join("Create.bru"),"meta {\n  name: Create\n  type: http\n}\npost {\n  url: {{base}}/items\n  body: json\n  auth: bearer\n}\nheaders {\n ~\"X-Foo:Bar\": value\n}\nauth:bearer {\n  token: import-sensitive\n}\nbody:json {\n  {\n    \"count\": 1\n  }\n}\nscript:pre-request {\n  console.log('hello');\n}\n").unwrap();
+    let mut report = Report::default();
+    let plan = bruno::read(&dir, &mut report).unwrap();
+    assert_eq!(plan.meta["name"], "Workbench");
+    let name = &plan.items[0];
+    assert_eq!(name.meta["name"], "Items");
+    let request = &name.children.as_ref().unwrap()[0].meta;
+    assert_eq!(request["auth"]["token"], "");
+    assert_eq!(request["headers"][0]["name"], "X-Foo:Bar");
+    assert_eq!(request["headers"][0]["enabled"], false);
+    assert_eq!(request["body"]["type"], "json");
+    assert!(
+        request["description"]
+            .as_str()
+            .unwrap()
+            .contains("console.log")
+    );
+    assert!(report.issues.iter().any(|i| i.kind == "script"));
+    assert_eq!(plan.environments[0]["variables"][1]["secret"], true);
 }

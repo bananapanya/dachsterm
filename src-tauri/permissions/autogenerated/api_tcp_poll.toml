@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-tcp-poll"
+description = "Enables the api_tcp_poll command without any pre-configured scope."
+commands.allow = ["api_tcp_poll"]
+
+[[permission]]
+identifier = "deny-api-tcp-poll"
+description = "Denies the api_tcp_poll command without any pre-configured scope."
+commands.deny = ["api_tcp_poll"]

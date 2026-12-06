@@ -67,6 +67,7 @@ pub enum Resolve {
 pub struct Report {
     pub host: String,
     pub port: u16,
+    pub path: String,
     pub outcome: Outcome,
     pub detail: Option<String>,
     pub service: Service,
@@ -285,6 +286,7 @@ fn blank_report(target: &ServiceTarget, remote: bool) -> Report {
     Report {
         host: target.host.clone(),
         port: target.port,
+        path: target.path.clone(),
         outcome: Outcome::Unknown,
         detail: None,
         service: Service::None,

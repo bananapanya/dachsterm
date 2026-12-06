@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-runner-result"
+description = "Enables the api_runner_result command without any pre-configured scope."
+commands.allow = ["api_runner_result"]
+
+[[permission]]
+identifier = "deny-api-runner-result"
+description = "Denies the api_runner_result command without any pre-configured scope."
+commands.deny = ["api_runner_result"]

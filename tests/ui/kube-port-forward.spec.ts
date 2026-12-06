@@ -20,6 +20,13 @@ const snapshots = {
         namespace: 'web',
         name: 'api-svc',
         serviceType: 'ClusterIP',
+        address: {
+          host: 'fd00::55',
+          ports: [
+            { port: 8080, tls: false },
+            { port: 8443, tls: true },
+          ],
+        },
         selector: { app: 'api' },
         readyEndpoints: 1,
         notReadyEndpoints: 0,
@@ -58,7 +65,7 @@ async function open(page: Page, forward: { ports?: PortsRead; started?: ForwardS
     },
     { detection: { ...detection, saved }, snapshots, forward },
   );
-  await page.goto('/tests/ui/fixtures/kube-workspace.html');
+  await page.goto('/tests/ui/fixtures/kube-workspace.html?handoff');
   await expect(page.getByRole('tree', { name: '클러스터 트리' })).toBeVisible();
 }
 
@@ -182,11 +189,17 @@ test('a service group offers its ports from the service', async ({ page }) => {
     ports: { kind: 'ready', ports: [{ port: 80, name: 'http', note: '→ 8080' }] },
   });
   await page.getByRole('combobox', { name: '묶기' }).selectOption('service');
-  await page
+  const row = page
     .getByRole('treeitem')
     .filter({ has: page.getByText('api-svc', { exact: true }) })
-    .first()
-    .click({ button: 'right' });
+    .first();
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '요청 보내기… (포트 8443)' }).click();
+  expect(await page.evaluate(() => window.__kube.handoffs)).toEqual([
+    { kind: 'apiRequest', url: 'https://[fd00::55]:8443/', profileId: 'profile' },
+  ]);
+  expect(await calls(page, 'kube_port_forward_start')).toEqual([]);
+  await row.click({ button: 'right' });
   await page.getByRole('menuitem', { name: /포트 포워딩/ }).click();
   const dialog = page.getByRole('dialog', { name: 'svc/api-svc 포트 포워딩' });
   await expect(dialog).toContainText('→ 8080');

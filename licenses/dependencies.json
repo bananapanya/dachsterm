@@ -62,6 +62,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "ahash",
+      "version": "0.8.16",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/tkaitchuck/ahash",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "aho-corasick",
       "version": "1.1.5",
       "license": "Unlicense OR MIT",
@@ -83,6 +91,14 @@
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dropbox/rust-alloc-no-stdlib",
       "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "allocator-api2",
+      "version": "0.2.22",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/zakarumych/allocator-api2",
+      "licenseTextsFound": 2
     },
     {
       "ecosystem": "cargo",
@@ -138,6 +154,14 @@
       "version": "0.7.2",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rusticata/asn1-rs.git",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "async-compression",
+      "version": "0.4.54",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/Nullus157/async-compression",
       "licenseTextsFound": 2
     },
     {
@@ -310,6 +334,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "borrow-or-share",
+      "version": "0.2.4",
+      "license": "MIT-0",
+      "repository": "https://github.com/yescallop/borrow-or-share",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "brotli-decompressor",
       "version": "6.2.0",
       "license": "BSD-3-Clause/MIT",
@@ -339,6 +371,14 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/BurntSushi/bstr",
       "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "bytecount",
+      "version": "0.6.9",
+      "license": "Apache-2.0/MIT",
+      "repository": "https://github.com/llogiq/bytecount",
+      "licenseTextsFound": 2
     },
     {
       "ecosystem": "cargo",
@@ -498,6 +538,30 @@
       "version": "0.5.4",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/utils",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "cms",
+      "version": "0.3.0-rc.2",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/formats",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "compression-codecs",
+      "version": "0.4.49",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/Nullus157/async-compression",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "compression-core",
+      "version": "0.4.34",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/Nullus157/async-compression",
       "licenseTextsFound": 2
     },
     {
@@ -862,6 +926,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "digest_auth",
+      "version": "0.4.0",
+      "license": "MIT",
+      "repository": "https://git.ondrovo.com/packages/digest_auth_rs",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "digest",
       "version": "0.10.7",
       "license": "MIT OR Apache-2.0",
@@ -1022,6 +1094,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "email_address",
+      "version": "0.2.10",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/johnstonskj/rust-email_address.git",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "embed_plist",
       "version": "1.2.2",
       "license": "MIT OR Apache-2.0",
@@ -1110,6 +1190,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "fancy-regex",
+      "version": "0.16.2",
+      "license": "MIT",
+      "repository": "https://github.com/fancy-regex/fancy-regex",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "fastrand",
       "version": "2.5.0",
       "license": "Apache-2.0 OR MIT",
@@ -1182,6 +1270,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "fluent-uri",
+      "version": "0.4.1",
+      "license": "MIT",
+      "repository": "https://github.com/yescallop/fluent-uri-rs",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "fnv",
       "version": "1.0.7",
       "license": "Apache-2.0 / MIT",
@@ -1226,6 +1322,14 @@
       "version": "1.2.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/rust-url",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "fraction",
+      "version": "0.15.4",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/dnsl48/fraction.git",
       "licenseTextsFound": 2
     },
     {
@@ -1439,6 +1543,14 @@
     {
       "ecosystem": "cargo",
       "name": "hashbrown",
+      "version": "0.16.1",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-lang/hashbrown",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "hashbrown",
       "version": "0.17.1",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/hashbrown",
@@ -1450,6 +1562,14 @@
       "version": "0.12.2",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/djc/hashlink",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "hdrhistogram",
+      "version": "7.6.0",
+      "license": "MIT/Apache-2.0",
+      "repository": "https://github.com/HdrHistogram/HdrHistogram_rust.git",
       "licenseTextsFound": 2
     },
     {
@@ -1538,6 +1658,14 @@
       "version": "1.10.1",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/seanmonstar/httparse",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "httpdate",
+      "version": "1.0.3",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/pyfisch/httpdate",
       "licenseTextsFound": 2
     },
     {
@@ -1806,6 +1934,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "jsonschema",
+      "version": "0.37.1",
+      "license": "MIT",
+      "repository": "https://github.com/Stranger6667/jsonschema",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "keccak",
       "version": "0.2.2",
       "license": "Apache-2.0 OR MIT",
@@ -1954,6 +2090,14 @@
       "version": "0.39.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/html5ever",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "md-5",
+      "version": "0.11.0",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/hashes",
       "licenseTextsFound": 2
     },
     {
@@ -2126,6 +2270,22 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "num-cmp",
+      "version": "0.1.0",
+      "license": "MIT/Apache-2.0",
+      "repository": "https://github.com/lifthrasiir/num-cmp",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "num-complex",
+      "version": "0.4.6",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-num/num-complex",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "num-conv",
       "version": "0.2.2",
       "license": "MIT OR Apache-2.0",
@@ -2142,10 +2302,34 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "num-iter",
+      "version": "0.1.46",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-num/num-iter",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "num-rational",
+      "version": "0.4.2",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-num/num-rational",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "num-traits",
       "version": "0.2.19",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-num/num-traits",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "num",
+      "version": "0.4.3",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-num/num",
       "licenseTextsFound": 2
     },
     {
@@ -2342,6 +2526,22 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "outref",
+      "version": "0.5.2",
+      "license": "MIT",
+      "repository": "https://github.com/Nugine/outref",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "p12-keystore",
+      "version": "0.4.2",
+      "license": "MIT/Apache-2.0",
+      "repository": "https://github.com/ancwrd1/p12-keystore",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "p256",
       "version": "0.14.0",
       "license": "Apache-2.0 OR MIT",
@@ -2520,6 +2720,14 @@
       "ecosystem": "cargo",
       "name": "pkcs1",
       "version": "0.8.0-rc.4",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/formats",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "pkcs12",
+      "version": "0.2.0-rc.0",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/formats",
       "licenseTextsFound": 2
@@ -2750,6 +2958,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "referencing",
+      "version": "0.37.4",
+      "license": "MIT",
+      "repository": "https://github.com/Stranger6667/jsonschema",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "regex-automata",
       "version": "0.4.18",
       "license": "MIT OR Apache-2.0",
@@ -2803,6 +3019,14 @@
       "license": "Apache-2.0 AND ISC",
       "repository": "https://github.com/briansmith/ring",
       "licenseTextsFound": 3
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "roxmltree",
+      "version": "0.21.2",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RazrFalcon/roxmltree",
+      "licenseTextsFound": 2
     },
     {
       "ecosystem": "cargo",
@@ -3870,6 +4094,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "unicode-general-category",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/yeslogic/unicode-general-category",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "unicode-ident",
       "version": "1.0.27",
       "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
@@ -3942,6 +4174,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "uuid-simd",
+      "version": "0.8.0",
+      "license": "MIT",
+      "repository": "https://github.com/Nugine/simd",
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "cargo",
       "name": "uuid",
       "version": "1.29.0",
       "license": "Apache-2.0 OR MIT",
@@ -3963,6 +4203,14 @@
       "license": "MIT/Apache-2.0",
       "repository": "https://github.com/SergioBenitez/version_check",
       "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "vsimd",
+      "version": "0.8.0",
+      "license": "MIT",
+      "repository": "https://github.com/Nugine/simd",
+      "licenseTextsFound": 1
     },
     {
       "ecosystem": "cargo",

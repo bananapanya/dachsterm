@@ -1,6 +1,20 @@
 import { tr } from '../../../lib/i18n';
+import { effectiveAuth } from './credentials';
+export { effectiveAuth, authScope, publicExample, publicXml, privateField } from './credentials';
 import { UserError } from '../../../lib/ipc';
 
+import { validTcp, type Config as TcpConfig } from '../tcp/model';
+
+export type Soap = {
+  version: '1.1' | '1.2';
+  action: string;
+  operation?: string;
+  headers?: string;
+  security?: 'none' | 'text' | 'digest';
+  username?: string;
+  passwordVariable?: string;
+  timestamp?: boolean;
+};
 export type Row = {
   name: string;
   value: string;
@@ -9,7 +23,12 @@ export type Row = {
   file?: string;
 };
 export type Auth = {
-  type: 'inherit' | 'none' | 'basic' | 'bearer' | 'apiKey';
+  type: 'inherit' | 'none' | 'basic' | 'bearer' | 'apiKey' | 'digest' | 'oauth2';
+  grant?: 'clientCredentials' | 'password';
+  tokenUrl?: string;
+  clientId?: string;
+  scope?: string;
+  resourcePassword?: string;
   username?: string;
   secret?: string;
   token?: string;
@@ -33,6 +52,8 @@ export const extractionSources = [
   'cookie',
   'status',
   'regex',
+  'field',
+  'hex',
 ] as const;
 export type Extraction = {
   source: (typeof extractionSources)[number];
@@ -48,9 +69,58 @@ export const defaultSettings = {
   cookies: true,
   maxResponseBytes: 50 * 1024 * 1024,
   verifyTls: true,
+  compression: true,
 };
-export type Settings = Partial<typeof defaultSettings> & { caFile?: string };
+export type RequestProxy = {
+  kind: 'http' | 'socks5';
+  host: string;
+  port: number;
+  username?: string;
+  password?: string;
+};
+export type Settings = Partial<typeof defaultSettings> & {
+  caFile?: string;
+  origin?: string;
+  httpVersion?: 'auto' | 'http1';
+  proxy?: RequestProxy;
+};
+export const checkTargets = [
+  'status',
+  'time',
+  'header',
+  'jsonPath',
+  'xPath',
+  'body',
+  'size',
+  'field',
+  'hex',
+  'schema',
+] as const;
+export const checkOps = [
+  'eq',
+  'ne',
+  'contains',
+  'regex',
+  'exists',
+  'missing',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'range',
+  'lengthGt',
+] as const;
+export type CheckRule = {
+  target: (typeof checkTargets)[number];
+  selector: string;
+  op: (typeof checkOps)[number];
+  expected: string;
+  label: string;
+};
 export type RequestData = {
+  soap?: Soap | null;
+  checks?: CheckRule[];
+  responseSchemas?: Record<string, object>;
   name: string;
   method: string;
   url: string;
@@ -66,6 +136,7 @@ export type RequestData = {
   preRequest?: Row[];
   extract?: Extraction[];
   schema?: object;
+  tcp?: Partial<TcpConfig>;
 };
 export type Snapshot = {
   document: RequestData;
@@ -93,10 +164,22 @@ function isRows(value: unknown): value is Row[] {
 function isAuth(value: unknown) {
   return (
     isRecord(value) &&
-    ['inherit', 'none', 'basic', 'bearer', 'apiKey'].includes(String(value.type)) &&
-    [value.username, value.name, value.secret, value.password, value.token, value.value].every(
-      (v) => v === undefined || typeof v === 'string',
+    ['inherit', 'none', 'basic', 'bearer', 'apiKey', 'digest', 'oauth2'].includes(
+      String(value.type),
     ) &&
+    [undefined, 'clientCredentials', 'password'].includes(value.grant as string) &&
+    [
+      value.tokenUrl,
+      value.clientId,
+      value.scope,
+      value.resourcePassword,
+      value.username,
+      value.name,
+      value.secret,
+      value.password,
+      value.token,
+      value.value,
+    ].every((v) => v === undefined || typeof v === 'string') &&
     [undefined, 'query', 'header'].includes(value.location as string)
   );
 }
@@ -105,6 +188,16 @@ function validDocument(d: RequestData) {
     isRecord(d) &&
     [d.name, d.method, d.url].every((v) => typeof v === 'string') &&
     [d.headers, d.params, d.variables, d.preRequest].every((v) => v === undefined || isRows(v)) &&
+    (d.checks == null ||
+      (Array.isArray(d.checks) &&
+        d.checks.length <= 256 &&
+        d.checks.every(
+          (r) =>
+            isRecord(r) &&
+            checkTargets.includes(r.target) &&
+            checkOps.includes(r.op) &&
+            [r.label, r.selector, r.expected].every((s) => typeof s === 'string'),
+        ))) &&
     (d.extract == null ||
       (Array.isArray(d.extract) &&
         d.extract.every(
@@ -116,6 +209,7 @@ function validDocument(d: RequestData) {
             ['runtime', 'environment'].includes(rule.scope),
         ))) &&
     (d.auth == null || isAuth(d.auth)) &&
+    (d.tcp === undefined || validTcp(d.tcp)) &&
     (d.description == null || typeof d.description === 'string') &&
     (d.pathParams == null ||
       (isRecord(d.pathParams) &&
@@ -123,12 +217,34 @@ function validDocument(d: RequestData) {
     (d.examples == null || Array.isArray(d.examples)) &&
     (d.settings == null ||
       (isRecord(d.settings) &&
+        (d.settings.httpVersion === undefined ||
+          ['auto', 'http1'].includes(d.settings.httpVersion)) &&
+        (d.settings.proxy === undefined ||
+          (isRecord(d.settings.proxy) &&
+            ['http', 'socks5'].includes(d.settings.proxy.kind) &&
+            typeof d.settings.proxy.host === 'string' &&
+            Number.isInteger(d.settings.proxy.port) &&
+            d.settings.proxy.port > 0 &&
+            d.settings.proxy.port <= 65535 &&
+            [d.settings.proxy.username, d.settings.proxy.password].every(
+              (v) => v === undefined || typeof v === 'string',
+            ))) &&
+        (d.settings.origin === undefined || typeof d.settings.origin === 'string') &&
         (d.settings.caFile === undefined || typeof d.settings.caFile === 'string') &&
         Object.entries(defaultSettings).every(
           ([key, v]) =>
             d.settings?.[key as keyof typeof defaultSettings] === undefined ||
             typeof d.settings[key as keyof typeof defaultSettings] === typeof v,
         ))) &&
+    (d.soap == null ||
+      (isRecord(d.soap) &&
+        ['1.1', '1.2'].includes(d.soap.version) &&
+        typeof d.soap.action === 'string' &&
+        [d.soap.headers, d.soap.operation, d.soap.username, d.soap.passwordVariable].every(
+          (v) => v === undefined || typeof v === 'string',
+        ) &&
+        (d.soap.timestamp === undefined || typeof d.soap.timestamp === 'boolean') &&
+        (d.soap.security === undefined || ['none', 'text', 'digest'].includes(d.soap.security)))) &&
     (d.body == null ||
       (isRecord(d.body) &&
         ['none', 'json', 'xml', 'text', 'form', 'multipart', 'binary'].includes(d.body.type) &&
@@ -219,9 +335,6 @@ function pathTokens(base: string) {
 export function pathNames(url: string) {
   return [...new Set([...pathTokens(splitUrl(url).base)].map((m) => m[1]))];
 }
-export function effectiveAuth(d: RequestData, inherited: Auth | null): Auth {
-  return !d.auth || d.auth.type === 'inherit' ? (inherited ?? { type: 'none' }) : d.auth;
-}
 export function inheritedRows(headers: Row[] = [], inherited: Row[] = []) {
   const local = new Set(
     headers.filter((h) => h.enabled !== false).map((h) => h.name.toLowerCase()),
@@ -229,43 +342,6 @@ export function inheritedRows(headers: Row[] = [], inherited: Row[] = []) {
   return inherited.filter((h) => h.enabled !== false && !local.has(h.name.toLowerCase()));
 }
 
-export function authScope(draft: RequestData | null, inherited: Auth | null) {
-  if (!draft) return '';
-  const auth = effectiveAuth(draft, inherited);
-  let origin = draft.url;
-  try {
-    origin = new URL(draft.url).origin;
-  } catch {
-    // An unfinished address is scoped to its exact text.
-  }
-  return JSON.stringify([
-    origin,
-    auth.type,
-    auth.username ?? '',
-    auth.name ?? '',
-    auth.location ?? 'header',
-  ]);
-}
-
-export function publicExample(body: string, secret: string, headers: Row[]) {
-  const values = [
-    secret,
-    ...headers.filter((h) => privateField(h.name)).map((h) => h.value),
-  ].filter(Boolean);
-  const masked = values.reduce((text, value) => text.replaceAll(value, '••••'), body);
-  try {
-    const parsed: unknown = JSON.parse(masked);
-    return JSON.stringify(parsed, (key, value: unknown) => (privateField(key) ? '••••' : value), 2);
-  } catch {
-    return masked;
-  }
-}
-
-export function privateField(name: string) {
-  return /authorization|cookie|password|passwd|token|apikey|secret|credential|signature/i.test(
-    name.replace(/[-_]/g, ''),
-  );
-}
 export function urlWithPathParams(url: string, render: (name: string) => string) {
   let expanded = '',
     start = 0;
@@ -287,6 +363,7 @@ export function wireRequest(d: RequestData, snap: Snapshot, mode: 'send' | 'prev
   });
   const { body } = d;
   return {
+    soap: d.soap,
     method: d.method,
     pathParams: Object.fromEntries(
       Object.entries(d.pathParams ?? {}).filter(([, v]) => v.includes('{{')),
@@ -294,6 +371,8 @@ export function wireRequest(d: RequestData, snap: Snapshot, mode: 'send' | 'prev
     variables: d.variables,
     preRequest: d.preRequest,
     extract: d.extract,
+    checks: d.checks,
+    responseSchemas: d.responseSchemas,
     url,
     headers: [...inheritedRows(d.headers, snap.inheritedHeaders), ...(d.headers ?? [])].filter(
       (r) => r.name.trim() && r.enabled !== false,

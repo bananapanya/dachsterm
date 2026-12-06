@@ -45,14 +45,16 @@ pub const WORKLOADS: &str = concat!(
     "{{else}}{{.spec.replicas}}\t{{.status.readyReplicas}}{{end}}\n{{end}}",
 );
 
-/// Both kinds are five fields. An Endpoints record counts its addresses with one dot each, because
+/// An Endpoints record counts its addresses with one dot each, because
 /// `len` fails on a subset without `notReadyAddresses`.
 pub const SERVICES: &str = concat!(
     "{{range .items}}{{.kind}}\t{{.metadata.namespace}}\t{{.metadata.name}}\t",
     "{{if eq .kind \"Service\"}}{{.spec.type}}\t",
-    "{{range $k,$v := .spec.selector}}{{$k}}={{$v}},{{end}}",
+    "{{range $k,$v := .spec.selector}}{{$k}}={{$v}},{{end}}\t",
+    "{{if .spec.externalName}}{{.spec.externalName}}{{else}}{{.spec.clusterIP}}{{end}}\t",
+    "{{range .spec.ports}}{{if eq .protocol \"TCP\"}}{{.port}}:{{.name}}:{{.appProtocol}},{{end}}{{end}}",
     "{{else}}{{range .subsets}}{{range .addresses}}.{{end}}{{end}}\t",
-    "{{range .subsets}}{{range .notReadyAddresses}}.{{end}}{{end}}{{end}}\n{{end}}",
+    "{{range .subsets}}{{range .notReadyAddresses}}.{{end}}{{end}}\t\t{{end}}\n{{end}}",
 );
 
 pub const NODES: &str = concat!(

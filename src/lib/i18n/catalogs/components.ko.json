@@ -1,4 +1,6 @@
 {
+  "components.apiRequestMenu.open": "요청 보내기…",
+  "components.apiRequestMenu.port": "요청 보내기… (포트 {port})",
   "components.fileDecorations.childChangesDetected": "하위 변경 있음",
   "components.fileDecorations.conflict": "충돌",
   "components.fileDecorations.edit": "수정",

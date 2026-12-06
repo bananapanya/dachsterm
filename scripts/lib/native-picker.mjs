@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import path from 'node:path';
 
 const answerScript = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -21,7 +22,14 @@ for ($i = 0; $i -lt 100 -and -not $dialog; $i++) {
 if (-not $dialog) { throw 'The file picker did not appear.' }
 Add-Type -Namespace DachsTerm -Name Win32 -MemberDefinition (
   '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, string l);' +
-  '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);'
+  '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);' +
+  'public delegate bool EnumProc(IntPtr child, IntPtr data);' +
+  '[DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr window, EnumProc callback, IntPtr data);' +
+  '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,System.Text.StringBuilder b,int n);' +
+  '[DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr ReadMessage(IntPtr h,uint msg,IntPtr n,System.Text.StringBuilder b);' +
+  'public static IntPtr DefaultEditor(IntPtr dialog, string expected) { IntPtr box=IntPtr.Zero; EnumChildWindows(dialog, delegate(IntPtr h, IntPtr data) {' +
+  'var b=new System.Text.StringBuilder(512); GetClassName(h,b,b.Capacity); if(b.ToString().Equals("Edit",StringComparison.OrdinalIgnoreCase)) {' +
+  'b.Clear(); ReadMessage(h,13,(IntPtr)b.Capacity,b); if(String.Equals(b.ToString(),expected,StringComparison.OrdinalIgnoreCase) || String.Equals(b.ToString(),System.IO.Path.GetFileNameWithoutExtension(expected),StringComparison.OrdinalIgnoreCase)){box=h;return false;}}return true;},IntPtr.Zero);return box;}'
 )
 $WM_SETTEXT = 0x000C
 $WM_COMMAND = 0x0111
@@ -33,10 +41,17 @@ if ($env:DACHSTERM_PICK_FILE) {
   $edit = $null
   for ($i = 0; $i -lt 50 -and -not $edit; $i++) {
     $edit = $dialog.FindFirst($scope::Descendants, (New-Object $and($byId, $byClass)))
+    if (-not $edit -and $env:DACHSTERM_PICK_DEFAULT) {
+      # Explorer's save dialog can omit the filename controls from its UIA tree while
+      # hidden. Match only the real edit control containing the proposed filename.
+      $saveEditor = [DachsTerm.Win32]::DefaultEditor($window, $env:DACHSTERM_PICK_DEFAULT)
+      if ($saveEditor -ne [IntPtr]::Zero) { break }
+    }
     if (-not $edit) { Start-Sleep -Milliseconds 100 }
   }
-  if (-not $edit) { throw 'The file or folder name box was not found.' }
-  [void][DachsTerm.Win32]::SendMessage([IntPtr]$edit.Current.NativeWindowHandle, $WM_SETTEXT, [IntPtr]::Zero, $env:DACHSTERM_PICK_FILE)
+  $editor = if ($edit) { [IntPtr]$edit.Current.NativeWindowHandle } else { $saveEditor }
+  if (-not $editor -or $editor -eq [IntPtr]::Zero) { throw 'The file or folder name box was not found.' }
+  [void][DachsTerm.Win32]::SendMessage($editor, $WM_SETTEXT, [IntPtr]::Zero, $env:DACHSTERM_PICK_FILE)
   [void][DachsTerm.Win32]::PostMessage($window, $WM_COMMAND, [IntPtr]1, [IntPtr]::Zero)
   # A folder picker navigates to a typed absolute path first. Accept the current
   # folder only once its breadcrumb shows the directory the test asked for.
@@ -64,7 +79,7 @@ if ($env:DACHSTERM_PICK_FILE) {
 `;
 
 /** Waits for the app's file picker, then chooses `file`, or closes the picker without one. */
-export function answerPicker(appPid, title, file) {
+export function answerPicker(appPid, title, file, suggestedName) {
   const result = spawnSync(
     'powershell.exe',
     [
@@ -83,8 +98,13 @@ export function answerPicker(appPid, title, file) {
         DACHSTERM_APP_PID: String(appPid),
         DACHSTERM_PICKER_TITLE: title,
         // Windows TEMP may use an 8.3 alias. The picker always shows the long path.
-        DACHSTERM_PICK_FILE: file ? realpathSync.native(file) : '',
-        DACHSTERM_PICK_FOLDER: file && statSync(file).isDirectory() ? '1' : '0',
+        DACHSTERM_PICK_FILE: file
+          ? existsSync(file)
+            ? realpathSync.native(file)
+            : path.join(realpathSync.native(path.dirname(file)), path.basename(file))
+          : '',
+        DACHSTERM_PICK_DEFAULT: suggestedName ?? '',
+        DACHSTERM_PICK_FOLDER: file && existsSync(file) && statSync(file).isDirectory() ? '1' : '0',
       },
     },
   );

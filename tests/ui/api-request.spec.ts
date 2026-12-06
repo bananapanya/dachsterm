@@ -86,3 +86,141 @@ test('a bearer credential stays out of saved request metadata', async ({ page })
     )
     .toBe('example-input');
 });
+test('a request can explicitly require TLS verification and return to the collection default', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-request.html?skipTls=1');
+  await page.getByRole('tab', { name: '설정' }).click();
+  const policy = page.getByLabel('TLS 인증서 검증');
+  await expect(policy).toHaveValue('inherit');
+  await expect(policy.locator('option:checked')).toHaveText('컬렉션 기본값 (검증 끄기)');
+  const send = page.getByRole('button', { name: '보내기', exact: true });
+  await policy.selectOption('true');
+  await send.click();
+  await policy.selectOption('inherit');
+  await send.click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as Fixture).requestFixture.calls
+          .filter((c) => c.command === 'api_send')
+          .map((c) => c.args.request?.settings?.verifyTls ?? 'inherit'),
+      ),
+    )
+    .toEqual([true, 'inherit']);
+});
+
+test('SOAP editors select a version and save only the WS-Security secret reference', async ({
+  page,
+}) => {
+  await page.getByRole('tab', { name: 'Body', exact: true }).click();
+  await page.getByLabel('본문 종류').selectOption('soap');
+  await expect(page.getByRole('tab', { name: 'Envelope', exact: true })).toBeVisible();
+  await page.getByLabel('SOAP 버전').selectOption('1.2');
+  await page.getByLabel('SOAPAction').fill('urn:catalog:quote');
+  await page.getByRole('button', { name: 'WS-Security', exact: true }).click();
+  await page.getByLabel('UsernameToken').selectOption('digest');
+  await page.getByLabel('사용자 이름', { exact: true }).fill('test-user');
+  await page.getByLabel('암호를 담은 비밀 변수 이름').fill('catalogPassword');
+  await page.getByLabel('Timestamp').check();
+  await page.keyboard.press('ControlOrMeta+s');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as Fixture).requestFixture.calls
+          .filter((c) => ['api_send', 'api_request_save'].includes(c.command))
+          .map((c) => (c.args.document ?? c.args.request)?.soap),
+      ),
+    )
+    .toEqual(
+      Array(2).fill({
+        version: '1.2',
+        action: 'urn:catalog:quote',
+        security: 'digest',
+        username: 'test-user',
+        passwordVariable: 'catalogPassword',
+        timestamp: true,
+      }),
+    );
+});
+
+test('request origin inherits the collection and environment and can explicitly use this PC', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-request.html?origin=web');
+  const send = page.getByRole('button', { name: '보내기', exact: true });
+  const env = page.getByRole('combobox', { name: '환경', exact: true });
+  await send.click();
+  await expect(page.getByText('스테이징 경유', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '타임라인' }).click();
+  await expect(page.getByText('이름 해석', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+e');
+  await expect(env).toBeFocused();
+  await env.selectOption('env:prod');
+  await send.click();
+  await expect(page.getByText('이름 해석', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '이 PC', exact: true }).click();
+  await page.getByRole('radio', { name: '로컬', exact: true }).check();
+  await env.selectOption('');
+  await send.click();
+  await expect(page.getByText('이름 해석', { exact: true })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as Fixture).requestFixture.calls.find(
+            (c) => c.command === 'api_request_save',
+          )?.args.document?.settings?.origin,
+      ),
+    )
+    .toBe('local');
+});
+
+test('a deleted SSH origin blocks sending until the user selects an available origin', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-request.html?origin=removed');
+  const send = page.getByRole('button', { name: '보내기', exact: true });
+  await expect(send).toBeDisabled();
+  await expect(page.getByRole('alert')).toContainText('removed');
+  await page.getByRole('radio', { name: '리모트' }).check();
+  await page.getByRole('button', { name: '세션 선택' }).click();
+  await page.getByRole('button', { name: /스테이징.*연결됨/ }).click();
+  await send.click();
+  await expect(page.getByText('스테이징 경유')).toBeVisible();
+});
+
+test('HTTP version, response compression and proxy follow the request into Send and Save', async ({
+  page,
+}) => {
+  await page.getByRole('tab', { name: '설정' }).click();
+  await page.getByLabel('HTTP 버전').selectOption('http1');
+  await page.getByLabel('압축 응답 요청').uncheck();
+  await page.getByRole('combobox', { name: '프록시', exact: true }).selectOption('socks5');
+  await page.getByLabel('프록시 호스트').fill('gateway.example');
+  await page.getByLabel('프록시 암호 변수').fill('{{proxyPassword}}');
+  await page.keyboard.press('ControlOrMeta+s');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as Fixture).requestFixture.calls
+          .filter((c) => c.command === 'api_send' || c.command === 'api_request_save')
+          .map((c) => (c.args.document ?? c.args.request)?.settings),
+      ),
+    )
+    .toEqual(
+      Array(2).fill({
+        httpVersion: 'http1',
+        compression: false,
+        proxy: {
+          kind: 'socks5',
+          host: 'gateway.example',
+          port: 1080,
+          password: '{{proxyPassword}}',
+        },
+      }),
+    );
+});

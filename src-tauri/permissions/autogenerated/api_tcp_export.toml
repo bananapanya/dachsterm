@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-tcp-export"
+description = "Enables the api_tcp_export command without any pre-configured scope."
+commands.allow = ["api_tcp_export"]
+
+[[permission]]
+identifier = "deny-api-tcp-export"
+description = "Denies the api_tcp_export command without any pre-configured scope."
+commands.deny = ["api_tcp_export"]

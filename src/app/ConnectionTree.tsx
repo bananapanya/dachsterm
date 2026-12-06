@@ -14,6 +14,7 @@ import {
   type MenuPoint,
 } from '../components/ContextMenu';
 import { Icon, type IconName } from '../components/Icon';
+import { apiRequestItems } from '../components/apiRequestMenu';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/sessionTypes';
 import { ImportOffer } from '../features/sessions/FoundSources';
 import { useHandoff } from '../lib/handoff';
@@ -138,6 +139,7 @@ export function ConnectionTree({
       ? [
           { label: t('tree.chat'), shortcut: enter(true, p), run: () => actions.chats.ask(p) },
           { label: t('tree.agent'), run: () => actions.agents.ask(p) },
+          ...apiRequestItems(handoff, 'http://127.0.0.1/', p.id),
           ...(handoff.can('portOpenCheck')
             ? [
                 {

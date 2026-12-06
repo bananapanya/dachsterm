@@ -50,6 +50,11 @@ pub async fn api_variable_save(
                     _ => return Err(INVALID.into()),
                 };
                 let mut doc = optional_file(&file)?;
+                if matches!(scope, Scope::Collection)
+                    && let Some(value) = origin
+                {
+                    doc["origin"] = json!(value);
+                }
                 doc["variables"] = json!(merge_rows(&doc, entries)?);
                 files::write_json(&file, &doc, true)
             }
@@ -183,7 +188,13 @@ pub(super) fn update_environment(
     Ok(())
 }
 
-pub(super) fn extracted(scopes: &Scopes, environment: &str, name: &str, value: &str) -> Result<()> {
+pub(super) fn extracted(
+    scopes: &Scopes,
+    environment: &str,
+    name: &str,
+    value: &str,
+    secret: bool,
+) -> Result<()> {
     // A newly extracted value may be a token even when its name is innocuous.
     let doc = scopes.environment(environment)?;
     let locals = scopes.locals()?;
@@ -195,7 +206,7 @@ pub(super) fn extracted(scopes: &Scopes, environment: &str, name: &str, value: &
         }
     }
     if let Some(row) = entries.iter_mut().find(|r| r["name"] == name) {
-        if row["secret"] == true || super::super::request::sensitive_name(name) {
+        if secret || row["secret"] == true || super::super::request::sensitive_name(name) {
             row.as_object_mut().ok_or(INVALID)?.remove("personal");
             row["secret"] = json!(true);
             row["value"] = json!(value);

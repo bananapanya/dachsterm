@@ -1,34 +1,46 @@
 import { tr } from '../../lib/i18n';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { RouteTraceSection } from './RouteTraceSection';
-import type { HandoffOf } from '../../lib/handoff';
+import { useHandoff, type HandoffOf } from '../../lib/handoff';
+import { apiRequestItems } from '../../components/apiRequestMenu';
+import {
+  anchorBelow,
+  ContextMenu,
+  isMenuKey,
+  type MenuRequest,
+} from '../../components/ContextMenu';
 import {
   formatChoices,
   hostPort,
   serviceSteps,
+  serviceRequestUrl,
   serviceSummary,
   type ServiceFormat,
 } from './serviceCheck';
-import type { Source } from './sourceLink';
+import type { Source } from '../../lib/sourceLink';
 import { useServiceCheck } from './useServiceCheck';
 
 /** Connects to one target from the chosen source and shows what actually answers. */
 export function ServiceTool({
   source,
   sourceName,
+  profileId,
   handoff,
 }: {
   source: Source | null;
   sourceName: string;
+  profileId: string | null;
   /** A target sent here to be checked. It fills the form and nothing runs. */
   handoff: HandoffOf<'serviceCheck'> | null;
 }) {
   const [target, setTarget] = useState('');
   const [format, setFormat] = useState<ServiceFormat>('auto');
   const { running, checked, error, cancelled, start, stop } = useServiceCheck();
+  const handoffs = useHandoff();
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
 
   const run = (text: string, chosen: ServiceFormat) => {
-    if (source) void start(source, sourceName, text, chosen);
+    if (source) void start(source, sourceName, profileId, text, chosen);
   };
   const targetInput = useRef<HTMLInputElement>(null);
   const consumed = useRef<HandoffOf<'serviceCheck'> | null>(null);
@@ -49,6 +61,9 @@ export function ServiceTool({
     else run(target, format);
   };
   const steps = checked ? serviceSteps(checked.report) : [];
+  const items = checked
+    ? apiRequestItems(handoffs, serviceRequestUrl(checked.report), checked.profileId)
+    : [];
   return (
     <>
       <form className="tool-form" noValidate onSubmit={submit}>
@@ -93,7 +108,18 @@ export function ServiceTool({
       {cancelled && <p className="tool-pending">{tr('tools.serviceTool.cancelled')}</p>}
       {checked && (
         <details className="service-result" key={checked.id}>
-          <summary>
+          <summary
+            onContextMenu={(event) => {
+              if (!items.length) return;
+              event.preventDefault();
+              setMenu({ at: { x: event.clientX, y: event.clientY }, items });
+            }}
+            onKeyDown={(event) => {
+              if (!items.length || !isMenuKey(event)) return;
+              event.preventDefault();
+              setMenu({ at: anchorBelow(event.currentTarget), items });
+            }}
+          >
             <span className="service-route">
               {checked.sourceName} → {hostPort(checked.report.host, checked.report.port)}
             </span>
@@ -116,6 +142,14 @@ export function ServiceTool({
             port={checked.report.port}
           />
         </details>
+      )}
+      {menu && (
+        <ContextMenu
+          at={menu.at}
+          items={menu.items}
+          label={tr('tools.checkRows.result')}
+          close={() => setMenu(null)}
+        />
       )}
     </>
   );

@@ -61,8 +61,27 @@ fn auth(auth: &Value, report: &mut Report, loc: &str) -> Value {
     match kind {
         "" | "inherit" => json!({"type":"inherit"}),
         "noauth" => json!({"type":"none"}),
-        "basic" => {
-            json!({"type":"basic","username":get("username"),"password":public::field("password",&get("password"),true,report,loc)})
+        "basic" | "digest" => {
+            json!({"type":kind,"username":get("username"),"password":public::field("password",&get("password"),true,report,loc)})
+        }
+        "oauth2" => {
+            let secret = public::field("clientSecret", &get("clientSecret"), true, report, loc);
+            let password = public::field("password", &get("password"), true, report, loc);
+            for k in ["accessToken", "refreshToken"] {
+                public::field(k, &get(k), true, report, loc);
+            }
+            let grant = match get("grant_type").as_str() {
+                "client_credentials" => "clientCredentials",
+                "password" | "password_credentials" => "password",
+                _ => {
+                    report.warn("auth", loc);
+                    return json!({"type":"none"});
+                }
+            };
+            if get("addTokenTo") == "queryParams" || get("client_authentication") == "body" {
+                report.warn("auth", loc);
+            }
+            json!({"type":"oauth2","grant":grant,"tokenUrl":public::address(&get("accessTokenUrl"),None,"",report,loc),"clientId":get("clientId"),"scope":get("scope"),"username":get("username"),"resourcePassword":password,"secret":secret})
         }
         "bearer" => {
             json!({"type":"bearer","token":public::field("token",&get("token"),true,report,loc)})
@@ -162,10 +181,6 @@ fn body(raw: &Value, headers: &[Value], custom: &str, report: &mut Report, loc: 
 static EXTRACT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"^\s*pm\.environment\.set\(\s*['"]([A-Za-z_][\w.-]*)['"]\s*,\s*pm\.response\.json\(\)((?:\.[A-Za-z_][\w]*)+)\s*\)\s*;?\s*$"#).unwrap()
 });
-static ASSIGN_SECRET: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)(?:(?:['"]?(?:password|passwd|secret|api[_-]?key|token|authorization|private[_-]?key|passphrase)['"]?)\s*[:=,]\s*)['"][^'"\r\n]*['"]"#).unwrap()
-});
-
 fn scripts(events: &[&Value], report: &mut Report, loc: &str) -> (String, Vec<Value>) {
     let mut docs = String::new();
     let mut extracts = Vec::new();
@@ -202,13 +217,7 @@ fn scripts(events: &[&Value], report: &mut Report, loc: &str) -> (String, Vec<Va
         }
         if kept {
             report.warn("script", &format!("{loc}/event/{idx}"));
-            let safe = ASSIGN_SECRET.replace_all(&text, "[redacted]");
-            if safe != text {
-                report.warn("secret", loc);
-            }
-            docs.push_str("\n\n~~~~javascript\n");
-            docs.push_str(&safe);
-            docs.push_str("\n~~~~");
+            docs.push_str(&public::script(&text, report, loc));
         }
     }
     (docs, extracts)

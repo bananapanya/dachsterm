@@ -6,7 +6,7 @@ import {
   type MenuRequest,
 } from '../../../components/ContextMenu';
 import { useTranslation } from '../../../lib/i18n';
-import type { AddExtraction } from './types';
+import type { AddCheck, AddExtraction } from './types';
 import type { Json } from './responseModel';
 import { jsonMatches, jsonKey, parseXml, xmlPath } from './responseModel';
 
@@ -18,6 +18,7 @@ type Row = {
   path: string;
   summary: string;
   value: () => string;
+  assertion?: () => string;
   children?: Branch;
 };
 function sliceBranch(row: Row, branch: Branch, start: number, end: number): Branch {
@@ -44,6 +45,12 @@ function treeRow(label: string, path: string, value: TreeValue): Row {
     label,
     path,
     summary: '',
+    assertion: () =>
+      value instanceof Node
+        ? (value.textContent ?? value.nodeValue ?? '')
+        : typeof value === 'string'
+          ? value
+          : JSON.stringify(value),
     value: () =>
       value instanceof Node ? new XMLSerializer().serializeToString(value) : JSON.stringify(value),
   };
@@ -151,11 +158,13 @@ export function ResponseTree({
   source,
   xml,
   filter,
+  onCheck,
   onExtract,
 }: {
   source: string;
   xml: boolean;
   filter: string;
+  onCheck?: AddCheck;
   onExtract?: AddExtraction;
 }) {
   const t = useTranslation();
@@ -204,6 +213,14 @@ export function ResponseTree({
       items: [
         { label: t('api.copyValue'), run: () => copy(row.value()) },
         { label: t('api.copyPath'), run: () => copy(row.path) },
+        ...(onCheck && !row.virtual
+          ? [
+              {
+                label: t('api.check.addFromValue'),
+                run: () => onCheck(xml ? 'xPath' : 'jsonPath', row.path, row.assertion?.() ?? null),
+              },
+            ]
+          : []),
         ...(onExtract && !row.virtual
           ? [
               {

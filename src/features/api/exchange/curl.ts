@@ -1,9 +1,10 @@
-import { tr } from '../../../lib/i18n';
-import { UserError } from '../../../lib/ipc';
+import { invalid, words } from './curlWords';
+export { isCurl } from './curlWords';
 import {
   effectiveAuth,
   inheritedRows,
   privateField,
+  publicXml,
   queryRows,
   urlWithPathParams,
   encodePathTemplate,
@@ -14,58 +15,8 @@ import {
   type Snapshot,
 } from '../request/model';
 
-export const isCurl = (text: string) => /^\s*curl(?:\.exe)?(?:\s|$)/i.test(text);
-const invalid = (): never => {
-  throw new UserError(tr('api.exchange.invalidCurl'));
-};
 const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
 const template = (value: string) => /^(?:(?:Basic|Bearer)\s+)?\{\{[^{}]+\}\}$/i.test(value);
-
-// Tokenize copied shell syntax. Nothing here runs a shell or opens a referenced file.
-function words(input: string) {
-  if (!isCurl(input) || input.length > 2 * 1024 * 1024) invalid();
-  const text = input.trim().replace(/(?:\\|\^|\x60)\r?\n/g, '');
-  const tokens: string[] = [];
-  let word = '',
-    delimiter = '',
-    started = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i],
-      next = text[i + 1];
-    if (delimiter && c === delimiter) {
-      delimiter = '';
-      continue;
-    }
-    if (!delimiter && (c === "'" || c === '"')) {
-      delimiter = c;
-      started = true;
-      continue;
-    }
-    if (
-      c === '\\' &&
-      delimiter !== "'" &&
-      next !== undefined &&
-      (!delimiter || /["\\$\x60]/.test(next))
-    ) {
-      word += next;
-      started = true;
-      i++;
-      continue;
-    }
-    if (!delimiter && /\s/.test(c)) {
-      if (started) tokens.push(word);
-      word = '';
-      started = false;
-      continue;
-    }
-    if (!delimiter && /[|;<>\x60]/.test(c)) invalid();
-    word += c;
-    started = true;
-  }
-  if (delimiter) invalid();
-  if (started) tokens.push(word);
-  return tokens.slice(1);
-}
 
 function scrub(name: string, value: string, issues: string[], customKey?: string) {
   if (
@@ -91,6 +42,13 @@ function safeUrl(url: string, issues: string[], customKey?: string) {
   );
 }
 function safeBody(body: RequestBody, issues: string[]): RequestBody {
+  if (body.type === 'xml' && body.text) {
+    const text = publicXml(body.text);
+    if (text !== body.text) {
+      issues.push('secret');
+      return { ...body, text };
+    }
+  }
   if (body.rows)
     return {
       ...body,
@@ -129,6 +87,7 @@ export function parseCurl(text: string) {
   const settings: RequestData['settings'] = { followRedirects: false };
   let auth: Auth = { type: 'none' },
     body: RequestBody = { type: 'none' };
+  let digest = false;
   function addUrl(value: string) {
     if (url || !value) invalid();
     url = value;
@@ -199,6 +158,12 @@ export function parseCurl(text: string) {
         header(h.slice(0, split).trim(), h.slice(split + 1).trim());
         break;
       }
+      case '--digest':
+        digest = true;
+        break;
+      case '--basic':
+        digest = false;
+        break;
       case '-u':
       case '--user': {
         const user = value();
@@ -278,6 +243,7 @@ export function parseCurl(text: string) {
   )
     invalid();
   if (!/^(https?:\/\/|\{\{)/i.test(url)) invalid();
+  if (digest && auth.type === 'basic') auth = { ...auth, type: 'digest' };
   if (get && data.length) {
     const hash = url.indexOf('#'),
       base = hash < 0 ? url : url.slice(0, hash);
@@ -317,7 +283,12 @@ export function parseCurl(text: string) {
   return { document, issues, omitted };
 }
 
-export function exportCurl(doc: RequestData, base: Snapshot, temporarySecret: string) {
+export function exportCurl(
+  doc: RequestData,
+  base: Snapshot,
+  temporarySecret: string,
+  collectionVerifyTls = true,
+) {
   const issues: string[] = [];
   const args = ['curl', '-X', quote(doc.method)];
   const auth = effectiveAuth(doc, base.inheritedAuth);
@@ -339,7 +310,10 @@ export function exportCurl(doc: RequestData, base: Snapshot, temporarySecret: st
   for (const h of headers) {
     if (h.name && h.enabled !== false) addHeader(h.name, h.value);
   }
-  if (auth.type === 'basic') args.push('-u', quote((auth.username ?? '') + ':' + reference));
+  if (auth.type === 'digest') args.push('--digest');
+  if (auth.type === 'basic' || auth.type === 'digest')
+    args.push('-u', quote((auth.username ?? '') + ':' + reference));
+  if (auth.type === 'oauth2') addHeader('Authorization', 'Bearer {{access_token}}');
   if (auth.type === 'bearer') addHeader('Authorization', 'Bearer ' + reference);
   if (auth.type === 'apiKey' && auth.name) {
     if (auth.location === 'query') {
@@ -355,7 +329,7 @@ export function exportCurl(doc: RequestData, base: Snapshot, temporarySecret: st
     } else addHeader(auth.name, reference);
   }
   if (doc.settings?.followRedirects !== false) args.push('-L');
-  if (doc.settings?.verifyTls === false) args.push('-k');
+  if (!(doc.settings?.verifyTls ?? collectionVerifyTls)) args.push('-k');
   const body = safeBody(doc.body ?? { type: 'none' }, issues);
   if (body.type === 'binary') args.push('--data-binary', quote('@' + (body.source ?? '')));
   if (body.type === 'form' || body.type === 'multipart') {

@@ -24,6 +24,7 @@ const hop = (number: number, over: Partial<TraceHop> = {}): TraceEvent => ({
 
 const https: ServiceReport = {
   host: 'api.example.com',
+  path: '/health?full=1',
   port: 443,
   outcome: 'open',
   detail: null,
@@ -87,6 +88,23 @@ test('the chosen format is sent', async ({ page }) => {
   await check(page, 'mail.example:25');
   const [{ args }] = await callsOf(page, 'net_service_check');
   expect(args).toMatchObject({ format: 'banner' });
+});
+
+test('the result hands over its checked URL and original source after the form changes', async ({
+  page,
+}) => {
+  await page.goto(`${url}&handoff`);
+  await check(page, 'https://api.example.com/health?full=1');
+  await answer(page, https);
+  await page.getByLabel('대상', { exact: true }).fill('next.example:443');
+  await page.getByRole('radio', { name: '리모트', exact: true }).check();
+  await result(page).locator('summary').focus();
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: '요청 보내기…' }).click();
+  expect(await page.evaluate(() => window.__toolSource.handoffs)).toEqual([
+    { kind: 'apiRequest', url: 'https://api.example.com/health?full=1', profileId: null },
+  ]);
+  expect(await callsOf(page, 'net_service_check')).toHaveLength(1);
 });
 
 test('an error is shown and a cancel says so', async ({ page }) => {

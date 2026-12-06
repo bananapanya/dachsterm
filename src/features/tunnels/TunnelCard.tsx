@@ -2,9 +2,11 @@ import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { ContextMenu, anchorBelow, isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { Icon } from '../../components/Icon';
+import { apiRequestItems } from '../../components/apiRequestMenu';
+import { useHandoff } from '../../lib/handoff';
 import type { TerminalSession } from '../terminal/session';
 import type { TunnelStatus as Status } from './serverPorts';
-import { isActive, tunnelKinds, type TunnelConfig } from './tunnelConfig';
+import { isActive, tunnelKinds, tunnelRequest, type TunnelConfig } from './tunnelConfig';
 
 /**
  * One saved tunnel: what it connects and its state, one start or stop button, and the rest
@@ -27,6 +29,7 @@ export function TunnelCard({
   askDelete,
   cancelDelete,
   confirmDelete,
+  closePanel,
 }: {
   config: TunnelConfig;
   profileName?: string;
@@ -47,9 +50,12 @@ export function TunnelCard({
   askDelete: () => void;
   cancelDelete: () => void;
   confirmDelete: () => void;
+  closePanel: () => void;
 }) {
   const [menu, setMenu] = useState<MenuPoint | null>(null);
   const live = instances.filter(isActive);
+  const handoff = useHandoff();
+  const request = tunnelRequest(c, instances);
   const failed = instances.find((s) => s.status === 'error');
   const blocked = busy || !!statusError;
   const state = statusError
@@ -182,6 +188,9 @@ export function TunnelCard({
           label={label}
           close={() => setMenu(null)}
           items={[
+            ...(request && !busy
+              ? apiRequestItems(handoff, request.url, request.profileId, { close: closePanel })
+              : []),
             { label: tr('tree.edit'), disabled: blocked || !!live.length, run: edit },
             {
               label: c.autoStart

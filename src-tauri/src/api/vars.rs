@@ -1,5 +1,5 @@
 //! One evaluation context per request. Preview creates a separate, non-consuming context.
-mod dynamic;
+pub(super) mod dynamic;
 #[cfg(test)]
 mod tests;
 mod wire;
@@ -14,7 +14,8 @@ use std::{
     collections::{BTreeMap, HashMap},
     path::Path,
 };
-pub(super) use wire::{Masks, prepare};
+pub(super) use wire::{Masks, prepare, prepare_run};
+pub(super) type Sequences = std::sync::Mutex<HashMap<String, u64>>;
 
 const SYNTAX: Msg = Msg::NATIVE_API_VARS_SYNTAX;
 const LIMIT: Msg = Msg::NATIVE_API_VARS_LIMIT;
@@ -93,6 +94,7 @@ struct Resolver<'a> {
     now: jiff::Zoned,
     private: &'a Path,
     preview: bool,
+    sequences: Option<&'a Sequences>,
     preview_sequences: HashMap<String, u64>,
     body: &'a Body,
     work: usize,
@@ -136,6 +138,7 @@ impl<'a> Resolver<'a> {
             now: jiff::Zoned::now(),
             preview_sequences: HashMap::new(),
             private,
+            sequences: None,
             preview,
             body: &request.body,
             work: 0,
@@ -205,6 +208,15 @@ impl<'a> Resolver<'a> {
             }
             let words: Vec<&str> = args.iter().map(|arg| arg.text.as_str()).collect();
             let text = dynamic::value(name, &words, &self.now, |key| {
+                if let Some(sequences) = self.sequences {
+                    let mut values = sequences.lock().unwrap();
+                    if values.len() >= 4096 && !values.contains_key(key) {
+                        return Err(LIMIT.into());
+                    }
+                    let next = values.entry(key.to_owned()).or_default();
+                    *next = next.checked_add(1).ok_or(LIMIT)?;
+                    return Ok(*next);
+                }
                 if !self.preview {
                     return env::sequence(self.private, key, false);
                 }
@@ -275,6 +287,42 @@ impl<'a> Resolver<'a> {
         }
         Ok(())
     }
+}
+
+pub(in crate::api) fn message(
+    bindings: Bindings,
+    private: &Path,
+    values: &mut serde_json::Value,
+    input: &RequestInput,
+) -> Result<bool> {
+    fn apply(eval: &mut Resolver<'_>, v: &mut serde_json::Value, depth: usize) -> Result<bool> {
+        if depth > 16 {
+            return Err(LIMIT.into());
+        }
+        let mut secret = false;
+        match v {
+            serde_json::Value::String(text) => {
+                let result = eval.render(text)?;
+                *text = result.text;
+                secret = result.secret;
+            }
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    secret |= apply(eval, item, depth + 1)?;
+                }
+            }
+            serde_json::Value::Object(items) => {
+                for item in items.values_mut() {
+                    secret |= apply(eval, item, depth + 1)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(secret)
+    }
+    let mut eval = Resolver::new(bindings, input, private, false);
+    eval.pre_request(&input.pre_request)?;
+    apply(&mut eval, values, 0)
 }
 
 #[derive(Serialize)]

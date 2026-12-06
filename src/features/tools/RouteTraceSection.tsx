@@ -1,7 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { useEffect, useRef } from 'react';
 import { conclusionText, hopDevice, hopNote, hopTime, methodNote } from './routeTrace';
-import { sameSource, type Source } from './sourceLink';
+import { sameSource, type Source } from '../../lib/sourceLink';
 import { useRouteTrace } from './useRouteTrace';
 
 type Target = { checkedFrom: Source; source: Source | null; host: string; port: number };

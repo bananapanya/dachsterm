@@ -36,6 +36,7 @@ fn personal_values_stay_local_and_nested_folders_take_precedence() {
     assert_eq!(s.disk_bindings(path, "").unwrap()[key].value, "global");
     let mut coll = files::read_json(&s.root.join("collection.json")).unwrap();
     coll["variables"] = json!([{"name":key,"value":"collection"}]);
+    coll["origin"] = json!("ssh-profile");
     files::write_json(&s.root.join("collection.json"), &coll, true).unwrap();
     assert_eq!(
         s.disk_bindings(path, "dev").unwrap()[key].value,
@@ -48,6 +49,8 @@ fn personal_values_stay_local_and_nested_folders_take_precedence() {
     )
     .unwrap();
     assert_eq!(s.disk_bindings(path, "dev").unwrap()[key].value, "folder");
+    assert_eq!(s.disk_bindings("", "dev").unwrap()[key].value, "collection");
+    assert_eq!(s.snapshot("").unwrap()["collectionOrigin"], "ssh-profile");
     assert_ne!(s.snapshot("").unwrap()["revision"], snap["revision"]);
 }
 
@@ -59,6 +62,35 @@ fn named_sequences_peek_without_advancing_and_survive_reopen() {
     assert_eq!(sequence(&s.private, "", false).unwrap(), 1);
     assert_eq!(sequence(&s.private, "order", false).unwrap(), 2);
     assert!(s.env_path("../elsewhere", true).is_err());
+}
+#[test]
+fn tls_verification_uses_request_then_collection_then_secure_default() {
+    let (tmp, scopes) = setup();
+    let resolve = |request| {
+        let mut settings = crate::api::http::model::Settings {
+            verify_tls: request,
+            ..Default::default()
+        };
+        apply_tls(&scopes.root, tmp.path(), &mut settings).unwrap();
+        settings.verify_tls
+    };
+    assert_eq!(resolve(None), Some(true));
+    files::write_json(
+        &scopes.private.join("variables.json"),
+        &json!({"format":1,"verifyTls":false}),
+        true,
+    )
+    .unwrap();
+    assert_eq!(scopes.snapshot("").unwrap()["collectionVerifyTls"], false);
+    assert_eq!(resolve(None), Some(false));
+    assert_eq!(resolve(Some(true)), Some(true));
+    files::write_json(
+        &scopes.private.join("variables.json"),
+        &json!({"format":1,"verifyTls":true}),
+        true,
+    )
+    .unwrap();
+    assert_eq!(resolve(Some(false)), Some(false));
 }
 
 #[test]
@@ -103,7 +135,7 @@ fn extracted_override_is_opaque_and_preserves_the_shared_default() {
         None,
     )
     .unwrap();
-    edit::extracted(&s, "dev", "tracking", "{{received}}").unwrap();
+    edit::extracted(&s, "dev", "tracking", "{{received}}", false).unwrap();
     fs::write(s.root.join("r.req.json"), "{}").unwrap();
     let bindings = s.disk_bindings("r.req.json", "dev").unwrap();
     assert!(bindings["tracking"].secret);

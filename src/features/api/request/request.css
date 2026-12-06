@@ -41,9 +41,8 @@
   white-space: nowrap;
   flex: 1;
 }
-.api-request-title small {
-  white-space: nowrap;
-  font-size: var(--font-caption);
+.api-origin {
+  padding: var(--space-xs) var(--space-md);
 }
 .api-request-title > button,
 .api-section-tabs > button,

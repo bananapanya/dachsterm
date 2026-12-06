@@ -237,6 +237,7 @@ function Harness() {
       forwardPort: () => false,
       askAgent: () => {},
       ...tools.handoffTargets,
+      apiRequest: () => {},
     },
     fail,
   );

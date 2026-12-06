@@ -99,6 +99,25 @@ impl Links {
             used.send_replace(Instant::now());
         }
     }
+    /// A request may still be receiving data after the usual idle deadline.
+    pub(crate) async fn while_active<T>(&self, id: &str, work: impl Future<Output = T>) -> T {
+        let used = match self.entries.lock().unwrap().get(id) {
+            Some(Link::Owned { used }) => Some(used.clone()),
+            _ => None,
+        };
+        let Some(used) = used else { return work.await };
+        let mut heartbeat = tokio::time::interval((idle_limit() / 2).max(Duration::from_millis(1)));
+        tokio::pin!(work);
+        loop {
+            tokio::select! {
+                result = &mut work => {
+                    used.send_replace(Instant::now());
+                    return result;
+                },
+                _ = heartbeat.tick() => { used.send_replace(Instant::now()); }
+            }
+        }
+    }
     pub fn owns(&self, id: &str) -> bool {
         matches!(
             self.entries.lock().unwrap().get(id),

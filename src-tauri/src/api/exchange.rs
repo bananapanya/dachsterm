@@ -1,12 +1,16 @@
 //! Convert interchange documents to collection v1. Publish a collection only after every
 //! request and sidecar was written successfully in a sibling staging directory.
+mod archives;
+mod bruno;
 mod curl;
 mod export;
 mod openapi;
 mod postman;
 mod public;
+pub(crate) mod reimport;
 #[cfg(test)]
 mod tests;
+pub(super) mod wsdl;
 
 use super::{
     collection, commands::with_collections, files, mutations, path_text, register, registered,
@@ -300,11 +304,23 @@ pub async fn api_exchange_import(
     directory: Option<String>,
     root: Option<String>,
     source_url: Option<String>,
+    bruno_directory: Option<String>,
 ) -> Result<Report> {
     let text = Zeroizing::new(text);
     with_collections(app, move |store| {
-        let doc = parse(&text)?;
         let mut report = Report::default();
+        if let Some(source) = bruno_directory {
+            let plan = bruno::read(Path::new(&source), &mut report)?;
+            let target = Path::new(directory.as_deref().ok_or(files::INVALID_TARGET)?);
+            let path = materialize(target, plan, &mut report)?;
+            report.root = register(store, path_text(&path)?, None)?;
+            return Ok(report);
+        }
+        let xml = text
+            .trim_start_matches('\u{feff}')
+            .trim_start()
+            .starts_with('<');
+        let doc = if xml { Value::Null } else { parse(&text)? };
         if doc["_postman_variable_scope"] == "environment"
             || (doc["values"].is_array() && doc["name"].is_string() && doc["item"].is_null())
         {
@@ -313,8 +329,14 @@ pub async fn api_exchange_import(
             save_env(&root, postman::environment(&doc, &mut report)?, &mut report)?;
             report.root = path_text(&root)?.to_owned();
         } else {
-            let plan = if doc.get("openapi").is_some() || doc.get("swagger").is_some() {
+            let plan = if xml {
+                wsdl::convert(&text, source_url.as_deref(), &mut report)?
+            } else if doc.get("openapi").is_some() || doc.get("swagger").is_some() {
                 openapi::convert(&doc, source_url.as_deref(), &mut report)?
+            } else if doc.get("log").is_some() {
+                archives::har(&doc, &mut report)?
+            } else if doc.get("__export_format").is_some() {
+                archives::insomnia(&doc, &mut report)?
             } else {
                 postman::collection(&doc, &mut report)?
             };

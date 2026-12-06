@@ -1,4 +1,13 @@
 {
+  "native.apiRunner.data": "Choose run data",
+  "native.apiRunner.export": "Save run results",
+  "native.apiRunner.invalid": "Invalid collection run or dataset.",
+  "native.apiRunner.production": "Confirm this run in the production environment.",
+  "native.api.soapEnvelope": "Check the SOAP version, envelope XML, and secret variable used in the security header.",
+  "native.api.clientCertificate": "Check the client certificate, key file and password secret variable.",
+  "native.api.oauthToken": "Could not obtain an OAuth token. Check the token URL and credentials.",
+  "native.apiMock.confirm": "Confirm external access or forwarding to the upstream server.",
+  "native.apiMock.running": "The mock is already running or the active listener limit has been reached.",
   "native.apiVars.privateRedirect": "Redirect stopped because it would send a secret to another origin. Turn off follow redirects to view the original response.",
   "native.apiEnv.changed": "Variables changed on disk. Reload them before saving.",
   "native.apiExchange.source": "Select a UTF-8 API definition or a successful HTTP response up to 16 MiB.",
@@ -17,6 +26,13 @@
   "native.apiRequest.runId": "This request ID is invalid or already in use.",
   "native.apiRequest.saveResponse": "Save response body",
   "native.apiHttp.cookie": "The response was received, but its cookies could not be stored. {detail}",
+  "native.apiLoad.mock": "Select a running loopback mock without an upstream.",
+  "native.apiLoad.config": "Check the load scenario requests, stages, user count, and data settings.",
+  "native.apiLoad.busy": "Too many measurements are already running.",
+  "native.apiTcp.invalid": "Check the TCP connection, framing, and field values.",
+  "native.apiTcp.limit": "The TCP message or connection limit was exceeded.",
+  "native.apiTcp.closed": "The TCP connection closed or the message was incomplete.",
+  "native.apiHttp.decodeLimit": "The decompressed response exceeds the configured size limit.",
   "native.apiHttp.invalid": "Check the HTTP request method, URL, headers, body, and settings.",
   "native.apiHttp.timeout": "The HTTP request timed out.",
   "native.apiHttp.exchange": "Could not complete the HTTP exchange.",
@@ -1429,5 +1445,6 @@
   "native.agentMonitor.statusLineWriteFailed": "Could not write the settings files.",
   "native.agentMonitor.timedOut": "No response in time; this refresh was skipped.",
   "native.agentMonitor.tooManySources": "Too many connections to watch at once.",
-  "native.agentMonitor.wslListFailed": "Could not list running WSL distributions."
+  "native.agentMonitor.wslListFailed": "Could not list running WSL distributions.",
+  "native.apiLoad.baseline": "Select a baseline run of this scenario with a measured p95."
 }

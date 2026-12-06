@@ -56,6 +56,22 @@ describe('copied curl requests', () => {
       expect(exported).not.toContain(encodeURIComponent(raw));
     }
   });
+  it('keeps Digest authentication in either option order and exports OAuth without a token', () => {
+    const url = 'https://example.test';
+    for (const options of ['--digest -u user:{{key}}', '-u user:{{key}} --digest']) {
+      const { document } = parseCurl('curl ' + options + ' ' + url);
+      const base: Snapshot = { revision: '', inheritedAuth: null, inheritedHeaders: [], document };
+      expect(document.auth?.type).toBe('digest');
+      expect(parseCurl(exportCurl(document, base, '')).document.auth).toEqual(document.auth);
+      const command = exportCurl(
+        { ...document, auth: { type: 'oauth2', secret: '{{clientSecret}}' } },
+        base,
+        '',
+      );
+      expect(command).toContain('Bearer {{access_token}}');
+      expect(command).not.toContain('{{clientSecret}}');
+    }
+  });
   it('imports form data, file parts and GET parameters', () => {
     expect(
       parseCurl("curl https://example.test -F 'docs=@data/order.txt' --form-string 'mode=@value'")

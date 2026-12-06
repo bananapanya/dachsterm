@@ -108,6 +108,7 @@ fn scan(
             name: default_name.to_owned(),
             kind,
             seq: 0,
+            spec_removed: false,
             method: None,
             error: None,
             children: Vec::new(),
@@ -160,6 +161,7 @@ fn load_item(path: &Path, item: &mut TreeItem) -> Result<()> {
         data["url"].as_str().ok_or(INVALID_METADATA)?;
         files::body_path(path, &data)?;
         item.method = Some(method.to_owned());
+        item.spec_removed = data["specRemoved"] == true;
     }
     Ok(())
 }

@@ -305,6 +305,24 @@ impl Monitors {
         Ok(())
     }
 }
+/// An independent consumer of one connection's counters. The terminal's poll interval,
+/// selected network interface and display history are owned by its existing monitor.
+#[derive(Default)]
+pub(crate) struct Observer(Option<Raw>);
+impl Observer {
+    pub(crate) async fn next(&mut self, connections: &Connections, id: &str) -> Result<Sample> {
+        let raw = match collect(connections, id).await {
+            Ok(raw) => raw,
+            Err(err) => {
+                self.0 = None;
+                return Err(err);
+            }
+        };
+        let result = sample(&raw, self.0.as_ref(), "all");
+        self.0 = Some(raw);
+        Ok(result)
+    }
+}
 #[tauri::command]
 pub fn monitor_get(state: tauri::State<'_, crate::AppState>, id: String) -> Option<Monitor> {
     state.monitors.get(&id)

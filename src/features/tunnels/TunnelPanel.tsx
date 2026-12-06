@@ -181,8 +181,7 @@ export function TunnelPanel({
                 const candidates = ready.filter((s) => s.profile.id === c.profileId);
                 const chosen =
                   candidates.find((s) => s.connectionId === connectionChoices[c.id]) ??
-                  candidates.find((s) => s === session) ??
-                  candidates[0];
+                  (session && candidates.includes(session) ? session : candidates[0]);
                 const edit = () => {
                   setDraft({ ...c });
                   setError('');
@@ -192,6 +191,7 @@ export function TunnelPanel({
                   <TunnelCard
                     key={c.id}
                     config={c}
+                    closePanel={close}
                     profileName={sshProfiles.find((p) => p.id === c.profileId)?.name}
                     instances={statuses.filter((s) => belongsTo(s, c))}
                     candidates={candidates}

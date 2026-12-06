@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
-import { call, errorText } from '../../../lib/ipc';
+import { DefaultOrigin } from './DefaultOrigin';
+import { CertificateEditor } from './CertificateEditor';
+import { call, errorText, type Profile } from '../../../lib/ipc';
 import { RequestRows } from '../request/RequestRows';
 import { folderName } from '../collections/model';
 import type { Row } from '../request/model';
@@ -18,6 +20,7 @@ import './variables.css';
 type Scope = 'environment' | 'collection' | 'global' | 'folder';
 type Changes = { revision: string; scope: Scope; env: Environment };
 type Props = {
+  profiles: Profile[];
   root: string;
   path: string;
   active: boolean;
@@ -27,9 +30,11 @@ const empty: Environment = { name: '', variables: [] };
 function scoped(state: VariableState, scope: Scope, name: string): Environment {
   if (scope === 'environment')
     return state.environments.find((e) => e.name === name) ?? state.environments[0] ?? empty;
+  if (scope === 'collection')
+    return { name: '', variables: state.collection, origin: state.collectionOrigin || 'local' };
   return { name: '', variables: scope === 'global' ? state.globals : state[scope] };
 }
-export default function VariablePane({ root, path, active, onDirtyChange }: Props) {
+export default function VariablePane({ profiles, root, path, active, onDirtyChange }: Props) {
   const t = useTranslation();
   const { state, error } = useVariableState(root, path);
   const [activeName] = useSelectedEnvironment(root);
@@ -41,6 +46,7 @@ export default function VariablePane({ root, path, active, onDirtyChange }: Prop
     [problem, setProblem] = useState('');
   const changed = useEffectEvent(onDirtyChange);
   const dirty = !!draft;
+  const [certificates, setCertificates] = useState(false);
   useEffect(() => {
     changed(dirty);
   }, [dirty]);
@@ -200,6 +206,8 @@ export default function VariablePane({ root, path, active, onDirtyChange }: Prop
                   key={env.name + ':' + state.revision}
                   root={root}
                   columns={state.environments}
+                  profiles={profiles}
+                  inherited={state.collectionOrigin || 'local'}
                   env={env}
                   newEnvironment={!existing}
                   dirty={dirty}
@@ -209,14 +217,36 @@ export default function VariablePane({ root, path, active, onDirtyChange }: Prop
               )}
             </>
           ) : (
-            <RequestRows
-              root={root}
-              kind="variables"
-              rows={env.variables as Row[]}
-              change={(variables) => update({ ...env, variables })}
-            />
+            <>
+              {scope === 'collection' && (
+                <>
+                  <DefaultOrigin
+                    profiles={profiles}
+                    value={env.origin || 'local'}
+                    change={(origin) => update({ ...env, origin })}
+                  />
+                  <button type="button" disabled={dirty} onClick={() => setCertificates(true)}>
+                    {t('api.cert.title')}
+                  </button>
+                </>
+              )}
+              <RequestRows
+                root={root}
+                kind="variables"
+                rows={env.variables as Row[]}
+                change={(variables) => update({ ...env, variables })}
+              />
+            </>
           )}
         </fieldset>
+      )}
+      {certificates && state && (
+        <CertificateEditor
+          root={root}
+          path={path}
+          initial={state}
+          close={() => setCertificates(false)}
+        />
       )}
     </section>
   );

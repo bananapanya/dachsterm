@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-tcp-layouts"
+description = "Enables the api_tcp_layouts command without any pre-configured scope."
+commands.allow = ["api_tcp_layouts"]
+
+[[permission]]
+identifier = "deny-api-tcp-layouts"
+description = "Denies the api_tcp_layouts command without any pre-configured scope."
+commands.deny = ["api_tcp_layouts"]

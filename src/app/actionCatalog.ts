@@ -234,6 +234,31 @@ export const actionCatalog = [
     group: 'view',
     run: (c) => c.open.activity(),
   }),
+  titled('api.mock.toggle', {
+    id: 'api.mock',
+    group: 'tools',
+    blocked: (c) => (c.api?.mockFocused ? null : tr('api.mock.choose')),
+    run: (c) => c.api.toggleMock(),
+  }),
+  titled('api.findRequest', { id: 'api.find', group: 'tools', run: (c) => c.api.sidebar('find') }),
+  titled('api.newDraft', {
+    id: 'api.new',
+    group: 'tools',
+    shortcut: { name: 'newApi' },
+    keys: { code: 'KeyN', alt: true },
+    run: (c) => c.api.newRequest(),
+  }),
+  titled('api.exchange.import', {
+    id: 'api.import',
+    group: 'tools',
+    run: (c) => c.api.sidebar('import'),
+  }),
+  titled('api.vars.environment', {
+    id: 'api.environment',
+    group: 'tools',
+    blocked: (c) => (c.api?.requestFocused ? null : tr('api.selectRequest')),
+    run: (c) => c.api.environment(),
+  }),
   goToPathEntry,
   ...folderEntries,
   ...searchEntries,
@@ -310,6 +335,7 @@ export function shortcutRows(): ShortcutRow[] {
     ...(
       [
         'connection.new',
+        'api.new',
         'terminal.local',
         'tool.commands',
         'tool.tunnels',

@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { ContextMenu, type MenuPoint, type MenuRequest } from '../../components/ContextMenu';
 import { ResizeHandle } from '../../components/ResizeHandle';
+import { useHandoff } from '../../lib/handoff';
+import { useLocalCluster } from './localCluster';
 import { call, errorText, type KubeSettings } from '../../lib/ipc';
 import { planDelete, blockedReason, type ActionPlan } from './actionModel';
 import { problemDraft } from './agentDraft';
@@ -113,6 +115,8 @@ export function KubeTreeScreen({
 
   const blocked = blockedReason(operate.mode);
   const ask = useAgentAsk(session);
+  const handoff = useHandoff();
+  const local = useLocalCluster();
   const askAbout = (item: PodView) => {
     const { pod } = item;
     const events = draftEvents({ session, connectionId, kube }, pod);
@@ -217,6 +221,9 @@ export function KubeTreeScreen({
     }
     const found = treeRowMenu(row, {
       nodes: store.nodes.data,
+      services: store.services.data,
+      handoff,
+      profileId: local ? null : session,
       blocked,
       ask: setPlan,
       watchLogs,

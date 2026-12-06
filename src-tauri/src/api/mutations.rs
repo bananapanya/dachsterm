@@ -34,6 +34,10 @@ const REQUEST_SUFFIX: &str = ".req.json";
     deny_unknown_fields
 )]
 pub enum TreeAction {
+    CreateTcp {
+        parent: String,
+        name: String,
+    },
     Create {
         parent: String,
         item_kind: ItemKind,
@@ -242,6 +246,15 @@ fn move_item(
 
 pub fn apply(root: &Path, destination_root: &Path, action: TreeAction) -> Result<()> {
     match action {
+        TreeAction::CreateTcp { parent, name } => {
+            let path = destination(root, &parent, &named_leaf(&name, ItemKind::Request)?)?;
+            let seq = order::insertion(root, &parent, None, None)?;
+            write_json(
+                &path,
+                &json!({"format":1,"seq":seq,"name":name,"method":"TCP","url":"","tcp":{}}),
+                false,
+            )
+        }
         TreeAction::Create {
             parent,
             item_kind,

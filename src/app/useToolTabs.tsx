@@ -6,7 +6,7 @@ import {
   type NetworkToolId,
   type TabToolId,
 } from '../features/tools/catalog';
-import type { VaultReady } from '../features/tools/useSource';
+import type { VaultReady } from '../lib/useSource';
 import type { TerminalSession } from '../features/terminal/session';
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
@@ -89,6 +89,7 @@ export function useToolTabs({
   const toolTitle = (key: string) =>
     [...networkTools, ...monitorTools].find((tool) => key === tabKey(refOf(tool.id)))?.title;
   return {
+    sources: { profiles, live, vaultReady },
     order: [...open.map(refOf), ...search.order, ...server.order],
     /** Opens the server management tab of a connected SSH terminal (SM.1). */
     server: server.open,

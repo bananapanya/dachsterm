@@ -40,6 +40,8 @@ if (keyInstallOnly) env.DACHSTERM_PROBE_KEY_INSTALL_ONLY = '1';
 const archiveOnly = process.argv.includes('--archive-only');
 if (archiveOnly) env.DACHSTERM_PROBE_ARCHIVE_ONLY = '1';
 // `--search-only` (FX.4, FX.5): finding files by name with the server's `find` and by content.
+const apiOnly = process.argv.includes('--api-only');
+if (apiOnly) env.DACHSTERM_API_ONLY = '1';
 const searchOnly = process.argv.includes('--search-only');
 if (searchOnly) env.DACHSTERM_PROBE_SEARCH_ONLY = '1';
 // `--git-versions-only`: the version servers alone, after the Debian checks have passed.
@@ -92,7 +94,7 @@ try {
       '--debug',
       '--no-bundle',
     ]);
-  if (!reuseBuild)
+  if (!reuseBuild && !apiOnly)
     await run('cargo', ['build', '--locked', '-p', 'dachsterm', '--example', 'engine_probe']);
   await run('docker', ['build', '-t', 'dachsterm-openssh-probe', 'tests/openssh']);
   capture([
@@ -129,7 +131,7 @@ try {
   if (!ready) throw new Error('OpenSSH fixture startup timeout');
   // `--key-install-only` (IX.7), `--archive-only` and `--search-only` need only the OpenSSH
   // fixture, not the Git servers.
-  if (!keyInstallOnly && !archiveOnly && !searchOnly) {
+  if (!keyInstallOnly && !archiveOnly && !searchOnly && !apiOnly) {
     // The HTTPS Git server answers as git.test on a network only the probe's containers join.
     capture(['network', 'create', '--label', 'app.dachsterm.purpose=engine-probe', network]);
     networkCreated = true;
@@ -279,7 +281,7 @@ try {
   ])
     env[`DACHSTERM_PROBE_${key}`] = capture(['exec', name, 'cat', `/run/probe/${file}`]);
   // Secrets exist only in the ephemeral fixture and this process/child environment; never print them.
-  if (!reuseBuild)
+  if (!reuseBuild && !apiOnly)
     await run(
       path.resolve(
         targetRoot,

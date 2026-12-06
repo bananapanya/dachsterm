@@ -281,8 +281,11 @@ test('a host goes to the service check with its scheme and its session', async (
 test('a host of a cluster from this PC is checked from this PC', async ({ page }) => {
   await open(page, report(), '?handoff&local');
   await host(page, 'ok.local').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '요청 보내기…' }).click();
+  await host(page, 'ok.local').click({ button: 'right' });
   await page.getByRole('menuitem', { name: '서비스 연결로 보기' }).click();
   expect(await page.evaluate(() => window.__kube.handoffs)).toEqual([
+    { kind: 'apiRequest', url: 'http://ok.local', profileId: null },
     { kind: 'serviceCheck', target: 'http://ok.local', profileId: null },
   ]);
 });

@@ -74,6 +74,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         case 'api_collection_close':
           opened.delete(args.root);
           return;
+        case 'api_mock_list':
+          return [];
         case 'api_collection_list':
           return [...opened];
         case 'api_tree':

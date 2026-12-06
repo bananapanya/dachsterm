@@ -24,6 +24,7 @@ const names = {
   zoom: true,
   local: true,
   newConnection: true,
+  newApi: true,
   sidebar: true,
   terminalSearch: true,
   sessionSearch: true,

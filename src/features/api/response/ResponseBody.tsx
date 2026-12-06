@@ -4,7 +4,7 @@ import { useTranslation } from '../../../lib/i18n';
 import { useApiEditors } from '../ApiEditors';
 import { responseBytes, responseText, contentType } from './responseModel';
 import { ResponseTree } from './ResponseTree';
-import type { AddExtraction, HttpResponse } from './types';
+import type { AddCheck, AddExtraction, HttpResponse } from './types';
 
 const inlineTags = [
   'article',
@@ -56,6 +56,7 @@ export function inertHtml(source: string) {
 }
 type BodyProps = {
   response: HttpResponse;
+  onCheck?: AddCheck;
   onExtract?: AddExtraction;
   previous: HttpResponse | null;
   onSaveToFile: () => void;
@@ -66,7 +67,7 @@ export function ResponseBody(props: BodyProps) {
     .filter((h) => h.name.toLowerCase() === 'content-encoding')
     .map((h) => h.value)
     .join(', ');
-  if (coding && coding.toLowerCase() !== 'identity')
+  if (!props.response.decoded && coding && coding.toLowerCase() !== 'identity')
     return (
       <div className="api-response-details">
         <p>{t('api.encodedBody', { coding })}</p>
@@ -75,7 +76,7 @@ export function ResponseBody(props: BodyProps) {
     );
   return <DecodedBody {...props} />;
 }
-function DecodedBody({ response, previous, onExtract, onSaveToFile }: BodyProps) {
+function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: BodyProps) {
   const t = useTranslation(),
     { CodeEditor, DiffEditor, Pdf } = useApiEditors();
   const mime = contentType(response);
@@ -152,6 +153,7 @@ function DecodedBody({ response, previous, onExtract, onSaveToFile }: BodyProps)
           <input
             aria-label={xml ? 'XPath' : 'JSONPath'}
             placeholder={xml ? 'XPath' : 'JSONPath'}
+            title={xml ? t('api.soap.xpath') : undefined}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
@@ -175,7 +177,13 @@ function DecodedBody({ response, previous, onExtract, onSaveToFile }: BodyProps)
             {t('api.openPretty')}
           </button>
         ) : (
-          <ResponseTree onExtract={onExtract} source={source} filter={filter} xml={xml} />
+          <ResponseTree
+            onCheck={onCheck}
+            onExtract={onExtract}
+            source={source}
+            filter={filter}
+            xml={xml}
+          />
         )
       ) : actual === 'preview' ? (
         html !== null ? (

@@ -9,6 +9,7 @@ use std::{
 #[derive(Default)]
 struct Node {
     name: String,
+    namespace: Option<String>,
     attributes: BTreeMap<String, String>,
     parent: usize,
     children: Vec<usize>,
@@ -19,16 +20,18 @@ struct Node {
     continues_text: bool,
 }
 
-pub(super) struct Document {
+pub(in crate::api) struct Document {
+    prefixes: BTreeMap<String, String>,
     nodes: Vec<Node>,
     text: String,
 }
 impl Document {
-    pub(super) fn parse(input: &str) -> Option<Self> {
+    pub(in crate::api) fn parse(input: &str) -> Option<Self> {
         let mut reader = Reader::from_str(input);
         reader.config_mut().expand_empty_elements = true;
         let mut nodes = vec![Node::default()];
         let mut stack = vec![0];
+        let mut prefixes = BTreeMap::new();
         let mut text = String::new();
         let mut version = XmlVersion::Implicit1_0;
         loop {
@@ -41,7 +44,7 @@ impl Document {
                     if idx > 100_000 || stack.len() > 128 || parent == 0 && idx != 1 {
                         return None;
                     }
-                    let mut attributes = BTreeMap::new();
+                    let mut attributes: BTreeMap<String, String> = BTreeMap::new();
                     for a in start.attributes() {
                         let a = a.ok()?;
                         attributes.insert(
@@ -49,10 +52,30 @@ impl Document {
                             a.normalized_value(version).ok()?.into_owned(),
                         );
                     }
+                    for (key, uri) in &attributes {
+                        if let Some(p) = key.strip_prefix("xmlns:") {
+                            prefixes.entry(p.to_owned()).or_insert_with(|| uri.clone());
+                        }
+                    }
+                    let name: String = start.name().as_ref().into();
+                    let (key, local) = name.split_once(':').map_or_else(
+                        || ("xmlns".to_owned(), name.as_str()),
+                        |(p, l)| (format!("xmlns:{p}"), l),
+                    );
+                    let namespace = attributes
+                        .get(&key)
+                        .or_else(|| {
+                            stack
+                                .iter()
+                                .rev()
+                                .find_map(|i| nodes[*i].attributes.get(&key))
+                        })
+                        .cloned();
                     nodes[parent].children.push(idx);
                     nodes[parent].continues_text = false;
                     nodes.push(Node {
-                        name: start.name().as_ref().into(),
+                        name: local.to_owned(),
+                        namespace,
                         attributes,
                         parent,
                         text: text.len()..text.len(),
@@ -97,10 +120,14 @@ impl Document {
             }
         }
         nodes[0].subtree_end = nodes.len();
-        Some(Self { nodes, text })
+        Some(Self {
+            nodes,
+            text,
+            prefixes,
+        })
     }
 
-    pub(super) fn first(&self, expression: &str) -> Option<String> {
+    pub(in crate::api) fn first(&self, expression: &str) -> Option<String> {
         static STEP: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(
             r#"^(/|//)(\.\.|@?[\w:.-]+|\*|text\(\))(?:\[(?:(\d+)|@([\w:.-]+)\s*=\s*(?:'([^']*)'|"([^"]*)"))\])?(/|$)"#
@@ -174,7 +201,16 @@ impl Document {
                             return None;
                         }
                         let node = &self.nodes[idx];
-                        if !(node.name == key || key == "*") {
+                        let matches = key.split_once(':').map_or_else(
+                            || key == "*" || key == node.name,
+                            |(prefix, local)| {
+                                self.prefixes
+                                    .get(prefix)
+                                    .is_some_and(|uri| Some(uri) == node.namespace.as_ref())
+                                    && node.name == local
+                            },
+                        );
+                        if !matches {
                             continue;
                         }
                         pos += 1;

@@ -10,6 +10,7 @@ const web = { ...blankProfile(), id: 'web', name: '웹 서버' };
 
 const targets = (extra: Partial<HandoffTargets> = {}): HandoffTargets => ({
   profiles: [web],
+  apiRequest: vi.fn(),
   serviceCheck: vi.fn(),
   showTab: vi.fn(() => true),
   showTransfers: vi.fn(() => true),

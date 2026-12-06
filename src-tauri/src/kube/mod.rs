@@ -33,7 +33,7 @@ mod runner;
 mod settings;
 mod shell;
 mod slots;
-mod snapshot;
+pub(crate) mod snapshot;
 mod state;
 mod templates;
 pub mod terminal;

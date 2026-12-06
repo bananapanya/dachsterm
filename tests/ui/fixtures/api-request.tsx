@@ -23,6 +23,7 @@ if (new URLSearchParams(location.search).has('schema')) {
 }
 let rev = 1;
 let variables: VariableState = {
+  collectionVerifyTls: !new URLSearchParams(location.search).has('skipTls'),
   environments: [
     {
       name: 'dev',
@@ -32,8 +33,14 @@ let variables: VariableState = {
         { name: 'access', secret: true, hasSecret: true },
       ],
     },
-    { name: 'prod', production: true, variables: [{ name: 'host', value: 'example.test' }] },
+    {
+      name: 'prod',
+      production: true,
+      origin: 'local',
+      variables: [{ name: 'host', value: 'example.test' }],
+    },
   ],
+  collectionOrigin: new URLSearchParams(location.search).get('origin') ?? '',
   globals: [],
   collection: [],
   folder: [],
@@ -43,6 +50,12 @@ let variables: VariableState = {
 const calls: { command: string; args: Record<string, unknown> }[] = [];
 function responseBody() {
   const sample = new URLSearchParams(location.search).get('response');
+  if (sample === 'fault')
+    return {
+      bytes:
+        '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>Missing SKU</faultstring><detail><sku>9</sku></detail></s:Fault></s:Body></s:Envelope>',
+      mime: 'text/xml',
+    };
   if (sample === 'large') {
     const detail = 'x'.repeat(384);
     const orders = Array.from({ length: 6000 }, (_, number) => ({ number, detail }));
@@ -59,17 +72,34 @@ function responseBody() {
   }
   return { bytes: '{}', mime: 'application/json' };
 }
+const callbacks = new Map<number, (event: unknown) => void>();
 Object.defineProperty(window, 'isTauri', { value: true });
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
+    transformCallback(callback: (event: unknown) => void) {
+      const id = callbacks.size + 1;
+      callbacks.set(id, callback);
+      return id;
+    },
     async invoke(command: string, args: Record<string, unknown>) {
-      calls.push({ command, args });
+      const { onEvent, ...plain } = args;
+      calls.push({ command, args: plain });
+      if (command === 'net_connect') {
+        callbacks.get((onEvent as { id: number }).id)?.({
+          index: 0,
+          message: { type: 'state', status: 'connected', message: '연결됨' },
+        });
+        return;
+      }
+      if (command === 'net_disconnect') return;
       if (command === 'api_variable_state') return structuredClone(variables);
       if (command === 'api_variable_reveal') return 'fixture value';
       if (command === 'api_variable_save') {
         if (args.revision !== variables.revision) throw new Error('conflict');
         variables = {
           ...variables,
+          collectionOrigin:
+            args.scope === 'collection' ? String(args.origin) : variables.collectionOrigin,
           revision: String(Number(variables.revision) + 1),
           environments: variables.environments.map((e) =>
             e.name === args.environment
@@ -77,6 +107,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
                   ...e,
                   variables: structuredClone(args.variables as EnvRow[]),
                   production: !!args.production,
+                  origin: String(args.origin),
                 }
               : e,
           ),
@@ -119,7 +150,21 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           tlsUnverified: false,
           bodyBase64: btoa(bytes),
           headers: [{ name: 'Content-Type', value: mime }],
-          timeline: [],
+          timeline: [
+            {
+              url: request.url,
+              status: 200,
+              dnsMs: (args.source as { kind: string }).kind === 'remote' ? null : 0.5,
+              connectMs: 1,
+              tlsMs: 0,
+              sendMs: 1,
+              waitMs: 2,
+              downloadMs: 1,
+              reused: false,
+              tlsVersion: null,
+              certificate: null,
+            },
+          ],
           sent: { method: request.method, url: request.url, headers: [], body: '' },
         };
         if (new URLSearchParams(location.search).has('extract')) {
@@ -141,6 +186,9 @@ Object.defineProperty(window, 'requestFixture', {
     },
   },
 });
+const { blankProfile } = await import('../../../src/lib/ipc');
+const profiles = [{ ...blankProfile(), id: 'web', name: '스테이징', host: 'web.example' }];
+const access = { profiles, live: () => true, vaultReady: async () => true };
 const { default: VariablePane } = await import('../../../src/features/api/variables/VariablePane');
 const { default: ApiWorkspacePane } = await import('../../../src/app/ApiWorkspacePane');
 applyTheme(getCurrentTheme());
@@ -150,9 +198,10 @@ function Fixture() {
   return (
     <div style={{ height: '85vh', width: '100%' }} data-dirty={dirty}>
       {env ? (
-        <VariablePane root={root} path="" active onDirtyChange={setDirty} />
+        <VariablePane profiles={profiles} root={root} path="" active onDirtyChange={setDirty} />
       ) : (
         <ApiWorkspacePane
+          {...access}
           root={root}
           path={path}
           active

@@ -6,7 +6,7 @@ use jiff::{Span, Zoned, tz::TimeZone};
 use sha2::{Digest, Sha256};
 
 /// Split first, then resolve each argument. A space or quote in a variable value stays data.
-pub(super) fn words(expr: &str) -> Result<Vec<String>> {
+pub(in crate::api) fn words(expr: &str) -> Result<Vec<String>> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut started = false;
@@ -119,7 +119,7 @@ fn size(raw: &str, limit: usize) -> Result<usize> {
         .filter(|n| (1..=limit).contains(n))
         .ok_or_else(|| SYNTAX.into())
 }
-pub(super) fn value(
+pub(in crate::api) fn value(
     name: &str,
     args: &[&str],
     now: &Zoned,

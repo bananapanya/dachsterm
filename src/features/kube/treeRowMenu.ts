@@ -1,5 +1,8 @@
 import { tr } from '../../lib/i18n';
 import type { MenuItem } from '../../components/ContextMenu';
+import { apiRequestItems } from '../../components/apiRequestMenu';
+import type { HandoffPort } from '../../lib/handoff';
+import { httpEndpoint } from '../../lib/httpEndpoint';
 import {
   nodeNameOfGroup,
   planNode,
@@ -12,7 +15,7 @@ import { scopeOfGroup, type SearchScope } from './logSearchModel';
 import { objectOfRow, type ObjectPanelTab } from './objectPanel';
 import type { ObjectRef } from './objectTypes';
 import { serviceOfGroup, type ForwardTarget } from './portForwardModel';
-import type { KubeNode } from './snapshotTypes';
+import type { KubeNode, KubeService } from './snapshotTypes';
 import type { TreeRow } from './tree';
 
 /** A write stays in the menu when it cannot run, and says why (design KV.6). */
@@ -38,6 +41,9 @@ export type RowRequest =
 
 export type RowMenuContext = {
   nodes: KubeNode[] | null;
+  services: KubeService[] | null;
+  handoff: HandoffPort;
+  profileId: string | null;
   blocked: string;
   ask: (plan: ActionPlan) => void;
   watchLogs: (scope: BoardScope) => void;
@@ -84,7 +90,19 @@ export function treeRowMenu(
   const watch = boardScopeOfGroup(group.id);
   const search = scopeOfGroup(group.id);
   const service = serviceOfGroup(group.id);
+  const address =
+    service &&
+    context.services?.find((s) => s.namespace === service.namespace && s.name === service.name)
+      ?.address;
   const tools: MenuItem[] = [
+    ...(address?.ports.flatMap(({ port, tls }) =>
+      apiRequestItems(
+        context.handoff,
+        httpEndpoint(address.host, port, tls ? 'https' : 'http'),
+        context.profileId,
+        address.ports.length > 1 ? { port } : undefined,
+      ),
+    ) ?? []),
     ...(watch
       ? [{ label: tr('kube.treeRowMenu.realTimeLogView'), run: () => watchLogs(watch) }]
       : []),

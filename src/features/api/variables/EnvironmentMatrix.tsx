@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
-import { call, errorText } from '../../../lib/ipc';
+import { DefaultOrigin } from './DefaultOrigin';
+import { call, errorText, type Profile } from '../../../lib/ipc';
 import type { Environment, EnvRow } from './state';
 
 function EnvCell({
@@ -117,6 +118,8 @@ function EnvCell({
 export default function EnvironmentMatrix({
   root,
   columns,
+  profiles,
+  inherited,
   env,
   update,
   select,
@@ -125,6 +128,8 @@ export default function EnvironmentMatrix({
 }: {
   root: string;
   columns: Environment[];
+  profiles: Profile[];
+  inherited: string;
   env: Environment;
   update: (env: Environment) => void;
   select: (env: Environment) => void;
@@ -156,14 +161,12 @@ export default function EnvironmentMatrix({
           />
           {t('api.vars.production')}
         </label>
-        <label>
-          {t('api.vars.origin')}
-          <input
-            value={env.origin ?? ''}
-            placeholder={t('api.request.local')}
-            onChange={(e) => update({ ...env, origin: e.target.value })}
-          />
-        </label>
+        <DefaultOrigin
+          profiles={profiles}
+          value={env.origin ?? ''}
+          inherited={inherited}
+          change={(origin) => update({ ...env, origin })}
+        />
       </div>
       <div className="api-env-scroll">
         <table className="api-env-matrix">

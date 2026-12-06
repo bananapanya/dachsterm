@@ -4,35 +4,43 @@ import { useTranslation } from '../../../lib/i18n';
 import { CollectionFile, RequestRows } from './RequestRows';
 import {
   defaultSettings,
-  effectiveAuth,
   inheritedRows,
   pathNames,
   privateField,
   queryRows,
   withQuery,
-  type Auth,
   type BodyKind,
   type RequestData,
   type Row,
   type Snapshot,
 } from './model';
+import { TransportSettings } from './TransportSettings';
 import { RequestVariables } from '../variables/RequestVariables';
 import { TemplateEditor } from '../variables/TemplateEditor';
 import { formatBody } from './formatBody';
+import { SoapFields, soapTemplate } from './SoapFields';
+import { AuthFields } from './RequestAuth';
+import { ChecksEditor } from './ChecksEditor';
 export const sections = [
   'params',
   'headers',
   'body',
   'auth',
   'variables',
+  'checks',
   'settings',
   'docs',
 ] as const;
 export type Section = (typeof sections)[number];
-type Props = {
+export type RequestFieldsProps = {
+  refreshToken: (saveAs: string) => void;
+  tokenExpiry?: number | null;
+  canRefresh: boolean;
+  collectionVerifyTls: boolean;
   root: string;
   path: string;
   environment: string | null;
+  remote: boolean;
   doc: RequestData;
   base: Snapshot;
   section: Section;
@@ -42,6 +50,7 @@ type Props = {
   save: () => void;
 };
 
+type Props = RequestFieldsProps;
 function BodyFields({ root, path, environment, base, doc, patch, save }: Props) {
   const handle = useRef<{ getValue(): string } | null>(null);
   const [problem, setProblem] = useState('');
@@ -49,6 +58,7 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
     body = doc.body ?? { type: 'none' };
   const bodyType = body.type,
     text = body.text ?? '';
+  const [soapTab, setSoapTab] = useState<'envelope' | 'headers' | 'security'>('envelope');
   function format() {
     try {
       patch({ body: { ...body, text: formatBody(bodyType, text) } });
@@ -63,12 +73,20 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
         <label>
           {t('api.request.bodyType')}
           <select
-            value={bodyType}
+            value={doc.soap ? 'soap' : bodyType}
             onChange={(e) => {
               setProblem('');
-              patch({ body: { type: e.target.value as BodyKind } });
+              if (e.target.value === 'soap') {
+                patch({
+                  method: 'POST',
+                  soap: { version: '1.1', action: '' },
+                  body: { type: 'xml', text: soapTemplate() },
+                });
+                setSoapTab('envelope');
+              } else patch({ soap: null, body: { type: e.target.value as BodyKind } });
             }}
           >
+            <option value="soap">SOAP</option>
             {(['none', 'json', 'xml', 'text', 'form', 'multipart', 'binary'] as const).map((v) => (
               <option key={v} value={v}>
                 {t(`api.request.${v}`)}
@@ -76,12 +94,15 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
             ))}
           </select>
         </label>
-        {(bodyType === 'json' || bodyType === 'xml') && (
+        {(bodyType === 'json' || bodyType === 'xml') && (!doc.soap || soapTab === 'envelope') && (
           <button onClick={format}>{t('api.request.format')}</button>
         )}
       </div>
       {problem && <p role="alert">{problem}</p>}
-      {['json', 'xml', 'text'].includes(bodyType) && (
+      {doc.soap && (
+        <SoapFields soap={doc.soap} tab={soapTab} setTab={setSoapTab} patch={patch} text={text} />
+      )}
+      {['json', 'xml', 'text'].includes(bodyType) && (!doc.soap || soapTab !== 'security') && (
         <div className="api-body-editor">
           <TemplateEditor
             root={root}
@@ -90,14 +111,23 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
             doc={doc}
             base={base}
             jsonSchema={bodyType === 'json' ? (body.schema ?? doc.schema) : undefined}
-            value={text}
+            key={doc.soap ? soapTab : bodyType}
+            value={doc.soap && soapTab === 'headers' ? (doc.soap.headers ?? '') : text}
             language={bodyType === 'text' ? 'plaintext' : bodyType}
-            ariaLabel={t('api.request.body')}
+            ariaLabel={
+              doc.soap
+                ? t(soapTab === 'headers' ? 'api.soap.headers' : 'api.soap.envelope')
+                : t('api.request.body')
+            }
             onReady={(h) => {
               handle.current = h;
             }}
             onChange={() => {
-              if (handle.current) patch({ body: { ...body, text: handle.current.getValue() } });
+              if (!handle.current) return;
+              const edited = handle.current.getValue();
+              if (doc.soap && soapTab === 'headers')
+                patch({ soap: { ...doc.soap, headers: edited } });
+              else patch({ body: { ...body, text: edited } });
             }}
             onSave={save}
           />
@@ -121,111 +151,7 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
     </>
   );
 }
-function AuthFields({ doc, base, secret, setSecret, patch }: Props) {
-  const t = useTranslation();
-  const [show, setShow] = useState(false);
-  const auth = doc.auth ?? { type: 'inherit' };
-  const effective = effectiveAuth(doc, base.inheritedAuth);
-  return (
-    <div className="api-fields">
-      <label>
-        {t('api.request.authType')}
-        <select
-          value={auth.type}
-          onChange={(e) => {
-            setShow(false);
-            setSecret('');
-            patch({ auth: { type: e.target.value as Auth['type'] } });
-          }}
-        >
-          {(['inherit', 'none', 'basic', 'bearer', 'apiKey'] as const).map((v) => (
-            <option value={v} key={v}>
-              {t(`api.request.${v}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {auth.type === 'inherit' && (
-        <p className="api-muted">
-          {t('api.request.inheritedAuth', { name: t(`api.request.${effective.type}`) })}
-        </p>
-      )}
-      {auth.type === 'basic' && (
-        <label>
-          {t('api.request.username')}
-          <input
-            value={auth.username ?? ''}
-            onChange={(e) => patch({ auth: { ...auth, username: e.target.value } })}
-          />
-        </label>
-      )}
-      {auth.type === 'apiKey' && (
-        <>
-          <label>
-            {t('api.request.keyName')}
-            <input
-              value={auth.name ?? ''}
-              onChange={(e) => patch({ auth: { ...auth, name: e.target.value } })}
-            />
-          </label>
-          <label>
-            {t('api.request.keyLocation')}
-            <select
-              value={auth.location ?? 'header'}
-              onChange={(e) =>
-                patch({ auth: { ...auth, location: e.target.value as 'header' | 'query' } })
-              }
-            >
-              <option value="header">{t('api.request.headers')}</option>
-              <option value="query">{t('api.request.params')}</option>
-            </select>
-          </label>
-        </>
-      )}
-      {['bearer', 'basic', 'apiKey'].includes(effective.type) && (
-        <>
-          {auth.type !== 'inherit' && (
-            <label>
-              {t('api.vars.authTemplate')}
-              <input
-                value={auth.secret ?? auth.token ?? auth.password ?? auth.value ?? ''}
-                placeholder="{{token}}"
-                onChange={(e) => {
-                  const next = { ...auth, secret: e.target.value };
-                  delete next.token;
-                  delete next.password;
-                  delete next.value;
-                  patch({ auth: next });
-                }}
-              />
-            </label>
-          )}
-          <label>
-            {t(
-              effective.type === 'basic'
-                ? 'api.request.password'
-                : effective.type === 'bearer'
-                  ? 'api.request.token'
-                  : 'api.request.keyValue',
-            )}
-            <input
-              type={show ? 'text' : 'password'}
-              autoComplete="off"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-            />
-          </label>
-          <label className="api-check">
-            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
-            {t('api.request.showSecret')}
-          </label>
-          <p className="api-muted">{t('api.request.temporarySecret')}</p>
-        </>
-      )}
-    </div>
-  );
-}
-function RequestSettings({ doc, patch, root }: Props) {
+function RequestSettings({ doc, patch, root, remote, collectionVerifyTls }: Props) {
   const t = useTranslation();
   const s = { ...defaultSettings, ...doc.settings };
   function set(key: keyof typeof s, value: number | boolean | string) {
@@ -248,13 +174,38 @@ function RequestSettings({ doc, patch, root }: Props) {
           />
         </label>
       ))}
-      {(['followRedirects', 'cookies', 'verifyTls'] as const).map((k) => (
+      {(['followRedirects', 'cookies'] as const).map((k) => (
         <label key={k} className="api-check">
           <input type="checkbox" checked={s[k]} onChange={(e) => set(k, e.target.checked)} />
           {t(`api.request.${k}`)}
         </label>
       ))}
-      {s.verifyTls && (
+      <TransportSettings
+        settings={doc.settings ?? {}}
+        remote={remote}
+        update={(settings) => patch({ settings })}
+      />
+      <label>
+        {t('api.request.verifyTls')}
+        <select
+          value={doc.settings?.verifyTls === undefined ? 'inherit' : String(doc.settings.verifyTls)}
+          onChange={(e) => {
+            const next = { ...doc.settings };
+            if (e.target.value === 'inherit') delete next.verifyTls;
+            else next.verifyTls = e.target.value === 'true';
+            patch({ settings: next });
+          }}
+        >
+          <option value="inherit">
+            {t('api.cert.inherit', {
+              value: t(collectionVerifyTls ? 'api.cert.on' : 'api.cert.off'),
+            })}
+          </option>
+          <option value="true">{t('api.cert.on')}</option>
+          <option value="false">{t('api.cert.off')}</option>
+        </select>
+      </label>
+      {(doc.settings?.verifyTls ?? collectionVerifyTls) && (
         <label>
           {t('api.request.caFile')}
           <CollectionFile root={root} value={s.caFile ?? ''} onChange={(v) => set('caFile', v)} />
@@ -267,6 +218,8 @@ export default function RequestFields(props: Props) {
   const t = useTranslation(),
     { doc, patch, root, base, section } = props;
   const [editDocs, setEditDocs] = useState(false);
+  if (section === 'checks')
+    return <ChecksEditor doc={doc} change={(checks) => patch({ checks })} />;
   if (section === 'variables') return <RequestVariables doc={doc} patch={patch} />;
   if (section === 'body') return <BodyFields {...props} />;
   if (section === 'auth') return <AuthFields {...props} />;
@@ -324,7 +277,10 @@ export default function RequestFields(props: Props) {
   const defaults: Row[] = [
     { name: 'Host', value: host },
     { name: 'User-Agent', value: t('api.request.atSend') },
-    { name: 'Accept-Encoding', value: 'identity' },
+    {
+      name: 'Accept-Encoding',
+      value: doc.settings?.compression === false ? 'identity' : 'gzip, deflate, br',
+    },
   ];
   if ((doc.body && doc.body.type !== 'none') || ['POST', 'PUT', 'PATCH'].includes(doc.method)) {
     defaults.push({ name: 'Content-Length', value: t('api.request.atSend') });

@@ -16,6 +16,10 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+pub(crate) mod observation;
+mod service_address;
+use service_address::ServiceAddress;
+
 /// 5,115 pods took about 6 seconds with no network delay (KV.0).
 const LIMITS: Limits = Limits {
     timeout: Duration::from_secs(20),
@@ -102,6 +106,8 @@ pub struct Service {
     pub(super) selector: BTreeMap<String, String>,
     pub(super) ready_endpoints: usize,
     pub(super) not_ready_endpoints: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) address: Option<ServiceAddress>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -456,7 +462,7 @@ fn workload(line: &str) -> Option<Workload> {
 fn services(text_output: &str) -> Option<Vec<Service>> {
     let mut merged: BTreeMap<(String, String), Service> = BTreeMap::new();
     for line in records(text_output) {
-        let [kind, namespace, name, first, second] = fields::<5>(line)?;
+        let [kind, namespace, name, first, second, host, ports] = fields::<7>(line)?;
         let entry = merged
             .entry((text(namespace), text(name)))
             .or_insert_with_key(|(namespace, name)| Service {
@@ -468,6 +474,7 @@ fn services(text_output: &str) -> Option<Vec<Service>> {
             "Service" => {
                 entry.service_type = text(first);
                 entry.selector = pairs(second);
+                entry.address = ServiceAddress::from_service(namespace, name, host, ports);
             }
             "Endpoints" => {
                 entry.ready_endpoints = first.len();

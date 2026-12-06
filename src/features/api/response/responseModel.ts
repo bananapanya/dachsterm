@@ -101,8 +101,22 @@ export function parseXml(source: string) {
   return doc;
 }
 export function xmlPath(doc: XMLDocument, path: string): (Node | string)[] {
-  const namespaces = (prefix: string | null) => doc.documentElement.lookupNamespaceURI(prefix);
-  const found = doc.evaluate(path, doc, namespaces, XPathResult.ANY_TYPE, null);
+  const namespaces = (prefix: string | null) => {
+    const root = doc.documentElement.lookupNamespaceURI(prefix);
+    if (root) return root;
+    for (const el of doc.getElementsByTagName('*')) {
+      const uri = el.lookupNamespaceURI(prefix);
+      if (uri) return uri;
+    }
+    return null;
+  };
+  // Only rewrite element steps; quoted predicates, functions and attribute tests keep XPath semantics.
+  const expr = path.replace(
+    /'[^']*'|"[^"]*"|(\/{1,2})([\p{L}_][\p{L}\p{N}_.-]*)(?![\p{L}\p{N}_.:-]|\s*\()/gu,
+    (step, axis: string | undefined, name: string) =>
+      axis ? axis + "*[local-name()='" + name + "']" : step,
+  );
+  const found = doc.evaluate(expr, doc, namespaces, XPathResult.ANY_TYPE, null);
   switch (found.resultType) {
     case XPathResult.STRING_TYPE:
       return [found.stringValue];

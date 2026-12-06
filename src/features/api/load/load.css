@@ -1,0 +1,81 @@
+.api-load-pane {
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.api-load-pane header,
+.api-load-pane nav,
+.api-load-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.api-load-pane fieldset,
+.api-load-pane figure {
+  margin: 0;
+  padding: var(--space-sm);
+  min-width: 0;
+}
+.api-load-pane section,
+.api-load-setup {
+  display: grid;
+  gap: var(--space-sm);
+}
+.api-load-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.api-load-row input[type='number'] {
+  width: 7em;
+}
+.api-load-curve {
+  width: min(32rem, 100%);
+  height: 5rem;
+  touch-action: none;
+}
+.api-load-curve circle {
+  cursor: ns-resize;
+}
+.api-load-history {
+  display: block;
+}
+.api-load-pane table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.api-load-pane th,
+.api-load-pane td {
+  text-align: start;
+  padding: var(--space-xs) var(--space-sm);
+  white-space: nowrap;
+}
+.api-load-table {
+  overflow-x: auto;
+}
+.api-load-graphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+  gap: var(--space-sm);
+}
+.api-load-graphs figure {
+  border: var(--border-width-default) solid var(--chart-grid);
+}
+.api-load-graphs svg {
+  width: 100%;
+  height: 4rem;
+  touch-action: none;
+}
+.api-load-pane pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.api-load-distribution svg {
+  width: 100%;
+  height: 5rem;
+}

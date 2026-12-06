@@ -45,6 +45,10 @@ fn message_keys() {
     std::fs::write(out.join("message_keys.rs"), keys).expect("write message key identifiers");
 }
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        let out = std::env::var("OUT_DIR").expect("OUT_DIR");
+        println!("cargo:rustc-link-search=native={out}");
+    }
     message_keys();
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
@@ -60,17 +64,43 @@ fn main() {
             "api_tree_apply",
             "api_request_read",
             "api_request_save",
+            "api_request_create",
+            "api_mock_status",
+            "api_mock_stop",
+            "api_mock_start",
+            "api_load_catalog",
+            "api_load_export",
+            "api_mock_save",
+            "api_mock_read",
+            "api_runner_start",
+            "api_runner_data",
+            "api_runner_results",
+            "api_runner_result",
+            "api_runner_export",
+            "api_mock_list",
             "api_variable_state",
             "api_variable_reveal",
             "api_sequence_reset",
             "api_variable_save",
+            "api_certificates_save",
             "api_resolve_preview",
             "api_exchange_import",
+            "api_exchange_reimport",
             "api_exchange_import_curl",
             "api_exchange_export",
             "api_exchange_read",
             "api_exchange_fetch",
             "api_exchange_save",
+            "api_tcp_layouts",
+            "api_tcp_layout_save",
+            "api_tcp_open",
+            "api_tcp_write",
+            "api_tcp_poll",
+            "api_tcp_close",
+            "api_tcp_export",
+            "api_load_start",
+            "api_load_control",
+            "api_load_samples_export",
             "api_send",
             "api_send_cancel",
             "api_history",

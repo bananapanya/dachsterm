@@ -1,3 +1,13 @@
+// Tauri embeds the common-controls v6 manifest in binaries. Cargo builds the
+// lib unit-test harness separately, and its dialog imports need the same manifest.
+#[cfg(all(test, windows, target_env = "msvc"))]
+#[link(
+    name = "resource.lib",
+    kind = "static",
+    modifiers = "+verbatim,-bundle"
+)]
+unsafe extern "C" {}
+
 use crate::ui_text::MessageKey as Msg;
 pub mod agent_channel;
 mod agent_filter;
@@ -64,6 +74,7 @@ pub mod net_tools;
 mod notification_permission;
 mod prompt_files;
 mod prompt_local;
+mod proxy_protocol;
 mod remote_exec;
 mod remote_name;
 mod remote_ports;
@@ -178,19 +189,45 @@ pub fn run() {
             api::commands::api_tree,
             api::commands::api_item_read,
             api::commands::api_tree_apply,
+            api::draft::api_request_create,
+            api::mock::api_mock_status,
+            api::mock::api_mock_stop,
+            api::mock::api_mock_start,
+            api::load_records::api_load_catalog,
+            api::load_records::api_load_export,
+            api::mock::api_mock_save,
+            api::mock::api_mock_read,
+            api::runner::api_runner_start,
+            api::runner::data::api_runner_data,
+            api::runner::results::api_runner_results,
+            api::runner::results::api_runner_result,
+            api::runner::results::api_runner_export,
+            api::mock::api_mock_list,
             api::execution::api_request_read,
             api::execution::api_request_save,
             api::env::api_variable_state,
             api::env::api_variable_reveal,
             api::env::api_sequence_reset,
             api::env::edit::api_variable_save,
+            api::env::api_certificates_save,
             api::execution::api_resolve_preview,
             api::exchange::api_exchange_import,
+            api::exchange::reimport::api_exchange_reimport,
             api::exchange::api_exchange_import_curl,
             api::exchange::api_exchange_export,
             api::exchange_io::api_exchange_read,
             api::exchange_io::api_exchange_fetch,
             api::exchange_io::api_exchange_save,
+            api::tcp::layout_store::api_tcp_layouts,
+            api::tcp::layout_store::api_tcp_layout_save,
+            api::tcp::api_tcp_open,
+            api::tcp::api_tcp_write,
+            api::tcp::api_tcp_poll,
+            api::tcp::api_tcp_close,
+            api::tcp::api_tcp_export,
+            api::load::api_load_start,
+            api::load::api_load_control,
+            api::load::samples::api_load_samples_export,
             api::execution::api_send,
             api::execution::api_send_cancel,
             api::execution::api_history,

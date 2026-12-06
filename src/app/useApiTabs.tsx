@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { defaultChoice, Dialog } from '../components/Dialog';
 import { tr } from '../lib/i18n';
 import { PlainTab } from './GroupTabBar';
@@ -6,14 +6,45 @@ import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 import type { ApiRequestLocation } from '../features/api/collections/model';
 
+import type { HandoffOf } from '../lib/handoff';
+import type { Profile } from '../lib/ipc';
+import type { VaultReady } from '../lib/useSource';
+import type { RequestData } from '../features/api/request/model';
+import type { DraftLocation } from '../features/api/request/useRequest';
+import { restoreMocks } from '../features/api/mock/restore';
+const LoadPane = lazy(() => import('../features/api/load/LoadPane'));
+const RunnerPane = lazy(() => import('../features/api/runner/RunnerPane'));
+const MockPane = lazy(() => import('../features/api/mock/MockPane'));
+const SaveDraftDialog = lazy(() => import('../features/api/collections/SaveDraftDialog'));
 const VariablePane = lazy(() => import('../features/api/variables/VariablePane'));
+const TcpPane = lazy(() => import('../features/api/tcp/TcpPane'));
 const ApiPane = lazy(() => import('./ApiWorkspacePane'));
 type ApiTab = Extract<TabRef, { kind: 'api' }>;
-type Entry = ApiRequestLocation & { id: string; dirty: boolean; production?: string | null };
+type Entry = ApiRequestLocation & {
+  id: string;
+  dirty: boolean;
+  initial?: RequestData;
+  production?: string | null;
+};
 const ref = (id: string): ApiTab => ({ kind: 'api', id });
 
-export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
+export function useApiTabs(
+  workspace: Workspace,
+  closeDrawer: () => void,
+  sources: { profiles: Profile[]; live(id: string): boolean; vaultReady: VaultReady },
+  showSidebar: () => void,
+  fail: (message: string) => void,
+) {
+  useEffect(() => {
+    void restoreMocks(fail);
+  }, [fail]);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [saveAs, setSaveAs] = useState<{
+    root: string;
+    document: RequestData;
+    finish(location: DraftLocation | null): void;
+  } | null>(null);
+  const [sidebarTask, setSidebarTask] = useState<{ action: 'find' | 'import' } | null>(null);
   const [confirm, setConfirm] = useState<{
     title: string;
     finish: (discard: boolean) => void;
@@ -66,7 +97,44 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
     workspace.open(ref(id));
     closeDrawer();
   }
+  function draft(initial: RequestData, root: string) {
+    const id = crypto.randomUUID();
+    setEntries((old) => [
+      ...old,
+      { root, path: '', name: initial.name, method: initial.method, initial, id, dirty: true },
+    ]);
+    workspace.open(ref(id));
+    closeDrawer();
+  }
+  const focused = find(workspace.focusedGroup.active ?? '');
+  const receive = ({ url, profileId }: HandoffOf<'apiRequest'>) =>
+    draft(
+      {
+        name: tr('api.newDraft'),
+        method: 'GET',
+        url,
+        settings: { origin: profileId ?? 'local' },
+      },
+      focused?.root ?? '',
+    );
   return {
+    receive,
+    sidebarTask,
+    originAccess: sources,
+    sidebarDone: () => setSidebarTask(null),
+    actions: {
+      newRequest: () =>
+        draft({ name: tr('api.newDraft'), method: 'GET', url: '' }, focused?.root ?? ''),
+      sidebar: (action: 'find' | 'import') => {
+        setSidebarTask({ action });
+        showSidebar();
+      },
+      requestFocused: !!focused && !focused.documentKind,
+      mockFocused: focused?.documentKind === 'mock',
+      toggleMock: () => window.dispatchEvent(new Event('dachsterm.api.toggleMock')),
+      environment: () =>
+        requestAnimationFrame(() => window.dispatchEvent(new Event('dachsterm.api.environment'))),
+    },
     order: entries.map((e) => ref(e.id)),
     hasUnsaved,
     close,
@@ -120,8 +188,45 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
       return (
         entry && (
           <Suspense fallback={null}>
-            {entry.documentKind === 'variables' ? (
+            {entry.documentKind === 'load' ? (
+              <LoadPane
+                root={entry.root}
+                name={entry.name}
+                active={active}
+                profiles={sources.profiles}
+                live={sources.live}
+                dirty={(dirty) => update(tab.id, { dirty })}
+              />
+            ) : entry.documentKind === 'runner' ? (
+              <RunnerPane
+                key={entry.root + '|' + entry.path}
+                root={entry.root}
+                path={entry.path}
+                sources={sources}
+                active={active}
+              />
+            ) : entry.documentKind === 'mock' ? (
+              <MockPane
+                root={entry.root}
+                name={entry.name}
+                active={active}
+                sources={sources}
+                onDirty={(dirty) => update(tab.id, { dirty })}
+                onStatus={(text) => update(tab.id, { method: text })}
+                makeRequest={(document) => draft(document, entry.root)}
+              />
+            ) : entry.method === 'TCP' ? (
+              <TcpPane
+                {...sources}
+                key={entry.root + '|' + entry.path}
+                root={entry.root}
+                path={entry.path}
+                active={active}
+                onDirtyChange={(dirty) => update(tab.id, { dirty })}
+              />
+            ) : entry.documentKind === 'variables' ? (
               <VariablePane
+                profiles={sources.profiles}
                 key={entry.root + '|' + entry.path}
                 root={entry.root}
                 path={entry.path}
@@ -130,17 +235,36 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
               />
             ) : (
               <ApiPane
+                {...sources}
+                create={
+                  entry.initial && {
+                    initial: entry.initial,
+                    saveAs: (document) =>
+                      new Promise((finish) => setSaveAs({ root: entry.root, document, finish })),
+                    saved: (location) =>
+                      setEntries((old) =>
+                        old.map((e) =>
+                          e.id === tab.id
+                            ? { ...e, ...location, initial: undefined, dirty: false }
+                            : e,
+                        ),
+                      ),
+                  }
+                }
                 root={entry.root}
                 path={entry.path}
                 active={active}
-                onEditEnvironment={() =>
-                  open({
-                    root: entry.root,
-                    path: '',
-                    method: null,
-                    name: tr('api.vars.environments'),
-                    documentKind: 'variables',
-                  })
+                onEditEnvironment={
+                  entry.root
+                    ? () =>
+                        open({
+                          root: entry.root,
+                          path: '',
+                          method: null,
+                          name: tr('api.vars.environments'),
+                          documentKind: 'variables',
+                        })
+                    : undefined
                 }
                 onDirtyChange={(dirty) => update(tab.id, { dirty })}
                 onMetadata={(method, name, production) =>
@@ -152,20 +276,33 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
         )
       );
     },
-    dialog: confirm && (
-      <Dialog
-        size="small"
-        title={tr('api.discardTitle')}
-        description={confirm.title}
-        close={() => finish(false)}
-      >
-        <div className="form-actions">
-          <button ref={defaultChoice} onClick={() => finish(false)}>
-            {tr('common.cancel')}
-          </button>
-          <button onClick={() => finish(true)}>{tr('api.discard')}</button>
-        </div>
-      </Dialog>
+    dialog: saveAs ? (
+      <Suspense fallback={null}>
+        <SaveDraftDialog
+          initialRoot={saveAs.root}
+          document={saveAs.document}
+          finish={(location) => {
+            saveAs.finish(location);
+            setSaveAs(null);
+          }}
+        />
+      </Suspense>
+    ) : (
+      confirm && (
+        <Dialog
+          size="small"
+          title={tr('api.discardTitle')}
+          description={confirm.title}
+          close={() => finish(false)}
+        >
+          <div className="form-actions">
+            <button ref={defaultChoice} onClick={() => finish(false)}>
+              {tr('common.cancel')}
+            </button>
+            <button onClick={() => finish(true)}>{tr('api.discard')}</button>
+          </div>
+        </Dialog>
+      )
     ),
   };
 }

@@ -16,7 +16,7 @@ fn children(v: &Value) -> Box<dyn Iterator<Item = &Value> + '_> {
     }
 }
 
-pub(super) fn first<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
+pub(in crate::api) fn first<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
     let mut tail = path.strip_prefix('$')?;
     let mut nodes = vec![root];
     let mut visits = 0;

@@ -75,6 +75,33 @@ fn two_requests_sharing_a_sidecar_keep_independent_text_after_save() {
         "old"
     );
 }
+#[test]
+fn soap_and_oauth_edits_roundtrip_and_can_be_removed() {
+    let (_temp, root, path) = fixture();
+    let mut snap = read(&root, &path).unwrap();
+    for version in ["1.1", "1.2"] {
+        snap.document["soap"] = json!({"action":"urn:check","version":version,"headers":"<trace/>","username":"user","security":"digest","passwordVariable":"secretRef"});
+        snap.document["auth"] = json!({"type":"oauth2","clientId":"local","tokenUrl":format!("https://example.invalid/{version}"),"resourcePassword":"{{secretRef}}"});
+        let Save::Saved { snapshot } = save(&root, &path, snap.document, &snap.revision).unwrap()
+        else {
+            panic!("conflict")
+        };
+        snap = snapshot;
+        assert_eq!(snap.document["soap"]["version"], version);
+        assert_eq!(
+            snap.document["auth"]["tokenUrl"],
+            format!("https://example.invalid/{version}")
+        );
+    }
+    snap.document["soap"] = Value::Null;
+    snap.document["auth"] = json!({"type":"none"});
+    let Save::Saved { snapshot } = save(&root, &path, snap.document, &snap.revision).unwrap()
+    else {
+        panic!("conflict")
+    };
+    assert!(snapshot.document["soap"].is_null());
+    assert!(snapshot.document["auth"].get("tokenUrl").is_none());
+}
 
 #[test]
 fn secret_fields_are_not_written_to_shared_files() {
@@ -83,10 +110,23 @@ fn secret_fields_are_not_written_to_shared_files() {
     for (field, value) in [
         ("auth", json!({"type":"basic","password":"private"})),
         (
+            "auth",
+            json!({"type":"oauth2","tokenUrl":"https://example.test/oauth?token=private"}),
+        ),
+        (
+            "auth",
+            json!({"type":"oauth2","tokenUrl":"https://user:private@example.test/oauth"}),
+        ),
+        (
+            "auth",
+            json!({"type":"oauth2","grant":"password","resourcePassword":"private"}),
+        ),
+        (
             "body",
             json!({"type":"form","rows":[{"name":"password","value":"private"}]}),
         ),
         ("pathParams", json!({"accountToken":"private"})),
+        ("settings", json!({"proxy":{"password":"private"}})),
         (
             "examples",
             json!([{"status":200,"body":r#"{"password":"private"}"#}]),
@@ -107,6 +147,7 @@ fn secret_fields_are_not_written_to_shared_files() {
     templated["body"] = json!({"type":"json","text":r#"{"token_count":"5","tokenizer":"word","cookieEnabled":"false"}"#});
     templated["examples"] = json!([{"status":200,"body":r#"{"password":"••••"}"#}]);
     templated["headers"] = json!([{"name":"Authorization","value":"Bearer {{token}}"}]);
+    templated["settings"] = json!({"proxy":{"password":"{{proxyPassword}}"}});
     assert!(matches!(
         save(&root, &path, templated, &old.revision).unwrap(),
         Save::Saved { .. }

@@ -213,6 +213,7 @@ export function CollectionTreeView({ rows, searching, toggle, activate, menu, mo
               </span>
             )}
             <span className="api-row-name">{row.name}</span>
+            {row.specRemoved && <small>{t('api.exchange.missing')}</small>}
             {row.error && (
               <span className="api-row-error" aria-label={t('api.invalid')}>
                 !

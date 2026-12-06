@@ -35,7 +35,7 @@ use tauri::{Manager, State, ipc::Channel};
 use uuid::Uuid;
 
 /// Where a tool runs from. `connection_id` is the tool tab's link, not a terminal's connection.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",

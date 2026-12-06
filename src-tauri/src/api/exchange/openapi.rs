@@ -1,5 +1,6 @@
 use super::*;
 use std::collections::{BTreeMap, HashSet};
+mod auth;
 mod schema;
 
 struct Spec<'a> {
@@ -60,7 +61,7 @@ impl<'a> Spec<'a> {
             if rule.as_object().is_some_and(|m| m.is_empty()) {
                 return json!({"type":"none"});
             }
-            for (name, _) in pairs(rule) {
+            for (name, scopes) in pairs(rule) {
                 let s = self.root["components"]["securitySchemes"]
                     .get(name)
                     .or_else(|| self.root["securityDefinitions"].get(name));
@@ -70,6 +71,15 @@ impl<'a> Spec<'a> {
                     string(s, "type"),
                     string(s, "scheme").to_ascii_lowercase().as_str(),
                 ) {
+                    ("http", "digest") => {
+                        return json!({"type":"digest","username":format!("{{{{{name}_user}}}}"),"password":var});
+                    }
+                    ("oauth2", _) => {
+                        if let Some((grant, _)) = auth::flow(s) {
+                            return auth::oauth(name, grant, scopes);
+                        }
+                        self.report.warn("auth", loc);
+                    }
                     ("http", "bearer") => return json!({"type":"bearer","token":var}),
                     ("http", "basic") | ("basic", _) => {
                         return json!({"type":"basic","username":format!("{{{{{name}_user}}}}"),"password":var});
@@ -184,15 +194,37 @@ impl<'a> Spec<'a> {
                 }
             }
         }
-        let examples = self.responses(&op["responses"], loc)?;
+        let mut examples = self.responses(&op["responses"], loc)?;
+        let mut schemas = json!({});
+        for (code, response) in pairs(&op["responses"]) {
+            let response = self.resolve(response, loc);
+            let raw = preferred(&response["content"])
+                .and_then(|(_, media)| media.get("schema"))
+                .or_else(|| response.get("schema"));
+            if let Some(raw) = raw {
+                let schema = self.schema(raw, loc, &mut vec![], 0)?;
+                if let Ok(status) = code.parse::<u16>()
+                    && !examples.iter().any(|ex| ex["status"] == status)
+                {
+                    let sample = schema::sample(&schema);
+                    examples.push(json!({"status":status,"name":code,"body":public::raw_body(&value_text(&sample),self.report,loc)}));
+                }
+                schemas[code] = schema;
+            }
+        }
         let mut vars = vec![];
         if let Some(server) = rows(op.get("servers").unwrap_or(&path_item["servers"])).next() {
             vars.push(json!({"name":"baseUrl","value":self.base_url(server,loc)}));
         }
+        let spec_path = url.clone();
+        let spec_headers = headers
+            .iter()
+            .map(|h| h["name"].clone())
+            .collect::<Vec<_>>();
         let url = public::address(&url, Some(&params), custom, self.report, loc);
         Ok(
             json!({"name":name,"method":method.to_uppercase(),"url":url,"auth":auth,"description":description(&op["description"]),
-            "body":body,"params":params,"headers":headers,"pathParams":path_vars,"examples":examples,"operationId":op["operationId"],"variables":vars}),
+            "body":body,"params":params,"headers":headers,"pathParams":path_vars,"examples":examples,"responseSchemas":schemas,"operationId":op["operationId"],"specKind":"openapi","specPath":spec_path,"specHeaders":spec_headers,"variables":vars}),
         )
     }
 
@@ -324,14 +356,25 @@ pub(super) fn convert(doc: &Value, source: Option<&str>, report: &mut Report) ->
             .as_str()
             .map(str::to_owned)
             .unwrap_or_else(|| format!("server-{}", i + 1));
-        let mut vars =
-            vec![json!({"name":"baseUrl","value":spec.base_url(server,&format!("servers/{i}"))})];
+        let loc = format!("servers/{i}");
+        let base = spec.base_url(server, &loc);
+        let mut vars = vec![json!({"name":"baseUrl","value":base})];
         let schemes = doc["components"]
             .get("securitySchemes")
             .unwrap_or(&doc["securityDefinitions"]);
-        for (key, s) in pairs(schemes) {
+        for (key, scheme) in pairs(schemes) {
+            let s = spec.resolve(scheme, &loc);
             vars.push(json!({"name":key,"secret":true}));
-            if s["scheme"] == "basic" || s["type"] == "basic" {
+            if s["type"] == "oauth2"
+                && let Some((grant, raw)) = auth::flow(s)
+            {
+                vars.extend(auth::variables(key, grant, raw, &base, spec.report, &loc));
+            }
+            if matches!(
+                string(s, "scheme").to_ascii_lowercase().as_str(),
+                "basic" | "digest"
+            ) || s["type"] == "basic"
+            {
                 vars.push(json!({"name":format!("{key}_user"),"value":""}));
             }
         }

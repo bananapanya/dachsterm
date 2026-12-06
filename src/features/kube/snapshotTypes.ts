@@ -50,6 +50,8 @@ export type KubeService = {
   selector: Record<string, string>;
   readyEndpoints: number;
   notReadyEndpoints: number;
+  /** Present when the Service has a TCP port. */
+  address?: { host: string; ports: { port: number; tls: boolean }[] };
 };
 
 export type KubeNode = {

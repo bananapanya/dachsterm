@@ -19,7 +19,7 @@ pub struct Snapshot {
     pub document: Value,
     pub revision: String,
     pub(super) inherited_headers: Vec<Value>,
-    inherited_auth: Value,
+    pub(super) inherited_auth: Value,
 }
 
 #[derive(Serialize)]
@@ -36,7 +36,7 @@ fn target(root: &Path, relative: &str) -> Result<PathBuf> {
     files::resolve(root, relative)
 }
 
-fn inherited(root: &Path, path: &Path) -> Result<(Vec<Value>, Value)> {
+pub(super) fn inherited(root: &Path, path: &Path) -> Result<(Vec<Value>, Value)> {
     let mut lineage = vec![root.join("collection.json")];
     let mut dir = root.to_owned();
     for part in path
@@ -97,6 +97,15 @@ fn text_file(path: &Path) -> Result<String> {
 }
 
 pub(super) fn read(root: &Path, relative: &str) -> Result<Snapshot> {
+    if relative.is_empty() {
+        let (inherited_headers, inherited_auth) = inherited(root, &root.join("draft.req.json"))?;
+        return Ok(Snapshot {
+            document: json!({"name":"", "method":"GET","url":""}),
+            revision: String::new(),
+            inherited_headers,
+            inherited_auth,
+        });
+    }
     let path = target(root, relative)?;
     let bytes = files::metadata_prefix(&path)?;
     let mut document = files::decode_json(&bytes)?;
@@ -171,6 +180,7 @@ pub(super) fn credential_field(name: &str) -> bool {
             | "cookie"
             | "setcookie"
             | "password"
+            | "resourcepassword"
             | "passwd"
             | "token"
             | "accounttoken"
@@ -195,6 +205,35 @@ pub(super) fn credential_field(name: &str) -> bool {
 
 pub(super) fn check_secrets(doc: &Value, inherited_auth: &Value) -> Result<()> {
     let reject = Msg::NATIVE_API_REQUEST_SECRET;
+    if [
+        doc["body"]["text"].as_str(),
+        doc["soap"]["headers"].as_str(),
+    ]
+    .into_iter()
+    .flatten()
+    .any(super::soap::has_password)
+        || doc["examples"].as_array().is_some_and(|items| {
+            items
+                .iter()
+                .any(|ex| ex["body"].as_str().is_some_and(super::soap::has_password))
+        })
+    {
+        return Err(reject.into());
+    }
+    if doc["settings"]["proxy"]["password"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty() && !super::vars::template_only(s))
+    {
+        return Err(reject.into());
+    }
+    if doc["checks"].as_array().is_some_and(|rows| {
+        rows.iter().any(|r| {
+            r["selector"].as_str().is_some_and(sensitive_name)
+                && r["expected"].as_str().is_some_and(literal)
+        })
+    }) {
+        return Err(reject.into());
+    }
     let auth = &doc["auth"];
     if auth.as_object().is_some_and(|a| {
         a.iter()
@@ -230,6 +269,23 @@ pub(super) fn check_secrets(doc: &Value, inherited_auth: &Value) -> Result<()> {
     }
     let raw = doc["url"].as_str().ok_or(INVALID)?;
     let json_secret = |text: &str| serde_json::from_str(text).is_ok_and(|v| contains_secret(&v));
+    if let Some(tcp) = doc.get("tcp")
+        && (contains_secret(tcp)
+            || tcp["templates"].as_array().is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r["content"].as_str().is_some_and(json_secret))
+            })
+            || tcp["rules"].as_array().is_some_and(|rows| {
+                rows.iter().any(|r| {
+                    r["value"].as_str().is_some_and(json_secret)
+                        || r["field"].as_str().is_some_and(private)
+                            && r["pattern"].as_str().is_some_and(literal)
+                })
+            }))
+    {
+        return Err(reject.into());
+    }
+
     if doc["body"]["type"] == "json" && doc["body"]["text"].as_str().is_some_and(json_secret)
         || doc["examples"].as_array().is_some_and(|list| {
             list.iter()
@@ -245,10 +301,16 @@ pub(super) fn check_secrets(doc: &Value, inherited_auth: &Value) -> Result<()> {
     }) {
         return Err(reject.into());
     }
-    if url::Url::parse(raw).is_ok_and(|u| u.password().is_some() || !u.username().is_empty())
-        || raw.split_once('?').is_some_and(|(_, q)| {
-            url::form_urlencoded::parse(q.split('#').next().unwrap_or_default().as_bytes())
-                .any(|(k, v)| private(&k) && literal(&v))
+    if [Some(raw), auth["tokenUrl"].as_str()]
+        .into_iter()
+        .flatten()
+        .any(|address| {
+            url::Url::parse(address)
+                .is_ok_and(|u| u.password().is_some() || !u.username().is_empty())
+                || address.split_once('?').is_some_and(|(_, q)| {
+                    url::form_urlencoded::parse(q.split('#').next().unwrap_or_default().as_bytes())
+                        .any(|(k, v)| private(&k) && literal(&v))
+                })
         })
     {
         return Err(reject.into());
@@ -303,11 +365,36 @@ fn editable_value(field: &str, disk: &Value, edited: &Value) -> Value {
     let known: &[&str] = match field {
         "body" => &["type", "file", "source", "text", "rows"],
         "auth" => &[
-            "type", "username", "name", "location", "password", "secret", "token", "value",
+            "type",
+            "username",
+            "name",
+            "location",
+            "password",
+            "secret",
+            "token",
+            "value",
+            "grant",
+            "tokenUrl",
+            "clientId",
+            "scope",
+            "resourcePassword",
+        ],
+        "soap" => &[
+            "version",
+            "action",
+            "operation",
+            "headers",
+            "security",
+            "username",
+            "passwordVariable",
+            "timestamp",
         ],
         "settings" => &[
             "timeoutMs",
             "connectTimeoutMs",
+            "proxy",
+            "origin",
+            "httpVersion",
             "maxRedirects",
             "followRedirects",
             "cookies",
@@ -346,11 +433,14 @@ pub(super) fn save(root: &Path, relative: &str, edited: Value, revision: &str) -
         "params",
         "pathParams",
         "auth",
+        "soap",
         "settings",
         "description",
         "variables",
         "preRequest",
+        "tcp",
         "extract",
+        "checks",
         "examples",
         "body",
     ] {

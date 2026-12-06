@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-exchange-reimport"
+description = "Enables the api_exchange_reimport command without any pre-configured scope."
+commands.allow = ["api_exchange_reimport"]
+
+[[permission]]
+identifier = "deny-api-exchange-reimport"
+description = "Denies the api_exchange_reimport command without any pre-configured scope."
+commands.deny = ["api_exchange_reimport"]

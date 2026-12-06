@@ -1,3 +1,9 @@
+import apiRunnerEn from './catalogs/apiRunner.en.json' with { type: 'json' };
+import apiRunnerKo from './catalogs/apiRunner.ko.json' with { type: 'json' };
+import apiLoadEn from './catalogs/apiLoad.en.json' with { type: 'json' };
+import apiTcpEn from './catalogs/apiTcp.en.json' with { type: 'json' };
+import apiLoadKo from './catalogs/apiLoad.ko.json' with { type: 'json' };
+import apiTcpKo from './catalogs/apiTcp.ko.json' with { type: 'json' };
 import baseKo from './ko.json' with { type: 'json' };
 import baseEn from './en.json' with { type: 'json' };
 import apiKo from './catalogs/api.ko.json' with { type: 'json' };
@@ -56,6 +62,9 @@ import updatesEn from './catalogs/updates.en.json' with { type: 'json' };
 export const ko = {
   ...baseKo,
   ...apiKo,
+  ...apiLoadKo,
+  ...apiTcpKo,
+  ...apiRunnerKo,
   ...apiExchangeKo,
   ...apiRequestKo,
   ...apiVariablesKo,
@@ -85,6 +94,9 @@ export const ko = {
 export const en = {
   ...baseEn,
   ...apiEn,
+  ...apiLoadEn,
+  ...apiTcpEn,
+  ...apiRunnerEn,
   ...apiExchangeEn,
   ...apiRequestEn,
   ...apiVariablesEn,

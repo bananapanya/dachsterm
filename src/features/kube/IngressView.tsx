@@ -2,6 +2,7 @@ import { useLocalizedMemo, richText, tr } from '../../lib/i18n';
 import { useMemo, useState, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
 import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
 import { useHandoff } from '../../lib/handoff';
+import { apiRequestItems } from '../../components/apiRequestMenu';
 import {
   backendPods,
   backendTarget,
@@ -186,16 +187,17 @@ export function IngressView({
 
   // Checked from where the cluster is reached: the server, or this PC for a local kubeconfig.
   const serviceItems = (group: HostGroup): MenuItem[] => {
-    if (!handoff.can('serviceCheck')) return [];
     const target = serviceTarget(group);
+    const profileId = local ? null : session;
+    const requests = apiRequestItems(handoff, target, profileId);
+    if (!handoff.can('serviceCheck')) return requests;
     return [
+      ...requests,
       {
         label: tr('tools.portOpenTool.viewViaServiceConnection'),
         disabled: !target,
         hint: target ? undefined : tr('kube.ingressView.noSingleHostToCheck'),
-        run: () =>
-          target &&
-          handoff.send({ kind: 'serviceCheck', target, profileId: local ? null : session }),
+        run: () => target && handoff.send({ kind: 'serviceCheck', target, profileId }),
       },
     ];
   };

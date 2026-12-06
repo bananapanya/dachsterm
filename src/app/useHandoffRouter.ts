@@ -6,6 +6,7 @@ import { terminalWindowLabel } from '../lib/windowLabel';
 /** The hooks a handoff ends in. Each kind goes to one of them. */
 export type HandoffTargets = {
   profiles: Profile[];
+  apiRequest(handoff: HandoffOf<'apiRequest'>): void;
   serviceCheck(handoff: HandoffOf<'serviceCheck'>): void;
   /** Shows a tab of this window. False when it is no longer there. */
   showTab(tab: HandoffOf<'tab'>['tab']): boolean;
@@ -28,6 +29,7 @@ export type HandoffTargets = {
 
 /** Every kind this window receives. A kind added to `Handoff` without a line here fails to build. */
 const routed: Record<HandoffKind, true> = {
+  apiRequest: true,
   serviceCheck: true,
   tab: true,
   window: true,
@@ -58,6 +60,10 @@ export function routeHandoff(handoff: Handoff, to: HandoffTargets, fail: (m: str
   const tabGone = tr('app.useHandoffRouter.tabGone');
   const noTransfers = tr('app.useHandoffRouter.noTransfers');
   switch (handoff.kind) {
+    case 'apiRequest':
+      if (handoff.profileId !== null && !saved(handoff.profileId))
+        throw new UserError(tr('api.originGone'));
+      return to.apiRequest(handoff);
     case 'serviceCheck':
       if (handoff.profileId !== null && !saved(handoff.profileId))
         throw new UserError(tr('app.useHandoffRouter.serviceCheckGone'));

@@ -1,9 +1,9 @@
-import { tr } from '../../lib/i18n';
+import { tr } from './i18n';
 import { Channel } from '@tauri-apps/api/core';
-import { call, type Profile } from '../../lib/ipc';
-import { LoginLink, type LinkState } from '../../lib/loginLink';
+import { call, type Profile } from './ipc';
+import { LoginLink, type LinkState } from './loginLink';
 
-export { applyLinkEvent, noLink, type LinkEvent, type LinkState } from '../../lib/loginLink';
+export { applyLinkEvent, noLink, type LinkEvent, type LinkState } from './loginLink';
 export type SourceMode = 'local' | 'remote';
 /** Where a network tool runs from. */
 export type Source = { kind: 'local' } | { kind: 'remote'; connectionId: string };

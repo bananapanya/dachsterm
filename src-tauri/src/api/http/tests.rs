@@ -7,14 +7,14 @@ use tokio::{
     sync::oneshot,
 };
 
-async fn listener() -> (String, TcpListener) {
+pub(super) async fn listener() -> (String, TcpListener) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     (
         format!("http://{}", listener.local_addr().unwrap()),
         listener,
     )
 }
-async fn request<S: AsyncRead + Unpin>(stream: &mut S) -> (String, Vec<u8>) {
+pub(super) async fn request<S: AsyncRead + Unpin>(stream: &mut S) -> (String, Vec<u8>) {
     let mut head = Vec::new();
     while !head.ends_with(b"\r\n\r\n") {
         head.push(stream.read_u8().await.unwrap());
@@ -33,7 +33,12 @@ async fn request<S: AsyncRead + Unpin>(stream: &mut S) -> (String, Vec<u8>) {
     stream.read_exact(&mut bytes).await.unwrap();
     (head, bytes)
 }
-async fn reply<S: AsyncWrite + Unpin>(stream: &mut S, status: &str, headers: &str, bytes: &[u8]) {
+pub(super) async fn reply<S: AsyncWrite + Unpin>(
+    stream: &mut S,
+    status: &str,
+    headers: &str,
+    bytes: &[u8],
+) {
     stream
         .write_all(
             format!(
@@ -47,13 +52,13 @@ async fn reply<S: AsyncWrite + Unpin>(stream: &mut S, status: &str, headers: &st
     stream.write_all(bytes).await.unwrap();
     stream.flush().await.unwrap();
 }
-fn input(v: Value) -> RequestInput {
+pub(super) fn input(v: Value) -> RequestInput {
     serde_json::from_value(v).unwrap()
 }
-fn jar(root: &Path) -> Cookies {
+pub(super) fn jar(root: &Path) -> Cookies {
     Cookies::new(root.join("private"), "http-test".into())
 }
-fn plain(response: &Response) -> Vec<u8> {
+pub(super) fn plain(response: &Response) -> Vec<u8> {
     STANDARD.decode(&response.body_base64).unwrap()
 }
 
@@ -183,6 +188,7 @@ async fn redirects_reuse_connections_apply_cookies_and_strip_origin_credentials(
     assert_eq!(plain(&response), b"done");
     assert_eq!(response.timeline.len(), 3);
     assert!(response.timeline[1].reused);
+    assert_eq!(response.timeline[1].dns_ms, None);
     assert!(!serde_json::to_string(&response).unwrap().contains(&secret));
 }
 
@@ -299,7 +305,7 @@ async fn caps_apply_to_the_preview_and_file_mode_writes_the_full_wire_body() {
         for _ in 0..2 {
             let (mut sock, _) = server.accept().await.unwrap();
             let (head, _) = request(&mut sock).await;
-            assert!(head.contains("accept-encoding: identity"));
+            assert!(head.contains("accept-encoding: gzip, deflate, br"));
             reply(
                 &mut sock,
                 "200 OK",
@@ -445,7 +451,9 @@ async fn https_verifies_the_peer_accepts_an_explicit_ca_and_marks_unverified_req
             assert_eq!(r.tls_unverified, unverified);
             let hop = &r.timeline[0];
             assert!(!hop.reused && hop.tls_version.is_some() && hop.certificate.is_some());
-            assert!(hop.connect_ms > 0. && hop.tls_ms > 0. && hop.dns_ms >= 0.);
+            assert!(
+                hop.connect_ms > 0. && hop.tls_ms > 0. && hop.dns_ms.is_some_and(|ms| ms >= 0.)
+            );
             assert!(hop.send_ms > 0. && hop.wait_ms > 0. && hop.download_ms >= 0.);
         }
     }

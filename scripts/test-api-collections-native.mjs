@@ -5,8 +5,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 import { launchNativeApp } from './lib/native-app.mjs';
+import { testApiRunner } from './lib/test-api-runner.mjs';
 import { testApiVariables } from './lib/test-api-variables.mjs';
+import { testApiLoad } from './lib/test-api-load.mjs';
 import { testApiRequest } from './lib/test-api-request.mjs';
+import { testApiTcp } from './lib/test-api-tcp.mjs';
 import { testApiExchange } from './lib/test-api-exchange.mjs';
 import { answerPicker } from './lib/native-picker.mjs';
 import { foldSidebar, showSidebarView } from './native-workspace.mjs';
@@ -159,9 +162,12 @@ try {
   console.log(
     'PASS restart restores the tree and a moved collection reopens with its original UUID',
   );
+  await testApiTcp(page, newRoot);
   await testApiRequest(page, newRoot, path.join('접수', file), path.join(data, 'api', manifest.id));
   await testApiExchange(page, app.app.pid, directory);
   await testApiVariables(page, newRoot);
+  await testApiRunner(page, app.app.pid, directory);
+  await testApiLoad(page, newRoot, null, '', data);
 } finally {
   try {
     await app?.stop();

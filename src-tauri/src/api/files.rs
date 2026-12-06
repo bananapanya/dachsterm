@@ -162,6 +162,27 @@ pub(super) fn decode_json(bytes: &[u8]) -> Result<Value> {
     }
 }
 
+/// Fill omitted v1 defaults without removing extension fields in documents or array items.
+pub(super) fn fill_defaults(document: &mut Value, defaults: Value) {
+    match (document, defaults) {
+        (Value::Object(fields), Value::Object(expected)) => {
+            for (k, v) in expected {
+                if let Some(existing) = fields.get_mut(&k) {
+                    fill_defaults(existing, v);
+                } else {
+                    fields.insert(k, v);
+                }
+            }
+        }
+        (Value::Array(items), Value::Array(expected)) => {
+            for (item, v) in items.iter_mut().zip(expected) {
+                fill_defaults(item, v);
+            }
+        }
+        _ => (),
+    }
+}
+
 pub(super) fn write_json(path: &Path, value: &Value, replace: bool) -> Result<()> {
     let mut bytes = serde_json::to_vec_pretty(value).map_err(|_| INVALID_METADATA)?;
     bytes.push(b'\n');

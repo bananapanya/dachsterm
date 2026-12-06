@@ -7,7 +7,7 @@ import {
   sourceOf,
   SourceLink,
   type LinkEvent,
-} from './sourceLink';
+} from '../../lib/sourceLink';
 
 const calls = vi.hoisted(() => ({
   log: [] as { command: string; args: Record<string, unknown> }[],

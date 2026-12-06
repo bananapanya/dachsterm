@@ -1,6 +1,6 @@
 import type { MessageKey } from '../../lib/i18n';
 import type { CheckRow } from './portCheck';
-import { sameSource, type Source } from './sourceLink';
+import { sameSource, type Source } from '../../lib/sourceLink';
 
 /** Why an open port cannot be opened on this PC right now. */
 export type ForwardBlock = 'forbidden' | 'noTerminal';

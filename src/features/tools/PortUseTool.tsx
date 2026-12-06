@@ -12,7 +12,7 @@ import {
   type ListenerReport,
 } from './portUse';
 import { usePortCheck } from './usePortCheck';
-import type { SourceControl } from './useSource';
+import type { SourceControl } from '../../lib/useSource';
 
 const OUTSIDE_SECONDS = 3;
 

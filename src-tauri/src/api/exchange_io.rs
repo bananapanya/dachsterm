@@ -1,5 +1,8 @@
 //! Read one user-selected import source, or save the generated collection to a chosen file.
 use super::{files, http::RequestInput, runtime::Cookies};
+use crate::net_tools::{SourceArg, dial::Dialer};
+use url::Url;
+mod wsdl_source;
 use crate::{
     AppState, blocking::blocking, failure::disk, storage::Result, ui_text::MessageKey as Msg,
 };
@@ -9,15 +12,28 @@ use tauri::{AppHandle, Manager};
 const LIMIT: usize = 16 * 1024 * 1024;
 const INVALID: Msg = Msg::NATIVE_API_EXCHANGE_SOURCE;
 
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum ImportSource {
+    Text(String),
+    Bruno {
+        #[serde(rename = "brunoDirectory")]
+        directory: String,
+    },
+}
+
 #[tauri::command]
-pub async fn api_exchange_read(app: AppHandle, path: Option<String>) -> Result<Option<String>> {
+pub async fn api_exchange_read(
+    app: AppHandle,
+    path: Option<String>,
+) -> Result<Option<ImportSource>> {
     let file = match path {
         Some(path) => PathBuf::from(path),
         None => {
             let Some(selected) = rfd::AsyncFileDialog::new()
                 .add_filter(
-                    "OpenAPI / Postman / curl",
-                    &["json", "yaml", "yml", "txt", "curl"],
+                    "OpenAPI / WSDL / Postman / Insomnia / HAR / curl",
+                    &["json", "yaml", "yml", "txt", "curl", "har", "wsdl", "xml"],
                 )
                 .pick_file()
                 .await
@@ -29,32 +45,64 @@ pub async fn api_exchange_read(app: AppHandle, path: Option<String>) -> Result<O
     };
     blocking(app, move |_| {
         let meta = fs::symlink_metadata(&file).map_err(disk)?;
+        if meta.is_dir() && !files::is_link(&meta) && file.join("bruno.json").is_file() {
+            return Ok(Some(ImportSource::Bruno {
+                directory: super::path_text(&file)?.to_owned(),
+            }));
+        }
         if !meta.is_file() || files::is_link(&meta) || meta.len() > LIMIT as u64 {
             return Err(INVALID.into());
         }
-        let mut value = String::new();
-        fs::File::open(file)
-            .map_err(disk)?
-            .take((LIMIT + 1) as u64)
-            .read_to_string(&mut value)
-            .map_err(|_| INVALID)?;
-        if value.len() > LIMIT {
-            return Err(INVALID.into());
-        }
-        Ok(Some(value))
+        Ok(Some(ImportSource::Text(wsdl_source::read(&file)?)))
     })
     .await
 }
 
 #[tauri::command]
-pub async fn api_exchange_fetch(app: AppHandle, url: String) -> Result<String> {
+pub async fn api_exchange_fetch(
+    app: AppHandle,
+    url: String,
+    source: Option<SourceArg>,
+) -> Result<String> {
     let state = app.state::<AppState>();
+    let remote = match source {
+        Some(SourceArg::Remote { connection_id }) => Some(connection_id),
+        _ => None,
+    };
+    let dialer = match &remote {
+        Some(id) => Dialer::Remote(state.connections.net.dialer(&state.connections, id)?),
+        None => Dialer::Local,
+    };
+    let work = async {
+        let (base, raw) = fetch(&state, &dialer, &url, true).await?;
+        let mut bundle = wsdl_source::Bundle::new(raw, &base)?;
+        while let Some(next) = bundle.next() {
+            let (_, part) = fetch(&state, &dialer, next.url.as_str(), false).await?;
+            bundle.add(part, &next)?;
+        }
+        Ok(bundle.finish())
+    };
+    if let Some(id) = remote {
+        state.connections.net.while_active(&id, work).await
+    } else {
+        work.await
+    }
+}
+
+async fn fetch(
+    state: &AppState,
+    dialer: &Dialer,
+    url: &str,
+    redirects: bool,
+) -> Result<(Url, String)> {
     let mut request = RequestInput {
         method: "GET".into(),
-        url,
+        url: url.into(),
+        dialer: dialer.clone(),
         ..Default::default()
     };
     request.settings.cookies = false;
+    request.settings.follow_redirects = redirects;
     request.settings.max_response_bytes = LIMIT;
     let unused_jar = Cookies::new(state.directory.clone(), "api-import".into());
     let response = state
@@ -65,8 +113,11 @@ pub async fn api_exchange_fetch(app: AppHandle, url: String) -> Result<String> {
     if !(200..300).contains(&response.status) || response.truncated {
         return Err(INVALID.into());
     }
-    String::from_utf8(STANDARD.decode(response.body_base64).map_err(|_| INVALID)?)
-        .map_err(|_| INVALID.into())
+    Ok((
+        Url::parse(&response.sent.url).map_err(|_| INVALID)?,
+        String::from_utf8(STANDARD.decode(response.body_base64).map_err(|_| INVALID)?)
+            .map_err(|_| INVALID)?,
+    ))
 }
 
 #[tauri::command]

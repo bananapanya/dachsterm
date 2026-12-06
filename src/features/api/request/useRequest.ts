@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { call, errorText } from '../../../lib/ipc';
+import type { Source } from '../../../lib/sourceLink';
 import type { HttpResponse } from '../response/types';
 import { authScope, checked, wireRequest, type RequestData, type Snapshot } from './model';
 
@@ -38,10 +39,23 @@ export function requestState(state: State, action: Action): State {
       return { base: action.snapshot, draft: action.snapshot.document, conflict: null };
   }
 }
-export function useRequest(root: string, path: string, environment: string | null) {
+export type DraftLocation = { root: string; path: string };
+export type NewRequest = {
+  initial: RequestData;
+  saveAs: (doc: RequestData) => Promise<DraftLocation | null>;
+  saved: (location: DraftLocation) => void;
+};
+export function useRequest(
+  root: string,
+  path: string,
+  environment: string | null,
+  inheritedOrigin: string,
+  create?: NewRequest,
+) {
   const [state, dispatch] = useReducer(requestState, initial);
   const scope = JSON.stringify([
     environment,
+    state.draft?.settings?.origin || inheritedOrigin,
     authScope(state.draft, state.base?.inheritedAuth ?? null),
   ]);
   const [credential, setCredential] = useState({ scope: '', value: '' });
@@ -57,9 +71,10 @@ export function useRequest(root: string, path: string, environment: string | nul
   const [loaded, setLoaded] = useState('');
   const runId = useRef<string | null>(null);
   const savingNow = useRef(false);
+  const seed = create?.initial;
   const dirty = useMemo(
-    () => !!state.base && !equal(state.base.document, state.draft),
-    [state.base, state.draft],
+    () => !!seed || (!!state.base && !equal(state.base.document, state.draft)),
+    [seed, state.base, state.draft],
   );
   useEffect(() => {
     let connected = true;
@@ -69,7 +84,7 @@ export function useRequest(root: string, path: string, environment: string | nul
       try {
         const snap = checked(await call<Snapshot>('api_request_read', { root, path }));
         if (connected && revision.current === n) {
-          dispatch({ kind: 'read', snapshot: snap });
+          dispatch({ kind: 'read', snapshot: seed ? { ...snap, document: seed } : snap });
           setLoaded(target);
           setReadError('');
         }
@@ -91,7 +106,7 @@ export function useRequest(root: string, path: string, environment: string | nul
       window.removeEventListener('dachsterm-api-reread', refresh);
       window.removeEventListener('dachsterm-api-changed', refresh);
     };
-  }, [root, path, target]);
+  }, [root, path, target, seed]);
   useEffect(() => {
     return () => {
       const id = runId.current;
@@ -112,6 +127,15 @@ export function useRequest(root: string, path: string, environment: string | nul
     setSaving(true);
     setNotice('');
     try {
+      if (create) {
+        const location = await create.saveAs(draft);
+        if (!location) return;
+        const snapshot = checked(await call<Snapshot>('api_request_read', location));
+        dispatch({ kind: 'saved', snapshot, sent: draft });
+        create.saved(location);
+        window.dispatchEvent(new Event('dachsterm-api-changed'));
+        return;
+      }
       const result = await call<{ status: 'saved' | 'conflict'; snapshot: Snapshot }>(
         'api_request_save',
         {
@@ -135,26 +159,53 @@ export function useRequest(root: string, path: string, environment: string | nul
       setSaving(false);
     }
   }
-  async function send(saveToFile = false) {
-    if (loaded !== target || !state.draft || !state.base || runId.current) return;
+  const [tokenExpiry, setTokenExpiry] = useState<{ scope: string; at: number | null } | null>(null);
+  async function send(
+    source: Source | null,
+    sourceName?: string,
+    saveToFile = false,
+    refreshToken?: { saveAs: string },
+  ) {
+    if (!source || loaded !== target || !state.draft || !state.base || runId.current) return;
     const id = crypto.randomUUID();
     runId.current = id;
     setRunning(true);
     setNotice('');
     try {
       const request = wireRequest(state.draft, state.base);
-      const response = await call<HttpResponse | null>('api_send', {
-        root,
-        path,
-        request,
-        environment,
-        secret,
-        id,
-        saveToFile,
-      });
+      const response = await call<HttpResponse | { oauth: { expiresIn: number | null } } | null>(
+        'api_send',
+        {
+          root,
+          path,
+          request: refreshToken
+            ? { ...request, refreshOauth: true, saveOauthAs: refreshToken.saveAs || null }
+            : request,
+          source,
+          environment,
+          secret,
+          id,
+          saveToFile,
+        },
+      );
       if (runId.current === id && response) {
-        setResponses((old) => [response, ...old.slice(0, 1)]);
-        setNotice([response.cookieError, response.historyError].filter(Boolean).join(' '));
+        if (response.oauth)
+          setTokenExpiry({
+            scope: JSON.stringify([
+              root,
+              environment,
+              source,
+              authScope(state.draft, state.base.inheritedAuth),
+            ]),
+            at:
+              response.oauth.expiresIn == null
+                ? null
+                : Date.now() + response.oauth.expiresIn * 1000,
+          });
+        if ('status' in response) {
+          setResponses((old) => [{ ...response, sourceName }, ...old.slice(0, 1)]);
+          setNotice([response.cookieError, response.historyError].filter(Boolean).join(' '));
+        }
         window.dispatchEvent(new Event('dachsterm-api-changed'));
       }
     } catch (e) {
@@ -177,6 +228,16 @@ export function useRequest(root: string, path: string, environment: string | nul
   }
   return {
     ...state,
+    tokenExpiry: (source: Source | null) =>
+      tokenExpiry?.scope ===
+      JSON.stringify([
+        root,
+        environment,
+        source,
+        authScope(state.draft, state.base?.inheritedAuth ?? null),
+      ])
+        ? tokenExpiry.at
+        : undefined,
     responses,
     secret,
     setSecret,

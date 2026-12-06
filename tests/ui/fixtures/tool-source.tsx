@@ -5,7 +5,7 @@ import type { Handoff } from '../../../src/lib/handoff';
 import type { Profile } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
-import type { LinkEvent } from '../../../src/features/tools/sourceLink';
+import type { LinkEvent } from '../../../src/lib/sourceLink';
 import type { NetworkToolId } from '../../../src/features/tools/catalog';
 import type { CheckEvent, CheckStart } from '../../../src/features/tools/portCheck';
 import type { ListenerReport } from '../../../src/features/tools/portUse';

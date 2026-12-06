@@ -59,3 +59,13 @@ test('XML honors the charset, XPath finds a value, and Raw and Compare render th
   await expect(diff).toContainText('v1');
   await expect(diff).toContainText('v2');
 });
+test('a SOAP fault code, reason and expanded detail identify an application error', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-request.html?response=fault');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'SOAP Fault' });
+  await expect(alert).toContainText('SOAP Fault · s:Client');
+  await expect(alert).toContainText('Missing SKU');
+  await expect(alert.locator('pre')).toContainText('<sku>9</sku>');
+});

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useFileDrop } from '../../lib/fileDrop';
 import { ImportDialog, exportPostman } from './exchange/ImportDialog';
 import {
@@ -27,20 +27,47 @@ import {
   type TreeItem,
 } from './collections/model';
 import { useCollections } from './collections/useCollections';
+import { MockList } from './mock/MockList';
+import { mockFromFolder } from './mock/model';
 import './api.css';
 
+import { LoadList } from './load/LoadList';
+import { initial as newLoad, query as loadQuery, savedEvent } from './load/model';
 export default function ApiSidebar({
+  originAccess,
   openRequest,
   relocate,
+  task,
+  handled,
 }: {
+  originAccess?: import('./request/useRequestOrigin').OriginAccess;
   openRequest: OpenApiRequest;
   relocate?: RelocateApiRequest;
+  task?: { action: 'find' | 'import' } | null;
+  handled?: () => void;
 }) {
   const t = useTranslation();
   const { collections, problem, setProblem, refresh } = useCollections();
   const [expansion, setExpansion] = useState(new Map<string, boolean>());
   const [query, setQuery] = useState('');
-  const [importSource, setImportSource] = useState<{ dropPath?: string } | null>(null);
+  const [importSource, setImportSource] = useState<{
+    dropPath?: string;
+    mergeRoot?: string;
+  } | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const handle = useEffectEvent((action: 'find' | 'import') => {
+    if (action === 'import') setImportSource({});
+    else {
+      search.current?.focus();
+      search.current?.select();
+    }
+    handled?.();
+  });
+  useEffect(() => {
+    if (!task) return;
+    const frame = requestAnimationFrame(() => handle(task.action));
+    return () => cancelAnimationFrame(frame);
+  }, [task]);
   const host = useRef<HTMLElement>(null);
   useFileDrop(
     host,
@@ -72,7 +99,7 @@ export default function ApiSidebar({
       const next = changedItemPath(action, row?.kind === 'collection' ? undefined : row?.kind);
       if (next && next !== action.path) relocate?.(root, action.path, next);
     }
-    if (action.kind === 'create') expand(root, action.parent);
+    if (action.kind === 'create' || action.kind === 'createTcp') expand(root, action.parent);
     if (action.kind === 'move') expand(destinationRoot ?? root, action.parent);
     await refresh();
   }
@@ -117,7 +144,57 @@ export default function ApiSidebar({
     }
     if (row.kind !== 'request' && !row.error) {
       create('request');
+      items.push({
+        label: t('api.tcp.new'),
+        run: () =>
+          setForm({
+            kind: 'name',
+            title: 'api.tcp.new',
+            action: 'api.create',
+            initial: '',
+            submit: async (value) => {
+              await apply(root, { kind: 'createTcp', parent: path, name: value });
+              openRequest({
+                root,
+                path: [path, value + '.req.json'].filter(Boolean).join('/'),
+                name: value,
+                method: 'TCP',
+              });
+            },
+          }),
+      });
       create('folder');
+      items.push({
+        label: t('api.runner.open'),
+        run: () =>
+          openRequest({
+            root,
+            path,
+            name: t('api.runner.title', { name }),
+            method: null,
+            documentKind: 'runner',
+          }),
+      });
+      items.push({
+        label: t('api.mock.fromFolder'),
+        run: () =>
+          setForm({
+            kind: 'name',
+            title: 'api.mock.fromFolder',
+            action: 'api.create',
+            initial: name,
+            submit: async (mockName) => {
+              await mockFromFolder(row, mockName);
+              openRequest({
+                root,
+                path: mockName,
+                name: mockName,
+                method: 'Mock',
+                documentKind: 'mock',
+              });
+            },
+          }),
+      });
       items.push({
         label: t(row.kind === 'folder' ? 'api.vars.folder' : 'api.vars.editEnvironment'),
         run: () =>
@@ -141,6 +218,27 @@ export default function ApiSidebar({
     if (row.kind === 'request' || row.error)
       items.push({ label: t('api.source'), run: () => source(row) });
     if (row.kind === 'collection') {
+      if (!row.error)
+        items.push({
+          label: t('api.load.new'),
+          run: () =>
+            setForm({
+              kind: 'name',
+              title: 'api.load.new',
+              action: 'api.create',
+              initial: '',
+              submit: async (name) => {
+                await loadQuery(root, 'save', { name, document: newLoad() });
+                window.dispatchEvent(new Event(savedEvent));
+                openRequest({ root, path: name, name, method: 'Load', documentKind: 'load' });
+              },
+            }),
+        });
+      if (!row.error)
+        items.push({
+          label: t('api.exchange.reimport'),
+          run: () => setImportSource({ mergeRoot: root }),
+        });
       if (!row.error)
         items.push({
           label: t('api.exchange.export'),
@@ -218,6 +316,7 @@ export default function ApiSidebar({
       <label className="api-search">
         <Icon name="search" size={14} />
         <input
+          ref={search}
           type="search"
           aria-label={t('api.search')}
           placeholder={t('api.search')}
@@ -249,12 +348,21 @@ export default function ApiSidebar({
           </p>
         )
       )}
+      {collections
+        ?.filter((c) => c.tree)
+        .map((c) => (
+          <div key={c.root}>
+            <MockList root={c.root} open={openRequest} />
+            <LoadList root={c.root} open={openRequest} />
+          </div>
+        ))}
       {!!collections?.length && <RequestHistory collections={collections} open={openRequest} />}
       {menu && <ContextMenu {...menu} close={() => setMenu(null)} label={t('api.menu')} />}
       {sequenceRoot && <SequenceReset root={sequenceRoot} close={() => setSequenceRoot(null)} />}
       {form && <CollectionDialog form={form} close={() => setForm(null)} />}
       {importSource && (
         <ImportDialog
+          originAccess={originAccess}
           {...importSource}
           collections={collections ?? []}
           close={() => setImportSource(null)}

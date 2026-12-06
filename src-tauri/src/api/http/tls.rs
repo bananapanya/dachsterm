@@ -1,4 +1,8 @@
-use super::{INVALID, body::attachment};
+use super::{
+    INVALID,
+    body::attachment,
+    model::{HttpVersion, Settings},
+};
 use crate::{net_tools::dial::ByteStream, storage::Result, ui_text::MessageKey as Msg};
 use std::{path::Path, sync::Arc};
 use suppaftp::tokio_rustls::{
@@ -59,25 +63,27 @@ impl ServerCertVerifier for UnverifiedChain {
         self.0.signature_verification_algorithms.supported_schemes()
     }
 }
-pub(super) struct TlsDetails {
+pub(in crate::api) struct TlsDetails {
     pub stream: Box<dyn ByteStream>,
     pub version: Option<String>,
+    pub http2: bool,
     pub certificate: Option<String>,
 }
 
-pub(super) async fn connect(
+pub(in crate::api) async fn connect(
     stream: Box<dyn ByteStream>,
     host: &str,
-    verify: bool,
     root: &Path,
-    ca: &str,
+    settings: &Settings,
     system_roots: &OnceCell<RootCertStore>,
+    http_alpn: bool,
 ) -> Result<TlsDetails> {
     let provider = Arc::new(ring::default_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(|_| TLS)?;
-    let config = if verify {
+    let ca = &settings.ca_file;
+    let builder = if settings.verify_tls.unwrap_or(true) {
         let mut roots = system_roots
             .get_or_try_init(|| async {
                 let native = tokio::task::spawn_blocking(rustls_native_certs::load_native_certs)
@@ -109,13 +115,30 @@ pub(super) async fn connect(
                 return Err(TLS.into());
             }
         }
-        builder.with_root_certificates(roots).with_no_client_auth()
+        builder.with_root_certificates(roots)
     } else {
         builder
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(UnverifiedChain(provider)))
-            .with_no_client_auth()
     };
+    let mut config =
+        if let Some(binding) = super::identity::matching(&settings.client_certificates, host) {
+            let binding = binding.clone();
+            let (certs, key) = tokio::task::spawn_blocking(move || super::identity::load(binding))
+                .await
+                .map_err(|_| TLS)??;
+            builder
+                .with_client_auth_cert(certs, key)
+                .map_err(|_| Msg::NATIVE_API_CLIENT_CERTIFICATE)?
+        } else {
+            builder.with_no_client_auth()
+        };
+    if http_alpn {
+        config.alpn_protocols = match settings.http_version {
+            HttpVersion::Auto => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
+            HttpVersion::Http1 => vec![b"http/1.1".to_vec()],
+        };
+    }
     let name = ServerName::try_from(host.to_owned()).map_err(|_| INVALID)?;
     let stream = TlsConnector::from(Arc::new(config))
         .connect(name, stream)
@@ -128,6 +151,7 @@ pub(super) async fn connect(
         ProtocolVersion::TLSv1_3 => "TLS 1.3".to_owned(),
         version => format!("{version:?}"),
     });
+    let http2 = session.alpn_protocol() == Some(b"h2");
     let certificate = session
         .peer_certificates()
         .and_then(|c| c.first())
@@ -145,6 +169,7 @@ pub(super) async fn connect(
     Ok(TlsDetails {
         stream: Box::new(stream),
         version,
+        http2,
         certificate,
     })
 }

@@ -2,7 +2,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { applyTraceEvent, beginTrace, idleTrace, type TraceEvent } from './routeTrace';
-import type { Source } from './sourceLink';
+import type { Source } from '../../lib/sourceLink';
 
 /** One trace at a time. Leaving the screen, or running another check, cancels what is running. */
 export function useRouteTrace() {

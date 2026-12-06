@@ -22,6 +22,7 @@ pub struct TreeItem {
     pub name: String,
     pub kind: ItemKind,
     pub seq: i64,
+    pub spec_removed: bool,
     pub method: Option<String>,
     pub error: Option<String>,
     pub children: Vec<TreeItem>,
