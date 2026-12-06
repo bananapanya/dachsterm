@@ -87,14 +87,13 @@ try {
   );
   manifest = pinTransitives(manifest, original, candidates);
   const appManifest = read('src-tauri/Cargo.toml');
-  const tauriVersion = /^tauri = \{ version = "(=[^"]+)"/m.exec(appManifest)?.[1];
-  if (!tauriVersion) throw new Error('Product Tauri version missing');
+  write('probe/Cargo.toml', manifest);
   write(
-    'probe/Cargo.toml',
+    'src-tauri/Cargo.toml',
     replaceOnce(
-      manifest,
+      appManifest,
       '[dependencies]',
-      `[dependencies]\ndachsterm = { path = "../src-tauri" }\ntauri = { version = "${tauriVersion}", features = ["custom-protocol"] }`,
+      '[dependencies]\nap0-samples = { package = "api-dependency-probe", path = "../probe" }',
     ),
   );
   write(
@@ -103,13 +102,19 @@ try {
   );
   const productMain = read('src-tauri/src/main.rs');
   const samples = readFileSync(path.join(import.meta.dirname, 'src/main.rs'), 'utf8');
-  write('probe/src/samples.rs', replaceOnce(samples, 'fn main()', 'pub(super) fn check()'));
+  write('probe/src/lib.rs', replaceOnce(samples, 'fn main()', 'pub fn check()'));
   write(
-    'probe/src/main.rs',
+    'src-tauri/src/main.rs',
     replaceOnce(
       productMain,
       'fn main() {',
-      'mod samples;\nfn main() {\n    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--ap0-dependencies")) {\n        samples::check().expect("dependency check");\n        return;\n    }',
+      [
+        'fn main() {',
+        '    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--ap0-dependencies")) {',
+        '        ap0_samples::check().expect("dependency check");',
+        '        std::process::exit(42);',
+        '    }',
+      ].join('\n'),
     ),
   );
 
@@ -135,7 +140,7 @@ try {
   if (unexpected.length)
     throw new Error(`Unpinned candidate dependencies: ${unexpected.join(', ')}`);
   console.log('Product lock preserved:', original.length, 'packages');
-  measureCandidates(probe);
+  measureCandidates(path.join(snapshot, 'src-tauri'), true);
 } finally {
   if (
     path.dirname(realpathSync(snapshot)) === tempRoot &&

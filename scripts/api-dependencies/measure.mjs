@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const cwd = import.meta.dirname;
 
-function run(program, args, options = {}) {
+function run(program, args, options = {}, expectedStatus = 0) {
   const result = spawnSync(program, args, {
     cwd,
     windowsHide: true,
@@ -14,7 +14,7 @@ function run(program, args, options = {}) {
     ...options,
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) {
+  if (result.status !== expectedStatus) {
     throw new Error(`${path.basename(program)} failed (${result.status}): ${result.stderr}`);
   }
   return result.stdout;
@@ -80,25 +80,33 @@ const features = [
   'jsonpath',
   'xpath',
 ];
-export function measureCandidates(directory) {
+export function measureCandidates(directory, app = false) {
   const rust = run('rustc', ['-vV'], { cwd: directory }).toString().trim();
   console.log(rust);
   let baseline;
   for (const feature of features) {
     const args = ['build', '--release', '--locked', '--message-format=json-render-diagnostics'];
-    if (feature) args.push('--features', feature);
+    const binary = app ? 'dachsterm' : 'api-dependency-probe';
+    args.push('--bin', binary);
+    const enabled = app ? ['tauri/custom-protocol'] : [];
+    if (feature) enabled.push(app ? 'ap0-samples/' + feature : feature);
+    if (enabled.length) args.push('--features', enabled.join(','));
     const messages = run('cargo', args, { cwd: directory, timeout: 1_200_000 })
       .toString()
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
-    const executable = messages.find(
-      (m) => m.target?.name === 'api-dependency-probe' && m.executable,
-    )?.executable;
+    const executable = messages.find((m) => m.target?.name === binary && m.executable)?.executable;
     if (!executable) throw new Error('Cargo did not report the built probe');
     const fixture = feature === 'pfx' ? pfxFixture() : {};
-    const output = run(executable, ['--ap0-dependencies'], { timeout: 30_000, ...fixture });
-    if (output.toString().trim() !== 'ok') throw new Error('Probe verification did not finish');
+    const output = run(
+      executable,
+      ['--ap0-dependencies'],
+      { timeout: 30_000, ...fixture },
+      app ? 42 : 0,
+    );
+    if (!app && output.toString().trim() !== 'ok')
+      throw new Error('Probe verification did not finish');
     const bytes = statSync(executable).size;
     baseline ??= bytes;
     console.log(`${feature || 'baseline'}: ${bytes} bytes (+${bytes - baseline}), ok`);
