@@ -1,6 +1,9 @@
 use super::{
-    collection, commands::with_collections, files, history, http, registered, request,
+    collection,
+    commands::{with_collection_state, with_collections},
+    env, extraction, files, history, http, registered, request,
     runtime::CookieSummary,
+    vars,
 };
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use serde::Serialize;
@@ -41,6 +44,29 @@ struct Context {
     private: PathBuf,
 }
 
+#[tauri::command]
+pub async fn api_resolve_preview(
+    app: AppHandle,
+    root: String,
+    path: String,
+    environment: Option<String>,
+    request: http::RequestInput,
+    text: String,
+) -> Result<vars::Preview> {
+    with_collection_state(app, move |state| {
+        let root = registered(&state.store, &root)?;
+        let (id, _) = collection::identity(&root)?;
+        let bindings = env::bindings(state, &root, &path, environment.as_deref().unwrap_or(""))?;
+        vars::preview(
+            bindings,
+            &request,
+            &state.directory.join("api").join(id),
+            &text,
+        )
+    })
+    .await
+}
+
 async fn context(app: &AppHandle, root: String, path: Option<String>) -> Result<Context> {
     let data = app.state::<AppState>().directory.clone();
     with_collections(app.clone(), move |store| {
@@ -63,6 +89,8 @@ async fn context(app: &AppHandle, root: String, path: Option<String>) -> Result<
 pub struct Outcome {
     #[serde(flatten)]
     response: http::Response,
+    extraction_errors: Vec<String>,
+    sensitive: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     history_error: Option<String>,
 }
@@ -77,12 +105,13 @@ pub async fn api_send(
     request: http::RequestInput,
     secret: String,
     save_to_file: bool,
+    environment: Option<String>,
 ) -> Result<Option<Outcome>> {
     let secret = Zeroizing::new(secret);
     let state = app.state::<AppState>();
     let mut run = state.api_runtime.start(id)?;
     let send = async {
-        let context = context(&app, root, Some(path.clone())).await?;
+        let context = context(&app, root.clone(), Some(path.clone())).await?;
         let jar = state.api_runtime.cookies(&context.private, &context.id);
         let destination = if save_to_file {
             let Some(file) = rfd::AsyncFileDialog::new()
@@ -96,7 +125,33 @@ pub async fn api_send(
         } else {
             None
         };
-        let method = request.method.clone();
+        let prepare_root = root.clone();
+        let prepare_path = path.clone();
+        let prepare_id = context.id.clone();
+        let selected = environment.unwrap_or_default();
+        let prepare_env = selected.clone();
+        let (mut request, secret) = with_collection_state(app.clone(), move |state| {
+            let root = registered(&state.store, &prepare_root)?;
+            if collection::identity(&root)?.0 != prepare_id {
+                return Err(files::INVALID_TARGET.into());
+            }
+            let bindings = env::bindings(state, &root, &prepare_path, &prepare_env)?;
+            vars::prepare(
+                bindings,
+                request,
+                secret,
+                &state.directory.join("api").join(prepare_id),
+            )
+        })
+        .await?;
+        let rules = std::mem::take(&mut request.extract);
+        let sensitive =
+            request.masks.sensitive() || !request.auth.secret.is_empty() || !rules.is_empty();
+        let method = if request.masks.method {
+            "••••".into()
+        } else {
+            request.method.clone()
+        };
         let response = state
             .api_runtime
             .engine
@@ -108,6 +163,25 @@ pub async fn api_send(
                 destination.as_deref(),
             )
             .await?;
+        let (response, extraction_errors) = if rules.is_empty() {
+            (response, Vec::new())
+        } else {
+            let expected = context.id.clone();
+            with_collection_state(app.clone(), move |state| {
+                let current = registered(&state.store, &root).and_then(|dir| {
+                    if collection::identity(&dir)?.0 != expected {
+                        return Err(files::INVALID_TARGET.into());
+                    }
+                    Ok(dir)
+                });
+                let errors = extraction::apply(&rules, &response, |rule, value| {
+                    let dir = current.as_ref().map_err(Clone::clone)?;
+                    env::store_extracted(state, dir, &selected, &rule.name, value, &rule.scope)
+                });
+                Ok((response, errors))
+            })
+            .await?
+        };
         let entry = history::Entry::new(
             path,
             method,
@@ -125,6 +199,8 @@ pub async fn api_send(
             .err();
         Ok(Some(Outcome {
             response,
+            extraction_errors,
+            sensitive,
             history_error,
         }))
     };

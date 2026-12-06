@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-variable-state"
+description = "Enables the api_variable_state command without any pre-configured scope."
+commands.allow = ["api_variable_state"]
+
+[[permission]]
+identifier = "deny-api-variable-state"
+description = "Denies the api_variable_state command without any pre-configured scope."
+commands.deny = ["api_variable_state"]

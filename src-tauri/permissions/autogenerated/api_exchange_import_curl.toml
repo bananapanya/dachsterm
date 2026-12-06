@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-exchange-import-curl"
+description = "Enables the api_exchange_import_curl command without any pre-configured scope."
+commands.allow = ["api_exchange_import_curl"]
+
+[[permission]]
+identifier = "deny-api-exchange-import-curl"
+description = "Denies the api_exchange_import_curl command without any pre-configured scope."
+commands.deny = ["api_exchange_import_curl"]

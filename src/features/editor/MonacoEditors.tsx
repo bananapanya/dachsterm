@@ -13,6 +13,7 @@ import { editorTheme } from '../../themes/adapters/editor';
 import { getCurrentTheme, subscribeTheme } from '../../themes/store';
 import type { CodeEditorProps, DiffEditorProps, EditorHandle } from './editorTypes';
 import { getEditorView, setEditorView, subscribeEditorView, type EditorView } from './editorView';
+import { applyHints, applyModelSchema } from './templateHints';
 import { diffLines, editorLines } from './monacoLines';
 
 window.MonacoEnvironment = {
@@ -197,6 +198,7 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
             wordWrap: 'off',
             renderLineHighlight: 'none',
             contextmenu: false,
+            fixedOverflowWidgets: true,
             tabIndex: 0,
             tabFocusMode: true,
             scrollbar: { horizontal: 'hidden', vertical: 'hidden', handleMouseWheel: false },
@@ -255,6 +257,16 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
   useEffect(() => {
     if (!props.singleLine) editorRef.current?.updateOptions(viewOptions(view));
   }, [view, props.singleLine]);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (editor && props.hints) return applyHints(monaco, editor, props.hints);
+  }, [props.hints, language]);
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (editor && props.jsonSchema && language === 'json')
+      return applyModelSchema(monaco, editor, props.jsonSchema);
+  }, [props.jsonSchema, language]);
 
   return <div ref={host} className="editor-host" />;
 }

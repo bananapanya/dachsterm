@@ -21,8 +21,16 @@ export type HttpResponse = {
   tlsUnverified: boolean;
   historyError?: string;
   cookieError?: string;
+  sensitive?: boolean;
+  extractionErrors?: string[];
   bodyBase64: string;
   headers: HttpHeader[];
   sent: { method: string; url: string; headers: HttpHeader[]; body: string };
   timeline: HttpHop[];
 };
+
+export type AddExtraction = (
+  source: 'jsonPath' | 'xPath',
+  expression: string,
+  name: string,
+) => void;

@@ -4,11 +4,15 @@ import { Dialog } from '../../../components/Dialog';
 import { Icon } from '../../../components/Icon';
 import { ResizeHandle } from '../../../components/ResizeHandle';
 import { useTranslation } from '../../../lib/i18n';
-import { useApiEditors } from '../ApiEditors';
+import { TemplateEditor } from '../variables/TemplateEditor';
+import { EnvironmentSelector } from '../variables/EnvironmentSelector';
+import { useSelectedEnvironment, useVariableState } from '../variables/state';
 import ResponsePane from '../response/ResponsePane';
 import { publicExample, queryRows, type RequestData } from './model';
 import RequestFields, { sections, type Section } from './RequestFields';
 import { useRequest } from './useRequest';
+import { useCurlPaste } from '../exchange/useCurl';
+import { exportCurl } from '../exchange/curl';
 import './request.css';
 
 type Props = {
@@ -16,13 +20,22 @@ type Props = {
   path: string;
   active: boolean;
   onDirtyChange: (dirty: boolean) => void;
-  onMetadata?: (method: string, name: string) => void;
+  onEditEnvironment?: () => void;
+  onMetadata?: (method: string, name: string, production: string | null) => void;
 };
-export default function RequestPane({ root, path, active, onDirtyChange, onMetadata }: Props) {
+export default function RequestPane({
+  root,
+  path,
+  active,
+  onDirtyChange,
+  onMetadata,
+  onEditEnvironment,
+}: Props) {
   const t = useTranslation(),
-    id = useId(),
-    req = useRequest(root, path);
-  const { CodeEditor } = useApiEditors();
+    id = useId();
+  const [environment, selectEnvironment] = useSelectedEnvironment(root);
+  const environmentState = useVariableState(root, '');
+  const req = useRequest(root, path, environment || null);
   const urlHandle = useRef<{ getValue(): string } | null>(null),
     host = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<Section>('params');
@@ -33,13 +46,28 @@ export default function RequestPane({ root, path, active, onDirtyChange, onMetad
     [example, setExample] = useState<string | null>(null);
   const sendMenu = useRef<HTMLDivElement>(null);
   const { base, draft, conflict } = req;
+  const curl = useCurlPaste((doc) => {
+    req.setSecret('');
+    req.edit((current) => ({
+      ...current,
+      ...doc,
+      name: current.name,
+      pathParams: {},
+      preRequest: [],
+      extract: [],
+      variables: [],
+    }));
+  });
   const metadata = (conflict ?? base)?.document;
-  const reportMetadata = useEffectEvent((method: string, name: string) =>
-    onMetadata?.(method, name),
+  const production =
+    environmentState.state?.environments.find((e) => e.name === environment && e.production)
+      ?.name ?? null;
+  const reportMetadata = useEffectEvent((method: string, name: string, warning: string | null) =>
+    onMetadata?.(method, name, warning),
   );
   useEffect(() => {
-    if (metadata) reportMetadata(metadata.method, metadata.name);
-  }, [metadata]);
+    if (metadata) reportMetadata(metadata.method, metadata.name, production);
+  }, [metadata, production]);
   const changed = useEffectEvent(onDirtyChange);
   useEffect(() => {
     changed(req.dirty);
@@ -128,6 +156,12 @@ export default function RequestPane({ root, path, active, onDirtyChange, onMetad
                 ].join(' › ')}
               </span>
               <small>{t('api.request.local')}</small>
+              <EnvironmentSelector
+                environments={environmentState.state?.environments ?? []}
+                name={environment}
+                select={selectEnvironment}
+                edit={onEditEnvironment}
+              />
               <button
                 aria-label={t('common.save')}
                 title={t('common.save')}
@@ -151,8 +185,13 @@ export default function RequestPane({ root, path, active, onDirtyChange, onMetad
                   <option key={m}>{m}</option>
                 ))}
               </datalist>
-              <div className="api-url-editor" data-testid="api-url">
-                <CodeEditor
+              <div className="api-url-editor" data-testid="api-url" onPasteCapture={curl.paste}>
+                <TemplateEditor
+                  root={root}
+                  path={path}
+                  doc={draft}
+                  base={base}
+                  environment={environment || null}
                   singleLine
                   value={draft.url}
                   ariaLabel="URL"
@@ -192,6 +231,19 @@ export default function RequestPane({ root, path, active, onDirtyChange, onMetad
                       role="menuitem"
                       onClick={() => {
                         setMenu(false);
+                        void Promise.resolve()
+                          .then(() =>
+                            navigator.clipboard.writeText(exportCurl(draft, base, req.secret)),
+                          )
+                          .catch(curl.fail);
+                      }}
+                    >
+                      {t('api.copyCurl')}
+                    </button>
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        setMenu(false);
                         void req.send(true);
                       }}
                     >
@@ -226,6 +278,8 @@ export default function RequestPane({ root, path, active, onDirtyChange, onMetad
             >
               <RequestFields
                 root={root}
+                path={path}
+                environment={environment || null}
                 section={section}
                 doc={draft}
                 base={base}
@@ -265,28 +319,44 @@ export default function RequestPane({ root, path, active, onDirtyChange, onMetad
               previous={req.responses[1] ?? null}
               root={root}
               onSaveToFile={() => void req.send(true)}
-              onSaveExample={() => {
-                const mime = contentType(response);
-                // Pre-fill small, complete JSON examples. Other formats may contain arbitrary credentials.
-                let body = '';
-                if (/json/i.test(mime) && !response.truncated && response.size <= 256 * 1024) {
-                  const text = responseText(responseBytes(response.bodyBase64), mime, '');
-                  try {
-                    JSON.parse(text);
-                    body = publicExample(text, req.secret, [
-                      ...(draft?.headers ?? []),
-                      ...(base?.inheritedHeaders ?? []),
-                    ]);
-                  } catch {
-                    /* Leave the review field empty for malformed JSON. */
-                  }
-                }
-                setExample(body);
+              onExtract={(source, expression, name) => {
+                req.edit((d) => ({
+                  ...d,
+                  extract: [...(d.extract ?? []), { source, expression, name, scope: 'runtime' }],
+                }));
+                setSection('variables');
               }}
+              onSaveExample={
+                response.sensitive
+                  ? undefined
+                  : () => {
+                      const mime = contentType(response);
+                      // Pre-fill small, complete JSON examples. Other formats may contain arbitrary credentials.
+                      let body = '';
+                      if (
+                        /json/i.test(mime) &&
+                        !response.truncated &&
+                        response.size <= 256 * 1024
+                      ) {
+                        const text = responseText(responseBytes(response.bodyBase64), mime, '');
+                        try {
+                          JSON.parse(text);
+                          body = publicExample(text, req.secret, [
+                            ...(draft?.headers ?? []),
+                            ...(base?.inheritedHeaders ?? []),
+                          ]);
+                        } catch {
+                          /* Leave the review field empty for malformed JSON. */
+                        }
+                      }
+                      setExample(body);
+                    }
+              }
             />
           </div>
         </>
       )}
+      {curl.dialog}
       {example !== null && response && (
         <Dialog
           title={t('api.request.example')}

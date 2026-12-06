@@ -58,6 +58,89 @@ fn plain(response: &Response) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn templates_reach_the_wire_and_extraction_reads_private_headers_before_masking() {
+    use crate::api::{
+        extraction,
+        vars::{Binding, Bindings, prepare},
+    };
+    let (origin, listener) = listener().await;
+    let key = uuid::Uuid::new_v4().to_string();
+    let expected = key.clone();
+    let handler = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let (head, body) = request(&mut socket).await;
+        assert!(head.starts_with(&format!("POST /{expected} HTTP/1.1")));
+        let nonce = head
+            .lines()
+            .find_map(|h| h.strip_prefix("x-nonce: "))
+            .unwrap();
+        assert_eq!(
+            std::str::from_utf8(&body).unwrap(),
+            format!("{expected}/{nonce}")
+        );
+        reply(
+            &mut socket,
+            "201 Created",
+            &format!("X-Token: {expected}\r\nSet-Cookie: sid={expected}; HttpOnly\r\n"),
+            br#"{"id":"saved"}"#,
+        )
+        .await;
+    });
+    let tmp = tempfile::tempdir().unwrap();
+    let input = input(
+        json!({"method":"POST","url":"{{base}}/{{key}}", "settings":{"cookies":false},
+            "headers":[{"name":"X-Nonce","value":"{{$uuid}}"}],"body":{"type":"text","text":"{{key}}/{{$uuid}}"},
+            "extract":[{"source":"jsonPath","name":"saved","scope":"runtime","expression":"$.id"},
+            {"source":"header","name":"token","scope":"runtime","expression":"x-token"},
+            {"source":"cookie","name":"cookie","scope":"runtime","expression":"sid"}]
+        }),
+    );
+    let bindings = Bindings::from([
+        (
+            "base".into(),
+            Binding {
+                value: origin,
+                source: "environment".into(),
+                secret: false,
+            },
+        ),
+        (
+            "key".into(),
+            Binding {
+                value: key.clone(),
+                source: "environment".into(),
+                secret: true,
+            },
+        ),
+    ]);
+    let (mut input, secret) = prepare(
+        bindings,
+        input,
+        zeroize::Zeroizing::new(String::new()),
+        tmp.path(),
+    )
+    .unwrap();
+    let rules = std::mem::take(&mut input.extract);
+    let res = HttpEngine::default()
+        .send(input, &secret, &jar(tmp.path()), tmp.path(), None)
+        .await
+        .unwrap();
+    handler.await.unwrap();
+    assert_eq!(res.sent.url, "••••");
+    assert_eq!(res.sent.body, "••••");
+    assert!(!serde_json::to_string(&res).unwrap().contains(&key));
+    let mut values = Vec::new();
+    assert!(
+        extraction::apply(&rules, &res, |_, v| {
+            values.push(v.to_owned());
+            Ok(())
+        })
+        .is_empty()
+    );
+    assert_eq!(values, ["saved", key.as_str(), key.as_str()]);
+}
+
+#[tokio::test]
 async fn redirects_reuse_connections_apply_cookies_and_strip_origin_credentials() {
     let (origin, server) = listener().await;
     let (other, other_server) = listener().await;
@@ -101,6 +184,59 @@ async fn redirects_reuse_connections_apply_cookies_and_strip_origin_credentials(
     assert_eq!(response.timeline.len(), 3);
     assert!(response.timeline[1].reused);
     assert!(!serde_json::to_string(&response).unwrap().contains(&secret));
+}
+
+#[test]
+fn redirects_never_replay_templated_secrets_to_other_origins() {
+    use crate::api::vars::{Binding, Bindings, prepare};
+    let tmp = tempfile::tempdir().unwrap();
+    let bindings = Bindings::from([(
+        "private".into(),
+        Binding {
+            value: "two words/é".into(),
+            source: "environment".into(),
+            secret: true,
+        },
+    )]);
+    let req = input(json!({"method":"POST","url":"http://first.local/start",
+        "body":{"type":"text","text":"{{private}}"},"headers":[{"name":"User-Agent","value":"{{private}}"}]}));
+    let (req, secret) = prepare(
+        bindings,
+        req,
+        zeroize::Zeroizing::new(String::new()),
+        tmp.path(),
+    )
+    .unwrap();
+    let mut exchange = request::Exchange::new(&req, &secret).unwrap();
+    exchange.redirect("/same", 307).unwrap();
+    assert!(exchange.include_body);
+    for status in [307, 308] {
+        assert!(
+            exchange
+                .redirect("https://other.local/forward", status)
+                .is_err()
+        );
+    }
+    assert!(
+        exchange
+            .redirect("https://other.local/two%20words%2F%C3%A9", 303)
+            .is_err()
+    );
+    exchange
+        .redirect(
+            "https://other.local/path?tag=two+words%2F%C3%A9&public=keep",
+            303,
+        )
+        .unwrap();
+    assert!(!exchange.credentials && !exchange.include_body);
+    assert_eq!(
+        exchange.url.as_str(),
+        "https://other.local/path?public=keep"
+    );
+    assert_eq!(
+        req.masks.redact("/same?tag=two+words%2F%C3%A9".into()),
+        "••••"
+    );
 }
 
 #[tokio::test]

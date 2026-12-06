@@ -18,13 +18,20 @@ pub(super) async fn with_collections<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&Store) -> Result<T> + Send + 'static,
 ) -> Result<T> {
+    with_collection_state(app, move |state| work(&state.store)).await
+}
+
+pub(super) async fn with_collection_state<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&crate::AppState) -> Result<T> + Send + 'static,
+) -> Result<T> {
     let permit = ACCESS
         .acquire()
         .await
         .map_err(|_| Msg::NATIVE_BLOCKING_THE_WORK_STOPPED_BEFORE_IT.text())?;
     blocking(app, move |state| {
         let _permit = permit;
-        work(&state.store)
+        work(state)
     })
     .await
 }

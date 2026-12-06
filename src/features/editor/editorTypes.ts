@@ -26,6 +26,8 @@ export type CodeEditorProps = {
   /** Compact editor for an address field. Pasted line breaks are collapsed. */
   singleLine?: boolean;
   placeholder?: string;
+  hints?: import('../../lib/editorHints').EditorHints;
+  jsonSchema?: object;
   /** Replaces the text when it differs from the editor's, without reporting a change. */
   value: string;
   language?: string;

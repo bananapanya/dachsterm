@@ -124,13 +124,25 @@ impl<'a> Exchange<'a> {
     pub fn redirect(&mut self, location: &str, status: u16) -> Result<()> {
         let mut next = checked(self.url.join(location).map_err(|_| INVALID)?)?;
         next.set_fragment(None);
+        let to_get = (status == 303 && self.method != Method::HEAD)
+            || (matches!(status, 301 | 302) && self.method == Method::POST);
         if next.origin() != self.url.origin() {
+            let masks = &self.input.masks;
+            let target = &next[Position::BeforeHost..Position::AfterPath];
+            if !to_get && (masks.method || self.include_body && masks.body)
+                || masks.contains_secret(target)
+                || masks.encoded_secret(target)
+            {
+                return Err(crate::ui_text::MessageKey::NATIVE_API_VARS_PRIVATE_REDIRECT.into());
+            }
             self.credentials = false;
             if let Some(query) = next.query() {
                 // A Location may echo a credential-bearing query string back to us.
                 let keep: Vec<_> = url::form_urlencoded::parse(query.as_bytes())
                     .filter(|(k, v)| {
                         !private_name(k)
+                            && !self.input.masks.contains_secret(k)
+                            && !self.input.masks.contains_secret(v)
                             && !(matches!(self.input.auth.kind, AuthKind::ApiKey)
                                 && *k == self.input.auth.name)
                             && (self.secret.is_empty() || !v.contains(self.secret))
@@ -143,9 +155,7 @@ impl<'a> Exchange<'a> {
                 }
             }
         }
-        if (status == 303 && self.method != Method::HEAD)
-            || (matches!(status, 301 | 302) && self.method == Method::POST)
-        {
+        if to_get {
             self.method = Method::GET;
             self.include_body = false;
         }
@@ -200,10 +210,11 @@ impl<'a> Exchange<'a> {
         for field in self.input.headers.iter().filter(|row| row.enabled) {
             let name = field.name.to_ascii_lowercase();
             if !self.credentials
-                && !matches!(
-                    name.as_str(),
-                    "accept" | "accept-language" | "user-agent" | "content-type"
-                )
+                && (self.input.masks.header_values.contains(&name)
+                    || !matches!(
+                        name.as_str(),
+                        "accept" | "accept-language" | "user-agent" | "content-type"
+                    ))
             {
                 continue;
             }
@@ -271,11 +282,35 @@ impl<'a> Exchange<'a> {
                 _ => {}
             }
         }
+        let masks = &self.input.masks;
+        let mut visible = public_headers(headers, &self.input.auth, self.secret);
+        for header in &mut visible {
+            if masks.header_values.contains(&header.name) || masks.url && header.name == "host" {
+                header.value = MASK.into();
+            } else {
+                header.value = masks.redact(std::mem::take(&mut header.value));
+            }
+            if masks.header_names.contains(&header.name) {
+                header.name = MASK.into();
+            }
+        }
         let sent = Sent {
-            method: self.method.to_string(),
-            url: safe_url(&self.url, &self.input.auth, self.secret),
-            headers: public_headers(headers, &self.input.auth, self.secret),
-            body: redact(&payload.preview, self.secret),
+            method: if masks.method {
+                MASK.into()
+            } else {
+                self.method.to_string()
+            },
+            url: if masks.url {
+                MASK.into()
+            } else {
+                masks.redact(safe_url(&self.url, &self.input.auth, self.secret))
+            },
+            headers: visible,
+            body: if masks.body {
+                MASK.into()
+            } else {
+                redact(&payload.preview, self.secret)
+            },
         };
         Ok((req, sent))
     }

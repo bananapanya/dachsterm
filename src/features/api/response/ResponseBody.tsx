@@ -4,7 +4,7 @@ import { useTranslation } from '../../../lib/i18n';
 import { useApiEditors } from '../ApiEditors';
 import { responseBytes, responseText, contentType } from './responseModel';
 import { ResponseTree } from './ResponseTree';
-import type { HttpResponse } from './types';
+import type { AddExtraction, HttpResponse } from './types';
 
 const inlineTags = [
   'article',
@@ -56,6 +56,7 @@ export function inertHtml(source: string) {
 }
 type BodyProps = {
   response: HttpResponse;
+  onExtract?: AddExtraction;
   previous: HttpResponse | null;
   onSaveToFile: () => void;
 };
@@ -74,7 +75,7 @@ export function ResponseBody(props: BodyProps) {
     );
   return <DecodedBody {...props} />;
 }
-function DecodedBody({ response, previous, onSaveToFile }: BodyProps) {
+function DecodedBody({ response, previous, onExtract, onSaveToFile }: BodyProps) {
   const t = useTranslation(),
     { CodeEditor, DiffEditor, Pdf } = useApiEditors();
   const mime = contentType(response);
@@ -174,7 +175,7 @@ function DecodedBody({ response, previous, onSaveToFile }: BodyProps) {
             {t('api.openPretty')}
           </button>
         ) : (
-          <ResponseTree source={source} filter={filter} xml={xml} />
+          <ResponseTree onExtract={onExtract} source={source} filter={filter} xml={xml} />
         )
       ) : actual === 'preview' ? (
         html !== null ? (

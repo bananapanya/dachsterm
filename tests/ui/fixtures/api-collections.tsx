@@ -47,11 +47,20 @@ if (new URLSearchParams(location.search).has('tree')) {
     ],
   });
 }
+Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
+  value: { unregisterListener: () => {} },
+});
 Object.defineProperty(window, 'isTauri', { value: true });
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+    transformCallback: () => 0,
     async invoke(command: string, args: { root: string; name: string }) {
       switch (command) {
+        case 'plugin:event|listen':
+          return 1;
+        case 'plugin:event|unlisten':
+          return;
         case 'api_collection_pick':
           return root;
         case 'api_collection_create':

@@ -85,7 +85,7 @@ export function RequestRows({
 }: {
   rows: Row[];
   change: (rows: Row[]) => void;
-  kind: 'headers' | 'params' | 'form' | 'multipart';
+  kind: 'headers' | 'params' | 'form' | 'multipart' | 'variables';
   root: string;
 }) {
   const t = useTranslation();
@@ -149,7 +149,7 @@ export function RequestRows({
               onChange={(e) => patch(i, { value: e.target.value })}
             />
           )}
-          {(header || kind === 'params') && (
+          {(header || kind === 'params' || kind === 'variables') && (
             <input
               aria-label={t('api.request.rowDescription', { row: i + 1 })}
               placeholder={t('api.request.description')}

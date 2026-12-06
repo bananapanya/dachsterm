@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-variable-save"
+description = "Enables the api_variable_save command without any pre-configured scope."
+commands.allow = ["api_variable_save"]
+
+[[permission]]
+identifier = "deny-api-variable-save"
+description = "Denies the api_variable_save command without any pre-configured scope."
+commands.deny = ["api_variable_save"]

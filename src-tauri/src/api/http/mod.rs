@@ -1,7 +1,7 @@
 //! A single HTTP/1.1 exchange and its redirect chain, measured on the Rust side.
 mod body;
 mod connection;
-mod model;
+pub(super) mod model;
 mod receive;
 mod request;
 #[cfg(test)]
@@ -118,6 +118,10 @@ impl HttpEngine {
             if received.complete {
                 self.recycle(root, &exchange.url, settings, conn);
             }
+            let mut headers = public_headers(&parts.headers, &input.auth, secret);
+            for header in &mut headers {
+                header.value = input.masks.redact(std::mem::take(&mut header.value));
+            }
             return Ok(Response {
                 status: status.as_u16(),
                 reason: parts
@@ -129,7 +133,8 @@ impl HttpEngine {
                 size: received.size,
                 truncated: received.truncated,
                 body_base64: STANDARD.encode(received.preview),
-                headers: public_headers(&parts.headers, &input.auth, secret),
+                headers,
+                raw_headers: parts.headers,
                 sent,
                 timeline,
                 tls_unverified: unverified,

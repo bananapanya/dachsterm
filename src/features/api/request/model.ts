@@ -11,11 +11,35 @@ export type Row = {
 export type Auth = {
   type: 'inherit' | 'none' | 'basic' | 'bearer' | 'apiKey';
   username?: string;
+  secret?: string;
+  token?: string;
+  password?: string;
+  value?: string;
   name?: string;
   location?: 'header' | 'query';
 };
 export type BodyKind = 'none' | 'json' | 'xml' | 'text' | 'form' | 'multipart' | 'binary';
-export type RequestBody = { type: BodyKind; text?: string; source?: string; rows?: Row[] };
+export type RequestBody = {
+  type: BodyKind;
+  text?: string;
+  source?: string;
+  rows?: Row[];
+  schema?: object;
+};
+export const extractionSources = [
+  'jsonPath',
+  'xPath',
+  'header',
+  'cookie',
+  'status',
+  'regex',
+] as const;
+export type Extraction = {
+  source: (typeof extractionSources)[number];
+  expression: string;
+  name: string;
+  scope: 'runtime' | 'environment';
+};
 export const defaultSettings = {
   timeoutMs: 30000,
   connectTimeoutMs: 10000,
@@ -38,6 +62,10 @@ export type RequestData = {
   body?: RequestBody;
   settings?: Settings;
   examples?: object[];
+  variables?: Row[];
+  preRequest?: Row[];
+  extract?: Extraction[];
+  schema?: object;
 };
 export type Snapshot = {
   document: RequestData;
@@ -66,7 +94,9 @@ function isAuth(value: unknown) {
   return (
     isRecord(value) &&
     ['inherit', 'none', 'basic', 'bearer', 'apiKey'].includes(String(value.type)) &&
-    [value.username, value.name].every((v) => v === undefined || typeof v === 'string') &&
+    [value.username, value.name, value.secret, value.password, value.token, value.value].every(
+      (v) => v === undefined || typeof v === 'string',
+    ) &&
     [undefined, 'query', 'header'].includes(value.location as string)
   );
 }
@@ -74,7 +104,17 @@ function validDocument(d: RequestData) {
   return (
     isRecord(d) &&
     [d.name, d.method, d.url].every((v) => typeof v === 'string') &&
-    [d.headers, d.params].every((v) => v === undefined || isRows(v)) &&
+    [d.headers, d.params, d.variables, d.preRequest].every((v) => v === undefined || isRows(v)) &&
+    (d.extract == null ||
+      (Array.isArray(d.extract) &&
+        d.extract.every(
+          (rule) =>
+            isRecord(rule) &&
+            extractionSources.includes(rule.source) &&
+            typeof rule.name === 'string' &&
+            typeof rule.expression === 'string' &&
+            ['runtime', 'environment'].includes(rule.scope),
+        ))) &&
     (d.auth == null || isAuth(d.auth)) &&
     (d.description == null || typeof d.description === 'string') &&
     (d.pathParams == null ||
@@ -106,9 +146,14 @@ export function checked(snapshot: Snapshot) {
   return snapshot;
 }
 function splitUrl(url: string) {
-  const hash = url.indexOf('#');
+  const delimiters = templateParts(
+    url,
+    (s) => s,
+    (s) => ' '.repeat(s.length),
+  );
+  const hash = delimiters.indexOf('#');
   const address = hash < 0 ? url : url.slice(0, hash);
-  const q = address.indexOf('?');
+  const q = delimiters.slice(0, address.length).indexOf('?');
   return {
     base: q < 0 ? address : address.slice(0, q),
     query: q < 0 ? '' : address.slice(q + 1),
@@ -119,11 +164,14 @@ function splitUrl(url: string) {
 export function queryRows(url: string, previous: Row[] = []): Row[] {
   const { query } = splitUrl(url);
   const available = previous.filter((r) => r.enabled !== false);
-  const fresh = Array.from(new URLSearchParams(query), ([name, value]) => {
-    const index = available.findIndex((r) => r.name === name);
-    const old = index < 0 ? {} : available.splice(index, 1)[0];
-    return { ...old, name, value };
-  });
+  const fresh = Array.from(
+    new URLSearchParams(templateParts(query, (s) => s, encodeURIComponent)),
+    ([name, value]) => {
+      const index = available.findIndex((r) => r.name === name);
+      const old = index < 0 ? {} : available.splice(index, 1)[0];
+      return { ...old, name, value };
+    },
+  );
   previous.forEach((r, i) => {
     if (r.enabled === false || (!r.name && !r.value)) fresh.splice(Math.min(i, fresh.length), 0, r);
   });
@@ -131,14 +179,45 @@ export function queryRows(url: string, previous: Row[] = []): Row[] {
 }
 export function withQuery(url: string, rows: Row[]) {
   const { base, fragment } = splitUrl(url);
-  const q = new URLSearchParams();
-  for (const r of rows) if (r.enabled !== false && (r.name || r.value)) q.append(r.name, r.value);
-  const query = q.toString();
+  const encode = (s: string) =>
+    templateParts(s, (part) => new URLSearchParams([['', part]]).toString().slice(1));
+  const query = rows
+    .filter((r) => r.enabled !== false && (r.name || r.value))
+    .map((r) => encode(r.name) + '=' + encode(r.value))
+    .join('&');
   return base + (query ? '?' + query : '') + fragment;
 }
+// Keep templates intact for the Rust resolver, including arguments containing other templates.
+function templateParts(
+  value: string,
+  literal: (s: string) => string,
+  template: (s: string) => string = (s) => s,
+) {
+  let result = '',
+    start = 0,
+    depth = 0;
+  for (const { index, 0: delimiter } of value.matchAll(/\{\{|\}\}/g)) {
+    if (delimiter === '{{' && depth++ === 0) {
+      result += literal(value.slice(start, index));
+      start = index;
+    } else if (delimiter === '}}' && depth > 0 && --depth === 0) {
+      result += template(value.slice(start, index + 2));
+      start = index + 2;
+    }
+  }
+  return result + (depth ? template(value.slice(start)) : literal(value.slice(start)));
+}
 const pathToken = /\/:([\w-]+)(?=\/|$)/g;
+function pathTokens(base: string) {
+  // Preserve offsets while shielding the template contents from path syntax.
+  return templateParts(
+    base,
+    (s) => s,
+    (s) => ' '.repeat(s.length),
+  ).matchAll(pathToken);
+}
 export function pathNames(url: string) {
-  return [...new Set([...splitUrl(url).base.matchAll(pathToken)].map((m) => m[1]))];
+  return [...new Set([...pathTokens(splitUrl(url).base)].map((m) => m[1]))];
 }
 export function effectiveAuth(d: RequestData, inherited: Auth | null): Auth {
   return !d.auth || d.auth.type === 'inherit' ? (inherited ?? { type: 'none' }) : d.auth;
@@ -187,19 +266,34 @@ export function privateField(name: string) {
     name.replace(/[-_]/g, ''),
   );
 }
-export function wireRequest(d: RequestData, snap: Snapshot) {
-  const { base, query, fragment } = splitUrl(d.url);
-  const url =
-    base.replace(pathToken, (_, name: string) => {
-      const value = d.pathParams?.[name];
-      if (!value) throw new UserError(tr('api.request.missingPath', { name }));
-      return '/' + encodeURIComponent(value);
-    }) +
-    (query ? '?' + query : '') +
-    fragment;
+export function urlWithPathParams(url: string, render: (name: string) => string) {
+  let expanded = '',
+    start = 0;
+  for (const match of pathTokens(splitUrl(url).base)) {
+    expanded += url.slice(start, match.index) + '/' + render(match[1]);
+    start = match.index + match[0].length;
+  }
+  return expanded + url.slice(start);
+}
+export function encodePathTemplate(value: string) {
+  return templateParts(value, encodeURIComponent);
+}
+export function wireRequest(d: RequestData, snap: Snapshot, mode: 'send' | 'preview' = 'send') {
+  const url = urlWithPathParams(d.url, (name) => {
+    const value = d.pathParams?.[name];
+    if (!value && mode === 'preview') return ':' + name;
+    if (!value) throw new UserError(tr('api.request.missingPath', { name }));
+    return value.includes('{{') ? ':' + name : encodeURIComponent(value);
+  });
   const { body } = d;
   return {
     method: d.method,
+    pathParams: Object.fromEntries(
+      Object.entries(d.pathParams ?? {}).filter(([, v]) => v.includes('{{')),
+    ),
+    variables: d.variables,
+    preRequest: d.preRequest,
+    extract: d.extract,
     url,
     headers: [...inheritedRows(d.headers, snap.inheritedHeaders), ...(d.headers ?? [])].filter(
       (r) => r.name.trim() && r.enabled !== false,

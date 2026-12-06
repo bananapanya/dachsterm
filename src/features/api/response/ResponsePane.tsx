@@ -4,10 +4,10 @@ import { call, errorText } from '../../../lib/ipc';
 import { formatBytes } from '../../../lib/formatBytes';
 import { ResponseBody } from './ResponseBody';
 import { curlOf } from './responseModel';
-import type { HttpHeader, HttpHop, HttpResponse } from './types';
+import type { AddExtraction, HttpHeader, HttpHop, HttpResponse } from './types';
 import './response.css';
 
-const sections = ['body', 'headers', 'cookies', 'timeline', 'sent'] as const;
+const sections = ['body', 'headers', 'cookies', 'timeline', 'sent', 'checks'] as const;
 const timing = ['dnsMs', 'connectMs', 'tlsMs', 'sendMs', 'waitMs', 'downloadMs'] as const;
 type Cookie = { name: string; domain: string; path: string; secure: boolean };
 
@@ -131,11 +131,13 @@ export default function ResponsePane({
   root,
   onSaveToFile,
   onSaveExample,
+  onExtract,
 }: {
   response: HttpResponse;
   previous: HttpResponse | null;
   root: string;
   onSaveToFile: () => void;
+  onExtract?: AddExtraction;
   onSaveExample?: () => void;
 }) {
   const t = useTranslation();
@@ -147,6 +149,7 @@ export default function ResponsePane({
   if (shown !== response) {
     setShown(response);
     setGeneration(generation + 1);
+    if (section === 'checks' && !response.extractionErrors?.length) setSection('body');
   }
   return (
     <section aria-label={t('api.response')} className="api-response">
@@ -160,23 +163,40 @@ export default function ResponsePane({
           {formatBytes(response.size)}
         </span>
         {response.tlsUnverified && <strong className="api-warning">{t('api.unverified')}</strong>}
+        {!!response.extractionErrors?.length && (
+          <button className="api-warning" onClick={() => setSection('checks')}>
+            {t('api.vars.extractionErrors', { count: response.extractionErrors.length })}
+          </button>
+        )}
         {onSaveExample && <button onClick={onSaveExample}>{t('api.saveExample')}</button>}
       </div>
       <nav className="api-response-nav" aria-label={t('api.response')}>
-        {sections.map((s) => (
-          <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
-            {t(`api.response.${s}`)}
-            {s === 'headers' && ` (${response.headers.length})`}
-          </button>
-        ))}
+        {sections
+          .filter((s) => s !== 'checks' || response.extractionErrors?.length)
+          .map((s) => (
+            <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
+              {t(`api.response.${s}`)}
+              {s === 'headers' && ` (${response.headers.length})`}
+            </button>
+          ))}
       </nav>
       {section === 'body' && (
         <ResponseBody
           key={generation}
+          onExtract={onExtract}
           response={response}
           previous={previous}
           onSaveToFile={onSaveToFile}
         />
+      )}
+      {section === 'checks' && (
+        <div className="api-response-details">
+          <ul>
+            {response.extractionErrors?.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        </div>
       )}
       {section === 'headers' && (
         <div className="api-response-details">

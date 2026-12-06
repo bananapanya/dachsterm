@@ -6,9 +6,10 @@ import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
 import type { ApiRequestLocation } from '../features/api/collections/model';
 
+const VariablePane = lazy(() => import('../features/api/variables/VariablePane'));
 const ApiPane = lazy(() => import('./ApiWorkspacePane'));
 type ApiTab = Extract<TabRef, { kind: 'api' }>;
-type Entry = ApiRequestLocation & { id: string; dirty: boolean };
+type Entry = ApiRequestLocation & { id: string; dirty: boolean; production?: string | null };
 const ref = (id: string): ApiTab => ({ kind: 'api', id });
 
 export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
@@ -36,7 +37,10 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
     else forget(entry);
     return true;
   };
-  function update(id: string, patch: Partial<Pick<Entry, 'dirty' | 'method' | 'name'>>) {
+  function update(
+    id: string,
+    patch: Partial<Pick<Entry, 'dirty' | 'method' | 'name' | 'production'>>,
+  ) {
     setEntries((old) => {
       const entry = old.find((e) => e.id === id);
       if (!entry || Object.entries(patch).every(([k, v]) => entry[k as keyof typeof patch] === v))
@@ -48,18 +52,25 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
     confirm?.finish(discard);
     setConfirm(null);
   };
+  function open(location: ApiRequestLocation, newTab = false) {
+    const current =
+      !newTab &&
+      entries.find(
+        (e) =>
+          e.root === location.root &&
+          e.path === location.path &&
+          e.documentKind === location.documentKind,
+      );
+    const id = current ? current.id : crypto.randomUUID();
+    if (!current) setEntries((old) => [...old, { ...location, id, dirty: false }]);
+    workspace.open(ref(id));
+    closeDrawer();
+  }
   return {
     order: entries.map((e) => ref(e.id)),
     hasUnsaved,
     close,
-    open(location: ApiRequestLocation, newTab = false) {
-      const current =
-        !newTab && entries.find((e) => e.root === location.root && e.path === location.path);
-      const id = current ? current.id : crypto.randomUUID();
-      if (!current) setEntries((old) => [...old, { ...location, id, dirty: false }]);
-      workspace.open(ref(id));
-      closeDrawer();
-    },
+    open,
     relocate(root: string, path: string, next: string) {
       setEntries((old) =>
         old.map((e) =>
@@ -90,6 +101,14 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
             title={`${entry.method ?? ''} ${entry.name}`.trim()}
             active={active}
             dirty={entry.dirty}
+            badge={
+              entry.production && (
+                <span className="api-production" title={tr('api.vars.production')}>
+                  {' '}
+                  ⚠ {entry.production}
+                </span>
+              )
+            }
             select={select}
             close={() => close(tabKey(tab))}
           />
@@ -101,13 +120,34 @@ export function useApiTabs(workspace: Workspace, closeDrawer: () => void) {
       return (
         entry && (
           <Suspense fallback={null}>
-            <ApiPane
-              root={entry.root}
-              path={entry.path}
-              active={active}
-              onDirtyChange={(dirty) => update(tab.id, { dirty })}
-              onMetadata={(method, name) => update(tab.id, { method, name })}
-            />
+            {entry.documentKind === 'variables' ? (
+              <VariablePane
+                key={entry.root + '|' + entry.path}
+                root={entry.root}
+                path={entry.path}
+                active={active}
+                onDirtyChange={(dirty) => update(tab.id, { dirty })}
+              />
+            ) : (
+              <ApiPane
+                root={entry.root}
+                path={entry.path}
+                active={active}
+                onEditEnvironment={() =>
+                  open({
+                    root: entry.root,
+                    path: '',
+                    method: null,
+                    name: tr('api.vars.environments'),
+                    documentKind: 'variables',
+                  })
+                }
+                onDirtyChange={(dirty) => update(tab.id, { dirty })}
+                onMetadata={(method, name, production) =>
+                  update(tab.id, { method, name, production })
+                }
+              />
+            )}
           </Suspense>
         )
       );

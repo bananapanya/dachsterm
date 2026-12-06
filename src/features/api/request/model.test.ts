@@ -40,10 +40,22 @@ describe('request fields', () => {
     expect(queryRows(url, rows)).toEqual(rows);
     expect(queryRows(url.replace('a+b', 'new'), rows)[0]).toEqual({ ...rows[0], value: 'new' });
   });
+  it('preserves nested dynamic arguments through query and path editing', () => {
+    const value = "item {{$randomPick 'a&b+#c' '{{nested}}' #2}}";
+    const base = 'https://{{host}}/orders/:id';
+    const rows = [{ name: 'query', value }];
+    const url = withQuery(base + '?old=true#tail', rows);
+    expect(url).toBe(base + "?query=item+{{$randomPick 'a&b+#c' '{{nested}}' #2}}#tail");
+    expect(queryRows(url)).toEqual(rows);
+    const wire = wireRequest({ ...doc, url, pathParams: { id: '{{id}}' } }, snapshot);
+    expect(wire.url).toBe(url);
+    expect(wire.pathParams).toEqual({ id: '{{id}}' });
+  });
   it('encodes path parameters only in complete path segments', () => {
     expect(pathNames(doc.url)).toEqual(['id']);
     expect(wireRequest(doc, snapshot).url).toBe('http://example.test/order/a%2Fb?q=:id');
     expect(() => wireRequest({ ...doc, pathParams: {} }, snapshot)).toThrow();
+    expect(wireRequest({ ...doc, pathParams: { id: '' } }, snapshot, 'preview').url).toBe(doc.url);
   });
   it('combines inherited headers and auth without sharing credential values across origins', () => {
     const inherited = [
