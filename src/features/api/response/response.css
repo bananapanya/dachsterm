@@ -1,0 +1,134 @@
+.api-response,
+.api-response-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.api-response-summary,
+.api-response-nav,
+.api-body-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  overflow-x: auto;
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-default);
+  white-space: nowrap;
+}
+.api-response-summary {
+  font-variant-numeric: tabular-nums;
+}
+.api-response-summary button {
+  margin-inline-start: auto;
+}
+.api-response-summary strong[data-status] {
+  background: color-mix(in srgb, var(--status-shade, var(--color-text-secondary)) 15%, transparent);
+  border-radius: var(--radius-xs);
+  padding: var(--space-xxs) var(--space-sm);
+}
+.api-response-summary [data-status='2'] {
+  --status-shade: var(--terminal-green);
+}
+.api-response-summary [data-status='3'] {
+  --status-shade: var(--terminal-blue);
+}
+.api-response-summary [data-status='4'] {
+  --status-shade: var(--terminal-yellow);
+}
+.api-response-summary [data-status='5'] {
+  --status-shade: var(--terminal-red);
+}
+.api-warning {
+  color: var(--color-status-error);
+}
+.api-response-nav button {
+  background: transparent;
+  border: 0;
+}
+.api-response-nav [aria-pressed='true'] {
+  background: var(--color-action-selected);
+}
+.api-response-body {
+  flex: 1;
+}
+.api-body-tools input {
+  flex: 1;
+  min-width: 6ch;
+}
+.api-response-body .editor-host,
+.api-result-tree,
+.api-response-body iframe {
+  flex: 1;
+  min-height: 0;
+}
+.api-response-body iframe {
+  border: 0;
+  width: 100%;
+}
+.api-response-body img {
+  object-fit: contain;
+  min-height: 0;
+  max-height: 100%;
+}
+.api-result-tree,
+.api-response-details {
+  overflow: auto;
+}
+.api-result-tree button {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 24px;
+  min-height: 0;
+  padding-block: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.api-result-tree button:hover {
+  background: var(--color-action-hover);
+}
+.api-depth,
+.api-response-details,
+.api-expand-large {
+  margin: var(--space-sm);
+}
+.api-headers {
+  width: 100%;
+  text-align: left;
+}
+.api-headers th,
+.api-headers td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.api-headers button {
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.api-response-details pre,
+.api-response-details p,
+.api-response-details h3 {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.api-timing {
+  display: grid;
+  grid-template-columns: minmax(7ch, auto) minmax(50px, 1fr) auto;
+  gap: var(--space-sm);
+  align-items: center;
+}
+.api-timing meter {
+  width: 100%;
+}

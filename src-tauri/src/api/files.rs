@@ -73,6 +73,17 @@ pub(super) fn canonical_root(path: &Path) -> Result<PathBuf> {
 
 /// IPC paths are slash-separated, relative to the canonical directory selected by the user.
 pub(super) fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
+    resolve_relative(root, relative, false)
+}
+
+/// A request attachment may also come from the collection's data directory.
+pub(super) fn resolve_attachment(root: &Path, relative: &str) -> Result<PathBuf> {
+    let path = resolve_relative(root, relative, true)?;
+    regular(&path)?;
+    Ok(path)
+}
+
+fn resolve_relative(root: &Path, relative: &str, allow_data: bool) -> Result<PathBuf> {
     let mut path = canonical_root(root)?;
     if path != root {
         return Err(INVALID_TARGET.into());
@@ -82,7 +93,10 @@ pub(super) fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
     }
     for (index, part) in relative.split('/').enumerate() {
         validate_name(part)?;
-        if index == 0 && reserved_root_name(part) {
+        if index == 0
+            && reserved_root_name(part)
+            && !(allow_data && part.eq_ignore_ascii_case("data"))
+        {
             return Err(INVALID_TARGET.into());
         }
         path.push(part);
@@ -106,7 +120,7 @@ fn regular(path: &Path) -> Result<()> {
     }
 }
 
-fn metadata_prefix(path: &Path) -> Result<Vec<u8>> {
+pub(super) fn metadata_prefix(path: &Path) -> Result<Vec<u8>> {
     regular(path)?;
     let mut bytes = Vec::new();
     File::open(path)
@@ -131,11 +145,15 @@ pub(super) fn preview(path: &Path) -> Result<String> {
 
 pub(super) fn read_json(path: &Path) -> Result<Value> {
     let bytes = metadata_prefix(path)?;
+    decode_json(&bytes)
+}
+
+pub(super) fn decode_json(bytes: &[u8]) -> Result<Value> {
     if bytes.len() > MAX_METADATA {
         return Err(Msg::NATIVE_API_COLLECTION_LARGE_METADATA.into());
     }
     // Windows editors can prefix their UTF-8 JSON with a byte-order mark.
-    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let value: Value = serde_json::from_slice(json).map_err(|_| INVALID_METADATA.to_string())?;
     match value.get("format").and_then(Value::as_u64) {
         Some(1) => Ok(value),

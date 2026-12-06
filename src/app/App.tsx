@@ -34,7 +34,7 @@ import {
 } from './workspaceLayout';
 import { InputScopeControl, InputScopeMark } from '../features/terminal/InputScope';
 import { useInputScope } from '../features/terminal/useInputScope';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from '../themes/useTheme';
 import {
   call,
@@ -50,6 +50,7 @@ import { TerminalSession, type LocalCatalog, type LocalTarget } from '../feature
 import { SessionPane } from './SessionPane';
 import { useInputPanes } from './inputPanes';
 import { GroupDialog } from './GroupDialog';
+import { useApiTabs } from './useApiTabs';
 import { useChatTabs } from './useChatTabs';
 import { useReviewTabs } from './useReviewTabs';
 import { useFileTabs } from './useFileTabs';
@@ -74,7 +75,7 @@ import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
 import { readSetting, saveSetting } from '../lib/saveSetting';
 import { detachTerminal, type WindowBounds } from './detachTerminal';
-const GamePane = lazy(() => import('../features/games/GamePane'));
+import { GameCell, GameTab } from './GameCell';
 import { games, type GameId } from '../features/games/catalog';
 export function App() {
   const theme = useTheme();
@@ -259,7 +260,7 @@ export function App() {
     const game = games.find((g) => tabKey({ kind: 'game', id: g.id }) === key);
     if (session) closeTab(session);
     else if (game) closeGame(game.id);
-    else if (![reviews, files, tools, chats].some((t) => t.close(key))) workspace.close(key);
+    else if (![api, reviews, files, tools, chats].some((t) => t.close(key))) workspace.close(key);
   };
   /** A new tab on a saved connection or a shell of this PC; `opening.folder` is where it starts. */
   const openTab = (place: TabPlace, opening: Opening = {}) =>
@@ -270,6 +271,7 @@ export function App() {
     openTab(placeOf(t, savedProfile(t)), opening);
   const folders = folderTerminal(openLike, workspace.open);
   const kubeTabs = useKubeTabs({ workspace, theme, tabs, setTabs, closeTab });
+  const api = useApiTabs(workspace, closeDrawer);
   const reviews = useReviewTabs({ workspace, sessions: tabs, narrow, chats: () => chats });
   const files = useFileTabs({ workspace, sessions: tabs, narrow, fail: setError });
   const tools = useToolTabs({
@@ -288,8 +290,9 @@ export function App() {
   const chats = useChatTabs({ workspace, sessions: tabs, snapshot, follow: owner, openTab });
   const scope = serverScope(owner, chats.focusedProfile, tabs, snapshot.profiles);
   useWindowClose({
-    confirm: async () => settleSurvivorBeforeClose() && files.confirmWindowClose(),
-    blocked: () => !settleSurvivorBeforeClose() || files.hasUnsaved(),
+    confirm: async () =>
+      settleSurvivorBeforeClose() && (await api.confirmClose()) && files.confirmWindowClose(),
+    blocked: () => !settleSurvivorBeforeClose() || api.hasUnsaved || files.hasUnsaved(),
     fail: setError,
   });
   const tabMenu = useTabMenu({
@@ -353,7 +356,7 @@ export function App() {
       locals: localCatalog.targets,
       openLocal: (target) => openLocal(target),
       sessions: tabs,
-      tabTitle: (key) => [reviews, files, tools, chats].map((t) => t.title(key)).find(Boolean),
+      tabTitle: (key) => [api, reviews, files, tools, chats].map((t) => t.title(key)).find(Boolean),
       chats: chats.tree.recent,
       server: scope,
     }),
@@ -391,25 +394,17 @@ export function App() {
         )
       );
     }
+    if (tab.kind === 'api') return api.renderTab(tab, active, select);
     if (tab.kind === 'review') return reviews.renderTab(tab, active, select);
     if (tab.kind === 'tool' || tab.kind === 'server') return tools.renderTab(tab, active, select);
     if (tab.kind === 'file' || tab.kind === 'diff') return files.renderTab(tab, active, select);
     if (tab.kind === 'chat') return chats.renderTab(tab, active, select);
     if (tab.kind === 'preview')
       return <PreviewTab tabKey={key} active={active} select={select} close={workspace.close} />;
-    return (
-      <PlainTab
-        tabKey={key}
-        id={`game-tab-${tab.id}`}
-        controls={`game-panel-${tab.id}`}
-        title={games.find((game) => game.id === tab.id)?.title ?? ''}
-        active={active}
-        select={select}
-        close={() => closeGame(tab.id)}
-      />
-    );
+    return <GameTab id={tab.id} active={active} select={select} close={() => closeGame(tab.id)} />;
   };
   const renderCell = (tab: TabRef, { visible, focused }: CellState) => {
+    if (tab.kind === 'api') return api.renderCell(tab, focused);
     if (tab.kind === 'review') return reviews.renderCell(tab);
     if (tab.kind === 'chat') return chats.renderCell(tab);
     if (tab.kind === 'tool' || tab.kind === 'server') return tools.renderCell(tab, visible);
@@ -417,15 +412,13 @@ export function App() {
     if (tab.kind === 'preview') return <TerminalPreviewCell theme={theme} />;
     if (tab.kind === 'game')
       return (
-        <Suspense fallback={visible ? <p>{tr('app.app.preparing')}</p> : null}>
-          <GamePane
-            game={tab.id}
-            visible={visible}
-            active={focused}
-            leave={() => leaveGame(tab.id)}
-            registerSurvivorClose={registerSurvivorClose}
-          />
-        </Suspense>
+        <GameCell
+          game={tab.id}
+          visible={visible}
+          active={focused}
+          leave={() => leaveGame(tab.id)}
+          registerSurvivorClose={registerSurvivorClose}
+        />
       );
     const session = tabs.find((t) => t.tabId === tab.tabId);
     if (!session) return null;
@@ -550,6 +543,7 @@ export function App() {
               </div>
             </aside>
             <SidebarViews
+              api={api}
               visible={sidebarOpen}
               view={sidebarView}
               session={owner}
@@ -580,6 +574,7 @@ export function App() {
                 ...tabs.map(sessionRef),
                 ...(hasPreview ? [{ kind: 'preview' } as const] : []),
                 ...gameTabs.map((id) => ({ kind: 'game', id }) as const),
+                ...api.order,
                 ...reviews.order,
                 ...chats.order,
                 ...files.order,
@@ -639,6 +634,7 @@ export function App() {
           showGit={() => void showSidebar('git')}
         />
         {tabMenu.element}
+        {api.dialog}
         {files.dialog}
         {localOpen && (
           <LocalPicker

@@ -29,6 +29,20 @@ export type ApiRow = {
   expanded: boolean;
 };
 
+export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name'>;
+export type OpenApiRequest = (location: ApiRequestLocation, newTab?: boolean) => void;
+
+export type RelocateApiRequest = (root: string, oldPath: string, newPath: string) => void;
+/** A move to another collection copies the source. Renames also change paths below a folder. */
+export function changedItemPath(action: TreeAction, itemKind: TreeItem['kind'] | undefined) {
+  if (action.kind === 'move')
+    return [action.parent, action.path.split('/').at(-1)].filter(Boolean).join('/');
+  if (action.kind === 'rename')
+    return [parentOf(action.path), action.name + (itemKind === 'request' ? '.req.json' : '')]
+      .filter(Boolean)
+      .join('/');
+  return null;
+}
 export const rowKey = (root: string, path: string) => JSON.stringify([root, path]);
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 export const folderName = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;

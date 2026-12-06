@@ -7,6 +7,7 @@ export type Indent = { tabs: boolean; size: number };
 
 export type EditorHandle = {
   focus(): void;
+  find(): void;
   /** The editor's text; the modified side for a diff. */
   getValue(): string;
   /** Names the text as it is now. Undo back to it returns the same value. */
@@ -22,6 +23,9 @@ export type EditorHandle = {
 } & EditorLines;
 
 export type CodeEditorProps = {
+  /** Compact editor for an address field. Pasted line breaks are collapsed. */
+  singleLine?: boolean;
+  placeholder?: string;
   /** Replaces the text when it differs from the editor's, without reporting a change. */
   value: string;
   language?: string;

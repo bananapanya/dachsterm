@@ -17,12 +17,12 @@ type Props = {
   rows: ApiRow[];
   searching: boolean;
   toggle(row: ApiRow): void;
-  source(row: ApiRow): void;
+  activate(row: ApiRow): void;
   menu(row: ApiRow, point: MenuPoint): void;
   move(root: string, target: string, action: MoveAction): void;
 };
 
-export function CollectionTreeView({ rows, searching, toggle, source, menu, move }: Props) {
+export function CollectionTreeView({ rows, searching, toggle, activate, menu, move }: Props) {
   const t = useTranslation();
   const list = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -131,7 +131,7 @@ export function CollectionTreeView({ rows, searching, toggle, source, menu, move
               if (directory && !searching) toggle(row);
             }}
             onDoubleClick={() => {
-              if (!directory || row.error) source(row);
+              if (!directory || row.error) activate(row);
             }}
             onContextMenu={(event) => {
               event.preventDefault();
@@ -166,7 +166,7 @@ export function CollectionTreeView({ rows, searching, toggle, source, menu, move
               }
               if (event.key === 'Enter' && (!directory || row.error)) {
                 event.preventDefault();
-                source(row);
+                activate(row);
                 return;
               }
               const typing = event.timeStamp - typed.current.at < 1000;

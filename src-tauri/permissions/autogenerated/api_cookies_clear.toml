@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-cookies-clear"
+description = "Enables the api_cookies_clear command without any pre-configured scope."
+commands.allow = ["api_cookies_clear"]
+
+[[permission]]
+identifier = "deny-api-cookies-clear"
+description = "Denies the api_cookies_clear command without any pre-configured scope."
+commands.deny = ["api_cookies_clear"]

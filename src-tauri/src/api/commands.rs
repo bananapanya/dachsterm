@@ -14,7 +14,7 @@ use tokio::sync::Semaphore;
 // Wait on the async side so queued calls don't occupy the blocking thread pool.
 static ACCESS: Semaphore = Semaphore::const_new(1);
 
-async fn with_collections<T: Send + 'static>(
+pub(super) async fn with_collections<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&Store) -> Result<T> + Send + 'static,
 ) -> Result<T> {

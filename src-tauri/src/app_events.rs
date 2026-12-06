@@ -10,6 +10,7 @@ use tauri::Manager;
 pub(crate) async fn finish_sessions(app: tauri::AppHandle) {
     crate::agent_channel::finish(&app).await;
     let state = app.state::<AppState>();
+    state.api_runtime.shutdown();
     state.kube_terminals.shutdown();
     app.state::<file_search::Searches>().cancel_all();
     app.state::<git_blame::Blames>().cancel_all();

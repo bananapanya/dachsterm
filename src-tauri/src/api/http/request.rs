@@ -1,0 +1,282 @@
+use super::{INVALID, MASK, body::WireBody, model::*};
+use crate::{api::request::sensitive_name as private_name, storage::Result};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use hyper::{
+    HeaderMap, Method, Request, Uri,
+    header::{self, HeaderName, HeaderValue},
+};
+use std::{path::Path, str::FromStr};
+use url::{Position, Url};
+use zeroize::Zeroizing;
+
+pub(super) fn checked(url: Url) -> Result<Url> {
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(INVALID.into());
+    }
+    Ok(url)
+}
+fn redact(value: &str, secret: &str) -> String {
+    if secret.is_empty() {
+        value.to_owned()
+    } else {
+        value.replace(secret, MASK)
+    }
+}
+pub(super) fn safe_url(url: &Url, auth: &Auth, secret: &str) -> String {
+    // Keep original query ordering and percent-encoding for signatures and curl copies.
+    let mut clean = redact(&url[..Position::AfterPath], secret);
+    if let Some(query) = url.query() {
+        clean.push('?');
+        for (i, part) in query.split('&').enumerate() {
+            if i != 0 {
+                clean.push('&');
+            }
+            let Some((name, value)) = url::form_urlencoded::parse(part.as_bytes()).next() else {
+                clean.push_str(part);
+                continue;
+            };
+            if private_name(&name)
+                || matches!(auth.kind, AuthKind::ApiKey) && name == auth.name
+                || !secret.is_empty() && value.contains(secret)
+            {
+                clean.push_str(part.split('=').next().unwrap_or(""));
+                clean.push('=');
+                clean.push_str(MASK);
+            } else {
+                clean.push_str(part);
+            }
+        }
+    }
+    clean
+}
+pub(super) fn public_headers(headers: &HeaderMap, auth: &Auth, secret: &str) -> Vec<Header> {
+    headers
+        .iter()
+        .map(|(name, value)| {
+            let value = String::from_utf8_lossy(value.as_bytes());
+            let display = if name == header::SET_COOKIE {
+                let name = value.split_once('=').map_or("", |(name, _)| name);
+                format!("{}={MASK}", redact(name, secret))
+            } else if private_name(name.as_str())
+                || matches!(auth.kind, AuthKind::ApiKey)
+                    && name.as_str().eq_ignore_ascii_case(&auth.name)
+            {
+                MASK.into()
+            } else {
+                redact(&value, secret)
+            };
+            Header {
+                name: name.to_string(),
+                value: display,
+            }
+        })
+        .collect()
+}
+fn add(headers: &mut HeaderMap, name: &str, value: &str, append: bool) -> Result<()> {
+    let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| INVALID)?;
+    let mut value = HeaderValue::from_bytes(value.as_bytes()).map_err(|_| INVALID)?;
+    value.set_sensitive(private_name(name.as_str()));
+    if append {
+        headers.append(name, value);
+    } else {
+        headers.insert(name, value);
+    }
+    Ok(())
+}
+
+pub(super) struct Exchange<'a> {
+    pub url: Url,
+    pub method: Method,
+    pub include_body: bool,
+    pub credentials: bool,
+    pub input: &'a RequestInput,
+    pub secret: &'a str,
+}
+impl<'a> Exchange<'a> {
+    pub fn new(input: &'a RequestInput, secret: &'a str) -> Result<Self> {
+        let mut url = checked(Url::parse(&input.url).map_err(|_| INVALID)?)?;
+        url.set_fragment(None);
+        let method = Method::from_bytes(input.method.as_bytes()).map_err(|_| INVALID)?;
+        if method == Method::CONNECT {
+            return Err(INVALID.into());
+        }
+        if matches!(input.auth.kind, AuthKind::ApiKey) {
+            if input.auth.name.trim().is_empty() {
+                return Err(INVALID.into());
+            }
+            if matches!(input.auth.location, KeyLocation::Query) {
+                url.query_pairs_mut().append_pair(&input.auth.name, secret);
+            }
+        }
+        Ok(Self {
+            url,
+            method,
+            include_body: true,
+            credentials: true,
+            input,
+            secret,
+        })
+    }
+    pub fn redirect(&mut self, location: &str, status: u16) -> Result<()> {
+        let mut next = checked(self.url.join(location).map_err(|_| INVALID)?)?;
+        next.set_fragment(None);
+        if next.origin() != self.url.origin() {
+            self.credentials = false;
+            if let Some(query) = next.query() {
+                // A Location may echo a credential-bearing query string back to us.
+                let keep: Vec<_> = url::form_urlencoded::parse(query.as_bytes())
+                    .filter(|(k, v)| {
+                        !private_name(k)
+                            && !(matches!(self.input.auth.kind, AuthKind::ApiKey)
+                                && *k == self.input.auth.name)
+                            && (self.secret.is_empty() || !v.contains(self.secret))
+                    })
+                    .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                    .collect();
+                next.set_query(None);
+                if !keep.is_empty() {
+                    next.query_pairs_mut().extend_pairs(keep);
+                }
+            }
+        }
+        if (status == 303 && self.method != Method::HEAD)
+            || (matches!(status, 301 | 302) && self.method == Method::POST)
+        {
+            self.method = Method::GET;
+            self.include_body = false;
+        }
+        self.url = next;
+        Ok(())
+    }
+    pub async fn build(
+        &self,
+        root: &Path,
+        jar: Option<String>,
+    ) -> Result<(Request<WireBody>, Sent)> {
+        let payload = self
+            .input
+            .body
+            .build(root, self.include_body, self.secret)
+            .await?;
+        let uri = Uri::from_str(&self.url[Position::BeforePath..Position::AfterQuery])
+            .map_err(|_| INVALID)?;
+        let mut req = Request::builder()
+            .method(&self.method)
+            .uri(uri)
+            .body(payload.body)
+            .map_err(|_| INVALID)?;
+        let headers = req.headers_mut();
+        let authority = &self.url[Position::BeforeHost..Position::BeforePath];
+        add(headers, "host", authority, false)?;
+        add(
+            headers,
+            "user-agent",
+            concat!("DachsTerm/", env!("CARGO_PKG_VERSION")),
+            false,
+        )?;
+        add(headers, "accept-encoding", "identity", false)?;
+        if let Some(ty) = payload.content_type.as_deref() {
+            add(headers, "content-type", ty, false)?;
+        }
+        if payload.length != 0
+            || payload.content_type.is_some()
+            || matches!(self.method, Method::POST | Method::PATCH | Method::PUT)
+        {
+            add(
+                headers,
+                "content-length",
+                &payload.length.to_string(),
+                false,
+            )?;
+        }
+        if let Some(cookies) = jar {
+            add(headers, "cookie", &cookies, false)?;
+        }
+        let mut overridden = std::collections::HashSet::new();
+        for field in self.input.headers.iter().filter(|row| row.enabled) {
+            let name = field.name.to_ascii_lowercase();
+            if !self.credentials
+                && !matches!(
+                    name.as_str(),
+                    "accept" | "accept-language" | "user-agent" | "content-type"
+                )
+            {
+                continue;
+            }
+            if !self.include_body && name.starts_with("content-") {
+                continue;
+            }
+            match name.as_str() {
+                // Hyper owns message framing. Ambiguous duplicate lengths, transfer codings and
+                // protocol upgrades cannot be represented as an ordinary request/response.
+                "transfer-encoding" | "upgrade" | "trailer" | "proxy-connection" => {
+                    return Err(INVALID.into());
+                }
+                "connection"
+                    if !field.value.eq_ignore_ascii_case("close")
+                        && !field.value.eq_ignore_ascii_case("keep-alive") =>
+                {
+                    return Err(INVALID.into());
+                }
+                "content-length"
+                    if field.value.parse::<u64>().ok() != Some(payload.length)
+                        || overridden.contains(&name) =>
+                {
+                    return Err(INVALID.into());
+                }
+                "host"
+                    if hyper::http::uri::Authority::from_str(&field.value).is_err()
+                        || field.value.contains('@')
+                        || overridden.contains(&name) =>
+                {
+                    return Err(INVALID.into());
+                }
+                _ => {}
+            }
+            let append = !overridden.insert(name.clone());
+            add(headers, &name, &field.value, append)?;
+        }
+        if self.credentials {
+            let auth = &self.input.auth;
+            match auth.kind {
+                AuthKind::Basic => {
+                    let pair = Zeroizing::new(format!("{}:{}", auth.username, self.secret));
+                    let val = Zeroizing::new(format!("Basic {}", STANDARD.encode(pair.as_bytes())));
+                    add(headers, "authorization", &val, false)?;
+                }
+                AuthKind::Bearer => add(
+                    headers,
+                    "authorization",
+                    &Zeroizing::new(format!("Bearer {}", self.secret)),
+                    false,
+                )?,
+                AuthKind::ApiKey if matches!(auth.location, KeyLocation::Header) => {
+                    if matches!(
+                        auth.name.to_ascii_lowercase().as_str(),
+                        "host"
+                            | "content-length"
+                            | "transfer-encoding"
+                            | "connection"
+                            | "upgrade"
+                            | "trailer"
+                    ) {
+                        return Err(INVALID.into());
+                    }
+                    add(headers, &auth.name, self.secret, false)?;
+                }
+                _ => {}
+            }
+        }
+        let sent = Sent {
+            method: self.method.to_string(),
+            url: safe_url(&self.url, &self.input.auth, self.secret),
+            headers: public_headers(headers, &self.input.auth, self.secret),
+            body: redact(&payload.preview, self.secret),
+        };
+        Ok((req, sent))
+    }
+}

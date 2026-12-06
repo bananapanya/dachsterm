@@ -1,8 +1,13 @@
 mod collection;
 pub(crate) mod commands;
+pub(crate) mod execution;
 mod files;
+mod history;
+pub(crate) mod http;
 mod model;
 mod mutations;
+mod request;
+pub(crate) mod runtime;
 
 use crate::{
     storage::{Result, Store},

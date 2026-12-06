@@ -10,19 +10,29 @@ import { Icon } from '../../components/Icon';
 import { useTranslation } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
 import { CollectionDialog, type CollectionForm } from './collections/CollectionDialog';
+import { RequestHistory } from './collections/RequestHistory';
 import { CollectionTreeView } from './collections/CollectionTreeView';
 import {
   folderName,
+  changedItemPath,
+  type RelocateApiRequest,
   rowKey,
   visibleRows,
   type ApiRow,
+  type OpenApiRequest,
   type TreeAction,
   type TreeItem,
 } from './collections/model';
 import { useCollections } from './collections/useCollections';
 import './api.css';
 
-export default function ApiSidebar() {
+export default function ApiSidebar({
+  openRequest,
+  relocate,
+}: {
+  openRequest: OpenApiRequest;
+  relocate?: RelocateApiRequest;
+}) {
   const t = useTranslation();
   const { collections, problem, setProblem, refresh } = useCollections();
   const [expansion, setExpansion] = useState(new Map<string, boolean>());
@@ -40,6 +50,14 @@ export default function ApiSidebar() {
   }
   async function apply(root: string, action: TreeAction, destinationRoot?: string) {
     await call('api_tree_apply', { root, action, destinationRoot });
+    if (
+      (action.kind === 'move' || action.kind === 'rename') &&
+      (!destinationRoot || destinationRoot === root)
+    ) {
+      const row = rows.find((r) => r.root === root && r.path === action.path);
+      const next = changedItemPath(action, row?.kind === 'collection' ? undefined : row?.kind);
+      if (next && next !== action.path) relocate?.(root, action.path, next);
+    }
     if (action.kind === 'create') expand(root, action.parent);
     if (action.kind === 'move') expand(destinationRoot ?? root, action.parent);
     await refresh();
@@ -87,6 +105,11 @@ export default function ApiSidebar() {
       create('request');
       create('folder');
     }
+    if (row.kind === 'request' && !row.error)
+      items.push(
+        { label: t('api.openRequest'), run: () => openRequest(row) },
+        { label: t('api.openNewTab'), run: () => openRequest(row, true) },
+      );
     if (row.kind === 'request' || row.error)
       items.push({ label: t('api.source'), run: () => source(row) });
     if (row.kind === 'collection') {
@@ -176,7 +199,7 @@ export default function ApiSidebar() {
           rows={rows}
           searching={!!query.trim()}
           menu={itemMenu}
-          source={source}
+          activate={(row) => (row.error ? source(row) : openRequest(row))}
           toggle={(row) => {
             expand(row.root, row.path, !row.expanded);
             if (!row.expanded) void refresh();
@@ -190,6 +213,7 @@ export default function ApiSidebar() {
           </p>
         )
       )}
+      {!!collections?.length && <RequestHistory collections={collections} open={openRequest} />}
       {menu && <ContextMenu {...menu} close={() => setMenu(null)} label={t('api.menu')} />}
       {form && <CollectionDialog form={form} close={() => setForm(null)} />}
     </section>

@@ -1,0 +1,220 @@
+import { useMemo, useRef, useState } from 'react';
+import DOMPurify from 'dompurify';
+import { useTranslation } from '../../../lib/i18n';
+import { useApiEditors } from '../ApiEditors';
+import { responseBytes, responseText, contentType } from './responseModel';
+import { ResponseTree } from './ResponseTree';
+import type { HttpResponse } from './types';
+
+const inlineTags = [
+  'article',
+  'section',
+  'div',
+  'p',
+  'span',
+  'strong',
+  'b',
+  'em',
+  'i',
+  's',
+  'small',
+  'sup',
+  'sub',
+  'br',
+  'hr',
+  'pre',
+  'code',
+  'blockquote',
+  'ul',
+  'ol',
+  'li',
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'th',
+  'td',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+];
+export function inertHtml(source: string) {
+  const html = DOMPurify.sanitize(source, {
+    ALLOWED_TAGS: inlineTags,
+    ALLOWED_ATTR: [],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  });
+  return (
+    '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'">' +
+    html
+  );
+}
+type BodyProps = {
+  response: HttpResponse;
+  previous: HttpResponse | null;
+  onSaveToFile: () => void;
+};
+export function ResponseBody(props: BodyProps) {
+  const t = useTranslation();
+  const coding = props.response.headers
+    .filter((h) => h.name.toLowerCase() === 'content-encoding')
+    .map((h) => h.value)
+    .join(', ');
+  if (coding && coding.toLowerCase() !== 'identity')
+    return (
+      <div className="api-response-details">
+        <p>{t('api.encodedBody', { coding })}</p>
+        <button onClick={props.onSaveToFile}>{t('api.resendFile')}</button>
+      </div>
+    );
+  return <DecodedBody {...props} />;
+}
+function DecodedBody({ response, previous, onSaveToFile }: BodyProps) {
+  const t = useTranslation(),
+    { CodeEditor, DiffEditor, Pdf } = useApiEditors();
+  const mime = contentType(response);
+  const binary = /^(image\/|application\/pdf)/i.test(mime);
+  const [mode, setMode] = useState<'raw' | 'pretty' | 'preview' | 'diff'>(
+    binary ? 'preview' : 'pretty',
+  );
+  const pendingFind = useRef(false);
+  const handleRef = useRef<{ find?(): void } | null>(null);
+  const [encoding, setEncoding] = useState('');
+  const [filter, setFilter] = useState('');
+  const [showLarge, setShowLarge] = useState(false);
+  const [error, setError] = useState('');
+  const bytes = useMemo(() => responseBytes(response.bodyBase64), [response]);
+  const source = useMemo(
+    () => (binary && mode === 'preview' ? '' : responseText(bytes, mime, encoding)),
+    [bytes, mime, encoding, mode, binary],
+  );
+  const xml = /xml/i.test(mime) || source.trimStart().startsWith('<');
+  const structured = xml || /json/i.test(mime) || /^[{[]/.test(source.trimStart());
+  const preview =
+    /^text\/html\b|^image\/(?:png|jpeg|webp|gif|bmp|avif)\b|^application\/pdf\b/i.test(mime);
+  const language = xml ? 'xml' : structured ? 'json' : 'plaintext';
+  const formatted = mode === 'pretty' && structured;
+  const large = bytes.length > 2 * 1024 * 1024;
+  const html = useMemo(
+    () => (mode === 'preview' && /^text\/html\b/i.test(mime) ? inertHtml(source) : null),
+    [mime, mode, source],
+  );
+  const old = useMemo(
+    () =>
+      mode === 'diff' && previous
+        ? responseText(responseBytes(previous.bodyBase64), contentType(previous), encoding)
+        : '',
+    [previous, mode, encoding],
+  );
+  const actual =
+    (mode === 'preview' && !preview) || (mode === 'pretty' && !structured) ? 'raw' : mode;
+  return (
+    <div
+      className="api-response-body"
+      onKeyDown={(event) => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.key.toLowerCase() === 'f' &&
+          !(event.target as HTMLElement).closest('.monaco-editor')
+        ) {
+          event.preventDefault();
+          if (actual === 'raw') handleRef.current?.find?.();
+          else {
+            pendingFind.current = true;
+            setMode('raw');
+          }
+        }
+      }}
+    >
+      {response.truncated && (
+        <div role="status">
+          {t('api.truncated')} <button onClick={onSaveToFile}>{t('api.resendFile')}</button>
+        </div>
+      )}
+      <div className="api-body-tools">
+        <select
+          value={actual}
+          aria-label={t('api.bodyView')}
+          onChange={(e) => setMode(e.target.value as typeof mode)}
+        >
+          {structured && <option value="pretty">{t('api.pretty')}</option>}
+          <option value="raw">{t('api.raw')}</option>
+          {preview && <option value="preview">{t('api.preview')}</option>}
+          {previous && <option value="diff">{t('api.compare')}</option>}
+        </select>
+        {formatted && (
+          <input
+            aria-label={xml ? 'XPath' : 'JSONPath'}
+            placeholder={xml ? 'XPath' : 'JSONPath'}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        )}
+        {!binary && (
+          <select
+            aria-label={t('api.encoding')}
+            value={encoding}
+            onChange={(e) => setEncoding(e.target.value)}
+          >
+            <option value="">{t('api.autoEncoding')}</option>
+            {['utf-8', 'euc-kr', 'utf-16le', 'utf-16be', 'shift_jis', 'windows-1252'].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      {actual === 'pretty' ? (
+        large && !showLarge ? (
+          <button className="api-expand-large" onClick={() => setShowLarge(true)}>
+            {t('api.openPretty')}
+          </button>
+        ) : (
+          <ResponseTree source={source} filter={filter} xml={xml} />
+        )
+      ) : actual === 'preview' ? (
+        html !== null ? (
+          <iframe sandbox="" referrerPolicy="no-referrer" title={t('api.preview')} srcDoc={html} />
+        ) : /^application\/pdf\b/i.test(mime) ? (
+          error ? (
+            <p role="alert">{error}</p>
+          ) : (
+            <Pdf data={response.bodyBase64} fail={setError} />
+          )
+        ) : (
+          <img
+            alt={t('api.preview')}
+            src={'data:' + mime.split(';')[0] + ';base64,' + response.bodyBase64}
+          />
+        )
+      ) : actual === 'diff' ? (
+        <DiffEditor
+          original={old}
+          modified={source}
+          language={language}
+          layout="inline"
+          readOnly
+          ariaLabel={t('api.compare')}
+        />
+      ) : (
+        <CodeEditor
+          value={source}
+          language={language}
+          readOnly
+          ariaLabel={t('api.raw')}
+          onReady={(handle) => {
+            handleRef.current = handle;
+            if (pendingFind.current) {
+              pendingFind.current = false;
+              handle.find?.();
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}

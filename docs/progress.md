@@ -66,7 +66,7 @@
 | MEM | 메모리 점검(2026-12-05). 디버그 빌드 실측(네트워크 기록을 켜지 않은 원시 CDP. Playwright 연결은 IPC 응답을 렌더러에 쌓아 수치가 부풀므로 쓰지 않음): 로컬 PowerShell 탭 열고 닫기 30회 뒤 렌더러 93MB에서 멈춤, TUI식 다시 그리기 3분·줄 쏟기 2분에도 렌더러 90~145MB에서 머묾, GC 뒤 JS 힙 10MB 안팎, Rust 9~13MB. 실사용 앱(Claude Code 탭 4개) 15분 동안 렌더러 420~440MB, Rust 18MB에서 크게 변하지 않음. 고침: OS 알림을 한 번 띄운 탭·채팅이 닫은 뒤에도 알림 제한기의 `Map`에 남던 누수(`WeakMap`), AM 줄 버퍼가 버린 긴 줄의 용량(최대 8MiB)을 세션 끝까지 들고 있던 것 시험 앱 4탭(스크롤백 가득) 렌더러 125MB 중 빈 앱 45MB, 탭당 약 20MB라 화면 차이 없이 줄일 여지는 작다. 사용자 판단으로 추가 작업 없이 마무리 | 없음. 참고 후보: 채팅 `items` 상한·가상화, 숨긴 탭의 `FailedCommandMarks` 갱신, 출력 IPC 바이너리화, AM 서브에이전트 누적, 상시 `screenReaderMode` |
 | RM | 앱 리소스 표시(roadmap §6.22) 구현: Rust `resources/`(프로세스 트리를 앱 본체·WebView·로컬 셸·기타로 나눠 CPU·메모리, SSH 첫 TCP 스트림·Telnet 소켓 바이트 계수, `app_resources`), 상태 줄 오른쪽 앱 합계와 구성별·탭별 표(`AppResources.tsx`·`resourceUsage.ts`), 왼쪽 포커스 탭 값. `listeners_windows`의 프로세스 이름 목록을 공용 `process_windows::entries`로 옮김. Windows: clippy, `cargo test` `resources`·`listeners`·`telnet` 30, typecheck·lint·format, vitest `monitoring`·i18n·토큰, 실제 앱 `npm run test:app-resources` PASS 5(앱 CPU·메모리, 셸 탭 값, PowerShell 200MB·바쁜 루프가 탭에 잡힘 273MB·6.2%, 구성 표 WebView 6개, 종료 뒤 2.6MB로 복귀), 실제 OpenSSH `npm run probe:engine` PASS 76(새 단계: 연결 계수기가 터미널 출력 약 400kB를 수신으로 셈, 앞 단계의 SFTP 큐 포함 누적 수신 208MB·송신 272MB). `-Native` 게이트에 추가. RM.2(2026-12-06): 앱 GPU(`resources/gpu*.rs`, Windows PDH·macOS IOKit), 2분 추세(`resourceHistory.ts`, `components/Sparkline.tsx`, 상세 `ResourceDetails.tsx` 카드 4개), 에이전트 세션 CPU·메모리(크레이트 `processes.rs`·Codex 잠금 pid, `resources/trees.rs`, 모니터 `processUse.ts`), 모니터·사이드바 탭·검색 칸·나누기 막대·스크롤바 투명도. Windows(미커밋 소스): `cargo test --workspace` 1058·크레이트 103, clippy·fmt, vitest 2281, Playwright 921(새: 모니터 투명도, 사이드바·스크롤바 투명도), 실제 앱 `test:app-resources` PASS 7(GPU, 추세 카드 포함), WSL에서 폴링 스크립트의 하위 프로세스·잠금 pid 추출 확인 | Mac 실기기(M.47, M.62 GPU 실사용 값·투명도, [arm64 CI 회귀 결과](verification/api-workbench.md#macos에서-발견한-앱-종료)), Telnet·FTP 탭 실제 앱, SSH 서버의 에이전트 세션 자원 실제 앱 |
 | TW.11 | 한 줄로 이어진 분할선 함께 움직이기(roadmap §6.8, 사용자 요청): `app/dividerLinks.ts`(같은 방향·같은 선 2px 이내·끝과 끝이 맞닿은 분할선 묶기, 묶음의 공통 범위로 이동, 끄는 중 8px 안이면 이웃 선에 붙기, 균등), `ResizeHandle`의 끌기 시작·끝(`Alt`면 하나만), `WorkspaceGrid`·`useWorkspaceLayout`. Windows: typecheck·lint·format, vitest `dividerLinks` 6·`workspaceLayout`·`workspaceDrop`(99), Playwright `workspace-grid.spec` 16(새 시험: 2 × 2 함께 끌기, `Alt` 하나만, 키보드, 붙은 뒤 함께, 더블클릭 균등). `test-native.mjs`의 2 × 2 분할선 단언을 네 칸 변경으로 고치고 끌기 방향을 왼쪽으로 바꿈(오른쪽으로 끌면 아래 오른쪽 칸이 함께 좁아져 이어지는 탭 끌기가 최소 폭 때문에 나누지 않고 합침). 실제 OpenSSH `npm run test:native -- --reuse-build` PASS 79 | Mac에서 `Option` 끌기(M.14 범위) |
-| AP | AP.0에서 SSH·의존성·웹뷰 실측. AP.1에서 v1 컬렉션 생성·다시 열기, SQLite 경로 복원, 사이드바 `API` 트리 조작·외부 변경 다시 읽기 구현. Windows 실제 앱과 디스크에서 확인. [명령·검증 범위](verification/api-workbench.md#ap1-컬렉션과-사이드바) | AP.2 요청 탭·HTTP 엔진부터 AP.14까지. 첫 이정표 AP.4, MacBook 제품 UI 검증 AP.14 |
+| AP | AP.0 실측, AP.1 컬렉션·사이드바, AP.2 요청 탭·로컬 HTTP/HTTPS 엔진·응답 보기·인증·쿠키·기록 구현. Windows 전체 게이트·실제 앱, macOS arm64 CI·앱 번들 통과. [검증 범위](verification/api-workbench.md#ap2-요청-편집과-http-왕복) | AP.3 변수·환경·동적 값·추출부터 AP.14까지. 첫 이정표 AP.4, MacBook 제품 UI 검증 AP.14 |
 | 구조 | [architecture-review](architecture-review.md)의 열린 ID(B1, B3·B5·U5 나머지, B4, B8, U1~U3, U6, T5) | ID 단위 별도 작업 |
 
 ## 다음 첫 행동
@@ -79,7 +79,7 @@
 6. FX: 사람이 Mac `tauri dev`나 `.app`에서 파일 패널 주소줄의 한글 조합 중 `Enter`·`Tab`을 확인한다(M.35). 사람이 Mac `.app`에서 FX.2(M.39), FX.6(M.40), FX.3(M.41), FX.4(M.43), FX.5(M.45)를 본다. FX의 구현은 끝났다.
 7. AM: Mac에서 M.46을 본다. Claude Code가 있는 SSH 서버가 생기면 서버 세션 읽기를 확인한다.
 8. AW·GV: 구현과 Windows 실제 앱 확인은 끝났다. Mac에서 M.49~M.61을 보고, 실제 CLI가 있는 SSH 서버가 생기면 상태 훅 설치 뒤의 실제 턴과 에이전트 채널 왕복을 확인한다.
-9. AP.2는 사이드바의 HTTP 요청을 [요청 탭](design/api-workbench.md#42-요청-탭)에서 열고, 메서드·URL 편집과 저장 중 외부 변경 충돌 처리를 연결하는 것부터 시작한다.
+9. AP.3은 [변수의 범위와 우선순위](design/api-workbench.md#51-범위와-우선순위)에 따라 환경·컬렉션·폴더·요청 변수를 해석하고, 같은 이름의 변수를 덮어쓰는 순서와 미정의·순환 참조부터 검증한다.
 
 ## 기능 영역별 상태
 
@@ -122,7 +122,7 @@
 | 에이전트 모니터 | AM.0~AM.9 | AM.0~AM.7·AM.9 구현, Windows 자동·실제 앱 검사 | 상태 줄 실값, SSH 서버 실환경, Mac, 후속 항목, AM.8(선택) |
 | 에이전트 작업 흐름 | AW.1~AW.12 | 구현·문서. Windows 자동·실제 앱 검사, 실제 CLI 턴으로 상태·복원·채널 확인 | Mac(M.49~M.55, M.60), 실제 CLI가 있는 SSH 서버 |
 | 앱 리소스 표시 | RM | 구현(RM.2 GPU·추세·에이전트 세션 자원 포함), Windows 실제 앱 검사 | Mac(M.47, M.62) |
-| API 작업대 | AP.0~AP.14 | AP.0 실측·저장 형식, AP.1 컬렉션 폴더·사이드바 트리 | AP.2~AP.14 |
+| API 작업대 | AP.0~AP.14 | 실측·컬렉션 형식, 사이드바, HTTP/HTTPS 요청 편집·전송·응답 탐색 | AP.3~AP.14 |
 
 ## 알려진 제한
 

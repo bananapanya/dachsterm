@@ -103,6 +103,10 @@ function documentHandle(
   const convert = (id: string) => editor.getAction(id)?.run() ?? Promise.resolve();
   const handle: EditorHandle = {
     focus: () => editor.focus(),
+    find: () => {
+      editor.focus();
+      void editor.getAction('actions.find')?.run();
+    },
     getValue: () => model.getValue(),
     version: () => model.getAlternativeVersionId(),
     markClean: (version) => {
@@ -155,7 +159,16 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
   const applyingValue = useRef(false);
   const theme = useEditorTheme();
   const view = useSyncExternalStore(subscribeEditorView, getEditorView);
-  const initial = useRef({ value, language, readOnly, ariaLabel, theme, view });
+  const initial = useRef({
+    value,
+    language,
+    readOnly,
+    ariaLabel,
+    theme,
+    view,
+    singleLine: props.singleLine,
+    placeholder: props.placeholder,
+  });
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
@@ -172,6 +185,25 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
       model,
       readOnly: first.readOnly,
       ariaLabel: first.ariaLabel,
+      ...(first.singleLine
+        ? {
+            lineNumbers: 'off',
+            glyphMargin: false,
+            folding: false,
+            minimap: { enabled: false },
+            lineDecorationsWidth: 0,
+            lineNumbersMinChars: 0,
+            overviewRulerLanes: 0,
+            wordWrap: 'off',
+            renderLineHighlight: 'none',
+            contextmenu: false,
+            tabIndex: 0,
+            tabFocusMode: true,
+            scrollbar: { horizontal: 'hidden', vertical: 'hidden', handleMouseWheel: false },
+            padding: { top: 5 },
+            placeholder: first.placeholder,
+          }
+        : {}),
     });
     editorRef.current = editor;
     const document = documentHandle(editor, model, (dirty) =>
@@ -180,11 +212,17 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
     resetClean.current = document.resetClean;
     const changes = model.onDidChangeContent(() => {
       if (applyingValue.current) return;
+      if (first.singleLine && model.getLineCount() > 1) {
+        model.setValue(model.getValue().replace(/[\r\n]+/g, ' '));
+        editor.setPosition(new monaco.Position(1, model.getLineMaxColumn(1)));
+        return;
+      }
       latest.current.onChange?.();
       document.update();
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => latest.current.onSave?.());
-    addViewActions(editor);
+    if (first.singleLine) editor.addCommand(monaco.KeyCode.Enter, () => {});
+    else addViewActions(editor);
     latest.current.onReady?.(document.handle);
     return () => {
       changes.dispose();
@@ -215,8 +253,8 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
     editorRef.current?.updateOptions(fontOptions(theme));
   }, [theme]);
   useEffect(() => {
-    editorRef.current?.updateOptions(viewOptions(view));
-  }, [view]);
+    if (!props.singleLine) editorRef.current?.updateOptions(viewOptions(view));
+  }, [view, props.singleLine]);
 
   return <div ref={host} className="editor-host" />;
 }

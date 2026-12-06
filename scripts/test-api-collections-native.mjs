@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 import { launchNativeApp } from './lib/native-app.mjs';
+import { testApiRequest } from './lib/test-api-request.mjs';
 import { answerPicker } from './lib/native-picker.mjs';
 import { foldSidebar, showSidebarView } from './native-workspace.mjs';
 
@@ -156,6 +157,7 @@ try {
   console.log(
     'PASS restart restores the tree and a moved collection reopens with its original UUID',
   );
+  await testApiRequest(page, newRoot, path.join('접수', file), path.join(data, 'api', manifest.id));
 } finally {
   try {
     await app?.stop();

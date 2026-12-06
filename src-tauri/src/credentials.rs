@@ -11,6 +11,13 @@ pub fn get(id: &str) -> Result<Zeroizing<String>> {
         .map(Zeroizing::new)
         .map_err(|_| Msg::NATIVE_CREDENTIALS_UNABLE_TO_READ_SAVED_CREDENTIALS.into())
 }
+pub fn get_optional(id: &str) -> Result<Option<Zeroizing<String>>> {
+    match entry(id)?.get_password() {
+        Ok(value) => Ok(Some(Zeroizing::new(value))),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err(Msg::NATIVE_CREDENTIALS_UNABLE_TO_READ_SAVED_CREDENTIALS.into()),
+    }
+}
 pub fn set(id: &str, value: &str) -> Result<()> {
     entry(id)?
         .set_password(value)

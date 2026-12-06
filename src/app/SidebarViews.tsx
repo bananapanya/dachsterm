@@ -11,6 +11,7 @@ import type { FileTabOpeners } from './useFileTabs';
 const ApiSidebar = lazy(() => import('../features/api/ApiSidebar'));
 
 export function SidebarViews({
+  api,
   visible,
   view,
   session,
@@ -23,6 +24,7 @@ export function SidebarViews({
   git,
   files,
 }: {
+  api: Pick<ReturnType<typeof import('./useApiTabs').useApiTabs>, 'open' | 'relocate'>;
   visible: boolean;
   view: SidebarView;
   session: TerminalSession | undefined;
@@ -100,7 +102,7 @@ export function SidebarViews({
       >
         {visible && view === 'api' && (
           <Suspense fallback={null}>
-            <ApiSidebar />
+            <ApiSidebar openRequest={api.open} relocate={api.relocate} />
           </Suspense>
         )}
       </div>
