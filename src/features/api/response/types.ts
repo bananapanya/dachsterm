@@ -20,6 +20,7 @@ export type HttpResponse = {
   truncated: boolean;
   tlsUnverified: boolean;
   historyError?: string;
+  cookieError?: string;
   bodyBase64: string;
   headers: HttpHeader[];
   sent: { method: string; url: string; headers: HttpHeader[]; body: string };

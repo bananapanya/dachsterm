@@ -114,6 +114,8 @@ pub struct Response {
     pub sent: Sent,
     pub timeline: Vec<Hop>,
     pub tls_unverified: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cookie_error: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Header {

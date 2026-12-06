@@ -150,7 +150,7 @@ export function useRequest(root: string, path: string) {
       });
       if (runId.current === id && response) {
         setResponses((old) => [response, ...old.slice(0, 1)]);
-        setNotice(response.historyError ?? '');
+        setNotice([response.cookieError, response.historyError].filter(Boolean).join(' '));
         window.dispatchEvent(new Event('dachsterm-api-changed'));
       }
     } catch (e) {

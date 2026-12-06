@@ -444,3 +444,41 @@ async fn structured_credentials_are_masked_in_the_sent_view_for_each_form() {
         assert!(!sent.body.contains(&secret));
     }
 }
+
+#[tokio::test]
+async fn cookie_write_failure_returns_the_received_redirect_without_retrying_the_post() {
+    let (url, server) = listener().await;
+    let root = tempfile::tempdir().unwrap();
+    let cookies = jar(root.path());
+    cookies
+        .header(&url::Url::parse(&url).unwrap())
+        .await
+        .unwrap();
+    fs::create_dir_all(root.path().join("private/cookies.enc")).unwrap();
+    let handler = tokio::spawn(async move {
+        let (mut sock, _) = server.accept().await.unwrap();
+        request(&mut sock).await;
+        reply(
+            &mut sock,
+            "307 Temporary Redirect",
+            "Location: /again\r\nSet-Cookie: sid=local; Path=/\r\nConnection: close\r\n",
+            b"accepted",
+        )
+        .await;
+    });
+    let res = HttpEngine::default()
+        .send(
+            input(json!({"method":"POST","url":url})),
+            "",
+            &cookies,
+            root.path(),
+            None,
+        )
+        .await
+        .unwrap();
+    handler.await.unwrap();
+    assert!(res.cookie_error.is_some());
+    assert_eq!(res.timeline.len(), 1);
+    assert_eq!(res.status, 307);
+    assert_eq!(plain(&res), b"accepted");
+}

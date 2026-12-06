@@ -6,6 +6,7 @@
   "native.apiRequest.cancelled": "Request cancelled.",
   "native.apiRequest.runId": "This request ID is invalid or already in use.",
   "native.apiRequest.saveResponse": "Save response body",
+  "native.apiHttp.cookie": "The response was received, but its cookies could not be stored. {detail}",
   "native.apiHttp.invalid": "Check the HTTP request method, URL, headers, body, and settings.",
   "native.apiHttp.timeout": "The HTTP request timed out.",
   "native.apiHttp.exchange": "Could not complete the HTTP exchange.",

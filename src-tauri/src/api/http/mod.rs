@@ -82,6 +82,7 @@ impl HttpEngine {
             let status = parts.status;
             hop.status = status.as_u16();
             unverified |= exchange.url.scheme() == "https" && !settings.verify_tls;
+            let mut cookie_error = None;
             if settings.cookies {
                 let values = parts
                     .headers
@@ -89,11 +90,14 @@ impl HttpEngine {
                     .iter()
                     .filter_map(|v| v.to_str().ok().map(str::to_owned))
                     .collect::<Vec<_>>();
-                if !values.is_empty() {
-                    cookies.store(&exchange.url, values).await?;
+                if !values.is_empty()
+                    && let Err(detail) = cookies.store(&exchange.url, values).await
+                {
+                    cookie_error = Some(Msg::NATIVE_API_HTTP_COOKIE.format(&[("detail", &detail)]));
                 }
             }
-            if settings.follow_redirects
+            if cookie_error.is_none()
+                && settings.follow_redirects
                 && matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308)
                 && let Some(location) = parts.headers.get(header::LOCATION)
             {
@@ -129,6 +133,7 @@ impl HttpEngine {
                 sent,
                 timeline,
                 tls_unverified: unverified,
+                cookie_error,
             });
         }
     }
