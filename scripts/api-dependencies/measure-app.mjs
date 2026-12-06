@@ -35,6 +35,22 @@ function packageVersions(lock) {
   );
 }
 
+function pinTransitives(manifest, original, candidates) {
+  const appNames = new Set(original.map((id) => id.split('@')[0]));
+  const direct = manifest.split('[dependencies]\n')[1];
+  const directNames = new Set([...direct.matchAll(/^([\w-]+) = /gm)].map((match) => match[1]));
+  const pins = [];
+  for (const id of candidates) {
+    const [name, version] = id.split('@');
+    if (appNames.has(name) || directNames.has(name) || name === 'api-dependency-probe') continue;
+    pins.push(
+      `pin${pins.length} = { package = "${name}", version = "=${version}", default-features = false }`,
+    );
+  }
+  // Cargo resolves every target into the lock. No target links these constraints.
+  return manifest + "\n[target.'cfg(any())'.dependencies]\n" + pins.join('\n') + '\n';
+}
+
 try {
   const rev = git('rev-parse', 'HEAD');
   console.log('Product source', rev);
@@ -65,6 +81,11 @@ try {
     '\n',
   );
   manifest = replaceOnce(manifest, '[workspace]\n', '');
+  const original = packageVersions(read('Cargo.lock'));
+  const candidates = packageVersions(
+    readFileSync(path.join(import.meta.dirname, 'Cargo.lock'), 'utf8').replaceAll('\r\n', '\n'),
+  );
+  manifest = pinTransitives(manifest, original, candidates);
   const appManifest = read('src-tauri/Cargo.toml');
   const tauriVersion = /^tauri = \{ version = "(=[^"]+)"/m.exec(appManifest)?.[1];
   if (!tauriVersion) throw new Error('Product Tauri version missing');
@@ -105,11 +126,14 @@ try {
       });
     }
   }
-  const original = packageVersions(read('Cargo.lock'));
   execFileSync('cargo', ['tree', '-p', 'api-dependency-probe', '--depth', '0'], { cwd: snapshot });
   const resolved = new Set(packageVersions(read('Cargo.lock')));
   const replaced = original.filter((p) => !resolved.has(p));
   if (replaced.length) throw new Error(`Product lock versions changed: ${replaced.join(', ')}`);
+  const known = new Set([...original, ...candidates]);
+  const unexpected = [...resolved].filter((p) => !known.has(p));
+  if (unexpected.length)
+    throw new Error(`Unpinned candidate dependencies: ${unexpected.join(', ')}`);
   console.log('Product lock preserved:', original.length, 'packages');
   measureCandidates(probe);
 } finally {
