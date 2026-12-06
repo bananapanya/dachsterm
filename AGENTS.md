@@ -39,7 +39,7 @@ Mac 실행 결과와 알려진 차이는 [macos-readiness](docs/verification/mac
 브랜치 규칙:
 
 - `dev`가 통합 브랜치다. 작업 브랜치와 worktree는 `dev`에서 만들고 `dev`에 병합한다.
-- `dev`와 작업 브랜치는 언제든 푸시해도 된다. CI는 `main` 푸시와 `main` 대상 PR에서만 돈다.
+- `dev`와 작업 브랜치는 언제든 푸시해도 된다. 전체 CI는 `main` 푸시와 `main` 대상 PR에서만 돈다. `main` 밖 푸시에는 `macos-clippy.yml`이 macOS `cargo fmt`·`clippy`만 돌린다. 로컬 게이트는 Windows뿐이어서 `#[cfg(windows)]`에서만 쓰는 코드 같은 macOS 컴파일 오류를 여기서 잡는다. 작업 브랜치를 `dev`에 병합하기 전에 이 결과가 통과인지 `gh run list --workflow macos-clippy.yml --branch <브랜치>`로 확인한다.
 - `main`은 사용자가 요청할 때만 `dev`로 fast-forward해 푸시한다(`git push origin dev:main`). 이때 Windows·macOS CI가 한 번 돈다. `main`에 직접 커밋하지 않는다.
 - `dev`에서 CI가 필요하면 Actions의 `workflow_dispatch`로 `dev`를 지정해 수동 실행한다.
 - 병합한 작업 브랜치는 로컬과 원격에서 바로 지운다. 원격에는 `main`과 `dev`, 진행 중인 작업 브랜치만 남긴다.
