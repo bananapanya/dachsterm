@@ -154,3 +154,9 @@ curl 명령은 새 컬렉션으로 가져오거나 열린 요청의 주소에 �
 ### AP.3·AP.4 CI
 
 첫 macOS 전체 CI에서 Chromium 자동완성 시험 1건이 실패했다. 실패 화면에는 기대한 변수가 표시됐고 Monaco가 제안 항목의 접근성 역할을 Windows에서는 `listitem`, macOS에서는 `option`으로 제공했다. 시험이 목록 안에서 같은 접근성 이름으로 항목을 선택하도록 고친 뒤 Windows Chromium에서 재시도 없이 4회 연속 통과했다. [첫 macOS 전체 실행](https://github.com/bananapanya/dachsterm/actions/runs/47650561778)
+
+Windows 전체 CI는 제품 커밋 `8035c9c`에서 통과했다. Vitest 2,304건, Chromium Playwright 933건이 첫 실행에서 통과했고 기존 `kube-problems.spec.ts` 1건은 재시도에서 통과했다. Rust 앱 라이브러리는 1,110건 통과·24건 무시였으며 의존성 감사에서 기존 예외 1건, 공지 593개의 라이선스 원문 검토 대기 0건을 확인했다. [Windows 전체 게이트](https://github.com/bananapanya/dachsterm/actions/runs/47650562048/job/146085404088)
+
+Windows 11 로컬에서 `CI=true`로 `scripts/verify-windows.ps1` 전체 게이트도 통과했다. 제품 소스는 `8035c9c`이며 Chromium UI 시험 934건이 재시도 없이 통과했다.
+
+자동완성 시험을 수정한 `27c764b`의 Apple Silicon CI에서 `bash scripts/verify-macos.sh --package`가 통과했다. Vitest 2,304건, Playwright 942건, Rust 앱 라이브러리 1,152건 통과·16건 무시였고 디버그 `DachsTerm.app`을 생성했다. MacBook에서의 WKWebView·Keychain·파일 선택기 실기기 확인은 AP.14에 남아 있다. [macOS 전체 게이트와 앱 번들](https://github.com/bananapanya/dachsterm/actions/runs/47652275740/job/146090821070)
