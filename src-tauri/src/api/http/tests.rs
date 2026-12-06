@@ -220,14 +220,14 @@ async fn timeout_and_cancellation_close_the_socket_and_preserve_the_destination(
         let mut send = Box::pin(engine.send(req, "", &cookies, tmp.path(), Some(&out)));
         tokio::select! {_ = rx => {},_ = &mut send => panic!("response completed early")}
         if cancel {
-            // Wait until the body has reached the temporary file, then cancel the
-            // pending stream. This exercises cleanup after the first disk write.
-            let written = async {
+            // Windows directory entries may retain the size at creation while a
+            // writer is open. Cancel after the temporary destination exists.
+            let created = async {
                 loop {
                     if fs::read_dir(tmp.path())
                         .unwrap()
                         .filter_map(|e| e.ok())
-                        .any(|e| e.path() != out && e.metadata().is_ok_and(|m| m.len() == 5))
+                        .any(|e| e.path() != out && e.file_type().is_ok_and(|ty| ty.is_file()))
                     {
                         break;
                     }
@@ -235,7 +235,7 @@ async fn timeout_and_cancellation_close_the_socket_and_preserve_the_destination(
                 }
             };
             tokio::select! {
-                result=tokio::time::timeout(Duration::from_secs(5), written) => result.unwrap(),
+                result=tokio::time::timeout(Duration::from_secs(5), created) => result.unwrap(),
                 _ = &mut send => panic!("response completed early")
             }
             drop(send);
