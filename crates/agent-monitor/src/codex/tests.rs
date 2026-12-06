@@ -310,6 +310,7 @@ fn found(path: &str, size: usize) -> FoundCodex {
             size: size as u64,
         },
         name: Some("login form".into()),
+        pid: None,
     }
 }
 

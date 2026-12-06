@@ -4,6 +4,7 @@ import { conflictLines } from './conflicts';
 import { drawDetail, stateLabel } from './drawDetail';
 import { drawEnded, drawEndedDetail } from './drawEnded';
 import { drawMessageLog } from './drawMessages';
+import { formatMemory, formatPercent } from './processUse';
 import { machineColor, machineName, sessionColors, type Geometry } from './drawTop';
 import { cacheHit, cellLength, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
@@ -16,6 +17,9 @@ const COLUMNS: Column[] = [
   { key: 'session', title: 'agentMonitor.colSession', width: 16, drop: 0 },
   { key: 'state', title: 'agentMonitor.colState', width: 11, drop: 0 },
   { key: 'context', title: 'agentMonitor.colContext', width: 18, drop: 0 },
+  // What a session's processes use stays at any width, as the session's state does.
+  { key: 'cpu', title: 'agentMonitor.colCpu', width: 6, drop: 0 },
+  { key: 'memory', title: 'agentMonitor.colMemory', width: 7, drop: 0 },
   { key: 'age', title: 'agentMonitor.colAge', width: 6, drop: 3 },
   { key: 'cache', title: 'agentMonitor.colCache', width: 6, drop: 2 },
   { key: 'tools', title: 'agentMonitor.colTools', width: 6, drop: 2 },
@@ -97,6 +101,14 @@ export function drawTable(
           grid.text(cx + 13, ry, value, s.context.percent > 80 ? p.warning : p.text);
           break;
         }
+        case 'cpu': {
+          const cpu = s.resources?.cpu ?? null;
+          grid.text(cx, ry, formatPercent(cpu), cpu !== null && cpu >= 50 ? p.yellow : p.text);
+          break;
+        }
+        case 'memory':
+          grid.text(cx, ry, s.resources ? formatMemory(s.resources.memory) : '-', p.text);
+          break;
         case 'age':
           grid.text(
             cx,
@@ -155,7 +167,16 @@ export function drawTable(
   const actor = scene.actors[selected];
   if (!actor) return;
   const lines = conflictLines(conflicts, actor.session.key, numbers);
-  drawDetail(grid, actor, lines, detail, t, nowMs, scene.messages.of(actor.key));
+  drawDetail(
+    grid,
+    actor,
+    lines,
+    detail,
+    t,
+    nowMs,
+    scene.messages.of(actor.key),
+    scene.use.of(actor.key),
+  );
 }
 
 const logLabel: Record<LogKind, MessageKey> = {

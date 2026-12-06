@@ -41,6 +41,16 @@
 .glass-fallback {
   display: none;
 }
+/* An opaque scrollbar track would cover what the window shows behind it. Chromium only: WebKit
+   on macOS draws overlay scrollbars over the content. */
+:root[data-transparent='true'] {
+  scrollbar-color: color-mix(
+      in srgb,
+      var(--color-border-default) var(--window-opacity, 100%),
+      transparent
+    )
+    transparent;
+}
 :root[data-native-glass='unavailable'] .glass-fallback {
   display: block;
 }

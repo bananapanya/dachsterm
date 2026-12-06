@@ -1,7 +1,18 @@
 import { call, desktop, errorText } from '../../lib/ipc';
+import { emptyHistory, record, type ResourceHistory } from './resourceHistory';
 
-/** CPU is a percent of the whole machine; `null` until a second reading gives an interval. */
-export type Share = { cpu: number | null; memory: number; processes: number };
+/**
+ * CPU is a percent of the whole machine and GPU of its busiest engine; both `null` until a second
+ * reading gives an interval, and GPU also where the system does not tell it. GPU memory is `null`
+ * where the system keeps none per process (macOS).
+ */
+export type Share = {
+  cpu: number | null;
+  memory: number;
+  processes: number;
+  gpu: number | null;
+  gpuMemory: number | null;
+};
 export type Network = {
   received: number;
   sent: number;
@@ -24,7 +35,12 @@ export type AppResourceReport = {
   network: Network;
   tabs: TabUsage[];
 };
-export type AppResourceState = { report: AppResourceReport | null; error: string };
+export type AppResourceState = {
+  report: AppResourceReport | null;
+  error: string;
+  /** The readings this window took while something showed them. */
+  history: ResourceHistory;
+};
 
 /** How often the app's own use is read while something on screen shows it. */
 export const POLL_MS = 2000;
@@ -59,7 +75,7 @@ export function sortTabs(tabs: readonly TabUsage[]): TabUsage[] {
   );
 }
 
-let state: AppResourceState = { report: null, error: '' };
+let state: AppResourceState = { report: null, error: '', history: emptyHistory() };
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;
 let pending = false;
@@ -74,9 +90,10 @@ async function poll() {
   if (pending || document.hidden) return;
   pending = true;
   try {
-    publish({ report: await call<AppResourceReport>('app_resources'), error: '' });
+    const report = await call<AppResourceReport>('app_resources');
+    publish({ report, error: '', history: record(state.history, report) });
   } catch (e) {
-    publish({ report: state.report, error: errorText(e) });
+    publish({ ...state, error: errorText(e) });
   } finally {
     pending = false;
   }

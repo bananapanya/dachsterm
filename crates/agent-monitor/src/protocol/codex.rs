@@ -14,7 +14,8 @@
 use crate::discovery::{Discovery, FoundCodex};
 use crate::ended::{FoundEnded, Program};
 
-pub(super) const DISCOVER: &str = r#"C="${CODEX_HOME:-$HOME/.codex}"
+pub(super) const DISCOVER: &str = r#"G=
+C="${CODEX_HOME:-$HOME/.codex}"
 e() { printf '\n@@%s\n' "$N"; }
 z() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
 if [ -d "$C/thread-writer-locks" ]; then
@@ -22,7 +23,7 @@ if [ -d "$C/thread-writer-locks" ]; then
   for l in "$C"/thread-writer-locks/*.lock; do [ -f "$l" ] && set -- "$@" "$l"; done
   q=; o=; P=0
   if [ -r /proc/locks ]; then P=1; q=$(grep FLOCK /proc/locks 2>/dev/null)
-  elif [ $# -gt 0 ] && command -v lsof >/dev/null 2>&1; then P=2; o=$(lsof -Fn -- "$@" 2>/dev/null)
+  elif [ $# -gt 0 ] && command -v lsof >/dev/null 2>&1; then P=2; o=$(lsof -Fpn -- "$@" 2>/dev/null)
   fi
   for l in "$@"; do
     i=${l##*/}; i=${i%.lock}
@@ -37,12 +38,19 @@ if [ -d "$C/thread-writer-locks" ]; then
       *) h=2;;
     esac
     [ "$h" = 0 ] && continue
+    k=
+    case $P in
+      1) k=$(printf '%s\n' "$q" | awk -v n=":$n " 'index($0, n) { for (i = 1; i <= NF; i++) if ($i == "FLOCK") { print $(i + 3); exit } }');;
+      2) k=$(printf '%s\n' "$o" | awk -v f="/$i.lock" '/^p/ { p = substr($0, 2) } /^n/ && substr($0, length($0) - length(f) + 1) == f { print p; exit }');;
+    esac
+    case $k in ''|*[!0-9]*) k=;; esac
     for t in "$C"/sessions/*/*/*/rollout-*-"$i".jsonl; do
       [ -f "$t" ] || continue
       if [ "$h" = 2 ]; then
         [ -n "$(find "$t" -mmin -10 2>/dev/null)" ] && ps -A 2>/dev/null | grep -q '[c]odex' || continue
       fi
       printf '@@K %s %s %s\n' "$i" "$(z "$t")" "$t"; e
+      [ -n "$k" ] && { printf '@@Q %s %s\n' "$i" "$k"; e; G="$G $k"; }
       [ -f "$C/session_index.jsonl" ] && { printf '@@N %s\n' "$i"; grep -F "\"$i\"" "$C/session_index.jsonl" 2>/dev/null | tail -n 1; e; }
     done
   done
@@ -80,7 +88,7 @@ fn name(id: &str, body: &[u8]) -> Option<String> {
         .map(|(_, name)| name)
 }
 
-/// `K` and `N` records of the running sessions.
+/// `K`, `N` and `Q` (`<id> <pid>`, the process holding the lock) records of the running sessions.
 pub(super) fn discovery_record(discovery: &mut Discovery, tag: &str, args: &str, body: &[u8]) {
     match tag {
         "K" => {
@@ -91,6 +99,7 @@ pub(super) fn discovery_record(discovery: &mut Discovery, tag: &str, args: &str,
                     id: id.to_owned(),
                     rollout,
                     name: None,
+                    pid: None,
                 });
             }
         }
@@ -98,6 +107,13 @@ pub(super) fn discovery_record(discovery: &mut Discovery, tag: &str, args: &str,
             let id = args.trim();
             if let Some(session) = discovery.codex.iter_mut().rev().find(|s| s.id == id) {
                 session.name = name(id, body);
+            }
+        }
+        "Q" => {
+            if let Some((id, pid)) = args.trim().split_once(' ')
+                && let Some(session) = discovery.codex.iter_mut().rev().find(|s| s.id == id)
+            {
+                session.pid = pid.parse().ok();
             }
         }
         _ => {}

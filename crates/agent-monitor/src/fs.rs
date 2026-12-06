@@ -317,6 +317,7 @@ pub fn codex_sessions(codex: &Path) -> Vec<FoundCodex> {
             Some(FoundCodex {
                 rollout: stat(path)?,
                 name: names.iter().find(|(n, _)| *n == id).map(|(_, v)| v.clone()),
+                pid: None,
                 id,
             })
         })

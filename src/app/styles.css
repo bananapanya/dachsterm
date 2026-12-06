@@ -436,7 +436,11 @@ button {
 }
 
 .resize-handle {
-  background: var(--color-border-subtle);
+  background: color-mix(
+    in srgb,
+    var(--color-border-subtle) var(--window-opacity, 100%),
+    transparent
+  );
   cursor: col-resize;
   touch-action: none;
   z-index: var(--layer-handle);

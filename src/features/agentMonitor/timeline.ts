@@ -200,8 +200,7 @@ export function drawTimeline(
   const length = items.reduce((n, [, l]) => n + 2 + cellLength(l), 0);
   let lx = x + w - length;
   if (lx < x + 12) return;
-  g.fillStyle = p.background;
-  g.fillRect((lx - 1) * cw, (y - 1) * ch + 2, (length + 1) * cw, ch - 4);
+  g.clearRect((lx - 1) * cw, (y - 1) * ch + 2, (length + 1) * cw, ch - 4);
   for (const [k, l] of items) {
     lx = grid.text(lx, y - 1, '■', color[k]);
     lx = grid.text(lx, y - 1, l, p.dim) + 1;

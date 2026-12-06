@@ -21,6 +21,7 @@ fn session(status: &str, size: u64) -> Discovery {
         unreadable: 0,
         recent: Vec::new(),
         codex: Vec::new(),
+        processes: None,
     }
 }
 

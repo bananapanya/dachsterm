@@ -160,7 +160,9 @@ dialog .tunnel-list-actions > button {
   padding: var(--space-xs);
   border: var(--border-width-default) solid var(--color-border-default);
   border-radius: var(--radius-medium);
-  background: var(--color-surface-panel);
+  background-color: var(--glass-popup, var(--color-surface-panel));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
   box-shadow: var(--shadow-popup);
 }
 .terminal-search input {

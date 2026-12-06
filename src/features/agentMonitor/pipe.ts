@@ -90,10 +90,9 @@ export function drawPipe(
     const i = Math.floor(run % reach);
     if (i + 1 >= head) continue;
     const j = 1 + (Math.floor(run / reach + k * 7) % inner.length);
-    g.fillStyle = p.background;
     g.beginPath();
     dots.path(i, j, dots.radius + 0.6);
-    g.fill();
+    grid.punch();
     dots.dot(i + 1, j, paint(mix(fg, shade(i), 0.4), 1));
   }
   // Sparks off the head, warm near it and cooling as they fly.

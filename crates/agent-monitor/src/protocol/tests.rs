@@ -171,3 +171,33 @@ fn write(path: &std::path::Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
 }
+
+#[test]
+fn parses_the_codex_lock_holder_and_the_process_list() {
+    let rollout = "/h/.codex/sessions/2026/12/06/rollout-2026-12-06T10-00-00-0198c2a4-1f3e-7a10-9d55-3c2b1a0f9e88.jsonl";
+    let output = format!(
+        "@@K 0198c2a4-1f3e-7a10-9d55-3c2b1a0f9e88 10 {rollout}\n\n@@{N}\n\
+         @@Q 0198c2a4-1f3e-7a10-9d55-3c2b1a0f9e88 4242\n\n@@{N}\n\
+         @@P 100 4096 8\n4242 (codex) S 1 4242 4242 0 0 0 0 0 0 0 30 20 0 0 20 0 1 0 500 0 64 0\n\n@@{N}\n"
+    );
+    let discovery = parse_discovery(output.as_bytes(), N).unwrap();
+    assert_eq!(discovery.codex[0].pid, Some(4242));
+    let stats = discovery.processes.expect("process record");
+    assert_eq!(stats.processors, 8);
+    assert_eq!(stats.processes[0].cpu, 50);
+    assert_eq!(stats.processes[0].resident, 64);
+}
+
+#[test]
+fn the_poll_lists_the_processes_after_the_sessions() {
+    let script = poll_script(N, &[], None);
+    let claude = script
+        .find("G=\"$G $p\"")
+        .expect("Claude Code sessions join the list");
+    let listing = script.find("@@P").expect("process listing");
+    assert!(listing > claude);
+    assert!(
+        !script.contains("exit 0"),
+        "nothing ends the script before the listing"
+    );
+}

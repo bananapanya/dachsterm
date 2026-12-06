@@ -35,6 +35,7 @@ const session = (over: Partial<SessionView> = {}): SessionView => ({
   events: [],
   warnings: [],
   messages: [],
+  resources: null,
   ...over,
 });
 

@@ -11,7 +11,7 @@ pub mod usage_watch;
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use agent_monitor::{
     CodexLimits, Discovery, EndedReader, EndedView, LastUsage, MachineKind, MachineMonitor,
-    MachineView, ReadRequest, SessionView, Snapshot,
+    MachineView, ProcessUse, ReadRequest, SessionView, Snapshot,
 };
 use serde::Deserialize;
 use sources::Source;
@@ -61,6 +61,8 @@ struct Machine {
     /// The first transcript ranges were read in the same poll that found the sessions.
     primed: bool,
     ended: EndedReader,
+    /// The sessions' processes between readings, for the CPU they used in between.
+    trees: crate::resources::TreeSampler,
 }
 
 /// What reading one machine found.
@@ -69,6 +71,39 @@ struct Read {
     unreadable: u32,
     /// None when the ended sessions were not asked for this time.
     ended: Option<Vec<EndedView>>,
+}
+
+/// Sets each session's process use from `sample`, which measures the trees of the processes it is
+/// given. A Claude Code session names its process; a Codex session's is in `codex`, by session.
+fn attach_use(
+    views: &mut [SessionView],
+    codex: &[(String, u32)],
+    sample: impl FnOnce(&[u32]) -> Vec<Option<crate::resources::Share>>,
+) {
+    let roots: Vec<(usize, u32)> = views
+        .iter()
+        .enumerate()
+        .filter_map(|(index, view)| {
+            let pid = match view.pid {
+                0 => codex.iter().find(|(id, _)| *id == view.session_id)?.1,
+                pid => pid,
+            };
+            Some((index, pid))
+        })
+        .collect();
+    let pids: Vec<u32> = roots.iter().map(|(_, pid)| *pid).collect();
+    let shares = if pids.is_empty() {
+        Vec::new()
+    } else {
+        sample(&pids)
+    };
+    for ((index, _), share) in roots.into_iter().zip(shares) {
+        views[index].resources = share.map(|s| ProcessUse {
+            cpu: s.cpu,
+            memory: s.memory,
+            processes: s.processes,
+        });
+    }
 }
 
 /// The sessions running on the machine, Claude Code's and Codex's.
@@ -260,7 +295,15 @@ async fn read(
     #[cfg(windows)]
     if let Source::Local = source {
         return tauri::async_runtime::spawn_blocking(move || {
-            let outcome = sources::read_local(&mut machine, &id, now, ended);
+            let mut outcome = sources::read_local(&mut machine, &id, now, ended);
+            if let Ok(read) = &mut outcome {
+                let processes = crate::resources::processes();
+                let codex = crate::local_tab_agents::codex_processes(&processes);
+                let trees = &mut machine.trees;
+                attach_use(&mut read.views, &codex, |roots| {
+                    trees.local(&processes, roots)
+                });
+            }
             (machine, outcome)
         })
         .await
@@ -272,11 +315,18 @@ async fn read(
         });
     }
     let limits = source.limits();
+    let here = matches!(source, Source::Local);
     let outcome = async {
         let pending = std::mem::take(&mut machine.pending);
         let known = ended.then(|| machine.ended.known());
-        let (chunks, discovery, found) = source.poll(&pending, known.as_deref()).await?;
+        let (chunks, mut discovery, found) = source.poll(&pending, known.as_deref()).await?;
         let unreadable = discovery.unreadable;
+        let listed = discovery.processes.take();
+        let codex: Vec<(String, u32)> = discovery
+            .codex
+            .iter()
+            .filter_map(|c| Some((c.id.clone(), c.pid?)))
+            .collect();
         let live = live_ids(&discovery);
         machine.monitor.apply(&chunks, limits);
         machine.pending = machine.monitor.plan(discovery, limits, now);
@@ -292,8 +342,18 @@ async fn read(
             // The script checked the folders where it read.
             machine.ended.views(&id, found, &live, now, |_| None)
         });
+        let mut views = machine.monitor.views(&id, now);
+        // This Mac's processes are asked directly; elsewhere the script listed them from `/proc`.
+        let trees = &mut machine.trees;
+        if here {
+            attach_use(&mut views, &codex, |roots| {
+                trees.local(&crate::resources::processes(), roots)
+            });
+        } else if let Some(stats) = &listed {
+            attach_use(&mut views, &codex, |roots| trees.listed(stats, roots));
+        }
         Ok(Read {
-            views: machine.monitor.views(&id, now),
+            views,
             unreadable: unreadable + machine.monitor.codex_unreadable(),
             ended,
         })

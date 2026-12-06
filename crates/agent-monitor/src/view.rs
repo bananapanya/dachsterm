@@ -74,6 +74,17 @@ pub struct SubagentView {
     pub last_activity: Option<i64>,
 }
 
+/// What a session's process and the processes it started use on their machine.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessUse {
+    /// Percent of the machine's CPU, all of its processors together; none on the first reading.
+    pub cpu: Option<f64>,
+    /// Memory the processes hold, in bytes.
+    pub memory: u64,
+    pub processes: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionView {
@@ -113,6 +124,8 @@ pub struct SessionView {
     pub warnings: Vec<Warning>,
     /// Messages the session or its subagents sent or received lately, oldest first.
     pub messages: Vec<MessageView>,
+    /// What its processes use; filled in by the caller where it can read the processes.
+    pub resources: Option<ProcessUse>,
     #[serde(skip)]
     pub edited: Vec<(String, i64)>,
     #[serde(skip)]

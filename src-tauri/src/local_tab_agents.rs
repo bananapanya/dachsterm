@@ -13,6 +13,15 @@ use serde::Serialize;
 use std::collections::HashMap;
 use tauri::State;
 
+/// This PC's running Codex sessions and the process holding each: the agent monitor's use figures
+/// need the process, which Codex's own files do not name.
+pub(crate) fn codex_processes(processes: &[resources::Process]) -> Vec<(String, u32)> {
+    codex::running(processes)
+        .into_iter()
+        .map(|r| (r.session_id, r.pid))
+        .collect()
+}
+
 /// More parent steps than this is not a shell's program; it also ends a loop of reused IDs.
 const MAX_DEPTH: usize = 16;
 

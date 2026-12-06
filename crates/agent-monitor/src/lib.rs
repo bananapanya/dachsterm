@@ -14,6 +14,7 @@ pub mod fs;
 mod lines;
 pub mod messages;
 mod monitor;
+pub mod processes;
 pub mod protocol;
 pub mod session_changes;
 mod session_file;
@@ -39,6 +40,6 @@ pub use session_file::{SessionFile, Status};
 pub use statusline::LimitWindow;
 pub use transcript::{Activity, Event, EventKind, Tokens};
 pub use view::{
-    CodexUsageView, Conflict, ContextView, LastUsage, MachineKind, MachineView, SessionView,
-    Snapshot, State, SubagentView, UsageView, Warning,
+    CodexUsageView, Conflict, ContextView, LastUsage, MachineKind, MachineView, ProcessUse,
+    SessionView, Snapshot, State, SubagentView, UsageView, Warning,
 };

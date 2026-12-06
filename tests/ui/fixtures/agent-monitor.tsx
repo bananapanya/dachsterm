@@ -8,6 +8,7 @@ import type { ChannelState } from '../../../src/lib/agentChannel';
 import { UserError } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme, selectTheme } from '../../../src/themes/store';
+import { installWindowAppearance } from '../../../src/themes/windowAppearance';
 import '../../../src/app/styles.css';
 import { sampleSnapshot, withCodex, withMessages } from './agent-monitor-data';
 import { liveFeed } from './agent-monitor-live';
@@ -42,6 +43,8 @@ const sample = (now: number): Snapshot => {
 const usage = params.get('usage');
 if (theme) selectTheme(theme);
 applyTheme(getCurrentTheme());
+// The window's transparency and glass settings, as the app installs them.
+installWindowAppearance();
 window.__sampleSnapshot = sample;
 window.__resumed = [];
 window.__channelCalls = [];

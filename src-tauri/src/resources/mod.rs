@@ -1,12 +1,15 @@
 //! The app's own resource use (RM): CPU and memory of its processes split into the app, its web
-//! view, each local tab's shell and the rest, and the bytes its connections move. Samples are
-//! taken on request and kept briefly, so several windows asking at once share one reading.
+//! view, each local tab's shell and the rest, the GPU they use, and the bytes its connections move.
+//! Samples are taken on request and kept briefly, so several windows asking at once share one
+//! reading.
+mod gpu;
 #[cfg(target_os = "macos")]
 mod process_macos;
 #[cfg(windows)]
 pub(crate) mod process_windows;
 pub mod traffic;
 mod tree;
+mod trees;
 
 #[cfg(target_os = "macos")]
 use process_macos as process;
@@ -32,6 +35,7 @@ mod process {
 /// The process list and start times, also used to find which local tab an agent runs in (AW.2).
 pub(crate) use process::{entries as processes, started_ms};
 pub(crate) use tree::Entry as Process;
+pub(crate) use trees::TreeSampler;
 
 use crate::ui_text::MessageKey as Msg;
 use serde::Serialize;
@@ -51,6 +55,11 @@ pub struct Share {
     pub cpu: Option<f64>,
     pub memory: u64,
     pub processes: u32,
+    /// Percent of the GPU's busiest engine since the last reading; none where the GPU is not read
+    /// and on the first reading.
+    pub gpu: Option<f64>,
+    /// GPU memory, where the system tells it per process.
+    pub gpu_memory: Option<u64>,
 }
 
 #[derive(Serialize, Clone, Default)]
@@ -106,7 +115,7 @@ pub struct Open {
 }
 
 /// Process ID to its start and CPU time, to tell a reused ID from the same process.
-type CpuTimes = HashMap<u32, (u64, u64)>;
+pub(crate) type CpuTimes = HashMap<u32, (u64, u64)>;
 
 struct Previous {
     at: Instant,
@@ -116,8 +125,14 @@ struct Previous {
     total: Totals,
 }
 
+#[derive(Default)]
+struct State {
+    previous: Option<Previous>,
+    gpu: gpu::Reader,
+}
+
 #[derive(Clone, Default)]
-pub struct Sampler(Arc<Mutex<Option<Previous>>>);
+pub struct Sampler(Arc<Mutex<State>>);
 
 /// The interval's CPU, as a percent of all of the machine's cores.
 fn cpu_percent(used_ns: u64, elapsed: Duration, cores: usize) -> f64 {
@@ -180,6 +195,28 @@ fn aggregate(
     (total, parts, per_shell)
 }
 
+/// Sets each share's GPU from the reading: the whole app, each part and each local shell.
+fn add_gpu(
+    reading: &gpu::Reading,
+    members: &[Member],
+    total: &mut Share,
+    parts: &mut Parts,
+    shells: &mut [Share],
+) {
+    let set = |share: &mut Share, keep: &dyn Fn(Part) -> bool| {
+        let pids = members.iter().filter(|m| keep(m.part)).map(|m| m.pid);
+        (share.gpu, share.gpu_memory) = gpu::group(reading, pids);
+    };
+    set(total, &|_| true);
+    set(&mut parts.app, &|p| p == Part::App);
+    set(&mut parts.webview, &|p| p == Part::WebView);
+    set(&mut parts.shells, &|p| matches!(p, Part::Shell(_)));
+    set(&mut parts.other, &|p| p == Part::Other);
+    for (index, share) in shells.iter_mut().enumerate() {
+        set(share, &|p| p == Part::Shell(index));
+    }
+}
+
 fn network(now: Totals, before: Option<(Totals, Duration)>) -> Network {
     let rate = |now: u64, then: u64, elapsed: Duration| {
         now.saturating_sub(then) as f64 / elapsed.as_secs_f64().max(0.001)
@@ -195,7 +232,8 @@ fn network(now: Totals, before: Option<(Totals, Duration)>) -> Network {
 impl Sampler {
     pub fn sample(&self, open: Open) -> Report {
         // Held while measuring, so a second caller waits and is given this reading.
-        let mut previous = self.0.lock().unwrap();
+        let mut state = self.0.lock().unwrap();
+        let State { previous, gpu } = &mut *state;
         if let Some(p) = previous.as_ref().filter(|p| p.at.elapsed() < REUSE) {
             return p.report.clone();
         }
@@ -211,12 +249,15 @@ impl Sampler {
         );
         let elapsed = previous.as_ref().map(|p| now.duration_since(p.at));
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let (total, parts, per_shell) = aggregate(
+        let (mut total, mut parts, mut per_shell) = aggregate(
             &members,
             previous.as_ref().zip(elapsed).map(|(p, e)| (&p.cpu, e)),
             cores,
             pids.len(),
         );
+        if let Some(reading) = gpu.read() {
+            add_gpu(&reading, &members, &mut total, &mut parts, &mut per_shell);
+        }
         let traffic = traffic::connections();
         let all = traffic::total();
         let mut tabs: Vec<Tab> = open
@@ -335,12 +376,14 @@ mod tests {
                 Share {
                     cpu: Some(0.0),
                     memory: 7,
-                    processes: 1
+                    processes: 1,
+                    ..Share::default()
                 },
                 Share {
                     cpu: Some(100.0),
                     memory: 40,
-                    processes: 2
+                    processes: 2,
+                    ..Share::default()
                 },
             ]
         );

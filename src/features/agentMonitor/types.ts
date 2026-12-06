@@ -92,6 +92,11 @@ export type SessionView = {
   warnings: Warning[];
   /** Messages the session or its subagents sent or received lately, oldest first. */
   messages: AgentMessage[];
+  /**
+   * What the session's process and the processes it started use on their machine: CPU as a share
+   * of all its processors (null on the first reading). Null where they could not be read.
+   */
+  resources: { cpu: number | null; memory: number; processes: number } | null;
 };
 
 export type LimitWindow = { usedPercentage: number; resetsAt: number | null };

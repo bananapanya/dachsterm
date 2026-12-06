@@ -27,7 +27,7 @@
   padding: 0 var(--space-xxs);
   border: var(--border-width-default) solid var(--color-border-default);
   border-radius: var(--radius-small);
-  background: var(--color-surface-panel);
+  background: var(--window-panel, var(--color-surface-panel));
 }
 .address-bar .address-segment,
 .address-bar .address-fold {

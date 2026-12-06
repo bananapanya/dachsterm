@@ -384,6 +384,7 @@ fn sample_view() -> SessionView {
         events: Vec::new(),
         warnings: Vec::new(),
         messages: Vec::new(),
+        resources: None,
         edited: Vec::new(),
         limits: None,
         rate_limited_until: None,

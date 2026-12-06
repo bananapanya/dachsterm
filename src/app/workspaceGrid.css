@@ -146,7 +146,7 @@
   position: sticky;
   right: 0;
   margin-left: auto;
-  background: var(--color-surface-subtle);
+  background: var(--window-subtle, var(--color-surface-subtle));
 }
 .tab-strip .tab-menu-button + .next-group {
   margin-left: 0;

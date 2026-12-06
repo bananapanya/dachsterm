@@ -279,3 +279,24 @@ test('takes a session out of the agent channel and resumes a stopped channel', a
   ]);
   expect(errors).toEqual([]);
 });
+
+test('lets the window show through when its background is see-through', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('dachsterm.appearance.transparency', '40'));
+  await open(page, 'pms-retro-light');
+  await expect.poll(() => colors(page)).toBeGreaterThan(40);
+  const pane = await page
+    .locator('.agent-monitor')
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  // 40% transparency leaves 60% of the terminal background: `#rrggbb99`.
+  expect(pane).toMatch(/^rgba\(\d+, \d+, \d+, 0\.6\)$/);
+  // The canvas paints no background: most of it stays empty for the pane's color to show.
+  const empty = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let clear = 0;
+    let all = 0;
+    for (let i = 3; i < data.length; i += 4 * 53, all++) if (data[i] === 0) clear++;
+    return clear / all;
+  });
+  expect(empty).toBeGreaterThan(0.5);
+});

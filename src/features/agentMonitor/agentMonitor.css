@@ -5,7 +5,8 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--terminal-background);
+  /* The window's transparency setting, as a terminal pane takes it; the canvas paints no background. */
+  background: var(--window-terminal, var(--terminal-background));
 }
 .agent-monitor-canvas {
   display: block;

@@ -178,10 +178,9 @@ export function drawTank(
 
   const inside = (i: number, j: number) => i >= 1 && i < last && j >= 0 && j + 1 < tops[i];
   const hole = (i: number, j: number) => {
-    g.fillStyle = p.background;
     g.beginPath();
     path(i, j, radius + 0.6);
-    g.fill();
+    grid.punch();
   };
   // A bubble: a dot missing from the liquid with a bright one above it.
   const glint = (i: number, j: number) => {

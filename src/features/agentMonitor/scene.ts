@@ -7,6 +7,7 @@ import {
   type Pulse,
 } from './ambient';
 import { MessageFeed, readingMessages } from './agentMessages';
+import { UseTrend } from './processUse';
 import { emberRate, nextOutRate, stepEmbers, type Ember } from './embers';
 import { pickEnded } from './ended';
 import { pipeShare } from './pipe';
@@ -142,6 +143,8 @@ export class Scene {
   ended: EndedView[] = [];
   /** Messages between agents, from the sessions' records and the app's agent channel. */
   readonly messages = new MessageFeed();
+  /** Each session's recent CPU. */
+  readonly use = new UseTrend();
   /** The last step was told to keep still (reduced motion). */
   still = false;
   private seen = new Set<string>();
@@ -174,6 +177,7 @@ export class Scene {
     this.actors = next;
     this.ended = pickEnded(snapshot.ended, snapshot.sessions, snapshot.at);
     this.messages.add('transcript', readingMessages(snapshot.sessions), snapshot.at);
+    this.use.add(snapshot.sessions);
     this.collectEvents();
   }
 

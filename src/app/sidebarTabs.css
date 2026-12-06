@@ -13,7 +13,7 @@
   gap: var(--space-xxs);
   padding: var(--space-xxs);
   border-radius: var(--radius-small);
-  background: var(--color-surface-header);
+  background: var(--window-header, var(--color-surface-header));
 }
 .sidebar-tabs [role='tab'] {
   flex: 1;
@@ -45,6 +45,7 @@
   height: 28px;
   padding: 0 var(--space-sm);
   border-color: var(--color-border-subtle);
+  background: var(--window-panel, var(--color-surface-panel));
   font-size: var(--font-small);
 }
 .connections-view {

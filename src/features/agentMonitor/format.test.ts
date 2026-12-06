@@ -54,5 +54,7 @@ describe('table columns', () => {
     const narrow = fitColumns(60).map((c) => c.key);
     expect(narrow).toEqual(expect.arrayContaining(['number', 'session', 'state', 'context']));
     expect(narrow).not.toContain('age');
+    // What the session's processes use stays when the table narrows.
+    expect(fitColumns(70).map((c) => c.key)).toEqual(expect.arrayContaining(['cpu', 'memory']));
   });
 });

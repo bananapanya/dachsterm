@@ -41,6 +41,8 @@ pub struct FoundCodex {
     pub rollout: FileStat,
     /// The thread's name in the session index, when it has one.
     pub name: Option<String>,
+    /// The process holding the lock, where the script could tell it.
+    pub pid: Option<u32>,
 }
 
 /// How many of the newest status line copies are read for the last known usage.
@@ -56,6 +58,8 @@ pub struct Discovery {
     pub recent: Vec<RecentStatusline>,
     /// Running Codex sessions.
     pub codex: Vec<FoundCodex>,
+    /// What the sessions' processes use, where the machine has `/proc`.
+    pub processes: Option<crate::processes::ProcStats>,
 }
 
 impl Discovery {

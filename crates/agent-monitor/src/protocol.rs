@@ -11,18 +11,19 @@ use crate::discovery::{
 use crate::ended::{ENDED_DAYS, ENDED_LISTED, FoundEnded, HEAD_MAX, Program};
 
 /// Lists running sessions. Only `kill -0` and `/proc` decide whether a process runs; neither starts
-/// anything. `.key` files beside the session files are never opened.
+/// anything. `.key` files beside the session files are never opened. Each running session's process
+/// joins `$G`, the processes whose use [`crate::processes`] lists.
 const DISCOVER: &str = r#"H="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 e() { printf '\n@@%s\n' "$N"; }
 b() { cat "$1" 2>/dev/null; e; }
 z() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
-[ -d "$H/sessions" ] || exit 0
 for f in "$H"/sessions/*.json; do
   [ -f "$f" ] || continue
   p=${f##*/}; p=${p%.json}
   case $p in ''|*[!0-9]*) continue;; esac
   a=0; if kill -0 "$p" 2>/dev/null || [ -d "/proc/$p" ]; then a=1; fi
   [ "$a" = 1 ] || continue
+  G="$G $p"
   printf '@@S\n'; b "$f"
   s=$(sed -n 's/.*"sessionId" *: *"\([A-Za-z0-9-]*\)".*/\1/p' "$f" | head -n 1)
   [ -n "$s" ] || continue
@@ -59,7 +60,7 @@ const READ: &str = r#"r() {
 /// the folder its start names and whether it exists. `ls -t` sorts what one `find` batch holds,
 /// which is every file of a week short of thousands. The folder is taken with `sed` from the raw
 /// JSON: a folder holding `"` or `\` is not matched, and the screen then does not know whether it
-/// exists. It runs before the discovery, which ends the script where no session has run yet.
+/// exists.
 const ENDED: &str = r#"H="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 e() { printf '\n@@%s\n' "$N"; }
 printf '@@X\n'; e
@@ -162,7 +163,8 @@ pub fn read_script(nonce: &str, requests: &[ReadRequest]) -> String {
 }
 
 /// Reads the ranges the last poll planned, then lists sessions, Codex's before Claude Code's:
-/// one round trip per poll. Both [`parse_chunks`] and [`parse_discovery`] take its output. With
+/// one round trip per poll, and what the sessions' processes use. Both [`parse_chunks`] and
+/// [`parse_discovery`] take its output. With
 /// `ended`, the paths whose start the caller knows, it also lists the ended sessions' files for
 /// [`parse_ended`].
 pub fn poll_script(nonce: &str, requests: &[ReadRequest], ended: Option<&[String]>) -> String {
@@ -172,6 +174,7 @@ pub fn poll_script(nonce: &str, requests: &[ReadRequest], ended: Option<&[String
     }
     script.push_str(codex::DISCOVER);
     script.push_str(DISCOVER);
+    script.push_str(crate::processes::SCRIPT);
     script
 }
 
@@ -268,7 +271,8 @@ pub fn parse_discovery(output: &[u8], nonce: &str) -> Result<Discovery, String> 
                     discovery.recent.push(recent);
                 }
             }
-            tag @ ("K" | "N") => {
+            "P" => discovery.processes = crate::processes::parse(frame.args, frame.body),
+            tag @ ("K" | "N" | "Q") => {
                 codex::discovery_record(&mut discovery, tag, frame.args, frame.body);
             }
             _ => {}

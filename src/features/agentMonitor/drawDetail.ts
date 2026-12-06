@@ -4,6 +4,7 @@ import type { FedMessage } from './agentMessages';
 import { drawMessageList } from './drawMessages';
 import { drawSubagents } from './drawSubagents';
 import { formatSpan, modelLabel, programName } from './format';
+import { blocks, formatMemory, formatPercent } from './processUse';
 import type { Grid } from './grid';
 import { poseOf, type Actor } from './scene';
 import type { Warning } from './types';
@@ -57,6 +58,7 @@ export function drawDetail(
   t: number,
   nowMs: number,
   messages: readonly FedMessage[] = [],
+  cpu: readonly (number | null)[] = [],
 ) {
   const [x, y0, w, h] = area;
   const p = grid.palette;
@@ -64,7 +66,7 @@ export function drawDetail(
   const end = y0 + h;
   let y = y0;
   if (y >= end) return;
-  grid.band(x, y, w, 1, p.background);
+  grid.erase(x, y, w, 1);
   grid.g.fillStyle = p.faint;
   grid.g.fillRect(x * grid.cw, y * grid.ch + grid.ch / 2, w * grid.cw, 1);
   let cx = grid.text(x + 1, y, ` ${actor.number} ${s.name} `, p.title);
@@ -87,6 +89,18 @@ export function drawDetail(
           ? [activity.name, activity.target].filter(Boolean).join(' ')
           : '';
     grid.text(cx + 1, y, doing, p.text, w - (cx - x) - 1);
+    y++;
+  }
+  const used = s.resources;
+  if (used && y < end) {
+    let ux = grid.text(x, y, tr('agentMonitor.detailUse'), p.dim) + 1;
+    ux = grid.text(ux, y, `CPU ${formatPercent(used.cpu)}`, p.text) + 1;
+    ux = grid.text(ux, y, blocks(cpu, 16), p.cyan) + 2;
+    const rest = tr('agentMonitor.detailUseRest', {
+      memory: formatMemory(used.memory),
+      count: used.processes,
+    });
+    grid.text(ux, y, rest, p.text, w - (ux - x));
     y++;
   }
   for (const warning of s.warnings) line('!', warningText(warning, nowMs), p.warning);

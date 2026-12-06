@@ -17,7 +17,13 @@ describe('app resource formatting', () => {
   });
 
   it('lists local tabs by memory before connections by traffic', () => {
-    const share = (memory: number) => ({ cpu: 0, memory, processes: 1 });
+    const share = (memory: number) => ({
+      cpu: 0,
+      memory,
+      processes: 1,
+      gpu: null,
+      gpuMemory: null,
+    });
     const net = (received: number) => ({ received, sent: 0, receivedRate: 0, sentRate: 0 });
     const tabs: TabUsage[] = [
       { id: 'a', name: 'quiet', kind: 'ssh', usage: null, network: net(10) },

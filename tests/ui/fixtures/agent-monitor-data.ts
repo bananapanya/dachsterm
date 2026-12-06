@@ -43,6 +43,7 @@ function session(
     events: [],
     warnings: [],
     messages: [],
+    resources: { cpu: 3.4, memory: 412 * 1024 ** 2, processes: 5 },
     ...over,
   };
 }

@@ -1,4 +1,4 @@
-import { gradient, mix, paint, toRgb, type Rgb } from '../../../themes/adapters/agentMonitor';
+import { gradient, paint, toRgb, type Rgb } from '../../../themes/adapters/agentMonitor';
 import { dotGrid } from '../dots';
 import type { Grid } from '../grid';
 
@@ -14,13 +14,13 @@ export function dotCanvas(grid: Grid, x: number, y: number, w: number, h: number
   const back = toRgb(grid.palette.background);
   const fg = grid.palette.foreground;
   const colorAt = new Map<number, string>();
-  /** Dot (i, j) in `c`, `a` of the way from the background: faint dots blend into it. */
+  /** Dot (i, j) in `c` at opacity `a`: faint dots let the pane's background through. */
   const plot = (i: number, j: number, c: Rgb, a = 1) => {
     const ii = Math.round(i);
     const jj = Math.round(j);
     if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || a <= 0.03) return;
     // Sixteen steps of fade are enough, and keep the colors few.
-    colorAt.set(jj * cols + ii, paint(mix(back, c, Math.round(Math.min(1, a) * 16) / 16), 1));
+    colorAt.set(jj * cols + ii, paint(c, Math.round(Math.min(1, a) * 16) / 16));
   };
   const flush = () => {
     const byColor = new Map<string, number[]>();

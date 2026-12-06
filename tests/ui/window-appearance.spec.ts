@@ -44,6 +44,12 @@ test('glass and background transparency are independent across windows and resta
     .toMatch(/, 0\)$/);
   await expect(page.locator('.preview-wrap')).toHaveCSS('background-color', /, 0\)$/);
   await page.keyboard.press('Escape');
+  // The sidebar's view switch, its search and the scrollbars follow the window too.
+  const sidebar = page.getByRole('button', { name: '사이드바', exact: true });
+  if ((await sidebar.getAttribute('aria-expanded')) !== 'true') await sidebar.click();
+  await expect(page.locator('.sidebar-tabs')).toHaveCSS('background-color', /, 0\)$/);
+  await expect(page.locator('.sidebar-search input')).toHaveCSS('background-color', /, 0\)$/);
+  await expect(page.locator('html')).toHaveCSS('scrollbar-color', /(transparent|, 0\))$/);
   // Paint a known backdrop beneath the app, then sample a blank terminal cell. Inspecting the
   // pane alone misses opaque layers supplied by xterm between the text and the desktop.
   await page.addStyleTag({ content: 'html { background: #184268; }' });

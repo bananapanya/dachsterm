@@ -84,8 +84,7 @@ export function drawMessageLines(
     if (reach >= 1) {
       const by = top + 2;
       const bw = (cellLength(route.text) + 2) * cw;
-      g.fillStyle = grid.palette.background;
-      g.fillRect(route.bubbleX, by, bw, ch - 2);
+      g.clearRect(route.bubbleX, by, bw, ch - 2);
       g.strokeStyle = color;
       g.lineWidth = 1;
       g.strokeRect(route.bubbleX + 0.5, by + 0.5, bw - 1, ch - 3);

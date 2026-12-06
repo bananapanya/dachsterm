@@ -58,10 +58,13 @@ export class Grid {
     return `${px}px ${this.family}`;
   }
 
+  /**
+   * Empties the canvas. The pane behind it paints the background, see-through when the window's
+   * transparency is set, so the canvas itself never paints the background color.
+   */
   clear() {
     const g = this.g;
-    g.fillStyle = this.palette.background;
-    g.fillRect(0, 0, this.width, this.height);
+    g.clearRect(0, 0, this.width, this.height);
     g.font = this.font;
     g.textBaseline = 'middle';
     g.textAlign = 'left';
@@ -157,13 +160,11 @@ export class Grid {
     g.arcTo(x0, y0, x0 + r, y0, r);
     g.stroke();
     const tw = cellLength(title) + cellLength(mark);
-    g.fillStyle = p.background;
-    g.fillRect((x + 2) * cw, y * ch + 2, (tw + 2) * cw, ch - 4);
+    g.clearRect((x + 2) * cw, y * ch + 2, (tw + 2) * cw, ch - 4);
     this.text(this.text(x + 3, y, mark, p.warning), y, title, p.title);
     if (right && cellLength(right) + tw + 8 < w) {
       const rw = cellLength(right);
-      g.fillStyle = p.background;
-      g.fillRect((x + w - rw - 4) * cw, y * ch + 2, (rw + 2) * cw, ch - 4);
+      g.clearRect((x + w - rw - 4) * cw, y * ch + 2, (rw + 2) * cw, ch - 4);
       this.text(x + w - rw - 3, y, right, p.dim);
     }
   }
@@ -224,5 +225,21 @@ export class Grid {
   band(x: number, y: number, w: number, h: number, color: string) {
     this.g.fillStyle = color;
     this.g.fillRect(x * this.cw, y * this.ch, w * this.cw, h * this.ch);
+  }
+
+  /** Clears whole cells back to the pane's background, for a line drawn over what was there. */
+  erase(x: number, y: number, w: number, h: number) {
+    this.g.clearRect(x * this.cw, y * this.ch, w * this.cw, h * this.ch);
+  }
+
+  /** Cuts the current path out of what is drawn, so the pane's background shows through it. */
+  punch() {
+    const g = this.g;
+    g.save();
+    g.globalCompositeOperation = 'destination-out';
+    // Any opaque color cuts the same hole.
+    g.fillStyle = this.palette.background;
+    g.fill();
+    g.restore();
   }
 }

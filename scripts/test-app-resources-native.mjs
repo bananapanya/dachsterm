@@ -10,11 +10,14 @@ import { launchNativeApp } from './lib/native-app.mjs';
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 
-const units = { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 };
-/** `셸 6.2% · 210 MB` to its CPU percent and bytes. */
-function parseShell(text) {
-  const match = /셸 ([\d.]+)% · ([\d.]+) (B|KB|MB|GB)/.exec(text ?? '');
-  return match ? { cpu: Number(match[1]), memory: Number(match[2]) * units[match[3]] } : null;
+const units = { MB: 1024 ** 2 };
+/** The focused tab's figure as numbers: its `data-cpu` (empty before an interval) and `data-memory`. */
+async function reading(figure) {
+  const [cpu, memory] = await Promise.all([
+    figure.getAttribute('data-cpu'),
+    figure.getAttribute('data-memory'),
+  ]);
+  return memory === null ? null : { cpu: cpu ? Number(cpu) : null, memory: Number(memory) };
 }
 
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-resources-'));
@@ -29,13 +32,20 @@ try {
     timeout: 10000,
   });
   console.log('PASS the status bar shows the app CPU and memory');
+  // WDDM drivers publish per-process GPU counters; a machine without them shows a dash.
+  const gpu = await expect(bar)
+    .toHaveAttribute('aria-label', /GPU [\d.]+%/, { timeout: 10000 })
+    .then(() => true)
+    .catch(() => false);
+  console.log(gpu ? 'PASS the status bar shows the app GPU' : 'SKIP no GPU counters here');
 
   await page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기').click();
   const cmd = page.getByRole('region', { name: '명령 프롬프트 터미널', exact: true });
   await expect(cmd.locator('.xterm-accessibility-tree')).toContainText('>', { timeout: 15000 });
   const figure = page.locator('.status-tab-resources');
-  await expect(figure).toHaveText(/^셸 [\d.]+% · /, { timeout: 10000 });
-  const idle = parseShell(await figure.textContent());
+  await expect(figure).toHaveAttribute('data-cpu', /^[\d.]+$/, { timeout: 10000 });
+  await expect(figure).toContainText(/CPU[\d.]+%/);
+  const idle = await reading(figure);
   console.log(`PASS the focused local tab shows its shell: ${await figure.textContent()}`);
 
   await cmd.locator('.xterm-helper-textarea').focus();
@@ -44,10 +54,10 @@ try {
   );
   await page.keyboard.press('Enter');
   await expect
-    .poll(async () => parseShell(await figure.textContent())?.memory ?? 0, { timeout: 30000 })
+    .poll(async () => (await reading(figure))?.memory ?? 0, { timeout: 30000 })
     .toBeGreaterThan(idle.memory + 150 * units.MB);
   await expect
-    .poll(async () => parseShell(await figure.textContent())?.cpu ?? 0, { timeout: 15000 })
+    .poll(async () => (await reading(figure))?.cpu ?? 0, { timeout: 15000 })
     .toBeGreaterThan(0.5);
   console.log(`PASS the tab takes in what its shell started: ${await figure.textContent()}`);
 
@@ -67,11 +77,15 @@ try {
   const shellRow = details.getByRole('row', { name: /^명령 프롬프트 로컬 셸/ });
   await expect(shellRow).toContainText(/MB/);
   console.log(`PASS the details split the app, WebView (${webviewCells.at(-1)}) and the shell tab`);
+  // Four trends: CPU, memory, GPU and network, each a line once two readings are in.
+  await expect(details.locator('.rm-card')).toHaveCount(4);
+  await expect(details.locator('.rm-card polyline').first()).toBeAttached();
+  console.log('PASS the details draw the four trends');
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
 
   await expect
-    .poll(async () => parseShell(await figure.textContent())?.memory ?? Infinity, {
+    .poll(async () => (await reading(figure))?.memory ?? Infinity, {
       timeout: 40000,
     })
     .toBeLessThan(idle.memory + 50 * units.MB);

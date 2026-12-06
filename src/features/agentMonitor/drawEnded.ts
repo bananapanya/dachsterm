@@ -80,7 +80,7 @@ export function drawEndedDetail(grid: Grid, e: EndedView, area: number[], nowMs:
   const end = y0 + h;
   let y = y0;
   if (y >= end) return;
-  grid.band(x, y, w, 1, p.background);
+  grid.erase(x, y, w, 1);
   grid.g.fillStyle = p.faint;
   grid.g.fillRect(x * grid.cw, y * grid.ch + grid.ch / 2, w * grid.cw, 1);
   grid.text(x + 1, y, ` ${endedName(e)} `, p.title);

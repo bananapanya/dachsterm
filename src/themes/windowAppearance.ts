@@ -19,15 +19,22 @@ export function installWindowAppearance() {
       stopHighlight();
       stopHighlight = undefined;
     }
-    for (const key of ['app', 'panel', 'subtle'] as const)
+    for (const key of ['app', 'panel', 'subtle', 'header'] as const)
       root.style.setProperty('--window-' + key, transparentColor(surface[key], transparency));
     root.style.setProperty(
       '--window-terminal',
       transparentColor(theme.terminal.background, transparency),
     );
     // Only the visible surface should paint its background. Opaque ancestors would hide the desktop.
-    if (transparency) root.style.setProperty('--window-underlay', 'transparent');
-    else root.style.removeProperty('--window-underlay');
+    root.dataset.transparent = String(transparency > 0);
+    if (transparency) {
+      root.style.setProperty('--window-underlay', 'transparent');
+      // Lines and scrollbars take the same share, mixed in CSS from their own tokens.
+      root.style.setProperty('--window-opacity', `${100 - transparency}%`);
+    } else {
+      root.style.removeProperty('--window-underlay');
+      root.style.removeProperty('--window-opacity');
+    }
     if (desktop && nativeGlass !== glass) {
       nativeGlass = glass;
       pending = pending.then(async () => {

@@ -441,6 +441,7 @@ fn view(machine: &str, tracked: &Tracked, now: i64) -> SessionView {
         events,
         warnings: Vec::new(),
         messages: Vec::new(),
+        resources: None,
         edited: stats.edited.iter().cloned().collect(),
         limits: line.map(|l| (l.five_hour, l.seven_day)),
         rate_limited_until: stats.rate_limited_until,
