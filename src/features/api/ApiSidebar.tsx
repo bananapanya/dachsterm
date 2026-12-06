@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useFileDrop } from '../../lib/fileDrop';
+import { ImportDialog, exportPostman } from './exchange/ImportDialog';
 import {
   anchorBelow,
   ContextMenu,
@@ -10,6 +12,7 @@ import { Icon } from '../../components/Icon';
 import { useTranslation } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
 import { CollectionDialog, type CollectionForm } from './collections/CollectionDialog';
+import { SequenceReset } from './variables/SequenceReset';
 import { RequestHistory } from './collections/RequestHistory';
 import { CollectionTreeView } from './collections/CollectionTreeView';
 import {
@@ -37,7 +40,18 @@ export default function ApiSidebar({
   const { collections, problem, setProblem, refresh } = useCollections();
   const [expansion, setExpansion] = useState(new Map<string, boolean>());
   const [query, setQuery] = useState('');
+  const [importSource, setImportSource] = useState<{ dropPath?: string } | null>(null);
+  const host = useRef<HTMLElement>(null);
+  useFileDrop(
+    host,
+    (paths) => {
+      if (paths.length === 1) setImportSource({ dropPath: paths[0] });
+      else setProblem(t('api.exchange.oneFile'));
+    },
+    !importSource,
+  );
   const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const [sequenceRoot, setSequenceRoot] = useState<string | null>(null);
   const [form, setForm] = useState<CollectionForm | null>(null);
   const rows = useMemo(
     () => visibleRows(collections ?? [], expansion, query),
@@ -104,6 +118,20 @@ export default function ApiSidebar({
     if (row.kind !== 'request' && !row.error) {
       create('request');
       create('folder');
+      items.push({
+        label: t(row.kind === 'folder' ? 'api.vars.folder' : 'api.vars.editEnvironment'),
+        run: () =>
+          openRequest({
+            root,
+            path,
+            method: null,
+            name:
+              row.kind === 'folder'
+                ? t('api.vars.folderTitle', { name })
+                : t('api.vars.environments'),
+            documentKind: 'variables',
+          }),
+      });
     }
     if (row.kind === 'request' && !row.error)
       items.push(
@@ -113,6 +141,13 @@ export default function ApiSidebar({
     if (row.kind === 'request' || row.error)
       items.push({ label: t('api.source'), run: () => source(row) });
     if (row.kind === 'collection') {
+      if (!row.error)
+        items.push({
+          label: t('api.exchange.export'),
+          run: () => void exportPostman(root).catch(report),
+        });
+      if (!row.error)
+        items.push({ label: t('api.vars.resetSeq'), run: () => setSequenceRoot(root) });
       items.push(
         {
           label: t('api.reveal'),
@@ -150,7 +185,7 @@ export default function ApiSidebar({
   }
 
   return (
-    <section className="api-sidebar" aria-label={t('api.collections')}>
+    <section ref={host} className="api-sidebar" aria-label={t('api.collections')}>
       <header className="api-toolbar">
         <strong>{t('api.collections')}</strong>
         <button
@@ -164,6 +199,7 @@ export default function ApiSidebar({
               items: [
                 { label: t('api.createCollection'), run: () => void pick(true).catch(report) },
                 { label: t('api.openCollection'), run: () => void pick(false).catch(report) },
+                { label: t('api.exchange.import'), run: () => setImportSource({}) },
               ],
             })
           }
@@ -215,7 +251,20 @@ export default function ApiSidebar({
       )}
       {!!collections?.length && <RequestHistory collections={collections} open={openRequest} />}
       {menu && <ContextMenu {...menu} close={() => setMenu(null)} label={t('api.menu')} />}
+      {sequenceRoot && <SequenceReset root={sequenceRoot} close={() => setSequenceRoot(null)} />}
       {form && <CollectionDialog form={form} close={() => setForm(null)} />}
+      {importSource && (
+        <ImportDialog
+          {...importSource}
+          collections={collections ?? []}
+          close={() => setImportSource(null)}
+          done={(root) => {
+            expand(root, '');
+            setQuery('');
+            void refresh();
+          }}
+        />
+      )}
     </section>
   );
 }

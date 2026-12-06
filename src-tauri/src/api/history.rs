@@ -43,6 +43,9 @@ impl Entry {
 }
 
 fn safe_url(value: &str) -> String {
+    if value == "••••" {
+        return value.to_owned();
+    }
     let Ok(mut url) = url::Url::parse(value) else {
         return String::new();
     };

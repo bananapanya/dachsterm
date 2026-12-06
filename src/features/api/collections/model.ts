@@ -29,7 +29,9 @@ export type ApiRow = {
   expanded: boolean;
 };
 
-export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name'>;
+export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name'> & {
+  documentKind?: 'variables';
+};
 export type OpenApiRequest = (location: ApiRequestLocation, newTab?: boolean) => void;
 
 export type RelocateApiRequest = (root: string, oldPath: string, newPath: string) => void;

@@ -9,13 +9,19 @@ pub struct RequestInput {
     pub body: Body,
     pub auth: Auth,
     pub settings: Settings,
+    pub variables: Vec<Field>,
+    pub pre_request: Vec<Field>,
+    pub extract: Vec<crate::api::extraction::Rule>,
+    pub path_params: std::collections::BTreeMap<String, String>,
+    #[serde(skip)]
+    pub masks: crate::api::vars::Masks,
 }
 
 fn enabled() -> bool {
     true
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct Field {
     pub name: String,
     #[serde(default)]
@@ -26,7 +32,7 @@ pub struct Field {
     pub file: Option<String>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Body {
     #[serde(rename = "type")]
@@ -35,7 +41,7 @@ pub struct Body {
     pub rows: Vec<Field>,
     pub file: String,
 }
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BodyKind {
     #[default]
@@ -56,6 +62,8 @@ pub struct Auth {
     pub username: String,
     pub name: String,
     pub location: KeyLocation,
+    #[serde(alias = "token", alias = "password", alias = "value")]
+    pub secret: String,
 }
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -104,6 +112,8 @@ impl Default for Settings {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Response {
+    #[serde(skip)]
+    pub(crate) raw_headers: hyper::HeaderMap,
     pub status: u16,
     pub reason: String,
     pub elapsed_ms: f64,

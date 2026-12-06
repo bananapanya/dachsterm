@@ -1,0 +1,78 @@
+.api-variable-pane {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-lg);
+  font-size: var(--font-small);
+  background: var(--color-surface-panel);
+}
+.api-variable-pane header,
+.api-env-options,
+.api-env-options form,
+.api-env-options label,
+.api-extract-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.api-variable-pane h2 {
+  margin: 0;
+  font-size: var(--font-heading);
+  font-weight: var(--font-weight-semibold);
+}
+.api-variable-form {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-md);
+  min-width: 0;
+  margin: var(--space-md) 0;
+  padding: 0;
+  border: 0;
+}
+.api-variable-form > .api-entry-rows {
+  width: min(100%, 64em);
+}
+.api-variable-rules {
+  display: grid;
+  gap: var(--space-md);
+}
+.api-variable-rules h3 {
+  font-size: var(--font-body);
+  margin: 0 0 var(--space-sm);
+}
+.api-extract-rule {
+  margin-bottom: var(--space-xs);
+}
+.api-extract-rule input {
+  min-width: 8ch;
+  flex: 1;
+}
+.api-env-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.api-env-matrix {
+  border-collapse: collapse;
+}
+.api-env-matrix th,
+.api-env-matrix td {
+  text-align: start;
+  vertical-align: top;
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-env-matrix input:not([type='checkbox']) {
+  width: 18ch;
+}
+.api-env-cell {
+  display: grid;
+  gap: var(--space-xs);
+}
+.api-production {
+  color: var(--color-status-warning);
+}
+.api-preview-error {
+  color: var(--color-status-error);
+}

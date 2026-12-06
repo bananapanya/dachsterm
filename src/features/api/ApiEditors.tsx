@@ -4,6 +4,8 @@ type Editor = {
   value: string;
   singleLine?: boolean;
   placeholder?: string;
+  hints?: import('../../lib/editorHints').EditorHints;
+  jsonSchema?: object;
   language?: string;
   ariaLabel?: string;
   readOnly?: boolean;

@@ -44,3 +44,10 @@
   color: var(--color-action-primary);
   text-decoration: underline;
 }
+
+.editor-variable {
+  color: var(--color-action-primary);
+}
+.editor-variable-invalid {
+  text-decoration: underline wavy var(--color-status-error);
+}

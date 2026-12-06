@@ -38,9 +38,12 @@ export function requestState(state: State, action: Action): State {
       return { base: action.snapshot, draft: action.snapshot.document, conflict: null };
   }
 }
-export function useRequest(root: string, path: string) {
+export function useRequest(root: string, path: string, environment: string | null) {
   const [state, dispatch] = useReducer(requestState, initial);
-  const scope = authScope(state.draft, state.base?.inheritedAuth ?? null);
+  const scope = JSON.stringify([
+    environment,
+    authScope(state.draft, state.base?.inheritedAuth ?? null),
+  ]);
   const [credential, setCredential] = useState({ scope: '', value: '' });
   const secret = scope === credential.scope ? credential.value : '';
   const setSecret = (value: string) => setCredential({ scope, value });
@@ -144,6 +147,7 @@ export function useRequest(root: string, path: string) {
         root,
         path,
         request,
+        environment,
         secret,
         id,
         saveToFile,

@@ -18,7 +18,7 @@ const TEXT_LIMIT: usize = 16 * 1024 * 1024;
 pub struct Snapshot {
     pub document: Value,
     pub revision: String,
-    inherited_headers: Vec<Value>,
+    pub(super) inherited_headers: Vec<Value>,
     inherited_auth: Value,
 }
 
@@ -160,15 +160,10 @@ fn literal(s: &str) -> bool {
         .strip_prefix("Bearer ")
         .or_else(|| value.strip_prefix("Basic "))
         .unwrap_or(value);
-    !value.is_empty()
-        && value != "••••"
-        && value != "***"
-        && !(value.starts_with("{{")
-            && value.ends_with("}}")
-            && !value[2..value.len() - 2].contains(['{', '}']))
+    !value.is_empty() && value != "••••" && value != "***" && !super::vars::template_only(value)
 }
 
-fn credential_field(name: &str) -> bool {
+pub(super) fn credential_field(name: &str) -> bool {
     matches!(
         name.to_ascii_lowercase().replace(['-', '_'], "").as_str(),
         "authorization"
@@ -198,7 +193,7 @@ fn credential_field(name: &str) -> bool {
     )
 }
 
-fn check_secrets(doc: &Value, inherited_auth: &Value) -> Result<()> {
+pub(super) fn check_secrets(doc: &Value, inherited_auth: &Value) -> Result<()> {
     let reject = Msg::NATIVE_API_REQUEST_SECRET;
     let auth = &doc["auth"];
     if auth.as_object().is_some_and(|a| {
@@ -217,7 +212,13 @@ fn check_secrets(doc: &Value, inherited_auth: &Value) -> Result<()> {
         .filter(|s| effective["type"] == "apiKey" && !s.is_empty());
     let private =
         |s: &str| credential_field(s) || custom.is_some_and(|k| k.eq_ignore_ascii_case(s));
-    for field in [&doc["headers"], &doc["params"], &doc["body"]["rows"]] {
+    for field in [
+        &doc["headers"],
+        &doc["params"],
+        &doc["body"]["rows"],
+        &doc["variables"],
+        &doc["preRequest"],
+    ] {
         if let Some(rows) = field.as_array()
             && rows.iter().any(|row| {
                 row["name"].as_str().is_some_and(private)
@@ -255,7 +256,7 @@ fn check_secrets(doc: &Value, inherited_auth: &Value) -> Result<()> {
     Ok(())
 }
 
-fn contains_secret(value: &Value) -> bool {
+pub(super) fn contains_secret(value: &Value) -> bool {
     match value {
         Value::Array(items) => items.iter().any(contains_secret),
         Value::Object(fields) => fields.iter().any(|(key, value)| {
@@ -347,6 +348,9 @@ pub(super) fn save(root: &Path, relative: &str, edited: Value, revision: &str) -
         "auth",
         "settings",
         "description",
+        "variables",
+        "preRequest",
+        "extract",
         "examples",
         "body",
     ] {

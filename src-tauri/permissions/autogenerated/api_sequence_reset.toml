@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-sequence-reset"
+description = "Enables the api_sequence_reset command without any pre-configured scope."
+commands.allow = ["api_sequence_reset"]
+
+[[permission]]
+identifier = "deny-api-sequence-reset"
+description = "Denies the api_sequence_reset command without any pre-configured scope."
+commands.deny = ["api_sequence_reset"]

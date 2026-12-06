@@ -6,12 +6,20 @@ import {
   type MenuRequest,
 } from '../../../components/ContextMenu';
 import { useTranslation } from '../../../lib/i18n';
+import type { AddExtraction } from './types';
 import type { Json } from './responseModel';
 import { jsonMatches, jsonKey, parseXml, xmlPath } from './responseModel';
 
 type TreeValue = Json | Node;
 type Branch = { count: number; child: (index: number) => Row };
-type Row = { label: string; path: string; summary: string; value: () => string; children?: Branch };
+type Row = {
+  virtual?: boolean;
+  label: string;
+  path: string;
+  summary: string;
+  value: () => string;
+  children?: Branch;
+};
 function sliceBranch(row: Row, branch: Branch, start: number, end: number): Branch {
   if (end - start <= 100) return { count: end - start, child: (i) => branch.child(start + i) };
   const page = 100 ** (Math.ceil(Math.log10(end - start) / 2) - 1);
@@ -21,6 +29,7 @@ function sliceBranch(row: Row, branch: Branch, start: number, end: number): Bran
       const from = start + index * page,
         to = Math.min(end, from + page);
       return {
+        virtual: true,
         label: `[${from}…${to - 1}]`,
         path: row.path + '#' + from + '-' + to,
         summary: '',
@@ -41,19 +50,20 @@ function treeRow(label: string, path: string, value: TreeValue): Row {
   let branch: Branch;
   if (value instanceof Element) {
     // Ignore formatting-only text between elements.
-    const children = [
-      ...Array.from(value.attributes),
-      ...Array.from(value.childNodes).filter((n) => n.nodeType === 1 || n.textContent?.trim()),
-    ];
+    const children: Node[] = Array.from(value.attributes);
+    const paths = children.map((attr) => path + '/@' + attr.nodeName);
     row.summary = '<' + value.tagName + '>';
     const occurrences = new Map<string, number>();
-    const paths = children.map((child) => {
-      if (child.nodeType === 2) return path + '/@' + child.nodeName;
-      const name = child.nodeType === 1 ? child.nodeName : 'text()';
+    for (const child of value.childNodes) {
+      const text = child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE;
+      if (!text && child.nodeType !== Node.ELEMENT_NODE) continue;
+      const name = text ? 'text()' : child.nodeName;
       const index = (occurrences.get(name) ?? 0) + 1;
       occurrences.set(name, index);
-      return path + '/' + name + '[' + index + ']';
-    });
+      if (text && !child.textContent?.trim()) continue;
+      children.push(child);
+      paths.push(path + '/' + name + '[' + index + ']');
+    }
     branch = { count: children.length, child: (i) => treeRow('', paths[i], children[i]) };
   } else if (value instanceof Node) {
     row.summary =
@@ -84,15 +94,32 @@ function treeRow(label: string, path: string, value: TreeValue): Row {
   if (branch.count) row.children = sliceBranch(row, branch, 0, branch.count);
   return row;
 }
+function absolutePath(node: Node): string {
+  if (node instanceof Attr) return absolutePath(node.ownerElement!) + '/@' + node.name;
+  const parent = node.parentElement;
+  if (!parent) return node instanceof Document ? '/' : '/' + node.nodeName;
+  const isText = node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE;
+  const siblings = Array.from(parent.childNodes).filter((n) =>
+    isText
+      ? n.nodeType === Node.TEXT_NODE || n.nodeType === Node.CDATA_SECTION_NODE
+      : n.nodeName === node.nodeName,
+  );
+  return (
+    absolutePath(parent) +
+    '/' +
+    (isText ? 'text()' : node.nodeName) +
+    '[' +
+    (siblings.indexOf(node as ChildNode) + 1) +
+    ']'
+  );
+}
 function roots(source: string, xml: boolean, filter: string) {
   if (xml) {
     const doc = parseXml(source);
-    return (filter ? xmlPath(doc, filter) : [doc.documentElement]).map((node, i) =>
-      treeRow(
-        '',
-        filter ? '(' + filter + ')[' + (i + 1) + ']' : '/' + doc.documentElement.nodeName,
-        node,
-      ),
+    return (filter ? xmlPath(doc, filter) : [doc.documentElement]).map((node) =>
+      node instanceof Node
+        ? treeRow('', absolutePath(node), node)
+        : { ...treeRow('', filter, node), virtual: true },
     );
   }
   const root: Json = JSON.parse(source);
@@ -101,6 +128,7 @@ function roots(source: string, xml: boolean, filter: string) {
     if (matches.length <= 100)
       return matches.map((match) => treeRow(match.path, match.path, match.value));
     const group: Row = {
+      virtual: true,
       label: filter,
       path: '',
       summary: '[' + matches.length + ']',
@@ -123,10 +151,12 @@ export function ResponseTree({
   source,
   xml,
   filter,
+  onExtract,
 }: {
   source: string;
   xml: boolean;
   filter: string;
+  onExtract?: AddExtraction;
 }) {
   const t = useTranslation();
   const [depth, setDepth] = useState(1);
@@ -174,6 +204,14 @@ export function ResponseTree({
       items: [
         { label: t('api.copyValue'), run: () => copy(row.value()) },
         { label: t('api.copyPath'), run: () => copy(row.path) },
+        ...(onExtract && !row.virtual
+          ? [
+              {
+                label: t('api.vars.saveAsVariable'),
+                run: () => onExtract(xml ? 'xPath' : 'jsonPath', row.path, row.label || ''),
+              },
+            ]
+          : []),
       ],
     });
   }

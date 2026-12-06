@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import MarkdownPreview from '../../../components/MarkdownPreview';
 import { useTranslation } from '../../../lib/i18n';
-import { useApiEditors } from '../ApiEditors';
 import { CollectionFile, RequestRows } from './RequestRows';
 import {
   defaultSettings,
@@ -17,11 +16,23 @@ import {
   type Row,
   type Snapshot,
 } from './model';
+import { RequestVariables } from '../variables/RequestVariables';
+import { TemplateEditor } from '../variables/TemplateEditor';
 import { formatBody } from './formatBody';
-export const sections = ['params', 'headers', 'body', 'auth', 'settings', 'docs'] as const;
+export const sections = [
+  'params',
+  'headers',
+  'body',
+  'auth',
+  'variables',
+  'settings',
+  'docs',
+] as const;
 export type Section = (typeof sections)[number];
 type Props = {
   root: string;
+  path: string;
+  environment: string | null;
   doc: RequestData;
   base: Snapshot;
   section: Section;
@@ -31,8 +42,7 @@ type Props = {
   save: () => void;
 };
 
-function BodyFields({ root, doc, patch, save }: Props) {
-  const { CodeEditor } = useApiEditors();
+function BodyFields({ root, path, environment, base, doc, patch, save }: Props) {
   const handle = useRef<{ getValue(): string } | null>(null);
   const [problem, setProblem] = useState('');
   const t = useTranslation(),
@@ -73,7 +83,13 @@ function BodyFields({ root, doc, patch, save }: Props) {
       {problem && <p role="alert">{problem}</p>}
       {['json', 'xml', 'text'].includes(bodyType) && (
         <div className="api-body-editor">
-          <CodeEditor
+          <TemplateEditor
+            root={root}
+            path={path}
+            environment={environment}
+            doc={doc}
+            base={base}
+            jsonSchema={bodyType === 'json' ? (body.schema ?? doc.schema) : undefined}
             value={text}
             language={bodyType === 'text' ? 'plaintext' : bodyType}
             ariaLabel={t('api.request.body')}
@@ -168,6 +184,22 @@ function AuthFields({ doc, base, secret, setSecret, patch }: Props) {
       )}
       {['bearer', 'basic', 'apiKey'].includes(effective.type) && (
         <>
+          {auth.type !== 'inherit' && (
+            <label>
+              {t('api.vars.authTemplate')}
+              <input
+                value={auth.secret ?? auth.token ?? auth.password ?? auth.value ?? ''}
+                placeholder="{{token}}"
+                onChange={(e) => {
+                  const next = { ...auth, secret: e.target.value };
+                  delete next.token;
+                  delete next.password;
+                  delete next.value;
+                  patch({ auth: next });
+                }}
+              />
+            </label>
+          )}
           <label>
             {t(
               effective.type === 'basic'
@@ -235,6 +267,7 @@ export default function RequestFields(props: Props) {
   const t = useTranslation(),
     { doc, patch, root, base, section } = props;
   const [editDocs, setEditDocs] = useState(false);
+  if (section === 'variables') return <RequestVariables doc={doc} patch={patch} />;
   if (section === 'body') return <BodyFields {...props} />;
   if (section === 'auth') return <AuthFields {...props} />;
   if (section === 'settings') return <RequestSettings {...props} />;

@@ -10,7 +10,7 @@ const UNMANAGED: Msg = Msg::NATIVE_API_COLLECTION_UNMANAGED_FILES;
 
 /// tempfile uses a no-replace rename on Windows and macOS. The source belongs to
 /// the user, so an error must leave it in place instead of running temporary cleanup.
-pub(super) fn rename_new(source: &Path, target: &Path) -> Result<()> {
+pub(in crate::api) fn rename_new(source: &Path, target: &Path) -> Result<()> {
     let mut source = TempPath::try_from_path(source).map_err(|_| FAILED)?;
     source.disable_cleanup(true);
     source.persist_noclobber(target).map_err(|e| {

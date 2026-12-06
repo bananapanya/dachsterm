@@ -1758,6 +1758,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "jiff-static",
+      "version": "0.2.39",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/jiff",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "jiff-tzdb-platform",
       "version": "0.1.3",
       "license": "Unlicense OR MIT",
@@ -1875,6 +1883,14 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/alexcrichton/ssh2-rs",
       "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "libyaml-rs",
+      "version": "0.3.0",
+      "license": "MIT",
+      "repository": "https://github.com/yaml/libyaml-rs",
+      "licenseTextsFound": 1
     },
     {
       "ecosystem": "cargo",
@@ -2906,6 +2922,14 @@
       "version": "1.0.23",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/dtolnay/rustversion",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ryu",
+      "version": "1.0.23",
+      "license": "Apache-2.0 OR BSL-1.0",
+      "repository": "https://github.com/dtolnay/ryu",
       "licenseTextsFound": 2
     },
     {
@@ -4354,6 +4378,14 @@
       "version": "1.7.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/Stebalien/xattr",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "yaml_serde",
+      "version": "0.10.7",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/yaml/yaml-serde",
       "licenseTextsFound": 2
     },
     {

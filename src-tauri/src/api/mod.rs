@@ -1,6 +1,10 @@
 mod collection;
 pub(crate) mod commands;
+pub(crate) mod env;
+pub(crate) mod exchange;
+pub(crate) mod exchange_io;
 pub(crate) mod execution;
+mod extraction;
 mod files;
 mod history;
 pub(crate) mod http;
@@ -8,6 +12,7 @@ mod model;
 mod mutations;
 mod request;
 pub(crate) mod runtime;
+mod vars;
 
 use crate::{
     storage::{Result, Store},

@@ -138,3 +138,21 @@ fn nested_headers_override_case_insensitively_and_auth_inherits() {
     );
     assert_eq!(read.inherited_auth["type"], "basic");
 }
+
+#[test]
+fn saves_nested_signature_templates_and_blocks_literal_private_variables() {
+    let (_tmp, root, path) = fixture();
+    let snap = read(&root, &path).unwrap();
+    let mut draft = snap.document;
+    draft["variables"] = json!([{"name":"password","value":"clear-value"}]);
+    assert!(save(&root, &path, draft.clone(), &snap.revision).is_err());
+    draft["variables"][0]["value"] = json!("{{vaultPassword}}");
+    draft["headers"] = json!([{"name":"signature","value":"{{$hmacSha256 {{key}} '{{$body}}'}}"}]);
+    draft["preRequest"] = json!([{"name":"id","value":"{{$uuid}}"}]);
+    draft["extract"] =
+        json!([{"source":"header","name":"next","scope":"runtime","expression":"x-next"}]);
+    let Save::Saved { snapshot } = save(&root, &path, draft, &snap.revision).unwrap() else {
+        panic!("revision changed")
+    };
+    assert_eq!(snapshot.document["extract"][0]["name"], "next");
+}

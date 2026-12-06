@@ -17,6 +17,7 @@ struct Runs {
 }
 
 pub(crate) struct Runtime {
+    pub(super) variables: Mutex<super::env::RuntimeValues>,
     pub(super) engine: HttpEngine,
     jars: Mutex<HashMap<String, Cookies>>,
     runs: Mutex<Runs>,
@@ -26,6 +27,7 @@ pub(crate) struct Runtime {
 impl Default for Runtime {
     fn default() -> Self {
         Self {
+            variables: Mutex::default(),
             engine: HttpEngine::default(),
             jars: Mutex::default(),
             runs: Mutex::default(),

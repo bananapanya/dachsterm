@@ -2,6 +2,7 @@
 mod directory;
 mod order;
 mod request;
+pub(super) use directory::rename_new;
 pub(super) use request::reclaimable;
 #[cfg(test)]
 mod tests;
