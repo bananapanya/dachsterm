@@ -18,7 +18,9 @@ export default defineConfig({
   expect: { timeout: ci ? 15_000 : 5_000 },
   retries: ci ? 1 : 0,
   reporter: ci ? [['dot'], ['github']] : 'list',
-  use: { baseURL },
+  // The workflows upload test-results even when the run passes, so a flaky test's first failure
+  // shows what the page looked like.
+  use: { baseURL, screenshot: ci ? 'only-on-failure' : 'off' },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: webkit },
     ...(process.platform === 'darwin'

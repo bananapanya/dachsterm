@@ -614,12 +614,21 @@ fn the_scripts_list_codex_sessions_under_sh() {
         .open(format!("{home}/thread-writer-locks/{ID}.lock"))
         .unwrap();
     holder.try_lock().unwrap();
+    // Asked through a link, as a linked ~/.codex is: lsof names the lock by the resolved path.
+    #[cfg(unix)]
+    let asked = {
+        let link = format!("{root}/linked codex");
+        std::os::unix::fs::symlink(&home, &link).unwrap();
+        link
+    };
+    #[cfg(not(unix))]
+    let asked = home.clone();
     for shell in shells {
         let script = crate::protocol::poll_script("nonce1234", &[], Some(&[]));
         let output = Command::new(shell)
             .arg("-c")
             .arg(&script)
-            .env("CODEX_HOME", &home)
+            .env("CODEX_HOME", &asked)
             .env("CLAUDE_CONFIG_DIR", format!("{root}/no claude"))
             .output()
             .unwrap();

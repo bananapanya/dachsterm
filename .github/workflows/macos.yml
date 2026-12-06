@@ -52,10 +52,13 @@ jobs:
           tool: cargo-audit@0.22.2
       - name: Automated macOS gates and app bundle
         run: bash scripts/verify-macos.sh --package
+      # Also after a pass: a test that failed once and passed on its retry leaves its first
+      # failure's page snapshot and screenshot here, the only way to see why it was flaky.
       - name: Test reports
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: macos-ui-results
           path: test-results
           retention-days: 7
+          if-no-files-found: ignore

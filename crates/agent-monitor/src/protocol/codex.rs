@@ -7,7 +7,9 @@
 //! on Linux `/proc/locks` lists every `flock` with its file's inode; elsewhere `lsof` lists the
 //! processes that have the file open, which only the holder does. Where neither is there, a lock
 //! counts as held while its rollout was written in the last ten minutes and a process named codex
-//! runs.
+//! runs. `lsof` names a file by the path it resolved, not the one it was asked about (on macOS the
+//! temporary folder `/var/...` comes back as `/private/var/...`, and a linked `~/.codex` as where it
+//! points), so its answer is matched by the lock's own name: it is only asked about these locks.
 
 use crate::discovery::{Discovery, FoundCodex};
 use crate::ended::{FoundEnded, Program};
@@ -29,8 +31,9 @@ if [ -d "$C/thread-writer-locks" ]; then
     h=0
     case $P in
       1) n=$(stat -c %i "$l" 2>/dev/null); [ -n "$n" ] && case $q in *":$n "*) h=1;; esac;;
-      2) case $o in *"
-n$l"*) h=1;; esac;;
+      2) case "$o
+" in *"/$i.lock
+"*) h=1;; esac;;
       *) h=2;;
     esac
     [ "$h" = 0 ] && continue

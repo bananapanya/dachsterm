@@ -53,8 +53,10 @@ jobs:
       - name: Automated Windows gates
         shell: pwsh
         run: ./scripts/verify-windows.ps1
+      # Also after a pass: a test that failed once and passed on its retry leaves its first
+      # failure's page snapshot and screenshot here, the only way to see why it was flaky.
       - name: Test reports
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: windows-ui-results
@@ -62,3 +64,4 @@ jobs:
             test-results
             target/verification
           retention-days: 7
+          if-no-files-found: ignore
