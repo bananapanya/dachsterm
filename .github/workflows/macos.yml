@@ -45,6 +45,8 @@ jobs:
       - name: Rust build cache
         uses: Swatinem/rust-cache@v2
         with:
+          # macos-clippy.yml restores this key.
+          shared-key: macos
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Audit tool
         uses: taiki-e/install-action@v2

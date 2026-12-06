@@ -71,7 +71,7 @@
 
 ## 다음 첫 행동
 
-1. `gh run list`로 최신 `main` CI 결과를 확인한다. 실패하면 다른 작업보다 먼저 고친다.
+1. `gh run list`로 최신 `main` CI와 `dev`의 `macOS clippy` 결과를 확인한다. 실패하면 다른 작업보다 먼저 고친다.
 2. 설치된 0.5.3에서 공개된 0.5.4로 실제 업데이트를 Mac과 Windows(NSIS)에서 확인한다(CG.6, [app-updates](verification/app-updates.md)).
 3. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 우선순위: 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, CG ProxyCommand 변경의 clippy·`probe:connect`, 우클릭 붙여넣기, 분리 창 `Cmd+W`.
 4. IX: 패키지 앱에서 OS 알림을 눌렀을 때의 동작(IX.0(1))을 본다. Mac 알림은 허용된 상태다. M.36은 새 사용자 계정이나 다른 Mac에 처음 설치할 때 알림이 뜨는지로 다시 본다. Windows에서는 같은 항목과 IX.2 팔레트의 키·IME를 본다. IX.4는 사람이 Mac `tauri dev`에서 트리 메뉴 `포트 포워딩…` → 브라우저로 열기 → 닫기를 본다(M.34). IX.6은 같은 자리에서 M.38을, IX.5는 로그인된 CLI 에이전트가 있는 서버로 M.42를 본다. IX.8은 M.44를 본다. IX.9는 구현·병합됐고 IX.10 문서도 끝났다. 남은 것은 IX.9의 실제 SSH·Mac 확인과 IX.10 회귀다. 클러스터는 `bash scripts/kube-fixture.sh <이름> up`으로 띄운다.
