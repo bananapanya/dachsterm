@@ -49,6 +49,15 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "ui_set_locale",
+            "api_collection_pick",
+            "api_collection_list",
+            "api_collection_create",
+            "api_collection_open",
+            "api_collection_close",
+            "api_collection_reveal",
+            "api_tree",
+            "api_item_read",
+            "api_tree_apply",
             "recovery_list",
             "recovery_create",
             "recovery_restore",

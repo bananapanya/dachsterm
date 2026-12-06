@@ -1,0 +1,165 @@
+// Exercise the API sidebar against the packaged webview and files in disposable collections.
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect } from '@playwright/test';
+import { launchNativeApp } from './lib/native-app.mjs';
+import { answerPicker } from './lib/native-picker.mjs';
+import { foldSidebar, showSidebarView } from './native-workspace.mjs';
+
+if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
+
+const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-api-'));
+const data = path.join(directory, 'app');
+const orders = path.join(directory, '주문');
+const archive = path.join(directory, '보관');
+const moved = path.join(directory, '옮긴 주문');
+const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
+let app;
+let page;
+async function launch() {
+  app = await launchNativeApp({ directory: data });
+  page = app.page;
+}
+const invoke = (name, args) =>
+  page.evaluate(([n, a]) => window.__TAURI_INTERNALS__.invoke(n, a), [name, args]);
+const item = (text) => page.getByRole('treeitem').filter({ hasText: text });
+async function pickFolder(action, folder) {
+  await page.getByRole('button', { name: '컬렉션 추가' }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+  answerPicker(app.app.pid, 'API 컬렉션 폴더 선택', folder);
+}
+const menu = async (text, action) => {
+  await item(text).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+};
+const create = async (parent, action, name) => {
+  await menu(parent, action);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill(name);
+  await dialog.getByRole('button', { name: '만들기', exact: true }).click();
+  await expect(dialog).toBeHidden();
+};
+try {
+  await Promise.all([mkdir(data), mkdir(orders), mkdir(archive)]);
+  await launch();
+  await showSidebarView(page, 'API');
+  await pickFolder('새 컬렉션 만들기', orders);
+  const nameDialog = page.getByRole('dialog', { name: '새 컬렉션 만들기' });
+  await expect(nameDialog.getByRole('textbox')).toHaveValue('주문');
+  await nameDialog.getByRole('textbox').fill('주문 모음');
+  await nameDialog.getByRole('button', { name: '만들기', exact: true }).click();
+  await expect(item('주문 모음')).toBeVisible();
+  const [root] = await invoke('api_collection_list');
+  await invoke('api_collection_create', { root: archive, name: '보관 모음' });
+  assert.equal(await invoke('api_collection_open', { root: orders }), root);
+  assert.equal((await invoke('api_collection_list')).length, 2);
+  const manifest = await json(path.join(orders, 'collection.json'));
+  assert.equal(manifest.format, 1);
+  assert.match(manifest.id, /^[\da-f-]{36}$/i);
+  await page
+    .getByRole('tabpanel', { name: 'API' })
+    .getByRole('button', { name: '새로고침' })
+    .click();
+  await create('주문 모음', '새 폴더', '접수');
+  await create('주문 모음', '새 요청', '건수');
+  await expect(item('건수')).toContainText('GET');
+  const file = '건수.req.json';
+  const request = await json(path.join(orders, file));
+  assert.equal(request.name, '건수');
+  console.log('PASS create two collections and add a folder and a request through the sidebar');
+
+  await item('건수').dragTo(item('접수'), { targetPosition: { x: 30, y: 2 } });
+  const folderSeq = (await json(path.join(orders, '접수', 'folder.json'))).seq;
+  await expect.poll(async () => (await json(path.join(orders, file))).seq).toBeLessThan(folderSeq);
+  await expect(page.getByRole('treeitem').nth(1)).toContainText('건수');
+  await item('건수').dragTo(item('접수'));
+  await expect(item('건수')).toHaveAttribute('aria-level', '3');
+  assert.equal((await json(path.join(orders, '접수', file))).name, '건수');
+  await item('건수').dragTo(item('주문 모음'));
+  await expect(item('건수')).toHaveAttribute('aria-level', '2');
+  await item('접수').click();
+  console.log(
+    'PASS dropping above a sibling changes seq and dropping into a folder moves the file',
+  );
+
+  // Use a real pointer gesture across collections. The source must still exist afterwards.
+  await item('건수').dragTo(item('보관 모음'));
+  await expect
+    .poll(async () => (await json(path.join(archive, file)).catch(() => null))?.name)
+    .toBe('건수');
+  assert.equal((await json(path.join(orders, file))).name, '건수');
+  console.log('PASS dragging a request to another collection copies its file');
+
+  // Narrow the sources to the copied request by collapsing the first collection.
+  await item('주문 모음').click();
+  await menu('건수', '복제');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('복제본');
+  await dialog.getByRole('button', { name: '복제', exact: true }).click();
+  await menu('복제본', '이름 바꾸기');
+  await dialog.getByRole('textbox').fill('집계 사본');
+  await dialog.getByRole('button', { name: '이름 바꾸기', exact: true }).click();
+  await expect(item('집계 사본')).toBeVisible();
+  assert.equal((await json(path.join(archive, '집계 사본.req.json'))).name, '집계 사본');
+  await menu('집계 사본', '삭제');
+  await dialog.getByRole('button', { name: '취소' }).click();
+  await expect(item('집계 사본')).toBeVisible();
+  await menu('집계 사본', '삭제');
+  await dialog.getByRole('button', { name: '삭제', exact: true }).click();
+  await expect(item('집계 사본')).toHaveCount(0);
+  await assert.rejects(readFile(path.join(archive, '집계 사본.req.json')), { code: 'ENOENT' });
+  console.log('PASS duplicate, rename and confirmed deletion are reflected on disk');
+  await item('주문 모음').click();
+
+  const nested = path.join(orders, '접수', file);
+  await rename(path.join(orders, file), nested);
+  await writeFile(nested, JSON.stringify({ ...request, name: '집계', method: 'POST' }));
+  await item('접수').click();
+  await expect(item('집계')).toContainText('POST');
+  await foldSidebar(page);
+  await writeFile(nested, JSON.stringify({ ...request, name: '집계', method: 'PATCH' }));
+  await showSidebarView(page, 'API');
+  await item('접수').click();
+  await expect(item('집계')).toContainText('PATCH');
+  await writeFile(nested, '{bad external edit');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const broken = page.getByRole('treeitem').filter({ has: page.getByLabel('읽기 오류') });
+  await expect(broken).toBeVisible();
+  await broken.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '원문 보기' }).click();
+  await expect(page.getByRole('dialog')).toContainText('{bad external edit');
+  await page.getByRole('dialog').getByRole('button', { name: '닫기', exact: true }).last().click();
+  await writeFile(nested, JSON.stringify({ ...request, name: '집계', method: 'PUT' }));
+  console.log(
+    'PASS folder expansion and window focus reread external edits, including damaged JSON',
+  );
+
+  await app.stop();
+  app = undefined;
+  await launch();
+  await showSidebarView(page, 'API');
+  await expect(item('주문 모음')).toBeVisible();
+  await item('접수').click();
+  await expect(item('집계')).toContainText('PUT');
+  await menu('주문 모음', '목록에서 닫기');
+  await expect(item('주문 모음')).toHaveCount(0);
+  await rename(orders, moved);
+  await pickFolder('기존 컬렉션 폴더 열기', moved);
+  await expect(item('주문 모음')).toBeVisible();
+  const [, newRoot] = await invoke('api_collection_list');
+  const tree = await invoke('api_tree', { root: newRoot });
+  assert.equal(tree.id, manifest.id);
+  assert.equal(tree.items[0].children[0].name, '집계');
+  await assert.rejects(invoke('api_tree', { root }));
+  console.log(
+    'PASS restart restores the tree and a moved collection reopens with its original UUID',
+  );
+} finally {
+  try {
+    await app?.stop();
+  } finally {
+    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}

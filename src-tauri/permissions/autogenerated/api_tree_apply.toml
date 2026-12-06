@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-tree-apply"
+description = "Enables the api_tree_apply command without any pre-configured scope."
+commands.allow = ["api_tree_apply"]
+
+[[permission]]
+identifier = "deny-api-tree-apply"
+description = "Denies the api_tree_apply command without any pre-configured scope."
+commands.deny = ["api_tree_apply"]

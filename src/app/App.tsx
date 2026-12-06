@@ -87,8 +87,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(
     () => window.innerWidth > 700 && readSetting('dachsterm.sidebar') !== 'false',
   );
-  // Restored tabs connect after the window shows, so the file view would open empty.
-  const [sidebarView, setSidebarView] = useState<SidebarView>('connections');
+  const [sidebarView, setSidebarView] = useState<SidebarView>('connections'); // Restored tabs connect later.
   const closeDrawer = () => window.innerWidth <= 700 && setSidebarOpen(false);
   // A new SSH connection shows its files, but a drawer must not cover a narrow window's terminal.
   const revealFiles = () => {
@@ -551,6 +550,7 @@ export function App() {
               </div>
             </aside>
             <SidebarViews
+              visible={sidebarOpen}
               view={sidebarView}
               session={owner}
               showConnections={() => setSidebarView('connections')}

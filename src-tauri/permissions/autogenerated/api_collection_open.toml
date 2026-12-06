@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-collection-open"
+description = "Enables the api_collection_open command without any pre-configured scope."
+commands.allow = ["api_collection_open"]
+
+[[permission]]
+identifier = "deny-api-collection-open"
+description = "Denies the api_collection_open command without any pre-configured scope."
+commands.deny = ["api_collection_open"]

@@ -1,0 +1,226 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { anchorBelow, isMenuKey, type MenuPoint } from '../../../components/ContextMenu';
+import { Icon } from '../../../components/Icon';
+import { useTranslation } from '../../../lib/i18n';
+import { treeKey, typeAhead } from '../../../lib/treeNavigation';
+import {
+  dropAction,
+  parentOf,
+  rowKey,
+  type ApiRow,
+  type DropPoint,
+  type MoveAction,
+} from './model';
+
+type Gesture = { source: ApiRow; pointer: number; x: number; y: number; active: boolean };
+type Props = {
+  rows: ApiRow[];
+  searching: boolean;
+  toggle(row: ApiRow): void;
+  source(row: ApiRow): void;
+  menu(row: ApiRow, point: MenuPoint): void;
+  move(root: string, target: string, action: MoveAction): void;
+};
+
+export function CollectionTreeView({ rows, searching, toggle, source, menu, move }: Props) {
+  const t = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const [selected, select] = useState<string | null>(null);
+  const focused = useRef(false);
+  const stop = rows.find((row) => row.key === selected)?.key ?? rows[0]?.key;
+  const typed = useRef({ text: '', at: -Infinity });
+  const gesture = useRef<Gesture | null>(null);
+  const [over, setOver] = useState<DropPoint | null>(null);
+  const ignoreClick = useRef(false);
+
+  useLayoutEffect(() => {
+    if (stop && focused.current && document.activeElement === document.body)
+      buttons.current.get(stop)?.focus();
+  }, [stop]);
+
+  function pointAt(event: PointerEvent) {
+    const element = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-api-row]');
+    const row =
+      element &&
+      list.current?.contains(element) &&
+      rows.find((r) => r.key === element.dataset.apiRow);
+    if (!element || !row) return null;
+    const rect = element.getBoundingClientRect();
+    const y = (event.clientY - rect.top) / rect.height;
+    const side =
+      row.kind === 'collection' || (row.kind === 'folder' && y >= 0.25 && y <= 0.75)
+        ? 'inside'
+        : y < 0.5
+          ? 'before'
+          : 'after';
+    return { row, side } satisfies DropPoint;
+  }
+
+  function endDrag() {
+    gesture.current = null;
+    setOver(null);
+  }
+
+  return (
+    <div
+      role="tree"
+      aria-label={t('api.collections')}
+      className="api-tree"
+      ref={list}
+      onFocus={() => {
+        focused.current = true;
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !list.current?.contains(event.relatedTarget))
+          focused.current = false;
+      }}
+      onPointerMove={(event) => {
+        const g = gesture.current;
+        if (!g || g.pointer !== event.pointerId) return;
+        if (!g.active && Math.hypot(event.clientX - g.x, event.clientY - g.y) < 5) return;
+        g.active = true;
+        ignoreClick.current = true;
+        const point = pointAt(event);
+        setOver(point && dropAction(g.source, point, rows) ? point : null);
+        const bounds = list.current!.getBoundingClientRect();
+        if (event.clientY < bounds.top + 16) list.current!.scrollTop -= 16;
+        else if (event.clientY > bounds.bottom - 16) list.current!.scrollTop += 16;
+      }}
+      onPointerUp={(event) => {
+        const g = gesture.current;
+        if (!g || g.pointer !== event.pointerId) return;
+        endDrag();
+        if (!g.active) return;
+        const point = pointAt(event);
+        const action = point && dropAction(g.source, point, rows);
+        if (point && action) move(g.source.root, point.row.root, action);
+      }}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
+    >
+      {rows.map((row, index) => {
+        const directory = row.kind !== 'request';
+        return (
+          <button
+            type="button"
+            key={row.key}
+            role="treeitem"
+            className="api-tree-row"
+            data-api-row={row.key}
+            data-drop={over?.row.key === row.key ? over.side : undefined}
+            aria-level={row.depth + 1}
+            aria-selected={row.key === stop}
+            aria-expanded={directory ? row.expanded : undefined}
+            title={row.error || row.path || row.root}
+            tabIndex={row.key === stop ? 0 : -1}
+            style={{ '--api-depth': row.depth } as CSSProperties}
+            ref={(element) => {
+              if (element) buttons.current.set(row.key, element);
+              else buttons.current.delete(row.key);
+            }}
+            onFocus={() => select(row.key)}
+            onClick={() => {
+              if (ignoreClick.current) {
+                ignoreClick.current = false;
+                return;
+              }
+              select(row.key);
+              if (directory && !searching) toggle(row);
+            }}
+            onDoubleClick={() => {
+              if (!directory || row.error) source(row);
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              event.currentTarget.focus();
+              menu(row, { x: event.clientX, y: event.clientY });
+            }}
+            onPointerDown={(event) => {
+              ignoreClick.current = false;
+              if (event.button !== 0 || !event.isPrimary || searching || !row.path || row.error)
+                return;
+              // Tauri reserves native drag/drop for files. Pointer capture works in both webviews.
+              event.currentTarget.setPointerCapture(event.pointerId);
+              gesture.current = {
+                source: row,
+                pointer: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+                active: false,
+              };
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === 'Escape' && gesture.current?.active) {
+                event.preventDefault();
+                endDrag();
+                return;
+              }
+              if (isMenuKey(event)) {
+                event.preventDefault();
+                menu(row, anchorBelow(event.currentTarget));
+                return;
+              }
+              if (event.key === 'Enter' && (!directory || row.error)) {
+                event.preventDefault();
+                source(row);
+                return;
+              }
+              const typing = event.timeStamp - typed.current.at < 1000;
+              const key = treeKey(event, typing);
+              if (!key) return;
+              event.preventDefault();
+              let next: ApiRow | undefined;
+              if (key.kind === 'move')
+                next =
+                  rows[
+                    { next: index + 1, previous: index - 1, first: 0, last: rows.length - 1 }[
+                      key.to
+                    ]
+                  ];
+              else if (key.kind === 'right') {
+                if (directory && !row.expanded) toggle(row);
+                else if (rows[index + 1]?.depth > row.depth) next = rows[index + 1];
+              } else if (key.kind === 'left') {
+                if (row.expanded && !searching) toggle(row);
+                else if (row.path)
+                  buttons.current.get(rowKey(row.root, parentOf(row.path)))?.focus();
+              } else {
+                const labels = rows.map((r) => r.name);
+                let text = (typing ? typed.current.text : '') + key.text;
+                let found = typeAhead(labels, index, text);
+                if (found < 0 && text !== key.text)
+                  found = typeAhead(labels, index, (text = key.text));
+                typed.current = { text, at: event.timeStamp };
+                next = rows[found];
+              }
+              if (next) buttons.current.get(next.key)?.focus();
+            }}
+          >
+            {directory ? (
+              <>
+                <span className="api-chevron" data-expanded={row.expanded}>
+                  <Icon name="chevron" size={12} />
+                </span>
+                <Icon name="folder" size={15} />
+              </>
+            ) : (
+              <span className="api-method" data-method={row.method}>
+                {row.method || <Icon name="file" size={14} />}
+              </span>
+            )}
+            <span className="api-row-name">{row.name}</span>
+            {row.error && (
+              <span className="api-row-error" aria-label={t('api.invalid')}>
+                !
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

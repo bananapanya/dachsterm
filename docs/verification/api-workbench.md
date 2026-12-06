@@ -1,4 +1,4 @@
-# API 작업대 실측
+# API 작업대 실측과 검증
 
 ## AP.0 측정 범위
 
@@ -82,10 +82,23 @@ AP.4의 OpenAPI 가져오기에는 두 후보가 같은 시험을 통과하고 �
 
 ## 컬렉션 형식
 
-버전 1은 컬렉션 UUID, 2칸 들여쓰기 요청 JSON과 같은 폴더의 여러 줄 본문 파일을 사용한다. Windows 임시 디렉터리에 [설계안의 요청 예시](../design/api-workbench.md#31-컬렉션-폴더)와 한글 JSON 본문을 저장했다. 컬렉션을 옮긴 뒤 UUID와 상대 본문 참조로 같은 내용을 읽었고, 본문 값 하나를 바꿔도 요청 메타데이터가 그대로임을 확인했다. AP.1에서 실제 저장기와 외부 편집 충돌 처리를 검증한다.
+버전 1은 컬렉션 UUID, 2칸 들여쓰기 요청 JSON과 같은 폴더의 여러 줄 본문 파일을 사용한다. Windows 임시 디렉터리에 [설계안의 요청 예시](../design/api-workbench.md#31-컬렉션-폴더)와 한글 JSON 본문을 저장했다. 컬렉션을 옮긴 뒤 UUID와 상대 본문 참조로 같은 내용을 읽었고, 본문 값 하나를 바꿔도 요청 메타데이터가 그대로임을 확인했다.
 
 ## 관련 회귀 검사
 
 Windows에서 AP.0 변경을 넣은 작업 트리로 기존 `npm run probe`(SSH 인증·PTY·SFTP·포워딩·연결 정리), `cargo test -p dachsterm-ssh-probe --locked`(1개), 같은 크레이트의 `clippy --all-targets --locked -- -D warnings`와 `cargo fmt --all --check`를 통과했다. 새 Node 스크립트와 fixture를 포함한 `npm run typecheck`, `npm run lint`, `npm run format:check`도 통과했다.
 
 독립 후보 크레이트에서 `cargo fmt --all --check`와 `cargo clippy --all-features --all-targets --locked -- -D warnings`를 통과했다. 제품 워크스페이스의 `node scripts/audit-dependencies.mjs`는 차단 0건, 기존 예외 1건(`chrono`), 예외 설정 오류 0건이었다. `node scripts/generate-notices.mjs`는 569개 구성요소를 기록했고 라이선스 원문 검토 대기는 0건이었다.
+
+## AP.1 컬렉션과 사이드바
+
+`src-tauri/src/api/`에서 v1 메타데이터를 읽고 원자적으로 저장한다. `storage/api_collections.rs`는 열린 폴더의 경로만 SQLite에 저장한다. `src/features/api/`는 사이드바가 열릴 때 로드하고 창 포커스 복귀와 트리 펼침 때 디스크를 다시 읽는다. 요청 원문은 읽기 전용이다. 요청 편집·저장 충돌 배너는 AP.2에서 검증한다.
+
+Windows 11 x64에서 `4e48e9b` 위에 AP.1 변경을 적용한 미커밋 소스로 다음을 확인했다.
+
+- `cargo test --workspace --locked`를 통과했다. 컬렉션 도메인 시험은 임시 폴더에 한글 파일과 본문을 만들고 순서·이름·외부 필드·공유 본문 보존, 이동과 다른 컬렉션으로 복사, 충돌 시 기존 파일 보존, 경로와 중첩 컬렉션 경계를 검사한다. SQLite 시험은 DB를 닫았다 다시 열어 경로 순서와 중복 제거를 확인한다.
+- `npm test` 2,284건과 `npx playwright test --workers=4` 925건이 통과했다. AP.1 브라우저 시험 4건은 탭 키보드 접근, 생성·닫기·다시 열기, 검색과 접힘 복원, 손상된 요청의 읽기 전용 원문 보기를 검사한다.
+- `npm run typecheck`, `npm run format:check`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`를 통과했다. `npm run lint`는 Git이 무시하는 로컬 `.tools/promo/capture-agent-monitor.mjs`의 기존 미사용 변수로 실패했다. `npm run lint -- --ignore-pattern ".tools/**"`는 통과했다.
+- `npm run tauri -- build --debug --no-bundle` 뒤 `npm run test:api-native` 6개 시나리오가 통과했다. Windows 폴더 선택기에서 컬렉션을 만들고 이동한 컬렉션을 다시 열었다. 실제 WebView2 트리에서 요청·폴더 생성, 끌어서 순서 변경·폴더 이동·컬렉션 간 복사, 복제·이름 변경·삭제, 사이드바 다시 열기·창 포커스 복귀 시 외부 파일 변경과 손상 원문 표시, 재시작 뒤 복원과 UUID 유지를 디스크 내용과 대조했다. 같은 선택기 시험 도우미를 쓰는 `npm run test:document-editor`도 4개 시나리오를 통과했다.
+
+AP.1 소스의 macOS 빌드와 MacBook의 폴더 선택·재시작·끌기 동작은 이번 Windows 검증에 포함되지 않았다. 실기기 검증은 AP.14에 남아 있다.

@@ -391,7 +391,7 @@ fn select_argument(path: &Path) -> Result<std::ffi::OsString> {
     Ok(argument)
 }
 #[cfg(windows)]
-fn show_in_file_manager(path: &Path) -> Result<()> {
+pub(crate) fn show_in_file_manager(path: &Path) -> Result<()> {
     use std::os::windows::process::CommandExt;
     let system = std::env::var_os("SystemRoot")
         .ok_or(Msg::NATIVE_DESKTOP_FILES_COULD_NOT_FIND_WINDOWS_PATH.text())?;
@@ -403,7 +403,7 @@ fn show_in_file_manager(path: &Path) -> Result<()> {
         .map_err(|_| Msg::NATIVE_DESKTOP_FILES_UNABLE_TO_LAUNCH_THE_FILE.to_string())
 }
 #[cfg(target_os = "macos")]
-fn show_in_file_manager(path: &Path) -> Result<()> {
+pub(crate) fn show_in_file_manager(path: &Path) -> Result<()> {
     let shown = std::process::Command::new("/usr/bin/open")
         .arg("-R")
         .arg(path)
@@ -415,7 +415,7 @@ fn show_in_file_manager(path: &Path) -> Result<()> {
     Ok(())
 }
 #[cfg(not(any(windows, target_os = "macos")))]
-fn show_in_file_manager(_path: &Path) -> Result<()> {
+pub(crate) fn show_in_file_manager(_path: &Path) -> Result<()> {
     Err(Msg::NATIVE_DESKTOP_FILES_FILE_MANAGER_ACCESS_IS_NOT.into())
 }
 

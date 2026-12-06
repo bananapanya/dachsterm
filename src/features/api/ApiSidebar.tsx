@@ -1,0 +1,197 @@
+import { useMemo, useState } from 'react';
+import {
+  anchorBelow,
+  ContextMenu,
+  type MenuItem,
+  type MenuPoint,
+  type MenuRequest,
+} from '../../components/ContextMenu';
+import { Icon } from '../../components/Icon';
+import { useTranslation } from '../../lib/i18n';
+import { call, errorText } from '../../lib/ipc';
+import { CollectionDialog, type CollectionForm } from './collections/CollectionDialog';
+import { CollectionTreeView } from './collections/CollectionTreeView';
+import {
+  folderName,
+  rowKey,
+  visibleRows,
+  type ApiRow,
+  type TreeAction,
+  type TreeItem,
+} from './collections/model';
+import { useCollections } from './collections/useCollections';
+import './api.css';
+
+export default function ApiSidebar() {
+  const t = useTranslation();
+  const { collections, problem, setProblem, refresh } = useCollections();
+  const [expansion, setExpansion] = useState(new Map<string, boolean>());
+  const [query, setQuery] = useState('');
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const [form, setForm] = useState<CollectionForm | null>(null);
+  const rows = useMemo(
+    () => visibleRows(collections ?? [], expansion, query),
+    [collections, expansion, query],
+  );
+  const report = (failure: unknown) => setProblem(errorText(failure));
+
+  function expand(root: string, path: string, opened = true) {
+    setExpansion((current) => new Map(current).set(rowKey(root, path), opened));
+  }
+  async function apply(root: string, action: TreeAction, destinationRoot?: string) {
+    await call('api_tree_apply', { root, action, destinationRoot });
+    if (action.kind === 'create') expand(root, action.parent);
+    if (action.kind === 'move') expand(destinationRoot ?? root, action.parent);
+    await refresh();
+  }
+  async function pick(create: boolean) {
+    const root = await call<string | null>('api_collection_pick');
+    if (!root) return;
+    const opened = async (path: string) => {
+      setQuery('');
+      expand(path, '');
+      await refresh();
+    };
+    if (create)
+      setForm({
+        kind: 'name',
+        title: 'api.createCollection',
+        action: 'api.create',
+        initial: folderName(root),
+        description: root,
+        submit: async (name) => opened(await call<string>('api_collection_create', { root, name })),
+      });
+    else await opened(await call<string>('api_collection_open', { root }));
+  }
+
+  const source = (row: ApiRow) => setForm({ kind: 'source', row });
+  function itemMenu(row: ApiRow, point: MenuPoint) {
+    const { root, path, name } = row;
+    const items: MenuItem[] = [];
+    function create(itemKind: TreeItem['kind']) {
+      const title = itemKind === 'request' ? 'api.newRequest' : 'api.newFolder';
+      items.push({
+        label: t(title),
+        run: () =>
+          setForm({
+            kind: 'name',
+            title,
+            action: 'api.create',
+            initial: '',
+            description: name,
+            submit: (value) => apply(root, { kind: 'create', parent: path, itemKind, name: value }),
+          }),
+      });
+    }
+    if (row.kind !== 'request' && !row.error) {
+      create('request');
+      create('folder');
+    }
+    if (row.kind === 'request' || row.error)
+      items.push({ label: t('api.source'), run: () => source(row) });
+    if (row.kind === 'collection') {
+      items.push(
+        {
+          label: t('api.reveal'),
+          run: () => void call('api_collection_reveal', { root }).catch(report),
+        },
+        {
+          label: t('api.closeCollection'),
+          run: () => void call('api_collection_close', { root }).then(refresh).catch(report),
+        },
+      );
+    } else if (!row.error) {
+      for (const kind of ['rename', 'duplicate'] as const) {
+        const title = kind === 'rename' ? 'api.rename' : 'api.duplicate';
+        items.push({
+          label: t(title),
+          run: () =>
+            setForm({
+              kind: 'name',
+              title,
+              action: title,
+              initial: kind === 'rename' ? name : t('api.copyName', { name }),
+              submit: (value) => apply(root, { kind, path, name: value }),
+            }),
+        });
+      }
+      items.push({
+        label: t('common.delete'),
+        danger: true,
+        separated: true,
+        run: () =>
+          setForm({ kind: 'delete', row, submit: () => apply(root, { kind: 'delete', path }) }),
+      });
+    }
+    setMenu({ at: point, items });
+  }
+
+  return (
+    <section className="api-sidebar" aria-label={t('api.collections')}>
+      <header className="api-toolbar">
+        <strong>{t('api.collections')}</strong>
+        <button
+          type="button"
+          aria-haspopup="menu"
+          title={t('api.addCollection')}
+          aria-label={t('api.addCollection')}
+          onClick={(event) =>
+            setMenu({
+              at: anchorBelow(event.currentTarget),
+              items: [
+                { label: t('api.createCollection'), run: () => void pick(true).catch(report) },
+                { label: t('api.openCollection'), run: () => void pick(false).catch(report) },
+              ],
+            })
+          }
+        >
+          <Icon name="plus" size={16} />
+        </button>
+        <button
+          type="button"
+          title={t('common.refresh')}
+          aria-label={t('common.refresh')}
+          onClick={() => void refresh()}
+        >
+          <Icon name="refresh" size={15} />
+        </button>
+      </header>
+      <label className="api-search">
+        <Icon name="search" size={14} />
+        <input
+          type="search"
+          aria-label={t('api.search')}
+          placeholder={t('api.search')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      {problem && (
+        <p role="alert" className="api-problem">
+          {problem}
+        </p>
+      )}
+      {rows.length ? (
+        <CollectionTreeView
+          rows={rows}
+          searching={!!query.trim()}
+          menu={itemMenu}
+          source={source}
+          toggle={(row) => {
+            expand(row.root, row.path, !row.expanded);
+            if (!row.expanded) void refresh();
+          }}
+          move={(root, destination, action) => void apply(root, action, destination).catch(report)}
+        />
+      ) : (
+        !problem && (
+          <p className="api-empty" role="status">
+            {t(!collections ? 'api.reading' : query.trim() ? 'api.noResults' : 'api.empty')}
+          </p>
+        )
+      )}
+      {menu && <ContextMenu {...menu} close={() => setMenu(null)} label={t('api.menu')} />}
+      {form && <CollectionDialog form={form} close={() => setForm(null)} />}
+    </section>
+  );
+}

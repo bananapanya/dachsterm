@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-collection-reveal"
+description = "Enables the api_collection_reveal command without any pre-configured scope."
+commands.allow = ["api_collection_reveal"]
+
+[[permission]]
+identifier = "deny-api-collection-reveal"
+description = "Denies the api_collection_reveal command without any pre-configured scope."
+commands.deny = ["api_collection_reveal"]

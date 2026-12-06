@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-collection-list"
+description = "Enables the api_collection_list command without any pre-configured scope."
+commands.allow = ["api_collection_list"]
+
+[[permission]]
+identifier = "deny-api-collection-list"
+description = "Denies the api_collection_list command without any pre-configured scope."
+commands.deny = ["api_collection_list"]
