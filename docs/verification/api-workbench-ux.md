@@ -2,6 +2,10 @@
 
 2026-12-07 Windows 11 기준. 첫 요청, 컬렉션에 보관, 응답 확인, 복수 요청 실행과 서버 측정을 각각 검사했다. 같은 기능도 입력 화면, 실제 전송, 디스크 저장을 확인한 범위가 다르다. 기능별 과거 빌드와 실측 환경은 [API 작업대 검증 기록](api-workbench.md)에 있다.
 
+## 병합 후 전체 CI
+
+2026-12-07에 `dev`의 코드 커밋 `011fa0a`로 두 플랫폼의 전체 게이트를 실행했다. Windows Chromium 969건, macOS Chromium·WebKit 977건이 통과했다. Windows ConPTY 파일의 해시를 확인했고 macOS 디버그 앱 번들을 생성했다. 두 워크플로 모두 첫 실행에서 성공했다. [Windows CI](https://github.com/bananapanya/dachsterm/actions/runs/47670372605) · [macOS CI](https://github.com/bananapanya/dachsterm/actions/runs/47670377380)
+
 ## Windows 앱 화면
 
 임시 프로필에서 검사용 주문 API를 호출한 화면이다. 실행 결과의 503은 실패 상세를 확인하기 위해 시험 서버가 반환한 응답이다.
