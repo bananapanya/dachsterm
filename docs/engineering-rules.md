@@ -105,6 +105,7 @@ Codex와 Claude Code가 함께 따르는 규칙이다. 범위·디자인·보안
 - 네이티브 검사는 앱 실행과 CDP 연결을 `scripts/lib/native-app.mjs`의 `launchNativeApp`으로 한다(추가 환경 변수 `env`, 표준 오류 `stderr`, 강제 종료 `stop({ force: true })`). 실행 코드를 스크립트에 복사하지 않는다. `test-native.mjs`만 정상 종료 여부 판정과 WebView2 자식 프로세스 대기 때문에 자체 실행 코드를 둔다.
 - 새 네이티브 검사는 `verify-windows.ps1 -Native` 또는 npm 스크립트에 연결한다. 문서에만 적힌 명령으로 두지 않는다.
 - 테스트 fixture는 제품 타입을 import하고 같은 타입을 다시 선언하지 않는다.
+- 테스트는 2~3코어 CI 러너에서도 통과해야 한다. UI 테스트는 고정 대기(`page.waitForTimeout`) 뒤에 값을 한 번 읽어 비교하지 않고 `expect`·`expect.poll`로 조건을 기다린다. 아무 일도 없음을 확인하거나 앱의 타이머가 지나기를 기다리는 경우에만 고정 대기를 쓰고, 그 이유를 disable 주석에 적는다. `[자동]` eslint. 임시 폴더 경로는 문자열로 비교하지 않는다. Windows CI의 TEMP는 8.3 짧은 이름(`RUNNER~1`)이다.
 - `[자동]` typecheck, eslint, prettier, vitest, playwright. `npm run typecheck`는 `tests/`도 검사한다(`tsconfig.tests.json`). 단, `scripts/`와 루트 `playwright.config.ts`는 대상이 아니다.
 
 ## 10. 줄바꿈

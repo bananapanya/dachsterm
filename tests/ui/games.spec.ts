@@ -24,6 +24,7 @@ for (const width of [1280, 560, 360]) {
       .toBeGreaterThan(0);
     await dialog.getByRole('button', { name: '일시정지', exact: true }).click();
     const frozen = await blocks.innerHTML();
+    // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
     await page.waitForTimeout(800);
     expect(await blocks.innerHTML()).toBe(frozen);
     await dialog.getByRole('button', { name: '계속하기', exact: true }).click();
@@ -96,6 +97,7 @@ test('workspace tabs preserve games and terminal, pause hidden rounds and close 
   const score = await blocks.getByTestId('game-score').textContent();
   await openGame(page, '2048');
   const frozen = await page.locator('#game-panel-blocks .blocks-board').innerHTML();
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(900);
   expect(await page.locator('#game-panel-blocks .blocks-board').innerHTML()).toBe(frozen);
   await openGame(page, '블록 퍼즐');

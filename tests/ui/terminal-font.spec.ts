@@ -6,6 +6,7 @@ async function ctrlWheel(page: Page, deltaY: number) {
   await page.mouse.wheel(0, deltaY);
   await page.keyboard.up('Control');
   // A pause ends the gesture, so the next call is a separate notch (fontWheel.ts).
+  // eslint-disable-next-line no-restricted-properties -- a pause ends the wheel gesture
   await page.waitForTimeout(200);
 }
 const fontSize = (page: Page) =>
@@ -89,6 +90,7 @@ test('a burst of Ctrl+wheel events from one notch changes the size once', async 
       );
   });
   await expect.poll(() => fontSize(page)).toBe(14);
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(300);
   expect(await fontSize(page)).toBe(14);
 });

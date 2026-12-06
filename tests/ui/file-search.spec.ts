@@ -63,6 +63,7 @@ test('a folder handed over fills the place and searches only once words are give
   );
   await expect(pane(page)).toContainText('web');
   await expect(words(page)).toBeFocused();
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(500);
   expect((await record(page)).starts).toEqual([]);
 
@@ -443,6 +444,7 @@ test('a content search handed over opens in that mode and waits for the words', 
   await expect(page.getByRole('tab', { name: '찾기' })).toHaveAttribute('aria-selected', 'true');
   await expect(modeButton(page, '내용')).toHaveAttribute('aria-pressed', 'true');
   await expect(contentWords(page)).toBeFocused();
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(500);
   expect((await record(page)).starts).toEqual([]);
   await contentWords(page).fill('needle');

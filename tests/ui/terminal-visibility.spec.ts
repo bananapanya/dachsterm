@@ -45,13 +45,14 @@ for (const [name, height, width] of [
     );
     await page.evaluate(() => window.__terminalPane.setActive(true));
     await expect.poll(async () => (await position(page)).rows).not.toBe(before.rows);
-    await page.waitForTimeout(300);
-    const after = await position(page);
-    expect(after.top).toBe(after.bottom);
+    // The fit after showing settles over a few frames, more of them on a slow machine.
+    const atEnd = async () => {
+      const { top, bottom } = await position(page);
+      return top === bottom;
+    };
+    await expect.poll(atEnd).toBe(true);
     await write(page, 'after showing\r\n');
-    await page.waitForTimeout(100);
-    const later = await position(page);
-    expect(later.top).toBe(later.bottom);
+    await expect.poll(atEnd).toBe(true);
     await expect(page.locator('.xterm-rows')).toContainText('after showing');
   });
 }
@@ -72,6 +73,7 @@ test('a terminal scrolled back by the user keeps its place when resized', async 
   expect(before.top).toBeLessThan(before.bottom);
   await box(page).evaluate((e) => (e.style.height = '400px'));
   await expect.poll(async () => (await position(page)).rows).not.toBe(before.rows);
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(300);
   const after = await position(page);
   expect(after.top).toBeLessThan(after.bottom);

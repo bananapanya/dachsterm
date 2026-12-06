@@ -79,6 +79,7 @@ async function menu(page: Page, item: string) {
   const entry = page.getByRole('menuitem', { name: item });
   await expect(entry).toBeVisible();
   // The editor's menu takes a click only 100ms after it is drawn, against accidental clicks.
+  // eslint-disable-next-line no-restricted-properties -- the editor menu ignores clicks for 100ms after it opens
   await page.waitForTimeout(200);
   await entry.click();
 }
@@ -269,6 +270,7 @@ test('Korean composed on a changed line keeps its marks until the character is d
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.imeSetComposition', { text: 'ㅎ', selectionStart: 1, selectionEnd: 1 });
   await cdp.send('Input.imeSetComposition', { text: '하', selectionStart: 1, selectionEnd: 1 });
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(400);
   await expect(marks(page, 'modified')).toHaveCount(1);
   await cdp.send('Input.imeSetComposition', { text: '한', selectionStart: 1, selectionEnd: 1 });
@@ -290,6 +292,7 @@ test('the menu turns the marks off for every tab and on again', async ({ page })
 
 test('turned off, the tab asks Git nothing', async ({ page }) => {
   await open(page, { marksOff: true });
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(300);
   expect(await gitCalls(page)).toEqual({ places: 0, diffs: 0 });
   await expect(marks(page, 'modified')).toHaveCount(0);
@@ -336,6 +339,7 @@ for (const [name, setup] of unmarked)
   test(`a file ${name} has no marks and no menu entries for changes`, async ({ page }) => {
     await open(page, setup);
     await expect.poll(async () => (await gitCalls(page)).places).toBe(1);
+    // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
     await page.waitForTimeout(300);
     await expect(page.locator('.editor-host .editor-change')).toHaveCount(0);
     await editorText(page).locator('.view-line').first().click({ button: 'right' });

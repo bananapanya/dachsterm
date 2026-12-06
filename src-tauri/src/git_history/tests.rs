@@ -127,6 +127,17 @@ pub(crate) fn git(folder: &std::path::Path, args: &[&str]) {
     crate::git_diff::tests::git(folder, args);
 }
 
+/// The same folder however it is spelled. Windows can give TEMP as an 8.3 short name
+/// (`C:/Users/RUNNER~1/...` on CI runners), while Git answers with the long one. A WSL path does
+/// not resolve on Windows, so it has to match as written.
+fn same_folder(a: &str, b: &str) -> bool {
+    a == b
+        || matches!(
+            (std::fs::canonicalize(a), std::fs::canonicalize(b)),
+            (Ok(x), Ok(y)) if x == y
+        )
+}
+
 /// What both real tests find: a file renamed in a subfolder, then changed on a branch merged back.
 fn check(log: FileLog, root: &str) {
     let FileLog::Log {
@@ -138,7 +149,7 @@ fn check(log: FileLog, root: &str) {
     else {
         panic!("not a log: {log:?}");
     };
-    assert_eq!(found, root);
+    assert!(same_folder(&found, root), "{found} is not {root}");
     assert_eq!(path, "src/새 이름.txt");
     assert!(!has_more);
     let subjects: Vec<_> = commits.iter().map(|c| c.subject.as_str()).collect();

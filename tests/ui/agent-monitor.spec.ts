@@ -46,6 +46,7 @@ test('selects with the keyboard and survives sessions leaving and a small window
     window.__setSnapshot({ ...window.__sampleSnapshot(Date.now()), sessions: [] }),
   );
   await page.setViewportSize({ width: 420, height: 300 });
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });
@@ -139,6 +140,7 @@ test('lists ended sessions under the table and continues one in its folder', asy
   });
   await expect(summary).not.toContainText('old-feature ended');
   await expect(summary).toContainText('gone-app ended, notes ended');
+  // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });

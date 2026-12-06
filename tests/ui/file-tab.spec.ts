@@ -539,6 +539,7 @@ test.describe('editing and saving', () => {
     await row(page, 'a.txt').click();
     await editor(page).click();
     await page.keyboard.press(modS);
+    // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
     await page.waitForTimeout(200);
     expect((await state(page)).writes).toHaveLength(0);
   });
@@ -582,6 +583,7 @@ test.describe('editing and saving', () => {
     await editor(page).click();
     await page.keyboard.type('x');
     await page.keyboard.press(modS);
+    // eslint-disable-next-line no-restricted-properties -- checks that nothing happens, which no condition can wait for
     await page.waitForTimeout(200);
     expect((await state(page)).writes).toHaveLength(0);
   });

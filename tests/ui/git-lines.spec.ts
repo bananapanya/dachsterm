@@ -72,6 +72,7 @@ async function rightClick(page: Page, side: typeof right, line: string) {
 /** The editor's menu takes a click only 100ms after it is drawn, against accidental clicks. */
 async function choose(page: Page, name: string) {
   await expect(entry(page, name)).toBeVisible();
+  // eslint-disable-next-line no-restricted-properties -- the editor menu ignores clicks for 100ms after it opens
   await page.waitForTimeout(200);
   await entry(page, name).click();
 }
