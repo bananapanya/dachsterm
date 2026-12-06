@@ -92,7 +92,7 @@ Windows에서 AP.0 변경을 넣은 작업 트리로 기존 `npm run probe`(SSH 
 
 ## AP.1 컬렉션과 사이드바
 
-`src-tauri/src/api/`에서 v1 메타데이터를 읽고 원자적으로 저장한다. `storage/api_collections.rs`는 열린 폴더의 경로만 SQLite에 저장한다. `src/features/api/`는 사이드바가 열릴 때 로드하고 창 포커스 복귀와 트리 펼침 때 디스크를 다시 읽는다. 요청 원문은 읽기 전용이다. 요청 편집·저장 충돌 배너는 AP.2에서 검증한다.
+`src-tauri/src/api/`에서 v1 메타데이터를 읽고 원자적으로 저장한다. `storage/api_collections.rs`는 열린 폴더의 경로만 SQLite에 저장한다. `src/features/api/`는 사이드바가 열릴 때 로드하고 창 포커스 복귀와 트리 펼침 때 디스크를 다시 읽는다. AP.1의 원문 보기는 읽기 전용이다. 요청 편집과 저장 충돌은 아래 AP.2에서 다룬다.
 
 Windows 11 x64에서 `4e48e9b` 위에 AP.1 변경을 적용한 미커밋 소스로 다음을 확인했다.
 
@@ -102,3 +102,31 @@ Windows 11 x64에서 `4e48e9b` 위에 AP.1 변경을 적용한 미커밋 소스�
 - `npm run tauri -- build --debug --no-bundle` 뒤 `npm run test:api-native` 6개 시나리오가 통과했다. Windows 폴더 선택기에서 컬렉션을 만들고 이동한 컬렉션을 다시 열었다. 실제 WebView2 트리에서 요청·폴더 생성, 끌어서 순서 변경·폴더 이동·컬렉션 간 복사, 복제·이름 변경·삭제, 사이드바 다시 열기·창 포커스 복귀 시 외부 파일 변경과 손상 원문 표시, 재시작 뒤 복원과 UUID 유지를 디스크 내용과 대조했다. 같은 선택기 시험 도우미를 쓰는 `npm run test:document-editor`도 4개 시나리오를 통과했다.
 
 AP.1 소스의 macOS 빌드와 MacBook의 폴더 선택·재시작·끌기 동작은 이번 Windows 검증에 포함되지 않았다. 실기기 검증은 AP.14에 남아 있다.
+
+## AP.2 요청 편집과 HTTP 왕복
+
+사이드바 요청을 두 번 누르거나 Enter를 누르면 작업 공간에 열린다. 우클릭의 ‘새 탭으로 열기’는 같은 요청의 독립 편집본을 만든다. 요청 메타데이터와 본문 파일의 리비전으로 저장 충돌을 검사한다. JSON·XML·텍스트를 편집하거나 폼·multipart·바이너리를 보낼 수 있다. 파일 첨부와 추가 CA 파일은 열린 컬렉션을 기준으로 해석한다.
+
+전송은 이 PC에서 HTTP/1.1로 수행한다. HTTPS는 OS 신뢰 저장소와 선택한 CA를 사용한다. Rust가 리다이렉트 단계의 DNS·TCP·TLS·전송·첫 바이트·다운로드 시간을 측정한다. 인증에는 상속·없음·Basic·Bearer·헤더/쿼리 API 키를 쓴다. 인증 입력값은 탭 메모리에 두며 영구 쿠키만 OS 보안 저장소의 키로 암호화한다. 최근 500건의 요약은 컬렉션 UUID별 앱 데이터에 보관하고 URL 쿼리 값은 가린다.
+
+기본 응답 본문 상한은 50MiB다. 이를 넘기면 받은 앞부분을 표시하고, 전체를 받을 때는 다시 전송한다는 버튼 문구를 보여 준다. ‘보내고 응답을 파일로 저장’은 처음부터 디스크로 흘린다. 2MiB 초과 JSON·XML 트리는 사용자가 명시적으로 열며 표시 영역에 들어오는 행만 마운트한다. 압축 협상과 해제는 AP.6 범위다.
+
+### Windows 검증
+
+제품 소스 `8926783`을 Windows 11 x64에서 검사했다.
+
+- `npm run tauri -- build --debug --no-bundle`과 `npm run test:api-native` 9개 시나리오를 통과했다. WebView2에서 편집한 요청을 루프백 HTTP 서버에 보내 Bearer 인증, 동일 출처 리다이렉트, 실제 쿠키 재전송·삭제를 확인했다. 응답 JSONPath 결과, 타임라인, 보낸 요청 마스킹과 디스크의 기록을 대조했다. 기록 파일이 손상돼도 수신한 응답과 경고를 함께 표시했다. 격리된 HTML 미리보기, 외부 파일 변경과 편집 충돌, 미저장 요청의 이름 변경 뒤 새 경로에 저장하는 동작을 확인했다.
+- 기존 Monaco 편집기 회귀 검사 `npm run test:document-editor` 4개 시나리오를 통과했다. `npx playwright test tests/ui/api-request.spec.ts tests/ui/api-response.spec.ts`에서는 Params와 URL 양방향 편집, 저장 충돌의 두 선택지, 임시 인증값 분리, 2MiB 초과 JSON 6,000개 항목 중 화면에 필요한 행만 표시하는 동작, EUC-KR XML 인코딩·XPath와 Monaco 원문·이전 응답 비교를 검사했다.
+- `cargo test -p dachsterm --lib --locked api::http`에서 루프백 HTTP·HTTPS 엔진 시험 10건을 통과했다. 자체 서명 인증서의 기본 거부와 지정 CA 신뢰, TLS 검증 해제 표시, 다른 출처로 307 리다이렉트할 때 인증 헤더 제거와 POST 본문 유지, 바이너리·multipart 전송, 응답 상한과 전체 파일 저장, 쿠키 저장 실패 시 응답 보존, 시간 초과·취소 뒤 기존 파일 보존을 포함한다.
+- `cargo test -p dachsterm --lib --locked api:: -- --include-ignored` 30건이 통과했다. 실제 Credential Manager를 써서 암호화한 영구 쿠키를 새 저장소 인스턴스로 복원했고, 삭제를 중단한 뒤 다시 시도해 암호화 키까지 정리했다.
+- `CI=true`로 `scripts/verify-windows.ps1` 전체 자동 게이트를 통과했다. Vitest 2,298건, Chromium Playwright 930건, Rust 앱 라이브러리 1,088건 통과·23건 무시다. Clippy·포맷·빌드, 의존성 감사(기존 예외 1건)와 공지 589개, ConPTY 검증도 통과했다. 첫 로컬 실행에서는 기존 `kube-ingress.spec.ts`의 클러스터 트리 표시가 5초 안에 완료되지 않았다. 해당 시험은 단독 3회와 전체 재실행에서 통과했다.
+
+- macOS Clippy 수정 후 `30253bd`에서 Windows 워크스페이스 Clippy와 `cargo test -p dachsterm --lib --locked local_tab_agents` 9건을 다시 통과했다.
+
+### macOS 검증
+
+`8926783`에서 Vitest 2,298건과 Playwright 938건이 통과했다. Clippy는 기존 로컬 에이전트 모니터의 `codex_processes` 함수가 macOS에서 미사용이라 중단됐다. 유일한 호출부와 같은 Windows 컴파일 조건을 함수 정의에 적용했다. [첫 실행과 Clippy 진단](https://github.com/bananapanya/dachsterm/actions/runs/47642193589/job/146058894635)
+
+수정한 `30253bd`로 Apple Silicon CI에서 `bash scripts/verify-macos.sh --package`를 통과했다. Vitest 2,298건, Playwright 938건, Rust 워크스페이스 1,236건이 통과했고 Rust 시험 15건은 무시됐다. Clippy·포맷·감사·라이선스 검사를 마치고 디버그 `DachsTerm.app`을 생성했다. [전체 게이트와 앱 번들 로그](https://github.com/bananapanya/dachsterm/actions/runs/47644428941/job/146065971810)
+
+MacBook에서 WKWebView 요청 탭, Keychain 영구 쿠키 복원과 파일 선택 대화상자를 직접 확인하는 작업은 AP.14에 남아 있다.
