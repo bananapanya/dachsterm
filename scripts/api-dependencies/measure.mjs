@@ -80,43 +80,48 @@ const features = [
   'jsonpath',
   'xpath',
 ];
-const rust = run('rustc', ['-vV']).toString().trim();
-console.log(rust);
-let baseline;
-for (const feature of features) {
-  const args = ['build', '--release', '--locked', '--message-format=json-render-diagnostics'];
-  if (feature) args.push('--features', feature);
-  const messages = run('cargo', args)
-    .toString()
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line));
-  const executable = messages.find(
-    (m) => m.target?.name === 'api-dependency-probe' && m.executable,
-  )?.executable;
-  if (!executable) throw new Error('Cargo did not report the built probe');
-  const fixture = feature === 'pfx' ? pfxFixture() : {};
-  const output = run(executable, [], { timeout: 30_000, ...fixture });
-  if (output.toString().trim() !== 'ok') throw new Error('Probe verification did not finish');
-  const bytes = statSync(executable).size;
-  baseline ??= bytes;
-  console.log(`${feature || 'baseline'}: ${bytes} bytes (+${bytes - baseline}), ok`);
+export function measureCandidates(directory) {
+  const rust = run('rustc', ['-vV'], { cwd: directory }).toString().trim();
+  console.log(rust);
+  let baseline;
+  for (const feature of features) {
+    const args = ['build', '--release', '--locked', '--message-format=json-render-diagnostics'];
+    if (feature) args.push('--features', feature);
+    const messages = run('cargo', args, { cwd: directory, timeout: 1_200_000 })
+      .toString()
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    const executable = messages.find(
+      (m) => m.target?.name === 'api-dependency-probe' && m.executable,
+    )?.executable;
+    if (!executable) throw new Error('Cargo did not report the built probe');
+    const fixture = feature === 'pfx' ? pfxFixture() : {};
+    const output = run(executable, ['--ap0-dependencies'], { timeout: 30_000, ...fixture });
+    if (output.toString().trim() !== 'ok') throw new Error('Probe verification did not finish');
+    const bytes = statSync(executable).size;
+    baseline ??= bytes;
+    console.log(`${feature || 'baseline'}: ${bytes} bytes (+${bytes - baseline}), ok`);
+  }
 }
 
-// The lock includes every optional candidate. Fail on advisories and warnings in that entire set.
-const result = spawnSync('cargo', ['audit', '--json', '--deny', 'warnings'], {
-  cwd,
-  encoding: 'utf8',
-  windowsHide: true,
-  timeout: 180_000,
-});
-if (result.error) throw result.error;
-if (!result.stdout) throw new Error(`cargo audit failed: ${result.stderr}`);
-const audit = JSON.parse(result.stdout);
-if (audit.error || !audit.vulnerabilities || !audit.warnings)
-  throw new Error('Incomplete audit report');
-const findings = [...audit.vulnerabilities.list, ...Object.values(audit.warnings).flat()];
-console.log(`audit: ${findings.length} findings; DB ${audit.database['last-commit']}`);
-for (const finding of findings)
-  console.error(finding.package.name, finding.advisory?.id ?? finding.kind);
-if (result.status !== 0 || findings.length) process.exitCode = 1;
+if (import.meta.main) {
+  measureCandidates(cwd);
+  // The lock includes every optional candidate. Fail on advisories and warnings in that entire set.
+  const result = spawnSync('cargo', ['audit', '--json', '--deny', 'warnings'], {
+    cwd,
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 180_000,
+  });
+  if (result.error) throw result.error;
+  if (!result.stdout) throw new Error(`cargo audit failed: ${result.stderr}`);
+  const audit = JSON.parse(result.stdout);
+  if (audit.error || !audit.vulnerabilities || !audit.warnings)
+    throw new Error('Incomplete audit report');
+  const findings = [...audit.vulnerabilities.list, ...Object.values(audit.warnings).flat()];
+  console.log(`audit: ${findings.length} findings; DB ${audit.database['last-commit']}`);
+  for (const finding of findings)
+    console.error(finding.package.name, finding.advisory?.id ?? finding.kind);
+  if (result.status !== 0 || findings.length) process.exitCode = 1;
+}
