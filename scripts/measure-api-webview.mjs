@@ -4,10 +4,11 @@ import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
 import '../tests/api-render/measure.js';
 
+const visibleWindowRequested = process.argv.slice(2).includes('--visible');
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-api-render-'));
 let opened;
 try {
-  opened = await launchNativeApp({ directory });
+  opened = await launchNativeApp({ directory, visible: visibleWindowRequested });
   await opened.page.waitForFunction(() => document.readyState === 'complete');
   const result = await opened.page.evaluate(globalThis.measureApiRendering);
   console.log(
@@ -18,6 +19,7 @@ try {
         arch: process.arch,
         cpu: cpus()[0]?.model,
         webview: opened.version,
+        visibleWindowRequested,
         ...result,
       },
       null,
