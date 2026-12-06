@@ -1,0 +1,45 @@
+name: macOS clippy
+# Every push outside main gets a quick macOS compile and lint. Local gates run on Windows only, so
+# code that is used only under #[cfg(windows)] or breaks on macOS otherwise reached the full CI
+# only when dev was pushed to main, many commits later. main runs the full gate in macos.yml.
+on:
+  push:
+    branches-ignore: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.agents/**'
+      - '.claude/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  clippy:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      # The app crate embeds the built frontend at compile time, so clippy needs dist/.
+      - name: Frontend for the app crate
+        run: |
+          npm ci
+          npm run build
+      - name: Rust toolchain
+        run: rustup show
+      # Restores the cache the full macOS gate saves on main; this job never writes one.
+      - name: Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos
+          save-if: false
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
