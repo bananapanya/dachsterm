@@ -81,6 +81,6 @@ const { default: ApiSidebar } = await import('../../../src/features/api/ApiSideb
 applyTheme(getCurrentTheme());
 createRoot(document.getElementById('root')!).render(
   <div className="workspace-sidebar" style={{ width: 240, height: 480, display: 'flex' }}>
-    <ApiSidebar />
+    <ApiSidebar openRequest={() => {}} />
   </div>,
 );

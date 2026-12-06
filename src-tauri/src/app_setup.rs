@@ -74,6 +74,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     app.manage(agent_channel::AgentChannel::new(app.handle().clone()));
     app.manage(resources::Sampler::default());
     app.manage(AppState {
+        api_runtime: Default::default(),
         instance_lock,
         locals: Arc::default(),
         kube_terminals: Arc::default(),

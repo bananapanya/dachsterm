@@ -1,7 +1,7 @@
 //! Network tools (TL). `link` is the connection a remote source runs over and `dial` the one TCP
 //! connection a tool makes through it or from this PC.
 use crate::ui_text::MessageKey as Msg;
-mod dial;
+pub(crate) mod dial;
 mod fallback;
 mod jobs;
 mod limited;
@@ -15,6 +15,7 @@ mod service_check;
 mod service_http;
 mod service_target;
 mod service_tls;
+pub(crate) use service_tls::certificate_info;
 mod targets;
 mod trace;
 mod trace_parse;

@@ -58,6 +58,7 @@ export type NamedWorkspace = NamedWorkspaceEntry & { data: SavedWorkspace };
 /** Tabs a workspace does not keep, by what the save window calls them. */
 export const unsavedNames = {
   pod: 'app.workspaceSnapshot.kindPod',
+  api: 'api.requestTab',
   file: 'app.workspaceSnapshot.kindFile',
   review: 'app.workspaceSnapshot.kindReview',
   tool: 'app.workspaceSnapshot.kindTool',

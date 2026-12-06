@@ -111,6 +111,7 @@ mod app_events;
 mod app_setup;
 pub(crate) use app_events::finish_sessions;
 pub struct AppState {
+    pub(crate) api_runtime: api::runtime::Runtime,
     pub instance_lock: std::fs::File,
     pub locals: Arc<local::Locals>,
     pub kube_terminals: Arc<kube::terminal::Terminals>,
@@ -177,6 +178,13 @@ pub fn run() {
             api::commands::api_tree,
             api::commands::api_item_read,
             api::commands::api_tree_apply,
+            api::execution::api_request_read,
+            api::execution::api_request_save,
+            api::execution::api_send,
+            api::execution::api_send_cancel,
+            api::execution::api_history,
+            api::execution::api_cookies,
+            api::execution::api_cookies_clear,
             session_log::commands::log_status,
             session_log::commands::log_pick,
             session_log::commands::log_start,

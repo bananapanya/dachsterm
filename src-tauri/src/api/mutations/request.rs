@@ -11,7 +11,7 @@ pub(super) fn conventional_body(body: &Path) -> bool {
         .is_some_and(|n| n.contains(".body."))
 }
 
-fn reclaimable(request: &Path, body: &Path) -> bool {
+pub(in crate::api) fn reclaimable(request: &Path, body: &Path) -> bool {
     if !conventional_body(body) {
         return false;
     }

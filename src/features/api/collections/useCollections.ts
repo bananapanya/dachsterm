@@ -28,6 +28,7 @@ export function useCollections() {
     return readCollections().then(
       (next) => {
         if (revision.current === request) {
+          window.dispatchEvent(new Event('dachsterm-api-reread'));
           setCollections(next);
           setProblem('');
         }
@@ -41,9 +42,11 @@ export function useCollections() {
   useEffect(() => {
     void refresh();
     window.addEventListener('focus', refresh);
+    window.addEventListener('dachsterm-api-changed', refresh);
     return () => {
       revision.current = null;
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('dachsterm-api-changed', refresh);
     };
   }, [refresh, locale]);
   return { collections, problem, setProblem, refresh };
