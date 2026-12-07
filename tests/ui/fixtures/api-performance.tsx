@@ -7,7 +7,7 @@ import { getCurrentTheme } from '../../../src/themes/store';
 import { RouteEditor } from '../../../src/features/api/mock/RouteEditor';
 import { newRoute } from '../../../src/features/api/mock/model';
 import { Dashboard } from '../../../src/features/api/load/Dashboard';
-import { Results } from '../../../src/features/api/load/Results';
+import LoadPane from '../../../src/features/api/load/LoadPane';
 import {
   initial,
   type Event,
@@ -54,46 +54,98 @@ const events: Event[] = [1, 2, 3].map((i) => ({
 const options = new URLSearchParams(location.search);
 if (options.has('history')) {
   let baseline: string | null = null;
+  const resultReads: string[] = [];
+  Reflect.set(window, 'loadResultReads', resultReads);
+  const doc = {
+    ...initial(),
+    mock: 'Mock 1',
+    scenarios: [{ name: 'Orders', weight: 1, requests: ['orders.req.json'] }],
+  };
   const items: Summary[] = Array.from({ length: options.has('empty') ? 0 : 4 }, (_, i) => ({
     id: 'run-' + i,
     name: 'Orders',
     started: Date.UTC(2026, 0, 2, 12 - i),
     version: '1',
     scope: 'inProcessMock',
-    spec: { ...initial(), mock: 'Mock ' + (i + 1) },
-    final: { ...events[2], phase: 'finished' },
+    spec: { ...doc, mock: 'Mock ' + (i + 1) },
+    final: {
+      ...events[2],
+      id: 'run-' + i,
+      phase: 'finished',
+      total: { ...sample, count: 120 - 10 * i, p95: 10 + 5 * i },
+    },
   }));
   mockIPC((command, args) => {
-    if (command === 'api_load_export') return;
+    if (command === 'api_tree')
+      return { items: [{ kind: 'request', method: 'GET', path: 'orders.req.json' }] };
+    if (command === 'api_mock_list')
+      return [1, 2, 3, 4].map((i) => ({ name: 'Mock ' + i, live: { measurable: true } }));
+    if (command === 'api_variable_state')
+      return { environments: [], globals: [], collection: [], folder: [] };
+    if (command === 'api_load_export') {
+      Reflect.set(window, 'loadExport', args);
+      return;
+    }
+    if (command === 'api_load_start') {
+      const { onEvent } = args as { onEvent: { onmessage: (event: Event) => void } };
+      const run = { ...events[0], id: 'run-current', total: { ...sample, count: 5 } };
+      onEvent.onmessage(run);
+      window.addEventListener(
+        'fixture-finish-load',
+        () => {
+          const final = {
+            ...run,
+            phase: 'finished' as const,
+            elapsed: 4,
+            total: { ...sample, count: 25 },
+          };
+          items.unshift({
+            id: run.id,
+            name: 'Orders',
+            started: Date.UTC(2026, 0, 2, 14),
+            version: '1',
+            scope: 'inProcessMock',
+            spec: doc,
+            final,
+          });
+          onEvent.onmessage(final);
+        },
+        { once: true },
+      );
+      return run.id;
+    }
+    if (command === 'api_load_control') return;
+    if (command !== 'api_load_catalog') throw new Error(command);
     const { query } = args as { query: { action: string; id: string | null } };
+    if (query.action === 'read') return { document: doc, revision: '1' };
     if (query.action === 'history') return { items, baseline };
     if (query.action === 'baseline') {
       baseline = query.id;
       return;
     }
-    if (query.action === 'result')
+    if (query.action === 'result' && query.id) {
+      resultReads.push(query.id);
       return {
         summary: items.find((i) => i.id === query.id),
         events: options.has('noTimeline') ? [] : events,
       };
+    }
     throw new Error(command);
   });
 }
 function MetricFixture() {
   const [routes, setRoutes] = useState([newRoute()]),
-    [invalid, setInvalid] = useState(false),
-    [restored, restore] = useState('');
+    [invalid, setInvalid] = useState(false);
   if (options.has('history'))
     return (
-      <section className="api-load-pane">
-        <Results
-          root="fixture"
-          name="Orders"
-          latest={null}
-          restore={(spec) => restore(spec.mock)}
-        />
-        <output data-testid="restored">{restored}</output>
-      </section>
+      <LoadPane
+        root="fixture"
+        name="Orders"
+        active
+        profiles={[]}
+        live={() => false}
+        dirty={() => {}}
+      />
     );
   if (options.has('dashboard')) {
     const observed = events.map((point, i) => {

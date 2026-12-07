@@ -193,6 +193,10 @@ export const pct = (m: Metric) => (m.count ? (100 * m.errors) / m.count : 0);
 export const pointMetric = (p: Point, path: string) =>
   path ? p.byRequestInterval?.[path] : p.interval;
 export const rate = (count: number, seconds: number) => count / Math.max(0.001, seconds);
+export function averageRps(count: number, elapsed: number, warmupSeconds = 0) {
+  const measuredSeconds = elapsed - warmupSeconds;
+  return measuredSeconds > 0 ? count / measuredSeconds : null;
+}
 export const number = (v: number | undefined | null) =>
   v == null ? '—' : v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 export const savedEvent = 'dachsterm.api.loads';

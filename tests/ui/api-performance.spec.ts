@@ -95,29 +95,118 @@ test('history keeps comparisons, restoration and exports available with a narrow
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/tests/ui/fixtures/api-performance.html?history');
+  await page.getByRole('tab', { name: '실행 기록' }).click();
   const results = page.locator('.api-load-results');
   const runs = results.getByRole('checkbox');
+  await expect(results.getByRole('table', { name: '실행 기록' })).toBeVisible();
+  await expect(page.locator('.api-load-dashboard')).toHaveCount(0);
   await expect(runs.first()).toBeChecked();
   await results.getByRole('button', { name: '기준선으로 지정' }).click();
   await expect(results.getByText('기준선', { exact: true })).toBeVisible();
   await runs.first().uncheck();
-  await expect(results.getByText('결과를 보려면 실행을 선택하세요.')).toBeVisible();
+  await expect(results.getByRole('button', { name: '대시보드에서 보기' })).toHaveCount(0);
   await runs.nth(1).check();
   await results.getByRole('button', { name: '기준선과 비교' }).click();
   await expect(runs.first()).toBeChecked();
   await runs.nth(2).check();
   await expect(runs.nth(3)).toBeDisabled();
+  const comparison = results.getByRole('table', { name: '선택한 실행 비교' });
+  await expect(comparison).toContainText('110');
+  const p95 = comparison.getByRole('row', { name: /^p95 / }).getByRole('cell');
+  await expect(p95.nth(0)).toContainText('15 ms');
+  await expect(p95.nth(0)).toContainText('+50%');
+  await expect(p95.nth(1)).toContainText('10 ms');
+  expect(await page.evaluate(() => Reflect.get(window, 'loadResultReads'))).toEqual([]);
+  await results.getByRole('button', { name: '대시보드에서 비교' }).click();
+  await expect(page.getByRole('tab', { name: '대시보드' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: '대시보드' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const charts = page.locator('.api-load-graphs figure');
+  await expect(charts).toHaveCount(6);
+  await expect(charts.nth(1).locator('.api-load-graph-legend > span')).toHaveCount(5);
+  await expect(page.locator('.api-load-kpis dd').first()).toHaveText('110');
+  expect(await page.evaluate(() => Reflect.get(window, 'loadResultReads'))).toEqual([
+    'run-1',
+    'run-0',
+    'run-2',
+  ]);
+  await page.getByRole('button', { name: '실행 기록으로 돌아가기' }).click();
+  await expect(page.getByRole('tab', { name: '실행 기록' })).toBeFocused();
+  await expect(runs.nth(1)).toBeChecked();
+  await expect(runs.first()).toBeChecked();
+  await expect(runs.nth(2)).toBeChecked();
+  await expect(page.locator('.api-load-dashboard')).toHaveCount(0);
   await results.getByText('결과 내보내기', { exact: true }).press('Enter');
   await expect(results.getByRole('button', { name: 'CSV', exact: true })).toBeVisible();
+  await results.getByRole('button', { name: 'JSON', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const out = Reflect.get(window, 'loadExport');
+        return out && JSON.parse(out.text).summary.id;
+      }),
+    )
+    .toBe('run-1');
   expect(await results.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await results.getByRole('button', { name: '같은 조건 불러오기' }).click();
-  await expect(page.getByTestId('restored')).toHaveText('Mock 2');
+  await expect(page.getByRole('tab', { name: '설정' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: '설정' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('combobox', { name: 'Mock 서버' })).toHaveValue('Mock 2');
   await page.goto('/tests/ui/fixtures/api-performance.html?history&noTimeline');
+  await page.getByRole('tab', { name: '실행 기록' }).click();
+  await expect(page.locator('.api-load-kpis')).toHaveCount(0);
+  await results.getByRole('button', { name: '대시보드에서 보기' }).click();
   await expect(page.getByText('저장된 시간축 표본이 없습니다.')).toBeVisible();
   await expect(page.locator('.api-load-kpis')).toBeVisible();
   await page.goto('/tests/ui/fixtures/api-performance.html?history&empty');
+  await page.getByRole('tab', { name: '실행 기록' }).click();
   await expect(page.getByText('저장된 실행이 없습니다.')).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
+});
+
+test('viewing a saved run keeps the current run separate through completion', async ({ page }) => {
+  await page.goto('/tests/ui/fixtures/api-performance.html?history');
+  const dashboardTab = page.getByRole('tab', { name: '대시보드' });
+  const historyTab = page.getByRole('tab', { name: '실행 기록' });
+  const count = page.locator('.api-load-kpis dd').first();
+  await page.getByRole('button', { name: '실행', exact: true }).click();
+  await expect(dashboardTab).toHaveAttribute('aria-selected', 'true');
+  await expect(count).toHaveText('5');
+  await historyTab.click();
+  await page.getByRole('button', { name: '대시보드에서 보기' }).click();
+  await expect(count).toHaveText('120');
+  await expect(page.getByRole('button', { name: '일시정지', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '현재 실행 보기' }).click();
+  await expect(count).toHaveText('5');
+  await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
+  await historyTab.click();
+  await page.getByRole('button', { name: '대시보드에서 보기' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-load')));
+  await expect(dashboardTab).toHaveAttribute('aria-selected', 'true');
+  await expect(count).toHaveText('120');
+  await page.getByRole('button', { name: '이번 실행 결과 보기' }).click();
+  await expect(count).toHaveText('25');
+});
+
+test('a run finishing while browsing history preserves the selected runs and current tab', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-performance.html?history');
+  await page.getByRole('button', { name: '실행', exact: true }).click();
+  const history = page.getByRole('tab', { name: '실행 기록' });
+  await history.click();
+  const table = page.getByRole('table', { name: '실행 기록' });
+  const older = table.getByRole('checkbox', { name: /Mock 2$/ });
+  await older.check();
+  await expect(page.getByRole('button', { name: '같은 조건 불러오기' })).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-load')));
+  await expect(table.getByRole('checkbox')).toHaveCount(5);
+  await expect(older).toBeChecked();
+  await expect(history).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.api-load-graphs')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '같은 조건 불러오기' })).toBeEnabled();
 });
 
 test('server results chart and error rate describe the completed HTTP samples', async ({

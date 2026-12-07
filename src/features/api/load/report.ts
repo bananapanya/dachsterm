@@ -1,5 +1,5 @@
 import { tr } from '../../../lib/i18n';
-import { number, pct, rate, type Event, type Metric, type RecordData } from './model';
+import { averageRps, number, pct, rate, type Event, type Metric, type RecordData } from './model';
 
 export const latencies = ['mean', 'p50', 'p75', 'p90', 'p95', 'p99', 'p999', 'max'] as const;
 export const columns = [
@@ -123,7 +123,7 @@ export function exportReport(data: RecordData, kind: 'json' | 'csv' | 'html') {
     safe(
       tr('api.load.headline', {
         count: final.total.count,
-        rate: number(rate(final.total.count, final.elapsed - (summary.spec.warmupSeconds ?? 0))),
+        rate: number(averageRps(final.total.count, final.elapsed, summary.spec.warmupSeconds)),
         error: number(pct(final.total)),
       }),
     ) +

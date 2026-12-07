@@ -81,6 +81,23 @@
   margin: 0;
   border: none;
 }
+.api-load-record-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+  margin-block-end: var(--space-md);
+  padding-block-end: var(--space-sm);
+  border-block-end: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-load-record-nav > div {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.api-load-record-nav span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
 .api-load-idle {
   display: grid;
   justify-items: center;

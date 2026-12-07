@@ -102,12 +102,25 @@ export async function testApiLoad(page, root, profileId = null, namespace = '', 
     }
     assert.ok(item.final.total.statuses['200'] >= 4);
     assert.ok(item.final.total.p95 >= item.final.total.rawP95);
+    const dashboardTab = pane.getByRole('tab', { name: '대시보드', exact: true });
+    await expect(dashboardTab).toHaveAttribute('aria-selected', 'true');
+    await expect(pane.locator('.api-load-graphs figure')).toHaveCount(6);
+    await pane.getByRole('tab', { name: '실행 기록', exact: true }).click();
+    await expect(pane.getByRole('table', { name: '실행 기록' })).toBeVisible();
+    await expect(pane.locator('.api-load-dashboard')).toHaveCount(0);
     await pane.getByRole('button', { name: '기준선으로 지정', exact: true }).click();
     await expect.poll(async () => (await catalog('history', { name })).baseline).toBe(item.id);
     const record = await catalog('result', { id: item.id });
     assert.ok(record.events.length >= 2);
     assert.equal(record.summary.scope, 'inProcessMock');
     assert.ok(!('rows' in item.spec));
+    await pane.getByRole('button', { name: '대시보드에서 보기' }).click();
+    await expect(dashboardTab).toHaveAttribute('aria-selected', 'true');
+    await expect(pane.locator('.api-load-kpis dd').first()).toHaveText(
+      String(item.final.total.count),
+    );
+    await pane.getByRole('button', { name: '실행 기록으로 돌아가기' }).click();
+    await expect(pane.getByRole('button', { name: '기준선 해제' })).toBeVisible();
     if (profileId) {
       const observation = record.events
         .flatMap((e) => e.observers ?? [])

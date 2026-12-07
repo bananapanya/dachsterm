@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { Channel } from '@tauri-apps/api/core';
 import { call, errorText, type Profile } from '../../../lib/ipc';
-import { useTranslation } from '../../../lib/i18n';
+import { useLocale, useTranslation } from '../../../lib/i18n';
 import type { CollectionTree } from '../collections/model';
 import { EnvironmentSelector } from '../variables/EnvironmentSelector';
 import { useVariableState, useSelectedEnvironment } from '../variables/state';
@@ -17,12 +17,14 @@ import {
   savedEvent,
   type Event as LoadEvent,
   type Point,
+  type RecordData,
   type Snapshot,
   type Spec,
 } from './model';
 import './load.css';
 
 const views = ['setup', 'live', 'history'] as const;
+type View = (typeof views)[number];
 type Props = {
   root: string;
   name: string;
@@ -38,7 +40,7 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
     [doc, setDoc] = useState<Spec>(initial);
   const [mocks, setMocks] = useState<string[]>([]),
     [paths, setPaths] = useState<string[]>([]),
-    [tab, setTab] = useState<'setup' | 'live' | 'history'>('setup');
+    [tab, setTab] = useState<View>('setup');
   const [error, fail] = useState(''),
     [busy, setBusy] = useState(false),
     [id, setId] = useState<string | null>(null),
@@ -46,6 +48,14 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
     [last, setLast] = useState<LoadEvent | null>(null),
     [points, setPoints] = useState<Point[]>([]),
     [adjust, setAdjust] = useState(1);
+  const [records, viewRecords] = useState<RecordData[]>([]);
+  const [selection, selectHistory] = useState<string[]>();
+  const [warmupSeconds, setWarmup] = useState(0);
+  const locale = useLocale();
+  const stamp = (time: number) => new Date(time).toLocaleString(locale);
+  const record = records[0];
+  const shown = record?.summary.final ?? last;
+  const showCurrent = !!id || (!!last && (records.length > 1 || record?.summary.id !== last.id));
   const vars = useVariableState(root, '');
   const [env] = useSelectedEnvironment(root),
     [data, setData] = useState<{ name: string; rows: Record<string, string>[] } | null>(null);
@@ -110,7 +120,6 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
       activeRun.current = null;
       setLatest(v.id);
       setId(null);
-      setTab('history');
       if (v.message) fail(v.message);
     }
   }
@@ -138,32 +147,54 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
   }
   async function start() {
     if (unsaved) await save();
+    if (!alive.current) return;
     const channel = new Channel<LoadEvent>();
+    let opened = false;
     let done = false;
+    const open = (runId: string) => {
+      if (opened) return;
+      opened = true;
+      activeRun.current = runId;
+      setId(runId);
+      setWarmup(doc.warmupSeconds);
+      setPoints([]);
+      setLast(null);
+      viewRecords([]);
+      setTab('live');
+    };
+    // A short run can deliver its final event before the start command resolves.
     channel.onmessage = (event) => {
+      if (done) return;
       done = finished(event.phase);
+      if (!alive.current) return;
+      open(event.id);
       accept(event);
     };
-    setPoints([]);
-    setLast(null);
-    setLatest(null);
-    const id = await call<string>('api_load_start', {
+    const runId = await call<string>('api_load_start', {
       root,
       name,
       spec: { ...doc, environment: doc.environment ?? env, rows: data?.rows ?? [] },
       onEvent: channel,
     });
-    if (!done) {
-      if (alive.current) {
-        setTab('live');
-        activeRun.current = id;
-        setId(id);
-      } else await call('api_load_control', { id, action: 'abort' });
-    }
+    if (alive.current) open(runId);
+    else if (!done && !opened) await call('api_load_control', { id: runId, action: 'abort' });
   }
   function control(action: string, value?: number) {
     void act(() => call('api_load_control', { id, action, value }));
   }
+  function focusView(view: View) {
+    setTab(view);
+    document.getElementById(viewId + view)?.focus();
+  }
+  function openDashboard(items: RecordData[]) {
+    viewRecords(items);
+    focusView('live');
+  }
+  function selectData(file: typeof data) {
+    setData(file);
+    setDoc({ ...doc, dataFile: file?.name });
+  }
+  const paused = last?.phase === 'paused';
   const canRun =
     !!base &&
     (!doc.dataFile || !!data) &&
@@ -207,20 +238,16 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
         aria-label={t('api.load.mockScenario')}
         onKeyDown={(event) => {
           const index = views.indexOf(tab);
-          const next =
-            event.key === 'Home'
-              ? 0
-              : event.key === 'End'
-                ? views.length - 1
-                : event.key === 'ArrowRight'
-                  ? (index + 1) % views.length
-                  : event.key === 'ArrowLeft'
-                    ? (index + views.length - 1) % views.length
-                    : -1;
-          if (next < 0) return;
+          const destinations: Record<string, number | undefined> = {
+            Home: 0,
+            End: views.length - 1,
+            ArrowRight: (index + 1) % views.length,
+            ArrowLeft: (index + views.length - 1) % views.length,
+          };
+          const next = destinations[event.key];
+          if (next === undefined) return;
           event.preventDefault();
-          setTab(views[next]);
-          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
+          focusView(views[next]);
         }}
       >
         {views.map((k) => (
@@ -239,6 +266,7 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
         ))}
       </div>
       <div
+        key={tab}
         className="api-load-body"
         id={viewId + 'panel'}
         role="tabpanel"
@@ -256,14 +284,7 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
                   select={(environment) => setDoc({ ...doc, environment })}
                 />
               }
-              clearData={
-                data || doc.dataFile
-                  ? () => {
-                      setData(null);
-                      setDoc({ ...doc, dataFile: undefined });
-                    }
-                  : undefined
-              }
+              clearData={data || doc.dataFile ? () => selectData(null) : undefined}
               spec={doc}
               set={setDoc}
               mocks={mocks}
@@ -280,10 +301,7 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
               pickData={() =>
                 void act(async () => {
                   const file = await call<typeof data>('api_runner_data');
-                  if (file) {
-                    setData(file);
-                    setDoc({ ...doc, dataFile: file.name });
-                  }
+                  if (file) selectData(file);
                 })
               }
             />
@@ -291,10 +309,33 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
         )}
         {tab === 'live' && (
           <>
-            {id && (
-              <div className="api-load-row">
-                <button onClick={() => control(last?.phase === 'paused' ? 'resume' : 'pause')}>
-                  {t(last?.phase === 'paused' ? 'api.load.resume' : 'api.load.pause')}
+            {record && (
+              <div className="api-load-record-nav">
+                <div>
+                  <h3>{t('api.load.pastRun', { time: stamp(record.summary.started) })}</h3>
+                  {records.length > 1 && (
+                    <span>{t('api.load.compareRuns', { count: records.length })}</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => {
+                    viewRecords([]);
+                    focusView('history');
+                  }}
+                >
+                  {t('api.load.returnHistory')}
+                </button>
+                {showCurrent && (
+                  <button onClick={() => openDashboard([])}>
+                    {t(id ? 'api.load.showCurrent' : 'api.load.currentResult')}
+                  </button>
+                )}
+              </div>
+            )}
+            {!record && id && (
+              <fieldset className="api-load-settings api-load-row" disabled={busy}>
+                <button onClick={() => control(paused ? 'resume' : 'pause')}>
+                  {t(paused ? 'api.load.resume' : 'api.load.pause')}
                 </button>
                 <label>
                   {t('api.load.target')}{' '}
@@ -305,19 +346,36 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
                     onChange={(e) => setAdjust(Number(e.target.value))}
                   />
                 </label>
-                <button onClick={() => control('target', adjust)}>{t('api.load.adjust')}</button>
+                <button
+                  disabled={!Number.isSafeInteger(adjust) || adjust < 1}
+                  onClick={() => control('target', adjust)}
+                >
+                  {t('api.load.adjust')}
+                </button>
                 <button onClick={() => control('stop')}>{t('api.load.stop')}</button>
                 <button onClick={() => control('abort')}>{t('api.load.abort')}</button>
-              </div>
+              </fieldset>
             )}
-            {!last && !id && !busy && (
+            {!shown && id && <p role="status">{t('api.load.running')}</p>}
+            {!shown && !id && !busy && (
               <div className="api-load-idle">
                 <Icon name="activity" size={20} />
                 <p>{t('api.load.awaitRun')}</p>
-                <button onClick={() => setTab('setup')}>{t('api.load.setup')}</button>
+                <button onClick={() => focusView('setup')}>{t('api.load.setup')}</button>
               </div>
             )}
-            {last && active && <Dashboard points={points} last={last} />}
+            {records.some((r) => r.summary.timelineTruncated) && <p>{t('api.load.truncated')}</p>}
+            {shown && active && (
+              <Dashboard
+                key={shown.id}
+                last={shown}
+                points={record?.events ?? points}
+                warmupSeconds={record ? record.summary.spec.warmupSeconds : warmupSeconds}
+                comparisons={records
+                  .slice(1)
+                  .map((r) => ({ name: stamp(r.summary.started), points: r.events }))}
+              />
+            )}
           </>
         )}
         {tab === 'history' && (
@@ -325,10 +383,14 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
             root={root}
             name={name}
             latest={latest}
+            selection={selection}
+            onSelectionChange={selectHistory}
+            openDashboard={openDashboard}
+            restoreDisabled={!!id || busy}
             restore={(snap) => {
               setDoc({ ...initial(), ...snap, format: 1 });
               setData(null);
-              setTab('setup');
+              focusView('setup');
             }}
           />
         )}

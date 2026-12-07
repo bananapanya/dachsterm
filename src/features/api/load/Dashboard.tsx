@@ -2,7 +2,16 @@ import { Distribution, percentileBound } from './Distribution';
 import { Capacity } from './Capacity';
 import { useMemo, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
-import { number, pointMetric, pct, rate, type Event, type Point, type Metric } from './model';
+import {
+  averageRps,
+  number,
+  pointMetric,
+  pct,
+  rate,
+  type Event,
+  type Point,
+  type Metric,
+} from './model';
 import { latencies, columns, headings, metricRows } from './report';
 import { Observers } from './Observers';
 import { TimelineNavigation } from './TimelineNavigation';
@@ -14,9 +23,11 @@ export function Dashboard({
   points,
   last,
   comparisons = [],
+  warmupSeconds = 0,
 }: {
   points: Point[];
   last: Event;
+  warmupSeconds?: number;
   comparisons?: { name: string; points: Point[] }[];
 }) {
   const t = useTranslation(),
@@ -62,13 +73,10 @@ export function Dashboard({
   const table = metricRows(last),
     m = (request ? last.requests[request] : last.total) ?? last.total;
   const selected = range ? points.slice(range[0], range[1] + 1) : [];
-  const latest = metrics.at(-1);
+  const throughput = averageRps(m.count, last.elapsed, warmupSeconds);
   const summary = [
     [t('api.load.count'), number(m.count)],
-    [
-      t('api.measure.completionRate'),
-      number(points.length ? rate(latest?.count ?? 0, seconds(points.length - 1)) : null) + ' RPS',
-    ],
+    [t('api.load.averageRps'), throughput === null ? '—' : number(throughput) + ' RPS'],
     [t('api.measure.failures'), number(pct(m)) + '%'],
     ['p95', t('api.measure.ms', { value: number(m.p95) })],
     ['p99', t('api.measure.ms', { value: number(m.p99) })],

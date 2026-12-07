@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSteps, knee } from './Capacity';
 import { percentileBound } from './Distribution';
-import { initial, type Event, type Metric, type RecordData } from './model';
+import { averageRps, initial, type Event, type Metric, type RecordData } from './model';
 import { delta, exportReport } from './report';
 import { statusSeries } from './statusSeries';
 
@@ -52,6 +52,13 @@ const record: RecordData = {
 };
 
 describe('performance results', () => {
+  it('uses the full measured duration for throughput even when the last interval is short', () => {
+    expect(averageRps(52, 7.5, 1)).toBe(8);
+    expect(averageRps(10, 2)).toBe(5);
+    expect(averageRps(0, 1)).toBe(0);
+    expect(averageRps(0, 1, 2)).toBeNull();
+  });
+
   it('ranks codes over the timeline and preserves each interval total in the grouped series', () => {
     const counts: Record<string, number>[] = [
       { '200': 5, '429': 2, '500': 3, '503': 1 },
