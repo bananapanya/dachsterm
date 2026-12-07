@@ -334,6 +334,7 @@ export function AddressBar({
                 key={segment.path}
                 type="button"
                 className="address-segment"
+                aria-label={segment.label}
                 title={segment.path}
                 aria-current={i === shown.length - 1 ? 'location' : undefined}
                 onClick={() => void go(segment.path)}
