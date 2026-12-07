@@ -19,6 +19,7 @@ mod open_as;
 mod proxy;
 mod schema;
 mod serial;
+mod session_changes;
 mod target;
 mod transfer_records;
 pub use chats::ChatRecord;

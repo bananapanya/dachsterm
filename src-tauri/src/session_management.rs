@@ -2,9 +2,8 @@ use crate::ui_text::MessageKey as Msg;
 use crate::{
     AppState,
     blocking::blocking,
-    storage::{Group, Profile, Result, Store, db_error},
+    storage::{Group, Profile, Result, Store},
 };
-use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -174,35 +173,14 @@ pub fn batch(store: &Store, expected: Vec<Profile>, options: Options) -> Result<
             return Err(Msg::NATIVE_SESSION_MANAGEMENT_GROUP_REFERENCE_ERROR.into());
         }
         // Never silently reuse a credential at a changed identity or endpoint.
-        if old.has_secret
-            && (p.port != old.port
-                || p.auth != old.auth
-                || p.key_path != old.key_path
-                || p.jump_ids != old.jump_ids)
-        {
+        if old.has_secret && !p.same_endpoint(&old) {
             return Err(Msg::NATIVE_SESSION_MANAGEMENT_TO_CHANGE_PORT_AUTHENTICATION_OR.into());
         }
         changes.push(p.clone());
     }
     crate::routes::validate(&snapshot.profiles)?;
-    store.transaction(|tx| {
-        for mut p in changes {
-            p.has_secret = false;
-            p.last_connected = None;
-            tx.execute(
-                "UPDATE profiles SET data=?1,group_id=?2 WHERE id=?3",
-                params![
-                    serde_json::to_string(&p)
-                        .map_err(|_| Msg::NATIVE_SESSION_MANAGEMENT_SERIALIZATION_ERROR.text())?,
-                    p.group_id,
-                    p.id
-                ],
-            )
-            .map_err(db_error)?;
-        }
-        Ok(())
-    })?;
-    Ok(ids.len())
+    store.update_profiles(&changes)?;
+    Ok(changes.len())
 }
 #[tauri::command]
 pub async fn session_batch(
@@ -229,10 +207,7 @@ fn update_group(state: &AppState, group: Group) -> Result<()> {
     groups.push(group.clone());
     validate_groups(&groups)?;
     crate::maintenance::snapshot(&state.store, &state.directory)?;
-    state.store.transaction(|tx| {
-        tx.execute("INSERT INTO groups(id,name,parent_id,sort_order) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,parent_id=?3,sort_order=?4",params![group.id,group.name,group.parent_id,group.sort_order]).map_err(db_error)?;
-        Ok(())
-    })
+    state.store.upsert_group(&group)
 }
 
 #[cfg(test)]
@@ -280,5 +255,36 @@ mod tests {
         let mut stale = a;
         stale.name = "stale".into();
         assert!(batch(&store, vec![stale], Options::default()).is_err());
+    }
+
+    #[test]
+    fn batch_preserves_saved_login_and_last_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("db")).unwrap();
+        let saved = store
+            .save(crate::storage::tests::profile(), Some("reference".into()))
+            .unwrap();
+        store.touch(&saved.id).unwrap();
+        let preview = store.profile(&saved.id).unwrap();
+        let used_at = preview.last_connected.unwrap();
+        let endpoint_change = Options {
+            port: Some(2222),
+            ..Default::default()
+        };
+        assert!(batch(&store, vec![preview.clone()], endpoint_change).is_err());
+
+        let edit = Options {
+            favorite: Some(true),
+            ..Default::default()
+        };
+        assert_eq!(batch(&store, vec![preview], edit).unwrap(), 1);
+        let edited = store.profile(&saved.id).unwrap();
+        assert!(edited.favorite);
+        assert_eq!(edited.port, saved.port);
+        assert_eq!(edited.last_connected, Some(used_at));
+        assert_eq!(
+            store.secret_ref(&saved.id).unwrap().as_deref(),
+            Some("reference")
+        );
     }
 }
