@@ -1,5 +1,5 @@
 dialog.dialog-large.tcp-layout-editor {
-  height: auto;
+  height: fit-content;
 }
 .tcp-layout-editor .dialog-body {
   container-type: inline-size;

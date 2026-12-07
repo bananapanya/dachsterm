@@ -29,6 +29,42 @@ const preview = (page: Page) =>
 const tab = (page: Page, name: string) =>
   panel(page).locator('nav').getByRole('button', { name, exact: true });
 
+test('the layout dialog fits a short record and keeps its footer visible in a low window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.goto(fixture);
+  await tab(page, '연결 설정').click();
+  await panel(page).getByRole('button', { name: '전문 레이아웃 편집' }).click();
+  const dialog = page.getByRole('dialog', { name: '전문 레이아웃 편집' });
+  await dialog.locator('.tcp-layout-heading select').selectOption('OrderOut');
+  const save = dialog.getByRole('button', { name: '저장', exact: true });
+  const spacing = await save.evaluate((el) => {
+    const modal = el.closest('dialog')!;
+    const footer = el.closest('.form-actions')!;
+    return {
+      below: modal.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
+      padding:
+        parseFloat(getComputedStyle(footer).paddingBottom) +
+        parseFloat(getComputedStyle(modal).borderBottomWidth),
+    };
+  });
+  expect(spacing.below).toBeLessThanOrEqual(spacing.padding + 1);
+  await page.setViewportSize({ width: 360, height: 420 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const bounds = await dialog.evaluate((el) => ({
+    top: el.getBoundingClientRect().top,
+    bottom: el.getBoundingClientRect().bottom,
+    viewport: window.innerHeight,
+    scrolling:
+      el.querySelector('.dialog-body')!.scrollHeight >
+      el.querySelector('.dialog-body')!.clientHeight,
+  }));
+  expect(bounds.top).toBeGreaterThanOrEqual(0);
+  expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewport);
+  expect(bounds.scrolling).toBe(true);
+});
+
 test('text, HEX and layout previews follow each draft and template without a live connection', async ({
   page,
 }) => {
