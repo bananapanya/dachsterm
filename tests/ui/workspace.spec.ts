@@ -68,6 +68,52 @@ for (const width of [1280, 800, 560, 360]) {
   });
 }
 
+test('resizing the workspace keeps the desktop sidebar and the temporary drawer independent', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 820 });
+  await page.goto('/');
+  const sidebar = page.locator('#workspace-sidebar');
+  const toggle = page.getByRole('button', { name: '사이드바', exact: true });
+  const workspace = page.locator('main');
+  await expect(sidebar).toBeVisible();
+
+  await page.setViewportSize({ width: 700, height: 820 });
+  await expect(sidebar).toBeHidden();
+  await expect(workspace).toHaveJSProperty('inert', false);
+  await toggle.click();
+  await expect(workspace).toHaveJSProperty('inert', true);
+  await page.setViewportSize({ width: 701, height: 820 });
+  await expect(sidebar).toBeVisible();
+  await expect(workspace).toHaveJSProperty('inert', false);
+  await toggle.click();
+  await expect(sidebar).toBeHidden();
+
+  await page.setViewportSize({ width: 700, height: 820 });
+  await expect(sidebar).toBeHidden();
+  await page.keyboard.press('Control+Shift+O');
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await page.setViewportSize({ width: 701, height: 820 });
+  await expect(sidebar).toBeHidden();
+});
+
+test('starting with a narrow drawer preserves the saved desktop sidebar for the next start', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 560, height: 820 });
+  await page.goto('/');
+  const toggle = page.getByRole('button', { name: '사이드바', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await page.setViewportSize({ width: 1000, height: 820 });
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('a game fits a split group, pauses without the keyboard and keeps the preview beside it', async ({
   page,
 }) => {
