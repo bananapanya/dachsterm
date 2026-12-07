@@ -15,6 +15,7 @@ import '../../../src/app/workspace.css';
 declare global {
   interface Window {
     __folderTransfer?: Transfer;
+    __dropFiles(paths: string[], position: { x: number; y: number }): void;
     __followRemoteDirectory(path: string): void;
     __folderActions: {
       changes: Record<string, unknown>[];
@@ -102,6 +103,23 @@ const editors: InstalledEditor[] = [
 ];
 
 Object.defineProperty(window, 'isTauri', { value: true });
+const callbacks = new Map<number, (event: unknown) => void>();
+const events = new Map<number, string>();
+let callbackId = 0;
+window.__dropFiles = (paths, position) => {
+  for (const [id, event] of events) {
+    if (event === 'tauri://drag-drop')
+      callbacks.get(id)?.({ event, id, payload: { paths, position } });
+  }
+};
+Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
+  value: {
+    unregisterListener: (_: string, id: number) => {
+      events.delete(id);
+      callbacks.delete(id);
+    },
+  },
+});
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
     // The panels listen for OS file drops on their window.
@@ -109,9 +127,17 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       currentWindow: { label: 'main' },
       currentWebview: { label: 'main', windowLabel: 'main' },
     },
-    transformCallback: () => 0,
+    transformCallback: (callback: (event: unknown) => void) => {
+      callbacks.set(++callbackId, callback);
+      return callbackId;
+    },
     invoke: async (command: string, args: Record<string, unknown>) => {
+      if (command === 'plugin:event|listen') {
+        events.set(Number(args.handler), String(args.event));
+        return args.handler;
+      }
       if (command.startsWith('plugin:event|')) return 0;
+      if (command === 'transfer_batch') return void record.changes.push(args);
       if (command === 'local_files_home') return home;
       if (command === 'local_files_list' || command === 'sftp_list')
         return listing(String(args.path));

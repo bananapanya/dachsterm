@@ -84,6 +84,7 @@ function listing(asked: string) {
 }
 
 const callbacks = new Map<number, (message: unknown) => void>();
+let callbackId = 0;
 let channel: { id: number; index: number } | null = null;
 let finish = () => {};
 record.emit = (event) => {
@@ -93,6 +94,9 @@ record.emit = (event) => {
 record.finish = () => finish();
 
 Object.defineProperty(window, 'isTauri', { value: true });
+Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
+  value: { unregisterListener: (_: string, id: number) => callbacks.delete(id) },
+});
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
     metadata: {
@@ -100,12 +104,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       currentWebview: { label: 'main', windowLabel: 'main' },
     },
     transformCallback: (callback: (message: unknown) => void) => {
-      const id = callbacks.size + 1;
+      const id = ++callbackId;
       callbacks.set(id, callback);
       return id;
     },
     unregisterCallback: (id: number) => callbacks.delete(id),
     invoke: async (command: string, args: Record<string, unknown>) => {
+      if (command === 'plugin:event|listen') return args.handler;
       if (command.startsWith('plugin:event|')) return 0;
       if (command === 'file_search_start') {
         const { onEvent, ...plain } = args;

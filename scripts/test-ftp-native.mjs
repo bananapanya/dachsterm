@@ -258,21 +258,42 @@ try {
   async function uploadAndList(protocol, name) {
     const local = path.join(root, name);
     await writeFile(local, Buffer.from([0, 1, 2, 255, 13, 10]));
-    const [job] = await invoke('transfer_batch', {
-      id: await idOf(protocol),
-      // Into the folder the pane shows, so its own refresh lists the file.
-      path: await panes[protocol]
-        .getByLabel('원격 경로', { exact: true })
-        .getAttribute('data-path'),
-      mode: 'drop',
-      paths: [local],
-      conflict: 'error',
+    const pane = panes[protocol];
+    const connectionId = await idOf(protocol);
+    const previous = new Set((await invoke('transfer_list')).map((job) => job.id));
+    // A window-level drop reaches both panes. Only the one under the pointer should ask.
+    const position = await pane.locator('.file-list').evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        x: (box.x + box.width / 2) * devicePixelRatio,
+        y: (box.y + box.height / 2) * devicePixelRatio,
+      };
     });
+    const drop = () =>
+      invoke('plugin:event|emit', {
+        event: 'tauri://drag-drop',
+        payload: { position, paths: [local] },
+      });
+    const dialog = page.getByRole('dialog', { name: '드롭 전송 확인' });
+    await drop();
+    await expect(dialog).toContainText(
+      await pane.getByLabel('원격 경로', { exact: true }).getAttribute('data-path'),
+    );
+    await dialog.getByRole('button', { name: '취소', exact: true }).click();
+    expect((await invoke('transfer_list')).every((job) => previous.has(job.id))).toBe(true);
+    await drop();
+    await dialog.getByRole('combobox', { name: '전송 충돌 정책' }).selectOption('rename');
+    await dialog.getByRole('button', { name: '큐에 추가' }).click();
+    await expect(dialog).toHaveCount(0);
     await expect
-      .poll(async () => (await invoke('transfer_list')).find((t) => t.id === job)?.status)
+      .poll(
+        async () =>
+          (await invoke('transfer_list')).find(
+            (job) => !previous.has(job.id) && job.connectionId === connectionId,
+          )?.status,
+      )
       .toBe('completed');
-    await panes[protocol].getByRole('button', { name: '파일 새로 고침', exact: true }).click();
-    await expect(panes[protocol].locator('.file-row').filter({ hasText: name })).toBeVisible();
+    await expect(pane.locator('.file-row').filter({ hasText: name })).toBeVisible();
   }
   stage = 'file tab status bar and menu';
   await arrangeTabs(page, '하나로');

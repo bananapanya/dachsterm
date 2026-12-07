@@ -1,5 +1,46 @@
 import { expect, test } from '@playwright/test';
 
+test('a file drop confirms the destination and conflict policy; cancelling leaves the queue alone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 440 });
+  await page.goto('/tests/ui/fixtures/folder-actions.html?tab=ftp&height=330');
+  const files = page.locator('.ftp-pane');
+  await expect(files.locator('.file-row').first()).toBeVisible();
+  const drop = () =>
+    files.locator('.file-list').evaluate((list) => {
+      const { left, top, width, height } = list.getBoundingClientRect();
+      window.__dropFiles(['C:\\incoming\\orders.csv'], {
+        x: (left + width / 2) * devicePixelRatio,
+        y: (top + height / 2) * devicePixelRatio,
+      });
+    });
+  const dialog = page.getByRole('dialog', { name: '드롭 전송 확인' });
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await drop();
+  await expect(dialog).toContainText('/home/u');
+  await expect(dialog.getByRole('button', { name: '취소', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => window.__folderActions.changes)).toEqual([]);
+  await drop();
+  await dialog.getByRole('combobox', { name: '전송 충돌 정책' }).selectOption('overwrite');
+  await expect(dialog.locator('.transfer-policy-picker strong')).toBeVisible();
+  await dialog.getByRole('button', { name: '큐에 추가' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => window.__folderActions.changes)).toEqual([
+    {
+      id: 'connection-1',
+      path: '/home/u',
+      paths: ['C:\\incoming\\orders.csv'],
+      mode: 'drop',
+      conflict: 'overwrite',
+    },
+  ]);
+  expect(errors).toEqual([]);
+});
+
 for (const width of [360, 800]) {
   test(`transfer queue status, keyboard, batch controls and result paging ${width}`, async ({
     page,
