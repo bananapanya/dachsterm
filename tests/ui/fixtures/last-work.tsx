@@ -31,8 +31,7 @@ offerLastWork({
 });
 createRoot(document.getElementById('root')!).render(
   <Welcome
-    newConnection={() => {}}
-    openLocal={() => {}}
+    run={() => {}}
     profiles={[
       { ...blankProfile(), id: 'old', name: '예전 서버', host: 'old.test', lastConnected: 1 },
       { ...blankProfile(), id: 'new', name: '최근 서버', host: 'new.test', lastConnected: 2 },

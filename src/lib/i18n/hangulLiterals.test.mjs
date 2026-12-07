@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
  */
 const allowed = {
   'src/lib/i18n/index.ts': "the language's own name, shown in every language",
+  'src/lib/hangulMatch.ts': 'the consonants a Korean search is typed with',
   'src/features/terminal/hangulInput.ts': 'a pattern of Hangul characters',
   'src/features/terminal/commandItems.ts': 'placeholder words of the Korean command examples',
   'src/features/terminal/highlightRules.ts': 'password prompts that Korean servers print',

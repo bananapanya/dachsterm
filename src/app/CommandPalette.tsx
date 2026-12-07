@@ -3,19 +3,32 @@ import type { Library, Snippet } from '../features/terminal/snippets';
 import { useHandoff, type HandoffPort } from '../lib/handoff';
 import { useTranslation } from '../lib/i18n';
 import { call, desktop } from '../lib/ipc';
-import { readRecent, rememberRecent, searchPalette, type PaletteItem } from './paletteSearch';
+import { appShortcut } from './appShortcuts';
+import {
+  inScope,
+  paletteScopes,
+  readQuery,
+  readRecent,
+  rememberRecent,
+  searchPalette,
+  type PaletteItem,
+} from './paletteSearch';
 import './palette.css';
 
 /**
  * One line to find any action, connection, open tab, snippet or settings category, and run it with
- * Enter. Closing gives focus back to where it was, unless the chosen item moves it.
+ * Enter. A first letter (`>`, `@`, …) or a button under the line keeps to one kind of thing. Closing
+ * gives focus back to where it was, unless the chosen item moves it.
  */
 export function CommandPalette({
   items,
+  findFiles,
   close,
 }: {
   /** What can be run now, built again from the snippets once they are read. */
   items: (snippets: readonly Snippet[], handoff: HandoffPort) => PaletteItem[];
+  /** Searching the focused tab's folder for the words typed, when the app can. */
+  findFiles?: (mode: 'name' | 'content', text: string) => PaletteItem;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -46,7 +59,20 @@ export function CommandPalette({
       () => {},
     );
   }, []);
-  const sections = searchPalette(items(snippets, handoff), query, recent);
+  const { scope, text } = readQuery(query);
+  const sections =
+    scope === 'name' || scope === 'content'
+      ? searchPalette(findFiles ? [findFiles(scope, text)] : [], '', [], true)
+      : searchPalette(
+          items(snippets, handoff).filter((item) => inScope(item, scope)),
+          text,
+          recent,
+          scope !== 'all',
+        );
+  // Words that may be a file's name can go on to the file search, after everything found here.
+  const asFile = scope === 'all' && text ? findFiles?.('name', text) : undefined;
+  if (asFile && !asFile.blocked)
+    sections.push({ group: 'files', title: t('app.paletteSearch.scopeNames'), items: [asFile] });
   const found = sections.flatMap((section) => section.items);
   const current = Math.min(active, found.length - 1);
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -65,6 +91,11 @@ export function CommandPalette({
   const starts = sections.map((_, i) =>
     sections.slice(0, i).reduce((count, section) => count + section.items.length, 0),
   );
+  const choose = (prefix: string) => {
+    setQuery(prefix + text);
+    setActive(0);
+    input.current?.focus();
+  };
   return (
     <dialog
       ref={dialog}
@@ -106,9 +137,26 @@ export function CommandPalette({
           } else if (event.key === 'Enter') {
             event.preventDefault();
             pick(found[current]);
+          } else if (appShortcut(event.nativeEvent)?.name === 'palette') {
+            // The key that opened it closes it.
+            event.preventDefault();
+            close();
           }
         }}
       />
+      <div className="palette-scopes" role="toolbar" aria-label={t('app.commandPalette.scopes')}>
+        {paletteScopes.map(({ id: name, prefix, label }) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === scope}
+            onClick={() => choose(prefix)}
+          >
+            {prefix && <kbd aria-hidden="true">{prefix}</kbd>}
+            {t(label)}
+          </button>
+        ))}
+      </div>
       <div
         ref={list}
         id={`${id}-list`}
@@ -118,7 +166,7 @@ export function CommandPalette({
       >
         {sections.map((section, s) => (
           <div
-            key={section.group}
+            key={`${section.group}-${s}`}
             role="group"
             aria-labelledby={`${id}-heading-${s}`}
             className="palette-section"

@@ -106,7 +106,7 @@ try {
   pid = session.pid;
   console.log(`PASS the session started in the app's tab appears`);
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터', exact: true }).click();
   // AW.5: the review's session scope reads the same transcript again; only paths come back.
   const changes = () =>
     page.evaluate(

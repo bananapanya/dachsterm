@@ -50,6 +50,7 @@
 | W.1 | 구형 WebView2(100) PC에서 새 빌드의 화면 배치·경고 창·북마크 미리보기, 전체 `cargo test`, `test:import-detect` | 해당 PC |
 | W.2 | 사용자명을 비운 네 세션(암호·키·경유지·ProxyCommand `%r`)이 실제 OpenSSH에서 사용자명 입력 → 연결 순서로 통과, 저장된 사용자명은 빈 값 유지(Windows `test:connect`) | Mac 실기기 |
 | UI.1 | Windows 실제 앱에서 100~175% 최대화 창 크기를 CDP로 흉내 내 설정 화면 확인(2026-12-05, 잘림 없음) | OS 배율을 실제로 바꾼 확인(사람), Mac(앱의 화면 배율에서 파일 끌어 놓기 위치 포함). [기준](design/ui-consistency.md) |
+| UI.2 | 통합 검색과 시작 화면 구현(`feat/ui2-unified-search`). 제목 줄 검색 칸(`CommandCenter.tsx`), 범위 글자와 초성 검색(`paletteSearch.ts`, `lib/hangulMatch.ts`), 명령 분류와 단축키 목록(`actionCatalog.ts`, `viewActions.ts`, `shortcutGroups.ts`), 시작 화면(`Welcome.tsx`). 2026-12-07 Windows: `npx vitest run` 2,390건, `typecheck`·`format:check`·`build` 통과. 전체 Playwright 1,095건 중 1,083건 통과, 버튼 이름이 달라져 실패한 `ui-consistency` 12건은 테스트를 고쳐 관련 파일 106건 재실행 통과(그 뒤 `welcome.css` 줄 맞춤만 수정). 실제 앱은 `test-workspace-native`·`test-named-workspace-native`·`test-agent-monitor-native`·`test-maintenance-native`·`test-local-native` 통과. `npm run lint`는 git이 추적하지 않는 `.tools/promo`의 오류 1건 때문에 실패 | `macos-clippy` 확인 뒤 `dev` 병합. Mac 실기기(제목 줄 검색 칸과 창 버튼·끌기, `Cmd+Shift+P`, WKWebView의 한글 초성 입력), 실제 SSH 탭에서 `/`·`%` 파일 찾기 |
 | I.2·6.5 | 실제 PuTTY 설치본, SSH 북마크가 있는 실제 ini, 외부 프로그램의 실제 설정 파일 | 환경 |
 | T.5~T.7 | Windows 디버그 빌드 실제 앱에서 16개 테마 모두 Powerline 프롬프트의 화살표·색 구간 확인(2026-12-05) | 패키지 앱, Mac |
 | I18N.1·I18N.2 | 설정 → 일반의 한국어·영어 전환(시작 화면, SSH 로그인, 전체 작업 화면, 게임, 네이티브 오류). Windows 앱과 실제 OpenSSH로 확인. Mac에서 메뉴·권한 안내·언어 전환, 언어를 바꾼 뒤 지문 확인·인증 거부·재접속 | Mac 실기기. [검증 기록](verification/localization.md) |
@@ -121,7 +122,7 @@
 | 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, FX.1~FX.6 구현, FX.7 문서·회귀 완료(검증 대기). FX.3 뒤 파일 행의 접근성 이름이 `seen .txt`처럼 줄기와 확장자 사이에 공백이 들어가던 회귀를 고쳤다(`017d95e`, `file-keys.spec` 재현 테스트, Windows `test-local-native` 18줄 통과) | FX.0 Windows 대기, FX.1~FX.6 사람(M.35, M.39~M.41, M.43, M.45)·Windows 확인 |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
-| UI 일관성 | UI.1 | 네 보기와 중앙 작업 화면을 개선했다. 글자 크기를 한 단계 올리고 화면 배율 설정, 새 연결 폼, 시작 화면, 설정 배치를 고쳤다(`feat/ui-1-comfort-review`). Windows 125% 실제 앱에서 연결 설정 저장, 파일 목록·전송·재개, Git 이력·diff·부분 스테이징, API 전송과 응답 복사를 확인했다. [수정 범위와 검증](verification/workspace-ui.md) | Windows 다른 OS 배율, Mac 실기기 |
+| UI 일관성 | UI.1, UI.2 | 네 보기와 중앙 작업 화면을 개선했다. 글자 크기를 한 단계 올리고 화면 배율 설정, 새 연결 폼, 시작 화면, 설정 배치를 고쳤다(`feat/ui-1-comfort-review`). Windows 125% 실제 앱에서 연결 설정 저장, 파일 목록·전송·재개, Git 이력·diff·부분 스테이징, API 전송과 응답 복사를 확인했다. [수정 범위와 검증](verification/workspace-ui.md). UI.2는 통합 검색과 시작 화면(위 남은 작업) | Windows 다른 OS 배율, Mac 실기기 |
 | 표시 언어 | I18N.1~I18N.3 | 구현, I18N.1·I18N.2는 Windows 앱과 실제 OpenSSH 검증, I18N.3은 Windows 자동 검사 | I18N.3 실제 앱·Mac 빌드, Mac |
 | macOS | M.1~M.45 | M.2~M.10 코드 수정·구현, M.26·M.27 수정 | 실기기 확인(macos-readiness) |
 | 에이전트 모니터 | AM.0~AM.9 | AM.0~AM.7·AM.9 구현, Windows 자동·실제 앱 검사 | 상태 줄 실값, SSH 서버 실환경, Mac, 후속 항목, AM.8(선택) |

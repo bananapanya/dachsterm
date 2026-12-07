@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
 import { useTranslation, type MessageKey } from '../../lib/i18n';
 import type { Source } from '../../lib/source';
@@ -50,7 +50,8 @@ function wordsLabel(mode: SearchMode, regex: boolean): { label: MessageKey; hint
 
 /**
  * The search tab: a place, words and the files whose paths or contents hold them. A place handed
- * over from elsewhere only fills the tab; searching starts when the user gives the words.
+ * over from elsewhere only fills the tab; searching starts when the user gives the words, here or
+ * in the app's search before the tab opened.
  */
 export default function SearchTab({
   place,
@@ -60,6 +61,7 @@ export default function SearchTab({
   gone,
   actions,
   focusKey,
+  given,
 }: {
   place: SearchPlace;
   /** By name or by content. The app keeps it, since a handed over place can set it. */
@@ -72,6 +74,8 @@ export default function SearchTab({
   actions: HitActions;
   /** Changes when a place is handed over, which starts the tab afresh on it. */
   focusKey: number;
+  /** The words the user gave with the place. */
+  given?: string;
 }) {
   const t = useTranslation();
   const search = useFileSearch(JSON.stringify([place.source, place.root, focusKey]));
@@ -83,8 +87,15 @@ export default function SearchTab({
   /** The search waiting for typing to pause, if any. */
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { state } = search;
+  const startGiven = useEffectEvent(() => {
+    if (!given) return;
+    setQuery(given);
+    run(given);
+  });
   useEffect(() => {
     input.current?.focus();
+    const started = setTimeout(startGiven);
+    return () => clearTimeout(started);
   }, [focusKey]);
   useEffect(() => () => clearTimeout(typing.current), []);
 

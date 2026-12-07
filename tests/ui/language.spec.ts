@@ -94,13 +94,13 @@ test('English board games keep legal moves, difficulty and formation identifiers
   await expect(othello.getByRole('status')).toContainText('Black to move');
 });
 
-test('the command palette and the shortcut list read and search in English', async ({ page }) => {
+test('the search and the shortcut list read and search in English', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('dachsterm.locale', 'en'));
   await page.goto('/');
   await expect(page.getByRole('searchbox', { name: 'Search sessions' })).toBeVisible();
   await page.keyboard.press('Control+Shift+P');
-  const palette = page.getByRole('dialog', { name: 'Command palette' });
-  const search = palette.getByRole('combobox', { name: 'Search the command palette' });
+  const palette = page.getByRole('dialog', { name: 'Search everything' });
+  const search = palette.getByRole('combobox', { name: 'Search words' });
   await expect(search).toBeFocused();
   await expect(palette.getByRole('group', { name: 'Tools' })).toBeVisible();
   await expect(palette.getByRole('group', { name: 'Games' })).toBeVisible();

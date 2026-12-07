@@ -68,10 +68,10 @@ export async function verifyEnglishScreens({
   };
   const asProbe = (script) =>
     docker(['exec', '-u', 'probe', probe('CONTAINER'), 'sh', '-c', script]).trim();
-  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const palette = page.getByRole('dialog', { name: 'Search everything' });
   const run = async (action) => {
     await page.keyboard.press('ControlOrMeta+Shift+P');
-    await palette.getByRole('combobox', { name: 'Search the command palette' }).fill(action);
+    await palette.getByRole('combobox', { name: 'Search words' }).fill(action);
     // Some actions are listed twice (the file action and the server's own, for a name search);
     // Enter takes the first.
     await expect(
@@ -87,7 +87,7 @@ export async function verifyEnglishScreens({
   await scan('palette', await palette.innerText());
   // Each group's items, so more than the first screen is read.
   for (const query of ['tab', 'server', 'file', 'connection', 'terminal', 'settings']) {
-    await palette.getByRole('combobox', { name: 'Search the command palette' }).fill(query);
+    await palette.getByRole('combobox', { name: 'Search words' }).fill(query);
     await page.waitForTimeout(300);
     await scan(`palette "${query}"`, await palette.innerText());
   }

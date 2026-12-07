@@ -66,6 +66,8 @@ import { RemoveSessionDialog } from './RemoveSessionDialog';
 import { serverScope } from './serverScope';
 import { useSessionBadges } from './SessionBadges';
 import { TitleBar } from './TitleBar';
+import { AppError } from './AppError';
+import { CommandCenter } from './CommandCenter';
 import { useWorkspaceSidebar, WorkspaceSidebar } from './WorkspaceSidebar';
 import { useFolded } from './ConnectionTree';
 import { folderOf, localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
@@ -334,6 +336,7 @@ export function App() {
       sessions: tabs,
       tabTitle: (key) => [api, reviews, files, tools, chats].map((t) => t.title(key)).find(Boolean),
       chats: chats.tree.recent,
+      currentTab: tabMenu.focusedItems,
       server: scope,
     }),
   });
@@ -430,7 +433,11 @@ export function App() {
             {tr('app.app.exitFullscreenF11')}
           </button>
         )}
-        <TitleBar fail={setError} end={<HeaderActions run={actions.run} chat={chats.launcher} />}>
+        <TitleBar
+          fail={setError}
+          center={<CommandCenter run={actions.runAction} />}
+          end={<HeaderActions run={actions.run} chat={chats.launcher} />}
+        >
           <HeaderMenus
             sidebarOpen={sidebar.open}
             toggleSidebar={sidebar.toggle}
@@ -440,14 +447,7 @@ export function App() {
             preview={() => workspace.open({ kind: 'preview' })}
           />
         </TitleBar>
-        {error && (
-          <div className="app-error" role="alert">
-            {error}
-            <button onClick={() => setError('')} aria-label={tr('app.app.closeError')}>
-              ×
-            </button>
-          </div>
-        )}
+        <AppError message={error} clear={() => setError('')} />
         <div
           className={`workspace-grid unified-workspace ${sidebar.open ? '' : 'sidebar-hidden'}`}
           style={{ '--sidebar-width': `${sidebar.width}px` } as React.CSSProperties}
@@ -543,8 +543,7 @@ export function App() {
                 ),
                 page: (
                   <Welcome
-                    newConnection={() => setForm(blankProfile())}
-                    openLocal={() => setLocalOpen(true)}
+                    run={actions.runAction}
                     profiles={snapshot.profiles}
                     connect={(p) => void requestConnect(p)}
                   />

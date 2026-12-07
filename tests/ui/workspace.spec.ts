@@ -4,8 +4,8 @@ import { openGame, openPreview } from './helpers';
 /** Laying out every tab at once is in the palette, not in a tab's menu. */
 async function arrange(page: Page, title: string) {
   await page.keyboard.press('Control+Shift+P');
-  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
-  await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill(title);
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
+  await palette.getByRole('combobox', { name: '통합 검색어' }).fill(title);
   await palette.getByRole('option', { name: title }).click();
   await expect(palette).toHaveCount(0);
 }

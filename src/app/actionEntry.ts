@@ -2,14 +2,15 @@ import type { GameId } from '../features/games/catalog';
 import type { TerminalSession } from '../features/terminal/session';
 import type { TabToolId } from '../features/tools/catalog';
 import type { HandoffOf } from '../lib/handoff';
-import { tr, type MessageKey } from '../lib/i18n';
+import { languages, tr, type MessageKey } from '../lib/i18n';
 import type { AppShortcut } from './appShortcuts';
 import type { FolderTerminal } from './folderActions';
 import type { SidebarView } from './SidebarTabs';
 import type { Beside, Workspace } from './useWorkspaceLayout';
 
 /** The palette heading an action is listed under. `paletteGroupLabel` gives its words. */
-export type ActionGroup = 'connection' | 'tab' | 'view' | 'tools' | 'settings' | 'chat' | 'game';
+export type ActionGroup =
+  'connection' | 'terminal' | 'files' | 'view' | 'tools' | 'api' | 'chat' | 'settings' | 'game';
 
 /**
  * A physical key with Ctrl, or Command on a Mac, so typing in a shell never hits one. `plain` keys
@@ -69,6 +70,8 @@ export type ActionEntry = {
   id: string;
   /** The same words in the shortcut list and the command palette, in the display language. */
   title: string;
+  /** The title in every language, so a search finds it whichever keyboard is on. */
+  words?: string;
   group: ActionGroup;
   /** The shortcut this entry answers, for the code that names one (`keepsShortcut`, buttons). */
   shortcut?: AppShortcut;
@@ -86,7 +89,14 @@ export const titled = <const E extends Omit<ActionEntry, 'title'>>(
   title: MessageKey | (() => string),
   entry: E,
 ) =>
-  Object.defineProperty(entry, 'title', {
-    get: typeof title === 'function' ? title : () => tr(title),
-    enumerable: true,
+  Object.defineProperties(entry, {
+    title: { get: typeof title === 'function' ? title : () => tr(title), enumerable: true },
+    words: {
+      value:
+        typeof title === 'function'
+          ? undefined
+          : Object.values(languages)
+              .map(({ t }) => t(title))
+              .join(' '),
+    },
   }) as E & { readonly title: string };

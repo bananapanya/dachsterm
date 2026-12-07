@@ -3,8 +3,8 @@ import type {} from './fixtures/server-scope';
 
 const fixture = (focus: string, width = 320) =>
   `/tests/ui/fixtures/server-scope.html?focus=${focus}&width=${width}`;
-const palette = (page: Page) => page.getByRole('dialog', { name: '명령 팔레트' });
-const search = (page: Page) => palette(page).getByRole('combobox', { name: '명령 팔레트 검색' });
+const palette = (page: Page) => page.getByRole('dialog', { name: '통합 검색' });
+const search = (page: Page) => palette(page).getByRole('combobox', { name: '통합 검색어' });
 const openPalette = async (page: Page) => {
   await page.getByRole('button', { name: '팔레트' }).click();
   await expect(search(page)).toBeFocused();

@@ -371,7 +371,7 @@ const { page } = app;
 const summary = page.locator('.agent-monitor .sr-only');
 try {
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터', exact: true }).click();
   await expect(page.locator('.agent-monitor canvas')).toBeVisible();
   // 40,000 of a 200,000 window from the status line: 20%.
   await expect(summary).toContainText('am-fixture working 20%', { timeout: 15_000 });

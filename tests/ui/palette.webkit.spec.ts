@@ -12,8 +12,8 @@ test('Command+Shift+P opens the palette near the top and gives focus back in Web
   const terminal = page.locator('.pane-cell.focused .xterm-helper-textarea');
   await terminal.focus();
   await page.keyboard.press('Meta+Shift+KeyP');
-  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
-  const search = palette.getByRole('combobox', { name: '명령 팔레트 검색' });
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
+  const search = palette.getByRole('combobox', { name: '통합 검색어' });
   await expect(search).toBeFocused();
   // Near the top, not centred: the results grow downwards from the search line.
   const box = (await palette.boundingBox())!;

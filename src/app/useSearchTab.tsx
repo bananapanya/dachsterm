@@ -46,6 +46,8 @@ type Opened = SearchPlace & {
   /** Whose recent folders the address bar offers: a saved session's ID, or a local shell's. */
   recent: string;
   shell: LocalShell;
+  /** The words handed over with the folder, searched at once. */
+  query?: string;
   /** Counts the folders handed over, so each one gives the words field the focus. */
   received: number;
 };
@@ -78,7 +80,7 @@ export function useSearchTab({
       sessions.find((s) => onPlace(s, opened)));
 
   /** Opens the tab on the folder. False when no tab shows those files any more. */
-  const receive = ({ source, root, mode }: HandoffOf<'fileSearch'>) => {
+  const receive = ({ source, root, mode, query }: HandoffOf<'fileSearch'>) => {
     const candidates = sessions.filter((s) => onPlace(s, { source }));
     const focused = workspace.focusedGroup.active;
     const from = candidates.find((s) => sessionKey(s) === focused) ?? candidates[0];
@@ -88,6 +90,7 @@ export function useSearchTab({
       source,
       root,
       mode,
+      query,
       name: from.profile.name,
       host: source.kind === 'ssh' ? 'server' : target?.kind === 'wsl' ? 'wsl' : 'local',
       tabId: from.tabId,
@@ -140,6 +143,7 @@ export function useSearchTab({
             mode={opened.mode}
             chooseMode={(mode) => setOpened((old) => old && { ...old, mode })}
             focusKey={opened.received}
+            given={opened.query}
             gone={session ? undefined : tr('app.useSearchTab.gone')}
             actions={session ? actions(opened, session) : nowhere}
             folderBar={

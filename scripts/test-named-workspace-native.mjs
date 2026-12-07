@@ -88,8 +88,8 @@ const invoke = (page, command, args = {}) =>
 /** Opens the saved workspace from the palette, through its confirmation window. */
 async function openFromPalette(page, tabs) {
   await page.keyboard.press('ControlOrMeta+Shift+P');
-  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
-  await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill(NAME);
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
+  await palette.getByRole('combobox', { name: '통합 검색어' }).fill(NAME);
   await expect(palette.getByRole('option', { name: new RegExp(`^${NAME}`) })).toBeVisible();
   await page.keyboard.press('Enter');
   const confirm = page.getByRole('dialog', { name: `작업 공간 열기 · ${NAME}` });

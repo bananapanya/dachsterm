@@ -90,10 +90,10 @@ test('the palette opens the list even with nothing unread', async ({ page }) => 
 
 test('the app offers it in the palette', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: '터널' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '터널', exact: true })).toBeVisible();
   await page.keyboard.press('Control+Shift+P');
-  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
-  await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill('활동');
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
+  await palette.getByRole('combobox', { name: '통합 검색어' }).fill('활동');
   await palette.getByRole('option', { name: /활동 보기/ }).click();
   await expect(list(page)).toContainText('아직 기록된 활동이 없습니다');
 });

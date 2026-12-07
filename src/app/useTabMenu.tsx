@@ -70,9 +70,9 @@ export function useTabMenu({
 }) {
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const [hooks, setHooks] = useState<HookRequest | null>(null);
-  const open = (key: string, at: MenuPoint) => {
+  const itemsOf = (key: string) => {
     const group = groupOfTab(workspace.layout.root, key);
-    if (!group) return;
+    if (!group) return [];
     const session = sessionOf(key);
     const status = session?.snapshot().status;
     const select = () => workspace.select(group.id, key);
@@ -170,11 +170,14 @@ export function useTabMenu({
       otherTabs: group.tabs.length - 1,
       narrow,
     });
-    setMenu({
-      at,
-      items: entries.map((entry) => ({ ...entry, run: run[entry.command] })),
-    });
+    return entries.map((entry) => ({ ...entry, run: run[entry.command] }));
   };
+  const open = (key: string, at: MenuPoint) => {
+    const items = itemsOf(key);
+    if (items.length) setMenu({ at, items });
+  };
+  /** The focused tab's menu, which the palette lists too. */
+  const focusedItems = () => itemsOf(workspace.focusedGroup.active ?? '');
   const element = (
     <>
       {menu && (
@@ -194,5 +197,5 @@ export function useTabMenu({
     if (key) actions.close(key);
     return !!key;
   };
-  return { open, element, closeFocused };
+  return { open, element, closeFocused, focusedItems };
 }

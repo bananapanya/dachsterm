@@ -426,6 +426,32 @@ test('a content search says when it stopped at a limit, and what it found when s
   await expect(found(page).locator('.search-line')).toHaveCount(1);
 });
 
+test('words handed over with the folder are searched at once, again for each hand-over', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(row(page, 'src')).toBeVisible();
+  const handOver = (query: string) =>
+    page.evaluate(
+      (query) =>
+        window.__fileSearch.send({
+          kind: 'fileSearch',
+          source: { kind: 'ssh', connectionId: 'connection-1' },
+          root: '/srv/app/src',
+          mode: 'content',
+          query,
+        }),
+      query,
+    );
+  const last = async () => (await record(page)).starts.at(-1);
+  await handOver('needle');
+  await expect(contentWords(page)).toHaveValue('needle');
+  await expect.poll(last).toMatchObject({ mode: 'content', query: 'needle', root: '/srv/app/src' });
+  await handOver('thread');
+  await expect(contentWords(page)).toHaveValue('thread');
+  await expect.poll(last).toMatchObject({ query: 'thread' });
+});
+
 test('a content search handed over opens in that mode and waits for the words', async ({
   page,
 }) => {
