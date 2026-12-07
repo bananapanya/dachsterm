@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import type { RemoteFileOperation } from './remoteFileOperation';
 /** What a file dialog is called and what its main button says, for each file operation. */
 export type OperationText = {
   title: string;
@@ -8,13 +9,12 @@ export type OperationText = {
   danger?: boolean;
 };
 
-/**
- * Names the dialog after what it does ("새 폴더", "3개 항목 삭제") instead of a generic title.
- * `operation` is the file panel's operation; a queued transfer or a pending edit carries its id
- * after a colon, which does not change the text.
- */
-export function operationText(operation: string, count: number): OperationText {
-  switch (operation.split(':')[0]) {
+/** Names shared by the remote and local file dialogs. */
+export function operationText(
+  operation: RemoteFileOperation['kind'],
+  count: number,
+): OperationText {
+  switch (operation) {
     case 'mkdir':
       return { title: tr('sftp.fileOperation.newFolder'), action: tr('sftp.fileOperation.create') };
     case 'newfile':
@@ -66,11 +66,6 @@ export function operationText(operation: string, count: number): OperationText {
         title: tr('sftp.fileOperation.deleteTransferHistory'),
         action: tr('common.delete'),
         danger: true,
-      };
-    default:
-      return {
-        title: tr('sftp.fileOperation.fileOperation'),
-        action: tr('sftp.fileOperation.apply'),
       };
   }
 }

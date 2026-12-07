@@ -13,7 +13,9 @@ import '../../../src/app/workspace.css';
 
 declare global {
   interface Window {
+    __followRemoteDirectory(path: string): void;
     __folderActions: {
+      changes: Record<string, unknown>[];
       /** New tabs asked for: the tab they copy and how they open. */
       opened: [string, Opening][];
       /** Text pasted into the tab's terminal. */
@@ -33,6 +35,7 @@ declare global {
   }
 }
 const record = (window.__folderActions = {
+  changes: [],
   opened: [],
   pasted: [],
   shown: [],
@@ -96,6 +99,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'local_files_home') return home;
       if (command === 'local_files_list' || command === 'sftp_list')
         return listing(String(args.path));
+      if (command === 'sftp_change') return void record.changes.push(args);
       if (command === 'transfer_list' || command === 'edit_list') return [];
       if (command === 'file_clipboard') return null;
       // `?editors=none` is a PC without an editor that opens folders.
@@ -115,7 +119,12 @@ const targets: Record<string, LocalTarget> = {
   cmd: { id: 'cmd', name: '명령 프롬프트', kind: 'shell', follow: 'none' },
 };
 const localTarget = targets[tab];
-const snapshot = { status: 'connected', directory: null, message: '' };
+let snapshot = { status: 'connected', directory: null as string | null, message: '' };
+const listeners = new Set<() => void>();
+window.__followRemoteDirectory = (path) => {
+  snapshot = { ...snapshot, directory: path };
+  listeners.forEach((notify) => notify());
+};
 // The parts of a terminal tab that the sidebar's file view and the folder actions read.
 const session = {
   kind: localTarget ? 'local' : tab === 'ftp' ? 'ftp' : 'ssh',
@@ -130,9 +139,12 @@ const session = {
     protocol: tab === 'ftp' ? 'ftp' : 'ssh',
     tmuxSession: tab === 'tmux' ? 'main' : undefined,
   },
-  subscribe: () => () => {},
+  subscribe: (notify: () => void) => {
+    listeners.add(notify);
+    return () => listeners.delete(notify);
+  },
   snapshot: () => snapshot,
-  wantsDirectoryFollow: () => false,
+  wantsDirectoryFollow: () => params.has('follow'),
   canTypeDirectoryHook: false,
   fileLocation: () => record.location ?? undefined,
   rememberFileLocation: (path: string) => void (record.location = path),
