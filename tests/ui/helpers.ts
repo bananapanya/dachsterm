@@ -33,6 +33,12 @@ export async function openNewConnection(page: Page) {
   await page.getByRole('menuitem', { name: /^새 연결…/ }).click();
 }
 
+/** Opens Settings on the theme category. */
+export async function openThemes(page: Page) {
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await page.getByRole('tab', { name: '테마', exact: true }).click();
+}
+
 /** A Windows browser, for tests of what the app does on Windows even when they run on a Mac. */
 export const windowsUserAgent =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';

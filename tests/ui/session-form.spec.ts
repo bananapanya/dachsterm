@@ -27,11 +27,17 @@ async function expectFullRows(grid: Locator) {
 
 test('new connection shows the essentials and folds the rest', async ({ page }) => {
   const dialog = await openForm(page);
-  for (const label of ['이름', '호스트', '포트', '사용자', '인증 방식', '비밀번호'])
+  for (const label of ['호스트', '포트', '사용자', '인증 방식', '비밀번호', '이름', '그룹'])
     await expect(dialog.getByLabel(label, { exact: true })).toBeVisible();
   await expect(dialog.getByLabel('프로토콜')).toBeVisible();
   await expect(dialog.getByLabel('인증정보 보관', { exact: true })).toBeVisible();
-  for (const label of ['그룹', '정렬 순서', '즐겨찾기', '접속 타임아웃 (초)', 'KeepAlive (초)'])
+  for (const label of [
+    '접속 후 화면',
+    '정렬 순서',
+    '즐겨찾기',
+    '접속 타임아웃 (초)',
+    'KeepAlive (초)',
+  ])
     await expect(dialog.getByLabel(label, { exact: true })).toBeHidden();
   await expect(dialog.getByLabel('터미널 인코딩')).toBeHidden();
   // 템플릿이 하나도 없으면 빈 선택 칸을 보여 주지 않는다.
@@ -46,6 +52,7 @@ test('related sign-in and tab choices share rows when the dialog has room', asyn
   for (const width of [1280, 560, 360]) {
     await page.setViewportSize({ width, height: 720 });
     const dialog = await openForm(page);
+    await dialog.locator('summary', { hasText: '고급 옵션' }).click();
     for (const [first, second] of [
       ['비밀번호', '인증정보 보관'],
       ['접속 후 화면', '더블클릭하면 열기'],
@@ -72,8 +79,7 @@ test('connection settings leave room for the host and keep keyboard focus clear 
   expect(host.y).toBe(port.y);
   await dialog.locator('summary', { hasText: '고급 옵션' }).click();
   await dialog.getByLabel('프록시 종류').selectOption('socks5');
-  const name = dialog.getByLabel('이름', { exact: true });
-  await name.focus();
+  await dialog.getByLabel('호스트', { exact: true }).focus();
   const controls = dialog.locator('input, select, summary, button');
   const limit = await controls.count();
   const covered: string[] = [];
@@ -118,6 +124,27 @@ test('session form leaves no half-empty rows in any mode', async ({ page }) => {
     await expectFullRows(basic);
     await expectFullRows(advanced);
   }
+});
+
+test('an address fills the fields it names, and a blank name becomes the address', async ({
+  page,
+}) => {
+  const dialog = await openForm(page);
+  const field = (label: string) => dialog.getByLabel(label, { exact: true });
+  await expect(field('호스트')).toBeFocused();
+  await field('호스트').pressSequentially('ssh -p 2222 deploy@10.0.0.5');
+  await page.keyboard.press('Tab');
+  await expect(field('호스트')).toHaveValue('10.0.0.5');
+  await expect(field('포트')).toHaveValue('2222');
+  await expect(field('사용자')).toHaveValue('deploy');
+  await expect(field('이름')).toHaveAttribute('placeholder', '10.0.0.5');
+  // Enter saves without leaving the field, so the address is read then too.
+  await field('호스트').fill('root@10.0.0.9');
+  await field('호스트').press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('데스크톱 앱');
+  await expect(field('호스트')).toHaveValue('10.0.0.9');
+  await expect(field('사용자')).toHaveValue('root');
+  await expect(field('포트')).toHaveValue('2222');
 });
 
 test('secret retention is not offered when nothing is typed into the form', async ({ page }) => {

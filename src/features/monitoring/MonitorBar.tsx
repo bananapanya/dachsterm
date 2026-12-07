@@ -87,6 +87,8 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
   }
   const memory = current ? (current.memoryUsed / current.memoryTotal) * 100 : null;
   const disk = current?.disks.find((d) => d.mount === '/');
+  // Before the first reading of a server that is not connected there is nothing old to show.
+  if (!current && state.status !== 'connected') return null;
   return (
     <div
       className={`monitor ${stale ? 'stale' : ''}`}
@@ -218,7 +220,8 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
         })}
       >
         <Icon name="activity" size={13} />
-        CPU <b>{percent(current?.cpu)}</b> · RAM <b>{percent(memory)}</b>
+        {tr('monitoring.monitorBar.server')} CPU <b>{percent(current?.cpu)}</b> · RAM{' '}
+        <b>{percent(memory)}</b>
         {stale ? (
           <small>{tr('monitoring.monitorBar.oldValue2')}</small>
         ) : (

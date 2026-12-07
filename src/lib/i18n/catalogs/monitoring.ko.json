@@ -1,4 +1,5 @@
 {
+  "monitoring.monitorBar.server": "서버",
   "monitoring.monitorBar.allExcludingLo": "전체 (lo 제외)",
   "monitoring.monitorBar.availableGb": "가용 {value1} GB",
   "monitoring.monitorBar.closeMonitoringDetails": "모니터링 상세 닫기",
@@ -12,6 +13,7 @@
   "monitoring.monitorBar.seconds": "{n}초",
   "monitoring.monitorBar.serverMonitorDisk": "{host} 서버 모니터 · ↓ {value2} · ↑ {value3} · DISK {value4}",
   "monitoring.monitorBar.serverMonitoringDetails": "서버 모니터링 상세",
+  "monitoring.appResources.appShort": "앱",
   "monitoring.appResources.details": "DachsTerm 사용량 상세",
   "monitoring.appResources.title": "DachsTerm 사용량",
   "monitoring.appResources.summaryTitle": "DachsTerm 사용량 · CPU {cpu} · 메모리 {memory} · GPU {gpu} · 수신 {received} · 송신 {sent}",

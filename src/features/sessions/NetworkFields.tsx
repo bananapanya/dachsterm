@@ -1,5 +1,7 @@
 import { tr } from '../../lib/i18n';
+import { defaultChoice } from '../../components/Dialog';
 import type { Profile } from '../../lib/ipc';
+import { withAddress } from './address';
 import { needsUsername } from './protocol';
 
 /**
@@ -9,10 +11,12 @@ import { needsUsername } from './protocol';
 export function NetworkFields({
   profile,
   field,
+  change,
   secretChanged,
 }: {
   profile: Profile;
   field: <K extends keyof Profile>(key: K, value: Profile[K]) => void;
+  change: (update: (p: Profile) => Profile) => void;
   /** The login method changed, so a typed secret is cleared; `forget` drops a saved one too. */
   secretChanged: (forget: boolean) => void;
 }) {
@@ -22,11 +26,21 @@ export function NetworkFields({
         <label>
           {tr('common.host')}
           <input
+            ref={defaultChoice}
             required
-            maxLength={253}
-            placeholder="server.example.com"
+            // Room for a pasted command; the server's name itself is checked when it is saved.
+            maxLength={1024}
+            placeholder={tr('sessions.networkFields.hostExample')}
             value={profile.host}
-            onChange={(e) => field('host', e.target.value.trim())}
+            onChange={(e) => {
+              const text = e.target.value;
+              const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste';
+              change((p) => (pasted ? withAddress(p, text) : { ...p, host: text.trimStart() }));
+            }}
+            onBlur={(e) => {
+              const text = e.target.value;
+              change((p) => withAddress(p, text));
+            }}
           />
         </label>
         <label>

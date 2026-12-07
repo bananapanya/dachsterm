@@ -39,7 +39,7 @@ DachsTerm은 서버 작업에 필요한 도구를 한 앱에 모은 무료 SSH �
 - **비밀은 OS에 맡긴다.** 비밀번호와 Passphrase는 Windows 자격 증명 관리자와 macOS 키체인에 보관하고 앱의 DB에는 참조만 둔다.
 
 > [!NOTE]
-> **0.x 베타다.** 화면은 한국어와 영어를 제공한다(**설정 → 언어**). Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/bananapanya/dachsterm/issues)로 알려 주면 좋다.
+> **0.x 베타다.** 화면은 한국어와 영어를 제공한다(**설정 → 일반 → 언어**). Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/bananapanya/dachsterm/issues)로 알려 주면 좋다.
 
 ## 설치
 

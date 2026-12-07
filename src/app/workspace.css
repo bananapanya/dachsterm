@@ -29,8 +29,14 @@ dialog .tunnel-list-actions > button {
   content: '';
 }
 .toolbar-menu > summary::after {
-  content: '⌄';
-  color: var(--color-text-secondary);
+  content: '';
+  --arrow: 5px;
+  width: var(--arrow);
+  height: var(--arrow);
+  margin: calc(var(--arrow) / -2) 0 0 var(--space-xxs);
+  border: solid var(--color-text-secondary);
+  border-width: 0 var(--border-width-default) var(--border-width-default) 0;
+  rotate: 45deg;
 }
 .toolbar-menu-items {
   box-shadow: var(--shadow-panel);

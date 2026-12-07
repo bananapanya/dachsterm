@@ -20,19 +20,23 @@ export function GitViewEmpty({
       {showConnections && <Icon name="branch" size={32} />}
       <h3>{title}</h3>
       {text && <p>{text}</p>}
-      {settings && (
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => requestSettings({ section: 'git' })}
-        >
-          {tr('git.gitView.settingsGit')}
-        </button>
-      )}
-      {retry && (
-        <button type="button" onClick={retry}>
-          {tr('git.gitView.reload')}
-        </button>
+      {(settings || retry) && (
+        <div className="git-empty-actions">
+          {retry && (
+            <button type="button" onClick={retry}>
+              {tr('git.gitView.reload')}
+            </button>
+          )}
+          {settings && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => requestSettings({ section: 'git' })}
+            >
+              {tr('git.gitView.settingsGit')}
+            </button>
+          )}
+        </div>
       )}
       {showConnections && (
         <button type="button" onClick={showConnections}>

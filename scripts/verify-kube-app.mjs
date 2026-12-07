@@ -333,7 +333,7 @@ try {
   stage = 'English';
   await page.getByRole('button', { name: '설정', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '설정', exact: true });
-  await settings.getByRole('tab', { name: '언어', exact: true }).click();
+  await settings.getByRole('tab', { name: '일반', exact: true }).click();
   await settings.getByRole('combobox', { name: '언어', exact: true }).selectOption('en');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

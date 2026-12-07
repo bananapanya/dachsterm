@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { offerLastWork, type LastWorkOffer } from '../../../src/app/lastWorkOffer';
 import { Welcome } from '../../../src/app/Welcome';
+import { blankProfile } from '../../../src/lib/ipc';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import '../../../src/app/styles.css';
@@ -29,5 +30,14 @@ offerLastWork({
   },
 });
 createRoot(document.getElementById('root')!).render(
-  <Welcome newConnection={() => {}} openLocal={() => {}} showRecent={() => {}} />,
+  <Welcome
+    newConnection={() => {}}
+    openLocal={() => {}}
+    profiles={[
+      { ...blankProfile(), id: 'old', name: '예전 서버', host: 'old.test', lastConnected: 1 },
+      { ...blankProfile(), id: 'new', name: '최근 서버', host: 'new.test', lastConnected: 2 },
+      { ...blankProfile(), id: 'never', name: '새 서버', host: 'never.test' },
+    ]}
+    connect={(p) => window.__lastWorkCalls.push(p.id)}
+  />,
 );

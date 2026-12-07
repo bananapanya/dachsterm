@@ -93,6 +93,12 @@
   min-height: 0;
   overflow-y: auto;
 }
+.git-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
 .git-view-note {
   margin: var(--space-xs) var(--space-sm);
   color: var(--color-text-secondary);

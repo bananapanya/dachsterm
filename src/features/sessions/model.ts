@@ -32,6 +32,8 @@ export function hasConnectionOverrides(p: Profile) {
     (p.encoding ?? 'utf-8') !== 'utf-8' ||
     !!p.tlsCaPath ||
     !!p.tmuxSession ||
+    p.workspace === 'kubernetes' ||
+    !!p.openAs ||
     !!p.forwardAgent ||
     !!p.forwardGitCredentials ||
     !!p.forwardX11 ||

@@ -30,6 +30,7 @@ const screens = [
   'external-link',
 ];
 const sections = [
+  'general',
   'appearance',
   'terminal',
   'git',
@@ -135,7 +136,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
   expect.soft(metrics.titleFont, `${name}: title is above body`).toBeGreaterThan(metrics.bodyFont);
   expect
     .soft(
-      metrics.fieldFonts.filter((font) => font !== '12px'),
+      metrics.fieldFonts.filter((font) => font !== '13px'),
       `${name}: one input text scale`,
     )
     .toEqual([]);
@@ -184,9 +185,12 @@ for (const theme of ['pms-retro-light', 'github-dark', 'terminal-green']) {
         'aria-orientation',
         width <= 700 ? 'horizontal' : 'vertical',
       );
-      await page.locator('#settings-tab-appearance').focus();
+      await page.locator('#settings-tab-general').focus();
       await page.keyboard.press(width <= 700 ? 'ArrowRight' : 'ArrowDown');
-      await expect(page.locator('#settings-tab-terminal')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#settings-tab-appearance')).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
       for (const section of sections) {
         await page.locator(`#settings-tab-${section}`).click();
         await expect(page.locator('.settings-panel-heading')).toBeInViewport();

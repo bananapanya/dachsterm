@@ -142,16 +142,7 @@ export function TerminalSettingsPanel({
       <Group
         title={tr('terminal.terminalSettings.programIntegration')}
         note={tr('terminal.terminalSettings.pathFollowingAndPromptAuto')}
-      >
-        {toggles([
-          ['programGuide', tr('terminal.terminalSettings.autoDisplayPromptDuringExecution')],
-          ['followDirectory', tr('terminal.terminalSettings.pathFollowingInNewFile')],
-          ['programStatus', tr('terminal.terminalSettings.displayRunningProgramStatusIn')],
-          ['clipboardWrite', tr('terminal.terminalSettings.allowClipboardCopyFromPrograms')],
-        ])}
-      </Group>
-      <p className="field-help">
-        {richText('terminal.terminalSettings.gitAutoDetectionAndDisplay', {
+        foot={richText('terminal.terminalSettings.gitAutoDetectionAndDisplay', {
           value1: openGit ? (
             <button type="button" className="link-button" onClick={openGit}>
               {tr('terminal.terminalSettings.settingsGit')}
@@ -160,7 +151,14 @@ export function TerminalSettingsPanel({
             tr('terminal.terminalSettings.mainWindowSettingsGit')
           ),
         })}
-      </p>
+      >
+        {toggles([
+          ['programGuide', tr('terminal.terminalSettings.autoDisplayPromptDuringExecution')],
+          ['followDirectory', tr('terminal.terminalSettings.pathFollowingInNewFile')],
+          ['programStatus', tr('terminal.terminalSettings.displayRunningProgramStatusIn')],
+          ['clipboardWrite', tr('terminal.terminalSettings.allowClipboardCopyFromPrograms')],
+        ])}
+      </Group>
       <Group title={tr('terminal.terminalSettings.alert')}>
         {toggles([
           ['osNotifications', tr('terminal.terminalSettings.showProgramStatusInOs')],

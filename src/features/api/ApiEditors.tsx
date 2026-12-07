@@ -5,6 +5,7 @@ export const apiEditorFontSize = 'small';
 type Editor = {
   value: string;
   singleLine?: boolean;
+  onSubmit?: () => void;
   placeholder?: string;
   hints?: import('../../lib/editorHints').EditorHints;
   jsonSchema?: object;

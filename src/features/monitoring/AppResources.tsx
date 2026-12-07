@@ -62,7 +62,7 @@ export function AppResources() {
         aria-label={summary}
       >
         <span className="rm-chip">
-          <small>CPU</small>
+          <small>{tr('monitoring.appResources.appShort')} CPU</small>
           <b>{formatCpu(total.cpu)}</b>
           <Sparkline values={cpu} color={0} max={percentTop(cpu)} className="rm-bar-spark" />
         </span>

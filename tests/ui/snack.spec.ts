@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openGame, openPreview } from './helpers';
+import { openGame, openPreview, openThemes } from './helpers';
 
 async function setup(page: Page, kind: 'bone' | 'star' | 'onion' = 'bone') {
   await page.goto('/tests/ui/fixtures/snack.html');
@@ -175,7 +175,7 @@ test('snack integrates with dark theme, tab preservation and the existing termin
   await expect(board).toHaveAttribute('data-motion', 'eat');
   await page.screenshot({ path: 'target/verification/snack-app-light.png' });
   await expect(terminal).not.toBeVisible();
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   await page.getByRole('radio', { name: 'GitHub Dark', exact: true }).check();
   await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
   await expect(panel.getByRole('button', { name: '계속하기', exact: true })).toBeVisible();

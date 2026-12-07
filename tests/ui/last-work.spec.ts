@@ -45,6 +45,14 @@ test.describe('the last work on the start screen', () => {
     await expect(card.getByRole('alert')).toContainText('지난 작업을 열지 못했습니다');
     await expect(card.getByRole('button', { name: /복원/ })).toHaveCount(0);
   });
+
+  test('lists the connections used last, and opens one with a click', async ({ page }) => {
+    await show(page, { tabs: 1, agents: 0, stalled: false, openable: true });
+    const recent = page.getByRole('navigation', { name: '최근 연결' }).getByRole('button');
+    await expect(recent).toHaveText([/최근 서버new\.test:22/, /예전 서버old\.test:22/]);
+    await recent.first().click();
+    expect(await calls(page)).toEqual(['new']);
+  });
 });
 
 test('settings → general sets the start and agents, kept for the next start', async ({ page }) => {

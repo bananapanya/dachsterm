@@ -49,10 +49,10 @@
 | FV.6 | 실제 문서 표본(hwp·docx·pdf), 오피스·한글 프로그램 왕복(편집 → 저장 → 업로드 카드), 구형 WebView2, Mac | 사람 확인 |
 | W.1 | 구형 WebView2(100) PC에서 새 빌드의 화면 배치·경고 창·북마크 미리보기, 전체 `cargo test`, `test:import-detect` | 해당 PC |
 | W.2 | 사용자명을 비운 네 세션(암호·키·경유지·ProxyCommand `%r`)이 실제 OpenSSH에서 사용자명 입력 → 연결 순서로 통과, 저장된 사용자명은 빈 값 유지(Windows `test:connect`) | Mac 실기기 |
-| UI.1 | Windows 실제 앱에서 100~175% 최대화 창 크기를 CDP로 흉내 내 설정 화면 확인(2026-12-05, 잘림 없음) | OS 배율을 실제로 바꾼 확인(사람), Mac. [기준](design/ui-consistency.md) |
+| UI.1 | Windows 실제 앱에서 100~175% 최대화 창 크기를 CDP로 흉내 내 설정 화면 확인(2026-12-05, 잘림 없음) | OS 배율을 실제로 바꾼 확인(사람), Mac(앱의 화면 배율에서 파일 끌어 놓기 위치 포함). [기준](design/ui-consistency.md) |
 | I.2·6.5 | 실제 PuTTY 설치본, SSH 북마크가 있는 실제 ini, 외부 프로그램의 실제 설정 파일 | 환경 |
 | T.5~T.7 | Windows 디버그 빌드 실제 앱에서 16개 테마 모두 Powerline 프롬프트의 화살표·색 구간 확인(2026-12-05) | 패키지 앱, Mac |
-| I18N.1·I18N.2 | 설정 → 언어의 한국어·영어 전환(시작 화면, SSH 로그인, 전체 작업 화면, 게임, 네이티브 오류). Windows 앱과 실제 OpenSSH로 확인. Mac에서 메뉴·권한 안내·언어 전환, 언어를 바꾼 뒤 지문 확인·인증 거부·재접속 | Mac 실기기. [검증 기록](verification/localization.md) |
+| I18N.1·I18N.2 | 설정 → 일반의 한국어·영어 전환(시작 화면, SSH 로그인, 전체 작업 화면, 게임, 네이티브 오류). Windows 앱과 실제 OpenSSH로 확인. Mac에서 메뉴·권한 안내·언어 전환, 언어를 바꾼 뒤 지문 확인·인증 거부·재접속 | Mac 실기기. [검증 기록](verification/localization.md) |
 | I18N.3 | 구현·`dev` 병합: IX·FX·FV·키 등록·찾기·편집기·쿠버네티스 화면과 그 뒤에 들어온 네이티브 오류 문구를 번역 목록으로 옮겼다(키 +423, 재사용 86). 모듈 수준 문구는 읽을 때 번역하는 getter와 `titled()`로 언어 전환을 따르고, 팔레트 묶음은 영문 ID를 쓴다. 코드에 한국어 문자열이 새로 생기면 실패하는 검사(`hangulLiterals.test.mjs`, 허용 목록 16개 파일)를 넣었다. Windows에서 typecheck·lint·format, vitest, 관련 Playwright(앱 23개 spec 162, 편집기·쿠버네티스 192, `language.spec` 4), clippy, `cargo test --workspace` 통과(병합 전 브랜치) | Mac 빌드(`notification_permission.rs`의 mac 분기, `cfg(all(test, unix))` 테스트 3곳은 Windows에서 컴파일되지 않음), Windows 실제 앱 영어 화면 확인(팔레트·단축키·이름 찾기·압축 보기·키 등록·기본 프로그램 확인 창, `test:native:language`). 언어를 바꿔도 로컬 셸 이름이 이전 언어로 남던 결함을 고쳐(언어가 바뀌면 `local_targets`를 다시 읽음) 같은 검사가 한국어 0줄로 통과했다(첫 실행은 SSH 로그인 단계 인증 거부로 실패, 재실행 통과). 남은 것: Mac 빌드·실기기. [검증 기록](verification/localization.md) |
 | SM.1 | SSH 서버 관리(서비스·저널, SFTP 폴더 용량 분석, Docker 컨테이너·로그와 자동 갱신). Windows 앱과 실제 OpenSSH로 확인. Mac에서 같은 세션의 메뉴·단축키·갱신 | Mac 실기기. [검증 기록](verification/server-admin.md) |
 | G.7 | [모험 수호자전·발도장·난이도 3단계](verification/adventure-guardians.md) 구현, Windows 앱·브라우저 검증 | MacBook에서 수호자전의 공격 예고·효과음·탭 복귀 확인, 난이도 체감 플레이 |
@@ -121,7 +121,7 @@
 | 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, FX.1~FX.6 구현, FX.7 문서·회귀 완료(검증 대기). FX.3 뒤 파일 행의 접근성 이름이 `seen .txt`처럼 줄기와 확장자 사이에 공백이 들어가던 회귀를 고쳤다(`017d95e`, `file-keys.spec` 재현 테스트, Windows `test-local-native` 18줄 통과) | FX.0 Windows 대기, FX.1~FX.6 사람(M.35, M.39~M.41, M.43, M.45)·Windows 확인 |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
-| UI 일관성 | UI.1 | 네 보기와 중앙 작업 화면을 개선했다. Windows 125% 실제 앱에서 연결 설정 저장, 파일 목록·전송·재개, Git 이력·diff·부분 스테이징, API 전송과 응답 복사를 확인했다. [수정 범위와 검증](verification/workspace-ui.md) | Windows 다른 OS 배율, Mac 실기기 |
+| UI 일관성 | UI.1 | 네 보기와 중앙 작업 화면을 개선했다. 글자 크기를 한 단계 올리고 화면 배율 설정, 새 연결 폼, 시작 화면, 설정 배치를 고쳤다(`feat/ui-1-comfort-review`). Windows 125% 실제 앱에서 연결 설정 저장, 파일 목록·전송·재개, Git 이력·diff·부분 스테이징, API 전송과 응답 복사를 확인했다. [수정 범위와 검증](verification/workspace-ui.md) | Windows 다른 OS 배율, Mac 실기기 |
 | 표시 언어 | I18N.1~I18N.3 | 구현, I18N.1·I18N.2는 Windows 앱과 실제 OpenSSH 검증, I18N.3은 Windows 자동 검사 | I18N.3 실제 앱·Mac 빌드, Mac |
 | macOS | M.1~M.45 | M.2~M.10 코드 수정·구현, M.26·M.27 수정 | 실기기 확인(macos-readiness) |
 | 에이전트 모니터 | AM.0~AM.9 | AM.0~AM.7·AM.9 구현, Windows 자동·실제 앱 검사 | 상태 줄 실값, SSH 서버 실환경, Mac, 후속 항목, AM.8(선택) |

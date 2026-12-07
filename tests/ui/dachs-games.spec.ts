@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGame as chooseGame } from './helpers';
-import { openPreview } from './helpers';
+import { openPreview, openThemes } from './helpers';
 
 async function openGame(page: Page, name: string) {
   await chooseGame(page, name);
@@ -128,7 +128,7 @@ test('Dachs games follow theme, retain terminal instance, pause on blur and supp
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expect(adventure.getByRole('button', { name: '계속하기', exact: true })).toBeVisible();
   const frozen = await adventure.getByRole('group', { name: '닥스의 모험 게임판' }).innerHTML();
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   await page.getByRole('radio', { name: 'GitHub Dark', exact: true }).check();
   await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
   expect(await adventure.getByRole('group', { name: '닥스의 모험 게임판' }).innerHTML()).toBe(

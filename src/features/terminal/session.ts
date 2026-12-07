@@ -89,6 +89,8 @@ export class TerminalSession {
   }
   readonly tabId = crypto.randomUUID();
   connectionId: string = crypto.randomUUID();
+  /** No connection of this tab has opened yet, so its terminal has nothing to read. */
+  neverConnected = true;
   private screen?: TerminalScreen;
   private readonly keyboard = new KittyKeyboard();
   readonly programStatus = new ProgramStatus();
@@ -318,6 +320,7 @@ export class TerminalSession {
           this.localAgent.follow(null);
         }
         if (event.status === 'connected') {
+          this.neverConnected = false;
           this.localAgent.follow(this.transport.agentEstimate ? id : null);
           const screen = this.screen?.terminal;
           if (screen) this.resizeRemote(id, screen.cols, screen.rows);
@@ -332,6 +335,7 @@ export class TerminalSession {
   }
   async attach(id: string, cols: number, rows: number) {
     this.connectionId = id;
+    this.neverConnected = false;
     this.terminal.resize(cols, rows);
     this.channel = new Channel<Event>();
     this.bindEvents(this.channel, id);

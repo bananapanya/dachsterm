@@ -82,6 +82,6 @@ test('runner and performance plan headings stand apart from editable values', as
   await page.goto('/tests/ui/fixtures/server-measurement.html');
   const plan = page.locator('.api-measure-plan');
   await expect(plan.locator('legend')).toHaveCSS('font-size', '14px');
-  await expect(plan.locator('.api-measure-settings label').first()).toHaveCSS('font-weight', '500');
+  await expect(plan.locator('.api-measure-settings label').first()).toHaveCSS('font-weight', '600');
   await expect(plan.getByRole('spinbutton').first()).toHaveCSS('font-weight', '400');
 });

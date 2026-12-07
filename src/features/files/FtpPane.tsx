@@ -11,11 +11,14 @@ export function FtpPane({
   open,
   reconnect,
   close,
+  edit,
 }: {
   session: TerminalSession;
   open?: FileOpener;
   reconnect: () => void;
   close?: () => void;
+  /** Edits the saved connection, offered when it could not be opened. */
+  edit?: () => void;
 }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   const t = useTranslation();
@@ -30,7 +33,15 @@ export function FtpPane({
       <div className="connection-message sr-only" role="status">
         {detail}
       </div>
-      {ended && <EndedCard message={detail} reconnect={reconnect} close={close} />}
+      {ended && (
+        <EndedCard
+          message={detail}
+          reconnect={reconnect}
+          close={close}
+          edit={edit}
+          failed={session.neverConnected}
+        />
+      )}
       <FileOpenContext.Provider value={open ?? null}>
         <FilePanel session={session} />
       </FileOpenContext.Provider>

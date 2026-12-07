@@ -68,3 +68,28 @@
 - `npm test -- --maxWorkers=3`로 253파일 2,345건 통과. `npm run typecheck`, Git이 무시하는 로컬 도구를 제외한 `npm run lint -- --ignore-pattern '.tools/**'`, `npm run format:check` 통과.
 - 첫 Chromium 전체 검사에서 두 너비의 연결 폼 테스트가 푸터를 이전 DOM 위치에서 찾아 실패했고 파일 편집기 테스트 두 건은 재시도에서 통과했다. 푸터 검사 위치를 고치고 드롭 확인 회귀를 추가한 `4b282302`에서 전체 1,083건이 첫 시도에 통과했다. 프로젝트 Playwright 구성에 파일 감시·자동 새로고침을 끈 Vite 서버를 지정해 포트 1478에서 `--project=chromium --workers=4`로 실행했다. 브라우저 픽스처에서 Tauri 이벤트 구독을 해제할 때의 콘솔 오류가 한 건 남았다.
 - 같은 커밋의 macOS 프런트엔드 빌드, Rust fmt 및 Clippy가 통과했다. MacBook WKWebView와 Windows 125% 이외의 실제 OS 배율은 대기 중이다. [macOS 검사](https://github.com/bananapanya/dachsterm/actions/runs/47753058245)
+
+## 크기·설정 편의 점검
+
+`b6c3c99c` 위의 작업(`feat/ui-1-comfort-review`)이다. Windows 125% 실제 앱에서 저장·접속·실패·전송을 직접 해 보며 "되는지"가 아니라 "편한지"를 기준으로 찾았다.
+
+| 화면 | 불편 | 변경 |
+|---|---|---|
+| 전체 | 본문 12px·보조 11px가 작고 앱 전체를 키울 방법이 없었다. 한글 Windows에서 단축키·지문·경로가 비트맵 글꼴로 나왔다. 중간 굵기에서 한글과 영문의 굵기가 달랐다. | 본문 13px·보조 12px. 설정 → 일반의 화면 배율 90~150%(`themes/uiScale.ts`). `code`·`kbd`의 글꼴과 굵기를 통일했다. |
+| 새 연결 | 이름이 첫 칸이고 필수였다. 주소·포트·사용자를 따로 옮겨 적어야 했다. 고급 옵션이 구획 없는 긴 목록이었다. | 호스트부터 입력하고 `user@host:port`·`ssh -p …` 명령을 나눠 채운다(`sessions/address.ts`). 이름을 비우면 주소를 쓴다. 고급 옵션을 접속·탭 동작·전달·목록 표시로 나눴다(`AdvancedFields.tsx`). 저장된 암호 옆에 새로 입력하면 교체로 바뀐다. |
+| 접속 | 호스트 키를 승인한 뒤 터미널에 포커스가 없어 입력이 사라졌다. 실패 안내가 빈 화면 구석에 `1홉`으로 나왔다. | 카드에 답하면 터미널로 포커스를 돌린다. 한 번도 열리지 않은 탭은 왼쪽 위에 이유와 **연결 설정 수정**을 보인다. 직접 연결에는 홉 번호를 쓰지 않는다. |
+| 시작 화면 | 안내 문구가 많아 1280×820에서 스크롤해야 했고, 연결하려면 사이드바로 가야 했다. | 새 연결·로컬 터미널과 최근 연결 목록만 둔다. 최근 연결은 한 번 눌러 연다. |
+| 설정 | 언어가 컨트롤 하나뿐인 분류였고 일반·테마는 다른 분류와 배치가 달랐다. 영어에서 긴 분류 이름이 아이콘을 눌렀다. | 언어를 일반으로 옮기고 일반을 맨 앞에 뒀다. 모두 이름 왼쪽·컨트롤 오른쪽 행이다. |
+| 메뉴·상태 줄 | 비활성 항목이 선택된 것처럼 보였다. 폴더 우클릭에 쓸 수 없는 항목이 줄지어 있었다. 도구 메뉴의 게임이 11줄이었다. CPU 두 개가 구분되지 않았다. | 해당 없는 항목은 뺀다. 게임은 두 열이다. `서버 CPU`·`앱 CPU`로 나눴다. |
+| API | 주소에서 Enter가 아무 일도 하지 않았다. | Enter로 보낸다. |
+
+### 검증
+
+- 실제 앱: 시작 화면의 최근 연결 → 암호 → 실제 OpenSSH 셸 입력까지 마우스를 더 쓰지 않고 이어졌다. 없는 호스트의 실패 카드에서 설정 수정이 열렸다. 화면 배율 150%에서 뷰포트가 1280→853px로 바뀌고 다시 시작해도 유지됐다. GitHub Dark와 영어 화면을 확인했다.
+- `npx playwright test --project=chromium --workers=4`(포트 1433): 1,088건 통과. 글자 크기와 설정 순서가 바뀐 기대값을 함께 고쳤다.
+- `npx vitest run --maxWorkers=3`: 255파일 2,360건 통과. typecheck, lint(`.tools/**` 제외), format 통과.
+- `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` 통과(앱 1,174건 통과·24건 기본 제외).
+- 실제 앱과 OpenSSH(`node scripts/run-engine-probe.mjs --native --reuse-build`에 각각 `--language-only`, `--appearance-only`, `--git-write-only`): 세 가지 통과. Git 쓰기 검사는 비교 탭의 옛 선택자 때문에 한 번 실패해 스크립트를 고쳤다.
+- `npm run test:native`: 앱 화면 검사 전의 엔진 검사 중 Git LFS 자격 증명 단계(`credential_checks/mod.rs`의 `one card for an LFS push`)에서 실패했다. 원인을 조사하지 않았고 전체 검사는 끝까지 돌지 않았다.
+
+남은 확인: Mac에서 화면 배율(WKWebView의 확대와 파일 끌어 놓기 위치), Windows의 다른 OS 배율.

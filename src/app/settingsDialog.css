@@ -1,7 +1,7 @@
 /* App settings: a category list at the left and the chosen category at the right. */
 .settings-window .dialog-body {
   display: grid;
-  grid-template-columns: 188px minmax(0, 1fr);
+  grid-template-columns: minmax(188px, max-content) minmax(0, 1fr);
   padding: 0;
   overflow: hidden;
 }

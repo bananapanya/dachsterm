@@ -88,17 +88,19 @@ export function RemoteFileMenu({
         },
         copyPathsItem(selectedPaths, setError),
         ...folderMenu(single?.directory ? selectedPaths[0] : undefined),
-        {
-          label: tr('sftp.filePanel.compress'),
-          separated: true,
-          disabled: isFtp,
-          run: () => open('compress'),
-        },
-        {
-          label: tr('sftp.filePanel.decompress'),
-          disabled: isFtp || !singleFile,
-          run: () => open('extract'),
-        },
+        // Archives are made and opened on the server, which FTP cannot ask for.
+        ...(isFtp
+          ? []
+          : [
+              {
+                label: tr('sftp.filePanel.compress'),
+                separated: true,
+                run: () => open('compress'),
+              },
+            ]),
+        ...(isFtp || !singleFile
+          ? []
+          : [{ label: tr('sftp.filePanel.decompress'), run: () => open('extract') }]),
         {
           label: tr('common.delete'),
           shortcut: fileKeys.delete,

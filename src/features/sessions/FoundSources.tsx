@@ -124,7 +124,7 @@ export function FoundList({
         <p className="muted">{tr('sessions.foundSources.couldNotFindTheSession')}</p>
       )}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy} onClick={refresh}>
+      <button className="link-button" disabled={busy} onClick={refresh}>
         {tr('sessions.foundSources.findAgain')}
       </button>
     </fieldset>

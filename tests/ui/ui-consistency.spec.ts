@@ -69,7 +69,7 @@ for (const theme of ['pms-retro-light', 'github-dark', 'terminal-green']) {
 
       test('key creation action shares the input and footer size', async ({ page }) => {
         await page.goto('/');
-        await page.getByRole('button', { name: '새 SSH 연결', exact: true }).click();
+        await page.getByRole('button', { name: '새 연결', exact: true }).click();
         await page.getByLabel('인증 방식', { exact: true }).selectOption('key');
         const dialog = page.getByRole('dialog', { name: '새 연결', exact: true });
         const [create] = await controlBoxes(

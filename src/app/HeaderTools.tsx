@@ -80,7 +80,7 @@ export function HeaderMenus({
             aria-current={activeTool === tool.id ? 'page' : undefined}
             onClick={() => run(`tool.${tool.id}`)}
           >
-            <Icon name="activity" size={14} />
+            <Icon name={tool.icon} size={14} />
             {tool.title}
           </button>
         ))}
@@ -92,20 +92,19 @@ export function HeaderMenus({
               aria-current={activeTool === tool.id ? 'page' : undefined}
               onClick={() => run(`tool.${tool.id}`)}
             >
-              <Icon name="activity" size={14} />
+              <Icon name={tool.icon} size={14} />
               {tool.title}
             </button>
           ))}
         </nav>
         <span className="menu-label">{tr('app.headerTools.games')}</span>
-        <nav aria-label={tr('app.headerTools.gameList')}>
+        <nav className="menu-columns" aria-label={tr('app.headerTools.gameList')}>
           {games.map((game) => (
             <button
               key={game.id}
               aria-current={activeGame === game.id ? 'page' : undefined}
               onClick={() => run(`game.${game.id}`)}
             >
-              <Icon name="game" size={14} />
               {game.title}
             </button>
           ))}

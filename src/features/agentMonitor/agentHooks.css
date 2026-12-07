@@ -12,3 +12,10 @@
   justify-content: space-between;
   gap: var(--space-md);
 }
+.agent-hook-machines h4 {
+  margin: var(--space-sm) 0 0;
+  font-size: var(--font-small);
+}
+.agent-hook-machines h4 + p {
+  margin-top: var(--space-xs);
+}

@@ -623,6 +623,7 @@
   border-color: var(--color-focus-ring);
 }
 .api-address-input .api-url-editor {
+  padding-inline: var(--space-sm);
   border: 0;
   border-radius: 0;
   outline: 0;

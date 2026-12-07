@@ -5,6 +5,7 @@ import { isDraggingOut } from '../../lib/fileDrop';
 import { call, desktop, errorText } from '../../lib/ipc';
 import { isMacPlatform } from './preferences';
 import { localShell } from '../../lib/shell';
+import { pixelScale } from '../../themes/uiScale';
 import { insertText } from './pathInsert';
 import {
   approveClipboard,
@@ -126,7 +127,7 @@ export function usePromptAttachments(
         if (document.querySelector('dialog[open]')) return;
         const rect = pane.current?.getBoundingClientRect();
         const { x, y } = event.payload.position;
-        const scale = window.devicePixelRatio;
+        const scale = pixelScale();
         if (!rect || !insideRect(rect, x / scale, y / scale)) return;
         if (session.snapshot().status === 'connected') void drop(event.payload.paths);
       })

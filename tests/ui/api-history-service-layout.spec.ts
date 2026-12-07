@@ -88,7 +88,7 @@ test('Mock registry stacks service details compactly and caps the desktop route 
       };
     });
     expect(layout.height).toBeGreaterThanOrEqual(45);
-    if (!enlarged) expect(layout.height).toBeLessThanOrEqual(60);
+    if (!enlarged) expect(layout.height).toBeLessThanOrEqual(64);
     expect(layout.indent).toBeLessThanOrEqual(1);
     expect(layout.nameGap).toBeGreaterThanOrEqual(-1);
     expect(layout.portGap).toBeGreaterThanOrEqual(-1);
