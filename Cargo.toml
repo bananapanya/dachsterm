@@ -5,3 +5,7 @@ resolver = "2"
 
 [patch.crates-io]
 ssh-key = { path = "vendor/ssh-key" }
+
+# Line numbers in backtraces without variable info, which made each build of the app lib over 1 GB.
+[profile.dev]
+debug = "line-tables-only"

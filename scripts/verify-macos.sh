@@ -16,6 +16,7 @@ done
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 
+node scripts/trim-build-cache.mjs
 npm run typecheck
 npm run lint
 npm run format:check
