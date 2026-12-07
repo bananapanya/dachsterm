@@ -52,7 +52,14 @@ fn doc(xml: &str) -> Result<roxmltree::Document<'_>> {
     )
     .map_err(|_| INVALID.into())
 }
-pub(crate) fn operation(xml: &str) -> Option<String> {
+#[derive(Debug, PartialEq)]
+pub(super) struct Operation {
+    pub version: &'static str,
+    pub namespace: String,
+    pub name: String,
+}
+
+pub(super) fn operation(xml: &str) -> Option<Operation> {
     let d = doc(xml).ok()?;
     let root = d.root_element();
     let ns = root.tag_name().namespace()?;
@@ -60,7 +67,12 @@ pub(crate) fn operation(xml: &str) -> Option<String> {
         return None;
     }
     let body = root.children().find(|n| n.has_tag_name((ns, "Body")))?;
-    Some(body.first_element_child()?.tag_name().name().to_string())
+    let operation = body.first_element_child()?.tag_name();
+    Some(Operation {
+        version: if ns == SOAP11 { "1.1" } else { "1.2" },
+        namespace: operation.namespace().unwrap_or("").to_owned(),
+        name: operation.name().to_owned(),
+    })
 }
 pub(super) fn has_password(xml: &str) -> bool {
     if !xml.contains("Password") {

@@ -15,7 +15,6 @@ import { blankRequest } from '../features/api/request/draft';
 import { useSaveRequestAs } from './useSaveRequestAs';
 import { restoreMocks } from '../features/api/mock/restore';
 import type { MeasurementSeed } from '../features/api/load/measurementSeed';
-const LoadPane = lazy(() => import('../features/api/load/LoadPane'));
 const ServerMeasurement = lazy(() => import('../features/api/load/ServerMeasurement'));
 const RunnerPane = lazy(() => import('../features/api/runner/RunnerPane'));
 const MockPane = lazy(() => import('./ApiMockWorkspacePane'));
@@ -170,7 +169,6 @@ export function useApiTabs(
       setEntries((old) =>
         old.map((e) =>
           e.documentKind !== 'mock' &&
-          e.documentKind !== 'load' &&
           e.root === root &&
           (e.path === path || e.path.startsWith(path + '/'))
             ? { ...e, path: next + e.path.slice(path.length) }
@@ -216,21 +214,13 @@ export function useApiTabs(
               <ServerMeasurement
                 initial={entry.measurement}
                 initialLocation={entry.sourceLocation}
+                onBusyChange={(running) => update(tab.id, { dirty: running, running })}
                 onEdit={(location) => {
                   const original = entries.find((e) => e.id === entry.sourceTab);
                   if (original && location === entry.sourceLocation)
                     workspace.open(ref(original.id));
                   else open(location);
                 }}
-              />
-            ) : entry.documentKind === 'load' ? (
-              <LoadPane
-                root={entry.root}
-                name={entry.name}
-                active={active}
-                profiles={sources.profiles}
-                live={sources.live}
-                dirty={(dirty, running) => update(tab.id, { dirty, running })}
               />
             ) : entry.documentKind === 'runner' ? (
               <RunnerPane

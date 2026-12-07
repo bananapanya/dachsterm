@@ -3,7 +3,7 @@ import { useTranslation } from '../../../lib/i18n';
 import { Icon } from '../../../components/Icon';
 import { anchorBelow, type MenuPoint } from '../../../components/ContextMenu';
 
-export type ApiSidebarView = 'collections' | 'history';
+export type ApiSidebarView = 'collections' | 'mocks' | 'history';
 export function SidebarPanel({
   prefix,
   name,
@@ -86,7 +86,7 @@ export function SidebarActions({
   prefix: string;
 }) {
   const t = useTranslation();
-  const views = ['collections', 'history'] as const;
+  const views = ['collections', 'history', 'mocks'] as const;
   return (
     <>
       <div className="api-sidebar-actions">
@@ -127,9 +127,13 @@ export function SidebarActions({
             onKeyDown={(event) => {
               let next: ApiSidebarView;
               if (event.key === 'Home') next = 'collections';
-              else if (event.key === 'End') next = 'history';
+              else if (event.key === 'End') next = 'mocks';
               else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-                next = id === 'history' ? 'collections' : 'history';
+                next =
+                  views[
+                    (views.indexOf(id) + (event.key === 'ArrowRight' ? 1 : views.length - 1)) %
+                      views.length
+                  ];
               else return;
               event.preventDefault();
               event.stopPropagation();
@@ -137,8 +141,17 @@ export function SidebarActions({
               document.getElementById(prefix + '-' + next)?.focus();
             }}
           >
-            <Icon name={id === 'history' ? 'clock' : 'folder'} size={14} />
-            {t(id === 'history' ? 'api.history' : 'api.collections')}
+            <Icon
+              name={id === 'history' ? 'clock' : id === 'mocks' ? 'server' : 'folder'}
+              size={14}
+            />
+            {t(
+              id === 'history'
+                ? 'api.history'
+                : id === 'mocks'
+                  ? 'api.mock.services'
+                  : 'api.collections',
+            )}
           </button>
         ))}
       </div>

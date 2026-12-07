@@ -172,7 +172,7 @@ export async function testApiServerPerformance(page) {
     await expect(rows.getByRole('cell', { name: '204', exact: true })).toBeVisible();
     await expect(start).toBeEnabled();
     assert.deepEqual(received['/submit'], ['POST']);
-    await expect(results.getByRole('img')).toHaveCount(2);
+    await expect(results.locator('.api-measure-charts figure')).toHaveCount(6);
     await expect(results.getByText('처리량', { exact: true }).locator('+ dd')).toHaveText('—');
     await expect(results.getByText('응답 시간 p95', { exact: true }).locator('+ dd')).toHaveText(
       '—',

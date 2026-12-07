@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
-import { Dialog } from '../../../components/Dialog';
+import { MockStartConfirm, startOptions } from './MockStartConfirm';
 import { call, errorText } from '../../../lib/ipc';
 import { useTranslation } from '../../../lib/i18n';
 import type { OriginAccess } from '../request/useRequestOrigin';
@@ -8,6 +8,7 @@ import type { RequestData } from '../request/model';
 import { useSelectedEnvironment } from '../variables/state';
 import { mockChanged, newRoute, type MockSnapshot, type Spec, type Traffic } from './model';
 import { remember, remembered } from './restore';
+import { MockListenerAddress } from './MockListenerAddress';
 import { MockTraffic } from './MockTraffic';
 import { RouteEditor } from './RouteEditor';
 import './mock.css';
@@ -114,18 +115,14 @@ export default function MockPane({
     });
     setDoc(next.document);
     setBase(next);
+    window.dispatchEvent(new Event(mockChanged));
     return next;
   }
   async function start() {
     if (!doc || invalid) return;
     const snapshot = dirty ? await save() : base;
     if (!snapshot) return;
-    const options = {
-      revision: snapshot.revision,
-      allowLan: !['127.0.0.1', '::1'].includes(doc.bind),
-      allowUpstream: !!doc.upstream,
-      environment,
-    };
+    const options = startOptions(snapshot, environment);
     await call('api_mock_start', {
       root,
       name,
@@ -202,6 +199,15 @@ export default function MockPane({
       {traffic && tab !== 'log' && <p className="api-muted">{t('api.mock.busyEdit')}</p>}
       {tab === 'rules' && doc && (
         <RouteEditor
+          listener={(path) => (
+            <MockListenerAddress
+              doc={doc}
+              path={path}
+              origin={traffic?.origin}
+              disabled={busy || !!traffic}
+              setPort={(port) => patch({ port })}
+            />
+          )}
           routes={doc.routes}
           change={(routes) => patch({ routes })}
           disabled={busy || !!traffic}
@@ -235,16 +241,6 @@ export default function MockPane({
           <label>
             {t('api.mock.bind')}
             <input value={doc.bind} onChange={(e) => patch({ bind: e.target.value })} />
-          </label>
-          <label>
-            {t('api.mock.port')}
-            <input
-              type="number"
-              min="0"
-              max="65535"
-              value={doc.port}
-              onChange={(e) => patch({ port: Number(e.target.value) })}
-            />
           </label>
           {doc.protocol === 'https' && (
             <>
@@ -322,21 +318,14 @@ export default function MockPane({
         />
       )}
       {confirm && doc && (
-        <Dialog portal size="small" title={t('api.mock.start')} close={() => setConfirm(false)}>
-          {!['127.0.0.1', '::1'].includes(doc.bind) && <p>{t('api.mock.lan')}</p>}
-          {doc.upstream && <p>{t('api.mock.confirmUpstream', { url: doc.upstream })}</p>}
-          <div className="form-actions">
-            <button onClick={() => setConfirm(false)}>{t('common.cancel')}</button>
-            <button
-              onClick={() => {
-                setConfirm(false);
-                void act(start);
-              }}
-            >
-              {t('api.mock.start')}
-            </button>
-          </div>
-        </Dialog>
+        <MockStartConfirm
+          doc={doc}
+          close={() => setConfirm(false)}
+          start={() => {
+            setConfirm(false);
+            void act(start);
+          }}
+        />
       )}
     </section>
   );

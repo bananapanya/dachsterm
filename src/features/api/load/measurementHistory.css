@@ -1,0 +1,97 @@
+.api-measure-history,
+.api-measure-deltas {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.api-measure-history {
+  width: min(100%, 76rem);
+  margin-top: var(--space-md);
+}
+.api-measure-history header,
+.api-measure-history-actions,
+.api-measure-record-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.api-measure-history header span,
+.api-measure-history small,
+.api-measure-history time {
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-normal);
+}
+.api-measure-history-actions,
+.api-measure-record-nav {
+  justify-content: flex-start;
+}
+.api-measure-record-nav {
+  margin-top: var(--space-md);
+}
+.api-measure-record-nav strong {
+  margin-inline-end: auto;
+}
+.api-measure-history-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+}
+.api-measure-history-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.api-measure-history-scroll thead {
+  background: var(--color-surface-panel);
+}
+.api-measure-history .api-measure-history-scroll :is(th, td) {
+  padding: var(--space-xs) var(--space-sm);
+  text-align: end;
+  white-space: nowrap;
+}
+.api-measure-history .api-measure-history-scroll th:first-child,
+.api-measure-history > .api-measure-history-scroll :is(th, td):nth-child(2) {
+  text-align: start;
+}
+.api-measure-history .api-measure-history-scroll label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.api-measure-history .api-measure-history-scroll input[type='checkbox'] {
+  flex: none;
+  align-self: start;
+  width: 1em;
+  height: 1em;
+  min-height: 0;
+  margin: 0;
+  margin-block-start: var(--space-xxs);
+  padding: 0;
+}
+.api-measure-history label > span {
+  min-width: min(16rem, 60vw);
+  max-width: 32rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.api-measure-history small {
+  display: block;
+}
+.api-measure-history time {
+  display: inline-block;
+}
+.api-measure-history tr[data-selected] {
+  background: var(--color-action-selected);
+}
+@container (max-width:40rem) {
+  .api-measure-history time {
+    display: block;
+  }
+  .api-measure-history .api-measure-history-scroll :is(th, td) {
+    padding: var(--space-xs);
+  }
+}

@@ -128,19 +128,9 @@ fn headers(eval: &mut Resolver<'_>, rows: &mut [Field], masks: &mut Masks) -> Re
 
 pub(in crate::api) fn prepare(
     bindings: Bindings,
-    input: RequestInput,
-    secret: Zeroizing<String>,
-    private: &Path,
-) -> Result<(RequestInput, Zeroizing<String>)> {
-    prepare_run(bindings, input, secret, private, None)
-}
-
-pub(in crate::api) fn prepare_run(
-    bindings: Bindings,
     mut input: RequestInput,
     secret: Zeroizing<String>,
     private: &Path,
-    sequences: Option<&super::Sequences>,
 ) -> Result<(RequestInput, Zeroizing<String>)> {
     if input.extract.len() > 128 || input.checks.len() > 256 {
         return Err(Msg::NATIVE_API_VARS_LIMIT.into());
@@ -152,7 +142,6 @@ pub(in crate::api) fn prepare_run(
         ..Default::default()
     };
     let mut eval = Resolver::new(bindings, &template, private, false);
-    eval.sequences = sequences;
     eval.pre_request(&template.pre_request)?;
     for rule in &mut input.checks {
         rule.private_expected = field(&mut eval, &mut rule.expected)?;

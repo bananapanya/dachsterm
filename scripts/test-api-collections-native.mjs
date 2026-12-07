@@ -15,7 +15,8 @@ import { testApiRunner } from './lib/test-api-runner.mjs';
 import { testApiVariables } from './lib/test-api-variables.mjs';
 import { testApiSoap } from './lib/test-api-soap.mjs';
 import { testMockTraffic } from './lib/test-api-mock-traffic.mjs';
-import { testApiLoad } from './lib/test-api-load.mjs';
+import { testMockServices } from './lib/test-api-mock-services.mjs';
+import { testMockContracts } from './lib/test-api-mock-contracts.mjs';
 import {
   testApiRequest,
   testFirstRequest,
@@ -197,12 +198,17 @@ try {
   await testApiExchange(page);
   await testApiVariables(page, newRoot);
   await testApiRunner(page, app.app.pid, directory);
-  await testApiLoad(page, newRoot, null, '', data);
   await testApiSoap(page);
   await testMockTraffic(page, newRoot);
   await showSidebarView(page, 'API');
   await testMeasureFromHistoryAndCollection(page);
   await testQuickCreate(page);
+  await testMockServices(page, async () => {
+    await app.stop();
+    await launch();
+    return page;
+  });
+  await testMockContracts(page);
 } finally {
   try {
     await app?.stop();

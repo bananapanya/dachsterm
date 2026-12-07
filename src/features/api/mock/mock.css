@@ -146,7 +146,7 @@
 }
 .api-mock-pane .api-mock-workbench {
   display: grid;
-  grid-template-columns: minmax(12em, 23%) minmax(0, 1fr);
+  grid-template-columns: clamp(12em, 23%, 22rem) minmax(0, 1fr);
   align-content: start;
   gap: var(--space-lg);
 }
@@ -225,16 +225,16 @@
   min-height: 0;
   margin: 0;
 }
-.api-mock-inspector .api-load-row {
+.api-mock-inspector .api-mock-fields {
   display: flex;
   align-items: end;
   flex-wrap: wrap;
   gap: var(--space-sm);
 }
-.api-mock-inspector .api-load-row > * {
+.api-mock-inspector .api-mock-fields > * {
   min-width: 0;
 }
-.api-mock-inspector .api-load-row input {
+.api-mock-inspector .api-mock-fields input {
   width: 100%;
   min-width: 0;
 }
@@ -394,4 +394,29 @@
   border: var(--border-width-default) solid var(--color-border-subtle);
   font-family: var(--font-mono);
   padding: var(--space-sm);
+}
+
+.api-mock-listener-address {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-sm);
+  padding-block-end: var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-mock-listener-address label {
+  display: grid;
+  gap: var(--space-xs);
+}
+.api-mock-listener-address input {
+  width: 7rem;
+}
+.api-mock-listener-address output {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding-block: var(--space-xs);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
 }

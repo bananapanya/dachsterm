@@ -1,3 +1,4 @@
+import { mockChanged } from './model';
 import { call, desktop, errorText } from '../../../lib/ipc';
 import { readSetting, saveSetting } from '../../../lib/saveSetting';
 export type ResumeMock = {
@@ -43,6 +44,7 @@ export async function restoreMocks(report: (detail: string) => void) {
   for (const entry of read()) {
     try {
       await call('api_mock_start', { root: entry.root, name: entry.name, options: entry });
+      window.dispatchEvent(new Event(mockChanged));
     } catch (e) {
       report(entry.name + ' · ' + errorText(e));
     }

@@ -20,7 +20,6 @@ pub(crate) struct Runtime {
     pub(super) variables: Mutex<super::env::RuntimeValues>,
     pub(super) engine: HttpEngine,
     pub(super) tcp: super::tcp::Sessions,
-    pub(super) loads: super::load::Runs,
     pub(super) mocks: super::mock::Listeners,
     jars: Mutex<HashMap<String, Cookies>>,
     runs: Mutex<Runs>,
@@ -33,7 +32,6 @@ impl Default for Runtime {
             variables: Mutex::default(),
             engine: HttpEngine::default(),
             tcp: Default::default(),
-            loads: Default::default(),
             mocks: Default::default(),
             jars: Mutex::default(),
             runs: Mutex::default(),
@@ -94,7 +92,6 @@ impl Runtime {
         runs.closing = true;
         runs.entries.clear();
         drop(runs);
-        self.loads.shutdown();
         self.mocks.shutdown();
         self.tcp.shutdown();
         self.engine.close_idle();

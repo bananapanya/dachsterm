@@ -360,6 +360,8 @@ WebSocket, gRPC, 메시지 큐(MQ·Kafka 등), GraphQL 전용 기능(스키마 �
 
 ## 7. Mock 리스너
 
+API 사이드바의 **Mock 서비스** 목록에 수신 포트와 등록한 라우트를 보관한다. 주소를 공유하는 HTTP·SOAP 작업은 한 서비스에 등록한다. 서로 다른 포트는 별도 서비스로 동시에 시작할 수 있다. OpenAPI·WSDL은 파일, URL, 원문에서 서비스로 변환한다. TCP 리스너는 TCP 요청의 Mock 화면에서 관리한다.
+
 ### 7.1 리스너
 
 - 종류: HTTP, HTTPS, TCP. 파일 하나(`mocks/*.mock.json`)가 리스너 하나다.
@@ -452,6 +454,8 @@ WebSocket, gRPC, 메시지 큐(MQ·Kafka 등), GraphQL 전용 기능(스키마 �
 응답 트리의 값 우클릭 `검증에 추가`가 현재 값으로 규칙 줄을 만든다.
 
 ## 9. 부하·성능 테스트
+
+현재 앱은 요청 탭이나 이력·컬렉션에서 고른 HTTP 요청을 실제 네트워크로 측정한다. 최근 50회의 실행 기록과 최대 세 실행의 비교를 제공한다. 아래 시나리오와 발생기는 초기 설계다. 앱 내부 Mock 처리 성능 측정은 제품에서 제거했다. [현재 동작과 검증](../verification/api-workbench-ux.md)
 
 ### 9.1 시나리오 정의 (`loads/*.load.json`)
 
@@ -646,7 +650,7 @@ src-tauri/src/api/
   - 보내기: `api_send`, `api_send_cancel`, `api_history`, `api_history_delete`, `api_cookies`, `api_cookies_clear`
   - TCP: `api_tcp_open`, `api_tcp_send`, `api_tcp_close`
   - Mock: `api_mock_start`, `api_mock_stop`, `api_mock_status`
-  - 실행: `api_run_start`, `api_run_stop`, `api_load_start`, `api_load_adjust`, `api_load_stop`, `api_results`, `api_result_read`, `api_result_export`
+  - 실행: `api_run_start`, `api_run_stop`, `api_server_measure`, `api_measure_history`, `api_measure_history_run`, `api_results`, `api_result_read`, `api_result_export`
   - 가져오기: `api_import_preview`, `api_import_apply`, `api_export`
 
 ### 11.3 의존성

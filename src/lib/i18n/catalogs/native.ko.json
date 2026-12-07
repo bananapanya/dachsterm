@@ -6,6 +6,8 @@
   "native.api.soapEnvelope": "SOAP 버전, Envelope XML과 보안 헤더의 비밀 변수를 확인하세요.",
   "native.api.clientCertificate": "클라이언트 인증서와 키 파일, 암호 비밀 변수를 확인하세요.",
   "native.api.oauthToken": "OAuth 토큰을 받을 수 없습니다. 토큰 주소와 인증 설정을 확인하세요.",
+  "native.apiMock.portInUse": "포트 {port}을(를) 이미 사용 중입니다. 다른 포트를 선택하거나 해당 포트의 서비스를 정지하세요.",
+  "native.apiMock.bindFailed": "{address}:{port}에서 수신을 시작할 수 없습니다. {error}",
   "native.apiMock.confirm": "외부 연결 또는 실제 서버로 전달을 확인하세요.",
   "native.apiMock.running": "이미 실행 중이거나 실행할 수 있는 Mock 수를 초과했습니다.",
   "native.apiVars.privateRedirect": "리다이렉트가 비밀값을 다른 출처에 보내므로 중단했습니다. 원래 응답을 보려면 리다이렉트 따라가기를 끄세요.",

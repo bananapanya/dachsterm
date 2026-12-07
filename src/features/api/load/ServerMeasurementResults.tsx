@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { MeasurementCharts } from './MeasurementCharts';
 import { MeasurementSamples } from './MeasurementSamples';
-import { number } from './model';
+import { lastCompletion, number } from './measurementChartData';
 import { compareMedians, summarizeGroup, type MeasureGroup, type ServerRun } from './serverRun';
 
 const phaseKeys = {
@@ -87,7 +87,13 @@ function Summary({
   );
 }
 
-export function ServerMeasurementResults({ run }: { run: ServerRun }) {
+export function ServerMeasurementResults({
+  run,
+  comparisons = [],
+}: {
+  run: ServerRun;
+  comparisons?: ServerRun[];
+}) {
   const t = useTranslation();
   const running = run.phase === 'running' || run.phase === 'stopping';
   const [wall, setWall] = useState(0);
@@ -97,8 +103,8 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
     return () => window.clearInterval(timer);
   }, [running, run.started]);
   const { samples } = run;
-  const lastCompletion = Math.max(0, ...samples.map((s) => s.completedMs));
-  const elapsedMs = Math.max(lastCompletion, run.elapsedMs, running ? wall : 0);
+  const last = lastCompletion(samples);
+  const elapsedMs = Math.max(last, run.elapsedMs, running ? wall : 0);
   const buckets = run.groups.map((plan) => ({
     plan,
     summary: summarizeGroup(samples.filter((s) => s.group === plan.group)),
@@ -113,7 +119,7 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
     buckets.every(({ plan, summary }) => summary.count === plan.count)
       ? compareMedians(buckets[0].summary, buckets[1].summary)
       : undefined;
-  const duration = phase === 'complete' && lastCompletion > 0 ? lastCompletion : elapsedMs;
+  const duration = phase === 'complete' && last > 0 ? last : elapsedMs;
   const rate = samples.length >= 2 && duration > 0 ? (samples.length * 1000) / duration : undefined;
   const latencyCount = t('api.measure.latencyCount', { count: total.transfers });
   const values = [
@@ -184,18 +190,13 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
       <p className="api-measure-note">
         {t('api.measure.metricsHelp')} {t('api.measure.percentileHelp')}
       </p>
-      <MeasurementCharts samples={samples} elapsedMs={duration} />
+      {comparisons.length > 0 && (
+        <p className="api-measure-comparison-note">{t('api.measure.comparisonScope')}</p>
+      )}
+      <MeasurementCharts samples={samples} elapsedMs={duration} comparisons={comparisons} />
       {!compared && total.count > 0 && (
         <p className="api-measure-run-stats">
           {t('api.measure.peak')} <strong>{total.peakInFlight || '—'}</strong>
-          {!!total.statuses.length && (
-            <span>
-              {t('api.measure.codes')}{' '}
-              <strong>
-                {total.statuses.map(([code, count]) => code + ' × ' + count).join(' · ')}
-              </strong>
-            </span>
-          )}
         </p>
       )}
       {compared && (

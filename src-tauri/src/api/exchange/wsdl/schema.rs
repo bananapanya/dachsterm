@@ -3,7 +3,7 @@ use std::fmt::Write;
 const DEPTH: usize = 24;
 pub(super) fn envelope(
     index: &Index<'_>,
-    op: Xml<'_, '_>,
+    (op, binding): (Xml<'_, '_>, Xml<'_, '_>),
     direction: &str,
     name: &str,
     version: &str,
@@ -18,26 +18,49 @@ pub(super) fn envelope(
     let mut text =
         format!("<soap:Envelope xmlns:soap=\"{ns}\">\n  <soap:Header/>\n  <soap:Body>\n");
     let message = child(op, W, direction).and_then(|n| index.find(n, "message", "message"));
+    if message.is_none()
+        && let Some(endpoint) = child(op, W, direction)
+    {
+        report.warn("reference", endpoint.attribute("message").unwrap_or(name));
+    }
     let mut writer = Writer {
         index,
         report,
         budget,
         text: &mut text,
     };
+    let binding_body = child(binding, W, direction)
+        .and_then(|d| child(d, if version == "1.1" { S11 } else { S12 }, "body"));
+    let wrapper_ns = binding_body
+        .and_then(|body| body.attribute("namespace"))
+        .unwrap_or_else(|| namespace(op));
+    let included_parts = binding_body.and_then(|body| body.attribute("parts"));
     let parts: Vec<_> = message
         .into_iter()
         .flat_map(|n| n.children())
         .filter(|n| n.has_tag_name((W, "part")))
+        .filter(|n| {
+            included_parts.is_none_or(|parts| {
+                parts
+                    .split_whitespace()
+                    .any(|p| Some(p) == n.attribute("name"))
+            })
+        })
         .collect();
     let rpc = parts.iter().all(|n| n.attribute("element").is_none());
     if rpc {
-        writer.open(name, namespace(op), "", 3)?;
+        writer.open(name, wrapper_ns, "", 3)?;
     }
     for part in parts {
         if let Some(elem) = index.find(part, "element", "element") {
             writer.element(elem, 3, "")?;
+        } else if let Some(qname) = part.attribute("element") {
+            writer.report.warn("reference", qname);
+            let (ns, local) = qualified(part, qname);
+            writer.open(local, ns, "", 3)?;
+            writer.close(local, 3)?;
         } else if let Some(el) = part.attribute("name") {
-            writer.open(el, "", namespace(op), 4)?;
+            writer.open(el, "", wrapper_ns, 4)?;
             writer.children(part, 4, "")?;
             writer.close(el, 4)?;
         }

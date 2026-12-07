@@ -2,12 +2,13 @@ import { Channel } from '@tauri-apps/api/core';
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
-import { ServerMeasurementResults } from './ServerMeasurementResults';
+import { MeasurementRunViews } from './MeasurementRunViews';
 import { measurementAcceptsBody, type MeasurementSeed } from './measurementSeed';
 import { describePlan, measureGroups, type ServerRun, type ServerSample } from './serverRun';
 import type { ApiRequestLocation } from '../collections/model';
 import { MeasurementRequest, measurementAddress } from './MeasurementRequest';
-import { MeasurementTabs } from './MeasurementTabs';
+import { MeasurementTabs, type MeasurementView } from './MeasurementTabs';
+import { measurementFinished } from './HttpMeasurementHistory';
 import { MeasurementSourcePicker } from './MeasurementSourcePicker';
 import { useMeasurementSource } from './useMeasurementSource';
 import './serverMeasurement.css';
@@ -54,7 +55,9 @@ export default function ServerMeasurement({
   const groups = measureGroups(Number(count), concurrency, compare);
   const [error, setError] = useState('');
   const [run, setRun] = useState<ServerRun | null>(null);
-  const [view, setView] = useState<'setup' | 'results'>('setup');
+  const [view, setView] = useState<MeasurementView>('setup');
+  const [archived, setArchived] = useState<ServerRun[]>([]);
+
   const prefix = useId();
   const active = useRef<string | null>(null);
   const busy = run?.phase === 'running' || run?.phase === 'stopping';
@@ -64,6 +67,7 @@ export default function ServerMeasurement({
     setChoosing(false);
     setError('');
     setRun(null);
+    setArchived([]);
     setView('setup');
     void select(location);
   }
@@ -75,14 +79,13 @@ export default function ServerMeasurement({
     return () => el?.removeEventListener('dachsterm-api-measure-drop', drop);
   }, []);
 
+  const reportBusy = useEffectEvent(() => onBusyChange?.(busy));
   useEffect(() => {
-    onBusyChange?.(busy);
-  }, [busy, onBusyChange]);
+    reportBusy();
+  }, [busy]);
 
   useEffect(() => {
-    if (view === 'results') {
-      panel.current?.scrollTo(0, 0);
-    }
+    panel.current?.scrollTo(0, 0);
   }, [view]);
 
   useEffect(
@@ -114,6 +117,7 @@ export default function ServerMeasurement({
     const requestCount = Number(count);
     active.current = id;
     setError('');
+    setArchived([]);
     setView('results');
     setRun({
       id,
@@ -185,7 +189,10 @@ export default function ServerMeasurement({
         );
       }
     } finally {
-      if (active.current === id) active.current = null;
+      if (active.current === id) {
+        active.current = null;
+        window.dispatchEvent(new Event(measurementFinished));
+      }
     }
   }
 
@@ -215,30 +222,30 @@ export default function ServerMeasurement({
         <h2>{t('api.measure.title')}</h2>
         {view === 'setup' && <p>{t('api.measure.description')}</p>}
       </header>
-      {run && (
-        <div className="api-measure-nav">
-          <MeasurementTabs view={view} setView={setView} prefix={prefix} />
-          {view === 'results' &&
-            (busy ? (
-              <button type="button" disabled={run.phase === 'stopping'} onClick={() => void stop()}>
-                {t('api.measure.stop')}
-              </button>
-            ) : (
-              <button
-                type="submit"
-                form={prefix + 'form'}
-                className="primary"
-                disabled={!ready || !configured}
-              >
-                {t('api.load.start')}
-              </button>
-            ))}
-        </div>
-      )}
+      <div className="api-measure-nav">
+        <MeasurementTabs view={view} setView={setView} prefix={prefix} />
+        {view === 'results' &&
+          !archived.length &&
+          run &&
+          (busy ? (
+            <button type="button" disabled={run.phase === 'stopping'} onClick={() => void stop()}>
+              {t('api.measure.stop')}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              form={prefix + 'form'}
+              className="primary"
+              disabled={!ready || !configured}
+            >
+              {t('api.load.start')}
+            </button>
+          ))}
+      </div>
       <div
-        role={run ? 'tabpanel' : undefined}
+        role="tabpanel"
         id={prefix + 'setup'}
-        aria-labelledby={run ? prefix + 'setup-tab' : undefined}
+        aria-labelledby={prefix + 'setup-tab'}
         hidden={view !== 'setup'}
       >
         <div className="api-measure-workspace">
@@ -369,16 +376,14 @@ export default function ServerMeasurement({
           {error}
         </p>
       )}
-      {run && (
-        <div
-          role="tabpanel"
-          id={prefix + 'results'}
-          aria-labelledby={prefix + 'results-tab'}
-          hidden={view !== 'results'}
-        >
-          <ServerMeasurementResults key={run.id} run={run} />
-        </div>
-      )}
+      <MeasurementRunViews
+        run={run}
+        archived={archived}
+        setArchived={setArchived}
+        view={view}
+        setView={setView}
+        prefix={prefix}
+      />
     </section>
   );
 }

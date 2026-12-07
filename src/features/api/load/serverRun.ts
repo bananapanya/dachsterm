@@ -11,6 +11,7 @@ export type MeasuredResponse = {
 };
 
 export type ServerSample = {
+  responseBytes?: number;
   completedMs?: number;
   response?: MeasuredResponse | null;
   index: number;
@@ -53,6 +54,7 @@ export function describePlan(groups: MeasureGroup[], t: typeof tr) {
 }
 
 export type ServerRun = {
+  archived?: boolean;
   id: string;
   url: string;
   method: string;

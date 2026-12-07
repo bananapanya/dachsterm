@@ -90,6 +90,15 @@
   background: transparent;
   color: var(--color-text-secondary);
 }
+@container api-sidebar (max-width: 14rem) {
+  .api-sidebar-views button {
+    min-width: 0;
+    padding-inline: var(--space-xs);
+  }
+  .api-sidebar-views svg {
+    display: none;
+  }
+}
 .api-sidebar-views button[aria-selected='true'] {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
@@ -279,9 +288,6 @@
 }
 .api-document-kind[data-method='Mock'] {
   --method-color: var(--terminal-cyan);
-}
-.api-document-kind[data-method='Load'] {
-  --method-color: var(--terminal-magenta);
 }
 .api-document-live {
   margin-inline-start: auto;

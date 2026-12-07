@@ -7,9 +7,7 @@ async function fits(panel: Locator) {
 
 for (const language of ['ko', 'en']) {
   for (const width of [360, 1040]) {
-    test(`protocol actions and dashboard details fit at ${width}px in ${language}`, async ({
-      page,
-    }) => {
+    test(`protocol actions fit at ${width}px in ${language}`, async ({ page }) => {
       await page.addInitScript(
         (value) => localStorage.setItem('dachsterm.locale', value),
         language,
@@ -93,25 +91,6 @@ for (const language of ['ko', 'en']) {
         .getByRole('combobox', { name: label('규칙 추가', 'Add rule') })
         .selectOption('header');
       await fits(rules.locator('.api-check-rule'));
-
-      await page.goto('/tests/ui/fixtures/api-performance.html?dashboard');
-      const dashboard = page.locator('.api-load-dashboard');
-      const navigation = dashboard
-        .locator('details')
-        .filter({ has: page.getByRole('slider', { includeHidden: true }) });
-      await navigation.locator('summary').press('Enter');
-      await expect(navigation.getByRole('slider')).toBeVisible();
-      const buttons = navigation.getByRole('button');
-      await buttons.nth(0).press('Enter');
-      await buttons.nth(1).press('Enter');
-      await expect(dashboard.locator('.api-load-range button')).toBeVisible();
-      const raw = dashboard
-        .locator('summary')
-        .filter({ hasText: label('실제 시작 기준 응답 시간', 'Latency from actual start') });
-      await raw.press('Enter');
-      expect((await raw.boundingBox())!.height).toBe(32);
-      await fits(dashboard);
-      await fits(dashboard.locator('.api-load-range'));
     });
   }
 }

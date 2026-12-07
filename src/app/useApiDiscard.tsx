@@ -7,8 +7,6 @@ import './apiDiscard.css';
 type ClosingTab = Pick<ApiEntry, 'id' | 'name' | 'documentKind' | 'method' | 'running'>;
 function kind(entry: ClosingTab) {
   switch (entry.documentKind) {
-    case 'load':
-      return tr('api.load.mockScenario');
     case 'variables':
       return tr('api.vars.environment');
     case 'mock':

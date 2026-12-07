@@ -16,7 +16,7 @@ async fn soap_request_resolves_ws_security_and_receives_a_fault_on_the_wire() {
         assert!(headers.contains("soapaction: \"urn:quote\""));
         assert!(headers.contains("content-type: text/xml; charset=utf-8"));
         let body = std::str::from_utf8(&body).unwrap();
-        assert_eq!(crate::api::soap::operation(body).as_deref(), Some("Quote"));
+        assert_eq!(crate::api::soap::operation(body).unwrap().name, "Quote");
         let envelope = roxmltree::Document::parse(body).unwrap();
         assert_eq!(
             envelope

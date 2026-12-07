@@ -57,6 +57,7 @@ export function RouteList({
                 {route.method}
               </span>
               <span className="api-mock-route-path">{route.path}</span> {route.soapOperation}
+              {route.soapVersion && ' · SOAP ' + route.soapVersion}
             </button>
           </li>
         ))}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { mockRegistry } from './api-mock-registry';
 import { createRoot } from 'react-dom/client';
 import { pendingPreviewResponse, previewSnapshot } from './api-preview-data';
 import type { CollectionTree } from '../../../src/features/api/collections/model';
@@ -81,17 +82,6 @@ if (new URLSearchParams(location.search).has('tree')) {
     ],
   });
 }
-if (options.has('loadSequence')) {
-  collections.get(root)!.items.push({
-    path: 'receipt.req.json',
-    name: 'Receipt',
-    kind: 'request',
-    seq: 3,
-    method: 'GET',
-    error: null,
-    children: [],
-  });
-}
 if (options.has('tabTree')) {
   opened.add(shippingRoot);
   collections.set(shippingRoot, {
@@ -144,15 +134,17 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         name: string;
         path?: string;
         uniqueName?: boolean;
+        reuseManaged?: boolean;
         action?: { kind: string; name: string; path: string };
         parent?: string;
         purpose?: string;
-        query?: { action: string };
         document: RequestData;
         request: RequestData;
         id: number;
       },
     ) {
+      if (options.has('registry') && command.startsWith('api_mock_'))
+        return mockRegistry(command, args);
       switch (command) {
         case 'sessions':
           return { profiles: [], groups: [] };
@@ -174,6 +166,10 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           for (let i = 2; args.uniqueName && collections.has(parent + '/' + name); i++)
             name = args.name + ' (' + i + ')';
           lastFolder = parent + '/' + name;
+          if (collections.has(lastFolder) && args.reuseManaged) {
+            opened.add(lastFolder);
+            return lastFolder;
+          }
           if (collections.has(lastFolder)) throw new Error('Already exists');
           collections.set(lastFolder, { id: 'fixture', name, items: [] });
           opened.add(lastFolder);
@@ -243,16 +239,6 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
               ],
             };
           return null;
-        case 'api_load_catalog':
-          if (args.root === root && options.has('tabCatalog')) {
-            if (args.query?.action === 'list') return ['Invoice'];
-            if (args.query?.action === 'history') return { items: [], baseline: null };
-            if (args.query?.action === 'read') {
-              const { initial } = await import('../../../src/features/api/load/model');
-              return { revision: '1', document: initial() };
-            }
-          }
-          return [];
         case 'api_exchange_read':
           exchangeCalls.push({ command, args });
           return { name: 'inventory.yaml', text: 'openapi: 3.1.0' };

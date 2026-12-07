@@ -21,7 +21,7 @@ import { SequenceReset } from './variables/SequenceReset';
 import { RequestHistory } from './collections/RequestHistory';
 import { CollectionToolbar, SidebarActions, SidebarPanel } from './collections/SidebarActions';
 import { CollectionTreeView } from './collections/CollectionTreeView';
-import { catalogCopyForm, createScenario } from './collections/catalogActions';
+import { mockCopyForm } from './mock/copyForm';
 import {
   changedItemPath,
   rowKey,
@@ -34,9 +34,10 @@ import {
 } from './collections/model';
 import { useCollections } from './collections/useCollections';
 import { useCollectionCatalog } from './mock/MockList';
+import { MockServices } from './mock/MockServices';
 import { mockFromFolder } from './mock/model';
 import './api.css';
-import { documentRows, type SidebarRow } from './load/LoadList';
+import { documentRows, type SidebarRow } from './collections/documentRows';
 export default function ApiSidebar({
   originAccess,
   openRequest,
@@ -142,7 +143,7 @@ export default function ApiSidebar({
   function itemMenu(row: SidebarRow, point: MenuPoint) {
     const { root, path, name } = row;
     if (row.document) {
-      const copy = catalogCopyForm(root, row.document, openRequest);
+      const copy = mockCopyForm(root, row.name, openRequest);
       setMenu({ at: point, items: [{ label: t('api.saveAsAction'), run: () => setForm(copy) }] });
       return;
     }
@@ -220,18 +221,6 @@ export default function ApiSidebar({
     if (row.kind === 'collection') {
       if (!row.error)
         items.push({ label: t('api.rename'), shortcut: 'F2', run: () => setEditingKey(row.key) });
-      if (!row.error)
-        items.push({
-          label: t('api.load.new'),
-          run: () =>
-            void createScenario(root)
-              .then((name) => {
-                setQuery('');
-                expand(root, '');
-                openRequest({ root, path: name, name, method: 'Load', documentKind: 'load' });
-              })
-              .catch(report),
-        });
       if (!row.error)
         items.push({
           label: t('api.exchange.reimport'),
@@ -335,7 +324,7 @@ export default function ApiSidebar({
                     path: row.name,
                     name: row.name,
                     method: row.method,
-                    documentKind: row.document.kind,
+                    documentKind: 'mock',
                   })
                 : row.error
                   ? source(row)
@@ -363,6 +352,11 @@ export default function ApiSidebar({
               {c.error}
             </p>
           ))}
+      </SidebarPanel>
+      <SidebarPanel prefix={prefix} name="mocks" active={view}>
+        {view === 'mocks' && (
+          <MockServices collections={collections} catalogs={catalogs} open={openRequest} />
+        )}
       </SidebarPanel>
       <SidebarPanel prefix={prefix} name="history" active={view}>
         {view === 'history' && (

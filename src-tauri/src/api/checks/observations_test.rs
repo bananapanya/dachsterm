@@ -133,7 +133,7 @@ fn http_exposes_safe_metadata_without_copying_secret_headers_or_resolved_variabl
     assert_eq!(result[4]["passed"], false);
     assert_eq!(result[5]["detail"]["state"], "missing");
     assert_eq!(result[5]["passed"], true);
-    let batch = serde_json::to_value(http(&rules, &res, &Value::Null)).unwrap();
+    let batch = serde_json::to_value(http_observed(&rules, &res, &Value::Null, None)).unwrap();
     assert!(
         batch
             .as_array()

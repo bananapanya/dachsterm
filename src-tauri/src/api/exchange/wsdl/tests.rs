@@ -35,3 +35,31 @@ fn wsdl_ports_generate_versioned_headers_and_schema_envelopes() {
         assert!(report.issues.is_empty());
     }
 }
+
+#[test]
+fn rpc_literal_uses_namespaces_and_parts_from_each_binding_body() {
+    let raw = r#"<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:s="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:t="urn:service" xmlns:x="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:service">
+        <message name="M"><part name="id" type="x:string"/><part name="internal" type="x:string"/></message>
+        <portType name="P"><operation name="Lookup"><input message="t:M"/><output message="t:M"/></operation></portType>
+        <binding name="B" type="t:P"><s:binding style="rpc"/><operation name="Lookup"><s:operation soapAction="urn:lookup"/>
+        <input><s:body parts="id" namespace="urn:request" use="literal"/></input><output><s:body namespace="urn:reply" use="literal"/></output></operation></binding>
+        <service name="S"><port name="A" binding="t:B"><s:address location="/lookup"/></port></service></definitions>"#;
+    for soap_ns in [S11, S12] {
+        let plan = convert(&raw.replace(S11, soap_ns), None, &mut Report::default()).unwrap();
+        let port = &plan.items[0].children.as_ref().unwrap()[0];
+        let request = &port.children.as_ref().unwrap()[0].meta;
+        let input = parse_xml(request["body"]["text"].as_str().unwrap()).unwrap();
+        assert!(
+            input
+                .descendants()
+                .any(|n| n.has_tag_name(("urn:request", "Lookup")))
+        );
+        assert!(!input.descendants().any(|n| n.has_tag_name("internal")));
+        let output = parse_xml(request["examples"][0]["body"].as_str().unwrap()).unwrap();
+        assert!(
+            output
+                .descendants()
+                .any(|n| n.has_tag_name(("urn:reply", "LookupResponse")))
+        );
+    }
+}

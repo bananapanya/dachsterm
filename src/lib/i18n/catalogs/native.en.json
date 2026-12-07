@@ -6,6 +6,8 @@
   "native.api.soapEnvelope": "Check the SOAP version, envelope XML, and secret variable used in the security header.",
   "native.api.clientCertificate": "Check the client certificate, key file and password secret variable.",
   "native.api.oauthToken": "Could not obtain an OAuth token. Check the token URL and credentials.",
+  "native.apiMock.portInUse": "Port {port} is already in use. Choose another port or stop its listener.",
+  "native.apiMock.bindFailed": "Could not start the listener at {address}:{port}. {error}",
   "native.apiMock.confirm": "Confirm external access or forwarding to the upstream server.",
   "native.apiMock.running": "The mock is already running or the active listener limit has been reached.",
   "native.apiVars.privateRedirect": "Redirect stopped because it would send a secret to another origin. Turn off follow redirects to view the original response.",

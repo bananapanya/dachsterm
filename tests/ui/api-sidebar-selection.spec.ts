@@ -106,7 +106,7 @@ test('switching focused split editors follows the visible request and preserves 
   await expect(tree.getByRole('treeitem', { selected: true })).toHaveCount(1);
 });
 
-test('Mock, Load and request tabs reveal their own same-named row without opening a different sidebar', async ({
+test('Mock and request tabs reveal their own same-named row without opening a different sidebar', async ({
   page,
 }) => {
   await page.goto('/tests/ui/fixtures/api-collections.html?workspace&tree&tabCatalog');
@@ -116,32 +116,21 @@ test('Mock, Load and request tabs reveal their own same-named row without openin
   const tree = page.getByRole('tree', { name: '컬렉션' });
   const root = tree.getByRole('treeitem', { name: '주문' });
   const request = tree.getByRole('treeitem', { name: 'GET Invoice' });
-  const catalogItem = (kind: string) =>
-    tree
-      .getByRole('treeitem', { name: 'Invoice', exact: true })
-      .filter({ has: page.getByText(kind, { exact: true }) });
-  const mock = catalogItem('Mock');
-  const load = catalogItem('Load');
+  const mock = tree.getByRole('treeitem', { name: 'Invoice', exact: true });
   await tree.getByRole('treeitem', { name: 'Billing' }).click();
   await request.press('Enter');
   await mock.click();
   await expect(mock).toHaveAttribute('aria-selected', 'true');
-  await load.click();
-  await expect(load).toHaveAttribute('aria-selected', 'true');
   const mockTab = page.getByRole('tab', { name: 'Mock Invoice', exact: true });
-  const loadTab = page.getByRole('tab', { name: 'Load Invoice', exact: true });
   await root.click();
   await mockTab.click();
   await expect(root).toHaveAttribute('aria-expanded', 'true');
   await expect(mock).toHaveAttribute('aria-selected', 'true');
   await expect(request).toHaveAttribute('aria-selected', 'false');
-  await expect(load).toHaveAttribute('aria-selected', 'false');
   await sidebar.getByRole('tab', { name: '연결' }).click();
-  await loadTab.click();
+  await mockTab.click();
   await expect(sidebar.getByRole('tab', { name: '연결' })).toHaveAttribute('aria-selected', 'true');
   await api.click();
-  await expect(load).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: /Load Invoice.*닫기/ }).click();
   await expect(mock).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: /Mock Invoice.*닫기/ }).click();
   await expect(request).toHaveAttribute('aria-selected', 'true');

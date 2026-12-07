@@ -16,7 +16,6 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-pub(crate) mod observation;
 mod service_address;
 use service_address::ServiceAddress;
 

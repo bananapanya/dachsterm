@@ -37,7 +37,7 @@ export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name
   historyId?: number;
   historySnapshot?: boolean;
   historyEnvironment?: string | null;
-  documentKind?: 'variables' | 'mock' | 'runner' | 'load' | 'serverMeasurement';
+  documentKind?: 'variables' | 'mock' | 'runner' | 'serverMeasurement';
 };
 export type ApiOpenMode = 'preview' | 'keep' | 'new';
 export type OpenApiRequest = (location: ApiRequestLocation, mode?: ApiOpenMode) => void;
@@ -55,18 +55,18 @@ export function changedItemPath(action: TreeAction, itemKind: TreeItem['kind'] |
 export const rowKey = (root: string, path: string) => JSON.stringify([root, path]);
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 // A NUL cannot occur in a disk path. Catalog documents can share a display name with any request.
-export const catalogPath = (kind: 'mock' | 'load', name: string) => '\0' + kind + '/' + name;
+export const mockPath = (name: string) => '\0mock/' + name;
 export function collectionTabItem(entry?: ApiRequestLocation & { id: string }) {
   if (!entry?.root || !entry.path) return null;
   const { id, root, path, name, method, documentKind } = entry;
-  if (documentKind === 'mock' || documentKind === 'load')
+  if (documentKind === 'mock')
     return {
       id,
       root,
       name,
       method,
       parent: '',
-      key: rowKey(root, catalogPath(documentKind, path)),
+      key: rowKey(root, mockPath(path)),
     };
   if (documentKind) return null;
   return { id, root, name, method, parent: parentOf(path), key: rowKey(root, path) };

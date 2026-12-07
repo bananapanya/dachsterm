@@ -11,6 +11,7 @@ use suppaftp::tokio_rustls::rustls::crypto::ring;
 use tauri::{State, ipc::Channel};
 use tokio::{sync::Semaphore, time::Instant};
 mod capture;
+pub(crate) mod history;
 mod pacing;
 mod source;
 
@@ -301,21 +302,39 @@ pub async fn api_server_measure(
         .try_acquire()
         .map_err(|_| Msg::NATIVE_API_LOAD_BUSY)?;
     let mut run = state.api_runtime.start(id)?;
-    tokio::select! {
+    let deadline = Instant::now() + Duration::from_secs(600);
+    let target = tokio::select! {
+        biased;
+        _ = &mut run.stopped => return Ok(RunEnd::Stopped),
+        _ = tokio::time::sleep_until(deadline) => return Ok(RunEnd::Deadline),
+        target = async {
+            if let Some(source) = options.source.take() {
+                source::target(app.clone(), &options, source).await
+            } else {
+                options.target()
+            }
+        } => target?,
+    };
+    let mut record = history::RunRecord::new(&target);
+    let started = Instant::now();
+    let result = tokio::select! {
         biased;
         _ = &mut run.stopped => Ok(RunEnd::Stopped),
-        _ = tokio::time::sleep(Duration::from_secs(600)) => Ok(RunEnd::Deadline),
-        result = async {
-            let target = if let Some(source) = options.source.take() {
-                source::target(app, &options, source).await?
-            } else {
-                options.target()?
-            };
-            measure(&options, &target, |sample| {
-                on_event.send(sample).map_err(|_| Msg::NATIVE_API_REQUEST_CANCELLED.into())
-            }).await
-        } => result.map(|()| RunEnd::Complete),
-    }
+        _ = tokio::time::sleep_until(deadline) => Ok(RunEnd::Deadline),
+        result = measure(&options, &target, |sample| {
+            record.samples.push(history::TimedSample::from(&sample));
+            on_event.send(sample).map_err(|_| Msg::NATIVE_API_REQUEST_CANCELLED.into())
+        }) => result.map(|()| RunEnd::Complete),
+    };
+    record
+        .save(
+            app,
+            &options,
+            result.as_ref().ok(),
+            started.elapsed().as_secs_f64() * 1000.,
+        )
+        .await?;
+    result
 }
 
 #[cfg(test)]

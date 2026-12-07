@@ -4,6 +4,7 @@ mod archives;
 mod bruno;
 mod curl;
 mod export;
+pub(crate) mod mock_preview;
 mod openapi;
 mod postman;
 mod public;

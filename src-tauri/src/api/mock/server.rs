@@ -358,33 +358,13 @@ impl Service {
         let Ok(bytes) = Limited::new(body, MAX).collect().await else {
             return Ok(response(413, Bytes::new()));
         };
-        self.dispatch(parts, bytes.to_bytes(), peer, true).await
-    }
-    pub(super) fn available_for_measurement(&self) -> bool {
-        self.spec.upstream.is_empty() && self.spec.bind.is_loopback()
-    }
-    /// Exercise the active listener's rules and state entirely in process. Even a
-    /// nonmatching request cannot open a connection, follow a redirect, or use a proxy.
-    pub(in crate::api) async fn measure(
-        &self,
-        r: Request<Bytes>,
-    ) -> io::Result<Response<Full<Bytes>>> {
-        if !self.available_for_measurement() {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-        let (parts, bytes) = r.into_parts();
-        if bytes.len() > MAX {
-            return Ok(response(413, Bytes::new()));
-        }
-        self.dispatch(parts, bytes, SocketAddr::from(([127, 0, 0, 1], 0)), false)
-            .await
+        self.dispatch(parts, bytes.to_bytes(), peer).await
     }
     async fn dispatch(
         &self,
         parts: hyper::http::request::Parts,
         bytes: Bytes,
         peer: SocketAddr,
-        forward: bool,
     ) -> io::Result<Response<Full<Bytes>>> {
         let since = Instant::now();
         let body = String::from_utf8_lossy(&bytes);
@@ -439,7 +419,7 @@ impl Service {
                     )
                 }
             }
-            Ok(None) if forward && !self.spec.upstream.is_empty() => {
+            Ok(None) if !self.spec.upstream.is_empty() => {
                 upstream = true;
                 self.forward(&parts, bytes.clone()).await.unwrap_or((
                     502,
@@ -449,7 +429,7 @@ impl Service {
             }
             Ok(None) => (404, hyper::HeaderMap::new(), Bytes::new()),
         };
-        if forward {
+        {
             let event = Event {
                 method: parts.method.to_string(),
                 path: input.path.chars().take(1024).collect(),

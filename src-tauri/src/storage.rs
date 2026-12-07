@@ -6,6 +6,7 @@ use uuid::Uuid;
 mod access;
 mod api_collections;
 mod api_history;
+mod api_measurements;
 pub use api_history::ApiHistoryEntry;
 pub(crate) use api_history::HISTORY_LIMIT;
 mod chats;

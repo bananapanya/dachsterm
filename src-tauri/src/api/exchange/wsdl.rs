@@ -139,6 +139,15 @@ pub(super) fn convert(raw: &str, source: Option<&str>, report: &mut Report) -> R
                 if action.chars().any(|c| c.is_control() || c == '"') {
                     return Err(INVALID.into());
                 }
+                let action_required = ns == S11 && !action.is_empty()
+                    || child(op, ns, "operation")
+                        .and_then(|n| n.attribute("soapActionRequired"))
+                        .is_some_and(|v| matches!(v, "true" | "1"));
+                let mime = if ns == S11 {
+                    "text/xml"
+                } else {
+                    "application/soap+xml"
+                };
                 let version = if ns == S11 { "1.1" } else { "1.2" };
                 let mut headers = vec![
                     json!({"name":"Content-Type","value":if ns==S11{"text/xml; charset=utf-8".into()}else{format!("application/soap+xml; charset=utf-8; action=\"{action}\"")}}),
@@ -146,21 +155,28 @@ pub(super) fn convert(raw: &str, source: Option<&str>, report: &mut Report) -> R
                 if ns == S11 {
                     headers.push(json!({"name":"SOAPAction","value":format!("\"{action}\"")}));
                 }
-                let body =
-                    schema::envelope(&index, def, "input", name, version, &mut budget, report)?;
+                let body = schema::envelope(
+                    &index,
+                    (def, op),
+                    "input",
+                    name,
+                    version,
+                    &mut budget,
+                    report,
+                )?;
                 let examples = if child(def, W, "output").is_some() {
                     let output = schema::envelope(
                         &index,
-                        def,
+                        (def, op),
                         "output",
                         &format!("{name}Response"),
                         version,
                         &mut budget,
                         report,
                     )?;
-                    vec![json!({"name":name,"status":200,"body":output})]
+                    vec![json!({"name":name,"status":200,"contentType":mime,"body":output})]
                 } else {
-                    vec![]
+                    vec![json!({"name":name,"status":202,"body":""})]
                 };
                 let port_name = port.attribute("name").ok_or(INVALID)?;
                 let operation_id = format!(
@@ -170,7 +186,7 @@ pub(super) fn convert(raw: &str, source: Option<&str>, report: &mut Report) -> R
                 let spec_headers: Vec<_> = headers.iter().map(|h| h["name"].clone()).collect();
                 let meta = json!({"name":name,"method":"POST","url":url,"specPath":url,"operationId":operation_id,
                     "specKind":"wsdl","specHeaders":spec_headers,"headers":headers,"body":{"type":"xml","text":body},
-                    "examples":examples,"soap":{"version":version,"action":action,"operation":name}});
+                    "examples":examples,"soap":{"version":version,"action":action,"actionRequired":action_required,"operation":name}});
                 ops.push(Node {
                     meta,
                     children: None,

@@ -28,6 +28,24 @@ const issueKeys: Record<string, MessageKey> = {
   variable: 'api.exchange.variable',
 };
 
+export function ImportIssues({ issues }: { issues: Issue[] }) {
+  const t = useTranslation();
+  return issues.length ? (
+    <details>
+      <summary>
+        {t('api.exchange.issues')} ({issues.length})
+      </summary>
+      <ul>
+        {issues.map((v, i) => (
+          <li key={i}>
+            {t(issueKeys[v.kind] ?? 'api.exchange.unsupported')} · {v.location}
+          </li>
+        ))}
+      </ul>
+    </details>
+  ) : null;
+}
+
 export function ImportReport({
   report,
   collection,
@@ -105,20 +123,7 @@ export function MergePreview({
       ) : (
         <p role="status">{t('api.exchange.noChanges')}</p>
       )}
-      {!!preview.issues.length && (
-        <details>
-          <summary>
-            {t('api.exchange.issues')} ({preview.issues.length})
-          </summary>
-          <ul>
-            {preview.issues.map((v, i) => (
-              <li key={i}>
-                {t(issueKeys[v.kind] ?? 'api.exchange.unsupported')} · {v.location}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <ImportIssues issues={preview.issues} />
       <div className="form-actions">
         <button disabled={busy} onClick={back}>
           {t('api.exchange.editSource')}

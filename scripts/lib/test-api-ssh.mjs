@@ -1,5 +1,5 @@
-import { testApiLoad } from './test-api-load.mjs';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from '@playwright/test';
@@ -12,20 +12,15 @@ export async function testApiSsh({ page, docker, container, directory, invoke, s
     container,
     'sh',
     '-ec',
-    'echo \'127.0.0.1 api-fixture.invalid\' >> /etc/hosts; mkdir -p /tmp/api-origin; echo \'{"origin":"OpenSSH"}\' > /tmp/api-origin/result.json',
+    'echo \'127.0.0.1 api-fixture.invalid\' >> /etc/hosts; mkdir -p /tmp/api-origin; echo \'{"origin":"OpenSSH"}\' > /tmp/api-origin/result.json; cp /tmp/api-origin/result.json /tmp/api-origin/measure.json',
   ]);
   docker([
     'exec',
     '-d',
     container,
-    'python3',
-    '-m',
-    'http.server',
-    '18081',
-    '--bind',
-    '127.0.0.1',
-    '--directory',
-    '/tmp/api-origin',
+    'sh',
+    '-c',
+    'exec python3 -u -m http.server 18081 --bind 127.0.0.1 --directory /tmp/api-origin >/tmp/measure-http.log 2>&1',
   ]);
   const url = 'http://api-fixture.invalid:18081/result.json';
   await expect
@@ -105,8 +100,70 @@ export async function testApiSsh({ page, docker, container, directory, invoke, s
   }
   assert.equal(await invoke('api_mock_status', { root, name }), null);
   console.log('PASS remote SSH forwarding reaches the app mock and stops with the listener');
-  setStage('measure mock with real SSH monitoring');
-  await testApiLoad(page, root, doc.settings.origin);
+  setStage('check SSH source and measure the independent HTTP server over a local forward');
+  await page
+    .locator('.api-request-shell:visible')
+    .getByRole('button', { name: '보내기 옵션' })
+    .click();
+  await page.getByRole('menuitem', { name: '이 요청으로 API 성능 테스트…' }).click();
+  const measurement = page.getByTestId('api-server-measure').filter({ visible: true });
+  const run = measurement.getByRole('button', { name: '실행', exact: true });
+  await expect(
+    measurement.getByRole('status').filter({ hasText: '이 요청에는 SSH 연결이 필요합니다.' }),
+  ).toBeVisible();
+  await expect(run).toBeDisabled();
+  console.log(
+    'PASS a saved SSH-only request cannot silently run an HTTP performance test from the local PC',
+  );
+
+  const connectionId = await page
+    .locator('.terminal-pane[data-connection-id]')
+    .first()
+    .getAttribute('data-connection-id');
+  const tunnel = await invoke('tunnel_start', {
+    id: connectionId,
+    config: {
+      id: randomUUID(),
+      profileId: doc.settings.origin,
+      name: 'HTTP measurement fixture',
+      kind: 'local',
+      port: 0,
+      host: 'api-fixture.invalid',
+      targetPort: 18081,
+      autoStart: false,
+    },
+  });
+  try {
+    const status = (await invoke('tunnel_list')).find((row) => row.id === tunnel);
+    assert.ok(status?.port > 0);
+    const destination = 'http://127.0.0.1:' + status.port + '/measure.json';
+    await showSidebarView(page, 'API');
+    await page.getByRole('button', { name: '새 API 요청', exact: true }).click();
+    const draft = page.locator('.api-request-shell:visible');
+    await draft.getByTestId('api-url').getByRole('textbox').focus();
+    await page.keyboard.insertText(destination);
+    await draft.getByRole('button', { name: '보내기 옵션' }).click();
+    await page.getByRole('menuitem', { name: '이 요청으로 API 성능 테스트…' }).click();
+    await expect(measurement.getByRole('region', { name: '선택한 요청' })).toContainText(
+      destination,
+    );
+    await measurement.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('3');
+    await measurement.getByRole('spinbutton', { name: '동시 요청 수', exact: true }).fill('2');
+    await run.click();
+    await expect(
+      measurement.getByRole('table', { name: '요청별 측정 결과' }).locator('tbody tr'),
+    ).toHaveCount(3);
+    const log = docker(['exec', container, 'cat', '/tmp/measure-http.log']);
+    assert.equal(
+      log.split('\n').filter((line) => line.includes('"GET /measure.json HTTP/1.1" 200')).length,
+      3,
+    );
+    console.log(
+      'PASS three real HTTP measurement samples through the OpenSSH local forward match three successful independent server requests',
+    );
+  } finally {
+    await invoke('tunnel_stop', { id: tunnel });
+  }
   setStage('send through saved SSH profile without a terminal');
   await page.getByRole('button', { name: 'OpenSSH 테스트 탭 닫기', exact: true }).click();
   await showSidebarView(page, '연결');

@@ -2,10 +2,10 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { formatBody } from '../request/formatBody';
 import { privateField } from '../request/model';
-import { number } from './model';
+import { number } from './measurementChartData';
 import { isServerError, type ServerRun, type ServerSample } from './serverRun';
 
-function ResponseDetail({ sample }: { sample: ServerSample }) {
+function ResponseDetail({ sample, archived }: { sample: ServerSample; archived?: boolean }) {
   const t = useTranslation();
   const [format, setFormat] = useState(true);
   const response = sample.response;
@@ -87,7 +87,12 @@ function ResponseDetail({ sample }: { sample: ServerSample }) {
           )}
         </>
       ) : (
-        <p className="api-measure-note">{t('api.measure.noResponse')}</p>
+        <div className="api-measure-note">
+          {archived && sample.responseBytes != null && (
+            <p>{t('api.measure.receivedBytes', { bytes: number(sample.responseBytes) })}</p>
+          )}
+          <p>{t(archived ? 'api.measure.archivedResponse' : 'api.measure.noResponse')}</p>
+        </div>
       )}
     </section>
   );
@@ -174,7 +179,7 @@ export function MeasurementSamples({ run }: { run: ServerRun }) {
           </table>
         </div>
         <div id={id}>
-          <ResponseDetail key={sample.index} sample={sample} />
+          <ResponseDetail key={sample.index} sample={sample} archived={run.archived} />
         </div>
       </div>
     </section>

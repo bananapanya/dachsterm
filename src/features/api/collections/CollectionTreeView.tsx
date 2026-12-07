@@ -11,7 +11,7 @@ import { anchorBelow, isMenuKey, type MenuPoint } from '../../../components/Cont
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { treeKey, typeAhead } from '../../../lib/treeNavigation';
-import type { SidebarRow } from '../load/LoadList';
+import type { SidebarRow } from './documentRows';
 import { TreeNameEditor } from './TreeNameEditor';
 import { onRequestFiled, rememberRequestFolder } from './requestFolder';
 import { markFolder } from './requestFolderDrag';
@@ -321,7 +321,7 @@ export function CollectionTreeView({
             >
               {row.document ? (
                 <span className="api-method api-document-kind" data-method={row.method}>
-                  <Icon name={row.document.kind === 'mock' ? 'server' : 'activity'} size={12} />
+                  <Icon name="server" size={12} />
                   {row.method}
                 </span>
               ) : directory ? (

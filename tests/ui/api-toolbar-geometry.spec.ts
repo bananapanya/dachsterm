@@ -113,7 +113,9 @@ for (const locale of ['ko', 'en']) {
         expect(box!.height).toBe(32);
         expect(box!.x + box!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
       }
-      await sidebar.locator('.api-sidebar-views button').last().click();
+      await sidebar
+        .getByRole('tab', { name: locale === 'ko' ? '요청 기록' : 'Request history', exact: true })
+        .click();
       const entry = sidebar.locator('.api-history-entry').first();
       await expect(entry).toBeVisible();
       const actionsRow = entry.locator('..');

@@ -194,21 +194,49 @@ impl<'a> Spec<'a> {
                 }
             }
         }
-        let mut examples = self.responses(&op["responses"], loc)?;
+        let mut examples = vec![];
+        let produces =
+            rows(op.get("produces").unwrap_or(&self.root["produces"])).find_map(Value::as_str);
         let mut schemas = json!({});
         for (code, response) in pairs(&op["responses"]) {
             let response = self.resolve(response, loc);
-            let raw = preferred(&response["content"])
-                .and_then(|(_, media)| media.get("schema"))
+            let media = preferred(&response["content"]);
+            let raw = media
+                .and_then(|(_, m)| m.get("schema"))
                 .or_else(|| response.get("schema"));
-            if let Some(raw) = raw {
-                let schema = self.schema(raw, loc, &mut vec![], 0)?;
-                if let Ok(status) = code.parse::<u16>()
-                    && !examples.iter().any(|ex| ex["status"] == status)
-                {
-                    let sample = schema::sample(&schema);
-                    examples.push(json!({"status":status,"name":code,"body":public::raw_body(&value_text(&sample),self.report,loc)}));
+            let schema = raw
+                .map(|raw| self.schema(raw, loc, &mut vec![], 0))
+                .transpose()?;
+            if let Ok(status) = code.parse::<u16>()
+                && (200..=599).contains(&status)
+            {
+                let start = examples.len();
+                for (mime, data) in pairs(&response["content"]) {
+                    if let Some(v) = data.get("example") {
+                        examples.push(self.response(status, mime, mime, Some(v), loc));
+                    }
+                    for (name, ex) in pairs(&data["examples"]) {
+                        if let Some(v) = self.resolve(ex, loc).get("value") {
+                            examples.push(self.response(status, name, mime, Some(v), loc));
+                        }
+                    }
                 }
+                for (mime, v) in pairs(&response["examples"]) {
+                    examples.push(self.response(status, mime, mime, Some(v), loc));
+                }
+                if examples.len() == start {
+                    let mime = media.map(|(m, _)| m.as_str()).or(produces).unwrap_or(
+                        if schema.is_some() {
+                            "application/json"
+                        } else {
+                            ""
+                        },
+                    );
+                    let sample = schema.as_ref().map(schema::sample);
+                    examples.push(self.response(status, code, mime, sample.as_ref(), loc));
+                }
+            }
+            if let Some(schema) = schema {
                 schemas[code] = schema;
             }
         }
@@ -264,33 +292,24 @@ impl<'a> Spec<'a> {
         Ok(json!({"type":kind,"text":text,"schema":schema}))
     }
 
-    fn responses(&mut self, v: &'a Value, loc: &str) -> Result<Vec<Value>> {
-        let mut out = vec![];
-        for (code, r) in pairs(v) {
-            let r = self.resolve(r, loc);
-            let mut add = |name: &str, body: &Value| {
-                let Ok(status) = code.parse::<u16>() else {
-                    self.report.warn("example", loc);
-                    return;
-                };
-                let text = public::raw_body(&value_text(body), self.report, loc);
-                out.push(json!({"status":status,"name":name,"body":text}));
-            };
-            for (mime, data) in pairs(&r["content"]) {
-                if let Some(v) = data.get("example") {
-                    add(mime, v);
+    fn response(
+        &mut self,
+        status: u16,
+        name: &str,
+        mime: &str,
+        body: Option<&Value>,
+        loc: &str,
+    ) -> Value {
+        let text = body
+            .map(|v| {
+                if mime.contains("json") {
+                    v.to_string()
+                } else {
+                    value_text(v)
                 }
-                for (name, ex) in pairs(&data["examples"]) {
-                    if let Some(v) = ex.get("value") {
-                        add(name, v);
-                    }
-                }
-            }
-            for (name, v) in pairs(&r["examples"]) {
-                add(name, v);
-            }
-        }
-        Ok(out)
+            })
+            .unwrap_or_default();
+        json!({"status":status,"name":name,"contentType":mime,"body":public::raw_body(&text,self.report,loc)})
     }
 }
 

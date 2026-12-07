@@ -14,7 +14,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     path::Path,
 };
-pub(super) use wire::{Masks, prepare, prepare_run};
+pub(super) use wire::{Masks, prepare};
 pub(super) type Sequences = std::sync::Mutex<HashMap<String, u64>>;
 
 const SYNTAX: Msg = Msg::NATIVE_API_VARS_SYNTAX;
@@ -94,7 +94,6 @@ struct Resolver<'a> {
     now: jiff::Zoned,
     private: &'a Path,
     preview: bool,
-    sequences: Option<&'a Sequences>,
     preview_sequences: HashMap<String, u64>,
     body: &'a Body,
     work: usize,
@@ -138,7 +137,6 @@ impl<'a> Resolver<'a> {
             now: jiff::Zoned::now(),
             preview_sequences: HashMap::new(),
             private,
-            sequences: None,
             preview,
             body: &request.body,
             work: 0,
@@ -208,15 +206,6 @@ impl<'a> Resolver<'a> {
             }
             let words: Vec<&str> = args.iter().map(|arg| arg.text.as_str()).collect();
             let text = dynamic::value(name, &words, &self.now, |key| {
-                if let Some(sequences) = self.sequences {
-                    let mut values = sequences.lock().unwrap();
-                    if values.len() >= 4096 && !values.contains_key(key) {
-                        return Err(LIMIT.into());
-                    }
-                    let next = values.entry(key.to_owned()).or_default();
-                    *next = next.checked_add(1).ok_or(LIMIT)?;
-                    return Ok(*next);
-                }
                 if !self.preview {
                     return env::sequence(self.private, key, false);
                 }

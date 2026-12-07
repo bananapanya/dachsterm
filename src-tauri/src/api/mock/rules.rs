@@ -51,6 +51,20 @@ pub(super) struct Route {
     soap_action: String,
     #[serde(default, rename = "soapBody", skip_serializing_if = "String::is_empty")]
     soap_body: String,
+    #[serde(
+        default,
+        rename = "soapVersion",
+        skip_serializing_if = "String::is_empty"
+    )]
+    soap_version: String,
+    #[serde(
+        default,
+        rename = "soapNamespace",
+        skip_serializing_if = "Option::is_none"
+    )]
+    soap_namespace: Option<String>,
+    #[serde(default, rename = "soapActionRequired")]
+    soap_action_required: bool,
     pub method: String,
     pub path: String,
     pub rules: Vec<Rule>,
@@ -122,6 +136,11 @@ pub(super) fn validate(spec: &Spec) -> Result<()> {
             || [&route.soap_operation, &route.soap_action, &route.soap_body]
                 .iter()
                 .any(|s| s.len() > 2048)
+            || !matches!(route.soap_version.as_str(), "" | "1.1" | "1.2")
+            || route
+                .soap_namespace
+                .as_ref()
+                .is_some_and(|ns| ns.len() > 2048)
             || route.path.len() > 2048
             || route.rules.len() > 128
             || route.method != "*" && hyper::Method::from_bytes(route.method.as_bytes()).is_err()
@@ -226,16 +245,16 @@ fn capture(pattern: &str, path: &str) -> Option<(Vec<u8>, Fields)> {
 
 pub(super) fn route(routes: &[Route], req: &Input<'_>) -> Option<(usize, Fields)> {
     let header = |key| req.headers.get(key).and_then(|h| h.to_str().ok());
-    let action = header("soapaction")
-        .or_else(|| {
-            header("content-type")?
-                .split(';')
-                .skip(1)
-                .filter_map(|p| p.trim().split_once('='))
-                .find(|(k, _)| k.eq_ignore_ascii_case("action"))
-                .map(|(_, v)| v)
-        })
-        .map(|v| v.trim().trim_matches('"'));
+    let content_type = header("content-type").unwrap_or("");
+    let mut params = content_type.split(';');
+    let media = params.next().unwrap_or("").trim();
+    let trim_action = |v: &str| v.trim().trim_matches('"').to_owned();
+    let soap11 = header("soapaction").map(trim_action);
+    let soap12 = params
+        .filter_map(|p| p.split_once('='))
+        .find(|(k, _)| k.trim().eq_ignore_ascii_case("action"))
+        .map(|(_, v)| trim_action(v));
+    let action = soap11.as_deref().or(soap12.as_deref());
     let body = std::cell::OnceCell::new();
     routes
         .iter()
@@ -244,7 +263,28 @@ pub(super) fn route(routes: &[Route], req: &Input<'_>) -> Option<(usize, Fields)
         .filter_map(|(i, r)| {
             let (score, fields) = capture(&r.path, req.path)?;
             let desired = r.soap_operation.as_str();
-            let soap = if desired.is_empty() {
+            let soap = if !r.soap_version.is_empty() {
+                let op = body
+                    .get_or_init(|| super::super::soap::operation(req.body))
+                    .as_ref()?;
+                let (required_media, header_action) = if r.soap_version == "1.1" {
+                    ("text/xml", soap11.as_deref())
+                } else {
+                    ("application/soap+xml", soap12.as_deref())
+                };
+                if op.version != r.soap_version
+                    || !media.eq_ignore_ascii_case(required_media)
+                    || (!r.soap_body.is_empty() && op.name != r.soap_body)
+                    || r.soap_namespace
+                        .as_ref()
+                        .is_some_and(|ns| ns != &op.namespace)
+                    || header_action.is_some_and(|a| a != r.soap_action)
+                    || r.soap_action_required && header_action.is_none()
+                {
+                    return None;
+                }
+                if header_action.is_some() { 4 } else { 3 }
+            } else if desired.is_empty() {
                 0
             } else if action.is_some_and(|a| {
                 !a.is_empty()
@@ -256,8 +296,8 @@ pub(super) fn route(routes: &[Route], req: &Input<'_>) -> Option<(usize, Fields)
                 2
             } else if body
                 .get_or_init(|| super::super::soap::operation(req.body))
-                .as_deref()
-                .is_some_and(|b| b == r.soap_body || b == desired)
+                .as_ref()
+                .is_some_and(|b| b.name == r.soap_body || b.name == desired)
             {
                 1
             } else {
@@ -429,6 +469,59 @@ impl Context<'_, '_> {
 #[cfg(test)]
 mod soap_tests {
     use super::*;
+    #[test]
+    fn versioned_soap_routes_match_media_envelope_body_qname_and_action() {
+        let routes: Vec<Route> = serde_json::from_value(serde_json::json!([
+            {"method":"POST","path":"/orders","soapVersion":"1.1","soapBody":"Lookup","soapNamespace":"urn:orders","soapAction":"urn:get","soapActionRequired":true,"rules":[]},
+            {"method":"POST","path":"/orders","soapVersion":"1.2","soapBody":"Lookup","soapNamespace":"urn:orders","soapAction":"urn:get","rules":[]},
+            {"method":"POST","path":"/orders","soapVersion":"1.2","soapBody":"Lookup","soapNamespace":"urn:stock","soapAction":"urn:get","rules":[]},
+            {"method":"POST","path":"/orders","soapVersion":"1.2","soapBody":"Create","soapNamespace":"urn:orders","soapAction":"urn:create","rules":[]}
+        ])).unwrap();
+        let select = |version, mime: &str, action: Option<&str>, tag, ns| {
+            let mut headers = HeaderMap::new();
+            headers.insert("content-type", mime.parse().unwrap());
+            if let Some(v) = action {
+                headers.insert("soapaction", v.parse().unwrap());
+            }
+            let body = format!(
+                r#"<s:Envelope xmlns:s="{version}"><s:Body><p:{tag} xmlns:p="{ns}"/></s:Body></s:Envelope>"#
+            );
+            route(
+                &routes,
+                &Input {
+                    method: "POST",
+                    path: "/orders",
+                    headers: &headers,
+                    body: &body,
+                    query: Fields::new(),
+                    ip: std::net::Ipv4Addr::LOCALHOST.into(),
+                },
+            )
+            .map(|v| v.0)
+        };
+        use crate::api::soap::{SOAP11, SOAP12};
+        let soap12 = "application/soap+xml; action=\"urn:get\"";
+        assert_eq!(
+            select(SOAP11, "text/xml", Some("urn:get"), "Lookup", "urn:orders"),
+            Some(0)
+        );
+        assert_eq!(
+            select(SOAP11, "text/xml", None, "Lookup", "urn:orders"),
+            None
+        );
+        assert_eq!(
+            select(SOAP12, soap12, None, "Lookup", "urn:orders"),
+            Some(1)
+        );
+        assert_eq!(select(SOAP12, soap12, None, "Lookup", "urn:stock"), Some(2));
+        assert_eq!(
+            select(SOAP12, "application/soap+xml", None, "Create", "urn:orders"),
+            Some(3)
+        );
+        assert_eq!(select(SOAP12, soap12, None, "Create", "urn:orders"), None);
+        assert_eq!(select(SOAP12, soap12, None, "Lookup", "urn:other"), None);
+        assert_eq!(select(SOAP11, soap12, None, "Lookup", "urn:orders"), None);
+    }
     #[test]
     fn soap_mock_dispatches_by_action_or_first_body_element() {
         let routes: Vec<Route> = serde_json::from_value(serde_json::json!([

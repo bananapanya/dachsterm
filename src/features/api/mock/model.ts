@@ -1,6 +1,7 @@
 import { call } from '../../../lib/ipc';
 import type { ApiRow, CollectionTree, TreeItem } from '../collections/model';
-import type { Snapshot } from '../request/model';
+import type { RequestData, Snapshot } from '../request/model';
+import { selectedEnvironment, type VariableState } from '../variables/state';
 
 export type Condition = { field: string; op: string; value: string };
 export type Reply = {
@@ -27,6 +28,9 @@ export type Route = {
   soapOperation?: string;
   soapAction?: string;
   soapBody?: string;
+  soapVersion?: '1.1' | '1.2';
+  soapNamespace?: string;
+  soapActionRequired?: boolean;
   rules: Rule[];
 };
 export type Spec = {
@@ -75,62 +79,105 @@ export function requestPattern(url: string) {
     .replace(/^https?:\/\/[^/]+/i, '');
   return (address.startsWith('/') ? address : '/' + address).replace(/\{([^{}]+)\}/g, ':$1');
 }
+export function routeFromRequest(document: RequestData): Route {
+  const route = newRoute(document.method, requestPattern(document.url));
+  const soap = document.soap;
+  if (soap) {
+    route.soapAction = soap.action;
+    route.soapActionRequired = 'actionRequired' in soap && soap.actionRequired === true;
+    route.soapVersion = soap.version;
+    const envelope = new DOMParser().parseFromString(
+      document.body?.text ?? '',
+      'application/xml',
+    ).documentElement;
+    const operation = Array.from(envelope.children).find(
+      (node) => node.localName === 'Body' && node.namespaceURI === envelope.namespaceURI,
+    )?.firstElementChild;
+    if (envelope.localName === 'Envelope' && operation) {
+      route.soapBody = operation.localName;
+      route.soapNamespace = operation.namespaceURI ?? '';
+    }
+    route.soapOperation = soap.operation || route.soapBody || soap.action;
+  }
+  const responses: Reply[] = [];
+  for (const example of document.examples ?? []) {
+    if (
+      !('status' in example) ||
+      typeof example.status !== 'number' ||
+      example.status < 200 ||
+      example.status > 599 ||
+      !('body' in example) ||
+      typeof example.body !== 'string'
+    )
+      continue;
+    const contentType =
+      'contentType' in example && typeof example.contentType === 'string'
+        ? example.contentType
+        : soap
+          ? soap.version === '1.1'
+            ? 'text/xml'
+            : 'application/soap+xml'
+          : '';
+    responses.push({
+      status: example.status,
+      body: example.body,
+      ...(contentType ? { headers: { 'content-type': contentType } } : {}),
+    });
+  }
+  if (responses.length) route.rules[0].responses = responses;
+  return route;
+}
+
 export async function mockFromFolder(row: ApiRow, name: string) {
   const tree = await call<CollectionTree>('api_tree', { root: row.root });
   const files: TreeItem[] = [];
   function visit(items: TreeItem[]) {
     for (const item of items) {
-      if (item.error) continue;
+      if (item.error || item.method === 'TCP') continue;
       if (item.kind === 'folder') visit(item.children);
       else if (!row.path || item.path.startsWith(row.path + '/')) files.push(item);
     }
   }
   visit(tree.items);
   const routes: Route[] = [];
+  let environmentBase: string | undefined;
   for (const item of files) {
     const { document } = await call<Snapshot>('api_request_read', {
       root: row.root,
       path: item.path,
     });
-    const route = newRoute(document.method, requestPattern(document.url));
-    if (document.soap) {
-      route.soapAction = document.soap.action;
-      if (document.body?.text) {
-        const root = new DOMParser().parseFromString(
-          document.body.text,
-          'application/xml',
-        ).documentElement;
-        if (root.localName === 'Envelope')
-          route.soapBody = Array.from(root.children).find(
-            (n) => n.localName === 'Body' && n.namespaceURI === root.namespaceURI,
-          )?.firstElementChild?.localName;
+    if (
+      document.url.startsWith('{{baseUrl}}') &&
+      'specKind' in document &&
+      document.specKind === 'openapi'
+    ) {
+      const override = document.variables?.find((v) => v.name === 'baseUrl')?.value;
+      if (override === undefined && environmentBase === undefined) {
+        const { environments } = await call<VariableState>('api_variable_state', {
+          root: row.root,
+          path: row.path,
+        });
+        const env =
+          environments.find((e) => e.name === selectedEnvironment(row.root)) ?? environments[0];
+        environmentBase =
+          env?.variables.find((v) => v.name === 'baseUrl' && !v.secret)?.value ?? '';
       }
-      route.soapOperation = document.soap.operation || route.soapBody || route.soapAction;
-    }
-    const examples = (document.examples ?? []).flatMap((x) =>
-      'status' in x &&
-      typeof x.status === 'number' &&
-      x.status >= 200 &&
-      x.status <= 599 &&
-      'body' in x &&
-      typeof x.body === 'string'
-        ? [{ status: x.status, body: x.body }]
-        : [],
-    );
-    if (examples.length)
-      route.rules[0].responses = examples.map((reply) =>
-        document.soap
-          ? {
-              ...reply,
-              headers: {
-                'content-type':
-                  document.soap.version === '1.1' ? 'text/xml' : 'application/soap+xml',
-              },
-            }
-          : reply,
+      routes.push(
+        routeFromRequest({
+          ...document,
+          url:
+            (override ?? environmentBase ?? '').replace(/\/$/, '') +
+            document.url.slice('{{baseUrl}}'.length),
+        }),
       );
-    routes.push(route);
+    } else {
+      routes.push(routeFromRequest(document));
+    }
   }
+  return createMock(row.root, name, routes);
+}
+
+export async function createMock(root: string, name: string, routes: Route[] = []) {
   const document: Spec = {
     format: 1,
     protocol: 'http',
@@ -139,7 +186,7 @@ export async function mockFromFolder(row: ApiRow, name: string) {
     routes: routes.length ? routes : [newRoute()],
   };
   const saved = await call<{ name: string }>('api_mock_save', {
-    root: row.root,
+    root,
     name,
     document,
     uniqueName: true,

@@ -1,6 +1,7 @@
 import { testRunnerTcp } from './test-api-runner-tcp.mjs';
 import { testTcpPreview } from './test-api-tcp-preview.mjs';
 import { randomUUID } from 'node:crypto';
+import { createConnection } from 'node:net';
 import { expect } from '@playwright/test';
 
 export async function testApiTcp(page, root) {
@@ -14,6 +15,37 @@ export async function testApiTcp(page, root) {
   const client = page.locator('.tcp-pane').filter({ hasText: name });
   await expect(client).toBeVisible();
   await testTcpPreview(invoke, root, name + '.req.json');
+  await client.getByRole('button', { name: 'TCP Mock', exact: true }).click();
+  const listenerPort = client.getByRole('spinbutton', { name: '수신 포트', exact: true });
+  await listenerPort.fill('0');
+  const rule = client.locator('.tcp-mock-rule').first();
+  await rule.getByLabel('조건 값', { exact: true }).fill('^PING$');
+  await rule.getByLabel('응답', { exact: true }).fill('PONG');
+  await client.getByRole('button', { name: '저장', exact: true }).click();
+  await client.getByRole('button', { name: 'Mock 시작', exact: true }).click();
+  await expect(client.locator('output')).toContainText('수신 대기 중');
+  const peer = createConnection({
+    host: '127.0.0.1',
+    port: Number(await listenerPort.inputValue()),
+  });
+  try {
+    peer.setTimeout(5000, () => peer.destroy(new Error('TCP Mock reply timed out')));
+    peer.write('PING');
+    let reply = '';
+    for await (const chunk of peer) {
+      reply += chunk.toString('ascii');
+      if (reply.length >= 4) break;
+    }
+    expect(reply).toBe('PONG');
+  } finally {
+    peer.destroy();
+    await client.getByRole('button', { name: 'Mock 중지', exact: true }).click();
+  }
+  await expect(client.getByRole('button', { name: 'Mock 시작', exact: true })).toBeEnabled();
+  await client.getByRole('button', { name: '메시지', exact: true }).click();
+  console.log(
+    'PASS a saved TCP request starts a loopback mock from its editor, answers an independent TCP client, and stops',
+  );
   const composer = client.getByRole('region', { name: '메시지 작성' });
   await composer.getByLabel('보낼 내용').fill('echo');
   const preview = client.getByRole('region', { name: '전송 바이트 미리보기' });

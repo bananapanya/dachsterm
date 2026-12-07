@@ -1,54 +1,66 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 
-type View = 'setup' | 'results';
+const views = ['setup', 'results', 'history'] as const;
+export type MeasurementView = (typeof views)[number];
+const labels = {
+  setup: 'api.measure.setupView',
+  results: 'api.load.live',
+  history: 'api.load.history',
+} as const;
 export function MeasurementTabs({
   view,
   setView,
   prefix,
 }: {
-  view: View;
-  setView: (view: View) => void;
+  view: MeasurementView;
+  setView: (view: MeasurementView) => void;
   prefix: string;
 }) {
   const t = useTranslation();
-  const setupTab = useRef<HTMLButtonElement>(null);
-  const resultsTab = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const previous = useRef(view);
   useEffect(() => {
-    if (view === 'results') resultsTab.current?.focus({ preventScroll: true });
+    if (view !== previous.current)
+      list.current
+        ?.querySelector<HTMLElement>('[aria-selected="true"]')
+        ?.focus({ preventScroll: true });
+    previous.current = view;
   }, [view]);
   return (
     <div
+      ref={list}
       role="tablist"
       aria-label={t('api.measure.viewGroup')}
-      onKeyDown={(e) => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-        e.preventDefault();
+      onKeyDown={(event) => {
+        const i = views.indexOf(view);
         const next =
-          e.key === 'Home'
-            ? 'setup'
-            : e.key === 'End'
-              ? 'results'
-              : view === 'setup'
-                ? 'results'
-                : 'setup';
-        setView(next);
-        (next === 'setup' ? setupTab : resultsTab).current?.focus();
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? 2
+              : event.key === 'ArrowRight'
+                ? (i + 1) % 3
+                : event.key === 'ArrowLeft'
+                  ? (i + 2) % 3
+                  : -1;
+        if (next < 0) return;
+        event.preventDefault();
+        setView(views[next]);
       }}
     >
-      {(['setup', 'results'] as const).map((name) => (
+      {views.map((name) => (
         <button
           type="button"
           role="tab"
           key={name}
-          ref={name === 'setup' ? setupTab : resultsTab}
           id={prefix + name + '-tab'}
           aria-controls={prefix + name}
           aria-selected={view === name}
           tabIndex={view === name ? 0 : -1}
           onClick={() => setView(name)}
         >
-          {t(name === 'setup' ? 'api.measure.setupView' : 'api.measure.results')}
+          {t(labels[name])}
         </button>
       ))}
     </div>

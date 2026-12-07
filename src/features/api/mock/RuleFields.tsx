@@ -97,7 +97,7 @@ export function RuleFields({
             </label>
           )}
           {(rule.conditions ?? []).map((c, i) => (
-            <div key={i} className="api-load-row api-mock-condition">
+            <div key={i} className="api-mock-fields api-mock-condition">
               <label>
                 {t('api.mock.field')}
                 <input
@@ -160,7 +160,7 @@ export function RuleFields({
               />
               <details className="api-mock-extra">
                 <summary>{t('api.mock.responseOptions')}</summary>
-                <div className="api-load-row">
+                <div className="api-mock-fields">
                   {(['delayMs', 'maxDelayMs', 'errorPercent'] as const).map((k) => (
                     <label key={k}>
                       {t(('api.mock.' + k) as 'api.mock.status')}

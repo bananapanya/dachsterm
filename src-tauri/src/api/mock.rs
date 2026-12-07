@@ -25,43 +25,15 @@ use tauri::{AppHandle, Manager, State};
 pub(super) struct Listeners {
     active: Mutex<HashMap<(String, String), Running>>,
 }
-pub(in crate::api) struct Target {
-    pub service: std::sync::Weak<server::Service>,
-    pub closed: tokio::sync::watch::Receiver<()>,
-}
 struct Running {
-    target: Option<(
-        std::sync::Weak<server::Service>,
-        tokio::sync::watch::Sender<()>,
-    )>,
     status: Arc<Mutex<server::Traffic>>,
     stop: tokio::sync::oneshot::Sender<()>,
     done: tokio::sync::oneshot::Receiver<()>,
 }
 impl Listeners {
-    pub(in crate::api) fn benchmark(&self, root: &str, name: &str) -> Result<Target> {
-        let active = self.active.lock().unwrap();
-        let (service, alive) = active
-            .get(&(root.to_owned(), name.to_owned()))
-            .and_then(|s| s.target.as_ref())
-            .ok_or(Msg::NATIVE_API_LOAD_MOCK)?;
-        Ok(Target {
-            service: service.clone(),
-            closed: alive.subscribe(),
-        })
-    }
     pub(super) fn shutdown(&self) {
         self.active.lock().unwrap().clear();
     }
-}
-
-#[cfg(test)]
-pub(in crate::api) async fn test_service(root: &Path, document: Value) -> Arc<server::Service> {
-    let spec: Spec = serde_json::from_value(document).unwrap();
-    rules::validate(&spec).unwrap();
-    server::Service::new(root.to_owned(), spec, Fields::new(), 0)
-        .await
-        .unwrap()
 }
 
 fn folder(root: &Path, create: bool) -> Result<PathBuf> {
@@ -111,7 +83,8 @@ pub struct Document {
 pub async fn api_mock_list(app: AppHandle, root: String) -> Result<Vec<Value>> {
     with_collection_state(app, move |state| {
         let s = &state.store;
-        let dir = folder(&registered(s, &root)?, false)?;
+        let collection_dir = registered(s, &root)?;
+        let dir = folder(&collection_dir, false)?;
         let entries = match fs::read_dir(dir) {
             Ok(e) => e,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(vec![]),
@@ -130,16 +103,22 @@ pub async fn api_mock_list(app: AppHandle, root: String) -> Result<Vec<Value>> {
             }
         }
         names.sort();
-        let active = state.api_runtime.mocks.active.lock().unwrap();
-        Ok(names
-            .into_iter()
-            .map(|name| {
-                let live = active.get(&(root.clone(), name.clone())).map(|r| {
-                    let t = r.status.lock().unwrap();
-                    serde_json::json!({"port":t.port,"count":t.count,"measurable":r.target.is_some()})
-                });
-                serde_json::json!({"name":name,"live":live})
-            })
+        let statuses: HashMap<_, _> = state.api_runtime.mocks.active.lock().unwrap()
+            .iter().filter(|((r, _), _)| r == &root)
+            .map(|((_, name), running)| {
+                let traffic = running.status.lock().unwrap();
+                (name.clone(), serde_json::json!({"port":traffic.port,"count":traffic.count}))
+            }).collect();
+        Ok(names.into_iter().map(|name| {
+            let live = statuses.get(&name);
+            match load(&collection_dir, &name) {
+                Ok((spec, _)) => serde_json::json!({
+                    "name": name, "live": live, "bind": spec["bind"], "port": spec["port"],
+                    "protocol": spec["protocol"], "routeCount": spec["routes"].as_array().map_or(0, Vec::len)
+                }),
+                Err(error) => serde_json::json!({"name":name, "live":live, "error":error}),
+            }
+        })
             .collect())
     })
     .await
@@ -274,7 +253,17 @@ pub async fn api_mock_start(
     .await?;
     let listener = tokio::net::TcpListener::bind((spec.bind, spec.port))
         .await
-        .map_err(disk)?;
+        .map_err(|e| {
+            if e.kind() == ErrorKind::AddrInUse {
+                Msg::NATIVE_API_MOCK_PORT_IN_USE.format(&[("port", &spec.port)])
+            } else {
+                Msg::NATIVE_API_MOCK_BIND_FAILED.format(&[
+                    ("address", &spec.bind),
+                    ("port", &spec.port),
+                    ("error", &e),
+                ])
+            }
+        })?;
     let port = listener.local_addr().map_err(disk)?.port();
     let host = if spec.bind.is_unspecified() {
         if spec.bind.is_ipv4() {
@@ -329,9 +318,6 @@ pub async fn api_mock_start(
         all.insert(
             location,
             Running {
-                target: service
-                    .available_for_measurement()
-                    .then(|| (Arc::downgrade(&service), tokio::sync::watch::channel(()).0)),
                 status: service.traffic.clone(),
                 stop,
                 done,
@@ -359,7 +345,6 @@ pub async fn api_mock_stop(
         .unwrap()
         .remove(&(root, name));
     if let Some(run) = running {
-        drop(run.target);
         let _ = run.stop.send(());
         let _ = run.done.await;
         return Ok(Some(run.status.lock().unwrap().clone()));

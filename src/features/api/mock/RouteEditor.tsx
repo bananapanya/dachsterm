@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { Icon } from '../../../components/Icon';
 import { MethodPicker } from '../request/RequestControls';
@@ -10,7 +10,9 @@ export function RouteEditor({
   change,
   disabled,
   invalid,
+  listener,
 }: {
+  listener?: (path: string) => ReactNode;
   routes: Route[];
   change(v: Route[]): void;
   disabled: boolean;
@@ -30,6 +32,7 @@ export function RouteEditor({
   }
   return (
     <fieldset className="api-mock-workbench">
+      {listener?.(route?.path ?? '')}
       <aside className="api-mock-index">
         <RouteList
           routes={routes}
@@ -146,6 +149,30 @@ export function RouteEditor({
               </label>
               {!!route.soapOperation && (
                 <>
+                  {route.soapVersion && (
+                    <>
+                      <span>
+                        {t('api.soap.version')} · {route.soapVersion}
+                      </span>
+                      <label>
+                        {t('api.mock.soapNamespace')}
+                        <input
+                          value={route.soapNamespace ?? ''}
+                          onChange={(e) => update({ ...route, soapNamespace: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!!route.soapActionRequired}
+                          onChange={(e) =>
+                            update({ ...route, soapActionRequired: e.target.checked })
+                          }
+                        />
+                        {t('api.mock.soapActionRequired')}
+                      </label>
+                    </>
+                  )}
                   <label>
                     SOAPAction
                     <input
@@ -168,11 +195,13 @@ export function RouteEditor({
                   onClick={() => {
                     const rule = route.rules[0];
                     if (!rule) return;
-                    const v12 = rule.responses.some((r) =>
-                      Object.values(r.headers ?? {}).some((h) =>
-                        h.includes('application/soap+xml'),
-                      ),
-                    );
+                    const v12 = route.soapVersion
+                      ? route.soapVersion === '1.2'
+                      : rule.responses.some((r) =>
+                          Object.values(r.headers ?? {}).some((h) =>
+                            h.includes('application/soap+xml'),
+                          ),
+                        );
                     const ns = v12
                       ? 'http://www.w3.org/2003/05/soap-envelope'
                       : 'http://schemas.xmlsoap.org/soap/envelope/';

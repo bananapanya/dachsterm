@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 
@@ -45,40 +45,52 @@ export async function testQuickCreate(page) {
   );
   assert.deepEqual(new Set(names), new Set(['새 폴더 (2)', '새 폴더 (3)']));
   await assert.rejects(invoke('api_tree_apply', { root, action }));
-  for (const [label, name, folder, suffix] of [
-    ['이 폴더로 Mock 만들기', '새 Mock', 'mocks', '.mock.json'],
-    ['새 Mock 성능 시나리오', '새 Mock 성능 시나리오', 'loads', '.load.json'],
-  ]) {
-    const type = folder === 'mocks' ? 'Mock' : 'Load';
-    for (const candidate of [name, name + ' (2)']) {
-      await select(label);
-      await expect(
-        page.getByRole('tab', { name: type + ' ' + candidate, exact: true }),
-      ).toBeVisible();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      assert.equal(
-        JSON.parse(await readFile(path.join(root, folder, candidate + suffix), 'utf8')).format,
-        1,
-      );
-    }
-    const source = await readFile(path.join(root, folder, name + suffix), 'utf8');
-    await page.getByRole('treeitem', { name, exact: true }).press('Shift+F10');
-    await page.getByRole('menuitem', { name: '다른 이름으로 저장…' }).click();
-    const dialog = page.getByRole('dialog', { name: '다른 이름으로 저장' });
-    await dialog.getByRole('textbox').fill(name);
-    await dialog.getByRole('button', { name: '저장', exact: true }).click();
-    await expect(dialog.getByRole('alert')).toBeVisible();
-    const copy = type + ' 검사 사본';
-    await dialog.getByRole('textbox').fill(copy);
-    await dialog.getByRole('button', { name: '저장', exact: true }).click();
-    await expect(page.getByRole('tab', { name: type + ' ' + copy, exact: true })).toBeVisible();
-    assert.equal(await readFile(path.join(root, folder, name + suffix), 'utf8'), source);
+  // A collection created by an earlier version can still contain private load scenarios.
+  const legacyPath = path.join(root, 'loads', 'archived.load.json');
+  const legacy = '{"format":1,"name":"archived"}';
+  await mkdir(path.dirname(legacyPath), { recursive: true });
+  await writeFile(legacyPath, legacy);
+  await page
+    .getByRole('tabpanel', { name: '컬렉션', exact: true })
+    .getByRole('button', { name: '새로고침', exact: true })
+    .click();
+  await expect(page.getByRole('treeitem', { name: 'archived', exact: true })).toHaveCount(0);
+  await owner.click({ button: 'right' });
+  await expect(
+    page.getByRole('menuitem', { name: '이 폴더로 Mock 만들기', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: '새 Mock 성능 시나리오', exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const name = '새 Mock';
+  const folder = 'mocks';
+  const suffix = '.mock.json';
+  for (const candidate of [name, name + ' (2)']) {
+    await select('이 폴더로 Mock 만들기');
+    await expect(page.getByRole('tab', { name: 'Mock ' + candidate, exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     assert.equal(
-      JSON.parse(await readFile(path.join(root, folder, copy + suffix), 'utf8')).format,
+      JSON.parse(await readFile(path.join(root, folder, candidate + suffix), 'utf8')).format,
       1,
     );
   }
-  console.log(
-    'PASS create managed collections, folders and independent Mock/scenario files without naming dialogs',
+  const source = await readFile(path.join(root, folder, name + suffix), 'utf8');
+  await page.getByRole('treeitem', { name, exact: true }).press('Shift+F10');
+  await page.getByRole('menuitem', { name: '다른 이름으로 저장…' }).click();
+  const dialog = page.getByRole('dialog', { name: '다른 이름으로 저장' });
+  await dialog.getByRole('textbox').fill(name);
+  await dialog.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  const copy = 'Mock 검사 사본';
+  await dialog.getByRole('textbox').fill(copy);
+  await dialog.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Mock ' + copy, exact: true })).toBeVisible();
+  assert.equal(await readFile(path.join(root, folder, name + suffix), 'utf8'), source);
+  assert.equal(
+    JSON.parse(await readFile(path.join(root, folder, copy + suffix), 'utf8')).format,
+    1,
   );
+  assert.equal(await readFile(legacyPath, 'utf8'), legacy);
+  console.log('PASS managed collections, folders and Mock copies preserve retired scenario files');
 }

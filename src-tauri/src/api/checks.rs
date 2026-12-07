@@ -137,10 +137,6 @@ fn verdict(r: &Rule, value: Observed, private: Option<bool>) -> Verdict {
     Verdict::rule(r, passed, &observed, private)
 }
 
-pub(super) fn http(rules: &[Rule], response: &Response, schemas: &Value) -> Vec<Verdict> {
-    http_observed(rules, response, schemas, None)
-}
-
 pub(super) fn http_observed(
     rules: &[Rule],
     response: &Response,

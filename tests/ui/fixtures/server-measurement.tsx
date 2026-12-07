@@ -2,13 +2,25 @@ import { createRoot } from 'react-dom/client';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
+import { historyFixture } from './server-measure-history';
 import '../../../src/app/styles.css';
 
 const fixture = new URLSearchParams(location.search);
 const cancelled = new Set<string>();
+const saved = historyFixture(fixture.has('history') ? 4 : 0);
+const reads: string[] = [];
+Reflect.set(window, 'measurementHistoryReads', reads);
 Object.defineProperty(window, 'isTauri', { value: true });
 mockIPC(async (command, args) => {
   if (command === 'api_collection_list' || command === 'api_history') return [];
+  if (command === 'api_measure_history') return saved.map((r) => r.summary);
+  if (command === 'api_measure_history_run') {
+    const { id } = args as { id: string };
+    reads.push(id);
+    const record = saved.find((r) => r.summary.id === id);
+    if (!record) throw new Error('missing fixture run');
+    return record;
+  }
   const { id, onEvent, options } = args as {
     id: string;
     onEvent: { onmessage: (data: unknown) => void };
@@ -19,6 +31,11 @@ mockIPC(async (command, args) => {
     return;
   }
   if (command !== 'api_server_measure') throw new Error(command);
+  if (fixture.has('hold')) {
+    await new Promise((resolve) =>
+      window.addEventListener('fixture-finish-http', resolve, { once: true }),
+    );
+  }
   Reflect.set(window, 'measurementIntervalMs', options.intervalMs);
   // Deterministic UI samples only. Native tests measure actual HTTP exchanges.
   const delays = [22, 34, 86, 39, 28, 122];

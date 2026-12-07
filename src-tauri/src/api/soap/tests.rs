@@ -10,7 +10,7 @@ fn ws_security_digest_uses_nonce_created_and_utf8_password() {
     })).unwrap();
     let soap = request.soap.take().unwrap();
     apply(&mut request, soap, &secret).unwrap();
-    assert_eq!(operation(&request.body.text).as_deref(), Some("ping"));
+    assert_eq!(operation(&request.body.text).unwrap().name, "ping");
     assert!(request.masks.body);
     assert!(
         request

@@ -14,14 +14,19 @@ Windows에서 Rust workspace 1,277건이 통과했다. 기본 제외 24건은 �
 
 Windows WebView2에서 별도 HTTP 서버로 주문 상태를 조회했다. 상태 코드 200 조건은 통과했고 주문 상태는 기대값 `shipped`, 실제값 `pending`으로 실패했다. 별도 TCP 서버가 보낸 `ACKN07`은 전문 필드 `ACKN` 조건을 통과했고 크기는 기대값 8 B, 수신값 6 B로 실패했다. [HTTP 검증 결과](assets/api-workbench/http-check-results.png) · [TCP 검증 결과](assets/api-workbench/tcp-check-results.png)
 
-## Mock 부하 시나리오
+## HTTP 측정과 Mock 서비스
 
-설정 첫 화면에는 실행 대상과 요청 순서, 부하 곡선이 보인다. 워밍업·데이터 파일·대기 시간·중단 조건은 고급 설정에서 관리한다. 실행 중인 시나리오 탭을 닫으면 중지할 실행을 확인한다. 여러 탭을 닫을 때 변경된 항목과 종류를 한 번에 확인한다.
+API 성능 테스트는 선택한 요청을 실제 HTTP 서버에 전송한다. 대시보드는 시간 구간과 요청별 응답을 확인하는 화면이다. 실행 기록은 저장한 측정값을 날짜별로 찾아 기준선과 비교하는 화면이다.
 
-- 설정의 Chromium 검사는 요청 순서 변경, 고급 설정 값 유지, 넓은 창의 두 열과 좁은 창의 세로 배치를 확인했다. 290·360·490px에서 설정 패널의 가로 넘침은 0px였다.
-- 결과 차트 여섯 개는 1,280px에서 3열, 800px에서 2열, 360px에서 1열로 배치됐다. **구간별 HTTP 상태 코드 건수**는 저장된 구간의 응답 수를 사용한다. 응답이 없는 구간과 기록 자체가 없는 구간을 구분한다.
+Windows WebView2에서 독립 HTTP 서버에 GET 24건과 POST 48건을 보냈다. 서버의 GET 200 24건, POST 201 42건과 422 6건이 앱의 표본과 일치했다. 실패율은 각각 0%와 12.5%, p95는 138.43ms와 64.80ms였다. 앱을 종료하고 다시 열어 두 기록과 기준선을 비교했다. [실행 기록과 기준선](assets/api-workbench/http-run-history.png) · [실행별 처리량과 여섯 차트](assets/api-workbench/http-run-comparison.png) · [개별 POST 요청의 422 응답](assets/api-workbench/http-post-sample.png)
 
-실행 파일 SHA-256 앞 12자리 `93ABD82963ED`에서 주문 조회와 접수 52건을 기록했다. HTTP 200은 33건, 201은 19건이었고 오류는 0건이었다. 2.014초 구간에서 차트의 200 응답 2건과 201 응답 1건이 원시 기록과 일치했다. 본문 송신은 551 B, 수신은 572 B였고 응답 시간 p95는 29.44 ms였다. [Windows 앱 대시보드](assets/api-workbench/mock-load-dashboard.png) · [같은 시나리오 설정](assets/api-workbench/mock-load-setup.png)
+## Mock 서비스 등록과 재기동
+
+등록 목록에서 주문·상태 경로를 한 포트에서, 재고 경로를 별도 포트에서 동시에 기동해 각각 HTTP 200을 받았다. 고정 포트를 공유하려는 두 번째 서비스는 충돌을 표시했다. 첫 번째 서비스를 정지한 뒤 다른 포트의 서비스는 계속 응답했다. 앱 프로세스를 완전히 종료한 뒤 등록한 서비스의 원래 포트와 라우트를 복원해 다시 호출했다. [등록 목록과 규칙 편집 화면](assets/api-workbench/mock-services.png)
+
+OpenAPI 3.1 예제로 만든 요청이 생성된 Mock에서 JSON 본문을 받았다. WSDL URL과 상대 경로 XSD를 읽어 SOAP 1.1·1.2 작업을 같은 경로에 등록했다. WSDL로 만든 두 요청은 각각 알맞은 SOAPAction과 Envelope로 왕복했다. TCP는 별도 리스너에서 외부 클라이언트의 PING에 PONG으로 응답했다.
+
+4K Windows 화면과 일반 데스크톱 폭에서 등록 행은 58 CSS px였고 실행 기록은 43 CSS px였다. 선택 상자와 제목 간격은 양쪽 모두 8 CSS px였다. Windows에서 네이티브 API 32건, 실제 OpenSSH 9건, 프런트엔드 단위 검사 2,334건과 Rust workspace 1,276건이 통과했다. Rust 기본 제외는 24건이다. Chromium에서 API·작업공간 관련 210건과 레이아웃 회귀를 확인했다.
 
 ## TCP 화면과 실제 송수신
 
@@ -144,7 +149,7 @@ Windows WebView2 v6 검사용 앱에서 실제 HTTP 응답을 받은 다음 이�
 | AP.9 TCP              | 실제 Windows 앱이 CP949와 2바이트 길이 프레임을 전송했다. 별도 TCP 서버에서 원시 바이트를 대조했고 앱이 분할·결합 수신을 두 메시지로 나눠 표시했다.                                                             | 실제 TLS·원격 SSH, 전문 레이아웃을 UI로 생성해 보내는 경로                                                                      |
 | AP.10 반복 실행       | Windows 앱의 CSV·JSON 각 2행, 실행 순서·실패 후 계속/다음 반복/전체 중단과 취소를 수신 서버 기록에 대조했다. 파일로 내보낸 JSON·HTML·JUnit 결과와 실제 건수도 비교했다.                                         | 51번째 실행의 기록 회전, 쿠키 유지 조합·SSH 반복                                                                                |
 | AP.11 실제 서버 측정  | WebView2에서 WSL2 Ubuntu의 별도 HTTP 서버에 GET 4건을 보냈다. 서버가 실제 4건과 최대 동시 2건을 기록했다. Chromium의 500 응답·백분위·키보드 중단 검사는 고정 표본을 사용했다.                                   | 실제 URL 실행은 짧은 단일 주소 반복이다. 장시간 부하 곡선, 목표 도착률, 독립 가상 사용자 및 최대 지속 처리량은 제공하지 않는다. |
-| AP.12 결과·관측       | 내부 Mock 시나리오에서 기준선·CSV·구간 분석을 검사했다. 별도 Windows 앱·OpenSSH·kind 시험은 CPU·메모리·재시작 수를 kubectl과 대조했다. 실제 서버 탭은 그 실행의 응답·오류·RPS·p50·p95를 표시한다.               | 실제 URL 실행의 서버 CPU/RSS 연결, 영속 기록·기준선·내보내기. Mock에 연결한 관측값은 별도 증거다.                               |
+| AP.12 측정 결과와 기록 | 실제 HTTP 응답의 시간·건수·오류율·수신 바이트를 표시하고 SQLite에 최근 50회의 수치와 상태 코드를 보존한다. 기준선과 최대 세 실행을 비교할 수 있다. | 실행 이력에는 민감한 헤더와 본문을 저장하지 않는다. Mac 실기기의 결과 확인은 대기 중이다. |
 | AP.13 형식 확장       | Rust가 HAR 자격 증명 제거, Insomnia 환경·폴더, Bruno 순서·스크립트 보존을 검사한다. 이전 Windows 앱에서 OpenAPI 변경을 미리 보고 적용한 뒤 직접 편집한 헤더·검증 규칙이 유지됐다.                               | 실제 앱에서 각 형식의 파일을 새 가져오기 화면으로 다시 왕복하는 조합                                                            |
 | AP.14 플랫폼·접근성   | Windows 앱과 별도 네트워크 서비스를 사용한 경로는 위에 표시했다. 격리 Chromium에서 한·영, 네 가지 창/테마 조합, 키보드 및 좁은 창 API 탭 포커스를 검사했다.                                                     | 물리적 Apple Silicon MacBook의 WKWebView·Keychain·Finder·방화벽·한글 IME·VoiceOver. Windows Narrator 수동 확인도 대기다.        |
 
@@ -170,7 +175,7 @@ Windows WebView2 v6 검사용 앱에서 실제 HTTP 응답을 받은 다음 이�
 | HTTP Mock의 경로 · 요청 로그 · 설정            | 크림·어두운 테마의 경로 목록과 로그·설정 화면을 확인했다.                                                                                          | 별도 HTTP 클라이언트→Mock 201과 로그, 실 OpenSSH의 포워딩을 확인했다. OS 방화벽 승인·거부는 대기다.                                                                                                                                                                                                                                         |
 | 실행기 설정 · 실행 결과·내보내기               | 기능/성능 전환, 대상 목록·실행 설정의 넓은/좁은 창 배치, 실행 결과와 실패 상세를 확인했다.                                                         | Windows에서 CSV/JSON 데이터, 실패 정책·취소·HTTP/TCP 응답, JSON·HTML·JUnit 결과 파일을 확인했다. 결과 표시의 모든 행·언어·테마 조합은 미검증이다.                                                                                                                                                                                           |
 | 실제 서버 성능 설정 · 진행 · 결과              | 실제 주소 입력·실행/중단, 상태별 그래프·요청별 HTTP 표를 좁은/넓은 창에서 확인했다. WSL2 서버 결과는 WebView2 실측 화면이다.                       | 서버 기록의 GET 4건·동시 2건을 실제 앱과 일치시켰다. 이 검사는 해당 주소의 짧은 응답 측정이다. 장시간 서버 한계 탐색은 별도다.                                                                                                                                                                                                              |
-| Mock 성능 시나리오 · 대시보드 · 결과 이력      | 시나리오 대시보드의 시간축·구간 선택, 요청별 지연 분포와 오류 표를 Chromium에서 확인했다.                                                          | 내부 Mock 실행·이력·기준선·내보내기와 일부 SSH/kind 관측 대조 근거가 있다. 시나리오 편집/비교/서버 관측의 모든 팝업·오류 상태는 기능 검증 또는 미검증으로 남는다.                                                                                                                                                                           |
+| HTTP 측정 대시보드 · 실행 기록 | 선택한 HTTP 요청을 네트워크로 전송한 뒤 응답 표본 여섯 차트와 이력 비교표를 확인한다. | 실행 당시 받은 본문·헤더를 열어 보고, 보관된 이력에서는 요청별 수치를 확인한다. |
 
 재가져오기·컬렉션·TCP/환경의 추가 Playwright 회귀는 14건 통과했다. 재가져오기 엔진의 재편집 보존과 WSDL 변경 Rust 시험 2건도 통과했다. 독립된 Chromium 렌더링에서 한국어 크림 1280×800과 Nord 360×420 화면 62장을 생성했다. 대상 머신의 `target/verification/ap-ux-panes.json`에 각 캡처의 뷰포트와 스크롤 크기가 있다. 별도 Windows 실앱 증거는 `ap-ux-native-reimport-file.png`, `ap-ux-native-reimport-preview.png`와 `ap-ux-native-reimport-360.png`다. 실제 창은 1280×820 CSS 픽셀이고 360×420 검사는 같은 WebView2에서 CDP 뷰포트를 변경했다. [재가져오기 회귀](../../tests/ui/api-reimport.spec.ts) · [TCP·현재 환경 좁은 창 회귀](../../tests/ui/api-tcp-layout.spec.ts) · [실행기 배치](../../tests/ui/api-runner-layout.spec.ts) · [성능/대시보드](../../tests/ui/api-performance.spec.ts)
 

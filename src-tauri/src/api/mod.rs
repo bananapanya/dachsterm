@@ -10,8 +10,6 @@ mod extraction;
 mod files;
 mod history;
 pub(crate) mod http;
-pub(crate) mod load;
-pub(crate) mod load_records;
 pub(crate) mod mock;
 mod model;
 mod mutations;
