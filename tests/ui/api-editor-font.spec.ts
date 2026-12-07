@@ -35,9 +35,12 @@ test('Monaco body, raw response and diff share a persistent font size while the 
   const response = page.getByRole('region', { name: '응답' });
   await send.click();
   const view = response.getByRole('group', { name: '본문 표시 방식' });
-  await view.getByRole('button', { name: '서식 보기', exact: true }).click();
+  await expect(response.getByRole('button', { name: '서식', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(response.locator('.view-lines')).toHaveCSS('font-size', '22px');
-  await view.getByRole('button', { name: '원문', exact: true }).click();
+  await response.getByRole('button', { name: '서식', exact: true }).click();
   const readFont = response.getByRole('combobox', { name: '글꼴 크기' });
   await readFont.selectOption('18');
   await expect(response.locator('.view-lines')).toHaveCSS('font-size', '18px');

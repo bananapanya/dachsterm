@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { ContextMenu, anchorBelow, type MenuPoint } from '../../../components/ContextMenu';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 
@@ -18,25 +19,9 @@ export function SendRequest({
   measure?: () => void;
 }) {
   const t = useTranslation();
-  const [menu, setMenu] = useState(false);
-  const sendMenu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const dismiss = (e: PointerEvent) => {
-      if (!sendMenu.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu(false);
-    };
-    window.addEventListener('pointerdown', dismiss);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('pointerdown', dismiss);
-      window.removeEventListener('keydown', key);
-    };
-  }, [menu]);
+  const [menu, setMenu] = useState<MenuPoint | null>(null);
   return (
-    <div className="api-send" ref={sendMenu}>
+    <div className="api-send">
       {running ? (
         <button onClick={() => void cancel()}>{t('common.cancel')}</button>
       ) : (
@@ -46,46 +31,24 @@ export function SendRequest({
       )}
       <button
         aria-label={t('api.request.sendOptions')}
-        aria-expanded={menu}
+        aria-expanded={!!menu}
         aria-haspopup="menu"
         disabled={running}
-        onClick={() => setMenu((v) => !v)}
+        onClick={(e) => setMenu(anchorBelow(e.currentTarget))}
       >
         <Icon name="chevron" size={14} />
       </button>
       {menu && (
-        <div className="api-send-menu" role="menu">
-          {measure && (
-            <button
-              role="menuitem"
-              onClick={() => {
-                setMenu(false);
-                measure();
-              }}
-            >
-              {t('api.measure.openRequest')}
-            </button>
-          )}
-          <button
-            role="menuitem"
-            onClick={() => {
-              setMenu(false);
-              copy();
-            }}
-          >
-            {t('api.copyCurl')}
-          </button>
-          <button
-            role="menuitem"
-            disabled={!ready}
-            onClick={() => {
-              setMenu(false);
-              void send(true);
-            }}
-          >
-            {t('api.request.sendToFile')}
-          </button>
-        </div>
+        <ContextMenu
+          at={menu}
+          label={t('api.request.sendOptions')}
+          close={() => setMenu(null)}
+          items={[
+            ...(measure ? [{ label: t('api.measure.openRequest'), run: measure }] : []),
+            { label: t('api.copyCurl'), run: copy },
+            { label: t('api.request.sendToFile'), disabled: !ready, run: () => send(true) },
+          ]}
+        />
       )}
     </div>
   );

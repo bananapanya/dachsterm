@@ -31,8 +31,13 @@ input.switch {
   appearance: none;
   position: relative;
   flex-shrink: 0;
+  box-sizing: border-box;
   width: 32px;
+  min-width: 32px;
   height: 18px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
   margin: 0;
   border-radius: var(--radius-full);
   background: var(--color-border-input);
@@ -54,6 +59,7 @@ input.switch:checked {
   background: var(--color-action-primary);
 }
 input.switch:checked::after {
+  background: var(--color-text-on-action);
   transform: translateX(14px);
 }
 input.switch:focus-visible {

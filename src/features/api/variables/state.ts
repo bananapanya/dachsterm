@@ -36,6 +36,7 @@ export type CertificateBinding = {
 export const variablesChanged = 'dachsterm-api-variables';
 const selected = new Map<string, string>();
 const subscribers = new Set<() => void>();
+export const selectedEnvironment = (root: string) => selected.get(root) ?? '';
 function subscribe(fn: () => void) {
   subscribers.add(fn);
   return () => {
@@ -43,7 +44,7 @@ function subscribe(fn: () => void) {
   };
 }
 export function useSelectedEnvironment(root: string) {
-  const name = useSyncExternalStore(subscribe, () => selected.get(root) ?? '');
+  const name = useSyncExternalStore(subscribe, () => selectedEnvironment(root));
   return [
     name,
     (next: string) => {

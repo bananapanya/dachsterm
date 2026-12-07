@@ -52,7 +52,9 @@ export default function VariablePane({ profiles, root, path, active, onDirtyChan
   }, [dirty]);
   const env = draft?.env ?? (state ? scoped(state, scope, name) : empty);
   const update = (next: Environment) => {
-    if (state) setDraft({ revision: draft?.revision ?? state.revision, scope, env: next });
+    if (!state) return;
+    if (JSON.stringify(next) === JSON.stringify(scoped(state, scope, name))) setDraft(null);
+    else setDraft({ revision: draft?.revision ?? state.revision, scope, env: next });
   };
   const choose = (next: Scope, nextName = '') => {
     setScope(next);
@@ -231,6 +233,7 @@ export default function VariablePane({ profiles, root, path, active, onDirtyChan
                 </>
               )}
               <RequestRows
+                key={scope}
                 root={root}
                 kind="variables"
                 rows={env.variables as Row[]}

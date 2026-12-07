@@ -9,6 +9,7 @@ import {
   seedLegacyHistory,
   testHistoryMigration,
   checkHistoryRestart,
+  testMeasureFromHistoryAndCollection,
 } from './lib/test-api-history.mjs';
 import { testApiRunner } from './lib/test-api-runner.mjs';
 import { testApiVariables } from './lib/test-api-variables.mjs';
@@ -50,7 +51,8 @@ async function pickFolder(action, folder) {
 }
 const menu = async (text, action) => {
   await item(text).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+  const label = action === '이름 바꾸기' ? /^이름 바꾸기(?:\s*F2)?$/ : action;
+  await page.getByRole('menuitem', { name: label, exact: true }).click();
 };
 const create = async (parent, action, name) => {
   await menu(parent, action);
@@ -195,6 +197,8 @@ try {
   await testApiLoad(page, newRoot, null, '', data);
   await testApiSoap(page);
   await testMockTraffic(page, newRoot);
+  await showSidebarView(page, 'API');
+  await testMeasureFromHistoryAndCollection(page);
 } finally {
   try {
     await app?.stop();

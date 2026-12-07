@@ -100,6 +100,8 @@ pub struct Outcome {
     pub(super) sensitive: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     history_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    history_id: Option<i64>,
 }
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -318,8 +320,8 @@ pub async fn api_send(
             })
             .await?
         };
-        let history_error = if batch {
-            None
+        let history = if batch {
+            Ok(None)
         } else {
             let entry = history::Entry::new(
                 path,
@@ -338,14 +340,15 @@ pub async fn api_send(
                     history::append(&history_store, &history_scope, &history_dir, entry)
                 })
                 .await
-                .err()
+                .map(Some)
         };
         Ok(Some(SendResult::Exchange(Box::new(Outcome {
             response,
             extraction_errors,
             checks,
             sensitive,
-            history_error,
+            history_id: history.as_ref().ok().copied().flatten(),
+            history_error: history.err(),
         }))))
     };
     tokio::select! {

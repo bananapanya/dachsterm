@@ -55,8 +55,9 @@
   "api.request.body": "Body",
   "api.request.auth": "Auth",
   "api.request.settings": "Settings",
-  "api.request.docs": "Docs",
-  "api.request.editDocs": "Edit documentation",
+  "api.request.docs": "Description",
+  "api.request.docsHint": "Describe the purpose, parameters or an example call using Markdown.",
+  "api.request.editDocs": "Write",
   "api.request.preview": "Preview",
   "api.request.pathValue": "Path parameter {name}",
   "api.request.key": "Key",
@@ -122,7 +123,9 @@
   "api.request.resize": "Resize request and response",
   "api.request.below": "Show response below",
   "api.request.beside": "Show response on the right",
+  "api.request.responseActions": "Response actions",
+  "api.request.savedExamples": "Response examples",
   "api.request.example": "Add response example",
   "api.request.exampleBody": "Example body to share",
-  "api.request.exampleHint": "Review the status code and body to share in the request file. Small JSON responses are prefilled with credential fields masked."
+  "api.request.exampleHint": "Keep this response with the request for creating a Mock or exporting the collection to Postman."
 }

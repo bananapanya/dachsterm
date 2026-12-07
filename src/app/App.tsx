@@ -306,6 +306,7 @@ export function App() {
       server: tools.server,
       reconnect: reconnectTab,
       close: closeKey,
+      closeGroup: (keys) => api.closeGroup(keys, closeKey),
       files,
       chat: chats.menu,
     },

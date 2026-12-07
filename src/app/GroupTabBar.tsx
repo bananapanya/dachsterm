@@ -14,6 +14,7 @@ import { tabKey, type GroupNode, type TabRef } from './workspaceLayout';
 export function PlainTab({
   tabKey: key,
   title,
+  displayTitle,
   active,
   select,
   close,
@@ -27,6 +28,7 @@ export function PlainTab({
 }: {
   tabKey?: string;
   title: string;
+  displayTitle?: ReactNode;
   /** A state shown after the title, such as a chat waiting for an answer. */
   badge?: ReactNode;
   /** The tooltip, when the title alone is ambiguous. */
@@ -53,7 +55,9 @@ export function PlainTab({
         aria-controls={controls}
         aria-selected={active}
         title={hint}
-        aria-label={dirty ? tr('app.groupTabBar.saveFailed', { title }) : undefined}
+        aria-label={
+          dirty ? tr('app.groupTabBar.saveFailed', { title }) : displayTitle ? title : undefined
+        }
         onClick={select}
         onDoubleClick={onDoubleClick}
       >
@@ -62,7 +66,7 @@ export function PlainTab({
             ●
           </span>
         )}
-        {title}
+        {displayTitle ?? title}
         {badge}
       </button>
       {close && (

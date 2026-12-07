@@ -49,9 +49,10 @@ test('opening API resumes the last active tab and closes an untouched first requ
   await page.getByRole('tab', { name: '연결', exact: true }).click();
   await api.click();
   await expect(page.getByTestId('api-server-measure')).toBeVisible();
-  await tab.click();
+  const edited = page.getByRole('tab', { name: /GET my-service.test\/status/ });
+  await edited.click();
   await expect(page.getByTestId('api-url').locator('.view-lines')).toContainText('my-service.test');
-  await page.getByRole('button', { name: /GET 새 API 요청.*닫기/ }).click();
+  await page.getByRole('button', { name: /my-service.test\/status.*닫기/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
@@ -98,13 +99,13 @@ test('the API sidebar opens a single server measurement tab without an open coll
   await open.click();
   const panel = page.getByTestId('api-server-measure');
   await expect(panel).toBeVisible();
-  const url = panel.getByRole('textbox', { name: '서버 URL', exact: true });
-  await url.fill('https://my-service.test/status');
+  const search = panel.getByRole('searchbox', { name: '요청 찾기' });
+  await search.fill('my-service');
   await sidebar.getByRole('button', { name: '새 API 요청' }).click();
   await expect(panel).toBeHidden();
   await open.click();
   await expect(page.getByRole('tab', { name: '서버 성능 테스트' })).toHaveCount(1);
-  await expect(url).toHaveValue('https://my-service.test/status');
+  await expect(search).toHaveValue('my-service');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -145,36 +146,64 @@ test('file a masked request from history by dragging or by choosing a folder wit
   page,
 }) => {
   await page.goto('/tests/ui/fixtures/api-collections.html?tree&history');
-  const sidebarViews = page.getByRole('group', { name: 'API 목록 보기' });
-  await sidebarViews.getByRole('button', { name: '요청 기록' }).click();
-  await expect(page.locator('.api-history-full')).toBeVisible();
-  const history = page.locator('.api-history-full');
+  const views = page.getByRole('tablist', { name: 'API 목록 보기' });
+  const savedView = views.getByRole('tab', { name: '컬렉션' });
+  const historyView = views.getByRole('tab', { name: '요청 기록' });
+  await expect(page.locator('.api-history')).toHaveCount(0);
+  const folder = page.getByRole('treeitem', { name: 'Billing' });
+  await folder.focus();
+  await page.keyboard.press('Tab');
+  const more = page.getByRole('button', { name: 'Billing 작업 메뉴' });
+  await expect(more).toBeFocused();
+  await more.press('Enter');
+  await expect(page.getByRole('menuitem', { name: '새 폴더' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await savedView.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(historyView).toBeFocused();
+  await expect(page.getByRole('tree')).toHaveCount(0);
+  const history = page.getByRole('tabpanel', { name: '요청 기록', exact: true });
   await expect(history.getByRole('heading', { name: '오늘' })).toBeVisible();
   await expect(history.getByRole('heading')).toHaveCount(2);
   const search = history.getByRole('searchbox', { name: '요청 기록 검색' });
   await search.fill('204');
   await expect(history.locator('li')).toHaveCount(1);
-  await expect(history.locator('li')).toContainText('/status');
-  await history.getByRole('button', { name: '요청 기록 삭제' }).click();
+  const matched = history.getByRole('listitem').first();
+  await matched.locator('.api-history-entry').press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: '요청 열기' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(matched.locator('.api-history-entry')).toBeFocused();
+  await matched.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '요청 기록 삭제' }).click();
   await expect(history.locator('li')).toHaveCount(0);
   await search.fill('');
-  const entry = page.locator('.api-history li').filter({ hasText: 'example.test/order' });
-  const folder = page.getByRole('treeitem', { name: 'Billing' });
-  await folder.focus();
-  const more = page.getByRole('button', { name: 'Billing 작업 메뉴' });
-  await page.keyboard.press('Tab');
-  await expect(more).toBeFocused();
-  await more.press('Enter');
-  await expect(page.getByRole('menuitem', { name: '새 폴더' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await entry.getByRole('button').first().dragTo(folder);
-  await expect(page.getByRole('treeitem', { name: /POST 요청/ })).toBeFocused();
+  const entry = history.getByRole('listitem').filter({ hasText: 'example.test/order' });
+  const source = entry.locator('.api-history-entry');
+  const box = (await source.boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 12, y, { steps: 3 });
+  const target = page
+    .getByRole('region', { name: '저장할 폴더' })
+    .getByText('Billing', { exact: true });
+  await expect(target).toBeVisible();
+  const dest = (await target.boundingBox())!;
+  await page.mouse.move(dest.x + dest.width / 2, dest.y + dest.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const stored = page.getByRole('treeitem', { name: /example.test-order/ });
+  await expect(savedView).toHaveAttribute('aria-selected', 'true');
+  await expect(stored).toBeFocused();
   await page.keyboard.press('F2');
   await expect(page.getByRole('dialog', { name: '이름 바꾸기' }).getByRole('textbox')).toHaveValue(
-    'POST 요청',
+    'example.test-order',
   );
   await page.keyboard.press('Escape');
-  await entry.getByRole('button', { name: '폴더에 저장' }).focus();
+  await historyView.click();
+  await source.focus();
+  await page.keyboard.press('Tab');
+  await expect(entry.getByRole('button', { name: '폴더에 저장' })).toBeFocused();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'API 요청 저장' });
   await dialog.getByRole('combobox', { name: '저장할 폴더' }).selectOption('billing');
@@ -187,14 +216,13 @@ test('file a masked request from history by dragging or by choosing a folder wit
     expect(item).toEqual({
       parent: 'billing',
       document: {
-        name: 'POST 요청',
+        name: 'example.test/order',
         method: 'POST',
         url: 'https://example.test/order?key=***',
         settings: { origin: 'local' },
       },
     });
-  await sidebarViews.getByRole('button', { name: '컬렉션' }).click();
-  await expect(page.locator('.api-history-full')).toHaveCount(0);
+  await expect(page.locator('.api-history')).toHaveCount(0);
   await page.getByRole('button', { name: '가져오기', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '가져오기' })).toBeVisible();
 });
@@ -213,4 +241,48 @@ test('a damaged request exposes its raw source as its only menu action', async (
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('filing a live history request retains its body and replaces query credentials before storage', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-collections.html?tree&history&liveHistory&fileLive');
+  await page.getByRole('tab', { name: '요청 기록' }).click();
+  const order = page.locator('.api-history li').filter({ hasText: '/order?' });
+  await order.hover();
+  await order.getByRole('button', { name: '폴더에 저장', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'API 요청 저장' });
+  await dialog.getByRole('combobox', { name: '컬렉션', exact: true }).selectOption('/work/주문');
+  await dialog.getByRole('combobox', { name: '저장할 폴더' }).selectOption('billing');
+  await dialog.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const files = await page.evaluate(() => Reflect.get(window, 'savedApiRequests'));
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatchObject({
+    parent: 'billing',
+    document: {
+      url: 'https://example.test/order?token={{token}}&limit=5',
+      headers: [{ name: 'X-Client', value: 'desktop' }],
+      body: { type: 'json', text: '{"quantity":2}' },
+    },
+  });
+  expect(JSON.stringify(files)).not.toContain('fixture-value');
+});
+test('reopening the same history entry focuses one URL-named draft without sending it', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-collections.html?tree&workspace&history');
+  await page.getByRole('tab', { name: 'API', exact: true }).click();
+  await page
+    .getByRole('tablist', { name: 'API 목록 보기' })
+    .getByRole('tab', { name: '요청 기록' })
+    .click();
+  const source = page.locator('.api-history-entry').filter({ hasText: '/order?' });
+  await source.click();
+  await source.click();
+  const reopened = page.getByRole('tab', { name: /POST example.test\/order/ });
+  await expect(reopened).toHaveCount(1);
+  await expect(reopened).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.api-history li')).toHaveCount(2);
+  await expect(page.locator('.api-response:visible')).toHaveCount(0);
 });

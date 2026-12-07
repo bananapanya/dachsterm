@@ -62,7 +62,7 @@ function SourceDialog({ row, close }: { row: ApiRow; close(): void }) {
   }, [row.root, path]);
   const filename = row.kind === 'folder' ? path + '/folder.json' : path;
   return (
-    <Dialog title={t('api.source')} description={filename} close={close}>
+    <Dialog portal title={t('api.source')} description={filename} close={close}>
       {problem ? (
         <p role="alert">{problem}</p>
       ) : source === null ? (
@@ -89,6 +89,7 @@ export function CollectionDialog({ form, close }: { form: CollectionForm; close(
   };
   return (
     <Dialog
+      portal
       size="small"
       close={cancel}
       title={deleting ? t('api.deleteItem', { name: form.row.name }) : t(form.title)}

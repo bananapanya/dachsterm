@@ -3,7 +3,7 @@ import { defaultChoice, Dialog } from '../../../components/Dialog';
 import { SourcePicker } from '../../../components/SourcePicker';
 import { useLocale, useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
-import type { CollectionTree } from '../collections/model';
+import type { ApiRequestLocation, CollectionTree } from '../collections/model';
 import { effectiveOrigin } from '../request/origin';
 import { useRequestOrigin, type OriginAccess } from '../request/useRequestOrigin';
 import { EnvironmentSelector } from '../variables/EnvironmentSelector';
@@ -20,11 +20,13 @@ export default function RunnerPane({
   root,
   path,
   sources,
+  onEditRequest,
   active,
 }: {
   root: string;
   path: string;
   sources: OriginAccess;
+  onEditRequest?: (location: ApiRequestLocation) => void;
   active: boolean;
 }) {
   const locale = useLocale();
@@ -144,7 +146,7 @@ export default function RunnerPane({
       </header>
       {openedPerformance && (
         <div className="api-run-performance" hidden={mode !== 'performance'}>
-          <ServerMeasurement onBusyChange={setMeasuring} />
+          <ServerMeasurement root={root} onEdit={onEditRequest} onBusyChange={setMeasuring} />
         </div>
       )}
       <div hidden={mode !== 'functional'} className="api-run-functional">
@@ -321,6 +323,7 @@ export default function RunnerPane({
       </div>
       {confirm && (
         <Dialog
+          portal
           title={t('api.runner.production', { name: environment })}
           size="small"
           close={() => setConfirm(false)}

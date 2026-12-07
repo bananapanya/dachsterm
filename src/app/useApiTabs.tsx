@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { defaultChoice, Dialog } from '../components/Dialog';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useApiDiscard } from './useApiDiscard';
 import { tr } from '../lib/i18n';
-import { PlainTab } from './GroupTabBar';
+import { ApiTabHeader } from './ApiTabHeader';
 import { focusSelectedTab } from './WorkspaceGrid';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -12,15 +12,13 @@ import type { Profile } from '../lib/ipc';
 import type { VaultReady } from '../lib/useSource';
 import type { RequestData } from '../features/api/request/model';
 import { blankRequest, isBlankDraft } from '../features/api/request/draft';
-import { storeRequest } from '../features/api/collections/requestFolder';
-import type { DraftLocation } from '../features/api/request/useRequest';
+import { useSaveRequestAs } from './useSaveRequestAs';
 import { restoreMocks } from '../features/api/mock/restore';
-import { measurementSeed, type MeasurementSeed } from '../features/api/load/measurementSeed';
+import type { MeasurementSeed } from '../features/api/load/measurementSeed';
 const LoadPane = lazy(() => import('../features/api/load/LoadPane'));
 const ServerMeasurement = lazy(() => import('../features/api/load/ServerMeasurement'));
 const RunnerPane = lazy(() => import('../features/api/runner/RunnerPane'));
 const MockPane = lazy(() => import('./ApiMockWorkspacePane'));
-const SaveDraftDialog = lazy(() => import('../features/api/collections/SaveDraftDialog'));
 const VariablePane = lazy(() => import('../features/api/variables/VariablePane'));
 const TcpPane = lazy(() => import('../features/api/tcp/TcpPane'));
 const ApiPane = lazy(() => import('./ApiWorkspacePane'));
@@ -30,6 +28,8 @@ type Entry = ApiRequestLocation & {
   dirty: boolean;
   initial?: RequestData;
   measurement?: MeasurementSeed;
+  sourceTab?: string;
+  sourceLocation?: ApiRequestLocation;
   production?: string | null;
 };
 const ref = (id: string): ApiTab => ({ kind: 'api', id });
@@ -46,34 +46,37 @@ export function useApiTabs(
   }, [fail]);
   const [entries, setEntries] = useState<Entry[]>([]);
   const recent = useRef<string[]>([]);
-  const [saveAs, setSaveAs] = useState<{
-    root: string;
-    document: RequestData;
-    finish(location: DraftLocation | null): void;
-  } | null>(null);
+  const saving = useSaveRequestAs();
   const [sidebarTask, setSidebarTask] = useState<{ action: 'find' | 'import' } | null>(null);
-  const [confirm, setConfirm] = useState<{
-    title: string;
-    finish: (discard: boolean) => void;
-  } | null>(null);
+  const { setConfirm, dialog: discardDialog } = useApiDiscard();
   const hasUnsaved = entries.some((e) => e.dirty);
   const find = (key: string) => entries.find((e) => tabKey(ref(e.id)) === key);
-  const forget = (entry: Entry) => {
-    recent.current = recent.current.filter((id) => id !== entry.id);
-    setEntries((old) => old.filter((e) => e.id !== entry.id));
-    workspace.close(tabKey(ref(entry.id)));
-  };
-  const close = (key: string) => {
-    const entry = find(key);
-    if (!entry) return false;
-    if (entry.dirty)
+  function closeGroup(keys: string[], closeOther?: (key: string) => void) {
+    const targets = new Set(keys);
+    const apiTabs = entries.filter((entry) => targets.has(tabKey(ref(entry.id))));
+    const ids = new Set(apiTabs.map((entry) => entry.id));
+    const apply = () => {
+      recent.current = recent.current.filter((id) => !ids.has(id));
+      setEntries((old) => old.filter((entry) => !ids.has(entry.id)));
+      const apiKeys = new Set(apiTabs.map((entry) => tabKey(ref(entry.id))));
+      for (const key of keys) {
+        if (apiKeys.has(key)) workspace.close(key);
+        else closeOther?.(key);
+      }
+    };
+    const dirty = apiTabs.filter((entry) => entry.dirty);
+    if (dirty.length)
       setConfirm({
-        title: entry.name,
+        title: dirty.map((entry) => entry.name).join(', '),
         finish: (discard) => {
-          if (discard) forget(entry);
+          if (discard) apply();
         },
       });
-    else forget(entry);
+    else apply();
+  }
+  const close = (key: string) => {
+    if (!find(key)) return false;
+    closeGroup([key]);
     return true;
   };
   function update(
@@ -87,13 +90,21 @@ export function useApiTabs(
       return old.map((e) => (e.id === id ? { ...e, ...patch } : e));
     });
   }
-  const finish = (discard: boolean) => {
-    confirm?.finish(discard);
-    setConfirm(null);
-  };
-  function open(location: ApiRequestLocation & { measurement?: MeasurementSeed }, newTab = false) {
+  function open(
+    location: ApiRequestLocation & Pick<Entry, 'measurement' | 'sourceTab' | 'sourceLocation'>,
+    newTab = false,
+  ) {
     if (location.initial) {
-      draft(location.initial, location.root);
+      const existing =
+        !newTab &&
+        location.historyId !== undefined &&
+        entries.find(
+          (entry) => entry.historyId === location.historyId && entry.root === location.root,
+        );
+      if (existing) {
+        workspace.open(ref(existing.id));
+        closeDrawer();
+      } else draft(location.initial, location.root, false, location);
       return;
     }
     const current =
@@ -110,36 +121,61 @@ export function useApiTabs(
     workspace.open(ref(id));
     closeDrawer();
   }
-  function draft(initial: RequestData, root: string, keepSidebar = false) {
+  function draft(
+    initial: RequestData,
+    root: string,
+    keepSidebar = false,
+    history?: ApiRequestLocation,
+  ) {
     const id = crypto.randomUUID();
     setEntries((old) => [
       ...old,
       {
         root,
-        path: '',
+        path: history?.path ?? '',
         name: initial.name,
         method: initial.method,
         initial,
         id,
-        dirty: !isBlankDraft(initial),
+        historyId: history?.historyId,
+        historySnapshot: history?.historySnapshot,
+        historyEnvironment: history?.historyEnvironment,
+        dirty: history?.historyId === undefined && !isBlankDraft(initial),
       },
     ]);
     workspace.open(ref(id));
     if (!keepSidebar) closeDrawer();
   }
-  function openMeasurement(measurement?: MeasurementSeed) {
+  function openMeasurement(
+    measurement?: MeasurementSeed,
+    sourceTab?: string,
+    sourceLocation?: ApiRequestLocation,
+  ) {
     open(
       {
         root: '',
         path: '',
-        name: tr('api.load.serverMeasurement'),
+        name: sourceLocation
+          ? tr('api.load.serverMeasurement') + ' · ' + sourceLocation.name
+          : tr('api.load.serverMeasurement'),
         method: null,
         documentKind: 'serverMeasurement',
         measurement,
+        sourceTab,
+        sourceLocation,
       },
-      !!measurement,
+      !!measurement || !!sourceLocation,
     );
   }
+  const openFromSidebar = useEffectEvent((location: ApiRequestLocation) =>
+    openMeasurement(undefined, undefined, location),
+  );
+  useEffect(() => {
+    const start = (event: Event) =>
+      openFromSidebar((event as CustomEvent<ApiRequestLocation>).detail);
+    window.addEventListener('dachsterm-api-measure-location', start);
+    return () => window.removeEventListener('dachsterm-api-measure-location', start);
+  }, []);
   const focused = find(workspace.focusedGroup.active ?? '');
   const focusedId = focused?.id;
   useEffect(() => {
@@ -186,6 +222,7 @@ export function useApiTabs(
     order: entries.map((e) => ref(e.id)),
     hasUnsaved,
     close,
+    closeGroup,
     open,
     relocate(root: string, path: string, next: string) {
       setEntries((old) =>
@@ -210,23 +247,15 @@ export function useApiTabs(
       ),
     renderTab(tab: ApiTab, active: boolean, select: () => void) {
       const entry = find(tabKey(tab));
+      const key = tabKey(tab);
       return (
         entry && (
-          <PlainTab
-            tabKey={tabKey(tab)}
-            title={`${entry.method ?? ''} ${entry.name}`.trim()}
+          <ApiTabHeader
+            entry={entry}
+            tabKey={key}
             active={active}
-            dirty={entry.dirty}
-            badge={
-              entry.production && (
-                <span className="api-production" title={tr('api.vars.production')}>
-                  {' '}
-                  ⚠ {entry.production}
-                </span>
-              )
-            }
             select={select}
-            close={() => close(tabKey(tab))}
+            close={() => close(key)}
           />
         )
       );
@@ -237,7 +266,16 @@ export function useApiTabs(
         entry && (
           <Suspense fallback={null}>
             {entry.documentKind === 'serverMeasurement' ? (
-              <ServerMeasurement initial={entry.measurement} />
+              <ServerMeasurement
+                initial={entry.measurement}
+                initialLocation={entry.sourceLocation}
+                onEdit={(location) => {
+                  const original = entries.find((e) => e.id === entry.sourceTab);
+                  if (original && location === entry.sourceLocation)
+                    workspace.open(ref(original.id));
+                  else open(location);
+                }}
+              />
             ) : entry.documentKind === 'load' ? (
               <LoadPane
                 root={entry.root}
@@ -253,6 +291,7 @@ export function useApiTabs(
                 root={entry.root}
                 path={entry.path}
                 sources={sources}
+                onEditRequest={open}
                 active={active}
               />
             ) : entry.documentKind === 'mock' ? (
@@ -286,17 +325,24 @@ export function useApiTabs(
             ) : (
               <ApiPane
                 {...sources}
-                onMeasure={(doc, inherited) => openMeasurement(measurementSeed(doc, inherited))}
+                onMeasure={(seed, document) =>
+                  openMeasurement(seed, entry.id, {
+                    root: entry.root,
+                    path: entry.path,
+                    method: document.method,
+                    name: entry.name,
+                    ...(entry.path ? {} : { initial: document, historyId: entry.historyId }),
+                  })
+                }
                 tabKey={tabKey(tab)}
+                saveCopy={(document) => saving.copy(document, entry, open)}
                 create={
                   entry.initial && {
                     initial: entry.initial,
-                    saveAs: (document, folder) =>
-                      folder
-                        ? storeRequest(folder, document)
-                        : new Promise((finish) =>
-                            setSaveAs({ root: entry.root, document, finish }),
-                          ),
+                    fromHistory: entry.historyId !== undefined,
+                    partialHistory: entry.historyId !== undefined && !entry.historySnapshot,
+                    saveAs: (document, folder, choose) =>
+                      saving.store(document, entry.root, folder, choose),
                     saved: (location) =>
                       setEntries((old) =>
                         old.map((e) =>
@@ -332,33 +378,6 @@ export function useApiTabs(
         )
       );
     },
-    dialog: saveAs ? (
-      <Suspense fallback={null}>
-        <SaveDraftDialog
-          initialRoot={saveAs.root}
-          document={saveAs.document}
-          finish={(location) => {
-            saveAs.finish(location);
-            setSaveAs(null);
-          }}
-        />
-      </Suspense>
-    ) : (
-      confirm && (
-        <Dialog
-          size="small"
-          title={tr('api.discardTitle')}
-          description={confirm.title}
-          close={() => finish(false)}
-        >
-          <div className="form-actions">
-            <button ref={defaultChoice} onClick={() => finish(false)}>
-              {tr('common.cancel')}
-            </button>
-            <button onClick={() => finish(true)}>{tr('api.discard')}</button>
-          </div>
-        </Dialog>
-      )
-    ),
+    dialog: saving.dialog ?? discardDialog,
   };
 }

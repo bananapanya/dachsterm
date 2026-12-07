@@ -67,8 +67,7 @@ export async function testApiSoap(page) {
   );
   try {
     await showSidebarView(page, 'API');
-    await page.getByRole('button', { name: '컬렉션 추가' }).click();
-    await page.getByRole('menuitem', { name: '가져오기', exact: true }).click();
+    await page.getByRole('button', { name: '가져오기', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'URL', exact: true }).click();
     await dialog

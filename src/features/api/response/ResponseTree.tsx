@@ -154,13 +154,28 @@ function roots(source: string, xml: boolean, filter: string) {
   }
   return [treeRow('', '$', root)];
 }
+function automaticExpansion(roots: Row[]) {
+  const expanded = new Set<string>();
+  const pending = roots.map((row) => ({ row, level: 0 }));
+  // Count visible rows before opening each level so a wide branch cannot expand the whole document.
+  for (let i = 0; i < pending.length; i++) {
+    const { row, level } = pending[i];
+    if (!row.children || level >= 6 || pending.length + row.children.count > 100) continue;
+    expanded.add(row.path);
+    for (let j = 0; j < row.children.count; j++)
+      pending.push({ row: row.children.child(j), level: level + 1 });
+  }
+  return expanded;
+}
 export function ResponseTree({
+  depth,
   source,
   xml,
   filter,
   onCheck,
   onExtract,
 }: {
+  depth: string;
   source: string;
   xml: boolean;
   filter: string;
@@ -168,13 +183,14 @@ export function ResponseTree({
   onExtract?: AddExtraction;
 }) {
   const t = useTranslation();
-  const [depth, setDepth] = useState(1);
   const [overrides, setOverrides] = useState(new Map<string, boolean>());
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const [error, setError] = useState(false);
   const [scroll, setScroll] = useState(0);
   const [height, setHeight] = useState(300);
   const host = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const pendingFocus = useRef<number | null>(null);
   const parsed = useMemo(() => {
     try {
       return roots(source, xml, filter.trim());
@@ -182,17 +198,21 @@ export function ResponseTree({
       return null;
     }
   }, [source, xml, filter]);
+  const automatic = useMemo(() => automaticExpansion(parsed ?? []), [parsed]);
   const rows = useMemo(() => {
     const list: { row: Row; level: number; open: boolean }[] = [];
     const visit = (row: Row, level: number) => {
-      const open = !!row.children && (overrides.get(row.path) ?? level < depth);
+      const open =
+        !!row.children &&
+        (overrides.get(row.path) ??
+          (depth === 'auto' ? automatic.has(row.path) : level < Number(depth)));
       list.push({ row, level, open });
       if (open && row.children)
         for (let i = 0; i < row.children.count; i++) visit(row.children.child(i), level + 1);
     };
     parsed?.forEach((r) => visit(r, 0));
     return list;
-  }, [parsed, overrides, depth]);
+  }, [parsed, overrides, depth, automatic]);
   useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -203,6 +223,29 @@ export function ResponseTree({
     return () => observer.disconnect();
   }, [parsed]);
   const first = Math.min(Math.max(0, Math.floor(scroll / 24) - 4), Math.max(0, rows.length - 1));
+  const visible = rows.slice(first, first + Math.ceil(height / 24) + 8);
+  const tabStop = visible.some(({ row }) => row.path === active) ? active : visible[0]?.row.path;
+  function focusRow(index: number) {
+    const element = host.current;
+    if (!element || !rows[index]) return;
+    const top = index * 24;
+    if (top < element.scrollTop) element.scrollTop = top;
+    else if (top + 24 > element.scrollTop + element.clientHeight)
+      element.scrollTop = top + 24 - element.clientHeight;
+    pendingFocus.current = index;
+    setScroll(element.scrollTop);
+    setActive(rows[index].row.path);
+  }
+  useLayoutEffect(() => {
+    if (pendingFocus.current === null) return;
+    const target = host.current?.querySelector<HTMLButtonElement>(
+      `[data-index="${pendingFocus.current}"]`,
+    );
+    if (target) {
+      target.focus({ preventScroll: true });
+      pendingFocus.current = null;
+    }
+  }, [active, first, rows]);
   const toggle = (path: string, open: boolean) =>
     setOverrides((old) => new Map(old).set(path, !open));
   function copyMenu(row: Row, at: { x: number; y: number }) {
@@ -236,20 +279,6 @@ export function ResponseTree({
   if (!parsed) return <p role="alert">{t('api.invalidFilterBody')}</p>;
   return (
     <>
-      <label className="api-depth">
-        {t('api.depth')}{' '}
-        <select
-          value={depth}
-          onChange={(e) => {
-            setDepth(Number(e.target.value));
-            setOverrides(new Map());
-          }}
-        >
-          {[0, 1, 2, 3].map((n) => (
-            <option key={n}>{n}</option>
-          ))}
-        </select>
-      </label>
       {error && <span role="alert">{t('api.copyFailed')}</span>}
       <div
         ref={host}
@@ -259,18 +288,21 @@ export function ResponseTree({
         aria-label={t('api.pretty')}
       >
         <div style={{ height: rows.length * 24, position: 'relative' }}>
-          {rows.slice(first, first + Math.ceil(height / 24) + 8).map(({ row, level, open }, i) => (
+          {visible.map(({ row, level, open }, i) => (
             <button
               type="button"
               role="treeitem"
               aria-level={level + 1}
               aria-expanded={row.children ? open : undefined}
+              data-index={first + i}
+              tabIndex={row.path === tabStop ? 0 : -1}
               key={row.path}
               style={{
                 top: (first + i) * 24,
                 paddingInlineStart: `calc(var(--space-sm) + ${level} * var(--space-md))`,
               }}
               title={row.path}
+              onFocus={() => setActive(row.path)}
               onClick={() => row.children && toggle(row.path, open)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -280,12 +312,45 @@ export function ResponseTree({
                 if (isMenuKey(e)) {
                   e.preventDefault();
                   copyMenu(row, anchorBelow(e.currentTarget));
+                  return;
                 }
+                const index = first + i;
+                switch (e.key) {
+                  case 'ArrowDown':
+                    focusRow(index + 1);
+                    break;
+                  case 'ArrowUp':
+                    focusRow(index - 1);
+                    break;
+                  case 'Home':
+                    focusRow(0);
+                    break;
+                  case 'End':
+                    focusRow(rows.length - 1);
+                    break;
+                  case 'ArrowRight':
+                    if (open) focusRow(index + 1);
+                    else if (row.children) toggle(row.path, open);
+                    break;
+                  case 'ArrowLeft':
+                    if (open) toggle(row.path, open);
+                    else {
+                      let parent = index - 1;
+                      while (parent >= 0 && rows[parent].level >= level) parent--;
+                      focusRow(parent);
+                    }
+                    break;
+                  default:
+                    return;
+                }
+                e.preventDefault();
               }}
             >
-              <span>{row.children ? (open ? '▾' : '▸') : ''}</span>{' '}
-              {row.label && <b>{row.label} </b>}
-              {row.summary}
+              <span className="api-tree-disclosure" aria-hidden="true">
+                {row.children ? (open ? '▾' : '▸') : ''}
+              </span>
+              {row.label && <b className="api-tree-key">{row.label} </b>}
+              <span className="api-tree-value">{row.summary}</span>
             </button>
           ))}
         </div>

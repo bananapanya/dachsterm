@@ -33,6 +33,7 @@ export type TabActions = {
   reconnect: (session: TerminalSession) => void;
   /** Closes any tab by its key, with the checks each kind needs. */
   close: (key: string) => void;
+  closeGroup: (keys: string[]) => void;
   /** File tabs, which can read their file again and show its Git history. */
   files: {
     reloadable: (key: string) => boolean;
@@ -139,9 +140,7 @@ export function useTabMenu({
         if (session) session.view.set({ kube: !session.view.snapshot().kube, kubeTerminal: false });
       },
       closeOthers: () =>
-        group.tabs.map(tabKey).forEach((other) => {
-          if (other !== key) actions.close(other);
-        }),
+        actions.closeGroup(group.tabs.map(tabKey).filter((other) => other !== key)),
     };
     const can = session ? capabilities(session) : null;
     const entries = tabMenuEntries({

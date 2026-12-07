@@ -64,6 +64,23 @@ fn named_sequences_peek_without_advancing_and_survive_reopen() {
     assert!(s.env_path("../elsewhere", true).is_err());
 }
 #[test]
+fn measurement_origin_follows_request_environment_then_collection() {
+    let (tmp, scopes) = setup();
+    let check = |environment, request| {
+        local_origin(&scopes.root, tmp.path(), environment, request).unwrap()
+    };
+    assert!(check("", ""));
+    let mut manifest = files::read_json(&scopes.root.join("collection.json")).unwrap();
+    manifest["origin"] = json!("ssh-profile");
+    files::write_json(&scopes.root.join("collection.json"), &manifest, true).unwrap();
+    assert!(!check("", ""));
+    assert!(check("", "local"));
+    edit::update_environment(&scopes, "dev", vec![], None, Some("local".into())).unwrap();
+    assert!(check("dev", ""));
+    assert!(!check("dev", "ssh-profile"));
+}
+
+#[test]
 fn tls_verification_uses_request_then_collection_then_secure_default() {
     let (tmp, scopes) = setup();
     let resolve = |request| {

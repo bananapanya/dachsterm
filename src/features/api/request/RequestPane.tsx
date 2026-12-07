@@ -1,5 +1,6 @@
-import { ExampleDialog } from './ExampleDialog';
-import { exampleFromResponse } from './credentials';
+import { measurementSeed, type MeasurementSeed } from '../load/measurementSeed';
+import { requestDisplayName } from './draft';
+import { useResponseExample } from './ExampleDialog';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { SourcePicker } from '../../../components/SourcePicker';
 import { useRequestOrigin, type OriginAccess } from './useRequestOrigin';
@@ -11,10 +12,11 @@ import { ResizeHandle } from '../../../components/ResizeHandle';
 import { useTranslation } from '../../../lib/i18n';
 import { TemplateEditor } from '../variables/TemplateEditor';
 import { MethodPicker, RequestContext } from './RequestControls';
+import { useRequestShortcuts } from './useRequestShortcuts';
 import { SaveRequestButton } from './SaveRequestButton';
 import { useSelectedEnvironment, useVariableState } from '../variables/state';
 import ResponsePane from '../response/ResponsePane';
-import { privateField, publicExample, queryRows, type RequestData, type Row } from './model';
+import { privateField, queryRows, type RequestData } from './model';
 import RequestFields, { type Section } from './RequestFields';
 import { RequestSections } from './RequestSections';
 import { useRequest, type NewRequest } from './useRequest';
@@ -25,12 +27,13 @@ import './request.css';
 type Props = OriginAccess & {
   tabKey?: string;
   create?: NewRequest;
+  saveCopy?: (document: RequestData) => Promise<void>;
   root: string;
   path: string;
   active: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onEditEnvironment?: () => void;
-  onMeasure?: (draft: RequestData, inherited?: Row[]) => void;
+  onMeasure?: (seed: MeasurementSeed, document: RequestData) => void;
   onMetadata?: (method: string, name: string, production: string | null) => void;
 };
 export default function RequestPane({
@@ -55,7 +58,7 @@ export default function RequestPane({
     env?.origin,
     environmentState.state?.collectionOrigin,
   );
-  const req = useRequest(root, path, environment || null, inherited, create);
+  const req = useRequest(root, path, environment || null, inherited, create, actions.saveCopy);
   const origin = useRequestOrigin(
     { profiles, live, vaultReady },
     req.draft?.settings?.origin ?? '',
@@ -70,7 +73,7 @@ export default function RequestPane({
   const [side, setSide] = useState(() => readSetting('dachsterm.api.responsePosition') === 'right'),
     [extent, setExtent] = useState({ width: 0, height: 0 });
   const [split, setSplit] = useState(0.5);
-  const [example, setExample] = useState<string | null>(null);
+  const example = useResponseExample(req, () => setSection('docs'));
   const { base, draft, conflict } = req;
   const curl = useCurlPaste((doc) => {
     req.setSecret('');
@@ -85,7 +88,8 @@ export default function RequestPane({
     }));
   });
   const displayedMethod = draft?.method;
-  const displayedName = (conflict ?? base)?.document.name;
+  const displayedName =
+    create && draft ? requestDisplayName(draft) : (conflict ?? base)?.document.name;
   const production = env?.production ? env.name : null;
   const reportMetadata = useEffectEvent((method: string, name: string, warning: string | null) =>
     actions.onMetadata?.(method, name, warning),
@@ -98,29 +102,14 @@ export default function RequestPane({
   useEffect(() => {
     changed(req.dirty);
   }, [req.dirty]);
-  const shortcut = useEffectEvent((e: KeyboardEvent) => {
-    if (
-      !active ||
-      (!e.ctrlKey && !e.metaKey) ||
-      e.altKey ||
-      e.shiftKey ||
-      e.isComposing ||
-      (e.key === 'Enter' && e.target instanceof Element && e.target.closest('.api-bulk-editor')) ||
-      document.querySelector('dialog[open]')
-    )
-      return;
-    if (e.key.toLowerCase() !== 's' && e.key !== 'Enter') return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.repeat) return;
-    if (e.key === 'Enter') void send();
-    else if (req.dirty) void req.save();
-  });
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => shortcut(e);
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, []);
+  useRequestShortcuts(
+    active,
+    send,
+    () => {
+      if (req.dirty || create) void req.save();
+    },
+    () => void req.save(false, undefined, true),
+  );
   useEffect(() => {
     const node = host.current;
     if (!node) return;
@@ -154,13 +143,12 @@ export default function RequestPane({
     <div className="api-request-shell">
       {draft && base && (
         <header className="api-request-chrome">
-          {' '}
           <div className="api-request-title">
-            <span className="api-request-path" title={root + '/' + path}>
+            <span className="api-request-path" title={path ? root + '/' + path : displayedName}>
               {[
                 root.split(/[\\/]/).filter(Boolean).at(-1),
                 ...path.split('/').slice(0, -1),
-                draft.name,
+                displayedName,
               ]
                 .filter(Boolean)
                 .join(' › ')}
@@ -177,7 +165,11 @@ export default function RequestPane({
             <SaveRequestButton
               tabKey={tabKey}
               draft={!!create}
-              disabled={!req.dirty || req.saving || !!conflict}
+              disabled={(!req.dirty && !create) || req.saving || !!conflict}
+              choose={
+                create || actions.saveCopy ? () => void req.save(false, undefined, true) : undefined
+              }
+              busy={req.saving}
               save={(folder) => void req.save(false, folder)}
             />
           </div>
@@ -211,7 +203,24 @@ export default function RequestPane({
             </div>
             <SendRequest
               running={req.running}
-              measure={onMeasure && (() => onMeasure(draft, base?.inheritedHeaders))}
+              measure={
+                onMeasure &&
+                (() =>
+                  onMeasure(
+                    measurementSeed(draft, base.inheritedHeaders, {
+                      inheritedAuth: base.inheritedAuth,
+                      secret: req.secret,
+                      root,
+                      path,
+                      environment,
+                      historyOnly: !!create?.partialHistory,
+                      remote: effectiveOrigin(draft.settings?.origin, inherited) !== 'local',
+                      clientCertificates: environmentState.state?.clientCertificates,
+                      verifyTls: environmentState.state?.collectionVerifyTls,
+                    }),
+                    draft,
+                  ))
+              }
               ready={!!origin.source}
               send={send}
               cancel={req.cancel}
@@ -312,8 +321,8 @@ export default function RequestPane({
         />
         {response ? (
           <div className="api-response-slot">
-            {orientation}
             <ResponsePane
+              layoutControl={orientation}
               response={response}
               previous={req.responses[1] ?? null}
               root={root}
@@ -346,18 +355,7 @@ export default function RequestPane({
                 }));
                 setSection('variables');
               }}
-              onSaveExample={
-                response.sensitive
-                  ? undefined
-                  : () => {
-                      setExample(
-                        exampleFromResponse(response, req.secret, [
-                          ...(draft?.headers ?? []),
-                          ...(base?.inheritedHeaders ?? []),
-                        ]),
-                      );
-                    }
-              }
+              onSaveExample={response.sensitive ? undefined : () => example.capture(response)}
             />
           </div>
         ) : (
@@ -371,29 +369,7 @@ export default function RequestPane({
         )}
       </div>
       {curl.dialog}
-      {example !== null && response && (
-        <ExampleDialog
-          value={example}
-          change={setExample}
-          close={() => setExample(null)}
-          save={() => {
-            req.edit((d) => ({
-              ...d,
-              examples: [
-                ...(d.examples ?? []),
-                {
-                  status: response.status,
-                  body: publicExample(example, req.secret, [
-                    ...(d.headers ?? []),
-                    ...(base?.inheritedHeaders ?? []),
-                  ]),
-                },
-              ],
-            }));
-            setExample(null);
-          }}
-        />
-      )}
+      {example.dialog}
     </div>
   );
 }

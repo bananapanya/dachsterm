@@ -77,10 +77,12 @@ pub async fn api_collection_new(
     app: AppHandle,
     name: String,
     parent: Option<String>,
+    reuse_managed: Option<bool>,
 ) -> Result<String> {
     with_collection_state(app, move |state| {
         let name = name.trim();
         super::files::validate_name(name)?;
+        let reuse = reuse_managed.unwrap_or(false) && parent.is_none();
         let parent = collection_parent(state, parent.as_deref())?;
         for ancestor in parent.ancestors() {
             if super::files::nested_collection(ancestor)? {
@@ -88,6 +90,11 @@ pub async fn api_collection_new(
             }
         }
         let root = parent.join(name);
+        if reuse && root.try_exists().map_err(crate::failure::disk)? {
+            let checked = collection::canonical_root(&root)?;
+            collection::identity(&checked)?;
+            return register(&state.store, path_text(&checked)?, None);
+        }
         let staging = tempfile::Builder::new()
             .prefix(".collection-")
             .tempdir_in(&parent)

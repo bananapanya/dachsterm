@@ -3,7 +3,7 @@ import { useLocale } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import type { CollectionTree, OpenCollection } from './model';
 
-async function readCollections() {
+export async function readCollections() {
   const roots = await call<string[]>('api_collection_list');
   return Promise.all(
     roots.map(async (root): Promise<OpenCollection> => {

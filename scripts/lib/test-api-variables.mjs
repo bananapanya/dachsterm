@@ -9,14 +9,20 @@ export async function testApiVariables(page, root) {
   const credential = randomUUID(),
     ticket = randomUUID();
   const received = [];
+  let starts = 0;
   const server = createServer((req, res) => {
     if (req.url === '/start') {
+      starts++;
       res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Set-Cookie', 'replay=ready; Path=/');
       res.end(JSON.stringify({ ticket }));
     } else {
+      const sequence = received.length === 0 ? '001' : '002';
       received.push(
-        req.url === '/verify/' + ticket + '?n=001' &&
-          req.headers.authorization === 'Bearer ' + credential,
+        req.url === '/verify/' + ticket + '?n=' + sequence &&
+          req.headers.authorization === 'Bearer ' + credential &&
+          req.headers.cookie?.includes('replay=ready') &&
+          req.headers['x-trace'] === 'a, b',
       );
       res.writeHead(received.at(-1) ? 204 : 400).end();
     }
@@ -47,6 +53,10 @@ export async function testApiVariables(page, root) {
         {
           url: '{{baseUrl}}/verify/{{sessionId}}?n={{$seq 3}}',
           auth: { type: 'bearer', secret: '{{credential}}' },
+          headers: [
+            { name: 'X-Trace', value: 'a' },
+            { name: 'X-Trace', value: 'b' },
+          ],
         },
       ],
     ]) {
@@ -71,12 +81,12 @@ export async function testApiVariables(page, root) {
     await pane.getByRole('button', { name: '환경 추가' }).click();
     await pane.getByRole('textbox', { name: '환경 이름' }).fill(envName);
     await pane.getByRole('button', { name: '추가', exact: true }).click();
-    await pane.getByRole('button', { name: '행 추가' }).click();
     await pane.getByLabel('1행 이름').fill('baseUrl');
     await pane
+      .getByRole('row')
+      .filter({ has: page.getByLabel('1행 이름') })
       .getByRole('textbox', { name: '값', exact: true })
       .fill('http://127.0.0.1:' + server.address().port);
-    await pane.getByRole('button', { name: '행 추가' }).click();
     await pane.getByLabel('2행 이름').fill('credential');
     const row = pane.getByRole('row').filter({ has: page.getByLabel('2행 이름') });
     await row.getByRole('checkbox', { name: '비밀', exact: true }).check();
@@ -100,14 +110,60 @@ export async function testApiVariables(page, root) {
     };
     const start = await open('시작');
     await start.getByLabel('환경', { exact: true }).selectOption('env:' + envName);
+    await start.getByRole('tab', { name: '변수·추출' }).click();
+    const vars = start.locator('.api-variable-rules table').first();
+    await vars.getByLabel('1행 값').fill('false');
+    await start.getByLabel('변수 이름', { exact: true }).last().fill('unfinished');
+    await start.getByRole('tab', { name: '검증', exact: true }).click();
+    const rule = start.locator('.api-check-rule').first();
+    await rule.getByLabel('이름', { exact: true }).fill('status OK');
+    await expect(start.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
+    await rule.getByLabel('검증 대상').selectOption('status');
+    await rule.getByLabel('비교 방식').selectOption('eq');
+    await rule.getByLabel('기대값').fill('200');
+    await start.getByRole('tab', { name: '변수·추출' }).click();
+    await expect(vars.getByLabel('1행 값')).toHaveValue('false');
+    await vars.getByLabel('1행 이름').fill('flag');
+    await start.getByRole('button', { name: '저장', exact: true }).click();
+    await expect
+      .poll(
+        async () =>
+          (await invoke('api_request_read', { path: '시작.req.json' })).document.checks?.length,
+      )
+      .toBe(1);
+    const saved = (await invoke('api_request_read', { path: '시작.req.json' })).document;
+    assert.deepEqual(saved.variables, [{ name: 'flag', value: 'false' }]);
+    assert.equal(saved.extract.length, 1);
+    assert.equal(saved.extract[0].name, 'sessionId');
+    assert.equal(starts, 0);
     await start.getByRole('button', { name: '보내기', exact: true }).click();
-    await expect(start.getByRole('region', { name: '응답', exact: true })).toContainText('200 OK');
+    const response = start.getByRole('region', { name: '응답', exact: true });
+    await expect(response).toContainText('200 OK');
+    await response.getByRole('button', { name: '검증', exact: true }).click();
+    await expect(response.getByRole('listitem')).toHaveText(['통과 · status OK']);
+    assert.equal(starts, 1);
     const verify = await open('확인');
     await expect(verify.getByLabel('환경', { exact: true })).toHaveValue('env:' + envName);
     await expect(verify.getByTestId('api-url').locator('.editor-variable').first()).toBeVisible();
     await verify.getByRole('button', { name: '보내기', exact: true }).click();
     await expect(verify.getByRole('region', { name: '응답', exact: true })).toContainText('204');
     assert.deepEqual(received, [true]);
+    await verify.getByRole('button', { name: '보내기 옵션' }).click();
+    await page.getByRole('menuitem', { name: '이 요청으로 서버 성능 테스트…' }).click();
+    const measurement = page.getByTestId('api-server-measure').filter({ visible: true });
+    await measurement.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('2');
+    await measurement.getByRole('button', { name: '실행', exact: true }).click();
+    const samples = measurement
+      .getByRole('table', { name: '요청별 측정 결과' })
+      .locator('tbody tr');
+    await expect(samples).toHaveCount(2, { timeout: 15000 });
+    await expect(samples.getByRole('cell', { name: '204', exact: true })).toHaveCount(2);
+    assert.deepEqual(received, [true, true, true]);
+    const visible = await measurement.innerText();
+    assert(!visible.includes(ticket) && !visible.includes(credential));
+    console.log(
+      'PASS original request replay resolves OS credentials and runtime path, snapshots sequence once, preserves duplicate headers and collection cookie, and keeps resolved secrets out of results',
+    );
     console.log(
       'PASS shared environment, secure credential, runtime extraction and non-consuming sequence preview across native request tabs',
     );

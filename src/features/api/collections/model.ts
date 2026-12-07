@@ -34,6 +34,9 @@ export type ApiRow = {
 
 export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name'> & {
   initial?: import('../request/model').RequestData;
+  historyId?: number;
+  historySnapshot?: boolean;
+  historyEnvironment?: string | null;
   documentKind?: 'variables' | 'mock' | 'runner' | 'load' | 'serverMeasurement';
 };
 export type OpenApiRequest = (location: ApiRequestLocation, newTab?: boolean) => void;

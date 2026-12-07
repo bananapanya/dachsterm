@@ -12,7 +12,9 @@ import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { treeKey, typeAhead } from '../../../lib/treeNavigation';
 import type { SidebarRow } from '../load/LoadList';
-import { onRequestFiled } from './requestFolder';
+import { onRequestFiled, rememberRequestFolder } from './requestFolder';
+import { markFolder } from './requestFolderDrag';
+import { canMeasure, measureTarget, dropMeasurement } from './requestMeasurement';
 import {
   dropAction,
   parentOf,
@@ -51,6 +53,7 @@ export function CollectionTreeView({
   const stop = rows.find((row) => row.key === selected)?.key ?? rows[0]?.key;
   const typed = useRef({ text: '', at: -Infinity });
   const gesture = useRef<Gesture | null>(null);
+  const measureOver = useRef<HTMLElement | null>(null);
   const [over, setOver] = useState<DropPoint | null>(null);
   const ignoreClick = useRef(false);
   const filed = useRef<string | null>(null);
@@ -98,6 +101,7 @@ export function CollectionTreeView({
 
   function endDrag() {
     gesture.current = null;
+    measureOver.current = markFolder(measureOver.current, null);
     setOver(null);
   }
 
@@ -120,8 +124,11 @@ export function CollectionTreeView({
         if (!g.active && Math.hypot(event.clientX - g.x, event.clientY - g.y) < 5) return;
         g.active = true;
         ignoreClick.current = true;
-        const point = pointAt(event);
+        const measure = canMeasure(g.source) ? measureTarget(event.clientX, event.clientY) : null;
+        measureOver.current = markFolder(measureOver.current, measure);
+        const point = measure || searching ? null : pointAt(event);
         setOver(point && dropAction(g.source, point, movableRows) ? point : null);
+        if (measure) return;
         const bounds = list.current!.getBoundingClientRect();
         if (event.clientY < bounds.top + 16) list.current!.scrollTop -= 16;
         else if (event.clientY > bounds.bottom - 16) list.current!.scrollTop += 16;
@@ -131,6 +138,13 @@ export function CollectionTreeView({
         if (!g || g.pointer !== event.pointerId) return;
         endDrag();
         if (!g.active) return;
+        const measure = canMeasure(g.source) ? measureTarget(event.clientX, event.clientY) : null;
+        if (measure) {
+          const { root, path, name, method } = g.source;
+          dropMeasurement(measure, { root, path, name, method });
+          return;
+        }
+        if (searching) return;
         const point = pointAt(event);
         const action = point && dropAction(g.source, point, movableRows);
         if (point && action) move(g.source.root, point.row.root, action);
@@ -161,7 +175,14 @@ export function CollectionTreeView({
                 if (element) buttons.current.set(row.key, element);
                 else buttons.current.delete(row.key);
               }}
-              onFocus={() => select(row.key)}
+              onFocus={() => {
+                select(row.key);
+                if (!row.error && !row.document)
+                  rememberRequestFolder({
+                    root: row.root,
+                    parent: directory ? row.path : parentOf(row.path),
+                  });
+              }}
               onClick={() => {
                 if (ignoreClick.current) {
                   ignoreClick.current = false;
@@ -186,7 +207,7 @@ export function CollectionTreeView({
                   row.document ||
                   event.button !== 0 ||
                   !event.isPrimary ||
-                  searching ||
+                  (searching && !canMeasure(row)) ||
                   !row.path ||
                   row.error
                 )

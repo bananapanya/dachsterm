@@ -81,16 +81,20 @@ export function ResponseBody(props: BodyProps) {
 function FormattedCode({
   source,
   language,
+  format,
+  onReady,
 }: {
   source: string;
-  language: 'json' | 'xml' | 'html';
+  language: 'json' | 'xml' | 'html' | 'plaintext';
+  format: boolean;
+  onReady: (handle: { find?(): void }) => void;
 }) {
   const t = useTranslation();
   const { CodeEditor } = useApiEditors();
   type FormatResult = { text: string } | { failed: true };
   const [html, setHtml] = useState<{ source: string; result: FormatResult } | null>(null);
   useEffect(() => {
-    if (language !== 'html') return;
+    if (!format || language !== 'html') return;
     const worker = new Worker(new URL('./formatHtml.worker.ts', import.meta.url), {
       type: 'module',
     });
@@ -98,40 +102,50 @@ function FormattedCode({
     worker.onerror = () => setHtml({ source, result: { failed: true } });
     worker.postMessage(source);
     return () => worker.terminate();
-  }, [source, language]);
+  }, [source, language, format]);
   const formatted = useMemo((): FormatResult | null => {
+    if (!format || language === 'plaintext') return { text: source };
     if (language === 'html') return null;
     try {
       return { text: formatBody(language, source) };
     } catch {
       return { failed: true };
     }
-  }, [language, source]);
-  const result = language === 'html' && html?.source === source ? html.result : formatted;
-  if (!result)
-    return (
-      <p className="api-response-details" role="status">
-        {t('api.formatting')}
-      </p>
-    );
-  if ('failed' in result)
-    return (
-      <p className="api-response-details" role="alert">
-        {t('api.request.formatInvalid')}
-      </p>
-    );
+  }, [language, source, format]);
+  const result = format && language === 'html' && html?.source === source ? html.result : formatted;
   return (
-    <CodeEditor value={result.text} language={language} readOnly ariaLabel={t('api.formatted')} />
+    <>
+      {!result && (
+        <span role="status" className="api-body-notice">
+          {t('api.formatting')}
+        </span>
+      )}
+      {result && 'failed' in result && (
+        <span role="status" className="api-body-notice">
+          {t('api.formatFallback')}
+        </span>
+      )}
+      <CodeEditor
+        value={result && 'text' in result ? result.text : source}
+        language={language}
+        readOnly
+        ariaLabel={t('api.bodyCode')}
+        onReady={onReady}
+      />
+    </>
   );
 }
 function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: BodyProps) {
   const t = useTranslation(),
-    { CodeEditor, DiffEditor, Pdf } = useApiEditors();
+    { DiffEditor, Pdf } = useApiEditors();
   const mime = contentType(response);
   const binary = /^(image\/|application\/pdf)/i.test(mime);
-  const [mode, setMode] = useState<'raw' | 'pretty' | 'formatted' | 'preview' | 'diff'>(
-    binary ? 'preview' : 'pretty',
+  const [mode, setMode] = useState<'code' | 'tree' | 'preview' | 'diff'>(
+    binary ? 'preview' : 'code',
   );
+  const [format, setFormat] = useState(true);
+  const [treeOpened, setTreeOpened] = useState(false);
+  const [depth, setDepth] = useState('auto');
   const pendingFind = useRef(false);
   const handleRef = useRef<{ find?(): void } | null>(null);
   const [encoding, setEncoding] = useState('');
@@ -150,7 +164,6 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
   const preview =
     /^text\/html\b|^image\/(?:png|jpeg|webp|gif|bmp|avif)\b|^application\/pdf\b/i.test(mime);
   const language = isHtml ? 'html' : xml ? 'xml' : structured ? 'json' : 'plaintext';
-  const formatted = mode === 'pretty' && structured;
   const large = bytes.length > 2 * 1024 * 1024;
   const html = useMemo(
     () => (mode === 'preview' && /^text\/html\b/i.test(mime) ? inertHtml(source) : null),
@@ -164,11 +177,7 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
     [previous, mode, encoding],
   );
   const actual =
-    mode === 'pretty' && isHtml
-      ? 'formatted'
-      : (mode === 'preview' && !preview) || (mode === 'pretty' && !structured)
-        ? 'raw'
-        : mode;
+    (mode === 'preview' && !preview) || (mode === 'tree' && !structured) ? 'code' : mode;
   return (
     <div
       className="api-response-body"
@@ -179,10 +188,11 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
           !(event.target as HTMLElement).closest('.monaco-editor')
         ) {
           event.preventDefault();
-          if (actual === 'raw') handleRef.current?.find?.();
+          if (actual === 'code' && (!large || showLarge)) handleRef.current?.find?.();
           else {
             pendingFind.current = true;
-            setMode('raw');
+            setMode('code');
+            setShowLarge(true);
           }
         }
       }}
@@ -196,9 +206,8 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
         <div className="api-response-modes" role="group" aria-label={t('api.bodyView')}>
           {(
             [
-              ['formatted', 'api.formatted', structured || isHtml],
-              ['raw', 'api.raw', true],
-              ['pretty', 'api.pretty', structured],
+              ['code', 'api.bodyCode', true],
+              ['tree', 'api.pretty', structured],
               ['preview', 'api.preview', preview],
               ['diff', 'api.compare', !!previous],
             ] as const
@@ -209,21 +218,46 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
                 key={key}
                 type="button"
                 aria-pressed={actual === key}
-                onClick={() => setMode(key)}
+                onClick={() => {
+                  setMode(key);
+                  if (key === 'tree') setTreeOpened(true);
+                }}
               >
                 {t(label)}
               </button>
             ))}
         </div>
-        {actual !== 'pretty' && actual !== 'preview' && <EditorFontSize />}
-        {formatted && (
-          <input
-            aria-label={xml ? 'XPath' : 'JSONPath'}
-            placeholder={xml ? 'XPath' : 'JSONPath'}
-            title={xml ? t('api.soap.xpath') : undefined}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
+        {actual === 'code' && language !== 'plaintext' && (
+          <button
+            type="button"
+            className="api-body-format"
+            aria-pressed={format}
+            title={t('api.formatHint')}
+            onClick={() => setFormat(!format)}
+          >
+            {t('api.formatted')}
+          </button>
+        )}
+        {(actual === 'code' || actual === 'diff') && <EditorFontSize />}
+        {actual === 'tree' && (
+          <>
+            <input
+              aria-label={xml ? 'XPath' : 'JSONPath'}
+              placeholder={xml ? 'XPath' : 'JSONPath'}
+              title={xml ? t('api.soap.xpath') : undefined}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            <label className="api-tree-depth">
+              {t('api.depth')}
+              <select value={depth} onChange={(event) => setDepth(event.target.value)}>
+                <option value="auto">{t('api.autoDepth')}</option>
+                {[0, 1, 2, 3].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          </>
         )}
         {!binary && (
           <select
@@ -238,27 +272,43 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
           </select>
         )}
       </div>
-      {actual === 'pretty' ? (
-        large && !showLarge ? (
-          <button className="api-expand-large" onClick={() => setShowLarge(true)}>
-            {t('api.openPretty')}
-          </button>
-        ) : (
-          <ResponseTree
-            onCheck={onCheck}
-            onExtract={onExtract}
-            source={source}
-            filter={filter}
-            xml={xml}
-          />
-        )
-      ) : actual === 'formatted' && language !== 'plaintext' ? (
+      {treeOpened && structured && (
+        <div className="api-body-tree-panel" hidden={actual !== 'tree'}>
+          {large && !showLarge ? (
+            <button className="api-expand-large" onClick={() => setShowLarge(true)}>
+              {t('api.openPretty')}
+            </button>
+          ) : (
+            <ResponseTree
+              key={depth}
+              depth={depth}
+              onCheck={onCheck}
+              onExtract={onExtract}
+              source={source}
+              filter={filter}
+              xml={xml}
+            />
+          )}
+        </div>
+      )}
+      {actual === 'code' ? (
         large && !showLarge ? (
           <button className="api-expand-large" onClick={() => setShowLarge(true)}>
             {t('api.openFormatted')}
           </button>
         ) : (
-          <FormattedCode source={source} language={language} />
+          <FormattedCode
+            source={source}
+            language={language}
+            format={format}
+            onReady={(handle) => {
+              handleRef.current = handle;
+              if (pendingFind.current) {
+                pendingFind.current = false;
+                handle.find?.();
+              }
+            }}
+          />
         )
       ) : actual === 'preview' ? (
         html !== null ? (
@@ -284,21 +334,7 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
           readOnly
           ariaLabel={t('api.compare')}
         />
-      ) : (
-        <CodeEditor
-          value={source}
-          language={language}
-          readOnly
-          ariaLabel={t('api.raw')}
-          onReady={(handle) => {
-            handleRef.current = handle;
-            if (pendingFind.current) {
-              pendingFind.current = false;
-              handle.find?.();
-            }
-          }}
-        />
-      )}
+      ) : null}
     </div>
   );
 }

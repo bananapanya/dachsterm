@@ -31,6 +31,7 @@ export type HttpResponse = {
   tlsUnverified: boolean;
   decoded?: boolean;
   historyError?: string;
+  historyId?: number;
   cookieError?: string;
   sensitive?: boolean;
   extractionErrors?: string[];

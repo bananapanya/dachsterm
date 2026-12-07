@@ -3,6 +3,7 @@ import { call, errorText } from '../../../lib/ipc';
 import type { Source } from '../../../lib/sourceLink';
 import type { HttpResponse } from '../response/types';
 import { authScope, checked, wireRequest, type RequestData, type Snapshot } from './model';
+import { rememberReplay } from '../collections/historyReplay';
 import { isBlankDraft } from './draft';
 import type { RequestFolder } from '../collections/requestFolder';
 
@@ -50,8 +51,14 @@ export function requestState(state: State, action: Action): State {
 }
 export type DraftLocation = { root: string; path: string };
 export type NewRequest = {
+  fromHistory?: boolean;
+  partialHistory?: boolean;
   initial: RequestData;
-  saveAs: (doc: RequestData, folder?: RequestFolder) => Promise<DraftLocation | null>;
+  saveAs: (
+    doc: RequestData,
+    folder?: RequestFolder,
+    choose?: boolean,
+  ) => Promise<DraftLocation | null>;
   saved: (location: DraftLocation) => void;
 };
 export function useRequest(
@@ -60,6 +67,7 @@ export function useRequest(
   environment: string | null,
   inheritedOrigin: string,
   create?: NewRequest,
+  saveCopy?: (document: RequestData) => Promise<void>,
 ) {
   const seed = create?.initial;
   const [state, dispatch] = useReducer(requestState, seed, (document): State =>
@@ -89,10 +97,12 @@ export function useRequest(
   const [loaded, setLoaded] = useState('');
   const runId = useRef<string | null>(null);
   const savingNow = useRef(false);
+  const createdFile = useRef<{ location: DraftLocation; sent: RequestData } | null>(null);
   const dirty = useMemo(
     () =>
-      (!!seed && !isBlankDraft(seed)) || (!!state.base && !equal(state.base.document, state.draft)),
-    [seed, state.base, state.draft],
+      (!!seed && !create?.fromHistory && !isBlankDraft(seed)) ||
+      (!!state.base && !equal(state.base.document, state.draft)),
+    [seed, create?.fromHistory, state.base, state.draft],
   );
   useEffect(() => {
     let connected = true;
@@ -139,9 +149,15 @@ export function useRequest(
       }
     };
   }, []);
-  async function save(overwrite = false, folder?: RequestFolder) {
+  async function save(overwrite = false, folder?: RequestFolder, choose = false) {
     const { draft, base, conflict } = state;
-    if (loaded !== target || !base || !draft || savingNow.current || (conflict && !overwrite))
+    if (
+      (!create && loaded !== target) ||
+      !base ||
+      !draft ||
+      savingNow.current ||
+      (conflict && !overwrite && !choose)
+    )
       return;
     const n = Symbol();
     revision.current = n;
@@ -150,12 +166,22 @@ export function useRequest(
     setNotice('');
     try {
       if (create) {
-        const location = await create.saveAs(draft, folder);
-        if (!location) return;
+        if (!createdFile.current) {
+          const location = await create.saveAs(draft, folder, choose);
+          if (!location) return;
+          // A retry after a read failure must reopen the published file, never create a second copy.
+          createdFile.current = { location, sent: draft };
+        }
+        const { location, sent } = createdFile.current;
         const snapshot = checked(await call<Snapshot>('api_request_read', location));
-        dispatch({ kind: 'saved', snapshot, sent: draft });
+        dispatch({ kind: 'saved', snapshot, sent });
         create.saved(location);
+        createdFile.current = null;
         window.dispatchEvent(new Event('dachsterm-api-changed'));
+        return;
+      }
+      if (choose) {
+        await saveCopy?.(draft);
         return;
       }
       const result = await call<{ status: 'saved' | 'conflict'; snapshot: Snapshot }>(
@@ -226,6 +252,9 @@ export function useRequest(
                 : Date.now() + response.oauth.expiresIn * 1000,
           });
         if ('status' in response) {
+          if (response.historyId !== undefined) {
+            rememberReplay(root, path, response.historyId, state.draft, environment);
+          }
           setResponses((old) => [{ ...response, sourceName }, ...old.slice(0, 1)]);
           setNotice([response.cookieError, response.historyError].filter(Boolean).join(' '));
         }

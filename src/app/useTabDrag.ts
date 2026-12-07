@@ -4,6 +4,7 @@ import { groupOfTab, type Layout, type LayoutNode } from './workspaceLayout';
 import {
   folderAt,
   markFolder,
+  showFolderTargets,
   tabFolderActions,
 } from '../features/api/collections/requestFolderDrag';
 
@@ -85,9 +86,11 @@ export function useTabDrag(options: DragOptions) {
     const title = tab.querySelector('[role="tab"]')?.textContent?.trim() ?? '';
     let active = false;
     let target: DropTarget | null = null;
+    let filing = false;
     let folderRow: HTMLElement | null = null;
 
     const stop = () => {
+      if (filing) showFolderTargets(false);
       folderRow = markFolder(folderRow, null);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -104,6 +107,8 @@ export function useTabDrag(options: DragOptions) {
       if (!active) {
         if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD) return;
         active = true;
+        filing = tabFolderActions.has(key);
+        if (filing) showFolderTargets(true);
         // Capture keeps the terminals it crosses from seeing the pointer, and reaches past the window.
         tab.setPointerCapture(pointerId);
         document.body.classList.add('tab-dragging');
@@ -148,12 +153,13 @@ export function useTabDrag(options: DragOptions) {
       if (e.pointerId !== pointerId) return;
       const dragged = active;
       const dropped = target;
+      const save = tabFolderActions.get(key);
+      const destination = dragged && save && folderAt(e.clientX, e.clientY);
       stop();
       if (!dragged) return;
       swallowNextClick();
       const { drop, detach, finished } = latest.current;
-      const save = tabFolderActions.get(key);
-      const destination = save && folderAt(e.clientX, e.clientY);
+
       if (destination && save) save(destination.folder);
       else if (dropped?.zone === 'outside') detach(key);
       else if (dropped) drop(key, dropped);

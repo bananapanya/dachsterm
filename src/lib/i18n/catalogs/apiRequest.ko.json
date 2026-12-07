@@ -55,8 +55,9 @@
   "api.request.body": "Body",
   "api.request.auth": "Auth",
   "api.request.settings": "설정",
-  "api.request.docs": "문서",
-  "api.request.editDocs": "문서 편집",
+  "api.request.docs": "요청 설명",
+  "api.request.docsHint": "요청의 용도, 필요한 값 또는 호출 예시를 Markdown으로 작성하세요.",
+  "api.request.editDocs": "작성",
   "api.request.preview": "미리보기",
   "api.request.pathValue": "경로 매개변수 {name}",
   "api.request.key": "키",
@@ -122,7 +123,9 @@
   "api.request.resize": "요청·응답 크기 조절",
   "api.request.below": "응답을 아래에 표시",
   "api.request.beside": "응답을 오른쪽에 표시",
+  "api.request.responseActions": "응답 작업",
+  "api.request.savedExamples": "응답 예제",
   "api.request.example": "응답 예제 추가",
   "api.request.exampleBody": "공유할 예제 본문",
-  "api.request.exampleHint": "요청 파일에 공유할 상태 코드와 본문을 확인하세요. 작은 JSON 응답은 인증 필드를 가려 채웁니다."
+  "api.request.exampleHint": "이 요청에 보관할 응답입니다. 컬렉션으로 Mock을 만들거나 Postman으로 내보낼 때 이 내용을 사용합니다."
 }

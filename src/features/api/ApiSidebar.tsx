@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { useFileDrop } from '../../lib/fileDrop';
 import { ImportDialog, exportPostman } from './exchange/ImportDialog';
 import {
@@ -7,7 +7,6 @@ import {
   type MenuPoint,
   type MenuRequest,
 } from '../../components/ContextMenu';
-import { Icon } from '../../components/Icon';
 import { useTranslation } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
 import {
@@ -16,12 +15,14 @@ import {
   type CollectionForm,
 } from './collections/CollectionDialog';
 import NewCollectionDialog from './collections/NewCollectionDialog';
+import { requestActions } from './collections/requestMeasurement';
 import { expandFiledFolder, onRequestFiled } from './collections/requestFolder';
 import { SequenceReset } from './variables/SequenceReset';
 import { RequestHistory } from './collections/RequestHistory';
 import {
   CollectionToolbar,
   SidebarActions,
+  SidebarPanel,
   type ApiSidebarView,
 } from './collections/SidebarActions';
 import { CollectionTreeView } from './collections/CollectionTreeView';
@@ -66,12 +67,15 @@ export default function ApiSidebar({
     dropPath?: string;
     mergeRoot?: string;
   } | null>(null);
-  const search = useRef<HTMLInputElement>(null);
+  const prefix = useId();
   const handle = useEffectEvent((action: 'find' | 'import') => {
     if (action === 'import') setImportSource({});
     else {
-      search.current?.focus();
-      search.current?.select();
+      const search = host.current?.querySelector<HTMLInputElement>(
+        '[role=tabpanel]:not([hidden]) input[type=search]',
+      );
+      search?.focus();
+      search?.select();
     }
     handled?.();
   });
@@ -118,6 +122,7 @@ export default function ApiSidebar({
     await refresh();
   }
   function opened(path: string) {
+    setView('collections');
     setQuery('');
     expand(path, '');
     void refresh();
@@ -125,6 +130,7 @@ export default function ApiSidebar({
   useEffect(
     () =>
       onRequestFiled((folder) => {
+        setView('collections');
         setQuery('');
         setExpansion((current) => expandFiledFolder(current, folder));
       }),
@@ -178,6 +184,7 @@ export default function ApiSidebar({
       create('folder');
       items.push({
         label: t('api.runner.open'),
+        separated: true,
         run: () =>
           openRequest({
             root,
@@ -222,11 +229,7 @@ export default function ApiSidebar({
           }),
       });
     }
-    if (row.kind === 'request' && !row.error)
-      items.push(
-        { label: t('api.openRequest'), run: () => openRequest(row) },
-        { label: t('api.openNewTab'), run: () => openRequest(row, true) },
-      );
+    items.push(...requestActions(row, openRequest));
     if (row.kind === 'request' || row.error)
       items.push({ label: t('api.source'), run: () => source(row) });
     if (row.kind === 'collection') {
@@ -249,6 +252,7 @@ export default function ApiSidebar({
       if (!row.error)
         items.push({
           label: t('api.exchange.reimport'),
+          separated: true,
           run: () => setImportSource({ mergeRoot: root }),
         });
       if (!row.error)
@@ -261,6 +265,7 @@ export default function ApiSidebar({
       items.push(
         {
           label: t('api.reveal'),
+          separated: true,
           run: () => void call('api_collection_reveal', { root }).catch(report),
         },
         {
@@ -273,6 +278,8 @@ export default function ApiSidebar({
         const title = kind === 'rename' ? 'api.rename' : 'api.duplicate';
         items.push({
           label: t(title),
+          shortcut: kind === 'rename' ? 'F2' : undefined,
+          separated: kind === 'rename',
           run: () => setForm(itemNameForm(row, kind, apply)),
         });
       }
@@ -288,88 +295,82 @@ export default function ApiSidebar({
   }
 
   return (
-    <section ref={host} className="api-sidebar" aria-label={t('api.collections')}>
+    <section ref={host} className="api-sidebar" aria-label={t('api.sidebarViews')}>
       <SidebarActions
         newRequest={newRequest}
         measure={openServerMeasurement}
         importFile={() => setImportSource({})}
         view={view}
         choose={setView}
+        prefix={prefix}
       />
-      {view === 'history' && collections && (
-        <RequestHistory collections={collections} open={openRequest} full />
-      )}
-      <CollectionToolbar
-        refresh={() => void refresh()}
-        add={(at) =>
-          setMenu({
-            at,
-            items: [
-              { label: t('api.createCollection'), run: () => setCreatingCollection(true) },
-              { label: t('api.openCollection'), run: () => void pick().catch(report) },
-              { label: t('api.exchange.import'), run: () => setImportSource({}) },
-            ],
-          })
-        }
-      />
-      <label className="api-search">
-        <Icon name="search" size={14} />
-        <input
-          ref={search}
-          type="search"
-          aria-label={t('api.search')}
-          placeholder={t('api.search')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
       {problem && (
         <p role="alert" className="api-problem">
           {problem}
         </p>
       )}
-      {rows.length ? (
-        <CollectionTreeView
-          rows={rows}
-          searching={!!query.trim()}
-          rename={(row) => setForm(itemNameForm(row, 'rename', apply))}
-          menu={itemMenu}
-          activate={(row) =>
-            row.document
-              ? openRequest({
-                  root: row.root,
-                  path: row.name,
-                  name: row.name,
-                  method: row.method,
-                  documentKind: row.document.kind,
-                })
-              : row.error
-                ? source(row)
-                : openRequest(row)
+      <SidebarPanel prefix={prefix} name="collections" active={view}>
+        <CollectionToolbar
+          query={query}
+          search={setQuery}
+          refresh={() => void refresh()}
+          add={(at) =>
+            setMenu({
+              at,
+              items: [
+                { label: t('api.createCollection'), run: () => setCreatingCollection(true) },
+                { label: t('api.openCollection'), run: () => void pick().catch(report) },
+              ],
+            })
           }
-          toggle={(row) => {
-            expand(row.root, row.path, !row.expanded);
-            if (!row.expanded) void refresh();
-          }}
-          move={(root, destination, action) => void apply(root, action, destination).catch(report)}
         />
-      ) : (
-        !problem && (
-          <p className="api-empty" role="status">
-            {t(!collections ? 'api.reading' : query.trim() ? 'api.noResults' : 'api.empty')}
-          </p>
-        )
-      )}
-      {catalogs
-        .filter((c) => c.error && collections?.some((item) => item.root === c.root))
-        .map((c) => (
-          <p className="api-problem" key={c.root} role="alert">
-            {c.error}
-          </p>
-        ))}
-      {view === 'collections' && collections && (
-        <RequestHistory collections={collections} open={openRequest} />
-      )}
+        {rows.length ? (
+          <CollectionTreeView
+            rows={rows}
+            searching={!!query.trim()}
+            rename={(row) => setForm(itemNameForm(row, 'rename', apply))}
+            menu={itemMenu}
+            activate={(row) =>
+              row.document
+                ? openRequest({
+                    root: row.root,
+                    path: row.name,
+                    name: row.name,
+                    method: row.method,
+                    documentKind: row.document.kind,
+                  })
+                : row.error
+                  ? source(row)
+                  : openRequest(row)
+            }
+            toggle={(row) => {
+              expand(row.root, row.path, !row.expanded);
+              if (!row.expanded) void refresh();
+            }}
+            move={(root, destination, action) =>
+              void apply(root, action, destination).catch(report)
+            }
+          />
+        ) : (
+          !problem && (
+            <p className="api-empty" role="status">
+              {t(!collections ? 'api.reading' : query.trim() ? 'api.noResults' : 'api.empty')}
+            </p>
+          )
+        )}
+        {catalogs
+          .filter((c) => c.error && collections?.some((item) => item.root === c.root))
+          .map((c) => (
+            <p className="api-problem" key={c.root} role="alert">
+              {c.error}
+            </p>
+          ))}
+      </SidebarPanel>
+      <SidebarPanel prefix={prefix} name="history" active={view}>
+        {view === 'history' && (
+          <RequestHistory collections={collections ?? []} open={openRequest} />
+        )}
+      </SidebarPanel>
       {menu && <ContextMenu {...menu} close={() => setMenu(null)} label={t('api.menu')} />}
       {sequenceRoot && <SequenceReset root={sequenceRoot} close={() => setSequenceRoot(null)} />}
       {form && <CollectionDialog form={form} close={() => setForm(null)} />}
@@ -388,11 +389,7 @@ export default function ApiSidebar({
           {...importSource}
           collections={collections ?? []}
           close={() => setImportSource(null)}
-          done={(root) => {
-            expand(root, '');
-            setQuery('');
-            void refresh();
-          }}
+          done={opened}
         />
       )}
     </section>

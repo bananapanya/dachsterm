@@ -326,6 +326,27 @@ fn extend(bindings: &mut Bindings, doc: &Value, source: &str) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn local_origin(
+    root: &Path,
+    data: &Path,
+    environment: &str,
+    request: &str,
+) -> Result<bool> {
+    if !request.is_empty() {
+        return Ok(request == "local");
+    }
+    if !environment.is_empty() {
+        let doc = Scopes::new(root, data)?.environment(environment)?;
+        if let Some(origin) = doc["origin"].as_str().filter(|s| !s.is_empty()) {
+            return Ok(origin == "local");
+        }
+    }
+    let collection = files::read_json(&root.join("collection.json"))?;
+    Ok(collection["origin"]
+        .as_str()
+        .is_none_or(|s| s.is_empty() || s == "local"))
+}
+
 pub(super) fn production(root: &Path, data: &Path, name: &str) -> Result<bool> {
     Ok(!name.is_empty() && Scopes::new(root, data)?.environment(name)?["production"] == true)
 }

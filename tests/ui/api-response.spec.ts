@@ -6,12 +6,15 @@ test('large JSON waits for Pretty and keeps the rendered rows bounded while scro
   await page.goto('/tests/ui/fixtures/api-request.html?response=large');
   await page.getByRole('button', { name: '보내기', exact: true }).click();
   const response = page.getByRole('region', { name: '응답' });
+  await expect(response.getByRole('button', { name: '큰 응답을 코드로 열기' })).toBeVisible();
+  await response.getByRole('button', { name: '트리', exact: true }).click();
   const optIn = response.getByRole('button', { name: '큰 응답을 트리로 열기' });
   await expect(optIn).toBeVisible();
   const tree = response.getByRole('tree');
   await expect(tree).toHaveCount(0);
   await optIn.click();
   await expect(tree.getByTitle('$', { exact: true })).toContainText('[6000]');
+  await expect.poll(() => tree.evaluate((el) => el.scrollHeight / 24)).toBeLessThanOrEqual(100);
   await response.getByLabel('펼칠 깊이').selectOption('2');
   await expect
     .poll(() => tree.evaluate((el) => el.scrollHeight / el.clientHeight))
@@ -38,6 +41,7 @@ test('XML honors the charset, XPath finds a value, and Raw and Compare render th
   const send = page.getByRole('button', { name: '보내기', exact: true });
   await send.click();
   const response = page.getByRole('region', { name: '응답' });
+  await response.getByRole('button', { name: '트리', exact: true }).click();
   const xpath = response.getByLabel('XPath');
   const rows = response.getByRole('treeitem');
   await xpath.fill('string(/order/label)');
@@ -48,11 +52,15 @@ test('XML honors the charset, XPath finds a value, and Raw and Compare render th
   await response.getByLabel('표시 인코딩').selectOption('euc-kr');
   await expect(rows).toContainText('주문');
   const view = response.getByRole('group', { name: '본문 표시 방식' });
-  await view.getByRole('button', { name: '원문', exact: true }).click();
+  await view.getByRole('button', { name: '코드', exact: true }).click();
+  await response.getByRole('button', { name: '서식', exact: true }).click();
   await expect(response.locator('.view-lines')).toContainText('<label>주문</label>');
   await expect(response.locator('.view-lines')).toContainText('<revision>v1</revision>');
   await send.click();
-  await expect(xpath).toBeVisible();
+  await expect(view.getByRole('button', { name: '코드', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await view.getByRole('button', { name: '이전 응답과 비교', exact: true }).click();
   const diff = response.locator('.monaco-diff-editor');
   await expect(diff).toBeVisible();
@@ -78,7 +86,7 @@ test('HTML responses preserve the original source and offer formatted code and a
   const response = page.getByRole('region', { name: '응답', exact: true });
   await expect(response.getByLabel('XPath')).toHaveCount(0);
   const lines = response.locator('.view-lines .view-line');
-  await expect(response.getByRole('button', { name: '서식 보기', exact: true })).toHaveAttribute(
+  await expect(response.getByRole('button', { name: '서식', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -87,7 +95,61 @@ test('HTML responses preserve the original source and offer formatted code and a
   await expect(response.frameLocator('iframe').locator('pre')).toHaveText('A  B', {
     useInnerText: true,
   });
-  await response.getByRole('button', { name: '원문', exact: true }).click();
+  await response.getByRole('button', { name: '코드', exact: true }).click();
+  await response.getByRole('button', { name: '서식', exact: true }).click();
   await expect(lines).toHaveCount(1);
   await expect(lines.first()).toContainText('<!doctype html>');
+});
+
+test('two orders start formatted, preserve the raw number spelling, and retain keyboard tree expansion', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1320, height: 930 });
+  await page.goto('/tests/ui/fixtures/api-request.html?response=orders');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const response = page.getByRole('region', { name: '응답', exact: true });
+  const lines = response.locator('.view-lines .view-line');
+  const format = response.getByRole('button', { name: '서식', exact: true });
+  await expect(format).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => lines.count()).toBeGreaterThan(3);
+  await expect(response.locator('.view-lines')).toContainText('12.50');
+  await format.click();
+  await expect(format).toHaveAttribute('aria-pressed', 'false');
+  await expect(lines).toHaveCount(1);
+  await expect(lines.first()).toContainText('"amount":12.50');
+  const treeButton = response.getByRole('button', { name: '트리', exact: true });
+  await treeButton.click();
+  const tree = response.getByRole('tree');
+  const first = tree.getByTitle('$[0]', { exact: true });
+  const second = tree.getByTitle('$[1]', { exact: true });
+  const leaf = tree.getByTitle('$[0].item.sku', { exact: true });
+  await expect(leaf).toContainText('A-3');
+  await expect(tree.getByTitle('$[1].item.sku', { exact: true })).toContainText('B-8');
+  await first.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(first).toHaveAttribute('aria-expanded', 'false');
+  await expect(leaf).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(tree.getByTitle('$[1].id', { exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(second).toBeFocused();
+  await response.getByRole('button', { name: '코드', exact: true }).click();
+  await expect(lines).toHaveCount(1);
+  await treeButton.click();
+  await expect(first).toHaveAttribute('aria-expanded', 'false');
+  await expect(second).toHaveAttribute('tabindex', '0');
+  await second.press('Home');
+  await expect(tree.getByTitle('$', { exact: true })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(tree.getByTitle('$[1].item.units', { exact: true })).toBeFocused();
+});
+
+test('a malformed JSON response keeps its source visible', async ({ page }) => {
+  await page.goto('/tests/ui/fixtures/api-request.html?response=invalid');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const response = page.getByRole('region', { name: '응답', exact: true });
+  await expect(response.getByRole('status').filter({ hasText: '수신한 원문' })).toBeVisible();
+  await expect(response.locator('.view-lines')).toContainText('{"incomplete":');
 });

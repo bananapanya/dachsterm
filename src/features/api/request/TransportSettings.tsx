@@ -32,6 +32,7 @@ export function TransportSettings({
       <label className="api-check">
         <span>{t('api.transport.compression')}</span>
         <input
+          className="switch"
           type="checkbox"
           checked={settings.compression !== false}
           onChange={(e) => update({ ...settings, compression: e.target.checked })}

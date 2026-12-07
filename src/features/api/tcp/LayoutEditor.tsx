@@ -123,7 +123,7 @@ export function LayoutEditor({
     }
   }
   return (
-    <Dialog className="tcp-layout-editor" title={t('api.tcp.layouts')} close={close}>
+    <Dialog portal className="tcp-layout-editor" title={t('api.tcp.layouts')} close={close}>
       <label>
         {t('api.tcp.layout')}
         <select

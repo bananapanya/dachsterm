@@ -11,6 +11,7 @@ export function SequenceReset({ root, close }: { root: string; close: () => void
     [problem, setProblem] = useState('');
   return (
     <Dialog
+      portal
       size="small"
       close={() => {
         if (!busy) close();

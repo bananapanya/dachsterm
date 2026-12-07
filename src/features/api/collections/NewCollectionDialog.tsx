@@ -30,7 +30,7 @@ export default function NewCollectionDialog({
     }
   }
   return (
-    <Dialog size="small" title={t('api.createCollection')} close={() => !busy && cancel()}>
+    <Dialog portal size="small" title={t('api.createCollection')} close={() => !busy && cancel()}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

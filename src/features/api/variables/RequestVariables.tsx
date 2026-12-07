@@ -2,20 +2,39 @@ import { useTranslation } from '../../../lib/i18n';
 import { Icon } from '../../../components/Icon';
 import { RequestRows } from '../request/RequestRows';
 import { extractionSources, type Extraction, type RequestData } from '../request/model';
+import { useEditableRows } from '../request/useEditableRows';
 import './variables.css';
+
+type DraftExtraction = Omit<Extraction, 'source'> & { source: Extraction['source'] | '' };
+const empty: DraftExtraction = { source: '', expression: '', name: '', scope: 'runtime' };
+function configured(rule: DraftExtraction): rule is Extraction {
+  return (
+    !!rule.source && !!rule.name.trim() && (rule.source === 'status' || rule.expression !== '')
+  );
+}
 
 export function RequestVariables({
   doc,
   patch,
+  original,
 }: {
   doc: RequestData;
+  original?: RequestData;
   patch: (d: Partial<RequestData>) => void;
 }) {
-  const t = useTranslation(),
-    rules = doc.extract ?? [];
-  function update(i: number, fields: Partial<Extraction>) {
-    patch({ extract: rules.map((r, j) => (j === i ? { ...r, ...fields } : r)) });
-  }
+  const t = useTranslation();
+  const {
+    rows: rules,
+    edit: update,
+    remove,
+    isBlank,
+  } = useEditableRows(
+    doc.extract ?? [],
+    empty,
+    configured,
+    (extract) => patch({ extract: extract.length || original?.extract ? extract : undefined }),
+    'extract',
+  );
   return (
     <div className="api-variable-rules">
       {(['variables', 'preRequest'] as const).map((k) => (
@@ -23,9 +42,10 @@ export function RequestVariables({
           <h3>{t(k === 'variables' ? 'api.vars.request' : 'api.vars.preRequest')}</h3>
           <RequestRows
             kind="variables"
+            rowKey={k}
             root=""
             rows={doc[k] ?? []}
-            change={(rows) => patch({ [k]: rows })}
+            change={(rows) => patch({ [k]: rows.length || original?.[k] ? rows : undefined })}
           />
         </section>
       ))}
@@ -36,8 +56,9 @@ export function RequestVariables({
             <select
               aria-label={t('api.vars.source')}
               value={rule.source}
-              onChange={(e) => update(i, { source: e.target.value as Extraction['source'] })}
+              onChange={(e) => update(i, { source: e.target.value as DraftExtraction['source'] })}
             >
+              <option value="">{t('api.vars.notSelected')}</option>
               {extractionSources
                 .filter((k) =>
                   doc.method === 'TCP'
@@ -77,31 +98,13 @@ export function RequestVariables({
             </select>
             <button
               aria-label={t('api.request.removeRow', { row: i + 1 })}
-              onClick={() => patch({ extract: rules.filter((_, j) => j !== i) })}
+              disabled={isBlank(i)}
+              onClick={() => remove(i)}
             >
               <Icon name="close" size={14} />
             </button>
           </div>
         ))}
-        <button
-          className="api-add-row"
-          onClick={() =>
-            patch({
-              extract: [
-                ...rules,
-                {
-                  source: doc.method === 'TCP' ? 'field' : 'jsonPath',
-                  expression: '',
-                  name: '',
-                  scope: 'runtime',
-                },
-              ],
-            })
-          }
-        >
-          <Icon name="plus" size={14} />
-          {t('api.vars.addRule')}
-        </button>
       </section>
     </div>
   );

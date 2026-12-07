@@ -1,0 +1,62 @@
+.api-description {
+  display: flex;
+  flex-flow: column;
+  min-height: min(100%, 12em);
+  gap: var(--space-sm);
+}
+.api-description header,
+.api-description header > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.api-description header {
+  justify-content: space-between;
+}
+.api-description header > span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.api-description header button {
+  border-color: transparent;
+  background: transparent;
+}
+.api-description header button[aria-pressed='true'] {
+  background: var(--color-action-selected);
+  font-weight: var(--font-weight-semibold);
+}
+.api-description textarea {
+  flex: 1;
+  resize: vertical;
+  width: 100%;
+  padding: var(--space-md);
+  font: var(--font-small)/var(--font-leading-relaxed) var(--font-ui);
+  color: var(--color-text-primary);
+  background: var(--color-surface-panel);
+  border: var(--border-width-default) solid var(--color-border-input);
+  border-radius: var(--radius-small);
+}
+.api-description textarea::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.api-description-examples {
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+  padding-block-start: var(--space-md);
+}
+.api-description-examples h3 {
+  font-size: var(--font-small);
+  margin: 0 0 var(--space-xs);
+}
+.api-description-examples summary {
+  padding-block: var(--space-xs);
+  cursor: pointer;
+}
+.api-description-examples pre {
+  margin: 0;
+  padding: var(--space-sm);
+  overflow: auto;
+  max-height: 18em;
+  background: var(--color-surface-subtle);
+  font: var(--font-small)/var(--font-leading-normal) var(--font-mono);
+}

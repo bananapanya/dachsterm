@@ -64,7 +64,12 @@ export function CertificateEditor({
     }
   }
   return (
-    <Dialog className="api-cert-dialog" title={t('api.cert.title')} close={() => !busy && close()}>
+    <Dialog
+      portal
+      className="api-cert-dialog"
+      title={t('api.cert.title')}
+      close={() => !busy && close()}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();

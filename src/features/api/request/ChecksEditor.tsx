@@ -1,10 +1,29 @@
 import { useTranslation } from '../../../lib/i18n';
 import { checkTargets, checkOps, type CheckRule, type RequestData } from './model';
+import { useEditableRows } from './useEditableRows';
+
+type DraftCheck = Omit<CheckRule, 'target' | 'op'> & {
+  target: CheckRule['target'] | '';
+  op: CheckRule['op'] | '';
+};
+const empty: DraftCheck = { target: '', selector: '', op: '', expected: '', label: '' };
+const selectorTargets = ['header', 'jsonPath', 'xPath', 'field', 'hex'];
+function configured(rule: DraftCheck): rule is CheckRule {
+  if (!rule.target || !rule.op || (selectorTargets.includes(rule.target) && !rule.selector.trim()))
+    return false;
+  if (rule.target === 'schema' || rule.op === 'exists' || rule.op === 'missing') return true;
+  if (rule.expected !== '') return true;
+  return ['eq', 'ne'].includes(rule.op) && !['time', 'size', 'status'].includes(rule.target);
+}
 export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: CheckRule[]): void }) {
   const t = useTranslation();
-  const rows = doc.checks ?? [];
-  const edit = (index: number, patch: Partial<CheckRule>) =>
-    change(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  const { rows, edit, remove, isBlank } = useEditableRows(
+    doc.checks ?? [],
+    empty,
+    configured,
+    change,
+    'checks',
+  );
   return (
     <div className="api-check-rules">
       {rows.map((r, i) => (
@@ -18,8 +37,12 @@ export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: Chec
             {t('api.check.target')}
             <select
               value={r.target}
-              onChange={(e) => edit(i, { target: e.target.value as CheckRule['target'] })}
+              onChange={(e) => {
+                const target = e.target.value as DraftCheck['target'];
+                edit(i, target === 'schema' && !r.op ? { target, op: 'eq' } : { target });
+              }}
             >
+              <option value="">{t('api.vars.notSelected')}</option>
               {checkTargets
                 .filter((v) =>
                   doc.method === 'TCP'
@@ -34,7 +57,7 @@ export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: Chec
                 ))}
             </select>
           </label>
-          {['header', 'jsonPath', 'xPath', 'field', 'hex'].includes(r.target) && (
+          {selectorTargets.includes(r.target) && (
             <label>
               {t('api.check.selector')}
               <input
@@ -50,8 +73,9 @@ export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: Chec
                 {t('api.check.op')}
                 <select
                   value={r.op}
-                  onChange={(e) => edit(i, { op: e.target.value as CheckRule['op'] })}
+                  onChange={(e) => edit(i, { op: e.target.value as DraftCheck['op'] })}
                 >
+                  <option value="">{t('api.vars.notSelected')}</option>
                   {checkOps.map((v) => (
                     <option key={v} value={v}>
                       {t(('api.check.' + v) as `api.check.${typeof v}`)}
@@ -71,27 +95,11 @@ export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: Chec
               )}
             </>
           )}
-          <button
-            className="api-rule-remove"
-            onClick={() => change(rows.filter((_, n) => i !== n))}
-          >
+          <button className="api-rule-remove" disabled={isBlank(i)} onClick={() => remove(i)}>
             {t('common.delete')}
           </button>
         </fieldset>
       ))}
-      <button
-        className="api-add-row"
-        onClick={() =>
-          change([
-            ...rows,
-            doc.method === 'TCP'
-              ? { label: '', target: 'field', selector: '', op: 'exists', expected: '' }
-              : { label: '', target: 'status', selector: '', op: 'eq', expected: '200' },
-          ])
-        }
-      >
-        {t('api.check.add')}
-      </button>
     </div>
   );
 }

@@ -70,8 +70,50 @@
   flex: 1;
 }
 .api-body-tools input {
+  flex: 1 1 13ch;
+  min-width: 8ch;
+  max-width: 45ch;
+}
+.api-body-tools :is(.api-editor-font-size, .api-tree-depth) {
+  margin-inline-start: auto;
+}
+.api-tree-depth {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  white-space: nowrap;
+}
+.api-body-tree-panel:not([hidden]) {
+  display: flex;
   flex: 1;
-  min-width: 6ch;
+  min-height: 0;
+  flex-direction: column;
+}
+.api-body-tools .api-body-format {
+  background: transparent;
+  min-height: 26px;
+  border-color: var(--color-border-subtle);
+  padding: 0 var(--space-sm);
+}
+.api-body-tools .api-body-format[aria-pressed='true'] {
+  color: var(--color-action-primary);
+  background: var(--color-action-selected);
+}
+.api-body-notice {
+  color: var(--color-text-secondary);
+  padding: var(--space-xs) var(--space-sm);
+}
+.api-tree-disclosure {
+  display: inline-block;
+  width: 1.5ch;
+  color: var(--color-text-secondary);
+}
+.api-tree-key {
+  font-weight: var(--font-weight-medium);
+  margin-inline-end: var(--space-xs);
+}
+.api-tree-value {
+  user-select: text;
 }
 .api-response-body .editor-host,
 .api-result-tree,
@@ -110,7 +152,6 @@
 .api-result-tree button:hover {
   background: var(--color-action-hover);
 }
-.api-depth,
 .api-response-details,
 .api-expand-large {
   margin: var(--space-sm);
@@ -209,4 +250,80 @@
 .api-response > .api-response-details {
   min-height: 0;
   overflow: auto;
+}
+
+.api-response-header .api-response-summary {
+  align-items: center;
+}
+.api-response-summary :is(.api-orientation, .api-response-more) {
+  float: none;
+  position: static;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-secondary);
+}
+.api-response-summary :is(.api-orientation, .api-response-more):hover {
+  background: var(--color-action-hover);
+}
+.api-timeline {
+  padding: var(--space-md);
+}
+.api-timeline section + section {
+  margin-top: var(--space-lg);
+}
+.api-timeline h3 {
+  font-size: var(--font-small);
+  margin-bottom: var(--space-xxs);
+  overflow-wrap: anywhere;
+}
+.api-timeline section > span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.api-timing-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-sm) 0 0;
+}
+.api-timing-stage {
+  display: grid;
+  grid-template-columns: minmax(5em, 9em) minmax(2em, 1fr) minmax(6em, max-content);
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 26px;
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-timing-track {
+  height: 6px;
+  position: relative;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.api-timing-track i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--timing-start);
+  width: var(--timing-width);
+  background: var(--color-action-primary);
+  border-radius: inherit;
+}
+.api-timing-ms {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+.api-example-dialog label > textarea {
+  height: clamp(8em, 36vh, 22em);
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono);
+  line-height: var(--font-leading-normal);
 }

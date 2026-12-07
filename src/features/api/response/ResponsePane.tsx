@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react';
+import { ContextMenu, anchorBelow, type MenuPoint } from '../../../components/ContextMenu';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
@@ -129,7 +130,7 @@ function Cookies({ root, response }: { root: string; response: HttpResponse }) {
 function Timeline({ hops }: { hops: HttpHop[] }) {
   const t = useTranslation();
   return (
-    <div className="api-response-details">
+    <div className="api-response-details api-timeline">
       {hops.map((hop, i) => {
         const total = timing.reduce((n, k) => n + (hop[k] ?? 0), 0);
         return (
@@ -139,16 +140,28 @@ function Timeline({ hops }: { hops: HttpHop[] }) {
             </h3>
             {hop.httpVersion && <span>{hop.httpVersion} </span>}
             {hop.reused && <span>{t('api.reused')}</span>}
-            {timing.map(
-              (k) =>
-                hop[k] != null && (
-                  <div className="api-timing" key={k}>
-                    <span>{t(`api.${k}`)}</span>
-                    <meter min={0} max={total || 1} value={hop[k]} />
-                    <span>{hop[k].toFixed(1)} ms</span>
-                  </div>
-                ),
-            )}
+            <ol className="api-timing-list">
+              {timing.map((key, index) => {
+                const duration = hop[key];
+                if (duration == null) return null;
+                const start = timing
+                  .slice(0, index)
+                  .reduce((sum, previous) => sum + (hop[previous] ?? 0), 0);
+                const style = {
+                  '--timing-start': (total ? (start / total) * 100 : 0) + '%',
+                  '--timing-width': (total ? (duration / total) * 100 : 0) + '%',
+                } as CSSProperties;
+                return (
+                  <li key={key} className="api-timing-stage" style={style}>
+                    <span>{t(`api.${key}`)}</span>
+                    <span className="api-timing-track" aria-hidden="true">
+                      <i />
+                    </span>
+                    <span className="api-timing-ms">{duration.toFixed(1)} ms</span>
+                  </li>
+                );
+              })}
+            </ol>
             {hop.tlsVersion && (
               <details>
                 <summary>{hop.tlsVersion}</summary>
@@ -167,10 +180,12 @@ export default function ResponsePane({
   root,
   onSaveToFile,
   onSaveExample,
+  layoutControl,
   onCheck,
   onExtract,
 }: {
   response: HttpResponse;
+  layoutControl?: ReactNode;
   previous: HttpResponse | null;
   root: string;
   onSaveToFile: () => void;
@@ -179,6 +194,7 @@ export default function ResponsePane({
   onSaveExample?: () => void;
 }) {
   const t = useTranslation();
+  const [menu, setMenu] = useState<MenuPoint | null>(null);
   const [section, setSection] = useState<(typeof sections)[number]>('body');
   const fault = useMemo(() => soapFault(response), [response]);
   const [error, setError] = useState('');
@@ -222,7 +238,28 @@ export default function ResponsePane({
               {t('api.vars.extractionErrors', { count: response.extractionErrors.length })}
             </button>
           )}
-          {onSaveExample && <button onClick={onSaveExample}>{t('api.saveExample')}</button>}
+          {layoutControl}
+          {onSaveExample && (
+            <button
+              type="button"
+              className="api-response-more"
+              aria-haspopup="menu"
+              aria-expanded={!!menu}
+              aria-label={t('api.request.responseActions')}
+              title={t('api.request.responseActions')}
+              onClick={(event) => setMenu(anchorBelow(event.currentTarget))}
+            >
+              <Icon name="more" size={15} />
+            </button>
+          )}
+          {menu && onSaveExample && (
+            <ContextMenu
+              at={menu}
+              label={t('api.request.responseActions')}
+              close={() => setMenu(null)}
+              items={[{ label: t('api.saveExample'), run: onSaveExample }]}
+            />
+          )}
         </div>
       </header>
       {fault && (

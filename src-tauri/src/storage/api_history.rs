@@ -79,16 +79,18 @@ impl Store {
         tx.commit().map_err(db_error)
     }
 
-    pub(crate) fn add_api_history(&self, scope: &str, entry: &ApiHistoryEntry) -> Result<()> {
+    pub(crate) fn add_api_history(&self, scope: &str, entry: &ApiHistoryEntry) -> Result<i64> {
         let mut db = self.0.lock().unwrap();
         let tx = db.transaction().map_err(db_error)?;
         insert(&tx, scope, entry).map_err(db_error)?;
+        let id = tx.last_insert_rowid();
         tx.execute(
             "DELETE FROM api_request_history WHERE scope=?1 AND id <=
              (SELECT id FROM api_request_history WHERE scope=?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)",
             params![scope, HISTORY_LIMIT as i64],
         ).map_err(db_error)?;
-        tx.commit().map_err(db_error)
+        tx.commit().map_err(db_error)?;
+        Ok(id)
     }
 
     pub(crate) fn api_history(&self, scope: &str) -> Result<Vec<ApiHistoryEntry>> {

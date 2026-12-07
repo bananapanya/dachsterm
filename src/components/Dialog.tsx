@@ -1,5 +1,6 @@
 import { useTranslation } from '../lib/i18n';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import './dialog.css';
 
@@ -28,6 +29,7 @@ export function Dialog({
   children,
   close,
   className,
+  portal = false,
 }: {
   title: string;
   description?: ReactNode;
@@ -35,6 +37,8 @@ export function Dialog({
   children: ReactNode;
   close: () => void;
   className?: string;
+  /** Render outside a workspace pane whose toolbar and form styles cascade to descendants. */
+  portal?: boolean;
 }) {
   const t = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
@@ -53,7 +57,7 @@ export function Dialog({
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
   }, []);
-  return (
+  const frame = (
     <dialog
       ref={ref}
       className={`dialog-${size}${className ? ` ${className}` : ''}`}
@@ -81,4 +85,5 @@ export function Dialog({
       <div className="dialog-body">{children}</div>
     </dialog>
   );
+  return portal ? createPortal(frame, document.body) : frame;
 }

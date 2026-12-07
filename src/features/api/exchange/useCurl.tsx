@@ -25,7 +25,7 @@ export function useCurlPaste(apply: (doc: RequestData) => void) {
     setError('');
   };
   const dialog = (parsed || error) && (
-    <Dialog title={t('api.exchange.replace')} close={close}>
+    <Dialog portal title={t('api.exchange.replace')} close={close}>
       {error && <p role="alert">{error}</p>}
       {parsed && (
         <>

@@ -51,7 +51,7 @@ pub(crate) fn validate(bindings: &[Binding]) -> Result<()> {
     }
     Ok(())
 }
-pub(super) fn matching<'a>(bindings: &'a [Binding], host: &str) -> Option<&'a Binding> {
+pub(in crate::api) fn matching<'a>(bindings: &'a [Binding], host: &str) -> Option<&'a Binding> {
     let host = host.trim_matches(['[', ']']);
     bindings
         .iter()

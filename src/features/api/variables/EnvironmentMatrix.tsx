@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { DefaultOrigin } from './DefaultOrigin';
+import { useEditableRows } from '../request/useEditableRows';
 import { call, errorText, type Profile } from '../../../lib/ipc';
 import type { Environment, EnvRow } from './state';
 
@@ -139,17 +140,22 @@ export default function EnvironmentMatrix({
   const t = useTranslation();
   const others = columns.filter((e) => e.name !== env.name);
   const all = [env, ...others];
+  const variables = useEditableRows<EnvRow, EnvRow>(
+    env.variables,
+    { name: '', value: '' },
+    (row): row is EnvRow => !!row.name.trim(),
+    (variables) => update({ ...env, variables }),
+  );
   const rows = [
-    ...env.variables.map((row, index) => ({ row, index })),
+    ...variables.rows.map((row, index) => ({ row, index })),
     ...[...new Set(others.flatMap((e) => e.variables.map((v) => v.name)))]
       .filter((name) => !env.variables.some((v) => v.name === name))
       .map((name) => ({ row: { name } as EnvRow, index: -1 })),
   ];
-  const replace = (i: number, row: EnvRow) =>
-    update({
-      ...env,
-      variables: i < 0 ? [...env.variables, row] : env.variables.map((v, j) => (i === j ? row : v)),
-    });
+  const replace = (i: number, row: EnvRow) => {
+    if (i < 0) update({ ...env, variables: [...env.variables, row] });
+    else variables.edit(i, row);
+  };
   return (
     <>
       <div className="api-env-options">
@@ -264,9 +270,8 @@ export default function EnvironmentMatrix({
                   {index >= 0 && (
                     <button
                       aria-label={t('api.request.removeRow', { row: n + 1 })}
-                      onClick={() =>
-                        update({ ...env, variables: env.variables.filter((_, j) => index !== j) })
-                      }
+                      disabled={variables.isBlank(index)}
+                      onClick={() => variables.remove(index)}
                     >
                       <Icon name="close" size={14} />
                     </button>
@@ -277,10 +282,6 @@ export default function EnvironmentMatrix({
           </tbody>
         </table>
       </div>
-      <button className="api-add-row" onClick={() => replace(-1, { name: '', value: '' })}>
-        <Icon name="plus" size={14} />
-        {t('api.request.addRow')}
-      </button>
     </>
   );
 }

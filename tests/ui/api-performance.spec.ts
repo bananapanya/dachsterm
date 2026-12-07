@@ -56,8 +56,11 @@ test('server results chart and error rate describe the completed HTTP samples', 
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/tests/ui/fixtures/server-measurement.html');
-  await page.getByLabel('서버 URL').fill('https://example.test/orders');
+  await expect(page.getByRole('region', { name: '선택한 요청' })).toContainText(
+    'example.test/orders',
+  );
   await page.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('6');
+  await expect(page.getByText('총 6회 · 직렬 3회 → 동시 최대 2건으로 3회')).toBeVisible();
   await page.getByRole('button', { name: '실행', exact: true }).click();
   const results = page.getByRole('region', { name: '측정 결과' });
   await expect(results.getByRole('status')).toHaveText('완료');
@@ -66,11 +69,15 @@ test('server results chart and error rate describe the completed HTTP samples', 
     '6',
   );
   await expect(results.getByRole('img', { name: /요청 6건의 소요 시간/ })).toBeVisible();
-  await expect(results.getByRole('definition').filter({ hasText: '1건 (16.67%)' })).toBeVisible();
-  await expect(results.getByRole('row', { name: /3 500 86 ms HTTP 오류/ })).toBeVisible();
-  await expect(results.locator('dt', { hasText: '응답 시간 p95' }).locator('..')).toContainText(
-    '122 ms',
-  );
+  const serial = results.getByRole('region', { name: '직렬 기준' }),
+    parallel = results.getByRole('region', { name: '동시 요청' });
+  await expect(serial).toContainText('완료 3/3건 · 시간 표본 3건');
+  await expect(serial.getByRole('definition').filter({ hasText: '1건 (33.33%)' })).toBeVisible();
+  await expect(serial).toContainText('500 × 1');
+  await expect(parallel).toContainText('200 × 3');
+  await expect(results.getByRole('row', { name: /3 직렬 기준 500 86 ms HTTP 오류/ })).toBeVisible();
+  await expect(results.locator('dt', { hasText: '응답 시간 p95' })).toHaveCount(0);
+  await expect(results.getByText(/p95는 완전한 HTTP 응답이 20건/)).toBeVisible();
   const pane = page.getByTestId('api-server-measure');
   expect(await pane.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(360);
 });
@@ -79,7 +86,9 @@ test('server measurement shows progress while waiting and can be stopped from th
   page,
 }) => {
   await page.goto('/tests/ui/fixtures/server-measurement.html?slow');
-  await page.getByLabel('서버 URL').fill('https://example.test/orders');
+  await expect(page.getByRole('region', { name: '선택한 요청' })).toContainText(
+    'example.test/orders',
+  );
   await page.getByRole('button', { name: '실행', exact: true }).press('Enter');
   const results = page.getByRole('region', { name: '측정 결과' });
   await expect(results.getByRole('status')).toHaveText('실행 중');
@@ -87,6 +96,31 @@ test('server measurement shows progress while waiting and can be stopped from th
   await expect(results.getByText(/경과 [1-9.\d]+초/)).toBeVisible();
   await page.getByRole('button', { name: '중단', exact: true }).press('Enter');
   await expect(results.getByRole('status')).toHaveText('중단');
-  await expect(page.getByLabel('서버 URL')).toBeEnabled();
+  await expect(page.getByRole('button', { name: '실행', exact: true })).toBeEnabled();
   await expect(results.getByRole('progressbar')).not.toHaveAttribute('value', '12');
+});
+
+test('single HTTP sample shows its status and duration and enforces numeric slot boundaries', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/server-measurement.html');
+  await expect(page.getByRole('region', { name: '선택한 요청' })).toContainText(
+    'example.test/orders',
+  );
+  const count = page.getByRole('spinbutton', { name: '요청 수', exact: true }),
+    slots = page.getByRole('spinbutton', { name: '동시 요청 수', exact: true });
+  const start = page.getByRole('button', { name: '실행', exact: true });
+  await count.fill('1');
+  for (const value of ['', '0', '9', '1.5']) {
+    await slots.fill(value);
+    await expect(start).toBeDisabled();
+  }
+  await slots.fill('7');
+  await expect(page.getByText('총 1회 · 실제 동시 최대 1건')).toBeVisible();
+  await start.click();
+  const result = page.getByRole('region', { name: '측정 결과' });
+  await expect(result.getByRole('cell', { name: '200', exact: true })).toBeVisible();
+  await expect(result.getByRole('cell', { name: '22 ms' })).toBeVisible();
+  await expect(result.getByRole('img')).toHaveCount(0);
+  await expect(result.getByRole('term')).toHaveCount(0);
 });

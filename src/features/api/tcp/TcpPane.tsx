@@ -6,10 +6,12 @@ import { useRequest } from '../request/useRequest';
 import { RequestVariables } from '../variables/RequestVariables';
 import { TrafficEntry } from './TrafficEntry';
 import { ChecksEditor } from '../request/ChecksEditor';
+import { RowDrafts } from '../request/RowDrafts';
 import { useRequestOrigin, type OriginAccess } from '../request/useRequestOrigin';
 import { useSelectedEnvironment, useVariableState } from '../variables/state';
 import { defaults, exportMessages, type Config, type Layout, type Mode } from './model';
 import { useTcp } from './useTcp';
+import { useTcpSaveShortcut } from './useTcpSaveShortcut';
 import { MockRules, TcpSettings } from './TcpSettings';
 import { LayoutEditor } from './LayoutEditor';
 import './tcp.css';
@@ -20,7 +22,14 @@ type Props = OriginAccess & {
   active: boolean;
   onDirtyChange(dirty: boolean): void;
 };
-export default function TcpPane({ root, path, active, onDirtyChange, ...sources }: Props) {
+export default function TcpPane(props: Props) {
+  return (
+    <RowDrafts key={JSON.stringify([props.root, props.path])}>
+      <TcpContent {...props} />
+    </RowDrafts>
+  );
+}
+function TcpContent({ root, path, active, onDirtyChange, ...sources }: Props) {
   const t = useTranslation(),
     [env, chooseEnv] = useSelectedEnvironment(root);
   const { state: vars, error: varError } = useVariableState(root, '');
@@ -71,23 +80,7 @@ export default function TcpPane({ root, path, active, onDirtyChange, ...sources 
       live = false;
     };
   }, [root, refresh]);
-  const keySave = useEffectEvent((e: KeyboardEvent) => {
-    if (
-      active &&
-      !e.isComposing &&
-      (e.ctrlKey || e.metaKey) &&
-      e.key.toLowerCase() === 's' &&
-      !document.querySelector('dialog[open]')
-    ) {
-      e.preventDefault();
-      void req.save();
-    }
-  });
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => keySave(e);
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
+  useTcpSaveShortcut(active, req.save);
   const connect = (asListener: boolean) => {
     if (!origin.source) return;
     setListener(asListener);
@@ -228,9 +221,21 @@ export default function TcpPane({ root, path, active, onDirtyChange, ...sources 
       </nav>
       {section === 'checks' && req.draft && (
         <div>
-          <ChecksEditor doc={req.draft} change={(checks) => req.edit((d) => ({ ...d, checks }))} />
+          <ChecksEditor
+            doc={req.draft}
+            change={(checks) =>
+              req.edit((d) => ({
+                ...d,
+                checks: checks.length || req.base?.document.checks ? checks : undefined,
+              }))
+            }
+          />
           <fieldset disabled={socket.live}>
-            <RequestVariables doc={req.draft} patch={(v) => req.edit((d) => ({ ...d, ...v }))} />
+            <RequestVariables
+              doc={req.draft}
+              original={req.base?.document}
+              patch={(v) => req.edit((d) => ({ ...d, ...v }))}
+            />
           </fieldset>
         </div>
       )}

@@ -208,6 +208,7 @@ export function ImportDialog({
   }
   return (
     <Dialog
+      portal
       className={mergeRoot ? 'api-import-dialog api-reimport-dialog' : 'api-import-dialog'}
       description={
         mergeRoot

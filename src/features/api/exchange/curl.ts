@@ -18,7 +18,7 @@ import {
 const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
 const template = (value: string) => /^(?:(?:Basic|Bearer)\s+)?\{\{[^{}]+\}\}$/i.test(value);
 
-function scrub(name: string, value: string, issues: string[], customKey?: string) {
+export function scrub(name: string, value: string, issues: string[], customKey?: string) {
   if (
     !value ||
     (!privateField(name) && name.toLowerCase() !== customKey?.toLowerCase()) ||
@@ -29,7 +29,7 @@ function scrub(name: string, value: string, issues: string[], customKey?: string
   const prefix = value.match(/^(Bearer |Basic )/i)?.[0] ?? '';
   return prefix + '{{' + name.replace(/[^\w-]+/g, '_') + '}}';
 }
-function safeUrl(url: string, issues: string[], customKey?: string) {
+export function safeUrl(url: string, issues: string[], customKey?: string) {
   if (/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(url)) invalid();
   return url.replace(
     /([?&])([^=&#]+)=([^&#]*)/g,
@@ -41,7 +41,7 @@ function safeUrl(url: string, issues: string[], customKey?: string) {
     },
   );
 }
-function safeBody(body: RequestBody, issues: string[]): RequestBody {
+export function safeBody(body: RequestBody, issues: string[]): RequestBody {
   if (body.type === 'xml' && body.text) {
     const text = publicXml(body.text);
     if (text !== body.text) {

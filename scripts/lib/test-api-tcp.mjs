@@ -43,7 +43,6 @@ export async function testApiTcp(page, root) {
     await expect(client.locator('ol')).toContainText('↩ 1');
     await client.getByRole('button', { name: '끊기', exact: true }).click();
     await client.getByRole('button', { name: '검증', exact: true }).click();
-    await client.getByRole('button', { name: '추출 규칙 추가', exact: true }).click();
     await client.getByLabel('출처', { exact: true }).selectOption('hex');
     await client.getByLabel('추출 식', { exact: true }).fill('0:3');
     await client.getByLabel('변수 이름', { exact: true }).fill('tcpFixtureBytes');

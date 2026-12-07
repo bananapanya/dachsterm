@@ -101,17 +101,6 @@
 .api-send > button:nth-child(2) svg {
   transform: rotate(90deg);
 }
-.api-send-menu {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  z-index: var(--layer-dropdown);
-  padding: var(--space-xs);
-  white-space: nowrap;
-  background: var(--color-surface-panel);
-  box-shadow: var(--shadow-popup);
-  border-radius: var(--radius-small);
-}
 .api-section-tabs {
   flex: none;
   gap: var(--space-xxs);
@@ -134,8 +123,7 @@
   overflow: auto;
   padding: var(--space-md);
 }
-.api-request-fields textarea,
-.api-request-pane dialog textarea {
+.api-request-fields textarea:not(.api-description-input) {
   display: block;
   width: 100%;
   min-height: 9em;
@@ -301,7 +289,7 @@
 .api-derived-header > :first-child {
   padding-inline: 0;
 }
-.api-request-pane input[type='checkbox'] {
+.api-request-pane input[type='checkbox']:not(.switch) {
   accent-color: var(--color-action-primary);
   width: 1rem;
   min-width: 1rem;
@@ -583,33 +571,9 @@
 .api-request-settings input[type='number'] {
   width: min(100%, 13ch);
 }
-.api-request-settings > .api-check input {
+.api-request-settings > .api-check input.switch {
   grid-area: 1 / 2;
   justify-self: start;
-  appearance: none;
-  width: 2.1em;
-  height: 1.16em;
-  border: var(--border-width-default) solid var(--color-border-default);
-  border-radius: var(--radius-full);
-  background: var(--color-surface-panel);
-  cursor: pointer;
-}
-.api-request-settings > .api-check input::after {
-  content: '';
-  display: block;
-  width: 0.8em;
-  height: 0.8em;
-  margin: var(--space-xxs);
-  border-radius: var(--radius-full);
-  background: var(--color-text-secondary);
-}
-.api-request-settings > .api-check input:checked {
-  background: var(--color-action-primary);
-}
-.api-request-settings > .api-check input:checked::after {
-  margin-inline-start: 0;
-  transform: translateX(1em);
-  background: var(--color-text-on-action);
 }
 @container (max-width: 39rem) {
   .api-auth-layout {

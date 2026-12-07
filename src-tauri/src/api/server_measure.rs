@@ -1,23 +1,29 @@
 //! A user-started measurement of one HTTP endpoint. Every reported sample is a network exchange.
 use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use futures_util::{StreamExt, stream::FuturesUnordered};
-use reqwest::{Client, Method, Url, header::CONTENT_TYPE};
+use reqwest::{
+    Client, Method, Url,
+    header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue},
+};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use suppaftp::tokio_rustls::rustls::crypto::ring;
 use tauri::{State, ipc::Channel};
 use tokio::{sync::Semaphore, time::Instant};
+mod source;
 
 static ACTIVE: Semaphore = Semaphore::const_new(1);
 const MAX_BODY: usize = 2 * 1024 * 1024;
 const INVALID: Msg = Msg::NATIVE_API_MEASURE_OPTIONS;
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Options {
     url: String,
     count: usize,
     concurrency: usize,
+    #[serde(default)]
+    compare: bool,
     interval_ms: u64,
     #[serde(default)]
     method: Option<String>,
@@ -25,6 +31,54 @@ pub struct Options {
     body: String,
     #[serde(default)]
     content_type: String,
+    #[serde(default)]
+    headers: Vec<RequestHeader>,
+    #[serde(default)]
+    source: Option<source::MeasurementSource>,
+}
+
+#[derive(Clone, Deserialize)]
+struct RequestHeader {
+    name: String,
+    value: String,
+}
+
+fn request_headers(rows: &[RequestHeader]) -> Result<HeaderMap> {
+    let invalid = Msg::NATIVE_API_MEASURE_HEADERS;
+    if rows.len() > 32
+        || rows
+            .iter()
+            .map(|row| row.name.len() + row.value.len())
+            .sum::<usize>()
+            > 16 * 1024
+    {
+        return Err(invalid.into());
+    }
+    let mut headers = HeaderMap::new();
+    for row in rows {
+        let name = HeaderName::from_bytes(row.name.as_bytes()).map_err(|_| invalid)?;
+        if matches!(
+            name.as_str(),
+            "host"
+                | "content-length"
+                | "transfer-encoding"
+                | "connection"
+                | "keep-alive"
+                | "proxy-connection"
+                | "proxy-authorization"
+                | "upgrade"
+                | "te"
+                | "trailer"
+                | "expect"
+                | "content-type"
+        ) {
+            return Err(invalid.into());
+        }
+        let mut value = HeaderValue::from_bytes(row.value.as_bytes()).map_err(|_| invalid)?;
+        value.set_sensitive(true);
+        headers.append(name, value);
+    }
+    Ok(headers)
 }
 
 struct Target {
@@ -32,6 +86,7 @@ struct Target {
     method: Method,
     body: String,
     content_type: String,
+    headers: HeaderMap,
 }
 
 impl Options {
@@ -40,6 +95,13 @@ impl Options {
         let method = Method::from_bytes(self.method.as_deref().unwrap_or("GET").as_bytes())
             .map_err(|_| INVALID)?;
         let accepts_body = matches!(method, Method::POST | Method::PUT | Method::PATCH);
+        let mime = self
+            .content_type
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
         if !matches!(url.scheme(), "http" | "https")
             || url.host().is_none()
             || !url.username().is_empty()
@@ -53,12 +115,14 @@ impl Options {
                 Method::GET | Method::HEAD | Method::OPTIONS | Method::DELETE
             ) && !accepts_body
             || self.body.len() > 16 * 1024
-            || !self.body.is_empty()
+            || (!self.body.is_empty() || !self.content_type.is_empty())
                 && (!accepts_body
                     || !matches!(
-                        self.content_type.as_str(),
+                        mime.as_str(),
                         "application/json" | "text/plain" | "application/x-www-form-urlencoded"
-                    ))
+                    )
+                    || self.content_type.len() > 16 * 1024
+                    || HeaderValue::from_bytes(self.content_type.as_bytes()).is_err())
         {
             return Err(INVALID.into());
         }
@@ -67,6 +131,7 @@ impl Options {
             method,
             body: self.body.clone(),
             content_type: self.content_type.clone(),
+            headers: request_headers(&self.headers)?,
         })
     }
 }
@@ -78,6 +143,16 @@ pub struct Sample {
     status: Option<u16>,
     elapsed_ms: f64,
     error: Option<&'static str>,
+    group: Group,
+    group_elapsed_ms: f64,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Group {
+    Fixed,
+    Baseline,
+    Concurrent,
 }
 
 fn exchange_error(error: reqwest::Error) -> Msg {
@@ -88,14 +163,26 @@ fn exchange_error(error: reqwest::Error) -> Msg {
     }
 }
 
-async fn sample(client: &Client, target: &Target, index: usize) -> Sample {
+async fn sample(
+    client: &Client,
+    target: &Target,
+    index: usize,
+    group: Group,
+    group_start: Instant,
+) -> Sample {
     let start = Instant::now();
     let mut status = None;
     let response = async {
-        let mut request = client.request(target.method.clone(), target.url.clone());
-        if !target.body.is_empty() {
+        let mut request = client
+            .request(target.method.clone(), target.url.clone())
+            .headers(target.headers.clone());
+        if !target.content_type.is_empty() {
+            request = request.header(CONTENT_TYPE, &target.content_type);
+        }
+        if matches!(target.method, Method::POST | Method::PUT | Method::PATCH) {
+            // The normal sender declares the byte length even for a zero-length POST.
             request = request
-                .header(CONTENT_TYPE, &target.content_type)
+                .header(CONTENT_LENGTH, target.body.len())
                 .body(target.body.clone());
         }
         let mut response = request.send().await.map_err(exchange_error)?;
@@ -115,6 +202,8 @@ async fn sample(client: &Client, target: &Target, index: usize) -> Sample {
         status,
         elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
         error: response.err().map(Msg::text),
+        group,
+        group_elapsed_ms: group_start.elapsed().as_secs_f64() * 1000.0,
     }
 }
 
@@ -124,32 +213,54 @@ async fn measure(
     report: impl Fn(Sample) -> Result<()>,
 ) -> Result<()> {
     let _ = ring::default_provider().install_default();
-    let client = Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .retry(reqwest::retry::never())
-        .no_proxy()
-        .timeout(Duration::from_secs(10))
-        .build()
-        .map_err(exchange_error)?;
+    let baseline = if options.compare && options.count >= 3 && options.concurrency > 1 {
+        options.count / 2
+    } else {
+        0
+    };
     let mut next = 1;
-    while next <= options.count {
-        let batch_started = Instant::now();
-        let mut pending = FuturesUnordered::new();
-        let end = (next + options.concurrency).min(options.count + 1);
-        for index in next..end {
-            pending.push(sample(&client, target, index));
+    let mut earliest = Instant::now();
+    let last = if baseline > 0 {
+        Group::Concurrent
+    } else {
+        Group::Fixed
+    };
+    for (group, limit, slots) in [
+        (Group::Baseline, baseline, 1),
+        (last, options.count, options.concurrency),
+    ] {
+        if next > limit {
+            continue;
         }
-        while let Some(result) = pending.next().await {
-            let back_off = matches!(result.status, Some(429 | 503));
-            report(result)?;
-            if back_off {
-                return Ok(());
+        // Each group starts with a fresh connection pool. They share the global deadline,
+        // operation slot, request budget and minimum gap between batch starts.
+        let client = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .no_proxy()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .map_err(exchange_error)?;
+        tokio::time::sleep_until(earliest).await;
+        let group_start = Instant::now();
+        while next <= limit {
+            earliest = Instant::now() + Duration::from_millis(options.interval_ms);
+            let mut pending = FuturesUnordered::new();
+            let end = (next + slots).min(limit + 1);
+            for index in next..end {
+                pending.push(sample(&client, target, index, group, group_start));
             }
-        }
-        next = end;
-        if next <= options.count {
-            tokio::time::sleep_until(batch_started + Duration::from_millis(options.interval_ms))
-                .await;
+            while let Some(result) = pending.next().await {
+                let back_off = matches!(result.status, Some(429 | 503));
+                report(result)?;
+                if back_off {
+                    return Ok(());
+                }
+            }
+            next = end;
+            if next <= limit {
+                tokio::time::sleep_until(earliest).await;
+            }
         }
     }
     Ok(())
@@ -157,12 +268,12 @@ async fn measure(
 
 #[tauri::command]
 pub async fn api_server_measure(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     id: String,
-    options: Options,
+    mut options: Options,
     on_event: Channel<Sample>,
 ) -> Result<()> {
-    let target = options.target()?;
     let _slot = ACTIVE
         .try_acquire()
         .map_err(|_| Msg::NATIVE_API_LOAD_BUSY)?;
@@ -171,8 +282,18 @@ pub async fn api_server_measure(
         biased;
         _ = &mut run.stopped => Ok(()),
         _ = tokio::time::sleep(Duration::from_secs(60)) => Err(Msg::NATIVE_API_MEASURE_DEADLINE.into()),
-        result = measure(&options, &target, |sample| {
-            on_event.send(sample).map_err(|_| Msg::NATIVE_API_REQUEST_CANCELLED.into())
-        }) => result,
+        result = async {
+            let target = if let Some(source) = options.source.take() {
+                source::target(app, &options, source).await?
+            } else {
+                options.target()?
+            };
+            measure(&options, &target, |sample| {
+                on_event.send(sample).map_err(|_| Msg::NATIVE_API_REQUEST_CANCELLED.into())
+            }).await
+        } => result,
     }
 }
+
+#[cfg(test)]
+mod tests;

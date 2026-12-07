@@ -80,7 +80,7 @@ pub(super) fn migrate(store: &Store, scope: &str, dir: &Path) -> Result<()> {
     }
 }
 
-pub(super) fn append(store: &Store, scope: &str, dir: &Path, entry: Entry) -> Result<()> {
+pub(super) fn append(store: &Store, scope: &str, dir: &Path, entry: Entry) -> Result<i64> {
     migrate(store, scope, dir)?;
     store.add_api_history(scope, &entry)
 }

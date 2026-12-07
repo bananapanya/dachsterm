@@ -4,6 +4,7 @@ import { useTranslation } from '../../../lib/i18n';
 import { call, errorText, UserError } from '../../../lib/ipc';
 import { privateField, type Row } from './model';
 import { bulkText, parseBulkRows } from './bulkRows';
+import { useEditableRows } from './useEditableRows';
 
 export function CollectionFile({
   root,
@@ -85,6 +86,7 @@ export function RequestRows({
   root,
   automatic = [],
   inherited = [],
+  rowKey,
 }: {
   rows: Row[];
   change: (rows: Row[]) => void;
@@ -92,20 +94,29 @@ export function RequestRows({
   root: string;
   automatic?: Row[];
   inherited?: Row[];
+  rowKey?: string;
 }) {
   const t = useTranslation();
   const id = useId();
   const [showAutomatic, setShowAutomatic] = useState(false);
   const header = kind === 'headers';
   const multipart = kind === 'multipart';
-  const inlineAdd = header || kind === 'params';
-  const descriptions = inlineAdd || kind === 'variables';
-  const editable = inlineAdd ? [...rows, { name: '', value: '' }] : rows;
+  const bulk = header || kind === 'params';
+  const descriptions = bulk || kind === 'variables';
+  const inline = useEditableRows<Row, Row>(
+    rows,
+    { name: '', value: '' },
+    (row): row is Row =>
+      kind === 'variables' ? !!row.name.trim() : row.name !== '' && (!multipart || row.file !== ''),
+    change,
+    rowKey,
+  );
+  const editable = bulk ? [...rows, { name: '', value: '' }] : inline.rows;
   const [draft, setDraft] = useState<string | null>(null);
   const [invalidLine, setInvalidLine] = useState<number | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const bulkButton = useRef<HTMLButtonElement>(null);
-  const editing = draft !== null && inlineAdd;
+  const editing = draft !== null && bulk;
   useEffect(() => {
     if (editing) textarea.current?.focus();
   }, [editing]);
@@ -126,7 +137,8 @@ export function RequestRows({
     closeBulk();
   }
   function patch(index: number, fields: Partial<Row>) {
-    if (index === rows.length) change([...rows, { name: '', value: '', ...fields }]);
+    if (!bulk) inline.edit(index, fields);
+    else if (index === rows.length) change([...rows, { name: '', value: '', ...fields }]);
     else change(rows.map((r, i) => (i === index ? { ...r, ...fields } : r)));
   }
   function readOnlyRows(values: Row[], source: 'inherited' | 'automatic') {
@@ -159,7 +171,7 @@ export function RequestRows({
           </datalist>
         </>
       )}
-      {inlineAdd && !editing && (
+      {bulk && !editing && (
         <div className="api-entry-toolbar">
           {automatic.length > 0 && (
             <button
@@ -250,7 +262,7 @@ export function RequestRows({
         </thead>
         <tbody>
           {editable.map((row, i) => {
-            const draft = i === rows.length;
+            const draft = bulk ? i === rows.length : inline.isBlank(i);
             return (
               <tr key={i} className="api-entry-row" data-disabled={row.enabled === false}>
                 <td>
@@ -326,7 +338,9 @@ export function RequestRows({
                       className="api-row-remove"
                       aria-label={t('api.request.removeRow', { row: i + 1 })}
                       title={t('common.delete')}
-                      onClick={() => change(rows.filter((_, j) => j !== i))}
+                      onClick={() =>
+                        bulk ? change(rows.filter((_, j) => j !== i)) : inline.remove(i)
+                      }
                     >
                       <Icon name="close" size={13} />
                     </button>
@@ -343,16 +357,6 @@ export function RequestRows({
           </tbody>
         )}
       </table>
-      {!inlineAdd && (
-        <button
-          type="button"
-          className="api-add-row"
-          onClick={() => change([...rows, { name: '', value: '' }])}
-        >
-          <Icon name="plus" size={14} />
-          {t('api.request.addRow')}
-        </button>
-      )}
     </div>
   );
 }

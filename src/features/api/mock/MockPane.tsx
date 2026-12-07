@@ -322,7 +322,7 @@ export default function MockPane({
         />
       )}
       {confirm && doc && (
-        <Dialog size="small" title={t('api.mock.start')} close={() => setConfirm(false)}>
+        <Dialog portal size="small" title={t('api.mock.start')} close={() => setConfirm(false)}>
           {!['127.0.0.1', '::1'].includes(doc.bind) && <p>{t('api.mock.lan')}</p>}
           {doc.upstream && <p>{t('api.mock.confirmUpstream', { url: doc.upstream })}</p>}
           <div className="form-actions">

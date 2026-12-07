@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -35,7 +35,7 @@ export async function testFirstRequest(page) {
     assert.ok(!history.url.includes('initial-value'));
     const tab = page
       .locator('.session-tab')
-      .filter({ has: page.getByRole('tab', { name: /새 API 요청/ }) });
+      .filter({ has: page.getByRole('tab', { name: /127\.0\.0\.1.*first/ }) });
     await tab.getByRole('button', { name: /닫기/ }).click();
     await page.getByRole('button', { name: '변경 내용 버리기' }).click();
     await expect(tab).toHaveCount(0);
@@ -52,36 +52,104 @@ export async function testSaveFirstCollection(page, data) {
   await url.focus();
   await page.keyboard.insertText('http://127.0.0.1/status');
   const editor = page.locator('.api-request-shell:visible');
-  await expect(editor.getByRole('button', { name: '폴더에 저장' })).toBeEnabled();
+  const primary = editor.getByRole('button', { name: '저장', exact: true });
+  await expect(primary).toBeEnabled();
   await expect(editor.getByTestId('api-url').locator('.view-lines')).toContainText('/status');
   await page.keyboard.press('Control+s');
-  const save = page.getByRole('dialog', { name: 'API 요청 저장' });
-  await save.getByRole('textbox').fill('상태 조회');
-  await save.getByRole('button', { name: '새 컬렉션 만들기' }).click();
-  const create = page.getByRole('dialog', { name: '새 컬렉션 만들기' });
-  await create.getByRole('textbox').fill('개인 요청');
-  await create.getByRole('button', { name: '만들기', exact: true }).click();
-  await expect(save.getByRole('textbox')).toHaveValue('상태 조회');
+  await page.keyboard.press('Control+s');
+  const managed = path.join(data, 'api-collections', '내 요청');
+  const original = path.join(managed, '127.0.0.1-status.req.json');
+  const disk = async (file) => JSON.parse(await readFile(file, 'utf8'));
+  await expect
+    .poll(async () => (await disk(original).catch(() => null))?.url)
+    .toBe('http://127.0.0.1/status');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  assert.equal((await disk(path.join(managed, 'collection.json'))).name, '내 요청');
+  await expect(primary).toBeDisabled();
+  assert.deepEqual(
+    (await readdir(managed)).filter((f) => f.endsWith('.req.json')),
+    ['127.0.0.1-status.req.json'],
+  );
+  const allocated = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const roots = await Promise.all(
+      [0, 1].map(() => invoke('api_collection_new', { name: '내 요청', reuseManaged: true })),
+    );
+    const paths = await Promise.all(
+      roots.map((root, i) =>
+        invoke('api_request_create', {
+          root,
+          name: '동시 저장',
+          uniqueName: true,
+          document: { name: '동시 저장', method: 'GET', url: 'http://127.0.0.1/item/' + i },
+        }),
+      ),
+    );
+    return { roots, paths };
+  });
+  assert.equal(new Set(allocated.roots).size, 1);
+  assert.deepEqual(
+    new Set(allocated.paths),
+    new Set(['동시 저장.req.json', '동시 저장 (2).req.json']),
+  );
+  for (const [index, file] of allocated.paths.entries())
+    assert.equal((await disk(path.join(managed, file))).url, 'http://127.0.0.1/item/' + index);
+  await editor.getByRole('combobox', { name: '메서드', exact: true }).selectOption('HEAD');
+  await page.keyboard.press('Control+s');
+  await expect.poll(async () => (await disk(original)).method).toBe('HEAD');
+  // Saving a copy never changes the original, even when the requested filename collides.
+  await expect(primary).toBeDisabled();
+  await editor.getByRole('button', { name: '저장 옵션' }).click();
+  await page.getByRole('menuitem', { name: '다른 이름으로 저장…' }).click();
+  const save = page.getByRole('dialog', { name: '다른 이름으로 저장' });
+  const name = save.getByRole('textbox', { name: '요청 이름' });
+  await expect(name).toHaveValue('127.0.0.1-status');
+  await save.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(save.getByRole('alert')).toBeVisible();
+  assert.equal((await disk(original)).method, 'HEAD');
+  await name.fill('상태 조회');
+  await save
+    .getByRole('combobox', { name: '컬렉션', exact: true })
+    .selectOption({ label: '새 컬렉션 만들기…' });
+  await save.getByRole('textbox', { name: '컬렉션 이름' }).fill('개인 요청');
   await save.getByRole('button', { name: '저장', exact: true }).click();
   await expect(save).toBeHidden();
   const directory = path.join(data, 'api-collections', '개인 요청');
-  assert.equal(
-    JSON.parse(await readFile(path.join(directory, 'collection.json'), 'utf8')).name,
-    '개인 요청',
-  );
-  assert.equal(
-    JSON.parse(await readFile(path.join(directory, '상태 조회.req.json'), 'utf8')).url,
-    'http://127.0.0.1/status',
-  );
-  const tab = page
-    .locator('.session-tab')
-    .filter({ has: page.getByRole('tab', { name: /상태 조회/ }) });
-  await tab.getByRole('button', { name: /닫기/ }).click();
+  const copy = path.join(directory, '상태 조회.req.json');
+  assert.equal((await disk(copy)).url, (await disk(original)).url);
+  await editor.getByRole('combobox', { name: '메서드', exact: true }).selectOption('PATCH');
+  await page.keyboard.press('Control+s');
+  await expect.poll(async () => (await disk(copy)).method).toBe('PATCH');
+  assert.equal((await disk(original)).method, 'HEAD');
+  for (const title of [/상태 조회/, /127\.0\.0\.1-status/]) {
+    const tab = page
+      .locator('.session-tab')
+      .filter({ has: page.getByRole('tab', { name: title }) });
+    await tab.getByRole('button', { name: /닫기/ }).click();
+    await expect(tab).toHaveCount(0);
+  }
+  await page.getByRole('treeitem', { name: '내 요청', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '목록에서 닫기' }).click();
   await testRequestFolders(page, directory);
+  await page.getByRole('treeitem', { name: '상태 점검', exact: true }).focus();
+  await page.getByRole('button', { name: '새 API 요청', exact: true }).click();
+  await page.getByTestId('api-url').getByRole('textbox').focus();
+  await page.keyboard.insertText('http://127.0.0.1/next');
+  await editor.getByRole('button', { name: '저장', exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await disk(path.join(directory, '상태 점검', '127.0.0.1-next.req.json')).catch(() => null))
+          ?.url,
+    )
+    .toBe('http://127.0.0.1/next');
+  await expect(primary).toBeDisabled();
+  await page.getByRole('button', { name: /GET .*127\.0\.0\.1-next.*닫기/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('treeitem', { name: '개인 요청', exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '목록에서 닫기' }).click();
   console.log(
-    'PASS save an unsaved request in a named default collection without picking a folder',
+    'PASS zero-dialog first save, Ctrl+S update, non-overwriting Save As and one-step named collection',
   );
 }
 
@@ -147,6 +215,7 @@ export async function testApiRequest(page, root, file, privateDir) {
     await page.keyboard.press('Control+Enter');
     const response = page.getByRole('region', { name: '응답', exact: true });
     await expect(response).toContainText('200 OK');
+    await response.getByRole('button', { name: '트리', exact: true }).click();
     await response.getByLabel('JSONPath').fill('$.orders[0].count');
     await expect(response.getByRole('tree')).toContainText('42');
     assert.equal(requests, 1);
@@ -161,9 +230,10 @@ export async function testApiRequest(page, root, file, privateDir) {
     await expect(response).toContainText('visit');
     await response.getByRole('button', { name: '이 컬렉션의 쿠키 지우기' }).click();
     await expect(response).toContainText('저장된 쿠키가 없습니다.');
-    if (!(await page.locator('.api-history').evaluate((details) => details.open)))
-      await page.locator('.api-history summary').click();
+    const views = page.getByRole('tablist', { name: 'API 목록 보기' });
+    await views.getByRole('tab', { name: '요청 기록' }).click();
     await expect(page.locator('.api-history li').filter({ hasText: '200' }).first()).toBeVisible();
+    await views.getByRole('tab', { name: '컬렉션' }).click();
     historyDb = new DatabaseSync(path.resolve(privateDir, '../..', 'sessions.sqlite3'));
     const storedHistory = () =>
       historyDb
@@ -205,7 +275,7 @@ export async function testApiRequest(page, root, file, privateDir) {
     );
     await method.selectOption('PATCH');
     await request.click({ button: 'right' });
-    await page.getByRole('menuitem', { name: '이름 바꾸기', exact: true }).click();
+    await page.getByRole('menuitem', { name: /^이름 바꾸기(?:\s*F2)?$/ }).click();
     const dialog = page.getByRole('dialog', { name: '이름 바꾸기' });
     await dialog.getByRole('textbox').fill('새 집계');
     await dialog.getByRole('button', { name: '이름 바꾸기', exact: true }).click();

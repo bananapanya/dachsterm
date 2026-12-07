@@ -5,7 +5,12 @@ type Calls = {
   requestFixture: {
     calls: {
       command: string;
-      args: { request?: RequestData; environment?: string; variables?: unknown[] };
+      args: {
+        request?: RequestData;
+        document?: RequestData;
+        environment?: string;
+        variables?: unknown[];
+      };
     }[];
   };
 };
@@ -55,7 +60,6 @@ test('request preview marks undefined variables and rules are passed to send in 
   ).toBeVisible();
   await expect(page.locator('.editor-variable').filter({ hasText: 'host' })).toBeVisible();
   await page.getByRole('tab', { name: '변수·추출' }).click();
-  await page.getByRole('button', { name: '추출 규칙 추가' }).click();
   await page.getByLabel('변수 이름', { exact: true }).fill('code');
   await page.getByLabel('출처', { exact: true }).selectOption('status');
   await page.getByRole('button', { name: '보내기', exact: true }).click();
@@ -77,14 +81,85 @@ test('request preview marks undefined variables and rules are passed to send in 
   ]);
   await page.getByRole('button', { name: '추출 실패 1건' }).click();
   await expect(page.getByRole('region', { name: '응답', exact: true })).toContainText('$.missing');
-  await expect(page.getByRole('button', { name: '예제로 저장' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '응답 작업' })).toHaveCount(0);
   await page
     .getByRole('region', { name: '응답', exact: true })
     .getByRole('button', { name: '본문', exact: true })
     .click();
+  await page.getByRole('button', { name: '트리', exact: true }).click();
   await page.getByRole('treeitem').click({ button: 'right' });
   await page.getByRole('menuitem', { name: '변수로 저장' }).click();
-  await expect(page.getByLabel('추출 식').last()).toHaveValue('$');
+  await expect(page.getByLabel('추출 식').nth(1)).toHaveValue('$');
+});
+
+test('unfinished rows survive section changes without dirtying or reaching save and send', async ({
+  page,
+}) => {
+  const vars = page.getByRole('tab', { name: '변수·추출' });
+  const checks = page.getByRole('tab', { name: '검증', exact: true });
+  const dirty = page.locator('[data-dirty]');
+  await vars.click();
+  const tables = page.locator('.api-variable-rules table');
+  const req = tables.nth(0),
+    pre = tables.nth(1);
+  await req.getByLabel('1행 값').fill('false');
+  await pre.getByLabel('1행 값').fill('0');
+  await page.getByLabel('변수 이름', { exact: true }).fill('unfinished');
+  await checks.click();
+  const rule = page.locator('.api-check-rule').first();
+  await rule.getByLabel('이름', { exact: true }).fill('empty body');
+  await expect(dirty).toHaveAttribute('data-dirty', 'false');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const call = (command: string) =>
+    page.evaluate(
+      (n) =>
+        (window as unknown as Calls).requestFixture.calls.filter((c) => c.command === n).at(-1)
+          ?.args,
+      command,
+    );
+  await expect.poll(() => call('api_send')).toBeDefined();
+  const before = (await call('api_send'))?.request;
+  for (const rows of [before?.extract, before?.variables, before?.preRequest, before?.checks])
+    expect(rows ?? []).toEqual([]);
+  await vars.click();
+  await expect(req.getByLabel('1행 값')).toHaveValue('false');
+  await expect(pre.getByLabel('1행 값')).toHaveValue('0');
+  await req.getByLabel('1행 이름').fill('flag');
+  await pre.getByLabel('1행 이름').fill('count');
+  await req.getByLabel('2행 값').fill(' ');
+  await req.getByLabel('2행 이름').fill('space');
+  await checks.click();
+  await expect(rule.getByLabel('이름', { exact: true })).toHaveValue('empty body');
+  await rule.getByLabel('검증 대상').selectOption('body');
+  await rule.getByLabel('비교 방식').selectOption('eq');
+  await expect(page.locator('.api-check-rule')).toHaveCount(2);
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect.poll(() => call('api_request_save')).toBeDefined();
+  const saved = (await call('api_request_save'))?.document;
+  expect(saved?.variables).toEqual([
+    { name: 'flag', value: 'false' },
+    { name: 'space', value: ' ' },
+  ]);
+  expect(saved?.preRequest).toEqual([{ name: 'count', value: '0' }]);
+  expect(saved?.checks).toEqual([
+    { target: 'body', op: 'eq', expected: '', selector: '', label: 'empty body' },
+  ]);
+  expect(saved?.extract ?? []).toEqual([]);
+});
+
+test('clearing a new rule removes it from dirty and the sent document', async ({ page }) => {
+  await page.getByRole('tab', { name: '검증', exact: true }).click();
+  const row = page.locator('.api-check-rule').first();
+  await row.getByLabel('검증 대상').selectOption('status');
+  await row.getByLabel('비교 방식').selectOption('eq');
+  await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'false');
+  await row.getByLabel('기대값').fill('200');
+  await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'true');
+  await row.getByLabel('검증 대상').selectOption('');
+  await expect(row.getByLabel('기대값')).toHaveValue('200');
+  await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'false');
+  await row.getByRole('button', { name: '삭제' }).click();
+  await expect(row.getByLabel('기대값')).toHaveValue('');
 });
 
 test('template completion accepts a scope variable and imported JSON schemas validate editor text', async ({

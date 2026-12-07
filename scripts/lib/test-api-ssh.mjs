@@ -57,8 +57,10 @@ export async function testApiSsh({ page, docker, container, directory, invoke, s
   const dir = path.join(directory, 'requests');
   await mkdir(dir);
   const root = await invoke('api_collection_create', { root: dir, name: 'fixture' });
-  await page.keyboard.press('Control+s');
-  const dialog = page.getByRole('dialog', { name: 'API 요청 저장' });
+  await page.getByRole('button', { name: '저장 옵션' }).click();
+  await page.getByRole('menuitem', { name: '다른 이름으로 저장…' }).click();
+  const dialog = page.getByRole('dialog', { name: '다른 이름으로 저장' });
+  await dialog.getByRole('combobox', { name: '컬렉션', exact: true }).selectOption(root);
   await dialog.getByRole('textbox').fill('서버 확인');
   await dialog.getByRole('button', { name: '저장', exact: true }).click();
   await expect(dialog).toBeHidden();

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import MarkdownPreview from '../../../components/MarkdownPreview';
+import { RequestDescription } from './RequestDescription';
+import '../../../components/settingRows.css';
 import { useTranslation } from '../../../lib/i18n';
 import { CollectionFile, RequestRows } from './RequestRows';
 import {
@@ -20,6 +21,7 @@ import { SoapFields, soapTemplate } from './SoapFields';
 import { BodyTypePicker } from './BodyTypePicker';
 import { AuthFields } from './RequestAuth';
 import { ChecksEditor } from './ChecksEditor';
+import { RowDrafts } from './RowDrafts';
 import { EditorFontSize } from '../EditorFontSize';
 export const sections = [
   'params',
@@ -141,9 +143,21 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
       {(bodyType === 'form' || bodyType === 'multipart') && (
         <RequestRows
           root={root}
+          key={bodyType}
           kind={bodyType}
+          rowKey={bodyType}
           rows={body.rows ?? []}
-          change={(rows) => patch({ body: { ...body, rows } })}
+          change={(rows) =>
+            patch({
+              body: {
+                ...body,
+                rows:
+                  rows.length || (base.document.body?.type === bodyType && base.document.body.rows)
+                    ? rows
+                    : undefined,
+              },
+            })
+          }
         />
       )}
     </div>
@@ -175,7 +189,12 @@ function RequestSettings({ doc, patch, root, remote, collectionVerifyTls }: Prop
       {(['followRedirects', 'cookies'] as const).map((k) => (
         <label key={k} className="api-check">
           <span>{t(`api.request.${k}`)}</span>
-          <input type="checkbox" checked={s[k]} onChange={(e) => set(k, e.target.checked)} />
+          <input
+            className="switch"
+            type="checkbox"
+            checked={s[k]}
+            onChange={(e) => set(k, e.target.checked)}
+          />
         </label>
       ))}
       <TransportSettings
@@ -213,31 +232,36 @@ function RequestSettings({ doc, patch, root, remote, collectionVerifyTls }: Prop
   );
 }
 export default function RequestFields(props: Props) {
+  return (
+    <RowDrafts key={JSON.stringify([props.root, props.path])}>
+      <SectionFields {...props} />
+    </RowDrafts>
+  );
+}
+function SectionFields(props: Props) {
   const t = useTranslation(),
     { doc, patch, root, base, section } = props;
-  const [editDocs, setEditDocs] = useState(false);
   if (section === 'checks')
-    return <ChecksEditor doc={doc} change={(checks) => patch({ checks })} />;
-  if (section === 'variables') return <RequestVariables doc={doc} patch={patch} />;
+    return (
+      <ChecksEditor
+        doc={doc}
+        change={(checks) =>
+          patch({ checks: checks.length || base.document.checks ? checks : undefined })
+        }
+      />
+    );
+  if (section === 'variables')
+    return <RequestVariables doc={doc} original={base.document} patch={patch} />;
   if (section === 'body') return <BodyFields {...props} />;
   if (section === 'auth') return <AuthFields {...props} />;
   if (section === 'settings') return <RequestSettings {...props} />;
   if (section === 'docs')
     return (
-      <>
-        <button onClick={() => setEditDocs((v) => !v)}>
-          {t(editDocs ? 'api.request.preview' : 'api.request.editDocs')}
-        </button>
-        {editDocs ? (
-          <textarea
-            aria-label={t('api.request.docs')}
-            value={doc.description ?? ''}
-            onChange={(e) => patch({ description: e.target.value })}
-          />
-        ) : (
-          <MarkdownPreview text={doc.description ?? ''} />
-        )}
-      </>
+      <RequestDescription
+        examples={doc.examples}
+        value={doc.description ?? ''}
+        change={(description) => patch({ description })}
+      />
     );
   if (section === 'params')
     return (

@@ -65,6 +65,13 @@ let variables: VariableState = {
 const calls: { command: string; args: Record<string, unknown> }[] = [];
 function responseBody() {
   const sample = new URLSearchParams(location.search).get('response');
+  if (sample === 'orders')
+    return {
+      bytes:
+        '[{"id":"ORD-17","amount":12.50,"item":{"sku":"A-3","units":2}}, {"id":"ORD-23","amount":9.00,"item":{"sku":"B-8","units":1}}]',
+      mime: 'application/json',
+    };
+  if (sample === 'invalid') return { bytes: '{"incomplete":', mime: 'application/json' };
   if (sample === 'html')
     return {
       bytes:
@@ -150,6 +157,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           })),
         };
       }
+      if (command === 'api_collection_list') return [root];
+      if (command === 'api_history') return [];
       if (command === 'api_tree') {
         const entries = [
           ['orders', '주문 조회', 'GET'],

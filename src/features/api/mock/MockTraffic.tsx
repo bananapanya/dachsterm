@@ -103,7 +103,7 @@ export function MockTraffic({
       )}
       {menu && <ContextMenu {...menu} label={t('api.mock.log')} close={() => setMenu(null)} />}
       {detail && (
-        <Dialog title={detail.method + ' ' + detail.path} close={() => setDetail(null)}>
+        <Dialog portal title={detail.method + ' ' + detail.path} close={() => setDetail(null)}>
           <p>
             HTTP {detail.status} · {detail.elapsedMs} ms
           </p>

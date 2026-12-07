@@ -7,19 +7,48 @@
   font-size: var(--font-small);
 }
 .api-sidebar-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-xs);
-  margin: var(--space-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: var(--space-sm);
+  container-type: inline-size;
 }
 .api-sidebar-actions button {
-  display: flex;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
+  padding-inline: var(--space-xs-plus);
+  white-space: nowrap;
 }
-.api-sidebar-actions > button:last-child {
-  grid-column: 1 / -1;
+.api-sidebar-actions > button:not(.primary) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.api-sidebar-actions > button:not(.primary):hover {
+  color: var(--color-text-primary);
+  background: var(--color-action-hover);
+}
+@container (max-width: 215px) {
+  .api-sidebar-actions > button:nth-child(2) > span {
+    display: none;
+  }
+}
+@container (max-width: 205px) {
+  .api-sidebar-actions > button:last-child > span {
+    display: none;
+  }
+}
+.api-sidebar-panel:not([hidden]),
+.api-history {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
 }
 .api-sidebar-views {
   display: flex;
@@ -31,23 +60,17 @@
   align-items: center;
   justify-content: center;
   flex: 1;
+  padding-inline: var(--space-xs);
+  white-space: nowrap;
   gap: var(--space-xs);
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--color-text-secondary);
 }
-.api-sidebar-views button[aria-pressed='true'] {
+.api-sidebar-views button[aria-selected='true'] {
   color: var(--color-text-primary);
   box-shadow: inset 0 calc(-1 * var(--border-width-focus)) var(--color-focus-ring);
-}
-.api-history.api-history-full {
-  max-height: 55%;
-  border-top: 0;
-  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
-}
-.api-history-full summary {
-  display: none;
 }
 .api-toolbar,
 .api-search,
@@ -60,9 +83,10 @@
   min-height: 28px;
   padding: 0 var(--space-sm);
 }
-.api-toolbar strong {
+.api-toolbar .api-search {
   flex: 1;
-  font-weight: var(--font-weight-semibold);
+  min-width: 0;
+  margin-inline: 0;
 }
 .api-toolbar button {
   width: 24px;
@@ -250,15 +274,41 @@
   font: var(--font-small) / var(--font-leading-normal) var(--font-mono);
 }
 
-.api-history {
-  padding: var(--space-xs) var(--space-sm);
-  max-height: 40%;
+.api-history-list {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+  padding: 0 var(--space-sm);
+}
+.api-drop-folders {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 55%;
+  min-height: 0;
+  padding: var(--space-sm);
   border-top: var(--border-width-default) solid var(--color-border-default);
 }
-.api-history summary {
-  cursor: pointer;
-  font-weight: var(--font-weight-semibold);
+.api-drop-folders > strong {
+  padding-block: var(--space-xs);
+}
+.api-folder-targets {
+  min-height: 0;
+  overflow: auto;
+}
+.api-drop-folder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  overflow-wrap: anywhere;
+}
+.api-drop-folder + .api-drop-folder {
+  padding-inline-start: var(--space-xxl);
+}
+.api-drop-folder[data-archive-over] {
+  background: var(--color-action-selected);
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--border-width-focus));
 }
 .api-history ul {
   list-style: none;
@@ -308,6 +358,35 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.api-history-save {
+.api-history li .api-history-save,
+.api-history li .api-history-more {
+  display: grid;
+  place-items: center;
   flex: none;
+  width: 24px;
+  min-height: 26px;
+  padding: 0;
+  color: var(--color-text-secondary);
+}
+.api-history li .api-history-more,
+.api-history li .api-history-save {
+  opacity: 0.8;
+}
+.api-history li button:hover {
+  background: var(--color-action-hover);
+}
+.api-history li {
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+
+.session-tab:has(.api-workspace-tab-name) [role='tab'] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.api-workspace-tab-name {
+  max-width: min(28ch, 38vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

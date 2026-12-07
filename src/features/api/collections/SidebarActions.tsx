@@ -1,13 +1,57 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { Icon } from '../../../components/Icon';
 import { anchorBelow, type MenuPoint } from '../../../components/ContextMenu';
 
 export type ApiSidebarView = 'collections' | 'history';
-export function CollectionToolbar({ add, refresh }: { add(at: MenuPoint): void; refresh(): void }) {
+export function SidebarPanel({
+  prefix,
+  name,
+  active,
+  children,
+}: {
+  prefix: string;
+  name: ApiSidebarView;
+  active: ApiSidebarView;
+  children: ReactNode;
+}) {
+  const id = prefix + '-' + name;
+  return (
+    <div
+      role="tabpanel"
+      id={id + '-panel'}
+      aria-labelledby={id}
+      className="api-sidebar-panel"
+      hidden={active !== name}
+    >
+      {children}
+    </div>
+  );
+}
+export function CollectionToolbar({
+  add,
+  refresh,
+  query,
+  search,
+}: {
+  add(at: MenuPoint): void;
+  refresh(): void;
+  query: string;
+  search(query: string): void;
+}) {
   const t = useTranslation();
   return (
-    <header className="api-toolbar">
-      <strong>{t('api.collections')}</strong>
+    <div className="api-toolbar">
+      <label className="api-search">
+        <Icon name="search" size={14} />
+        <input
+          type="search"
+          aria-label={t('api.search')}
+          placeholder={t('api.search')}
+          value={query}
+          onChange={(event) => search(event.target.value)}
+        />
+      </label>
       <button
         type="button"
         aria-haspopup="menu"
@@ -15,7 +59,7 @@ export function CollectionToolbar({ add, refresh }: { add(at: MenuPoint): void; 
         aria-label={t('api.addCollection')}
         onClick={(event) => add(anchorBelow(event.currentTarget))}
       >
-        <Icon name="plus" size={16} />
+        <Icon name="folderPlus" size={16} />
       </button>
       <button
         type="button"
@@ -25,7 +69,7 @@ export function CollectionToolbar({ add, refresh }: { add(at: MenuPoint): void; 
       >
         <Icon name="refresh" size={15} />
       </button>
-    </header>
+    </div>
   );
 }
 export function SidebarActions({
@@ -34,33 +78,73 @@ export function SidebarActions({
   importFile,
   view,
   choose,
+  prefix,
 }: {
   newRequest(): void;
   measure(): void;
   importFile(): void;
   view: ApiSidebarView;
   choose(view: ApiSidebarView): void;
+  prefix: string;
 }) {
   const t = useTranslation();
+  const views = ['collections', 'history'] as const;
   return (
     <>
       <div className="api-sidebar-actions">
-        <button type="button" className="primary" onClick={newRequest}>
-          <Icon name="plus" size={15} />
-          {t('api.newDraft')}
+        <button
+          type="button"
+          className="primary"
+          title={t('api.newDraft')}
+          aria-label={t('api.newDraft')}
+          onClick={newRequest}
+        >
+          <Icon name="plus" size={14} />
+          {t('api.newRequest')}
         </button>
-        <button type="button" onClick={importFile}>
-          <Icon name="download" size={15} />
-          {t('api.exchange.import')}
+        <button
+          type="button"
+          title={t('api.exchange.import')}
+          aria-label={t('api.exchange.import')}
+          onClick={importFile}
+        >
+          <Icon name="download" size={14} />
+          <span>{t('api.exchange.import')}</span>
         </button>
-        <button type="button" onClick={measure}>
-          <Icon name="activity" size={15} />
-          {t('api.load.serverMeasurement')}
+        <button
+          type="button"
+          title={t('api.load.serverMeasurement')}
+          aria-label={t('api.load.serverMeasurement')}
+          onClick={measure}
+        >
+          <Icon name="activity" size={14} />
+          <span>{t('api.sidebarPerformance')}</span>
         </button>
       </div>
-      <div role="group" aria-label={t('api.sidebarViews')} className="api-sidebar-views">
-        {(['collections', 'history'] as const).map((id) => (
-          <button key={id} type="button" aria-pressed={view === id} onClick={() => choose(id)}>
+      <div role="tablist" aria-label={t('api.sidebarViews')} className="api-sidebar-views">
+        {views.map((id) => (
+          <button
+            key={id}
+            id={prefix + '-' + id}
+            role="tab"
+            type="button"
+            tabIndex={view === id ? 0 : -1}
+            aria-selected={view === id}
+            aria-controls={prefix + '-' + id + '-panel'}
+            onClick={() => choose(id)}
+            onKeyDown={(event) => {
+              let next: ApiSidebarView;
+              if (event.key === 'Home') next = 'collections';
+              else if (event.key === 'End') next = 'history';
+              else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+                next = id === 'history' ? 'collections' : 'history';
+              else return;
+              event.preventDefault();
+              event.stopPropagation();
+              choose(next);
+              document.getElementById(prefix + '-' + next)?.focus();
+            }}
+          >
             <Icon name={id === 'history' ? 'clock' : 'folder'} size={14} />
             {t(id === 'history' ? 'api.history' : 'api.collections')}
           </button>

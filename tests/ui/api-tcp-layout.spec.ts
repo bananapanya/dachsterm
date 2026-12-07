@@ -9,6 +9,10 @@ test('the TCP form, record dialog and current environment values fit a narrow wo
   await expect(pane.getByRole('radio', { name: '기본 설정 따르기 (직접 연결)' })).toBeChecked();
   await expect(pane.getByRole('radio', { name: 'SSH 서버 경유' })).toBeVisible();
   await expect(pane.getByRole('list')).toContainText('주고받은 메시지');
+  await pane.getByLabel('포트', { exact: true }).fill('8732');
+  await expect(pane.getByRole('button', { name: '저장', exact: true }).first()).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(pane.getByRole('button', { name: '저장', exact: true }).first()).toBeDisabled();
   await pane.getByRole('button', { name: '연결 설정' }).focus();
   await page.keyboard.press('Enter');
   const settings = pane.getByRole('button', { name: '연결 설정' });

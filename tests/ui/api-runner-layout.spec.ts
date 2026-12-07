@@ -52,8 +52,14 @@ for (const width of [500, 1040]) {
     await performance.click();
     await expect(choices).toBeHidden();
     const measure = page.getByTestId('api-server-measure');
-    await expect(measure.getByLabel('서버 URL')).toHaveValue('');
-    await measure.getByLabel('서버 URL').fill('https://orders.test/health');
+    const source = measure.getByRole('complementary', { name: '측정할 요청' });
+    await expect(source.getByRole('tab', { name: '컬렉션' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await source.getByRole('button', { name: /GET 주문 조회/ }).click();
+    const selectedRequest = measure.getByRole('region', { name: '선택한 요청' });
+    await expect(selectedRequest).toContainText('https://example.test/orders');
     await functional.click();
     await expect(measure).toBeHidden();
     await expect(settings).toContainText('총 12회 전송');
@@ -62,7 +68,7 @@ for (const width of [500, 1040]) {
       'create.req.json',
     );
     await performance.click();
-    await expect(measure.getByLabel('서버 URL')).toHaveValue('https://orders.test/health');
+    await expect(selectedRequest).toContainText('https://example.test/orders');
   });
 }
 test('runner keeps mode controls visible when a narrow setup scrolls', async ({ page }) => {
