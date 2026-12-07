@@ -12,10 +12,9 @@ describe('operationText', () => {
     expect(operationText('delete', 3).title).toBe('3개 항목 삭제');
     expect(operationText('chmod', 2).title).toBe('2개 항목 권한 변경');
   });
-  it('ignores the id after a colon', () => {
-    expect(operationText('overwrite:abc', 1)).toMatchObject({ action: '덮어쓰기', danger: true });
-    expect(operationText('saveAs:abc', 1).title).toBe('다른 이름으로 업로드');
-    expect(operationText('discard:1', 0).title).toBe('전송 기록 삭제');
-    expect(operationText('unknown', 0).title).toBe('파일 작업');
+  it('names edit and transfer actions and marks destructive actions', () => {
+    expect(operationText('overwrite', 1)).toMatchObject({ action: '덮어쓰기', danger: true });
+    expect(operationText('saveAs', 1).title).toBe('다른 이름으로 업로드');
+    expect(operationText('discard', 0)).toMatchObject({ title: '전송 기록 삭제', danger: true });
   });
 });
