@@ -38,6 +38,30 @@ export function placeTip(
   };
 }
 
+const LIST_MAX = 280;
+
+/**
+ * Under a field, or above it when it does not fit below and there is more room above. `height` is
+ * how tall the list may be; it scrolls beyond that.
+ */
+export function placeList(
+  field: { left: number; top: number; bottom: number },
+  size: MenuSize,
+  viewport: MenuSize,
+): MenuPoint & { height: number } {
+  const gap = 2;
+  const below = viewport.height - MARGIN - field.bottom - gap;
+  const above = field.top - gap - MARGIN;
+  const wanted = Math.min(size.height, LIST_MAX);
+  const under = wanted <= below || below >= above;
+  const height = Math.min(wanted, Math.max(0, under ? below : above));
+  return {
+    x: Math.max(MARGIN, Math.min(field.left, viewport.width - MARGIN - size.width)),
+    y: under ? field.bottom + gap : field.top - gap - height,
+    height,
+  };
+}
+
 /** The next enabled item for a navigation key, wrapping around. -1 when nothing is enabled. */
 export function nextEnabled(disabled: boolean[], current: number, key: string): number {
   const count = disabled.length;

@@ -1,5 +1,6 @@
 import { richText, tr } from '../../lib/i18n';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { SuggestInput } from '../../components/SuggestInput';
 import { MAX_PODS, scopeKinds, type ScopeKind } from './logSearchModel';
 import type { SearchForm } from './useLogSearch';
 
@@ -41,7 +42,6 @@ const AROUND_CHOICES = [5, 10, 20, 50];
 export function LogSearchForm({
   form,
   setForm,
-  session,
   options,
   targetCount,
   running,
@@ -52,7 +52,6 @@ export function LogSearchForm({
 }: {
   form: SearchForm;
   setForm: Dispatch<SetStateAction<SearchForm>>;
-  session: string;
   options: string[];
   targetCount: number;
   running: boolean;
@@ -77,24 +76,14 @@ export function LogSearchForm({
           ))}
         </select>
         {form.scope.kind !== 'all' && form.scope.kind !== 'controller' && (
-          <>
-            <input
-              type="search"
-              aria-label={tr('kube.logSearchForm.range')}
-              list={`kube-search-scope-${session}`}
-              value={form.scope.value}
-              placeholder={tr('kube.logSearchForm.enterOrSelectAName')}
-              onChange={(event) => {
-                const value = event.target.value;
-                setForm((now) => ({ ...now, scope: { ...now.scope, value } }));
-              }}
-            />
-            <datalist id={`kube-search-scope-${session}`}>
-              {options.map((option) => (
-                <option key={option} value={option} />
-              ))}
-            </datalist>
-          </>
+          <SuggestInput
+            type="search"
+            aria-label={tr('kube.logSearchForm.range')}
+            options={options}
+            value={form.scope.value}
+            placeholder={tr('kube.logSearchForm.enterOrSelectAName')}
+            onValue={(value) => setForm((now) => ({ ...now, scope: { ...now.scope, value } }))}
+          />
         )}
         <select
           aria-label={tr('kube.logSearchForm.time')}

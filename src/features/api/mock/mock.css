@@ -1,91 +1,19 @@
 .api-mock-pane {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-md);
+  min-width: 0;
+  width: 100%;
   height: 100%;
   overflow: auto;
-}
-.api-mock-pane header,
-.api-mock-pane nav {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-.api-mock-pane fieldset,
-.api-mock-pane label {
-  display: grid;
-  gap: var(--space-xs);
-}
-.api-mock-pane fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  gap: var(--space-sm);
-}
-.api-mock-pane textarea {
-  width: 100%;
-  resize: vertical;
-}
-.api-mock-log {
-  overflow-x: auto;
-}
-.api-mock-log table {
-  margin-top: var(--space-sm);
-  width: 100%;
-  border-collapse: collapse;
-  text-align: start;
-}
-.api-mock-log th,
-.api-mock-log td {
-  padding: var(--space-xs);
-  text-align: start;
-  vertical-align: top;
-}
-.api-mock-log td button,
-.api-mock-log pre {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  text-align: start;
-}
-.api-mock-routes ul {
-  padding: 0;
-  margin: var(--space-xs) 0;
-  list-style: none;
-}
-.api-mock-routes li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-.api-mock-routes li button {
-  flex: 1;
-  min-width: 0;
-  text-align: start;
-}
-.api-mock-routes li button[aria-pressed='true'] {
-  background: var(--color-action-hover);
-  font-weight: var(--font-weight-semibold);
-}
-.api-mock-drag {
-  cursor: grab;
-  touch-action: none;
-  padding: var(--space-xs);
-  user-select: none;
-}
-
-.api-mock-pane {
-  container-type: inline-size;
-  min-width: 0;
-  width: 100%;
-  gap: 0;
+  padding: var(--space-md);
   background: var(--color-surface-panel);
   color: var(--color-text-primary);
   font-size: var(--font-small);
 }
-.api-mock-pane .api-mock-heading {
-  flex-wrap: nowrap;
+.api-mock-heading {
+  display: flex;
+  align-items: center;
   gap: var(--space-sm);
   min-width: 0;
 }
@@ -100,7 +28,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  min-height: var(--control-height);
   white-space: nowrap;
 }
 .api-mock-heading > .primary {
@@ -128,7 +55,10 @@
   background: var(--color-status-success);
 }
 .api-mock-pane > nav {
-  flex-wrap: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0;
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
   margin: var(--space-sm) 0 var(--space-md);
 }
@@ -144,156 +74,15 @@
   font-weight: var(--font-weight-semibold);
   box-shadow: inset 0 calc(-1 * var(--border-width-focus)) var(--color-action-primary);
 }
-.api-mock-pane .api-mock-workbench {
+.api-mock-settings {
   display: grid;
-  grid-template-columns: clamp(12em, 23%, 22rem) minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-lg);
-}
-.api-mock-index {
-  border-inline-end: var(--border-width-default) solid var(--color-border-subtle);
-  padding-inline-end: var(--space-md);
-  min-width: 0;
-}
-.api-mock-index .form-actions,
-.api-mock-rule > .form-actions {
-  justify-content: start;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-.api-mock-routes li button {
-  display: flex;
-  align-items: center;
   gap: var(--space-sm);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-small);
-}
-.api-mock-route-path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.api-mock-routes li button[aria-pressed='true'] {
-  background: var(--color-action-selected);
-}
-.api-mock-inspector,
-.api-mock-inspector fieldset {
-  min-width: 0;
-}
-.api-mock-pane .api-mock-inspector {
-  display: block;
-}
-.api-mock-endpoint {
-  display: flex;
-  align-items: end;
-  gap: var(--space-xs);
-  margin-block-end: var(--space-md);
-}
-.api-mock-endpoint label {
-  flex: 1;
-  min-width: 0;
-}
-.api-mock-endpoint label input {
-  width: 100%;
-  font-family: var(--font-mono);
-}
-.api-mock-routes > strong,
-.api-mock-inspector legend {
-  font-size: var(--font-body);
-  font-weight: var(--font-weight-semibold);
-}
-.api-mock-inspector .api-mock-rule {
-  gap: var(--space-sm);
-}
-.api-mock-rule > button,
-.api-mock-reply > button {
-  justify-self: start;
-}
-.api-mock-rule > .form-actions {
-  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
-  padding-block-end: var(--space-sm);
-}
-.api-mock-pane label:has(> input[type='checkbox']) {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  gap: var(--space-sm);
-}
-.api-mock-pane input[type='checkbox'] {
-  width: 1em;
-  min-height: 0;
-  margin: 0;
-}
-.api-mock-inspector .api-mock-fields {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-.api-mock-inspector .api-mock-fields > * {
-  min-width: 0;
-}
-.api-mock-inspector .api-mock-fields input {
-  width: 100%;
-  min-width: 0;
-}
-.api-mock-inspector .api-mock-condition {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) var(--control-height-compact);
-}
-.api-mock-condition > button {
-  width: var(--control-height-compact);
-  height: var(--control-height-compact);
-  padding: 0;
-  justify-self: end;
-}
-@container (max-width: 24rem) {
-  .api-mock-inspector .api-mock-condition {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-}
-.api-mock-inspector .api-mock-reply {
-  padding: var(--space-md);
-  border: var(--border-width-default) solid var(--color-border-subtle);
-  border-radius: var(--radius-small);
-}
-.api-mock-reply > legend {
-  padding-inline: var(--space-xs);
-}
-.api-mock-pane .api-mock-response-status {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-}
-.api-mock-response-status input {
-  width: max(10ch, 5.5rem);
-}
-.api-mock-reply textarea,
-.api-mock-extra textarea {
-  font-family: var(--font-mono);
-  line-height: var(--font-leading-normal);
-  min-height: 6em;
-}
-.api-mock-extra {
-  margin-block: var(--space-sm);
-}
-.api-mock-pane details > summary {
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  min-height: var(--control-height-compact);
-  align-content: center;
-}
-.api-mock-extra[open] > :not(summary) {
-  margin-block-start: var(--space-sm);
-}
-.api-mock-remove-reply:disabled {
-  display: none;
-}
-.api-mock-pane .api-mock-settings {
   max-width: 60em;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-.api-mock-settings > label:not(:has(input[type='checkbox'])) {
+.api-mock-settings > label {
   display: grid;
   grid-template-columns: minmax(9em, 1fr) minmax(10em, 2fr);
   align-items: center;
@@ -303,120 +92,48 @@
   padding: var(--space-xs) 0;
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
 }
-.api-mock-log thead {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
+.api-mock-settings > label:has(> input[type='checkbox']) {
+  display: inline-flex;
+  width: fit-content;
+  gap: var(--space-sm);
+  border-bottom: 0;
+}
+.api-mock-settings input[type='checkbox'] {
+  width: 1em;
+  margin: 0;
+}
+.api-mock-log {
+  overflow-x: auto;
+}
+.api-mock-log > label {
+  display: grid;
+  gap: var(--space-xs);
+}
+.api-mock-log table {
+  margin-top: var(--space-sm);
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
 }
 .api-mock-log th,
 .api-mock-log td {
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
   padding: var(--space-xs) var(--space-sm);
+  text-align: start;
+  vertical-align: top;
+}
+.api-mock-log thead {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+}
+.api-mock-log td button,
+.api-mock-log pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-align: start;
 }
 .api-mock-log td button {
   background: transparent;
   border: 0;
   padding: 0;
-}
-@container (max-width: 40rem) {
-  .api-mock-pane .api-mock-workbench {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .api-mock-index {
-    border-inline-end: 0;
-    border-block-end: var(--border-width-default) solid var(--color-border-subtle);
-    padding: 0 0 var(--space-sm);
-  }
-}
-
-.api-mock-pane
-  :is(.api-mock-inspector, .api-mock-index)
-  :is(button, select, input:not([type='checkbox'])) {
-  min-height: var(--control-height-compact);
-  padding-block: var(--space-xxs);
-}
-.api-mock-pane .api-mock-inspector .api-mock-endpoint :is(input, select) {
-  min-height: var(--control-height);
-}
-.api-mock-pane :is(.form-actions, .api-mock-body-tools) > button,
-.api-mock-routes li button {
-  padding: var(--space-xxs) var(--space-sm);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-.api-mock-routes li button {
-  justify-content: flex-start;
-}
-.api-mock-pane .api-mock-index .form-actions button[aria-label] {
-  width: var(--control-height-compact);
-  height: var(--control-height-compact);
-  padding: 0;
-  justify-content: center;
-}
-.api-mock-index :is(.route-up, .route-down) {
-  display: inline-flex;
-}
-.api-mock-pane .route-up {
-  transform: rotate(-90deg);
-}
-.api-mock-pane .route-down {
-  transform: rotate(90deg);
-}
-.api-mock-routes .form-actions {
-  margin-top: var(--space-sm);
-}
-.api-mock-body {
-  min-width: 0;
-}
-.api-mock-body-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-xs);
-  flex-wrap: wrap;
-}
-.api-mock-body-tools > span {
-  margin-inline-end: auto;
-}
-.api-mock-body-tools .api-editor-font-size {
-  display: inline-flex;
-  align-items: center;
-}
-.api-mock-body-editor {
-  height: clamp(9rem, 21vh, 18rem);
-  overflow: hidden;
-  border: var(--border-width-default) solid var(--color-border-subtle);
-  border-radius: var(--radius-small);
-}
-.api-mock-inspector details textarea {
-  color: var(--color-text-primary);
-  background: var(--color-surface-panel);
-  border: var(--border-width-default) solid var(--color-border-subtle);
-  font-family: var(--font-mono);
-  padding: var(--space-sm);
-}
-
-.api-mock-listener-address {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-sm);
-  padding-block-end: var(--space-sm);
-  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
-}
-.api-mock-listener-address label {
-  display: grid;
-  gap: var(--space-xs);
-}
-.api-mock-listener-address input {
-  width: 7rem;
-}
-.api-mock-listener-address output {
-  flex: 1 1 12rem;
-  min-width: 0;
-  padding-block: var(--space-xs);
-  overflow-wrap: anywhere;
-  color: var(--color-text-secondary);
-  font-family: var(--font-mono);
 }

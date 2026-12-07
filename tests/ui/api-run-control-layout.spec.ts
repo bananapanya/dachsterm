@@ -20,17 +20,15 @@ test('Mock route actions and condition fields line up in the narrow workspace', 
   const toggle = page.locator('[aria-controls="workspace-sidebar"]');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const pane = page.locator('.api-mock-pane');
-  const buttons = pane.locator('.api-mock-routes .form-actions button');
-  await expect(buttons).toHaveCount(4);
-  const actions = await sizes(buttons);
-  expect(actions.every(({ top, height }) => top === actions[0].top && height === 28)).toBe(true);
-  expect(actions.slice(1).every(({ width }) => width === 28)).toBe(true);
-  await pane.getByRole('button', { name: '조건 추가' }).click();
-  const condition = await sizes(pane.locator('.api-mock-condition :is(input, select, button)'));
-  expect(condition).toHaveLength(4);
-  expect(condition.every(({ top, height }) => top === condition[0].top && height === 28)).toBe(
+  const menus = pane.getByRole('button', { name: /메뉴$/ });
+  await expect(menus).toHaveCount(3);
+  expect((await sizes(menus)).every(({ width, height }) => width === 28 && height === 28)).toBe(
     true,
   );
+  await pane.getByRole('button', { name: '조건별 응답 추가' }).click();
+  const condition = await sizes(pane.locator('.api-mock-condition > :is(input, select)'));
+  expect(condition.map(({ height }) => height)).toEqual([32, 32, 32, 32]);
+  expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   expect(
     (await sizes(pane.locator('.api-mock-endpoint :is(input, select)'))).map((c) => c.height),
   ).toEqual([32, 32]);

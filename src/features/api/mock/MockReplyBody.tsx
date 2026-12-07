@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { useApiEditors } from '../ApiEditors';
 import { EditorFontSize } from '../EditorFontSize';
 import { formatBody } from '../request/formatBody';
 
 export function MockReplyBody({
+  tabs,
   value,
   readOnly,
   change,
 }: {
+  tabs: ReactNode;
   value: string;
   readOnly: boolean;
   change(value: string): void;
@@ -31,7 +33,7 @@ export function MockReplyBody({
   return (
     <div className="api-mock-body">
       <div className="api-mock-body-tools">
-        <span>{t('api.mock.responseBody')}</span>
+        {tabs}
         {language !== 'plaintext' && (
           <button disabled={readOnly} onClick={format}>
             {t('api.request.format')}

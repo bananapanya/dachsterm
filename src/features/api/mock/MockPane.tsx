@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
+import { SuggestInput } from '../../../components/SuggestInput';
 import { MockStartConfirm, startOptions } from './MockStartConfirm';
 import { call, errorText } from '../../../lib/ipc';
 import { useTranslation } from '../../../lib/i18n';
@@ -188,7 +189,7 @@ export default function MockPane({
           <button key={v} aria-pressed={v === tab} onClick={() => setTab(v)}>
             {t(
               v === 'rules'
-                ? 'api.mock.rules'
+                ? 'api.mock.routesTab'
                 : v === 'log'
                   ? 'api.mock.log'
                   : 'api.request.settings',
@@ -199,13 +200,24 @@ export default function MockPane({
       {traffic && tab !== 'log' && <p className="api-muted">{t('api.mock.busyEdit')}</p>}
       {tab === 'rules' && doc && (
         <RouteEditor
-          listener={(path) => (
+          listener={(route) => (
             <MockListenerAddress
               doc={doc}
-              path={path}
+              path={route?.path ?? ''}
               origin={traffic?.origin}
               disabled={busy || !!traffic}
               setPort={(port) => patch({ port })}
+              openRequest={
+                traffic && route
+                  ? () =>
+                      makeRequest({
+                        name: route.path,
+                        method: route.method === '*' ? 'GET' : route.method,
+                        url: traffic.origin + route.path,
+                        settings: { origin: 'local' },
+                      })
+                  : undefined
+              }
             />
           )}
           routes={doc.routes}
@@ -240,7 +252,15 @@ export default function MockPane({
           </label>
           <label>
             {t('api.mock.bind')}
-            <input value={doc.bind} onChange={(e) => patch({ bind: e.target.value })} />
+            <SuggestInput
+              spellCheck={false}
+              options={[
+                { value: '127.0.0.1', hint: t('api.mock.bindLocal') },
+                { value: '0.0.0.0', hint: t('api.mock.bindAll') },
+              ]}
+              value={doc.bind}
+              onValue={(bind) => patch({ bind })}
+            />
           </label>
           {doc.protocol === 'https' && (
             <>

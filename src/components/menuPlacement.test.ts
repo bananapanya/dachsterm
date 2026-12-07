@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextEnabled, placeMenu } from './menuPlacement';
+import { nextEnabled, placeList, placeMenu } from './menuPlacement';
 
 const viewport = { width: 800, height: 600 };
 const size = { width: 200, height: 300 };
@@ -22,6 +22,33 @@ describe('placeMenu', () => {
       x: 4,
       y: 4,
     });
+  });
+});
+
+describe('placeList', () => {
+  const list = { width: 200, height: 100 };
+  it('opens under the field', () => {
+    expect(placeList({ left: 10, top: 20, bottom: 50 }, list, viewport)).toEqual({
+      x: 10,
+      y: 52,
+      height: 100,
+    });
+  });
+  it('opens above a field near the bottom and stays inside the right edge', () => {
+    expect(placeList({ left: 700, top: 540, bottom: 570 }, list, viewport)).toEqual({
+      x: 596,
+      y: 438,
+      height: 100,
+    });
+  });
+  it('scrolls when neither side has room', () => {
+    expect(
+      placeList(
+        { left: 10, top: 60, bottom: 90 },
+        { width: 200, height: 900 },
+        { width: 800, height: 200 },
+      ),
+    ).toEqual({ x: 10, y: 92, height: 104 });
   });
 });
 

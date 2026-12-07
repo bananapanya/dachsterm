@@ -7,14 +7,14 @@ export type SidebarView = 'connections' | 'files' | 'git' | 'api';
 const views: [
   SidebarView,
   'tree.connections' | 'tree.files' | 'Git' | 'API',
-  'server' | 'folder' | 'branch' | 'snippet',
+  'server' | 'folder' | 'branch' | 'api',
   string,
   ActionId?,
 ][] = [
   ['connections', 'tree.connections', 'server', 'session-sidebar', 'view.sidebar'],
   ['files', 'tree.files', 'folder', 'file-sidebar', 'view.files'],
   ['git', 'Git', 'branch', 'git-sidebar'],
-  ['api', 'API', 'snippet', 'api-sidebar'],
+  ['api', 'API', 'api', 'api-sidebar'],
 ];
 
 /**

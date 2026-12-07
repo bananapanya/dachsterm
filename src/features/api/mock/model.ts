@@ -65,12 +65,15 @@ export type MockEvent = {
   responseBody: string;
 };
 export const mockChanged = 'dachsterm.api.mocks';
+export const jsonReply = (): Reply => ({
+  status: 200,
+  body: '{}',
+  headers: { 'content-type': 'application/json' },
+});
 export const newRoute = (method = 'GET', path = '/'): Route => ({
   method,
   path,
-  rules: [
-    { responses: [{ status: 200, body: '{}', headers: { 'content-type': 'application/json' } }] },
-  ],
+  rules: [{ responses: [jsonReply()] }],
 });
 export function requestPattern(url: string) {
   const address = url

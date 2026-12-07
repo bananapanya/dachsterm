@@ -1,0 +1,39 @@
+.suggest-list {
+  position: fixed;
+  z-index: var(--layer-context-menu);
+  max-width: min(480px, calc(100vw - 8px));
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-xs);
+  list-style: none;
+  background: var(--color-surface-panel);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-medium);
+  box-shadow: var(--shadow-popup);
+}
+.suggest-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 28px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-small);
+  color: var(--color-text-primary);
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-normal);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.suggest-list li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.suggest-list small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.suggest-list li:hover,
+.suggest-list li[aria-selected='true'] {
+  background: var(--color-action-selected);
+}

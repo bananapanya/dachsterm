@@ -88,6 +88,41 @@ for (const width of [500, 1040]) {
     await expect(table.getByText('6ec87219'.repeat(13), { exact: true })).toBeVisible();
   });
 }
+test('header suggestions follow the theme, filter as typed and leave focus in the field', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-request.html?headerTable');
+  await page.getByRole('tab', { name: /^Headers/ }).click();
+  const name = page.getByRole('combobox', { name: '3행 이름' });
+  const list = page.getByRole('listbox', { name: '3행 이름' });
+  await name.click();
+  await expect(list.getByRole('option')).toHaveCount(9);
+  const colors = await list.evaluate((el) => {
+    const probe = document.body.appendChild(document.createElement('div'));
+    probe.style.background = 'var(--color-surface-panel)';
+    const expected = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [getComputedStyle(el).backgroundColor, expected];
+  });
+  expect(colors[0]).toBe(colors[1]);
+  await name.press('Escape');
+  await expect(list).toHaveCount(0);
+  await name.pressSequentially('con');
+  await expect(list.getByRole('option')).toHaveText(['Cache-Control', 'Content-Type']);
+  await name.press('ArrowDown');
+  await name.press('ArrowDown');
+  await name.press('Enter');
+  await expect(name).toHaveValue('Content-Type');
+  await expect(name).toBeFocused();
+  await expect(list).toHaveCount(0);
+  const value = page.getByRole('combobox', { name: '3행 값' });
+  await value.click();
+  await page.getByRole('option', { name: 'text/plain' }).click();
+  await expect(value).toHaveValue('text/plain');
+  // A value without suggestions stays a plain field.
+  await expect(page.getByRole('textbox', { name: '4행 값' })).toBeVisible();
+});
+
 test('bulk header edits keep duplicate metadata, report bad lines and cancel without changing the request', async ({
   page,
   context,

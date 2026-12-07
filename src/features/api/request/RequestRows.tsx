@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
+import { SuggestInput } from '../../../components/SuggestInput';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText, UserError } from '../../../lib/ipc';
 import { privateField, type Row } from './model';
+import { mimeTypes, requestHeaderNames } from './headerNames';
 import { bulkText, parseBulkRows } from './bulkRows';
 import { useEditableRows } from './useEditableRows';
 
@@ -58,26 +60,6 @@ export function CollectionFile({
     </span>
   );
 }
-
-const headerSuggestions = [
-  'Accept',
-  'Authorization',
-  'Cache-Control',
-  'Content-Type',
-  'Cookie',
-  'Host',
-  'Origin',
-  'Referer',
-  'User-Agent',
-];
-const mimeSuggestions = [
-  'application/json',
-  'application/xml',
-  'application/x-www-form-urlencoded',
-  'application/octet-stream',
-  'text/plain',
-  'text/html',
-];
 
 export function RequestRows({
   rows,
@@ -157,20 +139,6 @@ export function RequestRows({
   }
   return (
     <div className="api-entry-rows" data-kind={kind}>
-      {header && (
-        <>
-          <datalist id={id + '-headers'}>
-            {headerSuggestions.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </datalist>
-          <datalist id={id + '-mime'}>
-            {mimeSuggestions.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </datalist>
-        </>
-      )}
       {bulk && !editing && (
         <div className="api-entry-toolbar">
           {automatic.length > 0 && (
@@ -279,12 +247,12 @@ export function RequestRows({
                   )}
                 </td>
                 <td>
-                  <input
+                  <SuggestInput
                     aria-label={t('api.request.rowName', { row: i + 1 })}
                     placeholder={t('api.request.key')}
-                    list={header ? id + '-headers' : undefined}
+                    options={header ? requestHeaderNames : undefined}
                     value={row.name}
-                    onChange={(e) => patch(i, { name: e.target.value })}
+                    onValue={(name) => patch(i, { name })}
                   />
                 </td>
                 {multipart && (
@@ -309,18 +277,15 @@ export function RequestRows({
                       onChange={(file) => patch(i, { file })}
                     />
                   ) : (
-                    <input
+                    <SuggestInput
                       aria-label={t('api.request.rowValue', { row: i + 1 })}
                       type={privateField(row.name) ? 'password' : 'text'}
-                      autoComplete="off"
                       placeholder={t('api.request.value')}
-                      list={
-                        header && row.name.toLowerCase() === 'content-type'
-                          ? id + '-mime'
-                          : undefined
+                      options={
+                        header && row.name.toLowerCase() === 'content-type' ? mimeTypes : undefined
                       }
                       value={row.value}
-                      onChange={(e) => patch(i, { value: e.target.value })}
+                      onValue={(value) => patch(i, { value })}
                     />
                   )}
                 </td>

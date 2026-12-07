@@ -1,5 +1,6 @@
 import { tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
+import { SuggestInput } from '../../components/SuggestInput';
 import { call, desktop, errorText, type Profile, type SerialSettings } from '../../lib/ipc';
 import { defaultSerial } from './protocol';
 
@@ -39,44 +40,32 @@ export function SerialFields({
       <label className="wide">
         {tr('sessions.serialFields.device')}
         <span className="serial-device">
-          <input
+          <SuggestInput
             required
-            list="serial-ports"
+            options={ports.map((p) => ({ value: p.name, hint: p.description ?? undefined }))}
             spellCheck={false}
             maxLength={140}
             placeholder={tr('sessions.serialFields.com3OrDevCuUsbserial')}
             value={profile.host}
-            onChange={(e) => change((p) => ({ ...p, host: e.target.value.trim() }))}
+            onValue={(host) => change((p) => ({ ...p, host: host.trim() }))}
           />
           <button type="button" onClick={load}>
             {tr('sessions.serialFields.findAgain')}
           </button>
         </span>
-        <datalist id="serial-ports">
-          {ports.map((p) => (
-            <option key={p.name} value={p.name}>
-              {p.description ?? ''}
-            </option>
-          ))}
-        </datalist>
         {note && <small>{note}</small>}
       </label>
       <label>
         {tr('sessions.serialFields.baudRate')}
-        <input
+        <SuggestInput
           required
           type="number"
-          list="serial-speeds"
+          options={speeds.map(String)}
           min={50}
           max={4000000}
           value={settings.baud}
-          onChange={(e) => set({ baud: Number(e.target.value) })}
+          onValue={(baud) => set({ baud: Number(baud) })}
         />
-        <datalist id="serial-speeds">
-          {speeds.map((n) => (
-            <option key={n} value={n} />
-          ))}
-        </datalist>
       </label>
       <label>
         {tr('sessions.serialFields.dataBits')}

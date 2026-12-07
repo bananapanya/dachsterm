@@ -28,6 +28,15 @@ OpenAPI 3.1 예제로 만든 요청이 생성된 Mock에서 JSON 본문을 받�
 
 4K Windows 화면과 일반 데스크톱 폭에서 등록 행은 58 CSS px였고 실행 기록은 43 CSS px였다. 선택 상자와 제목 간격은 양쪽 모두 8 CSS px였다. Windows에서 네이티브 API 32건, 실제 OpenSSH 9건, 프런트엔드 단위 검사 2,334건과 Rust workspace 1,276건이 통과했다. Rust 기본 제외는 24건이다. Chromium에서 API·작업공간 관련 210건과 레이아웃 회귀를 확인했다.
 
+## Mock 편집 화면과 자동완성 목록
+
+경로 목록·응답 편집을 다시 배치하고(`RouteEditor.tsx`, `RuleFields.tsx`, `ReplyFields.tsx`, `ConditionFields.tsx`, `OrderedRows.tsx`), 웹뷰 기본 `<datalist>` 8곳을 `components/SuggestInput.tsx`로 바꿨다. 저장 형식과 백엔드는 그대로다. Windows에서 확인했다(2026-12-07, 병합 전 브랜치).
+
+- typecheck, format, Vitest 2,382건 통과. lint는 Git이 무시하는 로컬 `.tools/promo`의 기존 오류 1건만 남았다.
+- 전체 Playwright 1,089건 중 1,087건 통과. 실패 2건은 `<datalist>`를 직접 읽던 `api-check-workbench` 검사(고친 뒤 통과)와 오래 켜 둔 개발 서버에서만 실패한 `layout`의 테마 교체 검사(새 서버에서 통과)다. 전체를 한 번 더 돌리지는 않았다.
+- 실제 앱(WebView2) `test:api-native` 32건 통과. 새 조건·헤더 입력과 자동완성 목록은 Chromium에서만 조작했다.
+- 남은 확인: Mac WKWebView의 자동완성 목록(대화상자 안 Esc 포함)과 Mock 편집.
+
 ## TCP 화면과 실제 송수신
 
 Windows 앱에서 TCP 메시지·연결 설정·Mock·검증 탭, 전문 레이아웃 창과 송수신 기록을 직접 열었다. 이전 앱에서 TCP 영역은 가용 폭 1,036 CSS px 중 341px만 차지했다. 수정 후 같은 데스크톱 폭에서 1,036px를 사용한다. [Windows 앱의 메시지 편집과 송수신](assets/api-workbench/tcp-messages.png) · [Mock 수신 대기와 실제 응답 기록](assets/api-workbench/tcp-listener.png)

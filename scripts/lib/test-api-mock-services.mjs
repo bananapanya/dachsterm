@@ -22,7 +22,7 @@ export const serviceRow = (list, name) =>
     .getByRole('listitem')
     .filter({ has: list.page().getByRole('button', { name, exact: true }) });
 export async function configurePort(pane, port) {
-  await pane.locator('nav').getByRole('button', { name: '규칙', exact: true }).click();
+  await pane.locator('nav').getByRole('button', { name: '경로와 응답', exact: true }).click();
   await pane.getByRole('spinbutton', { name: /수신 포트/ }).fill(String(port));
   await pane.getByRole('button', { name: '저장', exact: true }).click();
   await expect(pane.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
@@ -39,10 +39,10 @@ export async function testMockServices(page, restart) {
     const pane = page.locator('.api-mock-pane:visible');
     await expect(pane.locator('header strong')).toHaveText(name);
     for (const [i, [url, text]] of routes.entries()) {
-      if (i) await pane.getByRole('button', { name: '라우트 추가' }).click();
+      if (i) await pane.getByRole('button', { name: '경로 추가' }).click();
       await pane.getByRole('textbox', { name: '경로 패턴' }).fill(url);
-      const summary = pane.locator('summary').filter({ hasText: '응답 설정 (JSON)' });
-      const raw = pane.getByRole('textbox', { name: '응답 설정 (JSON)' });
+      const summary = pane.locator('summary').filter({ hasText: '응답 설정을 JSON으로 편집' });
+      const raw = pane.getByRole('textbox', { name: '응답 설정을 JSON으로 편집' });
       if (!(await raw.isVisible())) await summary.click();
       await raw.fill(JSON.stringify([{ responses: [{ status: 200, body: text }] }]));
     }
