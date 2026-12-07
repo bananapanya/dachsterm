@@ -9,7 +9,6 @@ import {
   restorePlan,
   restoreShape,
   seat,
-  skippedCount,
   skippedLines,
   type PlanSources,
   type Slot,
@@ -112,7 +111,6 @@ describe('planning a restore', () => {
     expect(plan.tunnels.map((t) => t.id)).toEqual(['t1']);
     expect(plan.focused).toBe('g2');
     expect(plan.root).toMatchObject({ type: 'split', sizes: [0.25, 0.75] });
-    expect(skippedCount(plan.skipped)).toBe(8);
     expect(skippedLines(plan.skipped)).toEqual([
       '삭제된 세션 2개(saved-deleted, old chat)는 건너뜁니다.',
       '이 PC에 없는 셸 1개(Gone)는 건너뜁니다.',

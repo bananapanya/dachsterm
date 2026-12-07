@@ -1,6 +1,5 @@
 {
   "api.request.variables": "변수·추출",
-  "api.response.checks": "검증",
   "api.vars.environment": "환경",
   "api.vars.variableEnvironment": "변수 환경",
   "api.vars.notSelected": "선택 안 함",
@@ -31,7 +30,6 @@
   "api.vars.extractVariable": "저장할 변수",
   "api.vars.chooseSource": "원본 선택",
   "api.vars.noExpression": "경로 불필요",
-  "api.vars.addRule": "추출 규칙 추가",
   "api.vars.extractionErrors": "추출 실패 {count}건",
   "api.vars.saveAsVariable": "변수로 저장",
   "api.vars.authTemplate": "인증 변수 참조",

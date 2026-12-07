@@ -38,9 +38,10 @@ Codex와 Claude Code가 함께 따르는 규칙이다. 범위·디자인·보안
 - 제품 코드가 호출하지 않는 명령과 함수를 남기지 않는다. 테스트 전용 코드는 테스트 영역에 둔다.
 - 파일 크기 상한은 TS/TSX 400줄, Rust 600줄이다(테스트 제외, 게임 엔진 포함). 넘으면 분리한다.
 - 아래 파일은 이미 상한을 넘었으므로 **순증 없이** 수정한다. 새 기능은 새 파일로 분리한다.
-  - `App.tsx`, `FilePanel.tsx`, `TunnelPanel.tsx`
-  - `transfer_queue.rs`, `session_transfer.rs`, `session_log.rs`, `ftp.rs`
-  - `SurvivorGame.tsx`, `AdventureGame.tsx`, `adventureEngine.ts`, `AdventureWorld.tsx`, `GamePane.tsx`, `survivor/scenery.ts`
+  - `App.tsx`, `FilePanel.tsx`, `SessionTransfer.tsx`
+  - `KubeDashboard.tsx`, `KubeTree.tsx`, `KubeWorkspace.tsx`, `LogBoard.tsx`, `kube/tree.ts`
+  - `transfer_queue.rs`, `kube/detail.rs`
+  - `SurvivorGame.tsx`, `AdventureGame.tsx`, `adventureEngine.ts`, `survivor/profile.ts`
 
 ## 5. IPC 명령 추가·변경
 

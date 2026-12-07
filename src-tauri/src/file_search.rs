@@ -239,6 +239,7 @@ impl<F: FnMut(SearchEvent)> Report<F> {
             (self.send)(SearchEvent::Names { hits });
         }
     }
+    #[cfg(test)]
     pub fn full(&self) -> bool {
         self.limited
     }

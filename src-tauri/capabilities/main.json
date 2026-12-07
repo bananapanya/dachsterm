@@ -14,7 +14,6 @@
     "allow-recovery-list",
     "allow-api-collection-pick",
     "allow-api-collection-list",
-    "allow-api-collection-create",
     "allow-api-collection-new",
     "allow-api-collection-open",
     "allow-api-collection-close",

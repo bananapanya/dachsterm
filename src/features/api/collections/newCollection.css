@@ -15,9 +15,3 @@
   flex-wrap: wrap;
   gap: var(--space-xs);
 }
-.api-collection-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}

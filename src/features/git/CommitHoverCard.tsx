@@ -1,8 +1,9 @@
-import { richText, tr, getLocale } from '../../lib/i18n';
+import { tr } from '../../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
-import { commitMessage, fileTotals, placeCard, relativeTime } from './commitCard';
+import { placeCard } from './commitCard';
+import { CommitCardHead } from './CommitCardHead';
 import { CommitRefPill } from './CommitGraphParts';
 import type { GraphCommit } from './commitGraphModel';
 import type { DetailState } from './useCommitGraph';
@@ -53,9 +54,6 @@ export function CommitHoverCard({
     const timer = setTimeout(() => setCopied(false), copiedFor);
     return () => clearTimeout(timer);
   }, [copied]);
-  const { body, coAuthors } = commitMessage(detail?.message ?? commit.subject);
-  const totals = detail && detail.files.length > 0 ? fileTotals(detail.files) : null;
-  const when = new Date(commit.time * 1000).toLocaleString(getLocale());
   return createPortal(
     <div
       ref={ref}
@@ -65,26 +63,7 @@ export function CommitHoverCard({
       onPointerEnter={keep}
       onPointerLeave={hide}
     >
-      <p className="git-commit-card-who">
-        <strong>{commit.author}</strong>
-        <span>
-          {relativeTime(commit.time)} ({when})
-        </span>
-      </p>
-      {coAuthors.map((name) => (
-        <p key={name} className="git-commit-card-co">
-          {name} <span>{tr('git.commitHoverCard.coAuthor')}</span>
-        </p>
-      ))}
-      <p className="git-commit-card-message">{body}</p>
-      {totals && (
-        <p className="git-commit-card-stat">
-          {richText('git.commitHoverCard.fileChanged', { value1: totals.files.toLocaleString() })}
-          <span data-change="added"> +{totals.added.toLocaleString()}</span>
-          <span data-change="deleted"> −{totals.removed.toLocaleString()}</span>
-          {detail?.truncated && tr('git.commitHoverCard.partial')}
-        </p>
-      )}
+      <CommitCardHead commit={commit} subject={commit.subject} state={state} />
       {commit.refs.length > 0 && (
         <div className="git-commit-card-refs">
           {commit.refs.map((item) => (

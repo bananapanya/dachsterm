@@ -55,11 +55,6 @@ pub async fn api_collection_list(app: AppHandle) -> Result<Vec<String>> {
     with_collections(app, Store::api_collection_paths).await
 }
 
-#[tauri::command]
-pub async fn api_collection_create(app: AppHandle, root: String, name: String) -> Result<String> {
-    with_collections(app, move |store| register(store, &root, Some(&name))).await
-}
-
 pub(super) fn collection_parent(
     state: &crate::AppState,
     parent: Option<&str>,
@@ -107,7 +102,7 @@ pub async fn api_collection_new(
         if reuse && root.try_exists().map_err(crate::failure::disk)? {
             let checked = collection::canonical_root(&root)?;
             collection::identity(&checked)?;
-            return register(&state.store, path_text(&checked)?, None);
+            return register(&state.store, path_text(&checked)?);
         }
         let staging = tempfile::Builder::new()
             .prefix(".collection-")
@@ -115,14 +110,14 @@ pub async fn api_collection_new(
             .map_err(crate::failure::disk)?;
         collection::create(staging.path(), &name)?;
         super::mutations::rename_new(staging.path(), &root)?;
-        register(&state.store, path_text(&root)?, None)
+        register(&state.store, path_text(&root)?)
     })
     .await
 }
 
 #[tauri::command]
 pub async fn api_collection_open(app: AppHandle, root: String) -> Result<String> {
-    with_collections(app, move |store| register(store, &root, None)).await
+    with_collections(app, move |store| register(store, &root)).await
 }
 
 #[tauri::command]

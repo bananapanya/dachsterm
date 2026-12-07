@@ -29,7 +29,6 @@
   "sftp.fileOperation.edit": "Edit started",
   "sftp.fileOperation.externalEditor": "External editor",
   "sftp.fileOperation.extract": "Extract",
-  "sftp.fileOperation.fileOperation": "File Operations",
   "sftp.fileOperation.itemsDeleted": "Delete {count} items",
   "sftp.fileOperation.itemsPermissionChanged": "Change permissions for {count} items",
   "sftp.fileOperation.newFile": "New file",

@@ -11,7 +11,7 @@ import {
   folderNameProblem,
   urlProblem,
 } from './gitRemote';
-import { CheckedForm } from './GitRemoteDialogs';
+import { FormDialog } from './GitDialogParts';
 import { lineShellOf } from './useGitRemote';
 import type { GitViewModel } from './useGitView';
 import type { GitWrite } from './useGitWrite';
@@ -40,7 +40,7 @@ function CloneDialog({
   const target = childFolder(folder, name);
   const command = url.trim() && name ? cloneLine(shell, url.trim(), target) : null;
   return (
-    <CheckedForm
+    <FormDialog
       title={tr('git.gitRemote.cloneTitle')}
       action={tr('git.gitRemote.cloneAction')}
       close={close}
@@ -75,7 +75,7 @@ function CloneDialog({
       </label>
       <p className="git-remote-help">{tr('git.gitRemote.cloneHelp')}</p>
       {command && <pre className="git-dialog-command">{command}</pre>}
-    </CheckedForm>
+    </FormDialog>
   );
 }
 

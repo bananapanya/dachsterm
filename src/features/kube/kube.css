@@ -165,24 +165,6 @@
   color: var(--color-text-secondary);
   font-size: var(--font-small);
 }
-.kube-empty {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: var(--space-xs);
-  padding: var(--space-lg) var(--space-lg-plus);
-  color: var(--color-text-secondary);
-}
-.kube-empty h2 {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: var(--font-heading);
-}
-.kube-empty p {
-  margin: 0;
-}
 .kube-tree {
   display: flex;
   flex: 1;

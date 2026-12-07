@@ -71,13 +71,6 @@ export function clipCells(text: string, cells: number) {
 export const centerWithin = (center: number, width: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi - width, center - width / 2));
 
-/** The last path segment, for a working folder or a file. */
-export const baseName = (path: string) =>
-  path
-    .replace(/[\\/]+$/, '')
-    .split(/[\\/]/)
-    .pop() ?? path;
-
 /** Share of input served from the prompt cache, or null before any input. */
 export function cacheHit(tokens: { input: number; cacheRead: number; cacheCreation: number }) {
   const all = tokens.input + tokens.cacheRead + tokens.cacheCreation;

@@ -315,7 +315,7 @@ pub async fn api_exchange_import(
             let plan = bruno::read(Path::new(&source), &mut report)?;
             let target = super::commands::collection_parent(state, directory.as_deref())?;
             let path = materialize(&target, plan, &mut report)?;
-            report.root = register(store, path_text(&path)?, None)?;
+            report.root = register(store, path_text(&path)?)?;
             return Ok(report);
         }
         let xml = text
@@ -347,7 +347,7 @@ pub async fn api_exchange_import(
                 plan,
                 &mut report,
             )?;
-            report.root = register(store, path_text(&path)?, None)?;
+            report.root = register(store, path_text(&path)?)?;
         }
         Ok(report)
     })
@@ -382,7 +382,7 @@ pub async fn api_exchange_import_curl(
             plan,
             &mut report,
         )?;
-        report.root = register(store, path_text(&path)?, None)?;
+        report.root = register(store, path_text(&path)?)?;
         Ok(report)
     })
     .await

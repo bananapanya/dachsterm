@@ -26,7 +26,6 @@
 .api-field-bar,
 .api-file-field,
 .api-check,
-.api-add-row,
 .api-path-field {
   display: flex;
   align-items: center;
@@ -74,8 +73,7 @@
   padding-block-end: var(--space-sm);
 }
 .api-request-title > button,
-.api-section-tabs > button,
-.api-add-row {
+.api-section-tabs > button {
   background: transparent;
   border-color: transparent;
 }
@@ -172,7 +170,6 @@
   gap: var(--space-xs);
   min-width: 0;
 }
-.api-add-row,
 .api-auto-headers {
   justify-self: start;
   color: var(--color-text-secondary);

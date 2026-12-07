@@ -163,7 +163,7 @@ export function RuleFields({
                 <div className="api-mock-fields">
                   {(['delayMs', 'maxDelayMs', 'errorPercent'] as const).map((k) => (
                     <label key={k}>
-                      {t(('api.mock.' + k) as 'api.mock.status')}
+                      {t(`api.mock.${k}`)}
                       <input
                         type="number"
                         value={r[k] ?? 0}

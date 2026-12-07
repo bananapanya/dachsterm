@@ -29,7 +29,6 @@
   "sftp.fileOperation.edit": "편집 시작",
   "sftp.fileOperation.externalEditor": "외부 편집기",
   "sftp.fileOperation.extract": "풀기",
-  "sftp.fileOperation.fileOperation": "파일 작업",
   "sftp.fileOperation.itemsDeleted": "{count}개 항목 삭제",
   "sftp.fileOperation.itemsPermissionChanged": "{count}개 항목 권한 변경",
   "sftp.fileOperation.newFile": "새 파일",

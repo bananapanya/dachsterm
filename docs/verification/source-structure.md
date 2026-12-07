@@ -29,3 +29,28 @@
 | `9aef198a` macOS CI | 프런트엔드 빌드, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | 각 작업 브랜치와 [통합 커밋](https://github.com/bananapanya/dachsterm/actions/runs/47747081661) 통과. |
 
 Apple Silicon MacBook의 WKWebView에서 좁은 창 전환과 파일 작업 확인창을 직접 조작하는 검증은 대기 중이다.
+
+## 전체 점검과 정리
+
+`b6c3c99c`를 기준으로 프런트엔드·Rust·스타일·번역·검사 스크립트 전체를 다시 점검했다. 런타임 순환 import, 계층 방향 위반, 아무도 부르지 않는 모듈은 없었다. 10줄 이상 같은 블록은 TS 0.09%, Rust 0.17%, CSS 0.28%, 검사 스크립트 1.13%였다. 파일이 평평하게 쌓인 곳과 검사 스크립트의 반복은 [구조 부채](../architecture-review.md)의 B9, U7, T6에 있다.
+
+| 구분 | 변경 |
+|---|---|
+| 제거 | 번역 키 44개, 클래스가 없는 CSS, 부르는 곳이 없는 함수와 타입, `api_collection_create` 명령, `hdrhistogram` 크레이트, 끝난 의존성 실험(`scripts/api-dependencies`)과 화면 시안 |
+| 통합 | 커밋 카드 머리(`CommitCardHead.tsx`), Git 입력 대화상자(`FormDialog`), Git 쓰기 오류 처리(`git_apply.rs`) |
+| 타입 검사 | 문자열을 이어 붙인 뒤 다른 키로 단언하던 번역 호출 3곳을 템플릿 리터럴로 바꿨다. 없는 키를 이제 타입 검사가 잡는다 |
+| 검사 스크립트 | `bc1152ed`에서 바뀐 diff 탭 선택자를 `verify-developer-workflow.mjs`에 맞췄다 |
+
+아래는 모두 Windows의 미커밋 변경에서 실행했다.
+
+| 명령 | 결과 |
+|---|---|
+| `npm run typecheck`, `lint`, `format:check`, `build` | 통과 |
+| `npx vitest run` | 253개 파일, 2,345건 통과 |
+| `npx playwright test` | Chromium 1,083건 통과 |
+| `cargo fmt`, `clippy -D warnings`, `CARGO_BUILD_JOBS=1 cargo test --workspace --locked` | 통과. 시험 1,278건 통과, 24건 ignored |
+| `npm run test:api-native`, `npm run test:api-ssh -- --reuse-build` | 통과 |
+| `npm run test:git-start`, `test:git-conflict:ssh`, `test:git-remote:ssh`, `test:git-diff:ssh` | 통과 |
+| `npm run test:git-write:ssh` | 선택자를 고친 뒤 3회 중 2회 통과. 1회는 마지막 커밋 취소 창에 푸시 경고가 없는지 보는 단계에서 실패했다. 새로 고침이 끝나기를 기다리지 않는 검사라 시점 문제로 보이며, 원인은 확정하지 않았다 |
+
+macOS CI와 Mac 실기기에서는 확인하지 않았다.

@@ -40,16 +40,6 @@ export function hasConnectionOverrides(p: Profile) {
     !!p.proxy
   );
 }
-export function inGroup(p: Profile, id: string, groups: Group[]) {
-  let current = p.groupId;
-  const seen = new Set<string>();
-  while (current && !seen.has(current)) {
-    if (current === id) return true;
-    seen.add(current);
-    current = groups.find((g) => g.id === current)?.parentId ?? null;
-  }
-  return false;
-}
 export function matchesSession(p: Profile, query: string, groups: Group[]) {
   return query
     .toLocaleLowerCase()

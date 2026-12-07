@@ -7,7 +7,7 @@
 - Node 24 이상과 npm. `package-lock.json`으로 프런트엔드 버전을 고정한다.
 - Rust 1.99.1. `rust-toolchain.toml`이 지정하며 설치는 [rustup](https://rustup.rs/)을 쓴다.
 - Windows: Visual Studio C++ Build Tools, Windows SDK, WebView2.
-- macOS: Xcode Command Line Tools. **이 저장소의 Mac 실행 결과는 아직 없다.**
+- macOS: Xcode Command Line Tools, OpenSSL(`brew install openssl@3`). 실기기에서 확인한 것과 남은 것은 [macOS 준비 상태](verification/macos-readiness.md)에 있다.
 - 실접속 검사: Docker의 Linux 컨테이너 엔진. 호스트 OpenSSH 서비스 설정은 바꾸지 않는다.
 
 네이티브 요구 환경은 [Tauri 문서](https://v2.tauri.app/start/prerequisites/)를 참고한다. Windows에서 `cargo`를 찾지 못하면 먼저 PATH에 추가한다.
@@ -123,7 +123,7 @@ cargo test -p dachsterm --lib --locked hostkeys
 | 명령 | 검사 내용 |
 |---|---|
 | `npm run probe` | 전용 OpenSSH 컨테이너로 인증, 호스트키, PTY 기반 동작 실증 |
-| `npm run probe:engine` | 제품 엔진을 실제 OpenSSH로 검사. 이름과 달리 Phase 2~4 검사도 포함 |
+| `npm run probe:engine` | 제품 엔진을 실제 OpenSSH로 검사(SSH·SFTP·터널·모니터링·에이전트·Git 등) |
 | `npm run test:native` | Windows 전용. 앱을 빌드하고 WebView2 UI로 실제 SSH에 접속 |
 | `node scripts/run-engine-probe.mjs --native --reuse-build --agent-only` | 빌드를 재사용해 첨부, 서버 포트, tmux 검사까지만 실행. 서버 포트 단계에서 기본 브라우저 탭이 하나 열린다 |
 | `npm run probe:ftp` | FTP, FTPS, CP949 |
@@ -174,9 +174,9 @@ docker ps -a --filter label=app.dachsterm.purpose=engine-probe
 |---|---|
 | `src/themes/contract.ts` | 타입 계약. 필수 토큰 누락은 TypeScript 오류 |
 | `src/themes/presets/light.ts` | 기본 크림색 테마 |
-| `src/themes/presets/collection.ts`, `create.ts` | 추가 11개 정의 |
+| `src/themes/presets/` | 나머지 테마 정의. `create.ts`가 팔레트에서 전체 토큰을 만든다 |
 | `src/themes/registry.ts` | 제공 테마와 기본값 조회 |
-| `src/themes/adapters/` | CSS 변수, xterm.js, 차트 변환 |
+| `src/themes/adapters/` | CSS 변수, xterm.js, 편집기, 에이전트 모니터 변환 |
 | `src/themes/store.ts`, `useTheme.ts` | 저장, 창 동기화, 기본값 복귀 |
 | `src/themes/ThemePicker.tsx` | 키보드로 선택할 수 있는 미리보기 카드 |
 

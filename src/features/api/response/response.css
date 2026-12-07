@@ -271,15 +271,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.api-timing {
-  display: grid;
-  grid-template-columns: minmax(7ch, auto) minmax(50px, 1fr) auto;
-  gap: var(--space-sm);
-  align-items: center;
-}
-.api-timing meter {
-  width: 100%;
-}
 
 .api-response-modes {
   display: inline-flex;

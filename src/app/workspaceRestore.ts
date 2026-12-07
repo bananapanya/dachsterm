@@ -80,10 +80,6 @@ export const agentTabs = (plan: Pick<RestorePlan, 'tabs' | 'windows'>) =>
   [...plan.tabs, ...plan.windows.map((w) => w.tab)].filter((t) => t.kind !== 'chat' && t.agent)
     .length;
 
-/** How many things a plan leaves out, for the confirmation window. */
-export const skippedCount = (s: Skipped) =>
-  s.deleted.length + s.shells.length + s.serial.length + s.programs.length + s.tunnels;
-
 function resolve(tab: SavedTab, sources: PlanSources, skipped: Skipped): ResolvedTab | null {
   const agent = tab.kind !== 'chat' && tab.agent ? { agent: tab.agent } : {};
   if (tab.kind === 'local') {

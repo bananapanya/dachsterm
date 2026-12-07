@@ -71,14 +71,3 @@
 .guide-popover dd {
   margin: 0;
 }
-@media (max-width: 600px) {
-  .assistant-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .snippet-list {
-    max-height: 130px;
-  }
-  .assistant-filters {
-    flex-wrap: wrap;
-  }
-}

@@ -5,7 +5,7 @@
 <h1 align="center">DachsTerm</h1>
 
 <p align="center">
-  SSH 터미널, 파일 전송, 터널, 서버 모니터링을 한 창에 모은 Windows·macOS 데스크톱 클라이언트
+  SSH 터미널, 파일 전송, Git, 터널, 서버 모니터링을 한 창에 모은 Windows·macOS 데스크톱 클라이언트
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ DachsTerm은 서버 작업에 필요한 도구를 한 앱에 모은 무료 SSH �
 
 - **설치하고 바로 쓴다.** 계정, 별도 서버, 서버에 까는 에이전트가 없다. 앱은 사용 통계를 보내지 않으며, 외부로 나가는 요청은 사용자가 연 연결과 업데이트 확인뿐이다.
 - **연결이 끊기지 않는다.** SSH 연결은 Rust 백엔드가 소유한다. 탭을 옮기거나 터미널을 새 창으로 떼어 내도 셸은 그대로다.
-- **터미널 옆에 필요한 것이 있다.** 현재 폴더를 따라가는 파일 트리, 전송 큐, 원격 파일 편집, Git, 터널, 모니터링, 쿠버네티스 화면이 같은 작업 공간에 붙는다.
+- **터미널 옆에 필요한 것이 있다.** 현재 폴더를 따라가는 파일 트리, 전송 큐, 원격 파일 편집, Git, 터널, 모니터링, 쿠버네티스, API 요청 화면이 같은 작업 공간에 붙는다.
 - **비밀은 OS에 맡긴다.** 비밀번호와 Passphrase는 Windows 자격 증명 관리자와 macOS 키체인에 보관하고 앱의 DB에는 참조만 둔다.
 
 > [!NOTE]
@@ -104,17 +104,33 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 - 충돌 해결: 파일 탭에서 충돌 블록마다 고르는 버튼(현재 것·들어오는 것·둘 다·비교), 충돌 파일을 한쪽 내용으로 해결
 - 파일 탭 여백의 Git 변경 표시와 그 자리에서 stage·되돌리기, 줄별 작성자 보기
 - 변경 검토 탭(SSH·이 PC·WSL)과 줄 의견을 프롬프트로 보내기. 에이전트 세션이 바꾼 파일만 골라 보기
-- tmux 세션 연결, CLI 에이전트 시작 프리셋과 탭의 작업 상태·알림(앱이 시작한 에이전트와 이 PC 탭은 설정 없이)
+- tmux 세션 연결
+
+![Git 보기. 왼쪽에 스테이지된 파일, 변경, 추적 안 함 목록과 브랜치 그래프가 있고, 오른쪽 diff 탭이 인덱스와 작업 트리를 좌우로 비교한다.](docs/images/git.png)
+
+**CLI 에이전트**
+
+서버나 이 PC에 설치하고 로그인해 둔 Claude Code와 Codex를 실행한다. 앱이 모델을 직접 부르지는 않는다.
+
+- [에이전트 채팅](docs/user-guide.md#에이전트-채팅): 터미널 대신 채팅 탭에서 대화, 파일 첨부, 승인, 실행 그래프 보기. 지난 채팅 이어가기
+- 터미널에서 시작하는 프리셋과 자주 쓰는 폴더·모드의 경로 즐겨찾기, 탭의 작업 상태와 알림(앱이 시작한 에이전트와 이 PC 탭은 설정 없이)
 - [에이전트 채널](docs/user-guide.md#에이전트-채널): 이 PC와 서버, Claude Code와 Codex 사이에서 에이전트끼리 짧은 메시지 주고받기(설정 파일을 바꾸지 않고 서버에 설치하는 것 없음)
 - [에이전트 세션 모니터](docs/user-guide.md#에이전트-세션-모니터): 이 PC·WSL·서버의 Claude Code·Codex 세션, 끝난 세션 이어 하기, 사용 한도 알림
 
-![Git 보기. 왼쪽에 스테이지된 파일, 변경, 추적 안 함 목록과 브랜치 그래프가 있고, 오른쪽 diff 탭이 인덱스와 작업 트리를 좌우로 비교한다.](docs/images/git.png)
+**API 작업대** (0.5.7 다음 버전부터)
+
+- [HTTP·SOAP·TCP 요청](docs/user-guide.md#api-작업대): 이 PC에서 직접, 또는 SSH 서버를 거쳐 서버에서만 열리는 주소로 전송
+- 폴더에 저장하는 컬렉션, 환경 변수와 OS 보안 저장소의 비밀 변수, Basic·Bearer·API Key·Digest·OAuth 2.0과 클라이언트 인증서
+- OpenAPI, WSDL, Postman, Insomnia, HAR, curl, Bruno 가져오기
+- 응답 검증, 값을 다음 요청에 넘기는 추출, 폴더 실행기(JSON·HTML·JUnit 결과)
+- HTTP·TCP Mock 서비스와 요청 600건·동시 32건까지의 짧은 성능 측정
 
 **네트워크와 운영**
 
 - Local, Remote, SOCKS5 터널(루프백 전용)과 서버의 개발 서버 포트를 브라우저로 여는 임시 터널
 - 포트 개통, 포트 사용 여부, TLS 인증서를 포함한 서비스 연결, 경로 추적 점검(이 PC 또는 SSH 서버에서)
 - 서버에 아무것도 설치하지 않는 Linux CPU·RAM·NET·DISK 모니터링
+- 앱 자신과 탭별 CPU·메모리·GPU·네트워크 사용량
 - SSH 서버 관리 탭(`Ctrl+Shift+J`): systemd 서비스와 저널, 폴더별 디스크 사용량, Docker 컨테이너와 로그
 - [쿠버네티스 작업 화면](docs/user-guide.md#쿠버네티스-작업-화면): 트리, 대시보드, 로그, 파드 셸, 포트 포워딩. 기본은 쓰기를 막은 조회 모드
 - 도구 사이 넘겨주기: 포트 개통 결과에서 경로 추적·내 PC로 포트 열기, 인그레스 호스트에서 서비스 연결 점검. 값만 채우고 실행은 직접 누른다
@@ -130,7 +146,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 **그 밖에**
 
 - 한국어·영어 화면
-- 터미널과 차트까지 함께 바뀌는 테마 25종
+- 터미널과 차트까지 함께 바뀌는 테마 25종, 글라스 효과와 배경 투명도
 - 비밀정보 없는 설정 복구본과 진단 파일
 - 쉴 때 하는 로컬 미니게임 11종(컴퓨터 난이도 3단계의 체스·장기·오델로 포함. 서버에서는 아무것도 실행하지 않는다)
 
@@ -159,6 +175,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 | 명령 팔레트의 `이 서버` 묶음 | 지원 | 미지원 | 미지원 |
 | Git 보기·변경 검토·파일 탭의 Git 표시 | 지원(서버의 `git`) | 미지원 | 미지원 |
 | 연결 목록의 열린 탭 수 표시 | 지원(채팅·터널 수 포함) | 지원 | 지원 |
+
 **지원하지 않는 것**: 내장 X 서버, RDP/VNC, 매크로, 클라우드 동기화, FIDO2 키 직접 접근, GSSAPI/Kerberos, 호스트 CA 인증서, SOCKS4 프록시, implicit FTPS, Active FTP, FXP, SOCKS5 터널의 UDP/BIND, 터널의 공개 인터페이스 바인딩.
 
 </details>
@@ -202,7 +219,10 @@ npm run tauri -- build --bundles app,dmg    # macOS 앱과 DMG
 설치 파일은 `target/release/bundle/` 아래에 생긴다.
 
 ```text
-src/          React UI와 xterm 렌더링 (features/ 아래 기능별 폴더)
+src/          React UI와 xterm 렌더링
+  app/          창, 탭, 사이드바, 명령 팔레트. 기능을 한 화면으로 조립
+  features/     터미널, 파일, Git, API, 쿠버네티스 등 기능별 폴더
+  components/, lib/, themes/    기능을 모르는 공용 부품, IPC·번역, 테마
 src-tauri/    Rust 백엔드: SSH·SFTP·FTP, 전송 큐, 터널, 모니터링, 인증정보, SQLite
 crates/       에이전트 세션 수집(agent-monitor), SSH 엔진 실증 도구(ssh-probe)
 tests/        Playwright UI 테스트, 실제 앱 검사, 실환경 테스트용 서버 구성
@@ -210,7 +230,7 @@ scripts/      검사·빌드 스크립트와 Docker 기반 실환경 테스트 �
 vendor/       패치해 쓰는 외부 크레이트(ssh-key)
 ```
 
-React는 화면과 터미널 렌더링만 맡고 연결, 전송, 저장은 Rust가 소유한다. 버그 보고와 제안은 [이슈](https://github.com/bananapanya/dachsterm/issues)로 받는다. 코드를 고치기 전에 [개발 가이드](docs/development.md)와 [구현 규칙](docs/engineering-rules.md)을 먼저 읽어 주기 바란다.
+프런트엔드의 의존 방향은 `app → features → components·lib·themes`다. React는 화면과 터미널 렌더링만 맡고 연결, 전송, 저장은 Rust가 소유한다. 버그 보고와 제안은 [이슈](https://github.com/bananapanya/dachsterm/issues)로 받는다. 코드를 고치기 전에 [개발 가이드](docs/development.md)와 [구현 규칙](docs/engineering-rules.md)을 먼저 읽어 주기 바란다.
 
 ## 후원
 

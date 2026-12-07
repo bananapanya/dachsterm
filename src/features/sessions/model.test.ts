@@ -5,7 +5,6 @@ import {
   groupPath,
   hasConnectionOverrides,
   importSelection,
-  inGroup,
   matchesSession,
   routeNames,
 } from './model';
@@ -61,7 +60,6 @@ describe('session hierarchy and selection', () => {
   };
   it('matches compound fields and descendant groups', () => {
     expect(groupPath('child', groups)).toBe('운영 / 서울');
-    expect(inGroup(target, 'root', groups)).toBe(true);
     expect(matchesSession(target, 'tag:prod host:db user:app group:서울', groups)).toBe(true);
     expect(matchesSession(target, 'tag:prod host:jump', groups)).toBe(false);
     expect(routeNames(target, [hop, target]).join(' → ')).toContain(

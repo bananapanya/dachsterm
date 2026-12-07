@@ -34,7 +34,6 @@
   "api.exchange.file": "File",
   "api.exchange.choose": "Choose file",
   "api.exchange.definition": "OpenAPI, WSDL, Postman, Insomnia v4, HAR or curl source",
-  "api.exchange.destination": "Choose the parent folder for the new collection.",
   "api.exchange.needCollection": "Open a collection to receive the environment.",
   "api.exchange.counts": "{requests} requests · {folders} folders · {environments} environments",
   "api.exchange.renamed": "Renamed items",

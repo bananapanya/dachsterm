@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 import { chooseProfileMenu, showSidebarView } from '../native-workspace.mjs';
@@ -50,8 +50,7 @@ export async function testApiSsh({ page, docker, container, directory, invoke, s
   );
   setStage('save SSH request to collection');
   const dir = path.join(directory, 'requests');
-  await mkdir(dir);
-  const root = await invoke('api_collection_create', { root: dir, name: 'fixture' });
+  const root = await invoke('api_collection_new', { name: 'requests', parent: directory });
   await page.getByRole('button', { name: '저장 옵션' }).click();
   await page.getByRole('menuitem', { name: '다른 이름으로 저장…' }).click();
   const dialog = page.getByRole('dialog', { name: '다른 이름으로 저장' });
