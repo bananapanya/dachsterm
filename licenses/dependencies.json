@@ -1566,14 +1566,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "hdrhistogram",
-      "version": "7.6.0",
-      "license": "MIT/Apache-2.0",
-      "repository": "https://github.com/HdrHistogram/HdrHistogram_rust.git",
-      "licenseTextsFound": 2
-    },
-    {
-      "ecosystem": "cargo",
       "name": "heck",
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",

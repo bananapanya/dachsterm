@@ -22,11 +22,7 @@ export function BodyTypePicker({
             checked={choice === 'raw' ? raw : type === choice}
             onChange={() => change(choice === 'raw' ? 'json' : choice)}
           />
-          {choice === 'raw'
-            ? 'Raw'
-            : choice === 'soap'
-              ? 'SOAP'
-              : t(('api.request.' + choice) as 'api.request.none')}
+          {choice === 'raw' ? 'Raw' : choice === 'soap' ? 'SOAP' : t(`api.request.${choice}`)}
         </label>
       ))}
       {raw && (
@@ -37,7 +33,7 @@ export function BodyTypePicker({
         >
           {(['json', 'xml', 'text'] as const).map((kind) => (
             <option key={kind} value={kind}>
-              {t(('api.request.' + kind) as 'api.request.json')}
+              {t(`api.request.${kind}`)}
             </option>
           ))}
         </select>

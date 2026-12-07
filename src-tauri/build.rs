@@ -55,7 +55,6 @@ fn main() {
             "ui_set_locale",
             "api_collection_pick",
             "api_collection_list",
-            "api_collection_create",
             "api_collection_new",
             "api_collection_open",
             "api_collection_close",

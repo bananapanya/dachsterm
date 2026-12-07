@@ -182,7 +182,6 @@ pub fn run() {
             ui_text::ui_set_locale,
             api::commands::api_collection_pick,
             api::commands::api_collection_list,
-            api::commands::api_collection_create,
             api::commands::api_collection_new,
             api::commands::api_collection_open,
             api::commands::api_collection_close,

@@ -497,6 +497,23 @@ async fn failed(
     }
 }
 
+/// An action refused before Git was asked, or whose run gave no answer: there is no detail to show.
+fn stop(commands: Vec<String>, reason: FailReason) -> GitApplyResult {
+    GitApplyResult::Failed {
+        commands,
+        reason,
+        detail: String::new(),
+    }
+}
+
+fn failure(commands: Vec<String>, failure: Failure) -> Result<GitApplyResult> {
+    match failure {
+        Failure::TimedOut => Ok(stop(commands, FailReason::Timeout)),
+        Failure::TooLarge => Ok(stop(commands, FailReason::TooLarge)),
+        Failure::Other(message) => Err(message),
+    }
+}
+
 /// `root` is the repository's top folder, since paths in an action are relative to it.
 pub async fn apply(host: &GitHost, root: &str, action: &GitAction) -> Result<GitApplyResult> {
     let limits = Limits {
@@ -504,11 +521,6 @@ pub async fn apply(host: &GitHost, root: &str, action: &GitAction) -> Result<Git
         max_output: MAX_OUTPUT,
     };
     let mut commands = Vec::new();
-    let stopped = |commands, reason| GitApplyResult::Failed {
-        commands,
-        reason,
-        detail: String::new(),
-    };
     if let GitAction::Lines(choice) = action {
         return lines::apply(host, root, choice).await;
     }
@@ -531,19 +543,15 @@ pub async fn apply(host: &GitHost, root: &str, action: &GitAction) -> Result<Git
     if let Some((revision, hash)) = manage::expected(action) {
         match manage::points_at(host, root, &revision, hash).await {
             Ok(true) => {}
-            Ok(false) => return Ok(stopped(Vec::new(), FailReason::Changed)),
-            Err(Failure::TimedOut) => return Ok(stopped(Vec::new(), FailReason::Timeout)),
-            Err(Failure::TooLarge) => return Ok(stopped(Vec::new(), FailReason::TooLarge)),
-            Err(Failure::Other(message)) => return Err(message),
+            Ok(false) => return Ok(stop(Vec::new(), FailReason::Changed)),
+            Err(e) => return failure(Vec::new(), e),
         }
     }
     for command in planned {
         commands.push(shown(&command));
         let output = match git_run(host, root, std::slice::from_ref(&command), limits).await {
             Ok(output) => output,
-            Err(Failure::TimedOut) => return Ok(stopped(commands, FailReason::Timeout)),
-            Err(Failure::TooLarge) => return Ok(stopped(commands, FailReason::TooLarge)),
-            Err(Failure::Other(message)) => return Err(message),
+            Err(e) => return failure(commands, e),
         };
         if output.exit != Some(0) {
             return Ok(failed(host, root, action, &output, commands).await);

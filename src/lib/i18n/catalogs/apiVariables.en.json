@@ -1,6 +1,5 @@
 {
   "api.request.variables": "Variables & extraction",
-  "api.response.checks": "Checks",
   "api.vars.environment": "Environment",
   "api.vars.variableEnvironment": "Variable environment",
   "api.vars.notSelected": "None selected",
@@ -31,7 +30,6 @@
   "api.vars.extractVariable": "Save as variable",
   "api.vars.chooseSource": "Select source",
   "api.vars.noExpression": "No path needed",
-  "api.vars.addRule": "Add extraction rule",
   "api.vars.extractionErrors": "{count} failed extractions",
   "api.vars.saveAsVariable": "Save as variable",
   "api.vars.authTemplate": "Credential template",

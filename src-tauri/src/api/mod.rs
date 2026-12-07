@@ -45,23 +45,19 @@ fn registered(store: &Store, path: &str) -> Result<PathBuf> {
     Ok(root)
 }
 
-fn register(store: &Store, path: &str, name: Option<&str>) -> Result<String> {
+fn register(store: &Store, path: &str) -> Result<String> {
     let root = collection::canonical_root(Path::new(path))?;
     let canonical = path_text(&root)?;
-    if let Some(name) = name {
-        collection::create(&root, name)?;
-    } else {
-        // A malformed manifest still belongs in the sidebar so its source can be inspected.
-        let marker = std::fs::symlink_metadata(root.join("collection.json")).map_err(|error| {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                Msg::NATIVE_API_ROOT_NO_MANIFEST.to_string()
-            } else {
-                crate::failure::disk(error)
-            }
-        })?;
-        if !marker.is_file() || files::is_link(&marker) {
-            return Err(Msg::NATIVE_API_ROOT_NO_MANIFEST.into());
+    // A malformed manifest still belongs in the sidebar so its source can be inspected.
+    let marker = std::fs::symlink_metadata(root.join("collection.json")).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            Msg::NATIVE_API_ROOT_NO_MANIFEST.to_string()
+        } else {
+            crate::failure::disk(error)
         }
+    })?;
+    if !marker.is_file() || files::is_link(&marker) {
+        return Err(Msg::NATIVE_API_ROOT_NO_MANIFEST.into());
     }
     store.register_api_collection(canonical)?;
     Ok(canonical.to_owned())

@@ -80,7 +80,6 @@ export function readLaunch(): ChatLaunch {
 
 /** Shared by the title bar's entry and the settings screen, which both set the agent. */
 const launchStore = storedValue(chatLaunchKey, readLaunch);
-export const currentLaunch = launchStore.get;
 export const useLaunch = launchStore.use;
 export const saveLaunch = launchStore.set;
 

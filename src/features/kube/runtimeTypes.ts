@@ -16,11 +16,6 @@ export type MetricsRead = { state: KubeState; data: MetricsData | null; elapsedM
 
 export type MetricSource = { port: number; path: string; https: boolean };
 
-export type MetricsTarget =
-  | { kind: 'candidates'; namespace: string; pod: string }
-  | ({ kind: 'pod'; namespace: string; pod: string; only: string[] | null } & MetricSource)
-  | { kind: 'threads'; namespace: string; pod: string; node: string };
-
 export type ProbeProcess = {
   pid: number;
   name: string;

@@ -158,6 +158,7 @@ impl<F: FnMut(SearchEvent)> ContentReport<F> {
             (self.send)(SearchEvent::Matches { files });
         }
     }
+    #[cfg(test)]
     pub fn full(&self) -> bool {
         self.limited
     }

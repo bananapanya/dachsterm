@@ -89,10 +89,6 @@
 .api-measure-source-warning {
   color: var(--color-status-warning);
 }
-.api-measure-no-selection {
-  padding-block: var(--space-sm);
-  color: var(--color-text-secondary);
-}
 .api-measure-selection {
   padding-bottom: var(--space-sm);
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);

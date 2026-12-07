@@ -653,7 +653,7 @@ async function verifyFileHistory({ page, view, git, shell, work, rows, row, menu
   await history.getByRole('button', { name: 'gv4 처음' }).dblclick();
   const first = tabs.filter({ hasText: /^gv4-old\.txt/ });
   await expect(first).toHaveCount(1);
-  await expect(page.locator('.file-diff-labels:visible').first()).toBeVisible();
+  await expect(page.locator('[data-diff-labels]:visible').first()).toBeVisible();
   await closeTab(first);
 
   await history.getByRole('button', { name: 'gv4 수정' }).click({ modifiers: ['ControlOrMeta'] });

@@ -34,7 +34,7 @@ if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-api-'));
 const data = path.join(directory, 'app');
 const orders = path.join(directory, '주문 모음');
-const archive = path.join(directory, '보관');
+const archive = path.join(directory, '보관 모음');
 const moved = path.join(directory, '옮긴 주문');
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
 let app;
@@ -65,7 +65,7 @@ const create = async (parent, action, name) => {
   await expect(edit).toBeHidden();
 };
 try {
-  await Promise.all([mkdir(data), mkdir(archive)]);
+  await mkdir(data);
   await seedLegacyHistory(data);
   await launch();
   await showSidebarView(page, 'API');
@@ -87,7 +87,7 @@ try {
   await nameDialog.getByRole('button', { name: '만들기', exact: true }).click();
   await expect(item('주문 모음')).toBeVisible();
   const [root] = await invoke('api_collection_list');
-  await invoke('api_collection_create', { root: archive, name: '보관 모음' });
+  await invoke('api_collection_new', { name: '보관 모음', parent: directory });
   assert.equal(await invoke('api_collection_open', { root: orders }), root);
   assert.equal((await invoke('api_collection_list')).length, 2);
   const manifest = await json(path.join(orders, 'collection.json'));

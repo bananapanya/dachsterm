@@ -1,11 +1,12 @@
-import { richText, tr, getLocale } from '../../lib/i18n';
+import { tr } from '../../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { anchorBelow, ContextMenu, type MenuPoint } from '../../components/ContextMenu';
 import { Icon } from '../../components/Icon';
 import { call, errorText } from '../../lib/ipc';
 import type { Source } from '../../lib/source';
-import { commitMessage, fileTotals, placeCard, relativeTime } from './commitCard';
+import { placeCard } from './commitCard';
+import { CommitCardHead } from './CommitCardHead';
 import { DetailBody } from './CommitGraphParts';
 import type { CommitFileOrigin } from './commitGraphModel';
 import type { BlameCommit } from './gitBlame';
@@ -76,9 +77,6 @@ export function BlameCommitCard({
     openFile(file, origin, pinned);
     close();
   };
-  const { body, coAuthors } = commitMessage(detail?.message ?? commit.summary);
-  const totals = detail && detail.files.length > 0 ? fileTotals(detail.files) : null;
-  const when = new Date(commit.time * 1000).toLocaleString(getLocale());
   return createPortal(
     <div
       ref={ref}
@@ -86,26 +84,7 @@ export function BlameCommitCard({
       role="dialog"
       aria-label={tr('git.blame.commitDetails')}
     >
-      <p className="git-commit-card-who">
-        <strong>{commit.author}</strong>
-        <span>
-          {relativeTime(commit.time)} ({when})
-        </span>
-      </p>
-      {coAuthors.map((name) => (
-        <p key={name} className="git-commit-card-co">
-          {name} <span>{tr('git.commitHoverCard.coAuthor')}</span>
-        </p>
-      ))}
-      <p className="git-commit-card-message">{body}</p>
-      {totals && (
-        <p className="git-commit-card-stat">
-          {richText('git.commitHoverCard.fileChanged', { value1: totals.files.toLocaleString() })}
-          <span data-change="added"> +{totals.added.toLocaleString()}</span>
-          <span data-change="deleted"> −{totals.removed.toLocaleString()}</span>
-          {detail?.truncated && tr('git.commitHoverCard.partial')}
-        </p>
-      )}
+      <CommitCardHead commit={commit} subject={commit.summary} state={state} />
       <DetailBody
         state={state}
         open={open}

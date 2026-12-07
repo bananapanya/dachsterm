@@ -71,9 +71,6 @@ export const kindLabel: Record<ObjectKind, string> = {
   node: 'Node',
 };
 
-export const sameObject = (a: ObjectRef, b: ObjectRef) =>
-  a.kind === b.kind && a.namespace === b.namespace && a.name === b.name;
-
 const conditionTrue = (overview: { conditions: Condition[] }, type: string) =>
   overview.conditions.find((item) => item.conditionType === type && item.status === 'True');
 

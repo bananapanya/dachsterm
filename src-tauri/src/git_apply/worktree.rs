@@ -3,13 +3,13 @@
 //! of a linked worktree without changes, whose folder links are removed first on this PC's
 //! Windows (see `git_worktrees::BREAKS_LINKS`).
 use super::{
-    FailReason, GitAction, GitApplyResult, MAX_PATH, Msg, Result, check_name, failed, shown,
-    without_paths,
+    FailReason, GitAction, GitApplyResult, MAX_PATH, Msg, Result, check_name, failed, failure,
+    shown, without_paths,
 };
 use crate::{
     git_run::{GitHost, args, git_run, sh_run},
     git_worktrees::{self, BREAKS_LINKS},
-    remote_exec::{Failure, Limits, quote},
+    remote_exec::{Limits, quote},
 };
 use std::{path::PathBuf, time::Duration};
 
@@ -91,14 +91,6 @@ fn stopped(commands: Vec<String>, reason: FailReason, detail: String) -> GitAppl
         commands,
         reason,
         detail,
-    }
-}
-
-fn failure(commands: Vec<String>, failure: Failure) -> Result<GitApplyResult> {
-    match failure {
-        Failure::TimedOut => Ok(stopped(commands, FailReason::Timeout, String::new())),
-        Failure::TooLarge => Ok(stopped(commands, FailReason::TooLarge, String::new())),
-        Failure::Other(message) => Err(message),
     }
 }
 

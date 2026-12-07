@@ -38,7 +38,6 @@
   "tree.connections": "Connections",
   "tree.files": "Files",
   "tree.views": "Sidebar views",
-  "tree.browse": "Browse sessions",
   "tree.search": "Search sessions",
   "tree.clearSearch": "Clear connection search",
   "tree.searchHint": "Search connections · {shortcut}",

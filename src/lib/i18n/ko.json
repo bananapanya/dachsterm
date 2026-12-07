@@ -38,7 +38,6 @@
   "tree.connections": "연결",
   "tree.files": "파일",
   "tree.views": "사이드바 보기",
-  "tree.browse": "세션 탐색",
   "tree.search": "세션 검색",
   "tree.clearSearch": "연결 검색 지우기",
   "tree.searchHint": "연결 검색 · {shortcut}",

@@ -1,5 +1,5 @@
 import { richText, tr } from '../../lib/i18n';
-import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import {
   ContextMenu,
   anchorBelow,
@@ -9,58 +9,12 @@ import {
 } from '../../components/ContextMenu';
 import { Dialog } from '../../components/Dialog';
 import { call, errorText } from '../../lib/ipc';
-import { Confirm } from './GitDialogParts';
+import { Confirm, FormDialog } from './GitDialogParts';
 import { urlProblem, type GitRemoteRequest, type RemoteEntry, type RemoteList } from './gitRemote';
 import type { GitViewRepo } from './gitViewModel';
 import { failureText, type GitAction } from './gitWrite';
 import type { GitWrite } from './useGitWrite';
 import './gitRemote.css';
-
-/**
- * A form that stays open while what was typed has a problem, and says what it is. `check` gives
- * that problem, or null to close and `submit`.
- */
-export function CheckedForm({
-  title,
-  action,
-  close,
-  check,
-  submit,
-  children,
-}: {
-  title: string;
-  action: string;
-  close: () => void;
-  check: (form: FormData) => string | null;
-  submit: (form: FormData) => void;
-  children: ReactNode;
-}) {
-  const [problem, setProblem] = useState('');
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const found = check(form);
-    if (found) return setProblem(found);
-    close();
-    submit(form);
-  };
-  return (
-    <Dialog title={title} size="small" close={close}>
-      <form onSubmit={onSubmit} onChange={() => setProblem('')}>
-        {children}
-        {problem && <p role="alert">{problem}</p>}
-        <div className="form-actions">
-          <button type="button" onClick={close}>
-            {tr('common.cancel')}
-          </button>
-          <button type="submit" className="primary">
-            {action}
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
 
 const value = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
@@ -171,7 +125,7 @@ function RemoteManageDialog({
   switch (mode.kind) {
     case 'add':
       return (
-        <CheckedForm
+        <FormDialog
           title={tr('git.gitRemote.addTitle')}
           action={tr('common.add')}
           close={back}
@@ -195,15 +149,14 @@ function RemoteManageDialog({
             <input name="url" required spellCheck={false} placeholder="git@host:owner/repo.git" />
           </label>
           <p className="git-remote-help">{tr('git.gitRemote.noSecrets')}</p>
-        </CheckedForm>
+        </FormDialog>
       );
     case 'rename':
       return (
-        <CheckedForm
+        <FormDialog
           title={tr('git.gitRemote.renameTitle')}
           action={tr('git.gitRemote.renameAction')}
           close={back}
-          check={() => null}
           submit={(form) =>
             void run({ kind: 'remoteRename', from: mode.remote.name, to: value(form, 'name') })
           }
@@ -218,11 +171,11 @@ function RemoteManageDialog({
               defaultValue={mode.remote.name}
             />
           </label>
-        </CheckedForm>
+        </FormDialog>
       );
     case 'url':
       return (
-        <CheckedForm
+        <FormDialog
           title={tr('git.gitRemote.urlTitle', { name: mode.remote.name })}
           action={tr('git.gitRemote.changeAction')}
           close={back}
@@ -242,7 +195,7 @@ function RemoteManageDialog({
           </label>
           {mode.remote.hidden && <p className="git-remote-help">{tr('git.gitRemote.retype')}</p>}
           <p className="git-remote-help">{tr('git.gitRemote.noSecrets')}</p>
-        </CheckedForm>
+        </FormDialog>
       );
     case 'remove':
       return (
@@ -316,7 +269,7 @@ function PublishDialog({
   const [chosen, setChosen] = useState(first.remote);
   const command = request.choices.find((choice) => choice.remote === chosen)?.command ?? null;
   return (
-    <CheckedForm
+    <FormDialog
       title={tr('git.gitRemote.publishTitle')}
       action={tr('git.gitRemote.publishAction')}
       close={close}
@@ -339,7 +292,7 @@ function PublishDialog({
         ))}
       </fieldset>
       {command && <pre className="git-dialog-command">{command}</pre>}
-    </CheckedForm>
+    </FormDialog>
   );
 }
 

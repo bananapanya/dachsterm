@@ -1,7 +1,7 @@
 //! An unresolved file resolved from the Git view (GV.8): taken whole from one side, or marked
 //! resolved as the user left it. Which sides exist is read from the index's stages, so a side that
 //! deleted the file is taken by deleting it rather than by a checkout Git would refuse.
-use super::{FailReason, GitAction, GitApplyResult, Result, TIMEOUT, failed, shown};
+use super::{FailReason, GitAction, GitApplyResult, Result, TIMEOUT, failed, failure, shown, stop};
 use crate::{
     git_run::{GitHost, git_run},
     remote_exec::{Failure, Limits},
@@ -79,22 +79,6 @@ fn plan(path: &str, side: ResolveSide, stages: &[u8]) -> Vec<Vec<String>> {
     } else {
         // That side deleted the file.
         vec![with_path(&["rm", "-q"], path)]
-    }
-}
-
-fn stop(commands: Vec<String>, reason: FailReason) -> GitApplyResult {
-    GitApplyResult::Failed {
-        commands,
-        reason,
-        detail: String::new(),
-    }
-}
-
-fn failure(commands: Vec<String>, failure: Failure) -> Result<GitApplyResult> {
-    match failure {
-        Failure::TimedOut => Ok(stop(commands, FailReason::Timeout)),
-        Failure::TooLarge => Ok(stop(commands, FailReason::TooLarge)),
-        Failure::Other(message) => Err(message),
     }
 }
 

@@ -64,18 +64,10 @@
   display: block;
   width: 100%;
 }
-.dachs-ground {
-  fill: none;
-  stroke: var(--game-line);
-  stroke-width: 1;
-}
 .dachs-onion {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
-}
-.dachs-obstacle {
-  fill: currentColor;
 }
 .dachs-help {
   font-size: var(--font-small);

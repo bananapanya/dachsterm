@@ -7,7 +7,7 @@
 //! the way is told the same way: from the working tree after the exit code, not from the message.
 use super::{
     FailReason, GitAction, GitApplyResult, MAX_OUTPUT, Msg, Result, TIMEOUT, check_name,
-    check_text, failed, manage, shown, without_paths,
+    check_text, failed, failure, manage, shown, stop, without_paths,
 };
 use crate::{
     git_graph::check_hash,
@@ -230,22 +230,6 @@ async fn merge_name(host: &GitHost, root: &str, full: &str) -> String {
             short.to_string()
         }
         _ => full.to_string(),
-    }
-}
-
-fn stop(commands: Vec<String>, reason: FailReason) -> GitApplyResult {
-    GitApplyResult::Failed {
-        commands,
-        reason,
-        detail: String::new(),
-    }
-}
-
-fn failure(commands: Vec<String>, failure: Failure) -> Result<GitApplyResult> {
-    match failure {
-        Failure::TimedOut => Ok(stop(commands, FailReason::Timeout)),
-        Failure::TooLarge => Ok(stop(commands, FailReason::TooLarge)),
-        Failure::Other(message) => Err(message),
     }
 }
 
