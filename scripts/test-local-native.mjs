@@ -572,14 +572,16 @@ async function checkFileTab(page, command, pane) {
   // The real window close, which must wait for the answer.
   await page.getByRole('button', { name: '닫기', exact: true }).click();
   const asked = page.getByRole('dialog', { name: 'note.txt 저장' });
+  const closeNote = page.getByRole('button', { name: 'note.txt 탭 닫기', exact: true });
   await asked.getByRole('button', { name: '취소', exact: true }).click();
   await expect(dirty).toBeVisible();
-  await page.getByRole('button', { name: 'note.txt 탭 닫기' }).click();
+  await closeNote.click();
   await asked.getByRole('button', { name: '취소', exact: true }).click();
   await expect(dirty).toBeVisible();
-  await page.getByRole('button', { name: 'note.txt 탭 닫기' }).click();
+  await closeNote.click();
   await asked.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(tab('note.txt')).toHaveCount(0);
+  // The tab's accessible name changes while dirty. Its close button stays until the save finishes.
+  await expect(closeNote).toHaveCount(0);
   assert.equal(await readFile(noteFile, 'utf8'), '첫 줄\r\n  한글 둘째 줄\r\n저장더끝');
   assert.deepEqual(
     (await readdir(folder)).filter((name) => name.includes('.dachsterm-')),
