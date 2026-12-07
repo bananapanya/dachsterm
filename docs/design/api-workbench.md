@@ -645,7 +645,7 @@ src-tauri/src/api/
 - 스트리밍(TCP 로그, Mock 수신 로그, 부하 요약)은 `Channel`로 보낸다. 로그는 링 버퍼로 상한을 두고, 화면이 못 따라오면 오래된 줄부터 버린 뒤 "N줄 생략"을 표시한다. 화면 요청마다 결과를 다시 계산하지 않는다.
 - 파일·keyring을 쓰는 명령은 `async` + `spawn_blocking`이다. 비밀 인자는 `Zeroizing`으로 감싼다.
 - IPC 명령 초안(이름은 동작대로. 등록은 engineering-rules §5의 네 곳):
-  - 컬렉션: `api_collection_open`, `api_collection_create`, `api_collection_close`, `api_collection_list`, `api_tree`, `api_item_read`, `api_item_write`, `api_item_move`, `api_item_delete`
+  - 컬렉션: `api_collection_open`, `api_collection_new`, `api_collection_close`, `api_collection_list`, `api_tree`, `api_item_read`, `api_item_write`, `api_item_move`, `api_item_delete`
   - 변수: `api_resolve_preview`, `api_secret_set`, `api_secret_clear`
   - 보내기: `api_send`, `api_send_cancel`, `api_history`, `api_history_delete`, `api_cookies`, `api_cookies_clear`
   - TCP: `api_tcp_open`, `api_tcp_send`, `api_tcp_close`
