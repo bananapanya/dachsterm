@@ -23,10 +23,12 @@ export function ProtocolField({
         </select>
       </label>
       {value === 'ftp' && (
-        <p className="muted wide">{tr('sessions.protocolField.ftpDoesNotEncryptLogin')}</p>
+        <p className="session-protocol-note wide" role="note">
+          {tr('sessions.protocolField.ftpDoesNotEncryptLogin')}
+        </p>
       )}
       {value === 'telnet' && (
-        <p className="muted wide" role="note">
+        <p className="session-protocol-note wide" role="note">
           {tr('sessions.protocolField.telnetSendsAllInputIncluding')}
         </p>
       )}

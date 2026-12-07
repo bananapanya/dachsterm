@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { Icon } from '../../components/Icon';
 import { modKey } from '../../lib/platform';
+import './gitMessage.css';
 
 /** The message and the commit button, the two write controls that are always shown. */
 export function GitCommitBox({
@@ -32,6 +33,7 @@ export function GitCommitBox({
   return (
     <div className="git-commit">
       <textarea
+        className="git-message-input"
         aria-label={tr('git.gitCommitBox.commitMessage')}
         placeholder={tr('git.gitCommitBox.message', { value1: modKey('Enter') })}
         rows={2}
@@ -39,7 +41,12 @@ export function GitCommitBox({
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+          if (
+            event.nativeEvent.isComposing ||
+            event.key !== 'Enter' ||
+            !(event.ctrlKey || event.metaKey)
+          )
+            return;
           event.preventDefault();
           if (ready) commit();
         }}

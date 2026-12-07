@@ -27,8 +27,8 @@ for (const width of [1280, 800, 560, 360]) {
     await page.keyboard.press('ArrowRight');
     await expect(files).toBeFocused();
     await expect(files).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('complementary', { name: '세션 탐색' })).toBeHidden();
-    await expect(page.getByRole('complementary', { name: 'SFTP 파일 탐색' })).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name: '연결', exact: true })).toBeHidden();
+    await expect(page.getByRole('complementary', { name: '파일 탐색', exact: true })).toBeVisible();
     const bounds = await sidebar.boundingBox();
     // No icon column any more: the sidebar starts at the window's edge.
     expect(bounds!.x).toBe(0);

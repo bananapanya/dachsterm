@@ -17,17 +17,23 @@
 .git-graph-head {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
+  background: var(--color-surface-subtle);
 }
 .git-graph-head .git-group-head {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  width: auto;
+  padding-right: 0;
+  white-space: nowrap;
 }
 .git-graph-tools {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-hair);
+  justify-content: flex-end;
+  margin-left: auto;
   padding-right: var(--space-xs);
 }
 .git-graph-scope {

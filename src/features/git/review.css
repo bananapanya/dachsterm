@@ -22,11 +22,16 @@
 .review-bar label {
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
   gap: var(--space-xs);
   color: var(--color-text-secondary);
 }
 .review-bar select {
+  min-width: 0;
   max-width: 280px;
+  text-overflow: ellipsis;
 }
 .review-summary {
   color: var(--color-text-secondary);
@@ -55,15 +60,17 @@
 }
 .review-body {
   display: grid;
-  grid-template-columns: minmax(180px, 28%) 1fr;
+  grid-template-columns: minmax(180px, 28%) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
 .review-body.compact {
-  grid-template-columns: 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
 }
 .review-file-select {
+  min-width: 0;
+  text-overflow: ellipsis;
   margin: var(--space-xs) var(--space-sm);
 }
 .review-files {
@@ -196,6 +203,7 @@
 }
 .diff-gutter {
   flex: none;
+  min-height: 0;
   width: 48px;
   padding: 0 var(--space-xs);
   border: 0;
@@ -204,6 +212,7 @@
   color: var(--color-text-secondary);
   font: inherit;
   text-align: right;
+  justify-content: flex-end;
 }
 button.diff-gutter:hover {
   color: var(--color-text-primary);
@@ -219,19 +228,33 @@ button.diff-gutter:hover {
 }
 .review-composer {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-xs) var(--space-sm);
   padding: var(--space-sm);
   border-top: var(--border-width-default) solid var(--color-border-subtle);
 }
 .review-composer strong {
   grid-column: 1 / -1;
+  display: flex;
+  min-width: 0;
   font-family: var(--font-mono);
-  overflow-wrap: anywhere;
+}
+.review-composer strong span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-composer strong span:last-child {
+  flex: none;
+  max-width: 100%;
 }
 .review-composer textarea {
-  resize: vertical;
   min-height: 2.5em;
+  max-height: min(150px, 24vh);
+}
+.review-body.compact .review-composer {
+  grid-template-columns: minmax(0, 1fr);
 }
 .review-composer-actions {
   display: flex;
@@ -270,6 +293,8 @@ button.diff-gutter:hover {
   overflow-wrap: anywhere;
 }
 .review-notes li code {
+  max-width: 50%;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
 }

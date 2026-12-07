@@ -249,11 +249,49 @@ test.describe('names and times', () => {
       .locator('.file-row-modified')
       .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().left)));
     expect(new Set(lefts).size).toBe(1);
+    const cells = await page.locator('.files').evaluate((panel) => {
+      const edge = (selector: string, side: 'left' | 'right') =>
+        panel.querySelector(selector)!.getBoundingClientRect()[side];
+      return [
+        edge('.file-columns > :first-child', 'left') - edge('.file-name', 'left'),
+        edge('.file-columns > :nth-child(2)', 'right') - edge('.file-row-size', 'right'),
+        edge('.file-columns > :last-child', 'right') - edge('.file-row-modified', 'right'),
+      ];
+    });
+    expect(cells.every((delta) => Math.abs(delta) <= 1)).toBe(true);
   });
 });
 
 test.describe('the server file panel', () => {
+  test('the rename command targets the row still selected after a multi-selection', async ({
+    page,
+  }) => {
+    await page.goto('/tests/ui/fixtures/folder-actions.html?tab=ssh');
+    const file = row(page, 'notes.txt');
+    await file.click();
+    await row(page, 'my dir').click({ modifiers: ['Control'] });
+    await row(page, 'my dir').click({ modifiers: ['Control'] });
+    await expect(file).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('F2');
+    await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('notes.txt');
+  });
   for (const tab of ['ssh', 'ftp'] as const) {
+    test(`${tab}: all file actions fit at the minimum width`, async ({ page }) => {
+      await page.setViewportSize({ width: 400, height: 640 });
+      await page.goto(`/tests/ui/fixtures/folder-actions.html?tab=${tab}&width=200`);
+      await expect(page.locator('.file-row').first()).toBeVisible();
+      const layout = await page.locator('.files').evaluate((el) => ({
+        width: el.clientWidth,
+        scroll: el.scrollWidth,
+        actionRows: new Set(
+          [...el.querySelectorAll<HTMLButtonElement>('.file-actions button')].map(
+            (button) => button.offsetTop,
+          ),
+        ).size,
+      }));
+      expect(layout).toEqual({ width: 200, scroll: 200, actionRows: 1 });
+    });
+
     test(`${tab}: the same keys move, go in and come back`, async ({ page }) => {
       await page.goto(`/tests/ui/fixtures/folder-actions.html?tab=${tab}`);
       const files = page.getByRole('complementary', {

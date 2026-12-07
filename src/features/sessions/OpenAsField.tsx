@@ -13,7 +13,7 @@ export function OpenAsField({
   field: (key: 'openAs', value: Profile['openAs']) => void;
 }) {
   return (
-    <label className="wide">
+    <label>
       {tr('sessions.openAsField.doubleClickOpens')}
       <select
         aria-label={tr('sessions.openAsField.doubleClickOpens')}

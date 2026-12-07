@@ -214,7 +214,7 @@ export function FileTreeRow<T extends FileEntry>({
         className={`file-row ${selected ? 'selected' : ''}`}
         aria-pressed={selected}
       >
-        {row.directory ? <Icon name="folder" size={15} /> : <FileTypeIcon name={row.name} />}
+        {row.directory ? <Icon name="folder" size={16} /> : <FileTypeIcon name={row.name} />}
         {/* Laid out apart, the stem and the type would be read as two words. */}
         <span
           className="file-name"
@@ -234,7 +234,7 @@ export function FileTreeRow<T extends FileEntry>({
               <span className="sr-only">, Git {fileMarkLabels[mark]}</span>
             </small>
           ))}
-        {!row.directory && <small>{formatBytes(row.size)}</small>}
+        {!row.directory && <small className="file-row-size">{formatBytes(row.size)}</small>}
         <small className="file-row-modified">{modifiedText(row.modified)}</small>
       </button>
     </div>
@@ -274,6 +274,11 @@ export function FileListArea({
         });
       }}
     >
+      <div className="file-columns" aria-hidden="true">
+        <span>{tr('common.name')}</span>
+        <span>{tr('sftp.filePanel.sizeColumn')}</span>
+        <span>{tr('sftp.filePanel.modifiedColumn')}</span>
+      </div>
       <TabStopContext.Provider value={keys.stop}>{children}</TabStopContext.Provider>
       {menu && (
         <ContextMenu

@@ -1,6 +1,7 @@
 import { useTranslation } from '../../../lib/i18n';
 import type { RequestData } from './model';
-import { ApiTabLabel, revealFocusedTab } from '../ApiTabLabel';
+import { useLayoutEffect, useRef } from 'react';
+import { ApiTabLabel, navigateTabs, revealFocusedTab, revealTab } from '../ApiTabLabel';
 import { sections, type Section } from './RequestFields';
 
 export function RequestSections({
@@ -15,6 +16,11 @@ export function RequestSections({
   draft: RequestData;
 }) {
   const t = useTranslation();
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const selected = nav.current?.querySelector('[aria-selected="true"]');
+    if (selected && nav.current) revealTab(nav.current, selected);
+  }, [section]);
   const hasContent = (key: Section) => {
     switch (key) {
       case 'auth':
@@ -35,6 +41,8 @@ export function RequestSections({
   };
   return (
     <nav
+      ref={nav}
+      onKeyDown={navigateTabs}
       onFocus={revealFocusedTab}
       className="api-section-tabs"
       role="tablist"
@@ -43,6 +51,7 @@ export function RequestSections({
       {sections.map((k) => (
         <button
           role="tab"
+          tabIndex={section === k ? 0 : -1}
           aria-selected={section === k}
           aria-controls={id + '-fields'}
           id={id + '-' + k}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { Icon } from '../../../components/Icon';
 import { anchorBelow, type MenuPoint } from '../../../components/ContextMenu';
+import { navigateTabs } from '../ApiTabLabel';
 
 export type ApiSidebarView = 'collections' | 'mocks' | 'history';
 export function SidebarPanel({
@@ -86,7 +87,11 @@ export function SidebarActions({
   prefix: string;
 }) {
   const t = useTranslation();
-  const views = ['collections', 'history', 'mocks'] as const;
+  const views = [
+    ['collections', 'folder', 'api.collections', 'api.collections'],
+    ['history', 'clock', 'api.history', 'api.sidebarHistory'],
+    ['mocks', 'server', 'api.mock.services', 'api.sidebarMocks'],
+  ] as const;
   return (
     <>
       <div className="api-sidebar-actions">
@@ -113,8 +118,13 @@ export function SidebarActions({
           <span>{t('api.sidebarPerformance')}</span>
         </button>
       </div>
-      <div role="tablist" aria-label={t('api.sidebarViews')} className="api-sidebar-views">
-        {views.map((id) => (
+      <div
+        role="tablist"
+        aria-label={t('api.sidebarViews')}
+        className="api-sidebar-views"
+        onKeyDown={navigateTabs}
+      >
+        {views.map(([id, icon, label, short]) => (
           <button
             key={id}
             id={prefix + '-' + id}
@@ -122,36 +132,14 @@ export function SidebarActions({
             type="button"
             tabIndex={view === id ? 0 : -1}
             aria-selected={view === id}
+            title={t(label)}
+            aria-label={t(label)}
             aria-controls={prefix + '-' + id + '-panel'}
             onClick={() => choose(id)}
-            onKeyDown={(event) => {
-              let next: ApiSidebarView;
-              if (event.key === 'Home') next = 'collections';
-              else if (event.key === 'End') next = 'mocks';
-              else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-                next =
-                  views[
-                    (views.indexOf(id) + (event.key === 'ArrowRight' ? 1 : views.length - 1)) %
-                      views.length
-                  ];
-              else return;
-              event.preventDefault();
-              event.stopPropagation();
-              choose(next);
-              document.getElementById(prefix + '-' + next)?.focus();
-            }}
           >
-            <Icon
-              name={id === 'history' ? 'clock' : id === 'mocks' ? 'server' : 'folder'}
-              size={14}
-            />
-            {t(
-              id === 'history'
-                ? 'api.history'
-                : id === 'mocks'
-                  ? 'api.mock.services'
-                  : 'api.collections',
-            )}
+            <Icon name={icon} size={14} />
+            <span className="api-view-label">{t(label)}</span>
+            <span className="api-view-short">{t(short)}</span>
           </button>
         ))}
       </div>

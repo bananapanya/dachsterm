@@ -114,9 +114,11 @@ function FileRow({
 
 function FolderRow({
   item,
+  first,
   toggle,
 }: {
   item: Extract<GitListItem, { kind: 'folder' }>;
+  first: boolean;
   toggle: (key: string) => void;
 }) {
   return (
@@ -125,7 +127,7 @@ function FolderRow({
       data-git-row=""
       style={{ '--git-depth': item.depth } as React.CSSProperties}
       role="button"
-      tabIndex={-1}
+      tabIndex={first ? 0 : -1}
       aria-expanded={!item.folded}
       onClick={() => toggle(item.key)}
       onKeyDown={(event) => {
@@ -179,6 +181,7 @@ function Group({
         <button
           type="button"
           className="git-group-head"
+          data-git-row=""
           aria-expanded={!closed}
           onClick={() => toggle(group.id)}
           onContextMenu={(event: MouseEvent) => {
@@ -214,7 +217,7 @@ function Group({
                 buttons={rowButtons(item.row)}
               />
             ) : (
-              <FolderRow key={item.key} item={item} toggle={toggle} />
+              <FolderRow key={item.key} item={item} first={first && index === 0} toggle={toggle} />
             ),
           )}
         </ul>
@@ -242,6 +245,7 @@ export function GitViewList({
   groupButtons: (group: GitGroup) => GitActionItem[];
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const firstOpen = groups.find((group) => !folded.has(group.id));
   const toggle = (key: string) =>
     setFolded((old) => {
       const next = new Set(old);
@@ -250,12 +254,12 @@ export function GitViewList({
     });
   return (
     <div className="git-groups" onKeyDown={moveFocus}>
-      {groups.map((group, index) => (
+      {groups.map((group) => (
         <Group
           key={group.id}
           group={group}
           tree={tree}
-          first={index === 0}
+          first={group === firstOpen}
           folded={folded}
           toggle={toggle}
           open={open}

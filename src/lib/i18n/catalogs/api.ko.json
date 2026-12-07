@@ -116,6 +116,8 @@
   "api.requestName": "요청 이름",
   "api.saveToFolder": "폴더에 저장",
   "api.sidebarPerformance": "성능 테스트",
+  "api.sidebarHistory": "기록",
+  "api.sidebarMocks": "Mock",
   "api.dropIntoFolder": "저장할 폴더에 놓기",
   "api.noDropCollection": "폴더에 저장하려면 컬렉션을 만들거나 여세요.",
   "api.sidebarViews": "API 목록 보기",

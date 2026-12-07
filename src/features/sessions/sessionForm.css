@@ -1,3 +1,27 @@
+.session-editor .dialog-body {
+  container: session-form / inline-size;
+}
+@container session-form (min-width: 28rem) {
+  .session-editor .session-basics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.session-basics > label {
+  justify-content: flex-end;
+  min-width: 0;
+  gap: var(--space-xs);
+}
+.session-form-heading {
+  padding-top: var(--space-md);
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+}
+.session-protocol-note {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-inline-start: var(--border-width-focus) solid var(--color-status-warning);
+  background: var(--color-surface-subtle);
+  font-size: var(--font-small);
+}
 .session-advanced {
   min-width: 0;
   border-top: var(--border-width-default) solid var(--color-border-subtle);

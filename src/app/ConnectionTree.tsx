@@ -18,7 +18,8 @@ import { apiRequestItems } from '../components/apiRequestMenu';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/sessionTypes';
 import { ImportOffer } from '../features/sessions/FoundSources';
 import { useHandoff } from '../lib/handoff';
-import { desktop, userAtHost, type Group, type Profile } from '../lib/ipc';
+import { desktop, type Group, type Profile } from '../lib/ipc';
+import { ConnectionTarget } from './ConnectionTarget';
 import { shortcutOf } from './actionCatalog';
 import { requestSettings } from '../lib/settingsRequest';
 import {
@@ -165,7 +166,6 @@ export function ConnectionTree({
     const handlers = menuHandlers(t('tree.profileActions', { name: p.name }), () =>
       profileItems(p),
     );
-    const protocol = p.protocol ?? 'ssh';
     const shortcut = section === 'favorite' || section === 'recent';
     const open = actions.badges?.(p);
     return (
@@ -174,27 +174,13 @@ export function ConnectionTree({
         className={`${shortcut ? 'profile-shortcut' : 'profile-card'}${open ? ' with-open' : ''}`}
         style={indent(depth)}
       >
-        <button
-          className={shortcut ? 'profile-shortcut-target' : 'profile-target'}
-          onDoubleClick={() => openSession(p)}
+        <ConnectionTarget
+          profile={p}
+          shortcut={shortcut}
+          open={() => openSession(p)}
           onContextMenu={handlers.onContextMenu}
-          onKeyDown={(e) => {
-            if (handlers.onKeyDown(e)) return;
-            if (e.key !== 'Enter') return;
-            // Connecting may open a dialog whose field takes focus now; the same press would
-            // then submit it empty.
-            e.preventDefault();
-            openSession(p);
-          }}
-          title={t('tree.rowHint', { address: `${userAtHost(p)}:${p.port}` })}
-        >
-          <Icon name={p.workspace === 'kubernetes' ? 'kube' : 'server'} size={14} />
-          <strong>{p.name}</strong>
-          {protocol !== 'ssh' && (
-            <span className={`protocol-badge ${protocol}`}>{protocol.toUpperCase()}</span>
-          )}
-          <span className="row-detail">{protocol === 'serial' ? p.host : userAtHost(p)}</span>
-        </button>
+          onMenuKey={handlers.onKeyDown}
+        />
         {open}
       </article>
     );
@@ -221,7 +207,9 @@ export function ConnectionTree({
             <Icon name="chevron" size={12} />
           </span>
           <Icon name={icon} size={14} />
-          <span className="tree-title">{title}</span>
+          <span className="tree-title" title={title}>
+            {title}
+          </span>
           {count !== null && <small className="tree-count">{count}</small>}
         </button>
         {items && (
@@ -325,7 +313,9 @@ export function ConnectionTree({
           {(locals.length > 0 || showCluster) && localRows}
           {sections.matches.map((p) => row(p, 1, 'match'))}
           {!locals.length && !showCluster && !sections.matches.length && (
-            <p className="tree-empty">{t('tree.noResults')}</p>
+            <p className="tree-empty" role="status">
+              {t('tree.noResults')}
+            </p>
           )}
         </section>
       ) : (
@@ -376,7 +366,8 @@ export function ConnectionTree({
             ) : (
               <div className="tree-empty">
                 <p>{t('tree.empty')}</p>
-                <button className="link-button" onClick={() => actions.newConnection()}>
+                <button className="tree-add" onClick={() => actions.newConnection()}>
+                  <Icon name="plus" size={14} />
                   {t('tree.add')}
                 </button>
                 <ImportOffer />

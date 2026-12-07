@@ -80,6 +80,7 @@ export function SessionForm({
   }
   return (
     <Dialog
+      className="session-editor"
       title={
         initial.id
           ? tr('sessions.sessionForm.sessionEdit')
@@ -102,7 +103,7 @@ export function SessionForm({
           if (advanced.current?.contains(event.target as Node)) advanced.current.open = true;
         }}
       >
-        <div className="form-grid">
+        <div className="form-grid session-basics">
           {templates.length > 0 && (
             <label className="wide">
               {tr('sessions.sessionForm.commonSettingsTemplate')}
@@ -175,7 +176,7 @@ export function SessionForm({
           )}
           {['key', 'password'].includes(profile.auth) && (
             <>
-              <label className="wide">
+              <label>
                 {profile.auth === 'key'
                   ? tr('sessions.sessionForm.passphraseLeaveBlankForUnencrypted')
                   : tr('ssh.password')}
@@ -191,7 +192,7 @@ export function SessionForm({
                   }
                 />
               </label>
-              <label className="wide">
+              <label>
                 {tr('sessions.sessionForm.saveAuthenticationInfo')}
                 <select
                   aria-label={tr('sessions.sessionForm.saveAuthenticationInfo')}
@@ -213,8 +214,15 @@ export function SessionForm({
               </label>
             </>
           )}
-          {profile.protocol === 'ssh' && <WorkspaceField profile={profile} field={field} />}
-          {profile.protocol === 'ssh' && <OpenAsField profile={profile} field={field} />}
+          {profile.protocol === 'ssh' && (
+            <>
+              <h3 className="wide session-form-heading">
+                {tr('sessions.sessionForm.tabBehavior')}
+              </h3>
+              <WorkspaceField profile={profile} field={field} />
+              <OpenAsField profile={profile} field={field} />
+            </>
+          )}
           <details
             ref={advanced}
             className="wide session-advanced"

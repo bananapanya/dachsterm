@@ -113,10 +113,12 @@ function responseBody() {
         '<!doctype html><html><body><article><p>hello</p><pre>A  B</pre></article></body></html>',
       mime: 'text/html; charset=utf-8',
     };
-  if (sample === 'fault')
+  if (sample === 'fault' || sample === 'longFault')
     return {
       bytes:
-        '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>Missing SKU</faultstring><detail><sku>9</sku></detail></s:Fault></s:Body></s:Envelope>',
+        '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>Missing SKU</faultstring><detail>' +
+        '<sku>9</sku>'.repeat(sample === 'longFault' ? 200 : 1) +
+        '</detail></s:Fault></s:Body></s:Envelope>',
       mime: 'text/xml',
     };
   if (sample === 'large') {

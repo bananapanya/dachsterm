@@ -42,6 +42,25 @@ test('new connection shows the essentials and folds the rest', async ({ page }) 
   await expect(dialog.getByLabel('경유 프로필 추가')).toBeVisible();
 });
 
+test('related sign-in and tab choices share rows when the dialog has room', async ({ page }) => {
+  for (const width of [1280, 560, 360]) {
+    await page.setViewportSize({ width, height: 720 });
+    const dialog = await openForm(page);
+    for (const [first, second] of [
+      ['비밀번호', '인증정보 보관'],
+      ['접속 후 화면', '더블클릭하면 열기'],
+    ]) {
+      const a = (await dialog.getByLabel(first, { exact: true }).boundingBox())!;
+      const b = (await dialog.getByLabel(second, { exact: true }).boundingBox())!;
+      if (width === 360) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+      else {
+        expect(Math.abs(b.y - a.y)).toBeLessThan(1);
+        expect(b.x).toBeGreaterThan(a.x + a.width);
+      }
+    }
+  }
+});
+
 test('session form leaves no half-empty rows in any mode', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 });
   const dialog = await openForm(page);

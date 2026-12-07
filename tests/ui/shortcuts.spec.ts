@@ -115,7 +115,7 @@ test('each app key still opens its panel', async ({ page }) => {
   await expect(page.getByRole('region', { name: '에이전트 채팅', exact: true })).toBeVisible();
   await page.keyboard.press(`${mod}+Shift+KeyA`);
   await expect(page.getByRole('region', { name: '에이전트 채팅', exact: true })).toBeHidden();
-  const sidebar = page.getByRole('complementary', { name: '세션 탐색' });
+  const sidebar = page.getByRole('tabpanel', { name: '연결', exact: true });
   const toggle = page.getByRole('button', { name: '사이드바', exact: true });
   const open = (await toggle.getAttribute('aria-expanded')) === 'true';
   await page.keyboard.press(`${mod}+Shift+KeyB`);

@@ -1490,7 +1490,7 @@ try {
   // Return to PowerShell before checking shortcuts do not reach the PTY.
   await page.getByRole('tab', { name: /Windows PowerShell/ }).click();
   await page.keyboard.press('Control+Shift+B');
-  await expect(page.getByRole('complementary', { name: '세션 탐색' })).toBeHidden();
+  await expect(page.getByRole('tabpanel', { name: '연결', exact: true })).toBeHidden();
   await page.keyboard.press('Control+Shift+O');
   await expect(page.getByRole('searchbox')).toBeFocused();
   // The terminal search took over Ctrl+Shift+F and opens over the focused pane.

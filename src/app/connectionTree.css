@@ -1,19 +1,23 @@
-/* One tree of foldable sections, 26px rows, indented by depth. */
+/* Section, folder and leaf controls share a disclosure gutter and one depth step. */
 .conn-tree {
-  --tree-row: 26px;
+  --tree-row: var(--control-height-compact);
   --tree-indent: 12px;
   --tree-icon: 14px;
-  --session-open-mark: 20px;
-  padding: var(--space-xs) var(--space-xs) var(--space-md);
+  --tree-disclosure: 12px;
+  --tree-child-inset: calc(var(--space-xs) + var(--tree-disclosure) + var(--space-xs-plus));
+  --session-open-mark: 22px;
+  padding: var(--space-xs) var(--space-sm) var(--space-md);
   font-size: var(--font-small);
 }
 .tree-section + .tree-section {
-  margin-top: var(--space-xxs);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-xs);
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
 }
 .tree-head {
   display: flex;
   align-items: center;
-  padding-left: calc(var(--depth, 0) * var(--tree-indent));
+  padding-left: calc(min(var(--depth, 0), 5) * var(--tree-indent));
   border-radius: var(--radius-small);
 }
 .tree-toggle {
@@ -31,7 +35,7 @@
   text-align: left;
 }
 .tree-section > .tree-head .tree-toggle {
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   font-size: var(--font-small);
   font-weight: var(--font-weight-semibold);
 }
@@ -56,15 +60,20 @@
   white-space: nowrap;
 }
 .tree-count {
-  margin-left: auto;
+  flex-shrink: 0;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-xs);
+  background: var(--window-header, var(--color-surface-header));
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   font-weight: var(--font-weight-normal);
+  font-variant-numeric: tabular-nums;
 }
-/* The section menu button shows on hover or focus, as on the tab bars. */
+/* Show top-level entry points at rest and nested folder menus on hover or focus. */
 .tree-more {
-  width: 22px;
-  height: 22px;
+  flex-shrink: 0;
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
   min-height: 0;
   margin-right: var(--space-xxs);
   padding: 0;
@@ -73,6 +82,7 @@
   color: var(--color-text-secondary);
   opacity: 0;
 }
+.tree-section > .tree-head > .tree-more,
 .tree-head:hover .tree-more,
 .tree-more:focus-visible,
 .tree-head:focus-within .tree-more {
@@ -87,18 +97,19 @@
 /* A session with open tabs, chats or tunnels: the row, then a mark for each kind (IX.8). */
 .conn-tree .with-open {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
 }
 .conn-tree .with-open > .profile-target,
 .conn-tree .with-open > .profile-shortcut-target {
-  flex: 1;
+  flex: 1 1 min(100%, 9rem);
   min-width: 0;
 }
 .session-open {
   display: flex;
   flex-shrink: 0;
   gap: var(--space-xxs);
-  margin-right: var(--space-xxs);
+  margin: 0 var(--space-xxs) var(--space-xxs) auto;
 }
 .session-open-mark {
   display: inline-flex;
@@ -132,13 +143,35 @@
   min-height: 0;
   gap: var(--space-xs-plus);
   padding: 0 var(--space-sm) 0
-    calc(var(--space-xs) + var(--depth, 1) * var(--tree-indent) + var(--space-xs));
+    calc(var(--tree-child-inset) + min(var(--depth, 1), 5) * var(--tree-indent));
   border: 0;
   border-radius: var(--radius-small);
   background: transparent;
   color: var(--color-text-primary);
   text-align: left;
   white-space: nowrap;
+}
+.conn-tree .profile-target,
+.conn-tree .profile-shortcut-target {
+  height: auto;
+  align-items: flex-start;
+  padding-block: var(--space-xs);
+}
+.profile-target > svg,
+.profile-shortcut-target > svg {
+  margin-top: var(--space-xxs);
+}
+.profile-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: var(--font-leading-normal);
+}
+.profile-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
 }
 .conn-tree .profile-target:hover,
 .conn-tree .profile-shortcut-target:hover,
@@ -177,6 +210,13 @@
   font-family: var(--font-mono);
   font-size: var(--font-caption);
   text-overflow: ellipsis;
+}
+.profile-info .row-detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .local-target small {
   margin-left: auto;
@@ -236,12 +276,27 @@
 .tree-empty {
   margin: 0;
   padding: var(--space-xs) var(--space-sm) var(--space-xs)
-    calc(var(--space-sm) + var(--tree-indent) + var(--tree-icon));
+    calc(var(--tree-child-inset) + var(--tree-icon) + var(--space-xs-plus));
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
 }
 .tree-empty p {
-  margin: 0 0 var(--space-xs);
+  margin: 0 0 var(--space-sm);
+}
+.tree-empty {
+  padding-block: var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.tree-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  height: var(--control-height-compact);
+  min-height: 0;
+  padding: 0 var(--space-sm);
+  color: var(--color-action-primary);
 }
 .link-button {
   min-height: 0;

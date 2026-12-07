@@ -90,6 +90,7 @@ export function SidebarViews({
           >
             <GitView
               session={session}
+              showConnections={showConnections}
               review={links.review(session)}
               worktrees={session && links.worktrees(session, terminal)}
               openFile={(path, pinned) => session && files.open(session, path, pinned)}

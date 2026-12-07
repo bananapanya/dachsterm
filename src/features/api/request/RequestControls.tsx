@@ -13,11 +13,18 @@ export function RequestContext({
   return (
     <>
       {origin && (
-        <div className="api-request-context">
+        <div className="api-request-context" title={t('api.origin.connection')}>
           <label htmlFor={id} id={id + '-label'}>
             {t('api.origin.connection')}
           </label>
-          <button id={id} aria-label={origin} aria-describedby={id + '-label'} onClick={showOrigin}>
+          <Icon name="server" size={14} />
+          <button
+            id={id}
+            title={origin}
+            aria-label={origin}
+            aria-describedby={id + '-label'}
+            onClick={showOrigin}
+          >
             {origin}
           </button>
         </div>

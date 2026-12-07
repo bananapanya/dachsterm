@@ -18,7 +18,7 @@ import { handoffPlaces } from './handoffPlaces';
 import { useActivitySources } from './useActivitySources';
 import { useAuthQueue } from './useAuthQueue';
 import { HandoffContext } from '../lib/handoff';
-import { shortcutOf } from './actionCatalog';
+import { ConnectionSearch } from './ConnectionSearch';
 import { useWindowClose } from './useWindowClose';
 import { useAgentBoard } from './useAgentBoard';
 import { useNarrowViewport } from './useNarrowViewport';
@@ -493,22 +493,14 @@ export function App() {
             }}
           >
             <SidebarTabs view={sidebarView} choose={setSidebarView} enterApi={api.enter} />
-            <aside
+            <div
               id="session-sidebar"
               className="sessions connections-view"
-              aria-label={t('tree.browse')}
+              role="tabpanel"
+              aria-labelledby="sidebar-tab-connections"
               hidden={sidebarView !== 'connections'}
             >
-              <div className="sidebar-search">
-                <input
-                  ref={searchInput}
-                  type="search"
-                  aria-label={t('tree.search')}
-                  placeholder={t('tree.searchHint', { shortcut: shortcutOf('connection.search') })}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
+              <ConnectionSearch input={searchInput} query={query} change={setQuery} />
               <div className="connections-scroll">
                 <ConnectionTree
                   profiles={snapshot.profiles}
@@ -542,13 +534,13 @@ export function App() {
                   }}
                 />
               </div>
-            </aside>
+            </div>
             <SidebarViews
               api={api}
               visible={sidebarOpen}
               view={sidebarView}
               session={owner}
-              showConnections={() => setSidebarView('connections')}
+              showConnections={() => void showSidebar('connections')}
               startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
               openChat={(folder) => owner && chats.openFrom(owner, folder)}
               terminal={folders}

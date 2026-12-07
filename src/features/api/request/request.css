@@ -68,7 +68,7 @@
   text-overflow: ellipsis;
 }
 .api-origin {
-  padding: var(--space-xs) var(--space-md);
+  padding-block-end: var(--space-sm);
 }
 .api-request-title > button,
 .api-section-tabs > button,
@@ -700,15 +700,27 @@
   display: none;
 }
 @container request-chrome (max-width: 28rem) {
+  .api-request-title {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content)) 1fr;
+    gap: var(--space-xs) var(--space-sm);
+  }
+  .api-request-title .api-save {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .api-request-context {
+    min-width: 0;
+  }
   .api-request-context > svg {
     display: block;
     flex: none;
   }
-  .api-request-context > span {
+  .api-request-context > :is(span, label) {
     display: none;
   }
   .api-request-path {
-    flex-basis: 5ch;
+    grid-column: 1 / -1;
   }
   .api-request-context select {
     max-width: 14ch;

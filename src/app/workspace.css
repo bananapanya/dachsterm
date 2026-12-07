@@ -10,9 +10,7 @@ dialog .tunnel-list-actions > button {
 .danger-action {
   color: var(--color-status-error);
 }
-.file-toolbar button,
-.file-filter input,
-.file-filter select {
+.file-toolbar button {
   min-height: var(--control-height);
   height: var(--control-height);
   padding: 0 var(--space-sm-plus);
@@ -98,15 +96,6 @@ dialog .tunnel-list-actions > button {
 .file-toolbar {
   gap: var(--space-xs-plus);
   padding: var(--space-xs) var(--space-md);
-}
-.file-filter {
-  gap: var(--space-xs);
-  padding: var(--space-xxs) var(--space-sm) var(--space-xxs);
-}
-.file-filter select {
-  padding-inline: var(--space-xs);
-  max-width: 100px;
-  font-size: var(--font-caption);
 }
 .files .encoding-note {
   padding: 0 var(--space-md) var(--space-sm);

@@ -10,7 +10,7 @@ export function WorkspaceField({
   field: (key: 'workspace', value: NonNullable<Profile['workspace']>) => void;
 }) {
   return (
-    <label className="wide">
+    <label>
       {tr('sessions.workspaceField.screenAfterConnection')}
       <select
         aria-label={tr('sessions.workspaceField.screenAfterConnection')}

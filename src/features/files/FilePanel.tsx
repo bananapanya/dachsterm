@@ -16,36 +16,30 @@ import { dayOf, selectionAfterClick, withoutNested, type FileEntry as Entry } fr
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
 import { FileAction, FileListArea, FileTreeRow, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
+import { FileListTools, FileOptions } from './FileListTools';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { useFileDragOut } from './dragOut';
 import { copyPathsItem, fileKeys, isDeleteKey } from './fileMenuItems';
 import { sessionSource } from '../terminal/sessionKind';
 import { operationText } from './fileOperation';
 import { useFileQueues, type FileClipboard } from './useFileQueues';
-export function FilePanel({ session }: { session?: TerminalSession }) {
+export function FilePanel({
+  session,
+  showConnections,
+}: {
+  session?: TerminalSession;
+  showConnections?: () => void;
+}) {
   if (!session)
     return (
-      <aside className="files" aria-label={tr('sftp.filePanel.sftpFileExplorer')}>
-        <div className="panel-title">
-          <h2>
-            <Icon name="folder" />
-            {tr('sftp.filePanel.remoteFile')}
-          </h2>
-          <span className="protocol">SFTP</span>
-        </div>
+      <aside className="files" aria-label={tr('sftp.filePanel.browseFiles')}>
         <div className="file-empty">
-          <Icon name="folder" size={38} />
-          <h3>{tr('sftp.filePanel.showFilesDirectlyOnThe')}</h3>
-          <p>
-            {tr('sftp.filePanel.foldersAndFilesWillBe')}
-            <br />
-            {tr('sftp.filePanel.fileTransfer')}
-          </p>
-          <div className="empty-capabilities">
-            <span>{tr('sftp.filePanel.fileTransfer2')}</span>
-            <span>{tr('sftp.filePanel.externalEditor')}</span>
-            <span>{tr('sftp.filePanel.permissionManagement')}</span>
-          </div>
+          <Icon name="folder" size={28} />
+          <h3>{tr('sftp.filePanel.browseFiles')}</h3>
+          <p>{tr('sftp.filePanel.chooseFileSession')}</p>
+          {showConnections && (
+            <button onClick={showConnections}>{tr('sftp.sidebarFiles.viewConnectionList')}</button>
+          )}
         </div>
       </aside>
     );
@@ -57,7 +51,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const isFtp = session.kind === 'ftp';
   const [listing, setListing] = useState<Listing>({ path: '.', entries: [] });
   const [hidden, setHidden] = useState(false);
-  const [selected, setSelected] = useState<Entry | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
   const [clipboard, setClipboard] = useState<FileClipboard | null>(null);
   const [context, setContext] = useState<MenuPoint | null>(null);
@@ -92,7 +85,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         const data = await call<Listing>('sftp_list', { id, path: next });
         if (request !== requestId.current) return;
         setListing(data);
-        setSelected(data.entries.find((e) => e.name === select) ?? null);
         setSelection(select ? [select] : []);
       } catch (e) {
         if (request === requestId.current) setError(errorText(e));
@@ -108,8 +100,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
     if (state.status === 'connected') void load('.');
   }, [state.status, load]);
   const { follow, setFollow } = useDirectoryFollow(session, load, isFtp || working);
-  const reload = () => void load(listing.path, selected?.name);
-  const { transfers, edits } = useFileQueues(id, reload, setClipboard);
   const dropOver = useFileDrop(panel, setPendingDrop, state.status === 'connected');
   const view = useMemo(() => ({ showHidden: hidden, filter, sort }), [hidden, filter, sort]);
   const listFolder = useCallback(
@@ -118,6 +108,16 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   );
   const tree = useFileTree(listing, view, listFolder, { selection, choose, go: load });
   const { rows: visible, toggle, folderMenu, fileMenu } = tree;
+  const selected =
+    selection.length === 1 ? visible.find((row) => row.name === selection[0]) : undefined;
+  const { transfers, edits } = useFileQueues(
+    id,
+    () => void load(listing.path, selected?.name),
+    setClipboard,
+  );
+  const running = transfers.filter(
+    (t) => t.profileId === session.profile.id && t.status === 'running',
+  ).length;
   const base = listing.path.replace(/\/$/, '');
   const selectedPaths = withoutNested(selection).map((name) => `${base}/${name}`);
   const drag = useFileDragOut(sessionSource(session), (n) => `${base}/${n}`, selection, setError);
@@ -127,7 +127,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
     (edits.some((e) => e.profileId === session.profile.id) ||
       transfers.some((t) => t.profileId === session.profile.id && t.status !== 'completed'));
   function choose(entry: Entry, event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) {
-    setSelected(entry);
     setSelection(
       selectionAfterClick(
         visible.map((e) => e.name),
@@ -211,7 +210,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
       else if (key === 'v') void paste();
       else {
         setSelection(visible.map((e) => e.name));
-        setSelected(visible[0] ?? null);
       }
     } else if (isDeleteKey(event) && selection.length) {
       event.preventDefault();
@@ -272,7 +270,15 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         path={listing.path}
         go={load}
       />
-      <div className="file-actions" role="group" aria-label={tr('sftp.filePanel.fileOperation')}>
+      <FileListTools
+        filter={filter}
+        setFilter={(value) => {
+          setFilter(value);
+          setSelection([]);
+        }}
+        sort={sort}
+        setSort={setSort}
+      >
         <FileAction
           label={tr('sftp.filePanel.parentFolder')}
           icon="up"
@@ -335,31 +341,16 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           disabled={!clipboard || working}
           onClick={() => void paste()}
         />
-      </div>
-      <div className="file-filter">
-        <input
-          aria-label={tr('sftp.filePanel.searchByFilename')}
-          placeholder={tr('sftp.filePanel.findFile')}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        <select
-          aria-label={tr('sftp.filePanel.sortFiles')}
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          <option value="name">{tr('sftp.filePanel.byName')}</option>
-          <option value="date">{tr('sftp.filePanel.byLastModified')}</option>
-          <option value="size">{tr('sftp.filePanel.byFileSize')}</option>
-        </select>
-      </div>
-      <div className="file-options">
+      </FileListTools>
+      <FileOptions
+        hidden={hidden}
+        setHidden={(value) => {
+          setHidden(value);
+          setSelection([]);
+        }}
+      >
         {!isFtp && <FollowControl session={session} follow={follow} setFollow={setFollow} />}
-        <label>
-          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
-          {tr('sftp.filePanel.hideFile')}
-        </label>
-      </div>
+      </FileOptions>
       {pendingDrop.length > 0 && (
         <div
           className="transfer-policy"
@@ -409,7 +400,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
             onContextMenu={(event) => {
               event.preventDefault();
               if (!selection.includes(e.name)) {
-                setSelected(e);
                 setSelection([e.name]);
               }
               setContext({ x: event.clientX, y: event.clientY });
@@ -417,7 +407,6 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
             enter={() => {
               if (e.directory || e.symlink) void load(`${listing.path}/${e.name}`);
               else if (!isFtp) {
-                setSelected(e);
                 setSelection([e.name]);
                 setOperation('edit');
               }
@@ -435,13 +424,13 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         )}
       </FileListArea>
       <div className="file-selection">
-        <div className="file-selection-info">
+        <div className="file-selection-info" data-selected={selection.length > 0}>
           <strong>
             {selection.length > 1
               ? tr('sftp.filePanel.itemsSelected', { value1: selection.length })
               : selection.length
                 ? selected?.name
-                : tr('sftp.filePanel.selectAFile')}
+                : tr('sftp.filePanel.visibleCount', { count: visible.length })}
           </strong>
           {selection.length === 1 && selected && (
             <small>
@@ -457,13 +446,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
       >
         <summary className="tray-heading">
           <span>{tr('sftp.filePanel.transferAndEdit')}</span>
-          <small>
-            {richText('sftp.filePanel.inProgress', {
-              value1: transfers.filter(
-                (t) => t.profileId === session.profile.id && t.status === 'running',
-              ).length,
-            })}
-          </small>
+          {running > 0 && <small>{tr('sftp.filePanel.inProgress', { value1: running })}</small>}
         </summary>
         <label className="transfer-policy">
           {tr('sftp.filePanel.duplicateFileFromNewTransfer')}

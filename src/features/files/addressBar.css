@@ -31,6 +31,7 @@
 }
 .address-bar .address-segment,
 .address-bar .address-fold {
+  display: block;
   flex-shrink: 0;
   height: 24px;
   min-height: 24px;
@@ -47,7 +48,14 @@
 .address-bar .address-segment[aria-current] {
   color: var(--color-text-primary);
 }
-.address-bar .address-segment:not([aria-current])::after,
+.address-crumbs .address-segment[aria-current] {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+.address-bar .address-segment:not([aria-current], :last-child)::after,
 .address-bar .address-fold::after {
   content: '›';
   margin-left: var(--space-xs);
@@ -58,27 +66,34 @@
   background: var(--color-action-hover);
 }
 .address-bar .address-fill {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   flex: 1 0 var(--address-fill);
   min-width: var(--address-fill);
   align-self: stretch;
   height: auto;
   min-height: 0;
-  padding: 0;
+  padding: 0 var(--space-xs);
   border: 0;
   background: transparent;
+  color: var(--color-text-secondary);
   cursor: text;
 }
 .address-bar .address-fill:hover:enabled {
-  background: transparent;
+  color: var(--color-action-primary);
+  background: var(--color-action-hover);
 }
 /* Every button at its own width, for folding; never seen. */
-.address-ruler {
+.address-ruler-clip {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: max-content;
+  inset: 0;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
+}
+.address-ruler {
+  width: max-content;
 }
 .address-edit input {
   height: var(--control-height);

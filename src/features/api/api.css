@@ -73,7 +73,8 @@
   min-width: 0;
 }
 .api-sidebar-views {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(min-content, 1fr));
   margin: 0 var(--space-sm) var(--space-xs);
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
 }
@@ -81,7 +82,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 1;
   padding-inline: var(--space-xs);
   white-space: nowrap;
   gap: var(--space-xs);
@@ -90,13 +90,28 @@
   background: transparent;
   color: var(--color-text-secondary);
 }
-@container api-sidebar (max-width: 14rem) {
-  .api-sidebar-views button {
-    min-width: 0;
-    padding-inline: var(--space-xs);
+.api-view-short {
+  display: none;
+}
+@container api-sidebar (max-width: 27em) {
+  .api-sidebar-views .api-view-label {
+    display: none;
   }
+  .api-sidebar-views .api-view-short {
+    display: inline;
+  }
+}
+@container api-sidebar (max-width: 19em) {
   .api-sidebar-views svg {
     display: none;
+  }
+}
+@container api-sidebar (max-width: 14em) {
+  .api-sidebar-views .api-view-short {
+    display: none;
+  }
+  .api-sidebar-views svg {
+    display: block;
   }
 }
 .api-sidebar-views button[aria-selected='true'] {
@@ -384,6 +399,7 @@
 }
 .api-history .api-history-entry {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-content: stretch;
   justify-items: stretch;
   gap: var(--space-xxs);
@@ -391,9 +407,15 @@
 }
 .api-history-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
   font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.api-history-meta strong {
+  color: var(--color-text-primary);
 }
 .api-history-meta time {
   margin-inline-start: auto;
@@ -402,6 +424,26 @@
 .api-history-url {
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: var(--font-weight-medium);
+}
+@container api-sidebar (max-width: 20rem) {
+  .api-history-url:has(.api-history-path) {
+    display: flex;
+  }
+  .api-history-host,
+  .api-history-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .api-history-host {
+    flex: 0 1 auto;
+    max-width: 45%;
+    color: var(--color-text-secondary);
+    font-weight: var(--font-weight-normal);
+  }
+  .api-history-scheme {
+    display: none;
+  }
 }
 .api-history li .api-history-save,
 .api-history li .api-history-more {

@@ -284,7 +284,7 @@ export default function ResponsePane({
         </div>
       </header>
       {fault && (
-        <div role="alert" className="api-warning">
+        <div role="alert" className="api-warning api-soap-fault">
           <strong>SOAP Fault · {fault.code}</strong>
           <p>{fault.reason}</p>
           {fault.detail && (
