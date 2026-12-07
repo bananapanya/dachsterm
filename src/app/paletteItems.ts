@@ -11,6 +11,7 @@ import type { RecentChat } from './RecentChats';
 import { serverItems, type ServerLinks } from './serverItems';
 import type { ServerScope } from './serverScope';
 import { settingsSections } from './SettingsDialog';
+import type { TabCommand, TabMenuEntry } from './tabMenu';
 import { focusActiveTerminal, focusSelectedTab } from './WorkspaceGrid';
 import { allTabs, tabKey, type TabRef } from './workspaceLayout';
 
@@ -28,11 +29,19 @@ export type PaletteSources = {
   chats: RecentChat[];
   /** Opens the command window on a snippet; the palette itself sends nothing to a terminal. */
   openSnippet(id: string): void;
+  /** What the focused tab's own menu offers. */
+  currentTab?: () => readonly CurrentTabItem[];
   /** The focused tab's server, whose actions head the list. */
   server?: ServerScope | null;
   /** Named workspaces: saving, the list window and each saved one (IX.9). */
   workspaces?: PaletteItem[];
 };
+
+export type CurrentTabItem = Pick<TabMenuEntry, 'command' | 'label' | 'disabled'> & {
+  run(): void;
+};
+/** The tab menu's items the catalog already has, with their keys and why they cannot run. */
+const inCatalog: ReadonlySet<TabCommand> = new Set(['search', 'server', 'review', 'splitRight']);
 
 const address = (p: Profile) => `${p.username ? `${p.username}@` : ''}${p.host}`;
 
@@ -61,6 +70,7 @@ export function paletteItems(
         id: `tab:${tabKey(tab)}`,
         title,
         group: 'openTabs',
+        scope: 'tabs',
         run: () => {
           context.workspace.open(tab);
           if (tab.kind === 'session') focusActiveTerminal();
@@ -73,6 +83,7 @@ export function paletteItems(
     id: `profile:${profile.id}`,
     title: profile.name,
     group: 'connection',
+    scope: 'connections',
     detail: address(profile),
     run: () => sources.connect(profile),
   }));
@@ -80,6 +91,7 @@ export function paletteItems(
     id: `local:${target.id}`,
     title: target.name,
     group: 'connection',
+    scope: 'connections',
     detail: tr(target.kind === 'wsl' ? 'app.app.wslDistribution' : 'app.app.localShell'),
     run: () => sources.openLocal(target),
   }));
@@ -88,15 +100,30 @@ export function paletteItems(
     .map((entry): PaletteItem => ({
       id: `action:${entry.id}`,
       title: entry.title,
+      words: entry.words,
       group: entry.group,
       keys: entry.keys && keyLabel(entry.keys),
       blocked: entry.blocked?.(context) ?? null,
       run: () => entry.run(context),
     }));
+  const focusedKey = context.workspace.focusedGroup.active;
+  const focused = allTabs(context.workspace.layout.root).find((tab) => tabKey(tab) === focusedKey);
+  const name = (focused && titleOfTab(focused, sources)) ?? '';
+  const currentTab = (focused ? (sources.currentTab?.() ?? []) : [])
+    // The menu greys an item out without a reason, and the palette lists nothing without one.
+    .filter((entry) => !entry.disabled && !inCatalog.has(entry.command))
+    .map((entry): PaletteItem => ({
+      id: `currentTab:${entry.command}`,
+      title: entry.label,
+      group: 'currentTab',
+      heading: tr('app.paletteItems.currentTab', { name }),
+      run: entry.run,
+    }));
   const chats = sources.chats.map((chat): PaletteItem => ({
     id: `chat:${chat.key}`,
     title: chat.title,
     group: 'chat',
+    scope: 'tabs',
     detail: chat.detail,
     run: chat.go,
   }));
@@ -119,6 +146,7 @@ export function paletteItems(
     ...connections,
     ...locals,
     ...(sources.workspaces ?? []),
+    ...currentTab,
     ...actions,
     ...chats,
     ...snippetItems,

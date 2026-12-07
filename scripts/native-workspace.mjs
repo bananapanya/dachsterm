@@ -7,8 +7,8 @@ import { expect } from '@playwright/test';
  */
 export async function choosePalette(page, title) {
   await page.keyboard.press('ControlOrMeta+Shift+P');
-  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
-  await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill(title);
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
+  await palette.getByRole('combobox', { name: '통합 검색어' }).fill(title);
   const item = palette.locator('[role="option"][aria-selected="true"]');
   await expect(item).toContainText(title);
   const run = (await item.getAttribute('aria-disabled')) !== 'true';

@@ -7,9 +7,11 @@ import { onSettingsRequest } from '../lib/settingsRequest';
 import type { ActionContext } from './actionCatalog';
 import { paletteItems, type PaletteSources } from './paletteItems';
 import {
+  inScope,
   matchScore,
   paletteGroupLabel,
   queryWords,
+  readQuery,
   readRecent,
   rememberRecent,
   searchPalette,
@@ -25,7 +27,7 @@ const items = [
   item('profile:1', 'web-01', 'connection', 'deploy@10.0.0.1'),
   item('profile:2', 'db-main', 'connection', 'root@db.example'),
   item('action:terminal.local', '로컬 터미널', 'connection'),
-  item('action:terminal.search', '터미널 검색', 'tab'),
+  item('action:terminal.search', '터미널 검색', 'terminal'),
   item('action:tool.tunnels', '터널', 'tools'),
   item('settings:terminal', '설정 › 터미널', 'settings'),
 ];
@@ -37,7 +39,7 @@ describe('palette search', () => {
     expect(titles('')).toEqual([
       ['열린 탭', ['tab:a']],
       ['연결', ['profile:1', 'profile:2', 'action:terminal.local']],
-      ['탭', ['action:terminal.search']],
+      ['터미널', ['action:terminal.search']],
       ['도구', ['action:tool.tunnels']],
       ['설정', ['settings:terminal']],
     ]);
@@ -77,6 +79,42 @@ describe('palette search', () => {
   });
 });
 
+describe('search scopes', () => {
+  it('reads the scope from the first letter', () => {
+    expect(readQuery('web')).toEqual({ scope: 'all', text: 'web' });
+    expect(readQuery('>  터널 ')).toEqual({ scope: 'commands', text: '터널' });
+    expect(readQuery(' @db')).toEqual({ scope: 'connections', text: 'db' });
+    expect(readQuery('#')).toEqual({ scope: 'tabs', text: '' });
+    expect(readQuery('/etc/hosts')).toEqual({ scope: 'name', text: 'etc/hosts' });
+    expect(readQuery('%TODO')).toEqual({ scope: 'content', text: 'TODO' });
+    // Only the first letter names one.
+    expect(readQuery('deploy@web')).toEqual({ scope: 'all', text: 'deploy@web' });
+  });
+
+  it('lists an item in its own scope, and anything else as a command', () => {
+    const tab = { ...items[0], scope: 'tabs' } satisfies PaletteItem;
+    expect(inScope(tab, 'tabs')).toBe(true);
+    expect(inScope(tab, 'commands')).toBe(false);
+    expect(inScope(items[5], 'commands')).toBe(true);
+    expect(inScope(tab, 'all') && inScope(items[5], 'all')).toBe(true);
+  });
+
+  it('leaves out what cannot run until it is searched for', () => {
+    const blocked = { ...items[5], blocked: '이유' } satisfies PaletteItem;
+    const ids = (query: string, show?: boolean) =>
+      searchPalette([blocked], query, [], show).flatMap((s) => s.items.map((i) => i.id));
+    expect(ids('')).toEqual([]);
+    expect(ids('', true)).toEqual([blocked.id]);
+    expect(ids('터널')).toEqual([blocked.id]);
+  });
+
+  it('finds by initial consonants, and by words the list does not show', () => {
+    expect(titles('ㅌㄴ')).toEqual([['도구', ['action:tool.tunnels']]]);
+    const named = { ...items[5], words: 'Tunnels' } satisfies PaletteItem;
+    expect(matchScore(named, ['tunnel'])).toBe(1);
+  });
+});
+
 describe('the server heading', () => {
   const server = (id: string, title: string) =>
     ({
@@ -86,7 +124,7 @@ describe('the server heading', () => {
   const withServer = [
     server('files', '파일 보기'),
     server('review', '변경 검토'),
-    item('action:tab.review', '변경 검토', 'tab'),
+    item('action:tab.review', '변경 검토', 'tools'),
     ...items,
   ];
   const sections = (query: string, recent: string[] = []) =>
@@ -104,10 +142,10 @@ describe('the server heading', () => {
   it('wins a tie with the same words elsewhere, and is found by the server name', () => {
     expect(sections('변경 검토')).toEqual([
       ['이 서버 · prod-web', ['server:review']],
-      ['탭', ['action:tab.review']],
+      ['도구', ['action:tab.review']],
     ]);
     // A recent pick still breaks a tie first.
-    expect(sections('변경 검토', ['action:tab.review'])[0][0]).toBe('탭');
+    expect(sections('변경 검토', ['action:tab.review'])[0][0]).toBe('도구');
     expect(sections('prod 파일')).toEqual([['이 서버 · prod-web', ['server:files']]]);
   });
 });
@@ -167,7 +205,7 @@ describe('palette items', () => {
     },
     focused: 'g',
   } as Layout;
-  const setup = () => {
+  const setup = (change = (sources: PaletteSources) => sources) => {
     const calls: string[] = [];
     const context = {
       narrow: false,
@@ -175,7 +213,7 @@ describe('palette items', () => {
       workspace: {
         layout,
         groupCount: 1,
-        focusedGroup: { id: 'g' },
+        focusedGroup: { id: 'g', active: 'session:t1' },
         open: (tab: { kind: string }) => calls.push(`open:${tab.kind}`),
         preset: (preset: string) => calls.push(`preset:${preset}`),
       },
@@ -197,7 +235,7 @@ describe('palette items', () => {
     const snippets = [
       { id: 's1', name: '디스크', description: '', body: 'df -h', group: '점검', tags: '' },
     ];
-    return { calls, list: paletteItems(context, sources, snippets) };
+    return { calls, list: paletteItems(context, change(sources), snippets) };
   };
   const byId = (list: PaletteItem[], id: string) => list.find((i) => i.id === id)!;
 
@@ -231,6 +269,22 @@ describe('palette items', () => {
     expect(asked).toEqual(['git']);
     expect(byId(list, 'profile:p1').detail).toBe('deploy@10.0.0.1');
     vi.unstubAllGlobals();
+  });
+
+  it('lists the focused tab menu without what the catalog has or the menu greys out', () => {
+    const closed = vi.fn();
+    const { list } = setup((sources) => ({
+      ...sources,
+      currentTab: () => [
+        { command: 'search', label: '터미널 검색', run: () => {} },
+        { command: 'closeOthers', label: '다른 탭 닫기', disabled: true, run: () => {} },
+        { command: 'close', label: '탭 닫기', run: closed },
+      ],
+    }));
+    const own = list.filter((i) => i.group === 'currentTab');
+    expect(own.map((i) => [i.title, i.heading])).toEqual([['탭 닫기', '이 탭 · web-01']]);
+    own[0].run();
+    expect(closed).toHaveBeenCalledOnce();
   });
 
   it('shows why an action cannot run, and leaves the palette itself out', () => {

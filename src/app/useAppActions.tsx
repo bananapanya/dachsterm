@@ -12,6 +12,7 @@ import { actionEntries, actionFor, type ActionContext, type ActionId } from './a
 import { useAppShortcuts, type AppShortcut } from './appShortcuts';
 import { showActivity } from './ActivityList';
 import { CommandPalette } from './CommandPalette';
+import { findFilesItem } from './fileActions';
 import { paletteItems, type PaletteSources } from './paletteItems';
 import type { ChatShortcuts } from './RecentChats';
 import type { ServerLinks } from './serverItems';
@@ -168,6 +169,7 @@ export function useAppActions({
                 serverLinks(handoff),
               )
             }
+            findFiles={(mode, text) => findFilesItem(full, mode, text)}
             close={close}
           />
         )}

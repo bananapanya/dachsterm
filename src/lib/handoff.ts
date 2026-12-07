@@ -71,8 +71,17 @@ export type Handoff =
        */
       session?: string;
     }
-  /** A folder of a tab's files to search under, by file name or by content. Nothing runs yet. */
-  | { kind: 'fileSearch'; source: Source; root: string; mode: 'name' | 'content' };
+  /**
+   * A folder of a tab's files to search under, by file name or by content. Nothing runs yet, unless
+   * the user already gave the words in `query`.
+   */
+  | {
+      kind: 'fileSearch';
+      source: Source;
+      root: string;
+      mode: 'name' | 'content';
+      query?: string;
+    };
 
 /** Where an event in a terminal tab points back to. */
 export const sessionTab = (tabId: string, connectionId?: string): Handoff => ({

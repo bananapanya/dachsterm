@@ -170,10 +170,19 @@
   "welcome.tab": "Getting started",
   "welcome.title": "Your server workspace",
   "welcome.intro": "Connect to a saved server or open a terminal on this computer.",
-  "welcome.new": "New connection",
   "welcome.local": "Open a local terminal",
   "welcome.recent": "Recent connections",
   "welcome.desktop": "Use the desktop app to connect and save sessions.",
+  "welcome.start": "Start",
+  "welcome.keys": "Keys while you work",
+  "welcome.tool.commands": "Keep the commands you use and insert them in a terminal.",
+  "welcome.tool.tunnels": "Open a server's port on this computer.",
+  "welcome.tool.agentMonitor": "See every running agent on one screen.",
+  "welcome.tool.editor": "Open and edit a file on this computer.",
+  "welcome.tool.portOpen": "Check whether a port can be reached.",
+  "welcome.tool.portUse": "Find the program that uses a port.",
+  "welcome.tool.service": "Check that a database or web service answers.",
+  "welcome.tool.sshKey": "Make a key to sign in to servers with.",
   "tree.goChat": "Go to open chat",
   "tree.openChat": "Open chat",
   "tree.newChat": "Open a new chat",
@@ -199,6 +208,5 @@
   "common.add": "Add",
   "common.none": "None",
   "common.folder": "Folder",
-  "common.upload": "Upload",
-  "welcome.paletteHint": "Find every feature in the command palette {keys}."
+  "common.upload": "Upload"
 }

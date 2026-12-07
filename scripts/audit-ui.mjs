@@ -101,7 +101,10 @@ for (const theme of ['pms-retro-light', 'github-dark', 'terminal-green']) {
       await measure(page, `${theme}-${width}-settings-${section}`);
     }
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: '새 연결', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: '시작', exact: true })
+      .getByRole('button', { name: '새 연결' })
+      .click();
     await measure(page, `${theme}-${width}-session`);
     await page.locator('summary', { hasText: '고급 옵션' }).click();
     await measure(page, `${theme}-${width}-session-advanced`);

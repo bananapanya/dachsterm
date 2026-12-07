@@ -1,4 +1,4 @@
-/* The command palette: one search line near the top and the results under it. */
+/* The search: one line over the title bar's field, what to look through, and the results. */
 dialog.command-palette {
   background-color: var(--glass-popup, var(--color-surface-panel));
   background-image: var(--glass-glint, none);
@@ -6,12 +6,12 @@ dialog.command-palette {
   background-position: var(--reflection-x, center);
   -webkit-backdrop-filter: var(--glass-blur, none);
   backdrop-filter: var(--glass-blur, none);
-  --palette-top: 12vh;
+  --palette-top: 5px;
   top: var(--palette-top);
   bottom: auto;
   margin: 0 auto;
   width: min(640px, calc(100vw - 32px));
-  max-height: calc(100vh - var(--palette-top) - 32px);
+  max-height: min(600px, calc(100vh - var(--palette-top) - 32px));
 }
 .palette-input {
   flex-shrink: 0;
@@ -25,6 +25,32 @@ dialog.command-palette {
 }
 .palette-input:focus-visible {
   outline: 0;
+}
+.palette-scopes {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.palette-scopes button {
+  gap: var(--space-xs);
+  height: 24px;
+  min-height: 24px;
+  padding: 0 var(--space-sm);
+  border-color: var(--color-border-subtle);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.palette-scopes button[aria-pressed='true'] {
+  border-color: var(--color-action-primary);
+  background: var(--color-action-selected);
+  color: var(--color-text-primary);
+}
+.palette-scopes kbd {
+  font-family: var(--font-mono);
 }
 .palette-results {
   overflow-y: auto;
@@ -85,13 +111,4 @@ dialog.command-palette {
   padding: var(--space-md);
   color: var(--color-text-secondary);
   font-size: var(--font-small);
-}
-
-/* The start page names the palette, the one way in to everything else. */
-.welcome-copy .welcome-palette-hint {
-  color: var(--color-text-secondary);
-  font-size: var(--font-small);
-}
-.welcome-palette-hint kbd {
-  font-family: var(--font-mono);
 }

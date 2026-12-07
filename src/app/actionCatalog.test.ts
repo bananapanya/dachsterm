@@ -8,12 +8,12 @@ import {
   actionEntries,
   actionFor,
   keyLabel,
-  shortcutRows,
   titleOf,
   type ActionContext,
   type KeyBinding,
 } from './actionCatalog';
 import { appShortcut, type AppShortcut } from './appShortcuts';
+import { shortcutGroups } from './shortcutGroups';
 import { ShortcutList } from './ShortcutList';
 import type { Side } from './workspaceLayout';
 
@@ -49,6 +49,7 @@ const everyShortcut: AppShortcut[] = (Object.keys(names) as AppShortcut['name'][
       : [{ name } as AppShortcut],
 );
 
+const shortcutRows = () => shortcutGroups().flatMap((group) => group.rows);
 const keyed = actionEntries.filter((entry) => entry.keys);
 const press = (keys: KeyBinding, meta = false) => ({
   code: keys.code,

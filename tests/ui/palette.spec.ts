@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openPreview } from './helpers';
 
-const palette = (page: Page) => page.getByRole('dialog', { name: '명령 팔레트' });
-const search = (page: Page) => palette(page).getByRole('combobox', { name: '명령 팔레트 검색' });
+const palette = (page: Page) => page.getByRole('dialog', { name: '통합 검색' });
+const search = (page: Page) => palette(page).getByRole('combobox', { name: '통합 검색어' });
 const selected = (page: Page) => palette(page).locator('[role="option"][aria-selected="true"]');
 
 /** Ctrl+Shift+P; the app takes Ctrl or Command alike, so this reaches it on every system. */
@@ -142,7 +142,74 @@ test('opens a settings category and a tool from the palette', async ({ page }) =
   await expect(page.getByRole('tab', { name: '포트 개통', exact: true })).toBeVisible();
 });
 
-test('the start page names the palette', async ({ page }) => {
-  const mac = await page.evaluate(() => /Macintosh|Mac OS X/.test(navigator.userAgent));
-  await expect(page.locator('.welcome-palette-hint kbd')).toHaveText(mac ? '⌘⇧P' : 'Ctrl+Shift+P');
+test('the title bar opens it in place and leaves the keyboard in the terminal', async ({
+  page,
+}) => {
+  await openPreview(page);
+  const terminal = page.locator('.pane-cell.focused .xterm-helper-textarea');
+  await terminal.focus();
+  const field = page.getByRole('button', { name: '통합 검색', exact: true });
+  const middle = (await field.boundingBox())!;
+  expect(
+    Math.abs(middle.x + middle.width / 2 - page.viewportSize()!.width / 2),
+  ).toBeLessThanOrEqual(1);
+  await field.click();
+  await expect(search(page)).toBeFocused();
+  const box = (await palette(page).boundingBox())!;
+  expect(box.y).toBeLessThan(middle.y + middle.height);
+  // The key that opens it also closes it.
+  await page.keyboard.press('Control+Shift+P');
+  await expect(palette(page)).toHaveCount(0);
+  await expect(terminal).toBeFocused();
+});
+
+test('a first letter or a button keeps to one kind of thing', async ({ page }) => {
+  await openPreview(page);
+  await openPalette(page);
+  const scope = (name: string) => palette(page).getByRole('button', { name, exact: true });
+  await expect(scope('전체')).toHaveAttribute('aria-pressed', 'true');
+  await search(page).fill('#');
+  await expect(scope('열린 탭')).toHaveAttribute('aria-pressed', 'true');
+  await expect(palette(page).getByRole('option')).toHaveText(['터미널 미리보기']);
+  await scope('명령').click();
+  await expect(search(page)).toHaveValue('>');
+  await expect(search(page)).toBeFocused();
+  await expect(palette(page).getByRole('group', { name: '열린 탭' })).toHaveCount(0);
+  await expect(palette(page).getByRole('group', { name: '게임' })).toBeVisible();
+  // The preview is not a connection, so the file search says what it waits for.
+  await search(page).fill('/nginx.conf');
+  await expect(palette(page).getByRole('option')).toContainText(['파일 이름 찾기: nginx.conf']);
+  await expect(selected(page)).toHaveAttribute('aria-disabled', 'true');
+  await scope('파일 내용').click();
+  await expect(search(page)).toHaveValue('%nginx.conf');
+});
+
+test('lists the focused tab menu, and finds by initial consonants and by English', async ({
+  page,
+}) => {
+  await openPreview(page);
+  await openPalette(page);
+  await search(page).fill('ㅅㅇㄱ');
+  await expect(palette(page).getByRole('option')).toHaveCount(0);
+  await search(page).fill('ㅇㄱ');
+  await expect(palette(page).getByRole('option', { name: /^새 연결/ })).toBeVisible();
+  await search(page).fill('new connection');
+  await expect(selected(page)).toContainText('새 연결');
+  await search(page).fill('탭 닫기');
+  const current = palette(page).getByRole('group', { name: '이 탭 · 터미널 미리보기' });
+  await current.getByRole('option', { name: '탭 닫기', exact: true }).click();
+  await expect(page.getByRole('tab', { name: '터미널 미리보기', exact: true })).toHaveCount(0);
+  // A pick that belongs to one tab is not offered again as recent.
+  await openPalette(page);
+  await expect(palette(page).getByRole('group', { name: '최근' })).toHaveCount(0);
+});
+
+test('an empty search lists only what can run now', async ({ page }) => {
+  await openPalette(page);
+  await expect(palette(page).getByRole('option').first()).toBeVisible();
+  await expect(palette(page).getByRole('option', { disabled: true })).toHaveCount(0);
+  await search(page).fill('>');
+  await expect(palette(page).getByRole('option', { name: /^터미널 검색/ })).toContainText(
+    '터미널 탭을 선택하세요.',
+  );
 });

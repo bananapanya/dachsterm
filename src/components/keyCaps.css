@@ -1,0 +1,18 @@
+.key-caps {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-xxs);
+}
+.key-caps kbd {
+  min-width: 20px;
+  padding: 0 var(--space-xs);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--font-caption);
+  line-height: var(--font-leading-normal);
+  text-align: center;
+  white-space: nowrap;
+}

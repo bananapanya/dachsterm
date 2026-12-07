@@ -108,7 +108,7 @@ test('each split pane replaces only its own preview', async ({ page }) => {
   await row(page, 0).click();
   await page.getByRole('button', { name: '새 API 요청' }).click();
   await page.keyboard.press('Control+Shift+P');
-  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
   await palette.getByRole('combobox').fill('모든 탭 좌우');
   await palette.getByRole('option', { name: /모든 탭 좌우/ }).click();
   const strips = page.locator('.tab-strip');

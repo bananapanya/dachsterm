@@ -1,0 +1,54 @@
+/* The title bar's search field, in the middle of the window. */
+.command-center {
+  display: flex;
+  flex: 0 1 440px;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 28px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 var(--space-sm);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-panel);
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-normal);
+}
+.command-center:hover {
+  border-color: var(--color-border-default);
+  color: var(--color-text-primary);
+}
+.command-center > svg {
+  flex: none;
+}
+.command-center span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-center kbd {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .command-center kbd {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .command-center {
+    flex: none;
+    justify-content: center;
+    width: 28px;
+    padding: 0;
+  }
+  .command-center span {
+    display: none;
+  }
+}

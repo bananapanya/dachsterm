@@ -61,8 +61,8 @@ export async function verifyNamedWorkspaceSsh({
   };
   const openFromPalette = async (name, count) => {
     await page.keyboard.press('ControlOrMeta+Shift+P');
-    const palette = page.getByRole('dialog', { name: '명령 팔레트' });
-    await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill(name);
+    const palette = page.getByRole('dialog', { name: '통합 검색' });
+    await palette.getByRole('combobox', { name: '통합 검색어' }).fill(name);
     // A session of the same name may come first; the workspace item says it opens a workspace.
     const item = palette
       .getByRole('option')
@@ -164,8 +164,8 @@ export async function verifyNamedWorkspaceSsh({
 
   setStage('IX.9 named folder takes the SSH tab file view there');
   await page.keyboard.press('ControlOrMeta+Shift+P');
-  const palette = page.getByRole('dialog', { name: '명령 팔레트' });
-  await palette.getByRole('combobox', { name: '명령 팔레트 검색' }).fill(named.name);
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
+  await palette.getByRole('combobox', { name: '통합 검색어' }).fill(named.name);
   const item = palette.getByRole('option', { name: new RegExp(`^${named.name}`) });
   await expect(item).toBeVisible();
   await expect(item).toContainText('/etc');

@@ -1,3 +1,4 @@
+import { hangulIndex } from '../lib/hangulMatch';
 import { tr, type MessageKey } from '../lib/i18n';
 import { saveSetting } from '../lib/saveSetting';
 
@@ -8,9 +9,12 @@ export const paletteGroups = [
   'connection',
   'workspace',
   'workspaceFolder',
-  'tab',
+  'currentTab',
+  'terminal',
+  'files',
   'view',
   'tools',
+  'api',
   'chat',
   'snippets',
   'settings',
@@ -24,9 +28,12 @@ const groupLabels: Record<PaletteGroup | 'recent', MessageKey> = {
   connection: 'tree.connections',
   workspace: 'app.paletteSearch.workspace',
   workspaceFolder: 'app.paletteSearch.workspaceFolder',
-  tab: 'app.paletteSearch.tabs',
+  currentTab: 'app.paletteSearch.currentTab',
+  terminal: 'app.paletteSearch.terminal',
+  files: 'tree.files',
   view: 'app.paletteSearch.view',
   tools: 'app.headerTools.tools',
+  api: 'app.paletteSearch.api',
   chat: 'app.paletteSearch.chat',
   snippets: 'app.paletteSearch.snippets',
   settings: 'settings.title',
@@ -45,6 +52,10 @@ export type PaletteItem = {
   heading?: string;
   /** A second line of words that the search also reads, such as a server's address. */
   detail?: string;
+  /** Other words the search reads and the list does not show: the title in the other language. */
+  words?: string;
+  /** The scope that lists the item. Without one it is a command. */
+  scope?: 'connections' | 'tabs';
   keys?: string;
   /** Why the item does nothing right now, or null. */
   blocked?: string | null;
@@ -67,7 +78,35 @@ const sectionOf = (group: PaletteGroup, items: PaletteItem[]): PaletteSection =>
   items,
 });
 
+/**
+ * What can be looked through: everything, or one kind of thing named by the query's first letter.
+ * File names and contents are only handed to the search tab; nothing is read while typing.
+ */
+export const paletteScopes = [
+  { id: 'all', prefix: '', label: 'app.paletteSearch.scopeAll' },
+  { id: 'commands', prefix: '>', label: 'app.paletteSearch.scopeCommands' },
+  { id: 'connections', prefix: '@', label: 'tree.connections' },
+  { id: 'tabs', prefix: '#', label: 'app.paletteSearch.openTabs' },
+  { id: 'name', prefix: '/', label: 'app.paletteSearch.scopeNames' },
+  { id: 'content', prefix: '%', label: 'app.paletteSearch.scopeContent' },
+] as const satisfies readonly { id: string; prefix: string; label: MessageKey }[];
+export type PaletteScope = (typeof paletteScopes)[number]['id'];
+
+/** The scope a query names, and the words after it. */
+export function readQuery(query: string): { scope: PaletteScope; text: string } {
+  const typed = query.trimStart();
+  const named = paletteScopes.find(({ prefix }) => prefix && typed.startsWith(prefix));
+  return named
+    ? { scope: named.id, text: typed.slice(named.prefix.length).trim() }
+    : { scope: 'all', text: query.trim() };
+}
+
+export const inScope = (item: PaletteItem, scope: PaletteScope) =>
+  scope === 'all' || (item.scope ?? 'commands') === scope;
+
 const recentShown = 5;
+/** Headings whose items depend on the focused tab, so they are never listed as recent. */
+const ownHeading = new Set<PaletteGroup>(['server', 'currentTab']);
 
 const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase();
 
@@ -78,14 +117,15 @@ const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase();
  */
 export function matchScore(item: PaletteItem, words: string[]) {
   const title = fold(item.title);
-  const rest = fold(`${item.detail ?? ''} ${item.heading ?? paletteGroupLabel(item.group)}`);
+  const heading = item.heading ?? paletteGroupLabel(item.group);
+  const rest = fold(`${item.detail ?? ''} ${item.words ?? ''} ${heading}`);
   let score = 0;
   for (const word of words) {
     if (title.includes(word)) score += 2;
-    else if (rest.includes(word)) score += 1;
+    else if (rest.includes(word) || hangulIndex(title, word) >= 0) score += 1;
     else return -1;
   }
-  if (words.length && title.startsWith(words[0])) score += 1;
+  if (words.length && hangulIndex(title, words[0]) === 0) score += 1;
   return score;
 }
 
@@ -101,6 +141,8 @@ export function searchPalette(
   items: readonly PaletteItem[],
   query: string,
   recent: readonly string[],
+  /** With no query, also what cannot run now and why: for a list of one kind of thing. */
+  showBlocked = false,
 ): PaletteSection[] {
   const words = queryWords(query);
   const recency = (item: PaletteItem) => {
@@ -109,12 +151,18 @@ export function searchPalette(
   };
   if (!words.length) {
     const latest = items
-      .filter((item) => item.group !== 'server' && recent.includes(item.id))
+      .filter((item) => !ownHeading.has(item.group) && recent.includes(item.id))
       .sort((a, b) => recency(a) - recency(b))
       .slice(0, recentShown);
     const sections: PaletteSection[] = [];
     for (const group of paletteGroups) {
-      const listed = items.filter((item) => item.group === group && !latest.includes(item));
+      const listed = items.filter(
+        (item) =>
+          item.group === group &&
+          !latest.includes(item) &&
+          // A list nobody asked a question of holds only what can be done now.
+          (!item.blocked || showBlocked || group === 'server'),
+      );
       if (listed.length) sections.push(sectionOf(group, listed));
       if (group === 'server' && latest.length)
         sections.push({ group: 'recent', title: paletteGroupLabel('recent'), items: latest });

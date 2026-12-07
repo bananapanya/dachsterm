@@ -116,7 +116,7 @@ try {
   await expect(pane.locator('.connection-message')).toContainText('연결됨', { timeout: 20000 });
 
   await page.locator('.toolbar-menu summary', { hasText: '도구' }).click();
-  await page.getByRole('button', { name: '에이전트 세션 모니터' }).click();
+  await page.getByRole('button', { name: '에이전트 세션 모니터', exact: true }).click();
   const summary = page.locator('.agent-monitor .sr-only');
   // 30,000 of an assumed 200,000 window: 15%.
   await expect(summary).toContainText('am-server-work working 15%', { timeout: 20000 });

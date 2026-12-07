@@ -87,27 +87,35 @@ function WindowButtons({ fail }: { fail: (message: string) => void }) {
 export function TitleBar({
   title = 'DachsTerm',
   children,
+  center,
   end,
   fail,
 }: {
   title?: string;
   /** Menus after the app name. */
   children?: ReactNode;
+  /** The middle of the window. */
+  center?: ReactNode;
   /** Controls before the window buttons. */
   end?: ReactNode;
   fail: (message: string) => void;
 }) {
   return (
     <header className={`toolbar ${isMac ? 'mac' : ''}`} data-tauri-drag-region>
-      {isMac && desktop && <div className="traffic-space" data-tauri-drag-region />}
-      <span className="title-brand" data-tauri-drag-region="deep">
-        <img src={appIcon} alt="" width="18" height="18" />
-        <strong>{title}</strong>
-      </span>
-      <div className="tools">{children}</div>
-      <div className="title-drag" data-tauri-drag-region />
-      {end && <div className="tools">{end}</div>}
-      {desktop && !isMac && <WindowButtons fail={fail} />}
+      <div className="title-side" data-tauri-drag-region>
+        {isMac && desktop && <div className="traffic-space" data-tauri-drag-region />}
+        <span className="title-brand" data-tauri-drag-region="deep">
+          <img src={appIcon} alt="" width="18" height="18" />
+          <strong>{title}</strong>
+        </span>
+        <div className="tools">{children}</div>
+        <div className="title-drag" data-tauri-drag-region />
+      </div>
+      {center}
+      <div className={`title-side end ${center ? '' : 'fit'}`} data-tauri-drag-region>
+        {end && <div className="tools">{end}</div>}
+        {desktop && !isMac && <WindowButtons fail={fail} />}
+      </div>
     </header>
   );
 }
