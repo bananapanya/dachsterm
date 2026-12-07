@@ -4,6 +4,7 @@ import { openTools } from './helpers';
 test('Escape clears connection search before closing the narrow drawer', async ({ page }) => {
   await page.setViewportSize({ width: 560, height: 600 });
   await page.goto('/');
+  await page.getByRole('button', { name: '사이드바', exact: true }).focus();
   await page.keyboard.press('Control+Shift+O');
   const search = page.getByRole('searchbox', { name: '세션 검색' });
   await search.fill('missing');
