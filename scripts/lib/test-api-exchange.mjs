@@ -32,7 +32,8 @@ export async function testApiExchange(page) {
     server.once('error', reject).listen(0, '127.0.0.1', resolve),
   );
   try {
-    await page.getByRole('button', { name: '가져오기', exact: true }).click();
+    await page.getByRole('button', { name: '컬렉션 추가', exact: true }).click();
+    await page.getByRole('menuitem', { name: '가져오기', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'URL', exact: true }).click();
     await dialog

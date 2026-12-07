@@ -14,6 +14,20 @@ pub enum Encoding {
 }
 
 impl Encoding {
+    pub(super) fn payload(
+        self,
+        layout: Option<&super::layout::Layout>,
+        mode: &str,
+        value: &serde_json::Value,
+    ) -> Result<Vec<u8>> {
+        match mode {
+            "hex" => hex(value.as_str().ok_or(INVALID)?),
+            "text" => self.encode(value.as_str().ok_or(INVALID)?),
+            "layout" => super::layout::encode(layout.ok_or(INVALID)?, value, self),
+            _ => Err(INVALID.into()),
+        }
+    }
+
     pub fn encode(self, text: &str) -> Result<Vec<u8>> {
         if text.len() > MAX_MESSAGE * 3 {
             return Err(LIMIT.into());

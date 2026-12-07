@@ -45,6 +45,7 @@ export function useRequestOrigin(
   const label = originName(id, profiles);
   return {
     label,
+    routeLabel: id !== 'local' ? label : undefined,
     source,
     name: source?.kind === 'remote' ? profile?.name : undefined,
     missing: ready && id !== 'local' && !profile,
@@ -62,11 +63,6 @@ export function useRequestOrigin(
       retry: () => {
         if (profile) control.pick(profile);
       },
-    },
-    inherit: {
-      active: !override && !picking,
-      select: () => select(''),
-      label: originName(inherited, profiles),
     },
   };
 }

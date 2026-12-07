@@ -60,8 +60,9 @@ test('request preview marks undefined variables and rules are passed to send in 
   ).toBeVisible();
   await expect(page.locator('.editor-variable').filter({ hasText: 'host' })).toBeVisible();
   await page.getByRole('tab', { name: '변수·추출' }).click();
-  await page.getByLabel('변수 이름', { exact: true }).fill('code');
-  await page.getByLabel('출처', { exact: true }).selectOption('status');
+  const extraction = page.getByRole('table', { name: '응답 추출' }).locator('tbody tr').first();
+  await extraction.getByLabel('변수 이름', { exact: true }).fill('code');
+  await extraction.getByLabel('출처', { exact: true }).selectOption('status');
   await page.getByRole('button', { name: '보내기', exact: true }).click();
   await expect
     .poll(() =>
@@ -99,11 +100,10 @@ test('unfinished rows survive section changes without dirtying or reaching save 
   const checks = page.getByRole('tab', { name: '검증', exact: true });
   const dirty = page.locator('[data-dirty]');
   await vars.click();
-  const tables = page.locator('.api-variable-rules table');
-  const req = tables.nth(0),
-    pre = tables.nth(1);
-  await req.getByLabel('1행 값').fill('false');
-  await pre.getByLabel('1행 값').fill('0');
+  const bindings = page.getByRole('table', { name: '요청 변수' });
+  await bindings.getByLabel('1행 값').fill('false');
+  await bindings.getByLabel('2행 적용 시점').selectOption('preRequest');
+  await bindings.getByLabel('2행 값').fill('0');
   await page.getByLabel('변수 이름', { exact: true }).fill('unfinished');
   await checks.click();
   const rule = page.locator('.api-check-rule').first();
@@ -122,12 +122,13 @@ test('unfinished rows survive section changes without dirtying or reaching save 
   for (const rows of [before?.extract, before?.variables, before?.preRequest, before?.checks])
     expect(rows ?? []).toEqual([]);
   await vars.click();
-  await expect(req.getByLabel('1행 값')).toHaveValue('false');
-  await expect(pre.getByLabel('1행 값')).toHaveValue('0');
-  await req.getByLabel('1행 이름').fill('flag');
-  await pre.getByLabel('1행 이름').fill('count');
-  await req.getByLabel('2행 값').fill(' ');
-  await req.getByLabel('2행 이름').fill('space');
+  await expect(bindings.getByLabel('1행 값')).toHaveValue('false');
+  await expect(bindings.getByLabel('2행 값')).toHaveValue('0');
+  await expect(bindings.getByLabel('2행 적용 시점')).toHaveValue('preRequest');
+  await bindings.getByLabel('1행 이름').fill('flag');
+  await bindings.getByLabel('2행 이름').fill('count');
+  await bindings.getByLabel('3행 값').fill(' ');
+  await bindings.getByLabel('3행 이름').fill('space');
   await checks.click();
   await expect(rule.getByLabel('이름', { exact: true })).toHaveValue('empty body');
   await rule.getByLabel('검증 대상').selectOption('body');

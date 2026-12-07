@@ -12,6 +12,7 @@ export async function testApiServerPerformance(page) {
     '/cancel': [],
     '/submit': [],
     '/auth': [],
+    '/response': [],
   };
   const bearer = 'Bearer ' + randomBytes(24).toString('hex');
   const authorized = [];
@@ -28,6 +29,22 @@ export async function testApiServerPerformance(page) {
       return;
     }
     hits.push(req.method);
+    if (req.url === '/response') {
+      const index = hits.length;
+      if (index === 3) {
+        res.destroy();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': index === 1 ? 'application/json' : 'text/plain',
+        'X-Sample-Number': String(index),
+        'Set-Cookie': 'session=' + bearer.slice(7),
+      });
+      res.end(
+        index === 1 ? '{"sample":1}' : 'response-two ' + 'x'.repeat(20 * 1024) + 'hidden-tail',
+      );
+      return;
+    }
     if (req.url === '/auth') {
       const matches = req.headers.authorization === bearer;
       authorized.push(matches);
@@ -155,9 +172,11 @@ export async function testApiServerPerformance(page) {
     await expect(rows.getByRole('cell', { name: '204', exact: true })).toBeVisible();
     await expect(start).toBeEnabled();
     assert.deepEqual(received['/submit'], ['POST']);
-    await expect(results.getByRole('img')).toHaveCount(0);
-    await expect(results.getByText('초당 완료 건수 (건/초)')).toHaveCount(0);
-    await expect(results.getByText('응답 시간 p95')).toHaveCount(0);
+    await expect(results.getByRole('img')).toHaveCount(2);
+    await expect(results.getByText('처리량', { exact: true }).locator('+ dd')).toHaveText('—');
+    await expect(results.getByText('응답 시간 p95', { exact: true }).locator('+ dd')).toHaveText(
+      '—',
+    );
     assert.match(submitted.contentType, /^application\/json\b/i);
     assert.equal(submitted.body, '{"example":42}');
 
@@ -173,6 +192,39 @@ export async function testApiServerPerformance(page) {
       assert.ok(!(await pane.innerText()).includes(bearer));
     }
     assert.deepEqual(authorized, [false, true]);
+
+    await prepare('/response');
+    await count.fill('3');
+    await concurrency.fill('1');
+    await start.click();
+    await expect(rows).toHaveCount(3);
+    await expect(start).toBeEnabled();
+    const inspect = async (index) => {
+      const name = '요청 ' + index + ' 상세';
+      await results.getByRole('button', { name, exact: true }).click();
+      return results.getByRole('region', { name, exact: true });
+    };
+    const first = await inspect(1);
+    await first.getByText(/응답 헤더 \(/).click();
+    await expect(first.getByText('x-sample-number', { exact: true })).toBeVisible();
+    await expect(first.getByText('x-sample-number', { exact: true }).locator('+ dd')).toHaveText(
+      '1',
+    );
+    await expect(first.locator('pre')).toContainText('"sample": 1');
+    const second = await inspect(2);
+    await second.getByText(/응답 헤더 \(/).click();
+    await expect(second.getByText('x-sample-number', { exact: true }).locator('+ dd')).toHaveText(
+      '2',
+    );
+    await expect(second).toContainText(/앞 16 KiB/);
+    const preview = await second.locator('pre').textContent();
+    assert.equal(Buffer.byteLength(preview), 16 * 1024);
+    assert.ok(preview.startsWith('response-two ') && !preview.includes('hidden-tail'));
+    assert.ok(!(await second.innerText()).includes(bearer.slice(7)));
+    const lost = await inspect(3);
+    await expect(lost).toContainText('전송 오류');
+    await expect(lost).toContainText('수신한 응답 정보가 없습니다.');
+    assert.deepEqual(received['/response'], ['GET', 'GET', 'GET']);
 
     await prepare('/cancel');
     await count.fill('3');

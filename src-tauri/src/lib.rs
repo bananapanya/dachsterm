@@ -223,6 +223,7 @@ pub fn run() {
             api::tcp::layout_store::api_tcp_layout_save,
             api::tcp::api_tcp_open,
             api::tcp::api_tcp_write,
+            api::tcp::preview::api_tcp_preview,
             api::tcp::api_tcp_poll,
             api::tcp::api_tcp_close,
             api::tcp::api_tcp_export,

@@ -239,10 +239,6 @@ export default function RunnerPane({
                         remote: t('api.origin.throughSsh'),
                       }}
                       disconnected={origin.needsAttention && origin.picker.link.status === 'none'}
-                      inheritance={{
-                        ...origin.inherit,
-                        label: t('api.origin.inherit', { name: origin.inherit.label }),
-                      }}
                     />
                     {origin.missing && <p role="alert">{origin.label}</p>}
                     <label className="api-run-field">

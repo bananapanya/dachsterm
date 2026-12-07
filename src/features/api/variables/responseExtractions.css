@@ -1,0 +1,76 @@
+.api-extraction-editor {
+  min-width: 0;
+  container-type: inline-size;
+}
+.api-extraction-source-col {
+  width: 25%;
+}
+.api-extraction-variable-col {
+  width: 24%;
+}
+.api-extraction-scope-col {
+  width: 19%;
+}
+.api-extraction-label {
+  display: none;
+}
+.api-extraction-editor .api-row-remove {
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
+  vertical-align: middle;
+}
+.api-extraction-editor thead th {
+  white-space: nowrap;
+}
+.api-extraction-editor input:disabled::placeholder {
+  color: var(--color-text-secondary);
+}
+@container (max-width: 36rem) {
+  .api-extraction-editor thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .api-extraction-editor :is(table, tbody) {
+    display: block;
+  }
+  .api-extraction-editor colgroup {
+    display: none;
+  }
+  .api-extraction-editor .api-entry-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--control-height-compact);
+    border: var(--border-width-default) solid var(--color-border-subtle);
+  }
+  .api-extraction-editor .api-entry-row + tr {
+    margin-top: var(--space-sm);
+  }
+  .api-extraction-editor .api-entry-row td {
+    min-width: 0;
+    border: 0;
+    text-align: start;
+  }
+  .api-extraction-editor .api-entry-row td:nth-child(2) {
+    grid-column: 2 / -1;
+  }
+  .api-extraction-editor .api-entry-row td:is(:nth-child(1), :nth-child(2)) {
+    border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+  }
+  .api-extraction-editor .api-entry-row td:is(:nth-child(1), :nth-child(3)) {
+    border-inline-end: var(--border-width-default) solid var(--color-border-subtle);
+  }
+  .api-extraction-label {
+    display: block;
+    padding: var(--space-xs) var(--space-sm) 0;
+    font-size: var(--font-caption);
+    color: var(--color-text-secondary);
+  }
+  .api-extraction-remove {
+    display: grid;
+    align-self: end;
+    place-items: center;
+    height: var(--control-height-compact);
+  }
+}

@@ -96,6 +96,7 @@ fn main() {
             "api_tcp_layout_save",
             "api_tcp_open",
             "api_tcp_write",
+            "api_tcp_preview",
             "api_tcp_poll",
             "api_tcp_close",
             "api_tcp_export",

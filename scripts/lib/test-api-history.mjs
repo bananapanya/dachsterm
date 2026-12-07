@@ -107,6 +107,7 @@ export async function testMeasureFromHistoryAndCollection(page) {
     const pane = page.getByTestId('api-server-measure').filter({ visible: true });
     const list = pane.locator('.api-measure-sources');
     for (const name of ['요청 기록', '컬렉션']) {
+      if (name === '컬렉션') await pane.getByRole('tab', { name: '설정', exact: true }).click();
       await pane.getByRole('button', { name: '요청 변경' }).click();
       await list.getByRole('tab', { name, exact: true }).click();
       const scope = list.getByRole('combobox');

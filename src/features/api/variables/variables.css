@@ -9,8 +9,7 @@
 .api-variable-pane header,
 .api-env-options,
 .api-env-options form,
-.api-env-options label,
-.api-extract-rule {
+.api-env-options label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -45,40 +44,108 @@
 }
 .api-variable-rules {
   display: grid;
-  gap: var(--space-md);
+  gap: var(--space-lg);
+  min-width: 0;
   container-type: inline-size;
 }
-.api-variable-rules h3 {
-  font-size: var(--font-body);
-  margin: 0 0 var(--space-sm);
-}
-.api-extract-rule {
-  display: grid;
-  grid-template-columns: auto minmax(12ch, 1fr) minmax(12ch, 1fr) auto auto;
-  margin-bottom: var(--space-xs);
-}
-.api-extract-rule input {
+.api-variable-rules > section {
   min-width: 0;
 }
-.api-variable-rules .api-extract-rule > button {
-  display: grid;
-  place-items: center;
+.api-variable-rules > section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-sm);
+  padding-block-end: var(--space-xs);
+}
+.api-variable-rules h3 {
+  margin: 0;
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-semibold);
+}
+.api-variable-rules > section > header span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.api-request-bindings .api-binding-phase-col {
+  width: clamp(9em, 14%, 15em);
+}
+.api-request-bindings .api-entry-description-col {
+  width: 22%;
+}
+.api-request-bindings .api-entry-row select,
+.api-extraction-editor .api-entry-row select {
+  appearance: auto;
+  padding-inline-end: var(--space-xs);
+  cursor: pointer;
+}
+.api-request-bindings .api-entry-row .api-row-remove {
   width: var(--control-size-icon);
   height: var(--control-size-icon);
-  min-height: 0;
-  padding: 0;
-  justify-self: end;
 }
-@container (max-width: 38rem) {
-  .api-extract-rule {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+.api-binding-label {
+  display: none;
+}
+@container (max-width: 36rem) {
+  .api-request-bindings thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .api-extract-rule > :nth-child(2) {
-    grid-column: 2 / -1;
+  .api-request-bindings :is(table, tbody) {
+    display: block;
   }
-  .api-extract-rule select {
+  .api-request-bindings colgroup {
+    display: none;
+  }
+  .api-request-bindings .api-entry-row {
+    display: grid;
+    grid-template-columns: var(--control-size-icon) minmax(0, 1fr) minmax(0, 1fr) var(
+        --control-size-icon
+      );
+    grid-template-areas: 'enabled name value remove' 'enabled phase note remove';
+    border: var(--border-width-default) solid var(--color-border-subtle);
+  }
+  .api-request-bindings .api-entry-row + .api-entry-row {
+    border-top: 0;
+  }
+  .api-request-bindings td {
     min-width: 0;
-    width: 100%;
+    border: 0;
+  }
+  .api-request-bindings td:nth-child(1) {
+    grid-area: enabled;
+    align-self: center;
+  }
+  .api-request-bindings td:nth-child(2) {
+    grid-area: name;
+  }
+  .api-request-bindings td:nth-child(3) {
+    grid-area: value;
+  }
+  .api-request-bindings td:nth-child(4) {
+    grid-area: phase;
+  }
+  .api-request-bindings td:nth-child(5) {
+    grid-area: note;
+  }
+  .api-request-bindings td:nth-child(6) {
+    grid-area: remove;
+    align-self: center;
+  }
+  .api-request-bindings td:is(:nth-child(2), :nth-child(4)) {
+    border-inline-end: var(--border-width-default) solid var(--color-border-subtle);
+  }
+  .api-request-bindings td:is(:nth-child(2), :nth-child(3)) {
+    border-block-end: var(--border-width-default) solid var(--color-border-subtle);
+  }
+  .api-binding-label {
+    display: block;
+    padding: var(--space-xs) var(--space-sm) 0;
+    font-size: var(--font-caption);
+    color: var(--color-text-secondary);
   }
 }
 .api-env-scroll {

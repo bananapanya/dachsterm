@@ -501,7 +501,13 @@
   min-width: 0;
 }
 .api-rule-remove {
+  display: grid;
+  place-items: center;
   justify-self: end;
+  width: var(--control-height-compact);
+  height: var(--control-height-compact);
+  min-height: 0;
+  padding: 0;
 }
 
 .api-request-fields {

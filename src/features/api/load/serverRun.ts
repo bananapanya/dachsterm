@@ -1,6 +1,18 @@
 import type { tr } from '../../../lib/i18n';
 
+export type MeasuredResponse = {
+  headers: { name: string; value: string }[];
+  contentType: string;
+  body: string;
+  encoding: 'text' | 'base64';
+  bytes: number;
+  truncated: boolean;
+  headersTruncated: boolean;
+};
+
 export type ServerSample = {
+  completedMs?: number;
+  response?: MeasuredResponse | null;
   index: number;
   status: number | null;
   elapsedMs: number;

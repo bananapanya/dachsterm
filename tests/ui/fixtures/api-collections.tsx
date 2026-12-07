@@ -132,6 +132,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         root: string;
         name: string;
         path?: string;
+        uniqueName?: boolean;
+        action?: { kind: string; name: string; path: string };
         parent?: string;
         purpose?: string;
         query?: { action: string };
@@ -156,9 +158,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           picked.push(args?.purpose ?? 'open');
           return args?.purpose === 'parent' ? '/team' : lastFolder;
         case 'api_collection_new': {
-          lastFolder = (args.parent ?? '/managed') + '/' + args.name;
+          const parent = args.parent ?? '/managed';
+          let name = args.name;
+          for (let i = 2; args.uniqueName && collections.has(parent + '/' + name); i++)
+            name = args.name + ' (' + i + ')';
+          lastFolder = parent + '/' + name;
           if (collections.has(lastFolder)) throw new Error('Already exists');
-          collections.set(lastFolder, { id: 'fixture', name: args.name, items: [] });
+          collections.set(lastFolder, { id: 'fixture', name, items: [] });
           opened.add(lastFolder);
           return lastFolder;
         }
@@ -292,6 +298,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           return [...opened];
         case 'api_tree':
           return collections.get(args.root);
+        case 'api_tree_apply':
+          if (args.action?.kind === 'rename' && args.action.path === '') {
+            const collection = collections.get(args.root)!;
+            collections.set(args.root, { ...collection, name: args.action.name });
+            return;
+          }
+          throw new Error('Unsupported tree action in fixture');
         case 'api_request_read':
           if (options.has('previewTabs') && args.root === shippingRoot) {
             const snapshot = previewSnapshot(args.path);

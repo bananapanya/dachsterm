@@ -65,6 +65,27 @@ fn split_item(path: &str) -> (&str, &str) {
     path.rsplit_once('/').unwrap_or(("", path))
 }
 
+impl TreeAction {
+    pub(super) fn allocate_name(&mut self, root: &Path) -> Result<String> {
+        let (parent, name, suffix) = match self {
+            Self::Create {
+                parent,
+                name,
+                item_kind: ItemKind::Folder,
+            } => (parent, name, ""),
+            Self::Create {
+                parent,
+                name,
+                item_kind: ItemKind::Request,
+            }
+            | Self::CreateTcp { parent, name } => (parent, name, REQUEST_SUFFIX),
+            _ => return Err(INVALID.into()),
+        };
+        *name = super::names::available(&resolve(root, parent)?, name, suffix)?;
+        Ok(name.clone())
+    }
+}
+
 fn item(root: &Path, relative: &str) -> Result<(PathBuf, TreeItem)> {
     let path = resolve(root, relative)?;
     let found = children(root, split_item(relative).0)?
@@ -260,6 +281,9 @@ pub fn apply(root: &Path, destination_root: &Path, action: TreeAction) -> Result
             item_kind,
             name,
         } => create(root, &parent, item_kind, &name),
+        TreeAction::Rename { path, name } if path.is_empty() => {
+            super::collection::rename(root, &name)
+        }
         TreeAction::Rename { path, name } => duplicate_or_rename(root, &path, &name, false),
         TreeAction::Duplicate { path, name } => duplicate_or_rename(root, &path, &name, true),
         TreeAction::Delete { path } => {

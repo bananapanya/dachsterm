@@ -35,6 +35,14 @@ fn display_name(value: &str) -> Result<&str> {
     }
 }
 
+pub(super) fn rename(root: &Path, name: &str) -> Result<()> {
+    let name = display_name(name.trim())?;
+    let path = resolve(root, "collection.json")?;
+    let mut manifest = read_json(&path)?;
+    manifest["name"] = name.into();
+    files::write_json(&path, &manifest, true)
+}
+
 pub(super) fn identity(root: &Path) -> Result<(String, String)> {
     let manifest = read_json(&resolve(root, "collection.json")?)?;
     let id = manifest["id"]

@@ -26,19 +26,49 @@ mockIPC(async (command, args) => {
     options.compare && options.concurrency > 1 && options.count >= 3
       ? Math.floor(options.count / 2)
       : 0;
-  for (let i = 0; i < Math.min(options.count, delays.length); i++) {
+  const limit = fixture.has('twenty') ? 20 : delays.length;
+  for (let i = 0; i < Math.min(options.count, limit); i++) {
     if (i === 2 && fixture.has('deadline')) return 'deadline';
     await new Promise((resolve) => setTimeout(resolve, fixture.has('slow') ? 600 : 70));
     if (cancelled.has(id)) return;
-    const failed = i === 2;
+    const detail = fixture.has('details');
+    const index = detail ? [2, 1, 3, 5, 4, 6][i] : i + 1;
+    const failed = index === 3;
+    const transferFailed = detail && index === 4;
+    const binary = detail && index === 5;
+    const truncated = detail && index === 6;
+    const body = binary
+      ? 'AQID'
+      : truncated
+        ? 'x'.repeat(16 * 1024)
+        : JSON.stringify({ request: index });
     onEvent.onmessage({
-      index: i + 1,
+      index,
+      completedMs: (i + 1) * 150,
       group: baseline ? (i < baseline ? 'baseline' : 'concurrent') : 'fixed',
       groupElapsedMs: 70 * (i + 1 - (i >= baseline ? baseline : 0)),
-      status: failed ? 500 : 200,
+      status: transferFailed ? null : failed ? 500 : 200,
       peakInFlight: i < baseline ? 1 : Math.min(options.concurrency, i + 1),
-      elapsedMs: delays[i],
-      error: null,
+      elapsedMs: delays[i % delays.length],
+      error: transferFailed ? 'Connection closed' : null,
+      response: transferFailed
+        ? null
+        : {
+            headers: [
+              { name: 'X-Sample', value: String(index) },
+              { name: 'Set-Cookie', value: 'fixture-secret' },
+            ],
+            headersTruncated: truncated,
+            contentType: binary
+              ? 'application/octet-stream'
+              : truncated
+                ? 'text/plain'
+                : 'application/json',
+            encoding: binary ? 'base64' : 'text',
+            body,
+            bytes: binary ? 3 : truncated ? 20000 : body.length,
+            truncated,
+          },
     });
   }
   return 'complete';

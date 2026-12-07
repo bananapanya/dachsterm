@@ -6,7 +6,6 @@ use super::{
 use crate::{AppState, failure::disk, storage::Result};
 use serde_json::Value;
 use std::{
-    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -15,23 +14,7 @@ use tauri::AppHandle;
 // Hold the collection semaphore while allocating and publishing the file. Two windows
 // saving equal draft names therefore get distinct files, including on case-sensitive disks.
 fn available_name(root: &Path, parent: &str, name: &str) -> Result<String> {
-    files::validate_name(name)?;
-    let dir = files::resolve(root, parent)?;
-    let normalizer = icu_normalizer::ComposingNormalizerBorrowed::new_nfc();
-    let folded = |value: &str| normalizer.normalize(value).to_lowercase();
-    let mut occupied = HashSet::new();
-    for entry in fs::read_dir(dir).map_err(disk)? {
-        let leaf = entry.map_err(disk)?.file_name();
-        occupied.insert(folded(&leaf.to_string_lossy()));
-    }
-    let mut candidate = name.to_owned();
-    for index in 2.. {
-        if !occupied.contains(&folded(&format!("{candidate}.req.json"))) {
-            break;
-        }
-        candidate = format!("{name} ({index})");
-    }
-    Ok(candidate)
+    super::names::available(&files::resolve(root, parent)?, name, ".req.json")
 }
 
 pub(super) fn root(state: &AppState, selected: &str) -> Result<PathBuf> {

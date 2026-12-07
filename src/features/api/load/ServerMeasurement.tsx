@@ -1,5 +1,5 @@
 import { Channel } from '@tauri-apps/api/core';
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import { ServerMeasurementResults } from './ServerMeasurementResults';
@@ -7,6 +7,7 @@ import { measurementAcceptsBody, type MeasurementSeed } from './measurementSeed'
 import { describePlan, measureGroups, type ServerRun, type ServerSample } from './serverRun';
 import type { ApiRequestLocation } from '../collections/model';
 import { MeasurementRequest, measurementAddress } from './MeasurementRequest';
+import { MeasurementTabs } from './MeasurementTabs';
 import { MeasurementSourcePicker } from './MeasurementSourcePicker';
 import { useMeasurementSource } from './useMeasurementSource';
 import './serverMeasurement.css';
@@ -53,6 +54,8 @@ export default function ServerMeasurement({
   const groups = measureGroups(Number(count), concurrency, compare);
   const [error, setError] = useState('');
   const [run, setRun] = useState<ServerRun | null>(null);
+  const [view, setView] = useState<'setup' | 'results'>('setup');
+  const prefix = useId();
   const active = useRef<string | null>(null);
   const busy = run?.phase === 'running' || run?.phase === 'stopping';
 
@@ -61,6 +64,7 @@ export default function ServerMeasurement({
     setChoosing(false);
     setError('');
     setRun(null);
+    setView('setup');
     void select(location);
   }
   const onDrop = useEffectEvent(choose);
@@ -74,6 +78,12 @@ export default function ServerMeasurement({
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
+
+  useEffect(() => {
+    if (view === 'results') {
+      panel.current?.scrollTo(0, 0);
+    }
+  }, [view]);
 
   useEffect(
     () => () => {
@@ -104,6 +114,7 @@ export default function ServerMeasurement({
     const requestCount = Number(count);
     active.current = id;
     setError('');
+    setView('results');
     setRun({
       id,
       url: measurementAddress(endpoint),
@@ -124,7 +135,10 @@ export default function ServerMeasurement({
           ? {
               ...current,
               elapsedMs: Math.max(current.elapsedMs, elapsedMs),
-              samples: [...current.samples, { ...sample, completedMs: elapsedMs }],
+              samples: [
+                ...current.samples,
+                { ...sample, completedMs: sample.completedMs ?? elapsedMs },
+              ],
             }
           : current,
       );
@@ -199,134 +213,172 @@ export default function ServerMeasurement({
     >
       <header>
         <h2>{t('api.measure.title')}</h2>
-        <p>{t('api.measure.description')}</p>
+        {view === 'setup' && <p>{t('api.measure.description')}</p>}
       </header>
-      <div className="api-measure-workspace">
-        <div className="api-measure-source-column">
-          {!seed || choosing ? (
-            <>
-              <MeasurementSourcePicker
-                root={root ?? initialLocation?.root}
-                disabled={busy}
-                onSelect={choose}
-              />
-              {seed && (
-                <button
-                  className="api-measure-cancel-selection"
-                  type="button"
-                  onClick={() => setChoosing(false)}
-                >
-                  {t('common.cancel')}
-                </button>
-              )}
-              {(sourceError || loading) && (
-                <p role="status">{sourceError || t('api.measure.reading')}</p>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="api-measure-selected-title">
-                <h3>{t('api.measure.selection')}</h3>
-                <button type="button" disabled={busy} onClick={() => setChoosing(true)}>
-                  {t('api.measure.changeRequest')}
-                </button>
-              </div>
-              <MeasurementRequest
-                seed={seed}
-                location={selection?.location}
-                disabled={busy}
-                edit={selection?.location && onEdit ? () => onEdit(selection.location!) : undefined}
-              />
-            </>
-          )}
+      {run && (
+        <div className="api-measure-nav">
+          <MeasurementTabs view={view} setView={setView} prefix={prefix} />
+          {view === 'results' &&
+            (busy ? (
+              <button type="button" disabled={run.phase === 'stopping'} onClick={() => void stop()}>
+                {t('api.measure.stop')}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                form={prefix + 'form'}
+                className="primary"
+                disabled={!ready || !configured}
+              >
+                {t('api.load.start')}
+              </button>
+            ))}
         </div>
-        <form onSubmit={handleSubmit}>
-          <fieldset className="api-measure-plan">
-            <legend>{t('api.measure.plan')}</legend>
-            <div className="api-measure-modes" role="group" aria-label={t('api.measure.plan')}>
-              {([false, true] as const).map((mode) => (
-                <button
-                  type="button"
-                  key={String(mode)}
+      )}
+      <div
+        role={run ? 'tabpanel' : undefined}
+        id={prefix + 'setup'}
+        aria-labelledby={run ? prefix + 'setup-tab' : undefined}
+        hidden={view !== 'setup'}
+      >
+        <div className="api-measure-workspace">
+          <div className="api-measure-source-column">
+            {!seed || choosing ? (
+              <>
+                <MeasurementSourcePicker
+                  root={root ?? initialLocation?.root}
                   disabled={busy}
-                  aria-pressed={compare === mode}
-                  onClick={() => setCompare(mode)}
-                >
-                  {t(mode ? 'api.measure.compare' : 'api.measure.fixed')}
-                </button>
-              ))}
-            </div>
-            <div className="api-measure-settings">
-              {[
-                { label: t('api.load.count'), max: 600, value: count, change: setCount },
-                { label: t('api.measure.concurrency'), max: 32, value: slots, change: setSlots },
-                {
-                  label: t('api.measure.interval'),
-                  min: 0,
-                  decimals: 3,
-                  max: 60,
-                  value: interval,
-                  change: setIntervalSeconds,
-                },
-              ].map(({ label, max, min = 1, decimals = 0, value, change }) => (
-                <label key={label}>
-                  <span>
-                    {label}{' '}
-                    <small aria-hidden="true">
-                      {min}–{max}
-                    </small>
-                  </span>
-                  <input
-                    aria-label={label}
-                    type="number"
-                    min={min}
-                    max={max}
-                    step={10 ** -decimals}
-                    required
-                    value={value}
+                  onSelect={choose}
+                />
+                {seed && (
+                  <button
+                    className="api-measure-cancel-selection"
+                    type="button"
+                    onClick={() => setChoosing(false)}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                )}
+                {(sourceError || loading) && (
+                  <p role="status">{sourceError || t('api.measure.reading')}</p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="api-measure-selected-title">
+                  <h3>{t('api.measure.selection')}</h3>
+                  <button type="button" disabled={busy} onClick={() => setChoosing(true)}>
+                    {t('api.measure.changeRequest')}
+                  </button>
+                </div>
+                <MeasurementRequest
+                  seed={seed}
+                  location={selection?.location}
+                  disabled={busy}
+                  edit={
+                    selection?.location && onEdit ? () => onEdit(selection.location!) : undefined
+                  }
+                />
+              </>
+            )}
+          </div>
+          <form id={prefix + 'form'} onSubmit={handleSubmit}>
+            <fieldset className="api-measure-plan">
+              <legend>{t('api.measure.plan')}</legend>
+              <div className="api-measure-modes" role="group" aria-label={t('api.measure.plan')}>
+                {([false, true] as const).map((mode) => (
+                  <button
+                    type="button"
+                    key={String(mode)}
                     disabled={busy}
-                    aria-invalid={!valid(value, max, min, decimals)}
-                    onChange={(e) => change(e.target.value)}
-                  />
-                </label>
-              ))}
-            </div>
-            {configured && Number(count) > 1 && (
-              <p className="api-measure-note">
-                {Number(interval) === 0
-                  ? t('api.measure.noInterval')
-                  : t('api.measure.paced', { seconds: Number(interval) })}
-              </p>
-            )}
-            {configured && compare && groups.length === 1 && Number(count) > 1 && (
-              <p className="api-measure-note">{t('api.measure.compareMin')}</p>
-            )}
-            <div className="api-measure-launch">
-              <p>{configured ? describePlan(groups, t) : t('api.measure.validPlan')}</p>
-              {busy ? (
-                <button
-                  type="button"
-                  disabled={run.phase === 'stopping'}
-                  onClick={() => void stop()}
-                >
-                  {t('api.measure.stop')}
-                </button>
-              ) : (
-                <button type="submit" className="primary" disabled={!ready || !configured}>
-                  {t('api.load.start')}
-                </button>
+                    aria-pressed={compare === mode}
+                    onClick={() => setCompare(mode)}
+                  >
+                    {t(mode ? 'api.measure.compare' : 'api.measure.fixed')}
+                  </button>
+                ))}
+              </div>
+              <div className="api-measure-settings">
+                {[
+                  { label: t('api.load.count'), max: 600, value: count, change: setCount },
+                  { label: t('api.measure.concurrency'), max: 32, value: slots, change: setSlots },
+                  {
+                    label: t('api.measure.interval'),
+                    min: 0,
+                    decimals: 3,
+                    max: 60,
+                    value: interval,
+                    change: setIntervalSeconds,
+                  },
+                ].map(({ label, max, min = 1, decimals = 0, value, change }) => (
+                  <label key={label}>
+                    <span>
+                      {label}{' '}
+                      <small aria-hidden="true">
+                        {min}–{max}
+                      </small>
+                    </span>
+                    <input
+                      aria-label={label}
+                      type="number"
+                      min={min}
+                      max={max}
+                      step={10 ** -decimals}
+                      required
+                      value={value}
+                      disabled={busy}
+                      aria-invalid={!valid(value, max, min, decimals)}
+                      onChange={(e) => change(e.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+              {configured && Number(count) > 1 && (
+                <p className="api-measure-note">
+                  {Number(interval) === 0
+                    ? t('api.measure.noInterval')
+                    : t('api.measure.paced', { seconds: Number(interval) })}
+                </p>
               )}
-            </div>
-          </fieldset>
-          <p className="api-measure-note">{t('api.measure.batchHelp')}</p>
-        </form>
+              {configured && compare && groups.length === 1 && Number(count) > 1 && (
+                <p className="api-measure-note">{t('api.measure.compareMin')}</p>
+              )}
+              <div className="api-measure-launch">
+                <p>{configured ? describePlan(groups, t) : t('api.measure.validPlan')}</p>
+                {busy ? (
+                  <button
+                    type="button"
+                    disabled={run.phase === 'stopping'}
+                    onClick={() => void stop()}
+                  >
+                    {t('api.measure.stop')}
+                  </button>
+                ) : (
+                  <button type="submit" className="primary" disabled={!ready || !configured}>
+                    {t('api.load.start')}
+                  </button>
+                )}
+              </div>
+            </fieldset>
+            <p className="api-measure-note">{t('api.measure.batchHelp')}</p>
+          </form>
+        </div>
       </div>
       {error && (
         <p role="alert" className="api-measure-error">
           {error}
         </p>
       )}
-      {run && <ServerMeasurementResults key={run.id} run={run} />}
+      {run && (
+        <div
+          role="tabpanel"
+          id={prefix + 'results'}
+          aria-labelledby={prefix + 'results-tab'}
+          hidden={view !== 'results'}
+        >
+          <ServerMeasurementResults key={run.id} run={run} />
+        </div>
+      )}
     </section>
   );
 }

@@ -16,19 +16,21 @@ export function DefaultOrigin({
 }) {
   const t = useTranslation();
   const ssh = filterSessions(profiles, '');
+  const selected = value || inherited || 'local';
   return (
     <label>
       {t('api.vars.origin')}
-      <select value={value} onChange={(e) => change(e.target.value)}>
-        {inherited !== undefined && (
-          <option value="">
-            {t('api.origin.inherit', { name: originName(inherited, profiles) })}
-          </option>
-        )}
+      <select
+        value={selected}
+        onChange={(event) => {
+          const id = event.target.value;
+          change(id === inherited ? '' : id);
+        }}
+      >
         <option value="local">{t('api.request.local')}</option>
-        {value && value !== 'local' && !ssh.some((p) => p.id === value) && (
-          <option disabled value={value}>
-            {originName(value, profiles)}
+        {selected !== 'local' && !ssh.some((p) => p.id === selected) && (
+          <option disabled value={selected}>
+            {originName(selected, profiles)}
           </option>
         )}
         {ssh.map((p) => (

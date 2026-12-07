@@ -1,0 +1,91 @@
+dialog.dialog-large.tcp-layout-editor {
+  height: auto;
+}
+.tcp-layout-editor .dialog-body {
+  container-type: inline-size;
+  font-size: var(--font-small);
+}
+.tcp-layout-editor h3 {
+  font-size: var(--font-body);
+  margin-block: var(--space-lg) var(--space-sm);
+}
+.tcp-layout-heading,
+.tcp-layout-row {
+  display: grid;
+  align-items: end;
+  gap: var(--space-sm);
+}
+.tcp-layout-heading {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tcp-layout-editor :is(.tcp-layout-heading, .tcp-layout-row) label {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-xxs);
+  margin: 0;
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+}
+.tcp-layout-editor label :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-small);
+}
+.tcp-layout-field {
+  padding: var(--space-sm);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+}
+.tcp-layout-field + .tcp-layout-field {
+  border-top: 0;
+}
+.tcp-layout-row {
+  grid-template-columns:
+    minmax(6rem, 1.3fr) minmax(6rem, 1fr) minmax(3.5rem, 0.55fr) minmax(4.5rem, 0.9fr)
+    minmax(5rem, 1.3fr) calc(3 * var(--control-height-compact));
+}
+.tcp-layout-row .tcp-repeat-count {
+  grid-column: span 2;
+}
+.tcp-field-actions {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+}
+.tcp-field-down {
+  display: grid;
+  transform: rotate(180deg);
+}
+.tcp-field-actions button {
+  width: var(--control-height-compact);
+  height: var(--control-height-compact);
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+.tcp-layout-field fieldset {
+  min-width: 0;
+  margin: var(--space-sm) 0 0;
+  padding: var(--space-xs) 0 0 var(--space-sm);
+  border: 0;
+  border-inline-start: var(--border-width-default) solid var(--color-border-default);
+}
+.tcp-layout-field legend {
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-semibold);
+}
+.tcp-layout-fields {
+  container-type: inline-size;
+}
+@container (max-width: 35rem) {
+  .tcp-layout-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tcp-layout-row .tcp-repeat-count {
+    grid-column: auto;
+  }
+}

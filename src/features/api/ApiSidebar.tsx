@@ -21,8 +21,10 @@ import { SequenceReset } from './variables/SequenceReset';
 import { RequestHistory } from './collections/RequestHistory';
 import { CollectionToolbar, SidebarActions, SidebarPanel } from './collections/SidebarActions';
 import { CollectionTreeView } from './collections/CollectionTreeView';
+import { catalogCopyForm, createScenario } from './collections/catalogActions';
 import {
   changedItemPath,
+  rowKey,
   type ActiveCollectionItem,
   type RelocateApiRequest,
   type ApiRow,
@@ -34,8 +36,7 @@ import { useCollections } from './collections/useCollections';
 import { useCollectionCatalog } from './mock/MockList';
 import { mockFromFolder } from './mock/model';
 import './api.css';
-import { documentRows } from './load/LoadList';
-import { initial as newLoad, query as loadQuery, savedEvent } from './load/model';
+import { documentRows, type SidebarRow } from './load/LoadList';
 export default function ApiSidebar({
   originAccess,
   openRequest,
@@ -95,6 +96,7 @@ export default function ApiSidebar({
   const [sequenceRoot, setSequenceRoot] = useState<string | null>(null);
   const [form, setForm] = useState<CollectionForm | null>(null);
   const [creatingCollection, setCreatingCollection] = useState(false);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
   const catalogs = useCollectionCatalog(collections);
   const rows = useMemo(
     () => documentRows(collections ?? [], catalogs, expansion, query),
@@ -106,6 +108,7 @@ export default function ApiSidebar({
     await call('api_tree_apply', { root, action, destinationRoot });
     if (
       (action.kind === 'move' || action.kind === 'rename') &&
+      action.path &&
       (!destinationRoot || destinationRoot === root)
     ) {
       const row = rows.find((r) => r.root === root && r.path === action.path);
@@ -128,45 +131,50 @@ export default function ApiSidebar({
   }
 
   const source = (row: ApiRow) => setForm({ kind: 'source', row });
-  function itemMenu(row: ApiRow, point: MenuPoint) {
+  async function createCollection() {
+    const root = await call<string>('api_collection_new', {
+      name: t('api.untitledCollection'),
+      uniqueName: true,
+    });
+    opened(root);
+    setEditingKey(rowKey(root, ''));
+  }
+  function itemMenu(row: SidebarRow, point: MenuPoint) {
     const { root, path, name } = row;
+    if (row.document) {
+      const copy = catalogCopyForm(root, row.document, openRequest);
+      setMenu({ at: point, items: [{ label: t('api.saveAsAction'), run: () => setForm(copy) }] });
+      return;
+    }
     const items: MenuItem[] = [];
-    function create(itemKind: TreeItem['kind']) {
-      const title = itemKind === 'request' ? 'api.newRequest' : 'api.newFolder';
-      items.push({
-        label: t(title),
-        run: () =>
-          setForm({
-            kind: 'name',
-            title,
-            action: 'api.create',
-            initial: '',
-            description: name,
-            submit: (value) => apply(root, { kind: 'create', parent: path, itemKind, name: value }),
-          }),
-      });
+    function create(itemKind: TreeItem['kind'] | 'tcp') {
+      const title =
+        itemKind === 'request'
+          ? 'api.newRequest'
+          : itemKind === 'tcp'
+            ? 'api.tcp.new'
+            : 'api.newFolder';
+      async function make() {
+        const base = t(title);
+        const action: TreeAction =
+          itemKind === 'tcp'
+            ? { kind: 'createTcp', parent: path, name: base }
+            : { kind: 'create', parent: path, itemKind, name: base };
+        const name = await call<string>('api_tree_apply', { root, action, uniqueName: true });
+        const isFolder = itemKind === 'folder';
+        const relative = [path, isFolder ? name : name + '.req.json'].filter(Boolean).join('/');
+        setQuery('');
+        expand(root, path);
+        if (isFolder) setEditingKey(rowKey(root, relative));
+        else
+          openRequest({ root, path: relative, name, method: itemKind === 'tcp' ? 'TCP' : 'GET' });
+        await refresh();
+      }
+      items.push({ label: t(title), run: () => void make().catch(report) });
     }
     if (row.kind !== 'request' && !row.error) {
       create('request');
-      items.push({
-        label: t('api.tcp.new'),
-        run: () =>
-          setForm({
-            kind: 'name',
-            title: 'api.tcp.new',
-            action: 'api.create',
-            initial: '',
-            submit: async (value) => {
-              await apply(root, { kind: 'createTcp', parent: path, name: value });
-              openRequest({
-                root,
-                path: [path, value + '.req.json'].filter(Boolean).join('/'),
-                name: value,
-                method: 'TCP',
-              });
-            },
-          }),
-      });
+      create('tcp');
       create('folder');
       items.push({
         label: t('api.runner.open'),
@@ -183,22 +191,13 @@ export default function ApiSidebar({
       items.push({
         label: t('api.mock.fromFolder'),
         run: () =>
-          setForm({
-            kind: 'name',
-            title: 'api.mock.fromFolder',
-            action: 'api.create',
-            initial: name,
-            submit: async (mockName) => {
-              await mockFromFolder(row, mockName);
-              openRequest({
-                root,
-                path: mockName,
-                name: mockName,
-                method: 'Mock',
-                documentKind: 'mock',
-              });
-            },
-          }),
+          void mockFromFolder(row, t('api.untitledMock'))
+            .then((name) => {
+              setQuery('');
+              expand(root, '');
+              openRequest({ root, path: name, name, method: 'Mock', documentKind: 'mock' });
+            })
+            .catch(report),
       });
       items.push({
         label: t(row.kind === 'folder' ? 'api.vars.folder' : 'api.vars.editEnvironment'),
@@ -220,20 +219,18 @@ export default function ApiSidebar({
       items.push({ label: t('api.source'), run: () => source(row) });
     if (row.kind === 'collection') {
       if (!row.error)
+        items.push({ label: t('api.rename'), shortcut: 'F2', run: () => setEditingKey(row.key) });
+      if (!row.error)
         items.push({
           label: t('api.load.new'),
           run: () =>
-            setForm({
-              kind: 'name',
-              title: 'api.load.new',
-              action: 'api.create',
-              initial: '',
-              submit: async (name) => {
-                await loadQuery(root, 'save', { name, document: newLoad() });
-                window.dispatchEvent(new Event(savedEvent));
+            void createScenario(root)
+              .then((name) => {
+                setQuery('');
+                expand(root, '');
                 openRequest({ root, path: name, name, method: 'Load', documentKind: 'load' });
-              },
-            }),
+              })
+              .catch(report),
         });
       if (!row.error)
         items.push({
@@ -266,7 +263,8 @@ export default function ApiSidebar({
           label: t(title),
           shortcut: kind === 'rename' ? 'F2' : undefined,
           separated: kind === 'rename',
-          run: () => setForm(itemNameForm(row, kind, apply)),
+          run: () =>
+            kind === 'rename' ? setEditingKey(row.key) : setForm(itemNameForm(row, kind, apply)),
         });
       }
       items.push({
@@ -285,7 +283,6 @@ export default function ApiSidebar({
       <SidebarActions
         newRequest={newRequest}
         measure={openServerMeasurement}
-        importFile={() => setImportSource({})}
         view={view}
         choose={setView}
         prefix={prefix}
@@ -304,8 +301,17 @@ export default function ApiSidebar({
             setMenu({
               at,
               items: [
-                { label: t('api.createCollection'), run: () => setCreatingCollection(true) },
+                {
+                  label: t('api.createCollection'),
+                  run: () => void createCollection().catch(report),
+                },
+                { label: t('api.createCollectionAt'), run: () => setCreatingCollection(true) },
                 { label: t('api.openCollection'), run: () => void pick().catch(report) },
+                {
+                  label: t('api.exchange.import'),
+                  separated: true,
+                  run: () => setImportSource({}),
+                },
               ],
             })
           }
@@ -317,7 +323,10 @@ export default function ApiSidebar({
             visible={view === 'collections'}
             rows={rows}
             searching={!!query.trim()}
-            rename={(row) => setForm(itemNameForm(row, 'rename', apply))}
+            editingKey={editingKey}
+            rename={(row) => setEditingKey(row.key)}
+            finishRename={() => setEditingKey(null)}
+            saveName={(row, name) => apply(row.root, { kind: 'rename', path: row.path, name })}
             menu={itemMenu}
             activate={(row, preview) =>
               row.document

@@ -7,11 +7,15 @@ for (const locale of ['ko', 'en']) {
     await page.addInitScript((value) => localStorage.setItem('dachsterm.locale', value), locale);
     await page.goto('/tests/ui/fixtures/api-collections.html?tree');
     const actions = page.locator('.api-sidebar-actions');
-    await expect(actions.getByRole('button')).toHaveCount(3);
+    await expect(actions.getByRole('button')).toHaveCount(2);
     for (const width of [180, 240, 320]) {
       await page.locator('.workspace-sidebar').evaluate((el, size) => {
         el.style.width = size + 'px';
       }, width);
+      const tops = await actions
+        .locator('button')
+        .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().top));
+      expect(new Set(tops).size).toBe(1);
       for (const button of await actions.getByRole('button').all()) {
         await expect(button.locator('svg')).toHaveCSS('width', '14px');
         expect(await button.innerText()).not.toBe('');

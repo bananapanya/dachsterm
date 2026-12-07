@@ -34,11 +34,15 @@ test('opening API resumes the last active tab and closes an untouched first requ
 }) => {
   await page.goto('/');
   const api = page.getByRole('tab', { name: 'API', exact: true });
+  const start = page.getByRole('tab', { name: '시작하기', exact: true });
+  await expect(start).toBeVisible();
   await api.click();
+  await expect(start).toHaveCount(0);
   const tab = page.getByRole('tab', { name: /GET 새 API 요청/ });
   await expect(tab).toHaveCount(1);
   await page.getByRole('button', { name: /GET 새 API 요청.*닫기/ }).click();
   await expect(tab).toHaveCount(0);
+  await expect(start).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await api.click();
   await expect(tab).toHaveCount(1);
@@ -56,13 +60,45 @@ test('opening API resumes the last active tab and closes an untouched first requ
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('name a collection before optionally choosing its parent, close it and open it again', async ({
+test('create a managed collection immediately, keep its default name or edit it inline', async ({
   page,
 }) => {
   await page.goto('/tests/ui/fixtures/api-collections.html');
+  const create = async () => {
+    await page.getByRole('button', { name: '컬렉션 추가' }).click();
+    await page.getByRole('menuitem', { name: '새 컬렉션 만들기', exact: true }).click();
+  };
+  const edit = page.getByRole('textbox', { name: '이름 바꾸기' });
+  await create();
+  await expect(edit).toBeFocused();
+  await expect(edit).toHaveValue('새 컬렉션');
+  await edit.fill('사용하지 않을 이름');
+  await edit.press('Escape');
+  const first = page.getByRole('treeitem', { name: '새 컬렉션', exact: true });
+  await expect(first).toBeFocused();
+  await create();
+  await expect(edit).toHaveValue('새 컬렉션 (2)');
+  await edit.fill('배송');
+  await edit.press('Enter');
+  const second = page.getByRole('treeitem', { name: '배송', exact: true });
+  await expect(second).toBeFocused();
+  await second.press('F2');
+  await edit.fill('배송 API');
+  await page.getByRole('searchbox').click();
+  await expect(page.getByRole('treeitem', { name: '배송 API' })).toHaveAttribute(
+    'title',
+    '/managed/새 컬렉션 (2)',
+  );
+  await expect(first).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => Reflect.get(window, 'pickedCollectionFolders'))).toEqual([]);
+});
+
+test('choose a custom location for a collection, close it and open it again', async ({ page }) => {
+  await page.goto('/tests/ui/fixtures/api-collections.html');
   const add = page.getByRole('button', { name: '컬렉션 추가' });
   await add.click();
-  await page.getByRole('menuitem', { name: '새 컬렉션 만들기' }).click();
+  await page.getByRole('menuitem', { name: '지정한 폴더에 컬렉션 만들기…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('textbox')).toBeFocused();
   await expect(dialog.getByRole('textbox')).toHaveValue('');
@@ -196,7 +232,7 @@ test('file a masked request from history by dragging or by choosing a folder wit
   await expect(savedView).toHaveAttribute('aria-selected', 'true');
   await expect(stored).toBeFocused();
   await page.keyboard.press('F2');
-  await expect(page.getByRole('dialog', { name: '이름 바꾸기' }).getByRole('textbox')).toHaveValue(
+  await expect(page.getByRole('textbox', { name: '이름 바꾸기' })).toHaveValue(
     'example.test-order',
   );
   await page.keyboard.press('Escape');
@@ -223,7 +259,8 @@ test('file a masked request from history by dragging or by choosing a folder wit
       },
     });
   await expect(page.locator('.api-history')).toHaveCount(0);
-  await page.getByRole('button', { name: '가져오기', exact: true }).click();
+  await page.getByRole('button', { name: '컬렉션 추가', exact: true }).click();
+  await page.getByRole('menuitem', { name: '가져오기', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '가져오기' })).toBeVisible();
 });
 

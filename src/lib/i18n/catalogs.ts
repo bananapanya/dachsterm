@@ -1,7 +1,11 @@
 import apiRunnerEn from './catalogs/apiRunner.en.json' with { type: 'json' };
 import apiRunnerKo from './catalogs/apiRunner.ko.json' with { type: 'json' };
 import apiLoadEn from './catalogs/apiLoad.en.json' with { type: 'json' };
+import apiMeasureEn from './catalogs/apiMeasure.en.json' with { type: 'json' };
+import apiMeasureKo from './catalogs/apiMeasure.ko.json' with { type: 'json' };
 import apiTcpEn from './catalogs/apiTcp.en.json' with { type: 'json' };
+import apiTcpComposerEn from './catalogs/apiTcpComposer.en.json' with { type: 'json' };
+import apiTcpComposerKo from './catalogs/apiTcpComposer.ko.json' with { type: 'json' };
 import apiLoadKo from './catalogs/apiLoad.ko.json' with { type: 'json' };
 import apiTcpKo from './catalogs/apiTcp.ko.json' with { type: 'json' };
 import baseKo from './ko.json' with { type: 'json' };
@@ -63,7 +67,9 @@ export const ko = {
   ...baseKo,
   ...apiKo,
   ...apiLoadKo,
+  ...apiMeasureKo,
   ...apiTcpKo,
+  ...apiTcpComposerKo,
   ...apiRunnerKo,
   ...apiExchangeKo,
   ...apiRequestKo,
@@ -95,7 +101,9 @@ export const en = {
   ...baseEn,
   ...apiEn,
   ...apiLoadEn,
+  ...apiMeasureEn,
   ...apiTcpEn,
+  ...apiTcpComposerEn,
   ...apiRunnerEn,
   ...apiExchangeEn,
   ...apiRequestEn,

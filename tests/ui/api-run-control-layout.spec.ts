@@ -39,7 +39,8 @@ test('Mock route actions and condition fields line up in the narrow workspace', 
 test('disclosures remain clickable and certificate file controls share a row', async ({ page }) => {
   await page.setViewportSize({ width: 500, height: 800 });
   await page.goto('/tests/ui/fixtures/api-collections.html?tree');
-  await page.getByRole('button', { name: '가져오기', exact: true }).click();
+  await page.getByRole('button', { name: '컬렉션 추가', exact: true }).click();
+  await page.getByRole('menuitem', { name: '가져오기', exact: true }).click();
   await expect(page.getByRole('dialog').locator('summary').first()).toHaveCSS('height', '28px');
 
   await page.goto('/tests/ui/fixtures/api-request.html?extract');

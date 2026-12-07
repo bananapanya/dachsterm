@@ -103,6 +103,7 @@ fn name_for_tunnel(name: &str) -> String {
 }
 #[derive(Serialize)]
 pub struct Document {
+    name: String,
     document: Value,
     revision: String,
 }
@@ -147,7 +148,11 @@ pub async fn api_mock_list(app: AppHandle, root: String) -> Result<Vec<Value>> {
 pub async fn api_mock_read(app: AppHandle, root: String, name: String) -> Result<Document> {
     with_collections(app, move |s| {
         let (document, revision) = load(&registered(s, &root)?, &name)?;
-        Ok(Document { document, revision })
+        Ok(Document {
+            name,
+            document,
+            revision,
+        })
     })
     .await
 }
@@ -158,6 +163,7 @@ pub async fn api_mock_save(
     name: String,
     document: Value,
     revision: Option<String>,
+    unique_name: Option<bool>,
 ) -> Result<Document> {
     with_collections(app, move |s| {
         let root = registered(s, &root)?;
@@ -174,6 +180,16 @@ pub async fn api_mock_save(
         if super::request::contains_secret(&public) {
             return Err(Msg::NATIVE_API_REQUEST_SECRET.into());
         }
+        let name = if revision.is_none() {
+            super::names::for_create(
+                &folder(&root, true)?,
+                &name,
+                ".mock.json",
+                unique_name.unwrap_or(false),
+            )?
+        } else {
+            name
+        };
         let dest = path(&root, &name, true)?;
         if let Some(expected) = &revision
             && &load(&root, &name)?.1 != expected
@@ -182,7 +198,11 @@ pub async fn api_mock_save(
         }
         files::write_json(&dest, &document, revision.is_some())?;
         let (document, revision) = load(&root, &name)?;
-        Ok(Document { document, revision })
+        Ok(Document {
+            name,
+            document,
+            revision,
+        })
     })
     .await
 }

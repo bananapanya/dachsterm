@@ -3,6 +3,7 @@ mod codec;
 pub(in crate::api) mod extract;
 mod layout;
 pub(crate) mod layout_store;
+pub(crate) mod preview;
 mod runner;
 mod session;
 pub(super) use runner::{RunResponse, run_request};
@@ -254,16 +255,9 @@ pub async fn api_tcp_write(
 }
 impl Spec {
     fn encode(&self, mode: &str, value: &Value) -> Result<Vec<u8>> {
-        match mode {
-            "hex" => codec::hex(value.as_str().ok_or(INVALID)?),
-            "text" => self.config.encoding.encode(value.as_str().ok_or(INVALID)?),
-            "layout" => layout::encode(
-                self.send_layout.as_ref().ok_or(INVALID)?,
-                value,
-                self.config.encoding,
-            ),
-            _ => Err(INVALID.into()),
-        }
+        self.config
+            .encoding
+            .payload(self.send_layout.as_ref(), mode, value)
     }
 }
 #[tauri::command]

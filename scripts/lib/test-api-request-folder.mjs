@@ -8,8 +8,9 @@ export async function testRequestFolders(page, directory) {
   await root.click({ button: 'right' });
   await page.getByRole('menuitem', { name: '새 폴더', exact: true }).click();
   const form = page.getByRole('dialog');
-  await form.getByRole('textbox').fill('상태 점검');
-  await form.getByRole('button', { name: '만들기', exact: true }).click();
+  const rename = page.getByRole('textbox', { name: '이름 바꾸기' });
+  await rename.fill('상태 점검');
+  await rename.press('Enter');
   const folder = page.getByRole('treeitem', { name: '상태 점검', exact: true });
   const historyView = page
     .getByRole('tablist', { name: 'API 목록 보기' })
@@ -38,8 +39,8 @@ export async function testRequestFolders(page, directory) {
       .last(),
   ).toBeFocused();
   await page.keyboard.press('F2');
-  await form.getByRole('textbox').fill('서비스 상태');
-  await form.getByRole('button', { name: '이름 바꾸기', exact: true }).click();
+  await rename.fill('서비스 상태');
+  await rename.press('Enter');
   await expect(page.getByRole('treeitem', { name: /서비스 상태/ })).toBeVisible();
   const file = (name) => path.join(directory, '상태 점검', name + '.req.json');
   const archived = JSON.parse(await readFile(file('서비스 상태'), 'utf8'));

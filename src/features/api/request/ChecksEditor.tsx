@@ -1,3 +1,4 @@
+import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { checkTargets, checkOps, type CheckRule, type RequestData } from './model';
 import { useEditableRows } from './useEditableRows';
@@ -95,9 +96,16 @@ export function ChecksEditor({ doc, change }: { doc: RequestData; change(v: Chec
               )}
             </>
           )}
-          <button className="api-rule-remove" disabled={isBlank(i)} onClick={() => remove(i)}>
-            {t('common.delete')}
-          </button>
+          {!isBlank(i) && (
+            <button
+              className="api-rule-remove"
+              aria-label={t('common.delete')}
+              title={t('common.delete')}
+              onClick={() => remove(i)}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          )}
         </fieldset>
       ))}
     </div>

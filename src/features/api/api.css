@@ -9,14 +9,14 @@
 .api-sidebar-actions {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-xxs);
   padding: var(--space-sm);
 }
 .api-sidebar-actions button {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   max-width: 100%;
   min-width: 0;
   align-items: center;
@@ -146,6 +146,22 @@
 }
 .api-tree-item {
   position: relative;
+}
+.api-tree-edit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm) 0 calc(var(--space-xs) + var(--api-depth) * var(--space-md));
+}
+.api-tree-edit input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-compact);
+}
+.api-tree-edit small {
+  grid-column: 2;
+  color: var(--color-status-error);
 }
 .api-tree-item:has(.api-tree-menu) .api-tree-row {
   padding-inline-end: var(--space-xxl);

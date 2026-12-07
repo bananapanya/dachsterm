@@ -1,0 +1,19 @@
+{
+  "api.tcp.compose": "Compose message",
+  "api.tcp.preview": "Wire preview",
+  "api.tcp.payloadBytes": "Payload bytes",
+  "api.tcp.wireBytes": "Wire bytes",
+  "api.tcp.hexDump": "Hex dump",
+  "api.tcp.parsedFields": "Parsed fields",
+  "api.tcp.fieldName": "Field",
+  "api.tcp.fieldValue": "Decoded value",
+  "api.tcp.emptyPreview": "Enter a message to see the bytes it will send.",
+  "api.tcp.loadingPreview": "Calculating bytes…",
+  "api.tcp.clippedPreview": "Showing the first {shown} of {size} bytes",
+  "api.tcp.previewInputLimit": "This input is too large to preview. The maximum message size is 1 MiB.",
+  "api.tcp.beforeResolve": "Variables are resolved when sending. The preview uses the current input.",
+  "api.tcp.layoutMissing": "Choose an outgoing layout in connection settings.",
+  "api.tcp.hexExample": "e.g. 50 49 4E 47",
+  "api.tcp.noPayload": "0 bytes",
+  "api.tcp.wireFormat": "Offset · HEX · ASCII"
+}

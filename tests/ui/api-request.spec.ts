@@ -197,6 +197,8 @@ test('request origin inherits the collection and environment and can explicitly 
   await send.click();
   await expect(page.getByText('이름 해석', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: '설정', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '직접 연결', exact: true })).toBeChecked();
+  await page.getByRole('radio', { name: 'SSH 서버 경유' }).check();
   await page.getByRole('radio', { name: '직접 연결', exact: true }).check();
   await env.selectOption('');
   await send.click();

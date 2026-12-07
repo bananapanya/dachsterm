@@ -10,6 +10,7 @@ use std::time::Duration;
 use suppaftp::tokio_rustls::rustls::crypto::ring;
 use tauri::{State, ipc::Channel};
 use tokio::{sync::Semaphore, time::Instant};
+mod capture;
 mod pacing;
 mod source;
 
@@ -147,6 +148,8 @@ pub struct Sample {
     group: Group,
     group_elapsed_ms: f64,
     peak_in_flight: usize,
+    completed_ms: f64,
+    response: Option<capture::ResponseDetail>,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -171,9 +174,11 @@ async fn sample(
     index: usize,
     group: Group,
     group_start: Instant,
+    run_start: Instant,
 ) -> Sample {
     let start = Instant::now();
     let mut status = None;
+    let mut capture = None;
     let response = async {
         let mut request = client
             .request(target.method.clone(), target.url.clone())
@@ -189,23 +194,25 @@ async fn sample(
         }
         let mut response = request.send().await.map_err(exchange_error)?;
         status = Some(response.status().as_u16());
-        let mut size = 0;
+        let received = capture.insert(capture::Capture::new(response.headers()));
         while let Some(chunk) = response.chunk().await.map_err(exchange_error)? {
-            size += chunk.len();
-            if size > MAX_BODY {
+            if received.add(&chunk) > MAX_BODY {
                 return Err(Msg::NATIVE_API_MEASURE_BODY_LIMIT);
             }
         }
         Ok(())
     }
     .await;
+    let finished = Instant::now();
     Sample {
         index,
         status,
-        elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
+        elapsed_ms: (finished - start).as_secs_f64() * 1000.0,
+        completed_ms: (finished - run_start).as_secs_f64() * 1000.0,
+        response: capture.map(|received| received.finish(response.is_err())),
         error: response.err().map(Msg::text),
         group,
-        group_elapsed_ms: group_start.elapsed().as_secs_f64() * 1000.0,
+        group_elapsed_ms: (finished - group_start).as_secs_f64() * 1000.0,
         peak_in_flight: 0,
     }
 }
@@ -221,6 +228,7 @@ async fn measure(
     } else {
         0
     };
+    let run_start = Instant::now();
     let mut next = 1;
     let mut pacing = pacing::RequestStarts::new(Duration::from_millis(options.interval_ms));
     let last = if baseline > 0 {
@@ -264,7 +272,7 @@ async fn measure(
                 () = pacing.wait(), if next <= limit && pending.len() < slots => {
                     pacing.record(Instant::now());
                     peak = peak.max(pending.len() + 1);
-                    pending.push(sample(&client, target, next, group, group_start));
+                    pending.push(sample(&client, target, next, group, group_start, run_start));
                     next += 1;
                 }
             }

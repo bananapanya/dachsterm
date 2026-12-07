@@ -12,6 +12,7 @@ import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { treeKey, typeAhead } from '../../../lib/treeNavigation';
 import type { SidebarRow } from '../load/LoadList';
+import { TreeNameEditor } from './TreeNameEditor';
 import { onRequestFiled, rememberRequestFolder } from './requestFolder';
 import { markFolder } from './requestFolderDrag';
 import { canMeasure, measureTarget, dropMeasurement } from './requestMeasurement';
@@ -34,7 +35,10 @@ type Props = {
   toggle(row: ApiRow): void;
   activate(row: SidebarRow, preview?: boolean): void;
   rename(row: ApiRow): void;
-  menu(row: ApiRow, point: MenuPoint): void;
+  editingKey: string | null;
+  finishRename(): void;
+  saveName(row: ApiRow, name: string): Promise<void>;
+  menu(row: SidebarRow, point: MenuPoint): void;
   move(root: string, target: string, action: MoveAction): void;
 };
 
@@ -49,6 +53,9 @@ export function CollectionTreeView({
   menu,
   move,
   rename,
+  editingKey,
+  finishRename,
+  saveName,
 }: Props) {
   const t = useTranslation();
   const movableRows = useMemo(() => rows.filter((r) => !r.document), [rows]);
@@ -175,6 +182,21 @@ export function CollectionTreeView({
     >
       {rows.map((row, index) => {
         const directory = row.kind !== 'request';
+        if (row.key === editingKey)
+          return (
+            <TreeNameEditor
+              key={row.key}
+              row={row}
+              save={saveName}
+              finish={(newKey) => {
+                finishRename();
+                if (newKey) {
+                  select(newKey);
+                  requestAnimationFrame(() => buttons.current.get(newKey)?.focus());
+                }
+              }}
+            />
+          );
         return (
           <div className="api-tree-item" key={row.key} role="none">
             <button
@@ -217,7 +239,6 @@ export function CollectionTreeView({
                 if (!directory || row.error) activate(row);
               }}
               onContextMenu={(event) => {
-                if (row.document) return;
                 event.preventDefault();
                 event.currentTarget.focus();
                 menu(row, { x: event.clientX, y: event.clientY });
@@ -245,7 +266,7 @@ export function CollectionTreeView({
               }}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                if (event.key === 'F2' && !row.document && row.path && !row.error) {
+                if (event.key === 'F2' && !row.document && !row.error) {
                   event.preventDefault();
                   rename(row);
                   return;
@@ -255,7 +276,7 @@ export function CollectionTreeView({
                   endDrag();
                   return;
                 }
-                if (!row.document && isMenuKey(event)) {
+                if (isMenuKey(event)) {
                   event.preventDefault();
                   menu(row, anchorBelow(event.currentTarget));
                   return;
@@ -329,7 +350,7 @@ export function CollectionTreeView({
                 </span>
               )}
             </button>
-            {directory && (
+            {(directory || row.document) && (
               <button
                 type="button"
                 className="api-tree-menu"

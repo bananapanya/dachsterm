@@ -15,7 +15,7 @@ export function RequestContext({
       {origin && (
         <div className="api-request-context">
           <label htmlFor={id} id={id + '-label'}>
-            {t('tools.sourcePicker.origin')}
+            {t('api.origin.connection')}
           </label>
           <button id={id} aria-label={origin} aria-describedby={id + '-label'} onClick={showOrigin}>
             {origin}

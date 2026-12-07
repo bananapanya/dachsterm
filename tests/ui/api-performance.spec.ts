@@ -89,8 +89,8 @@ test('server results chart and error rate describe the completed HTTP samples', 
     results.getByText('응답 시간 중앙값 차이(동시 − 직렬) 5 ms · 직렬 3건, 동시 3건'),
   ).toBeVisible();
   await expect(parallel.getByText('관측된 최대 동시 요청 수')).toBeVisible();
-  await expect(results.getByRole('row', { name: /3 직렬 기준 500 86 ms HTTP 오류/ })).toBeVisible();
-  await expect(results.locator('dt', { hasText: '응답 시간 p95' })).toHaveCount(0);
+  await expect(results.getByRole('row', { name: /요청 3 상세 직렬 기준 500 86 ms/ })).toBeVisible();
+  await expect(results.getByText('응답 시간 p95', { exact: true }).locator('+ dd')).toHaveText('—');
   await expect(results.getByText(/p95는 완전한 HTTP 응답이 20건/)).toBeVisible();
   const pane = page.getByTestId('api-server-measure');
   expect(await pane.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(360);
@@ -135,8 +135,12 @@ test('single HTTP sample shows its status and duration and enforces numeric slot
   const result = page.getByRole('region', { name: '측정 결과' });
   await expect(result.getByRole('cell', { name: '200', exact: true })).toBeVisible();
   await expect(result.getByRole('cell', { name: '22 ms' })).toBeVisible();
-  await expect(result.getByRole('img')).toHaveCount(0);
-  await expect(result.getByRole('term')).toHaveCount(0);
+  await expect(result.getByRole('img')).toHaveCount(2);
+  await expect(result.getByText('처리량', { exact: true }).locator('+ dd')).toHaveText('—');
+  await expect(result.getByText('응답 시간 p50', { exact: true }).locator('+ dd')).toHaveText(
+    '22 ms',
+  );
+  await expect(result.getByText('응답 시간 p95', { exact: true }).locator('+ dd')).toHaveText('—');
 });
 
 test('the plan uses one request budget and millisecond start intervals, and keeps completed results at the deadline', async ({
@@ -172,3 +176,71 @@ test('the plan uses one request budget and millisecond start intervals, and keep
   ).toHaveCount(2);
   expect(await page.evaluate(() => Reflect.get(window, 'measurementIntervalMs'))).toBe(1001);
 });
+
+test('p95 becomes available after twenty complete HTTP responses, including HTTP errors', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/server-measurement.html?twenty');
+  await page.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('20');
+  await page.getByRole('button', { name: '실행', exact: true }).click();
+  const result = page.getByRole('region', { name: '측정 결과' });
+  const p95 = result.getByText('응답 시간 p95', { exact: true });
+  await expect(p95.locator('+ dd')).toHaveText('—');
+  await expect(result.getByRole('status')).toHaveText('완료');
+  await expect(p95.locator('+ dd')).toHaveText('122 ms');
+  await expect(p95.locator('..')).toContainText('완전한 HTTP 응답 20건');
+});
+
+for (const width of [360, 1200]) {
+  test(`measurement opens results immediately and inspects the selected HTTP exchange at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/tests/ui/fixtures/server-measurement.html?details');
+    const pane = page.getByTestId('api-server-measure');
+    await pane.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('6');
+    await pane.getByRole('button', { name: '실행', exact: true }).press('Enter');
+    const resultTab = pane.getByRole('tab', { name: '측정 결과' });
+    await expect(resultTab).toBeFocused();
+    const results = pane.getByRole('region', { name: '측정 결과' });
+    await expect(results.getByRole('img')).toHaveCount(2);
+    await expect(results.getByRole('status')).toHaveText('완료');
+    await expect(results.getByText('오류율', { exact: true }).locator('+ dd')).toHaveText('33.33%');
+    await expect(results.getByText('처리량', { exact: true }).locator('+ dd')).toHaveText(
+      '6.67 건/초',
+    );
+    // Request 2 completed first. Selection follows the request number as results are inserted.
+    const selected = (i: number) =>
+      results.getByRole('region', { name: '요청 ' + i + ' 상세', exact: true });
+    const rowButton = (i: number) =>
+      results.getByRole('button', { name: '요청 ' + i + ' 상세', exact: true });
+    await expect(selected(2)).toContainText('"request": 2');
+    await selected(2)
+      .getByText(/응답 헤더 \(/)
+      .click();
+    await expect(selected(2)).toContainText('X-Sample');
+    await expect(selected(2)).toContainText('••••');
+    await expect(results).not.toContainText('fixture-secret');
+    await selected(2).getByRole('button', { name: '본문 서식' }).press('Enter');
+    await expect(selected(2).locator('pre')).toHaveText('{"request":2}');
+    await rowButton(2).press('ArrowDown');
+    await expect(selected(3)).toContainText('HTTP 500');
+    await rowButton(3).press('ArrowDown');
+    await expect(selected(4)).toContainText('Connection closed');
+    await expect(selected(4)).toContainText('수신한 응답 정보가 없습니다.');
+    await rowButton(5).click();
+    await expect(selected(5)).toContainText('Base64');
+    await expect(selected(5).locator('pre')).toHaveText('AQID');
+    await rowButton(5).press('End');
+    await expect(selected(6)).toContainText(/앞 16 KiB/);
+    await selected(6)
+      .getByText(/응답 헤더 \(/)
+      .click();
+    await expect(selected(6)).toContainText('헤더 일부만 표시합니다.');
+    await resultTab.press('Home');
+    await expect(pane.getByRole('spinbutton', { name: '요청 수', exact: true })).toHaveValue('6');
+    await pane.getByRole('tab', { name: '설정', exact: true }).press('End');
+    await expect(selected(6)).toBeVisible();
+    expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  });
+}

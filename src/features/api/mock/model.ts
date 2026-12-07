@@ -138,6 +138,12 @@ export async function mockFromFolder(row: ApiRow, name: string) {
     port: 0,
     routes: routes.length ? routes : [newRoute()],
   };
-  await call('api_mock_save', { root: row.root, name, document });
+  const saved = await call<{ name: string }>('api_mock_save', {
+    root: row.root,
+    name,
+    document,
+    uniqueName: true,
+  });
   window.dispatchEvent(new Event(mockChanged));
+  return saved.name;
 }

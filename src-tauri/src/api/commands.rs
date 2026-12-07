@@ -78,6 +78,7 @@ pub async fn api_collection_new(
     name: String,
     parent: Option<String>,
     reuse_managed: Option<bool>,
+    unique_name: Option<bool>,
 ) -> Result<String> {
     with_collection_state(app, move |state| {
         let name = name.trim();
@@ -89,7 +90,20 @@ pub async fn api_collection_new(
                 return Err(super::files::INVALID_TARGET.into());
             }
         }
-        let root = parent.join(name);
+        let name = if unique_name.unwrap_or(false) {
+            let open = state.store.api_collection_paths()?;
+            let aliases = open.iter().filter_map(|root| {
+                let root = std::path::Path::new(root);
+                (root.parent() == Some(parent.as_path()))
+                    .then(|| collection::identity(root).ok())
+                    .flatten()
+                    .map(|(_, label)| label)
+            });
+            super::names::available_with_names(&parent, name, "", aliases)?
+        } else {
+            name.to_owned()
+        };
+        let root = parent.join(&name);
         if reuse && root.try_exists().map_err(crate::failure::disk)? {
             let checked = collection::canonical_root(&root)?;
             collection::identity(&checked)?;
@@ -99,7 +113,7 @@ pub async fn api_collection_new(
             .prefix(".collection-")
             .tempdir_in(&parent)
             .map_err(crate::failure::disk)?;
-        collection::create(staging.path(), name)?;
+        collection::create(staging.path(), &name)?;
         super::mutations::rename_new(staging.path(), &root)?;
         register(&state.store, path_text(&root)?, None)
     })
@@ -145,10 +159,17 @@ pub async fn api_tree_apply(
     app: AppHandle,
     root: String,
     destination_root: Option<String>,
-    action: TreeAction,
-) -> Result<()> {
+    mut action: TreeAction,
+    unique_name: Option<bool>,
+) -> Result<Option<String>> {
     with_collections(app, move |store| {
-        apply(store, &root, destination_root.as_deref(), action)
+        let name = if unique_name.unwrap_or(false) {
+            Some(action.allocate_name(&registered(store, &root)?)?)
+        } else {
+            None
+        };
+        apply(store, &root, destination_root.as_deref(), action)?;
+        Ok(name)
     })
     .await
 }

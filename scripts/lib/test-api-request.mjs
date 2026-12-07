@@ -276,9 +276,9 @@ export async function testApiRequest(page, root, file, privateDir) {
     await method.selectOption('PATCH');
     await request.click({ button: 'right' });
     await page.getByRole('menuitem', { name: /^이름 바꾸기(?:\s*F2)?$/ }).click();
-    const dialog = page.getByRole('dialog', { name: '이름 바꾸기' });
-    await dialog.getByRole('textbox').fill('새 집계');
-    await dialog.getByRole('button', { name: '이름 바꾸기', exact: true }).click();
+    const rename = page.getByRole('textbox', { name: '이름 바꾸기' });
+    await rename.fill('새 집계');
+    await rename.press('Enter');
     await expect(page.getByRole('tab', { name: /새 집계/ })).toBeVisible();
     await expect(method).toHaveValue('PATCH');
     await page.getByRole('button', { name: '내 수정으로 저장' }).click();

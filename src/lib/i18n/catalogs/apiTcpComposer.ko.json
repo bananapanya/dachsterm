@@ -1,0 +1,19 @@
+{
+  "api.tcp.compose": "메시지 작성",
+  "api.tcp.preview": "전송 바이트 미리보기",
+  "api.tcp.payloadBytes": "본문 바이트",
+  "api.tcp.wireBytes": "전송 바이트",
+  "api.tcp.hexDump": "HEX 덤프",
+  "api.tcp.parsedFields": "전문 필드",
+  "api.tcp.fieldName": "필드",
+  "api.tcp.fieldValue": "해석된 값",
+  "api.tcp.emptyPreview": "내용을 입력하면 전송할 바이트를 볼 수 있습니다.",
+  "api.tcp.loadingPreview": "바이트 계산 중…",
+  "api.tcp.clippedPreview": "앞 {shown}바이트 표시 · 전체 {size}바이트",
+  "api.tcp.previewInputLimit": "미리보기 입력이 너무 큽니다. 최대 메시지 크기는 1 MiB입니다.",
+  "api.tcp.beforeResolve": "변수 참조는 전송 시 치환됩니다. 미리보기에는 현재 입력값을 사용합니다.",
+  "api.tcp.layoutMissing": "연결 설정에서 보낼 전문 레이아웃을 선택하세요.",
+  "api.tcp.hexExample": "예: 50 49 4E 47",
+  "api.tcp.noPayload": "0바이트",
+  "api.tcp.wireFormat": "오프셋 · HEX · ASCII"
+}

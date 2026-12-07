@@ -78,6 +78,8 @@ pub enum Query {
         name: String,
         document: Value,
         revision: Option<String>,
+        #[serde(rename = "uniqueName")]
+        unique_name: Option<bool>,
     },
     History {
         name: String,
@@ -128,16 +130,25 @@ fn catalog(state: &AppState, root: &str, query: Query) -> Result<Value> {
             name,
             document,
             revision,
+            unique_name,
         } => {
             let document = super::load::definition(&document)?;
-            let file = def_path(&dir(&collection, "loads")?, &name)?;
+            let dir = dir(&collection, "loads")?;
+            let name = if revision.is_none() {
+                super::names::for_create(&dir, &name, ".load.json", unique_name.unwrap_or(false))?
+            } else {
+                name
+            };
+            let file = def_path(&dir, &name)?;
             if let Some(want) = &revision
                 && snapshot(&file)?["revision"] != *want
             {
                 return Err(crate::ui_text::MessageKey::NATIVE_API_COLLECTION_FILE_CONFLICT.into());
             }
             files::write_json(&file, &document, revision.is_some())?;
-            snapshot(&file)
+            let mut saved = snapshot(&file)?;
+            saved["name"] = json!(name);
+            Ok(saved)
         }
         Query::History { name } => {
             let home = scope(state, root)?;

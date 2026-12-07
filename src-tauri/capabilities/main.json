@@ -54,6 +54,7 @@
     "allow-api-tcp-layout-save",
     "allow-api-tcp-open",
     "allow-api-tcp-write",
+    "allow-api-tcp-preview",
     "allow-api-tcp-poll",
     "allow-api-tcp-close",
     "allow-api-tcp-export",

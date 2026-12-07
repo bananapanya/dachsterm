@@ -165,7 +165,7 @@ export default function RequestPane({
               <strong>{displayedName}</strong>
             </span>
             <RequestContext
-              origin={origin.picker.mode === 'remote' ? origin.label : undefined}
+              origin={origin.routeLabel}
               showOrigin={() => setSection('settings')}
               active={active}
               environments={environmentState.state?.environments ?? []}
@@ -288,10 +288,6 @@ export default function RequestPane({
                       profiles={profiles}
                       live={live}
                       disconnected={origin.needsAttention && origin.picker.link.status === 'none'}
-                      inheritance={{
-                        ...origin.inherit,
-                        label: t('api.origin.inherit', { name: origin.inherit.label }),
-                      }}
                     />
                     {origin.missing && <span role="alert">{origin.label}</span>}
                   </div>

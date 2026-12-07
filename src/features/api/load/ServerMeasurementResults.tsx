@@ -1,13 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
+import { MeasurementCharts } from './MeasurementCharts';
+import { MeasurementSamples } from './MeasurementSamples';
 import { number } from './model';
-import {
-  compareMedians,
-  isServerError,
-  summarizeGroup,
-  type MeasureGroup,
-  type ServerRun,
-} from './serverRun';
+import { compareMedians, summarizeGroup, type MeasureGroup, type ServerRun } from './serverRun';
 
 const phaseKeys = {
   running: 'api.load.running',
@@ -17,51 +13,6 @@ const phaseKeys = {
   complete: 'api.load.finished',
   failed: 'api.load.failed',
 } as const;
-
-function LatencyTrend({ run, elapsedMs }: { run: ServerRun; elapsedMs: number }) {
-  const t = useTranslation();
-  const top = Math.max(1, Math.ceil(Math.max(...run.samples.map((s) => s.elapsedMs))));
-  const end = Math.max(elapsedMs, run.samples.at(-1)?.completedMs ?? 0, 1);
-  return (
-    <figure className="api-measure-trend">
-      <figcaption>
-        <strong>{t('api.measure.trend')}</strong>
-        <span className="api-measure-legend">
-          <i />
-          {t('api.measure.response')} <i className="failed" />
-          {t('api.load.errors')}
-        </span>
-      </figcaption>
-      <div
-        className="api-measure-plot"
-        role="img"
-        aria-label={t('api.measure.plotLabel', {
-          count: run.samples.length,
-          top,
-          end: number(end / 1000),
-        })}
-      >
-        <span className="api-measure-y-axis">{top} ms</span>
-        <span className="api-measure-y-zero">0 ms</span>
-        <div className="api-measure-dots">
-          {run.samples.map((s) => (
-            <i
-              key={s.index}
-              className={isServerError(s) ? 'failed' : undefined}
-              style={{
-                left: (s.completedMs / end) * 100 + '%',
-                bottom: (s.elapsedMs / top) * 100 + '%',
-              }}
-              title={t('api.measure.point', { index: s.index, value: number(s.elapsedMs) })}
-            />
-          ))}
-        </div>
-        <span className="api-measure-x-start">0 s</span>
-        <span className="api-measure-x-end">{number(end / 1000)} s</span>
-      </div>
-    </figure>
-  );
-}
 
 function Summary({
   plan,
@@ -145,22 +96,48 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
     const timer = window.setInterval(() => setWall(performance.now() - run.started), 500);
     return () => window.clearInterval(timer);
   }, [running, run.started]);
-  const elapsedMs = running ? Math.max(wall, run.elapsedMs) : run.elapsedMs;
   const { samples } = run;
+  const lastCompletion = Math.max(0, ...samples.map((s) => s.completedMs));
+  const elapsedMs = Math.max(lastCompletion, run.elapsedMs, running ? wall : 0);
   const buckets = run.groups.map((plan) => ({
     plan,
     summary: summarizeGroup(samples.filter((s) => s.group === plan.group)),
   }));
-  const multiple = run.count > 1;
-  const ms = (value: number) => t('api.measure.ms', { value: number(value) });
+  const total = summarizeGroup(samples);
   const stopCode = samples.find((s) => s.status === 429 || s.status === 503)?.status;
   const phase = run.phase === 'complete' && stopCode ? 'stopped' : run.phase;
+  const compared = buckets.length === 2;
   const comparison =
     phase === 'complete' &&
-    buckets.length === 2 &&
+    compared &&
     buckets.every(({ plan, summary }) => summary.count === plan.count)
       ? compareMedians(buckets[0].summary, buckets[1].summary)
       : undefined;
+  const duration = phase === 'complete' && lastCompletion > 0 ? lastCompletion : elapsedMs;
+  const rate = samples.length >= 2 && duration > 0 ? (samples.length * 1000) / duration : undefined;
+  const latencyCount = t('api.measure.latencyCount', { count: total.transfers });
+  const values = [
+    [
+      t('api.measure.completionRate'),
+      rate === undefined ? '—' : number(rate) + ' ' + t('api.measure.rateUnit'),
+      t('api.measure.planFraction', { count: total.count, budget: run.count }),
+    ],
+    [
+      t('api.measure.failures'),
+      total.count ? number((100 * total.errors) / total.count) + '%' : '—',
+      t('api.measure.countFraction', { errors: total.errors, count: total.count }),
+    ],
+    [
+      t('api.measure.latencyP50'),
+      total.p50 == null ? '—' : t('api.measure.ms', { value: number(total.p50) }),
+      latencyCount,
+    ],
+    [
+      t('api.measure.latencyP95'),
+      total.transfers < 20 ? '—' : t('api.measure.ms', { value: number(total.p95) }),
+      latencyCount,
+    ],
+  ];
   return (
     <section className="api-measure-report" aria-label={t('api.measure.results')}>
       <header className="api-measure-results">
@@ -169,62 +146,59 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
         <p>
           <strong>{run.method}</strong> {run.url}
         </p>
-        {stopCode && <p>{t('api.measure.stopCode', { status: stopCode })}</p>}
+        {stopCode && (
+          <p className="api-measure-error">{t('api.measure.stopCode', { status: stopCode })}</p>
+        )}
         {phase === 'deadline' && (
           <p>{t('api.measure.partial', { completed: samples.length, count: run.count })}</p>
         )}
       </header>
-      {(multiple || !samples.length) && (
-        <div className="api-measure-progress">
-          <div>
+      <div className="api-measure-progress">
+        <div>
+          <span>
+            {t('api.measure.completed')}{' '}
+            <strong>
+              {samples.length} / {run.count}
+            </strong>
+          </span>
+          <span>
+            {t('api.measure.concurrentSummary', {
+              count: Math.max(...run.groups.map((g) => g.slots)),
+            })}
+          </span>
+          <span>
+            {t('api.measure.duration', { seconds: number(Math.floor(elapsedMs / 100) / 10) })}
+          </span>
+        </div>
+        <progress aria-label={t('api.measure.completed')} value={samples.length} max={run.count} />
+      </div>
+      <dl className="api-measure-kpis">
+        {values.map(([label, value, note]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+            <dd className="api-measure-note">{note}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="api-measure-note">
+        {t('api.measure.metricsHelp')} {t('api.measure.percentileHelp')}
+      </p>
+      <MeasurementCharts samples={samples} elapsedMs={duration} />
+      {!compared && total.count > 0 && (
+        <p className="api-measure-run-stats">
+          {t('api.measure.peak')} <strong>{total.peakInFlight || '—'}</strong>
+          {!!total.statuses.length && (
             <span>
-              {t('api.measure.completed')}{' '}
+              {t('api.measure.codes')}{' '}
               <strong>
-                {samples.length} / {run.count}
+                {total.statuses.map(([code, count]) => code + ' × ' + count).join(' · ')}
               </strong>
             </span>
-            {multiple && (
-              <span>
-                {t('api.measure.concurrentSummary', {
-                  count: Math.max(...run.groups.map((g) => g.slots)),
-                })}
-              </span>
-            )}
-            <span>
-              {t('api.measure.duration', { seconds: number(Math.floor(elapsedMs / 100) / 10) })}
-            </span>
-          </div>
-          <progress
-            aria-label={t('api.measure.completed')}
-            value={samples.length}
-            max={run.count}
-          />
-        </div>
-      )}
-      {!multiple && samples[0] && (
-        <div className="api-measure-snapshot">
-          <table aria-label={t('api.measure.samples')}>
-            <thead>
-              <tr>
-                <th scope="col">{t('api.measure.status')}</th>
-                <th scope="col">{t('api.measure.elapsed')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className={isServerError(samples[0]) ? 'api-measure-error' : undefined}>
-                  {samples[0].status ?? '—'}
-                </td>
-                <td>{ms(samples[0].elapsedMs)}</td>
-              </tr>
-            </tbody>
-          </table>
-          {isServerError(samples[0]) && (
-            <p className="api-measure-error">{samples[0].error ?? t('api.measure.httpError')}</p>
           )}
-        </div>
+        </p>
       )}
-      {multiple && (buckets.length === 2 || samples.length > 1) && (
+      {compared && (
         <>
           <div className="api-measure-comparison">
             {buckets.map(({ plan, summary }) => (
@@ -236,46 +210,14 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
               {t('api.measure.medianCompare', { ...comparison, delta: number(comparison.delta) })}
             </p>
           )}
-          <p className="api-measure-note">
-            {t('api.measure.rateHelp')} {t('api.measure.percentileHelp')}
-          </p>
         </>
       )}
-      {multiple && !!samples.length && (
-        <>
-          {samples.length > 1 && <LatencyTrend run={run} elapsedMs={elapsedMs} />}
-          <table aria-label={t('api.measure.samples')}>
-            <caption>{t('api.measure.samples')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('api.measure.sample')}</th>
-                {buckets.length === 2 && <th scope="col">{t('api.measure.groupColumn')}</th>}
-                <th scope="col">{t('api.measure.status')}</th>
-                <th scope="col">{t('api.measure.elapsed')}</th>
-                <th scope="col">{t('api.load.errors')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {samples.map((s) => (
-                <tr key={s.index}>
-                  <th scope="row">{s.index}</th>
-                  {buckets.length === 2 && (
-                    <td>
-                      {t(
-                        s.group === 'baseline' ? 'api.measure.baseline' : 'api.measure.concurrent',
-                      )}
-                    </td>
-                  )}
-                  <td>{s.status ?? '—'}</td>
-                  <td>{ms(s.elapsedMs)}</td>
-                  <td className={isServerError(s) ? 'api-measure-error' : undefined}>
-                    {s.error ?? (isServerError(s) ? t('api.measure.httpError') : '—')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+      {samples.length ? (
+        <MeasurementSamples run={run} />
+      ) : (
+        <p className="api-measure-note">
+          {t(running ? 'api.measure.awaitSamples' : 'api.measure.noSamples')}
+        </p>
       )}
     </section>
   );

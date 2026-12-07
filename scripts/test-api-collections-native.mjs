@@ -23,6 +23,7 @@ import {
 } from './lib/test-api-request.mjs';
 import { testApiServerPerformance } from './lib/test-api-server-performance.mjs';
 import { testApiTcp } from './lib/test-api-tcp.mjs';
+import { testQuickCreate } from './lib/test-api-quick-create.mjs';
 import { testApiExchange } from './lib/test-api-exchange.mjs';
 import { answerPicker } from './lib/native-picker.mjs';
 import { foldSidebar, showSidebarView } from './native-workspace.mjs';
@@ -56,10 +57,11 @@ const menu = async (text, action) => {
 };
 const create = async (parent, action, name) => {
   await menu(parent, action);
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').fill(name);
-  await dialog.getByRole('button', { name: '만들기', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  if (action === '새 요청') await item('새 요청').press('F2');
+  const edit = page.getByRole('textbox', { name: '이름 바꾸기' });
+  await edit.fill(name);
+  await edit.press('Enter');
+  await expect(edit).toBeHidden();
 };
 try {
   await Promise.all([mkdir(data), mkdir(archive)]);
@@ -73,7 +75,7 @@ try {
   await showSidebarView(page, 'API');
   await testSaveFirstCollection(page, data);
   await page.getByRole('button', { name: '컬렉션 추가' }).click();
-  await page.getByRole('menuitem', { name: '새 컬렉션 만들기' }).click();
+  await page.getByRole('menuitem', { name: '지정한 폴더에 컬렉션 만들기…' }).click();
   const nameDialog = page.getByRole('dialog', { name: '새 컬렉션 만들기' });
   await expect(nameDialog.getByRole('textbox')).toBeFocused();
   await expect(nameDialog.getByRole('textbox')).toHaveValue('');
@@ -131,8 +133,9 @@ try {
   await dialog.getByRole('textbox').fill('복제본');
   await dialog.getByRole('button', { name: '복제', exact: true }).click();
   await menu('복제본', '이름 바꾸기');
-  await dialog.getByRole('textbox').fill('집계 사본');
-  await dialog.getByRole('button', { name: '이름 바꾸기', exact: true }).click();
+  const inlineName = page.getByRole('textbox', { name: '이름 바꾸기' });
+  await inlineName.fill('집계 사본');
+  await inlineName.press('Enter');
   await expect(item('집계 사본')).toBeVisible();
   assert.equal((await json(path.join(archive, '집계 사본.req.json'))).name, '집계 사본');
   await menu('집계 사본', '삭제');
@@ -199,6 +202,7 @@ try {
   await testMockTraffic(page, newRoot);
   await showSidebarView(page, 'API');
   await testMeasureFromHistoryAndCollection(page);
+  await testQuickCreate(page);
 } finally {
   try {
     await app?.stop();

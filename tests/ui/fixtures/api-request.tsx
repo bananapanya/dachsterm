@@ -6,6 +6,9 @@ import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
 import type { RequestData, Snapshot } from '../../../src/features/api/request/model';
 import type { HttpResponse } from '../../../src/features/api/response/types';
+import { defaults as tcpDefaults } from '../../../src/features/api/tcp/model';
+import { tcpCommands, workbenchConfig } from './api-tcp';
+import '../../../src/app/workspaceGrid.css';
 import '../../../src/app/styles.css';
 const root = '/workspace/Orders',
   path = 'draft.req.json';
@@ -23,7 +26,33 @@ if (new URLSearchParams(location.search).has('schema')) {
   };
 }
 const tcpFixture = new URLSearchParams(location.search).has('tcp');
-if (tcpFixture) snap.document.name = 'Inventory TCP';
+const tcpWorkbench = new URLSearchParams(location.search).has('tcpWorkbench');
+const invokeTcp = tcpCommands(
+  new URLSearchParams(location.search).has('tcpConfigured'),
+  tcpWorkbench,
+);
+if (tcpFixture) {
+  snap.document.name = 'Inventory TCP';
+  snap.document.method = 'TCP';
+  if (tcpWorkbench) snap.document.tcp = structuredClone(workbenchConfig);
+  if (new URLSearchParams(location.search).has('tcpConfigured')) {
+    snap.document.tcp = {
+      ...tcpDefaults,
+      port: 7000,
+      tls: true,
+      timeoutMs: 3500,
+      encoding: 'cp949',
+      framing: { kind: 'length', format: 'ascii', width: 5, includesHeader: true },
+      sendLayout: 'OrderOut',
+      receiveLayout: 'LegacyReceipt',
+      correlation: 'orderId',
+    };
+  }
+}
+if (new URLSearchParams(location.search).has('variableRows')) {
+  snap.document.variables = [{ name: 'token', value: 'v1', description: 'request' }];
+  snap.document.preRequest = [{ name: 'nonce', value: 'v2', enabled: false }];
+}
 const headerTableSample = new URLSearchParams(location.search).has('headerTable');
 if (headerTableSample) {
   snap.document.url = 'https://example.test/orders?limit=25&sort=created_at';
@@ -180,7 +209,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           })),
         };
       }
-      if (command === 'api_runner_results' || command === 'api_tcp_layouts') return [];
+      if (command === 'api_runner_results') return [];
+      if (command.startsWith('api_tcp_')) return invokeTcp(command, args);
       if (command === 'api_runner_start') {
         const steps = args.steps as { path: string }[];
         const { repeats } = args.options as { repeats: number };
@@ -316,7 +346,11 @@ function Fixture() {
   const [dirty, setDirty] = useState(false);
   const [env, setEnv] = useState(false);
   return (
-    <div style={{ height: '85vh', width: '100%' }} data-dirty={dirty}>
+    <div
+      className={tcpWorkbench ? 'pane-cell' : undefined}
+      style={{ height: '85vh', width: '100%' }}
+      data-dirty={dirty}
+    >
       {TcpPane ? (
         <TcpPane {...access} root={root} path={path} active onDirtyChange={setDirty} />
       ) : RunnerPane ? (

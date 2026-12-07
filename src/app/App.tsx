@@ -603,25 +603,21 @@ export function App() {
                   name={activeSession(group)?.profile.name ?? ''}
                 />
               )}
-              start={
-                tabs.length || hasPreview || tools.order.length
-                  ? undefined
-                  : {
-                      tab: (active, select) => (
-                        <PlainTab title={t('welcome.tab')} active={active} select={select} />
-                      ),
-                      page: (
-                        <Welcome
-                          newConnection={() => setForm(blankProfile())}
-                          openLocal={() => setLocalOpen(true)}
-                          showRecent={() => {
-                            tree.unfold('recent');
-                            void showSidebar('connections');
-                          }}
-                        />
-                      ),
-                    }
-              }
+              start={{
+                tab: (active, select) => (
+                  <PlainTab title={t('welcome.tab')} active={active} select={select} />
+                ),
+                page: (
+                  <Welcome
+                    newConnection={() => setForm(blankProfile())}
+                    openLocal={() => setLocalOpen(true)}
+                    showRecent={() => {
+                      tree.unfold('recent');
+                      void showSidebar('connections');
+                    }}
+                  />
+                ),
+              }}
             />
           </main>
         </div>

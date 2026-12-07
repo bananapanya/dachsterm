@@ -75,14 +75,12 @@ export function CollectionToolbar({
 export function SidebarActions({
   newRequest,
   measure,
-  importFile,
   view,
   choose,
   prefix,
 }: {
   newRequest(): void;
   measure(): void;
-  importFile(): void;
   view: ApiSidebarView;
   choose(view: ApiSidebarView): void;
   prefix: string;
@@ -101,15 +99,6 @@ export function SidebarActions({
         >
           <Icon name="plus" size={14} />
           {t('api.newRequest')}
-        </button>
-        <button
-          type="button"
-          title={t('api.exchange.import')}
-          aria-label={t('api.exchange.import')}
-          onClick={importFile}
-        >
-          <Icon name="download" size={14} />
-          <span>{t('api.exchange.import')}</span>
         </button>
         <button
           type="button"

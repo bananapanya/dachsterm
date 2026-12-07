@@ -326,7 +326,7 @@ test.describe('a document opened from the tools menu, with no terminal', () => {
     await expect(tab(page, noteName)).toHaveCSS('font-style', 'normal');
     await expect(editor(page)).toContainText('메모');
     await expect(page.locator('.file-tab-banner')).toHaveCount(0);
-    await expect(tab(page, '시작하기')).toBeVisible();
+    await expect(tab(page, '시작하기')).toHaveCount(0);
 
     await editor(page).click();
     await page.keyboard.type('추가');
