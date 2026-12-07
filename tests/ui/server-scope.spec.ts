@@ -125,15 +125,18 @@ test('the tree marks only sessions with something open, and each mark goes there
   await expect(focused).toHaveText('session:t2');
 });
 
-test('the marks keep their size in a narrow sidebar while the address gives way', async ({
-  page,
-}) => {
+test('a narrow sidebar keeps the full address above multiple open marks', async ({ page }) => {
   await page.goto(fixture('ssh', 200));
   const row = page.locator('.conn-tree article', { hasText: 'prod-web' });
   const marks = row.locator('.session-open');
   await expect(marks).toBeVisible();
   const rowBox = (await row.boundingBox())!;
   const marksBox = (await marks.boundingBox())!;
+  const address = row.locator('.row-detail');
+  await expect(address).toHaveText('deploy@web.example:22');
+  expect(await address.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const addressBox = (await address.boundingBox())!;
+  expect(marksBox.y).toBeGreaterThanOrEqual(addressBox.y + addressBox.height);
   expect(marksBox.x + marksBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
   for (const mark of await row.locator('.session-open-mark').all()) {
     const box = (await mark.boundingBox())!;

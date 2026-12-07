@@ -29,6 +29,7 @@ export function RemoteTransferTray({
   open,
 }: Props) {
   const [trayChoice, setTrayChoice] = useState<boolean | null>(null);
+  const running = transfers.filter((transfer) => transfer.status === 'running').length;
   const trayOpen =
     trayChoice ?? (edits.length > 0 || transfers.some((t) => t.status !== 'completed'));
   const resolve = (edit: ExternalEdit, choice: 'retry' | 'pause' | 'reload') =>
@@ -48,11 +49,7 @@ export function RemoteTransferTray({
     >
       <summary className="tray-heading">
         <span>{tr('sftp.filePanel.transferAndEdit')}</span>
-        <small>
-          {richText('sftp.filePanel.inProgress', {
-            value1: transfers.filter((t) => t.status === 'running').length,
-          })}
-        </small>
+        {running > 0 && <small>{tr('sftp.filePanel.inProgress', { value1: running })}</small>}
       </summary>
       <label className="transfer-policy">
         {tr('sftp.filePanel.duplicateFileFromNewTransfer')}

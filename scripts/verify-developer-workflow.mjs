@@ -212,6 +212,9 @@ export async function verifyDeveloperWorkflow({
  * alone by test-native.mjs with `--git-write-only` (`npm run test:git-write:ssh`).
  */
 export async function verifyGitWrite({ page, pane, command, shell, setStage }) {
+  const terminalKey = await page
+    .locator('.tab-strip[data-focused-group="true"] .session-tab.selected')
+    .getAttribute('data-tab-key');
   const work = '/tmp/dachsterm-git-write';
   const remote = `${work}-remote.git`;
   const git = (args) => shell(`git -C ${work} ${args}`);
@@ -370,6 +373,8 @@ export async function verifyGitWrite({ page, pane, command, shell, setStage }) {
     await verifyFileHistory({ page, view, git, shell, work, rows, row, menu, dialog });
     await verifyLineStage({ page, view, git, shell, work, row, dialog, setStage });
     await verifyChangeMarks({ page, view, git, shell, work, row, menu, dialog, setStage });
+    // The file checks can leave a diff tab active. The next command is entered in the SSH shell.
+    await page.locator(`[data-tab-key="${terminalKey}"]`).getByRole('tab').click();
     await verifyRemotes({ view, shell, command, menu, dialog, setStage });
   } finally {
     shell(`rm -rf ${work} ${remote}`);

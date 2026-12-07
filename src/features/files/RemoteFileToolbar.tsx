@@ -13,7 +13,7 @@ type Props = {
 
 export function RemoteFileToolbar({ up, reload, working, canPaste, paste, create, upload }: Props) {
   return (
-    <div className="file-actions" role="group" aria-label={tr('sftp.filePanel.fileOperation')}>
+    <>
       <FileAction label={tr('sftp.filePanel.parentFolder')} icon="up" onClick={up} />
       <FileAction label={tr('sftp.filePanel.refreshFiles')} icon="refresh" onClick={reload} />
       <span className="file-actions-gap" />
@@ -42,6 +42,6 @@ export function RemoteFileToolbar({ up, reload, working, canPaste, paste, create
         disabled={!canPaste || working}
         onClick={paste}
       />
-    </div>
+    </>
   );
 }

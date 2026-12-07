@@ -616,20 +616,6 @@ main {
   opacity: 0.7;
   margin-bottom: var(--space-md);
 }
-.empty-capabilities {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-xs-plus);
-  margin-top: var(--space-lg-plus);
-}
-.empty-capabilities span {
-  font-size: var(--font-caption);
-  border: var(--border-width-default) solid var(--color-border-subtle);
-  border-radius: var(--radius-xs);
-  padding: var(--space-xs) var(--space-xs-plus);
-  color: var(--color-text-secondary);
-}
 .files {
   overflow: auto;
 }
@@ -1010,19 +996,6 @@ main {
 
 /* Short-lived credential disclosure. */
 
-.file-filter {
-  display: flex;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-sm-plus);
-}
-.file-filter input {
-  min-width: 0;
-  flex: 1;
-}
-.file-filter select {
-  max-width: 98px;
-  font-size: var(--font-caption);
-}
 .ftp-pane {
   position: relative;
   width: 100%;
@@ -1048,9 +1021,6 @@ main {
 }
 .ftp-pane .file-toolbar button {
   font-size: var(--font-small);
-}
-.ftp-pane .file-filter select {
-  max-width: 160px;
 }
 
 .permission-grid {

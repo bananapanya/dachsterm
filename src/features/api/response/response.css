@@ -63,6 +63,24 @@
 .api-warning {
   color: var(--color-status-error);
 }
+.api-soap-fault {
+  flex: 0 1 auto;
+  max-height: 35%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-xs) var(--space-sm);
+  border-inline-start: var(--border-width-focus) solid var(--color-status-error);
+  background: var(--color-surface-subtle);
+}
+.api-soap-fault :is(p, pre) {
+  margin: var(--space-xs) 0;
+}
+.api-soap-fault details {
+  color: var(--color-text-primary);
+}
+.api-soap-fault pre {
+  white-space: pre-wrap;
+}
 .api-response-nav button {
   height: var(--control-height);
   min-height: 0;

@@ -14,6 +14,7 @@ import { childPath, selectionAfterClick, withoutNested } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
 import { FileAction, FileListArea, FileTreeRow, formatBytes, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
+import { FileListTools, FileOptions } from './FileListTools';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { LocalFileDialog, saveEditor, type LocalFileOperation } from './LocalFileDialog';
 
@@ -25,13 +26,9 @@ const shareClipboard = (value: Clipboard | null) => {
   sharedClipboard = value;
 };
 
-export function LocalFilePanel({
-  session,
-  target,
-}: {
-  session: TerminalSession;
-  target: LocalTarget;
-}) {
+type LocalFilesProps = { session: TerminalSession; target: LocalTarget };
+
+export function LocalFilePanel({ session, target }: LocalFilesProps) {
   const targetId = target.id;
   const [listing, setListing] = useState<Listing>({ path: '', entries: [] });
   const [showHidden, setShowHidden] = useState(false);
@@ -230,10 +227,14 @@ export function LocalFilePanel({
         path={listing.path}
         go={load}
       />
-      <div
-        className="file-actions"
-        role="group"
-        aria-label={tr('sftp.localFilePanel.fileOperation')}
+      <FileListTools
+        filter={filter}
+        setFilter={(value) => {
+          setFilter(value);
+          setSelection([]);
+        }}
+        sort={sort}
+        setSort={setSort}
       >
         <FileAction
           label={tr('sftp.localFilePanel.parentFolder')}
@@ -263,35 +264,16 @@ export function LocalFilePanel({
           disabled={!clipboard}
           onClick={() => void paste()}
         />
-      </div>
-      <div className="file-filter">
-        <input
-          aria-label={tr('sftp.localFilePanel.searchByFilename')}
-          placeholder={tr('sftp.localFilePanel.findFile')}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        <select
-          aria-label={tr('sftp.localFilePanel.sortFiles')}
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          <option value="name">{tr('sftp.localFilePanel.byName')}</option>
-          <option value="date">{tr('sftp.localFilePanel.byLastModified')}</option>
-          <option value="size">{tr('sftp.localFilePanel.byFileSize')}</option>
-        </select>
-      </div>
-      <div className="file-options">
+      </FileListTools>
+      <FileOptions
+        hidden={showHidden}
+        setHidden={(value) => {
+          setShowHidden(value);
+          setSelection([]);
+        }}
+      >
         <FollowControl session={session} follow={follow} setFollow={setFollow} />
-        <label>
-          <input
-            type="checkbox"
-            checked={showHidden}
-            onChange={(e) => setShowHidden(e.target.checked)}
-          />
-          {tr('sftp.localFilePanel.hideFile')}
-        </label>
-      </div>
+      </FileOptions>
       {error && !operation && (
         <div role="alert" className="inline-error">
           {error}
@@ -328,12 +310,12 @@ export function LocalFilePanel({
         )}
       </FileListArea>
       <div className="file-selection">
-        <div className="file-selection-info">
+        <div className="file-selection-info" data-selected={selection.length > 0}>
           <strong>
             {selected?.label ??
               (selection.length
                 ? tr('sftp.localFilePanel.itemsSelected', { value1: selection.length })
-                : tr('sftp.localFilePanel.selectAFile'))}
+                : tr('sftp.filePanel.visibleCount', { count: rows.length }))}
           </strong>
           {editable && <small>{formatBytes(selected.size)}</small>}
         </div>

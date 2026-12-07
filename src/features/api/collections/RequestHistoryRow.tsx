@@ -58,6 +58,7 @@ export function RequestHistoryRow({
   }
   const reopen = () => open(location);
   const title = t('api.rowActions', { name: entry.method + ' ' + entry.url });
+  const address = /^(https?:\/\/)([^/?#]+)([/?#].*)$/i.exec(entry.url);
   return (
     <li
       onContextMenu={(event) => {
@@ -85,6 +86,19 @@ export function RequestHistoryRow({
         onClick={(event) => open(location, event.detail === 0 ? 'keep' : 'preview')}
         onDoubleClick={reopen}
       >
+        <span className="api-history-url">
+          {address ? (
+            <>
+              <span className="api-history-host">
+                <span className="api-history-scheme">{address[1]}</span>
+                {address[2]}
+              </span>
+              <span className="api-history-path">{address[3]}</span>
+            </>
+          ) : (
+            entry.url
+          )}
+        </span>
         <span className="api-history-meta">
           <span className="api-method" data-method={entry.method}>
             {entry.method}
@@ -93,7 +107,6 @@ export function RequestHistoryRow({
           <span>{Math.round(entry.elapsedMs)} ms</span>
           <time>{time}</time>
         </span>
-        <span className="api-history-url">{entry.url}</span>
       </button>
       <button
         type="button"

@@ -3,7 +3,9 @@ import type {} from './fixtures/server-scope';
 
 // The app's macOS view is WebKit. playwright.config.ts runs this file in WebKit, on macOS only.
 
-test('the open marks sit on the row in a narrow sidebar in WebKit', async ({ page }) => {
+test('open marks wrap together below the destination in a narrow sidebar in WebKit', async ({
+  page,
+}) => {
   await page.goto('/tests/ui/fixtures/server-scope.html?focus=ssh&width=200');
   const row = page.locator('.conn-tree article', { hasText: 'prod-web' });
   const name = row.locator('.profile-target');
@@ -13,10 +15,9 @@ test('the open marks sit on the row in a narrow sidebar in WebKit', async ({ pag
   const nameBox = (await name.boundingBox())!;
   for (const mark of await marks.all()) {
     const box = (await mark.boundingBox())!;
-    // One line: beside the row's button, inside the row, not wrapped below it.
-    expect(box.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 0.5);
+    expect(box.x).toBeGreaterThanOrEqual(rowBox.x - 0.5);
     expect(box.x + box.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
-    expect(box.y).toBeGreaterThanOrEqual(rowBox.y - 0.5);
+    expect(box.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 0.5);
     expect(box.y + box.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 0.5);
   }
   // A row with nothing open keeps the old one-button layout.

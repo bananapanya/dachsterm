@@ -132,6 +132,35 @@ test('stacks old and new lines in a narrow pane with a file drop-down', async ({
   await expect(page.locator('.diff-line.del')).toContainText('bye');
 });
 
+test('long paths leave line selection and comment actions inside a narrow split', async ({
+  page,
+}) => {
+  const path = 'packages/' + 'nested-path/'.repeat(18) + 'index.ts';
+  await load(page, 300, 'sent', undefined, {
+    refs: {
+      ...refs,
+      refs: ['refs/heads/' + path],
+      worktrees: [...refs.worktrees, { path, branch: null }],
+    },
+    list: { kind: 'files', truncated: false, files: [file(path)] },
+    files: { [path]: files['src/a.ts'] },
+  });
+  const row = page.locator('.diff-line.del').first();
+  const line = row.getByRole('button');
+  const gutter = await line.boundingBox();
+  const bounds = await row.boundingBox();
+  expect(gutter!.height).toBe(bounds!.height);
+  await line.click();
+  const composer = page.locator('.review-composer');
+  await expect(composer.locator('strong')).toContainText('index.ts:2');
+  const pane = page.locator('.review-pane');
+  await expect.poll(() => pane.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  await composer.getByRole('textbox').fill('검토');
+  await composer.getByRole('button', { name: '목록에 추가' }).click();
+  await expect(page.locator('.review-notes li')).toContainText('검토');
+  await expect.poll(() => pane.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+});
+
 test('explains files it does not draw and offers the terminal command', async ({ page }) => {
   await open(page, 1100);
   await pick(page, 'image.png').click();

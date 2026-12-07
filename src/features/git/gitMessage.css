@@ -1,0 +1,11 @@
+.git-message-input {
+  min-width: 0;
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  resize: vertical;
+  border: var(--border-width-default) solid var(--color-border-input);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-panel);
+  color: var(--color-text-primary);
+  font: inherit;
+}

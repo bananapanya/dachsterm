@@ -67,6 +67,23 @@ test('XML honors the charset, XPath finds a value, and Raw and Compare render th
   await expect(diff).toContainText('v1');
   await expect(diff).toContainText('v2');
 });
+test('a large SOAP fault can be read without covering the response viewer', async ({ page }) => {
+  await page.setViewportSize({ width: 540, height: 760 });
+  await page.goto('/tests/ui/fixtures/api-request.html?response=longFault');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const response = page.locator('.api-response');
+  const fault = response.getByRole('alert');
+  await expect(fault).toContainText('Missing SKU');
+  const verticalOverflow = await fault.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(verticalOverflow).toBeGreaterThan(0);
+  expect(await fault.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const body = response.locator('.api-response-body');
+  expect((await body.boundingBox())!.height).toBeGreaterThan(80);
+  await fault.locator('summary').click();
+  await response.getByRole('button', { name: /헤더/ }).first().click();
+  await expect(response.getByRole('table')).toContainText('Content-Type');
+});
+
 test('a SOAP fault code, reason and expanded detail identify an application error', async ({
   page,
 }) => {

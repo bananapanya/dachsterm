@@ -9,6 +9,7 @@ import { dayOf, selectionAfterClick, withoutNested, type FileEntry as Entry } fr
 import type { MenuPoint } from '../../components/ContextMenu';
 import { FileListArea, FileTreeRow, useFileTree } from './fileTree';
 import { AddressBar } from './AddressBar';
+import { FileListTools, FileOptions } from './FileListTools';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { useFileDragOut } from './dragOut';
 import { isDeleteKey } from './fileMenuItems';
@@ -21,30 +22,23 @@ import { useRemoteListing } from './useRemoteListing';
 import { useFileQueues } from './useFileQueues';
 import { useRemoteFileBatch } from './useRemoteFileBatch';
 import { RemoteFileToolbar } from './RemoteFileToolbar';
-export function FilePanel({ session }: { session?: TerminalSession }) {
+export function FilePanel({
+  session,
+  showConnections,
+}: {
+  session?: TerminalSession;
+  showConnections?: () => void;
+}) {
   if (!session)
     return (
-      <aside className="files" aria-label={tr('sftp.filePanel.sftpFileExplorer')}>
-        <div className="panel-title">
-          <h2>
-            <Icon name="folder" />
-            {tr('sftp.filePanel.remoteFile')}
-          </h2>
-          <span className="protocol">SFTP</span>
-        </div>
+      <aside className="files" aria-label={tr('sftp.filePanel.browseFiles')}>
         <div className="file-empty">
-          <Icon name="folder" size={38} />
-          <h3>{tr('sftp.filePanel.showFilesDirectlyOnThe')}</h3>
-          <p>
-            {tr('sftp.filePanel.foldersAndFilesWillBe')}
-            <br />
-            {tr('sftp.filePanel.fileTransfer')}
-          </p>
-          <div className="empty-capabilities">
-            <span>{tr('sftp.filePanel.fileTransfer2')}</span>
-            <span>{tr('sftp.filePanel.externalEditor')}</span>
-            <span>{tr('sftp.filePanel.permissionManagement')}</span>
-          </div>
+          <Icon name="folder" size={28} />
+          <h3>{tr('sftp.filePanel.browseFiles')}</h3>
+          <p>{tr('sftp.filePanel.chooseFileSession')}</p>
+          {showConnections && (
+            <button onClick={showConnections}>{tr('sftp.sidebarFiles.viewConnectionList')}</button>
+          )}
         </div>
       </aside>
     );
@@ -206,41 +200,36 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         path={listing.path}
         go={load}
       />
-      <RemoteFileToolbar
-        up={() => void load(`${listing.path}/..`)}
-        reload={() => void load(listing.path)}
-        create={(kind) => open({ kind, directory: listing.path })}
-        working={working}
-        canPaste={batch.canPaste}
-        paste={paste}
-        upload={(mode) =>
-          void run('transfer_batch', { id, path: listing.path, mode, paths: [], conflict })
-        }
-      />
-      <div className="file-filter">
-        <input
-          aria-label={tr('sftp.filePanel.searchByFilename')}
-          placeholder={tr('sftp.filePanel.findFile')}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+      <FileListTools
+        filter={filter}
+        setFilter={(value) => {
+          setFilter(value);
+          setSelectedEntries([]);
+        }}
+        sort={sort}
+        setSort={setSort}
+      >
+        <RemoteFileToolbar
+          up={() => void load(`${listing.path}/..`)}
+          reload={() => void load(listing.path)}
+          create={(kind) => open({ kind, directory: listing.path })}
+          working={working}
+          canPaste={batch.canPaste}
+          paste={paste}
+          upload={(mode) =>
+            void run('transfer_batch', { id, path: listing.path, mode, paths: [], conflict })
+          }
         />
-        <select
-          aria-label={tr('sftp.filePanel.sortFiles')}
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          <option value="name">{tr('sftp.filePanel.byName')}</option>
-          <option value="date">{tr('sftp.filePanel.byLastModified')}</option>
-          <option value="size">{tr('sftp.filePanel.byFileSize')}</option>
-        </select>
-      </div>
-      <div className="file-options">
+      </FileListTools>
+      <FileOptions
+        hidden={hidden}
+        setHidden={(value) => {
+          setHidden(value);
+          setSelectedEntries([]);
+        }}
+      >
         {!isFtp && <FollowControl session={session} follow={follow} setFollow={setFollow} />}
-        <label>
-          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
-          {tr('sftp.filePanel.hideFile')}
-        </label>
-      </div>
+      </FileOptions>
       {pendingDrop.length > 0 && (
         <div
           className="transfer-policy"
@@ -314,13 +303,13 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         )}
       </FileListArea>
       <div className="file-selection">
-        <div className="file-selection-info">
+        <div className="file-selection-info" data-selected={selection.length > 0}>
           <strong>
             {selection.length > 1
               ? tr('sftp.filePanel.itemsSelected', { value1: selection.length })
               : selection.length
                 ? selected?.name
-                : tr('sftp.filePanel.selectAFile')}
+                : tr('sftp.filePanel.visibleCount', { count: visible.length })}
           </strong>
           {selection.length === 1 && selected && (
             <small>

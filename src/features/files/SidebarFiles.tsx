@@ -22,6 +22,7 @@ export function SidebarFiles({
         <Icon name="folder" size={32} />
         <h3>{tr('sftp.sidebarFiles.noFilePanel')}</h3>
         <p>{tr('sftp.sidebarFiles.telnetSerialConnectionsDoNot')}</p>
+        <button onClick={showConnections}>{tr('sftp.sidebarFiles.viewConnectionList')}</button>
       </div>
     );
   if (session?.kind === 'ftp')
@@ -34,5 +35,10 @@ export function SidebarFiles({
       </div>
     );
   // A pod tab has no files of its own (`sessionSource`).
-  return <FilePanel session={session?.kind === 'pod' ? undefined : session} />;
+  return (
+    <FilePanel
+      session={session?.kind === 'pod' ? undefined : session}
+      showConnections={showConnections}
+    />
+  );
 }

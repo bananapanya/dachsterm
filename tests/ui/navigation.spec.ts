@@ -1,11 +1,56 @@
 import { test, expect } from '@playwright/test';
 import { openTools } from './helpers';
 
+test('Escape clears connection search before closing the narrow drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 560, height: 600 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '사이드바', exact: true }).focus();
+  await page.keyboard.press('Control+Shift+O');
+  const search = page.getByRole('searchbox', { name: '세션 검색' });
+  await search.fill('missing');
+  await search.press('Escape');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await search.fill('other');
+  await page.getByRole('button', { name: '연결 검색 지우기' }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await search.press('Escape');
+  await expect(page.locator('#workspace-sidebar')).toBeHidden();
+});
+
+for (const locale of ['en', 'ko']) {
+  test(`the four view tabs fit a 200px sidebar in ${locale}`, async ({ page }) => {
+    await page.addInitScript((value) => {
+      localStorage.setItem('dachsterm.locale', value);
+      localStorage.setItem('dachsterm.leftWidth', '200');
+    }, locale);
+    await page.goto('/');
+    const tabs = page.locator('.sidebar-tabs');
+    await expect(tabs.getByRole('tab')).toHaveCount(4);
+    for (const font of [12, 16, 18]) {
+      const geometry = await tabs.evaluate((el, size) => {
+        el.parentElement!.style.setProperty('--font-small', size + 'px');
+        const panel = el.closest('#workspace-sidebar')!.getBoundingClientRect();
+        return [...el.children].map((button) => {
+          const box = button.getBoundingClientRect();
+          return (
+            box.left >= panel.left &&
+            box.right <= panel.right &&
+            button.scrollWidth <= button.clientWidth
+          );
+        });
+      }, font);
+      expect(geometry).toEqual([true, true, true, true]);
+    }
+  });
+}
+
 for (const width of [1280, 560, 360]) {
   test(`local entry, sidebar and menu keyboard at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
     await page.goto('/');
-    const sidebar = page.getByRole('complementary', { name: '세션 탐색' });
+    const sidebar = page.getByRole('tabpanel', { name: '연결', exact: true });
     const toggle = page.getByRole('button', { name: '사이드바', exact: true });
     if (!(await sidebar.isVisible())) await toggle.click();
     await expect(sidebar.getByRole('region', { name: '로컬' })).toBeVisible();

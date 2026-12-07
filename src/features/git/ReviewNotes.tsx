@@ -2,6 +2,8 @@ import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { noteLocation, type ReviewNote } from './review';
 import type { LineRange } from './unifiedDiff';
+import { splitPath } from './gitViewModel';
+import './gitMessage.css';
 
 /** The comment form for the selected lines. Enter adds it; the comment is one prompt line. */
 export function NoteComposer({
@@ -16,6 +18,8 @@ export function NoteComposer({
   cancel: () => void;
 }) {
   const [text, setText] = useState('');
+  const location = noteLocation({ path, ...range });
+  const { folder, name } = splitPath(location);
   const submit = () => {
     if (text.trim()) add(text.trim());
   };
@@ -27,8 +31,12 @@ export function NoteComposer({
         submit();
       }}
     >
-      <strong>{noteLocation({ path, ...range })}</strong>
+      <strong title={location}>
+        {folder && <span>{folder}/</span>}
+        <span>{name}</span>
+      </strong>
       <textarea
+        className="git-message-input"
         aria-label={tr('git.reviewNotes.comment')}
         placeholder={tr('git.reviewNotes.addCommentForThisLine')}
         autoFocus

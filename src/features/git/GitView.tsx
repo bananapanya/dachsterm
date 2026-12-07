@@ -17,6 +17,7 @@ import { GitOutput } from './GitOutput';
 import { GitProgressLine } from './GitProgressLine';
 import { GitStartRepo } from './GitStartRepo';
 import { GitStashList } from './GitStashList';
+import { GitViewEmpty } from './GitViewEmpty';
 import { GitViewHeader } from './GitViewHeader';
 import { GitViewList } from './GitViewList';
 import { useGitViewMenu } from './GitViewMenu';
@@ -48,39 +49,6 @@ function saveTree(tree: boolean) {
   saveSetting(treeKey, String(tree));
 }
 
-function Empty({
-  title,
-  text,
-  action,
-  settings,
-}: {
-  title: string;
-  text?: string;
-  action?: () => void;
-  settings?: boolean;
-}) {
-  return (
-    <div className="file-empty">
-      <h3>{title}</h3>
-      {text && <p>{text}</p>}
-      {settings && (
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => requestSettings({ section: 'git' })}
-        >
-          {tr('git.gitView.settingsGit')}
-        </button>
-      )}
-      {action && (
-        <button type="button" onClick={action}>
-          {tr('git.gitView.reload')}
-        </button>
-      )}
-    </div>
-  );
-}
-
 function ResultBody({
   result,
   remote,
@@ -98,17 +66,19 @@ function ResultBody({
   if (result.kind === 'repo') return children;
   if (result.kind === 'notRepo' && notRepo) return notRepo;
   if (result.kind === 'notRepo')
-    return <Empty title={tr('git.gitView.notAGitRepository')} text={result.detail || undefined} />;
+    return (
+      <GitViewEmpty title={tr('git.gitView.notAGitRepository')} text={result.detail || undefined} />
+    );
   if (result.kind === 'stopped')
-    return <Empty title={stoppedReason[result.reason]} action={retry} />;
+    return <GitViewEmpty title={stoppedReason[result.reason]} retry={retry} />;
   return (
-    <Empty
+    <GitViewEmpty
       title={result.detail}
       text={
         remote ? tr('git.gitView.installGitOnTheServer') : tr('git.gitView.installGitAndTryAgain')
       }
       settings
-      action={retry}
+      retry={retry}
     />
   );
 }
@@ -116,6 +86,7 @@ function ResultBody({
 /** The sidebar's Git view (GE.7): the selected tab's repository, and what changed in it. */
 export function GitView({
   session,
+  showConnections,
   review,
   openFile,
   openDiff,
@@ -123,6 +94,7 @@ export function GitView({
   worktrees,
 }: {
   session: TerminalSession | undefined;
+  showConnections: () => void;
   /** Opens the change review for this tab, where it can have one: the working tree, or a base. */
   review?: (base?: DiffBase) => void;
   openFile: (path: string, pinned: boolean) => void;
@@ -203,35 +175,37 @@ export function GitView({
   if (model.state === 'noTab')
     return (
       <div className="git-view">
-        <Empty
+        <GitViewEmpty
           title={tr('git.gitView.noTabAvailable')}
           text={tr('git.gitView.showGitStatusOfThis')}
+          showConnections={showConnections}
         />
       </div>
     );
   if (model.state === 'unsupported')
     return (
       <div className="git-view">
-        <Empty
+        <GitViewEmpty
           title={
             model.ftp
               ? tr('git.gitView.gitCannotBeUsedIn')
               : tr('git.gitView.gitCannotBeUsedInThis')
           }
           text={tr('git.gitView.sshLocalOrWslTabs')}
+          showConnections={showConnections}
         />
       </div>
     );
   if (model.state === 'disconnected')
     return (
       <div className="git-view">
-        <Empty title={tr('git.gitView.displaysGitStatusAfterConnection')} />
+        <GitViewEmpty title={tr('git.gitView.displaysGitStatusAfterConnection')} />
       </div>
     );
   if (model.state === 'noFolder')
     return (
       <div className="git-view">
-        <Empty
+        <GitViewEmpty
           title={tr('git.gitView.folderIsNotKnownYet')}
           text={tr('git.gitView.displaysWhenTheTerminalRecognizes')}
         />
@@ -299,7 +273,7 @@ export function GitView({
                   groupButtons={menu.groupButtons}
                 />
               ) : (
-                <Empty title={tr('git.gitView.noChanges')} />
+                <GitViewEmpty title={tr('git.gitView.noChanges')} />
               )}
               {repo && source && (
                 <GitStashList
@@ -339,7 +313,7 @@ ${graphRefresh}`}
               )}
             </ResultBody>
           ) : (
-            !error && <Empty title={tr('git.gitView.loading')} />
+            !error && <GitViewEmpty title={tr('git.gitView.loading')} />
           )}
         </div>
         {repo && session && panes.open && (

@@ -108,6 +108,18 @@ async function open(page: Page, setup: Setup = {}) {
 const state = (page: Page) => page.evaluate(() => window.__gitView);
 const group = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
+test('the empty Git panel returns keyboard focus to Connections', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Git', exact: true }).click();
+  await page
+    .getByRole('tabpanel', { name: 'Git' })
+    .getByRole('button', { name: '연결 목록 보기' })
+    .press('Enter');
+  const connections = page.getByRole('tab', { name: '연결', exact: true });
+  await expect(connections).toHaveAttribute('aria-selected', 'true');
+  await expect(connections).toBeFocused();
+});
+
 test('shows the branch and the changed files by group, asking once for the tab folder', async ({
   page,
 }) => {
@@ -190,6 +202,54 @@ test('a group folds and a row copies its full path from the right-click menu', a
       command: 'clipboard_write_text',
       args: { text: '/srv/app/notes/메모.txt' },
     });
+});
+
+test('keyboard navigation starts in the chosen group even when the preceding group is folded', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('dachsterm.gitView.tree', 'true'));
+  await open(page);
+  const staged = group(page, '스테이지됨');
+  const first = staged.locator('.git-row-folder-row').first();
+  await staged.locator('.git-group-head').focus();
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  await staged.locator('.git-group-head').click();
+  const changes = group(page, '변경');
+  await changes.locator('.git-group-head').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(changes.locator('.git-row').first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(changes.locator('.git-group-head')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(changes.locator('.git-row').first()).toBeFocused();
+  await group(page, '추적 안 함').locator('.git-group-head').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(group(page, '추적 안 함').locator('.git-row').first()).toBeFocused();
+});
+
+test('narrow Git headers contain their titles and tools and keep counts next to their labels', async ({
+  page,
+}) => {
+  await open(page);
+  const sidebar = page.locator('.workspace-sidebar');
+  const changes = group(page, '변경');
+  const count = changes.locator('.git-group-head small');
+  for (const width of [232, 200]) {
+    await sidebar.evaluate((element, w) => (element.style.width = w + 'px'), width);
+    const title = await page.locator('.git-graph-title').boundingBox();
+    const head = await page.locator('.git-graph-head .git-group-head').boundingBox();
+    expect(title!.y).toBeGreaterThanOrEqual(head!.y);
+    expect(title!.y + title!.height).toBeLessThanOrEqual(head!.y + head!.height);
+    const refresh = await page.locator('.git-graph-tools button').last().boundingBox();
+    const panel = await sidebar.boundingBox();
+    expect(refresh!.x + refresh!.width).toBeLessThanOrEqual(panel!.x + panel!.width);
+    await page.mouse.move(500, 0);
+    const countLeft = (await count.boundingBox())!.x;
+    await changes.locator('.git-group-head').hover();
+    await expect(changes.locator('.git-row-actions').first()).toBeVisible();
+    expect((await count.boundingBox())!.x).toBe(countLeft);
+  }
 });
 
 test.describe('opening a changed file', () => {
@@ -607,6 +667,16 @@ test('the message box uses the interface font', async ({ page }) => {
       getComputedStyle(document.body).fontFamily,
     ]);
   expect(fonts[0]).toBe(fonts[1]);
+});
+
+test('the commit shortcut waits for the active IME composition to finish', async ({ page }) => {
+  await open(page);
+  const input = page.getByRole('textbox', { name: '커밋 메시지' });
+  await input.fill('메시지');
+  await input.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, isComposing: true });
+  expect(await applied(page)).toEqual([]);
+  await input.press('Control+Enter');
+  await expect.poll(() => lastAction(page)).toMatchObject({ kind: 'commit', message: '메시지' });
 });
 
 test('files show what kind they are in the list and in a commit', async ({ page }) => {

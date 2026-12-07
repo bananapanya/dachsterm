@@ -39,6 +39,7 @@ export function NetworkFields({
           onChange={(e) => field('port', Number(e.target.value))}
         />
       </label>
+      <h3 className="wide session-form-heading">{tr('sessions.sessionForm.login')}</h3>
       {/* Telnet has no login method to choose, so the name takes the whole row. */}
       <label className={profile.protocol === 'telnet' ? 'wide' : undefined}>
         {tr('sessions.networkFields.user')}

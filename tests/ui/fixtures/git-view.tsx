@@ -251,6 +251,7 @@ createRoot(document.getElementById('root')!).render(
         }}
       >
         <GitView
+          showConnections={() => state.linked!.push('connections')}
           worktrees={worktrees}
           session={state.tab === 'none' ? undefined : session}
           review={state.appLinks ? app.review(session) : state.reviewable ? reviewed : undefined}

@@ -92,6 +92,8 @@
   "sessions.serialFields.stopBits": "정지 비트",
   "sessions.sessionForm.addCaCertificatePathOptional": "추가 CA 인증서 경로 (선택)",
   "sessions.sessionForm.advancedOptions": "고급 옵션 ",
+  "sessions.sessionForm.login": "로그인",
+  "sessions.sessionForm.tabBehavior": "탭 동작",
   "sessions.sessionForm.big5TraditionalChinese": "Big5 · 중국어 번체",
   "sessions.sessionForm.commonSettingsTemplate": "공통 설정 템플릿",
   "sessions.sessionForm.connectionTimeoutSeconds": "접속 타임아웃 (초)",

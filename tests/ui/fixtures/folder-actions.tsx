@@ -170,7 +170,10 @@ const handoff = {
 createRoot(document.getElementById('root')!).render(
   <HandoffContext value={handoff}>
     <div style={{ display: 'flex', height: 480 }}>
-      <div className="workspace-sidebar" style={{ width: 320, display: 'flex' }}>
+      <div
+        className="workspace-sidebar"
+        style={{ width: Number(params.get('width') ?? 320), display: 'flex' }}
+      >
         <div className="sidebar-file-panel">
           <SidebarFiles
             session={session}

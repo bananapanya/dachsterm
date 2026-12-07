@@ -490,7 +490,7 @@ export function App() {
               visible={sidebar.open}
               view={sidebar.view}
               session={owner}
-              showConnections={() => sidebar.choose('connections')}
+              showConnections={() => void sidebar.show('connections')}
               startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
               openChat={(folder) => owner && chats.openFrom(owner, folder)}
               terminal={folders}

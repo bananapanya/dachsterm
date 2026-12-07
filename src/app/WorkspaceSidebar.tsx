@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { ResizeHandle } from '../components/ResizeHandle';
 import { useTranslation } from '../lib/i18n';
 import { readSetting, saveSetting } from '../lib/saveSetting';
-import { shortcutOf } from './actionCatalog';
+import { ConnectionSearch } from './ConnectionSearch';
 import { ConnectionTree } from './ConnectionTree';
 import { SidebarTabs, type SidebarView } from './SidebarTabs';
 import { isNarrowViewport } from './useNarrowViewport';
@@ -94,26 +94,18 @@ export function WorkspaceSidebar({
         }}
       >
         <SidebarTabs view={sidebar.view} choose={sidebar.choose} enterApi={enterApi} />
-        <aside
+        <div
           id="session-sidebar"
           className="sessions connections-view"
-          aria-label={t('tree.browse')}
+          role="tabpanel"
+          aria-labelledby="sidebar-tab-connections"
           hidden={sidebar.view !== 'connections'}
         >
-          <div className="sidebar-search">
-            <input
-              id={searchId}
-              type="search"
-              aria-label={t('tree.search')}
-              placeholder={t('tree.searchHint', { shortcut: shortcutOf('connection.search') })}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
+          <ConnectionSearch id={searchId} query={query} change={setQuery} />
           <div className="connections-scroll">
             <ConnectionTree {...connections} query={query} />
           </div>
-        </aside>
+        </div>
         {children}
       </div>
       {sidebar.open && !sidebar.drawerOpen && (

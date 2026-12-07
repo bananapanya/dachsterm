@@ -110,8 +110,10 @@ export async function testMeasureFromHistoryAndCollection(page) {
       if (name === '컬렉션') await pane.getByRole('tab', { name: '설정', exact: true }).click();
       await pane.getByRole('button', { name: '요청 변경' }).click();
       await list.getByRole('tab', { name, exact: true }).click();
-      const scope = list.getByRole('combobox');
-      if (await scope.count()) await scope.selectOption('');
+      // Saving above creates a collection. Its filter mounts after the catalog is loaded.
+      const scope = list.getByRole('combobox', { name: '컬렉션 필터' });
+      await scope.selectOption('');
+      await expect(scope).toHaveValue('');
       await list.getByRole('searchbox').fill('replay-order');
       await list
         .locator('.api-measure-source-list button')

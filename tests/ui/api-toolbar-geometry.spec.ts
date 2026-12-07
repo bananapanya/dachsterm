@@ -53,6 +53,64 @@ test('the English sidebar keeps both actions on one line when only the performan
 });
 
 for (const locale of ['ko', 'en']) {
+  test(`API sidebar tabs and history metadata fit their controls across widths in ${locale}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('dachsterm.locale', value), locale);
+    await page.goto('/tests/ui/fixtures/api-collections.html?tree&history');
+    const sidebar = page.locator('.workspace-sidebar');
+    const tabs = sidebar.getByRole('tablist');
+    await tabs.getByRole('tab').nth(1).click();
+    const entry = sidebar.locator('.api-history-entry').first();
+    await expect(entry).toContainText('/order?');
+    for (const [width, font] of [
+      [180, 12],
+      [224, 12],
+      [240, 12],
+      [320, 12],
+      [400, 12],
+      [180, 18],
+      [240, 18],
+      [321, 18],
+    ]) {
+      await sidebar.evaluate(
+        (el, [size, font]) => {
+          el.style.width = size + 'px';
+          el.style.setProperty('--font-small', font + 'px');
+        },
+        [width, font],
+      );
+      const containment = await tabs.evaluate((nav) =>
+        [...nav.querySelectorAll('button')].every((tab) => {
+          const hit = tab.getBoundingClientRect();
+          const visible = [...tab.children]
+            .map((child) => child.getBoundingClientRect())
+            .filter((rect) => rect.width > 0);
+          return (
+            visible.length > 0 &&
+            visible.every((rect) => rect.left >= hit.left && rect.right <= hit.right) &&
+            hit.right <= nav.getBoundingClientRect().right + 1
+          );
+        }),
+      );
+      expect(containment).toBe(true);
+      expect(
+        await entry.evaluate((button) => {
+          const hit = button.getBoundingClientRect();
+          return [...button.querySelectorAll('.api-history-meta > *')].every((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.left >= hit.left && rect.right <= hit.right && rect.bottom <= hit.bottom;
+          });
+        }),
+      ).toBe(true);
+      if (width === 180) {
+        expect((await entry.locator('.api-history-path').boundingBox())!.width).toBeGreaterThan(
+          (await entry.locator('.api-history-host').boundingBox())!.width,
+        );
+      }
+    }
+  });
+
   for (const width of [360, 1280]) {
     test(`API request, response and sidebar toolbar geometry at ${width}px in ${locale}`, async ({
       page,
@@ -125,3 +183,36 @@ for (const locale of ['ko', 'en']) {
     });
   }
 }
+
+test('compact request chrome keeps the path and exposes the active settings tab without losing focus', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/tests/ui/fixtures/api-request.html?origin=web');
+  const path = page.locator('.api-request-path');
+  const origin = page.locator('.api-request-context button');
+  await expect(origin).toBeVisible();
+  expect(await path.locator('strong').evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(
+    true,
+  );
+  const save = page.locator('.api-save > button').first();
+  expect(Math.abs((await centerY(origin)) - (await centerY(save)))).toBeLessThanOrEqual(1);
+  await origin.click();
+  await expect(origin).toBeFocused();
+  const tablist = page.getByRole('tablist', { name: '요청', exact: true });
+  const selected = tablist.locator('[aria-selected="true"]');
+  await expect(selected).toHaveText('설정');
+  expect(
+    (await selected.boundingBox())!.x + (await selected.boundingBox())!.width,
+  ).toBeLessThanOrEqual(360);
+  const legend = page.locator('.api-origin legend');
+  expect((await legend.boundingBox())!.x).toBe(
+    (await page.locator('.api-request-settings > label').first().boundingBox())!.x,
+  );
+  await selected.press('End');
+  await expect(tablist.getByRole('tab', { name: '요청 설명' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(tablist.getByRole('tab', { name: 'Params' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(tablist.locator(':focus')).toHaveCount(0);
+});

@@ -219,7 +219,10 @@ test('choosing another folder in the search tab forgets the results', async ({ p
   await expect.poll(async () => (await record(page)).starts.length).toBeGreaterThan(0);
   await emit(page, names('/srv/app/src/launch.ts'));
   await expect(hits(page)).toHaveCount(1);
-  await pane(page).getByRole('button', { name: 'app ›' }).click();
+  await pane(page)
+    .getByRole('navigation', { name: '찾을 폴더' })
+    .getByRole('button', { name: 'app', exact: true })
+    .click();
   await expect(pane(page).getByRole('navigation', { name: '찾을 폴더' })).toHaveAttribute(
     'data-path',
     '/srv/app',

@@ -18,11 +18,11 @@ test.beforeEach(async ({ page }) => {
 
 test('the folder shows as buttons that go to each folder on the way', async ({ page }) => {
   await expect(crumbs(page).getByRole('button')).toHaveText(['/', 'home', 'u', '']);
-  await expect(crumbs(page).getByRole('button', { name: 'u' })).toHaveAttribute(
+  await expect(crumbs(page).getByRole('button', { name: 'u', exact: true })).toHaveAttribute(
     'aria-current',
     'location',
   );
-  await crumbs(page).getByRole('button', { name: 'home' }).click();
+  await crumbs(page).getByRole('button', { name: 'home', exact: true }).click();
   await expect(crumbs(page)).toHaveAttribute('data-path', '/home');
   await expect(page.getByText('u', { exact: true }).last()).toBeVisible();
 });
@@ -37,6 +37,23 @@ test('editing selects the whole path, and Escape leaves it unchanged', async ({ 
   await expect(input(page)).toHaveCount(0);
   await expect(crumbs(page)).toHaveAttribute('data-path', '/home/u');
   await expect(page.getByRole('button', { name: '로컬 경로 편집' })).toBeFocused();
+});
+
+test('a long last folder leaves the edit button reachable at the minimum sidebar width', async ({
+  page,
+}) => {
+  const path = '/home/u/project/src/components/very-long-folder-name';
+  await page.goto(`/tests/ui/fixtures/local-files.html?width=200&start=${path}`);
+  const bar = crumbs(page);
+  await expect(bar).toHaveAttribute('data-path', path);
+  const editButton = bar.getByRole('button', { name: '로컬 경로 편집' });
+  await expect.poll(() => bar.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await expect
+    .poll(() => page.locator('.files').evaluate((e) => e.scrollWidth <= e.clientWidth))
+    .toBe(true);
+  await editButton.click();
+  await expect(input(page)).toBeFocused();
+  await expect(input(page)).toHaveValue(path);
 });
 
 test('candidates complete with Tab and the arrows, and Enter goes there', async ({ page }) => {

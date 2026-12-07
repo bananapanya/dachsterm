@@ -147,13 +147,15 @@ export function AddressBar({
     const measure = ruler.current;
     if (!bar || !measure) return;
     const fit = () => {
-      const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+      const style = getComputedStyle(bar);
+      const gap = parseFloat(style.columnGap) || 0;
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
       const room = parseFloat(getComputedStyle(fill.current!).minWidth) || 0;
       const [fold, ...widths] = [...measure.children].map((c) => c.getBoundingClientRect().width);
       setFolded(
         foldCount(
           widths.map((w) => w + gap),
-          bar.clientWidth - room,
+          bar.clientWidth - padding - room,
           fold + gap,
         ),
       );
@@ -332,6 +334,7 @@ export function AddressBar({
                 key={segment.path}
                 type="button"
                 className="address-segment"
+                aria-label={segment.label}
                 title={segment.path}
                 aria-current={i === shown.length - 1 ? 'location' : undefined}
                 onClick={() => void go(segment.path)}
@@ -344,8 +347,11 @@ export function AddressBar({
               type="button"
               className="address-fill"
               aria-label={t('sftp.addressBar.editLabel', { label })}
+              title={`${t('sftp.addressBar.editPath')} (${modKey('L')})`}
               onClick={() => startEdit()}
-            />
+            >
+              <Icon name="edit" size={13} />
+            </button>
           </nav>
         )}
         <button
@@ -361,15 +367,15 @@ export function AddressBar({
         </button>
       </div>
       {!editing && (
-        <div ref={ruler} className="address-ruler" aria-hidden="true">
-          <button type="button" tabIndex={-1} className="address-fold">
-            …
-          </button>
-          {segments.map((segment) => (
-            <button key={segment.path} type="button" tabIndex={-1} className="address-segment">
-              {segment.label}
-            </button>
-          ))}
+        <div className="address-ruler-clip" aria-hidden="true">
+          <div ref={ruler} className="address-ruler">
+            <span className="address-fold">…</span>
+            {segments.map((segment) => (
+              <span key={segment.path} className="address-segment">
+                {segment.label}
+              </span>
+            ))}
+          </div>
         </div>
       )}
       {problem && (

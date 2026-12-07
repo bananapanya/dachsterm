@@ -17,13 +17,16 @@ export type TreeRow<T extends FileEntry = FileEntry> = T & {
   expanded: boolean;
 };
 
+// macOS can list decomposed file names while the same name is typed in composed form.
+const searchName = (name: string) => name.normalize('NFC').toLocaleLowerCase();
+
 export function visibleEntries<T extends FileEntry>(entries: T[], view: FileListView) {
-  const filter = view.filter.toLocaleLowerCase();
+  const filter = searchName(view.filter);
   return entries
     .filter(
       (e) =>
         (view.showHidden || !(e.hidden ?? e.name.startsWith('.'))) &&
-        e.name.toLocaleLowerCase().includes(filter),
+        (!filter || searchName(e.name).includes(filter)),
     )
     .sort(
       (a, b) =>
@@ -46,14 +49,14 @@ export function flattenTree<T extends FileEntry>(
   depth = 0,
 ): TreeRow<T>[] {
   const rows: TreeRow<T>[] = [];
-  const filter = view.filter.toLocaleLowerCase();
+  const filter = searchName(view.filter);
   for (const entry of visibleEntries(entries, { ...view, filter: '' })) {
     const name = parent ? `${parent}/${entry.name}` : entry.name;
     const open = entry.directory && expanded.has(name);
     const below = open
       ? flattenTree(children.get(name) ?? [], children, expanded, view, name, depth + 1)
       : [];
-    if (below.length || entry.name.toLocaleLowerCase().includes(filter))
+    if (below.length || !filter || searchName(entry.name).includes(filter))
       rows.push({ ...entry, name, label: entry.name, depth, expanded: open }, ...below);
   }
   return rows;
