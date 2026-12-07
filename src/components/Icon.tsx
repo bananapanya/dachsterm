@@ -1,4 +1,5 @@
 export type IconName =
+  | 'api'
   | 'chat'
   | 'server'
   | 'game'
@@ -62,6 +63,8 @@ export type IconName =
   | 'wrapLines'
   | 'info';
 const paths: Record<IconName, string> = {
+  // A request going out and its response coming back.
+  api: 'M4 8h16 M16.5 4.5L20 8l-3.5 3.5 M20 16H4 M7.5 12.5L4 16l3.5 3.5',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   expand: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
   collapse: 'M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5',

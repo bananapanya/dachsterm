@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
+import { SuggestInput } from '../../../components/SuggestInput';
 import { useTranslation, type MessageKey } from '../../../lib/i18n';
 import { type CheckRule, type RequestData } from './model';
 import {
@@ -62,12 +63,12 @@ function TargetOptions({ targets }: { targets: Target[] }) {
 function CheckFields({
   rule,
   targets,
-  suggestionId,
+  suggestions,
   edit,
 }: {
   rule: CheckRule;
   targets: Target[];
-  suggestionId?: string;
+  suggestions?: readonly string[];
   edit(patch: Partial<CheckRule>): void;
 }) {
   const t = useTranslation();
@@ -97,13 +98,15 @@ function CheckFields({
         {needsSelector(rule.target) && (
           <label className="api-check-operand">
             <span>{t(`checkEditor.selector.${rule.target as SelectorTarget}`)}</span>
-            <input
+            <SuggestInput
               aria-label={t('api.check.selector')}
               data-check-input
-              list={rule.target === 'header' || rule.target === 'field' ? suggestionId : undefined}
+              options={
+                rule.target === 'header' || rule.target === 'field' ? suggestions : undefined
+              }
               placeholder={selectorExamples[rule.target as SelectorTarget]}
               value={rule.selector}
-              onChange={(event) => edit({ selector: event.target.value })}
+              onValue={(selector) => edit({ selector })}
               spellCheck={false}
             />
           </label>
@@ -207,7 +210,7 @@ export function ChecksEditor({
   const list = useRef<HTMLDivElement>(null);
   const addSelect = useRef<HTMLSelectElement>(null);
   const [rowFocus, setRowFocus] = useState<{ index: number; selector: string }>();
-  const suggestionId = useId();
+  const suggestions = selectors.length ? [...new Set(selectors)] : undefined;
   const tcp = doc.method === 'TCP';
   const limit = checkLimit(doc.method);
   const atLimit = rules.length >= limit;
@@ -301,13 +304,6 @@ export function ChecksEditor({
         })}
       </div>
       {atLimit && <p role="status">{t('checkEditor.limit', { limit })}</p>}
-      {selectors.length > 0 && (
-        <datalist id={suggestionId}>
-          {[...new Set(selectors)].map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      )}
       <div ref={list} className="api-check-list">
         {rules.map((rule, i) => (
           <div
@@ -351,7 +347,7 @@ export function ChecksEditor({
               <CheckFields
                 rule={rule}
                 targets={targets}
-                suggestionId={selectors.length ? suggestionId : undefined}
+                suggestions={suggestions}
                 edit={(patch) => edit(i, patch)}
               />
             )}

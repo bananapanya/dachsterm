@@ -1,222 +1,136 @@
 import { useState } from 'react';
+import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
-import { MockReplyBody } from './MockReplyBody';
-import type { Condition, Reply, Rule } from './model';
+import { needsName, needsValue, parseField, type Operator } from './condition';
+import { ConditionFields } from './ConditionFields';
+import { jsonReply, type Condition, type Rule } from './model';
+import { OrderedRows } from './OrderedRows';
+import { ReplyFields } from './ReplyFields';
+import {
+  addCase,
+  duplicateItem,
+  isUnreachable,
+  moveItem,
+  statusesOf,
+  takesEverything,
+} from './ruleOrder';
 
-const ops = [
-  'eq',
-  'ne',
-  'contains',
-  'starts',
-  'regex',
-  'exists',
-  'missing',
-  'gt',
-  'lt',
-  'range',
-  'oneOf',
-] as const;
-const blank = (): Rule => ({ responses: [{ status: 200, body: '' }] });
+const symbols: Record<string, string> = { eq: '=', ne: '≠', gt: '>', lt: '<' };
+
+/**
+ * What a route answers. A route starts with one response for every request, and the list of cases
+ * appears only once it answers differently on a condition.
+ */
 export function RuleFields({
   rules,
+  path,
   change,
   readOnly,
 }: {
   rules: Rule[];
+  path: string;
   readOnly: boolean;
   change: (v: Rule[]) => void;
 }) {
-  const t = useTranslation(),
-    [selected, select] = useState(0);
-  const index = Math.max(0, Math.min(selected, rules.length - 1)),
-    rule = rules[index];
+  const t = useTranslation();
+  const [selected, select] = useState(0);
+  // The editor below keeps which reply is open, so another case starts it afresh.
+  const [revision, setRevision] = useState(0);
+  const index = Math.max(0, Math.min(selected, rules.length - 1));
+  const rule = rules.at(index);
+  const cases = rules.length > 1 || (!!rule && !takesEverything(rule));
   const patch = (fields: Partial<Rule>) =>
     change(rules.map((r, i) => (i === index ? { ...r, ...fields } : r)));
-  function move(step: number) {
-    const list = rules.slice();
-    list.splice(index + step, 0, ...list.splice(index, 1));
-    change(list);
-    select(index + step);
+  function choose(at: number) {
+    select(at);
+    setRevision((n) => n + 1);
   }
-  const editCondition = (i: number, fields: Partial<Condition>) =>
-    patch({ conditions: rule.conditions?.map((v, j) => (i === j ? { ...v, ...fields } : v)) });
-  const editReply = (i: number, fields: Partial<Reply>) =>
-    patch({ responses: rule.responses.map((v, j) => (i === j ? { ...v, ...fields } : v)) });
-  return (
-    <fieldset className="api-mock-rule">
-      <legend>{t('api.mock.rules')}</legend>
-      <div className="form-actions">
-        <select
-          value={index}
-          aria-label={t('api.mock.rule')}
-          onChange={(e) => select(Number(e.target.value))}
-        >
-          {rules.map((_, i) => (
-            <option value={i} key={i}>
-              {t('api.mock.rule')} {i + 1}
-            </option>
-          ))}
-        </select>
-        {rules.length > 1 && (
-          <>
-            {' '}
-            <button disabled={!index} aria-label={t('api.mock.earlier')} onClick={() => move(-1)}>
-              ↑
-            </button>
-            <button
-              disabled={index >= rules.length - 1}
-              aria-label={t('api.mock.later')}
-              onClick={() => move(1)}
-            >
-              ↓
-            </button>{' '}
-          </>
-        )}
+  function replace(next: Rule[], at: number) {
+    change(next);
+    choose(at);
+  }
+  function conditionText({ field, op, value }: Condition) {
+    const { source, name } = parseField(field);
+    return [
+      t(`api.mock.source.${source}`),
+      needsName(source) && (name || '…'),
+      symbols[op] ?? t(`api.mock.op.${op as Operator}`),
+      needsValue(op) && (value || '…'),
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+  const caseText = (r: Rule, i: number) =>
+    takesEverything(r)
+      ? t(i ? 'api.mock.otherwise' : 'api.mock.always')
+      : (r.conditions ?? [])
+          .map(conditionText)
+          .join(` ${t(r.any ? 'api.mock.or' : 'api.mock.and')} `);
+  if (!rule)
+    return (
+      <div className="api-mock-rule">
+        <p className="api-mock-help">{t('api.mock.noResponse')}</p>
         <button
-          onClick={() => {
-            change([...rules, blank()]);
-            select(rules.length);
-          }}
+          type="button"
+          className="api-mock-add"
+          onClick={() => replace([{ responses: [jsonReply()] }], 0)}
         >
-          {t('api.mock.addRule')}
-        </button>
-        <button disabled={!rule} onClick={() => change(rules.filter((_, j) => j !== index))}>
-          {t('common.delete')}
+          <Icon name="plus" size={14} />
+          {t('api.mock.addReply')}
         </button>
       </div>
-      {rule && (
-        <>
-          {(rule.conditions?.length ?? 0) > 1 && (
-            <label>
-              <input
-                type="checkbox"
-                checked={!!rule.any}
-                onChange={(e) => patch({ any: e.target.checked })}
-              />
-              {t('api.mock.any')}
-            </label>
-          )}
-          {(rule.conditions ?? []).map((c, i) => (
-            <div key={i} className="api-mock-fields api-mock-condition">
-              <label>
-                {t('api.mock.field')}
-                <input
-                  value={c.field}
-                  onChange={(e) => editCondition(i, { field: e.target.value })}
-                />
-              </label>
-              <select
-                value={c.op}
-                aria-label={t('api.mock.operator')}
-                onChange={(e) => editCondition(i, { op: e.target.value })}
-              >
-                {ops.map((op) => (
-                  <option key={op}>{op}</option>
-                ))}
-              </select>
-              <input
-                disabled={c.op === 'exists' || c.op === 'missing'}
-                aria-label={t('api.mock.expected')}
-                value={c.value ?? ''}
-                onChange={(e) => editCondition(i, { value: e.target.value })}
-              />
-              <button
-                aria-label={t('common.delete')}
-                onClick={() => patch({ conditions: rule.conditions?.filter((_, j) => j !== i) })}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <button
-            onClick={() =>
-              patch({
-                conditions: [...(rule.conditions ?? []), { field: 'path.id', op: 'eq', value: '' }],
-              })
+    );
+  return (
+    <div className="api-mock-rule">
+      <div className="api-mock-section">
+        <h3>{t('api.mock.response')}</h3>
+        <button
+          type="button"
+          className="api-mock-add"
+          onClick={() => {
+            const added = addCase(rules, path);
+            replace(added.rules, added.index);
+          }}
+        >
+          <Icon name="plus" size={14} />
+          {t('api.mock.addCase')}
+        </button>
+      </div>
+      {cases && (
+        <div className="api-mock-cases">
+          <p className="api-mock-help">{t('api.mock.caseHint')}</p>
+          <OrderedRows
+            label={t('api.mock.cases')}
+            selected={index}
+            locked={readOnly}
+            choose={choose}
+            move={(from, to) => replace(moveItem(rules, from, to), to)}
+            duplicate={(i) => replace(duplicateItem(rules, i), i + 1)}
+            remove={(i) =>
+              replace(
+                rules.filter((_, j) => j !== i),
+                i < index ? index - 1 : index,
+              )
             }
-          >
-            {t('api.mock.addCondition')}
-          </button>
-          {rule.responses.map((r, i) => (
-            <fieldset className="api-mock-reply" key={i}>
-              <legend>
-                {t('api.mock.response')} {i + 1}
-              </legend>
-              <label className="api-mock-response-status">
-                {t('api.mock.status')}
-                <input
-                  type="number"
-                  value={r.status}
-                  min={200}
-                  max={599}
-                  onChange={(e) => editReply(i, { status: Number(e.target.value) })}
-                />
-              </label>
-              <MockReplyBody
-                key={index}
-                value={r.body ?? ''}
-                readOnly={readOnly}
-                change={(body) => editReply(i, { body })}
-              />
-              <details className="api-mock-extra">
-                <summary>{t('api.mock.responseOptions')}</summary>
-                <div className="api-mock-fields">
-                  {(['delayMs', 'maxDelayMs', 'errorPercent'] as const).map((k) => (
-                    <label key={k}>
-                      {t(`api.mock.${k}`)}
-                      <input
-                        type="number"
-                        value={r[k] ?? 0}
-                        min={0}
-                        max={k === 'errorPercent' ? 100 : undefined}
-                        onChange={(e) => editReply(i, { [k]: Number(e.target.value) })}
-                      />
-                    </label>
-                  ))}
-                  <select
-                    aria-label={t('api.mock.errorMode')}
-                    value={r.errorMode ?? 'status'}
-                    onChange={(e) => editReply(i, { errorMode: e.target.value })}
-                  >
-                    {['status', 'timeout', 'disconnect'].map((k) => (
-                      <option key={k}>{k}</option>
-                    ))}
-                  </select>
-                </div>
-                <label>
-                  {t('api.mock.responseFile')}
-                  <input
-                    value={r.file ?? ''}
-                    onChange={(e) => editReply(i, { file: e.target.value })}
-                  />
-                </label>
-              </details>
-              <button
-                className="api-mock-remove-reply"
-                disabled={rule.responses.length === 1}
-                onClick={() => patch({ responses: rule.responses.filter((_, j) => i !== j) })}
-              >
-                {t('common.delete')}
-              </button>
-            </fieldset>
-          ))}
-          {rule.responses.length > 1 && (
-            <label>
-              <input
-                type="checkbox"
-                checked={!!rule.repeatLast}
-                onChange={(e) => patch({ repeatLast: e.target.checked })}
-              />
-              {t('api.mock.repeatLast')}
-            </label>
-          )}
-          <button
-            onClick={() => patch({ responses: [...rule.responses, { status: 200, body: '' }] })}
-          >
-            {t('api.mock.addResponse')}
-          </button>
-        </>
+            rows={rules.map((r, i) => ({
+              name: caseText(r, i),
+              content: (
+                <>
+                  <span className="api-mock-case-text">
+                    {caseText(r, i)}
+                    {isUnreachable(rules, i) && <small>{t('api.mock.unreachable')}</small>}
+                  </span>
+                  <span className="api-mock-codes">{statusesOf([r]).join(' · ')}</span>
+                </>
+              ),
+            }))}
+          />
+        </div>
       )}
-    </fieldset>
+      <div className={cases ? 'api-mock-case' : undefined}>
+        {cases && <ConditionFields rule={rule} path={path} change={patch} />}
+        <ReplyFields key={revision} rule={rule} path={path} readOnly={readOnly} change={patch} />
+      </div>
+    </div>
   );
 }

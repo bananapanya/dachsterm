@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
+import { SuggestInput } from '../../components/SuggestInput';
 import type { Profile } from '../../lib/ipc';
 import { folderProblem } from '../../lib/shell';
 import { chatDefaults } from './chatDefaults';
@@ -36,7 +37,6 @@ export function ChatOpenDialog({
   const [program, setProgram] = useState(initial);
   const [mode, setMode] = useState(() => defaultMode(initial));
   const chosen = modesOf(program).find((m) => m.value === mode);
-  const list = useId();
   const typed = folder.trim();
   const error = profile
     ? folderProblem(typed)
@@ -63,9 +63,9 @@ export function ChatOpenDialog({
       >
         <label>
           {tr('common.folder')}
-          <input
+          <SuggestInput
             value={folder}
-            list={list}
+            options={recent}
             autoFocus
             placeholder={
               profile
@@ -75,13 +75,8 @@ export function ChatOpenDialog({
             spellCheck={false}
             maxLength={4096}
             aria-invalid={!!error}
-            onChange={(e) => setFolder(e.target.value)}
+            onValue={setFolder}
           />
-          <datalist id={list}>
-            {recent.map((f) => (
-              <option key={f} value={f} />
-            ))}
-          </datalist>
           <span className={`field-help${error ? ' chat-open-error' : ''}`}>
             {error ?? tr('chat.chatOpenDialog.youCanAlsoRightClick')}
           </span>

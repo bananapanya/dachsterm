@@ -3,36 +3,59 @@ test('mock routes can be reordered with a pointer or keyboard before saving', as
   await page.goto('/tests/ui/fixtures/api-performance.html');
   const pattern = page.getByLabel('경로 패턴', { exact: true });
   await pattern.fill('/first');
-  await page.getByRole('button', { name: '라우트 추가' }).click();
+  await page.getByRole('button', { name: '경로 추가' }).click();
   await pattern.fill('/second');
-  const routes = page.getByRole('group', { name: '라우트', exact: true });
+  const routes = page.getByRole('list', { name: '경로', exact: true });
   const rows = routes.getByRole('listitem');
   await rows.nth(1).locator('.api-mock-drag').dragTo(rows.nth(0));
   await expect(rows.nth(0)).toContainText('/second');
   await expect(pattern).toHaveValue('/second');
-  await routes.getByRole('button', { name: '라우트 아래로' }).focus();
+  await routes.getByRole('button', { name: 'GET /second 메뉴' }).focus();
   await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: '아래로 이동' }).press('Enter');
   await expect(rows.nth(0)).toContainText('/first');
   await expect(pattern).toHaveValue('/second');
   expect(
     JSON.parse(await page.getByTestId('routes').innerText()).map((r: { path: string }) => r.path),
   ).toEqual(['/first', '/second']);
+  await rows.nth(1).locator('.api-mock-row').press('Alt+ArrowUp');
+  await expect(rows.nth(0).locator('.api-mock-row')).toBeFocused();
+  await expect(rows.nth(0)).toContainText('/second');
+  await rows.nth(0).locator('.api-mock-row').press('Delete');
+  await expect(rows).toHaveCount(1);
+  await expect(pattern).toHaveValue('/first');
 });
-test('mock condition and sequential replies can be edited and reprioritized', async ({ page }) => {
+test('a conditional mock response goes before the one for every other request', async ({
+  page,
+}) => {
   await page.goto('/tests/ui/fixtures/api-performance.html');
-  await page.getByRole('button', { name: '조건 추가' }).click();
-  await page.getByLabel('비교할 필드').fill('query.amount');
+  const saved = async () => JSON.parse(await page.getByTestId('routes').innerText())[0].rules;
+  const cases = page.getByRole('list', { name: '조건별 응답' });
+  await expect(page.getByRole('combobox', { name: '상태 코드' })).toHaveValue('200');
+  await expect(cases).toHaveCount(0);
+  await page.getByRole('button', { name: '조건별 응답 추가' }).click();
+  await page.getByRole('textbox', { name: '이름', exact: true }).fill('amount');
   await page.getByLabel('연산', { exact: true }).selectOption('gt');
   await page.getByLabel('기댓값').fill('100');
   await page.getByRole('button', { name: '순차 응답 추가' }).click();
-  await page.getByLabel('상태 코드').nth(1).fill('503');
-  await page.getByRole('button', { name: '규칙 추가' }).click();
-  await page.getByRole('button', { name: '우선순위 올리기' }).click();
-  const routes = JSON.parse(await page.getByTestId('routes').innerText());
-  expect(routes[0].rules[1].conditions).toEqual([
-    { field: 'query.amount', op: 'gt', value: '100' },
-  ]);
-  expect(routes[0].rules[1].responses.map((r: { status: number }) => r.status)).toEqual([200, 503]);
+  await page.getByRole('combobox', { name: '상태 코드' }).fill('503');
+  await expect(cases.getByRole('listitem').first()).toContainText('쿼리 파라미터 amount > 100');
+  await expect(cases.getByRole('listitem').last()).toContainText('그 외 모든 요청');
+  let rules = await saved();
+  expect(rules[0].conditions).toEqual([{ field: 'query.amount', op: 'gt', value: '100' }]);
+  expect(rules[0].responses.map((r: { status: number }) => r.status)).toEqual([200, 503]);
+  expect(rules[1].conditions).toBeUndefined();
+
+  await page.getByRole('button', { name: '헤더', exact: true }).click();
+  await page.getByRole('combobox', { name: '1행 이름' }).fill('Retry-After');
+  await page.getByRole('textbox', { name: '1행 값' }).fill('30');
+  rules = await saved();
+  expect(rules[0].responses[1].headers).toEqual({
+    'content-type': 'application/json',
+    'Retry-After': '30',
+  });
+  await cases.getByRole('listitem').first().locator('.api-mock-row').press('Alt+ArrowDown');
+  await expect(cases).toContainText('위의 응답이 모든 요청을 받아 쓰이지 않습니다.');
 });
 test('server results chart and error rate describe the completed HTTP samples', async ({
   page,

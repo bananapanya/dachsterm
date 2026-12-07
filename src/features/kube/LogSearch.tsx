@@ -192,7 +192,6 @@ export function LogSearch({
       <LogSearchForm
         form={form}
         setForm={setForm}
-        session={session}
         options={options}
         targetCount={targets.length}
         running={running}

@@ -28,7 +28,7 @@ export function anchorBelow(element: Element): MenuPoint {
  * Where the menu is drawn. A modal dialog makes the rest of the page inert, so a menu opened while
  * one is open belongs inside the topmost dialog; otherwise it could not be clicked.
  */
-function menuHost(): HTMLElement {
+export function menuHost(): HTMLElement {
   const open = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
   return open[open.length - 1] ?? document.body;
 }

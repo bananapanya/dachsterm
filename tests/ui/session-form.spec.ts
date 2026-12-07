@@ -311,3 +311,19 @@ test('X11 forwarding starts off and asks for a display only when on', async ({ p
   await dialog.getByLabel('프로토콜').selectOption('ssh');
   await expect(dialog.getByLabel('X11 포워딩 (외부 X 서버 필요)')).not.toBeChecked();
 });
+
+test('Escape closes the suggestions of a field before the dialog around it', async ({ page }) => {
+  const dialog = await openForm(page);
+  await dialog.getByLabel('프로토콜').selectOption('serial');
+  const speed = dialog.getByRole('combobox', { name: '통신 속도' });
+  await speed.click();
+  const options = page.getByRole('option', { name: '115200' });
+  await expect(options).toBeVisible();
+  await speed.press('Escape');
+  await expect(options).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await speed.click();
+  await options.click();
+  await expect(speed).toHaveValue('115200');
+  await expect(dialog).toBeVisible();
+});

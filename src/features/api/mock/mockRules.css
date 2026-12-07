@@ -1,0 +1,322 @@
+.api-mock-workbench {
+  display: grid;
+  grid-template-columns: clamp(12em, 23%, 22rem) minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-md) var(--space-lg);
+}
+.api-mock-listener-address {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface-subtle);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+}
+.api-mock-listener-address label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  white-space: nowrap;
+}
+.api-mock-listener-address input {
+  width: 6rem;
+}
+.api-mock-listener-address output {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+.api-mock-listener-address output[data-known='true'] {
+  font-family: var(--font-mono);
+}
+
+.api-mock-index {
+  border-inline-end: var(--border-width-default) solid var(--color-border-subtle);
+  padding-inline-end: var(--space-md);
+  min-width: 0;
+}
+.api-mock-rows {
+  padding: 0;
+  margin: var(--space-xs) 0;
+  list-style: none;
+}
+.api-mock-rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  border-radius: var(--radius-small);
+}
+.api-mock-rows li:hover {
+  background: var(--color-action-hover);
+}
+.api-mock-rows li:has(> [aria-pressed='true']) {
+  background: var(--color-action-selected);
+}
+.api-mock-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  text-align: start;
+}
+.api-mock-row,
+.api-mock-row:is(:hover, :active, :disabled):not(.primary) {
+  background: transparent;
+}
+.api-mock-row[aria-pressed='true'] {
+  font-weight: var(--font-weight-semibold);
+}
+.api-mock-drag {
+  cursor: grab;
+  touch-action: none;
+  padding-inline-start: var(--space-xs);
+  color: var(--color-text-secondary);
+  user-select: none;
+}
+.api-mock-route-path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-mock-codes {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-normal);
+}
+.api-mock-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-compact);
+  height: var(--control-height-compact);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+.api-mock-icon:not(:hover) {
+  background: transparent;
+}
+/* A row's menu also opens with a right click, so its button waits for the pointer or the focus. */
+.api-mock-rows li:not(:hover, :focus-within, :has(> [aria-pressed='true'])) > .api-mock-icon {
+  opacity: 0;
+}
+.api-mock-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline: var(--space-sm);
+  border-color: transparent;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.api-mock-add:not(:hover) {
+  background: transparent;
+}
+
+.api-mock-inspector,
+.api-mock-inspector fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-mock-endpoint {
+  display: flex;
+  align-items: end;
+  gap: var(--space-xs);
+}
+.api-mock-endpoint label {
+  flex: 1;
+  min-width: 0;
+}
+.api-mock-endpoint label input {
+  font-family: var(--font-mono);
+}
+.api-mock-help {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.api-mock-rule {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin-block-start: var(--space-lg);
+  justify-items: stretch;
+}
+.api-mock-rule > .api-mock-add {
+  justify-self: start;
+}
+.api-mock-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.api-mock-cases .api-mock-help {
+  margin: 0;
+}
+.api-mock-case-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.api-mock-case-text small {
+  display: block;
+  color: var(--color-status-warning);
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-normal);
+}
+.api-mock-case {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+  padding: var(--space-md);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+}
+.api-mock-conditions,
+.api-mock-reply,
+.api-mock-headers {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.api-mock-conditions > .api-mock-add {
+  justify-self: start;
+}
+.api-mock-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.api-mock-line > label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  white-space: nowrap;
+}
+.api-mock-line > .api-mock-add {
+  margin-inline-start: auto;
+}
+.api-mock-status-code input {
+  width: max(9ch, 5rem);
+}
+.api-mock-content-type input {
+  width: 22ch;
+}
+.api-mock-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.api-mock-condition > input {
+  flex: 1 1 8ch;
+  width: auto;
+  min-width: 8ch;
+}
+.api-mock-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) var(--control-height-compact);
+  align-items: center;
+  gap: var(--space-xs);
+}
+.api-mock-step[aria-pressed='true'] {
+  background: var(--color-action-selected);
+  font-weight: var(--font-weight-semibold);
+}
+.api-mock-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-inline-end: auto;
+}
+.api-mock-tabs button {
+  padding-inline: var(--space-sm);
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+.api-mock-tabs button[aria-pressed='true'] {
+  background: var(--color-action-selected);
+  color: var(--color-text-primary);
+}
+.api-mock-body {
+  min-width: 0;
+}
+.api-mock-body-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+  flex-wrap: wrap;
+}
+.api-mock-body-editor {
+  height: clamp(12rem, 38vh, 40rem);
+  overflow: hidden;
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+}
+.api-mock-behavior {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-sm) var(--space-md);
+}
+.api-mock-behavior label {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+}
+.api-mock-check input {
+  width: 1em;
+  margin: 0;
+}
+.api-mock-advanced {
+  margin-block-start: var(--space-lg);
+  padding-block-start: var(--space-sm);
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+}
+.api-mock-advanced summary {
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  min-height: var(--control-height-compact);
+  align-content: center;
+}
+.api-mock-advanced details > :not(summary) {
+  margin-block: var(--space-sm);
+}
+.api-mock-advanced textarea {
+  width: 100%;
+  resize: vertical;
+  padding: var(--space-sm);
+  color: var(--color-text-primary);
+  background: var(--color-surface-panel);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+  font: var(--font-small) / var(--font-leading-normal) var(--font-mono);
+}
+@container (max-width: 40rem) {
+  .api-mock-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .api-mock-index {
+    border-inline-end: 0;
+    border-block-end: var(--border-width-default) solid var(--color-border-subtle);
+    padding: 0 0 var(--space-sm);
+  }
+  .api-mock-line > .api-mock-add {
+    margin-inline-start: 0;
+  }
+}

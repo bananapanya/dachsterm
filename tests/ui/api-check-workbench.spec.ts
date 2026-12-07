@@ -319,11 +319,9 @@ test('selector suggestions use observed HTTP header names and the selected TCP r
   await httpChecks(page).click();
   await add(page, 'header');
   const selector = rows(page).getByLabel('이름 또는 경로');
-  const suggestions = () =>
-    selector.evaluate((input: HTMLInputElement) =>
-      Array.from(input.list?.options ?? [], (o) => o.value),
-    );
-  expect(await suggestions()).toEqual(['content-type', 'cache-control', 'vary', 'x-request-id']);
+  const suggestions = page.getByRole('listbox').getByRole('option');
+  await selector.click();
+  await expect(suggestions).toHaveText(['content-type', 'cache-control', 'vary', 'x-request-id']);
   await selector.fill('X-Custom-Header');
   await send(page);
   await expect
@@ -337,7 +335,8 @@ test('selector suggestions use observed HTTP header names and the selected TCP r
   await tcp.getByLabel('받을 전문 레이아웃').selectOption('OrderOut');
   await tcp.getByRole('button', { name: '검증', exact: true }).click();
   await add(page, 'field');
-  expect(await suggestions()).toEqual(['account', 'qty']);
+  await selector.click();
+  await expect(suggestions).toHaveText(['account', 'qty']);
   await selector.fill('qty');
   await tcp.getByRole('button', { name: '저장', exact: true }).click();
   await expect

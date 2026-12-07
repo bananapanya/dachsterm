@@ -26,7 +26,7 @@ test('Mock services register without an existing collection and start the select
   const second = registry.getByRole('listitem', { name: '정산', exact: true });
   await second.getByRole('button', { name: '정산' }).click();
   const editor = page.locator('.api-mock-pane:visible');
-  await editor.getByRole('spinbutton', { name: '수신 포트 (0은 자동)' }).fill('9081');
+  await editor.getByRole('spinbutton', { name: '수신 포트' }).fill('9081');
   await editor.getByRole('textbox', { name: '경로 패턴' }).fill('/orders');
   await expect(editor.getByLabel('서비스 주소')).toHaveText('http://127.0.0.1:9081/orders');
   await editor.getByRole('button', { name: '저장', exact: true }).click();

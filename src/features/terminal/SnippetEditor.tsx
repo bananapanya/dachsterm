@@ -1,5 +1,6 @@
 import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
+import { SuggestInput } from '../../components/SuggestInput';
 import { variables, type Snippet } from './snippets';
 
 /**
@@ -60,17 +61,12 @@ export function SnippetEditor({
         </label>
         <label>
           {tr('terminal.snippetEditor.group')}
-          <input
-            list="snippet-groups"
+          <SuggestInput
+            options={groups}
             maxLength={200}
             value={draft.group}
-            onChange={(e) => change('group', e.target.value)}
+            onValue={(group) => change('group', group)}
           />
-          <datalist id="snippet-groups">
-            {groups.map((g) => (
-              <option key={g} value={g} />
-            ))}
-          </datalist>
         </label>
       </div>
       <label>
