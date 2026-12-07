@@ -18,7 +18,6 @@ import { handoffPlaces } from './handoffPlaces';
 import { useActivitySources } from './useActivitySources';
 import { useAuthQueue } from './useAuthQueue';
 import { HandoffContext } from '../lib/handoff';
-import { ConnectionSearch } from './ConnectionSearch';
 import { useWindowClose } from './useWindowClose';
 import { useAgentBoard } from './useAgentBoard';
 import { useNarrowViewport } from './useNarrowViewport';
@@ -58,7 +57,6 @@ import { useToolTabs } from './useToolTabs';
 import { useKubeTabs } from './useKubeTabs';
 import { useVaultGate } from './useVaultGate';
 import { tmuxCloseNotice } from './tmuxNotice';
-import { ResizeHandle } from '../components/ResizeHandle';
 import { SessionTab } from './SessionTab';
 import { capabilities } from '../features/terminal/sessionKind';
 import { SidebarViews } from './SidebarViews';
@@ -68,12 +66,11 @@ import { RemoveSessionDialog } from './RemoveSessionDialog';
 import { serverScope } from './serverScope';
 import { useSessionBadges } from './SessionBadges';
 import { TitleBar } from './TitleBar';
-import { SidebarTabs, type SidebarView } from './SidebarTabs';
-import { ConnectionTree, useFolded } from './ConnectionTree';
+import { useWorkspaceSidebar, WorkspaceSidebar } from './WorkspaceSidebar';
+import { useFolded } from './ConnectionTree';
 import { folderOf, localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
 import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
-import { readSetting, saveSetting } from '../lib/saveSetting';
 import { detachTerminal, type WindowBounds } from './detachTerminal';
 import { GameCell, GameTab } from './GameCell';
 import { games, type GameId } from '../features/games/catalog';
@@ -85,28 +82,9 @@ export function App() {
   const [localLoading, setLocalLoading] = useState(desktop);
   const [localOpen, setLocalOpen] = useState(false);
   const tree = useFolded();
-  const [sidebarOpen, setSidebarOpen] = useState(
-    () => window.innerWidth > 700 && readSetting('dachsterm.sidebar') !== 'false',
-  );
-  const [sidebarView, setSidebarView] = useState<SidebarView>('connections'); // Restored tabs connect later.
-  const closeDrawer = () => window.innerWidth <= 700 && setSidebarOpen(false);
-  // A new SSH connection shows its files, but a drawer must not cover a narrow window's terminal.
-  const revealFiles = () => {
-    setSidebarView('files');
-    if (window.innerWidth > 700) setSidebarOpen(true);
-  };
-  const toggleSidebar = () =>
-    fullscreen ? void showSidebar(sidebarView) : setSidebarOpen((v) => !v);
-  const showSidebar = async (view: SidebarView, focusSearch = false) => {
-    if (fullscreen) await toggleFullscreen();
-    setSidebarView(view);
-    setSidebarOpen(true);
-    requestAnimationFrame(() => {
-      if (focusSearch) searchInput.current?.focus();
-      else document.getElementById(`sidebar-tab-${view}`)?.focus();
-    });
-  };
-  const searchInput = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState('');
+  const { fullscreen, toggleFullscreen } = useFullscreen(setError);
+  const sidebar = useWorkspaceSidebar(narrow, fullscreen, toggleFullscreen);
   const refreshLocal = useCallback(async () => {
     if (!desktop) return;
     setLocalLoading(true);
@@ -121,7 +99,6 @@ export function App() {
   const language = useLocale();
   // Discovery is read-only and starts nothing. Shell names come in the display language.
   useEffect(() => void refreshLocal(), [refreshLocal, language]);
-  useEffect(() => saveSetting('dachsterm.sidebar', String(sidebarOpen)), [sidebarOpen]);
   const workspace = useWorkspaceLayout();
   const { open: openWorkspaceTab } = workspace;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -144,7 +121,7 @@ export function App() {
   const openGame = (id: GameId) => {
     setGameTabs((previous) => (previous.includes(id) ? previous : [...previous, id]));
     workspace.open({ kind: 'game', id });
-    closeDrawer();
+    sidebar.closeDrawer();
   };
   const closeGame = (id: GameId) => {
     if (id === 'survivor' && !settleSurvivorBeforeClose()) return;
@@ -152,8 +129,6 @@ export function App() {
     workspace.close(tabKey({ kind: 'game', id }));
     if (activeGame === id) focusSelectedTab();
   };
-  const [error, setError] = useState('');
-  const { fullscreen, toggleFullscreen } = useFullscreen(setError);
   const vault = useVaultGate(setError);
   const [form, setForm] = useState<Profile | null>(null);
   const [group, setGroup] = useState<Group | null>(null);
@@ -163,11 +138,6 @@ export function App() {
     connect(profile, value, session, remember, opening),
   );
   const [tabs, setTabs] = useState<TerminalSession[]>([]);
-  const [leftWidth, setLeftWidth] = useState(() =>
-    Math.max(200, Math.min(420, Number(readSetting('dachsterm.leftWidth')) || 240)),
-  );
-  useEffect(() => saveSetting('dachsterm.leftWidth', String(leftWidth)), [leftWidth]);
-  const [query, setQuery] = useState('');
   const refresh = useCallback(async () => {
     if (desktop) {
       try {
@@ -202,7 +172,7 @@ export function App() {
   ) {
     const retry = () => void connect(profile, null, existing, false, opening);
     if (value === null && profile.hasSecret && !(await vault.ready(retry))) return;
-    closeDrawer();
+    sidebar.closeDrawer();
     if (existing) {
       void existing.reconnect(value, profile, remember);
       workspace.open(sessionRef(existing));
@@ -210,7 +180,7 @@ export function App() {
     }
     const session = new TerminalSession(profile, theme, () => {
       void refresh();
-      if (session.kind === 'ssh') revealFiles();
+      if (session.kind === 'ssh') sidebar.revealFiles();
     });
     setTabs((previous) => [...previous, session]);
     workspace.open(sessionRef(session), opening.beside);
@@ -222,7 +192,7 @@ export function App() {
     setTabs((previous) => [...previous, session]);
     workspace.open(sessionRef(session), at.beside);
     setLocalOpen(false);
-    closeDrawer();
+    sidebar.closeDrawer();
     void startLocal(session, at, (message) => {
       closeTab(session);
       setError(message);
@@ -277,9 +247,15 @@ export function App() {
     profiles: snapshot.profiles,
     sessions: tabs,
     vaultReady: vault.ready,
-    search: { files, folders, showFiles: () => void showSidebar('files'), openTab, reviews },
+    search: { files, folders, showFiles: () => void sidebar.show('files'), openTab, reviews },
   });
-  const api = useApiTabs(workspace, closeDrawer, tools.sources, () => showSidebar('api'), setError);
+  const api = useApiTabs(
+    workspace,
+    sidebar.closeDrawer,
+    tools.sources,
+    () => sidebar.show('api'),
+    setError,
+  );
   const focusedKey = workspace.focusedGroup.active;
   const focusedTab = workspace.focusedGroup.tabs.find((tab) => tabKey(tab) === focusedKey);
   const activeGame = focusedTab?.kind === 'game' ? focusedTab.id : null;
@@ -325,7 +301,7 @@ export function App() {
       selected,
       workspace,
       fullscreen: { toggle: () => void toggleFullscreen() },
-      sidebar: { toggle: toggleSidebar, show: (view, search) => void showSidebar(view, search) },
+      sidebar,
       reviews,
       servers: { open: tools.server },
       api: api.actions,
@@ -369,7 +345,7 @@ export function App() {
       ...handoffPlaces({
         workspace,
         sessions: tabs,
-        showSidebar: (view) => void showSidebar(view),
+        showSidebar: (view) => void sidebar.show(view),
         tunnels: () => actions.runAction('tool.tunnels'),
       }),
     },
@@ -377,7 +353,13 @@ export function App() {
   );
   useActivitySources(tabs);
   const tunnels = () => actions.runAction('tool.tunnels');
-  const badges = useSessionBadges({ workspace, tabs, chats: chats.places, closeDrawer, tunnels });
+  const badges = useSessionBadges({
+    workspace,
+    tabs,
+    chats: chats.places,
+    closeDrawer: sidebar.closeDrawer,
+    tunnels,
+  });
   const renderTab = (tab: TabRef, group: GroupNode) => {
     const key = tabKey(tab);
     const active = group.active === key;
@@ -449,8 +431,8 @@ export function App() {
         )}
         <TitleBar fail={setError} end={<HeaderActions run={actions.run} chat={chats.launcher} />}>
           <HeaderMenus
-            sidebarOpen={sidebarOpen}
-            toggleSidebar={toggleSidebar}
+            sidebarOpen={sidebar.open}
+            toggleSidebar={sidebar.toggle}
             run={actions.runAction}
             activeTool={focusedTab?.kind === 'tool' ? focusedTab.id : null}
             activeGame={activeGame}
@@ -466,81 +448,49 @@ export function App() {
           </div>
         )}
         <div
-          className={`workspace-grid unified-workspace ${sidebarOpen ? '' : 'sidebar-hidden'}`}
-          style={{ '--sidebar-width': `${leftWidth}px` } as React.CSSProperties}
+          className={`workspace-grid unified-workspace ${sidebar.open ? '' : 'sidebar-hidden'}`}
+          style={{ '--sidebar-width': `${sidebar.width}px` } as React.CSSProperties}
         >
-          {sidebarOpen && (
-            <button
-              className="sidebar-backdrop"
-              aria-label={tr('app.app.closeSidebar')}
-              onClick={() => setSidebarOpen(false)}
-            />
-          )}
-          <div
-            id="workspace-sidebar"
-            className="workspace-sidebar"
-            hidden={!sidebarOpen}
-            onKeyDown={(e) => {
-              if (
-                e.key === 'Escape' &&
-                window.innerWidth <= 700 &&
-                !document.querySelector('dialog[open]')
-              ) {
-                e.stopPropagation();
-                setSidebarOpen(false);
-                document.querySelector<HTMLElement>('[aria-controls="workspace-sidebar"]')?.focus();
-              }
+          <WorkspaceSidebar
+            sidebar={sidebar}
+            enterApi={api.enter}
+            connections={{
+              profiles: snapshot.profiles,
+              groups: snapshot.groups,
+              local: localCatalog,
+              localLoading,
+              folded: tree.folded,
+              toggle: tree.toggle,
+              actions: {
+                connect: (p) => requestConnect(p),
+                agents: agent.tree,
+                chats: chats.tree,
+                edit: setForm,
+                toggleFavorite: (p) =>
+                  void action('save_session', {
+                    profile: { ...p, favorite: !p.favorite },
+                    secretAction: 'keep',
+                    secret: null,
+                  }),
+                duplicate: (p) => void action('duplicate_session', { id: p.id }),
+                remove: setRemove,
+                newConnection: (groupId) =>
+                  setForm({ ...blankProfile(), groupId: groupId ?? null }),
+                newGroup: (parentId) => setGroup({ id: '', name: '', parentId }),
+                editGroup: setGroup,
+                openLocal: (target, cluster) => openLocal(target, { cluster }),
+                pickLocal: () => setLocalOpen(true),
+                refreshLocal: () => void refreshLocal(),
+                badges,
+              },
             }}
           >
-            <SidebarTabs view={sidebarView} choose={setSidebarView} enterApi={api.enter} />
-            <div
-              id="session-sidebar"
-              className="sessions connections-view"
-              role="tabpanel"
-              aria-labelledby="sidebar-tab-connections"
-              hidden={sidebarView !== 'connections'}
-            >
-              <ConnectionSearch input={searchInput} query={query} change={setQuery} />
-              <div className="connections-scroll">
-                <ConnectionTree
-                  profiles={snapshot.profiles}
-                  groups={snapshot.groups}
-                  query={query}
-                  local={localCatalog}
-                  localLoading={localLoading}
-                  folded={tree.folded}
-                  toggle={tree.toggle}
-                  actions={{
-                    connect: (p) => requestConnect(p),
-                    agents: agent.tree,
-                    chats: chats.tree,
-                    edit: setForm,
-                    toggleFavorite: (p) =>
-                      void action('save_session', {
-                        profile: { ...p, favorite: !p.favorite },
-                        secretAction: 'keep',
-                        secret: null,
-                      }),
-                    duplicate: (p) => void action('duplicate_session', { id: p.id }),
-                    remove: setRemove,
-                    newConnection: (groupId) =>
-                      setForm({ ...blankProfile(), groupId: groupId ?? null }),
-                    newGroup: (parentId) => setGroup({ id: '', name: '', parentId }),
-                    editGroup: setGroup,
-                    openLocal: (target, cluster) => openLocal(target, { cluster }),
-                    pickLocal: () => setLocalOpen(true),
-                    refreshLocal: () => void refreshLocal(),
-                    badges,
-                  }}
-                />
-              </div>
-            </div>
             <SidebarViews
               api={api}
-              visible={sidebarOpen}
-              view={sidebarView}
+              visible={sidebar.open}
+              view={sidebar.view}
               session={owner}
-              showConnections={() => void showSidebar('connections')}
+              showConnections={() => void sidebar.show('connections')}
               startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
               openChat={(folder) => owner && chats.openFrom(owner, folder)}
               terminal={folders}
@@ -549,17 +499,8 @@ export function App() {
               workspaceFolder={actions.workspaceFolder}
               files={files}
             />
-          </div>
-          {sidebarOpen && (
-            <ResizeHandle
-              value={leftWidth}
-              min={200}
-              max={420}
-              onChange={setLeftWidth}
-              label={tr('app.app.sidebarWidth')}
-            />
-          )}
-          <main id="workspace" tabIndex={-1} inert={narrow && sidebarOpen && !fullscreen}>
+          </WorkspaceSidebar>
+          <main id="workspace" tabIndex={-1} inert={sidebar.drawerOpen && !fullscreen}>
             <WorkspaceGrid
               workspace={workspace}
               narrow={narrow}
@@ -605,7 +546,7 @@ export function App() {
                     openLocal={() => setLocalOpen(true)}
                     showRecent={() => {
                       tree.unfold('recent');
-                      void showSidebar('connections');
+                      void sidebar.show('connections');
                     }}
                   />
                 ),
@@ -620,7 +561,7 @@ export function App() {
           sending={input.sending}
           input={tabs.length > 0 && <InputScopeControl input={input} />}
           agents={agents}
-          showGit={() => void showSidebar('git')}
+          showGit={() => void sidebar.show('git')}
         />
         {tabMenu.element}
         {api.dialog}

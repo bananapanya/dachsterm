@@ -1,22 +1,24 @@
-import type { RefObject } from 'react';
+import { useRef } from 'react';
 import { Icon } from '../components/Icon';
 import { useTranslation } from '../lib/i18n';
 import { shortcutOf } from './actionCatalog';
 
 export function ConnectionSearch({
-  input,
+  id,
   query,
   change,
 }: {
-  input: RefObject<HTMLInputElement | null>;
+  id: string;
   query: string;
   change: (value: string) => void;
 }) {
   const t = useTranslation();
+  const input = useRef<HTMLInputElement>(null);
   return (
     <div className="sidebar-search">
       <Icon name="search" size={14} />
       <input
+        id={id}
         ref={input}
         type="search"
         aria-label={t('tree.search')}
