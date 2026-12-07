@@ -8,7 +8,8 @@ for (const width of [1280, 560])
     const dialog = page.getByRole('dialog', { name: '새 연결' });
     await expect(dialog.getByLabel('이름', { exact: true })).toBeFocused();
     const actionHeights = await dialog
-      .locator('form > .form-actions button')
+      .locator('.form-actions')
+      .getByRole('button')
       .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
     expect(actionHeights).toEqual([32, 32, 32]);
     await dialog.getByLabel('이름', { exact: true }).fill('테스트');
