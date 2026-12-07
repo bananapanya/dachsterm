@@ -114,7 +114,7 @@ export function SidebarActions({
         <button
           type="button"
           title={t('api.load.serverMeasurement')}
-          aria-label={t('api.load.serverMeasurement')}
+          aria-label={t('api.sidebarPerformance')}
           onClick={measure}
         >
           <Icon name="activity" size={14} />

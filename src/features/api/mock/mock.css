@@ -93,6 +93,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--font-heading);
+  font-weight: var(--font-weight-semibold);
 }
 .api-mock-heading > button {
   display: inline-flex;
@@ -109,6 +111,11 @@
   align-items: center;
   gap: var(--space-xs);
   color: var(--color-text-secondary);
+}
+.api-mock-status,
+.api-mock-pane > .api-muted {
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-normal);
 }
 .api-mock-status::before {
   content: '';
@@ -134,6 +141,7 @@
 }
 .api-mock-pane > nav button[aria-pressed='true'] {
   color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
   box-shadow: inset 0 calc(-1 * var(--border-width-focus)) var(--color-action-primary);
 }
 .api-mock-pane .api-mock-workbench {
@@ -190,7 +198,9 @@
   width: 100%;
   font-family: var(--font-mono);
 }
+.api-mock-routes > strong,
 .api-mock-inspector legend {
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
 }
 .api-mock-inspector .api-mock-rule {

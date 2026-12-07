@@ -63,9 +63,6 @@
   background: transparent;
   border: 0;
 }
-.api-response-nav [aria-pressed='true'] {
-  background: var(--color-action-selected);
-}
 .api-response-body {
   flex: 1;
 }
@@ -212,6 +209,8 @@
 .api-response-nav [aria-pressed='true'] {
   border-radius: 0;
   background: transparent;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
   box-shadow: inset 0 calc(-1 * var(--border-width-focus)) var(--color-action-primary);
 }
 .api-response-details pre,

@@ -10,6 +10,7 @@ use std::time::Duration;
 use suppaftp::tokio_rustls::rustls::crypto::ring;
 use tauri::{State, ipc::Channel};
 use tokio::{sync::Semaphore, time::Instant};
+mod pacing;
 mod source;
 
 static ACTIVE: Semaphore = Semaphore::const_new(1);
@@ -107,9 +108,9 @@ impl Options {
             || !url.username().is_empty()
             || url.password().is_some()
             || self.url.len() > 8192
-            || !(1..=60).contains(&self.count)
-            || !(1..=8).contains(&self.concurrency)
-            || !(1000..=10000).contains(&self.interval_ms)
+            || !(1..=600).contains(&self.count)
+            || !(1..=32).contains(&self.concurrency)
+            || self.interval_ms > 60_000
             || !matches!(
                 method,
                 Method::GET | Method::HEAD | Method::OPTIONS | Method::DELETE
@@ -145,6 +146,7 @@ pub struct Sample {
     error: Option<&'static str>,
     group: Group,
     group_elapsed_ms: f64,
+    peak_in_flight: usize,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -204,13 +206,14 @@ async fn sample(
         error: response.err().map(Msg::text),
         group,
         group_elapsed_ms: group_start.elapsed().as_secs_f64() * 1000.0,
+        peak_in_flight: 0,
     }
 }
 
 async fn measure(
     options: &Options,
     target: &Target,
-    report: impl Fn(Sample) -> Result<()>,
+    mut report: impl FnMut(Sample) -> Result<()>,
 ) -> Result<()> {
     let _ = ring::default_provider().install_default();
     let baseline = if options.compare && options.count >= 3 && options.concurrency > 1 {
@@ -219,7 +222,7 @@ async fn measure(
         0
     };
     let mut next = 1;
-    let mut earliest = Instant::now();
+    let mut pacing = pacing::RequestStarts::new(Duration::from_millis(options.interval_ms));
     let last = if baseline > 0 {
         Group::Concurrent
     } else {
@@ -233,7 +236,7 @@ async fn measure(
             continue;
         }
         // Each group starts with a fresh connection pool. They share the global deadline,
-        // operation slot, request budget and minimum gap between batch starts.
+        // operation slot, request budget and pacing across the comparison boundary.
         let client = Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
@@ -241,29 +244,41 @@ async fn measure(
             .timeout(Duration::from_secs(10))
             .build()
             .map_err(exchange_error)?;
-        tokio::time::sleep_until(earliest).await;
+        pacing.wait().await;
         let group_start = Instant::now();
-        while next <= limit {
-            earliest = Instant::now() + Duration::from_millis(options.interval_ms);
-            let mut pending = FuturesUnordered::new();
-            let end = (next + slots).min(limit + 1);
-            for index in next..end {
-                pending.push(sample(&client, target, index, group, group_start));
-            }
-            while let Some(result) = pending.next().await {
-                let back_off = matches!(result.status, Some(429 | 503));
-                report(result)?;
-                if back_off {
-                    return Ok(());
+        let mut pending = FuturesUnordered::new();
+        let mut peak = 0;
+        while next <= limit || !pending.is_empty() {
+            tokio::select! {
+                // Account for a completed response before admitting another request.
+                biased;
+                Some(result) = pending.next(), if !pending.is_empty() => {
+                    let mut result: Sample = result;
+                    let back_off = matches!(result.status, Some(429 | 503));
+                    result.peak_in_flight = peak;
+                    report(result)?;
+                    if back_off {
+                        return Ok(());
+                    }
                 }
-            }
-            next = end;
-            if next <= limit {
-                tokio::time::sleep_until(earliest).await;
+                () = pacing.wait(), if next <= limit && pending.len() < slots => {
+                    pacing.record(Instant::now());
+                    peak = peak.max(pending.len() + 1);
+                    pending.push(sample(&client, target, next, group, group_start));
+                    next += 1;
+                }
             }
         }
     }
     Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RunEnd {
+    Complete,
+    Deadline,
+    Stopped,
 }
 
 #[tauri::command]
@@ -273,15 +288,15 @@ pub async fn api_server_measure(
     id: String,
     mut options: Options,
     on_event: Channel<Sample>,
-) -> Result<()> {
+) -> Result<RunEnd> {
     let _slot = ACTIVE
         .try_acquire()
         .map_err(|_| Msg::NATIVE_API_LOAD_BUSY)?;
     let mut run = state.api_runtime.start(id)?;
     tokio::select! {
         biased;
-        _ = &mut run.stopped => Ok(()),
-        _ = tokio::time::sleep(Duration::from_secs(60)) => Err(Msg::NATIVE_API_MEASURE_DEADLINE.into()),
+        _ = &mut run.stopped => Ok(RunEnd::Stopped),
+        _ = tokio::time::sleep(Duration::from_secs(600)) => Ok(RunEnd::Deadline),
         result = async {
             let target = if let Some(source) = options.source.take() {
                 source::target(app, &options, source).await?
@@ -291,7 +306,7 @@ pub async fn api_server_measure(
             measure(&options, &target, |sample| {
                 on_event.send(sample).map_err(|_| Msg::NATIVE_API_REQUEST_CANCELLED.into())
             }).await
-        } => result,
+        } => result.map(|()| RunEnd::Complete),
     }
 }
 

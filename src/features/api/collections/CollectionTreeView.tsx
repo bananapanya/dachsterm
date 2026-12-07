@@ -27,6 +27,9 @@ import {
 type Gesture = { source: ApiRow; pointer: number; x: number; y: number; active: boolean };
 type Props = {
   rows: SidebarRow[];
+  activeKey: string | null;
+  revision: string;
+  visible: boolean;
   searching: boolean;
   toggle(row: ApiRow): void;
   activate(row: SidebarRow): void;
@@ -37,6 +40,9 @@ type Props = {
 
 export function CollectionTreeView({
   rows,
+  activeKey,
+  revision,
+  visible,
   searching,
   toggle,
   activate,
@@ -48,15 +54,30 @@ export function CollectionTreeView({
   const movableRows = useMemo(() => rows.filter((r) => !r.document), [rows]);
   const list = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const [selected, select] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<{ key: string; revision: string } | null>(null);
+  const select = (key: string) => setCursor({ key, revision });
   const focused = useRef(false);
-  const stop = rows.find((row) => row.key === selected)?.key ?? rows[0]?.key;
+  const candidate = cursor?.revision === revision ? cursor.key : activeKey;
+  const stop = rows.find((row) => row.key === candidate)?.key ?? rows[0]?.key;
   const typed = useRef({ text: '', at: -Infinity });
   const gesture = useRef<Gesture | null>(null);
   const measureOver = useRef<HTMLElement | null>(null);
   const [over, setOver] = useState<DropPoint | null>(null);
   const ignoreClick = useRef(false);
   const filed = useRef<string | null>(null);
+  const revealed = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!activeKey) {
+      revealed.current = null;
+      return;
+    }
+    if (!visible || revealed.current === revision) return;
+    const button = buttons.current.get(activeKey);
+    if (button) {
+      revealed.current = revision;
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [activeKey, visible, revision, rows]);
   useEffect(
     () =>
       onRequestFiled(({ root, path }) => {
@@ -164,7 +185,7 @@ export function CollectionTreeView({
               data-request-folder={directory && !row.error ? true : undefined}
               data-drop={over?.row.key === row.key ? over.side : undefined}
               aria-level={row.depth + 1}
-              aria-selected={row.key === stop}
+              aria-selected={row.key === activeKey}
               aria-expanded={directory ? row.expanded : undefined}
               aria-label={row.document?.name}
               aria-description={(row.document && row.method) || undefined}

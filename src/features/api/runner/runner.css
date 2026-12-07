@@ -80,7 +80,7 @@
 }
 .api-run-list-head label,
 .api-run-settings h3 {
-  font-size: var(--font-small);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
 }
 .api-run-list-head span,
@@ -156,9 +156,6 @@
 .api-run-settings header p {
   margin: var(--space-xs) 0 0;
   color: var(--color-text-secondary);
-}
-.api-run-settings h3 {
-  font-size: var(--font-body);
 }
 .api-run-settings h4 {
   font-size: inherit;

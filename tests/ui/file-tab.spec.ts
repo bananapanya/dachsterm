@@ -61,6 +61,7 @@ test.describe('opening files', () => {
     await row(page, 'a.txt').click();
     await expect(tab(page, 'a.txt')).toHaveCSS('font-style', 'italic');
     await expect(editor(page)).toContainText('첫');
+    await expect(editor(page)).toHaveCSS('font-size', '14px');
     await row(page, 'b.txt').click();
     await expect(tab(page, 'b.txt')).toBeVisible();
     await expect(tab(page, 'a.txt')).toHaveCount(0);

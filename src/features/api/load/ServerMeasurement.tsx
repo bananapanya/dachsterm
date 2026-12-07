@@ -4,7 +4,7 @@ import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import { ServerMeasurementResults } from './ServerMeasurementResults';
 import { measurementAcceptsBody, type MeasurementSeed } from './measurementSeed';
-import { measureGroups, type ServerRun, type ServerSample } from './serverRun';
+import { describePlan, measureGroups, type ServerRun, type ServerSample } from './serverRun';
 import type { ApiRequestLocation } from '../collections/model';
 import { MeasurementRequest, measurementAddress } from './MeasurementRequest';
 import { MeasurementSourcePicker } from './MeasurementSourcePicker';
@@ -42,12 +42,14 @@ export default function ServerMeasurement({
   const ready = !choosing && !!seed?.url.trim() && seed.constraints.length === 0;
   const [count, setCount] = useState('12');
   const [slots, setSlots] = useState('2');
-  const [compare, setCompare] = useState(true);
+  const [compare, setCompare] = useState(false);
   const concurrency = Number(slots);
-  const [interval, setIntervalSeconds] = useState('1');
-  const valid = (value: string, max: number) =>
-    value !== '' && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= max;
-  const configured = valid(count, 60) && valid(slots, 8) && valid(interval, 10);
+  const [interval, setIntervalSeconds] = useState('0');
+  const valid = (value: string, max: number, min = 1, decimals = 0) => {
+    const n = Number(value);
+    return value !== '' && n >= min && n <= max && n === Number(n.toFixed(decimals));
+  };
+  const configured = valid(count, 600) && valid(slots, 32) && valid(interval, 60, 0, 3);
   const groups = measureGroups(Number(count), concurrency, compare);
   const [error, setError] = useState('');
   const [run, setRun] = useState<ServerRun | null>(null);
@@ -128,7 +130,7 @@ export default function ServerMeasurement({
       );
     };
     try {
-      await call('api_server_measure', {
+      const end = await call<'complete' | 'stopped' | 'deadline'>('api_server_measure', {
         id,
         options: {
           url: endpoint,
@@ -139,7 +141,7 @@ export default function ServerMeasurement({
           count: requestCount,
           concurrency,
           compare,
-          intervalMs: Number(interval) * 1000,
+          intervalMs: Math.round(Number(interval) * 1000),
         },
         onEvent,
       });
@@ -150,7 +152,12 @@ export default function ServerMeasurement({
             ? {
                 ...current,
                 elapsedMs,
-                phase: current.phase === 'stopping' ? 'stopped' : 'complete',
+                phase:
+                  end === 'deadline'
+                    ? 'deadline'
+                    : end === 'stopped' || current.phase === 'stopping'
+                      ? 'stopped'
+                      : 'complete',
               }
             : current,
         );
@@ -237,7 +244,7 @@ export default function ServerMeasurement({
           <fieldset className="api-measure-plan">
             <legend>{t('api.measure.plan')}</legend>
             <div className="api-measure-modes" role="group" aria-label={t('api.measure.plan')}>
-              {([true, false] as const).map((mode) => (
+              {([false, true] as const).map((mode) => (
                 <button
                   type="button"
                   key={String(mode)}
@@ -251,83 +258,51 @@ export default function ServerMeasurement({
             </div>
             <div className="api-measure-settings">
               {[
-                { label: t('api.load.count'), max: 60, value: count, change: setCount },
-                { label: t('api.measure.concurrency'), max: 8, value: slots, change: setSlots },
+                { label: t('api.load.count'), max: 600, value: count, change: setCount },
+                { label: t('api.measure.concurrency'), max: 32, value: slots, change: setSlots },
                 {
                   label: t('api.measure.interval'),
-                  max: 10,
+                  min: 0,
+                  decimals: 3,
+                  max: 60,
                   value: interval,
                   change: setIntervalSeconds,
                 },
-              ].map(({ label, max, value, change }) => (
+              ].map(({ label, max, min = 1, decimals = 0, value, change }) => (
                 <label key={label}>
                   <span>
-                    {label} <small aria-hidden="true">1–{max}</small>
+                    {label}{' '}
+                    <small aria-hidden="true">
+                      {min}–{max}
+                    </small>
                   </span>
                   <input
                     aria-label={label}
                     type="number"
-                    min={1}
+                    min={min}
                     max={max}
-                    step={1}
+                    step={10 ** -decimals}
                     required
                     value={value}
                     disabled={busy}
-                    aria-invalid={!valid(value, max)}
+                    aria-invalid={!valid(value, max, min, decimals)}
                     onChange={(e) => change(e.target.value)}
                   />
                 </label>
               ))}
             </div>
             {configured && Number(count) > 1 && (
-              <div className="api-measure-schedule" aria-label={t('api.measure.schedule')}>
-                <span>{t('api.measure.schedule')}</span>
-                <div className="api-measure-batches">
-                  {groups.flatMap((group) => {
-                    const batches = Math.ceil(group.count / group.slots);
-                    return Array.from({ length: batches }, (_, i) => {
-                      const slots = Math.min(group.slots, group.count - i * group.slots);
-                      return (
-                        <i
-                          key={group.group + i}
-                          data-phase={group.group}
-                          aria-hidden="true"
-                          style={{
-                            height: (slots / Math.max(...groups.map((g) => g.slots))) * 100 + '%',
-                          }}
-                        />
-                      );
-                    });
-                  })}
-                </div>
-                <div className="api-measure-schedule-key">
-                  {groups.map((group) => (
-                    <span key={group.group} data-phase={group.group}>
-                      {t('api.measure.scheduleBatches', {
-                        slots: group.slots,
-                        batches: Math.ceil(group.count / group.slots),
-                      })}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <p className="api-measure-note">
+                {Number(interval) === 0
+                  ? t('api.measure.noInterval')
+                  : t('api.measure.paced', { seconds: Number(interval) })}
+              </p>
             )}
             {configured && compare && groups.length === 1 && Number(count) > 1 && (
               <p className="api-measure-note">{t('api.measure.compareMin')}</p>
             )}
             <div className="api-measure-launch">
-              <p>
-                {configured
-                  ? groups.length === 2
-                    ? t('api.measure.comparePlan', {
-                        count: Number(count),
-                        baseline: groups[0].count,
-                        parallel: groups[1].count,
-                        slots: groups[1].slots,
-                      })
-                    : t('api.measure.fixedPlan', { count: Number(count), slots: groups[0].slots })
-                  : t('api.measure.validPlan')}
-              </p>
+              <p>{configured ? describePlan(groups, t) : t('api.measure.validPlan')}</p>
               {busy ? (
                 <button
                   type="button"

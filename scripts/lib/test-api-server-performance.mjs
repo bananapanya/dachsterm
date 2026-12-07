@@ -5,13 +5,21 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { expect } from '@playwright/test';
 
 export async function testApiServerPerformance(page) {
-  const received = { '/timed': [], '/busy': [], '/cancel': [], '/submit': [], '/auth': [] };
+  const received = {
+    '/fixed': [],
+    '/timed': [],
+    '/busy': [],
+    '/cancel': [],
+    '/submit': [],
+    '/auth': [],
+  };
   const bearer = 'Bearer ' + randomBytes(24).toString('hex');
   const authorized = [];
   let active = 0;
   let peak = 0;
   const overlaps = [];
-  let cancelledSocketClosed = false;
+  const fixedOverlaps = [];
+  let cancelledSocketsClosed = 0;
   let submitted;
   const server = createServer(async (req, res) => {
     const hits = received[req.url];
@@ -34,15 +42,16 @@ export async function testApiServerPerformance(page) {
       return;
     }
     if (req.url === '/cancel') {
-      // Hold the first request open until cancellation closes its socket.
+      // Keep both occupied slots open until cancellation closes their sockets.
       res.once('close', () => {
-        cancelledSocketClosed = true;
+        cancelledSocketsClosed++;
       });
       return;
     }
     const status = req.url === '/busy' ? 503 : hits.length % 2 ? 201 : 202;
     active++;
     if (req.url === '/timed') overlaps.push(active);
+    if (req.url === '/fixed') fixedOverlaps.push(active);
     peak = Math.max(peak, active);
     await delay(120);
     active--;
@@ -80,7 +89,7 @@ export async function testApiServerPerformance(page) {
         await page.keyboard.insertText('{"example":42}');
       }
       await editor.getByRole('button', { name: '보내기 옵션' }).click();
-      await page.getByRole('menuitem', { name: '이 요청으로 서버 성능 테스트…' }).click();
+      await page.getByRole('menuitem', { name: '이 요청으로 API 성능 테스트…' }).click();
       await expect(pane.getByRole('region', { name: '선택한 요청' })).toContainText(route);
       opened.add(await page.locator('.session-tab.selected').getAttribute('data-tab-key'));
     }
@@ -89,10 +98,28 @@ export async function testApiServerPerformance(page) {
     const start = pane.getByRole('button', { name: '실행', exact: true });
     const results = pane.getByRole('region', { name: '측정 결과' });
     const rows = results.getByRole('table', { name: '요청별 측정 결과' }).locator('tbody tr');
+    await prepare('/fixed');
+    await expect(pane.getByRole('button', { name: '동시 요청', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await count.fill('3');
+    await concurrency.fill('3');
+    await start.click();
+    await expect(rows).toHaveCount(3);
+    await expect(start).toBeEnabled();
+    assert.deepEqual(received['/fixed'], ['GET', 'GET', 'GET']);
+    assert.deepEqual(fixedOverlaps, [1, 2, 3]);
+    await expect(results.getByRole('region', { name: '직렬 기준' })).toHaveCount(0);
     await prepare('/timed');
+    await pane.getByRole('button', { name: '직렬과 비교', exact: true }).click();
     await count.fill('6');
     await concurrency.fill('3');
-    await expect(pane.getByText('총 6회 · 직렬 3회 → 동시 최대 3건으로 3회')).toBeVisible();
+    await expect(
+      pane.getByText(
+        '총 6건 중 먼저 3건을 하나씩 보냅니다. 이어서 3건을 최대 3건까지 동시에 진행합니다.',
+      ),
+    ).toBeVisible();
     await start.click();
     await expect(rows).toHaveCount(6, { timeout: 15000 });
     await expect(start).toBeEnabled();
@@ -100,6 +127,11 @@ export async function testApiServerPerformance(page) {
     assert.deepEqual(overlaps, [1, 1, 1, 1, 2, 3]);
     await expect(results.getByRole('region', { name: '직렬 기준' })).toContainText('완료 3/3건');
     await expect(results.getByRole('region', { name: '동시 요청' })).toContainText('완료 3/3건');
+    const peakLabel = results
+      .getByRole('region', { name: '동시 요청' })
+      .getByText('관측된 최대 동시 요청 수');
+    await expect(peakLabel.locator('+ dd')).toHaveText(String(peak));
+    await expect(results.getByText(/응답 시간 중앙값 차이.+직렬 3건, 동시 3건/)).toBeVisible();
     assert.equal(peak, 3, 'three GET requests should overlap at the measured server');
     for (const status of [201, 202])
       await expect(rows.getByRole('cell', { name: String(status), exact: true })).toHaveCount(3);
@@ -110,7 +142,7 @@ export async function testApiServerPerformance(page) {
 
     await prepare('/busy');
     await count.fill('3');
-    await concurrency.fill('3');
+    await concurrency.fill('1');
     await start.click();
     await expect(rows.getByRole('cell', { name: '503', exact: true })).toBeVisible();
     await expect(start).toBeEnabled();
@@ -124,7 +156,7 @@ export async function testApiServerPerformance(page) {
     await expect(start).toBeEnabled();
     assert.deepEqual(received['/submit'], ['POST']);
     await expect(results.getByRole('img')).toHaveCount(0);
-    await expect(results.getByText('실측 요청률 (RPS)')).toHaveCount(0);
+    await expect(results.getByText('초당 완료 건수 (건/초)')).toHaveCount(0);
     await expect(results.getByText('응답 시간 p95')).toHaveCount(0);
     assert.match(submitted.contentType, /^application\/json\b/i);
     assert.equal(submitted.body, '{"example":42}');
@@ -144,13 +176,14 @@ export async function testApiServerPerformance(page) {
 
     await prepare('/cancel');
     await count.fill('3');
+    await concurrency.fill('2');
     await start.click();
-    await expect.poll(() => received['/cancel'].length).toBe(1);
+    await expect.poll(() => received['/cancel'].length).toBe(2);
     await pane.getByRole('button', { name: '중단', exact: true }).click();
     await expect(start).toBeEnabled();
-    await expect.poll(() => cancelledSocketClosed).toBe(true);
+    await expect.poll(() => cancelledSocketsClosed).toBe(2);
     await delay(1200);
-    assert.deepEqual(received['/cancel'], ['GET']);
+    assert.deepEqual(received['/cancel'], ['GET', 'GET']);
     assert.deepEqual(
       await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('api_collection_list')),
       [],

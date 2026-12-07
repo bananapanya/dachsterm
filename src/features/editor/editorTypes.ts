@@ -23,6 +23,7 @@ export type EditorHandle = {
 } & EditorLines;
 
 export type CodeEditorProps = {
+  defaultFontSize?: 'small' | 'body';
   /** Compact editor for an address field. Pasted line breaks are collapsed. */
   singleLine?: boolean;
   placeholder?: string;
@@ -80,6 +81,7 @@ export type DiffLines = {
 };
 
 export type DiffEditorProps = {
+  defaultFontSize?: 'small' | 'body';
   original: string;
   modified: string;
   language?: string;

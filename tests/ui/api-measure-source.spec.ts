@@ -5,7 +5,7 @@ test('selecting a source from the application sidebar loads the run plan before 
 }) => {
   await page.goto('/tests/ui/fixtures/api-collections.html?workspace&history&tree&liveHistory');
   await page.getByRole('tab', { name: 'API', exact: true }).click();
-  await page.getByRole('button', { name: '서버 성능 테스트', exact: true }).click();
+  await page.getByRole('button', { name: '성능 테스트', exact: true }).click();
   const panel = page.getByTestId('api-server-measure');
   const sources = panel.getByRole('complementary', { name: '측정할 요청' });
   const run = panel.getByRole('button', { name: '실행', exact: true });

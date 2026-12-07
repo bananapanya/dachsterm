@@ -12,13 +12,14 @@ mockIPC(async (command, args) => {
   const { id, onEvent, options } = args as {
     id: string;
     onEvent: { onmessage: (data: unknown) => void };
-    options: { count: number; concurrency: number; compare: boolean };
+    options: { count: number; concurrency: number; compare: boolean; intervalMs: number };
   };
   if (command === 'api_send_cancel') {
     cancelled.add(id);
     return;
   }
   if (command !== 'api_server_measure') throw new Error(command);
+  Reflect.set(window, 'measurementIntervalMs', options.intervalMs);
   // Deterministic UI samples only. Native tests measure actual HTTP exchanges.
   const delays = [22, 34, 86, 39, 28, 122];
   const baseline =
@@ -26,6 +27,7 @@ mockIPC(async (command, args) => {
       ? Math.floor(options.count / 2)
       : 0;
   for (let i = 0; i < Math.min(options.count, delays.length); i++) {
+    if (i === 2 && fixture.has('deadline')) return 'deadline';
     await new Promise((resolve) => setTimeout(resolve, fixture.has('slow') ? 600 : 70));
     if (cancelled.has(id)) return;
     const failed = i === 2;
@@ -34,10 +36,12 @@ mockIPC(async (command, args) => {
       group: baseline ? (i < baseline ? 'baseline' : 'concurrent') : 'fixed',
       groupElapsedMs: 70 * (i + 1 - (i >= baseline ? baseline : 0)),
       status: failed ? 500 : 200,
+      peakInFlight: i < baseline ? 1 : Math.min(options.concurrency, i + 1),
       elapsedMs: delays[i],
       error: null,
     });
   }
+  return 'complete';
 });
 const { measurementSeed } = await import('../../../src/features/api/load/measurementSeed');
 const { default: ServerMeasurement } =

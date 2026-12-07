@@ -45,7 +45,7 @@ test('opening API resumes the last active tab and closes an untouched first requ
   const url = page.getByTestId('api-url').getByRole('textbox');
   await url.focus();
   await page.keyboard.insertText('https://my-service.test/status');
-  await page.getByRole('button', { name: '서버 성능 테스트', exact: true }).click();
+  await page.getByRole('button', { name: '성능 테스트', exact: true }).click();
   await page.getByRole('tab', { name: '연결', exact: true }).click();
   await api.click();
   await expect(page.getByTestId('api-server-measure')).toBeVisible();
@@ -95,7 +95,7 @@ test('the API sidebar opens a single server measurement tab without an open coll
     .getByRole('tab', { name: 'API' })
     .click();
   const sidebar = page.getByRole('tabpanel', { name: 'API', exact: true });
-  const open = sidebar.getByRole('button', { name: '서버 성능 테스트' });
+  const open = sidebar.getByRole('button', { name: '성능 테스트' });
   await open.click();
   const panel = page.getByTestId('api-server-measure');
   await expect(panel).toBeVisible();
@@ -104,7 +104,7 @@ test('the API sidebar opens a single server measurement tab without an open coll
   await sidebar.getByRole('button', { name: '새 API 요청' }).click();
   await expect(panel).toBeHidden();
   await open.click();
-  await expect(page.getByRole('tab', { name: '서버 성능 테스트' })).toHaveCount(1);
+  await expect(page.getByRole('tab', { name: 'API 성능 테스트' })).toHaveCount(1);
   await expect(search).toHaveValue('my-service');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -90,6 +90,9 @@ export default function RequestPane({
   const displayedMethod = draft?.method;
   const displayedName =
     create && draft ? requestDisplayName(draft) : (conflict ?? base)?.document.name;
+  const parentPath = [root.split(/[\\/]/).filter(Boolean).at(-1), ...path.split('/').slice(0, -1)]
+    .filter(Boolean)
+    .join(' › ');
   const production = env?.production ? env.name : null;
   const reportMetadata = useEffectEvent((method: string, name: string, warning: string | null) =>
     actions.onMetadata?.(method, name, warning),
@@ -145,13 +148,13 @@ export default function RequestPane({
         <header className="api-request-chrome">
           <div className="api-request-title">
             <span className="api-request-path" title={path ? root + '/' + path : displayedName}>
-              {[
-                root.split(/[\\/]/).filter(Boolean).at(-1),
-                ...path.split('/').slice(0, -1),
-                displayedName,
-              ]
-                .filter(Boolean)
-                .join(' › ')}
+              {parentPath && (
+                <>
+                  <span className="api-request-parents">{parentPath}</span>
+                  <span aria-hidden="true">›</span>
+                </>
+              )}
+              <strong>{displayedName}</strong>
             </span>
             <RequestContext
               origin={origin.picker.mode === 'remote' ? origin.label : undefined}

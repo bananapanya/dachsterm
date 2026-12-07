@@ -16,7 +16,7 @@ test('send options reuse the current request in a performance test without start
   await page.keyboard.insertText('{"count":3}');
   const prepare = async () => {
     await page.getByRole('button', { name: '보내기 옵션' }).click();
-    await page.getByRole('menuitem', { name: '이 요청으로 서버 성능 테스트…' }).click();
+    await page.getByRole('menuitem', { name: '이 요청으로 API 성능 테스트…' }).click();
     return page.getByTestId('api-server-measure').filter({ visible: true });
   };
   const pane = await prepare();
@@ -36,5 +36,5 @@ test('send options reuse the current request in a performance test without start
     custom.getByRole('status').filter({ hasText: '메서드는 성능 테스트' }),
   ).toBeVisible();
   await expect(custom.getByRole('button', { name: '실행', exact: true })).toBeDisabled();
-  await expect(page.getByRole('tab', { name: /서버 성능 테스트/ })).toHaveCount(2);
+  await expect(page.getByRole('tab', { name: /API 성능 테스트/ })).toHaveCount(2);
 });

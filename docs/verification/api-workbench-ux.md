@@ -2,6 +2,16 @@
 
 2026-12-07 Windows 11 기준. 첫 요청, 컬렉션에 보관, 응답 확인, 복수 요청 실행과 서버 측정을 각각 검사했다. 같은 기능도 입력 화면, 실제 전송, 디스크 저장을 확인한 범위가 다르다. 기능별 과거 빌드와 실측 환경은 [API 작업대 검증 기록](api-workbench.md)에 있다.
 
+## 탭 선택, 글꼴과 API 성능 테스트
+
+저장된 요청 탭을 선택하면 해당 컬렉션의 상위 폴더가 펼쳐지고 요청 행이 선택된다. 다른 컬렉션에 같은 이름의 요청이 있어도 컬렉션 경로와 요청 경로로 구분한다. API 편집기의 새 기본 크기는 요청 본문·응답 코드·비교 보기 모두 12px다. 명시적으로 선택한 크기는 다시 열어도 유지된다. 일반 파일 편집기의 기본값은 14px다.
+
+API 성능 테스트는 선택한 HTTP 요청의 응답 본문을 끝까지 받는 시간과 초당 완료 건수를 측정한다. 요청 시작 간격은 0~60초, 요청 수는 1~600건, 동시 요청 상한은 1~32건이다. 실행은 최대 10분이며 1초 동안 최대 8건을 시작한다. 기본 동시 요청 모드에서는 응답 하나가 끝나면 빈 슬롯에서 다음 요청을 시작한다. 직렬 비교를 선택하면 같은 총 요청 수를 두 구간으로 나누며, 결과에는 각 구간의 실측 동시 요청 수와 응답 중앙값을 표시한다. [사용법](../user-guide.md)
+
+Windows에서 `cargo test -j1 -p dachsterm --lib --locked server_measure` 8건이 통과했다. 독립 HTTP 리스너가 첫 11개 요청을 모두 받을 때까지 응답을 보류한 실험에서 총 61건의 응답이 완료됐다. 별도 실험에서는 두 슬롯 중 한 응답을 보류한 상태에서 세 번째 요청이 도착했다.
+
+이전 코드 `09350210`의 양쪽 전체 CI는 테마 토큰 검사에서 멈췄다. 측정 화면에서 포커스 윤곽선 안쪽 여백을 테마 토큰으로 변경하고 실행 단계 그래프를 제거했다. [Windows 실행](https://github.com/bananapanya/dachsterm/actions/runs/47720834187) · [macOS 실행](https://github.com/bananapanya/dachsterm/actions/runs/47720834274)
+
 ## 병합 후 전체 CI
 
 2026-12-07에 `dev`의 코드 커밋 `011fa0a`로 두 플랫폼의 전체 게이트를 실행했다. Windows Chromium 969건, macOS Chromium·WebKit 977건이 통과했다. Windows ConPTY 파일의 해시를 확인했고 macOS 디버그 앱 번들을 생성했다. 두 워크플로 모두 첫 실행에서 성공했다. [Windows CI](https://github.com/bananapanya/dachsterm/actions/runs/47670372605) · [macOS CI](https://github.com/bananapanya/dachsterm/actions/runs/47670377380)

@@ -35,10 +35,25 @@
   color: var(--color-text-secondary);
 }
 .api-request-path {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  flex: 1 1 12ch;
+  min-width: 0;
+  white-space: nowrap;
+}
+.api-request-path > :is(.api-request-parents, strong) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1 1 12ch;
+}
+.api-request-parents {
+  flex-shrink: 4;
+  max-width: 45%;
+}
+.api-request-path > strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 .api-request-context {
   display: inline-flex;

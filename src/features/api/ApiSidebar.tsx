@@ -16,20 +16,15 @@ import {
 } from './collections/CollectionDialog';
 import NewCollectionDialog from './collections/NewCollectionDialog';
 import { requestActions } from './collections/requestMeasurement';
-import { expandFiledFolder, onRequestFiled } from './collections/requestFolder';
+import { useTreeNavigation } from './collections/useTreeNavigation';
 import { SequenceReset } from './variables/SequenceReset';
 import { RequestHistory } from './collections/RequestHistory';
-import {
-  CollectionToolbar,
-  SidebarActions,
-  SidebarPanel,
-  type ApiSidebarView,
-} from './collections/SidebarActions';
+import { CollectionToolbar, SidebarActions, SidebarPanel } from './collections/SidebarActions';
 import { CollectionTreeView } from './collections/CollectionTreeView';
 import {
   changedItemPath,
+  type ActiveCollectionItem,
   type RelocateApiRequest,
-  rowKey,
   type ApiRow,
   type OpenApiRequest,
   type TreeAction,
@@ -46,6 +41,8 @@ export default function ApiSidebar({
   openRequest,
   newRequest,
   openServerMeasurement,
+  activeItem = null,
+  tabActivation = 0,
   relocate,
   task,
   handled,
@@ -54,15 +51,16 @@ export default function ApiSidebar({
   openRequest: OpenApiRequest;
   newRequest: () => void;
   openServerMeasurement: () => void;
+  activeItem?: ActiveCollectionItem;
+  tabActivation?: number;
   relocate?: RelocateApiRequest;
   task?: { action: 'find' | 'import' } | null;
   handled?: () => void;
 }) {
   const t = useTranslation();
   const { collections, problem, setProblem, refresh } = useCollections();
-  const [expansion, setExpansion] = useState(new Map<string, boolean>());
-  const [query, setQuery] = useState('');
-  const [view, setView] = useState<ApiSidebarView>('collections');
+  const { expansion, query, setQuery, view, setView, expand, activeKey, revision } =
+    useTreeNavigation(activeItem, tabActivation);
   const [importSource, setImportSource] = useState<{
     dropPath?: string;
     mergeRoot?: string;
@@ -104,9 +102,6 @@ export default function ApiSidebar({
   );
   const report = (failure: unknown) => setProblem(errorText(failure));
 
-  function expand(root: string, path: string, opened = true) {
-    setExpansion((current) => new Map(current).set(rowKey(root, path), opened));
-  }
   async function apply(root: string, action: TreeAction, destinationRoot?: string) {
     await call('api_tree_apply', { root, action, destinationRoot });
     if (
@@ -127,15 +122,6 @@ export default function ApiSidebar({
     expand(path, '');
     void refresh();
   }
-  useEffect(
-    () =>
-      onRequestFiled((folder) => {
-        setView('collections');
-        setQuery('');
-        setExpansion((current) => expandFiledFolder(current, folder));
-      }),
-    [],
-  );
   async function pick() {
     const root = await call<string | null>('api_collection_pick');
     if (root) opened(await call<string>('api_collection_open', { root }));
@@ -326,6 +312,9 @@ export default function ApiSidebar({
         />
         {rows.length ? (
           <CollectionTreeView
+            activeKey={activeKey}
+            revision={revision}
+            visible={view === 'collections'}
             rows={rows}
             searching={!!query.trim()}
             rename={(row) => setForm(itemNameForm(row, 'rename', apply))}

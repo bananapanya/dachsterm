@@ -149,7 +149,7 @@ export async function testApiVariables(page, root) {
     await expect(verify.getByRole('region', { name: '응답', exact: true })).toContainText('204');
     assert.deepEqual(received, [true]);
     await verify.getByRole('button', { name: '보내기 옵션' }).click();
-    await page.getByRole('menuitem', { name: '이 요청으로 서버 성능 테스트…' }).click();
+    await page.getByRole('menuitem', { name: '이 요청으로 API 성능 테스트…' }).click();
     const measurement = page.getByTestId('api-server-measure').filter({ visible: true });
     await measurement.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('2');
     await measurement.getByRole('button', { name: '실행', exact: true }).click();

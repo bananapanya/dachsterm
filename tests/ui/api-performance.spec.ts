@@ -60,7 +60,17 @@ test('server results chart and error rate describe the completed HTTP samples', 
     'example.test/orders',
   );
   await page.getByRole('spinbutton', { name: '요청 수', exact: true }).fill('6');
-  await expect(page.getByText('총 6회 · 직렬 3회 → 동시 최대 2건으로 3회')).toBeVisible();
+  await expect(page.getByRole('button', { name: '동시 요청', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByText('총 6건을 최대 2건까지 동시에 진행합니다.')).toBeVisible();
+  await page.getByRole('button', { name: '직렬과 비교', exact: true }).click();
+  await expect(
+    page.getByText(
+      '총 6건 중 먼저 3건을 하나씩 보냅니다. 이어서 3건을 최대 2건까지 동시에 진행합니다.',
+    ),
+  ).toBeVisible();
   await page.getByRole('button', { name: '실행', exact: true }).click();
   const results = page.getByRole('region', { name: '측정 결과' });
   await expect(results.getByRole('status')).toHaveText('완료');
@@ -71,10 +81,14 @@ test('server results chart and error rate describe the completed HTTP samples', 
   await expect(results.getByRole('img', { name: /요청 6건의 소요 시간/ })).toBeVisible();
   const serial = results.getByRole('region', { name: '직렬 기준' }),
     parallel = results.getByRole('region', { name: '동시 요청' });
-  await expect(serial).toContainText('완료 3/3건 · 시간 표본 3건');
+  await expect(serial).toContainText('완료 3/3건 · 응답 시간 표본 3건');
   await expect(serial.getByRole('definition').filter({ hasText: '1건 (33.33%)' })).toBeVisible();
   await expect(serial).toContainText('500 × 1');
   await expect(parallel).toContainText('200 × 3');
+  await expect(
+    results.getByText('응답 시간 중앙값 차이(동시 − 직렬) 5 ms · 직렬 3건, 동시 3건'),
+  ).toBeVisible();
+  await expect(parallel.getByText('관측된 최대 동시 요청 수')).toBeVisible();
   await expect(results.getByRole('row', { name: /3 직렬 기준 500 86 ms HTTP 오류/ })).toBeVisible();
   await expect(results.locator('dt', { hasText: '응답 시간 p95' })).toHaveCount(0);
   await expect(results.getByText(/p95는 완전한 HTTP 응답이 20건/)).toBeVisible();
@@ -111,16 +125,50 @@ test('single HTTP sample shows its status and duration and enforces numeric slot
     slots = page.getByRole('spinbutton', { name: '동시 요청 수', exact: true });
   const start = page.getByRole('button', { name: '실행', exact: true });
   await count.fill('1');
-  for (const value of ['', '0', '9', '1.5']) {
+  for (const value of ['', '0', '33', '1.5']) {
     await slots.fill(value);
     await expect(start).toBeDisabled();
   }
-  await slots.fill('7');
-  await expect(page.getByText('총 1회 · 실제 동시 최대 1건')).toBeVisible();
+  await slots.fill('32');
+  await expect(page.getByText('요청 1건을 보냅니다.')).toBeVisible();
   await start.click();
   const result = page.getByRole('region', { name: '측정 결과' });
   await expect(result.getByRole('cell', { name: '200', exact: true })).toBeVisible();
   await expect(result.getByRole('cell', { name: '22 ms' })).toBeVisible();
   await expect(result.getByRole('img')).toHaveCount(0);
   await expect(result.getByRole('term')).toHaveCount(0);
+});
+
+test('the plan uses one request budget and millisecond start intervals, and keeps completed results at the deadline', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/server-measurement.html?deadline');
+  const start = page.getByRole('button', { name: '실행', exact: true });
+  const count = page.getByRole('spinbutton', { name: '요청 수', exact: true });
+  const slots = page.getByRole('spinbutton', { name: '동시 요청 수', exact: true });
+  const interval = page.getByRole('spinbutton', { name: '전송 시작 간격 (초)' });
+  await expect(interval).toHaveValue('0');
+  await count.fill('601');
+  await expect(start).toBeDisabled();
+  await count.fill('600');
+  await slots.fill('32');
+  await page.getByRole('button', { name: '직렬과 비교', exact: true }).click();
+  await expect(page.getByText(/먼저 300건을 하나씩.+300건을 최대 32건/)).toBeVisible();
+  for (const value of ['-1', '60.001', '0.0001']) {
+    await interval.fill(value);
+    await expect(start).toBeDisabled();
+  }
+  await interval.fill('60');
+  await expect(start).toBeEnabled();
+  await interval.fill('1.001');
+  await expect(page.getByText(/직전 요청을 시작한 뒤 1.001초/)).toBeVisible();
+  await page.getByRole('button', { name: '동시 요청', exact: true }).click();
+  await expect(page.getByText('총 600건을 최대 32건까지 동시에 진행합니다.')).toBeVisible();
+  await start.click();
+  await expect(page.getByRole('status')).toHaveText('시간 제한 도달');
+  await expect(page.getByText('10분 동안 완료한 2/600건의 결과입니다.')).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: '요청별 측정 결과' }).locator('tbody tr'),
+  ).toHaveCount(2);
+  expect(await page.evaluate(() => Reflect.get(window, 'measurementIntervalMs'))).toBe(1001);
 });

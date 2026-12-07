@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  compareMedians,
   measureGroups,
   summarizeGroup,
   isServerError,
@@ -22,7 +23,7 @@ describe('server measurement summaries', () => {
   });
 
   it('splits one odd/even budget, allows any bounded slot count, and reduces slots to remaining calls', () => {
-    for (let slots = 1; slots <= 8; slots++) {
+    for (let slots = 1; slots <= 32; slots++) {
       const groups = measureGroups(5, slots, true);
       expect(groups.reduce((n, g) => n + g.count, 0)).toBe(5);
       expect(groups.at(-1)!.slots).toBe(Math.min(slots, 3));
@@ -37,7 +38,7 @@ describe('server measurement summaries', () => {
     const samples = [http(200, 10), { ...http(503, 20), groupElapsedMs: 1000 }];
     expect(summarizeGroup(samples)).toMatchObject({
       rps: 2,
-      p50: 10,
+      p50: 15,
       p95: 20,
       transfers: 2,
       errors: 1,
@@ -58,6 +59,21 @@ describe('server measurement summaries', () => {
     ];
     expect(responsePercentiles(samples)).toEqual({ p50: 20, p95: 90 });
     expect(samples.filter(isServerError)).toHaveLength(3);
+  });
+
+  it('compares paired group medians regardless of the wait between request starts', () => {
+    const a = summarizeGroup([http(200, 10), { ...http(200, 20), groupElapsedMs: 1500 }]);
+    const b = summarizeGroup([
+      { ...http(200, 21), peakInFlight: 2 },
+      { ...http(500, 19), peakInFlight: 1 },
+      http(null, 500, 'timeout'),
+    ]);
+    expect(compareMedians(a, b)).toEqual({ serialCount: 2, concurrentCount: 2, delta: 5 });
+    expect(compareMedians(b, a)?.delta).toBe(-5);
+    expect(compareMedians(a, a)?.delta).toBe(0);
+    expect(compareMedians(a, summarizeGroup([http(200, 20)]))).toBeUndefined();
+    expect(a.peakInFlight).toBe(0);
+    expect(b.peakInFlight).toBe(2);
   });
 
   it('reports no percentile for an empty run or one with only transfer failures', () => {

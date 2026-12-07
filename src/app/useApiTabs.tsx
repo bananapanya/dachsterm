@@ -5,7 +5,7 @@ import { ApiTabHeader } from './ApiTabHeader';
 import { focusSelectedTab } from './WorkspaceGrid';
 import type { Workspace } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
-import type { ApiRequestLocation } from '../features/api/collections/model';
+import { collectionTabItem, type ApiRequestLocation } from '../features/api/collections/model';
 
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
@@ -46,6 +46,7 @@ export function useApiTabs(
   }, [fail]);
   const [entries, setEntries] = useState<Entry[]>([]);
   const recent = useRef<string[]>([]);
+  const [tabActivation, setTabActivation] = useState(0);
   const saving = useSaveRequestAs();
   const [sidebarTask, setSidebarTask] = useState<{ action: 'find' | 'import' } | null>(null);
   const { setConfirm, dialog: discardDialog } = useApiDiscard();
@@ -204,6 +205,8 @@ export function useApiTabs(
       if (!keepSidebar) focusSelectedTab();
     },
     sidebarTask,
+    activeItem: collectionTabItem(focused),
+    tabActivation,
     originAccess: sources,
     sidebarDone: () => setSidebarTask(null),
     actions: {
@@ -227,7 +230,10 @@ export function useApiTabs(
     relocate(root: string, path: string, next: string) {
       setEntries((old) =>
         old.map((e) =>
-          e.root === root && (e.path === path || e.path.startsWith(path + '/'))
+          e.documentKind !== 'mock' &&
+          e.documentKind !== 'load' &&
+          e.root === root &&
+          (e.path === path || e.path.startsWith(path + '/'))
             ? { ...e, path: next + e.path.slice(path.length) }
             : e,
         ),
@@ -254,7 +260,10 @@ export function useApiTabs(
             entry={entry}
             tabKey={key}
             active={active}
-            select={select}
+            select={() => {
+              setTabActivation((n) => n + 1);
+              select();
+            }}
             close={() => close(key)}
           />
         )

@@ -8,20 +8,24 @@
 }
 .api-sidebar-actions {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xxs);
   padding: var(--space-sm);
-  container-type: inline-size;
 }
 .api-sidebar-actions button {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  max-width: 100%;
   min-width: 0;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
   padding-inline: var(--space-xs-plus);
-  white-space: nowrap;
+}
+.api-sidebar-actions svg {
+  flex: none;
 }
 .api-sidebar-actions > button:not(.primary) {
   border-color: transparent;
@@ -31,16 +35,6 @@
 .api-sidebar-actions > button:not(.primary):hover {
   color: var(--color-text-primary);
   background: var(--color-action-hover);
-}
-@container (max-width: 215px) {
-  .api-sidebar-actions > button:nth-child(2) > span {
-    display: none;
-  }
-}
-@container (max-width: 205px) {
-  .api-sidebar-actions > button:last-child > span {
-    display: none;
-  }
 }
 .api-sidebar-panel:not([hidden]),
 .api-history {
@@ -70,6 +64,7 @@
 }
 .api-sidebar-views button[aria-selected='true'] {
   color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
   box-shadow: inset 0 calc(-1 * var(--border-width-focus)) var(--color-focus-ring);
 }
 .api-toolbar,

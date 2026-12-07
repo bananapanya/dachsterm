@@ -25,11 +25,11 @@ test('collection and history actions prepare the original request and dropping r
   await find.fill('invoice');
   const invoice = page.getByRole('treeitem', { name: /Invoice/ });
   await invoice.press('Shift+F10');
-  await page.getByRole('menuitem', { name: '서버 성능 테스트', exact: true }).press('Enter');
+  await page.getByRole('menuitem', { name: 'API 성능 테스트', exact: true }).press('Enter');
   const pane = page.getByTestId('api-server-measure').filter({ visible: true });
   const selected = pane.getByRole('region', { name: '선택한 요청' });
   await expect(selected).toContainText('https://example.test/invoice');
-  const tabs = page.getByRole('tab', { name: /서버 성능 테스트/ });
+  const tabs = page.getByRole('tab', { name: /API 성능 테스트/ });
   await expect(tabs).toHaveCount(1);
   await history.click();
   const order = page.locator('.api-history-entry').filter({ hasText: 'example.test/order' });
@@ -42,7 +42,7 @@ test('collection and history actions prepare the original request and dropping r
   await expect(selected).toContainText('https://example.test/invoice');
   await history.click();
   await order.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: '서버 성능 테스트', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'API 성능 테스트', exact: true }).click();
   await expect(tabs).toHaveCount(2);
   await expect(selected).toContainText('example.test/order');
   expect(await page.evaluate(() => Reflect.get(window, 'apiExchangeCalls'))).toEqual([]);

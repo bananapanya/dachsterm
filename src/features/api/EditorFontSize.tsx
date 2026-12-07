@@ -7,13 +7,14 @@ import {
   setEditorView,
   subscribeEditorView,
 } from '../editor/editorView';
+import { apiEditorFontSize } from './ApiEditors';
 import './editorFontSize.css';
 
 export function EditorFontSize() {
   const t = useTranslation();
   const { fontSize } = useSyncExternalStore(subscribeEditorView, getEditorView);
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme);
-  const defaultSize = Number.parseFloat(theme.foundations.font.body);
+  const defaultSize = Number.parseFloat(theme.foundations.font[apiEditorFontSize]);
   return (
     <label className="api-editor-font-size">
       {t('api.request.fontSize')}

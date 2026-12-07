@@ -1,5 +1,7 @@
 import { createContext, useContext, type ComponentType } from 'react';
 
+export const apiEditorFontSize = 'small';
+
 type Editor = {
   value: string;
   singleLine?: boolean;

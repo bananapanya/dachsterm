@@ -2,17 +2,18 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { number } from './model';
 import {
+  compareMedians,
   isServerError,
   summarizeGroup,
   type MeasureGroup,
   type ServerRun,
-  type ServerSample,
 } from './serverRun';
 
 const phaseKeys = {
   running: 'api.load.running',
   stopping: 'api.measure.stopping',
   stopped: 'api.load.stopped',
+  deadline: 'api.measure.timeLimit',
   complete: 'api.load.finished',
   failed: 'api.load.failed',
 } as const;
@@ -62,9 +63,15 @@ function LatencyTrend({ run, elapsedMs }: { run: ServerRun; elapsedMs: number })
   );
 }
 
-function Summary({ plan, samples }: { plan: MeasureGroup; samples: ServerSample[] }) {
+function Summary({
+  plan,
+  summary,
+}: {
+  plan: MeasureGroup;
+  summary: ReturnType<typeof summarizeGroup>;
+}) {
   const t = useTranslation();
-  const { p50, p95, transfers, rps, errors, statuses } = summarizeGroup(samples);
+  const { count, p50, p95, transfers, rps, errors, statuses, peakInFlight } = summary;
   const name = t(
     plan.group === 'baseline'
       ? 'api.measure.baseline'
@@ -79,12 +86,12 @@ function Summary({ plan, samples }: { plan: MeasureGroup; samples: ServerSample[
       </h4>
       <p className="api-measure-note">
         {t('api.measure.sampleSize', {
-          count: samples.length,
+          count,
           budget: plan.count,
           samples: transfers,
         })}
       </p>
-      {samples.length > 0 && (
+      {count > 0 && (
         <dl>
           <div>
             <dt>{t('api.measure.codes')}</dt>
@@ -95,7 +102,7 @@ function Summary({ plan, samples }: { plan: MeasureGroup; samples: ServerSample[
             <dd>
               {t('api.measure.errorRate', {
                 count: errors,
-                percent: number((100 * errors) / samples.length),
+                percent: number((100 * errors) / count),
               })}
             </dd>
           </div>
@@ -103,6 +110,12 @@ function Summary({ plan, samples }: { plan: MeasureGroup; samples: ServerSample[
             <div>
               <dt>{t(transfers === 1 ? 'api.measure.elapsed' : 'api.measure.p50')}</dt>
               <dd>{t('api.measure.ms', { value: number(p50) })}</dd>
+            </div>
+          )}
+          {peakInFlight > 0 && (
+            <div>
+              <dt>{t('api.measure.peak')}</dt>
+              <dd>{peakInFlight}</dd>
             </div>
           )}
           {rps !== undefined && (
@@ -136,16 +149,18 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
   const { samples } = run;
   const buckets = run.groups.map((plan) => ({
     plan,
-    samples: samples.filter((s) => s.group === plan.group),
+    summary: summarizeGroup(samples.filter((s) => s.group === plan.group)),
   }));
-  const completeComparison =
-    buckets.length === 2 && buckets.every(({ plan, samples }) => samples.length === plan.count);
-  const rates = completeComparison ? buckets.map(({ samples }) => summarizeGroup(samples).rps) : [];
-  const ratio = rates[0] && rates[1] ? rates[1] / rates[0] : undefined;
   const multiple = run.count > 1;
   const ms = (value: number) => t('api.measure.ms', { value: number(value) });
   const stopCode = samples.find((s) => s.status === 429 || s.status === 503)?.status;
   const phase = run.phase === 'complete' && stopCode ? 'stopped' : run.phase;
+  const comparison =
+    phase === 'complete' &&
+    buckets.length === 2 &&
+    buckets.every(({ plan, summary }) => summary.count === plan.count)
+      ? compareMedians(buckets[0].summary, buckets[1].summary)
+      : undefined;
   return (
     <section className="api-measure-report" aria-label={t('api.measure.results')}>
       <header className="api-measure-results">
@@ -155,6 +170,9 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
           <strong>{run.method}</strong> {run.url}
         </p>
         {stopCode && <p>{t('api.measure.stopCode', { status: stopCode })}</p>}
+        {phase === 'deadline' && (
+          <p>{t('api.measure.partial', { completed: samples.length, count: run.count })}</p>
+        )}
       </header>
       {(multiple || !samples.length) && (
         <div className="api-measure-progress">
@@ -209,13 +227,13 @@ export function ServerMeasurementResults({ run }: { run: ServerRun }) {
       {multiple && (buckets.length === 2 || samples.length > 1) && (
         <>
           <div className="api-measure-comparison">
-            {buckets.map(({ plan, samples }) => (
-              <Summary key={plan.group} plan={plan} samples={samples} />
+            {buckets.map(({ plan, summary }) => (
+              <Summary key={plan.group} plan={plan} summary={summary} />
             ))}
           </div>
-          {ratio !== undefined && (
+          {comparison && (
             <p className="api-measure-outcome">
-              {t('api.measure.rateCompare', { ratio: number(ratio) })}
+              {t('api.measure.medianCompare', { ...comparison, delta: number(comparison.delta) })}
             </p>
           )}
           <p className="api-measure-note">

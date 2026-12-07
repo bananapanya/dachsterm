@@ -73,7 +73,7 @@
 }
 .api-measure-source-search:focus-within {
   outline: var(--border-width-focus) solid var(--color-action-primary);
-  outline-offset: -2px;
+  outline-offset: calc(-1 * var(--border-width-focus));
 }
 .api-measure-source-panel > p {
   margin: var(--space-xs) 0;
@@ -110,7 +110,7 @@
   background: var(--color-action-selected);
 }
 .api-measure-source-list button:focus-visible {
-  outline-offset: -2px;
+  outline-offset: calc(-1 * var(--border-width-focus));
 }
 .api-measure-source-text {
   min-width: 0;

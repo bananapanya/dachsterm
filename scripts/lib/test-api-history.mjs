@@ -103,7 +103,7 @@ export async function testMeasureFromHistoryAndCollection(page) {
     await editor.getByRole('button', { name: '저장', exact: true }).click();
     await expect(editor.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
     await editor.getByRole('button', { name: '보내기 옵션' }).click();
-    await page.getByRole('menuitem', { name: '이 요청으로 서버 성능 테스트…' }).click();
+    await page.getByRole('menuitem', { name: '이 요청으로 API 성능 테스트…' }).click();
     const pane = page.getByTestId('api-server-measure').filter({ visible: true });
     const list = pane.locator('.api-measure-sources');
     for (const name of ['요청 기록', '컬렉션']) {

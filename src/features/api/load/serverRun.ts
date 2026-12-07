@@ -1,3 +1,5 @@
+import type { tr } from '../../../lib/i18n';
+
 export type ServerSample = {
   index: number;
   status: number | null;
@@ -5,6 +7,7 @@ export type ServerSample = {
   error: string | null;
   group: GroupName;
   groupElapsedMs: number;
+  peakInFlight?: number;
 };
 
 export type GroupName = 'fixed' | 'baseline' | 'concurrent';
@@ -20,6 +23,23 @@ export function measureGroups(count: number, slots: number, compare: boolean): M
   return [{ group: 'fixed', count, slots: Math.min(count, slots) }];
 }
 
+export function describePlan(groups: MeasureGroup[], t: typeof tr) {
+  const last = groups[groups.length - 1];
+  if (groups.length === 2) {
+    const serial = groups[0].count;
+    return t('api.measure.comparePlan', {
+      count: serial + last.count,
+      serial,
+      concurrent: last.count,
+      slots: last.slots,
+    });
+  }
+  if (last.count === 1) return t('api.measure.singlePlan');
+  return last.slots === 1
+    ? t('api.measure.serialPlan', { count: last.count })
+    : t('api.measure.fixedPlan', { count: last.count, slots: last.slots });
+}
+
 export type ServerRun = {
   id: string;
   url: string;
@@ -28,7 +48,7 @@ export type ServerRun = {
   concurrency: number;
   groups: MeasureGroup[];
   started: number;
-  phase: 'running' | 'stopping' | 'stopped' | 'complete' | 'failed';
+  phase: 'running' | 'stopping' | 'stopped' | 'complete' | 'deadline' | 'failed';
   elapsedMs: number;
   samples: (ServerSample & { completedMs: number })[];
 };
@@ -41,8 +61,13 @@ export function responsePercentiles(samples: ServerSample[]) {
     .filter((s) => s.status !== null && s.error === null)
     .map((s) => s.elapsedMs)
     .sort((a, b) => a - b);
-  const percentile = (ratio: number) => times[Math.ceil(ratio * times.length) - 1];
-  return { p50: percentile(0.5), p95: percentile(0.95) };
+  const middle = Math.floor(times.length / 2);
+  if (times.length === 0) return { p50: undefined, p95: undefined };
+  const p50 = times.length % 2 ? times[middle] : (times[middle - 1] + times[middle]) / 2;
+  return {
+    p50,
+    p95: times[Math.ceil(0.95 * times.length) - 1],
+  };
 }
 
 export function summarizeGroup(samples: ServerSample[]) {
@@ -54,9 +79,24 @@ export function summarizeGroup(samples: ServerSample[]) {
   }
   return {
     ...responsePercentiles(samples),
+    count: samples.length,
     transfers,
+    peakInFlight: Math.max(0, ...samples.map((s) => s.peakInFlight ?? 0)),
     errors: samples.filter(isServerError).length,
     rps: samples.length >= 2 && elapsedMs > 0 ? (samples.length * 1000) / elapsedMs : undefined,
     statuses: [...statuses].sort(([a], [b]) => a - b),
+  };
+}
+
+export function compareMedians(
+  serial: ReturnType<typeof summarizeGroup>,
+  concurrent: ReturnType<typeof summarizeGroup>,
+) {
+  if (serial.transfers < 2 || concurrent.transfers < 2) return;
+  if (serial.p50 === undefined || concurrent.p50 === undefined) return;
+  return {
+    serialCount: serial.transfers,
+    concurrentCount: concurrent.transfers,
+    delta: concurrent.p50 - serial.p50,
   };
 }

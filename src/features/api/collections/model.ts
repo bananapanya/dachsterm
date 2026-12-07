@@ -40,7 +40,6 @@ export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name
   documentKind?: 'variables' | 'mock' | 'runner' | 'load' | 'serverMeasurement';
 };
 export type OpenApiRequest = (location: ApiRequestLocation, newTab?: boolean) => void;
-
 export type RelocateApiRequest = (root: string, oldPath: string, newPath: string) => void;
 /** A move to another collection copies the source. Renames also change paths below a folder. */
 export function changedItemPath(action: TreeAction, itemKind: TreeItem['kind'] | undefined) {
@@ -54,8 +53,28 @@ export function changedItemPath(action: TreeAction, itemKind: TreeItem['kind'] |
 }
 export const rowKey = (root: string, path: string) => JSON.stringify([root, path]);
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+// A NUL cannot occur in a disk path. Catalog documents can share a display name with any request.
+export const catalogPath = (kind: 'mock' | 'load', name: string) => '\0' + kind + '/' + name;
+export function collectionTabItem(entry?: ApiRequestLocation & { id: string }) {
+  if (!entry?.root || !entry.path) return null;
+  const { id, root, path, name, method, documentKind } = entry;
+  if (documentKind === 'mock' || documentKind === 'load')
+    return {
+      id,
+      root,
+      name,
+      method,
+      parent: '',
+      key: rowKey(root, catalogPath(documentKind, path)),
+    };
+  if (documentKind) return null;
+  return { id, root, name, method, parent: parentOf(path), key: rowKey(root, path) };
+}
+export type ActiveCollectionItem = ReturnType<typeof collectionTabItem>;
 export const folderName = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;
 const fold = (value: string) => value.normalize('NFC').toLocaleLowerCase();
+export const matchesRequest = (name: string, method: string | null, query: string) =>
+  fold(`${name} ${method ?? ''}`).includes(fold(query.trim()));
 
 /** Searching reveals matching requests and their ancestors without changing the saved expansion. */
 export function visibleRows(
@@ -69,7 +88,7 @@ export function visibleRows(
     const index = rows.length;
     rows.push(row);
     if (row.kind === 'request') {
-      if (wanted && !fold(`${row.name} ${row.method ?? ''}`).includes(wanted)) rows.pop();
+      if (wanted && !matchesRequest(row.name, row.method, wanted)) rows.pop();
       return;
     }
     row.expanded = wanted ? true : (expansion.get(row.key) ?? row.kind === 'collection');

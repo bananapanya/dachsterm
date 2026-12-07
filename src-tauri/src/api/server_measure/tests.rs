@@ -1,10 +1,7 @@
 use super::*;
-use std::{
-    cell::RefCell,
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -146,19 +143,18 @@ async fn overload_in_the_baseline_stops_the_entire_comparison() {
             }
         });
         let options: Options = serde_json::from_value(serde_json::json!({
-          "url":url, "count":6,"compare":true,"concurrency":3,"intervalMs":1000
+          "url":url, "count":6,"compare":true,"concurrency":3,"intervalMs":0
         }))
         .unwrap();
-        let samples = RefCell::new(Vec::new());
+        let mut samples = Vec::new();
         measure(&options, &options.target().unwrap(), |s| {
-            samples.borrow_mut().push(s);
+            samples.push(s);
             Ok(())
         })
         .await
         .unwrap();
         server.abort();
         assert_eq!(hits.load(Ordering::SeqCst), 1);
-        let samples = samples.into_inner();
         assert_eq!(samples.len(), 1);
         assert_eq!(samples[0].status, Some(status));
         assert!(matches!(samples[0].group, Group::Baseline));
@@ -203,13 +199,13 @@ async fn compares_serial_and_three_concurrent_exchanges_under_one_six_request_bu
         overlaps
     });
     let options: Options = serde_json::from_value(serde_json::json!({
-        "url":url, "count":6, "compare":true,"concurrency":3,"intervalMs":1000,
+        "url":url, "count":6, "compare":true,"concurrency":3,"intervalMs":0,
         "headers":[{"name":"X-Measure-Example","value":"compare"}]
     }))
     .unwrap();
-    let samples = RefCell::new(Vec::new());
+    let mut samples = Vec::new();
     measure(&options, &options.target().unwrap(), |sample| {
-        samples.borrow_mut().push(sample);
+        samples.push(sample);
         Ok(())
     })
     .await
@@ -217,8 +213,8 @@ async fn compares_serial_and_three_concurrent_exchanges_under_one_six_request_bu
     let overlaps = server.await.unwrap();
     assert_eq!(&overlaps[..3], &[1, 1, 1]);
     assert_eq!(overlaps[3..].iter().max(), Some(&3));
-    let samples = samples.into_inner();
     assert_eq!(samples.len(), 6);
+    assert_eq!(samples.iter().map(|s| s.peak_in_flight).max(), Some(3));
     assert!(
         samples[..3]
             .iter()
@@ -234,4 +230,120 @@ async fn compares_serial_and_three_concurrent_exchanges_under_one_six_request_bu
             .iter()
             .all(|s| s.status == Some(200) && s.elapsed_ms >= 90.0 && s.error.is_none())
     );
+}
+
+#[tokio::test]
+async fn fills_a_free_slot_while_an_earlier_response_is_still_pending() {
+    use tokio::sync::Notify;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/items", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let release = Arc::new(Notify::new());
+        let mut replies = tokio::task::JoinSet::new();
+        for i in 0..3 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let release = Arc::clone(&release);
+            replies.spawn(async move {
+                let mut headers = Vec::new();
+                while !headers.ends_with(b"\r\n\r\n") {
+                    headers.push(socket.read_u8().await.unwrap());
+                }
+                if i == 0 {
+                    release.notified().await;
+                } else if i == 2 {
+                    release.notify_one();
+                }
+                socket
+                    .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+                    .await
+                    .unwrap();
+            });
+        }
+        while let Some(done) = replies.join_next().await {
+            done.unwrap();
+        }
+    });
+    let options: Options = serde_json::from_value(serde_json::json!({
+        "url": url, "count": 3, "concurrency": 2, "intervalMs": 0
+    }))
+    .unwrap();
+    let target = options.target().unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(8),
+        measure(&options, &target, |s| {
+            assert_eq!(s.status, Some(204));
+            Ok(())
+        }),
+    )
+    .await
+    .expect("the third request must start before the first finishes")
+    .unwrap();
+    server.await.unwrap();
+}
+
+#[test]
+fn accepts_explicit_limits_and_fractional_second_spacing() {
+    let target = |count: usize, concurrency: usize, interval: u64| {
+        serde_json::from_value::<Options>(serde_json::json!({
+            "url": "http://example.test", "count": count, "concurrency": concurrency, "intervalMs": interval
+        })).unwrap().target().is_ok()
+    };
+    assert!(target(600, 32, 60000));
+    assert!(target(61, 11, 25));
+    assert!(target(1, 1, 0));
+    assert!(!target(0, 1, 0));
+    assert!(!target(601, 32, 0));
+    assert!(!target(600, 33, 0));
+    assert!(!target(600, 32, 60001));
+}
+
+#[tokio::test]
+async fn executes_more_than_sixty_requests_and_overlaps_eleven_on_a_slow_endpoint() {
+    use tokio::sync::Barrier;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/slow", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let first_eleven = Arc::new(Barrier::new(11));
+        let mut replies = tokio::task::JoinSet::new();
+        for index in 0..61 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let first_eleven = Arc::clone(&first_eleven);
+            replies.spawn(async move {
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") {
+                    request.push(socket.read_u8().await.unwrap());
+                }
+                if index < 11 {
+                    first_eleven.wait().await;
+                }
+                socket
+                    .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+                    .await
+                    .unwrap();
+            });
+        }
+        while let Some(done) = replies.join_next().await {
+            done.unwrap();
+        }
+    });
+    let options: Options = serde_json::from_value(serde_json::json!({
+        "url": url, "count": 61, "concurrency": 11, "intervalMs": 0
+    }))
+    .unwrap();
+    let (mut count, mut peak) = (0, 0);
+    let target = options.target().unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(30),
+        measure(&options, &target, |s| {
+            assert_eq!(s.status, Some(204));
+            count += 1;
+            peak = peak.max(s.peak_in_flight);
+            Ok(())
+        }),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    server.await.unwrap();
+    assert_eq!((count, peak), (61, 11));
 }

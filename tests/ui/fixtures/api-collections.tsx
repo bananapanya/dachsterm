@@ -8,6 +8,7 @@ import '../../../src/app/styles.css';
 import '../../../src/app/workspace.css';
 
 const root = '/work/주문';
+const shippingRoot = '/work/배송';
 const options = new URLSearchParams(location.search);
 let historyError = options.has('historyError');
 let lastFolder = root;
@@ -79,6 +80,43 @@ if (new URLSearchParams(location.search).has('tree')) {
     ],
   });
 }
+if (options.has('tabTree')) {
+  opened.add(shippingRoot);
+  collections.set(shippingRoot, {
+    id: 'shipping',
+    name: '배송',
+    items: [
+      ...Array.from({ length: 32 }, (_, i) => ({
+        path: 'status-' + i + '.req.json',
+        name: '상태 ' + i,
+        kind: 'request' as const,
+        seq: i + 1,
+        method: 'GET',
+        error: null,
+        children: [],
+      })),
+      {
+        path: 'billing',
+        name: '출고',
+        kind: 'folder',
+        seq: 33,
+        method: null,
+        error: null,
+        children: [
+          {
+            path: 'billing/invoice.req.json',
+            name: 'Dispatch',
+            kind: 'request',
+            seq: 1,
+            method: 'POST',
+            error: null,
+            children: [],
+          },
+        ],
+      },
+    ],
+  });
+}
 Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
   value: { unregisterListener: () => {} },
 });
@@ -95,6 +133,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         path?: string;
         parent?: string;
         purpose?: string;
+        query?: { action: string };
         document: RequestData;
         id: number;
       },
@@ -129,6 +168,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           opened.delete(args.root);
           return;
         case 'api_mock_list':
+          if (args.root === root && options.has('tabCatalog'))
+            return [{ name: 'Invoice', live: null }];
           return options.has('mock') ? [{ name: '주문 응답 서버', live: null }] : [];
         case 'api_mock_read':
           return {
@@ -184,6 +225,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
             };
           return null;
         case 'api_load_catalog':
+          if (args.root === root && options.has('tabCatalog')) {
+            if (args.query?.action === 'list') return ['Invoice'];
+            if (args.query?.action === 'read') {
+              const { initial } = await import('../../../src/features/api/load/model');
+              return { revision: '1', document: initial() };
+            }
+          }
           return [];
         case 'api_exchange_read':
           exchangeCalls.push({ command, args });
@@ -242,6 +290,13 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         case 'api_tree':
           return collections.get(args.root);
         case 'api_request_read':
+          if (args.root === shippingRoot)
+            return {
+              document: { name: 'Dispatch', method: 'POST', url: 'https://example.test/dispatch' },
+              revision: '1',
+              inheritedHeaders: [],
+              inheritedAuth: null,
+            };
           return {
             document: args.root
               ? {
