@@ -269,8 +269,8 @@ test.describe('the server file panel', () => {
     await page.goto('/tests/ui/fixtures/folder-actions.html?tab=ssh');
     const file = row(page, 'notes.txt');
     await file.click();
-    await row(page, 'my dir').click({ modifiers: ['Control'] });
-    await row(page, 'my dir').click({ modifiers: ['Control'] });
+    await row(page, 'my dir').click({ modifiers: ['ControlOrMeta'] });
+    await row(page, 'my dir').click({ modifiers: ['ControlOrMeta'] });
     await expect(file).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('F2');
     await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('notes.txt');
