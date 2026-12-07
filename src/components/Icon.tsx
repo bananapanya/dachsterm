@@ -59,7 +59,8 @@ export type IconName =
   | 'collapse'
   | 'pause'
   | 'play'
-  | 'wrapLines';
+  | 'wrapLines'
+  | 'info';
 const paths: Record<IconName, string> = {
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   expand: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
@@ -126,6 +127,7 @@ const paths: Record<IconName, string> = {
     'M2 12a10 4 0 1 0 20 0a10 4 0 1 0 -20 0 M7 3.34a10 4 60 1 0 10 17.32a10 4 60 1 0 -10 -17.32 M17 3.34a10 4 120 1 0 -10 17.32a10 4 120 1 0 10 -17.32 M12 12h.01',
   gear: 'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9L7 7 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1',
   flask: 'M9 3h6 M10 3v6l-5.5 10a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3 M7.5 15h9',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v5 M12 8h.01',
   image: 'M3 4h18v16H3z M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z M21 15l-5-5L5 20',
 };
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

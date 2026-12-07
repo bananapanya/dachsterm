@@ -11,7 +11,8 @@ export type SettingsSection =
   | 'sessions'
   | 'transfer'
   | 'recovery'
-  | 'update';
+  | 'update'
+  | 'about';
 
 /** A repository whose own `git config` the Git category opens on. */
 export type SettingsRepo = { source: Source; folder: string };

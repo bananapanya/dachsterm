@@ -106,6 +106,7 @@
 | Windows 품질 | W.1~W.4(출시 품질, 2026-11-05) | 데이터 복구·진단·릴리스 검사 구현 | 수동 체크리스트, 서명 |
 | Windows 호환·연결 | W.1(구형 WebView2), W.2(사용자명 묻기) | 구현·대상 테스트 통과·`dev` 병합 | W.1, W.2 |
 | 마스코트 | UI 닥스 포즈 (§2.4) | 시작 화면·업데이트 설정에 전용 포즈 적용. [Mac 브라우저 검증](verification/macos-readiness.md) | 다음 Windows·Mac 패키지에서 두 화면 표시 확인 |
+| 앱 정보 | 설정 → 정보 | 제품명·소개·버전과 웹페이지·GitHub·문의·라이선스 링크(`AboutSettings.tsx`). `about.spec.ts`와 설정 배치 검사 통과 | Windows·Mac 실제 앱에서 표시와 링크 열기(Windows 빌드가 컴파일러 비정상 종료로 끝나지 않아 미확인) |
 | 이름·아이콘 | N.1, N.2 | DachsTerm 전환 완료. 터미널 전광판과 발도장 아이콘을 앱과 제목 표시줄에 적용했다. PNG·ICO·ICNS의 17개 이미지와 [Mac 앱 번들](verification/macos-readiness.md)을 확인했다 | 다음 Windows 빌드에서 작업 표시줄 표시 확인 |
 | 파일 트리 | F.1 | 자동 팔로우·로컬 파일 트리. Windows 게이트 통과 | M.12 |
 | 에이전트 터미널 | AT.0~AT.8 | 구현. 로그인된 CLI 에이전트로 AT.5 합격, AT.8 WSL 확인 | AT.7 Mac(M.13) |

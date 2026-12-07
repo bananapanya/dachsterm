@@ -39,6 +39,7 @@ const sections = [
   'transfer',
   'recovery',
   'update',
+  'about',
 ];
 
 async function capture(page: Page, info: TestInfo, name: string) {

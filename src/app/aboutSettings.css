@@ -1,0 +1,34 @@
+.about-settings {
+  display: grid;
+  gap: var(--space-lg-plus);
+}
+/* The dachshund looks left, towards the name. */
+.about-product {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+.about-product p {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.about-product img {
+  width: 96px;
+  height: auto;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.about-name {
+  font-size: var(--font-heading);
+  font-weight: var(--font-weight-semibold);
+}
+.about-settings .about-version {
+  font-size: var(--font-caption);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.about-settings .link-button {
+  font-size: var(--font-small);
+}

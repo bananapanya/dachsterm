@@ -32,6 +32,7 @@ import {
   type SettingsSection,
 } from '../lib/settingsRequest';
 import { ThemePicker } from '../themes/ThemePicker';
+import { AboutSettings } from './AboutSettings';
 import { GitSettingsSection } from './GitSettingsSection';
 import { LastWorkStartSettings } from './LastWorkStartSettings';
 import { useNarrowViewport } from './useNarrowViewport';
@@ -112,6 +113,14 @@ const entries: Entry[] = [
     icon: 'download',
     get summary() {
       return tr('app.settingsDialog.checkForAndInstallUpdates');
+    },
+  },
+  {
+    id: 'about',
+    label: 'settings.about',
+    icon: 'info',
+    get summary() {
+      return tr('app.settingsDialog.productInformationAndContact');
     },
   },
 ];
@@ -226,6 +235,7 @@ function SettingsWindow({
         <SponsorSettings />
       </>
     ),
+    about: <AboutSettings />,
   };
   return (
     <Dialog title={t('settings.title')} size="large" className="settings-window" close={close}>

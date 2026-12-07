@@ -95,6 +95,7 @@ for (const theme of ['pms-retro-light', 'github-dark', 'terminal-green']) {
       'transfer',
       'recovery',
       'update',
+      'about',
     ]) {
       await nav.locator(`#settings-tab-${section}`).click();
       await measure(page, `${theme}-${width}-settings-${section}`);

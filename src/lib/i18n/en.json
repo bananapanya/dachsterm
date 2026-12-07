@@ -12,6 +12,7 @@
   "settings.transfer": "Import and export",
   "settings.recovery": "Recovery and diagnostics",
   "settings.update": "Updates",
+  "settings.about": "About",
   "common.cancel": "Cancel",
   "common.closeDialog": "Close dialog",
   "common.failed": "The operation failed. Please try again.",
