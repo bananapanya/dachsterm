@@ -23,8 +23,9 @@ export function ConnectionTarget({
     profile.host.includes(':') && !profile.host.startsWith('[')
       ? `[${profile.host}]`
       : profile.host;
-  const address =
-    protocol === 'serial' ? profile.host : `${userAtHost({ ...profile, host })}:${profile.port}`;
+  const endpoint =
+    protocol === 'serial' ? profile.host : userAtHost({ username: profile.username, host });
+  const port = protocol === 'serial' ? '' : `:${profile.port}`;
   return (
     <button
       className={shortcut ? 'profile-shortcut-target' : 'profile-target'}
@@ -41,7 +42,7 @@ export function ConnectionTarget({
         e.preventDefault();
         open();
       }}
-      title={`${profile.name}\n${t('tree.rowHint', { address })}`}
+      title={`${profile.name}\n${t('tree.rowHint', { address: endpoint + port })}`}
     >
       <Icon name={profile.workspace === 'kubernetes' ? 'kube' : 'server'} size={14} />
       <span className="profile-info">
@@ -51,7 +52,15 @@ export function ConnectionTarget({
             <span className={`protocol-badge ${protocol}`}>{protocol.toUpperCase()}</span>
           )}
         </span>
-        <span className="row-detail">{address}</span>
+        <span className="row-detail">
+          {endpoint}
+          {port && (
+            <>
+              <wbr />
+              <span className="profile-port">{port}</span>
+            </>
+          )}
+        </span>
       </span>
     </button>
   );

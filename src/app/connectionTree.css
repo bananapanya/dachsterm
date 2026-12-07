@@ -218,6 +218,9 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.profile-port {
+  white-space: nowrap;
+}
 .local-target small {
   margin-left: auto;
   padding: 0 var(--space-xs);
