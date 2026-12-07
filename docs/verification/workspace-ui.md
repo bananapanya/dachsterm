@@ -24,7 +24,7 @@
 | `npm run typecheck`, `npm run lint`, `npm run format:check` | 별도 작업 트리에서 통과. 주 작업 트리의 기본 lint는 Git이 무시하는 기존 `.tools/promo/capture-agent-monitor.mjs`의 미사용 변수로 실패했다. |
 | `npm test -- --maxWorkers=3` | 253파일, 2,343건 통과 |
 | `npx playwright test --project=chromium --workers=4` (Windows, `CI=1`, 새 Vite 포트 1476) | 1,072건 중 첫 실행 1,070건 통과. 1200px API 서버 측정과 좁은 Mock 경로 화면 2건은 60초 대기 초과 뒤 자동 재시도에서 통과했다. 두 건의 최초 지연 원인은 미확인이다. |
-| `macos-clippy.yml` | macOS 프런트엔드 빌드, Rust fmt·clippy 통과. [Actions 실행](https://github.com/bananapanya/dachsterm/actions/runs/47747358587) |
+| `macos-clippy.yml` | macOS 프런트엔드 빌드, Rust fmt·clippy 통과. [제품 커밋](https://github.com/bananapanya/dachsterm/actions/runs/47747358587) · [로컬 파일 검사 보완 후 재실행](https://github.com/bananapanya/dachsterm/actions/runs/47749059143) |
 
 ### Windows 실제 앱
 
@@ -33,6 +33,7 @@
 | 검사 | 확인 결과 |
 |---|---|
 | `node scripts/run-engine-probe.mjs --native --git-write-only --reuse-build` | 실제 OpenSSH 호스트 키 확인·암호 로그인·한글 셸 출력, SSH 탭에서 커밋·amend·브랜치·푸시·파일 이력·줄 단위 스테이징 통과 |
+| `npm run test:native:edit` | 실제 SFTP 파일 열기·저장·충돌 비교·다른 이름 저장·덮어쓰기·읽기 전용, 외부 편집 뒤 업로드·취소와 재접속 후 다시 묻기 통과 |
 | `node scripts/run-ftp.mjs --native-only --reuse-build` | FTP·FTPS로 한글 파일 생성, 복사·붙여넣기, 다중 삭제, 바이너리 업로드, 분할 창·재접속 뒤 전송, CP949 경로 검사 6건 통과 |
 | `npm run test:file-tab` | 로컬·WSL 파일 열기, 미리보기, 인코딩, 저장 충돌, 닫기 시 저장 등 12건 통과. 첫 실행에서 검사 코드가 저장 완료 전에 디스크를 읽었다. 탭이 실제로 닫힌 뒤 파일의 최종 바이트를 비교하도록 고쳐 전체 재실행에 통과했다. |
 | `npm run test:api-native` | HTTP·TCP·SOAP·Mock, 성능 측정, 컬렉션·이력 등 32건 통과. 첫 실행은 Windows 폴더 선택 자동화에서 멈췄고 임시 데이터를 새로 만든 뒤 전체 재실행에 통과했다. |
