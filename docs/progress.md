@@ -121,7 +121,7 @@
 | 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, FX.1~FX.6 구현, FX.7 문서·회귀 완료(검증 대기). FX.3 뒤 파일 행의 접근성 이름이 `seen .txt`처럼 줄기와 확장자 사이에 공백이 들어가던 회귀를 고쳤다(`017d95e`, `file-keys.spec` 재현 테스트, Windows `test-local-native` 18줄 통과) | FX.0 Windows 대기, FX.1~FX.6 사람(M.35, M.39~M.41, M.43, M.45)·Windows 확인 |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
-| UI 일관성 | UI.1 | 연결·파일·Git·API 작업 화면의 좁은 폭, 정보 위계, 키보드 조작을 개선했다. Windows 125% 실제 앱과 Chromium UI 1,072건으로 확인했다. [수정 범위와 검증](verification/workspace-ui.md) | Windows 다른 OS 배율, Mac 실기기 |
+| UI 일관성 | UI.1 | 네 보기와 중앙 작업 화면을 개선했다. Windows 125% 실제 앱에서 연결 설정 저장, 파일 목록·전송·재개, Git 이력·diff·부분 스테이징, API 전송과 응답 복사를 확인했다. [수정 범위와 검증](verification/workspace-ui.md) | Windows 다른 OS 배율, Mac 실기기 |
 | 표시 언어 | I18N.1~I18N.3 | 구현, I18N.1·I18N.2는 Windows 앱과 실제 OpenSSH 검증, I18N.3은 Windows 자동 검사 | I18N.3 실제 앱·Mac 빌드, Mac |
 | macOS | M.1~M.45 | M.2~M.10 코드 수정·구현, M.26·M.27 수정 | 실기기 확인(macos-readiness) |
 | 에이전트 모니터 | AM.0~AM.9 | AM.0~AM.7·AM.9 구현, Windows 자동·실제 앱 검사 | 상태 줄 실값, SSH 서버 실환경, Mac, 후속 항목, AM.8(선택) |
