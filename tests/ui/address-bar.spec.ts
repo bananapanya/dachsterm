@@ -18,11 +18,11 @@ test.beforeEach(async ({ page }) => {
 
 test('the folder shows as buttons that go to each folder on the way', async ({ page }) => {
   await expect(crumbs(page).getByRole('button')).toHaveText(['/', 'home', 'u', '']);
-  await expect(crumbs(page).getByRole('button', { name: 'u' })).toHaveAttribute(
+  await expect(crumbs(page).getByRole('button', { name: 'u', exact: true })).toHaveAttribute(
     'aria-current',
     'location',
   );
-  await crumbs(page).getByRole('button', { name: 'home' }).click();
+  await crumbs(page).getByRole('button', { name: 'home', exact: true }).click();
   await expect(crumbs(page)).toHaveAttribute('data-path', '/home');
   await expect(page.getByText('u', { exact: true }).last()).toBeVisible();
 });
