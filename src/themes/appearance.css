@@ -3,40 +3,19 @@
   /* xterm's stylesheet paints black behind the theme-controlled scrollable element. */
   background-color: var(--window-underlay, var(--terminal-background));
 }
-.window-appearance {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(100px, 1fr);
-  gap: var(--space-sm) var(--space-lg);
-  align-items: center;
-  margin: 0 0 var(--space-lg);
-  padding: 0;
-  border: 0;
-  min-width: 0;
+.theme-settings > .dialog-section {
+  margin-bottom: var(--space-lg-plus);
 }
-.window-appearance legend {
-  font-weight: var(--font-weight-semibold);
-  margin-bottom: var(--space-sm);
-}
-.window-glass-toggle {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: var(--control-height);
-}
-.window-glass-toggle input {
-  width: auto;
-  margin: 0;
-}
-.window-appearance output {
+.setting-row .setting-value {
+  margin-left: var(--space-xs);
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
-.window-appearance input {
+.setting-row .window-transparency {
+  width: 200px;
+  min-width: 0;
+  padding: 0;
   accent-color: var(--color-action-primary);
-}
-.window-appearance p {
-  grid-column: 1 / -1;
 }
 .glass-fallback {
   display: none;

@@ -26,6 +26,8 @@ export type CodeEditorProps = {
   defaultFontSize?: 'small' | 'body';
   /** Compact editor for an address field. Pasted line breaks are collapsed. */
   singleLine?: boolean;
+  /** Enter in a single-line editor. */
+  onSubmit?: () => void;
   placeholder?: string;
   hints?: import('../../lib/editorHints').EditorHints;
   jsonSchema?: object;

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openPreview } from './helpers';
+import { openPreview, openThemes } from './helpers';
 
 test('glass and background transparency are independent across windows and restarts', async ({
   page,
@@ -10,7 +10,7 @@ test('glass and background transparency are independent across windows and resta
   const detached = await context.newPage();
   await detached.goto('/?detached=test');
   const toolbar = detached.locator('.toolbar');
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   const glass = page.getByRole('checkbox', { name: '리퀴드 글라스 효과' });
   const slider = page.getByRole('slider', { name: /배경 투명도/ });
   await expect(glass).not.toBeChecked();

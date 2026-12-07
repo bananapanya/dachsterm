@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { themes } from '../../src/themes/registry';
-import { openPreview } from './helpers';
+import { openPreview, openThemes } from './helpers';
 
 const rgb = (hex: string) =>
   `rgb(${hex
@@ -20,11 +20,11 @@ test('every theme applies to the existing terminal and persists across reload', 
   await page
     .locator('.xterm-screen')
     .evaluate((element) => element.setAttribute('data-lifetime', 'original'));
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   await page.getByRole('radio', { name: 'Terminal Amber', exact: true }).check();
   await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
   for (const theme of themes) {
-    await page.getByRole('button', { name: '설정', exact: true }).click();
+    await openThemes(page);
     await page.getByRole('radio', { name: theme.name, exact: true }).check();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id);
     await expect(page.locator('html')).toHaveCSS('color-scheme', theme.colorScheme);
@@ -59,7 +59,7 @@ test('every theme applies to the existing terminal and persists across reload', 
   }
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-silver');
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   await expect(page.getByRole('radio', { name: 'Studio Silver', exact: true })).toBeChecked();
 });
 
@@ -71,7 +71,7 @@ test('theme synchronizes across open windows, new windows and storage removal', 
   const other = await context.newPage();
   await other.goto('/');
   await openPreview(other);
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   await page.getByRole('radio', { name: 'Dracula', exact: true }).check();
   await expect(other.locator('html')).toHaveAttribute('data-theme', 'dracula');
   await expect(other.locator('.xterm-scrollable-element')).toHaveCSS(
@@ -94,6 +94,10 @@ test('theme synchronizes across open windows, new windows and storage removal', 
 for (const width of [1280, 560, 360]) {
   test(`theme picker keyboard navigation and layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    // The theme category was open last, and opening Settings puts the focus on the theme in use.
+    await page.addInitScript(() =>
+      localStorage.setItem('dachsterm.settings.section', 'appearance'),
+    );
     await page.goto('/');
     await page.getByRole('button', { name: '설정', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '설정', exact: true });
@@ -116,7 +120,7 @@ test('storage write failure applies the theme and reports that it is not saved',
       throw new DOMException('Unavailable', 'QuotaExceededError');
     };
   });
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   await page.getByRole('radio', { name: 'Dracula', exact: true }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dracula');
   await expect(page.getByRole('alert')).toContainText('테마를 저장하지 못했습니다');

@@ -39,8 +39,12 @@ function Target({ session }: { session: TerminalSession }) {
   const detail = t.render(state.message);
   const { profile } = session;
   const place = where(session);
-  // A local shell's ready message only repeats its name ("로컬 · Ubuntu"); other states still show.
-  const message = session.kind === 'local' && state.status === 'connected' ? '' : detail;
+  // A ready message only repeats the name and address beside it; other states still show.
+  const ready =
+    state.status === 'connected' &&
+    (session.kind === 'local' ||
+      (typeof state.message === 'object' && state.message.key === 'ssh.connected'));
+  const message = ready ? '' : detail;
   return (
     <span className="status-target" title={detail}>
       <span

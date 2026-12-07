@@ -48,13 +48,8 @@ export function ConnectionTarget({
           )}
         </span>
         <span className="row-detail">
-          {endpoint}
-          {port && (
-            <>
-              <wbr />
-              <span className="profile-port">{port}</span>
-            </>
-          )}
+          <span className="profile-address">{endpoint}</span>
+          {port && <span className="profile-port">{port}</span>}
         </span>
       </span>
     </button>

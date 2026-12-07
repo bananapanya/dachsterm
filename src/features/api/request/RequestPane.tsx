@@ -211,6 +211,7 @@ export default function RequestPane({
                     }
                   }}
                   onSave={() => void save()}
+                  onSubmit={() => void send()}
                 />
               </div>
             </div>

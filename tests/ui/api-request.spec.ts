@@ -36,6 +36,21 @@ test('the query table follows the address and sends the edited request with a ke
     .toBe('http://api.example.test/items/a%2Fb?k=three');
   await expect(page.getByText('200 OK', { exact: false }).first()).toBeVisible();
 });
+test('Enter in the address sends the request once', async ({ page }) => {
+  const url = page.getByRole('textbox', { name: 'URL', exact: true });
+  await url.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('http://api.example.test/enter');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('200 OK', { exact: false }).first()).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as Fixture).requestFixture.calls
+        .filter((c) => c.command === 'api_send')
+        .map((c) => c.args.request?.url),
+    ),
+  ).toEqual(['http://api.example.test/enter']);
+});
 test('dirty edits survive focus reload and can be saved against the new revision', async ({
   page,
 }) => {

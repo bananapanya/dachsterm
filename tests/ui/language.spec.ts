@@ -7,7 +7,7 @@ test('language changes persist and reach another open window', async ({ page, co
   await other.goto('/');
   await expect(other.getByRole('searchbox', { name: '세션 검색' })).toBeVisible();
   await page.getByRole('button', { name: '설정', exact: true }).click();
-  await page.getByRole('tab', { name: '언어', exact: true }).click();
+  await page.getByRole('tab', { name: '일반', exact: true }).click();
   await page.getByRole('combobox', { name: '언어', exact: true }).selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(other.getByRole('searchbox', { name: 'Search sessions' })).toBeVisible();
@@ -16,6 +16,25 @@ test('language changes persist and reach another open window', async ({ page, co
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('ko');
   await expect(other.locator('html')).toHaveAttribute('lang', 'ko');
+});
+
+test('the display scale is kept, and a size the app does not offer is not', async ({ page }) => {
+  await page.goto('/');
+  const open = async () => {
+    await page.getByRole('button', { name: '설정', exact: true }).click();
+    await page.getByRole('tab', { name: '일반', exact: true }).click();
+  };
+  const scale = page.getByRole('combobox', { name: '화면 배율', exact: true });
+  await open();
+  await expect(scale).toHaveValue('100');
+  await scale.selectOption('125');
+  await page.reload();
+  await open();
+  await expect(scale).toHaveValue('125');
+  await page.evaluate(() => localStorage.setItem('dachsterm.uiScale', '900'));
+  await page.reload();
+  await open();
+  await expect(scale).toHaveValue('100');
 });
 
 test('open forms and game controls follow the language without losing user input', async ({
@@ -29,8 +48,8 @@ test('open forms and game controls follow the language without losing user input
   const settings = await context.newPage();
   await settings.goto('/');
   await settings.getByRole('button', { name: '설정', exact: true }).click();
-  await settings.getByRole('tab', { name: '언어', exact: true }).click();
-  const language = settings.getByRole('combobox');
+  await settings.getByRole('tab', { name: '일반', exact: true }).click();
+  const language = settings.getByRole('combobox', { name: /^(언어|Language)$/ });
   await language.selectOption('en');
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue('개발 서버');
   await form.locator('summary', { hasText: 'Advanced options' }).click();

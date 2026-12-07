@@ -199,7 +199,7 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-normal);
   text-overflow: ellipsis;
 }
 .conn-tree .row-detail {
@@ -211,15 +211,17 @@
   font-size: var(--font-caption);
   text-overflow: ellipsis;
 }
+/* The port stays readable when the address is cut short; the row's title has all of it. */
 .profile-info .row-detail {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  display: flex;
+}
+.profile-address {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .profile-port {
-  white-space: nowrap;
+  flex-shrink: 0;
 }
 .local-target small {
   margin-left: auto;

@@ -71,7 +71,6 @@ export function useFolded() {
   return {
     folded,
     toggle: (key: string) => set(key, !folded.has(key)),
-    unfold: (key: string) => set(key, false),
   };
 }
 

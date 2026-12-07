@@ -1,14 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  tr,
-  useTranslation,
-  useLocale,
-  setLocale,
-  languages,
-  locales,
-  isLocale,
-  type MessageKey,
-} from '../lib/i18n';
+import { tr, useTranslation, type MessageKey } from '../lib/i18n';
 import resting from '../assets/brand/dachs-resting.webp';
 import { Dialog } from '../components/Dialog';
 import { Icon, type IconName } from '../components/Icon';
@@ -33,14 +24,22 @@ import {
 } from '../lib/settingsRequest';
 import { ThemePicker } from '../themes/ThemePicker';
 import { AboutSettings } from './AboutSettings';
+import { GeneralSettings } from './GeneralSettings';
 import { GitSettingsSection } from './GitSettingsSection';
-import { LastWorkStartSettings } from './LastWorkStartSettings';
 import { useNarrowViewport } from './useNarrowViewport';
 import './settingsDialog.css';
 import { saveSetting } from '../lib/saveSetting';
 
 type Entry = { id: SettingsSection; label: MessageKey | 'Git'; icon: IconName; summary: string };
 const entries: Entry[] = [
+  {
+    id: 'general',
+    label: 'settings.general',
+    icon: 'settings',
+    get summary() {
+      return tr('settings.generalSummary');
+    },
+  },
   {
     id: 'appearance',
     label: 'settings.appearance',
@@ -57,15 +56,6 @@ const entries: Entry[] = [
       return tr('app.settingsDialog.appliesInstantlyToAllTerminals');
     },
   },
-  {
-    id: 'general',
-    label: 'settings.general',
-    icon: 'settings',
-    get summary() {
-      return tr('app.lastWork.generalSummary');
-    },
-  },
-  { id: 'language', label: 'settings.language', icon: 'settings', summary: '' },
   {
     id: 'git',
     label: 'Git',
@@ -110,7 +100,7 @@ const entries: Entry[] = [
   {
     id: 'update',
     label: 'settings.update',
-    icon: 'download',
+    icon: 'refresh',
     get summary() {
       return tr('app.settingsDialog.checkForAndInstallUpdates');
     },
@@ -138,10 +128,10 @@ const storageKey = 'dachsterm.settings.section';
 function readSection(): SettingsSection {
   try {
     const saved = localStorage.getItem(storageKey);
-    return entries.find((e) => e.id === saved)?.id ?? 'appearance';
+    return entries.find((e) => e.id === saved)?.id ?? entries[0].id;
   } catch {
     // Storage can be blocked; settings then open on the first section.
-    return 'appearance';
+    return entries[0].id;
   }
 }
 function writeSection(section: SettingsSection) {
@@ -167,7 +157,6 @@ function SettingsWindow({
   close: () => void;
 }) {
   const t = useTranslation();
-  const locale = useLocale();
   const label = (entry: Entry) => (entry.label === 'Git' ? entry.label : t(entry.label));
   const [section, setSection] = useState<SettingsSection>(() => request?.section ?? readSection());
   const narrow = useNarrowViewport();
@@ -182,25 +171,7 @@ function SettingsWindow({
   const entry = entries.find((e) => e.id === section)!;
   const content: Record<SettingsSection, ReactNode> = {
     appearance: <ThemePicker />,
-    general: <LastWorkStartSettings />,
-    language: (
-      <label>
-        {t('settings.language')}
-        <select
-          value={locale}
-          onChange={(event) => {
-            const next = event.target.value;
-            if (isLocale(next)) setLocale(next);
-          }}
-        >
-          {locales.map((id) => (
-            <option key={id} value={id} lang={id}>
-              {languages[id].name}
-            </option>
-          ))}
-        </select>
-      </label>
-    ),
+    general: <GeneralSettings />,
     terminal: (
       <TerminalSettingsPanel openGit={() => choose('git')} agentHooks={<AgentHookMachines />} />
     ),
@@ -292,7 +263,7 @@ function SettingsWindow({
               <img className="settings-resting-dachs" src={resting} alt="" draggable={false} />
             )}
           </h3>
-          <p>{section === 'language' ? t('settings.languageHelp') : entry.summary}</p>
+          <p>{entry.summary}</p>
         </header>
         <div key={section}>{content[section]}</div>
       </section>

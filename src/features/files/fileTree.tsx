@@ -119,22 +119,16 @@ export function useFileTree<T extends FileEntry>(
       path: string | undefined,
       external?: () => void,
       byDefault?: () => void,
-    ): MenuItem[] => [
-      ...(open
-        ? [{ label: tr('common.open'), disabled: !path, run: () => path && open(path, true) }]
-        : []),
-      {
-        label: tr('sftp.fileTree.openInExternalEditor'),
-        disabled: !path || !external,
-        run: () => external?.(),
-      },
-      {
-        label: tr('sftp.fileTree.openWithDefault'),
-        disabled: !path || !byDefault,
-        run: () => byDefault?.(),
-      },
-      ...((path && decorations?.fileActions?.(path)) || []),
-    ],
+    ): MenuItem[] => {
+      // A folder or several files have none of these, so the menu does not list them greyed out.
+      if (!path) return [];
+      return [
+        ...(open ? [{ label: tr('common.open'), run: () => open(path, true) }] : []),
+        ...(external ? [{ label: tr('sftp.fileTree.openInExternalEditor'), run: external }] : []),
+        ...(byDefault ? [{ label: tr('sftp.fileTree.openWithDefault'), run: byDefault }] : []),
+        ...(decorations?.fileActions?.(path) ?? []),
+      ];
+    },
     toggle(folder: string) {
       const expanded = new Set(tree.expanded);
       if (!expanded.delete(folder)) expanded.add(folder);

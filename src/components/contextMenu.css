@@ -31,7 +31,9 @@
 .context-menu button:focus-visible {
   background: var(--color-action-selected);
 }
+/* A filled row reads as the chosen one, so an unavailable item only dims. */
 .context-menu button:disabled {
+  background: transparent;
   color: var(--color-text-disabled);
 }
 .context-menu button.danger:not(:disabled) {

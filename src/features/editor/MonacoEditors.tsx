@@ -239,7 +239,13 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
       document.update();
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => latest.current.onSave?.());
-    if (first.singleLine) editor.addCommand(monaco.KeyCode.Enter, () => {});
+    if (first.singleLine)
+      // A suggestion takes Enter first, as in any editor.
+      editor.addCommand(
+        monaco.KeyCode.Enter,
+        () => latest.current.onSubmit?.(),
+        '!suggestWidgetVisible',
+      );
     else addViewActions(editor);
     latest.current.onReady?.(document.handle);
     return () => {

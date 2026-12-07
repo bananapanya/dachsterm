@@ -12,7 +12,7 @@ export function ProtocolField({
 }) {
   return (
     <>
-      <label>
+      <label className="wide">
         {tr('sessions.protocolField.protocol')}
         <select
           aria-label={tr('sessions.protocolField.protocol')}

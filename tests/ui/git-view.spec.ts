@@ -790,11 +790,17 @@ test('a stopped graph can be asked again', async ({ page }) => {
 
 test('a stopped or missing Git can be asked again', async ({ page }) => {
   await open(page, { result: { kind: 'noGit', detail: '서버에 git이 없습니다.' } });
-  await expect(page.getByRole('button', { name: '설정 → Git', exact: true })).toBeVisible();
+  // The settings name this PC's Git, which is no help on a server.
+  await expect(page.getByRole('button', { name: '설정 → Git', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '다시 조회' }).click();
   await expect
     .poll(async () => (await state(page)).calls.filter((c) => c.command === 'git_view').length)
     .toBe(2);
+});
+
+test('a missing Git on this PC points to its settings', async ({ page }) => {
+  await open(page, { tab: 'local', result: { kind: 'noGit', detail: 'git이 없습니다.' } });
+  await expect(page.getByRole('button', { name: '설정 → Git', exact: true })).toBeVisible();
 });
 
 const applied = async (page: Page) =>

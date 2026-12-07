@@ -21,7 +21,13 @@ export function SessionPane({
 }: KubeProps & { open: ComponentProps<typeof FtpPane>['open'] }) {
   if (capabilities(props.session).terminal) return <KubeOrTerminal {...props} />;
   return (
-    <FtpPane session={props.session} open={open} reconnect={props.reconnect} close={props.close} />
+    <FtpPane
+      session={props.session}
+      open={open}
+      reconnect={props.reconnect}
+      close={props.close}
+      edit={props.edit}
+    />
   );
 }
 

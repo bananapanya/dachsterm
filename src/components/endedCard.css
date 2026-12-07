@@ -13,6 +13,16 @@
   box-shadow: var(--shadow-popup);
   font-size: var(--font-small);
 }
+/* Nothing was drawn behind it, so it is the pane's content rather than a note in the corner. */
+.ended-card.failed {
+  inset: var(--space-lg) auto auto var(--space-lg);
+  max-width: min(520px, calc(100% - 2 * var(--space-lg)));
+  border-color: var(--color-status-error);
+  box-shadow: none;
+}
+.ended-card.failed .form-actions {
+  justify-content: flex-start;
+}
 .ended-card p {
   margin: 0;
   overflow-wrap: anywhere;

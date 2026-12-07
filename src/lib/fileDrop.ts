@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { pixelScale } from '../themes/uiScale';
 import { desktop } from './ipc';
 
 type Point = { x: number; y: number };
@@ -46,7 +47,7 @@ export function useFileDrop(
     void getCurrentWebview()
       .onDragDropEvent(({ payload }) => {
         if (payload.type === 'leave' || draggingOut) return setOver(false);
-        const hit = insideElement(target.current, payload.position, window.devicePixelRatio);
+        const hit = insideElement(target.current, payload.position, pixelScale());
         if (payload.type !== 'drop') return setOver(hit);
         setOver(false);
         if (hit) latest.current(payload.paths);

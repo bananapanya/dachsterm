@@ -255,8 +255,8 @@ try {
   if (process.env.DACHSTERM_LANGUAGE_ONLY === '1') {
     stage = 'localized SSH sign-in';
     await form.getByRole('button', { name: '저장', exact: true }).click();
-    const settings = await openSettings(page, '언어');
-    await settings.getByRole('combobox').selectOption('en');
+    const settings = await openSettings(page, '일반');
+    await settings.getByRole('combobox', { name: '언어', exact: true }).selectOption('en');
     await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await page.getByRole('searchbox', { name: 'Search sessions' }).fill('OpenSSH');
     await page.locator('.profile-target').dblclick();
@@ -287,7 +287,11 @@ try {
     await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
     await expect(pane().locator('.ended-card')).toContainText('인증이 거부되었습니다.');
     await expect.poll(staleSnippetError).toContain('다른 창에서 변경되었습니다.');
-    await (await openSettings(page, '언어')).getByRole('combobox').selectOption('en');
+    await (
+      await openSettings(page, '일반')
+    )
+      .getByRole('combobox', { name: '언어', exact: true })
+      .selectOption('en');
     await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await pane().getByRole('button', { name: 'Reconnect', exact: true }).click();
     await login.getByLabel('Password', { exact: true }).fill(probe('PASSWORD'));
@@ -336,6 +340,8 @@ try {
   await expect(page.locator('.trust-card code')).toHaveText(fingerprint);
   await page.getByRole('button', { name: '지문 확인 · 신뢰하고 연결', exact: true }).click();
   await connected();
+  // The card's button is gone, so typing has to reach the terminal without another click.
+  await expect(pane().locator('.xterm-helper-textarea')).toBeFocused();
   await command('locale charmap');
   await command("printf 'NATIVE_한글_OK\\n'");
   await output('NATIVE_한글_OK');

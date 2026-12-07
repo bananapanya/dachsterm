@@ -90,14 +90,17 @@ export function connectionSections(
   return {
     matches: profiles,
     favorites: profiles.filter((p) => p.favorite),
-    recent: profiles
-      .filter((p) => p.lastConnected)
-      .sort((a, b) => (b.lastConnected ?? 0) - (a.lastConnected ?? 0))
-      .slice(0, RECENT_LIMIT),
+    recent: recentProfiles(profiles),
     folders: searching ? folders.filter(hasProfiles).map(prune) : folders,
     profiles: profiles.filter((p) => !p.groupId || !known.has(p.groupId)),
   };
 }
+/** The connections used last, newest first. */
+export const recentProfiles = (profiles: Profile[]) =>
+  profiles
+    .filter((p) => p.lastConnected)
+    .sort((a, b) => (b.lastConnected ?? 0) - (a.lastConnected ?? 0))
+    .slice(0, RECENT_LIMIT);
 const prune = (folder: TreeFolder): TreeFolder => ({
   ...folder,
   folders: folder.folders.filter(hasProfiles).map(prune),

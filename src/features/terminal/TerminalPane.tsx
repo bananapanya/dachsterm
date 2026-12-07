@@ -60,6 +60,7 @@ export function TerminalPane({
   theme,
   reconnect,
   close,
+  edit,
   children,
 }: {
   session: TerminalSession;
@@ -69,6 +70,8 @@ export function TerminalPane({
   reconnect: () => void;
   /** Closes the tab, offered when the connection has ended. */
   close?: () => void;
+  /** Edits the saved connection, offered when it could not be opened. */
+  edit?: () => void;
   /** Overlays from other features, placed over the terminal. */
   children?: ReactNode;
 }) {
@@ -241,6 +244,12 @@ export function TerminalPane({
   }, [session, active, focused]);
   const ended = ['closed', 'error'].includes(state.status);
   const sign = state.status === 'connected' ? currentSign(signs, session.connectionId) : null;
+  // Answering a card removes the button that had the focus, and typing would then go nowhere.
+  const asking = !!(state.hostKey || state.authPrompt || sign || ended);
+  useEffect(() => {
+    if (active && focused && !asking && document.activeElement === document.body)
+      session.terminal.focus();
+  }, [session, active, focused, asking]);
   return (
     <section
       ref={pane}
@@ -266,7 +275,13 @@ export function TerminalPane({
         />
       )}
       {ended && !state.hostKey && (
-        <EndedCard message={detail} reconnect={reconnect} close={close} />
+        <EndedCard
+          message={detail}
+          reconnect={reconnect}
+          close={close}
+          edit={edit}
+          failed={session.neverConnected}
+        />
       )}
       {state.hostKey && (
         <HostKeyCard request={state.hostKey} answer={(accept) => void session.trust(accept)} />

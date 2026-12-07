@@ -19,6 +19,9 @@ describe('session form advanced section', () => {
     expect(hasConnectionOverrides({ ...blankProfile(), tmuxSession: 'work' })).toBe(true);
     expect(hasConnectionOverrides({ ...blankProfile(), forwardAgent: true })).toBe(true);
     expect(hasConnectionOverrides({ ...blankProfile(), forwardX11: true })).toBe(true);
+    expect(hasConnectionOverrides({ ...blankProfile(), workspace: 'kubernetes' })).toBe(true);
+    expect(hasConnectionOverrides({ ...blankProfile(), workspace: 'terminal' })).toBe(false);
+    expect(hasConnectionOverrides({ ...blankProfile(), openAs: 'chat' })).toBe(true);
   });
 });
 

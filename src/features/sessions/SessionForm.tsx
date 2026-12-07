@@ -1,20 +1,15 @@
 import { tr } from '../../lib/i18n';
 import { VaultDialog } from './VaultDialog';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { defaultChoice, Dialog } from '../../components/Dialog';
-import { JumpEditor } from './JumpEditor';
-import { TmuxField } from './TmuxField';
-import { OpenAsField } from './OpenAsField';
-import { WorkspaceField } from './WorkspaceField';
-import { AgentForwardField } from './AgentForwardField';
-import { X11Field } from './X11Field';
+import { Dialog } from '../../components/Dialog';
+import { AdvancedFields } from './AdvancedFields';
+import { withAddress } from './address';
 import { LoginKeyField } from './LoginKeyField';
 import { AgentLoginField } from './AgentLoginField';
 import { NetworkFields } from './NetworkFields';
 import { ProtocolField } from './ProtocolField';
 import { SerialFields } from './SerialFields';
 import { switchProtocol } from './protocol';
-import { ProxyField } from './ProxyField';
 import { proxySecretArgs, type ProxySecret } from './proxy';
 import { groupPath, hasConnectionOverrides, sessionDestination } from './model';
 import type { SessionTemplate } from './SessionManager';
@@ -63,10 +58,14 @@ export function SessionForm({
       (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'connect';
     const value: string | null = secret.current?.value || null;
     if (secret.current) secret.current.value = '';
+    // Enter in the host field submits before the field reads what was typed into it.
+    const target = withAddress(profile, profile.host);
+    setProfile(target);
     try {
       const p = await call<Profile>('save_session', {
         profile: {
-          ...profile,
+          ...target,
+          name: target.name.trim() || target.host,
           tags: tags
             .split(',')
             .map((v) => v.trim())
@@ -74,7 +73,7 @@ export function SessionForm({
         },
         secretAction,
         secret: secretAction === 'replace' ? value : null,
-        ...proxySecretArgs(profile, proxySecret.current),
+        ...proxySecretArgs(target, proxySecret.current),
       });
       saved(p, connect, value);
     } catch (e) {
@@ -161,16 +160,6 @@ export function SessionForm({
               </select>
             </label>
           )}
-          <label>
-            {tr('common.name')}
-            <input
-              ref={defaultChoice}
-              required
-              maxLength={200}
-              value={profile.name}
-              onChange={(e) => field('name', e.target.value)}
-            />
-          </label>
           <ProtocolField
             value={profile.protocol}
             change={(protocol) => {
@@ -185,6 +174,7 @@ export function SessionForm({
             <NetworkFields
               profile={profile}
               field={field}
+              change={setProfile}
               secretChanged={(forget) => {
                 if (secret.current) secret.current.value = '';
                 if (forget) setSecretAction('forget');
@@ -206,6 +196,11 @@ export function SessionForm({
                   type="password"
                   autoComplete="off"
                   maxLength={16384}
+                  onChange={(e) => {
+                    // Beside a saved password, a typed one replaces it unless the user says not to.
+                    if (e.target.value && initial.hasSecret && secretAction === 'keep')
+                      setSecretAction('replace');
+                  }}
                   placeholder={
                     initial.hasSecret
                       ? tr('sessions.sessionForm.savedToOsRepositoryCan')
@@ -235,15 +230,31 @@ export function SessionForm({
               </label>
             </>
           )}
-          {profile.protocol === 'ssh' && (
-            <>
-              <h3 className="wide session-form-heading">
-                {tr('sessions.sessionForm.tabBehavior')}
-              </h3>
-              <WorkspaceField profile={profile} field={field} />
-              <OpenAsField profile={profile} field={field} />
-            </>
-          )}
+          <h3 className="wide session-form-heading">{tr('sessions.sessionForm.listing')}</h3>
+          <label>
+            {tr('common.name')}
+            <input
+              maxLength={200}
+              placeholder={profile.host || tr('sessions.sessionForm.nameFromAddress')}
+              value={profile.name}
+              onChange={(e) => field('name', e.target.value)}
+            />
+          </label>
+          <label>
+            {tr('sessions.sessionForm.group')}
+            <select
+              aria-label={tr('sessions.sessionForm.group')}
+              value={profile.groupId ?? ''}
+              onChange={(e) => field('groupId', e.target.value || null)}
+            >
+              <option value="">{tr('sessions.sessionForm.noGroup')}</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {groupPath(g.id, groups)}
+                </option>
+              ))}
+            </select>
+          </label>
           <details
             ref={advanced}
             className="wide session-advanced"
@@ -253,116 +264,16 @@ export function SessionForm({
               {tr('sessions.sessionForm.advancedOptions')}
               <small>{tr('sessions.sessionForm.groupTagEncodingConnectionSettings')}</small>
             </summary>
-            <div className="form-grid">
-              <label>
-                {tr('sessions.sessionForm.group')}
-                <select
-                  aria-label={tr('sessions.sessionForm.group')}
-                  value={profile.groupId ?? ''}
-                  onChange={(e) => field('groupId', e.target.value || null)}
-                >
-                  <option value="">{tr('sessions.sessionForm.noGroup')}</option>
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {groupPath(g.id, groups)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {tr('sessions.sessionForm.sortOrder')}
-                <input
-                  type="number"
-                  value={profile.sortOrder ?? 0}
-                  onChange={(e) => field('sortOrder', Number(e.target.value))}
-                />
-              </label>
-              <label className="wide">
-                {tr('sessions.sessionForm.tagCommaSeparated')}
-                <input value={tags} onChange={(e) => setTags(e.target.value)} />
-              </label>
-              <label className="checkbox wide">
-                <input
-                  type="checkbox"
-                  checked={profile.favorite}
-                  onChange={(e) => field('favorite', e.target.checked)}
-                />
-                {tr('tree.favorites')}
-              </label>
-              <label>
-                {tr('sessions.sessionForm.connectionTimeoutSeconds')}
-                <input
-                  type="number"
-                  required
-                  min={5}
-                  max={120}
-                  value={profile.timeout}
-                  onChange={(e) => field('timeout', Number(e.target.value))}
-                />
-              </label>
-              <label>
-                {tr('sessions.sessionForm.keepaliveSeconds')}
-                <input
-                  type="number"
-                  required
-                  min={5}
-                  max={300}
-                  value={profile.keepalive}
-                  onChange={(e) => field('keepalive', Number(e.target.value))}
-                />
-              </label>
-              <label className="wide">
-                {profile.protocol === 'ftp' || profile.protocol === 'ftps'
-                  ? tr('sessions.sessionForm.ftpFilenameAndCommandEncoding')
-                  : tr('sessions.sessionForm.terminalEncoding')}
-                <select
-                  value={profile.encoding ?? 'utf-8'}
-                  onChange={(e) => field('encoding', e.target.value)}
-                >
-                  <option value="utf-8">{tr('sessions.sessionForm.utf8Default')}</option>
-                  <option value="euc-kr">{tr('sessions.sessionForm.cp949EucKrKorean')}</option>
-                  <option value="shift_jis">{tr('sessions.sessionForm.shiftJisJapanese')}</option>
-                  <option value="gbk">{tr('sessions.sessionForm.gbkSimplifiedChinese')}</option>
-                  <option value="big5">{tr('sessions.sessionForm.big5TraditionalChinese')}</option>
-                  <option value="windows-1252">
-                    {tr('sessions.sessionForm.windows1252WesternEurope')}
-                  </option>
-                </select>
-                <small>{tr('sessions.sessionForm.matchTheServerLocaleApplies')}</small>
-              </label>
-              {profile.protocol === 'ftps' && (
-                <label className="wide">
-                  {tr('sessions.sessionForm.addCaCertificatePathOptional')}
-                  <input
-                    value={profile.tlsCaPath ?? ''}
-                    onChange={(e) => field('tlsCaPath', e.target.value)}
-                    placeholder={tr('sessions.sessionForm.defaultOsCertificateVerification')}
-                  />
-                  <small>{tr('sessions.sessionForm.validatesCertificateAndServerName')}</small>
-                </label>
-              )}
-              {profile.protocol === 'ssh' && <TmuxField profile={profile} field={field} />}
-              {profile.protocol === 'ssh' && <AgentForwardField profile={profile} field={field} />}
-              {profile.protocol === 'ssh' && <X11Field profile={profile} field={field} />}
-              {profile.protocol === 'ssh' && (
-                <ProxyField profile={profile} field={field} passwordRef={proxySecret} />
-              )}
-              {profile.protocol === 'ssh' && (
-                <JumpEditor
-                  profile={profile}
-                  profiles={profiles}
-                  change={(ids) => field('jumpIds', ids)}
-                />
-              )}
-              <div className="wide session-vault">
-                <p className="field-help">{tr('sessions.sessionForm.passwordsAreStoredInA')}</p>
-                {initial.hasSecret && (
-                  <button type="button" onClick={() => setRevealOpen(true)}>
-                    {tr('sessions.sessionForm.viewSavedPassword')}
-                  </button>
-                )}
-              </div>
-            </div>
+            <AdvancedFields
+              profile={profile}
+              profiles={profiles}
+              field={field}
+              tags={tags}
+              setTags={setTags}
+              proxySecret={proxySecret}
+              hasSecret={initial.hasSecret}
+              reveal={() => setRevealOpen(true)}
+            />
           </details>
         </div>
         {error && (

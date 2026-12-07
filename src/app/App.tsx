@@ -414,6 +414,7 @@ export function App() {
         open={(path, pinned) => files.open(session, path, pinned)}
         reconnect={() => reconnectTab(session)}
         close={() => closeTab(session)}
+        edit={session.profile.id ? () => setForm(savedProfile(session)) : undefined}
         openPodTerminal={(request) => kubeTabs.open(session, request)}
       />
     );
@@ -544,10 +545,8 @@ export function App() {
                   <Welcome
                     newConnection={() => setForm(blankProfile())}
                     openLocal={() => setLocalOpen(true)}
-                    showRecent={() => {
-                      tree.unfold('recent');
-                      void sidebar.show('connections');
-                    }}
+                    profiles={snapshot.profiles}
+                    connect={(p) => void requestConnect(p)}
                   />
                 ),
               }}

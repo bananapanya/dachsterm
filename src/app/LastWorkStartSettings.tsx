@@ -1,3 +1,4 @@
+import { SettingGroup, SettingRow } from '../components/SettingRows';
 import { useTranslation, type MessageKey } from '../lib/i18n';
 import {
   lastWorkStarts,
@@ -17,10 +18,8 @@ export function LastWorkStartSettings() {
   const t = useTranslation();
   const settings = useLastWorkSettings();
   return (
-    <section className="dialog-section" aria-label={t('app.lastWork.title')}>
-      <h3>{t('app.lastWork.title')}</h3>
-      <label>
-        {t('app.lastWork.start')}
+    <SettingGroup title={t('app.lastWork.title')} note={t('app.lastWork.help')}>
+      <SettingRow label={t('app.lastWork.start')}>
         <select
           value={settings.start}
           onChange={(e) =>
@@ -33,17 +32,16 @@ export function LastWorkStartSettings() {
             </option>
           ))}
         </select>
-      </label>
-      <label className="checkbox">
+      </SettingRow>
+      <SettingRow label={t('app.lastWork.agents')}>
         <input
           type="checkbox"
+          className="switch"
           checked={settings.agents}
           disabled={settings.start === 'off'}
           onChange={(e) => saveLastWorkSettings({ ...settings, agents: e.target.checked })}
         />
-        {t('app.lastWork.agents')}
-      </label>
-      <p className="field-help">{t('app.lastWork.help')}</p>
-    </section>
+      </SettingRow>
+    </SettingGroup>
   );
 }

@@ -126,18 +126,22 @@ pub(crate) async fn open(
     }
     let mut route = hops;
     route.push((p.clone(), secret));
+    let direct = route.len() == 1;
     let mut owned: Vec<SessionGuard> = Vec::new();
     for (index, (mut hop, secret)) in route.into_iter().enumerate() {
-        let label = UiText::with(
-            MessageKey::SSH_HOP,
-            [
-                ("index", (index + 1).to_string().into()),
-                (
-                    "target",
-                    format!("{} ({}:{})", hop.name, hop.host, hop.port).into(),
-                ),
-            ],
-        );
+        let place = format!("{} ({}:{})", hop.name, hop.host, hop.port);
+        // Numbering the hops means nothing when the server is reached directly.
+        let label: UiText = if direct {
+            place.into()
+        } else {
+            UiText::with(
+                MessageKey::SSH_HOP,
+                [
+                    ("index", (index + 1).to_string().into()),
+                    ("target", place.into()),
+                ],
+            )
+        };
         let base_sink = sink.clone();
         let context = label.clone();
         let hop_sink: Sink = Arc::new(move |mut event| {
@@ -166,13 +170,23 @@ pub(crate) async fn open(
         }
         sink(Event::State {
             status: "connecting".into(),
-            message: UiText::with(
-                MessageKey::SSH_HOP_CONNECTING,
-                [
-                    ("route", description.clone().into()),
-                    ("hop", label.clone()),
-                ],
-            ),
+            message: if direct {
+                UiText::with(
+                    MessageKey::SSH_AT_HOP,
+                    [
+                        ("hop", description.clone().into()),
+                        ("detail", UiText::key(MessageKey::SSH_CONNECTING)),
+                    ],
+                )
+            } else {
+                UiText::with(
+                    MessageKey::SSH_HOP_CONNECTING,
+                    [
+                        ("route", description.clone().into()),
+                        ("hop", label.clone()),
+                    ],
+                )
+            },
         })?;
         manager.control(id)?.trust.send_replace(None);
         let mut stderr = None;

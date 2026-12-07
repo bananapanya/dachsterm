@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openGame, openPreview } from './helpers';
+import { openGame, openPreview, openThemes } from './helpers';
 
 for (const width of [1280, 560, 360]) {
   test(`four games, keyboard, pause and local records at ${width}px`, async ({ page }) => {
@@ -128,7 +128,7 @@ test('game uses terminal theme tokens without resetting its board', async ({ pag
   const panel = page.getByRole('tabpanel', { name: '지뢰찾기', exact: true });
   await panel.getByRole('group', { name: '지뢰찾기 게임판' }).getByRole('button').first().click();
   const board = await panel.locator('.mines-board').innerHTML();
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openThemes(page);
   await page.getByRole('radio', { name: 'GitHub Dark', exact: true }).check();
   await page.getByRole('button', { name: '대화상자 닫기', exact: true }).click();
   expect(await panel.locator('.mines-board').innerHTML()).toBe(board);

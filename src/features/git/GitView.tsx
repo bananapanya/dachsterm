@@ -77,7 +77,7 @@ function ResultBody({
       text={
         remote ? tr('git.gitView.installGitOnTheServer') : tr('git.gitView.installGitAndTryAgain')
       }
-      settings
+      settings={!remote}
       retry={retry}
     />
   );

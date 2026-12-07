@@ -30,33 +30,37 @@ export const toolActions = [
 export const networkTools = [
   {
     id: 'portOpen',
+    icon: 'search',
     get title() {
       return tr('tools.catalog.openPort');
     },
   },
   {
     id: 'portUse',
+    icon: 'grid',
     get title() {
       return tr('tools.catalog.portInUse');
     },
   },
   {
     id: 'service',
+    icon: 'cloud',
     get title() {
       return tr('tools.catalog.serviceConnection');
     },
   },
-] as const;
+] as const satisfies readonly { id: string; title: string; icon: IconName }[];
 
 /** Watching the Claude Code and Codex sessions on this PC, WSL and the open servers (AM). */
 export const monitorTools = [
   {
     id: 'agentMonitor',
+    icon: 'activity',
     get title() {
       return tr('agentMonitor.title');
     },
   },
-] as const;
+] as const satisfies readonly { id: string; title: string; icon: IconName }[];
 
 export type NetworkToolId = (typeof networkTools)[number]['id'];
 /** A tool the menu opens as a workspace tab. */

@@ -1,0 +1,104 @@
+.welcome {
+  --welcome-width: 640px;
+  flex: 1;
+  container-type: inline-size;
+  padding: clamp(var(--space-xl), 9vh, calc(var(--space-xxxl) * 2)) var(--space-xl) var(--space-xl);
+  overflow: auto;
+}
+.welcome > * {
+  max-width: var(--welcome-width);
+  margin-inline: auto;
+}
+.welcome-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  margin-bottom: var(--space-xxl);
+}
+.welcome-copy {
+  min-width: 0;
+}
+.welcome-copy h1 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--font-display);
+  line-height: var(--font-leading-tight);
+  letter-spacing: var(--font-tracking-tighter);
+  word-break: keep-all;
+}
+.welcome-copy p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: var(--space-lg) 0;
+}
+.welcome-dachs {
+  width: clamp(80px, 23%, 140px);
+  height: auto;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+@container (max-width: 400px) {
+  .welcome-dachs {
+    display: none;
+  }
+}
+.welcome-recent {
+  --row-inset: var(--space-sm);
+  /* The rows' hover fill reaches past the text, which lines up with the heading above. */
+  position: relative;
+  left: calc(var(--row-inset) * -1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  padding: 0;
+}
+.welcome-recent h2 {
+  margin: 0 0 var(--space-xs);
+  padding-inline: var(--row-inset);
+  color: var(--color-text-secondary);
+  font-size: var(--font-small);
+}
+.welcome-recent button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-xs-plus) var(--row-inset);
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+.welcome-recent button > svg {
+  flex: none;
+  color: var(--color-action-primary);
+}
+.welcome-recent strong,
+.welcome-recent span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-recent strong {
+  flex: none;
+  max-width: 55%;
+  font-weight: var(--font-weight-medium);
+}
+.welcome-recent span {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+.welcome > small {
+  display: block;
+  margin-top: var(--space-lg);
+}
+@media (max-width: 700px) {
+  .welcome {
+    padding: var(--space-xl) var(--space-lg);
+  }
+}

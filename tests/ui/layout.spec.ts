@@ -6,7 +6,7 @@ for (const width of [1280, 560])
     await page.goto('/');
     await openNewConnection(page);
     const dialog = page.getByRole('dialog', { name: '새 연결' });
-    await expect(dialog.getByLabel('이름', { exact: true })).toBeFocused();
+    await expect(dialog.getByLabel('호스트', { exact: true })).toBeFocused();
     const actionHeights = await dialog
       .locator('.form-actions')
       .getByRole('button')
