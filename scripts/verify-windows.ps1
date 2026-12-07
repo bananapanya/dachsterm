@@ -8,6 +8,7 @@ function Invoke-Check([string]$Program, [string[]]$Arguments) {
   & $Program @Arguments
   if ($LASTEXITCODE -ne 0) { throw "Check failed: $Program $($Arguments -join ' ')" }
 }
+Invoke-Check 'node' @('scripts/trim-build-cache.mjs')
 Invoke-Check 'npm.cmd' @('run', 'typecheck')
 Invoke-Check 'npm.cmd' @('run', 'lint')
 Invoke-Check 'npm.cmd' @('run', 'format:check')

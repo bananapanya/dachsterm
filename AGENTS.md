@@ -108,6 +108,8 @@ npm run test:kube-detect       앱 빌드 후 KV.1 합격 시나리오. 위 환�
 
 같은 실행 파일을 빌드와 테스트가 동시에 쓰면 잠금 오류가 난다.
 
+`target/debug`가 20GB를 넘으면 `npm run tauri`와 OS별 게이트가 시작할 때 `scripts/trim-build-cache.mjs`로 오래된 빌드를 지운다. 한도는 `DACHSTERM_BUILD_CACHE_GB`로 바꾼다. `cargo`만 쓸 때는 정리되지 않으므로 이 스크립트를 직접 실행한다. `target/install-smoke-*`에 설치된 앱이 있을 수 있으니 `cargo clean`이나 `target` 통째 삭제는 하지 않는다.
+
 ## 아키텍처
 
 Tauri 2 앱이다. React는 화면과 터미널 렌더링만 맡고, SSH 연결·채널·전송·터널·모니터링·파일·인증정보·DB는 Rust가 소유한다. 창이나 탭을 옮겨도 연결은 끊기지 않는다.

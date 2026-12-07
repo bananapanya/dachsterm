@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
     "lint": "eslint .",
     "test": "vitest run src",
+    "pretauri": "node scripts/trim-build-cache.mjs",
     "tauri": "tauri",
     "icons": "node scripts/generate-icons.mjs",
     "probe": "node scripts/run-probe.mjs",
