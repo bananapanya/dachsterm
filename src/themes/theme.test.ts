@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { defaultTheme, getTheme, themes } from './registry';
 import { cssVariables } from './adapters/css';
 import { terminalFontFamily, terminalTheme } from './adapters/xterm';
-import { chartTheme } from './adapters/chart';
 import type { ThemeDefinition } from './contract';
 function linearRgb(hex: string) {
   return hex
@@ -67,9 +66,12 @@ describe('theme contract', () => {
     alternative.color.surface.panel = '#123456';
     alternative.terminal.background = '#234567';
     alternative.chart.series = ['#345678', '#456789', '#567890', '#678901'];
-    expect(cssVariables(alternative)['--color-surface-panel']).toBe('#123456');
+    const variables = cssVariables(alternative);
+    expect(variables['--color-surface-panel']).toBe('#123456');
     expect(terminalTheme(alternative).background).toBe('#234567');
-    expect(chartTheme(alternative).series[0]).toBe('#345678');
+    for (const [index, color] of alternative.chart.series.entries()) {
+      expect(variables[`--chart-series-${index}`]).toBe(color);
+    }
     expect(themes.some((theme) => theme.id === alternative.id)).toBe(false);
   });
   it.each([
