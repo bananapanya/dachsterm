@@ -1,14 +1,7 @@
 import { richText, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
-import {
-  blankProfile,
-  call,
-  errorText,
-  userAtHost,
-  type Profile,
-  type Snapshot,
-} from '../../lib/ipc';
-import { groupPath, matchesSession } from './model';
+import { blankProfile, call, errorText, type Profile, type Snapshot } from '../../lib/ipc';
+import { groupPath, matchesSession, sessionDestination } from './model';
 import { JumpEditor } from './JumpEditor';
 import './sessionManager.css';
 
@@ -163,7 +156,9 @@ export function SessionManager({ snapshot, changed }: { snapshot: Snapshot; chan
               <span>
                 <strong>{p.name}</strong>
                 <small>
-                  {userAtHost(p)}:{p.port} ·{groupPath(p.groupId, snapshot.groups)}
+                  {[sessionDestination(p), groupPath(p.groupId, snapshot.groups)]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </small>
               </span>
             </label>

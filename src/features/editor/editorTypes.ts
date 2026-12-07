@@ -74,6 +74,9 @@ export type DiffMenuItem = {
 
 /** What a diff tab may read from its two sides and add to their right-click menus (GV.1). */
 export type DiffLines = {
+  goToChange(direction: 'next' | 'previous'): void;
+  /** The divider and computed changes can both move while the same diff stays open. */
+  observeView(update: (view: { dividerOffset: number; count: number }) => void): () => void;
   /** Once the diff has been computed. */
   changes(): Promise<DiffChange[]>;
   /** On both sides, until the returned function removes it. */

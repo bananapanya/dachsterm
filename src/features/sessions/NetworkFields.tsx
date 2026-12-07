@@ -18,27 +18,29 @@ export function NetworkFields({
 }) {
   return (
     <>
-      <label>
-        {tr('common.host')}
-        <input
-          required
-          maxLength={253}
-          placeholder="server.example.com"
-          value={profile.host}
-          onChange={(e) => field('host', e.target.value.trim())}
-        />
-      </label>
-      <label>
-        {tr('common.port')}
-        <input
-          required
-          type="number"
-          min={1}
-          max={65535}
-          value={profile.port}
-          onChange={(e) => field('port', Number(e.target.value))}
-        />
-      </label>
+      <div className="wide session-endpoint">
+        <label>
+          {tr('common.host')}
+          <input
+            required
+            maxLength={253}
+            placeholder="server.example.com"
+            value={profile.host}
+            onChange={(e) => field('host', e.target.value.trim())}
+          />
+        </label>
+        <label>
+          {tr('common.port')}
+          <input
+            required
+            type="number"
+            min={1}
+            max={65535}
+            value={profile.port}
+            onChange={(e) => field('port', Number(e.target.value))}
+          />
+        </label>
+      </div>
       <h3 className="wide session-form-heading">{tr('sessions.sessionForm.login')}</h3>
       {/* Telnet has no login method to choose, so the name takes the whole row. */}
       <label className={profile.protocol === 'telnet' ? 'wide' : undefined}>

@@ -124,6 +124,12 @@ dialog.dialog-large {
 .form-actions > .start {
   margin-right: var(--form-action-spacer, auto);
 }
+.dialog-footer {
+  flex: none;
+  margin: 0;
+  padding: var(--space-md) var(--space-lg-plus);
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+}
 .form-actions > button {
   min-height: var(--control-height);
   padding: var(--space-xs) var(--space-md);
@@ -255,6 +261,9 @@ dialog textarea:focus-visible {
 }
 
 @media (max-width: 700px) {
+  .dialog-footer {
+    padding: var(--space-sm) var(--space-lg);
+  }
   .dialog-heading {
     padding: var(--space-md) var(--space-sm) var(--space-sm) var(--space-lg);
   }

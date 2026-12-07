@@ -14,6 +14,7 @@ import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import { formatBytes } from '../../../lib/formatBytes';
 import { ResponseBody } from './ResponseBody';
+import { useResponseCopy } from './useResponseCopy';
 import { CheckResults } from './CheckResults';
 import { curlOf } from './responseModel';
 import { soapFault } from './soapFault';
@@ -26,22 +27,7 @@ type Cookie = { name: string; domain: string; path: string; secure: boolean };
 
 function Headers({ values }: { values: HttpHeader[] }) {
   const t = useTranslation();
-  const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState<HttpHeader | null>(null);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(null), 2000);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-  async function copy(header: HttpHeader) {
-    setFailed(false);
-    try {
-      await navigator.clipboard.writeText(header.value);
-      setCopied(header);
-    } catch {
-      setFailed(true);
-    }
-  }
+  const { copy, copied, failed } = useResponseCopy<HttpHeader>();
   return (
     <>
       {failed && <p role="alert">{t('api.copyFailed')}</p>}
@@ -70,7 +56,7 @@ function Headers({ values }: { values: HttpHeader[] }) {
                     type="button"
                     title={t('api.request.copyHeaderValue', { name: h.name })}
                     aria-label={t('api.request.copyHeaderValue', { name: h.name })}
-                    onClick={() => void copy(h)}
+                    onClick={() => void copy(h.value, h)}
                   >
                     <Icon name={copied === h ? 'check' : 'copy'} size={13} />
                   </button>

@@ -90,6 +90,7 @@
 }
 .api-response-body {
   flex: 1;
+  container: response-body / inline-size;
 }
 .api-body-tools input {
   flex: 1 1 13ch;
@@ -125,6 +126,26 @@
 .api-body-tools .api-body-format[aria-pressed='true'] {
   color: var(--color-action-primary);
   background: var(--color-action-selected);
+}
+.api-body-tools .api-copy-body {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-secondary);
+}
+.api-body-tools .api-copy-body:hover {
+  background: var(--color-action-hover);
+}
+@container response-body (max-width: 30rem) {
+  .api-body-tools .api-editor-font-size > span {
+    display: none;
+  }
 }
 .api-body-notice {
   color: var(--color-text-secondary);

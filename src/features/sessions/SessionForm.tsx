@@ -1,7 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { VaultDialog } from './VaultDialog';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Dialog } from '../../components/Dialog';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { defaultChoice, Dialog } from '../../components/Dialog';
 import { JumpEditor } from './JumpEditor';
 import { TmuxField } from './TmuxField';
 import { OpenAsField } from './OpenAsField';
@@ -16,9 +16,9 @@ import { SerialFields } from './SerialFields';
 import { switchProtocol } from './protocol';
 import { ProxyField } from './ProxyField';
 import { proxySecretArgs, type ProxySecret } from './proxy';
-import { groupPath, hasConnectionOverrides } from './model';
+import { groupPath, hasConnectionOverrides, sessionDestination } from './model';
 import type { SessionTemplate } from './SessionManager';
-import { call, errorText, userAtHost, type Group, type Profile } from '../../lib/ipc';
+import { call, errorText, type Group, type Profile } from '../../lib/ipc';
 import './sessionForm.css';
 export function SessionForm({
   initial,
@@ -34,6 +34,7 @@ export function SessionForm({
   saved: (profile: Profile, connect: boolean, secret: string | null) => void;
 }) {
   const [revealOpen, setRevealOpen] = useState(false);
+  const formId = useId();
   const [profile, setProfile] = useState(initial);
   const [tags, setTags] = useState((initial.tags ?? []).join(', '));
   const [templates, setTemplates] = useState<SessionTemplate[]>([]);
@@ -45,6 +46,10 @@ export function SessionForm({
   const [secretAction, setSecretAction] = useState('keep');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const errorBanner = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorBanner.current?.focus();
+  }, [error]);
   const secret = useRef<HTMLInputElement>(null);
   const proxySecret = useRef<ProxySecret>({ action: 'keep', value: '' });
   const advanced = useRef<HTMLDetailsElement>(null);
@@ -88,14 +93,30 @@ export function SessionForm({
       }
       description={
         initial.id
-          ? `${userAtHost(initial)}:${initial.port}`
-          : tr('sessions.sessionForm.enterServerAddressAndAccount')
+          ? sessionDestination(initial)
+          : profile.protocol === 'serial'
+            ? tr('sessions.sessionForm.chooseDeviceAndLineSettings')
+            : tr('sessions.sessionForm.enterServerAddressAndAccount')
       }
       close={() => {
         if (!busy) close();
       }}
+      footer={
+        <>
+          <button type="button" disabled={busy} onClick={close}>
+            {tr('common.cancel')}
+          </button>
+          <button disabled={busy} type="submit" form={formId} value="save">
+            {tr('common.save')}
+          </button>
+          <button className="primary" disabled={busy} type="submit" form={formId} value="connect">
+            {tr('sessions.sessionForm.saveAndConnect')}
+          </button>
+        </>
+      }
     >
       <form
+        id={formId}
         onSubmit={(event) => void submit(event)}
         // 접힌 칸은 포커스할 수 없어 브라우저가 아무 안내 없이 제출을 막는다.
         // 포커스 전에 열려야 하므로 상태가 아니라 DOM을 바로 바꾼다.
@@ -143,7 +164,7 @@ export function SessionForm({
           <label>
             {tr('common.name')}
             <input
-              autoFocus
+              ref={defaultChoice}
               required
               maxLength={200}
               value={profile.name}
@@ -344,18 +365,11 @@ export function SessionForm({
             </div>
           </details>
         </div>
-        {error && <p role="alert">{error}</p>}
-        <div className="form-actions">
-          <button type="button" disabled={busy} onClick={close}>
-            {tr('common.cancel')}
-          </button>
-          <button disabled={busy} type="submit" value="save">
-            {tr('common.save')}
-          </button>
-          <button className="primary" disabled={busy} type="submit" value="connect">
-            {tr('sessions.sessionForm.saveAndConnect')}
-          </button>
-        </div>
+        {error && (
+          <p role="alert" ref={errorBanner} tabIndex={-1}>
+            {error}
+          </p>
+        )}
       </form>
       {revealOpen && <VaultDialog close={() => setRevealOpen(false)} revealProfile={initial} />}
     </Dialog>

@@ -18,7 +18,7 @@ test('Mock route actions and condition fields line up in the narrow workspace', 
   await page.getByRole('treeitem', { name: '주문 응답 서버' }).click();
   await page.setViewportSize({ width: 500, height: 800 });
   const toggle = page.locator('[aria-controls="workspace-sidebar"]');
-  if ((await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const pane = page.locator('.api-mock-pane');
   const buttons = pane.locator('.api-mock-routes .form-actions button');
   await expect(buttons).toHaveCount(4);

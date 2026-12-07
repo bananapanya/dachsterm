@@ -146,6 +146,14 @@ export function ReviewPane({
   const [notes, setNotes] = useState<ReviewNote[]>([]);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
   const [selection, setSelection] = useState<(RowSelection & { rows: Row[] }) | null>(null);
+  const selectedLine = useRef<HTMLButtonElement>(null);
+  const closeComposer = () => {
+    setSelection(null);
+    const target = selectedLine.current?.isConnected
+      ? selectedLine.current
+      : ref.current?.querySelector<HTMLElement>('.diff-view');
+    target?.focus({ preventScroll: true });
+  };
   const file = data.file?.state === 'ready' ? data.file.value : null;
   const parsed = useMemo(
     () => (file?.kind === 'text' ? parseUnifiedDiff(file.text) : null),
@@ -249,24 +257,25 @@ export function ReviewPane({
             rows={rows}
             label={`${current.path} diff`}
             selection={picked}
-            select={(index, extend) =>
+            select={(index, extend, button) => {
+              selectedLine.current = button;
               setSelection(
                 extend && picked ? { ...picked, to: index } : { rows, from: index, to: index },
-              )
-            }
+              );
+            }}
           />
           {range && (
             <NoteComposer
               key={`${current.path}:${picked!.from}`}
               path={current.path}
               range={range}
-              cancel={() => setSelection(null)}
+              cancel={closeComposer}
               add={(text) => {
                 setNotes((old) => [
                   ...old,
                   { id: crypto.randomUUID(), path: current.path, ...range, text },
                 ]);
-                setSelection(null);
+                closeComposer();
               }}
             />
           )}

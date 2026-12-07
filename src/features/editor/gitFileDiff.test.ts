@@ -93,15 +93,17 @@ describe('sides that are not text', () => {
 describe('the remembered layout', () => {
   afterEach(() => localStorage.clear());
 
-  it('defaults to side by side and ignores anything it did not write', () => {
-    expect(readDiffLayout()).toBe('split');
+  it('fits the available width by default and ignores unknown preferences', () => {
+    expect(readDiffLayout()).toBe('auto');
     localStorage.setItem('dachsterm.gitDiff.layout', 'wide');
-    expect(readDiffLayout()).toBe('split');
+    expect(readDiffLayout()).toBe('auto');
   });
 
-  it('remembers one line', () => {
-    saveDiffLayout('inline');
-    expect(readDiffLayout()).toBe('inline');
+  it('remembers an explicit layout or a return to automatic width', () => {
+    for (const mode of ['inline', 'split', 'auto'] as const) {
+      saveDiffLayout(mode);
+      expect(readDiffLayout()).toBe(mode);
+    }
   });
 });
 

@@ -14,7 +14,11 @@ export function ProtocolField({
     <>
       <label>
         {tr('sessions.protocolField.protocol')}
-        <select value={value ?? 'ssh'} onChange={(e) => change(e.target.value as Protocol)}>
+        <select
+          aria-label={tr('sessions.protocolField.protocol')}
+          value={value ?? 'ssh'}
+          onChange={(e) => change(e.target.value as Protocol)}
+        >
           <option value="ssh">SSH + SFTP</option>
           <option value="ftps">{tr('sessions.protocolField.ftpsExplicitTls')}</option>
           <option value="ftp">{tr('sessions.protocolField.ftpNoEncryption')}</option>

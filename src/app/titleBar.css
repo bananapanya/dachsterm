@@ -126,3 +126,30 @@
     width: 40px;
   }
 }
+
+@media (max-width: 480px) {
+  .toolbar:not(.mac) {
+    gap: var(--space-xxs);
+    padding-inline-start: var(--space-xs);
+  }
+  .toolbar .title-drag {
+    min-width: var(--space-xs);
+  }
+  .toolbar .tools {
+    gap: var(--space-xxs);
+  }
+  .toolbar .header-divider {
+    display: none;
+  }
+  .window-buttons button {
+    width: var(--control-height);
+  }
+  .tools > .update-badge {
+    padding-inline: var(--space-xs);
+  }
+}
+@media (max-width: 400px) {
+  .toolbar:has(.header-icon) .title-brand {
+    display: none;
+  }
+}

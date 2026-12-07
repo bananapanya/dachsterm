@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blankProfile } from '../../lib/ipc';
 import {
+  destinationParts,
   groupPath,
   hasConnectionOverrides,
   importSelection,
@@ -18,6 +19,17 @@ describe('session form advanced section', () => {
     expect(hasConnectionOverrides({ ...blankProfile(), tlsCaPath: 'ca.pem' })).toBe(true);
     expect(hasConnectionOverrides({ ...blankProfile(), tmuxSession: 'work' })).toBe(true);
     expect(hasConnectionOverrides({ ...blankProfile(), forwardAgent: true })).toBe(true);
+    expect(hasConnectionOverrides({ ...blankProfile(), forwardX11: true })).toBe(true);
+  });
+});
+
+it('shows serial devices without a network port and brackets IPv6 before a port', () => {
+  const p = { ...blankProfile(), username: 'dev', host: '::1', port: 2222 };
+  expect(destinationParts(p)).toEqual({ address: 'dev@[::1]', port: ':2222' });
+  expect(destinationParts({ ...p, host: '[::1]' })).toEqual(destinationParts(p));
+  expect(destinationParts({ ...p, protocol: 'serial', host: 'COM3' })).toEqual({
+    address: 'COM3',
+    port: '',
   });
 });
 

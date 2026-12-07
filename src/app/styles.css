@@ -1014,7 +1014,7 @@ main {
   border: 0;
 }
 .ftp-pane .file-list {
-  min-height: 200px;
+  min-height: var(--control-height);
 }
 .ftp-pane .file-row {
   font-size: var(--font-small);

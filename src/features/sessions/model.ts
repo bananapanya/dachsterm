@@ -1,5 +1,17 @@
 import { tr } from '../../lib/i18n';
-import type { Group, Profile } from '../../lib/ipc';
+import { userAtHost, type Group, type Profile } from '../../lib/ipc';
+
+/** Keep the port separate so a long address can wrap before it. Serial devices have no port. */
+export function destinationParts(p: Pick<Profile, 'protocol' | 'host' | 'port' | 'username'>) {
+  if (p.protocol === 'serial') return { address: p.host, port: '' };
+  const host = p.host.includes(':') && !p.host.startsWith('[') ? `[${p.host}]` : p.host;
+  return { address: userAtHost({ username: p.username, host }), port: `:${p.port}` };
+}
+
+export function sessionDestination(p: Profile) {
+  const { address, port } = destinationParts(p);
+  return address + port;
+}
 
 export function groupPath(id: string | null | undefined, groups: Group[]): string {
   const names: string[] = [];
@@ -22,6 +34,7 @@ export function hasConnectionOverrides(p: Profile) {
     !!p.tmuxSession ||
     !!p.forwardAgent ||
     !!p.forwardGitCredentials ||
+    !!p.forwardX11 ||
     !!p.proxy
   );
 }

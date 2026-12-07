@@ -103,6 +103,7 @@
   "sessions.sessionForm.doNotSave": "저장하지 않음",
   "sessions.sessionForm.encryptAndStoreTheEntered": "입력한 값을 암호화 보관",
   "sessions.sessionForm.enterServerAddressAndAccount": "서버 주소와 계정을 넣고 저장하거나 바로 연결합니다.",
+  "sessions.sessionForm.chooseDeviceAndLineSettings": "장치를 선택하고 통신 속도와 회선 설정을 확인하세요.",
   "sessions.sessionForm.ftpFilenameAndCommandEncoding": "FTP 파일명·명령 인코딩",
   "sessions.sessionForm.gbkSimplifiedChinese": "GBK · 중국어 간체",
   "sessions.sessionForm.group": "그룹",

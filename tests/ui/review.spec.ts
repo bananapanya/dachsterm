@@ -130,6 +130,24 @@ test('stacks old and new lines in a narrow pane with a file drop-down', async ({
   await page.getByRole('combobox', { name: '변경 파일' }).selectOption('gone.txt');
   await expect(page.locator('.review-meta')).toHaveText('deleted file mode 100644');
   await expect(page.locator('.diff-line.del')).toContainText('bye');
+  const gutter = page.locator('.diff-line.del button.diff-gutter');
+  expect((await gutter.boundingBox())!.width).toBeLessThan(40);
+});
+
+test('all digits of a large line number fit its selection button', async ({ page }) => {
+  await load(page, 350, 'sent', undefined, {
+    files: { 'src/a.ts': { kind: 'text', text: '@@ -1234567 +1234567 @@\n-removed\n+added\n' } },
+  });
+  const gutter = page.getByRole('button', { name: '새 1234567행 선택' });
+  await expect(gutter).toBeVisible();
+  const fits = await gutter.evaluate((button) => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const digits = range.getBoundingClientRect();
+    const bounds = button.getBoundingClientRect();
+    return digits.left >= bounds.left && digits.right <= bounds.right;
+  });
+  expect(fits).toBe(true);
 });
 
 test('long paths leave line selection and comment actions inside a narrow split', async ({
@@ -235,6 +253,23 @@ test('a WSL tab reviews what a branch changed since it left the current one', as
   await expect.poll(lastBase).toEqual({ kind: 'workingTree' });
   await select.selectOption({ label: '현재 브랜치에서 갈라진 뒤 fix의 변경' });
   await expect.poll(lastBase).toEqual(base);
+});
+
+test('returns to the selected line when a keyboard reviewer cancels or adds a comment', async ({
+  page,
+}) => {
+  await open(page, 1100);
+  const line = page.getByRole('button', { name: '새 2행 선택', exact: true });
+  const input = page.getByRole('textbox', { name: '의견' });
+  await line.press('Enter');
+  await expect(input).toBeFocused();
+  await input.press('Escape');
+  await expect(line).toBeFocused();
+  await line.press('Enter');
+  await input.fill('검토 완료');
+  await input.press('Enter');
+  await expect(line).toBeFocused();
+  await expect(page.locator('.review-notes li')).toContainText('검토 완료');
 });
 
 test('collects comments on line ranges and pastes them without Enter', async ({ page }) => {

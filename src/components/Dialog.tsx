@@ -11,15 +11,15 @@ import './dialog.css';
 export type DialogSize = 'small' | 'medium' | 'large';
 
 /**
- * Makes this button the one `Dialog` focuses, so Enter picks it. React's `autoFocus` prop does not
+ * Marks the first control to focus in a dialog. React's `autoFocus` prop does not
  * write the attribute that `Dialog` looks for.
  */
-export const defaultChoice = (button: HTMLButtonElement | null) =>
-  button?.setAttribute('autofocus', '');
+export const defaultChoice = (control: HTMLElement | null) =>
+  control?.setAttribute('autofocus', '');
 
 /**
  * The one dialog frame. The title (and a one-line description) sit in a fixed header, the
- * content scrolls, and a trailing `.form-actions` row stays pinned to the bottom as the footer.
+ * content scrolls, with an optional fixed footer or a trailing sticky `.form-actions` row.
  * Errors use `role="alert"` and show as a banner; see dialog.css for the rest of the layout.
  */
 export function Dialog({
@@ -30,6 +30,7 @@ export function Dialog({
   close,
   className,
   portal = false,
+  footer,
 }: {
   title: string;
   description?: ReactNode;
@@ -39,6 +40,8 @@ export function Dialog({
   className?: string;
   /** Render outside a workspace pane whose toolbar and form styles cascade to descendants. */
   portal?: boolean;
+  /** Actions outside the scroll area, so tabbing to fields never puts them behind the footer. */
+  footer?: ReactNode;
 }) {
   const t = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
@@ -83,6 +86,7 @@ export function Dialog({
         </button>
       </header>
       <div className="dialog-body">{children}</div>
+      {footer && <div className="form-actions dialog-footer">{footer}</div>}
     </dialog>
   );
   return portal ? createPortal(frame, document.body) : frame;

@@ -311,6 +311,30 @@
   .file-columns > span {
     font-weight: var(--font-weight-semibold);
   }
+  .ftp-pane .file-filter select {
+    display: none;
+  }
+  .file-columns > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-xxs);
+    min-height: var(--control-height-compact);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+  }
+  .file-columns > button:first-child {
+    justify-content: flex-start;
+  }
+  .file-columns > button:hover,
+  .file-columns > button[aria-pressed='true'] {
+    color: var(--color-text-primary);
+  }
   .file-columns > :first-child {
     text-align: start;
   }

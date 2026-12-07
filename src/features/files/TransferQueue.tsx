@@ -9,6 +9,7 @@ import {
 } from '../../components/ContextMenu';
 import { Icon } from '../../components/Icon';
 import { call, errorText } from '../../lib/ipc';
+import { separatorOf } from './pathSegments';
 
 export type Transfer = {
   id: string;
@@ -49,7 +50,7 @@ const labels: Record<string, string> = {
     return tr('sftp.transferQueue.completed');
   },
   get cancelled() {
-    return tr('common.cancel');
+    return tr('sftp.transferQueue.cancelled');
   },
   get discarding() {
     return tr('sftp.transferQueue.processing');
@@ -69,6 +70,7 @@ const labels: Record<string, string> = {
 };
 const resumable = (t: Transfer) => ['paused', 'failed', 'cancelled'].includes(t.status);
 const pausable = (t: Transfer) => ['queued', 'scanning', 'running'].includes(t.status);
+const cancellable = (t: Transfer) => pausable(t) || ['paused', 'failed'].includes(t.status);
 const size = (n: number) =>
   n < 1024
     ? `${n} B`
@@ -86,7 +88,10 @@ export function Results({ id, count }: { id: string; count: number }) {
     const poll = () =>
       void call<Item[]>('transfer_items', { id, offset })
         .then((items) => {
-          if (alive) setItems(items);
+          if (alive) {
+            setItems(items);
+            setError('');
+          }
         })
         .catch((e) => {
           if (alive) setError(errorText(e));
@@ -143,7 +148,8 @@ export function TransferQueue({
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [details, setDetails] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ at: MenuPoint; transfer: Transfer } | null>(null);
+  const [menu, setMenu] = useState<{ at: MenuPoint; id: string } | null>(null);
+  const menuTransfer = menu && transfers.find((transfer) => transfer.id === menu.id);
   const chosen = transfers.filter((t) => selected.includes(t.id));
   const control = (action: string, values: Transfer[]) =>
     void run('transfer_control', { ids: values.map((t) => t.id), action, connectionId, profileId });
@@ -176,7 +182,7 @@ export function TransferQueue({
     {
       label: tr('sftp.transferQueue.cancelTransfer'),
       separated: true,
-      disabled: !(pausable(t) || resumable(t)),
+      disabled: !cancellable(t),
       run: () => control('cancel', [t]),
     },
     {
@@ -191,8 +197,7 @@ export function TransferQueue({
   ];
   return (
     <section aria-label={tr('sftp.transferQueue.transferQueue')} className="transfer-queue">
-      <p className="encoding-note">{tr('sftp.transferQueue.groupOf2TransfersPartial')}</p>
-      {transfers.length > 0 && (
+      {transfers.length > 1 && (
         <div className="transfer-batch">
           <button
             onClick={() =>
@@ -219,13 +224,8 @@ export function TransferQueue({
                 {tr('sftp.transferQueue.confirmResumeSelection')}
               </button>
               <button
-                disabled={!chosen.some((t) => pausable(t) || resumable(t))}
-                onClick={() =>
-                  control(
-                    'cancel',
-                    chosen.filter((t) => pausable(t) || resumable(t)),
-                  )
-                }
+                disabled={!chosen.some(cancellable)}
+                onClick={() => control('cancel', chosen.filter(cancellable))}
               >
                 {tr('sftp.transferQueue.cancelSelection')}
               </button>
@@ -241,39 +241,49 @@ export function TransferQueue({
             key={t.id}
             onContextMenu={(e) => {
               e.preventDefault();
-              setMenu({ at: { x: e.clientX, y: e.clientY }, transfer: t });
+              setMenu({ at: { x: e.clientX, y: e.clientY }, id: t.id });
             }}
           >
             <div className="transfer-head">
               <label>
-                <input
-                  type="checkbox"
-                  aria-label={tr('sftp.transferQueue.selectTransferFor', { name: t.name })}
-                  checked={selected.includes(t.id)}
-                  onChange={(e) =>
-                    setSelected(
-                      e.target.checked ? [...selected, t.id] : selected.filter((id) => id !== t.id),
-                    )
-                  }
-                />
-                <span aria-hidden="true">{t.direction === 'upload' ? '↑' : '↓'}</span>
+                {transfers.length > 1 && (
+                  <input
+                    type="checkbox"
+                    aria-label={tr('sftp.transferQueue.selectTransferFor', { name: t.name })}
+                    checked={selected.includes(t.id)}
+                    onChange={(e) =>
+                      setSelected(
+                        e.target.checked
+                          ? [...selected, t.id]
+                          : selected.filter((id) => id !== t.id),
+                      )
+                    }
+                  />
+                )}
+                <span role="img" aria-label={verb(t)} title={verb(t)}>
+                  {t.direction === 'upload' ? '↑' : '↓'}
+                </span>
                 <span className="transfer-name" title={t.name}>
-                  {t.name.split('/').pop()}
+                  {t.name.split(separatorOf(t.name)).pop()}
                 </span>
               </label>
               <strong className="transfer-status" data-status={t.status}>
                 {labels[t.status] ?? t.status}
               </strong>
-              {action && <button onClick={action.run}>{action.label}</button>}
+              {action && (
+                <button className="transfer-action" onClick={action.run}>
+                  {action.label}
+                </button>
+              )}
               <button
                 className="transfer-more"
                 aria-label={tr('sftp.transferQueue.transferOperationFor', { name: t.name })}
                 aria-haspopup="menu"
-                onClick={(e) => setMenu({ at: anchorBelow(e.currentTarget), transfer: t })}
+                onClick={(e) => setMenu({ at: anchorBelow(e.currentTarget), id: t.id })}
                 onKeyDown={(e) => {
                   if (!isMenuKey(e)) return;
                   e.preventDefault();
-                  setMenu({ at: anchorBelow(e.currentTarget), transfer: t });
+                  setMenu({ at: anchorBelow(e.currentTarget), id: t.id });
                 }}
               >
                 <Icon name="more" size={14} />
@@ -301,7 +311,7 @@ export function TransferQueue({
             </small>
             {t.current && (
               <small className="transfer-current" title={t.current}>
-                {t.current.split(/[\\/]/).pop()} · {size(t.currentDone ?? 0)} /{' '}
+                {t.current.split(separatorOf(t.current)).pop()} · {size(t.currentDone ?? 0)} /{' '}
                 {size(t.currentTotal ?? 0)}
               </small>
             )}
@@ -312,11 +322,11 @@ export function TransferQueue({
           </div>
         );
       })}
-      {menu && (
+      {menu && menuTransfer && (
         <ContextMenu
           at={menu.at}
-          label={tr('sftp.transferQueue.transferOperationFor', { name: menu.transfer.name })}
-          items={items(menu.transfer)}
+          label={tr('sftp.transferQueue.transferOperationFor', { name: menuTransfer.name })}
+          items={items(menuTransfer)}
           close={() => setMenu(null)}
         />
       )}

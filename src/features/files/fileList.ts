@@ -22,6 +22,7 @@ const searchName = (name: string) => name.normalize('NFC').toLocaleLowerCase();
 
 export function visibleEntries<T extends FileEntry>(entries: T[], view: FileListView) {
   const filter = searchName(view.filter);
+  const [column, reverse] = view.sort.split('-');
   return entries
     .filter(
       (e) =>
@@ -31,11 +32,12 @@ export function visibleEntries<T extends FileEntry>(entries: T[], view: FileList
     .sort(
       (a, b) =>
         Number(b.directory) - Number(a.directory) ||
-        (view.sort === 'size'
-          ? (b.size ?? 0) - (a.size ?? 0)
-          : view.sort === 'date'
-            ? (b.modified ?? 0) - (a.modified ?? 0)
-            : a.name.localeCompare(b.name)),
+        (reverse === 'reverse' ? -1 : 1) *
+          (column === 'size'
+            ? (b.size ?? 0) - (a.size ?? 0)
+            : column === 'date'
+              ? (b.modified ?? 0) - (a.modified ?? 0)
+              : a.name.localeCompare(b.name)),
     );
 }
 

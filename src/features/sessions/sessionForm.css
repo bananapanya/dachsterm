@@ -1,6 +1,23 @@
 .session-editor .dialog-body {
   container: session-form / inline-size;
 }
+.session-endpoint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7ch, 24%);
+  gap: var(--space-md);
+  align-items: end;
+}
+.session-endpoint input {
+  width: 100%;
+}
+.session-endpoint > label {
+  gap: var(--space-xs);
+}
+@container session-form (max-width: 16rem) {
+  .session-endpoint {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @container session-form (min-width: 28rem) {
   .session-editor .session-basics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -31,6 +48,8 @@
   cursor: pointer;
   font-size: var(--font-small);
   font-weight: var(--font-weight-semibold);
+  min-height: var(--control-height);
+  align-content: center;
 }
 .session-advanced > summary small {
   margin-left: var(--space-sm);
@@ -41,6 +60,10 @@
 }
 .session-advanced .checkbox input {
   margin: 0;
+}
+.session-advanced .checkbox + .field-help {
+  margin-top: var(--space-xs);
+  padding-inline-start: var(--space-lg-plus);
 }
 .session-advanced fieldset {
   min-width: 0;

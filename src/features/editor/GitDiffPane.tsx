@@ -1,9 +1,9 @@
-import { onLocaleChange, tr } from '../../lib/i18n';
-import { useEffect, useRef, useState } from 'react';
+import { tr } from '../../lib/i18n';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Source } from '../../lib/source';
 import { DiffEditor } from './CodeEditor';
 import { ConflictCard } from './ConflictCard';
-import type { DiffLayout, EditorHandle } from './editorTypes';
+import type { DiffLines, EditorHandle } from './editorTypes';
 import { ConfirmDialog } from './FileDialogs';
 import { fileDocument, setFileDocument } from './fileDocuments';
 import { languageOf } from './fileKinds';
@@ -22,7 +22,7 @@ import {
   type GitFileDiff,
 } from './gitFileDiff';
 import { SaveBanners } from './SaveBanners';
-import { FileTabBar, ViewSwitch } from './TextDocument';
+import { GitDiffBar } from './GitDiffBar';
 import { useGitLines } from './useGitLines';
 import './fileTab.css';
 
@@ -38,16 +38,6 @@ export type GitDiffPaneProps = {
   pin: () => void;
 };
 
-function buildLayouts() {
-  return [
-    ['split', tr('editor.gitDiffPane.leftRight')],
-    ['inline', tr('editor.gitDiffPane.oneLine')],
-  ] as const;
-}
-let layouts = buildLayouts();
-onLocaleChange(() => {
-  layouts = buildLayouts();
-});
 const textOf = (side: DiffSide) => (side.kind === 'text' ? side.text : '');
 const lossy = (side: DiffSide) => side.kind === 'text' && side.lossy;
 const notMoved = () => {};
@@ -71,7 +61,21 @@ function GitDiffDocument({
 }) {
   const { original, modified } = diff;
   const editor = useRef<EditorHandle | null>(null);
-  const [layout, setLayout] = useState<DiffLayout>(readDiffLayout);
+  const bar = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState(readDiffLayout);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const element = bar.current!;
+    const measure = () => setCompact(element.clientWidth < 680);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const layout = mode === 'auto' ? (compact ? 'inline' : 'split') : mode;
+  const [controls, setControls] = useState<DiffLines | null>(null);
+  const [view, setView] = useState({ dividerOffset: 0, count: 0 });
+  useEffect(() => controls?.observeView(setView), [controls]);
   const [dirty, setDirty] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [server, setServer] = useState<ServerText | null>(null);
@@ -126,17 +130,18 @@ function GitDiffDocument({
     : sideLabels(target.compare);
   return (
     <>
-      <FileTabBar path={path}>
-        <ViewSwitch
-          label={tr('editor.gitDiffPane.diffViewMode')}
-          value={layout}
-          options={layouts}
-          change={(next) => {
-            setLayout(next);
-            saveDiffLayout(next);
-          }}
-        />
-      </FileTabBar>
+      <GitDiffBar
+        bar={bar}
+        path={path}
+        name={name}
+        mode={mode}
+        count={view.count}
+        go={(direction) => controls?.goToChange(direction)}
+        change={(next) => {
+          setMode(next);
+          saveDiffLayout(next);
+        }}
+      />
       {(lossy(original) || lossy(modified)) && (
         <p className="file-tab-banner" role="alert">
           {tr('editor.gitDiffPane.someCharactersMayAppearCorrupted')}
@@ -166,14 +171,25 @@ function GitDiffDocument({
           {server.message}
         </p>
       )}
-      <div className="file-diff-labels" data-diff-labels="">
+      <div
+        className="git-diff-sides"
+        data-diff-labels=""
+        style={
+          layout === 'split'
+            ? {
+                gridTemplateColumns:
+                  view.dividerOffset > 0 ? `${view.dividerOffset}px minmax(0, 1fr)` : '1fr 1fr',
+              }
+            : undefined
+        }
+      >
         {layout === 'split' ? (
           <>
-            <span>{left}</span>
-            <span>{right}</span>
+            <span title={left}>{left}</span>
+            <span title={right}>{right}</span>
           </>
         ) : (
-          <span>
+          <span title={`${left} ↔ ${right}`}>
             {left} ↔ {right}
           </span>
         )}
@@ -189,7 +205,10 @@ function GitDiffDocument({
           onReady={(handle) => {
             editor.current = handle;
           }}
-          onDiffReady={lines.attach}
+          onDiffReady={(ready) => {
+            setControls(ready);
+            lines.attach?.(ready);
+          }}
           onDirtyChange={(next) => {
             setDirty(next);
             if (next) pin();

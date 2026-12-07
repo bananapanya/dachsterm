@@ -247,9 +247,13 @@ export function FileTreeRow<T extends FileEntry>({
  */
 export function FileListArea({
   tree,
+  sorting,
   children,
   ...list
-}: { tree: TreeNav } & HTMLAttributes<HTMLDivElement>) {
+}: {
+  tree: TreeNav;
+  sorting?: { value: string; change: (value: string) => void };
+} & HTMLAttributes<HTMLDivElement>) {
   const decorations = useFileDecorations();
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const keys = useTreeKeys(tree);
@@ -274,10 +278,39 @@ export function FileListArea({
         });
       }}
     >
-      <div className="file-columns" aria-hidden="true">
-        <span>{tr('common.name')}</span>
-        <span>{tr('sftp.filePanel.sizeColumn')}</span>
-        <span>{tr('sftp.filePanel.modifiedColumn')}</span>
+      <div className="file-columns" aria-hidden={!sorting || undefined}>
+        {[
+          ['name', tr('common.name')],
+          ['size', tr('sftp.filePanel.sizeColumn')],
+          ['date', tr('sftp.filePanel.modifiedColumn')],
+        ].map(([column, label]) => {
+          if (!sorting) return <span key={column}>{label}</span>;
+          const reverse = sorting.value === column + '-reverse';
+          const active = reverse || sorting.value === column;
+          const ascending = column === 'name' ? !reverse : reverse;
+          return (
+            <button
+              key={column}
+              aria-pressed={active}
+              aria-label={
+                active
+                  ? tr(
+                      ascending
+                        ? 'sftp.filePanel.ascendingColumn'
+                        : 'sftp.filePanel.descendingColumn',
+                      { column: label },
+                    )
+                  : label
+              }
+              onClick={() =>
+                sorting.change(sorting.value === column ? column + '-reverse' : column)
+              }
+            >
+              {label}
+              {active && <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>}
+            </button>
+          );
+        })}
       </div>
       <TabStopContext.Provider value={keys.stop}>{children}</TabStopContext.Provider>
       {menu && (

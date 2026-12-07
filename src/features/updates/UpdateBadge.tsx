@@ -33,11 +33,12 @@ export function UpdateBadge() {
   return (
     <button
       className="update-badge"
-      title={tr('updates.updateBadge.installFromSettingsUpdate')}
+      aria-label={text}
+      title={`${text} · ${tr('updates.updateBadge.installFromSettingsUpdate')}`}
       onClick={() => requestSettings({ section: 'update' })}
     >
       <Icon name="download" size={14} />
-      {text}
+      <span>{text}</span>
     </button>
   );
 }

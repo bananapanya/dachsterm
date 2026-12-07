@@ -103,11 +103,14 @@ export function unshownReason(diff: GitFileDiff) {
 
 const layoutKey = 'dachsterm.gitDiff.layout';
 
-export function readDiffLayout(): DiffLayout {
-  return readSetting(layoutKey) === 'inline' ? 'inline' : 'split';
+export type GitDiffLayout = DiffLayout | 'auto';
+
+export function readDiffLayout(): GitDiffLayout {
+  const value = readSetting(layoutKey);
+  return value === 'inline' || value === 'split' ? value : 'auto';
 }
 
-export function saveDiffLayout(layout: DiffLayout) {
+export function saveDiffLayout(layout: GitDiffLayout) {
   saveSetting(layoutKey, layout);
 }
 

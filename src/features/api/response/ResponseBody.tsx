@@ -3,6 +3,8 @@ import DOMPurify from 'dompurify';
 import { useTranslation } from '../../../lib/i18n';
 import { useApiEditors } from '../ApiEditors';
 import { EditorFontSize } from '../EditorFontSize';
+import { Icon } from '../../../components/Icon';
+import { useResponseCopy } from './useResponseCopy';
 import { responseBytes, responseText, contentType } from './responseModel';
 import { ResponseTree } from './ResponseTree';
 import { formatBody } from '../request/formatBody';
@@ -152,6 +154,7 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
   const [filter, setFilter] = useState('');
   const [showLarge, setShowLarge] = useState(false);
   const [error, setError] = useState('');
+  const { copy, copied, failed } = useResponseCopy<boolean>();
   const bytes = useMemo(() => responseBytes(response.bodyBase64), [response]);
   const source = useMemo(
     () => (binary && mode === 'preview' ? '' : responseText(bytes, mime, encoding)),
@@ -271,7 +274,26 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
             ))}
           </select>
         )}
+        {!binary && (
+          <button
+            type="button"
+            className="api-copy-body"
+            title={t('api.response.copyBody')}
+            aria-label={t('api.response.copyBody')}
+            onClick={() => void copy(source, true)}
+          >
+            <Icon name={copied ? 'check' : 'copy'} size={15} />
+          </button>
+        )}
       </div>
+      <span className="sr-only" role="status">
+        {copied && t('api.response.copiedBody')}
+      </span>
+      {failed && (
+        <p role="alert" className="api-body-notice">
+          {t('api.copyFailed')}
+        </p>
+      )}
       {treeOpened && structured && (
         <div className="api-body-tree-panel" hidden={actual !== 'tree'}>
           {large && !showLarge ? (

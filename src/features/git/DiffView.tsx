@@ -1,6 +1,6 @@
 import { richText, tr } from '../../lib/i18n';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { clipLine, type Cell, type Row } from './unifiedDiff';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { clipLine, rowLines, type Cell, type Row } from './unifiedDiff';
 
 export const ROW_HEIGHT = 20;
 const OVERSCAN = 20;
@@ -31,7 +31,7 @@ function LineButton({
 }: {
   line?: number;
   side: 'old' | 'new';
-  pick: (e: MouseEvent) => void;
+  pick: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
   if (line === undefined) return <span className="diff-gutter" />;
   return (
@@ -56,7 +56,7 @@ function Side({
 }: {
   cell: Cell;
   side: 'old' | 'new';
-  pick: (e: MouseEvent) => void;
+  pick: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <div
@@ -84,10 +84,18 @@ export function DiffView({
 }: {
   rows: Row[];
   selection: RowSelection | null;
-  select: (index: number, extend: boolean) => void;
+  select: (index: number, extend: boolean, button: HTMLButtonElement) => void;
   label: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const gutterDigits = useMemo(() => {
+    let largest = 0;
+    for (const row of rows) {
+      const { old, new: next } = rowLines(row);
+      largest = Math.max(largest, old ?? 0, next ?? 0);
+    }
+    return String(largest).length;
+  }, [rows]);
   const [view, setView] = useState({ top: 0, height: 600 });
   useEffect(() => {
     const element = scroller.current!;
@@ -108,6 +116,7 @@ export function DiffView({
   return (
     <div
       className="diff-view"
+      style={{ '--review-line-width': `${gutterDigits}ch` } as CSSProperties}
       ref={scroller}
       role="region"
       aria-label={label}
@@ -119,7 +128,8 @@ export function DiffView({
       <div style={{ height: first * ROW_HEIGHT }} />
       {rows.slice(first, last).map((row, offset) => {
         const index = first + offset;
-        const pick = (e: MouseEvent) => select(index, e.shiftKey);
+        const pick = (e: MouseEvent<HTMLButtonElement>) =>
+          select(index, e.shiftKey, e.currentTarget);
         const selected = index >= low && index <= high ? ' selected' : '';
         if (row.kind === 'hunk' || row.kind === 'note')
           return (

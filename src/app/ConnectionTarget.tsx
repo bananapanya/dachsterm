@@ -1,7 +1,8 @@
 import type { KeyboardEventHandler, MouseEventHandler } from 'react';
 import { Icon } from '../components/Icon';
 import { useTranslation } from '../lib/i18n';
-import { userAtHost, type Profile } from '../lib/ipc';
+import type { Profile } from '../lib/ipc';
+import { destinationParts } from '../features/sessions/model';
 
 /** Keep the name and destination readable even when open-tab actions share the row. */
 export function ConnectionTarget({
@@ -19,13 +20,7 @@ export function ConnectionTarget({
 }) {
   const t = useTranslation();
   const protocol = profile.protocol ?? 'ssh';
-  const host =
-    profile.host.includes(':') && !profile.host.startsWith('[')
-      ? `[${profile.host}]`
-      : profile.host;
-  const endpoint =
-    protocol === 'serial' ? profile.host : userAtHost({ username: profile.username, host });
-  const port = protocol === 'serial' ? '' : `:${profile.port}`;
+  const { address: endpoint, port } = destinationParts(profile);
   return (
     <button
       className={shortcut ? 'profile-shortcut-target' : 'profile-target'}

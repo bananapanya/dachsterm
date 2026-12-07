@@ -151,6 +151,80 @@ test.describe('the three comparisons', () => {
 });
 
 test.describe('the two layouts', () => {
+  test('aligns comparison headings with a movable divider and fits a narrow pane', async ({
+    page,
+  }) => {
+    const path = 'services/release/reporting/format-release-summary.ts';
+    await open(page, {
+      [`indexWorktree:${path}`]: { original: text('index'), modified: text('worktree') },
+    });
+    await openRow(page, row({ path }));
+    await expect(right(page)).toContainText('worktree');
+    const editor = page.locator('.editor.modified').first();
+    const aligned = () =>
+      expect
+        .poll(async () =>
+          Math.abs((await labels(page).nth(1).boundingBox())!.x - (await editor.boundingBox())!.x),
+        )
+        .toBeLessThanOrEqual(1);
+    await aligned();
+    const initial = (await editor.boundingBox())!.x;
+    const sash = (await page
+      .locator('.monaco-diff-editor .monaco-sash.vertical')
+      .first()
+      .boundingBox())!;
+    await page.mouse.move(sash.x + sash.width / 2, sash.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(sash.x + 85, sash.y + 40, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await editor.boundingBox())!.x - initial).toBeGreaterThan(70);
+    await aligned();
+
+    await page.setViewportSize({ width: 580, height: 600 });
+    const split = page.locator('.monaco-diff-editor.side-by-side');
+    await expect(split).toHaveCount(0);
+    const mode = page.getByRole('group', { name: 'diff 보기 방식' });
+    await expect(mode.getByRole('button', { name: '자동' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const name = page.locator('.git-diff-path strong');
+    await expect(name).toHaveText('format-release-summary.ts');
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await mode.getByRole('button', { name: '좌우' }).click();
+    await expect(split).toHaveCount(1);
+    await mode.getByRole('button', { name: '자동' }).click();
+    await expect(split).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(split).toHaveCount(1);
+    await aligned();
+  });
+
+  test('moves between separated changes from the keyboard without moving toolbar focus', async ({
+    page,
+  }) => {
+    const original = Array.from({ length: 110 }, (_, i) => `original${i}`);
+    const modified = [...original];
+    modified[3] = 'FIRST_CHANGE';
+    modified[86] = 'SECOND_CHANGE';
+    await open(page, {
+      'indexWorktree:a.ts': {
+        original: text(original.join('\n')),
+        modified: text(modified.join('\n')),
+      },
+    });
+    await openRow(page, row({}));
+    const next = page.getByRole('button', { name: '다음 변경' });
+    await expect(page.locator('.git-diff-navigation')).toContainText('변경 2개');
+    await next.press('Enter');
+    await expect(right(page).getByText('FIRST_CHANGE', { exact: true })).toBeInViewport();
+    await next.press('Enter');
+    await expect(right(page).getByText('SECOND_CHANGE', { exact: true })).toBeInViewport();
+    await expect(next).toBeFocused();
+    await page.getByRole('button', { name: '이전 변경' }).press('Enter');
+    await expect(right(page).getByText('FIRST_CHANGE', { exact: true })).toBeInViewport();
+  });
+
   test('switches between side by side and one column, and remembers it', async ({ page }) => {
     await open(page, changed);
     await openRow(page, row({}));

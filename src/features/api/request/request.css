@@ -10,6 +10,9 @@
   background: var(--color-surface-panel);
   font-size: var(--font-small);
 }
+.api-request-pane:has(> .api-response-empty) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
 .api-request-editor {
   display: flex;
   flex-direction: column;
@@ -163,15 +166,6 @@
   min-height: 0;
   min-width: 0;
   overflow: auto;
-}
-.api-orientation {
-  float: right;
-  position: relative;
-  z-index: var(--layer-raised);
-  min-height: 24px;
-  width: 24px;
-  padding: 0;
-  margin: var(--space-xs);
 }
 .api-entry-rows {
   display: grid;
@@ -407,19 +401,18 @@
   flex-wrap: wrap;
 }
 .api-response-empty {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-height: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-top: var(--border-width-default) solid var(--color-border-default);
+  background: var(--color-surface-subtle);
   font-size: var(--font-small);
   color: var(--color-text-secondary);
 }
 .api-response-empty strong {
-  padding: var(--space-xs) var(--space-md);
+  flex: none;
   color: var(--color-text-primary);
-}
-.api-response-empty p {
-  place-self: center;
-  padding-inline: var(--space-md);
 }
 .api-request-title {
   min-height: var(--control-height);
@@ -722,6 +715,9 @@
   .api-request-path {
     grid-column: 1 / -1;
   }
+  .api-request-title:not(:has(.api-request-context)) .api-request-path {
+    grid-column: 1 / 3;
+  }
   .api-request-context select {
     max-width: 14ch;
   }
@@ -733,12 +729,6 @@
 .api-secret-input input::-ms-reveal {
   display: none;
 }
-.api-response-empty > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .api-section-tabs {
   scrollbar-width: thin;
 }

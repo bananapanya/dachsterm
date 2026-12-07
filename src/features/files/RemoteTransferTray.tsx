@@ -17,6 +17,36 @@ type Props = {
   open: (operation: RemoteFileOperation) => void;
 };
 
+const conflictChoices = [
+  ['skip', 'sftp.filePanel.skip'],
+  ['rename', 'sftp.filePanel.rename'],
+  ['overwrite', 'sftp.filePanel.overwriteSelectAll'],
+] as const;
+
+export function TransferPolicyPicker({
+  conflict,
+  setConflict,
+}: Pick<Props, 'conflict' | 'setConflict'>) {
+  return (
+    <label className="transfer-policy-picker">
+      {tr('sftp.filePanel.duplicateFileFromNewTransfer')}
+      <select
+        aria-label={tr('sftp.filePanel.transferConflictPolicy')}
+        value={conflict}
+        onChange={(e) => setConflict(e.target.value)}
+      >
+        {conflictChoices.map(([value, key]) => (
+          <option key={value} value={value}>
+            {tr(key)}
+          </option>
+        ))}
+      </select>
+      <small>{tr('sftp.filePanel.foldersWithTheSameName')}</small>
+      {conflict === 'overwrite' && <strong>{tr('sftp.filePanel.replacesFilesWithTheSame')}</strong>}
+    </label>
+  );
+}
+
 export function RemoteTransferTray({
   id,
   profile,
@@ -30,6 +60,7 @@ export function RemoteTransferTray({
 }: Props) {
   const [trayChoice, setTrayChoice] = useState<boolean | null>(null);
   const running = transfers.filter((transfer) => transfer.status === 'running').length;
+  const policy = conflictChoices.find(([value]) => value === conflict) ?? conflictChoices[0];
   const trayOpen =
     trayChoice ?? (edits.length > 0 || transfers.some((t) => t.status !== 'completed'));
   const resolve = (edit: ExternalEdit, choice: 'retry' | 'pause' | 'reload') =>
@@ -49,39 +80,37 @@ export function RemoteTransferTray({
     >
       <summary className="tray-heading">
         <span>{tr('sftp.filePanel.transferAndEdit')}</span>
-        {running > 0 && <small>{tr('sftp.filePanel.inProgress', { value1: running })}</small>}
-      </summary>
-      <label className="transfer-policy">
-        {tr('sftp.filePanel.duplicateFileFromNewTransfer')}
-        <select
-          aria-label={tr('sftp.filePanel.transferConflictPolicy')}
-          value={conflict}
-          onChange={(e) => setConflict(e.target.value)}
-        >
-          <option value="skip">{tr('sftp.filePanel.skip')}</option>
-          <option value="rename">{tr('sftp.filePanel.rename')}</option>
-          <option value="overwrite">{tr('sftp.filePanel.overwriteSelectAll')}</option>
-        </select>
-        <small>{tr('sftp.filePanel.foldersWithTheSameName')}</small>
-        {conflict === 'overwrite' && (
-          <strong>{tr('sftp.filePanel.replacesFilesWithTheSame')}</strong>
+        {transfers.length + edits.length > 0 && (
+          <small>
+            {running
+              ? tr('sftp.filePanel.inProgress', { value1: running })
+              : tr('sftp.filePanel.jobCount', { count: transfers.length + edits.length })}
+          </small>
         )}
-      </label>
-      <div className="encoding-note">
-        {richText('sftp.filePanel.filenameTransferContentMaintainsOriginal', {
-          value1: isFtp ? profile.encoding : 'UTF-8',
-          value2: isFtp && (
-            <span>
-              {richText('sftp.filePanel.passivePasvModeBinary', {
-                value1:
-                  profile.protocol === 'ftp'
-                    ? tr('sftp.filePanel.tlsDisabled')
-                    : tr('sftp.filePanel.tlsCertificateVerification'),
-              })}
-            </span>
-          ),
-        })}
-      </div>
+      </summary>
+      <details className="transfer-preferences">
+        <summary>
+          {tr('sftp.filePanel.transferConflictPolicy')}
+          <span>{tr(policy[1])}</span>
+        </summary>
+        <TransferPolicyPicker conflict={conflict} setConflict={setConflict} />
+        <div className="encoding-note">
+          {richText('sftp.filePanel.filenameTransferContentMaintainsOriginal', {
+            value1: isFtp ? profile.encoding : 'UTF-8',
+            value2: isFtp && (
+              <span>
+                {richText('sftp.filePanel.passivePasvModeBinary', {
+                  value1:
+                    profile.protocol === 'ftp'
+                      ? tr('sftp.filePanel.tlsDisabled')
+                      : tr('sftp.filePanel.tlsCertificateVerification'),
+                })}
+              </span>
+            ),
+          })}
+        </div>
+        <p className="encoding-note">{tr('sftp.transferQueue.groupOf2TransfersPartial')}</p>
+      </details>
       <TransferQueue
         transfers={transfers}
         connectionId={id}

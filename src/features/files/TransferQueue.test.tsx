@@ -19,6 +19,17 @@ afterEach(() => {
 });
 
 describe('file-by-file results', () => {
+  it('removes a transient error after results are available', async () => {
+    vi.useFakeTimers();
+    vi.mocked(call).mockRejectedValueOnce('offline').mockResolvedValueOnce([]);
+    const node = document.createElement('div');
+    const root = createRoot(node);
+    await act(async () => root.render(<Results id="t1" count={1} />));
+    expect(node.querySelector('[role=alert]')?.textContent).toBe('offline');
+    await act(async () => void vi.advanceTimersByTime(2000));
+    expect(node.querySelector('[role=alert]')).toBeNull();
+    act(() => root.unmount());
+  });
   it('asks again only after the last answer came back', async () => {
     vi.useFakeTimers();
     let answer: (items: unknown[]) => void = () => {};

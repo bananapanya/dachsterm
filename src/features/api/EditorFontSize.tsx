@@ -16,8 +16,8 @@ export function EditorFontSize() {
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme);
   const defaultSize = Number.parseFloat(theme.foundations.font[apiEditorFontSize]);
   return (
-    <label className="api-editor-font-size">
-      {t('api.request.fontSize')}
+    <label className="api-editor-font-size" title={t('api.request.fontSize')}>
+      <span>{t('api.request.fontSize')}</span>
       <select
         aria-label={t('api.request.fontSize')}
         value={fontSize ?? ''}

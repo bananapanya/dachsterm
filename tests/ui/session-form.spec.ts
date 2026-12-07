@@ -61,6 +61,45 @@ test('related sign-in and tab choices share rows when the dialog has room', asyn
   }
 });
 
+test('connection settings leave room for the host and keep keyboard focus clear of Save', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 510 });
+  const dialog = await openForm(page);
+  const host = (await dialog.getByLabel('호스트', { exact: true }).boundingBox())!;
+  const port = (await dialog.getByLabel('포트', { exact: true }).boundingBox())!;
+  expect(host.width).toBeGreaterThan(port.width * 2);
+  expect(host.y).toBe(port.y);
+  await dialog.locator('summary', { hasText: '고급 옵션' }).click();
+  await dialog.getByLabel('프록시 종류').selectOption('socks5');
+  const name = dialog.getByLabel('이름', { exact: true });
+  await name.focus();
+  const controls = dialog.locator('input, select, summary, button');
+  const limit = await controls.count();
+  const covered: string[] = [];
+  for (let i = 0; i < limit; i++) {
+    await page.keyboard.press('Tab');
+    const focus = await dialog.evaluate((node) => {
+      const el = document.activeElement as HTMLElement;
+      if (!node.contains(el)) return null;
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return {
+        name: el.getAttribute('aria-label') || el.closest('label')?.innerText || el.innerText,
+        visible: el.contains(hit),
+        submitter: el instanceof HTMLButtonElement && el.value === 'connect',
+      };
+    });
+    expect(focus).not.toBeNull();
+    if (!focus!.visible) covered.push(focus!.name);
+    if (focus!.submitter) {
+      expect(covered).toEqual([]);
+      return;
+    }
+  }
+  throw new Error('Tab did not reach the connection action');
+});
+
 test('session form leaves no half-empty rows in any mode', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 });
   const dialog = await openForm(page);

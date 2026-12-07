@@ -7,12 +7,14 @@ export function FileListTools({
   setFilter,
   sort,
   setSort,
+  reversible = false,
   children,
 }: {
   filter: string;
   setFilter: (value: string) => void;
   sort: string;
   setSort: (value: string) => void;
+  reversible?: boolean;
   children: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -53,6 +55,13 @@ export function FileListTools({
           <option value="name">{tr('sftp.filePanel.byName')}</option>
           <option value="date">{tr('sftp.filePanel.byLastModified')}</option>
           <option value="size">{tr('sftp.filePanel.byFileSize')}</option>
+          {reversible && (
+            <>
+              <option value="name-reverse">{tr('sftp.filePanel.byNameReverse')}</option>
+              <option value="date-reverse">{tr('sftp.filePanel.byOldest')}</option>
+              <option value="size-reverse">{tr('sftp.filePanel.bySmallest')}</option>
+            </>
+          )}
         </select>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { folderTerminal } from '../../../src/app/folderActions';
 import type { Opening } from '../../../src/app/tabOpening';
 import type { FileEntry } from '../../../src/features/files/fileList';
+import type { Transfer } from '../../../src/features/files/TransferQueue';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
 import type { InstalledEditor } from '../../../src/lib/externalEdit';
 import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
@@ -13,6 +14,7 @@ import '../../../src/app/workspace.css';
 
 declare global {
   interface Window {
+    __folderTransfer?: Transfer;
     __followRemoteDirectory(path: string): void;
     __folderActions: {
       changes: Record<string, unknown>[];
@@ -55,6 +57,20 @@ const params = new URLSearchParams(location.search);
 /** `local`, `wsl`, `ssh`, `tmux` or `ftp`; `pwsh` and `cmd` are local shells of a Windows PC. */
 const tab = params.get('tab') ?? 'local';
 const windows = tab === 'pwsh' || tab === 'cmd';
+if (params.has('transfer')) {
+  window.__folderTransfer = {
+    id: 'orders',
+    profileId: 'p1',
+    connectionId: 'connection-1',
+    name: 'C:\\reports\\긴 주문 보고서.csv',
+    direction: 'download',
+    done: 1024,
+    total: 2048,
+    files: 1,
+    status: 'paused',
+    message: '',
+  };
+}
 
 const entry = (name: string, directory: boolean): FileEntry => ({
   name,
@@ -100,7 +116,9 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'local_files_list' || command === 'sftp_list')
         return listing(String(args.path));
       if (command === 'sftp_change') return void record.changes.push(args);
-      if (command === 'transfer_list' || command === 'edit_list') return [];
+      if (command === 'transfer_list')
+        return window.__folderTransfer ? [{ ...window.__folderTransfer }] : [];
+      if (command === 'edit_list') return [];
       if (command === 'file_clipboard') return null;
       // `?editors=none` is a PC without an editor that opens folders.
       if (command === 'editor_list')
@@ -169,7 +187,7 @@ const handoff = {
 };
 createRoot(document.getElementById('root')!).render(
   <HandoffContext value={handoff}>
-    <div style={{ display: 'flex', height: 480 }}>
+    <div style={{ display: 'flex', height: Number(params.get('height') ?? 480) }}>
       <div
         className="workspace-sidebar"
         style={{ width: Number(params.get('width') ?? 320), display: 'flex' }}

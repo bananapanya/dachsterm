@@ -134,10 +134,10 @@ export default function RequestPane({
   }, []);
   const axis = side ? extent.width : extent.height;
   const response = req.responses[0];
-  const percent = split * 100 + '%';
-  const grid = side
-    ? { gridTemplateColumns: percent + ' var(--space-xs) minmax(0,1fr)' }
-    : { gridTemplateRows: percent + ' var(--space-xs) minmax(0,1fr)' };
+  const grid = response && {
+    [side ? 'gridTemplateColumns' : 'gridTemplateRows']:
+      split * 100 + '% var(--space-xs) minmax(0,1fr)',
+  };
   const patch = (fields: Partial<RequestData>) => req.edit((doc) => ({ ...doc, ...fields }));
   const orientation = (
     <button
@@ -326,17 +326,19 @@ export default function RequestPane({
             </>
           )}
         </section>
-        <ResizeHandle
-          value={axis * split}
-          min={axis * 0.15}
-          max={axis * 0.85}
-          onChange={(value) => {
-            if (axis) setSplit(value / axis);
-          }}
-          label={t('api.request.resize')}
-          horizontal={!side}
-          onReset={() => setSplit(0.5)}
-        />
+        {response && (
+          <ResizeHandle
+            value={axis * split}
+            min={axis * 0.15}
+            max={axis * 0.85}
+            onChange={(value) => {
+              if (axis) setSplit(value / axis);
+            }}
+            label={t('api.request.resize')}
+            horizontal={!side}
+            onReset={() => setSplit(0.5)}
+          />
+        )}
         {response ? (
           <div className="api-response-slot">
             <ResponsePane
@@ -381,11 +383,10 @@ export default function RequestPane({
           </div>
         ) : (
           <div className="api-response-empty">
-            <header>
-              <strong>{t('api.response')}</strong>
-              {orientation}
-            </header>
-            <p>{t(req.running ? 'api.response.waiting' : 'api.response.beforeSend')}</p>
+            <strong>{t('api.response')}</strong>
+            <span role="status">
+              {t(req.running ? 'api.response.waiting' : 'api.response.beforeSend')}
+            </span>
           </div>
         )}
       </div>

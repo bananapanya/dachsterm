@@ -25,6 +25,11 @@ for (const width of [360, 800]) {
       connectionId: 'new-authenticated-connection',
       profileId: 'server',
     });
+    await queue.getByRole('button', { name: '선택한 전송 취소' }).click();
+    expect(await page.evaluate(() => window.__queueCalls.at(-1)?.args)).toMatchObject({
+      action: 'cancel',
+      ids: ['job-0', 'job-1', 'job-2', 'job-3', 'job-4'],
+    });
     // Row actions other than pause or resume are in each row's menu.
     await queue
       .getByRole('button', { name: /전송 작업$/ })
@@ -59,5 +64,74 @@ for (const width of [360, 800]) {
       path: `target/verification/transfer-queue-${width}.png`,
       fullPage: true,
     });
+  });
+}
+
+for (const [width, height] of [
+  [900, 330],
+  [500, 510],
+  [300, 550],
+]) {
+  test(`FTP file list and transfer actions remain reachable at ${width} by ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: width + 320, height: height + 20 });
+    await page.goto(`/tests/ui/fixtures/folder-actions.html?tab=ftp&transfer&height=${height}`);
+    const files = page.locator('.ftp-pane .files');
+    const row = files.locator('.transfer-item');
+    await expect(row.locator('.transfer-name')).toHaveText('긴 주문 보고서.csv');
+    const bounds = await files.evaluate((panel) => {
+      const box = (s: string) => panel.querySelector(s)!.getBoundingClientRect();
+      const head = box('.transfer-head');
+      const tray = box('.transfer-tray');
+      const list = box('.file-list');
+      return {
+        firstAction: head.bottom <= tray.bottom + 1 && head.top >= tray.top,
+        list: list.height,
+        overflow: panel.scrollHeight - panel.clientHeight,
+        action: box('.transfer-action').height,
+        menu: box('.transfer-more').width,
+      };
+    });
+    expect(bounds.firstAction).toBe(true);
+    expect(bounds.overflow).toBeLessThanOrEqual(1);
+    expect(bounds.list).toBeGreaterThanOrEqual(40);
+    expect(bounds.action).toBeGreaterThanOrEqual(28);
+    expect(bounds.menu).toBeGreaterThanOrEqual(28);
+    const columns = files.locator('.file-columns');
+    const sort = files.getByRole('combobox', { name: '파일 정렬' });
+    if (width >= 420) {
+      await expect(sort).toBeHidden();
+      const name = columns.getByRole('button', { name: /이름/ });
+      await name.focus();
+      await page.keyboard.press('Enter');
+      await expect(name).toHaveAccessibleName('이름 내림차순');
+      await expect(files.locator('.file-row').first()).toHaveAttribute('data-file-name', 'project');
+      await name.click();
+      await expect(files.locator('.file-row').first()).toHaveAttribute('data-file-name', 'my dir');
+    } else {
+      await expect(columns).toBeHidden();
+      await sort.selectOption('name-reverse');
+      await expect(files.locator('.file-row').first()).toHaveAttribute('data-file-name', 'project');
+    }
+    await files.locator('.file-row').first().click();
+    await row.getByRole('button', { name: /전송 작업$/ }).focus();
+    await page.keyboard.press('Delete');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: '전송 취소' })).toBeEnabled();
+    await page.evaluate(() => {
+      window.__folderTransfer!.status = 'completed';
+    });
+    await expect(menu.getByRole('menuitem', { name: '전송 취소' })).toBeDisabled();
+    await expect(menu.getByRole('menuitem', { name: '기록 정리' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await files.locator('.transfer-preferences > summary').click();
+    const conflict = files.getByRole('combobox', { name: '전송 충돌 정책' });
+    await conflict.selectOption('overwrite');
+    await expect(files.locator('.transfer-policy-picker strong')).toBeVisible();
+    await files.locator('.transfer-preferences > summary').click();
+    await expect(files.locator('.transfer-preferences > summary')).toContainText('덮어쓰기');
   });
 }

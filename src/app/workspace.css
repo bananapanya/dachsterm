@@ -112,14 +112,15 @@ dialog .tunnel-list-actions > button {
 }
 /* Scrolls on its own, so unfinished work never pushes the tree out of the panel. */
 .transfer-tray {
-  max-height: 35%;
-  padding: var(--space-xs) var(--space-md);
+  max-height: 40%;
+  padding: 0 var(--space-sm) var(--space-xs);
 }
 .tray-heading {
-  min-height: 24px;
+  min-height: var(--control-height);
   align-items: center;
   cursor: pointer;
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-semibold);
   gap: var(--space-sm);
 }
 .tray-heading::before {
@@ -132,6 +133,8 @@ dialog .tunnel-list-actions > button {
   flex: 1;
 }
 .tray-heading small {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-normal);
   font-size: var(--font-caption);
 }
 .transfer-tray .file-toolbar {
@@ -257,7 +260,7 @@ dialog .tunnel-list-actions > button {
 
 .tray-heading {
   position: sticky;
-  top: -4px;
+  top: 0;
   z-index: var(--layer-raised);
   background: var(--color-surface-subtle);
 }
@@ -289,16 +292,36 @@ dialog .tunnel-list-actions > button {
   grid-column: 1;
 }
 
-.transfer-policy {
+.transfer-preferences > summary {
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--control-height-compact);
+  align-content: center;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.transfer-preferences > summary span {
+  margin-inline-start: var(--space-xs-plus);
+  color: var(--color-text-primary);
+}
+.transfer-policy-picker {
   display: grid;
   gap: var(--space-sm);
+  min-width: 0;
   padding: var(--space-sm) var(--space-md);
   font-size: var(--font-small);
 }
-.transfer-policy small {
+.dialog-body .transfer-policy-picker {
+  padding: 0;
+}
+.transfer-policy-picker select {
+  justify-self: start;
+  max-width: 100%;
+}
+.transfer-policy-picker small {
   color: var(--color-text-secondary);
 }
-.transfer-policy strong {
+.transfer-policy-picker strong {
   color: var(--color-status-warning);
 }
 .transfer-queue .transfer-item {
@@ -342,13 +365,13 @@ dialog .tunnel-list-actions > button {
 }
 .transfer-head > button {
   flex-shrink: 0;
-  height: 22px;
+  height: var(--control-height-compact);
   min-height: 0;
   padding: 0 var(--space-xs-plus);
   font-size: var(--font-caption);
 }
 .transfer-head > .transfer-more {
-  width: 22px;
+  width: var(--control-height-compact);
   padding: 0;
   border-color: transparent;
   background: transparent;
@@ -369,10 +392,25 @@ dialog .tunnel-list-actions > button {
   color: var(--color-text-secondary);
 }
 .transfer-batch button {
-  height: 22px;
+  height: var(--control-height-compact);
   min-height: 0;
   padding: 0 var(--space-xs-plus);
   font-size: var(--font-caption);
+}
+@container (max-width: 350px) {
+  .transfer-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .transfer-more {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .transfer-action {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
 }
 .transfer-results ul {
   list-style: none;

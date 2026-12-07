@@ -98,6 +98,8 @@
   "editor.fileText.whitespace": "공백 {best}",
   "editor.fileViews.cannotPreview": "미리 볼 수 없습니다",
   "editor.fileViews.formatNotSupported": "이 문서 형식은 미리보기를 지원하지 않습니다.",
+  "editor.gitDiffPane.autoLayout": "자동",
+  "editor.gitDiffPane.changeCount": "변경 {count}개",
   "editor.gitDiffPane.binaryFileNoComparison": "바이너리 파일이라 비교하지 않습니다",
   "editor.gitDiffPane.cannotOpenDiff": "diff를 열 수 없습니다",
   "editor.gitDiffPane.checkContentInAnExternal": "외부 편집기나 파일 탭으로 내용을 확인하세요.",

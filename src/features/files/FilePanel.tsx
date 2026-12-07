@@ -5,6 +5,7 @@ import { call, errorText, userAtHost } from '../../lib/ipc';
 import { useFileDrop } from '../../lib/fileDrop';
 import type { TerminalSession } from '../terminal/session';
 import { Icon } from '../../components/Icon';
+import { Dialog, defaultChoice } from '../../components/Dialog';
 import { dayOf, selectionAfterClick, withoutNested, type FileEntry as Entry } from './fileList';
 import type { MenuPoint } from '../../components/ContextMenu';
 import { FileListArea, FileTreeRow, useFileTree } from './fileTree';
@@ -17,7 +18,7 @@ import { sessionSource } from '../terminal/sessionKind';
 import { RemoteFileDialog, useRemoteFilePreferences } from './RemoteFileDialog';
 import { RemoteFileMenu, type SelectionAction } from './RemoteFileMenu';
 import type { RemoteFileOperation } from './remoteFileOperation';
-import { RemoteTransferTray } from './RemoteTransferTray';
+import { RemoteTransferTray, TransferPolicyPicker } from './RemoteTransferTray';
 import { useRemoteListing } from './useRemoteListing';
 import { useFileQueues } from './useFileQueues';
 import { useRemoteFileBatch } from './useRemoteFileBatch';
@@ -56,7 +57,9 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState('skip');
-  const [pendingDrop, setPendingDrop] = useState<string[]>([]);
+  const [pendingDrop, setPendingDrop] = useState<{ directory: string; paths: string[] } | null>(
+    null,
+  );
   const panel = useRef<HTMLElement>(null);
   const [operation, setOperation] = useState<RemoteFileOperation | null>(null);
   const preferences = useRemoteFilePreferences();
@@ -71,7 +74,16 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const reload = () => void refresh(listing.path, selected?.name);
   const batch = useRemoteFileBatch(id, refresh, setWorking, setError);
   const { transfers, edits } = useFileQueues(id, reload, batch.setClipboard);
-  const dropOver = useFileDrop(panel, setPendingDrop, state.status === 'connected');
+  const dropOver = useFileDrop(
+    panel,
+    (paths) => {
+      if (paths.length) {
+        setError('');
+        setPendingDrop({ directory: listing.path, paths });
+      }
+    },
+    state.status === 'connected' && !pendingDrop && !operation && !working,
+  );
   const view = useMemo(() => ({ showHidden: hidden, filter, sort }), [hidden, filter, sort]);
   const listFolder = useCallback(
     (folder: string) => call<Listing>('sftp_list', { id, path: folder }),
@@ -130,7 +142,11 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const paste = () => batch.paste(listing.path);
   const copy = (mode: 'copy' | 'move') => batch.copySelection(mode, selectedPaths);
   function fileKey(event: React.KeyboardEvent) {
-    if ((event.target as HTMLElement).closest('input,select,textarea,dialog') || working) return;
+    if (
+      (event.target as HTMLElement).closest('input,select,textarea,dialog,.transfer-tray') ||
+      working
+    )
+      return;
     if (
       (event.ctrlKey || event.metaKey) &&
       ['c', 'x', 'v', 'a'].includes(event.key.toLowerCase())
@@ -208,6 +224,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
         }}
         sort={sort}
         setSort={setSort}
+        reversible={isFtp}
       >
         <RemoteFileToolbar
           up={() => void load(`${listing.path}/..`)}
@@ -230,44 +247,74 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
       >
         {!isFtp && <FollowControl session={session} follow={follow} setFollow={setFollow} />}
       </FileOptions>
-      {pendingDrop.length > 0 && (
-        <div
-          className="transfer-policy"
-          role="group"
-          aria-label={tr('sftp.filePanel.confirmDropTransfer')}
+      {pendingDrop && (
+        <Dialog
+          size="small"
+          title={tr('sftp.filePanel.confirmDropTransfer')}
+          close={() => {
+            if (!working) {
+              setPendingDrop(null);
+              setError('');
+            }
+          }}
+          portal
         >
-          <strong>
+          <p>
             {richText('sftp.filePanel.filesFolders', {
-              value1: pendingDrop.length,
-              path: listing.path,
+              value1: pendingDrop.paths.length,
+              path: pendingDrop.directory,
             })}
-          </strong>
-          <span>{tr('sftp.filePanel.appliesTheConflictPolicyFor')}</span>
-          <button
-            onClick={async () => {
-              if (
-                await run('transfer_batch', {
-                  id,
-                  path: listing.path,
-                  mode: 'drop',
-                  paths: pendingDrop,
-                  conflict,
-                })
-              )
-                setPendingDrop([]);
-            }}
-          >
-            {tr('sftp.filePanel.addToQueue')}
-          </button>
-          <button onClick={() => setPendingDrop([])}>{tr('common.cancel')}</button>
-        </div>
+          </p>
+          <TransferPolicyPicker conflict={conflict} setConflict={setConflict} />
+          {error && <p role="alert">{error}</p>}
+          <div className="form-actions">
+            <button
+              ref={defaultChoice}
+              disabled={working}
+              onClick={() => {
+                setPendingDrop(null);
+                setError('');
+              }}
+            >
+              {tr('common.cancel')}
+            </button>
+            <button
+              disabled={working}
+              className="primary"
+              onClick={async () => {
+                setWorking(true);
+                try {
+                  if (
+                    await run('transfer_batch', {
+                      id,
+                      path: pendingDrop.directory,
+                      mode: 'drop',
+                      paths: pendingDrop.paths,
+                      conflict,
+                    })
+                  )
+                    setPendingDrop(null);
+                } finally {
+                  setWorking(false);
+                }
+              }}
+            >
+              {tr('sftp.filePanel.addToQueue')}
+            </button>
+          </div>
+        </Dialog>
       )}
-      {error && (
+      {error && !pendingDrop && (
         <div role="alert" className="inline-error">
           {error}
         </div>
       )}
-      <FileListArea tree={tree} aria-busy={busy} {...drag}>
+      <FileListArea
+        tree={tree}
+        sorting={isFtp ? { value: sort, change: setSort } : undefined}
+        aria-busy={busy}
+        {...drag}
+      >
         {visible.map((e) => (
           <FileTreeRow
             key={e.name}

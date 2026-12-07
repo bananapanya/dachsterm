@@ -1,0 +1,88 @@
+.git-diff-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+}
+.git-diff-path {
+  display: flex;
+  flex: 1 0 min(180px, 100%);
+  min-width: 0;
+  align-items: baseline;
+  color: var(--color-text-secondary);
+}
+.git-diff-path span,
+.git-diff-path strong,
+.git-diff-sides span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.git-diff-path span {
+  min-width: 0;
+  font-size: var(--font-caption);
+}
+.git-diff-path strong {
+  flex: none;
+  max-width: 100%;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+.git-diff-navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+.git-diff-navigation span {
+  margin-right: var(--space-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+}
+.git-diff-navigation button {
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.git-diff-navigation button:first-of-type svg {
+  transform: rotate(-90deg);
+}
+.git-diff-navigation button:last-of-type svg {
+  transform: rotate(90deg);
+}
+.git-diff-bar .file-tab-switch {
+  gap: 0;
+  padding: var(--space-hair);
+  border: var(--border-width-default) solid var(--color-border-subtle);
+  border-radius: var(--radius-small);
+}
+.git-diff-bar .file-tab-switch button {
+  height: var(--control-size-icon);
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+.git-diff-bar .file-tab-switch button[aria-pressed='true'] {
+  background: var(--color-action-selected);
+  font-weight: var(--font-weight-semibold);
+}
+.git-diff-sides {
+  display: grid;
+  flex: none;
+  background: var(--color-surface-subtle);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.git-diff-sides span {
+  padding: var(--space-xxs) var(--space-sm);
+}
+.git-diff-sides span + span {
+  border-left: var(--border-width-default) solid var(--color-border-default);
+}

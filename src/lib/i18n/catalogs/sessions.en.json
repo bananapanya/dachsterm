@@ -103,6 +103,7 @@
   "sessions.sessionForm.doNotSave": "Not saved",
   "sessions.sessionForm.encryptAndStoreTheEntered": "Store the entered value in encrypted vault",
   "sessions.sessionForm.enterServerAddressAndAccount": "Enter the server address and account to save or connect directly.",
+  "sessions.sessionForm.chooseDeviceAndLineSettings": "Choose a serial device and check its baud rate and line settings.",
   "sessions.sessionForm.ftpFilenameAndCommandEncoding": "FTP filename & command encoding",
   "sessions.sessionForm.gbkSimplifiedChinese": "GBK · Simplified Chinese",
   "sessions.sessionForm.group": "Group",

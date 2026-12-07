@@ -339,6 +339,30 @@ export function diffLines(diff: monaco.editor.IStandaloneDiffEditor): DiffLines 
       const timer = setTimeout(() => done([]), diffWait);
     });
   return {
+    goToChange: (direction) => diff.goToDiff(direction),
+    observeView: (update) => {
+      const modified = diff.getModifiedEditor();
+      let frame = 0;
+      const report = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() =>
+          update({
+            dividerOffset:
+              modified.getContainerDomNode().getBoundingClientRect().left -
+              diff.getContainerDomNode().getBoundingClientRect().left,
+            count: diff.getLineChanges()?.length ?? 0,
+          }),
+        );
+      };
+      const layout = modified.onDidLayoutChange(report);
+      const changes = diff.onDidUpdateDiff(report);
+      report();
+      return () => {
+        cancelAnimationFrame(frame);
+        layout.dispose();
+        changes.dispose();
+      };
+    },
     changes: async () =>
       (await computed()).map((change) => ({
         originalStart: change.originalStartLineNumber,

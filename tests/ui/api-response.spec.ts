@@ -1,5 +1,55 @@
 import { expect, test } from '@playwright/test';
 
+test('the unsent request uses the editor space until the first response opens the saved split', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 440, height: 630 });
+  await page.addInitScript(() => localStorage.setItem('dachsterm.api.responsePosition', 'right'));
+  await page.goto('/tests/ui/fixtures/api-request.html?headerTable');
+  await page.getByRole('tab', { name: 'Body', exact: true }).click();
+  await page.getByRole('radio', { name: 'Raw', exact: true }).check();
+  const shell = page.locator('.api-request-pane');
+  const editor = shell.locator('.api-request-editor');
+  const empty = shell.locator('.api-response-empty');
+  const resize = page.getByRole('separator', { name: '요청·응답 크기 조절' });
+  await expect(empty).toContainText('요청을 보내면');
+  await expect(resize).toHaveCount(0);
+  const before = (await shell.boundingBox())!;
+  const editing = (await editor.boundingBox())!;
+  expect(editing.width).toBe(before.width);
+  expect(before.height - editing.height).toBeLessThanOrEqual(44);
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const response = page.getByRole('region', { name: '응답', exact: true });
+  await expect(response).toContainText('200 OK');
+  await expect(empty).toHaveCount(0);
+  await expect(resize).toBeVisible();
+  const request = (await editor.boundingBox())!;
+  expect((await response.boundingBox())!.x).toBeGreaterThanOrEqual(request.x + request.width);
+  await response.getByRole('button', { name: '응답을 아래에 표시' }).click();
+  const stacked = (await editor.boundingBox())!;
+  expect((await response.boundingBox())!.y).toBeGreaterThanOrEqual(stacked.y + stacked.height);
+});
+
+test('copy response body keeps the received text while the tree shows a filtered subset', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/tests/ui/fixtures/api-request.html?response=orders');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  const response = page.getByRole('region', { name: '응답', exact: true });
+  await response.getByRole('button', { name: '트리', exact: true }).click();
+  await response.getByLabel('JSONPath').fill('$[0].id');
+  await expect(response.getByRole('tree')).toContainText('ORD-17');
+  await expect(response.getByRole('tree')).not.toContainText('ORD-23');
+  await response.getByRole('button', { name: '응답 본문 복사' }).press('Enter');
+  await expect(response.getByRole('status')).toContainText('응답 본문을 복사했습니다.');
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('"amount":12.50');
+  expect(text).toContain('ORD-23');
+  expect(text).not.toContain('\n');
+});
+
 test('large JSON waits for Pretty and keeps the rendered rows bounded while scrolling and filtering', async ({
   page,
 }) => {
