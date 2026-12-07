@@ -1,3 +1,4 @@
+import { ApiTabLabel, revealFocusedTab } from '../ApiTabLabel';
 import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react';
 import { ContextMenu, anchorBelow, type MenuPoint } from '../../../components/ContextMenu';
 import { Icon } from '../../../components/Icon';
@@ -210,15 +211,17 @@ export default function ResponsePane({
   return (
     <section aria-label={t('api.response')} className="api-response">
       <header className="api-response-header">
-        <nav className="api-response-nav" aria-label={t('api.response')}>
+        <nav onFocus={revealFocusedTab} className="api-response-nav" aria-label={t('api.response')}>
           {sections
             .filter(
               (s) => s !== 'checks' || response.extractionErrors?.length || response.checks?.length,
             )
             .map((s) => (
               <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
-                {t(`api.response.${s}`)}
-                {s === 'headers' && ` (${response.headers.length})`}
+                <ApiTabLabel>
+                  {t(`api.response.${s}`) +
+                    (s === 'headers' ? ` (${response.headers.length})` : '')}
+                </ApiTabLabel>
               </button>
             ))}
         </nav>

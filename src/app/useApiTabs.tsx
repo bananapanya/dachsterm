@@ -10,8 +10,8 @@ import { collectionTabItem, type ApiRequestLocation } from '../features/api/coll
 import type { HandoffOf } from '../lib/handoff';
 import type { Profile } from '../lib/ipc';
 import type { VaultReady } from '../lib/useSource';
-import type { RequestData } from '../features/api/request/model';
-import { blankRequest, isBlankDraft } from '../features/api/request/draft';
+import { useApiDocuments, type ApiEntry } from './useApiDocuments';
+import { blankRequest } from '../features/api/request/draft';
 import { useSaveRequestAs } from './useSaveRequestAs';
 import { restoreMocks } from '../features/api/mock/restore';
 import type { MeasurementSeed } from '../features/api/load/measurementSeed';
@@ -23,15 +23,6 @@ const VariablePane = lazy(() => import('../features/api/variables/VariablePane')
 const TcpPane = lazy(() => import('../features/api/tcp/TcpPane'));
 const ApiPane = lazy(() => import('./ApiWorkspacePane'));
 type ApiTab = Extract<TabRef, { kind: 'api' }>;
-type Entry = ApiRequestLocation & {
-  id: string;
-  dirty: boolean;
-  initial?: RequestData;
-  measurement?: MeasurementSeed;
-  sourceTab?: string;
-  sourceLocation?: ApiRequestLocation;
-  production?: string | null;
-};
 const ref = (id: string): ApiTab => ({ kind: 'api', id });
 
 export function useApiTabs(
@@ -44,7 +35,7 @@ export function useApiTabs(
   useEffect(() => {
     void restoreMocks(fail);
   }, [fail]);
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const { entries, setEntries, open, draft } = useApiDocuments(workspace, closeDrawer);
   const recent = useRef<string[]>([]);
   const [tabActivation, setTabActivation] = useState(0);
   const saving = useSaveRequestAs();
@@ -82,8 +73,9 @@ export function useApiTabs(
   };
   function update(
     id: string,
-    patch: Partial<Pick<Entry, 'dirty' | 'method' | 'name' | 'production'>>,
+    patch: Partial<Pick<ApiEntry, 'dirty' | 'method' | 'name' | 'production'>>,
   ) {
+    if (patch.dirty) workspace.pinDocument(tabKey(ref(id)));
     setEntries((old) => {
       const entry = old.find((e) => e.id === id);
       if (!entry || Object.entries(patch).every(([k, v]) => entry[k as keyof typeof patch] === v))
@@ -91,67 +83,12 @@ export function useApiTabs(
       return old.map((e) => (e.id === id ? { ...e, ...patch } : e));
     });
   }
-  function open(
-    location: ApiRequestLocation & Pick<Entry, 'measurement' | 'sourceTab' | 'sourceLocation'>,
-    newTab = false,
-  ) {
-    if (location.initial) {
-      const existing =
-        !newTab &&
-        location.historyId !== undefined &&
-        entries.find(
-          (entry) => entry.historyId === location.historyId && entry.root === location.root,
-        );
-      if (existing) {
-        workspace.open(ref(existing.id));
-        closeDrawer();
-      } else draft(location.initial, location.root, false, location);
-      return;
-    }
-    const current =
-      !newTab &&
-      entries.find(
-        (e) =>
-          !e.measurement &&
-          e.root === location.root &&
-          e.path === location.path &&
-          e.documentKind === location.documentKind,
-      );
-    const id = current ? current.id : crypto.randomUUID();
-    if (!current) setEntries((old) => [...old, { ...location, id, dirty: false }]);
-    workspace.open(ref(id));
-    closeDrawer();
-  }
-  function draft(
-    initial: RequestData,
-    root: string,
-    keepSidebar = false,
-    history?: ApiRequestLocation,
-  ) {
-    const id = crypto.randomUUID();
-    setEntries((old) => [
-      ...old,
-      {
-        root,
-        path: history?.path ?? '',
-        name: initial.name,
-        method: initial.method,
-        initial,
-        id,
-        historyId: history?.historyId,
-        historySnapshot: history?.historySnapshot,
-        historyEnvironment: history?.historyEnvironment,
-        dirty: history?.historyId === undefined && !isBlankDraft(initial),
-      },
-    ]);
-    workspace.open(ref(id));
-    if (!keepSidebar) closeDrawer();
-  }
   function openMeasurement(
     measurement?: MeasurementSeed,
     sourceTab?: string,
     sourceLocation?: ApiRequestLocation,
   ) {
+    if (sourceTab) workspace.pinDocument(tabKey(ref(sourceTab)));
     open(
       {
         root: '',
@@ -165,7 +102,7 @@ export function useApiTabs(
         sourceTab,
         sourceLocation,
       },
-      !!measurement || !!sourceLocation,
+      measurement || sourceLocation ? 'new' : 'keep',
     );
   }
   const openFromSidebar = useEffectEvent((location: ApiRequestLocation) =>
@@ -180,8 +117,10 @@ export function useApiTabs(
   const focused = find(workspace.focusedGroup.active ?? '');
   const focusedId = focused?.id;
   useEffect(() => {
-    if (focusedId) recent.current = [focusedId, ...recent.current.filter((id) => id !== focusedId)];
-  }, [focusedId]);
+    const remaining = new Set(entries.map((entry) => entry.id));
+    recent.current = recent.current.filter((id) => remaining.has(id) && id !== focusedId);
+    if (focusedId) recent.current.unshift(focusedId);
+  }, [focusedId, entries]);
   const receive = ({ url, profileId }: HandoffOf<'apiRequest'>) =>
     draft(
       {
@@ -200,7 +139,7 @@ export function useApiTabs(
         workspace.open(ref(entry.id));
         if (!keepSidebar) closeDrawer();
       } else {
-        draft(blankRequest(), '', keepSidebar);
+        draft(blankRequest(), '', keepSidebar, undefined, true);
       }
       if (!keepSidebar) focusSelectedTab();
     },
@@ -260,6 +199,8 @@ export function useApiTabs(
             entry={entry}
             tabKey={key}
             active={active}
+            preview={!!tab.preview}
+            pin={() => workspace.pinDocument(key)}
             select={() => {
               setTabActivation((n) => n + 1);
               select();
@@ -343,6 +284,7 @@ export function useApiTabs(
                     ...(entry.path ? {} : { initial: document, historyId: entry.historyId }),
                   })
                 }
+                onKeep={() => workspace.pinDocument(tabKey(tab))}
                 tabKey={tabKey(tab)}
                 saveCopy={(document) => saving.copy(document, entry, open)}
                 create={

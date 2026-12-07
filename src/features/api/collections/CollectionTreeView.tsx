@@ -32,7 +32,7 @@ type Props = {
   visible: boolean;
   searching: boolean;
   toggle(row: ApiRow): void;
-  activate(row: SidebarRow): void;
+  activate(row: SidebarRow, preview?: boolean): void;
   rename(row: ApiRow): void;
   menu(row: ApiRow, point: MenuPoint): void;
   move(root: string, target: string, action: MoveAction): void;
@@ -210,11 +210,11 @@ export function CollectionTreeView({
                   return;
                 }
                 select(row.key);
-                if (row.document) activate(row);
+                if (!directory && !row.error) activate(row, true);
                 else if (directory && !searching) toggle(row);
               }}
               onDoubleClick={() => {
-                if (!row.document && (!directory || row.error)) activate(row);
+                if (!directory || row.error) activate(row);
               }}
               onContextMenu={(event) => {
                 if (row.document) return;

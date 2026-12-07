@@ -54,29 +54,32 @@ export function PlainTab({
         id={id}
         aria-controls={controls}
         aria-selected={active}
-        title={hint}
+        title={hint ?? title}
         aria-label={
           dirty ? tr('app.groupTabBar.saveFailed', { title }) : displayTitle ? title : undefined
         }
         onClick={select}
         onDoubleClick={onDoubleClick}
       >
-        {dirty && (
-          <span className="tab-dirty" aria-hidden="true">
-            ●
-          </span>
-        )}
-        {displayTitle ?? title}
+        {displayTitle ?? <span className="workspace-tab-title">{title}</span>}
         {badge}
       </button>
       {close && (
         <button
+          className="workspace-tab-close"
           aria-label={tr('app.groupTabBar.tabClose', { title })}
           // As a session tab's: a badge going away with the group's focus would move it.
           onPointerDown={(e) => e.stopPropagation()}
           onClick={close}
         >
-          ×
+          {dirty && (
+            <span className="tab-dirty" aria-hidden="true">
+              ●
+            </span>
+          )}
+          <span className="tab-cross" aria-hidden="true">
+            ×
+          </span>
         </button>
       )}
     </div>
@@ -116,7 +119,7 @@ export function GroupTabBar({
     (target as HTMLElement).closest<HTMLElement>('[data-tab-key]')?.dataset.tabKey;
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({
+    strip.current?.querySelector('.session-tab.selected')?.scrollIntoView({
       block: 'nearest',
       inline: 'nearest',
     });
@@ -130,6 +133,14 @@ export function GroupTabBar({
       data-group-id={group.id}
       data-focused-group={focused}
       style={style}
+      onWheel={(event) => {
+        if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+        const bar = event.currentTarget;
+        if (bar.scrollWidth <= bar.clientWidth) return;
+        const unit =
+          event.deltaMode === 1 ? bar.clientHeight : event.deltaMode === 2 ? bar.clientWidth : 1;
+        bar.scrollLeft += event.deltaY * unit;
+      }}
       onPointerDown={(e) => {
         focusGroup();
         onTabPointerDown?.(e);

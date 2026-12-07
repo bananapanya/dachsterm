@@ -25,6 +25,7 @@
   "api.tcp.field": "전문 필드",
   "api.tcp.pattern": "조건 값",
   "api.tcp.reply": "응답",
+  "api.tcp.replyFormat": "응답 형식",
   "api.tcp.text": "텍스트",
   "api.tcp.layout": "전문",
   "api.tcp.addRule": "응답 규칙 추가",

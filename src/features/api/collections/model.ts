@@ -39,7 +39,8 @@ export type ApiRequestLocation = Pick<ApiRow, 'root' | 'path' | 'method' | 'name
   historyEnvironment?: string | null;
   documentKind?: 'variables' | 'mock' | 'runner' | 'load' | 'serverMeasurement';
 };
-export type OpenApiRequest = (location: ApiRequestLocation, newTab?: boolean) => void;
+export type ApiOpenMode = 'preview' | 'keep' | 'new';
+export type OpenApiRequest = (location: ApiRequestLocation, mode?: ApiOpenMode) => void;
 export type RelocateApiRequest = (root: string, oldPath: string, newPath: string) => void;
 /** A move to another collection copies the source. Renames also change paths below a folder. */
 export function changedItemPath(action: TreeAction, itemKind: TreeItem['kind'] | undefined) {

@@ -26,7 +26,7 @@ export function requestActions(
   const location = { root, path, method, name };
   return [
     { label: tr('api.openRequest'), run: () => open(location) },
-    { label: tr('api.openNewTab'), run: () => open(location, true) },
+    { label: tr('api.openNewTab'), run: () => open(location, 'new') },
     ...measureAction(location),
   ];
 }

@@ -142,9 +142,9 @@ export function MockRules({ rules, edit }: { rules: Rule[]; edit(v: Rule[]): voi
   const set = (i: number, v: Partial<Rule>) =>
     edit(rules.map((r, n) => (i === n ? { ...r, ...v } : r)));
   return (
-    <div>
+    <div className="tcp-mock-rules">
       {rules.map((r, i) => (
-        <div className="tcp-settings" key={i}>
+        <div className="tcp-mock-rule" key={i}>
           <label>
             {t('api.tcp.condition')}
             <select
@@ -159,19 +159,17 @@ export function MockRules({ rules, edit }: { rules: Rule[]; edit(v: Rule[]): voi
             </select>
           </label>
           {r.kind === 'field' && (
-            <input
-              aria-label={t('api.tcp.field')}
-              value={r.field}
-              onChange={(e) => set(i, { field: e.target.value })}
-            />
+            <label>
+              {t('api.tcp.field')}
+              <input value={r.field} onChange={(e) => set(i, { field: e.target.value })} />
+            </label>
           )}
-          <input
-            aria-label={t('api.tcp.pattern')}
-            value={r.pattern}
-            onChange={(e) => set(i, { pattern: e.target.value })}
-          />
           <label>
-            {t('api.tcp.reply')}
+            {t('api.tcp.pattern')}
+            <input value={r.pattern} onChange={(e) => set(i, { pattern: e.target.value })} />
+          </label>
+          <label>
+            {t('api.tcp.replyFormat')}
             <select
               value={r.mode}
               onChange={(e) => set(i, { mode: e.target.value as Mode, value: '' })}
@@ -183,11 +181,13 @@ export function MockRules({ rules, edit }: { rules: Rule[]; edit(v: Rule[]): voi
               ))}
             </select>
           </label>
-          <input
-            aria-label={t('api.tcp.reply')}
-            value={typeof r.value === 'string' ? r.value : JSON.stringify(r.value)}
-            onChange={(e) => set(i, { value: e.target.value })}
-          />
+          <label>
+            {t('api.tcp.reply')}
+            <input
+              value={typeof r.value === 'string' ? r.value : JSON.stringify(r.value)}
+              onChange={(e) => set(i, { value: e.target.value })}
+            />
+          </label>
           <button onClick={() => edit(rules.filter((_, n) => n !== i))}>
             {t('common.delete')}
           </button>

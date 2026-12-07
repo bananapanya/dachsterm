@@ -24,6 +24,10 @@
   border-bottom: var(--border-width-default) solid var(--color-border-default);
 }
 .api-response-nav {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
   gap: var(--space-xxs);
   padding: 0;
 }
@@ -37,7 +41,7 @@
   font-variant-numeric: tabular-nums;
 }
 .api-response-summary button {
-  min-height: 26px;
+  min-height: var(--control-height-compact);
 }
 .api-response-summary strong[data-status] {
   background: color-mix(in srgb, var(--status-shade, var(--color-text-secondary)) 15%, transparent);
@@ -60,6 +64,9 @@
   color: var(--color-status-error);
 }
 .api-response-nav button {
+  height: var(--control-height);
+  min-height: 0;
+  padding-block: 0;
   background: transparent;
   border: 0;
 }
@@ -86,9 +93,14 @@
   min-height: 0;
   flex-direction: column;
 }
+.api-body-tools :is(select, input:not([type='checkbox'])) {
+  height: var(--control-height-compact);
+  min-height: 0;
+  padding-block: 0;
+}
 .api-body-tools .api-body-format {
   background: transparent;
-  min-height: 26px;
+  min-height: var(--control-height-compact);
   border-color: var(--color-border-subtle);
   padding: 0 var(--space-sm);
 }
@@ -199,8 +211,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 26px;
-  min-height: 26px;
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
+  min-height: 0;
   border: 0;
   background: transparent;
   color: var(--color-text-secondary);
@@ -236,7 +249,7 @@
   flex: none;
 }
 .api-response-modes button {
-  min-height: 26px;
+  min-height: var(--control-height-compact);
   padding: 0 var(--space-sm);
   background: transparent;
   border: var(--border-width-default) solid transparent;
@@ -259,8 +272,8 @@
   position: static;
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
   min-height: 0;
   padding: 0;
   margin: 0;
@@ -296,7 +309,7 @@
   grid-template-columns: minmax(5em, 9em) minmax(2em, 1fr) minmax(6em, max-content);
   align-items: center;
   gap: var(--space-sm);
-  min-height: 26px;
+  min-height: var(--control-height-compact);
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
 }
 .api-timing-track {

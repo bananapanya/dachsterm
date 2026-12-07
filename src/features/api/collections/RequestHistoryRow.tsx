@@ -82,7 +82,8 @@ export function RequestHistoryRow({
             location,
           )
         }
-        onClick={reopen}
+        onClick={(event) => open(location, event.detail === 0 ? 'keep' : 'preview')}
+        onDoubleClick={reopen}
       >
         <span className="api-history-meta">
           <span className="api-method" data-method={entry.method}>

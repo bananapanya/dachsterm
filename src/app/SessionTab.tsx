@@ -81,13 +81,13 @@ export function SessionTab({
         role="tab"
         aria-selected={active}
         aria-label={label.length > 1 ? label.join(' ') : undefined}
-        title={repo ? gitTooltip(repo) : undefined}
+        title={repo ? gitTooltip(repo) : session.profile.name}
         onClick={select}
       >
         {!program && state.status === 'connected' && (
           <span className="tab-dot" aria-hidden="true" />
         )}
-        {session.profile.name}
+        <span className="workspace-tab-title">{session.profile.name}</span>
         {program ? <StatusBadge summary={program} /> : <ConnectionMark status={state.status} />}
         {state.status === 'connected' && <SubagentBadge list={subagents} />}
         {isRecording(log) && (
@@ -97,6 +97,7 @@ export function SessionTab({
         )}
       </button>
       <button
+        className="workspace-tab-close"
         aria-label={tr('app.sessionTab.tabClose', { name: session.profile.name })}
         // Focusing the group would mark a result seen and drop its badge, moving this button
         // away before the click ends.

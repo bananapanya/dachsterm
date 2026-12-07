@@ -31,6 +31,22 @@ const previews = (layout: Layout, id: string) =>
     .map(tabKey);
 
 describe('preview tabs', () => {
+  it('browses API requests in the focused pane without replacing file previews', () => {
+    const first = { kind: 'api', id: 'one', preview: true } as const;
+    const next = { ...first, id: 'two' };
+    const start = two(group('left', []), group('right', [first, preview('code')]), 'right');
+    expect(replacedPreview(start, next)).toBe('api:one');
+    const opened = openDocument(start, next);
+    expect(keys(opened, 'right')).toEqual(['api:two', 'file:code']);
+    expect(keys(opened, 'left')).toEqual([]);
+    expect(replacedPreview(one(findGroup(opened.root, 'right')!), preview('more'))).toBe(
+      'file:code',
+    );
+    expect(
+      replacedPreview(pinDocument(opened, 'api:two'), { ...first, id: 'three' }),
+    ).toBeUndefined();
+  });
+
   it('shares one preview between files and diffs', () => {
     const diff: DocumentRef = { kind: 'diff', id: 'd', preview: true };
     const layout = one(group('a', [session('t'), preview('f')], preview('f')));

@@ -212,12 +212,18 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
             tabIndex: 0,
             tabFocusMode: true,
             scrollbar: { horizontal: 'hidden', vertical: 'hidden', handleMouseWheel: false },
-            padding: { top: 5 },
+            lineHeight: host.current.clientHeight,
             placeholder: first.placeholder,
           }
         : {}),
     });
     editorRef.current = editor;
+    const addressLayout = first.singleLine
+      ? editor.onDidLayoutChange(({ height }) => {
+          if (height > 0 && height !== editor.getOption(monaco.editor.EditorOption.lineHeight))
+            editor.updateOptions({ lineHeight: height });
+        })
+      : undefined;
     const document = documentHandle(editor, model, (dirty) =>
       latest.current.onDirtyChange?.(dirty),
     );
@@ -237,6 +243,7 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
     else addViewActions(editor);
     latest.current.onReady?.(document.handle);
     return () => {
+      addressLayout?.dispose();
       changes.dispose();
       document.dispose();
       editorRef.current = null;

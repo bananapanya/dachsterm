@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { pendingPreviewResponse, previewSnapshot } from './api-preview-data';
 import type { CollectionTree } from '../../../src/features/api/collections/model';
 import type { RequestData } from '../../../src/features/api/request/model';
 import { applyTheme } from '../../../src/themes/adapters/css';
@@ -135,6 +136,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         purpose?: string;
         query?: { action: string };
         document: RequestData;
+        request: RequestData;
         id: number;
       },
     ) {
@@ -227,6 +229,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         case 'api_load_catalog':
           if (args.root === root && options.has('tabCatalog')) {
             if (args.query?.action === 'list') return ['Invoice'];
+            if (args.query?.action === 'history') return { items: [], baseline: null };
             if (args.query?.action === 'read') {
               const { initial } = await import('../../../src/features/api/load/model');
               return { revision: '1', document: initial() };
@@ -290,6 +293,10 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         case 'api_tree':
           return collections.get(args.root);
         case 'api_request_read':
+          if (options.has('previewTabs') && args.root === shippingRoot) {
+            const snapshot = previewSnapshot(args.path);
+            if (snapshot) return snapshot;
+          }
           if (args.root === shippingRoot)
             return {
               document: { name: 'Dispatch', method: 'POST', url: 'https://example.test/dispatch' },
@@ -322,6 +329,10 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
             collectionVerifyTls: true,
             revision: '1',
           };
+        case 'api_send':
+          if (!options.has('previewTabs')) throw new Error(command);
+          exchangeCalls.push({ command, args });
+          return pendingPreviewResponse(args.request);
         case 'api_server_measure':
           exchangeCalls.push({ command, args });
           return;

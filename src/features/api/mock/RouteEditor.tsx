@@ -44,8 +44,7 @@ export function RouteEditor({
             change(next);
             select(to);
           }}
-        />
-        <div className="form-actions">
+        >
           <button
             disabled={error || disabled}
             onClick={() => {
@@ -69,7 +68,7 @@ export function RouteEditor({
               <Icon name="trash" size={14} />
             </button>
           )}
-        </div>
+        </RouteList>
       </aside>
       <fieldset disabled={disabled} className="api-mock-inspector">
         {route && (

@@ -3,6 +3,8 @@
 }
 :root {
   --control-height: 32px;
+  --control-height-compact: 28px;
+  --control-size-icon: 24px;
   --control-gap: var(--space-xs-plus);
 }
 body {

@@ -97,7 +97,7 @@ export function RuleFields({
             </label>
           )}
           {(rule.conditions ?? []).map((c, i) => (
-            <div key={i} className="api-load-row">
+            <div key={i} className="api-load-row api-mock-condition">
               <label>
                 {t('api.mock.field')}
                 <input

@@ -104,7 +104,7 @@
   display: flex;
   position: relative;
 }
-.api-send > button:first-child {
+.api-send > button:first-child:has(+ button) {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -269,6 +269,7 @@
   display: block;
   width: 100%;
   min-width: 0;
+  min-height: var(--control-height-compact);
   border: 0;
   border-radius: 0;
   padding: 0 var(--space-sm);
@@ -420,21 +421,49 @@
   place-self: center;
   padding-inline: var(--space-md);
 }
-.api-request-shell
-  :is(.api-request-title, .api-request-address, .api-section-tabs, .api-request-fields)
-  :is(button, select, input:not([type='checkbox']):not([type='radio'])) {
-  min-height: 28px;
-  font-size: inherit;
-}
 .api-request-title {
-  min-height: 32px;
+  min-height: var(--control-height);
 }
-.api-method-picker select {
-  height: 32px;
+.api-request-title :is(button, select) {
+  height: var(--control-height-compact);
+  min-height: 0;
   padding-block: 0;
 }
+.api-request-address .api-address-input,
 .api-request-address .api-send > button {
-  height: 32px;
+  height: var(--control-height);
+}
+.api-address-input .api-method-picker,
+.api-address-input .api-method-picker select,
+.api-address-input .api-url-editor {
+  height: 100%;
+  min-height: 0;
+  padding-block: 0;
+}
+.api-section-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  min-height: 0;
+  padding-block: 0;
+  white-space: nowrap;
+}
+.api-section-tabs .api-section-dot[data-active='true'] {
+  visibility: hidden;
+}
+.api-tab-label {
+  display: inline-grid;
+}
+.api-tab-label > span {
+  grid-area: 1 / 1;
+}
+.api-tab-label > [aria-hidden]::before {
+  content: attr(data-label);
+}
+.api-tab-label > [aria-hidden] {
+  visibility: hidden;
+  font-weight: var(--font-weight-semibold);
 }
 .api-send > button:first-child {
   min-width: 5.5em;
@@ -538,6 +567,12 @@
 }
 .api-auth-variable {
   color: var(--color-text-secondary);
+}
+.api-auth-variable summary {
+  display: list-item;
+  align-content: center;
+  min-height: var(--control-height-compact);
+  cursor: pointer;
 }
 .api-auth-variable input {
   width: 100%;
@@ -645,6 +680,27 @@
 .api-address-input .api-method-picker :is(input, select) {
   width: 10.5ch;
 }
+.api-address-input .api-method-picker:has(input) {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 0;
+}
+.api-address-input .api-method-picker:has(input) select {
+  width: var(--control-size-icon);
+  padding: 0;
+  color: transparent;
+}
+.api-address-input .api-method-picker select option {
+  color: var(--color-text-primary);
+  background: var(--color-surface-panel);
+}
+.api-address-input .api-method-picker input {
+  width: 9ch;
+  min-height: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
 .api-body-editor {
   overflow: hidden;
 }
@@ -672,7 +728,26 @@
   font-size: var(--font-small);
 }
 .api-request-chrome {
+  container: request-chrome / inline-size;
   flex: none;
+}
+.api-request-context > svg {
+  display: none;
+}
+@container request-chrome (max-width: 28rem) {
+  .api-request-context > svg {
+    display: block;
+    flex: none;
+  }
+  .api-request-context > span {
+    display: none;
+  }
+  .api-request-path {
+    flex-basis: 5ch;
+  }
+  .api-request-context select {
+    max-width: 14ch;
+  }
 }
 .api-request-shell > .api-request-pane {
   flex: 1;

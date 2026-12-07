@@ -26,6 +26,7 @@ import './request.css';
 
 type Props = OriginAccess & {
   tabKey?: string;
+  onKeep?: () => void;
   create?: NewRequest;
   saveCopy?: (document: RequestData) => Promise<void>;
   root: string;
@@ -66,7 +67,14 @@ export default function RequestPane({
     !!req.draft && !!environmentState.state && !environmentState.error && (!environment || !!env),
     (value) => req.edit((doc) => ({ ...doc, settings: { ...doc.settings, origin: value } })),
   );
-  const send = (file = false) => req.send(origin.source, origin.name, file);
+  function save(...args: Parameters<typeof req.save>) {
+    actions.onKeep?.();
+    return req.save(...args);
+  }
+  const send = (file = false) => {
+    actions.onKeep?.();
+    return req.send(origin.source, origin.name, file);
+  };
   const urlHandle = useRef<{ getValue(): string } | null>(null),
     host = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<Section>('params');
@@ -109,9 +117,9 @@ export default function RequestPane({
     active,
     send,
     () => {
-      if (req.dirty || create) void req.save();
+      if (req.dirty || create) void save();
     },
-    () => void req.save(false, undefined, true),
+    () => void save(false, undefined, true),
   );
   useEffect(() => {
     const node = host.current;
@@ -170,10 +178,10 @@ export default function RequestPane({
               draft={!!create}
               disabled={(!req.dirty && !create) || req.saving || !!conflict}
               choose={
-                create || actions.saveCopy ? () => void req.save(false, undefined, true) : undefined
+                create || actions.saveCopy ? () => void save(false, undefined, true) : undefined
               }
               busy={req.saving}
-              save={(folder) => void req.save(false, folder)}
+              save={(folder) => void save(false, folder)}
             />
           </div>
           {environmentState.error && <p role="alert">{environmentState.error}</p>}
@@ -200,7 +208,7 @@ export default function RequestPane({
                       req.edit((doc) => ({ ...doc, url, params: queryRows(url, doc.params) }));
                     }
                   }}
-                  onSave={() => void req.save()}
+                  onSave={() => void save()}
                 />
               </div>
             </div>
@@ -246,13 +254,13 @@ export default function RequestPane({
         </header>
       )}
       <div className="api-request-pane" ref={host} style={grid} data-side={side}>
-        <section className="api-request-editor">
+        <section className="api-request-editor" onChange={actions.onKeep}>
           {req.notice && <p role="alert">{req.notice}</p>}
           {conflict && (
             <div className="api-conflict" role="alert">
               <span>{t('api.request.conflict')}</span>
               <button onClick={req.useDisk}>{t('api.request.reload')}</button>
-              <button disabled={req.saving} onClick={() => void req.save(true)}>
+              <button disabled={req.saving} onClick={() => void save(true)}>
                 {t('api.request.overwrite')}
               </button>
             </div>
@@ -290,9 +298,10 @@ export default function RequestPane({
                 )}
                 <RequestFields
                   collectionVerifyTls={environmentState.state?.collectionVerifyTls ?? true}
-                  refreshToken={(saveAs) =>
-                    void req.send(origin.source, origin.name, false, { saveAs })
-                  }
+                  refreshToken={(saveAs) => {
+                    actions.onKeep?.();
+                    void req.send(origin.source, origin.name, false, { saveAs });
+                  }}
                   tokenExpiry={req.tokenExpiry(origin.source)}
                   canRefresh={!!origin.source && !req.running}
                   remote={origin.picker.mode === 'remote'}
@@ -305,7 +314,7 @@ export default function RequestPane({
                   secret={req.secret}
                   setSecret={req.setSecret}
                   patch={patch}
-                  save={() => void req.save()}
+                  save={() => void save()}
                 />
               </div>
             </>

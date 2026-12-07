@@ -105,7 +105,7 @@ export async function testApiVariables(page, root) {
     const open = async (name) => {
       await page.getByRole('treeitem').filter({ hasText: name }).dblclick();
       return page.locator('.api-request-shell:visible').filter({
-        has: page.locator('.api-request-title span').filter({ hasText: '› ' + name }),
+        has: page.locator('.api-request-path').getByText(name, { exact: true }),
       });
     };
     const start = await open('시작');

@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from '../../../lib/i18n';
+import { Icon } from '../../../components/Icon';
 import { EnvironmentSelector } from '../variables/EnvironmentSelector';
 
 export function RequestContext({
@@ -22,8 +23,9 @@ export function RequestContext({
         </div>
       )}
       {(environment.environments.length > 0 || environment.edit || environment.name) && (
-        <label className="api-request-context">
+        <label className="api-request-context" title={t('api.vars.variableEnvironment')}>
           <span>{t('api.vars.variableEnvironment')}</span>
+          <Icon name="snippet" size={14} />
           <EnvironmentSelector {...environment} emptyLabel={t('api.vars.notSelected')} />
         </label>
       )}

@@ -32,7 +32,7 @@
   gap: var(--space-sm);
 }
 .api-run-modes button {
-  min-height: 32px;
+  min-height: var(--control-height);
   padding-inline: var(--space-sm);
   border: 0;
   border-bottom: var(--border-width-focus) solid transparent;
@@ -127,8 +127,8 @@
 }
 .api-run-row button {
   flex: none;
-  min-height: 24px;
-  width: 24px;
+  min-height: var(--control-size-icon);
+  width: var(--control-size-icon);
   padding: 0;
   border: 0;
   background: transparent;
@@ -198,7 +198,8 @@
   color: var(--color-text-secondary);
 }
 .api-run-data > div button {
-  min-height: 24px;
+  min-height: var(--control-height-compact);
+  padding-block: var(--space-xxs);
 }
 .api-run-advanced {
   padding-block: var(--space-sm);
@@ -206,7 +207,8 @@
 }
 .api-run-advanced summary {
   cursor: pointer;
-  padding: var(--space-xs) 0;
+  min-height: var(--control-height-compact);
+  align-content: center;
 }
 .api-run-advanced > div {
   gap: var(--space-md);

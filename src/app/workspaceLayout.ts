@@ -12,7 +12,7 @@ export type TabRef =
   | { kind: 'server'; id: string }
   | { kind: 'preview' }
   | { kind: 'review'; id: string }
-  | { kind: 'api'; id: string }
+  | { kind: 'api'; id: string; preview?: boolean }
   | { kind: 'chat'; id: string }
   | { kind: 'file'; id: string; preview?: boolean }
   | { kind: 'diff'; id: string; preview?: boolean };

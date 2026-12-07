@@ -16,7 +16,7 @@ import {
  * replaces, until something pins it. The flag travels on the tab, so moving a tab between groups
  * needs no extra handling. (`{ kind: 'preview' }` is the unrelated terminal colour preview.)
  */
-export type DocumentRef = Extract<TabRef, { kind: 'file' | 'diff' }>;
+export type DocumentRef = Extract<TabRef, { kind: 'file' | 'diff' | 'api' }>;
 
 export type DocumentPlacement = {
   /** Key of a tab that must stay on screen, such as the FTP list the file was clicked in. */
@@ -24,13 +24,16 @@ export type DocumentPlacement = {
   makeId?: MakeId;
 };
 
-const isDocument = (tab: TabRef): tab is DocumentRef => tab.kind === 'file' || tab.kind === 'diff';
+const isDocument = (tab: TabRef): tab is DocumentRef =>
+  tab.kind === 'file' || tab.kind === 'diff' || tab.kind === 'api';
 const isPreview = (tab: TabRef) => isDocument(tab) && !!tab.preview;
 const pinned = (tab: TabRef): TabRef =>
   isDocument(tab) && tab.preview ? { ...tab, preview: false } : tab;
 
 /** The group a new document goes to, or null when only a new group would keep `keepVisible` shown. */
-function documentGroup(layout: Layout, keepVisible?: string): GroupNode | null {
+function documentGroup(layout: Layout, tab: DocumentRef, keepVisible?: string): GroupNode | null {
+  if (tab.kind === 'api')
+    return groups(layout.root).find((group) => group.id === layout.focused) ?? null;
   const kept = keepVisible ? groupOfTab(layout.root, keepVisible) : undefined;
   const usable = groups(layout.root).filter((group) => group.id !== kept?.id);
   return (
@@ -42,8 +45,12 @@ function documentGroup(layout: Layout, keepVisible?: string): GroupNode | null {
   );
 }
 
-function lastPreview(group: GroupNode) {
-  return group.tabs.filter(isPreview).at(-1);
+function samePreviewFamily(a: TabRef, b: DocumentRef) {
+  return (a.kind === 'api') === (b.kind === 'api');
+}
+
+function lastPreview(group: GroupNode, tab: DocumentRef) {
+  return group.tabs.filter((item) => isPreview(item) && samePreviewFamily(item, tab)).at(-1);
 }
 
 /**
@@ -56,18 +63,21 @@ export function replacedPreview(
   placement: DocumentPlacement = {},
 ): string | undefined {
   if (!tab.preview || groupOfTab(layout.root, tabKey(tab))) return undefined;
-  const target = documentGroup(layout, placement.keepVisible);
-  const old = target && lastPreview(target);
+  const target = documentGroup(layout, tab, placement.keepVisible);
+  const old = target && lastPreview(target, tab);
   return old ? tabKey(old) : undefined;
 }
 
 /** Puts `tab` where the group's preview was, or last. Any other preview there becomes pinned. */
 function placed(group: GroupNode, tab: DocumentRef): GroupNode {
   const key = tabKey(tab);
-  const old = tab.preview ? lastPreview(group) : undefined;
+  const old = tab.preview ? lastPreview(group, tab) : undefined;
   if (!old) return { ...withActive(group, key), tabs: [...group.tabs, tab] };
   const oldKey = tabKey(old);
-  const tabs = group.tabs.map((item) => (item === old ? tab : pinned(item)));
+  const tabs = group.tabs.map((item) => {
+    if (item === old) return tab;
+    return samePreviewFamily(item, tab) ? pinned(item) : item;
+  });
   // A replaced tab no longer exists, so it cannot be what the group returns to.
   return group.active === oldKey
     ? { ...group, tabs, active: key }
@@ -88,7 +98,7 @@ export function openDocument(
       ? layout
       : { root: replaceGroup(layout.root, existing.id, () => active), focused: existing.id };
   }
-  const target = documentGroup(layout, placement.keepVisible);
+  const target = documentGroup(layout, tab, placement.keepVisible);
   if (!target) {
     const beside = groupOfTab(layout.root, placement.keepVisible!)!;
     return openBeside(layout, tab, beside.id, 'right', placement.makeId);

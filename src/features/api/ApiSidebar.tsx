@@ -319,7 +319,7 @@ export default function ApiSidebar({
             searching={!!query.trim()}
             rename={(row) => setForm(itemNameForm(row, 'rename', apply))}
             menu={itemMenu}
-            activate={(row) =>
+            activate={(row, preview) =>
               row.document
                 ? openRequest({
                     root: row.root,
@@ -330,7 +330,7 @@ export default function ApiSidebar({
                   })
                 : row.error
                   ? source(row)
-                  : openRequest(row)
+                  : openRequest(row, preview ? 'preview' : 'keep')
             }
             toggle={(row) => {
               expand(row.root, row.path, !row.expanded);

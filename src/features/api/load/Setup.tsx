@@ -119,7 +119,7 @@ export function Setup({ spec, set, mocks, paths, profiles, live, pickData, data 
               stages: spec.stages.map((stage, j) => (j === i ? { ...stage, ...v } : stage)),
             });
           return (
-            <div className="api-load-row" key={i}>
+            <div className="api-load-row api-load-stage" key={i}>
               <label>
                 {t('api.load.seconds')}
                 <input
@@ -173,7 +173,7 @@ export function Setup({ spec, set, mocks, paths, profiles, live, pickData, data 
             });
           return (
             <section key={i}>
-              <div className="api-load-row">
+              <div className="api-load-row api-load-flow">
                 <label>
                   {t('api.load.flow')}
                   <input value={s.name} onChange={(e) => edit({ name: e.target.value })} />

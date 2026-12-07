@@ -81,7 +81,7 @@
 .api-toolbar .api-search {
   flex: 1;
   min-width: 0;
-  margin-inline: 0;
+  margin: var(--space-xs) 0;
 }
 .api-toolbar button {
   width: 24px;
@@ -358,8 +358,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 24px;
-  min-height: 26px;
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
+  min-height: 0;
   padding: 0;
   color: var(--color-text-secondary);
 }
@@ -372,16 +373,4 @@
 }
 .api-history li {
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
-}
-
-.session-tab:has(.api-workspace-tab-name) [role='tab'] {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.api-workspace-tab-name {
-  max-width: min(28ch, 38vw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

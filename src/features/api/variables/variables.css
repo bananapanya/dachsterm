@@ -46,17 +46,40 @@
 .api-variable-rules {
   display: grid;
   gap: var(--space-md);
+  container-type: inline-size;
 }
 .api-variable-rules h3 {
   font-size: var(--font-body);
   margin: 0 0 var(--space-sm);
 }
 .api-extract-rule {
+  display: grid;
+  grid-template-columns: auto minmax(12ch, 1fr) minmax(12ch, 1fr) auto auto;
   margin-bottom: var(--space-xs);
 }
 .api-extract-rule input {
-  min-width: 8ch;
-  flex: 1;
+  min-width: 0;
+}
+.api-variable-rules .api-extract-rule > button {
+  display: grid;
+  place-items: center;
+  width: var(--control-size-icon);
+  height: var(--control-size-icon);
+  min-height: 0;
+  padding: 0;
+  justify-self: end;
+}
+@container (max-width: 38rem) {
+  .api-extract-rule {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .api-extract-rule > :nth-child(2) {
+    grid-column: 2 / -1;
+  }
+  .api-extract-rule select {
+    min-width: 0;
+    width: 100%;
+  }
 }
 .api-env-scroll {
   overflow: auto;
@@ -75,6 +98,14 @@
 .api-env-matrix input:not([type='checkbox']) {
   width: 18ch;
 }
+.api-env-matrix th button {
+  white-space: nowrap;
+}
+.api-env-matrix td:last-child > button {
+  width: var(--control-height-compact);
+  min-height: var(--control-height-compact);
+  padding: 0;
+}
 .api-env-cell {
   display: grid;
   gap: var(--space-xs);
@@ -84,6 +115,14 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+.api-cert-dialog .api-fields > button {
+  justify-self: start;
+}
+.api-cert-dialog .api-file-field > button {
+  flex: none;
+  width: var(--control-height);
+  padding: 0;
 }
 .api-cert-dialog .api-fields .api-cert-verify {
   display: flex;

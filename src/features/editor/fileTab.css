@@ -63,11 +63,6 @@
   overflow: hidden;
 }
 
-.tab-dirty {
-  margin-right: var(--space-xs);
-  color: var(--color-status-warning);
-}
-
 .file-conflict {
   display: flex;
   flex: none;

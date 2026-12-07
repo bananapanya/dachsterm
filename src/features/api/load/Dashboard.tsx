@@ -252,41 +252,43 @@ export function Dashboard({
       )}
       {last.message && <p>{last.message}</p>}
       {range && selected.length > 0 && (
-        <section>
+        <section className="api-load-range">
           <strong>
             {number(selected[0].elapsed)}–{number(selected.at(-1)!.elapsed)} s
           </strong>{' '}
           <button onClick={() => setRange(null)}>{t('api.load.clearRange')}</button>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('api.load.flow')}</th>
-                <th>{t('api.load.count')}</th>
-                <th>{t('api.load.errors')}</th>
-                <th>{t('api.load.mean')}</th>
-                <th>p95 ≤ ms</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.keys(last.requests).map((k) => {
-                const rows = selected.flatMap((p) => p.byRequestInterval?.[k] ?? []),
-                  count = rows.reduce((n, v) => n + v.count, 0);
-                return (
-                  <tr key={k}>
-                    <th>{k}</th>
-                    <td>{count}</td>
-                    <td>{rows.reduce((n, v) => n + v.errors, 0)}</td>
-                    <td>
-                      {number(
-                        count ? rows.reduce((n, v) => n + v.count * v.mean, 0) / count : null,
-                      )}
-                    </td>
-                    <td>{number(percentileBound(rows, 0.95))}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="api-load-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('api.load.flow')}</th>
+                  <th>{t('api.load.count')}</th>
+                  <th>{t('api.load.errors')}</th>
+                  <th>{t('api.load.mean')}</th>
+                  <th>p95 ≤ ms</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.keys(last.requests).map((k) => {
+                  const rows = selected.flatMap((p) => p.byRequestInterval?.[k] ?? []),
+                    count = rows.reduce((n, v) => n + v.count, 0);
+                  return (
+                    <tr key={k}>
+                      <th>{k}</th>
+                      <td>{count}</td>
+                      <td>{rows.reduce((n, v) => n + v.errors, 0)}</td>
+                      <td>
+                        {number(
+                          count ? rows.reduce((n, v) => n + v.count * v.mean, 0) / count : null,
+                        )}
+                      </td>
+                      <td>{number(percentileBound(rows, 0.95))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       <div className="api-load-table">
@@ -318,26 +320,28 @@ export function Dashboard({
       {m.raw && (
         <details>
           <summary>{t('api.load.rawTimes')}</summary>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('api.load.flow')}</th>
-                {latencies.map((k) => (
-                  <th key={k}>{k === 'p999' ? 'p99.9' : k}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.map(([name, v]) => (
-                <tr key={name}>
-                  <th>{name}</th>
+          <div className="api-load-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('api.load.flow')}</th>
                   {latencies.map((k) => (
-                    <td key={k}>{number(v.raw?.[k])}</td>
+                    <th key={k}>{k === 'p999' ? 'p99.9' : k}</th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {table.map(([name, v]) => (
+                  <tr key={name}>
+                    <th>{name}</th>
+                    {latencies.map((k) => (
+                      <td key={k}>{number(v.raw?.[k])}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </details>
       )}
       <details>

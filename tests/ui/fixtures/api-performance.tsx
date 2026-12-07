@@ -27,6 +27,7 @@ function MetricFixture() {
     p999: 14,
     max: 14,
     rawP95: 8,
+    raw: { p50: 6, p75: 7, p90: 8, p95: 8, p99: 12, p999: 12, max: 12, mean: 7 },
     statuses: { '200': 7, '503': 1 },
     histogram: [
       [8, 6],
@@ -46,6 +47,31 @@ function MetricFixture() {
     target: 8,
     missed: 0,
   }));
+  if (new URLSearchParams(location.search).has('dashboard')) {
+    const observed = events.map((point) => ({
+      ...point,
+      observers: [
+        {
+          profileId: 'observed',
+          name: 'Sample API',
+          namespace: 'staging',
+          pods: [
+            {
+              name: 'orders-integration-service-reconciliation-worker-replica-8fbbcdb45-92swq',
+              cpuMillis: 16,
+              memoryBytes: 0,
+              restarts: 0,
+            },
+          ],
+        },
+      ],
+    }));
+    return (
+      <section className="api-load-pane">
+        <Dashboard points={observed} last={observed[2]} />
+      </section>
+    );
+  }
   return (
     <>
       <RouteEditor routes={routes} change={setRoutes} invalid={setInvalid} disabled={false} />

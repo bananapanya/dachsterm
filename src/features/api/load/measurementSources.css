@@ -21,8 +21,9 @@
 .api-measure-source-heading button {
   display: grid;
   place-items: center;
-  min-height: 24px;
-  padding: var(--space-xs);
+  width: var(--control-size-icon);
+  min-height: var(--control-size-icon);
+  padding: 0;
   border-color: transparent;
   background: transparent;
   color: var(--color-text-secondary);
@@ -34,7 +35,7 @@
 }
 .api-measure-source-tabs button {
   flex: 1;
-  min-height: 28px;
+  min-height: var(--control-height-compact);
   padding: var(--space-xs);
   background: transparent;
   border: 0;

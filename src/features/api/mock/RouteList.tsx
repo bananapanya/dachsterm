@@ -1,5 +1,5 @@
 import { Icon } from '../../../components/Icon';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import type { Route } from './model';
 
@@ -10,6 +10,7 @@ export function RouteList({
   lockSelection,
   choose,
   move,
+  children,
 }: {
   routes: Route[];
   selected: number;
@@ -17,6 +18,7 @@ export function RouteList({
   lockSelection: boolean;
   choose: (index: number) => void;
   move: (from: number, to: number) => void;
+  children: ReactNode;
 }) {
   const t = useTranslation();
   const list = useRef<HTMLDivElement>(null);
@@ -59,32 +61,35 @@ export function RouteList({
           </li>
         ))}
       </ul>
-      {routes.length > 1 && (
-        <div className="form-actions">
-          <button
-            type="button"
-            title={t('api.mock.moveRouteUp')}
-            aria-label={t('api.mock.moveRouteUp')}
-            disabled={locked || selected <= 0}
-            onClick={() => move(selected, selected - 1)}
-          >
-            <span className="route-up">
-              <Icon name="chevron" size={13} />
-            </span>
-          </button>
-          <button
-            type="button"
-            title={t('api.mock.moveRouteDown')}
-            aria-label={t('api.mock.moveRouteDown')}
-            disabled={locked || selected >= routes.length - 1}
-            onClick={() => move(selected, selected + 1)}
-          >
-            <span className="route-down">
-              <Icon name="chevron" size={13} />
-            </span>
-          </button>
-        </div>
-      )}
+      <div className="form-actions">
+        {children}
+        {routes.length > 1 && (
+          <>
+            <button
+              type="button"
+              title={t('api.mock.moveRouteUp')}
+              aria-label={t('api.mock.moveRouteUp')}
+              disabled={locked || selected <= 0}
+              onClick={() => move(selected, selected - 1)}
+            >
+              <span className="route-up">
+                <Icon name="chevron" size={13} />
+              </span>
+            </button>
+            <button
+              type="button"
+              title={t('api.mock.moveRouteDown')}
+              aria-label={t('api.mock.moveRouteDown')}
+              disabled={locked || selected >= routes.length - 1}
+              onClick={() => move(selected, selected + 1)}
+            >
+              <span className="route-down">
+                <Icon name="chevron" size={13} />
+              </span>
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,4 +1,7 @@
 .api-load-pane {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
   height: 100%;
   overflow: auto;
   padding: var(--space-md);
@@ -33,6 +36,55 @@
 .api-load-row input[type='number'] {
   width: 7em;
 }
+.api-load-setup > fieldset {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+}
+.api-load-setup > fieldset > button {
+  justify-self: start;
+}
+.api-load-setup ol:empty {
+  display: none;
+}
+.api-load-stage,
+.api-load-flow {
+  display: grid;
+  align-items: end;
+}
+.api-load-stage {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto var(--control-height);
+}
+.api-load-flow {
+  grid-template-columns: minmax(0, 1fr) minmax(7ch, 0.4fr) var(--control-height);
+}
+:is(.api-load-stage, .api-load-flow) > label:not(:has(input[type='checkbox'])) {
+  display: grid;
+  min-width: 0;
+}
+:is(.api-load-stage, .api-load-flow) input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+}
+.api-load-stage label:has(input[type='checkbox']) {
+  min-height: var(--control-height);
+  white-space: nowrap;
+}
+.api-load-stage input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+:is(.api-load-stage, .api-load-flow) > button {
+  width: var(--control-height);
+  padding: 0;
+  justify-self: end;
+}
+@container (max-width: 22rem) {
+  .api-load-stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .api-load-curve {
   width: min(32rem, 100%);
   height: 5rem;
@@ -42,7 +94,16 @@
   cursor: ns-resize;
 }
 .api-load-history {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height-compact);
+}
+.api-load-history input[type='checkbox'] {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
 }
 .api-load-pane table {
   border-collapse: collapse;
@@ -56,6 +117,31 @@
 }
 .api-load-table {
   overflow-x: auto;
+}
+.api-load-dashboard {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.api-load-dashboard > details > summary {
+  line-height: var(--control-height);
+  cursor: pointer;
+}
+.api-load-dashboard input[type='range'] {
+  min-height: var(--control-height);
+}
+.api-load-dashboard label select {
+  max-width: 100%;
+}
+.api-load-dashboard > section {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.api-load-range > button {
+  justify-self: start;
+}
+.api-load-dashboard > details,
+.api-load-range {
+  min-width: 0;
 }
 .api-load-graphs {
   display: grid;

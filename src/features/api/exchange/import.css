@@ -31,6 +31,12 @@
 .api-import-file details {
   margin-top: var(--space-sm);
 }
+.api-import-file summary,
+.api-import-connection summary {
+  min-height: var(--control-height-compact);
+  align-content: center;
+  cursor: pointer;
+}
 .api-import-file details button {
   margin-top: var(--space-xs);
 }

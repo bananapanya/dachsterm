@@ -46,24 +46,29 @@
 .tab-strip {
   position: absolute;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-start;
-  gap: var(--space-xs);
+  gap: 0;
   padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
+  /* A native horizontal scrollbar otherwise takes height from only the overflowing groups. */
+  scrollbar-width: none;
+  scroll-padding-inline-end: var(--control-height);
   background: var(--window-subtle, var(--color-surface-subtle));
   border-bottom: var(--border-width-default) solid var(--color-border-subtle);
 }
+.tab-strip::-webkit-scrollbar {
+  display: none;
+}
 .session-tab {
+  position: relative;
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: min(8rem, 70%);
+  max-width: 12rem;
   height: 100%;
   align-items: center;
-  /* The transparent top edge matches the selection underline so the title sits in the middle. */
-  border-top: var(--border-width-focus) solid transparent;
-  border-bottom: var(--border-width-focus) solid transparent;
   border-right: var(--border-width-default) solid var(--color-border-subtle);
   font-size: var(--font-small);
   touch-action: none;
@@ -87,8 +92,12 @@
 .session-tab.attention-error [role='tab'] {
   color: var(--color-status-error);
 }
-.tab-strip.focused-group .session-tab.selected {
-  border-bottom-color: var(--color-action-primary);
+.tab-strip.focused-group .session-tab.selected::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: var(--border-width-focus) solid var(--color-action-primary);
+  pointer-events: none;
 }
 /* The bar is shorter than the common 32px control, so its buttons fill it instead. */
 .session-tab button,
@@ -105,9 +114,46 @@
 .session-tab small {
   margin-left: var(--space-sm);
   font-size: var(--font-caption);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .session-tab [role='tab'] {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
   gap: var(--space-xs);
+  padding-inline: var(--space-sm) var(--space-xs);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.workspace-tab-title {
+  min-width: min(3ch, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-tab .workspace-tab-close {
+  flex: 0 0 var(--control-size-icon, var(--space-xl));
+  display: grid;
+  place-content: center;
+  padding: 0;
+}
+.workspace-tab-close > span {
+  grid-area: 1 / 1;
+}
+.tab-dirty {
+  color: var(--color-status-warning);
+}
+.session-tab .workspace-tab-close:has(.tab-dirty) {
+  opacity: 1;
+}
+.workspace-tab-close:has(.tab-dirty) .tab-cross,
+.session-tab:is(:hover, :focus-within) .tab-dirty {
+  visibility: hidden;
+}
+.session-tab:is(:hover, :focus-within) .tab-cross {
+  visibility: visible;
 }
 /* Buttons appear only when the pointer or keyboard is there, so the bar stays plain. */
 .session-tab button:not([role='tab']),

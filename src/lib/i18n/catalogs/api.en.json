@@ -1,4 +1,6 @@
 {
+  "api.tab.draft": "Unsaved draft",
+  "api.tab.preview": "Preview · Double-click to keep this tab",
   "api.request.checks": "Checks",
   "api.check.ruleNumber": "Check {number}",
   "api.check.add": "Add assertion",

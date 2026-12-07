@@ -25,6 +25,7 @@
   "api.tcp.field": "Record field",
   "api.tcp.pattern": "Match value",
   "api.tcp.reply": "Reply",
+  "api.tcp.replyFormat": "Reply format",
   "api.tcp.text": "Text",
   "api.tcp.layout": "Record",
   "api.tcp.addRule": "Add response rule",

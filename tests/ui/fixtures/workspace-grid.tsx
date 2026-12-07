@@ -43,7 +43,9 @@ function Cell({ name, state }: { name: string; state: CellState }) {
 const names = ['a', 'b', 'c', 'd'];
 const params = new URLSearchParams(location.search);
 const count = Number(params.get('tabs') ?? names.length);
-const order: TabRef[] = names.slice(0, count).map((tabId) => ({ kind: 'session', tabId }));
+const headers = params.has('headers') ? await import('./workspace-tab-headers') : null;
+const order: TabRef[] =
+  headers?.tabs ?? names.slice(0, count).map((tabId) => ({ kind: 'session', tabId }));
 
 function Fixture() {
   const workspace = useWorkspaceLayout();
@@ -55,6 +57,13 @@ function Fixture() {
   const renderTab = (tab: TabRef, group: GroupNode) => {
     const key = tabKey(tab);
     const name = tab.kind === 'session' ? tab.tabId : key;
+    if (headers)
+      return headers.render(
+        tab,
+        group.active === key,
+        () => workspace.select(group.id, key),
+        () => workspace.close(key),
+      );
     return (
       <PlainTab
         tabKey={key}

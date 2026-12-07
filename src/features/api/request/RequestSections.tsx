@@ -1,5 +1,6 @@
 import { useTranslation } from '../../../lib/i18n';
 import type { RequestData } from './model';
+import { ApiTabLabel, revealFocusedTab } from '../ApiTabLabel';
 import { sections, type Section } from './RequestFields';
 
 export function RequestSections({
@@ -33,7 +34,12 @@ export function RequestSections({
     }
   };
   return (
-    <nav className="api-section-tabs" role="tablist" aria-label={t('api.request.request')}>
+    <nav
+      onFocus={revealFocusedTab}
+      className="api-section-tabs"
+      role="tablist"
+      aria-label={t('api.request.request')}
+    >
       {sections.map((k) => (
         <button
           role="tab"
@@ -43,11 +49,13 @@ export function RequestSections({
           key={k}
           onClick={() => setSection(k)}
         >
-          {k === 'body' && draft.soap ? t('api.soap.envelope') : t(`api.request.${k}`)}
-          {k !== section && hasContent(k) && (
-            <span className="api-section-dot" aria-hidden="true" />
+          <ApiTabLabel>
+            {(k === 'body' && draft.soap ? t('api.soap.envelope') : t(`api.request.${k}`)) +
+              (k === 'headers' && draft.headers?.length ? ' (' + draft.headers.length + ')' : '')}
+          </ApiTabLabel>
+          {hasContent(k) && (
+            <span className="api-section-dot" data-active={k === section} aria-hidden="true" />
           )}
-          {k === 'headers' && draft.headers?.length ? ' (' + draft.headers.length + ')' : ''}
         </button>
       ))}
     </nav>
