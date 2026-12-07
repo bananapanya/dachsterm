@@ -24,7 +24,6 @@
 | ID | 심각도 | 상태 | 내용 | 조치 | 규모 |
 |---|---|---|---|---|---|
 | U1 | 높음 | 확인 | 사이드바의 상태와 화면을 `WorkspaceSidebar.tsx`로 옮겼다. `src/app/App.tsx`는 619줄로 상한(400줄)을 넘는다 | 탭·연결 흐름·다이얼로그를 훅과 컴포넌트로 계속 분리 | L |
-| U2 | 높음 | 확인 | `features/files/FilePanel.tsx` 880줄 중 `ConnectedFiles` 한 함수가 대부분이고 `useState` 27개다. `operation` 문자열 상태가 상태기계 역할을 한다 | 판별 유니온, 편집 트레이·압축 다이얼로그·메뉴 분리 | L |
 | U3 | 높음 | 확인 | IPC 계약 부재. `call('명령')`의 이름과 응답에 타입 검사가 없다 | `lib/commands.ts`의 `CommandMap`, 이후 tauri-specta 검토 | M |
 | U5 | 중간 | 확인 | 한 값을 쓰고 읽는 곳은 `lib/saveSetting.ts`의 `saveSetting`·`readSetting`으로 모았다. 저장한 JSON을 읽어 검사하는 곳과 여러 키를 함께 쓰는 곳 등 24개 파일은 아직 `localStorage`를 직접 쓴다. busy·try/finally 반복(보고) | JSON 읽기 헬퍼, `useAsyncAction`, `<Notice>` | M |
 | U6 | 중간 | 보고 | CSS 소유권: `src/app/styles.css`(1247줄)와 `workspace.css`(418줄)에 파일 내·파일 간 선택자 중복과 미사용 규칙이 있다 | 미사용 제거 → 기능별 이동 → `@layer`. 시각 회귀 위험이 가장 크다 | L |
@@ -58,7 +57,7 @@
 | 2 | 네이티브 검사 안정화 | T5 |
 | 4 | IPC 타입과 공통 훅 | U3, U5 |
 | 5 | 터미널 통합 | B1 |
-| 6 | App·FilePanel 분해 | U1, U2 |
+| 6 | App의 탭·연결 흐름·다이얼로그 분리 | U1 |
 | 7 | 전송 엔진과 CSS | B4, U6 |
 
 4단계 이후는 실제 OpenSSH·FTP 회귀 검사가 전제다. B3, B5, B8은 관련 단계에서 함께 처리한다.

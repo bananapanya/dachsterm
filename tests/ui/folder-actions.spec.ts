@@ -113,6 +113,54 @@ test('an SSH folder opens a new tab there and takes no editor', async ({ page })
   expect(result.location).toBe('/home/u');
 });
 
+test('renaming keeps the original file when the terminal changes directory during confirmation', async ({
+  page,
+}) => {
+  await open(page, 'tab=ssh&follow');
+  await row(page, 'notes.txt').click();
+  await page.keyboard.press('F2');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('textbox').fill('next.txt');
+  await page.evaluate(() => window.__followRemoteDirectory('/home/u/project'));
+  const bar = page.locator('.files [data-path]').first();
+  await expect(bar).toHaveAttribute('data-path', '/home/u/project');
+  await dialog.getByRole('button', { name: '바꾸기', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect((await record(page)).changes).toEqual([
+    {
+      id: 'connection-1',
+      operation: 'rename',
+      path: '/home/u/notes.txt',
+      value: '/home/u/next.txt',
+    },
+  ]);
+  await expect(bar).toHaveAttribute('data-path', '/home/u/project');
+});
+
+test('renaming after deselecting a row acts on the remaining selection', async ({ page }) => {
+  await open(page, 'tab=ftp');
+  const notes = row(page, 'notes.txt');
+  const project = row(page, 'project');
+  await notes.click();
+  await project.click({ modifiers: ['ControlOrMeta'] });
+  await project.click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('F2');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toHaveValue('notes.txt');
+  await dialog.getByRole('textbox').fill('next.txt');
+  await dialog.getByRole('button', { name: '바꾸기', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect((await record(page)).changes).toEqual([
+    {
+      id: 'connection-1',
+      operation: 'rename',
+      path: '/home/u/notes.txt',
+      value: '/home/u/next.txt',
+    },
+  ]);
+});
+
 test('a tmux connection takes a path but opens no terminal in a folder', async ({ page }) => {
   await open(page, 'tab=tmux');
   await folderMenu(page);
