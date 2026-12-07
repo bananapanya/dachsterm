@@ -1,3 +1,5 @@
+import type { CheckRule } from '../request/checkRules';
+
 export type HttpHeader = { name: string; value: string };
 export type HttpHop = {
   url: string;
@@ -19,7 +21,7 @@ export type AddCheck = (
   expected: string | null,
 ) => void;
 export type HttpResponse = {
-  checks?: { label: string; passed: boolean }[];
+  checks?: CheckVerdict[];
   oauth?: { expiresIn: number | null };
   status: number;
   reason: string;
@@ -46,3 +48,23 @@ export type AddExtraction = (
   expression: string,
   name: string,
 ) => void;
+export type CheckDetail = Pick<CheckRule, 'target' | 'selector' | 'op'> & {
+  expected?: string;
+  actual?: string;
+  state:
+    | 'value'
+    | 'masked'
+    | 'missing'
+    | 'present'
+    | 'unavailable'
+    | 'schemaValid'
+    | 'schemaInvalid'
+    | 'schemaMissing'
+    | 'schemaUnreadable';
+};
+export type CheckVerdict = {
+  label: string;
+  passed: boolean;
+  kind?: 'extraction';
+  detail?: CheckDetail;
+};

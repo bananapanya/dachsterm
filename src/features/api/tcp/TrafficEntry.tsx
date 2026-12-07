@@ -30,6 +30,8 @@ export function TrafficEntry({
 }) {
   const t = useTranslation();
   const time = new Date(e.timeMs);
+  const checks = (e.checks ?? []).filter((r) => r.kind !== 'extraction');
+  const passed = checks.filter((r) => r.passed).length;
   return (
     <li className="tcp-traffic-entry">
       <header>
@@ -67,12 +69,17 @@ export function TrafficEntry({
       ) : (
         <code>{shown(e, view)}</code>
       )}
-      {e.checks?.map((r, i) => (
-        <small key={i} title={t(r.passed ? 'api.check.pass' : 'api.check.fail')}>
-          {' '}
-          {r.passed ? '✓' : '×'} {r.label}
-        </small>
-      ))}
+      {checks.length > 0 && (
+        <small>{t('api.check.result.counts', { passed, failed: checks.length - passed })}</small>
+      )}
+      {e.checks
+        ?.filter((r) => r.kind === 'extraction')
+        .map((r, i) => (
+          <small key={i} title={t(r.passed ? 'api.check.pass' : 'api.check.fail')}>
+            {' '}
+            {r.passed ? '✓' : '×'} {r.label}
+          </small>
+        ))}
     </li>
   );
 }

@@ -1,115 +1,15 @@
 import { Distribution, percentileBound } from './Distribution';
 import { Capacity } from './Capacity';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from '../../../lib/i18n';
 import { number, pointMetric, pct, rate, type Event, type Point, type Metric } from './model';
 import { latencies, columns, headings, metricRows } from './report';
 import { Observers } from './Observers';
 import { TimelineNavigation } from './TimelineNavigation';
+import { statusSeries } from './statusSeries';
+import { LoadGraph, type Line } from './LoadGraph';
+import './loadResults.css';
 
-type Line = { label: string; values: (number | null)[] };
-function graph(
-  series: Line[],
-  xs: number[],
-  cursor: number,
-  onMove: (i: number) => void,
-  onRange: (from: number, to: number) => void,
-) {
-  return <Graph series={series} xs={xs} cursor={cursor} move={onMove} range={onRange} />;
-}
-function Graph({
-  series,
-  xs,
-  cursor,
-  move,
-  range,
-}: {
-  series: Line[];
-  xs: number[];
-  cursor: number;
-  move: (n: number) => void;
-  range: (a: number, b: number) => void;
-}) {
-  const [start, setStart] = useState<number | null>(null);
-  const max = series.reduce((v, s) => s.values.reduce<number>((a, b) => Math.max(a, b ?? 0), v), 1);
-  const last = xs.at(-1) || 1,
-    step = Math.max(1, Math.ceil(xs.length / 520));
-  const position = (x: number, w: number) => {
-    const at = Math.max(0, Math.min(1, x / w)) * last;
-    const i = xs.findIndex((v) => v >= at);
-    return i < 0 ? xs.length - 1 : i;
-  };
-  return (
-    <figure>
-      <figcaption>
-        {series.map((s, i) => (
-          <span key={s.label} style={{ color: 'var(--chart-series-' + (i % 4) + ')' }}>
-            {s.label} {number(s.values[cursor])}{' '}
-          </span>
-        ))}{' '}
-        · {number(xs[cursor])} s
-      </figcaption>
-      <svg
-        role="img"
-        aria-label={series.map((s) => s.label).join(', ')}
-        viewBox="0 0 400 60"
-        preserveAspectRatio="none"
-        onPointerDown={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          setStart(position(e.clientX - r.left, r.width));
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          move(position(e.clientX - r.left, r.width));
-        }}
-        onPointerUp={(e) => {
-          const r = e.currentTarget.getBoundingClientRect(),
-            end = position(e.clientX - r.left, r.width);
-          if (start != null && start !== end) range(Math.min(start, end), Math.max(start, end));
-          setStart(null);
-        }}
-      >
-        {series.map((s, index) => {
-          let drawing = false;
-          const path: string[] = [];
-          s.values.forEach((y, i) => {
-            if (y == null) {
-              drawing = false;
-              return;
-            }
-            if (i % step !== 0 && i !== xs.length - 1) return;
-            path.push(
-              (drawing ? 'L' : 'M') +
-                ((400 * xs[i]) / last).toFixed(2) +
-                ' ' +
-                (58 - (56 * y) / max).toFixed(2),
-            );
-            drawing = true;
-          });
-          return (
-            <path
-              key={s.label}
-              fill="none"
-              stroke={'var(--chart-series-' + (index % 4) + ')'}
-              vectorEffect="non-scaling-stroke"
-              d={path.join(' ')}
-            />
-          );
-        })}
-        {cursor >= 0 && (
-          <line
-            x1={(400 * xs[cursor]) / last}
-            x2={(400 * xs[cursor]) / last}
-            y1="0"
-            y2="60"
-            stroke="var(--chart-grid)"
-          />
-        )}
-      </svg>
-    </figure>
-  );
-}
 export function Dashboard({
   points,
   last,
@@ -144,10 +44,35 @@ export function Dashboard({
       }),
     };
   });
-  const chart = (lines: Line[]) => graph(lines, x, cursor, setHover, (a, b) => setRange([a, b]));
+  const chart = (lines: Line[], title?: string) => (
+    <LoadGraph
+      series={lines}
+      title={title}
+      xs={x}
+      cursor={cursor}
+      move={setHover}
+      range={(a, b) => setRange([a, b])}
+    />
+  );
+  const otherCodes = t('api.load.otherCodes');
+  const statuses = useMemo(
+    () => statusSeries(points, request, otherCodes),
+    [points, request, otherCodes],
+  );
   const table = metricRows(last),
     m = (request ? last.requests[request] : last.total) ?? last.total;
   const selected = range ? points.slice(range[0], range[1] + 1) : [];
+  const latest = metrics.at(-1);
+  const summary = [
+    [t('api.load.count'), number(m.count)],
+    [
+      t('api.measure.completionRate'),
+      number(points.length ? rate(latest?.count ?? 0, seconds(points.length - 1)) : null) + ' RPS',
+    ],
+    [t('api.measure.failures'), number(pct(m)) + '%'],
+    ['p95', t('api.measure.ms', { value: number(m.p95) })],
+    ['p99', t('api.measure.ms', { value: number(m.p99) })],
+  ];
   const hist = m.histogram ?? [],
     total = hist.reduce((n, [, v]) => n + v, 0);
   let sum = 0;
@@ -158,56 +83,86 @@ export function Dashboard({
   }
   return (
     <section className="api-load-dashboard">
-      <p>
-        {t('api.load.headline', {
-          count: last.total.count,
-          rate: number(rate(last.interval.count, seconds(Math.max(0, points.length - 1)))),
-          error: number(pct(last.total)),
-        })}{' '}
-        · p95 {number(m.p95)} ms · p99 {number(m.p99)} ms
-      </p>
-      <label>
-        {t('api.load.flow')}{' '}
-        <select value={request} onChange={(e) => choose(e.target.value)}>
-          <option value="">{t('api.load.all')}</option>
-          {Object.keys(last.requests).map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
+      <div className="api-load-report-heading">
+        <h3>{t('api.measure.results')}</h3>
+        <label className="api-load-request-filter">
+          {t('api.load.flow')}{' '}
+          <select value={request} onChange={(e) => choose(e.target.value)}>
+            <option value="">{t('api.load.all')}</option>
+            {Object.keys(last.requests).map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <dl className="api-load-kpis">
+        {summary.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       {points.length > 0 && (
         <TimelineNavigation seconds={x} cursor={cursor} move={setHover} select={setRange} />
       )}
       {points.length > 0 && (
-        <div className="api-load-graphs">
-          {chart([
-            measure('RPS', (v, i) => rate(v.count, seconds(i))),
-            { label: t('api.load.active'), values: points.map((p) => p.active) },
-          ])}
-          {chart([
-            measure('p50 ms', (v) => v.p50),
-            measure('p95 ms', (v) => v.p95),
-            measure('p99 ms', (v) => v.p99),
-            ...overlay,
-          ])}
-          {chart([measure(t('api.load.errors') + ' %', pct)])}
-          {chart([
-            measure('TX B/s', (v, i) => rate(v.sentBytes, seconds(i))),
-            measure('RX B/s', (v, i) => rate(v.bytes, seconds(i))),
-          ])}
-          {chart([
-            { label: 'CPU %', values: points.map((p) => p.generator?.cpu ?? null) },
-            { label: t('api.load.missed'), values: points.map((p) => p.missed) },
-          ])}
-        </div>
+        <>
+          <div className="api-load-graphs">
+            {chart(
+              [
+                measure('RPS', (v, i) => rate(v.count, seconds(i))),
+                { label: t('api.load.active'), values: points.map((p) => p.active) },
+              ],
+              t('api.measure.rateTrend'),
+            )}
+            {chart(
+              [
+                measure('p50 ms', (v) => v.p50),
+                measure('p95 ms', (v) => v.p95),
+                measure('p99 ms', (v) => v.p99),
+                ...overlay,
+              ],
+              t('api.load.latencyTrend'),
+            )}
+            {chart([measure(t('api.load.errors') + ' %', pct)], t('api.measure.failures'))}
+            {chart(
+              [
+                measure('TX B/s', (v, i) => rate(v.sentBytes, seconds(i))),
+                measure('RX B/s', (v, i) => rate(v.bytes, seconds(i))),
+              ],
+              t('api.load.traffic'),
+            )}
+            {chart(
+              [
+                { label: 'CPU %', values: points.map((p) => p.generator?.cpu ?? null) },
+                { label: t('api.load.missed'), values: points.map((p) => p.missed) },
+              ],
+              t('api.load.generator'),
+            )}
+            {statuses.length ? (
+              chart(statuses, t('api.load.statusTrend'))
+            ) : (
+              <figure className="api-load-graph">
+                <figcaption>
+                  <strong>{t('api.load.statusTrend')}</strong>
+                </figcaption>
+                <p className="api-load-note">{t('api.load.noStatusCodes')}</p>
+              </figure>
+            )}
+          </div>
+          {last.generator && (
+            <p className="api-load-note">
+              {t('api.load.generator')} · CPU {number(last.generator.cpu)} % ·{' '}
+              {number(last.generator.memory / 1048576)} MiB
+            </p>
+          )}
+        </>
       )}
+      {!points.length && <p className="api-load-note">{t('api.load.noTimeline')}</p>}
       {(last.missed > 0 || (last.generator?.cpu ?? 0) > 90) && (
         <p role="status">{t('api.load.lowConfidence')}</p>
       )}
-      <p>
-        {t('api.load.generator')} · CPU {number(last.generator?.cpu)} % ·{' '}
-        {number(last.generator?.memory == null ? undefined : last.generator.memory / 1048576)} MiB
-      </p>
       {!!last.criteria?.length && (
         <p>
           {t('api.load.criteria')} ·{' '}
@@ -344,36 +299,40 @@ export function Dashboard({
           </div>
         </details>
       )}
-      <details>
-        <summary>{t('api.load.distribution')}</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>≤ ms</th>
-              <th>{t('api.load.count')}</th>
-              <th>CDF %</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bins.map(({ upper, count, cumulative }) => (
-              <tr key={upper}>
-                <td>{number(upper)}</td>
-                <td>{count}</td>
-                <td>{number(cumulative)}</td>
+      {hist.length > 0 && (
+        <details>
+          <summary>{t('api.load.distribution')}</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>≤ ms</th>
+                <th>{t('api.load.count')}</th>
+                <th>CDF %</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-      <p>
-        HTTP{' '}
-        {Object.entries(m.statuses)
-          .map(([k, v]) => k + ' × ' + v)
-          .join(' · ')}{' '}
-        {Object.entries(m.errorTypes)
-          .map(([k, v]) => k + ' × ' + v)
-          .join(' · ')}
-      </p>
+            </thead>
+            <tbody>
+              {bins.map(({ upper, count, cumulative }) => (
+                <tr key={upper}>
+                  <td>{number(upper)}</td>
+                  <td>{count}</td>
+                  <td>{number(cumulative)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      {(Object.keys(m.statuses).length > 0 || Object.keys(m.errorTypes).length > 0) && (
+        <p className="api-load-note">
+          HTTP{' '}
+          {Object.entries(m.statuses)
+            .map(([k, v]) => k + ' × ' + v)
+            .join(' · ')}{' '}
+          {Object.entries(m.errorTypes)
+            .map(([k, v]) => k + ' × ' + v)
+            .join(' · ')}
+        </p>
+      )}
     </section>
   );
 }

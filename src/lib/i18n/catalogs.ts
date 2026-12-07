@@ -15,6 +15,8 @@ import apiExchangeKo from './catalogs/apiExchange.ko.json' with { type: 'json' }
 import apiExchangeEn from './catalogs/apiExchange.en.json' with { type: 'json' };
 import apiEn from './catalogs/api.en.json' with { type: 'json' };
 import apiRequestKo from './catalogs/apiRequest.ko.json' with { type: 'json' };
+import checkEditorKo from './catalogs/checkEditor.ko.json' with { type: 'json' };
+import checkEditorEn from './catalogs/checkEditor.en.json' with { type: 'json' };
 import apiRequestEn from './catalogs/apiRequest.en.json' with { type: 'json' };
 import apiVariablesKo from './catalogs/apiVariables.ko.json' with { type: 'json' };
 import apiVariablesEn from './catalogs/apiVariables.en.json' with { type: 'json' };
@@ -73,6 +75,7 @@ export const ko = {
   ...apiRunnerKo,
   ...apiExchangeKo,
   ...apiRequestKo,
+  ...checkEditorKo,
   ...apiVariablesKo,
   ...agentsKo,
   ...agentMonitorKo,
@@ -107,6 +110,7 @@ export const en = {
   ...apiRunnerEn,
   ...apiExchangeEn,
   ...apiRequestEn,
+  ...checkEditorEn,
   ...apiVariablesEn,
   ...agentsEn,
   ...agentMonitorEn,

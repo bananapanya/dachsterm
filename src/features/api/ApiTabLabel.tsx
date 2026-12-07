@@ -2,6 +2,10 @@ import type { FocusEvent } from 'react';
 
 /** Reveal the entire focused label without scrolling the request or response panel. */
 export function revealFocusedTab({ currentTarget, target }: FocusEvent<HTMLElement>) {
+  revealTab(currentTarget, target);
+}
+
+export function revealTab(currentTarget: HTMLElement, target: Element) {
   if (target === currentTarget || currentTarget.scrollWidth <= currentTarget.clientWidth) return;
   const nav = currentTarget.getBoundingClientRect();
   const button = target.getBoundingClientRect();

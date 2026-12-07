@@ -16,6 +16,42 @@ async function controlCanBeClicked(el: Locator) {
   expect(geometry.clickable).toBe(true);
 }
 
+test('the English sidebar keeps both actions on one line when only the performance icon fits', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('dachsterm.locale', 'en'));
+  await page.goto('/tests/ui/fixtures/api-collections.html?tree');
+  const sidebar = page.locator('.workspace-sidebar');
+  const actions = sidebar.locator('.api-sidebar-actions');
+  const primary = actions.getByRole('button', { name: 'New API request' });
+  const performance = actions.getByRole('button', { name: 'Performance test' });
+  await expect(performance).toHaveAttribute('title', 'API performance test');
+  for (const width of [180, 240, 320]) {
+    await sidebar.evaluate((el, width) => {
+      el.style.width = width + 'px';
+    }, width);
+    const [a, b] = await Promise.all([primary.boundingBox(), performance.boundingBox()]);
+    expect([a!.height, b!.height, a!.y - b!.y]).toEqual([32, 32, 0]);
+    await controlCanBeClicked(performance);
+    const [labelVisible, iconVisible] = await performance.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return [button.querySelector('span:last-child'), button.querySelector('svg')].map((child) => {
+        const r = child!.getBoundingClientRect();
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          r.top >= box.top &&
+          r.bottom <= box.bottom &&
+          r.left >= box.left &&
+          r.right <= box.right
+        );
+      });
+    });
+    expect(iconVisible).toBe(true);
+    if (width !== 240) expect(labelVisible).toBe(width === 320);
+  }
+});
+
 for (const locale of ['ko', 'en']) {
   for (const width of [360, 1280]) {
     test(`API request, response and sidebar toolbar geometry at ${width}px in ${locale}`, async ({

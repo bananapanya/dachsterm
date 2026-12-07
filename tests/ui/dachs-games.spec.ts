@@ -80,9 +80,13 @@ for (const width of [1280, 560, 360]) {
     await page.clock.runFor(43000);
     await expect(snack.getByRole('status')).toContainText('45초 간식 사냥 완료');
     await page.screenshot({ path: `test-results/dachs-snack-${width}.png` });
+    const start = page.getByRole('tab', { name: '시작하기', exact: true });
+    await expect(start).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.clock.runFor(50);
-    await expect(page.getByRole('tab', { name: '시작하기', exact: true })).toBeFocused();
+    await expect(start).toBeFocused();
+    await expect(start).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
     await page.getByRole('tab', { name: '닥스의 모험', exact: true }).click();
     await expect(adventure.getByTestId('game-score')).toHaveText(distance!);
     await adventure.getByRole('button', { name: '계속하기', exact: true }).click();

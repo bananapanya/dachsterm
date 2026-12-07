@@ -1,3 +1,5 @@
+import { checkSample } from './api-check-sample';
+import type { CheckRule } from '../../../src/features/api/request/model';
 import {
   blankField,
   defaults,
@@ -29,7 +31,7 @@ export const workbenchConfig: Config = {
   ],
 };
 
-export function tcpCommands(configured: boolean, workbench: boolean) {
+export function tcpCommands(configured: boolean, workbench: boolean, checkReview: boolean) {
   const layouts: Layout[] = workbench
     ? [structuredClone(orderLayout)]
     : configured
@@ -74,7 +76,13 @@ export function tcpCommands(configured: boolean, workbench: boolean) {
           hex: toHex(text),
           fields: null,
           masked: false,
-          checks: [],
+          checks:
+            outgoing || !checkReview
+              ? []
+              : checkSample((args.checks ?? []) as CheckRule[], {
+                  hex: toHex(text),
+                  size: String(text.length),
+                }),
           replyTo: outgoing ? null : first,
         });
       }

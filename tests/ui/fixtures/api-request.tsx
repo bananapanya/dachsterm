@@ -1,3 +1,4 @@
+import { checkSample, historicalChecks } from './api-check-sample';
 import type { Cell, Message, Result } from '../../../src/features/api/runner/model';
 import type { VariableState, EnvRow } from '../../../src/features/api/variables/state';
 import { createRoot } from 'react-dom/client';
@@ -27,10 +28,15 @@ if (new URLSearchParams(location.search).has('schema')) {
 }
 const tcpFixture = new URLSearchParams(location.search).has('tcp');
 const tcpWorkbench = new URLSearchParams(location.search).has('tcpWorkbench');
+const checkReview = new URLSearchParams(location.search).has('checkReview');
 const invokeTcp = tcpCommands(
   new URLSearchParams(location.search).has('tcpConfigured'),
   tcpWorkbench,
+  checkReview,
 );
+if (new URLSearchParams(location.search).has('checkSchemas')) {
+  snap.document.responseSchemas = { '200': { type: 'object' } };
+}
 if (tcpFixture) {
   snap.document.name = 'Inventory TCP';
   snap.document.method = 'TCP';
@@ -277,9 +283,11 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'api_send') {
         const request = args.request as RequestData;
         const { bytes, mime } = responseBody();
+        const created = new URLSearchParams(location.search).has('created');
+        const status = created ? 201 : 200;
         const response: HttpResponse = {
-          status: 200,
-          reason: 'OK',
+          status,
+          reason: created ? 'Created' : 'OK',
           elapsedMs: 5,
           size: bytes.length,
           truncated: false,
@@ -299,7 +307,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           timeline: [
             {
               url: request.url,
-              status: 200,
+              status,
               dnsMs: (args.source as { kind: string }).kind === 'remote' ? null : 0.5,
               connectMs: 1,
               tlsMs: 0,
@@ -313,6 +321,14 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           ],
           sent: { method: request.method, url: request.url, headers: [], body: '' },
         };
+        if (checkReview) {
+          response.checks = checkSample(request.checks ?? [], {
+            status: String(status),
+            time: '5',
+          });
+        }
+        if (new URLSearchParams(location.search).has('checkHistory'))
+          response.checks = historicalChecks;
         if (new URLSearchParams(location.search).has('extract')) {
           response.extractionErrors = ['$.missing'];
           response.sensitive = true;

@@ -1,3 +1,4 @@
+use super::SelectorError;
 use regex::Regex;
 use serde_json::Value;
 use std::{collections::HashSet, sync::LazyLock};
@@ -17,17 +18,25 @@ fn children(v: &Value) -> Box<dyn Iterator<Item = &Value> + '_> {
 }
 
 pub(in crate::api) fn first<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
-    let mut tail = path.strip_prefix('$')?;
+    lookup(root, path).ok().flatten()
+}
+
+pub(in crate::api) fn lookup<'a>(
+    root: &'a Value,
+    path: &str,
+) -> Result<Option<&'a Value>, SelectorError> {
+    let mut tail = path.strip_prefix('$').ok_or(SelectorError)?;
     let mut nodes = vec![root];
     let mut visits = 0;
     while !tail.is_empty() {
-        let m = STEP.captures(tail)?;
-        tail = &tail[m.get(0)?.end()..];
+        let m = STEP.captures(tail).ok_or(SelectorError)?;
+        tail = &tail[m.get(0).ok_or(SelectorError)?.end()..];
         let recursive = m.get(1).is_some_and(|v| v.as_str() == "..");
         let key = if let Some(key) = m.get(2).or_else(|| m.get(3)) {
             key.as_str().into()
         } else if let Some(key) = m.get(4) {
-            serde_json::from_str::<String>(&format!("\"{}\"", key.as_str())).ok()?
+            serde_json::from_str::<String>(&format!("\"{}\"", key.as_str()))
+                .map_err(|_| SelectorError)?
         } else if let Some(key) = m.get(5) {
             key.as_str().replace("\\'", "'").replace("\\\\", "\\")
         } else {
@@ -38,7 +47,7 @@ pub(in crate::api) fn first<'a>(root: &'a Value, path: &str) -> Option<&'a Value
             let v = if v.starts_with('\'') {
                 Value::String(v[1..v.len() - 1].into())
             } else {
-                serde_json::from_str(v).ok()?
+                serde_json::from_str(v).map_err(|_| SelectorError)?
             };
             Some((name.as_str(), v))
         } else {
@@ -54,7 +63,7 @@ pub(in crate::api) fn first<'a>(root: &'a Value, path: &str) -> Option<&'a Value
         while let Some(v) = nodes.pop() {
             visits += 1;
             if visits > 250_000 || next.len() > 100_000 {
-                return None;
+                return Err(SelectorError);
             }
             if !seen.insert(std::ptr::from_ref(v)) {
                 continue;
@@ -79,5 +88,5 @@ pub(in crate::api) fn first<'a>(root: &'a Value, path: &str) -> Option<&'a Value
         }
         nodes = next;
     }
-    nodes.first().copied()
+    Ok(nodes.first().copied())
 }

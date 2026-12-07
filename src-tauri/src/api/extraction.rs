@@ -12,6 +12,10 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::{borrow::Cow, cell::OnceCell};
 
+/// The selector could not be evaluated. A valid selector with no match returns Ok(None).
+#[derive(Debug)]
+pub(super) struct SelectorError;
+
 #[derive(Deserialize)]
 pub(crate) struct Rule {
     pub source: String,

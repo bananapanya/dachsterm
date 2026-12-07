@@ -1,3 +1,5 @@
+import type { CheckVerdict } from '../response/types';
+
 export type Frame =
   | { kind: 'raw' }
   | { kind: 'fixed'; width: number }
@@ -67,7 +69,7 @@ export type Entry = {
   fields: Record<string, unknown> | null;
   replyTo: number | null;
   masked: boolean;
-  checks: { label: string; passed: boolean }[];
+  checks: CheckVerdict[];
 };
 export type Page = {
   port: number;

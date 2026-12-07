@@ -1,11 +1,20 @@
-import { ApiTabLabel, revealFocusedTab } from '../ApiTabLabel';
-import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react';
+import { ApiTabLabel, revealFocusedTab, revealTab } from '../ApiTabLabel';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from 'react';
 import { ContextMenu, anchorBelow, type MenuPoint } from '../../../components/ContextMenu';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
 import { formatBytes } from '../../../lib/formatBytes';
 import { ResponseBody } from './ResponseBody';
+import { CheckResults } from './CheckResults';
 import { curlOf } from './responseModel';
 import { soapFault } from './soapFault';
 import type { AddCheck, AddExtraction, HttpHeader, HttpHop, HttpResponse } from './types';
@@ -184,8 +193,10 @@ export default function ResponsePane({
   layoutControl,
   onCheck,
   onExtract,
+  preferChecks = false,
 }: {
   response: HttpResponse;
+  preferChecks?: boolean;
   layoutControl?: ReactNode;
   previous: HttpResponse | null;
   root: string;
@@ -196,7 +207,14 @@ export default function ResponsePane({
 }) {
   const t = useTranslation();
   const [menu, setMenu] = useState<MenuPoint | null>(null);
-  const [section, setSection] = useState<(typeof sections)[number]>('body');
+  const nav = useRef<HTMLElement>(null);
+  const [section, setSection] = useState<(typeof sections)[number]>(
+    preferChecks ? 'checks' : 'body',
+  );
+  useLayoutEffect(() => {
+    const selected = nav.current?.querySelector('button[aria-pressed="true"]');
+    if (selected && nav.current) revealTab(nav.current, selected);
+  }, [section, response]);
   const fault = useMemo(() => soapFault(response), [response]);
   const [error, setError] = useState('');
   // Reset body-local display state when another request completes.
@@ -205,25 +223,25 @@ export default function ResponsePane({
   if (shown !== response) {
     setShown(response);
     setGeneration(generation + 1);
-    if (section === 'checks' && !response.extractionErrors?.length && !response.checks?.length)
-      setSection('body');
+    if (preferChecks) setSection('checks');
   }
   return (
     <section aria-label={t('api.response')} className="api-response">
       <header className="api-response-header">
-        <nav onFocus={revealFocusedTab} className="api-response-nav" aria-label={t('api.response')}>
-          {sections
-            .filter(
-              (s) => s !== 'checks' || response.extractionErrors?.length || response.checks?.length,
-            )
-            .map((s) => (
-              <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
-                <ApiTabLabel>
-                  {t(`api.response.${s}`) +
-                    (s === 'headers' ? ` (${response.headers.length})` : '')}
-                </ApiTabLabel>
-              </button>
-            ))}
+        <nav
+          ref={nav}
+          onFocus={revealFocusedTab}
+          className="api-response-nav"
+          aria-label={t('api.response')}
+        >
+          {sections.map((s) => (
+            <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
+              <ApiTabLabel>
+                {t(s === 'checks' ? 'api.check.result.title' : `api.response.${s}`) +
+                  (s === 'headers' ? ` (${response.headers.length})` : '')}
+              </ApiTabLabel>
+            </button>
+          ))}
         </nav>
         <div className="api-response-summary">
           <strong data-status={Math.floor(response.status / 100)}>
@@ -289,16 +307,14 @@ export default function ResponsePane({
       )}
       {section === 'checks' && (
         <div className="api-response-details">
-          <ul>
-            {response.checks?.map((c, i) => (
-              <li key={'c' + i}>
-                {t(c.passed ? 'api.check.pass' : 'api.check.fail')} · {c.label}
-              </li>
-            ))}
-            {response.extractionErrors?.map((e, i) => (
-              <li key={i}>{e}</li>
-            ))}
-          </ul>
+          <CheckResults key={generation} checks={response.checks ?? []} />
+          {!!response.extractionErrors?.length && (
+            <ul aria-label={t('api.vars.extract')}>
+              {response.extractionErrors.map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {section === 'headers' && (

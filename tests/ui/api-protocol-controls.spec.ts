@@ -87,7 +87,12 @@ for (const language of ['ko', 'en']) {
         .getByRole('tab', { name: label('검증', 'Checks'), exact: true })
         .first()
         .click();
-      await fits(page.locator('.api-check-rule').first());
+      const rules = page.locator('.api-check-rules');
+      await fits(rules);
+      await rules
+        .getByRole('combobox', { name: label('규칙 추가', 'Add rule') })
+        .selectOption('header');
+      await fits(rules.locator('.api-check-rule'));
 
       await page.goto('/tests/ui/fixtures/api-performance.html?dashboard');
       const dashboard = page.locator('.api-load-dashboard');

@@ -119,7 +119,7 @@ export async function testApiLoad(page, root, profileId = null, namespace = '', 
       'PASS native in-process mock, scheduled arrivals, checks, persisted timeline and baseline',
     );
     await pane.getByRole('button', { name: '같은 조건 불러오기' }).click();
-    await expect(pane.getByRole('combobox', { name: 'Mock', exact: true })).toHaveValue(mock);
+    await expect(pane.getByRole('combobox', { name: 'Mock 서버', exact: true })).toHaveValue(mock);
     return record;
   } finally {
     await invoke('api_mock_stop', { root, name: mock });

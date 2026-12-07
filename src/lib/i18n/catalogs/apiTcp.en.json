@@ -90,5 +90,12 @@
   "api.tcp.moveUp": "Move field up",
   "api.tcp.moveDown": "Move field down",
   "api.tcp.listenAddress": "Listen address",
-  "api.tcp.listenPort": "Listen port"
+  "api.tcp.listenPort": "Listen port",
+  "api.tcp.checkResults": "Response test results",
+  "api.tcp.previousReply": "Previous response",
+  "api.tcp.nextReply": "Next response",
+  "api.tcp.responseNumber": "Response #{seq}",
+  "api.tcp.awaitCheckedReply": "Send a message to see the results for its reply.",
+  "api.tcp.unconfiguredChecks": "Choose a rule, then send a message to check its reply.",
+  "api.tcp.composeMessage": "Compose message"
 }

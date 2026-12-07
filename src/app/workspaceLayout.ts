@@ -186,7 +186,7 @@ export function closeEmptyGroup(layout: Layout, groupId: string): Layout {
   return { root: removeNode(layout.root, groupId)!, focused };
 }
 
-/** Moves off a game tab to the previous work tab, or to nothing when the group holds only games. */
+/** Leaves a game for work in its group, then for work elsewhere, or for the start page. */
 export function leaveTab(layout: Layout, groupId: string): Layout {
   const group = findGroup(layout.root, groupId);
   if (!group) return layout;
@@ -196,10 +196,16 @@ export function leaveTab(layout: Layout, groupId: string): Layout {
   const before = group.tabs.slice(0, Math.max(index, 0)).reverse();
   const nearest = before.find((tab) => tab.kind !== 'game') ?? work[0];
   const next = previous ?? nearest;
-  return {
+  const left = {
     root: replaceGroup(layout.root, groupId, (g) => withActive(g, next ? tabKey(next) : '')),
     focused: groupId,
   };
+  if (next || group.tabs[index]?.kind !== 'game') return left;
+  const displayedWork = groups(left.root)
+    .map((g) => g.tabs.find((tab) => tab.kind !== 'game' && tabKey(tab) === g.active))
+    .find((tab) => tab !== undefined);
+  const other = displayedWork ?? allTabs(left.root).find((tab) => tab.kind !== 'game');
+  return other ? openTab(left, other) : left;
 }
 
 /**

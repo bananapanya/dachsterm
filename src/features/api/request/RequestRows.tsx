@@ -209,6 +209,7 @@ export function RequestRows({
             value={draft}
             aria-describedby={id + '-bulk-help'}
             aria-invalid={invalidLine !== null}
+            aria-errormessage={invalidLine !== null ? id + '-bulk-error' : undefined}
             onChange={(e) => {
               setDraft(e.target.value);
               setInvalidLine(null);
@@ -225,7 +226,9 @@ export function RequestRows({
             }}
           />
           {invalidLine !== null && (
-            <p role="alert">{t('api.request.bulkInvalid', { line: invalidLine })}</p>
+            <p role="alert" id={id + '-bulk-error'}>
+              {t('api.request.bulkInvalid', { line: invalidLine })}
+            </p>
           )}
           <div className="api-bulk-actions">
             <button type="button" onClick={closeBulk}>

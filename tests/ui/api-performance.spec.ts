@@ -51,6 +51,75 @@ test('dashboard filters a request and exposes cumulative latency bins', async ({
   await expect(dash.getByRole('cell', { name: '75', exact: true })).toBeVisible();
 });
 
+test('six dashboard charts reflow with pane width and filter HTTP status counts by request', async ({
+  page,
+}) => {
+  await page.goto('/tests/ui/fixtures/api-performance.html?dashboard');
+  const dashboard = page.locator('.api-load-dashboard');
+  const charts = dashboard.locator('.api-load-graphs figure');
+  await expect(charts).toHaveCount(6);
+  for (const [width, columns] of [
+    [1280, 3],
+    [800, 2],
+    [360, 1],
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    const positions = await charts.evaluateAll((figures) =>
+      figures.map((figure) => {
+        const { x, y } = figure.getBoundingClientRect();
+        return [x, y];
+      }),
+    );
+    expect(new Set(positions.map(([x]) => x)).size).toBe(columns);
+    expect(new Set(positions.map(([, y]) => y)).size).toBe(6 / columns);
+    expect(await dashboard.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+      1,
+    );
+  }
+  const statuses = charts.nth(5);
+  await expect(statuses.locator('.api-load-graph-legend span')).toHaveText([
+    'HTTP 200 7',
+    'HTTP 503 3',
+  ]);
+  await dashboard.getByLabel('요청 흐름').selectOption('stock.req.json');
+  await expect(statuses.locator('.api-load-graph-legend span')).toHaveText(['HTTP 503 3']);
+  await dashboard.getByText('시간축과 구간 선택').press('Enter');
+  await dashboard.getByRole('slider').press('Home');
+  await expect(statuses.locator('.api-load-graph-legend span')).toHaveText(['HTTP 503 1']);
+  await dashboard.getByLabel('요청 흐름').selectOption('timeout.req.json');
+  await expect(statuses.getByText('기록된 HTTP 상태 코드가 없습니다.')).toBeVisible();
+});
+
+test('history keeps comparisons, restoration and exports available with a narrow selection list', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/tests/ui/fixtures/api-performance.html?history');
+  const results = page.locator('.api-load-results');
+  const runs = results.getByRole('checkbox');
+  await expect(runs.first()).toBeChecked();
+  await results.getByRole('button', { name: '기준선으로 지정' }).click();
+  await expect(results.getByText('기준선', { exact: true })).toBeVisible();
+  await runs.first().uncheck();
+  await expect(results.getByText('결과를 보려면 실행을 선택하세요.')).toBeVisible();
+  await runs.nth(1).check();
+  await results.getByRole('button', { name: '기준선과 비교' }).click();
+  await expect(runs.first()).toBeChecked();
+  await runs.nth(2).check();
+  await expect(runs.nth(3)).toBeDisabled();
+  await results.getByText('결과 내보내기', { exact: true }).press('Enter');
+  await expect(results.getByRole('button', { name: 'CSV', exact: true })).toBeVisible();
+  expect(await results.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await results.getByRole('button', { name: '같은 조건 불러오기' }).click();
+  await expect(page.getByTestId('restored')).toHaveText('Mock 2');
+  await page.goto('/tests/ui/fixtures/api-performance.html?history&noTimeline');
+  await expect(page.getByText('저장된 시간축 표본이 없습니다.')).toBeVisible();
+  await expect(page.locator('.api-load-kpis')).toBeVisible();
+  await page.goto('/tests/ui/fixtures/api-performance.html?history&empty');
+  await expect(page.getByText('저장된 실행이 없습니다.')).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+});
+
 test('server results chart and error rate describe the completed HTTP samples', async ({
   page,
 }) => {

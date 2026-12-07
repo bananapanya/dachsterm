@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { TcpRequestHeader } from './TcpContext';
 import { useTranslation } from '../../../lib/i18n';
 import { call, errorText } from '../../../lib/ipc';
@@ -6,6 +6,7 @@ import { useRequest } from '../request/useRequest';
 import { RequestVariables } from '../variables/RequestVariables';
 import { TcpComposer } from './TcpComposer';
 import { TcpTraffic } from './TcpTraffic';
+import { TcpCheckResults } from './TcpCheckResults';
 import { TcpMockRules } from './TcpMockRules';
 import { ChecksEditor } from '../request/ChecksEditor';
 import { RowDrafts } from '../request/RowDrafts';
@@ -54,7 +55,15 @@ function TcpContent({ root, path, active, onDirtyChange, ...sources }: Props) {
     (id) => req.edit((d) => ({ ...d, settings: { ...d.settings, origin: id } })),
   );
   const socket = useTcp();
-  const [section, tab] = useState<'messages' | 'settings' | 'mock' | 'checks'>('messages'),
+  const receivedSize = useMemo(() => {
+    for (let i = socket.items.length - 1; i >= 0; i--) {
+      const frame = socket.items[i];
+      if (!frame.outgoing && frame.replyTo != null) return frame.masked ? undefined : frame.size;
+    }
+  }, [socket.items]);
+  const [section, tab] = useState<'messages' | 'settings' | 'mock' | 'variables' | 'checks'>(
+      'messages',
+    ),
     [mode, setMode] = useState<Mode>('text');
   const [payloads, setPayloads] = useState({ text: '', hex: '' }),
     [form, setForm] = useState<Record<string, string>>({}),
@@ -198,9 +207,9 @@ function TcpContent({ root, path, active, onDirtyChange, ...sources }: Props) {
         </div>
       )}
       <nav className="tcp-settings">
-        {(['messages', 'settings', 'mock', 'checks'] as const).map((k) => (
+        {(['messages', 'variables', 'checks', 'settings', 'mock'] as const).map((k) => (
           <button aria-pressed={section === k} key={k} onClick={() => tab(k)}>
-            {k === 'checks' ? t('api.request.checks') : t(`api.tcp.${k}`)}
+            {k === 'variables' || k === 'checks' ? t(`api.request.${k}`) : t(`api.tcp.${k}`)}
           </button>
         ))}
       </nav>
@@ -232,9 +241,12 @@ function TcpContent({ root, path, active, onDirtyChange, ...sources }: Props) {
         )}
         {section === 'checks' && req.draft && (
           <section className="tcp-check-panel">
-            <h3>{t('api.request.checks')}</h3>
             <ChecksEditor
               doc={req.draft}
+              lastSize={receivedSize}
+              selectors={layouts
+                .find((layout) => layout.name === c.receiveLayout)
+                ?.fields.map((field) => field.name)}
               change={(checks) =>
                 req.edit((d) => ({
                   ...d,
@@ -242,16 +254,27 @@ function TcpContent({ root, path, active, onDirtyChange, ...sources }: Props) {
                 }))
               }
             />
-            <fieldset disabled={socket.live}>
-              <RequestVariables
-                doc={req.draft}
-                original={req.base?.document}
-                patch={(v) => req.edit((d) => ({ ...d, ...v }))}
-              />
-            </fieldset>
           </section>
         )}
-        {section !== 'settings' && <TcpTraffic items={socket.items} onError={setError} />}
+        {section === 'checks' && req.draft && (
+          <TcpCheckResults
+            items={socket.items}
+            configured={!!req.draft.checks?.length}
+            compose={() => tab('messages')}
+          />
+        )}
+        {section === 'variables' && req.draft && (
+          <fieldset className="tcp-variable-panel" disabled={socket.live}>
+            <RequestVariables
+              doc={req.draft}
+              original={req.base?.document}
+              patch={(v) => req.edit((d) => ({ ...d, ...v }))}
+            />
+          </fieldset>
+        )}
+        {(section === 'messages' || section === 'mock') && (
+          <TcpTraffic items={socket.items} onError={setError} />
+        )}
       </div>
       {layoutEditor && (
         <LayoutEditor

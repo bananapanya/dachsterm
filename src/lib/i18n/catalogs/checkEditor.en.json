@@ -1,0 +1,20 @@
+{
+  "checkEditor.add": "Add rule",
+  "checkEditor.choose": "Add rule…",
+  "checkEditor.success": "2xx success",
+  "checkEditor.bodyContains": "Body contains",
+  "checkEditor.size": "Response size",
+  "checkEditor.receivedSize": "Response size · {bytes} bytes",
+  "checkEditor.time": "Response time",
+  "checkEditor.hex": "Hex bytes",
+  "checkEditor.bytes": "bytes",
+  "checkEditor.name": "Name rule",
+  "checkEditor.optionalName": "Rule name (optional)",
+  "checkEditor.otherOps": "Other comparisons",
+  "checkEditor.selector.header": "Header name",
+  "checkEditor.selector.jsonPath": "JSON path",
+  "checkEditor.selector.xPath": "XML path",
+  "checkEditor.selector.field": "Field name or path",
+  "checkEditor.selector.hex": "Offset:byte count",
+  "checkEditor.limit": "All {limit} rules are in use. Remove a rule to add another."
+}

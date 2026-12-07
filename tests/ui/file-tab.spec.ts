@@ -357,10 +357,12 @@ test.describe('a document opened from the tools menu, with no terminal', () => {
     await asked.getByRole('button', { name: '취소', exact: true }).click();
     await expect(asked).toHaveCount(0);
     await expect(dirty).toBeVisible();
+    await expect(tab(page, '시작하기')).toHaveCount(0);
 
     await closeTab.click();
     await asked.getByRole('button', { name: '저장 안 함', exact: true }).click();
     await expect(dirty).toHaveCount(0);
+    await expect(tab(page, '시작하기')).toHaveAttribute('aria-selected', 'true');
     expect((await state(page)).writes).toHaveLength(0);
   });
 

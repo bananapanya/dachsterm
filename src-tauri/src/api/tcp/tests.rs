@@ -164,11 +164,13 @@ async fn real_connection_and_mock_return_a_framed_response() {
 #[test]
 fn hex_slices_reject_partial_reads_and_fields_accept_group_paths() {
     assert_eq!(
-        extract::hex_at(&[0x44, 0xAB, 0x01], "1:2").as_deref(),
+        extract::hex_at(&[0x44, 0xAB, 0x01], "1:2")
+            .unwrap()
+            .as_deref(),
         Some("AB01")
     );
-    assert_eq!(extract::hex_at(&[1], "1:2"), None);
-    assert_eq!(extract::hex_at(&[1], "0:0"), None);
+    assert_eq!(extract::hex_at(&[1], "1:2"), Ok(None));
+    assert_eq!(extract::hex_at(&[1], "0:0"), Err(()));
     assert_eq!(
         extract::field(&json!({"list":[{"id":"001"}]}), "/list/0/id"),
         Some(&json!("001"))

@@ -18,6 +18,8 @@ fn jsonpath_handles_nested_fields_filters_quotes_wildcards_indices() {
         );
     }
     assert!(json::first(&doc, "$.missing").is_none());
+    assert!(json::lookup(&doc, "$.missing").unwrap().is_none());
+    assert!(json::lookup(&doc, "$.missing[").is_err());
     assert!(json::first(&doc, "$invalid").is_none());
 }
 
@@ -36,7 +38,8 @@ fn xpath_selects_text_attributes_and_descendants_in_order() {
     }
     assert!(xml::Document::parse("<r><b></r>").is_none());
     assert!(xml::Document::parse("<!DOCTYPE r><r/>").is_none());
-    assert!(doc.first("//missing").is_none());
+    assert!(doc.lookup("//missing").unwrap().is_none());
+    assert!(doc.lookup("//missing[broken").is_err());
     assert_eq!(
         xml::Document::parse("<p>a<q/>b</p>")
             .unwrap()

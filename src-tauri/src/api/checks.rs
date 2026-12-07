@@ -1,10 +1,13 @@
-//! Assertions return labels and verdicts only. Response values can contain credentials.
+//! Match rules against the original response. Interactive views receive bounded, masked observations.
+mod result;
 use super::{
     extraction::{json, xml},
     http::Response,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use serde::{Deserialize, Serialize};
+pub(crate) use result::Verdict;
+use result::{Observed, private_text};
+use serde::Deserialize;
 use serde_json::Value;
 use std::{borrow::Cow, cell::OnceCell};
 
@@ -16,11 +19,8 @@ pub(crate) struct Rule {
     pub selector: String,
     pub op: String,
     pub expected: String,
-}
-#[derive(Clone, Serialize)]
-pub(crate) struct Verdict {
-    pub label: String,
-    pub passed: bool,
+    #[serde(skip)]
+    pub(super) private_expected: bool,
 }
 
 struct Body<'a> {
@@ -41,16 +41,28 @@ impl<'a> Body<'a> {
             .get_or_init(|| serde_json::from_str(self.text.as_deref()?).ok())
             .as_ref()
     }
-    fn value(&self, r: &Rule) -> Option<String> {
+    fn observe(&self, r: &Rule) -> Observed {
         match r.target.as_str() {
-            "body" => self.text.as_deref().map(str::to_owned),
-            "jsonPath" => json::first(self.json()?, &r.selector).map(value_text),
+            "body" => self
+                .text
+                .as_deref()
+                .map_or(Observed::State("unavailable"), |s| {
+                    Observed::Value(s.to_owned())
+                }),
+            "jsonPath" => self.json().map_or(Observed::State("unavailable"), |doc| {
+                json::lookup(doc, &r.selector).map_or(Observed::State("unavailable"), |found| {
+                    found.map(value_text).into()
+                })
+            }),
             "xPath" => self
                 .xml
                 .get_or_init(|| xml::Document::parse(self.text.as_deref()?))
-                .as_ref()?
-                .first(&r.selector),
-            _ => None,
+                .as_ref()
+                .map_or(Observed::State("unavailable"), |doc| {
+                    doc.lookup(&r.selector)
+                        .map_or(Observed::State("unavailable"), Into::into)
+                }),
+            _ => Observed::State("unavailable"),
         }
     }
 }
@@ -59,7 +71,7 @@ fn value_text(v: &Value) -> String {
         .map(str::to_owned)
         .unwrap_or_else(|| v.to_string())
 }
-fn matches(rule: &Rule, value: Option<String>) -> bool {
+fn matches(rule: &Rule, value: Option<&str>) -> bool {
     if rule.op == "exists" {
         return value.is_some();
     }
@@ -69,13 +81,13 @@ fn matches(rule: &Rule, value: Option<String>) -> bool {
     let Some(actual) = value else { return false };
     let expected = &rule.expected;
     match rule.op.as_str() {
-        "eq" => actual == *expected,
-        "ne" => actual != *expected,
+        "eq" => actual == expected,
+        "ne" => actual != expected,
         "contains" => actual.contains(expected),
         "regex" => regex::RegexBuilder::new(expected)
             .size_limit(512 * 1024)
             .build()
-            .is_ok_and(|r| r.is_match(&actual)),
+            .is_ok_and(|r| r.is_match(actual)),
         "gt" | "gte" | "lt" | "lte" => actual
             .parse::<f64>()
             .ok()
@@ -96,35 +108,45 @@ fn matches(rule: &Rule, value: Option<String>) -> bool {
                 ))
             })
             .is_some_and(|(l, v, h)| l <= v && v <= h),
-        "lengthGt" => {
-            let length = serde_json::from_str::<Value>(&actual)
-                .ok()
-                .and_then(|v| match v {
-                    Value::Array(a) => Some(a.len()),
-                    Value::Object(o) => Some(o.len()),
-                    _ => None,
-                })
-                .unwrap_or_else(|| actual.chars().count());
-            expected.parse::<usize>().is_ok_and(|n| length > n)
-        }
+        "lengthGt" => actual
+            .parse::<usize>()
+            .ok()
+            .zip(expected.parse::<usize>().ok())
+            .is_some_and(|(l, n)| l > n),
         _ => false,
     }
 }
 
-fn check(rules: &[Rule], mut evaluate: impl FnMut(&Rule) -> bool) -> Vec<Verdict> {
-    rules
-        .iter()
-        .map(|rule| Verdict {
-            label: if rule.label.is_empty() {
-                rule.target.clone()
-            } else {
-                rule.label.clone()
-            },
-            passed: rule.selector.len() <= 4096 && rule.expected.len() <= 8192 && evaluate(rule),
-        })
-        .collect()
+fn verdict(r: &Rule, value: Observed, private: Option<bool>) -> Verdict {
+    let observed = match value {
+        Observed::Value(s) if r.op == "lengthGt" => {
+            let n = match serde_json::from_str::<Value>(&s) {
+                Ok(Value::Array(items)) => items.len(),
+                Ok(Value::Object(fields)) => fields.len(),
+                _ => s.chars().count(),
+            };
+            Observed::Value(n.to_string())
+        }
+        other => other,
+    };
+    let passed = match &observed {
+        Observed::State(state) => *state == "schemaValid",
+        Observed::Missing => matches(r, None),
+        Observed::Value(value) => matches(r, Some(value)),
+    };
+    Verdict::rule(r, passed, &observed, private)
 }
+
 pub(super) fn http(rules: &[Rule], response: &Response, schemas: &Value) -> Vec<Verdict> {
+    http_observed(rules, response, schemas, None)
+}
+
+pub(super) fn http_observed(
+    rules: &[Rule],
+    response: &Response,
+    schemas: &Value,
+    private: Option<bool>,
+) -> Vec<Verdict> {
     if rules.is_empty() {
         return vec![];
     }
@@ -133,29 +155,72 @@ pub(super) fn http(rules: &[Rule], response: &Response, schemas: &Value) -> Vec<
         .flatten()
         .map(|bytes| Cow::Owned(super::extraction::decode(&bytes, &response.raw_headers)));
     let body = Body::new(text);
-    check(rules, |r| {
-        let value = match r.target.as_str() {
-            "status" => Some(response.status.to_string()),
-            "time" => Some(response.elapsed_ms.to_string()),
-            "size" => Some(response.size.to_string()),
-            "header" => response
-                .raw_headers
-                .get(&r.selector)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_owned),
-            "schema" => {
-                let schema = schemas
-                    .get(response.status.to_string())
-                    .or_else(|| schemas.get(format!("{}XX", response.status / 100)))
-                    .or_else(|| schemas.get("default"));
-                return schema.zip(body.json()).is_some_and(|(s, v)| {
-                    jsonschema::validator_for(s).is_ok_and(|validator| validator.is_valid(v))
-                });
+    let private = private.map(|sensitive| {
+        sensitive
+            || response.sent.url.contains("••••")
+            || response.sent.body.contains("••••")
+            || response
+                .sent
+                .headers
+                .iter()
+                .any(|h| h.value.contains("••••"))
+    });
+    let body_private = OnceCell::new();
+    rules
+        .iter()
+        .map(|r| {
+            if r.selector.len() > 4096 || r.expected.len() > 8192 {
+                return Verdict::rule(r, false, &Observed::State("unavailable"), private);
             }
-            _ => body.value(r),
-        };
-        matches(r, value)
-    })
+            let mut hide = private;
+            let value = match r.target.as_str() {
+                "status" => Observed::Value(response.status.to_string()),
+                "time" => Observed::Value(response.elapsed_ms.to_string()),
+                "size" => Observed::Value(response.size.to_string()),
+                "header" => {
+                    hide = hide.map(|secret| {
+                        secret
+                            || response.headers.iter().any(|h| {
+                                h.name.eq_ignore_ascii_case(&r.selector) && h.value.contains("••••")
+                            })
+                    });
+                    match hyper::header::HeaderName::from_bytes(r.selector.as_bytes()) {
+                        Err(_) => Observed::State("unavailable"),
+                        Ok(name) => match response.raw_headers.get(name) {
+                            None => Observed::Missing,
+                            Some(v) => v.to_str().map_or(Observed::State("unavailable"), |s| {
+                                Observed::Value(s.to_owned())
+                            }),
+                        },
+                    }
+                }
+                "schema" => {
+                    let schema = schemas
+                        .get(response.status.to_string())
+                        .or_else(|| schemas.get(format!("{}XX", response.status / 100)))
+                        .or_else(|| schemas.get("default"));
+                    Observed::State(match (schema, body.json()) {
+                        (None, _) => "schemaMissing",
+                        (_, None) => "unavailable",
+                        (Some(schema), Some(doc)) => match jsonschema::validator_for(schema) {
+                            Ok(v) if v.is_valid(doc) => "schemaValid",
+                            Ok(_) => "schemaInvalid",
+                            Err(_) => "schemaUnreadable",
+                        },
+                    })
+                }
+                _ => {
+                    hide = hide.map(|secret| {
+                        secret
+                            || *body_private
+                                .get_or_init(|| body.text.as_deref().is_some_and(private_text))
+                    });
+                    body.observe(r)
+                }
+            };
+            verdict(r, value, hide)
+        })
+        .collect()
 }
 pub(super) fn tcp(
     rules: &[Rule],
@@ -164,26 +229,69 @@ pub(super) fn tcp(
     bytes: &[u8],
     elapsed_ms: f64,
 ) -> Vec<Verdict> {
-    let body = Body::new(text.map(Cow::Borrowed));
-    check(rules, |r| {
-        matches(
-            r,
-            match r.target.as_str() {
-                "field" => fields
-                    .and_then(|f| super::tcp::extract::field(f, &r.selector))
-                    .map(value_text),
-                "time" => Some(elapsed_ms.to_string()),
-                "size" => Some(bytes.len().to_string()),
-                "hex" => super::tcp::extract::hex_at(bytes, &r.selector),
-                _ => body.value(r),
-            },
-        )
-    })
+    tcp_observed(rules, text, fields, bytes, elapsed_ms, None)
 }
+pub(super) fn tcp_observed(
+    rules: &[Rule],
+    text: Option<&str>,
+    fields: Option<&Value>,
+    bytes: &[u8],
+    elapsed_ms: f64,
+    private: Option<bool>,
+) -> Vec<Verdict> {
+    let body = Body::new(text.map(Cow::Borrowed));
+    rules
+        .iter()
+        .map(|r| {
+            if r.selector.len() > 4096 || r.expected.len() > 8192 {
+                return Verdict::rule(r, false, &Observed::State("unavailable"), private);
+            }
+            let value = match r.target.as_str() {
+                "field" => fields.map_or(Observed::State("unavailable"), |fields| {
+                    super::tcp::extract::field(fields, &r.selector)
+                        .map(value_text)
+                        .into()
+                }),
+                "time" => Observed::Value(elapsed_ms.to_string()),
+                "size" => Observed::Value(bytes.len().to_string()),
+                "hex" => super::tcp::extract::hex_at(bytes, &r.selector)
+                    .map_or(Observed::State("unavailable"), Observed::from),
+                _ => body.observe(r),
+            };
+            verdict(r, value, private)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod observations_test;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_requires_a_successfully_evaluated_path() {
+        for (target, text, absent, invalid) in [
+            ("jsonPath", r#"{"orders":[]}"#, "$.missing", "$.missing["),
+            ("xPath", "<orders/>", "//missing", "//missing["),
+        ] {
+            let body = Body::new(Some(Cow::Borrowed(text)));
+            for (path, passed) in [(absent, true), (invalid, false)] {
+                let rule = Rule {
+                    target: target.into(),
+                    selector: path.into(),
+                    op: "missing".into(),
+                    ..Rule::default()
+                };
+                assert_eq!(
+                    verdict(&rule, body.observe(&rule), None).passed,
+                    passed,
+                    "{path}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn field_and_json_conditions_hide_values() {
         let rules: Vec<Rule> = serde_json::from_value(serde_json::json!([

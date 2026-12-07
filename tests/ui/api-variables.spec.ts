@@ -106,7 +106,9 @@ test('unfinished rows survive section changes without dirtying or reaching save 
   await bindings.getByLabel('2행 값').fill('0');
   await page.getByLabel('변수 이름', { exact: true }).fill('unfinished');
   await checks.click();
-  const rule = page.locator('.api-check-rule').first();
+  await page.getByRole('combobox', { name: '규칙 추가' }).selectOption('body');
+  const rule = page.locator('.api-check-rule');
+  await rule.getByRole('button', { name: '이름 지정' }).click();
   await rule.getByLabel('이름', { exact: true }).fill('empty body');
   await expect(dirty).toHaveAttribute('data-dirty', 'false');
   await page.getByRole('button', { name: '보내기', exact: true }).click();
@@ -131,9 +133,9 @@ test('unfinished rows survive section changes without dirtying or reaching save 
   await bindings.getByLabel('3행 이름').fill('space');
   await checks.click();
   await expect(rule.getByLabel('이름', { exact: true })).toHaveValue('empty body');
-  await rule.getByLabel('검증 대상').selectOption('body');
+  await expect(rule.getByLabel('검증 대상')).toHaveValue('body');
   await rule.getByLabel('비교 방식').selectOption('eq');
-  await expect(page.locator('.api-check-rule')).toHaveCount(2);
+  await expect(page.locator('.api-check-rule')).toHaveCount(1);
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect.poll(() => call('api_request_save')).toBeDefined();
   const saved = (await call('api_request_save'))?.document;
@@ -150,17 +152,17 @@ test('unfinished rows survive section changes without dirtying or reaching save 
 
 test('clearing a new rule removes it from dirty and the sent document', async ({ page }) => {
   await page.getByRole('tab', { name: '검증', exact: true }).click();
-  const row = page.locator('.api-check-rule').first();
-  await row.getByLabel('검증 대상').selectOption('status');
+  await page.getByRole('combobox', { name: '규칙 추가' }).selectOption('status');
+  const row = page.locator('.api-check-rule');
   await row.getByLabel('비교 방식').selectOption('eq');
   await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'false');
   await row.getByLabel('기대값').fill('200');
   await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'true');
-  await row.getByLabel('검증 대상').selectOption('');
-  await expect(row.getByLabel('기대값')).toHaveValue('200');
+  await row.getByLabel('기대값').fill('');
+  await expect(row.getByLabel('검증 대상')).toHaveValue('status');
   await expect(page.locator('[data-dirty]')).toHaveAttribute('data-dirty', 'false');
   await row.getByRole('button', { name: '삭제' }).click();
-  await expect(row.getByLabel('기대값')).toHaveValue('');
+  await expect(row).toHaveCount(0);
 });
 
 test('template completion accepts a scope variable and imported JSON schemas validate editor text', async ({

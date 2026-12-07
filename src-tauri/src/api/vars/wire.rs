@@ -155,7 +155,7 @@ pub(in crate::api) fn prepare_run(
     eval.sequences = sequences;
     eval.pre_request(&template.pre_request)?;
     for rule in &mut input.checks {
-        field(&mut eval, &mut rule.expected)?;
+        rule.private_expected = field(&mut eval, &mut rule.expected)?;
     }
     let address = address(&mut eval, &input.url, &input.path_params)?;
     input.url = address.text;

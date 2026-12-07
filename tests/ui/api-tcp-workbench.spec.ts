@@ -262,11 +262,13 @@ test('TCP mock rules and client traffic remain available next to preview editing
     });
   await tcp.getByRole('button', { name: 'Mock 중지', exact: true }).click();
   await tab(page, '검증').click();
-  const check = tcp.locator('.api-check-rule').first();
-  await check.getByLabel('검증 대상').selectOption('hex');
+  await tcp.getByRole('combobox', { name: '규칙 추가' }).selectOption('hex');
+  const check = tcp.locator('.api-check-rule');
   await check.getByLabel('이름 또는 경로').fill('0:4');
   await check.getByLabel('비교 방식').selectOption('eq');
   await check.getByLabel('기대값').fill('504F4E47');
+  await expect(tcp.getByRole('table', { name: '요청 변수', exact: true })).toHaveCount(0);
+  await tab(page, '변수·추출').click();
   await expect(tcp.getByRole('table', { name: '요청 변수', exact: true })).toBeVisible();
   await expect(tcp.getByRole('table', { name: '응답 추출', exact: true })).toBeVisible();
   await tab(page, '메시지').click();

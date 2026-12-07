@@ -119,7 +119,7 @@ export function WorkspaceGrid({
   cellClass?: (tab: TabRef) => string;
   /** Shown at the start of a visible group's tab bar. */
   groupMark?: (group: GroupNode) => ReactNode;
-  /** The start page and its tab, offered while the workspace is empty. */
+  /** The start page and its tab, also used when leaving a workspace of paused games. */
   start?: { tab: (selected: boolean, select: () => void) => ReactNode; page: ReactNode };
   /** A tab dropped outside the app window. Tabs that cannot leave simply stay. */
   detach: (key: string) => void;
@@ -146,8 +146,13 @@ export function WorkspaceGrid({
   const rectOf = new Map(shownRects.map((rect) => [rect.id, rect]));
   const shownGroups = groups(root);
   const allGroups = groups(layout.root);
+  const currentGroup = shownGroups.find((group) => group.id === layout.focused) ?? shownGroups[0];
   const startGroup =
-    start && allGroups.every((group) => group.tabs.length === 0) ? allGroups[0] : undefined;
+    start &&
+    !currentGroup.active &&
+    allGroups.every((group) => group.tabs.every((tab) => tab.kind === 'game'))
+      ? currentGroup
+      : undefined;
   const nextGroup = (group: GroupNode) => {
     const next = allGroups[(allGroups.findIndex((g) => g.id === group.id) + 1) % allGroups.length];
     workspace.focus(next.id);

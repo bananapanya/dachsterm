@@ -30,7 +30,7 @@ impl Entry {
             + self
                 .checks
                 .iter()
-                .map(|c| c.label.len() + 32)
+                .map(checks::Verdict::bytes)
                 .sum::<usize>()
             + 64
     }
@@ -178,12 +178,13 @@ impl Log {
                 .map(|p| {
                     self.pending_bytes -= p.bytes;
                     masked |= p.private;
-                    checks = checks::tcp(
+                    checks = checks::tcp_observed(
                         &p.checks,
                         text.as_deref(),
                         fields.as_ref(),
                         bytes,
                         p.time.elapsed().as_secs_f64() * 1000.,
+                        Some(masked),
                     );
                     p.seq
                 })
@@ -211,6 +212,10 @@ impl Log {
         }
         self.bytes += entry.size();
         self.items.push_back(entry);
+        self.trim();
+        fields
+    }
+    fn trim(&mut self) {
         while self.items.len() > 10_000 || self.bytes > 16 * 1024 * 1024 {
             if let Some(e) = self.items.pop_front() {
                 self.bytes -= e.size()
@@ -218,7 +223,6 @@ impl Log {
                 break;
             }
         }
-        fields
     }
     pub fn begin_extract(&mut self) -> u64 {
         self.extracting.insert(self.seq);
@@ -227,8 +231,9 @@ impl Log {
     pub fn completed(&mut self, seq: u64, checks: Vec<checks::Verdict>) {
         self.extracting.remove(&seq);
         if let Some(entry) = self.items.iter_mut().rev().find(|e| e.seq == seq) {
-            self.bytes += checks.iter().map(|c| c.label.len() + 32).sum::<usize>();
+            self.bytes += checks.iter().map(checks::Verdict::bytes).sum::<usize>();
             entry.checks.extend(checks);
+            self.trim();
         }
     }
     pub fn last_paired(&self) -> bool {

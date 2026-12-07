@@ -90,8 +90,8 @@ test('TCP keeps unfinished extraction when switching panels and saves a TCP sour
 }) => {
   await page.goto('/tests/ui/fixtures/api-request.html?tcp');
   const tcp = page.locator('.tcp-pane');
-  const checks = tcp.getByRole('button', { name: '검증', exact: true });
-  await checks.click();
+  const variables = tcp.getByRole('button', { name: '변수·추출', exact: true });
+  await variables.click();
   const row = extractTable(page).locator('tbody tr').first();
   await expect(row.getByLabel('출처').locator('option')).toHaveCount(4);
   expect(
@@ -103,7 +103,7 @@ test('TCP keeps unfinished extraction when switching panels and saves a TCP sour
   await row.getByLabel('출처').selectOption('hex');
   await row.getByLabel('추출 식').fill('0:4');
   await tcp.getByRole('button', { name: '연결 설정', exact: true }).click();
-  await checks.click();
+  await variables.click();
   await expect(row.getByLabel('추출 식')).toHaveValue('0:4');
   await row.getByLabel('변수 이름', { exact: true }).fill('leadingBytes');
   await tcp.getByRole('button', { name: '저장', exact: true }).click();

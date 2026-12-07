@@ -67,9 +67,13 @@ for (const width of [1280, 560, 360]) {
       true,
     );
     await page.screenshot({ path: `test-results/games-mines-${width}.png` });
+    const start = page.getByRole('tab', { name: '시작하기', exact: true });
+    await expect(start).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(page.getByRole('tab', { name: '시작하기', exact: true })).toBeFocused();
+    await expect(start).toBeFocused();
+    await expect(start).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
     await page.reload();
     expect(
       await page.evaluate(() => Number(localStorage.getItem('dachsterm.games.v1.blocks'))),

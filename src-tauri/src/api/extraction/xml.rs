@@ -1,3 +1,4 @@
+use super::SelectorError;
 use quick_xml::{Reader, XmlVersion, events::Event};
 use regex::Regex;
 use std::{
@@ -128,6 +129,10 @@ impl Document {
     }
 
     pub(in crate::api) fn first(&self, expression: &str) -> Option<String> {
+        self.lookup(expression).ok().flatten()
+    }
+
+    pub(in crate::api) fn lookup(&self, expression: &str) -> Result<Option<String>, SelectorError> {
         static STEP: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(
             r#"^(/|//)(\.\.|@?[\w:.-]+|\*|text\(\))(?:\[(?:(\d+)|@([\w:.-]+)\s*=\s*(?:'([^']*)'|"([^"]*)"))\])?(/|$)"#
@@ -135,7 +140,7 @@ impl Document {
         });
         let mut tail = expression;
         if !tail.starts_with('/') {
-            return None;
+            return Err(SelectorError);
         }
         let mut matches = vec![0];
         let mut visits = 0;
@@ -144,42 +149,46 @@ impl Document {
                 let index = if rest.is_empty() {
                     0
                 } else {
-                    rest.strip_prefix('[')?
-                        .strip_suffix(']')?
+                    rest.strip_prefix('[')
+                        .ok_or(SelectorError)?
+                        .strip_suffix(']')
+                        .ok_or(SelectorError)?
                         .parse::<usize>()
-                        .ok()?
-                        .checked_sub(1)?
+                        .map_err(|_| SelectorError)?
+                        .checked_sub(1)
+                        .ok_or(SelectorError)?
                 };
-                return matches.iter().find_map(|&idx: &usize| {
+                return Ok(matches.iter().find_map(|&idx: &usize| {
                     self.nodes[idx]
                         .text_nodes
                         .get(index)
                         .map(|r| self.text[r.clone()].into())
-                });
+                }));
             }
-            let m = STEP.captures(tail)?;
-            let end = m.get(0)?.end() - m.get(7)?.as_str().len();
+            let m = STEP.captures(tail).ok_or(SelectorError)?;
+            let end = m.get(0).ok_or(SelectorError)?.end()
+                - m.get(7).ok_or(SelectorError)?.as_str().len();
             tail = &tail[end..];
-            let key = m.get(2)?.as_str();
+            let key = m.get(2).ok_or(SelectorError)?.as_str();
             if let Some(attr) = key.strip_prefix('@') {
                 if !tail.is_empty() {
-                    return None;
+                    return Err(SelectorError);
                 }
-                return matches
+                return Ok(matches
                     .iter()
-                    .find_map(|idx| self.nodes[*idx].attributes.get(attr).cloned());
+                    .find_map(|idx| self.nodes[*idx].attributes.get(attr).cloned()));
             }
             let index = m
                 .get(3)
                 .map(|v| v.as_str().parse::<usize>())
                 .transpose()
-                .ok()?;
+                .map_err(|_| SelectorError)?;
             let filter = m.get(4).and_then(|a| {
                 m.get(5)
                     .or_else(|| m.get(6))
                     .map(|v| (a.as_str(), v.as_str()))
             });
-            let recursive = m.get(1)?.as_str() == "//";
+            let recursive = m.get(1).ok_or(SelectorError)?.as_str() == "//";
             let mut selected = BTreeSet::new();
             for origin in matches {
                 if key == ".." {
@@ -198,7 +207,7 @@ impl Document {
                     for &idx in &self.nodes[parent].children {
                         visits += 1;
                         if visits > 250_000 {
-                            return None;
+                            return Err(SelectorError);
                         }
                         let node = &self.nodes[idx];
                         let matches = key.split_once(':').map_or_else(
@@ -227,7 +236,8 @@ impl Document {
             }
             matches = selected.into_iter().collect();
         }
-        let node = &self.nodes[*matches.first()?];
-        Some(self.text[node.text.clone()].into())
+        Ok(matches
+            .first()
+            .map(|idx| self.text[self.nodes[*idx].text.clone()].into()))
     }
 }

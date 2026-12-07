@@ -30,6 +30,8 @@ export function useTcp() {
   );
   useEffect(() => {
     if (!id) return;
+    const frameSizes = new WeakMap<Entry, number>();
+    const encoder = new TextEncoder();
     let stopped = false,
       timer: ReturnType<typeof setTimeout>,
       after = 0;
@@ -40,13 +42,16 @@ export function useTcp() {
         setStatus(page);
         if (page.items.length) {
           after = page.items.at(-1)!.seq;
+          // Include decoded fields and check evidence in the same history budget as wire data.
+          for (const entry of page.items)
+            frameSizes.set(entry, encoder.encode(JSON.stringify(entry)).length);
           setItems((old) => {
             const next = old.concat(page.items).slice(-10000);
             let bytes = 0,
               from = next.length;
             while (from > 0) {
               const item = next[from - 1];
-              bytes += item.hex.length + (item.text?.length ?? 0) + 64;
+              bytes += frameSizes.get(item) ?? 0;
               if (bytes > 16 * 1024 * 1024) break;
               from--;
             }

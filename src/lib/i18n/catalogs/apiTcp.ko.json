@@ -90,5 +90,12 @@
   "api.tcp.moveUp": "필드 위로 이동",
   "api.tcp.moveDown": "필드 아래로 이동",
   "api.tcp.listenAddress": "수신 주소",
-  "api.tcp.listenPort": "수신 포트"
+  "api.tcp.listenPort": "수신 포트",
+  "api.tcp.checkResults": "응답 검증 결과",
+  "api.tcp.previousReply": "이전 응답",
+  "api.tcp.nextReply": "다음 응답",
+  "api.tcp.responseNumber": "응답 #{seq}",
+  "api.tcp.awaitCheckedReply": "다음 메시지의 응답을 받으면 검증 결과가 표시됩니다.",
+  "api.tcp.unconfiguredChecks": "규칙을 설정한 뒤 메시지를 보내면 응답을 검증합니다.",
+  "api.tcp.composeMessage": "메시지 작성"
 }

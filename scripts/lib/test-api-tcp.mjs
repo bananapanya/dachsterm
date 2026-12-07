@@ -39,15 +39,41 @@ export async function testApiTcp(page, root) {
     const status = () => invoke('api_tcp_poll', { id, after: 0 });
     await expect.poll(async () => (await status()).state).toBe('connected');
     await client.getByLabel('포트', { exact: true }).fill(String((await status()).port));
+    const checkTab = client.getByRole('button', { name: '검증', exact: true });
+    await checkTab.click();
+    const addCheck = client.getByRole('combobox', { name: '규칙 추가', exact: true });
+    await addCheck.selectOption('body');
+    await client.locator('.api-check-rule').first().getByLabel('기대값').fill('응답');
+    await addCheck.selectOption('hex');
+    const hex = client.locator('.api-check-rule').nth(1);
+    await hex.getByLabel('이름 또는 경로').fill('0:2');
+    await hex.getByLabel('기대값').fill('FFFF');
+    await expect(hex.getByLabel('이름 또는 경로')).toHaveValue('0:2');
+    await expect(hex.getByLabel('기대값')).toHaveValue('FFFF');
+    await client.getByRole('button', { name: '메시지', exact: true }).click();
     await client.getByRole('button', { name: '저장', exact: true }).first().click();
+    await expect
+      .poll(
+        async () =>
+          (await invoke('api_request_read', { root, path: name + '.req.json' })).document.checks,
+      )
+      .toMatchObject([
+        { target: 'body', expected: '응답' },
+        { target: 'hex', selector: '0:2', expected: 'FFFF' },
+      ]);
     await client.getByRole('button', { name: '연결', exact: true }).click();
     await expect(client.locator('output')).toContainText('연결됨');
     await client.getByLabel('보낼 내용').fill('echo');
     await client.getByRole('button', { name: '보내기', exact: true }).click();
     await expect(client.locator('ol')).toContainText('응답');
     await expect(client.locator('ol')).toContainText('↩ 1');
+    await checkTab.click();
+    const results = client.getByRole('region', { name: '검증 결과', exact: true });
+    await expect(results).toContainText('통과 1 · 실패 1');
+    await results.getByRole('button', { name: '실패만 보기' }).click();
+    await expect(results.locator('td[data-value] .api-verdict-value')).toHaveText(['FFFF', 'EC9D']);
     await client.getByRole('button', { name: '끊기', exact: true }).click();
-    await client.getByRole('button', { name: '검증', exact: true }).click();
+    await client.getByRole('button', { name: '변수·추출', exact: true }).click();
     const row = client.getByRole('table', { name: '응답 추출' }).locator('tbody tr').first();
     await row.getByLabel('출처', { exact: true }).selectOption('hex');
     await row.getByLabel('추출 식', { exact: true }).fill('0:3');
@@ -59,6 +85,10 @@ export async function testApiTcp(page, root) {
     await client.getByRole('button', { name: '보내기', exact: true }).click();
     await expect(client.locator('ol')).toContainText('✓ tcpFixtureBytes');
     await expect(client.locator('ol')).not.toContainText('응답');
+    await checkTab.click();
+    await expect(
+      results.locator('tbody tr').last().locator('td[data-value] .api-verdict-value'),
+    ).toHaveText(['••••', '••••']);
     const resolved = await invoke('api_resolve_preview', {
       root,
       path: name + '.req.json',

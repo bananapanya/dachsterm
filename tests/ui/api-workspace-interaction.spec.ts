@@ -24,9 +24,11 @@ test('request tabs identify the endpoint and close the other edited requests in 
   const others = async () => {
     await target.click({ button: 'right' });
     await page.getByRole('menuitem', { name: '다른 탭 닫기' }).click();
-    return page.getByRole('dialog', { name: '저장하지 않은 요청을 닫을까요?' });
+    return page.getByRole('dialog', { name: '변경된 탭 2개를 닫을까요?' });
   };
   let dialog = await others();
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
   await expect(dialog).toContainText('api.example.test/orders');
   await expect(dialog).toContainText('api.example.test/invoices');
   await dialog.getByRole('button', { name: '취소' }).click();

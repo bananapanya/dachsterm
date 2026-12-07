@@ -295,7 +295,12 @@ pub async fn api_send(
             (response, vec![])
         } else {
             tokio::task::spawn_blocking(move || {
-                let checks = super::checks::http(&assertions, &response, &schemas);
+                let checks = super::checks::http_observed(
+                    &assertions,
+                    &response,
+                    &schemas,
+                    (!batch).then_some(sensitive),
+                );
                 (response, checks)
             })
             .await

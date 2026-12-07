@@ -81,6 +81,17 @@ if (new URLSearchParams(location.search).has('tree')) {
     ],
   });
 }
+if (options.has('loadSequence')) {
+  collections.get(root)!.items.push({
+    path: 'receipt.req.json',
+    name: 'Receipt',
+    kind: 'request',
+    seq: 3,
+    method: 'GET',
+    error: null,
+    children: [],
+  });
+}
 if (options.has('tabTree')) {
   opened.add(shippingRoot);
   collections.set(shippingRoot, {

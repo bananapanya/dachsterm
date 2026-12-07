@@ -59,7 +59,7 @@ export function useApiTabs(
     const dirty = apiTabs.filter((entry) => entry.dirty);
     if (dirty.length)
       setConfirm({
-        title: dirty.map((entry) => entry.name).join(', '),
+        entries: dirty,
         finish: (discard) => {
           if (discard) apply();
         },
@@ -73,7 +73,7 @@ export function useApiTabs(
   };
   function update(
     id: string,
-    patch: Partial<Pick<ApiEntry, 'dirty' | 'method' | 'name' | 'production'>>,
+    patch: Partial<Pick<ApiEntry, 'dirty' | 'method' | 'name' | 'production' | 'running'>>,
   ) {
     if (patch.dirty) workspace.pinDocument(tabKey(ref(id)));
     setEntries((old) => {
@@ -183,10 +183,7 @@ export function useApiTabs(
       !hasUnsaved ||
       new Promise<boolean>((finish) =>
         setConfirm({
-          title: entries
-            .filter((e) => e.dirty)
-            .map((e) => e.name)
-            .join(', '),
+          entries: entries.filter((e) => e.dirty),
           finish,
         }),
       ),
@@ -233,7 +230,7 @@ export function useApiTabs(
                 active={active}
                 profiles={sources.profiles}
                 live={sources.live}
-                dirty={(dirty) => update(tab.id, { dirty })}
+                dirty={(dirty, running) => update(tab.id, { dirty, running })}
               />
             ) : entry.documentKind === 'runner' ? (
               <RunnerPane

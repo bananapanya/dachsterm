@@ -103,7 +103,7 @@ test('bulk header edits keep duplicate metadata, report bad lines and cancel wit
   await expect(area).toBeFocused();
   await area.fill('invalid');
   await page.getByRole('button', { name: '표에 적용' }).click();
-  await expect(page.getByRole('alert')).toContainText('1행');
+  await expect(area).toHaveAccessibleErrorMessage(/1행/);
   await page.getByRole('button', { name: '취소', exact: true }).click();
   await expect(page.getByLabel('1행 값')).toHaveValue('application/json');
   await expect(page.getByLabel('1행 사용')).not.toBeChecked();

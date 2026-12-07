@@ -3,6 +3,7 @@ import { buildSteps, knee } from './Capacity';
 import { percentileBound } from './Distribution';
 import { initial, type Event, type Metric, type RecordData } from './model';
 import { delta, exportReport } from './report';
+import { statusSeries } from './statusSeries';
 
 const metric: Metric = {
   count: 10,
@@ -51,6 +52,31 @@ const record: RecordData = {
 };
 
 describe('performance results', () => {
+  it('ranks codes over the timeline and preserves each interval total in the grouped series', () => {
+    const counts: Record<string, number>[] = [
+      { '200': 5, '429': 2, '500': 3, '503': 1 },
+      { '200': 2, '201': 8, '429': 2 },
+    ];
+    const points = counts.map((statuses) => ({ ...event, interval: { ...metric, statuses } }));
+    expect(statusSeries(points, '', 'other')).toEqual([
+      { label: 'HTTP 201', values: [0, 8] },
+      { label: 'HTTP 200', values: [5, 2] },
+      { label: 'HTTP 429', values: [2, 2] },
+      { label: 'other', values: [4, 0] },
+    ]);
+  });
+  it('filters status counts by request and distinguishes a measured zero from missing history', () => {
+    const legacy = { ...event };
+    Reflect.deleteProperty(legacy, 'byRequestInterval');
+    const selected = {
+      ...event,
+      byRequestInterval: { order: { ...metric, statuses: { '429': 2 } } },
+    };
+    expect(statusSeries([legacy, event, selected], 'order', 'other')).toEqual([
+      { label: 'HTTP 429', values: [null, 0, 2] },
+    ]);
+    expect(statusSeries([event], 'order', 'other')).toEqual([]);
+  });
   it('exports stand-alone graphs with escaped titles, CSV formula protection and full JSON', () => {
     const html = exportReport(record, 'html');
     expect(html).toContain('<svg');

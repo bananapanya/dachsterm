@@ -1,4 +1,5 @@
 import { measurementSeed, type MeasurementSeed } from '../load/measurementSeed';
+import { checkLimit, sameCheck } from './checkRules';
 import { requestDisplayName } from './draft';
 import { useResponseExample } from './ExampleDialog';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
@@ -16,7 +17,7 @@ import { useRequestShortcuts } from './useRequestShortcuts';
 import { SaveRequestButton } from './SaveRequestButton';
 import { useSelectedEnvironment, useVariableState } from '../variables/state';
 import ResponsePane from '../response/ResponsePane';
-import { privateField, queryRows, type RequestData } from './model';
+import { privateField, queryRows, type CheckRule, type RequestData } from './model';
 import RequestFields, { type Section } from './RequestFields';
 import { RequestSections } from './RequestSections';
 import { useRequest, type NewRequest } from './useRequest';
@@ -78,6 +79,7 @@ export default function RequestPane({
   const urlHandle = useRef<{ getValue(): string } | null>(null),
     host = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<Section>('params');
+  const [revealCheck, setRevealCheck] = useState<CheckRule>();
   const [side, setSide] = useState(() => readSetting('dachsterm.api.responsePosition') === 'right'),
     [extent, setExtent] = useState({ width: 0, height: 0 });
   const [split, setSplit] = useState(0.5);
@@ -305,6 +307,14 @@ export default function RequestPane({
                   path={path}
                   environment={environment || null}
                   section={section}
+                  responseStatus={response?.status}
+                  revealCheck={revealCheck}
+                  onCheckRevealed={() => setRevealCheck(undefined)}
+                  responseHeaderNames={
+                    section === 'checks' && response
+                      ? [...new Set(response.headers.map((h) => h.name.toLowerCase()))]
+                      : undefined
+                  }
                   doc={draft}
                   base={base}
                   secret={req.secret}
@@ -331,6 +341,7 @@ export default function RequestPane({
           <div className="api-response-slot">
             <ResponsePane
               layoutControl={orientation}
+              preferChecks={section === 'checks'}
               response={response}
               previous={req.responses[1] ?? null}
               root={root}
@@ -341,19 +352,21 @@ export default function RequestPane({
                   value.length <= 8192 &&
                   !response.sensitive &&
                   !privateField(selector);
-                req.edit((d) => ({
-                  ...d,
-                  checks: [
-                    ...(d.checks ?? []),
-                    {
-                      label: '',
-                      target,
-                      selector,
-                      op: safe ? 'eq' : 'exists',
-                      expected: safe ? value : '',
-                    },
-                  ],
-                }));
+                const rule: CheckRule = {
+                  label: '',
+                  target,
+                  selector,
+                  op: safe ? 'eq' : 'exists',
+                  expected: safe ? value : '',
+                };
+                req.edit((d) => {
+                  const checks = d.checks ?? [];
+                  return checks.length >= checkLimit(d.method) ||
+                    checks.some((r) => sameCheck(r, rule))
+                    ? d
+                    : { ...d, checks: [...checks, rule] };
+                });
+                setRevealCheck(rule);
                 setSection('checks');
               }}
               onExtract={(source, expression, name) => {

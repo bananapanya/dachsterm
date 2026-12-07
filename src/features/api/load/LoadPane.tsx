@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { Icon } from '../../../components/Icon';
 import { Channel } from '@tauri-apps/api/core';
 import { call, errorText, type Profile } from '../../../lib/ipc';
 import { useTranslation } from '../../../lib/i18n';
@@ -21,15 +22,17 @@ import {
 } from './model';
 import './load.css';
 
+const views = ['setup', 'live', 'history'] as const;
 type Props = {
   root: string;
   name: string;
   active: boolean;
   profiles: Profile[];
   live: (id: string) => boolean;
-  dirty: (value: boolean) => void;
+  dirty: (value: boolean, running: boolean) => void;
 };
 export default function LoadPane({ root, name, active, profiles, live, dirty }: Props) {
+  const viewId = useId();
   const t = useTranslation(),
     [base, setBase] = useState<Snapshot | null>(null),
     [doc, setDoc] = useState<Spec>(initial);
@@ -49,7 +52,7 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
   const activeRun = useRef<string | null>(null),
     alive = useRef(true);
   const unsaved = !!base && JSON.stringify(doc) !== JSON.stringify(base.document);
-  const report = useEffectEvent(() => dirty(unsaved || !!id));
+  const report = useEffectEvent(() => dirty(unsaved || !!id, !!id));
   useEffect(() => {
     report();
   }, [unsaved, id]);
@@ -143,7 +146,6 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
     };
     setPoints([]);
     setLast(null);
-    setTab('live');
     setLatest(null);
     const id = await call<string>('api_load_start', {
       root,
@@ -153,6 +155,7 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
     });
     if (!done) {
       if (alive.current) {
+        setTab('live');
         activeRun.current = id;
         setId(id);
       } else await call('api_load_control', { id, action: 'abort' });
@@ -165,109 +168,171 @@ export default function LoadPane({ root, name, active, profiles, live, dirty }: 
     !!base &&
     (!doc.dataFile || !!data) &&
     mocks.includes(doc.mock) &&
+    doc.scenarios.length > 0 &&
+    doc.stages.length > 0 &&
     doc.scenarios.every((s) => s.requests.length && s.weight > 0) &&
     doc.stages.every((s) => s.seconds > 0 && s.target > 0);
   return (
-    <section className="api-load-pane" data-testid="api-load-pane" data-samples={points.length}>
-      <header>
-        <strong>{name}</strong>
-        <span>{t('api.load.scope')}</span>
-        <button disabled={!unsaved || busy || !!id} onClick={() => void act(save)}>
-          {t('common.save')}
-        </button>
-        <button disabled={!canRun || busy || !!id} onClick={() => void act(start)}>
-          {t('api.load.start')}
-        </button>
+    <section
+      className="api-load-pane api-load-workspace"
+      data-testid="api-load-pane"
+      data-samples={points.length}
+    >
+      <header className="api-load-heading">
+        <div className="api-load-identity" title={t('api.load.scope')}>
+          <Icon name="activity" size={18} />
+          <div>
+            <span>{t('api.load.mockScenario')}</span>
+            <h2 title={name}>{name}</h2>
+          </div>
+        </div>
+        <div className="api-load-actions">
+          <button disabled={!unsaved || busy || !!id} onClick={() => void act(save)}>
+            {t('common.save')}
+          </button>
+          <button
+            className="primary"
+            disabled={!canRun || busy || !!id}
+            onClick={() => void act(start)}
+          >
+            <Icon name="play" size={14} />
+            {t('api.load.start')}
+          </button>
+        </div>
       </header>
       {error && <p role="alert">{error}</p>}
-      <nav>
-        {(['setup', 'live', 'history'] as const).map((k) => (
-          <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
+      <div
+        role="tablist"
+        className="api-load-nav"
+        aria-label={t('api.load.mockScenario')}
+        onKeyDown={(event) => {
+          const index = views.indexOf(tab);
+          const next =
+            event.key === 'Home'
+              ? 0
+              : event.key === 'End'
+                ? views.length - 1
+                : event.key === 'ArrowRight'
+                  ? (index + 1) % views.length
+                  : event.key === 'ArrowLeft'
+                    ? (index + views.length - 1) % views.length
+                    : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          setTab(views[next]);
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
+        }}
+      >
+        {views.map((k) => (
+          <button
+            type="button"
+            key={k}
+            role="tab"
+            id={viewId + k}
+            aria-controls={viewId + 'panel'}
+            tabIndex={tab === k ? 0 : -1}
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+          >
             {t(('api.load.' + k) as 'api.load.setup')}
           </button>
         ))}
-      </nav>
-      {tab === 'setup' && base && (
-        <fieldset disabled={!!id || busy}>
-          <EnvironmentSelector
-            active={active}
-            environments={vars.state?.environments ?? []}
-            name={doc.environment ?? env}
-            select={(environment) => setDoc({ ...doc, environment })}
-          />
-          {vars.error && <p role="alert">{vars.error}</p>}
-          <Setup
-            spec={doc}
-            set={setDoc}
-            mocks={mocks}
-            paths={paths}
-            profiles={profiles}
-            live={live}
-            data={
-              data
-                ? data.name + ' (' + data.rows.length + ')'
-                : doc.dataFile
-                  ? t('api.load.reselect', { name: doc.dataFile })
-                  : ''
-            }
-            pickData={() =>
-              void act(async () => {
-                const file = await call<typeof data>('api_runner_data');
-                if (file) {
-                  setData(file);
-                  setDoc({ ...doc, dataFile: file.name });
-                }
-              })
-            }
-          />
-          {(data || doc.dataFile) && (
-            <button
-              onClick={() => {
-                setData(null);
-                setDoc({ ...doc, dataFile: undefined });
-              }}
-            >
-              {t('api.load.clearData')}
-            </button>
-          )}
-        </fieldset>
-      )}
-      {tab === 'live' && (
-        <>
-          {id && (
-            <div className="api-load-row">
-              <button onClick={() => control(last?.phase === 'paused' ? 'resume' : 'pause')}>
-                {t(last?.phase === 'paused' ? 'api.load.resume' : 'api.load.pause')}
-              </button>
-              <label>
-                {t('api.load.target')}{' '}
-                <input
-                  type="number"
-                  min="1"
-                  value={adjust}
-                  onChange={(e) => setAdjust(Number(e.target.value))}
+      </div>
+      <div
+        className="api-load-body"
+        id={viewId + 'panel'}
+        role="tabpanel"
+        aria-labelledby={viewId + tab}
+      >
+        {tab === 'setup' && base && (
+          <fieldset className="api-load-settings" disabled={!!id || busy}>
+            {vars.error && <p role="alert">{vars.error}</p>}
+            <Setup
+              environment={
+                <EnvironmentSelector
+                  active={active}
+                  environments={vars.state?.environments ?? []}
+                  name={doc.environment ?? env}
+                  select={(environment) => setDoc({ ...doc, environment })}
                 />
-              </label>
-              <button onClick={() => control('target', adjust)}>{t('api.load.adjust')}</button>
-              <button onClick={() => control('stop')}>{t('api.load.stop')}</button>
-              <button onClick={() => control('abort')}>{t('api.load.abort')}</button>
-            </div>
-          )}
-          {last && active && <Dashboard points={points} last={last} />}
-        </>
-      )}
-      {tab === 'history' && (
-        <Results
-          root={root}
-          name={name}
-          latest={latest}
-          restore={(snap) => {
-            setDoc({ ...initial(), ...snap, format: 1 });
-            setData(null);
-            setTab('setup');
-          }}
-        />
-      )}
+              }
+              clearData={
+                data || doc.dataFile
+                  ? () => {
+                      setData(null);
+                      setDoc({ ...doc, dataFile: undefined });
+                    }
+                  : undefined
+              }
+              spec={doc}
+              set={setDoc}
+              mocks={mocks}
+              paths={paths}
+              profiles={profiles}
+              live={live}
+              data={
+                data
+                  ? data.name + ' (' + data.rows.length + ')'
+                  : doc.dataFile
+                    ? t('api.load.reselect', { name: doc.dataFile })
+                    : ''
+              }
+              pickData={() =>
+                void act(async () => {
+                  const file = await call<typeof data>('api_runner_data');
+                  if (file) {
+                    setData(file);
+                    setDoc({ ...doc, dataFile: file.name });
+                  }
+                })
+              }
+            />
+          </fieldset>
+        )}
+        {tab === 'live' && (
+          <>
+            {id && (
+              <div className="api-load-row">
+                <button onClick={() => control(last?.phase === 'paused' ? 'resume' : 'pause')}>
+                  {t(last?.phase === 'paused' ? 'api.load.resume' : 'api.load.pause')}
+                </button>
+                <label>
+                  {t('api.load.target')}{' '}
+                  <input
+                    type="number"
+                    min="1"
+                    value={adjust}
+                    onChange={(e) => setAdjust(Number(e.target.value))}
+                  />
+                </label>
+                <button onClick={() => control('target', adjust)}>{t('api.load.adjust')}</button>
+                <button onClick={() => control('stop')}>{t('api.load.stop')}</button>
+                <button onClick={() => control('abort')}>{t('api.load.abort')}</button>
+              </div>
+            )}
+            {!last && !id && !busy && (
+              <div className="api-load-idle">
+                <Icon name="activity" size={20} />
+                <p>{t('api.load.awaitRun')}</p>
+                <button onClick={() => setTab('setup')}>{t('api.load.setup')}</button>
+              </div>
+            )}
+            {last && active && <Dashboard points={points} last={last} />}
+          </>
+        )}
+        {tab === 'history' && (
+          <Results
+            root={root}
+            name={name}
+            latest={latest}
+            restore={(snap) => {
+              setDoc({ ...initial(), ...snap, format: 1 });
+              setData(null);
+              setTab('setup');
+            }}
+          />
+        )}
+      </div>
     </section>
   );
 }

@@ -88,7 +88,10 @@ test('a game fits a split group, pauses without the keyboard and keeps the previ
   await game.click({ position: { x: 5, y: 5 } });
   await expect(game.getByRole('button', { name: '계속하기', exact: true })).toBeVisible();
   await game.press('Escape');
+  await expect(game).toBeHidden();
   await expect(page.getByRole('tab', { name: '블록 퍼즐', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '터미널 미리보기', exact: true })).toBeFocused();
+  await expect(page.getByRole('tab', { name: '시작하기', exact: true })).toHaveCount(0);
 });
 
 test('the start page opens in a saved split and the menus close after use', async ({ page }) => {

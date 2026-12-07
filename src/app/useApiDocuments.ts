@@ -10,6 +10,7 @@ import { tabKey, type TabRef } from './workspaceLayout';
 export type ApiEntry = ApiRequestLocation & {
   id: string;
   dirty: boolean;
+  running?: boolean;
   initial?: RequestData;
   measurement?: MeasurementSeed;
   sourceTab?: string;

@@ -9,6 +9,7 @@ import {
   pathNames,
   queryRows,
   withQuery,
+  type CheckRule,
   type RequestData,
   type Row,
   type Snapshot,
@@ -39,6 +40,10 @@ export type RequestFieldsProps = {
   tokenExpiry?: number | null;
   canRefresh: boolean;
   collectionVerifyTls: boolean;
+  responseHeaderNames?: readonly string[];
+  responseStatus?: number;
+  revealCheck?: CheckRule;
+  onCheckRevealed?: () => void;
   root: string;
   path: string;
   environment: string | null;
@@ -245,6 +250,10 @@ function SectionFields(props: Props) {
     return (
       <ChecksEditor
         doc={doc}
+        selectors={props.responseHeaderNames}
+        lastStatus={props.responseStatus}
+        reveal={props.revealCheck}
+        onRevealed={props.onCheckRevealed}
         change={(checks) =>
           patch({ checks: checks.length || base.document.checks ? checks : undefined })
         }

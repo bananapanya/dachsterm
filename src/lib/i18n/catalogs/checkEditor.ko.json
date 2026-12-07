@@ -1,0 +1,20 @@
+{
+  "checkEditor.add": "규칙 추가",
+  "checkEditor.choose": "규칙 추가…",
+  "checkEditor.success": "2xx 성공",
+  "checkEditor.bodyContains": "본문 포함",
+  "checkEditor.size": "응답 크기",
+  "checkEditor.receivedSize": "응답 크기 · {bytes} 바이트",
+  "checkEditor.time": "응답 시간",
+  "checkEditor.hex": "HEX 바이트",
+  "checkEditor.bytes": "바이트",
+  "checkEditor.name": "이름 지정",
+  "checkEditor.optionalName": "규칙 이름 (선택)",
+  "checkEditor.otherOps": "기타 비교",
+  "checkEditor.selector.header": "헤더 이름",
+  "checkEditor.selector.jsonPath": "JSON 경로",
+  "checkEditor.selector.xPath": "XML 경로",
+  "checkEditor.selector.field": "필드 이름 또는 경로",
+  "checkEditor.selector.hex": "시작 위치:바이트 수",
+  "checkEditor.limit": "규칙 {limit}개를 모두 사용했습니다. 새 규칙을 추가하려면 기존 규칙을 삭제하세요."
+}

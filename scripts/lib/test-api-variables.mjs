@@ -115,12 +115,17 @@ export async function testApiVariables(page, root) {
     await vars.getByLabel('1행 값').fill('false');
     await start.getByLabel('변수 이름', { exact: true }).last().fill('unfinished');
     await start.getByRole('tab', { name: '검증', exact: true }).click();
+    const addCheck = start.getByRole('combobox', { name: '규칙 추가', exact: true });
+    await addCheck.selectOption('status');
     const rule = start.locator('.api-check-rule').first();
+    await rule.getByRole('button', { name: '이름 지정' }).click();
     await rule.getByLabel('이름', { exact: true }).fill('status OK');
     await expect(start.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
-    await rule.getByLabel('검증 대상').selectOption('status');
+    await expect(rule.getByLabel('검증 대상')).toHaveValue('status');
     await rule.getByLabel('비교 방식').selectOption('eq');
     await rule.getByLabel('기대값').fill('200');
+    await addCheck.selectOption('status');
+    await start.locator('.api-check-rule').nth(1).getByLabel('기대값').fill('201');
     await start.getByRole('tab', { name: '변수·추출' }).click();
     await expect(vars.getByLabel('1행 값')).toHaveValue('false');
     await vars.getByLabel('1행 이름').fill('flag');
@@ -130,7 +135,7 @@ export async function testApiVariables(page, root) {
         async () =>
           (await invoke('api_request_read', { path: '시작.req.json' })).document.checks?.length,
       )
-      .toBe(1);
+      .toBe(2);
     const saved = (await invoke('api_request_read', { path: '시작.req.json' })).document;
     assert.deepEqual(saved.variables, [{ name: 'flag', value: 'false' }]);
     assert.equal(saved.extract.length, 1);
@@ -139,8 +144,13 @@ export async function testApiVariables(page, root) {
     await start.getByRole('button', { name: '보내기', exact: true }).click();
     const response = start.getByRole('region', { name: '응답', exact: true });
     await expect(response).toContainText('200 OK');
-    await response.getByRole('button', { name: '검증', exact: true }).click();
-    await expect(response.getByRole('listitem')).toHaveText(['통과 · status OK']);
+    await response.getByRole('button', { name: '검증 결과', exact: true }).click();
+    const verdicts = response.getByRole('region', { name: '검증 결과' });
+    await expect(verdicts).toContainText('통과 1 · 실패 1');
+    await expect(verdicts.locator('tbody tr').first()).toContainText('status OK');
+    await verdicts.getByRole('button', { name: '실패만 보기' }).click();
+    await expect(verdicts.locator('tbody tr')).toHaveCount(1);
+    await expect(verdicts.locator('td[data-value] .api-verdict-value')).toHaveText(['201', '200']);
     assert.equal(starts, 1);
     const verify = await open('확인');
     await expect(verify.getByLabel('환경', { exact: true })).toHaveValue('env:' + envName);

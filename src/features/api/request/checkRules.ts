@@ -32,6 +32,16 @@ export type CheckRule = {
   label: string;
 };
 
+export function checkLimit(method: string) {
+  return method === 'TCP' ? 128 : 256;
+}
+
+export function sameCheck(a: CheckRule, b: CheckRule) {
+  return (
+    a.target === b.target && a.selector === b.selector && a.op === b.op && a.expected === b.expected
+  );
+}
+
 function invalidField(value: unknown): string | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
   const rule = value as Record<string, unknown>;

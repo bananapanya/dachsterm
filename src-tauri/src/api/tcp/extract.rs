@@ -41,11 +41,12 @@ struct Assignment {
     value: Option<Zeroizing<String>>,
 }
 pub(super) struct Values(Vec<Assignment>);
-pub(in crate::api) fn hex_at(bytes: &[u8], selector: &str) -> Option<String> {
-    let (offset, len) = range(selector)?;
-    Some(codec::show_hex(
-        bytes.get(offset..offset.checked_add(len)?)?,
-    ))
+pub(in crate::api) fn hex_at(
+    bytes: &[u8],
+    selector: &str,
+) -> std::result::Result<Option<String>, ()> {
+    let (offset, len) = range(selector).ok_or(())?;
+    Ok(bytes.get(offset..offset + len).map(codec::show_hex))
 }
 fn range(text: &str) -> Option<(usize, usize)> {
     let (at, len) = text.split_once(':')?;
@@ -167,10 +168,7 @@ impl Capture {
                 } else {
                     false
                 };
-                out.push(Verdict {
-                    label: name,
-                    passed,
-                });
+                out.push(Verdict::extraction(name, passed));
             }
             Ok(out)
         })

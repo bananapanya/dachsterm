@@ -278,7 +278,7 @@
   margin: var(--space-xs) 0 var(--space-md);
 }
 .tcp-mock-body,
-.tcp-check-panel > fieldset {
+.tcp-variable-panel {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -287,8 +287,37 @@
 .tcp-check-panel {
   container-type: inline-size;
 }
-.tcp-check-panel .api-check-rules {
-  margin-block: var(--space-xs) var(--space-lg);
+.tcp-check-results {
+  min-width: 0;
+}
+.tcp-check-history,
+.tcp-checked-reply {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tcp-check-history button {
+  width: var(--control-height-compact);
+  height: var(--control-height-compact);
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.tcp-previous-reply {
+  display: grid;
+  transform: rotate(180deg);
+}
+.tcp-checked-reply,
+.tcp-awaiting-checks p {
+  margin-block: var(--space-xs) var(--space-md);
+  color: var(--color-text-secondary);
+}
+.tcp-checked-reply strong {
+  color: var(--color-text-primary);
 }
 .tcp-mock-rules {
   display: grid;
