@@ -102,10 +102,15 @@ jobs:
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
           (umask 077 && printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/dmg-signing.p12")
-          security import "$RUNNER_TEMP/dmg-signing.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/dmg-signing.p12" -f pkcs12 -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/dmg-signing.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          # codesign finds an identity only in a keychain on the search list, as the Tauri CLI
+          # arranges for its own keychain.
+          searched=$(security list-keychains -d user | tr -d '"')
+          security list-keychains -d user -s "$keychain" $searched
           codesign --sign "$APPLE_SIGNING_IDENTITY" --keychain "$keychain" --timestamp "$dmg"
+          security list-keychains -d user -s $searched
           security delete-keychain "$keychain"
       # The Tauri CLI notarizes the app; the DMG, the file people download, is notarized and
       # stapled here.
