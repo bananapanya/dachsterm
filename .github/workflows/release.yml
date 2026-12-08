@@ -10,9 +10,14 @@ name: Release
 # APPLE_API_PRIVATE_KEY (the .p8 contents). A missing one fails the macOS build instead of
 # publishing an unsigned app. Windows ignores them.
 # The procedure is in docs/development.md#앱-업데이트-배포.
+#
+# Running it by hand (workflow_dispatch) is a rehearsal: the same builds, signing and notarization
+# from any branch, kept as workflow artifacts, but no draft release. It checks a change to these
+# steps before a tag depends on them.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -39,6 +44,7 @@ jobs:
       # The app refuses an update whose signed version differs from latest.json, so a tag that
       # disagrees with any manifest would publish a release no installed app can take.
       - name: Tag matches the app version
+        if: github.event_name == 'push'
         shell: bash
         run: |
           node -e '
@@ -148,6 +154,7 @@ jobs:
 
   draft:
     needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write

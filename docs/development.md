@@ -73,6 +73,8 @@ CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), 
 4. `release.yml`이 태그와 세 매니페스트의 버전이 같은지 확인하고, Windows·macOS에서 설치 파일과 서명된 업데이트 파일을 빌드해 `latest.json`과 함께 **초안 릴리스**로 올린다. 초안은 `releases/latest`에 잡히지 않는다.
 5. 초안의 파일을 내려받아 설치를 확인한 뒤 공개한다(`gh release edit v<버전> --draft=false && gh workflow run releases.yml --repo bananapanya/bananapanya.com`). 공개하는 순간 자동 확인을 켠 앱이 업데이트를 받기 시작한다. 뒤의 명령은 사이트의 다운로드 페이지를 바로 갱신한다. 빠뜨리면 하루에 한 번 하는 확인 때 바뀐다.
 
+릴리스 단계(`release.yml`, `scripts/build-dmg.sh`, 서명·공증)를 바꿨으면 태그 전에 리허설한다: `gh workflow run release.yml --ref <브랜치>`. 태그 확인과 초안 릴리스만 건너뛰고 같은 빌드·서명·공증을 돌려 결과를 실행의 아티팩트로 남긴다. 브랜치의 버전은 그대로 둔다.
+
 CI를 쓸 수 없을 때는 같은 일을 손으로 한다. 각 OS에서 서명 키를 환경 변수로 주고 업데이트 파일을 함께 빌드한 뒤 모은다.
 
 ```text
