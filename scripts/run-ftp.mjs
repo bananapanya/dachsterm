@@ -7,9 +7,8 @@ const windows = process.platform === 'win32';
 const nativeRequested = ['--native', '--native-only', '--queue-native-only'].some((flag) =>
   process.argv.includes(flag),
 );
-// The native steps drive the app through WebView2's debugging port, which macOS does not have.
-if (nativeRequested && !windows)
-  throw new Error('FTP native checks need WebView2 and run on Windows only');
+if (nativeRequested && !windows && process.platform !== 'darwin')
+  throw new Error('FTP native checks run on Windows and macOS only');
 const executable = (name) => (windows ? `${name}.exe` : name);
 const root = await mkdtemp(path.join(tmpdir(), 'dachsterm-ftp-'));
 const targetRoot = path.resolve(process.env.CARGO_TARGET_DIR ?? 'target');

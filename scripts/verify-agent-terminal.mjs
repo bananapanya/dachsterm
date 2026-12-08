@@ -12,6 +12,8 @@ import {
   openSettings,
   showSidebarView,
 } from './native-workspace.mjs';
+import { mac, shellClose, shellPane, shellRow, windows } from './lib/local-shell.mjs';
+import { standIn } from './lib/mac-picker.mjs';
 import { checkServerDragFetch } from './native-drag-fetch.mjs';
 import { checkGitConfigTarget } from './verify-git-settings.mjs';
 import { checkChatForwarding } from './verify-chat-native.mjs';
@@ -121,50 +123,54 @@ export async function verifyAgentTerminal({
   console.log('PASS native upload refuses a folder and a symbolic link in place of the folder');
 
   setStage('AT.5 clipboard image');
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const previous = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  const writeImage = () =>
-    page.evaluate(async () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 4;
-      canvas.height = 3;
-      canvas.getContext('2d').fillRect(0, 0, 4, 3);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    });
-  // The paste shortcut, as the paste button it replaced: reads the clipboard into the terminal.
-  const pasteClipboard = async () => {
-    await pane().locator('.xterm-helper-textarea').focus();
-    await page.keyboard.press('Control+Shift+V');
-  };
-  try {
-    await writeImage();
-    await readTyped('IMAGE');
-    await pasteClipboard();
-    await expect(attachCard()).toContainText('clipboard.png');
-    await attachCard().getByRole('checkbox').check();
-    await attachCard().getByRole('button', { name: '서버로 보내기', exact: true }).click();
-    await expect(pane().locator('.connection-message')).toContainText('경로를 입력');
-    await finishTyped('IMAGE');
-    const image = stored().find((name) => name.endsWith('-clipboard.png'));
-    assert(image, 'the clipboard image must reach the server');
-    assert.equal(
-      shell(`python3 -c "print(open('${promptFolder}/${image}','rb').read(8).hex())"`),
-      '89504e470d0a1a0a',
-    );
-    // "Do not ask again" lasts for this connection, and a changed image goes straight through.
-    await readTyped('AGAIN');
-    await pasteClipboard();
-    await expect.poll(() => stored().filter((n) => n.endsWith('-clipboard.png')).length).toBe(2);
-    await expect(attachCard()).toHaveCount(0);
-    await finishTyped('AGAIN');
-  } finally {
-    await page.evaluate((text) => navigator.clipboard.writeText(text), previous);
-    await cdp.detach();
+  // WKWebView lets only a click write an image to the clipboard.
+  if (mac) console.log('SKIP native clipboard image (macOS)');
+  else {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const previous = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+    const writeImage = () =>
+      page.evaluate(async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 4;
+        canvas.height = 3;
+        canvas.getContext('2d').fillRect(0, 0, 4, 3);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      });
+    // The paste shortcut, as the paste button it replaced: reads the clipboard into the terminal.
+    const pasteClipboard = async () => {
+      await pane().locator('.xterm-helper-textarea').focus();
+      await page.keyboard.press('Control+Shift+V');
+    };
+    try {
+      await writeImage();
+      await readTyped('IMAGE');
+      await pasteClipboard();
+      await expect(attachCard()).toContainText('clipboard.png');
+      await attachCard().getByRole('checkbox').check();
+      await attachCard().getByRole('button', { name: '서버로 보내기', exact: true }).click();
+      await expect(pane().locator('.connection-message')).toContainText('경로를 입력');
+      await finishTyped('IMAGE');
+      const image = stored().find((name) => name.endsWith('-clipboard.png'));
+      assert(image, 'the clipboard image must reach the server');
+      assert.equal(
+        shell(`python3 -c "print(open('${promptFolder}/${image}','rb').read(8).hex())"`),
+        '89504e470d0a1a0a',
+      );
+      // "Do not ask again" lasts for this connection, and a changed image goes straight through.
+      await readTyped('AGAIN');
+      await pasteClipboard();
+      await expect.poll(() => stored().filter((n) => n.endsWith('-clipboard.png')).length).toBe(2);
+      await expect(attachCard()).toHaveCount(0);
+      await finishTyped('AGAIN');
+    } finally {
+      await page.evaluate((text) => navigator.clipboard.writeText(text), previous);
+      await cdp.detach();
+    }
+    console.log('PASS native clipboard image: PNG upload, approval for one connection');
   }
-  console.log('PASS native clipboard image: PNG upload, approval for one connection');
 
   setStage('GE.3 server file fetch');
   shell(
@@ -184,15 +190,17 @@ export async function verifyAgentTerminal({
 
   setStage('AT.5 local tab');
   await showConnections();
-  await page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기').click();
-  const local = page.getByRole('region', { name: '명령 프롬프트 터미널', exact: true });
+  await shellRow(page, '명령 프롬프트').click();
+  const local = shellPane(page, '명령 프롬프트');
   await expect(local.locator('.connection-message')).toContainText('로컬 ·');
-  await expect(local.locator('.xterm-accessibility-tree')).toContainText('>');
+  await expect(local.locator('.xterm-accessibility-tree')).toContainText(windows ? '>' : '%');
   await drop([attached], local);
-  await expect(local.locator('.xterm-accessibility-tree')).toContainText('attach 1.txt"');
+  await expect(local.locator('.xterm-accessibility-tree')).toContainText(
+    windows ? 'attach 1.txt"' : "attach 1.txt'",
+  );
   await drop(['\\\\server\\share\\a.txt'], local);
   await expect(local.locator('.connection-message')).toContainText('쓸 수 없는 경로');
-  await page.getByRole('button', { name: '명령 프롬프트 탭 닫기' }).click();
+  await shellClose(page, '명령 프롬프트').click();
   console.log('PASS native local tab types a quoted path, refuses a share and uploads nothing');
 
   setStage('AT.6 server ports');
@@ -224,6 +232,8 @@ export async function verifyAgentTerminal({
   await expect(systemPort).toHaveCount(0);
   await ports.getByLabel('1024 미만도 표시').check();
   await expect(systemPort).toBeVisible();
+  // On a Mac the browser would come to the front of the person's screen.
+  if (mac) await standIn(page, 'url_open', null);
   await ports.getByRole('button', { name: `포트 ${serverPort} 열기`, exact: true }).click();
   const runningRow = ports.getByRole('region', { name: '실행 중인 임시 터널' });
   await expect(runningRow).toContainText(`127.0.0.1:${serverPort}`);
@@ -266,9 +276,11 @@ export async function verifyAgentTerminal({
   const linkY = screen.y + rowHeight * (linkRow + 0.5);
   await page.mouse.move(screen.x + 40, linkY);
   await sleep(150);
-  await page.keyboard.down('Control');
+  // A click with Control is the right click on a Mac.
+  const linkKey = mac ? 'Meta' : 'Control';
+  await page.keyboard.down(linkKey);
   await page.mouse.click(screen.x + 40, linkY);
-  await page.keyboard.up('Control');
+  await page.keyboard.up(linkKey);
   await expect(ports).toContainText(serverLink);
   await expect(
     ports.getByRole('button', { name: '터널 열고 브라우저로 열기', exact: true }),

@@ -1,3 +1,4 @@
+import { systemClipboard } from './lib/system-clipboard.mjs';
 import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -58,69 +59,66 @@ export async function verifyTerminalBasics({
   await showSidebarView(page, '연결');
   console.log('PASS SFTP follows actual Bash cwd; off/on and sidebar remount preserve choice');
 
-  const cdp = await page.context().newCDPSession(page);
   setStage('S1 terminal mouse');
-  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const previous = await page.evaluate(() => navigator.clipboard.readText());
-  try {
-    await command("printf 'DRAG_COPY_OK\\n'");
-    await output('DRAG_COPY_OK');
-    const line = pane()
-      .locator('.xterm-accessibility-tree div')
-      .filter({ hasText: /^DRAG_COPY_OK$/ })
-      .last();
-    // xterm is canvas-rendered: drag across the corresponding visible canvas row.
-    const row = await line.boundingBox();
-    assert(row);
-    await page.mouse.move(row.x + 1, row.y + row.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(row.x + 12 * 9, row.y + row.height / 2, { steps: 12 });
-    await page.mouse.up();
-    await expect
-      .poll(() =>
-        page.evaluate(async () => (await navigator.clipboard.readText()).includes('DRAG_COPY_OK')),
-      )
-      .toBe(true);
+  const clipboard = await systemClipboard(page);
+  if (!clipboard) console.log('SKIP native terminal clipboard (DACHSTERM_TEST_CLIPBOARD is not 1)');
+  else {
+    try {
+      await command("printf 'DRAG_COPY_OK\\n'");
+      await output('DRAG_COPY_OK');
+      const line = pane()
+        .locator('.xterm-accessibility-tree div')
+        .filter({ hasText: /^DRAG_COPY_OK$/ })
+        .last();
+      // xterm is canvas-rendered: drag across the corresponding visible canvas row.
+      const row = await line.boundingBox();
+      assert(row);
+      await page.mouse.move(row.x + 1, row.y + row.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(row.x + 12 * 9, row.y + row.height / 2, { steps: 12 });
+      await page.mouse.up();
+      await expect
+        .poll(() => clipboard.read().then((text) => text.includes('DRAG_COPY_OK')))
+        .toBe(true);
 
-    await command('stty echo');
-    await page.evaluate(() => navigator.clipboard.writeText("printf 'RIGHT_CLICK_OK\\n'"));
-    await pane().locator('.live-terminal').click({ button: 'right' });
-    await output("printf 'RIGHT_CLICK_OK");
-    await page.keyboard.press('Enter');
-    await output('RIGHT_CLICK_OK');
-    await page.evaluate(() => navigator.clipboard.writeText("printf 'SHORTCUT_PASTE_OK\\n'"));
-    await pane().locator('.xterm-helper-textarea').focus();
-    await page.keyboard.press('Control+Shift+V');
-    await output("printf 'SHORTCUT_PASTE_OK");
-    await page.keyboard.press('Enter');
-    await output('SHORTCUT_PASTE_OK');
-    await page.evaluate(() =>
-      navigator.clipboard.writeText("printf 'MULTILINE_ONE\\n'\nprintf 'MULTILINE_TWO\\n'\n"),
-    );
-    await pane().locator('.live-terminal').click({ button: 'right' });
-    await expect(
-      pane().getByText('여러 줄 또는 제어문자가 포함되어 있습니다.', { exact: false }),
-    ).toBeVisible();
-    await expect(pane().getByLabel('붙여넣을 내용', { exact: true })).toContainText(
-      "printf 'MULTILINE_TWO",
-    );
-    await pane().getByRole('button', { name: '취소', exact: true }).click();
-    await command("printf 'PASTE_CANCELLED_OK\\n'");
-    await output('PASTE_CANCELLED_OK');
-    await expect(pane().locator('.xterm-accessibility-tree')).not.toContainText('MULTILINE_TWO');
-    // A program copying through OSC 52, in the form a real program sent when measured.
-    await page.evaluate(() => navigator.clipboard.writeText('BEFORE_OSC52'));
-    await command(`printf '\\033]52;c;%s\\007' "$(printf 'OSC52_OK' | base64)"`);
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('OSC52_OK');
-    await command(`printf '\\033]52;c;?\\007'`);
-    await command("printf 'OSC52_READ_REFUSED\\n'");
-    await output('OSC52_READ_REFUSED');
-    await command('stty -echo');
-    console.log('PASS native drag-copy, right-click paste, shortcut paste, multiline cancellation');
-  } finally {
-    await page.evaluate((text) => navigator.clipboard.writeText(text), previous);
-    await cdp.detach();
+      await command('stty echo');
+      await clipboard.write("printf 'RIGHT_CLICK_OK\\n'");
+      await pane().locator('.live-terminal').click({ button: 'right' });
+      await output("printf 'RIGHT_CLICK_OK");
+      await page.keyboard.press('Enter');
+      await output('RIGHT_CLICK_OK');
+      await clipboard.write("printf 'SHORTCUT_PASTE_OK\\n'");
+      await pane().locator('.xterm-helper-textarea').focus();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+Shift+V');
+      await output("printf 'SHORTCUT_PASTE_OK");
+      await page.keyboard.press('Enter');
+      await output('SHORTCUT_PASTE_OK');
+      await clipboard.write("printf 'MULTILINE_ONE\\n'\nprintf 'MULTILINE_TWO\\n'\n");
+      await pane().locator('.live-terminal').click({ button: 'right' });
+      await expect(
+        pane().getByText('여러 줄 또는 제어문자가 포함되어 있습니다.', { exact: false }),
+      ).toBeVisible();
+      await expect(pane().getByLabel('붙여넣을 내용', { exact: true })).toContainText(
+        "printf 'MULTILINE_TWO",
+      );
+      await pane().getByRole('button', { name: '취소', exact: true }).click();
+      await command("printf 'PASTE_CANCELLED_OK\\n'");
+      await output('PASTE_CANCELLED_OK');
+      await expect(pane().locator('.xterm-accessibility-tree')).not.toContainText('MULTILINE_TWO');
+      // A program copying through OSC 52, in the form a real program sent when measured.
+      await clipboard.write('BEFORE_OSC52');
+      await command(`printf '\\033]52;c;%s\\007' "$(printf 'OSC52_OK' | base64)"`);
+      await expect.poll(clipboard.read).toBe('OSC52_OK');
+      await command(`printf '\\033]52;c;?\\007'`);
+      await command("printf 'OSC52_READ_REFUSED\\n'");
+      await output('OSC52_READ_REFUSED');
+      await command('stty -echo');
+      console.log(
+        'PASS native drag-copy, right-click paste, shortcut paste, multiline cancellation',
+      );
+    } finally {
+      await clipboard.restore();
+    }
   }
 
   await pane().locator('.xterm-helper-textarea').focus();

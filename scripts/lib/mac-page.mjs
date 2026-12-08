@@ -58,7 +58,9 @@ class Mouse {
     const [fromX, fromY] = [this._x, this._y];
     for (let i = 1; i <= steps; i++) {
       const at = [fromX + ((x - fromX) * i) / steps, fromY + ((y - fromY) * i) / steps];
-      await this._page._channel.mouse(this._down ? 'drag' : 'move', at[0], at[1]);
+      // WebKit hit-tests a plain move only in the active window, which a test window never is; a
+      // dragged move is always handled, and reaches the page with no button down.
+      await this._page._channel.mouse('drag', at[0], at[1]);
     }
     [this._x, this._y] = [x, y];
   }
@@ -67,6 +69,7 @@ class Mouse {
     await this._page._channel.mouse('down', this._x, this._y, {
       button: options.button ?? 'left',
       clickCount: options.clickCount ?? 1,
+      modifiers: [...this._page.keyboard._held],
     });
     this._down = true;
   }
@@ -75,6 +78,7 @@ class Mouse {
     await this._page._channel.mouse('up', this._x, this._y, {
       button: options.button ?? 'left',
       clickCount: options.clickCount ?? 1,
+      modifiers: [...this._page.keyboard._held],
     });
     this._down = false;
   }
@@ -82,7 +86,8 @@ class Mouse {
   async click(x, y, options = {}) {
     await this.move(x, y);
     const button = options.button ?? 'left';
-    const modifiers = channelModifiers(options.modifiers);
+    const held = [...this._page.keyboard._held];
+    const modifiers = [...new Set([...held, ...channelModifiers(options.modifiers)])];
     for (let count = 1; count <= (options.clickCount ?? 1); count++) {
       await this._page._channel.mouse('down', x, y, { button, clickCount: count, modifiers });
       if (options.delay) await sleep(options.delay);

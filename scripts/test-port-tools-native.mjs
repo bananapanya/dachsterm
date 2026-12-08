@@ -377,7 +377,8 @@ try {
       ['127.0.0.1', mainPort, '열림'],
       ['127.0.0.1', closedPort, '닫힘'],
       ['192.0.2.1', 80, '응답 없음'],
-      ['240.0.0.1', 80, '도달 불가'],
+      // Each system refuses a different address by itself, without asking the network.
+      [process.platform === 'darwin' ? '0.0.0.1' : '240.0.0.1', 80, '도달 불가'],
       ['no-such-name.invalid', 80, '확인 불가'],
     ];
     for (const [host, port, expected] of local) {
@@ -577,12 +578,15 @@ try {
     const unused = await freePort();
     await openTool(USE);
     await button(USE, '확인').click();
-    await expect(summary(USE)).toContainText('Windows 소켓 표', { timeout: 20000 });
+    await expect(summary(USE)).toContainText(
+      process.platform === 'darwin' ? 'lsof' : 'Windows 소켓 표',
+      { timeout: 20000 },
+    );
     assert.ok((await rows(USE).count()) > 0, 'the whole list is empty');
     const ports = region(USE).getByLabel('포트(비우면 전체)');
     await ports.fill(`${listenPort},${udpPort},${unused}`);
     await expect(summary(USE)).toContainText('사용 중 2개 · 사용 안 함 1개');
-    await expect(rows(USE).filter({ hasText: String(listenPort) })).toContainText('node.exe');
+    await expect(rows(USE).filter({ hasText: String(listenPort) })).toContainText(/node(\.exe)?/);
     await expect(rows(USE).filter({ hasText: String(udpPort) })).toContainText('UDP');
     await expect(region(USE).locator('.tool-unused')).toContainText(String(unused));
     await closeTool(USE);

@@ -1,4 +1,4 @@
-// Folder favorites in the real app (WebView2): a tab menu agent start kept as a favorite, the
+// Folder favorites in the real app: a tab menu agent start kept as a favorite, the
 // connection tree row that starts it again in its folder, editing, a restart and removal.
 // Claude Code is checked by the line typed at Command Prompt's first prompt, `<folder>><command>`,
 // which shows both the folder the shell started in and the arguments; Codex by its process.
@@ -6,15 +6,16 @@
 // rather than from the app. So the installed claude and codex start in a scratch folder, and their
 // tab is closed at once, before anything is answered: Claude Code waits on its folder trust
 // question, Codex on its own first screen.
+// On a Mac zsh reads a made-up folder, which draws Command Prompt's prompt and puts stand-ins that
+// only wait before the installed agents, so the user's own Claude Code and Codex are never started.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { cleanShell, mac, shellRow } from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { chooseTabMenu, showSidebarView } from './native-workspace.mjs';
-
-if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 
 const directory = await realpath(await mkdtemp(path.join(tmpdir(), 'dachsterm-favorites-')));
 // A folder name with a space and Hangul: a shell of this PC starts in it without quoting.
@@ -24,14 +25,29 @@ await mkdir(work);
 // Claude Code gets the app's status hooks file (AW.1); the scratch path needs no quoting in cmd.
 const hooks = `--settings ${path.join(directory, 'agent-hooks', 'claude-status-hooks.json')}`;
 
+const bin = path.join(directory, 'bin');
+const env = cleanShell(directory, bin);
+if (mac) {
+  await mkdir(bin);
+  for (const agent of ['claude', 'codex'])
+    await writeFile(path.join(bin, agent), '#!/bin/sh\nwhile :; do sleep 1; done\n', {
+      mode: 0o755,
+    });
+  await writeFile(path.join(env.ZDOTDIR, '.zshrc'), "PROMPT='%/>'\n");
+}
+
 let opened;
 async function launch() {
-  opened = await launchNativeApp({ directory });
+  opened = await launchNativeApp({ directory, env });
   await expect(opened.page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
   return opened.page;
 }
 
-const shells = (page) => page.getByRole('region', { name: '명령 프롬프트 터미널', exact: true });
+const shells = (page) =>
+  page.getByRole('region', {
+    name: mac ? /기본 셸 터미널$/ : '명령 프롬프트 터미널',
+    exact: true,
+  });
 const favorites = (page) =>
   page.locator('.conn-tree').getByRole('list', { name: '즐겨찾기', exact: true });
 /** A favorite's row button; its ✕ is a separate button whose name also starts with the name. */
@@ -40,6 +56,21 @@ const favoriteRow = (page, name) =>
 
 /** The command lines of every process the app started, their children included. */
 function appCommandLines() {
+  if (mac) {
+    const rows = spawnSync('/bin/ps', ['-axwwo', 'pid=,ppid=,command='], {
+      encoding: 'utf8',
+      maxBuffer: 64 << 20,
+    })
+      .stdout.split('\n')
+      .flatMap((row) => {
+        const [, pid, parent, command] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(row) ?? [];
+        return pid ? [{ pid: Number(pid), parent: Number(parent), command }] : [];
+      });
+    const tree = [opened.app.pid];
+    for (let i = 0; i < tree.length; i++)
+      tree.push(...rows.filter((p) => p.parent === tree[i]).map((p) => p.pid));
+    return rows.filter((p) => tree.includes(p.pid)).map((p) => p.command);
+  }
   const { stdout } = spawnSync(
     'powershell',
     [
@@ -132,7 +163,7 @@ async function keepFromTab(page, agent, name, mode = 'default') {
 
 try {
   let page = await launch();
-  await page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기').click();
+  await shellRow(page, '명령 프롬프트').click();
   await expect(shells(page).first().locator('.xterm-accessibility-tree')).toContainText(/\S/, {
     timeout: 15000,
   });
@@ -142,7 +173,7 @@ try {
   });
   await showSidebarView(page, '연결');
   const claudeRow = favoriteRow(page, '작업 클로드');
-  await expect(claudeRow).toContainText('명령 프롬프트');
+  await expect(claudeRow).toContainText(mac ? /기본 셸/ : '명령 프롬프트');
   await expect(claudeRow).toContainText('Claude Code');
   console.log('PASS a tab menu start is kept as a favorite and starts in the typed folder');
 
@@ -180,7 +211,7 @@ try {
   page = await launch();
   await showSidebarView(page, '연결');
   await expect(favorites(page).getByRole('listitem')).toHaveCount(2);
-  await page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기').click();
+  await shellRow(page, '명령 프롬프트').click();
   await closeNewTab(page, () => favoriteRow(page, '작업 코덱스').click(), {
     args: '--dangerously-bypass-approvals-and-sandbox',
   });

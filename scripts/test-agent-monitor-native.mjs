@@ -17,11 +17,14 @@
 // session, whose transcript has the message queued, and its subagent reports back: each message
 // is told once, by who sent it to whom (AW.9). The light usage reading of the limit alerts has
 // both programs' limits (AW.8).
+// On a Mac the tabs are its own shell, which reads a made-up folder and finds stand-ins for `claude`
+// and `codex` that only wait; the Codex lock's holder is a Node process with the file open.
 import { expect } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -32,10 +35,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { cleanShell, mac, shellRow } from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { checkStatusLineSetup, startingSettings } from './lib/statusline-setup-check.mjs';
 
-const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-am-'));
+const made = mkdtempSync(path.join(tmpdir(), 'dachsterm-am-'));
+// The Mac's temporary folder is a link, and a shell started in it may tell the folder behind it.
+const directory = mac ? realpathSync.native(made) : made;
 const claude = path.join(directory, 'claude');
 const sessionId = randomUUID();
 /** The session's working folder: a real one, so a terminal can start in it. */
@@ -57,7 +63,7 @@ const peerId = randomUUID();
 const peerWork = path.join(directory, 'am-peer');
 mkdirSync(peerWork);
 /** A session's messaging socket, as Claude Code names it in the session file. */
-const pipe = (name) => `\\\\.\\pipe\\LOCAL\\cc-msg-${name}`;
+const pipe = (name) => (mac ? `/tmp/cc-socks/${name}.sock` : `\\\\.\\pipe\\LOCAL\\cc-msg-${name}`);
 const now = Date.now();
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -127,6 +133,7 @@ const readClaude = (name) => {
  * the Git folder, which holds git.exe in `cmd\` or, for a portable Git, `mingw64\bin\`.
  */
 const gitBash = (() => {
+  if (mac) return null;
   const git = spawnSync('where.exe', ['git'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
   if (!git) return null;
   const up = (p, n) => (n ? up(path.dirname(p), n - 1) : p);
@@ -234,8 +241,8 @@ write(
   }),
 );
 
-// Codex: a running session whose lock a PowerShell process holds as Codex does (LockFileEx), and an
-// ended one named in the session index.
+// Codex: a running session whose lock a PowerShell process holds as Codex does (LockFileEx; on a Mac
+// a Node process has the file open), and an ended one named in the session index.
 const codex = path.join(directory, 'codex');
 const codexId = randomUUID();
 const codexWork = path.join(directory, 'am-codex');
@@ -304,25 +311,36 @@ write(
 const codexLock = path.join(codex, 'thread-writer-locks', `${codexId}.lock`);
 write(codexLock, '');
 write(path.join(codex, 'thread-writer-locks', `${codexEndedId}.lock`), '');
-const codexHolder = spawn(
-  'powershell.exe',
-  [
-    '-NoProfile',
-    '-NonInteractive',
-    '-Command',
-    `$f = [IO.File]::Open('${codexLock}', 'Open', 'ReadWrite', 'ReadWrite'); $f.Lock(0, 1); 'held'; Start-Sleep 600`,
-  ],
-  { stdio: ['ignore', 'pipe', 'ignore'] },
-);
+const codexHolder = mac
+  ? spawn(
+      process.execPath,
+      [
+        '-e',
+        `require('fs').openSync(${JSON.stringify(codexLock)}, 'r+'); console.log('held'); setTimeout(() => {}, 600000)`,
+      ],
+      { stdio: ['ignore', 'pipe', 'ignore'] },
+    )
+  : spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `$f = [IO.File]::Open('${codexLock}', 'Open', 'ReadWrite', 'ReadWrite'); $f.Lock(0, 1); 'held'; Start-Sleep 600`,
+      ],
+      { stdio: ['ignore', 'pipe', 'ignore'] },
+    );
 await new Promise((resolve) => codexHolder.stdout.once('data', resolve));
 
 /** The first running distribution other than Docker's, or null. */
 const distro =
-  spawnSync('wsl.exe', ['--list', '--running', '--quiet'], { encoding: 'utf16le' })
-    .stdout?.replace(/\0|\r/g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .find((name) => name && !name.startsWith('docker-desktop')) ?? null;
+  (!mac &&
+    spawnSync('wsl.exe', ['--list', '--running', '--quiet'], { encoding: 'utf16le' })
+      .stdout?.replace(/\0|\r/g, '')
+      .split('\n')
+      .map((line) => line.trim())
+      .find((name) => name && !name.startsWith('docker-desktop'))) ||
+  null;
 const wsl = (...args) =>
   spawnSync('wsl.exe', ['--distribution', distro, '--exec', ...args], {
     encoding: 'utf8',
@@ -359,11 +377,19 @@ if (distro) {
   );
 }
 
+const bin = path.join(directory, 'bin');
+if (mac)
+  for (const program of ['claude', 'codex']) {
+    write(path.join(bin, program), '#!/bin/sh\nwhile :; do sleep 1; done\n');
+    chmodSync(path.join(bin, program), 0o755);
+  }
+
 const app = await launchNativeApp({
   directory: path.join(directory, 'app'),
   env: {
     CLAUDE_CONFIG_DIR: claude,
     CODEX_HOME: codex,
+    ...cleanShell(directory, bin),
     WSLENV: [process.env.WSLENV, 'CLAUDE_CONFIG_DIR/p'].filter(Boolean).join(':'),
   },
 });
@@ -400,8 +426,9 @@ try {
 
   // A local shell tab makes this PC's sessions offer its tab and a terminal in their folder.
   const monitorTab = page.getByRole('tab', { name: '에이전트 세션 모니터' });
-  const shells = page.getByRole('tab', { name: /^Windows PowerShell/ });
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
+  const shellTab = mac ? /기본 셸/ : /^Windows PowerShell/;
+  const shells = page.getByRole('tab', { name: shellTab });
+  await shellRow(page).click();
   await expect(shells).toHaveCount(1);
   const sessionMenu = async (name = 'am-fixture') => {
     await monitorTab.click();
@@ -419,20 +446,33 @@ try {
   };
   await (await sessionMenu()).getByRole('menuitem', { name: '이 폴더에서 터미널 열기' }).click();
   await expect(shells).toHaveCount(2);
-  /** The shown PowerShell tab's screen, and its folder said on it as `AMPWD:<folder>`. */
-  const shell = () => page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
+  /** The shown shell tab's screen, and its folder said on it as `AMPWD:<folder>`. */
+  const shell = () =>
+    page.getByRole('region', {
+      name: mac ? /기본 셸 터미널$/ : 'Windows PowerShell 터미널',
+      exact: true,
+    });
+  const sayLine = mac
+    ? 'printf "AMPWD:%s\\n" "$PWD"'
+    : 'Write-Output ("AMPWD:" + (Get-Location).Path)';
   const sayFolder = async () => {
     const input = shell().locator('.xterm-helper-textarea');
     await input.focus();
-    await input.evaluate((element) => {
+    await input.evaluate((element, line) => {
       const data = new DataTransfer();
-      data.setData('text/plain', 'Write-Output ("AMPWD:" + (Get-Location).Path)');
+      data.setData('text/plain', line);
       element.dispatchEvent(
         new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
       );
-    });
+    }, sayLine);
     await input.press('Enter');
   };
+  /** On a Mac, the stand-ins running with session `id` as `<pid>|<command line>`. */
+  const agentProcesses = (id) =>
+    spawnSync('/bin/ps', ['-axwwo', 'pid=,command='], { encoding: 'utf8' })
+      .stdout.split('\n')
+      .filter((line) => line.includes(id) && line.includes(`${bin}/`))
+      .map((line) => line.trim().replace(/\s+/, '|'));
   /**
    * Ends the agent the resume line of session `id` started, if one is installed: the processes
    * whose command line holds the ID, with their children. Then the tab tells its folder. Returns
@@ -443,24 +483,28 @@ try {
     let found = [];
     for (const end = Date.now() + 10_000; Date.now() < end && !found.length;) {
       await page.waitForTimeout(1000);
-      found = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', find], {
-        encoding: 'utf8',
-        windowsHide: true,
-      })
-        .stdout.split(/\r?\n/)
-        .filter((line) => /^\d+\|/.test(line));
+      found = mac
+        ? agentProcesses(id)
+        : spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', find], {
+            encoding: 'utf8',
+            windowsHide: true,
+          })
+            .stdout.split(/\r?\n/)
+            .filter((line) => /^\d+\|/.test(line));
     }
     for (const line of found)
-      spawnSync('taskkill', ['/T', '/F', '/PID', line.split('|')[0]], {
-        stdio: 'ignore',
-        windowsHide: true,
-      });
+      if (mac) process.kill(Number(line.split('|')[0]), 'SIGKILL');
+      else
+        spawnSync('taskkill', ['/T', '/F', '/PID', line.split('|')[0]], {
+          stdio: 'ignore',
+          windowsHide: true,
+        });
     await page.waitForTimeout(1000);
     // An agent ended mid-screen leaves bracketed paste on, which Windows PowerShell's line editor
     // does not read: the line is typed instead.
     const input = shell().locator('.xterm-helper-textarea');
     await input.focus();
-    await page.keyboard.type('Write-Output ("AMPWD:" + (Get-Location).Path)');
+    await page.keyboard.type(sayLine);
     await input.press('Enter');
     return found.map((line) => line.slice(line.indexOf('|') + 1));
   };
@@ -480,9 +524,7 @@ try {
   console.log('PASS the session menu opens a terminal in the session folder');
   await (await sessionMenu()).getByRole('menuitem', { name: '같은 기계의 탭으로 이동' }).click();
   await expect(page.locator('.agent-monitor canvas')).toBeHidden();
-  await expect(page.getByRole('tab', { name: /^Windows PowerShell/, selected: true })).toHaveCount(
-    1,
-  );
+  await expect(page.getByRole('tab', { name: shellTab, selected: true })).toHaveCount(1);
   console.log('PASS the session menu goes to a tab on this PC');
 
   await expect(summary).toContainText('am-ended ended', { timeout: 15_000 });
@@ -525,14 +567,16 @@ try {
 
   await checkStatusLineSetup({
     page,
-    label: 'this PC',
+    label: mac ? 'this Mac' : 'this PC',
     openMenu: () => sessionMenu(),
     read: readClaude,
-    script: 'agent-monitor-statusline.ps1',
-    runners: {
-      ...(gitBash && { 'Git Bash': runWith(gitBash, ['-c']) }),
-      PowerShell: runWith('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command']),
-    },
+    script: mac ? 'agent-monitor-statusline.sh' : 'agent-monitor-statusline.ps1',
+    runners: mac
+      ? { sh: runWith('/bin/sh', ['-c']) }
+      : {
+          ...(gitBash && { 'Git Bash': runWith(gitBash, ['-c']) }),
+          PowerShell: runWith('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command']),
+        },
   });
 
   if (distro) {

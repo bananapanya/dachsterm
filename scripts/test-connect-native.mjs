@@ -1,10 +1,10 @@
-// Windows WebView2 check of the connection and terminal additions (CG.1~CG.5, CG.7) in the real
+// Check of the connection and terminal additions (CG.1~CG.5, CG.7) in the real
 // app against `npm run connect:fixture -- up`: an HTTP CONNECT proxy, a SOCKS5 proxy with a user
-// certificate, a ProxyCommand through Windows OpenSSH `ssh -W`, a Telnet tab and a highlight rule,
+// certificate, a ProxyCommand through the system's `ssh -W`, a Telnet tab and a highlight rule,
 // then sessions saved without a user name (W.2, verify-ask-username.mjs).
 // The fixture's throwaway secrets are typed into the app's own prompts and never printed.
 //
-//   npm run test:connect          after `npm run test:native` built target/debug/dachsterm.exe
+//   npm run test:connect          after `npm run test:native` built the app
 import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,12 +23,10 @@ if (!existsSync(path.join(secrets, 'proxy.password'))) {
 const secret = (name) => readFileSync(path.join(secrets, name), 'utf8').trim();
 // The fixture's tinyproxy took 18-37 s per CONNECT under load (CG.1), so connections wait long.
 const CONNECT_WAIT = 150_000;
-const sshClient = path.join(
-  process.env.SystemRoot ?? 'C:\\Windows',
-  'System32',
-  'OpenSSH',
-  'ssh.exe',
-);
+const sshClient =
+  process.platform === 'win32'
+    ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'OpenSSH', 'ssh.exe')
+    : '/usr/bin/ssh';
 const executable = testBinary();
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-connect-'));
 

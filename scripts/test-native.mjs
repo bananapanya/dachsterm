@@ -1,4 +1,5 @@
-// Windows WebView2 integration test against the built app and real fixture.
+// Integration test against the built app and real fixture: Windows WebView2, or on macOS the debug
+// build's test channel.
 // Never print Playwright errors: locator traces can contain entered credentials.
 import { chromium, expect } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
@@ -40,7 +41,9 @@ import { verifyEnglishScreens } from './verify-english-screens.mjs';
 import { checkServerDiff } from './verify-git-diff.mjs';
 import { verifyNamedWorkspaceSsh } from './verify-named-workspace-ssh.mjs';
 import { verifyMergeConflict } from './lib/git-conflict-stage.mjs';
-import { lastWorkOff } from './lib/native-app.mjs';
+import { cleanShell, closeWindow, shellClose, shellPane, shellRow } from './lib/local-shell.mjs';
+import { lastWorkOff, launchNativeApp } from './lib/native-app.mjs';
+import { systemClipboard } from './lib/system-clipboard.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-native-'));
 const screenshots = path.resolve('test-results-native');
 await mkdir(screenshots, { recursive: true });
@@ -50,8 +53,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const kdfWait = { timeout: 20000 };
 // Ends a run limited to a selected scenario. The cleanup in `finally` still runs.
 const finishedEarly = new Error('selected scenario completed');
+const mac = process.platform === 'darwin';
 let app,
   browser,
+  opened,
   page,
   stage = 'launch',
   paused = false;
@@ -62,7 +67,25 @@ async function port() {
   await new Promise((r) => server.close(r));
   return port;
 }
+/** What the app is started with on either system. */
+const testEnv = async () => ({
+  ...cleanShell(directory),
+  // verify-edit-save-card.mjs starts node as the editor; the app would otherwise ask first.
+  DACHSTERM_TEST_EDITOR: process.execPath,
+  // A stand-in for the desktop's program, so "open by default" starts no real viewer.
+  DACHSTERM_TEST_OPENER: await fileOpener(directory),
+});
 async function launch() {
+  if (mac) {
+    opened = await launchNativeApp({ directory, env: await testEnv() });
+    ({ app, browser, page } = opened);
+  } else await launchWebView2();
+  page.setDefaultTimeout(12000);
+  await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
+  // This script restarts the app on the same data and expects it empty, as before the last work.
+  await lastWorkOff(page);
+}
+async function launchWebView2() {
   const debugPort = await port();
   app = spawn(process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe'), [], {
     stdio: 'ignore',
@@ -71,10 +94,7 @@ async function launch() {
       ...process.env,
       DACHSTERM_TEST_DATA_DIR: directory,
       DACHSTERM_TEST_CDP_PORT: String(debugPort),
-      // verify-edit-save-card.mjs starts node as the editor; the app would otherwise ask first.
-      DACHSTERM_TEST_EDITOR: process.execPath,
-      // A stand-in for the desktop's program, so "open by default" starts no real viewer.
-      DACHSTERM_TEST_OPENER: await fileOpener(directory),
+      ...(await testEnv()),
       WEBVIEW2_USER_DATA_FOLDER: path.join(directory, 'webview'),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${debugPort} --remote-debugging-address=127.0.0.1`,
     },
@@ -99,10 +119,6 @@ async function launch() {
     await sleep(250);
   }
   assert(page);
-  page.setDefaultTimeout(12000);
-  await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
-  // This script restarts the app on the same data and expects it empty, as before the last work.
-  await lastWorkOff(page);
 }
 async function invoke(command, args = {}) {
   return page.evaluate(({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args), {
@@ -112,6 +128,13 @@ async function invoke(command, args = {}) {
 }
 async function shutdown() {
   let graceful = true;
+  if (mac) {
+    await opened?.stop();
+    if (app) graceful = app.exitCode === 0;
+    if (!graceful) console.error(`Native close result: exit=${app.exitCode ?? app.signalCode}`);
+    app = browser = opened = null;
+    return graceful;
+  }
   if (app) {
     // Without /F taskkill requests normal window closure on this test-owned PID.
     const closing = spawnSync('taskkill', ['/PID', String(app.pid)], {
@@ -388,13 +411,16 @@ try {
     await command("printf 'AFTER_DETACH\\n'");
     await output('AFTER_DETACH');
     assert((await page.locator('.files').boundingBox()).x < (await pane().boundingBox()).x);
-    await page.keyboard.press('F11');
-    await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(true);
-    await expect(page.locator('.files')).toBeHidden();
-    await expect(page.locator('footer.status-bar')).toBeVisible();
-    await page.keyboard.press('F11');
-    await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(false);
-    await expect(page.locator('.files')).toBeVisible();
+    // Full screen on a Mac takes the person to another space.
+    if (!mac) {
+      await page.keyboard.press('F11');
+      await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(true);
+      await expect(page.locator('.files')).toBeHidden();
+      await expect(page.locator('footer.status-bar')).toBeVisible();
+      await page.keyboard.press('F11');
+      await expect.poll(() => invoke('plugin:window|is_fullscreen')).toBe(false);
+      await expect(page.locator('.files')).toBeVisible();
+    }
     // The settings window reopens on the category seen last, so pick the themes.
     await openSettings(mainPage, '테마');
     const glass = mainPage.getByRole('checkbox', { name: '리퀴드 글라스 효과' });
@@ -419,6 +445,9 @@ try {
       .toBe(await mainPage.evaluate(() => document.documentElement.dataset.theme));
     await command("printf 'THEME_KEEP_CONNECTION\\n'");
     await output('THEME_KEEP_CONNECTION');
+    // No window of a Mac test app is active, and there macOS hands the Escape that closed the
+    // detached window's search on to the main window, closing its settings.
+    if (mac) await openSettings(mainPage, '테마');
     await mainPage.getByRole('radio', { name: /DachsTerm Classic/ }).check();
     await mainPage.keyboard.press('Escape');
     console.log('PASS native SSH detached window glass, transparency and theme without disconnect');
@@ -662,10 +691,10 @@ try {
   // A new tab opens in the focused group, so focus the last group to keep the first on screen.
   await page.locator('.tab-strip').getByRole('tab').nth(3).click();
   await showConnections();
-  await page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기').click();
-  const mixedLocal = page.getByRole('region', { name: '명령 프롬프트 터미널', exact: true });
+  await shellRow(page, '명령 프롬프트').click();
+  const mixedLocal = shellPane(page, '명령 프롬프트');
   await expect(mixedLocal.locator('.connection-message')).toContainText('로컬 ·');
-  await expect(mixedLocal.locator('.xterm-accessibility-tree')).toContainText('>');
+  await expect(mixedLocal.locator('.xterm-accessibility-tree')).toContainText(mac ? '%' : '>');
   const mixedLocalId = await mixedLocal.getAttribute('data-connection-id');
   await expect(inputScope(page, '선택')).toBeEnabled();
   await inputScope(page, '선택').check();
@@ -679,7 +708,7 @@ try {
   await page.locator('.tab-strip').getByRole('tab').first().click();
   await command('echo MIXED_FROM_SSH');
   await output('MIXED_FROM_SSH', mixedLocal);
-  await page.getByRole('button', { name: '명령 프롬프트 탭 닫기' }).click();
+  await shellClose(page, '명령 프롬프트').click();
   await expect.poll(async () => (await invoke('broadcast_status')).selected.length).toBe(0);
   console.log('PASS native mixed local/SSH input in both directions and local close resets group');
   await arrangeTabs(page, '하나로');
@@ -924,29 +953,26 @@ try {
   await pane().getByLabel('터미널 검색', { exact: true }).fill('NATIVE_한글_OK');
   await pane().getByRole('button', { name: '이전 검색 결과', exact: true }).click();
   stage = 'clipboard';
-  const clipboardSession = await page.context().newCDPSession(page);
-  await clipboardSession.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const previousClipboard = await page.evaluate(() => navigator.clipboard.readText());
-  try {
-    await pane().locator('.xterm-helper-textarea').focus();
-    await page.keyboard.press('Control+Shift+C');
-    // Copying writes asynchronously, so an immediate read can see the old value.
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toBe('NATIVE_한글_OK');
-    await pane().locator('.xterm-helper-textarea').focus();
-    await typeInput("printf '");
-    await page.keyboard.press('Control+Shift+V');
-    await pane().locator('.xterm-helper-textarea').focus();
-    await typeInput("\\n'");
-    await page.keyboard.press('Enter');
-    await output('NATIVE_한글_OK');
-  } finally {
-    await page.evaluate((text) => navigator.clipboard.writeText(text), previousClipboard);
-    await clipboardSession.detach();
-  }
-  console.log('PASS native clipboard copy/paste (previous clipboard restored)');
+  const clipboard = await systemClipboard(page);
+  if (clipboard) {
+    const shortcut = mac ? 'Meta' : 'Control+Shift';
+    try {
+      await pane().locator('.xterm-helper-textarea').focus();
+      await page.keyboard.press(`${shortcut}+C`);
+      // Copying writes asynchronously, so an immediate read can see the old value.
+      await expect.poll(clipboard.read).toBe('NATIVE_한글_OK');
+      await pane().locator('.xterm-helper-textarea').focus();
+      await typeInput("printf '");
+      await page.keyboard.press(`${shortcut}+V`);
+      await pane().locator('.xterm-helper-textarea').focus();
+      await typeInput("\\n'");
+      await page.keyboard.press('Enter');
+      await output('NATIVE_한글_OK');
+    } finally {
+      await clipboard.restore();
+    }
+    console.log('PASS native clipboard copy/paste (previous clipboard restored)');
+  } else console.log('SKIP native clipboard copy/paste (DACHSTERM_TEST_CLIPBOARD is not 1)');
   stage = 'terminal controls';
   const settings = await openTerminalSettings(page);
   await settings.getByLabel('글꼴 크기', { exact: true }).selectOption('18');
@@ -996,20 +1022,20 @@ try {
   const { mainPage, detachedId } = await verifyDetachedAppearance();
 
   // One title bar: no system frame, the app's own buttons and the connection's name.
-  expect(await invoke('plugin:window|is_decorated')).toBe(false);
+  // A Mac draws the title bar under the system's own buttons.
   await expect(page.locator('header.toolbar')).toContainText('OpenSSH 테스트');
-  await page.getByRole('button', { name: '최대화', exact: true }).click();
-  await expect.poll(() => invoke('plugin:window|is_maximized')).toBe(true);
-  await page.getByRole('button', { name: '이전 크기로', exact: true }).click();
-  await expect.poll(() => invoke('plugin:window|is_maximized')).toBe(false);
+  if (!mac) {
+    expect(await invoke('plugin:window|is_decorated')).toBe(false);
+    await page.getByRole('button', { name: '최대화', exact: true }).click();
+    await expect.poll(() => invoke('plugin:window|is_maximized')).toBe(true);
+    await page.getByRole('button', { name: '이전 크기로', exact: true }).click();
+    await expect.poll(() => invoke('plugin:window|is_maximized')).toBe(false);
+  }
   await page.screenshot({ path: path.join(screenshots, 'detached-window.png') });
   const closedWindow = page.waitForEvent('close');
-  await page
-    .getByRole('button', { name: '닫기', exact: true })
-    .click()
-    .catch((error) => {
-      if (!page.isClosed()) throw error;
-    });
+  await closeWindow(page).catch(() => {
+    // The page may go away before the click reports back.
+  });
   await closedWindow;
   page = mainPage;
   await expect
@@ -1191,8 +1217,8 @@ try {
   console.log('PASS native changed-host-key blocks connection with no override button');
   console.log(
     process.env.DACHSTERM_UI_REGRESSION_ONLY === '1'
-      ? 'PASS Windows UI/native regression (S1 extension explicitly omitted)'
-      : 'PASS all Phase 1 Windows native integration checks',
+      ? 'PASS UI/native regression (S1 extension explicitly omitted)'
+      : 'PASS all native integration checks',
   );
 } catch (error) {
   if (error !== finishedEarly) await reportFailure(error);

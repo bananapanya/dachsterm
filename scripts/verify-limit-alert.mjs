@@ -7,6 +7,8 @@ import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { mac, shellRow } from './lib/local-shell.mjs';
+import { closeTerminalSettings, openTerminalSettings } from './native-workspace.mjs';
 
 /** Writes the status line copy Claude Code's status line script leaves, at `percent` used. */
 export function writeLimitCopy(claude, percent) {
@@ -35,7 +37,14 @@ export async function checkLimitAlert(page, claude) {
     .poll(async () => (await reading()).usage.fiveHour?.usedPercentage, { timeout: 15_000 })
     .toBe(50);
   // The activity list is in the status bar, which a tab brings.
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
+  await shellRow(page).click();
+  // The test window is never the active one on a Mac, so the made-up alert would also go to the
+  // person's own notifications.
+  if (mac) {
+    const settings = await openTerminalSettings(page);
+    await settings.getByLabel(/전송·터널 결과를 OS 알림으로 표시$/).uncheck();
+    await closeTerminalSettings(page);
+  }
   // The first reading at start is taken as it stands; the alert is for the next one.
   writeLimitCopy(claude, 92);
   expect((await reading()).usage.fiveHour.usedPercentage).toBe(92);

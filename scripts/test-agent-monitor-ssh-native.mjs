@@ -6,7 +6,7 @@
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp } from './lib/native-app.mjs';
@@ -98,7 +98,14 @@ try {
   );
   asProbe('cat > /home/probe/.claude/settings.json', startingSettings);
 
-  const opened = await launchNativeApp({ directory: path.join(directory, 'app') });
+  // Empty folders in place of this computer's own sessions: the menu below changes settings, and
+  // must never open on one of them.
+  const env = {
+    CLAUDE_CONFIG_DIR: path.join(directory, 'claude'),
+    CODEX_HOME: path.join(directory, 'codex'),
+  };
+  for (const folder of Object.values(env)) mkdirSync(folder);
+  const opened = await launchNativeApp({ directory: path.join(directory, 'app'), env });
   app = opened;
   const { page } = opened;
   await expect(page.getByRole('heading', { name: '서버 작업의 편안한 시작' })).toBeVisible();
@@ -127,7 +134,7 @@ try {
   console.log('PASS records appended on the server are read');
 
   if (process.env.AM_SHOT) await page.screenshot({ path: process.env.AM_SHOT });
-  // This PC's own sessions are listed too: the server's, started last, is chosen by name.
+  // The server's session is chosen by name.
   const names = (await summary.innerText()).split(', ').map((s) => s.split(' ')[0]);
   const canvas = page.locator('.agent-monitor [tabindex="0"]').first();
   const openMenu = async () => {

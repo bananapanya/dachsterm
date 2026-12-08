@@ -4,7 +4,8 @@ import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from '@playwright/test';
-import { answerPicker } from './native-picker.mjs';
+import { mac } from './local-shell.mjs';
+import { pickFile } from './mac-picker.mjs';
 import { showSidebarView } from '../native-workspace.mjs';
 
 export async function testApiRunner(page, pid, directory) {
@@ -81,8 +82,18 @@ export async function testApiRunner(page, pid, directory) {
     await pane.getByLabel('환경', { exact: true }).selectOption('env:' + env);
     const csv = path.join(directory, 'runner-rows.csv');
     await writeFile(csv, 'batchRow\r\nA\r\nB\r\n');
-    await pane.getByRole('button', { name: 'CSV·JSON 데이터 선택' }).click();
-    answerPicker(pid, '실행 데이터 선택', csv);
+    // The picker's command also reads the file. Where a Mac's picker is stood in for, the rows are
+    // what the file holds, and reading it is left to the app's own tests.
+    const pickRows = (file, rows) =>
+      pickFile(page, () => pane.getByRole('button', { name: 'CSV·JSON 데이터 선택' }).click(), {
+        pid,
+        title: '실행 데이터 선택',
+        command: 'api_runner_data',
+        file,
+        answer: { name: path.basename(file), rows },
+      });
+    if (mac) console.log('SKIP reading the CSV and JSON row files: only the picker opens them');
+    await pickRows(csv, [{ batchRow: 'A' }, { batchRow: 'B' }]);
     await expect(pane).toContainText('runner-rows.csv · 2행');
     await pane.getByRole('button', { name: '실행', exact: true }).click();
     stage = 'AP.10 production confirmation and sequential exchanges';
@@ -114,12 +125,17 @@ export async function testApiRunner(page, pid, directory) {
     const saved = await invoke('api_runner_result', { root, id: recent.id });
     assert.equal(saved.cells.length, 4);
     assert.ok(!JSON.stringify(saved).includes(responseOnly));
-    for (const format of ['json', 'html', 'junit']) {
+    if (mac) console.log('SKIP the three result exports: only the save picker writes them');
+    for (const format of mac ? [] : ['json', 'html', 'junit']) {
       const extension = format === 'junit' ? 'xml' : format;
       await pane.getByRole('combobox', { name: '결과 파일 형식' }).selectOption(format);
       const output = path.join(directory, 'runner-result.' + extension);
-      await pane.getByRole('button', { name: '결과 내보내기' }).click();
-      answerPicker(pid, '실행 결과 저장', output, 'run-' + saved.timestamp + '.' + extension);
+      await pickFile(page, () => pane.getByRole('button', { name: '결과 내보내기' }).click(), {
+        pid,
+        title: '실행 결과 저장',
+        suggestedName: 'run-' + saved.timestamp + '.' + extension,
+        file: output,
+      });
       const read = () => readFile(output, 'utf8');
       await expect.poll(() => read().catch(() => ''), { timeout: 10000 }).not.toBe('');
       const content = await read();
@@ -138,7 +154,9 @@ export async function testApiRunner(page, pid, directory) {
       else assert.ok(content.includes('tests="4" failures="0"'));
     }
     console.log(
-      'PASS native collection runner reorders requests, confirms production, binds CSV rows, reports checks and exports four results to JSON, standalone HTML and JUnit without retaining response bodies',
+      'PASS native collection runner reorders requests, confirms production, binds rows, reports checks' +
+        (mac ? ' and' : ', exports four results to JSON, standalone HTML and JUnit and') +
+        ' saves a run without retaining response bodies',
     );
 
     stage = 'AP.10 stop-iteration policy and cancellation';
@@ -176,8 +194,7 @@ export async function testApiRunner(page, pid, directory) {
     await pane.getByLabel('요청 사이 지연 (ms)').fill('0');
     const jsonFile = path.join(directory, 'runner-rows.json');
     await writeFile(jsonFile, JSON.stringify([{ batchRow: 'C' }, { batchRow: 'D' }]));
-    await pane.getByRole('button', { name: 'CSV·JSON 데이터 선택' }).click();
-    answerPicker(pid, '실행 데이터 선택', jsonFile);
+    await pickRows(jsonFile, [{ batchRow: 'C' }, { batchRow: 'D' }]);
     await expect(pane).toContainText('runner-rows.json · 2행');
     const before = seen.length;
     await pane.getByLabel('실패 시').selectOption('stop');

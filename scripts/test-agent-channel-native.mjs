@@ -1,4 +1,4 @@
-// The agent channel (AW.10) in the built app (WebView2). A Command Prompt tab starts Codex and
+// The agent channel (AW.10) in the built app. A Command Prompt tab (the Mac's zsh) starts Codex and
 // then Claude Code from its menu with "join the agent channel" checked; the app types each start
 // line with the channel's options, and the token reaches the agent only through the tab's
 // environment. Claude Code finds Codex with `peers` and sends it 'ping'; Codex reads it with
@@ -17,18 +17,31 @@
 // `wsl.exe` was started with). The line the app typed is run again in that tab with the stand-in
 // (with node of the distribution) in front of it; it reads 'ping' from its inbox and sends 'pong'
 // back. Claude Code stays in Command Prompt.
+//
+// On a Mac only the default run is there. zsh reads a made-up folder that puts the stand-ins first,
+// and the app's data folder has a space in its path, as `Application Support` has.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanShell, mac, shellRow } from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { chooseTabMenu } from './native-workspace.mjs';
 
-if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 const real = process.argv.includes('--real');
 const wsl = process.argv.includes('--wsl');
+if (mac && (real || wsl)) throw new Error('--real and --wsl run on Windows only.');
 if (real && wsl) throw new Error('--real and --wsl are separate runs.');
 
 // Run from inside a Claude Code session, the app would hand its markers to the `claude` it starts.
@@ -37,12 +50,17 @@ for (const key of Object.keys(process.env))
 // An agent's shell may set this, which stops Command Prompt from looking in its folder first.
 delete process.env.NoDefaultCurrentDirectoryInExePath;
 
-const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-agent-channel-'));
+const made = mkdtempSync(path.join(tmpdir(), 'dachsterm-agent-channel-'));
+const directory = mac ? realpathSync.native(made) : made;
+const data = mac ? path.join(directory, 'Application Support') : directory;
+mkdirSync(data, { recursive: true });
 const work = path.join(directory, 'work');
 // Command Prompt looks in the folder it is in before PATH, which the app's shells take from the
 // system's settings rather than from the app.
-const bin = work;
+const bin = mac ? path.join(directory, 'bin') : work;
 mkdirSync(work);
+mkdirSync(bin, { recursive: true });
+const shellEnv = cleanShell(directory, bin);
 /** Codex waits for this file, so it reads its inbox once the message is there. */
 const go = path.join(directory, 'go');
 const where = (name) =>
@@ -71,10 +89,17 @@ if (real) {
 } else {
   const standin = fileURLToPath(new URL('./lib/mcp-standin.mjs', import.meta.url));
   for (const program of ['claude', 'codex'])
-    writeFileSync(
-      path.join(bin, `${program}.cmd`),
-      `@"${process.execPath}" "${standin}" ${program} %*\r\n`,
-    );
+    if (mac)
+      writeFileSync(
+        path.join(bin, program),
+        `#!/bin/sh\nexec '${process.execPath}' '${standin}' ${program} "$@"\n`,
+        { mode: 0o755 },
+      );
+    else
+      writeFileSync(
+        path.join(bin, `${program}.cmd`),
+        `@"${process.execPath}" "${standin}" ${program} %*\r\n`,
+      );
 }
 
 /** The first WSL distribution with `node`, and a scratch folder of its own, or null. */
@@ -133,11 +158,11 @@ let opened;
 /** What the screens and the channel show, printed when a step fails. */
 let explain = async () => {};
 try {
-  opened = await launchNativeApp({ directory });
+  opened = await launchNativeApp({ directory: data, env: shellEnv });
   const { page } = opened;
   const state = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke('agent_channel_state'));
 
-  const button = page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기');
+  const button = shellRow(page, '명령 프롬프트');
   const shell = await newPane(page, () => button.click());
   await expect(screen(shell)).toHaveText(/\S/, { timeout: 20000 });
 
@@ -269,8 +294,21 @@ ${(await screen(pane).textContent()).replace(/\s+/g, ' ')}`);
   await expect.poll(async () => (await state()).port, { timeout: 15000 }).toBeNull();
   console.log('PASS closed tabs leave the channel, and its port closes with the last');
 
+  if (mac) {
+    const kept = () =>
+      readdirSync(path.join(data, 'agent-channel')).filter((name) => name.startsWith('mcp-'));
+    await expect.poll(kept, { timeout: 15000 }).toEqual([]);
+    console.log("PASS closed tabs leave no configuration file in the app's data");
+  }
   await opened.stop();
   opened = undefined;
+  if (mac) {
+    const history = path.join(shellEnv.ZDOTDIR, '.zsh_history');
+    const typed = existsSync(history) ? readFileSync(history, 'utf8') : '';
+    expect(typed).toMatch(/--mcp-config/);
+    expect(typed).not.toMatch(/[0-9a-f]{64}/);
+    console.log("PASS the shell's history has the start lines and no token");
+  }
 } catch (error) {
   await explain().catch(() => {});
   throw error;

@@ -68,6 +68,11 @@ export async function verifyMergeConflict({ page, command, shell, setStage }) {
     assert.equal(git('status --porcelain'), '');
     console.log('PASS native resolved file staged and the merge continued into a merge commit');
   } finally {
+    // The steps after this one look for the terminal where they left it.
+    await page
+      .getByRole('button', { name: 'c.txt 탭 닫기' })
+      .click()
+      .catch(() => {});
     shell(`rm -rf ${work}`);
     await view
       .getByRole('button', { name: '표시 범위 모두' })

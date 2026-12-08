@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { cdLine, documentEnd, mac } from './lib/local-shell.mjs';
 import { showSidebarView } from './native-workspace.mjs';
 import { checkLinesThisPc, checkLinesWsl } from './verify-git-lines.mjs';
 
@@ -27,7 +28,7 @@ function helpers(page) {
 
 async function typeAtEnd(page, right, value) {
   await right.click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press(documentEnd);
   await page.keyboard.type(value);
 }
 
@@ -52,7 +53,7 @@ async function checkThisPc(page, command, pane, directory) {
   await writeFile(file, 'working\n');
   await writeFile(path.join(repo, 'new.txt'), 'brandnew\n');
 
-  await command(pane, `Set-Location '${repo}'; Write-Output ('DIFF' + '_HERE')`, 'DIFF_HERE');
+  await command(pane, cdLine(repo, 'DIFF_HERE'), 'DIFF_HERE');
   await showSidebarView(page, 'Git');
   const { group, rows, tab, dirty, left, right, labels } = helpers(page);
   await expect(group('스테이지됨').locator('.git-row-name')).toHaveText(['a.txt'], {
@@ -86,7 +87,7 @@ async function checkThisPc(page, command, pane, directory) {
   await expect(right).toContainText('working');
   await typeAtEnd(page, right, 'EDIT');
   await expect(dirty(title)).toBeVisible();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(dirty(title)).toHaveCount(0, { timeout: 15000 });
   await expect.poll(() => readFile(file, 'utf8')).toMatch(/working\r?\nEDIT/);
   console.log('PASS this PC: the working tree side saves into the real file');
@@ -98,7 +99,7 @@ async function checkThisPc(page, command, pane, directory) {
   console.log('PASS this PC: staging from the Git view moves the open diff to the new index');
 
   await typeAtEnd(page, right, 'MORE');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(dirty(title)).toHaveCount(0, { timeout: 15000 });
   await expect(group('변경').locator('.git-row-name')).toHaveText(['a.txt'], { timeout: 15000 });
   console.log('PASS this PC: a save from the tab updates the Git view without a new prompt');
@@ -182,7 +183,7 @@ async function checkWsl(page, command, { linux }) {
 
   await typeAtEnd(page, right, 'WSLSAVED');
   await expect(dirty(title)).toBeVisible();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(dirty(title)).toHaveCount(0, { timeout: 15000 });
   await page.getByRole('button', { name: `${title} 탭 닫기` }).click();
   await command(linux, `cat a.txt && printf 'CAT%s\\n' _DONE`, /WSLSAVED[^]*CAT_DONE/);
@@ -232,7 +233,7 @@ export async function checkServerDiff({ page, command, output, asProbe }) {
   await expect(right).toContainText('working', { timeout: 30000 });
   await typeAtEnd(page, right, 'SSHEDIT');
   await expect(dirty(title)).toBeVisible();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(dirty(title)).toHaveCount(0, { timeout: 20000 });
   await expect.poll(() => asProbe(`cat ${repo}/a.txt`), { timeout: 15000 }).toMatch(/SSHEDIT/);
   console.log('PASS SSH: the working tree side saves into the server file');
@@ -253,7 +254,11 @@ export async function checkGitDiff(page, command, pane, directory, openWsl) {
   await showSidebarView(page, '연결');
   const wsl = await openWsl();
   if (!wsl) {
-    console.log('WSL user distribution absent: WSL diff tab pending.');
+    console.log(
+      mac
+        ? 'SKIP WSL diff tab: macOS has no WSL.'
+        : 'WSL user distribution absent: WSL diff tab pending.',
+    );
     return;
   }
   await checkWsl(page, command, wsl);

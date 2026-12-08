@@ -26,11 +26,11 @@ import { testApiServerPerformance } from './lib/test-api-server-performance.mjs'
 import { testApiTcp } from './lib/test-api-tcp.mjs';
 import { testQuickCreate } from './lib/test-api-quick-create.mjs';
 import { testApiExchange } from './lib/test-api-exchange.mjs';
-import { answerPicker } from './lib/native-picker.mjs';
+import { mac } from './lib/local-shell.mjs';
+import { pickFile } from './lib/mac-picker.mjs';
 import { foldSidebar, showSidebarView } from './native-workspace.mjs';
 
-if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
-
+if (mac) console.log('SKIP the OS file pickers: on a Mac they would take over the screen');
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-api-'));
 const data = path.join(directory, 'app');
 const orders = path.join(directory, '주문 모음');
@@ -48,8 +48,13 @@ const invoke = (name, args) =>
 const item = (text) => page.getByRole('treeitem').filter({ hasText: text });
 async function pickFolder(action, folder) {
   await page.getByRole('button', { name: '컬렉션 추가' }).click();
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
-  answerPicker(app.app.pid, 'API 컬렉션 폴더 선택', folder);
+  const item = page.getByRole('menuitem', { name: action, exact: true });
+  await pickFile(page, () => item.click(), {
+    pid: app.app.pid,
+    title: 'API 컬렉션 폴더 선택',
+    command: 'api_collection_pick',
+    file: folder,
+  });
 }
 const menu = async (text, action) => {
   await item(text).click({ button: 'right' });
@@ -81,8 +86,13 @@ try {
   await expect(nameDialog.getByRole('textbox')).toBeFocused();
   await expect(nameDialog.getByRole('textbox')).toHaveValue('');
   await nameDialog.getByRole('textbox').fill('주문 모음');
-  await nameDialog.getByRole('button', { name: '위치 변경…' }).click();
-  answerPicker(app.app.pid, '새 컬렉션을 만들 상위 폴더 선택', directory);
+  const place = nameDialog.getByRole('button', { name: '위치 변경…' });
+  await pickFile(page, () => place.click(), {
+    pid: app.app.pid,
+    title: '새 컬렉션을 만들 상위 폴더 선택',
+    command: 'api_collection_pick',
+    file: directory,
+  });
   await expect(nameDialog.locator('output')).toContainText(path.basename(directory));
   await nameDialog.getByRole('button', { name: '만들기', exact: true }).click();
   await expect(item('주문 모음')).toBeVisible();
@@ -147,7 +157,16 @@ try {
   await expect(item('집계 사본')).toHaveCount(0);
   await assert.rejects(readFile(path.join(archive, '집계 사본.req.json')), { code: 'ENOENT' });
   console.log('PASS duplicate, rename and confirmed deletion are reflected on disk');
+  // Opening a collection reads its files again. Wait for that read to end before moving one of
+  // them: a file that goes away in the middle of it fails the whole read.
+  await page.evaluate(() => {
+    window.__apiReread = false;
+    window.addEventListener('dachsterm-api-reread', () => (window.__apiReread = true), {
+      once: true,
+    });
+  });
   await item('주문 모음').click();
+  await expect.poll(() => page.evaluate(() => window.__apiReread)).toBe(true);
 
   const nested = path.join(orders, '접수', file);
   await rename(path.join(orders, file), nested);

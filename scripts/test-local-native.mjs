@@ -1,9 +1,21 @@
-// Local PTY integration in Windows WebView2. Isolated app data; no remote credentials.
+// Local PTY integration in the built app: WebView2 on Windows, the debug build's test channel on
+// macOS. Isolated app data; no remote credentials.
 import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import {
+  chmod,
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,17 +28,6 @@ import {
   openTerminalSettings,
   showSidebarView,
 } from './native-workspace.mjs';
-import {
-  appWindow,
-  arrange,
-  closeFolder,
-  dragBetween,
-  folderWindow,
-  openFolder,
-  releaseWindow,
-  screenPoint,
-  selectedInFolder,
-} from './native-mouse.mjs';
 import {
   checkDisplaySettings,
   checkGitConfigTarget,
@@ -41,9 +42,17 @@ import { checkDocumentEditor } from './verify-document-editor.mjs';
 import { checkFilePreview, fileOpener } from './verify-file-preview.mjs';
 import { checkChatApprovals, checkLocalChats } from './verify-chat-native.mjs';
 import { checkLimitAlert, writeLimitCopy } from './verify-limit-alert.mjs';
+import {
+  cdLine,
+  cleanShell,
+  documentEnd,
+  mac,
+  sayLine,
+  shellRow,
+  windows,
+} from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 
-if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 // `--agent-only` runs only the DX.13 local agent steps after the first PowerShell tab,
 // `--credentials-only` only the DX.14 WSL HTTPS credential steps, and `--git-only` only the
 // DX.15 Git status steps, `--drop-only` only the GE.2 file drop steps, `--drag-only` only the GE.3
@@ -74,7 +83,18 @@ const gitDiffOnly = process.argv.includes('--git-diff-only');
 const gitLinesOnly = process.argv.includes('--git-lines-only');
 const gitStartOnly = process.argv.includes('--git-start-only');
 const finished = Symbol('agent-only');
+// The app names a Mac's shell by its program; `cleanShell` below makes that zsh.
+const shell = windows ? 'Windows PowerShell' : 'zsh · 기본 셸';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-local-'));
+// On a Mac this stands in for Claude Code, whose first start would write to the person's own folder.
+const programs = path.join(directory, 'bin');
+if (mac) {
+  await mkdir(programs);
+  await writeFile(path.join(programs, 'claude'), '#!/bin/sh\necho STANDIN_STARTED\nexec cat\n', {
+    mode: 0o755,
+  });
+}
+const shellEnv = cleanShell(directory, programs);
 // The app's own git (DX.14 "this PC's credentials") reads only this file: no system or user
 // settings, and a `store` helper the checks fill and empty. The real credential manager is never
 // asked. Programs in the tabs inherit it; WSL's Linux git does not.
@@ -96,6 +116,9 @@ async function launch() {
     // The real pointer can only reach a window that is on screen.
     visible: dragOnly,
     env: {
+      ...shellEnv,
+      // The person's own keys stay out of the agent steps.
+      ...(mac ? { SSH_AUTH_SOCK: undefined } : {}),
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_CONFIG_GLOBAL: path.join(directory, 'gitconfig'),
       // A stand-in for the desktop's program, so "open by default" starts no real viewer.
@@ -180,7 +203,7 @@ const remoteRefs = () =>
     '/home/probe/local.git',
     'show-ref',
   ]);
-/** Whether the named pipe still accepts a connection. */
+/** Whether the named pipe or socket still accepts a connection. */
 const pipeOpen = (name) =>
   new Promise((resolve) => {
     const socket = net.connect(name);
@@ -190,6 +213,27 @@ const pipeOpen = (name) =>
     });
     socket.once('error', () => resolve(false));
   });
+
+/** Asks the window to close, as its close button does: the one drawn, or the Mac's own. */
+const closeWindow = (page) =>
+  mac
+    ? page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close'))
+    : page.getByRole('button', { name: '닫기', exact: true }).click();
+
+/** Whether a process is still there. */
+function running(pid) {
+  if (windows)
+    return spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/NH'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    }).stdout.includes(` ${pid} `);
+  return spawnSync('/bin/ps', ['-p', String(pid)]).status === 0;
+}
+
+const noWsl = (what) =>
+  console.log(
+    mac ? `SKIP WSL ${what}: macOS has no WSL.` : `WSL user distribution absent: ${what} pending.`,
+  );
 
 /** Opens a tab on the first WSL distribution and waits for its shell. Null without one. */
 async function openWslTab(page) {
@@ -207,6 +251,22 @@ async function openWslTab(page) {
   return { linux, title };
 }
 
+/** GE.11: the branch at the prompt, on the line being typed on, and the next one after a checkout. */
+async function checkPromptBranch(pane, command, { from, to, where = 'local' }) {
+  const badge = pane.locator('.prompt-branch');
+  await expect(badge).toHaveText(`⎇ ${from}`, { timeout: 15000 });
+  await command(pane, `git checkout -q -b ${to}; printf 'GIT%s\\n' _CHECKOUT`, 'GIT_CHECKOUT');
+  await expect(badge).toContainText(`⎇ ${to}`, { timeout: 3000 });
+  const [mark, cursor] = await Promise.all([
+    badge.boundingBox(),
+    pane.locator('.xterm-rows .xterm-cursor').first().boundingBox(),
+  ]);
+  assert(mark && cursor && Math.abs(mark.y - cursor.y) < 3, `${where} badge is on the cursor line`);
+  console.log(
+    `PASS ${where} tab: prompt branch badge on the cursor line, first prompt after checkout`,
+  );
+}
+
 /** DX.15: a local or WSL tab in a repository folder shows its branch, changes and file marks. */
 async function checkLocalGit(page, command, pane) {
   const repo = path.join(await realpath(directory), 'git repo');
@@ -216,13 +276,13 @@ async function checkLocalGit(page, command, pane) {
   await writeFile(path.join(repo, 'src', 'new.txt'), 'x');
   const status = page.locator('.status-bar .status-git');
   const inner = path.join(repo, 'src');
-  await command(pane, `Set-Location '${inner}'; Write-Output ('GIT' + '_IN')`, 'GIT_IN');
+  await command(pane, cdLine(inner, 'GIT_IN'), 'GIT_IN');
   await expect(status).toHaveText('dx15 ●1', { timeout: 15000 });
   await showSidebarView(page, '파일');
   const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', inner);
   // Git reports a new folder as one untracked entry, so the mark is on the folder's row.
-  await command(pane, `Set-Location ..; Write-Output ('GIT' + '_ROOT')`, 'GIT_ROOT');
+  await command(pane, cdLine('..', 'GIT_ROOT'), 'GIT_ROOT');
   await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', repo);
   await expect(
     files.getByRole('button', { name: /^src/ }).locator('.file-git-mark'),
@@ -237,8 +297,9 @@ async function checkLocalGit(page, command, pane) {
   await status.click();
   await expect(page.locator('#sidebar-tab-git')).toHaveAttribute('aria-selected', 'true');
   await expect(gitRows()).toHaveText(['new.txt'], { timeout: 15000 });
-  console.log('PASS PowerShell tab: the status bar opens the Git view, which lists the file');
-  // GE.9: this PC's git, without a shell. PowerShell reports no prompts, so a typed command asks.
+  console.log('PASS local tab: the status bar opens the Git view, which lists the file');
+  // GE.9: this PC's git, without a shell. PowerShell reports no prompts, so a typed command asks;
+  // zsh does, so it is typed right away.
   const gitView = page.locator('#git-sidebar');
   await gitRows().click({ button: 'right' });
   await page.getByRole('menuitem', { name: '스테이지', exact: true }).click();
@@ -250,10 +311,16 @@ async function checkLocalGit(page, command, pane) {
   await gitView.getByRole('button', { name: 'Git 더 보기' }).click();
   await page.getByRole('menuitem', { name: 'fetch', exact: true }).click();
   const ask = page.getByRole('dialog', { name: '터미널에 입력', exact: true });
-  await expect(ask.getByRole('button', { name: '취소', exact: true })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(ask).toHaveCount(0);
-  console.log('PASS PowerShell tab: stage and unstage, and a typed command is asked about first');
+  if (mac) {
+    await expect(pane.locator('.xterm-accessibility-tree')).toContainText('git fetch');
+    await expect(ask).toHaveCount(0);
+    console.log('PASS local tab: stage and unstage, and a command typed at the prompt it reports');
+  } else {
+    await expect(ask.getByRole('button', { name: '취소', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(ask).toHaveCount(0);
+    console.log('PASS local tab: stage and unstage, and a typed command is asked about first');
+  }
   // GE.14: the commit graph, before and after there is a history, and a commit's detail.
   const graph = page.locator('#git-sidebar .git-graph');
   await expect(graph).toContainText('아직 커밋이 없습니다.', { timeout: 15000 });
@@ -283,19 +350,27 @@ async function checkLocalGit(page, command, pane) {
     timeout: 15000,
   });
   await expect(graph.locator('.git-graph-ref')).toHaveText(['dx15']);
+  // GE.15: the hash is on the card of the row pointed at, and an opened commit lists its files.
+  const hash = spawnSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout;
+  await graph.locator('.git-graph-row').first().hover();
+  await expect(page.getByRole('group', { name: '커밋 정보' }).locator('code').first()).toHaveText(
+    hash.slice(0, 7),
+    { timeout: 15000 },
+  );
   await graph.locator('.git-graph-row').first().click();
-  await expect(graph.locator('.git-graph-hash').first()).toHaveText(/^[0-9a-f]{40}$/, {
+  await expect(graph.locator('.git-graph-detail')).toContainText('바뀐 파일이 없습니다.', {
     timeout: 15000,
   });
   await graph.locator('.git-graph-row').first().click();
-  console.log('PASS PowerShell tab: the commit graph and a commit detail from the real history');
+  console.log('PASS local tab: the commit graph and a commit detail from the real history');
   await showSidebarView(page, '연결');
-  await command(pane, `Set-Location '${directory}'; Write-Output ('GIT' + '_OUT')`, 'GIT_OUT');
+  if (mac) await checkPromptBranch(pane, command, { from: 'dx15 ●1', to: 'ge11-mac' });
+  await command(pane, cdLine(directory, 'GIT_OUT'), 'GIT_OUT');
   await expect(status).toHaveCount(0, { timeout: 15000 });
-  console.log('PASS PowerShell tab: Git branch, change count and file mark; none outside');
+  console.log('PASS local tab: Git branch, change count and file mark; none outside');
   const opened = await openWslTab(page);
   if (!opened) {
-    console.log('WSL user distribution absent: WSL Git status pending.');
+    noWsl('Git status');
     return;
   }
   const { linux } = opened;
@@ -329,25 +404,62 @@ async function checkLocalGit(page, command, pane) {
   console.log('PASS WSL tab: the commit graph reads through the distribution');
   await showSidebarView(page, '연결');
   // GE.11: ConPTY repaints the screen, so the badge must still land on the line being typed on.
-  const badge = linux.locator('.prompt-branch');
-  await expect(badge).toHaveText('⎇ dx15-wsl ●2', { timeout: 15000 });
-  await command(linux, "git checkout -q -b ge11-wsl; printf 'GIT%s\\n' _CHECKOUT", 'GIT_CHECKOUT');
-  await expect(badge).toContainText('⎇ ge11-wsl', { timeout: 3000 });
-  const [mark, cursor] = await Promise.all([
-    badge.boundingBox(),
-    linux.locator('.xterm-rows .xterm-cursor').first().boundingBox(),
-  ]);
-  assert(mark && cursor && Math.abs(mark.y - cursor.y) < 3, 'WSL badge is on the cursor line');
-  console.log('PASS WSL tab: prompt branch badge on the cursor line, first prompt after checkout');
+  await checkPromptBranch(linux, command, { from: 'dx15-wsl ●2', to: 'ge11-wsl', where: 'WSL' });
   await command(linux, "cd / && printf 'GIT%s\\n' _ROOT", 'GIT_ROOT');
   await expect(status).toHaveCount(0, { timeout: 15000 });
   console.log("PASS WSL tab: the distribution's git status; none outside");
   await command(linux, 'exit', '');
 }
 
+/** What the WSL tab checks on Windows, in the Mac's own shell: colours, a system folder, `$?`. */
+async function checkZsh(page, command, pane, { localFiles, localPath, scratch }) {
+  // AT.8: programs see the app's color depth, so agents draw 24-bit color.
+  await command(pane, 'printf \'COLOR<%s>\\n\' "$COLORTERM"', 'COLOR<truecolor>');
+  console.log('PASS zsh sees COLORTERM=truecolor');
+  await showSidebarView(page, '파일');
+  await command(pane, cdLine('/usr/bin', 'ZSH_CD'), 'ZSH_CD');
+  await expect(localPath).toHaveAttribute('data-path', '/usr/bin');
+  await expect(localFiles.getByRole('button', { name: /^env/ }).first()).toBeVisible({
+    timeout: 15000,
+  });
+  await command(pane, 'false', '');
+  await command(pane, "printf 'EXIT:%s\\n' $?", 'EXIT:1');
+  // The shell reports each command's end, so the failed one is marked in the margin.
+  await expect(pane.locator('.command-failed')).toHaveCount(1);
+  await command(pane, cdLine(scratch, 'ZSH_BACK'), 'ZSH_BACK');
+  await expect(localPath).toHaveAttribute('data-path', scratch);
+  // The hook that reports the folder is typed into the shell and must not stay in what is seen.
+  expect(await pane.locator('.xterm-accessibility-tree').innerText()).not.toContain('__dachsterm');
+  await showSidebarView(page, '연결');
+  // Ended by the shell itself, the tab stays and says so.
+  const id = await pane.getAttribute('data-connection-id');
+  await shellRow(page).click();
+  const ended = page.locator(`.terminal-pane:not([data-connection-id="${id}"])`);
+  await expect(ended.locator('.xterm-accessibility-tree')).toContainText('%', { timeout: 15000 });
+  await command(ended, 'exit', '');
+  await expect(ended.locator('.connection-message')).toContainText('종료', { timeout: 15000 });
+  await chooseTabMenu(page, '탭 닫기', ended);
+  await expect(ended).toHaveCount(0);
+  console.log(
+    'PASS zsh directory listing, kept exit status, exit, and the folder hook not on screen',
+  );
+}
+
 /** GE.2: files dropped from the OS are copied into the folder the local or WSL panel shows. */
 // GE.3: real drags to a real file manager window. The folders are scratch folders.
 async function checkDragOut(page, command, pane) {
+  // The module works on Windows only.
+  const {
+    appWindow,
+    arrange,
+    closeFolder,
+    dragBetween,
+    folderWindow,
+    openFolder,
+    releaseWindow,
+    screenPoint,
+    selectedInFolder,
+  } = await import('./native-mouse.mjs');
   const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   const scale = await page.evaluate(() => window.devicePixelRatio);
   const base = await realpath(directory);
@@ -386,7 +498,7 @@ async function checkDragOut(page, command, pane) {
   };
   try {
     await showSidebarView(page, '파일');
-    await command(pane, `Set-Location '${from}'; Write-Output ('DRAG' + '_HERE')`, 'DRAG_HERE');
+    await command(pane, cdLine(from, 'DRAG_HERE'), 'DRAG_HERE');
     await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', from);
     await expect(row('second\\.txt')).toBeVisible({ timeout: 15000 });
 
@@ -426,7 +538,7 @@ async function checkDragOut(page, command, pane) {
     await showSidebarView(page, '연결');
     const opened = await openWslTab(page);
     if (!opened) {
-      console.log('WSL user distribution absent: WSL drag pending.');
+      noWsl('drag');
       return;
     }
     const { linux, title } = opened;
@@ -482,7 +594,7 @@ async function checkFileTab(page, command, pane) {
 
   const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   await showSidebarView(page, '파일');
-  await command(pane, `Set-Location '${folder}'; Write-Output ('TAB' + '_HERE')`, 'TAB_HERE');
+  await command(pane, cdLine(folder, 'TAB_HERE'), 'TAB_HERE');
   await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', folder);
   const row = (name) => files.locator(`[data-file-name="${name}"]`);
   const tab = (name) => page.getByRole('tab', { name, exact: true });
@@ -509,7 +621,7 @@ async function checkFileTab(page, command, pane) {
   await expect
     .poll(() => image.evaluate((node) => node.naturalWidth), { timeout: 15000 })
     .toBeGreaterThan(0);
-  assert.equal(await page.evaluate(() => window.__pwned), undefined);
+  assert.equal(await page.evaluate(() => '__pwned' in window), false);
   console.log('PASS an SVG shows as an image and its script does not run');
 
   await row('data.bin').click();
@@ -544,19 +656,19 @@ async function checkFileTab(page, command, pane) {
   await expect(editor).toContainText('한글', { timeout: 30000 });
   const edit = async (text) => {
     await editor.click();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press(documentEnd);
     await page.keyboard.type(text);
   };
   const noteFile = path.join(folder, 'note.txt');
   const dirty = page.getByRole('tab', { name: 'note.txt 저장 안 됨', exact: true });
   await edit('저장');
   await expect(dirty).toBeVisible();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(dirty).toHaveCount(0);
   assert.equal(await readFile(noteFile, 'utf8'), '첫 줄\r\n  한글 둘째 줄\r\n저장');
   await writeFile(noteFile, '바깥에서 바꿈\r\n');
   await edit('더');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const card = shown.getByRole('alertdialog', { name: '저장 충돌' });
   await expect(card).toContainText('내용이 바뀌어');
   assert.equal(await readFile(noteFile, 'utf8'), '바깥에서 바꿈\r\n');
@@ -570,7 +682,7 @@ async function checkFileTab(page, command, pane) {
   assert.equal(await readFile(noteFile, 'utf8'), '첫 줄\r\n  한글 둘째 줄\r\n저장더');
   await edit('끝');
   // The real window close, which must wait for the answer.
-  await page.getByRole('button', { name: '닫기', exact: true }).click();
+  await closeWindow(page);
   const asked = page.getByRole('dialog', { name: 'note.txt 저장' });
   const closeNote = page.getByRole('button', { name: 'note.txt 탭 닫기', exact: true });
   await asked.getByRole('button', { name: '취소', exact: true }).click();
@@ -596,7 +708,7 @@ async function checkFileTab(page, command, pane) {
   await page.getByRole('button', { name: 'README.md 탭 닫기' }).click();
   await page.getByRole('button', { name: 'note.txt 탭 닫기' }).click();
   await expect(pane.locator('.xterm-accessibility-tree')).toBeVisible();
-  await command(pane, "Write-Output ('STILL' + '_LIVE')", 'STILL_LIVE');
+  await command(pane, sayLine('STILL_LIVE'), 'STILL_LIVE');
   console.log('PASS closing the file tabs returns to the live terminal');
 
   const wsl = page
@@ -604,7 +716,8 @@ async function checkFileTab(page, command, pane) {
     .filter({ hasText: 'WSL' })
     .filter({ hasNotText: 'docker-desktop' });
   if (!(await wsl.count())) {
-    console.log('WSL user distribution absent: WSL file tab pending.');
+    noWsl('file tab');
+    if (mac) await checkMacFileNames(page, { folder, files, editor });
     return;
   }
   await showSidebarView(page, '연결');
@@ -629,9 +742,9 @@ async function checkFileTab(page, command, pane) {
   await expect(page.getByLabel('파일 정보')).toContainText('LF');
   console.log('PASS a file inside WSL opens in a tab');
   await editor.click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press(documentEnd);
   await page.keyboard.type('WSL 저장');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByRole('tab', { name: 'wsl.txt', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'wsl.txt 탭 닫기' }).click();
   await command(
@@ -643,6 +756,42 @@ async function checkFileTab(page, command, pane) {
   await command(linux, 'exit', '');
 }
 
+/** What a Mac's disk adds: a mode to keep, and a Korean name spelled out as Finder writes it. */
+async function checkMacFileNames(page, { folder, files, editor }) {
+  const finder = '한글 문서.txt'.normalize('NFD');
+  for (const name of ['mode.txt', finder]) {
+    await writeFile(path.join(folder, name), '맥 내용\n', { mode: 0o751 });
+    await chmod(path.join(folder, name), 0o751);
+  }
+  const before = (await readdir(folder)).sort();
+  await files.getByRole('button', { name: '파일 새로 고침' }).click();
+  for (const name of ['mode.txt', finder]) {
+    // The row may carry the name in either spelling, but there is one.
+    const row = files.locator(
+      [...new Set([name, name.normalize('NFC')])].map((n) => `[data-file-name="${n}"]`).join(', '),
+    );
+    await expect(row).toHaveCount(1);
+    await row.dblclick();
+    await expect(editor).toContainText('맥', { timeout: 30000 });
+    await editor.click();
+    await page.keyboard.press(documentEnd);
+    await page.keyboard.type('저장');
+    await expect(page.getByRole('tab', { name: / 저장 안 됨$/ })).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.getByRole('tab', { name: / 저장 안 됨$/ })).toHaveCount(0);
+    const file = path.join(folder, name);
+    assert.equal(await readFile(file, 'utf8'), '맥 내용\n저장');
+    assert.equal((await stat(file)).mode & 0o777, 0o751);
+    await page
+      .locator('.session-tab.selected')
+      .getByRole('button', { name: /탭 닫기$/ })
+      .click();
+  }
+  // Compared byte by byte: saving under the other spelling would rename the file.
+  assert.deepEqual((await readdir(folder)).sort(), before);
+  console.log('PASS a Mac file saves with its mode, and a Finder-made Korean name stays as it was');
+}
+
 /** GE.6: "do not save" really lets the window close, which ends the app and so this run. */
 async function checkDiscardCloses(page, command, pane) {
   // A folder not shown yet, so moving there lists the new file.
@@ -652,13 +801,13 @@ async function checkDiscardCloses(page, command, pane) {
   await writeFile(path.join(folder, 'leave.txt'), '버릴 내용');
   const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   await showSidebarView(page, '파일');
-  await command(pane, `Set-Location '${folder}'; Write-Output ('LEAVE' + '_HERE')`, 'LEAVE_HERE');
+  await command(pane, cdLine(folder, 'LEAVE_HERE'), 'LEAVE_HERE');
   await files.locator('[data-file-name="leave.txt"]').click();
   const editor = page.locator('.pane-cell:not([hidden]) .file-tab .view-lines').first();
   await expect(editor).toContainText('버릴', { timeout: 30000 });
   await editor.click();
   await page.keyboard.type('x');
-  await page.getByRole('button', { name: '닫기', exact: true }).click();
+  await closeWindow(page);
   await page
     .getByRole('dialog', { name: 'leave.txt 저장' })
     .getByRole('button', { name: '저장 안 함', exact: true })
@@ -687,10 +836,12 @@ async function checkGitSettings(page, command, pane) {
     marker: 'GE10 이 PC',
   });
 
-  const distributions = spawnSync('wsl.exe', ['--list', '--quiet'], { windowsHide: true })
-    .stdout.toString('utf16le')
-    .split(/\s+/)
-    .filter((name) => name && !name.startsWith('docker-desktop'));
+  const distributions = mac
+    ? []
+    : spawnSync('wsl.exe', ['--list', '--quiet'], { windowsHide: true })
+        .stdout.toString('utf16le')
+        .split(/\s+/)
+        .filter((name) => name && !name.startsWith('docker-desktop'));
   const [distribution] = distributions;
   if (distribution) {
     // Reading through the same variable proves that a write cannot reach the real file.
@@ -716,7 +867,7 @@ async function checkGitSettings(page, command, pane) {
       // The same scratch file as this PC's, where the other value is already set.
       style: 'diff3',
     });
-  } else console.log('WSL user distribution absent: WSL Git settings pending.');
+  } else noWsl('Git settings');
 
   const repo = path.join(await realpath(directory), 'ge10 repo');
   await mkdir(path.join(repo, 'new'), { recursive: true });
@@ -724,7 +875,7 @@ async function checkGitSettings(page, command, pane) {
   assert.equal(init.status, 0, init.stderr);
   await writeFile(path.join(repo, 'new', 'one.txt'), '1');
   await writeFile(path.join(repo, 'new', 'two.txt'), '2');
-  await command(pane, `Set-Location '${repo}'; Write-Output ('GE' + '10_IN')`, 'GE10_IN');
+  await command(pane, cdLine(repo, 'GE10_IN'), 'GE10_IN');
   await checkRepositorySettings(page, {
     read: (key) => gitConfig(key, '-C', repo, '--no-pager'),
     marker: 'GE10 저장소',
@@ -748,7 +899,7 @@ async function checkLocalDrop(page, command, pane) {
   const into = path.join(await realpath(directory), 'drop into');
   await mkdir(into, { recursive: true });
   await showSidebarView(page, '파일');
-  await command(pane, `Set-Location '${into}'; Write-Output ('DROP' + '_HERE')`, 'DROP_HERE');
+  await command(pane, cdLine(into, 'DROP_HERE'), 'DROP_HERE');
   await expect(files.getByLabel('로컬 경로', { exact: true })).toHaveAttribute('data-path', into);
   await emit('tauri://drag-over', {});
   await expect(files).toHaveClass(/drop-over/);
@@ -759,13 +910,13 @@ async function checkLocalDrop(page, command, pane) {
   });
   assert.equal(await readFile(path.join(into, '끌어 놓기.txt'), 'utf8'), 'dropped');
   assert.equal(await readFile(dropped, 'utf8'), 'dropped');
-  console.log('PASS PowerShell panel: a dropped Windows file is copied into its folder');
+  console.log('PASS local panel: a dropped file is copied into its folder');
   const wsl = page
     .locator('.local-targets .local-target')
     .filter({ hasText: 'WSL' })
     .filter({ hasNotText: 'docker-desktop' });
   if (!(await wsl.count())) {
-    console.log('WSL user distribution absent: WSL drop pending.');
+    noWsl('drop');
     return;
   }
   await showSidebarView(page, '연결');
@@ -790,7 +941,126 @@ async function checkLocalDrop(page, command, pane) {
   await command(linux, 'exit', '');
 }
 
+/**
+ * DX.13 on a Mac: the tab's agent is a socket, and zsh's own ssh tools use it. A file signature
+ * stands in for a push, which needs the OpenSSH fixture: it asks the agent for the same key.
+ */
+async function checkMacAgent(page, command, oldShell) {
+  console.log(
+    'SKIP Git push through the agent: macOS signs a file with it instead of the fixture.',
+  );
+  const keys = await realpath(await mkdtemp(path.join(directory, 'agent-')));
+  const key = path.join(keys, 'id_local');
+  const keygen = (...args) => spawnSync('/usr/bin/ssh-keygen', args, { encoding: 'utf8' });
+  const made = keygen('-q', '-t', 'ed25519', '-N', '', '-C', 'dachsterm-local-test', '-f', key);
+  assert.equal(made.status, 0, 'test key');
+  const fingerprint = keygen('-lf', `${key}.pub`).stdout.split(' ')[1];
+  // The signer only gets the public half, so it has to ask the agent.
+  const publicKey = path.join(keys, 'public', 'id.pub');
+  await mkdir(path.dirname(publicKey));
+  await writeFile(publicKey, await readFile(`${key}.pub`));
+
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: '설정' });
+  await settings.getByRole('tab', { name: '에이전트', exact: true }).click();
+  const section = settings.getByRole('region', { name: '로컬 탭의 SSH 키' });
+  await section.getByLabel('로컬 탭에 이 앱의 SSH 키 제공', { exact: true }).check();
+  await expect(section.getByRole('status')).toContainText('저장했습니다');
+  await section.getByLabel('추가할 키 파일 경로', { exact: true }).fill(key);
+  await section.getByLabel('추가할 키 파일 경로', { exact: true }).press('Enter');
+  await expect(section.getByRole('list', { name: '추가 키' })).toContainText(fingerprint);
+  await expect(section.getByRole('status')).toContainText('저장했습니다');
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await page.getByRole('tab', { name: new RegExp(shell) }).click();
+  await command(oldShell, 'echo "OLD""SOCK:[$SSH_AUTH_SOCK]"', /OLDSOCK:\[/);
+  expect(await oldShell.locator('.xterm-accessibility-tree').innerText()).not.toContain(
+    'dachsterm-agent-',
+  );
+  console.log('PASS the setting applies to tabs opened afterwards');
+
+  const socketOf = async (tab) => {
+    await command(tab, 'echo "SO""CK:$SSH_AUTH_SOCK"', /SOCK:\//);
+    // A narrow pane wraps the path over rows.
+    const text = (await tab.locator('.xterm-accessibility-tree').innerText()).replaceAll('\n', '');
+    return text.match(/SOCK:(\/\S*?dachsterm-agent-\w+\/agent\.sock)/)?.[1];
+  };
+  const visible = page.locator('.pane-cell:not([hidden]) .terminal-pane');
+  await shellRow(page).click();
+  await expect(visible).toHaveCount(1);
+  const oldId = await oldShell.getAttribute('data-connection-id');
+  await expect(visible).not.toHaveAttribute('data-connection-id', oldId);
+  const id = await visible.getAttribute('data-connection-id');
+  const tab = page.locator(`.terminal-pane[data-connection-id="${id}"]`);
+  await expect(tab.locator('.xterm-accessibility-tree')).toContainText(/\S/, { timeout: 15000 });
+  const socket = await socketOf(tab);
+  assert(socket, 'the tab has its own agent socket');
+  assert.equal((await stat(path.dirname(socket))).mode & 0o777, 0o700);
+  await command(tab, 'ssh-add -l', fingerprint);
+  assert(await pipeOpen(socket), 'the tab socket accepts this user');
+  console.log('PASS zsh tab: a private SSH_AUTH_SOCK, and ssh-add -l lists the app key');
+
+  const note = path.join(keys, 'note.txt');
+  await writeFile(note, 'signed\n');
+  const sign = (mark) =>
+    command(
+      tab,
+      `rm -f '${note}.sig'; ssh-keygen -Y sign -n dachsterm -f '${publicKey}' '${note}'; echo "SI""GN_${mark}:$?"`,
+      '',
+    );
+  const card = tab.getByRole('alertdialog', { name: '키 서명 요청', exact: true });
+  await sign('allowed');
+  await expect(card).toBeVisible({ timeout: 30000 });
+  await expect(card.getByRole('heading')).toHaveText(
+    '이 탭의 프로그램이 앱의 키로 서명하려고 합니다',
+  );
+  await expect(card).toContainText(shell);
+  await expect(card).toContainText('dachsterm-local-test');
+  await expect(card).toContainText('이 앱의 키 파일');
+  await expect(card).not.toBeFocused();
+  await card.getByRole('button', { name: '이번만 허용', exact: true }).click();
+  await expect(tab.locator('.xterm-accessibility-tree')).toContainText('SIGN_allowed:0', {
+    timeout: 30000,
+  });
+  const checked = spawnSync(
+    '/usr/bin/ssh-keygen',
+    ['-Y', 'check-novalidate', '-n', 'dachsterm', '-s', `${note}.sig`],
+    { input: 'signed\n', encoding: 'utf8' },
+  );
+  assert.equal(checked.status, 0, checked.stderr);
+  assert(checked.stdout.includes(fingerprint), checked.stdout);
+  await sign('denied');
+  await expect(card).toBeVisible({ timeout: 30000 });
+  await card.getByRole('button', { name: '거부', exact: true }).click();
+  await expect(tab.locator('.xterm-accessibility-tree')).toContainText(/SIGN_denied:[1-9]/, {
+    timeout: 30000,
+  });
+  assert(!existsSync(`${note}.sig`), 'a refused signature writes nothing');
+  console.log('PASS signing through the tab socket: allowed works, refused fails');
+
+  // The same shell again on the right, so both tabs are open and visible at once.
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash');
+  const second = page.locator(
+    `.pane-cell:not([hidden]) .terminal-pane:not([data-connection-id="${id}"])`,
+  );
+  await expect(second.locator('.xterm-accessibility-tree')).toContainText(/\S/, {
+    timeout: 15000,
+  });
+  const other = await socketOf(second);
+  assert(other && other !== socket, `separate sockets: ${socket} ${other}`);
+  assert((await pipeOpen(socket)) && (await pipeOpen(other)), 'both sockets open together');
+  await chooseTabMenu(page, '탭 닫기', second);
+  await expect.poll(() => pipeOpen(other), { timeout: 10000 }).toBe(false);
+  assert(await pipeOpen(socket), 'the other tab keeps its socket');
+  await chooseTabMenu(page, '탭 닫기', tab);
+  await expect(tab).toHaveCount(0);
+  await expect.poll(() => pipeOpen(socket), { timeout: 10000 }).toBe(false);
+  await expect.poll(() => existsSync(path.dirname(socket)), { timeout: 10000 }).toBe(false);
+  console.log('PASS two tabs keep separate sockets, and both go with their tabs');
+}
+
 async function checkLocalAgent(page, command, oldShell) {
+  if (mac) return checkMacAgent(page, command, oldShell);
   const service = spawnSync(
     'powershell',
     ['-NoProfile', '-Command', '(Get-Service ssh-agent).Status'],
@@ -833,7 +1103,7 @@ async function checkLocalAgent(page, command, oldShell) {
   await expect(section.getByRole('status')).toContainText('저장했습니다');
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
-  await page.getByRole('tab', { name: /Windows PowerShell/ }).click();
+  await page.getByRole('tab', { name: new RegExp(shell) }).click();
   await command(
     oldShell,
     "Write-Output ('OLD' + 'SOCK:[' + $env:SSH_AUTH_SOCK + ']')",
@@ -846,7 +1116,7 @@ async function checkLocalAgent(page, command, oldShell) {
 
   // A new PowerShell tab: the pipe, the system ssh.exe for Git, and the app's key.
   const visible = page.locator('.pane-cell:not([hidden]) .terminal-pane');
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
+  await shellRow(page).click();
   await expect(visible).toHaveCount(1);
   const shellId = await visible.getAttribute('data-connection-id');
   const shell = page.locator(`.terminal-pane[data-connection-id="${shellId}"]`);
@@ -903,7 +1173,7 @@ async function checkLocalAgent(page, command, oldShell) {
   await expect(card.getByRole('heading')).toHaveText(
     '이 탭의 프로그램이 앱의 키로 서명하려고 합니다',
   );
-  await expect(card).toContainText('Windows PowerShell');
+  await expect(card).toContainText(shell);
   await expect(card).toContainText('dachsterm-local-test');
   await expect(card).toContainText('이 앱의 키 파일');
   await expect(card).not.toBeFocused();
@@ -931,7 +1201,7 @@ async function checkLocalAgent(page, command, oldShell) {
     .filter({ hasText: 'WSL' })
     .filter({ hasNotText: 'docker-desktop' });
   if (!(await wsl.count())) {
-    console.log('WSL user distribution absent: WSL agent checks pending.');
+    noWsl('agent checks');
     return;
   }
   const openLinux = async () => {
@@ -984,7 +1254,7 @@ async function checkLocalAgent(page, command, oldShell) {
   const first = await pipeOf(linux);
   // The same distribution again on the right, so both tabs are open and visible at once.
   const linuxId = await linux.getAttribute('data-connection-id');
-  await page.keyboard.press('Control+Shift+Backslash');
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash');
   const second = page.locator(
     `.pane-cell:not([hidden]) .terminal-pane:not([data-connection-id="${linuxId}"])`,
   );
@@ -1057,7 +1327,7 @@ async function checkWslCredentials(page, command) {
     .filter({ hasText: 'WSL' })
     .filter({ hasNotText: 'docker-desktop' });
   if (!(await wsl.count())) {
-    console.log('WSL user distribution absent: WSL HTTPS credential checks pending.');
+    noWsl('HTTPS credential checks');
     return;
   }
   if (spawnSync('docker', ['version'], { stdio: 'ignore' }).status !== 0) {
@@ -1222,14 +1492,17 @@ try {
     await checkLocalChats({ page, directory, relaunch });
     throw finished;
   }
-  await expect(
-    page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기'),
-  ).toBeVisible({ timeout: 15000 });
+  await expect(shellRow(page)).toBeVisible({ timeout: 15000 });
   const names = await page.locator('.local-targets .local-target').allTextContents();
   console.log('Discovered local targets:', names);
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
-  let pane = page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
-  await expect(pane.locator('.connection-message')).toContainText('로컬 · Windows PowerShell');
+  await shellRow(page).click();
+  let pane = page.getByRole('region', { name: `${shell} 터미널`, exact: true });
+  await expect(pane.locator('.connection-message')).toContainText(`로컬 · ${shell}`);
+  // A Mac has one shell, so a second tab has the same name.
+  if (mac)
+    pane = page.locator(
+      `[data-connection-id="${await pane.getAttribute('data-connection-id')}"].terminal-pane`,
+    );
   await expect(page.locator('.monitor-bar')).toHaveCount(0);
   await expect(page.locator('.files')).toBeHidden();
   // A local terminal stays in this window, so its tab menu has no way out.
@@ -1291,9 +1564,16 @@ try {
     }
     throw finished;
   }
-  await command(pane, "Write-Output ('DACHSTERM' + 'LOCAL_OK')", 'DACHSTERMLOCAL_OK');
-  await command(pane, 'Write-Output ([char]0xD55C + [string][char]0xAE00)', '한글');
-  await command(pane, "Write-Output ('LOCAL' + 'PID:' + $PID)", 'LOCALPID:');
+  await command(pane, sayLine('DACHSTERMLOCAL_OK'), 'DACHSTERMLOCAL_OK');
+  await command(
+    pane,
+    windows
+      ? 'Write-Output ([char]0xD55C + [string][char]0xAE00)'
+      : "printf '\\xed\\x95\\x9c\\xea\\xb8\\x80\\n'",
+    '한글',
+  );
+  const pidLine = windows ? "Write-Output ('LOCAL' + 'PID:' + $PID)" : 'echo "LOCAL""PID:$$"';
+  await command(pane, pidLine, 'LOCALPID:');
   const localPid = Number(
     (await pane.locator('.xterm-accessibility-tree').innerText()).match(/LOCALPID:(\d+)/)?.[1],
   );
@@ -1308,25 +1588,29 @@ try {
   await showSidebarView(page, '파일');
   const localFiles = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   const localPath = localFiles.getByLabel('로컬 경로', { exact: true });
-  await expect(localPath).toHaveAttribute('data-path', /^[A-Z]:\\/i, { timeout: 15000 });
+  await expect(localPath).toHaveAttribute('data-path', windows ? /^[A-Z]:\\/i : /^\//, {
+    timeout: 15000,
+  });
   const scratch = await realpath(await mkdtemp(path.join(directory, 'files-')));
   await mkdir(path.join(scratch, 'inner'));
   await writeFile(path.join(scratch, 'seen.txt'), 'hello');
-  await command(pane, `Set-Location '${scratch}'; Write-Output ('CD' + '_ONE')`, 'CD_ONE');
+  await command(pane, cdLine(scratch, 'CD_ONE'), 'CD_ONE');
   await expect(localPath).toHaveAttribute('data-path', scratch);
   await expect(localFiles.getByRole('button', { name: /seen\.txt/ })).toBeVisible();
   const follow = localFiles.getByLabel('터미널 경로 따라가기', { exact: true });
   await expect(follow).toBeChecked();
   await follow.uncheck();
-  await command(pane, "Set-Location inner; Write-Output ('CD' + '_TWO')", 'CD_TWO');
+  await command(pane, cdLine('inner', 'CD_TWO'), 'CD_TWO');
   await expect(localPath).toHaveAttribute('data-path', scratch);
   await follow.check();
   await expect(localPath).toHaveAttribute('data-path', path.join(scratch, 'inner'));
-  await command(pane, "Set-Location ..; Write-Output ('CD' + '_THREE')", 'CD_THREE');
+  await command(pane, cdLine('..', 'CD_THREE'), 'CD_THREE');
   await expect(localPath).toHaveAttribute('data-path', scratch);
-  console.log('PASS PowerShell directory follow, off and on');
+  console.log(`PASS ${shell} directory follow, off and on`);
   await mkdir('test-results-native', { recursive: true });
   const fileDialog = page.getByRole('dialog');
+  // A Mac keyboard has no forward delete key of its own.
+  const deleteKey = mac ? 'Meta+Backspace' : 'Delete';
   const answer = async (value) => {
     await fileDialog.getByLabel('이름 또는 경로', { exact: true }).fill(value);
     await fileDialog.getByRole('button', { name: /^(만들기|바꾸기)$/ }).click();
@@ -1352,10 +1636,10 @@ try {
   const nested = localFiles.locator('.file-tree-row').filter({ hasText: 'nested.txt' });
   await expect(nested).toBeVisible();
   await expect(localPath).toHaveAttribute('data-path', scratch);
-  // Ctrl selects without opening a preview tab over the terminal.
-  await nested.locator('.file-row').click({ modifiers: ['Control'] });
+  // Ctrl (Command on a Mac) selects without opening a preview tab over the terminal.
+  await nested.locator('.file-row').click({ modifiers: ['ControlOrMeta'] });
   await page.screenshot({ path: path.resolve('test-results-native/local-files.png') });
-  await page.keyboard.press('Delete');
+  await page.keyboard.press(deleteKey);
   await expect(fileDialog).toContainText('nested.txt');
   await fileDialog.getByRole('button', { name: '삭제', exact: true }).click();
   await expect(fileDialog).toHaveCount(0);
@@ -1364,8 +1648,10 @@ try {
     .poll(() => readFile(path.join(scratch, 'inner', 'nested.txt')).catch((e) => e.code))
     .toBe('ENOENT');
   await localFiles.getByRole('button', { name: '접기: inner', exact: true }).click();
-  await localFiles.getByRole('button', { name: /renamed\.txt/ }).click({ modifiers: ['Control'] });
-  await page.keyboard.press('Control+c');
+  await localFiles
+    .getByRole('button', { name: /renamed\.txt/ })
+    .click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('ControlOrMeta+c');
   await localFiles.getByRole('button', { name: /^inner/ }).dblclick();
   await expect(localPath).toHaveAttribute('data-path', path.join(scratch, 'inner'));
   await localFiles.getByRole('button', { name: '붙여넣기', exact: true }).click();
@@ -1376,8 +1662,10 @@ try {
   await localFiles.getByRole('button', { name: '붙여넣기', exact: true }).click();
   await expect(localFiles.getByRole('alert')).toContainText('이미 있습니다');
   expect(await readFile(path.join(scratch, 'inner', 'renamed.txt'), 'utf8')).toBe('changed');
-  await localFiles.getByRole('button', { name: /renamed\.txt/ }).click({ modifiers: ['Control'] });
-  await page.keyboard.press('Delete');
+  await localFiles
+    .getByRole('button', { name: /renamed\.txt/ })
+    .click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press(deleteKey);
   await fileDialog.getByRole('button', { name: '삭제', exact: true }).click();
   await expect(fileDialog).toHaveCount(0);
   await expect(localFiles.getByRole('button', { name: /renamed\.txt/ })).toHaveCount(0);
@@ -1400,7 +1688,11 @@ try {
   await settings.getByLabel('글꼴 크기').selectOption('14');
   await closeTerminalSettings(page);
   await page.screenshot({ path: path.resolve('test-results-native/unified-local.png') });
-  await command(pane, "Write-Output ('SI' + 'ZE:' + $Host.UI.RawUI.WindowSize.Width)", 'SIZE:');
+  const sizeLine = (mark) =>
+    windows
+      ? `Write-Output ('${mark}' + ':' + $Host.UI.RawUI.WindowSize.Width)`
+      : `echo "${mark}"":$(stty size | cut -d ' ' -f 2)"`;
+  await command(pane, sizeLine('SIZE'), 'SIZE:');
   const initialWidth = Number(
     (await pane.locator('.xterm-accessibility-tree').innerText()).match(/SIZE:(\d+)/)?.[1],
   );
@@ -1410,28 +1702,39 @@ try {
   await page.setViewportSize({ width: 900, height: 650 });
   // The terminal refits on a short throttle; ask the shell only after it has.
   await expect.poll(screenWidth).toBeLessThan(wideScreen);
-  await command(
-    pane,
-    "Write-Output ('RESIZE' + ':' + $Host.UI.RawUI.WindowSize.Width)",
-    /RESIZE:\d+/,
-  );
+  await command(pane, sizeLine('RESIZE'), /RESIZE:\d+/);
   const widths = [
     ...(await pane.locator('.xterm-accessibility-tree').innerText()).matchAll(/RESIZE:(\d+)/g),
   ];
   expect(Number(widths.at(-1)?.[1])).toBeLessThan(initialWidth);
-  await page.keyboard.press('Control+Shift+L');
+  // A second shell beside the first: the command prompt, or the Mac's one shell again.
+  const secondShell = windows ? '명령 프롬프트' : shell;
+  await page.keyboard.press('ControlOrMeta+Shift+L');
   await page
     .getByRole('dialog', { name: '로컬 터미널 열기' })
-    .getByRole('button', { name: '명령 프롬프트 로컬 셸' })
+    .getByRole('button', { name: `${secondShell} 로컬 셸` })
     .click();
-  const cmd = page.getByRole('region', { name: '명령 프롬프트 터미널', exact: true });
-  await expect(cmd.locator('.xterm-accessibility-tree')).toContainText('>', { timeout: 15000 });
-  await command(cmd, 'echo DACHSTERM^CMD_OK', 'DACHSTERMCMD_OK');
-  await command(cmd, `cd /d "${scratch}" & echo CMD^_CD`, 'CMD_CD');
+  const cmd = windows
+    ? page.getByRole('region', { name: '명령 프롬프트 터미널', exact: true })
+    : page.locator(`.terminal-pane:not([data-connection-id="${originalId}"])`);
+  const cmdPrompt = windows ? '>' : '%';
+  await expect(cmd.locator('.xterm-accessibility-tree')).toContainText(cmdPrompt, {
+    timeout: 15000,
+  });
+  await command(
+    cmd,
+    windows ? 'echo DACHSTERM^CMD_OK' : sayLine('DACHSTERMCMD_OK'),
+    'DACHSTERMCMD_OK',
+  );
+  await command(
+    cmd,
+    windows ? `cd /d "${scratch}" & echo CMD^_CD` : cdLine(scratch, 'CMD_CD'),
+    'CMD_CD',
+  );
   await showSidebarView(page, '파일');
   await expect(localPath).toHaveAttribute('data-path', scratch);
   await showSidebarView(page, '연결');
-  console.log('PASS cmd directory follow');
+  console.log(windows ? 'PASS cmd directory follow' : 'PASS second zsh tab directory follow');
   await arrangeTabs(page, '좌우');
   await expect(pane).toBeVisible();
   await expect(cmd).toBeVisible();
@@ -1445,13 +1748,17 @@ try {
   await chooseTabMenu(page, '연결 종료', cmd);
   await expect(cmd.locator('.connection-message')).toContainText('종료', { timeout: 15000 });
   await cmd.getByRole('button', { name: '재접속', exact: true }).click();
-  await expect(cmd.locator('.connection-message')).toContainText('로컬 · 명령 프롬프트');
-  await expect(cmd.locator('.xterm-accessibility-tree')).toContainText('>', { timeout: 15000 });
-  await command(cmd, 'echo REOPEN^_OK', 'REOPEN_OK');
-  await page.getByRole('button', { name: '명령 프롬프트 탭 닫기', exact: true }).click();
+  await expect(cmd.locator('.connection-message')).toContainText(`로컬 · ${secondShell}`);
+  await expect(cmd.locator('.xterm-accessibility-tree')).toContainText(cmdPrompt, {
+    timeout: 15000,
+  });
+  await command(cmd, windows ? 'echo REOPEN^_OK' : sayLine('REOPEN_OK'), 'REOPEN_OK');
+  if (windows)
+    await page.getByRole('button', { name: '명령 프롬프트 탭 닫기', exact: true }).click();
+  else await chooseTabMenu(page, '탭 닫기', cmd);
   await expect(cmd).toHaveCount(0);
   await page.screenshot({ path: path.resolve('test-results-native/local-split-before-input.png') });
-  await command(pane, "Write-Output ('SURVIVE' + '_OK')", 'SURVIVE_OK');
+  await command(pane, sayLine('SURVIVE_OK'), 'SURVIVE_OK');
   await arrangeTabs(page, '하나로');
   await mkdir('test-results-native', { recursive: true });
   await page.screenshot({ path: 'test-results-native/local-terminal.png' });
@@ -1486,23 +1793,24 @@ try {
     await expect(linux.locator('.connection-message')).toContainText('종료', { timeout: 15000 });
     await page.screenshot({ path: 'test-results-native/local-wsl.png' });
     console.log('WSL interactive PTY passed.');
-  } else console.log('WSL user distribution absent: real WSL execution pending.');
+  } else noWsl('execution');
+  if (mac) await checkZsh(page, command, pane, { localFiles, localPath, scratch });
   await checkLocalAgent(page, command, pane);
   await checkWslCredentials(page, command);
   // Return to PowerShell before checking shortcuts do not reach the PTY.
-  await page.getByRole('tab', { name: /Windows PowerShell/ }).click();
-  await page.keyboard.press('Control+Shift+B');
+  await page.getByRole('tab', { name: new RegExp(shell) }).click();
+  await page.keyboard.press('ControlOrMeta+Shift+B');
   await expect(page.getByRole('tabpanel', { name: '연결', exact: true })).toBeHidden();
-  await page.keyboard.press('Control+Shift+O');
+  await page.keyboard.press('ControlOrMeta+Shift+O');
   await expect(page.getByRole('searchbox')).toBeFocused();
   // The terminal search took over Ctrl+Shift+F and opens over the focused pane.
-  await page.keyboard.press('Control+Shift+F');
+  await page.keyboard.press('ControlOrMeta+Shift+F');
   const terminalSearch = page.getByRole('textbox', { name: '터미널 검색', exact: true });
   await expect(terminalSearch).toBeFocused();
   await terminalSearch.press('Escape');
   await expect(terminalSearch).toHaveCount(0);
   // Ctrl+Shift+\ opens the same shell again on the right, without typing into the terminal.
-  await page.keyboard.press('Control+Shift+Backslash');
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash');
   await expect(page.locator('.tab-strip')).toHaveCount(2);
   const splitShell = page.locator(
     `.pane-cell:not([hidden]) .terminal-pane:not([data-connection-id="${originalId}"])`,
@@ -1523,16 +1831,20 @@ try {
   console.log('PASS Ctrl+Shift+Backslash splits the same shell to the right');
   // The tab menu opens the same shell again in the folder it is in now, and starts an agent there.
   // Claude Code in a new folder only asks whether to trust it, so closing the tab leaves nothing.
-  await command(
-    pane,
-    `Set-Location -LiteralPath '${scratch}'; Write-Output ('HERE' + '_CD')`,
-    'HERE_CD',
-  );
+  await command(pane, cdLine(scratch, 'HERE_CD'), 'HERE_CD');
   await showSidebarView(page, '파일');
   await expect(localPath).toHaveAttribute('data-path', scratch, { timeout: 15000 });
   await chooseTabMenu(page, '같은 경로로 오른쪽에 분할', pane);
   await expect(page.locator('.tab-strip')).toHaveCount(2);
-  await command(splitShell, "Write-Output ('AT=' + (Get-Location).Path)", `AT=${scratch}`);
+  if (windows)
+    await command(splitShell, "Write-Output ('AT=' + (Get-Location).Path)", `AT=${scratch}`);
+  // A narrow pane wraps the path, so the shell compares it.
+  else
+    await command(
+      splitShell,
+      `[ "$PWD" = '${scratch}' ] && ${sayLine('AT_SCRATCH')}`,
+      'AT_SCRATCH',
+    );
   await chooseTabMenu(page, '탭 닫기', splitShell);
   await expect(page.locator('.tab-strip')).toHaveCount(1);
   console.log('PASS the tab menu splits the same shell in the folder it is in');
@@ -1544,37 +1856,33 @@ try {
   await expect(agentStart.getByLabel('입력할 줄')).toHaveText('claude');
   await agentStart.getByRole('button', { name: '시작', exact: true }).click();
   await expect(page.locator('.tab-strip')).toHaveCount(2);
-  await expect(splitShell.locator('.xterm-accessibility-tree')).toContainText('claude', {
-    timeout: 20000,
-  });
+  await expect(splitShell.locator('.xterm-accessibility-tree')).toContainText(
+    mac ? /claude[^]*STANDIN_STARTED/ : 'claude',
+    { timeout: 20000 },
+  );
   await chooseTabMenu(page, '탭 닫기', splitShell);
   await expect(page.locator('.tab-strip')).toHaveCount(1);
   await showSidebarView(page, '연결');
   console.log(
     "PASS the tab menu starts Claude Code beside the shell, typed at the new shell's prompt",
   );
-  await page.getByRole('button', { name: 'Windows PowerShell 탭 닫기' }).click();
-  await expect
-    .poll(() =>
-      spawnSync('tasklist', ['/FI', `PID eq ${localPid}`, '/NH'], {
-        encoding: 'utf8',
-        windowsHide: true,
-      }).stdout.includes(` ${localPid} `),
-    )
-    .toBe(false);
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
-  pane = page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
+  await page.getByRole('button', { name: `${shell} 탭 닫기` }).click();
+  await expect.poll(() => running(localPid)).toBe(false);
+  await shellRow(page).click();
+  pane = page.getByRole('region', { name: `${shell} 터미널`, exact: true });
   await expect(pane.locator('.xterm-accessibility-tree')).toContainText(/\S/, {
     timeout: 15000,
   });
-  await command(pane, "Write-Output ('LOCAL' + 'PID:' + $PID)", 'LOCALPID:');
+  await command(pane, pidLine, 'LOCALPID:');
   const shutdownPid = Number(
     (await pane.locator('.xterm-accessibility-tree').innerText()).match(/LOCALPID:(\d+)/)?.[1],
   );
   expect(shutdownPid).toBeGreaterThan(0);
   await command(
     pane,
-    "1..500 | ForEach-Object { 'local-row' }; Write-Output ('FLOW' + '_OK')",
+    windows
+      ? "1..500 | ForEach-Object { 'local-row' }; Write-Output ('FLOW' + '_OK')"
+      : `for i in {1..500}; do echo local-row; done; ${sayLine('FLOW_OK')}`,
     'FLOW_OK',
   );
   // Settings that moved out of the panes live with the app and survive a restart.
@@ -1587,14 +1895,7 @@ try {
   await closeTerminalSettings(page);
   await shutdown();
   expect(app.exitCode).toBe(0);
-  await expect
-    .poll(() =>
-      spawnSync('tasklist', ['/FI', `PID eq ${shutdownPid}`, '/NH'], {
-        encoding: 'utf8',
-        windowsHide: true,
-      }).stdout.includes(` ${shutdownPid} `),
-    )
-    .toBe(false);
+  await expect.poll(() => running(shutdownPid)).toBe(false);
   const restarted = await launch();
   settings = await openTerminalSettings(restarted);
   await expect(settings.getByLabel(guideSetting, { exact: true })).not.toBeChecked();
@@ -1611,4 +1912,5 @@ try {
   await shutdown();
   if (gitServerUp) spawnSync('docker', ['rm', '-f', gitServer], { stdio: 'ignore' });
   if (httpsServerUp) spawnSync('docker', ['rm', '-f', httpsServer], { stdio: 'ignore' });
+  if (mac) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

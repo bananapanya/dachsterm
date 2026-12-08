@@ -174,31 +174,35 @@ export async function verifyEnglishScreens({
     rmSync(keys, { recursive: true, force: true });
   }
 
-  setStage('I18N.3 native confirmation before a default program');
-  await page.locator('.tab-strip').getByRole('tab').first().click();
-  const opening = invoke('edit_open_default', {
-    id: await pane().getAttribute('data-connection-id'),
-    profileId: (await invoke('sessions')).profiles[0].id,
-    path: '/home/probe/i18n-check/run.sh',
-    uploadMode: 'ask',
-  }).then(
-    () => 'opened',
-    (error) => String(error),
-  );
-  const shown = await nativeDialog(appPid, 'No');
-  // The Yes/No labels are Windows' own, in the Windows display language; only the app's title and
-  // message are read.
-  await scan(
-    'native confirmation',
-    shown
-      .split('\n')
-      .filter((line) => !line.startsWith('BUTTONS:'))
-      .join('\n'),
-  );
-  const answer = await opening;
-  if (!/cancel/i.test(answer)) throw new Error(`refusing should cancel the opening: ${answer}`);
-  await scan('native confirmation result', answer);
-  console.log(`PASS I18N.3 native confirmation read in English: ${shown.replace(/\s+/g, ' ')}`);
+  // Nothing reads or answers a macOS alert here, and it would come up on the person's screen.
+  if (process.platform === 'darwin') console.log('SKIP I18N.3 native confirmation (macOS)');
+  else {
+    setStage('I18N.3 native confirmation before a default program');
+    await page.locator('.tab-strip').getByRole('tab').first().click();
+    const opening = invoke('edit_open_default', {
+      id: await pane().getAttribute('data-connection-id'),
+      profileId: (await invoke('sessions')).profiles[0].id,
+      path: '/home/probe/i18n-check/run.sh',
+      uploadMode: 'ask',
+    }).then(
+      () => 'opened',
+      (error) => String(error),
+    );
+    const shown = await nativeDialog(appPid, 'No');
+    // The Yes/No labels are Windows' own, in the Windows display language; only the app's title and
+    // message are read.
+    await scan(
+      'native confirmation',
+      shown
+        .split('\n')
+        .filter((line) => !line.startsWith('BUTTONS:'))
+        .join('\n'),
+    );
+    const answer = await opening;
+    if (!/cancel/i.test(answer)) throw new Error(`refusing should cancel the opening: ${answer}`);
+    await scan('native confirmation result', answer);
+    console.log(`PASS I18N.3 native confirmation read in English: ${shown.replace(/\s+/g, ' ')}`);
+  }
 
   setStage('I18N.3 no Korean left in the screens read');
   if (leftovers.length) {

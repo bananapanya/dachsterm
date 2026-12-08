@@ -2,6 +2,7 @@
 // which owns the app, the servers and their helpers. Stages use real OpenSSH and real targets only.
 import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
+import { mac } from './local-shell.mjs';
 
 const SERVICE = '서비스 연결';
 const WEB_IMAGE = `FROM nginx:1.27-alpine
@@ -320,10 +321,10 @@ export async function serviceStages(context, servers) {
         await expectLine(`127.0.0.1:${httpPort}`, 'HTTP 200');
         await runTrace();
         await expect(conclusion()).toHaveText('대상까지 도달했습니다.', { timeout: 15000 });
-        await expect(trace()).toContainText('참고용 ICMP');
+        await expect(trace()).toContainText(mac ? '참고용 UDP' : '참고용 ICMP');
         await expect(trace()).toContainText('무관');
         await expect(hops()).toHaveCount(1);
-        console.log('PASS the loopback is one hop by ICMP, labelled as reference only');
+        console.log('PASS the loopback is one hop, labelled as reference only');
         await closeTool(SERVICE);
       },
     ],

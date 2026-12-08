@@ -64,11 +64,11 @@ export async function expectPtyMatchesTerminal(target, command) {
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node && !node.textContent.includes(wanted)) node = walker.nextNode();
-    const start = node.textContent.indexOf(wanted);
+    // The whole run of text, all of it one cell wide: WebKit rounds the edge of a part of it to a
+    // pixel, which is a column off across the terminal.
     const range = document.createRange();
-    range.setStart(node, start);
-    range.setEnd(node, start + wanted.length);
-    const cell = range.getBoundingClientRect().width / wanted.length;
+    range.selectNodeContents(node);
+    const cell = range.getBoundingClientRect().width / node.textContent.length;
     const reported = line.textContent.match(/(\d+)x(\d+)_END/);
     return {
       ptyRows: Number(reported[1]),

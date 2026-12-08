@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from '@playwright/test';
+import { maySaveSecrets } from './local-shell.mjs';
 
 export async function testApiVariables(page, root) {
   const credential = randomUUID(),
@@ -37,6 +38,8 @@ export async function testApiVariables(page, root) {
     );
   const collection = page.getByRole('treeitem').filter({ hasText: '주문 모음' });
   const envName = 'native-env';
+  // The app saves a value under a name like this one only as a secret.
+  const variable = maySaveSecrets ? 'credential' : 'visitor';
   try {
     for (const [name, doc] of [
       [
@@ -52,7 +55,7 @@ export async function testApiVariables(page, root) {
         '확인',
         {
           url: '{{baseUrl}}/verify/{{sessionId}}?n={{$seq 3}}',
-          auth: { type: 'bearer', secret: '{{credential}}' },
+          auth: { type: 'bearer', secret: `{{${variable}}}` },
           headers: [
             { name: 'X-Trace', value: 'a' },
             { name: 'X-Trace', value: 'b' },
@@ -87,9 +90,10 @@ export async function testApiVariables(page, root) {
       .filter({ has: page.getByLabel('1행 이름') })
       .getByRole('textbox', { name: '값', exact: true })
       .fill('http://127.0.0.1:' + server.address().port);
-    await pane.getByLabel('2행 이름').fill('credential');
+    await pane.getByLabel('2행 이름').fill(variable);
     const row = pane.getByRole('row').filter({ has: page.getByLabel('2행 이름') });
-    await row.getByRole('checkbox', { name: '비밀', exact: true }).check();
+    if (maySaveSecrets) await row.getByRole('checkbox', { name: '비밀', exact: true }).check();
+    else console.log("SKIP the secret variable: it would go into the person's own Keychain");
     await row.getByLabel('값', { exact: true }).fill(credential);
     await pane.getByRole('button', { name: '저장', exact: true }).click();
     await expect(pane.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
@@ -99,7 +103,7 @@ export async function testApiVariables(page, root) {
           path.join(root, 'environments', envName + '.json'),
           'utf8',
         ).catch(() => null);
-        return raw !== null && !raw.includes(credential);
+        return raw !== null && raw.includes(credential) === !maySaveSecrets;
       })
       .toBe(true);
     const open = async (name) => {
@@ -172,10 +176,12 @@ export async function testApiVariables(page, root) {
     const visible = await measurement.innerText();
     assert(!visible.includes(ticket) && !visible.includes(credential));
     console.log(
-      'PASS original request replay resolves OS credentials and runtime path, snapshots sequence once, preserves duplicate headers and collection cookie, and keeps resolved secrets out of results',
+      `PASS original request replay resolves ${maySaveSecrets ? 'OS credentials' : 'variables'}` +
+        ' and runtime path, snapshots sequence once, preserves duplicate headers and collection cookie, and keeps resolved secrets out of results',
     );
     console.log(
-      'PASS shared environment, secure credential, runtime extraction and non-consuming sequence preview across native request tabs',
+      `PASS shared environment, ${maySaveSecrets ? 'secure credential, ' : ''}` +
+        'runtime extraction and non-consuming sequence preview across native request tabs',
     );
   } finally {
     try {

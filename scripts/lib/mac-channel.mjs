@@ -42,6 +42,9 @@ const special = {
   ArrowUp: [126, ''],
   F1: [122, ''],
   F2: [120, ''],
+  F3: [99, '\uf706'],
+  F5: [96, '\uf708'],
+  F10: [109, '\uf70d'],
 };
 const shifted = {
   '~': '`',
@@ -77,6 +80,8 @@ export const modifierNames = {
 
 /** One key as AppKit would deliver it: key code, characters, and characters without modifiers. */
 export function keyEvent(key, modifiers = []) {
+  // Playwright also takes physical key names.
+  key = { Period: '.', Comma: ',', Backslash: '\\', Backquote: '`' }[key] ?? key;
   if (special[key]) {
     const [keyCode, text] = special[key];
     return { keyCode, characters: text, unmodified: text, modifiers };
@@ -96,7 +101,9 @@ export function keyEvent(key, modifiers = []) {
 /** `Control+Shift+L` style, as Playwright writes it. */
 export function parseChord(chord) {
   const parts = chord.split('+');
-  const key = parts.pop() || '+';
+  let key = parts.pop() || '+';
+  // `Control+U` names the U key; only a chord that says Shift presses it.
+  if (parts.length && !parts.includes('Shift') && /^[A-Z]$/.test(key)) key = key.toLowerCase();
   return { key, modifiers: parts.map((p) => modifierNames[p] ?? p.toLowerCase()) };
 }
 
@@ -167,7 +174,9 @@ export class MacChannel {
   /**
    * Counts of trusted input events the page has handled. The channel returns as soon as AppKit
    * has the event, but WebKit holds each key until the page handled the one before, so callers
-   * wait on these counts, as Playwright returns only after the page handled the input.
+   * wait on these counts, as Playwright returns only after the page handled the input. The mouse
+   * is counted by its pointer and its mouse events, whichever come: a page that cancels
+   * `pointerdown` gets no mouse events, and some releases have come without a `pointerup`.
    */
   inputCounts() {
     return this.evaluate(() => {
@@ -175,7 +184,8 @@ export class MacChannel {
         const counts = { keydown: 0, keyup: 0, mousedown: 0, mouseup: 0, mousemove: 0 };
         window.__dachstermInput = counts;
         for (const type of Object.keys(counts))
-          window.addEventListener(type, (e) => e.isTrusted && counts[type]++, true);
+          for (const event of new Set([type, type.replace('mouse', 'pointer')]))
+            window.addEventListener(event, (e) => e.isTrusted && counts[type]++, true);
       }
       return { ...window.__dachstermInput };
     });

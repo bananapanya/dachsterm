@@ -262,8 +262,8 @@ try {
   await expect(admin).toHaveCount(0);
   await pageOf().locator('#sidebar-tab-files').click();
   await pageOf()
-    .locator('.file-list:visible')
-    .getByText("용량 '검사", { exact: true })
+    .locator('.file-list:visible .file-tree-row')
+    .filter({ hasText: "용량 '검사" })
     .click({ button: 'right' });
   await pageOf().getByRole('menuitem', { name: '폴더 용량 분석', exact: true }).click();
   await expect(admin.getByLabel('분석할 폴더')).toHaveValue(folder);

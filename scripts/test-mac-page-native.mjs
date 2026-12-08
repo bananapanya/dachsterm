@@ -37,6 +37,14 @@ try {
   await expect(search).toHaveValue('');
   pass('getByRole, fill and toHaveValue on a search field');
 
+  // macOS would make the quotes curly and the hyphens a dash.
+  const typed = `["x y"] --flag it's `;
+  await search.focus();
+  await page.keyboard.type(typed);
+  await expect(search).toHaveValue(typed);
+  await search.clear();
+  pass('text typed into a field stays as typed');
+
   await assert.rejects(
     expect(page.getByRole('button')).toBeVisible({ timeout: 1000 }),
     /strict mode violation/,

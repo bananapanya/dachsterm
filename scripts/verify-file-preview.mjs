@@ -1,13 +1,15 @@
 // FV: previews of real files in the real app, where the web view's content policy applies. The
 // browser fixtures cannot show that the PDF worker, its character maps and the 한글 engine load
-// under it. Called by test-local-native.mjs with a local PowerShell tab open.
+// under it. Called by test-local-native.mjs with a local tab open.
+import { execFileSync } from 'node:child_process';
 import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { HwpDocument, initSync } from '@rhwp/core';
+import { cdLine, mac } from './lib/local-shell.mjs';
 import { showSidebarView } from './native-workspace.mjs';
 
 /** The file the stand-in program writes the path it was given to (`fileOpener`). */
@@ -18,6 +20,18 @@ const OPENED = 'opened.txt';
  * started with, so the check opens no real viewer.
  */
 export async function fileOpener(directory) {
+  if (process.platform !== 'win32') {
+    const script = path.join(directory, 'opener.sh');
+    await writeFile(script, `#!/bin/sh\nprintf '%s\\n' "$1" > "$(dirname "$0")/${OPENED}"\n`);
+    await chmod(script, 0o755);
+    return script;
+  }
+  if (mac) {
+    const script = path.join(directory, 'opener.sh');
+    const lines = ['#!/bin/sh', `printf '%s' "$1" > "$(dirname "$0")/${OPENED}"`, ''];
+    await writeFile(script, lines.join('\n'), { mode: 0o755 });
+    return script;
+  }
   const program = path.join(directory, 'opener.cmd');
   await writeFile(program, `@echo off\r\n>"%~dp0${OPENED}" echo %~1\r\n`);
   return program;
@@ -138,10 +152,18 @@ export async function checkFilePreview(page, command, pane, directory) {
     if (/Content Security Policy|Refused to/i.test(message.text())) refused.push(message.text());
   };
   page.on('console', onConsole);
+  // WebKit reports a refusal as an event only; its console line does not come through a page.
+  if (mac)
+    await page.evaluate(() => {
+      window.__refused = [];
+      addEventListener('securitypolicyviolation', (e) =>
+        window.__refused.push(`${e.violatedDirective}: ${e.blockedURI}`),
+      );
+    });
 
   const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
   await showSidebarView(page, '파일');
-  await command(pane, `Set-Location '${folder}'; Write-Output ('VIEW' + '_HERE')`, 'VIEW_HERE');
+  await command(pane, cdLine(folder, 'VIEW_HERE'), 'VIEW_HERE');
   const row = (name) => files.locator(`[data-file-name="${name}"]`);
   const shown = page.locator('.pane-cell:not([hidden]) .file-tab');
   const sheet = shown.getByRole('img', { name: '1쪽' });
@@ -194,6 +216,7 @@ export async function checkFilePreview(page, command, pane, directory) {
   console.log('PASS the tab and the file menu hand a local file to the program for its type');
 
   page.off('console', onConsole);
+  if (mac) refused.push(...(await page.evaluate(() => window.__refused)));
   assert.deepEqual(refused, [], 'the content policy refused something a preview needed');
   console.log('PASS nothing a preview loaded was refused by the content policy');
 }
@@ -229,7 +252,14 @@ export async function verifyServerOpenByDefault({
     (await readFile(path.join(directory, OPENED), 'utf8').catch(() => '')).trim();
   await expect.poll(opened, { timeout: 15000 }).toBe(edit.local);
   // The mark office programs read to open a download read-only until the user allows editing.
-  assert.match(await readFile(`${edit.local}:Zone.Identifier`, 'utf8'), /ZoneId=3/);
+  if (process.platform === 'darwin')
+    assert.match(
+      execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', edit.local], {
+        encoding: 'utf8',
+      }),
+      /^[0-9a-f]{4};/,
+    );
+  else assert.match(await readFile(`${edit.local}:Zone.Identifier`, 'utf8'), /ZoneId=3/);
   console.log('PASS FV.2 a server file is fetched, marked as downloaded and handed to its program');
 
   setStage('FV.2 a save in that program asks before uploading');

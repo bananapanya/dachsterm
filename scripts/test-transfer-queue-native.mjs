@@ -1,4 +1,4 @@
-// Real Windows WebView2 + temporary FTPS. Never log UI errors containing secrets.
+// Built app + temporary FTPS. Never log UI errors containing secrets.
 import { expect } from '@playwright/test';
 import { mkdtemp, mkdir, writeFile, open, readFile, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';

@@ -11,6 +11,7 @@ import {
   openSettings,
   showSidebarView,
 } from './native-workspace.mjs';
+import { closeWindow, mac } from './lib/local-shell.mjs';
 import { verifyMergeConflict } from './lib/git-conflict-stage.mjs';
 
 const repo = '/tmp/dachsterm-git-ui';
@@ -456,7 +457,8 @@ async function verifyChangeMarks({ page, view, git, shell, work, row, menu, dial
     await dialog('작업 트리의 변경 되돌리기')
       .getByRole('button', { name: '되돌리기', exact: true })
       .click();
-    await expect.poll(() => shell(`cat ${file}`).split('\n').join('')).toBe('aBcdefGh');
+    // Git takes the file away and writes it again, so one read may find none.
+    await expect.poll(() => shell(`cat ${file} || true`).split('\n').join('')).toBe('aBcdefGh');
     // The tab reads the file again, so the line Git removed is gone from it as well.
     await expect(marks('added')).toHaveCount(0);
     await expect(marks('modified')).toHaveCount(1);
@@ -1033,20 +1035,23 @@ async function verifyAgentList({ page, pane, command, connectNewTab, invoke, set
       (label) => window.__TAURI_INTERNALS__.invoke('plugin:window|is_focused', { label }),
       label,
     );
-  await invoke('plugin:window|set_focus', { label: 'main' });
-  await expect.poll(focused).toBe(false);
+  // A Mac test window never takes the focus from the person's own work.
+  if (!mac) {
+    await invoke('plugin:window|set_focus', { label: 'main' });
+    await expect.poll(focused).toBe(false);
+  }
   await board.click();
   const row = list.getByRole('button', { name: /독립 창/ });
   await expect(row).toContainText('작업 중');
-  await row.click();
-  await expect.poll(focused).toBe(true);
+  if (mac) await page.keyboard.press('Escape');
+  else {
+    await row.click();
+    await expect.poll(focused).toBe(true);
+  }
   const closed = detached.waitForEvent('close');
-  await detached
-    .getByRole('button', { name: '닫기', exact: true })
-    .click()
-    .catch((error) => {
-      if (!detached.isClosed()) throw error;
-    });
+  await closeWindow(detached).catch(() => {
+    // The page may go away before the click reports back.
+  });
   await closed;
   await expect(board).toHaveText('입력 대기 1');
   await pane().locator('.xterm-helper-textarea').press('Control+c');

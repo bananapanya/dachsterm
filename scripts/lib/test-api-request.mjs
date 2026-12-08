@@ -2,10 +2,21 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
+import { mac } from './local-shell.mjs';
 import { testRequestFolders } from './test-api-request-folder.mjs';
+
+/** Whether anything is drawn in the element, for a frame whose content the page may not read. */
+async function drawn(locator) {
+  const { PNG } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle');
+  const { data } = PNG.sync.read(await locator.screenshot());
+  const seen = new Set();
+  for (let at = 0; at < data.length; at += 4) seen.add(data.readUInt32BE(at));
+  return seen.size > 8;
+}
 
 export async function testFirstRequest(page) {
   const server = createServer((_req, res) => res.end('draft response'));
@@ -55,8 +66,8 @@ export async function testSaveFirstCollection(page, data) {
   const primary = editor.getByRole('button', { name: '저장', exact: true });
   await expect(primary).toBeEnabled();
   await expect(editor.getByTestId('api-url').locator('.view-lines')).toContainText('/status');
-  await page.keyboard.press('Control+s');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const managed = path.join(data, 'api-collections', '내 요청');
   const original = path.join(managed, '127.0.0.1-status.req.json');
   const disk = async (file) => JSON.parse(await readFile(file, 'utf8'));
@@ -95,7 +106,7 @@ export async function testSaveFirstCollection(page, data) {
   for (const [index, file] of allocated.paths.entries())
     assert.equal((await disk(path.join(managed, file))).url, 'http://127.0.0.1/item/' + index);
   await editor.getByRole('combobox', { name: '메서드', exact: true }).selectOption('HEAD');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(async () => (await disk(original)).method).toBe('HEAD');
   // Saving a copy never changes the original, even when the requested filename collides.
   await expect(primary).toBeDisabled();
@@ -118,7 +129,7 @@ export async function testSaveFirstCollection(page, data) {
   const copy = path.join(directory, '상태 조회.req.json');
   assert.equal((await disk(copy)).url, (await disk(original)).url);
   await editor.getByRole('combobox', { name: '메서드', exact: true }).selectOption('PATCH');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(async () => (await disk(copy)).method).toBe('PATCH');
   assert.equal((await disk(original)).method, 'HEAD');
   for (const title of [/상태 조회/, /127\.0\.0\.1-status/]) {
@@ -201,18 +212,18 @@ export async function testApiRequest(page, root, file, privateDir) {
     const method = editor.getByRole('combobox', { name: '메서드', exact: true });
     const address = editor.getByTestId('api-url').getByRole('textbox');
     await address.focus();
-    await address.press('Control+a');
+    await address.press('ControlOrMeta+a');
     await page.keyboard.insertText(url);
     await method.selectOption('GET');
     await page.getByRole('tab', { name: 'Auth', exact: true }).click();
     await page.getByLabel('인증 방식').selectOption('bearer');
     await page.getByLabel('토큰', { exact: true }).fill(token);
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     const saved = () => readFile(disk, 'utf8').then(JSON.parse);
     await expect.poll(async () => (await saved()).url).toBe(url);
     assert.equal((await saved()).auth.type, 'bearer');
     assert.ok(!(await readFile(disk, 'utf8')).includes(token));
-    await page.keyboard.press('Control+Enter');
+    await page.keyboard.press('ControlOrMeta+Enter');
     const response = page.getByRole('region', { name: '응답', exact: true });
     await expect(response).toContainText('200 OK');
     await response.getByRole('button', { name: '트리', exact: true }).click();
@@ -258,7 +269,11 @@ export async function testApiRequest(page, root, file, privateDir) {
       .getByRole('group', { name: '본문 표시 방식' })
       .getByRole('button', { name: '미리보기', exact: true })
       .click();
-    await expect(response.frameLocator('iframe').locator('p')).toHaveText('local preview');
+    if (mac) {
+      // The test channel reaches the app's own page only, not a sandboxed frame in it.
+      await expect(response.locator('iframe')).toHaveAttribute('srcdoc', /<p>local preview<\/p>/);
+      await expect.poll(() => drawn(response.locator('iframe'))).toBe(true);
+    } else await expect(response.frameLocator('iframe').locator('p')).toHaveText('local preview');
     await expect(response.locator('iframe')).toHaveAttribute('sandbox', '');
     await expect(editor.getByRole('alert')).toBeVisible();
     assert.deepEqual(storedHistory(), before);

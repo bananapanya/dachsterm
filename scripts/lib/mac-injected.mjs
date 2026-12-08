@@ -34,8 +34,8 @@ export function pageHelpers(pw) {
     return all[0] ?? null;
   };
   /** Where a pointer action lands: the first visible part of the element, inside the viewport. */
-  const point = (element, position) => {
-    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const point = (element, position, block = 'nearest') => {
+    element.scrollIntoView({ block, inline: block });
     const rects = [...element.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
     const visible = rects.find(
       (r) => r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight,
@@ -60,14 +60,19 @@ export function pageHelpers(pw) {
         if (result === 'error:notconnected') return { wait: 'element is not attached' };
         if (result) return { wait: `element is not ${result.missingState}` };
       }
-      const target = point(element, position);
-      if (!target) return { wait: 'element is outside of the viewport' };
-      if (!force) {
-        const hit = pw.expectHitTarget(target, element);
-        if (hit !== 'done')
-          return { wait: `${hit.hitTargetDescription} intercepts pointer events` };
+      // Scrolled only as far as it must be, the element may lie under a bar that stays in view.
+      // Playwright then tries the other places to scroll it to.
+      let wait;
+      for (const block of ['nearest', 'end', 'center', 'start']) {
+        const target = point(element, position, block);
+        if (!target) wait ??= 'element is outside of the viewport';
+        else {
+          const hit = force ? 'done' : pw.expectHitTarget(target, element);
+          if (hit === 'done') return { point: target };
+          wait ??= `${hit.hitTargetDescription} intercepts pointer events`;
+        }
       }
-      return { point: target };
+      return { wait };
     },
     /** Playwright's `fill`: set the value directly, or select the text and insert like typing. */
     async fill(selector, value, force) {

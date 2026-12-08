@@ -1,5 +1,5 @@
-// The guessed agent state of a local tab (AW.2) in the built app (WebView2). A Windows PowerShell
-// tab starts a long-lived stand-in process; a made-up Claude Code folder (CLAUDE_CONFIG_DIR, which
+// The guessed agent state of a local tab (AW.2) in the built app. A Windows PowerShell tab (the
+// Mac's own shell there) starts a long-lived stand-in process; a made-up Claude Code folder (CLAUDE_CONFIG_DIR, which
 // Claude Code itself follows) gets a session file for that process ID, and its status goes busy →
 // waiting → idle. The tab's badge must go working → blocked → done with the pane outlined, and the
 // backend must tie the tab to the session ID. With `claude` installed, the real CLI is then started
@@ -17,23 +17,28 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { cleanShell, mac, shellRow } from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { checkLiveAgents } from './lib/local-agent-live.mjs';
 
-if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 // `--live`: the real claude and codex instead, one short turn each (AW.1, AW.2, AW.7). Off by
 // default, so no gate spends the accounts' turns.
 if (process.argv.includes('--live')) {
+  if (process.platform !== 'win32') throw new Error('--live runs on Windows only.');
   await checkLiveAgents();
   process.exit(0);
 }
 
-const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-local-agent-'));
+const made = mkdtempSync(path.join(tmpdir(), 'dachsterm-local-agent-'));
+// The Mac's temporary folder is a link, and an open file is listed by the folder behind it.
+const directory = mac ? realpathSync.native(made) : made;
 const claude = path.join(directory, 'claude');
 const sessions = path.join(claude, 'sessions');
 mkdirSync(sessions, { recursive: true });
@@ -59,9 +64,19 @@ writeFileSync(codexLock, '');
 const codexRecord = (type, payload) =>
   `${JSON.stringify({ timestamp: new Date().toISOString(), type, payload })}\n`;
 /** Node under Codex's process name, so the backend looks for Codex sessions at all. */
-const codexExe = path.join(directory, 'bin', 'codex.exe');
+const codexExe = path.join(directory, 'bin', mac ? 'codex' : 'codex.exe');
 mkdirSync(path.dirname(codexExe));
 copyFileSync(process.execPath, codexExe);
+if (mac) {
+  // Homebrew's Node loads its library from `../lib` beside the folder it runs in.
+  const lib = path.join(path.dirname(path.dirname(realpathSync(process.execPath))), 'lib');
+  symlinkSync(lib, path.join(directory, 'lib'));
+  // Run from inside a Claude Code session, the app would hand its markers to the `claude` it starts.
+  for (const key of Object.keys(process.env))
+    if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_')) delete process.env[key];
+}
+/** Runs a program with one argument at the tab's prompt. */
+const run = (program, argument) => `${mac ? '' : '& '}'${program}' '${argument}'`;
 const codexHolder = path.join(directory, 'codex-holder.js');
 // Keeps the session's lock file open, as Codex does while it writes the session.
 writeFileSync(
@@ -100,31 +115,46 @@ async function sessionFile(ms) {
   return null;
 }
 
+/** The installed Claude Code this check was started with; the Mac's tab puts it first. */
+const found = spawnSync(mac ? '/usr/bin/which' : 'where.exe', ['claude'], {
+  encoding: 'utf8',
+}).stdout?.split(/\r?\n/)[0];
+
 let opened;
 try {
   opened = await launchNativeApp({
     directory,
-    env: { CLAUDE_CONFIG_DIR: claude, CODEX_HOME: codex },
+    env: {
+      CLAUDE_CONFIG_DIR: claude,
+      CODEX_HOME: codex,
+      ...(mac && {
+        ...cleanShell(directory, found && path.dirname(found)),
+        DISABLE_AUTOUPDATER: '1',
+      }),
+    },
   });
   const { page } = opened;
   const invoke = (command) =>
     page.evaluate((name) => window.__TAURI_INTERNALS__.invoke(name), command);
 
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
-  const pane = page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
+  await shellRow(page).click();
+  const pane = page.getByRole('region', {
+    name: mac ? /기본 셸 터미널$/ : 'Windows PowerShell 터미널',
+    exact: true,
+  });
   const screen = pane.locator('.xterm-accessibility-tree');
   // Any prompt: the user's profile may draw its own.
   await expect(screen).toHaveText(/\S/, { timeout: 20000 });
   const input = pane.locator('.xterm-helper-textarea');
   await input.focus();
-  await page.keyboard.type(`& '${process.execPath}' '${holder}'`);
+  await page.keyboard.type(run(process.execPath, holder));
   await page.keyboard.press('Enter');
   await expect(screen).toContainText(/AW2PID=\d+/, { timeout: 15000 });
   const pid = Number(/AW2PID=(\d+)/.exec(await screen.textContent())[1]);
   started.push([pid, path.basename(process.execPath)]);
   console.log(`PASS the tab runs the stand-in process ${pid}`);
 
-  const tab = page.locator('.session-tab', { hasText: 'Windows PowerShell' });
+  const tab = page.locator('.session-tab', { hasText: mac ? '기본 셸' : 'Windows PowerShell' });
   const badge = tab.locator('.program-status');
   const outline = pane.locator('.pane-attention');
   await expect(badge).toHaveCount(0);
@@ -166,11 +196,11 @@ try {
       codexRecord('event_msg', { type: 'task_started', turn_id: 't1' }),
   );
   await input.focus();
-  await page.keyboard.type(`& '${codexExe}' '${codexHolder}'`);
+  await page.keyboard.type(run(codexExe, codexHolder));
   await page.keyboard.press('Enter');
   await expect(screen).toContainText(/AW7PID=\d+/, { timeout: 15000 });
   const codexPid = Number(/AW7PID=(\d+)/.exec(await screen.textContent())[1]);
-  started.push([codexPid, 'codex.exe']);
+  started.push([codexPid, path.basename(codexExe)]);
   await expect(badge).toHaveText('작업 중', { timeout: 10000 });
   expect(await invoke('local_tab_agents')).toEqual([
     expect.objectContaining({ program: 'codex', sessionId: codexId, status: 'busy' }),
@@ -186,7 +216,6 @@ try {
   await expect(badge).toHaveCount(0, { timeout: 10000 });
   console.log('PASS the codex process ending ties nothing');
 
-  const found = spawnSync('where.exe', ['claude'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
   if (!found) console.log('WAIT claude is not installed: the real CLI was not tried');
   else {
     await input.focus();
@@ -200,14 +229,16 @@ try {
         projects: { [directory.replaceAll(path.sep, '/')]: { hasTrustDialogAccepted: true } },
       }),
     );
-    await page.keyboard.type(`Set-Location '${directory}'; claude`);
+    await page.keyboard.type(
+      mac ? `cd '${directory}' && claude` : `Set-Location '${directory}'; claude`,
+    );
     await page.keyboard.press('Enter');
     const real = await sessionFile(30000);
     if (!real) {
       console.log('WAIT the real claude wrote no session file at its first screen:');
-      console.log((await screen.textContent()).replace(/\s+/g, ' ').slice(0, 600));
+      console.log((await screen.textContent()).replace(/\s+/g, ' ').slice(-600));
     } else {
-      started.push([real.pid, 'claude.exe']);
+      started.push([real.pid, mac ? 'claude' : 'claude.exe']);
       await expect
         .poll(async () => (await invoke('local_tab_agents'))[0]?.sessionId, { timeout: 10000 })
         .toBe(real.sessionId);
@@ -223,11 +254,16 @@ try {
   await opened.stop();
   opened = undefined;
 } finally {
-  for (const [pid, image] of started)
-    spawnSync('taskkill', ['/F', '/FI', `PID eq ${pid}`, '/FI', `IMAGENAME eq ${image}`], {
-      stdio: 'ignore',
-      windowsHide: true,
-    });
+  for (const [pid, image] of started) {
+    if (mac) {
+      const name = spawnSync('/bin/ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8' });
+      if (path.basename(name.stdout.trim()) === image) process.kill(pid, 'SIGKILL');
+    } else
+      spawnSync('taskkill', ['/F', '/FI', `PID eq ${pid}`, '/FI', `IMAGENAME eq ${image}`], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+  }
   await opened?.stop({ force: true });
   // WebView2's processes may still hold the profile for a moment after the app has ended.
   rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });

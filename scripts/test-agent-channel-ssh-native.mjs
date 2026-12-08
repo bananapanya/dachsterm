@@ -3,7 +3,8 @@
 // channel and leaves the token in `~/.dachsterm/mcp-<id>` (0600), which the typed line reads into
 // the agent's environment. On the server `claude` is a Python stand-in that speaks MCP over HTTP
 // as the CLI does (the fixture has no Claude Code and no login); it sends 'ping' through the
-// forward to a Codex stand-in in a Command Prompt tab on this PC, which reads it with `inbox`.
+// forward to a Codex stand-in in a Command Prompt tab on this PC (the Mac's zsh, which reads a
+// made-up folder that puts the stand-in first), which reads it with `inbox`.
 // Closing the server tab leaves the channel and removes the token file.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -12,10 +13,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanShell, mac, shellRow } from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { chooseTabMenu, openNewConnectionForm } from './native-workspace.mjs';
 
-if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 // An agent's shell may set this, which stops Command Prompt from looking in its folder first.
 delete process.env.NoDefaultCurrentDirectoryInExePath;
 
@@ -24,7 +25,14 @@ const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-channel-ssh-'));
 const work = path.join(directory, 'work');
 mkdirSync(work);
 const standin = fileURLToPath(new URL('./lib/mcp-standin.mjs', import.meta.url));
-writeFileSync(path.join(work, 'codex.cmd'), `@"${process.execPath}" "${standin}" codex %*\r\n`);
+if (mac)
+  writeFileSync(
+    path.join(work, 'codex'),
+    `#!/bin/sh\nexec '${process.execPath}' '${standin}' codex "$@"\n`,
+    { mode: 0o755 },
+  );
+else
+  writeFileSync(path.join(work, 'codex.cmd'), `@"${process.execPath}" "${standin}" codex %*\r\n`);
 
 /** `claude` on the server: reads the --mcp-config JSON, finds a peer and sends it 'ping'. */
 const serverClaude = String.raw`#!/usr/bin/python3
@@ -123,7 +131,10 @@ try {
     serverClaude,
   );
 
-  app = await launchNativeApp({ directory: path.join(directory, 'app') });
+  app = await launchNativeApp({
+    directory: path.join(directory, 'app'),
+    env: cleanShell(directory, work),
+  });
   const { page } = app;
   const state = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke('agent_channel_state'));
   const startJoined = (from, title, folder) =>
@@ -137,9 +148,7 @@ try {
     });
 
   // The receiver on this PC.
-  const cmd = await newPane(page, () =>
-    page.locator('.local-targets').getByTitle('명령 프롬프트 새 터미널 열기').click(),
-  );
+  const cmd = await newPane(page, () => shellRow(page, '명령 프롬프트').click());
   await expect(screen(cmd)).toHaveText(/\S/, { timeout: 20000 });
   const codex = await startJoined(cmd, 'Codex', work);
 

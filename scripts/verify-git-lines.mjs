@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { cdLine, mac } from './lib/local-shell.mjs';
 import { showSidebarView } from './native-workspace.mjs';
 
 const cell = '.pane-cell:not([hidden]) ';
@@ -111,7 +112,7 @@ export async function checkLinesThisPc(page, command, pane, directory) {
   git('add lines.txt');
   run('commit', '-q', '--no-gpg-sign', '-m', 'gv lines');
   await writeFile(path.join(repo, 'lines.txt'), after);
-  await command(pane, `Set-Location '${repo}'; Write-Output ('LINES' + '_HERE')`, 'LINES_HERE');
+  await command(pane, cdLine(repo, 'LINES_HERE'), 'LINES_HERE');
   await checkLines(page, 'this PC', git);
 }
 
@@ -143,7 +144,11 @@ export async function checkGitLines(page, command, pane, directory, openWsl) {
   await showSidebarView(page, '연결');
   const wsl = await openWsl();
   if (!wsl) {
-    console.log('WSL user distribution absent: WSL line steps pending.');
+    console.log(
+      mac
+        ? 'SKIP WSL line steps: macOS has no WSL.'
+        : 'WSL user distribution absent: WSL line steps pending.',
+    );
     return;
   }
   await checkLinesWsl(page, command, wsl);

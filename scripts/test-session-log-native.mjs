@@ -1,7 +1,8 @@
 // Built app + real local PTY and ephemeral OpenSSH. Never print credential-bearing errors.
+// On a Mac the local tabs are its own shell, which also stands where Windows has WSL.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import {
   openNewConnectionForm,
   showSidebarView,
 } from './native-workspace.mjs';
+import { cleanShell, mac, shellPane, shellRow, windows } from './lib/local-shell.mjs';
 import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 const binary = testBinary();
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-session-log-'));
@@ -28,9 +30,18 @@ let app,
   stage = 'fixture';
 const result = { binary, checks: [], errors: [] };
 async function start() {
-  opened = await launchNativeApp({ executable: binary, directory });
+  opened = await launchNativeApp({
+    executable: binary,
+    directory,
+    env: cleanShell(directory),
+  });
   ({ app, browser, page } = opened);
 }
+/** Prints two texts as one, so that the typed line itself does not hold it. */
+const say = (head, tail) =>
+  windows ? `Write-Output ('${head}'+'${tail}')` : `echo '${head}''${tail}'`;
+/** Where automatic recording of this computer's own shell is kept. */
+const localKey = windows ? 'local:powershell' : 'local:default-shell';
 try {
   docker(['build', '-q', '-t', 'dachsterm-openssh-probe', 'tests/openssh']);
   docker([
@@ -100,8 +111,8 @@ try {
   };
   stage = 'local-open';
   await showSidebarView(page, '연결');
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
-  const local = page.getByRole('region', { name: 'Windows PowerShell 터미널', exact: true });
+  await shellRow(page).click();
+  const local = shellPane(page);
   // Any text means the shell is up. A user's profile can replace the default "PS C:\>" prompt.
   await expect(local.locator('.xterm-accessibility-tree')).toContainText(/\S/);
   const localId = await local.getAttribute('data-connection-id');
@@ -117,15 +128,15 @@ try {
     .poll(async () => (await invoke('log_status', { id: localId })).state)
     .toBe('recording');
   await dialog.getByRole('button', { name: '대화상자 닫기' }).click();
-  await paste(local, "Write-Output ('LOCAL_A_한글_'+'MASK_FIXTURE')");
+  await paste(local, say('LOCAL_A_한글_', 'MASK_FIXTURE'));
   await expect(local.locator('.xterm-accessibility-tree')).toContainText(
     'LOCAL_A_한글_MASK_FIXTURE',
   );
   await invoke('log_action', { id: localId, action: 'pause' });
-  await paste(local, "Write-Output ('PAUSED_'+'OUTPUT')");
+  await paste(local, say('PAUSED_', 'OUTPUT'));
   await expect(local.locator('.xterm-accessibility-tree')).toContainText('PAUSED_OUTPUT');
   await invoke('log_action', { id: localId, action: 'resume' });
-  await paste(local, "Write-Output ('RESUMED_'+'OUTPUT')");
+  await paste(local, say('RESUMED_', 'OUTPUT'));
   await expect(local.locator('.xterm-accessibility-tree')).toContainText('RESUMED_OUTPUT');
   await invoke('log_action', { id: localId, action: 'stop' });
   await expect
@@ -137,7 +148,9 @@ try {
   expect(localText).not.toContain('PAUSED_OUTPUT');
   expect(localText).toContain('RESUMED_OUTPUT');
   expect(localText).not.toContain('\x1b');
-  result.checks.push('Windows local PTY: UI start, UTF-8, masking, pause/resume, flush');
+  result.checks.push(
+    `${windows ? 'Windows' : 'Mac'} local PTY: UI start, UTF-8, masking, pause/resume, flush`,
+  );
   stage = 'ssh-connect';
   await openNewConnectionForm(page);
   const form = page.getByRole('dialog');
@@ -211,31 +224,33 @@ try {
     '한글_CP949',
   );
   result.checks.push('Actual OpenSSH: split CP949 bytes decoded into UTF-8 log');
-  stage = 'wsl-auto-log';
+  stage = 'auto-log';
   // The distribution this PC has (Ubuntu, Ubuntu-24.04, ...); Docker's own is not a shell.
-  const wsl = (await invoke('local_targets')).targets.find(
-    (t) => t.kind === 'wsl' && !t.name.startsWith('docker-desktop'),
+  const target = (await invoke('local_targets')).targets.find((t) =>
+    mac ? t.id === 'default-shell' : t.kind === 'wsl' && !t.name.startsWith('docker-desktop'),
   );
-  if (!wsl) throw Error('No WSL distribution');
-  const wslKey = `local:${wsl.id}`;
-  await invoke('log_auto', { key: wslKey, options });
+  if (!target) throw Error('No WSL distribution or shell');
+  const autoKey = `local:${target.id}`;
+  await invoke('log_auto', { key: autoKey, options });
   await showSidebarView(page, '연결');
-  await page.locator('.local-targets').getByTitle(`${wsl.name} 새 터미널 열기`).click();
-  const wslPane = page.getByRole('region', { name: `${wsl.name} 터미널`, exact: true });
-  await expect(wslPane.locator('.connection-message')).toContainText('로컬');
-  const wslId = await wslPane.getAttribute('data-connection-id');
+  await page.locator('.local-targets').getByTitle(`${target.name} 새 터미널 열기`).click();
+  const autoPane = page.getByRole('region', { name: `${target.name} 터미널`, exact: true });
+  await expect(autoPane.locator('.connection-message')).toContainText('로컬');
+  const autoId = await autoPane.getAttribute('data-connection-id');
   await expect
-    .poll(async () => (await invoke('log_status', { id: wslId })).state)
+    .poll(async () => (await invoke('log_status', { id: autoId })).state)
     .toBe('recording');
-  await paste(wslPane, "printf 'WSL_LOG_한글\\n'");
-  await expect(wslPane.locator('.xterm-accessibility-tree')).toContainText('WSL_LOG_한글');
-  await chooseTabMenu(page, '연결 종료', wslPane);
-  await expect.poll(async () => (await invoke('log_status', { id: wslId })).state).toBe('stopped');
-  expect(await readFile((await invoke('log_status', { id: wslId })).path, 'utf8')).toContain(
-    'WSL_LOG_한글',
+  await paste(autoPane, "printf 'AUTO_LOG_한글\\n'");
+  await expect(autoPane.locator('.xterm-accessibility-tree')).toContainText('AUTO_LOG_한글');
+  await chooseTabMenu(page, '연결 종료', autoPane);
+  await expect.poll(async () => (await invoke('log_status', { id: autoId })).state).toBe('stopped');
+  expect(await readFile((await invoke('log_status', { id: autoId })).path, 'utf8')).toContain(
+    'AUTO_LOG_한글',
   );
-  await invoke('log_auto', { key: wslKey, options: null });
-  result.checks.push('Actual WSL PTY: explicit auto-record, UTF-8, disconnect flush');
+  await invoke('log_auto', { key: autoKey, options: null });
+  result.checks.push(
+    `Actual ${mac ? 'Mac' : 'WSL'} PTY: explicit auto-record, UTF-8, disconnect flush`,
+  );
   stage = 'ssh-detach-log';
   await page.locator('.tab-strip').getByRole('tab').filter({ hasText: '세션 로그 검사' }).click();
   await invoke('log_start', { id: sshId, options, masks: [] });
@@ -257,7 +272,7 @@ try {
     await p
       .evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close', {}))
       .catch(() => {});
-  await invoke('log_auto', { key: 'local:powershell', options });
+  await invoke('log_auto', { key: localKey, options });
   stage = 'normal-close';
   await invoke('plugin:window|close', { label: 'main' }).catch(() => {});
   await expect.poll(() => app.exitCode).toBe(0);
@@ -267,19 +282,16 @@ try {
   await start();
   page.setDefaultTimeout(15000);
   page.on('pageerror', () => result.errors.push('pageerror'));
-  expect(await invoke('log_auto_get', { key: 'local:powershell' })).toEqual(options);
+  expect(await invoke('log_auto_get', { key: localKey })).toEqual(options);
   await showSidebarView(page, '연결');
-  await page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기').click();
-  const restartedPane = page.getByRole('region', {
-    name: 'Windows PowerShell 터미널',
-    exact: true,
-  });
+  await shellRow(page).click();
+  const restartedPane = shellPane(page);
   await expect(restartedPane.locator('.connection-message')).toContainText('로컬');
   const restartedId = await restartedPane.getAttribute('data-connection-id');
   await expect
     .poll(async () => (await invoke('log_status', { id: restartedId })).state)
     .toBe('recording');
-  await paste(restartedPane, "Write-Output ('RESTART_'+'RECORDED')");
+  await paste(restartedPane, say('RESTART_', 'RECORDED'));
   await expect(restartedPane.locator('.xterm-accessibility-tree')).toContainText(
     'RESTART_RECORDED',
   );
@@ -291,13 +303,16 @@ try {
     'RESTART_RECORDED',
   );
   stage = 'log-narrow-dark';
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 560,
-    height: 720,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  if (mac) await page.setViewportSize({ width: 560, height: 720 });
+  else {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 560,
+      height: 720,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  }
   await page.evaluate(() => {
     localStorage.setItem('dachsterm.theme', 'github-dark');
     window.dispatchEvent(new StorageEvent('storage', { key: 'dachsterm.theme' }));
@@ -350,4 +365,8 @@ try {
 } finally {
   await opened?.stop({ force: true });
   if (created) docker(['rm', '-f', fixture]);
+  // WebView2 may hold its profile for a moment; a folder left behind is no failure of the check.
+  await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(
+    () => {},
+  );
 }

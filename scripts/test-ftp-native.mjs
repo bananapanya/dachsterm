@@ -4,10 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { arrangeTabs, chooseTabMenu, dragTab, openNewConnectionForm } from './native-workspace.mjs';
 import { checkServerDragFetch } from './native-drag-fetch.mjs';
+import { documentEnd, maySaveSecrets } from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 const root = await mkdtemp(path.join(tmpdir(), 'dachsterm-ftp-native-'));
 let opened, browser, page;
 let stage = 'launch';
+/** A Mac's Keychain is the person's own: unless they allow it, the password is typed again. */
+const keeping = maySaveSecrets ? 'replace' : 'forget';
 async function invoke(command, args = {}) {
   return page.evaluate(({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args), {
     command,
@@ -25,7 +28,7 @@ async function checkLegacySave() {
   await form.getByLabel('포트', { exact: true }).fill(process.env.DACHSTERM_FTP_LEGACY_PORT);
   await form.getByLabel('사용자', { exact: true }).fill('fixture');
   await form.getByLabel('비밀번호', { exact: true }).fill(process.env.DACHSTERM_FTP_PASSWORD);
-  await form.getByLabel('인증정보 보관', { exact: true }).selectOption('replace');
+  await form.getByLabel('인증정보 보관', { exact: true }).selectOption(keeping);
   await form.locator('summary', { hasText: '고급 옵션' }).click();
   await form.getByLabel('FTP 파일명·명령 인코딩').selectOption('euc-kr');
   await form.getByRole('button', { name: '저장 후 연결', exact: true }).click();
@@ -50,28 +53,28 @@ async function checkLegacySave() {
   await expect(page.getByLabel('파일 정보')).toContainText('CP949');
   const edit = async (text) => {
     await editor.click();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press(documentEnd);
     await page.keyboard.type(text);
   };
 
   stage = 'GE.6 CP949 FTP save';
   await edit('abc');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(onDisk, { timeout: 15000 }).toBe('c7d1b1db0a616263');
   expect(await leftovers()).toEqual([]);
 
   stage = 'GE.6 CP949 FTP refuses a character it cannot write';
   await edit('😀');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(shown.locator('.file-tab-banner[role="alert"]')).toContainText('쓸 수 없는 문자');
   expect(await onDisk()).toBe('c7d1b1db0a616263');
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
 
   stage = 'GE.6 CP949 FTP conflict';
   await writeFile(disk, Buffer.from('b9d9b2de', 'hex')); // "바꿈"
   await edit('d');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const card = shown.getByRole('alertdialog', { name: '저장 충돌' });
   await expect(card).toContainText('내용이 바뀌어');
   expect(await onDisk()).toBe('b9d9b2de');
@@ -123,7 +126,7 @@ try {
       .fill(process.env[protocol === 'ftp' ? 'DACHSTERM_FTP_PORT' : 'DACHSTERM_FTPS_PORT']);
     await form.getByLabel('사용자', { exact: true }).fill('fixture');
     await form.getByLabel('비밀번호', { exact: true }).fill(process.env.DACHSTERM_FTP_PASSWORD);
-    await form.getByLabel('인증정보 보관', { exact: true }).selectOption('replace');
+    await form.getByLabel('인증정보 보관', { exact: true }).selectOption(keeping);
     if (protocol === 'ftps') {
       await form.locator('summary', { hasText: '고급 옵션' }).click();
       await form.getByLabel('추가 CA 인증서 경로 (선택)').fill(process.env.DACHSTERM_FTP_CA);
@@ -174,9 +177,9 @@ try {
     await pane
       .locator('.file-row')
       .first()
-      .click({ modifiers: ['Control'] });
+      .click({ modifiers: ['ControlOrMeta'] });
     stage = `${protocol} multi delete`;
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Delete');
     dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('2개 항목');
@@ -353,6 +356,11 @@ try {
   const ended = panes.ftp.getByRole('group', { name: '연결 종료 안내' });
   await expect(ended).toBeVisible();
   await ended.getByRole('button', { name: '재접속', exact: true }).click();
+  if (!maySaveSecrets) {
+    const auth = page.getByRole('dialog', { name: 'ftp UI fixture 인증' });
+    await auth.getByLabel('비밀번호', { exact: true }).fill(process.env.DACHSTERM_FTP_PASSWORD);
+    await auth.getByRole('button', { name: '연결', exact: true }).click();
+  }
   await expect(panes.ftp.getByRole('status')).toContainText('연결됨');
   await expect(ended).toHaveCount(0);
   expect(await idOf('ftp')).not.toBe(before.ftp);

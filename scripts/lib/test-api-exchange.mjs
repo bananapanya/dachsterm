@@ -89,7 +89,7 @@ export async function testApiExchange(page) {
       .getByRole('button', { name: '요청 바꾸기', exact: true })
       .click();
     await expect(editor.getByLabel('메서드', { exact: true })).toHaveValue('PUT');
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect
       .poll(async () => JSON.parse(await readFile(path.join(root, req.path), 'utf8')).url)
       .toBe('https://example.test/update');

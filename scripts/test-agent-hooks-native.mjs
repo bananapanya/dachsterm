@@ -1,14 +1,15 @@
-// The agent status hooks (AW.1) in the built app (WebView2), with the installed Claude Code. Claude
-// Code reads a made-up folder (CLAUDE_CONFIG_DIR, which the app's shells inherit), so the user's own
+// The agent status hooks (AW.1) in the built app, with the installed Claude Code. Claude Code reads a made-up folder (CLAUDE_CONFIG_DIR, which the app's shells inherit), so the user's own
 // settings are never read or written. No prompt is sent: each `claude` is quit at its first screen,
 // where its `SessionStart` hook has already run.
 //
 // 1. Setting up on this PC from a tab's menu adds the hooks beside a hook of the user's, and the
 //    `claude` typed by hand in a Windows PowerShell tab then reports its session ID to the tab.
-// 2. The installed hook commands, run the way Claude Code runs them on Windows, print the reports.
+//    On a Mac the tab is its own zsh, with a made-up folder for the user's startup files.
+// 2. The installed hook commands, run the way Claude Code runs them there, print the reports.
 // 3. The settings list removal leaves only the user's hook.
 // 4. The agent start of the tab menu gives `claude` the hooks as `--settings` (nothing installed),
-//    in Windows PowerShell, Command Prompt, and Git Bash started inside Command Prompt.
+//    in Windows PowerShell, Command Prompt, and Git Bash started inside Command Prompt; on a Mac in
+//    zsh and in the system's bash 3.2 started inside zsh, with a space in the app's data folder.
 // 5. With a WSL distribution that has `claude`, the same start in its tab gives the hooks inline,
 //    quoted for its shell. WSLENV hands it the made-up folder too, and the work folder is the
 //    distribution's own, under /tmp.
@@ -16,27 +17,45 @@
 // The reports are read from the terminal output the page receives, before the terminal parses it.
 import { expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { cleanShell, mac, shellRow } from './lib/local-shell.mjs';
 import { launchNativeApp } from './lib/native-app.mjs';
 import { chooseTabMenu, openTerminalSettings } from './native-workspace.mjs';
 
-if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
-
-const found = spawnSync('where.exe', ['claude'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
+const found = spawnSync(mac ? '/usr/bin/which' : 'where.exe', ['claude'], {
+  encoding: 'utf8',
+}).stdout?.split(/\r?\n/)[0];
 if (!found) {
   console.log('WAIT claude is not installed: nothing was checked');
   process.exit(0);
 }
 
-const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-agent-hooks-'));
+const made = mkdtempSync(path.join(tmpdir(), 'dachsterm-agent-hooks-'));
+// The Mac's temporary folder is a link, and Claude Code trusts a folder by the one behind it.
+const directory = mac ? realpathSync.native(made) : made;
+/** The app's data: under a folder with a space on a Mac, as `Application Support` is. */
+const data = mac ? path.join(directory, 'Application Support') : directory;
+mkdirSync(data, { recursive: true });
+// Run from inside a Claude Code session, the app would hand its markers to the `claude` it starts.
+if (mac)
+  for (const key of Object.keys(process.env))
+    if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_')) delete process.env[key];
 const config = path.join(directory, 'claude');
 const work = path.join(directory, 'work');
 mkdirSync(config);
 mkdirSync(work);
 const settingsFile = path.join(config, 'settings.json');
-const launchFile = path.join(directory, 'agent-hooks', 'claude-status-hooks.json');
+const launchFile = path.join(data, 'agent-hooks', 'claude-status-hooks.json');
 const userHook = { type: 'command', command: 'echo mine' };
 writeFileSync(
   settingsFile,
@@ -44,6 +63,7 @@ writeFileSync(
 );
 /** The first WSL distribution with `claude` on its login shell's PATH, or null. */
 function wslWithClaude() {
+  if (mac) return null;
   const list = spawnSync('wsl.exe', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true });
   for (const name of (list.stdout ?? '').split(/\r?\n/).map((n) => n.replace(/\0/g, '').trim())) {
     if (!name || name.startsWith('docker-desktop')) continue;
@@ -73,6 +93,7 @@ writeFileSync(
 );
 const uuid = /^DachsTerm;agent;session;claude;[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+const firstShell = mac ? 'zsh' : 'Windows PowerShell';
 let opened;
 /** Each OSC 777 report the page receives from any terminal, in order. */
 async function watchReports(page) {
@@ -138,7 +159,7 @@ async function newPane(page, name, open) {
     has: page.locator('.xterm'),
   });
   await expect(fresh).toHaveCount(1, { timeout: 20000 });
-  await expect(fresh).toHaveAttribute('aria-label', `${name} 터미널`);
+  await expect(fresh).toHaveAttribute('aria-label', mac ? /기본 셸 터미널$/ : `${name} 터미널`);
   const mark = `p${++pinned}`;
   await fresh.evaluate((pane, mark) => (pane.dataset.pinned = mark), mark);
   return page.locator(`[data-pinned="${mark}"]`);
@@ -146,7 +167,10 @@ async function newPane(page, name, open) {
 
 async function openShell(page, title, name) {
   const pane = await newPane(page, name, () =>
-    page.locator('.local-targets').getByTitle(`${title} 새 터미널 열기`).click(),
+    (title === wsl
+      ? page.locator('.local-targets').getByTitle(`${title} 새 터미널 열기`)
+      : shellRow(page, title)
+    ).click(),
   );
   await expect(pane.locator('.xterm-accessibility-tree')).toHaveText(/\S/, { timeout: 20000 });
   return pane;
@@ -181,8 +205,8 @@ async function startFromMenu(page, pane, name, { folder = work, typed = true } =
 }
 
 /**
- * Runs a hook command as Claude Code on Windows runs one that names `"shell": "powershell"`, with
- * the input on standard input.
+ * Runs a hook command as Claude Code on Windows runs one that names `"shell": "powershell"`, and on
+ * a Mac as it runs one that names no shell, with the input on standard input.
  */
 function runHook(command, event) {
   const input = JSON.stringify({
@@ -192,9 +216,10 @@ function runHook(command, event) {
     agent_id: 'agent-1',
     agent_type: 'Explore',
   });
+  const powershell = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command'];
   const run = spawnSync(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command],
+    mac ? '/bin/sh' : 'powershell.exe',
+    [...(mac ? ['-c'] : powershell), command],
     { input, encoding: 'utf8', windowsHide: true },
   );
   expect(run.status).toBe(0);
@@ -203,8 +228,12 @@ function runHook(command, event) {
 
 try {
   opened = await launchNativeApp({
-    directory,
-    env: { CLAUDE_CONFIG_DIR: config, WSLENV: 'CLAUDE_CONFIG_DIR/p' },
+    directory: data,
+    env: {
+      CLAUDE_CONFIG_DIR: config,
+      WSLENV: 'CLAUDE_CONFIG_DIR/p',
+      ...(mac && { ...cleanShell(directory, path.dirname(found)), DISABLE_AUTOUPDATER: '1' }),
+    },
   });
   const { page } = opened;
   await watchReports(page);
@@ -223,15 +252,20 @@ try {
   expect(installed.hooks.Stop[0].hooks[0]).toEqual(userHook);
   expect(installed.hooks.Stop[1].hooks[0]).toMatchObject({
     command: expect.stringMatching(/#dachsterm-status-hook$/),
-    shell: 'powershell',
+    ...(!mac && { shell: 'powershell' }),
   });
+  if (mac) expect(installed.hooks.Stop[1].hooks[0]).not.toHaveProperty('shell');
   expect(Object.keys(installed.hooks)).toContain('SessionStart');
   expect(existsSync(`${settingsFile}.dachsterm-backup`)).toBe(true);
   console.log('PASS the tab menu sets the hooks up beside the user hook, after a backup');
 
   await reports(page);
-  await typeLine(page, powershell, `Set-Location '${work}'; claude`);
-  await sessionReported(page, powershell, 'a claude typed in Windows PowerShell, set-up hooks');
+  await typeLine(
+    page,
+    powershell,
+    mac ? `cd '${work}' && claude` : `Set-Location '${work}'; claude`,
+  );
+  await sessionReported(page, powershell, `a claude typed in ${firstShell}, set-up hooks`);
 
   // 2. The installed commands, run as Claude Code runs them.
   const commandOf = (event) => installed.hooks[event].at(-1).hooks[0].command;
@@ -269,32 +303,51 @@ try {
   // 4. The app's own start, with nothing installed.
   let started = await startFromMenu(page, powershell, 'Windows PowerShell');
   expect(existsSync(launchFile)).toBe(true);
-  await expect(started.locator('.xterm-accessibility-tree')).toContainText(launchFile);
-  await sessionReported(page, started, 'the tab menu start in Windows PowerShell (--settings)');
+  if (mac) {
+    // The line is longer than a row, and the space in the path may fall at a row's end.
+    const flat = (text) => text.replace(/\s+/g, '');
+    const screen = started.locator('.xterm-accessibility-tree');
+    await expect.poll(async () => flat(await screen.textContent())).toContain(flat(launchFile));
+  } else await expect(started.locator('.xterm-accessibility-tree')).toContainText(launchFile);
+  await sessionReported(page, started, `the tab menu start in ${firstShell} (--settings)`);
 
-  const cmd = await openShell(page, '명령 프롬프트', '명령 프롬프트');
-  started = await startFromMenu(page, cmd, '명령 프롬프트');
-  await sessionReported(page, started, 'the tab menu start in Command Prompt (--settings)');
-
-  // Git's bash.exe, beside git.exe or one folder up from Git\cmd.
-  const git = spawnSync('where.exe', ['git'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
-  const bash = git && path.join(path.dirname(path.dirname(git)), 'bin', 'bash.exe');
-  if (!bash || !existsSync(bash)) console.log('WAIT Git Bash is not installed: not tried');
-  else {
-    const shell = await openShell(page, '명령 프롬프트', '명령 프롬프트');
-    await typeLine(page, shell, `"${bash}" --login -i`);
-    await expect(shell.locator('.xterm-accessibility-tree')).toContainText('$', { timeout: 20000 });
+  if (mac) {
+    const shell = await openShell(page, 'zsh', 'zsh');
+    await typeLine(page, shell, 'HISTFILE= /bin/bash --noprofile --norc');
+    await expect(shell.locator('.xterm-accessibility-tree')).toContainText('bash-3.2$', {
+      timeout: 20000,
+    });
     await reports(page);
-    const hooks = launchFile.replaceAll('\\', '/');
-    await typeLine(
-      page,
-      shell,
-      `cd '${work.replaceAll('\\', '/')}' && claude --settings '${hooks}'`,
-    );
-    await sessionReported(page, shell, 'a claude typed in Git Bash with the same hooks file');
+    await typeLine(page, shell, `cd '${work}' && claude --settings '${launchFile}'`);
+    await sessionReported(page, shell, "a claude typed in the Mac's bash 3.2, same hooks file");
+  } else {
+    const cmd = await openShell(page, '명령 프롬프트', '명령 프롬프트');
+    started = await startFromMenu(page, cmd, '명령 프롬프트');
+    await sessionReported(page, started, 'the tab menu start in Command Prompt (--settings)');
+
+    // Git's bash.exe, beside git.exe or one folder up from Git\cmd.
+    const git = spawnSync('where.exe', ['git'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
+    const bash = git && path.join(path.dirname(path.dirname(git)), 'bin', 'bash.exe');
+    if (!bash || !existsSync(bash)) console.log('WAIT Git Bash is not installed: not tried');
+    else {
+      const shell = await openShell(page, '명령 프롬프트', '명령 프롬프트');
+      await typeLine(page, shell, `"${bash}" --login -i`);
+      await expect(shell.locator('.xterm-accessibility-tree')).toContainText('$', {
+        timeout: 20000,
+      });
+      await reports(page);
+      const hooks = launchFile.replaceAll('\\', '/');
+      await typeLine(
+        page,
+        shell,
+        `cd '${work.replaceAll('\\', '/')}' && claude --settings '${hooks}'`,
+      );
+      await sessionReported(page, shell, 'a claude typed in Git Bash with the same hooks file');
+    }
   }
 
-  if (!wsl) console.log('WAIT no WSL distribution has claude: not tried');
+  if (mac) console.log('SKIP Command Prompt, Git Bash and WSL: not on a Mac');
+  else if (!wsl) console.log('WAIT no WSL distribution has claude: not tried');
   else {
     const shell = await openShell(page, wsl, wsl);
     // Nothing is set up any more, and the app's file is a Windows path the distribution cannot

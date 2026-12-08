@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { cdLine } from './lib/local-shell.mjs';
 import { showSidebarView } from './native-workspace.mjs';
 
 function git(cwd, ...args) {
@@ -35,7 +36,7 @@ export async function checkGitStart(page, command, pane, directory) {
 
   const view = page.locator('#git-sidebar');
   const dialog = (name) => page.getByRole('dialog', { name, exact: true });
-  await command(pane, `Set-Location '${made}'; Write-Output ('GV7' + '_MADE')`, 'GV7_MADE');
+  await command(pane, cdLine(made, 'GV7_MADE'), 'GV7_MADE');
   await showSidebarView(page, 'Git');
   await expect(view.getByRole('heading', { name: 'Git 저장소가 아닙니다' })).toBeVisible({
     timeout: 15000,
@@ -48,7 +49,7 @@ export async function checkGitStart(page, command, pane, directory) {
   });
   console.log('PASS this PC: a folder that is not a repository becomes one with git init');
 
-  await command(pane, `Set-Location '${into}'; Write-Output ('GV7' + '_INTO')`, 'GV7_INTO');
+  await command(pane, cdLine(into, 'GV7_INTO'), 'GV7_INTO');
   await view.getByRole('button', { name: 'Git 새로 고침' }).click();
   await expect(view.getByRole('heading', { name: 'Git 저장소가 아닙니다' })).toBeVisible({
     timeout: 15000,

@@ -4,7 +4,15 @@ import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { openNewConnectionForm } from './native-workspace.mjs';
@@ -12,9 +20,11 @@ import { openNewConnectionForm } from './native-workspace.mjs';
 const executable = process.env.DACHSTERM_EXE ?? testBinary();
 const image = 'dachsterm-tl3-openssh';
 const container = `dachsterm-tl3-ssh-key-${randomUUID()}`;
-const openssh = (tool) => `C:\\Windows\\System32\\OpenSSH\\${tool}.exe`;
+const windows = process.platform === 'win32';
+const openssh = (tool) =>
+  windows ? `C:\\Windows\\System32\\OpenSSH\\${tool}.exe` : `/usr/bin/${tool}`;
 
-// Under the repository on purpose: this drive grants other accounts access by inheritance, which
+// Under the repository on purpose: on Windows this drive grants other accounts access by inheritance, which
 // is the case Windows OpenSSH refuses. A folder in the user profile would prove nothing.
 mkdirSync('target', { recursive: true });
 const work = mkdtempSync(path.resolve('target', 'ssh-key-native-'));
@@ -39,6 +49,7 @@ function checked(command, args, options) {
 }
 const docker = (args, options) => checked('docker', args, options);
 const keyBody = (line) => line.trim().split(/\s+/).slice(0, 2).join(' ');
+const mode = (file) => statSync(file).mode & 0o777;
 const accessEntries = (file) =>
   checked('C:\\Windows\\System32\\icacls.exe', [file])
     .split(/\r?\n/)
@@ -50,9 +61,7 @@ function startServer() {
   for (let i = 0; i < 120; i++) {
     if (tool('docker', ['exec', container, 'test', '-f', '/run/probe/ready']).status === 0)
       return docker(['port', container, '22/tcp']).trim().split(':').pop();
-    spawnSync('powershell.exe', ['-NoProfile', '-Command', 'Start-Sleep -Milliseconds 500'], {
-      windowsHide: true,
-    });
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
   }
   throw new Error('OpenSSH fixture did not start');
 }
@@ -138,6 +147,10 @@ function checkFiles(made, name, passphrase) {
   assert.equal(readFileSync(`${made.file}.pub`, 'utf8'), `${made.line}\n`);
   const listed = checked(openssh('ssh-keygen'), ['-l', '-E', 'sha256', '-f', made.file]);
   assert.equal(listed.trim().split(/\s+/)[1], made.fingerprint);
+  if (!windows) {
+    assert.equal(mode(made.file), 0o600, 'only the current user has access');
+    return;
+  }
   const entries = accessEntries(made.file);
   assert.equal(entries.length, 1, 'only the current user has access');
   assert.ok(!entries[0].includes('(I)'), 'nothing inherited');
@@ -216,7 +229,9 @@ try {
     0,
     'a wrong Passphrase is refused',
   );
-  console.log('PASS ssh-keygen reads both keys, fingerprints match, ACL is the current user only');
+  console.log(
+    'PASS ssh-keygen reads both keys, fingerprints match, only the current user has access',
+  );
 
   stage = 'ssh_key_info';
   for (const [made, encrypted] of [
@@ -246,10 +261,11 @@ try {
   assert.equal(login.status, 0, `system ssh refused the plain key: ${login.stderr}`);
   assert.ok(login.stdout.includes('DACHSTERM_TL3_LOGIN'));
 
-  const askpass = path.join(work, 'askpass.cmd');
+  const askpass = path.join(work, windows ? 'askpass.cmd' : 'askpass.sh');
   const phraseFile = path.join(work, 'phrase.txt');
   writeFileSync(phraseFile, passphrase);
-  writeFileSync(askpass, `@type "${phraseFile}"\r\n`);
+  if (windows) writeFileSync(askpass, `@type "${phraseFile}"\r\n`);
+  else writeFileSync(askpass, `#!/bin/sh\ncat '${phraseFile}'\n`, { mode: 0o700 });
   const lockedLogin = systemLogin(
     port,
     locked.file,
@@ -258,19 +274,19 @@ try {
   );
   assert.equal(lockedLogin.status, 0, `system ssh refused the locked key: ${lockedLogin.stderr}`);
   assert.ok(lockedLogin.stdout.includes('DACHSTERM_TL3_LOGIN'));
-  console.log('PASS real ssh.exe logs in to OpenSSH with both keys');
+  console.log('PASS the system ssh logs in to OpenSSH with both keys');
 
-  stage = 'ACL control';
-  // The same key with the folder's inherited access: shows that the ACL above is what passed.
+  stage = 'access control';
+  // The same key open to others: shows that the access above is what passed.
   const control = path.join(keys, 'tl3_control');
   writeFileSync(control, readFileSync(plain.file));
-  const inherited = accessEntries(control);
-  assert.ok(inherited.length > 1, 'the folder grants more than one account');
+  if (windows) assert.ok(accessEntries(control).length > 1, 'the folder grants more accounts');
+  else chmodSync(control, 0o644);
   const refusedLogin = systemLogin(port, control);
   assert.notEqual(refusedLogin.status, 0);
   assert.match(refusedLogin.stderr, /UNPROTECTED PRIVATE KEY FILE|bad permissions/i);
   rmSync(control);
-  console.log(`PASS control copy with ${inherited.length} inherited entries is refused by ssh.exe`);
+  console.log('PASS a control copy open to others is refused by the system ssh');
 
   stage = 'app login, key made in the form';
   const formMade = await loginInApp(page, { name: 'TL3 form', port });

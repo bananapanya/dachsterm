@@ -17,7 +17,8 @@ const env = {
   PATH: `${path.join(homedir(), '.cargo', 'bin')}${path.delimiter}${process.env.PATH}`,
   DACHSTERM_PROBE_STRESS_SECONDS: String(stressMinutes * 60),
   DACHSTERM_TEST_BINARY:
-    process.env.DACHSTERM_TEST_BINARY ?? path.join(targetRoot, 'debug', 'dachsterm.exe'),
+    process.env.DACHSTERM_TEST_BINARY ??
+    path.join(targetRoot, 'debug', `dachsterm${process.platform === 'win32' ? '.exe' : ''}`),
 };
 if (process.argv.includes('--jumps')) env.DACHSTERM_PROBE_JUMPS = '1';
 if (process.argv.includes('--agent-only')) env.DACHSTERM_AGENT_ONLY = '1';

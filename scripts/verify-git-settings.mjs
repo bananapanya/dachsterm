@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { mac, windows } from './lib/local-shell.mjs';
 import { openSettings, showSidebarView } from './native-workspace.mjs';
 
 const editorOf = (settings) => settings.getByRole('region', { name: 'Git 설정 편집', exact: true });
@@ -65,15 +66,22 @@ export async function checkGitProgram(page, invoke) {
   await expect(place).toContainText('(자동으로 찾음)');
   await close(settings);
 
-  const notGit = path.join(process.env.SystemRoot, 'System32', 'hostname.exe');
+  const notGit = windows
+    ? path.join(process.env.SystemRoot, 'System32', 'hostname.exe')
+    : '/usr/bin/true';
   const refused = await attempt({ path: notGit });
   assert.match(refused.error ?? '', /Git이 아닙니다/);
-  const missing = await attempt({ path: 'C:\\no-such-folder\\git.exe' });
+  const missing = await attempt({
+    path: windows ? 'C:\\no-such-folder\\git.exe' : '/no-such-folder/git',
+  });
   assert.match(missing.error ?? '', /지정한 Git 파일이 없습니다/);
   assert.equal((await invoke('git_program_info')).chosen, null, 'a refused file changes nothing');
 
-  const inner = path.resolve(path.dirname(auto.found), '..', 'mingw64', 'bin', 'git.exe');
-  const picked = existsSync(inner) ? inner : auto.found;
+  // Another git than the one found: the inner one of Git for Windows, or a Mac's second one.
+  const others = mac
+    ? ['/opt/homebrew/bin/git', '/usr/bin/git'].filter((git) => git !== auto.found)
+    : [path.resolve(path.dirname(auto.found), '..', 'mingw64', 'bin', 'git.exe')];
+  const picked = others.find(existsSync) ?? auto.found;
   const set = await attempt({ path: picked });
   assert.equal(set.info?.chosen, picked, set.error);
   assert.match(set.info.version, /^git version/);
