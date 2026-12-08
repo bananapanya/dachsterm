@@ -124,11 +124,11 @@ cargo test -p dachsterm --lib --locked hostkeys
 |---|---|
 | `npm run probe` | 전용 OpenSSH 컨테이너로 인증, 호스트키, PTY 기반 동작 실증 |
 | `npm run probe:engine` | 제품 엔진을 실제 OpenSSH로 검사(SSH·SFTP·터널·모니터링·에이전트·Git 등) |
-| `npm run test:native` | Windows 전용. 앱을 빌드하고 WebView2 UI로 실제 SSH에 접속 |
-| `node scripts/run-engine-probe.mjs --native --reuse-build --agent-only` | 빌드를 재사용해 첨부, 서버 포트, tmux 검사까지만 실행. 서버 포트 단계에서 기본 브라우저 탭이 하나 열린다 |
+| `npm run test:native` | 앱을 빌드하고 실제 앱 UI로 실제 SSH에 접속 |
+| `node scripts/run-engine-probe.mjs --native --reuse-build --agent-only` | 빌드를 재사용해 첨부, 서버 포트, tmux 검사까지만 실행. Windows에서는 서버 포트 단계에서 기본 브라우저 탭이 하나 열린다 |
 | `npm run probe:ftp` | FTP, FTPS, CP949 |
 | `node scripts/run-ftp.mjs --reuse-build --native-only` | 빌드를 재사용한 FTP 네이티브 검사 |
-| `node scripts/test-<기능>-native.mjs` | 개별 네이티브 검사. `target/debug/dachsterm.exe`가 먼저 필요 |
+| `node scripts/test-<기능>-native.mjs` | 개별 네이티브 검사. `npm run tauri -- build --debug --no-bundle`이 먼저 필요 |
 | `scripts/test-installer.ps1` | Windows 설치, 실행, 정상 종료, 제거. 기존 DachsTerm 설치가 있으면 중단 |
 
 같은 EXE를 빌드와 테스트가 동시에 쓰면 잠금 오류가 난다.

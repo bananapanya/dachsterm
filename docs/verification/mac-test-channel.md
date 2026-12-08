@@ -87,10 +87,17 @@ Mac 실제 앱 검사를 화면·키보드·마우스를 차지하지 않고 돌
 - `native-workspace.mjs`의 `expectPtyMatchesTerminal`이 크기 표식을 담은 첫 줄로 입력한 명령 줄을 잡아 `reported`가 `null`이 됐다. 명령 줄에도 표식이 있기 때문이다. 크기가 든 줄(`표식+숫자x숫자_END`)을 찾도록 고쳤다. 이 도우미를 쓰는 Windows `test-native`는 progress TW에 "실행하지 않음"으로 남아 있어 그동안 드러나지 않은 것으로 보인다.
 - 로컬 탭은 앱 설계상 새 창으로 분리할 수 없어(`sessionKind.ts`), 독립 창 페이지는 SSH·Telnet 탭이 있는 단계 3에서 확인한다.
 
+## 단계 3에서 알게 된 것
+
+- **웹 저장소**: WKWebView는 `data_directory`를 무시해 검사끼리 `localStorage`를 나눠 썼다. 검사마다 `data_store_identifier`를 따로 주고(`test_channel::data_store`), Tauri가 설정의 값을 넘기지 않아 메인 창을 setup에서 만든다.
+- **마우스**: 비활성 창에서는 일반 이동으로 hover가 되지 않아 이동을 `drag`로 보낸다. 앱이 `pointerdown`을 취소하면 `mousedown`이 오지 않으므로 둘 중 온 것을 센다.
+- **`Esc`**: 검사 앱에는 활성 창이 없어, 페이지가 처리하지 않은 독립 창의 `Esc`가 메인 창으로도 간다. 실제 사용에서는 활성 창으로만 간다.
+- **파일 대화상자**: 사람 화면에 뜨므로 그 IPC 명령의 응답을 대신 넣는다(`mac-picker.mjs`).
+
 ## 단계
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | 통로(코드 실행·키·마우스·화면)와 보이지 않는 창. 실제 앱에서 포커스를 뺏지 않는지, 왕복 시간, 150초 로컬 터미널 처리량, 입력이 xterm과 입력칸에 실제 입력으로 들어가는지 | 완료(위 실측) |
 | 2 | `launchNativeApp`의 macOS 경로와 Playwright 모양 어댑터(로케이터, `expect`, 키보드·마우스, 화면 캡처) | 완료(위 실측). 독립 창 페이지는 단계 3, 실제 휠 이벤트는 미구현 |
-| 3 | Docker가 필요 없는 스크립트부터 이식하고 Mac 실행을 `verify-macos.sh` 또는 npm 스크립트에 연결 | 대기 |
+| 3 | 기존 `*-native.mjs`를 Mac에서 돌게 이식하고 `verify-macos.sh --native`에 연결 | 완료(2026-12-08). 결과는 [macos-readiness](macos-readiness.md#실제-앱-자동-검사) |

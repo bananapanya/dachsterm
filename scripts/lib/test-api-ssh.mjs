@@ -38,7 +38,7 @@ export async function testApiSsh({ page, docker, container, directory, invoke, s
   await chooseProfileMenu(page, page.locator('.profile-card').first(), '요청 보내기');
   const editor = page.getByTestId('api-url').getByRole('textbox');
   await editor.focus();
-  await editor.press('Control+a');
+  await editor.press('ControlOrMeta+a');
   await page.keyboard.insertText(url);
   const response = page.getByRole('region', { name: '응답', exact: true });
   await expect(response).toHaveCount(0);
@@ -170,7 +170,7 @@ export async function testApiSsh({ page, docker, container, directory, invoke, s
   const active = page.locator('.pane-cell.focused');
   const draft = active.getByTestId('api-url').getByRole('textbox');
   await draft.focus();
-  await draft.press('Control+a');
+  await draft.press('ControlOrMeta+a');
   await page.keyboard.insertText(url);
   await active.getByRole('button', { name: '보내기', exact: true }).click();
   await expect(active.getByRole('region', { name: '응답', exact: true })).toContainText('OpenSSH');

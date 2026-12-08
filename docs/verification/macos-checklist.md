@@ -21,7 +21,7 @@ npm run probe:ftp                         FTP/FTPS/EUC-KR, 큐, NFD → NFC. .to
 npm run probe:connect                     프록시, ProxyCommand, 경유지 등 연결 확장
 ```
 
-`npm run test:native`, `test-*-native.mjs`, `probe:ftp --native`는 WebView2 CDP를 쓰는 Windows 전용이라 Mac에서 실행하지 않는다.
+실제 앱 검사(`npm run test:native`, `test-*-native.mjs`)는 `bash scripts/verify-macos.sh --native`로 모두 돌린다. 창이 보이지 않아 사람이 쓰는 중에도 된다.
 
 ## 3. 앱 실행
 

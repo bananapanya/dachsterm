@@ -22,7 +22,7 @@ DachsTerm은 **Windows 11과 macOS**에서 쓰는 로컬 데스크톱 SSH 클라
 | 웹뷰 | WebView2 (Chromium) | WKWebView (WebKit) |
 | 인증정보 | Credential Manager | Keychain |
 | 자동 게이트 | `scripts/verify-windows.ps1`, `windows.yml` | `scripts/verify-macos.sh`, `macos.yml` |
-| 실제 앱 UI 자동 검사 | `*-native.mjs` (WebView2 CDP) | 없음. WKWebView에는 이 경로가 없어 실기기에서 직접 확인 |
+| 실제 앱 UI 자동 검사 | `*-native.mjs` (WebView2 CDP) | 같은 `*-native.mjs` (디버그 빌드의 검사 통로, 보이지 않는 창). IME·파일 대화상자·Finder 끌어 놓기·패키지 앱은 실기기에서 직접 확인 |
 | 패키지 | NSIS | `.app`, DMG |
 
 Mac 실행 결과와 알려진 차이는 [macos-readiness](docs/verification/macos-readiness.md)가 정본이다. Mac에서 검증할 때는 `mac-verify` 스킬을 쓴다.
@@ -80,7 +80,7 @@ OS별 게이트와 패키지:
 
 ```text
 ./scripts/verify-windows.ps1                       CI와 같은 Windows 게이트 전체 (-Only web|ui|rust로 한 부분만, -Native·-Package로 확장)
-bash scripts/verify-macos.sh                       CI와 같은 macOS 게이트 전체 (--only web|ui|rust로 한 부분만, --package로 .app 빌드 포함)
+bash scripts/verify-macos.sh                       CI와 같은 macOS 게이트 전체 (--only web|ui|rust로 한 부분만, --native로 실제 앱 검사, --package로 .app 빌드 포함)
 npm run tauri -- build --debug --no-bundle         프런트엔드를 내장한 검사용 실행 파일
 npm run tauri -- build --bundles nsis              Windows 설치 패키지
 npm run tauri -- build --bundles app,dmg           macOS 앱과 DMG
@@ -100,10 +100,10 @@ cargo test -p dachsterm --lib --locked hostkeys        모듈명·테스트명�
 ```text
 npm run probe                  Phase 0 실증
 npm run probe:engine           제품 엔진을 실제 OpenSSH로 검사(SSH·SFTP·터널·모니터링·에이전트·Git 등)
-npm run test:native            Windows 전용. 앱 빌드 후 WebView2 UI로 실제 SSH 접속
-npm run probe:ftp              FTP/FTPS/CP949. Python 환경 .tools/ftp-fixture 필요(scripts/ftp-fixture-requirements.txt). --native 계열은 Windows 전용
+npm run test:native            앱 빌드 후 실제 앱 UI로 실제 SSH 접속
+npm run probe:ftp              FTP/FTPS/CP949. Python 환경 .tools/ftp-fixture 필요(scripts/ftp-fixture-requirements.txt). --native는 실제 앱까지
 npm run probe:kube-forward     IX.4 포트 포워딩의 서버 프로세스·터널 정리를 실제 OpenSSH로. connect:fixture up 필요
-node scripts/test-<기능>-native.mjs    Windows 전용 개별 검사. target/debug/dachsterm.exe가 먼저 필요
+node scripts/test-<기능>-native.mjs    실제 앱 개별 검사. npm run tauri -- build --debug --no-bundle이 먼저 필요
 npm run connect:fixture -- <up|status|serial|down>    CG 검사 환경(HTTP·SOCKS5 프록시, 경유지, Telnet, X 서버, 가상 시리얼). serial은 macOS·socat 필요
 npm run kube:fixture -- <클러스터> [up|down|status]    kind와 SSH 서버 검사 환경. WSL Ubuntu-24.04의 ~/.local/bin/kind 필요
 npm run test:kube-detect       앱 빌드 후 KV.1 합격 시나리오. 위 환경을 자동으로 올리고 내린다(--keep로 유지)
