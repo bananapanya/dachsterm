@@ -94,7 +94,9 @@ export function AgentBoard({ board }: { board: AgentBoardState }) {
         aria-expanded={shown}
         aria-label={tr('app.agentBoard.agentStatus2', { summary })}
         title={tr('app.agentBoard.programStatusByTab')}
-        onClick={() => {
+        onClick={(e) => {
+          // WebKit gives a pressed button no focus, and Escape is heard from it.
+          e.currentTarget.focus();
           setNow(Date.now());
           setOpen((v) => !v);
         }}

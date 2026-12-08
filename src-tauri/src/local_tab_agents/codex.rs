@@ -183,7 +183,9 @@ fn holders(files: &[&Path]) -> Vec<Vec<u32>> {
     vec![Vec::new(); files.len()]
 }
 
-/// `lsof -Fpn` output: a `p<pid>` line, then an `n<path>` line per file it has open.
+/// `lsof -Fpn` output: a `p<pid>` line, then an `n<path>` line per file it has open. The path is the
+/// one `lsof` resolved (`/var` comes back as `/private/var`, a linked folder as where it points, and
+/// a Korean folder escaped), so a lock is known by its own name: only these locks are asked about.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn lsof_holders(text: &str, files: &[&Path]) -> Vec<Vec<u32>> {
     let mut found = vec![Vec::new(); files.len()];
@@ -192,7 +194,9 @@ fn lsof_holders(text: &str, files: &[&Path]) -> Vec<Vec<u32>> {
         if let Some(number) = line.strip_prefix('p') {
             pid = number.parse::<u32>().ok();
         } else if let (Some(path), Some(pid)) = (line.strip_prefix('n'), pid)
-            && let Some(index) = files.iter().position(|f| f.as_os_str() == path)
+            && let Some(index) = files
+                .iter()
+                .position(|f| f.file_name() == Path::new(path).file_name())
             && !found[index].contains(&pid)
         {
             found[index].push(pid);
@@ -221,6 +225,9 @@ mod tests {
         let text = "p100\nf4\nn/h/.codex/thread-writer-locks/a.lock\np200\nn/h/.codex/thread-writer-locks/a.lock\nn/other\n";
         assert_eq!(lsof_holders(text, &[a, b]), [vec![100, 200], vec![]]);
         assert_eq!(lsof_holders("", &[a]), [Vec::<u32>::new()]);
+        // A linked folder, named by where it points.
+        let text = "p100\nn/private/h/.codex/thread-writer-locks/b.lock\n";
+        assert_eq!(lsof_holders(text, &[a, b]), [vec![], vec![100]]);
     }
 
     /// The Restart Manager names this process for a file it keeps open, and no one for a file

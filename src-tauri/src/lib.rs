@@ -67,6 +67,8 @@ mod login_only;
 mod login_path;
 #[cfg(target_os = "macos")]
 mod macos_menu;
+#[cfg(target_os = "macos")]
+mod macos_text;
 mod maintenance;
 pub mod monitoring;
 mod named_workspaces;
@@ -145,7 +147,10 @@ pub struct AppState {
 }
 pub fn run() {
     #[cfg(target_os = "macos")]
-    login_path::apply();
+    {
+        login_path::apply();
+        macos_text::keep_as_typed();
+    }
     let context = tauri::generate_context!();
     #[cfg(debug_assertions)]
     let context = {

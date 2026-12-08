@@ -210,7 +210,11 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
       )}
       <button
         className="monitor-bar"
-        onClick={() => setOpen((v) => !v)}
+        onClick={(e) => {
+          // WebKit gives a pressed button no focus, and Escape is heard from it.
+          e.currentTarget.focus();
+          setOpen((v) => !v);
+        }}
         aria-expanded={open}
         title={tr('monitoring.monitorBar.serverMonitorDisk', {
           host: session.profile.host,

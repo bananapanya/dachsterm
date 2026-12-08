@@ -56,7 +56,11 @@ export function AppResources() {
       <button
         type="button"
         className="app-resources-bar"
-        onClick={() => setOpen((v) => !v)}
+        onClick={(e) => {
+          // WebKit gives a pressed button no focus, and Escape is heard from it.
+          e.currentTarget.focus();
+          setOpen((v) => !v);
+        }}
         aria-expanded={open}
         title={summary}
         aria-label={summary}

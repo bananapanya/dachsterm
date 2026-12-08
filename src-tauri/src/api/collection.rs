@@ -86,7 +86,13 @@ fn scan(
             continue;
         }
         let path = entry.path();
-        let meta = fs::symlink_metadata(&path).map_err(disk)?;
+        let meta = match fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            // Moved or deleted since the folder was listed, by the user's editor or Git. A test
+            // cannot place itself between the two reads.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(disk(e)),
+        };
         let linked = files::is_link(&meta);
         let kind = if meta.is_dir() && !linked {
             if files::nested_collection(&path)? {

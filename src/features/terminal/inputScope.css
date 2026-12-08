@@ -74,6 +74,10 @@
   color: var(--color-text-primary);
   cursor: pointer;
 }
+/* WebKit gives a control as wide as its label none of that width to draw in. */
+.tab-strip .input-mark input {
+  width: auto;
+}
 .tab-strip .input-mark.outside {
   color: var(--color-text-secondary);
 }

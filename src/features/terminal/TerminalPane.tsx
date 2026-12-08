@@ -178,6 +178,9 @@ export function TerminalPane({
       void pasteClipboard();
     };
     session.terminal.attachCustomKeyEventHandler((event) => {
+      // WebKit follows an Escape pressed elsewhere, such as one that closed a search and gave the
+      // terminal the focus, with a keypress here. Its own Escape the terminal sends on the keydown.
+      if (event.type === 'keypress' && event.key === 'Escape') return false;
       if (event.type !== 'keydown' || event.isComposing) return true;
       const enter = session.enterSequence(event);
       if (enter) {
