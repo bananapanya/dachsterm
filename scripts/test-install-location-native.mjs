@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 
@@ -24,11 +24,12 @@ const source = path.join(root, 'Downloads', 'DachsTerm.app');
 const target = path.join(applications, 'DachsTerm.app');
 const { version } = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
 // The bundle id keeps this copy apart from the installed app in LaunchServices.
+const bundleId = 'com.bananapanya.dachsterm.install-location-test';
 const plist = (bundleVersion) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>dachsterm</string>
-<key>CFBundleIdentifier</key><string>com.bananapanya.dachsterm.install-location-test</string>
+<key>CFBundleIdentifier</key><string>${bundleId}</string>
 <key>CFBundleName</key><string>DachsTerm</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>${bundleVersion}</string>
@@ -107,4 +108,7 @@ try {
   }
   await sleep(500);
   await rm(root, { recursive: true, force: true });
+  // The restarted copy keeps its web view data under the test bundle id.
+  for (const kind of ['WebKit', 'Caches', 'HTTPStorages'])
+    await rm(path.join(homedir(), 'Library', kind, bundleId), { recursive: true, force: true });
 }
