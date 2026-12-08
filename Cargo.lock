@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "dachsterm"
-version = "0.5.10"
+version = "0.5.11"
 dependencies = [
  "aes-gcm 0.10.3",
  "arboard",
