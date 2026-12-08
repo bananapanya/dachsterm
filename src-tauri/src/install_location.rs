@@ -155,6 +155,10 @@ mod platform {
             let _ = std::fs::remove_dir_all(&staging);
             return Err(failed(io::Error::other(format!("ditto {status}"))));
         }
+        if let Err(error) = clear_quarantine(&staging) {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(failed(error));
+        }
         let had_target = target.exists();
         if had_target && let Err(error) = std::fs::rename(target, &old) {
             let _ = std::fs::remove_dir_all(&staging);
@@ -169,6 +173,34 @@ mod platform {
         }
         if had_target {
             let _ = std::fs::remove_dir_all(&old);
+        }
+        Ok(())
+    }
+
+    /// macOS runs a quarantined app that Finder did not move from a random read-only copy, so a
+    /// copy that kept the flag would ask to move again on every start. The running app has passed
+    /// Gatekeeper already. `ditto --noqtn` still copies the flag, so it is removed here.
+    fn clear_quarantine(path: &Path) -> io::Result<()> {
+        use std::os::unix::ffi::OsStrExt;
+        let name = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+        // SAFETY: both strings are NUL-terminated and outlive the call.
+        let removed = unsafe {
+            libc::removexattr(
+                name.as_ptr(),
+                c"com.apple.quarantine".as_ptr(),
+                libc::XATTR_NOFOLLOW,
+            )
+        };
+        if removed != 0 {
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(libc::ENOATTR) {
+                return Err(error);
+            }
+        }
+        if std::fs::symlink_metadata(path)?.is_dir() {
+            for entry in std::fs::read_dir(path)? {
+                clear_quarantine(&entry?.path())?;
+            }
         }
         Ok(())
     }

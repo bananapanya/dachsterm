@@ -56,6 +56,15 @@ try {
   execFileSync('/bin/chmod', ['+x', path.join(source, 'Contents', 'MacOS', 'dachsterm')]);
   await bundle(target, '0.0.1');
   await mkdir(data, { recursive: true });
+  // A downloaded app carries the quarantine flag. A copy that kept it would run from a random
+  // read-only folder again and ask to move on every start. The flag goes on a file the test does
+  // not execute, so Gatekeeper does not judge the unsigned test binary.
+  execFileSync('/usr/bin/xattr', [
+    '-w',
+    'com.apple.quarantine',
+    '0081;00000000;Chrome;',
+    path.join(source, 'Contents', 'Info.plist'),
+  ]);
 
   stage = 'start-up question';
   handle = await launchNativeApp({
@@ -81,6 +90,8 @@ try {
   const moved = await readFile(path.join(target, 'Contents', 'Info.plist'), 'utf8');
   assert.match(moved, new RegExp(`<string>${version.replaceAll('.', '\\.')}</string>`));
   assert.equal((await stat(movedExe)).size, (await stat(testBinary())).size);
+  const flagged = execFileSync('/usr/bin/xattr', ['-lr', target], { encoding: 'utf8' });
+  assert.doesNotMatch(flagged, /com\.apple\.quarantine/, 'the moved app keeps no quarantine flag');
   // A debug build keeps the source out of the user's Trash.
   assert.ok(existsSync(source), 'the source stays in a debug build');
 
