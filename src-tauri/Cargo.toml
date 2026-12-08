@@ -115,7 +115,7 @@ drag = "=2.1.1"
 libc = "=0.2.191"
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSBundle", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "NSUserDefaults", "NSValue", "objc2-core-foundation"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSBundle", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "NSURL", "NSUserDefaults", "NSValue", "objc2-core-foundation"] }
 # The debug-only test channel (M.9): running code in the page, input into the app's own window,
 # snapshots. Already in the graph through wry and tao.
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSBitmapImageRep", "NSEvent", "NSGraphicsContext", "NSImage", "NSImageRep", "NSResponder", "NSView", "NSWindow", "objc2-core-foundation"] }

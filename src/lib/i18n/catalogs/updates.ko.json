@@ -19,5 +19,14 @@
   "updates.updateSettings.newAvailableVersion": "설치할 수 있는 새 버전: {value1}",
   "updates.updateSettings.version": "버전",
   "updates.updateState.mbDownloaded": "{value1} MB 받음",
-  "updates.updateState.today": "오늘 {time}"
+  "updates.updateState.today": "오늘 {time}",
+  "updates.installLocation.title": "응용 프로그램 폴더로 옮길까요?",
+  "updates.installLocation.body": "DachsTerm이 응용 프로그램 폴더 밖에서 실행 중입니다. 이 위치에서는 앱 안 업데이트를 받을 수 없고, 다른 곳의 사본과 섞이기 쉽습니다.",
+  "updates.installLocation.source": "지금 위치: {path}",
+  "updates.installLocation.replaces": "응용 프로그램 폴더에 있는 DachsTerm {version}을 이 앱으로 바꿉니다.",
+  "updates.installLocation.replacesUnknown": "응용 프로그램 폴더에 있는 DachsTerm을 이 앱으로 바꿉니다.",
+  "updates.installLocation.dontAsk": "이 위치에서는 다시 묻지 않기",
+  "updates.installLocation.later": "나중에",
+  "updates.installLocation.move": "옮기고 다시 시작",
+  "updates.installLocation.moving": "옮기는 중…"
 }

@@ -1454,5 +1454,9 @@
   "native.agentMonitor.statusLineWriteFailed": "Could not write the settings files.",
   "native.agentMonitor.timedOut": "No response in time; this refresh was skipped.",
   "native.agentMonitor.tooManySources": "Too many connections to watch at once.",
-  "native.agentMonitor.wslListFailed": "Could not list running WSL distributions."
+  "native.agentMonitor.wslListFailed": "Could not list running WSL distributions.",
+  "native.installLocation.alreadyInApplications": "The app already runs from the Applications folder.",
+  "native.installLocation.noPermission": "No permission to write to the Applications folder, so the app was not moved. Drag DachsTerm into Applications in Finder.",
+  "native.installLocation.copyFailed": "Could not move the app into the Applications folder. This app is unchanged: {value1}",
+  "native.installLocation.relaunchFailed": "The app was moved to the Applications folder but could not restart. Open DachsTerm from Applications."
 }

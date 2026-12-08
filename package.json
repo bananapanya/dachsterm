@@ -24,6 +24,7 @@
     "test:adventure-native": "node scripts/test-adventure-native.mjs",
     "test:mac-channel": "node scripts/test-mac-channel-native.mjs",
     "test:mac-page": "node scripts/test-mac-page-native.mjs",
+    "test:install-location": "node scripts/test-install-location-native.mjs",
     "test:drag-out": "node scripts/test-local-native.mjs --drag-only",
     "test:file-tab": "node scripts/test-local-native.mjs --file-tab-only",
     "test:file-preview": "node scripts/test-local-native.mjs --file-preview-only",

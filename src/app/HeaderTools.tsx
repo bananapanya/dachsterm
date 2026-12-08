@@ -4,6 +4,7 @@ import { ToolbarMenu } from '../components/ToolbarMenu';
 import { games, type GameId } from '../features/games/catalog';
 import { monitorTools, networkTools, toolActions, type ToolId } from '../features/tools/catalog';
 import { UpdateBadge } from '../features/updates/UpdateBadge';
+import { InstallLocationPrompt } from '../features/updates/InstallLocationPrompt';
 import { tr, useTranslation } from '../lib/i18n';
 import { desktop } from '../lib/ipc';
 import { shortcutOf, type ActionId } from './actionCatalog';
@@ -133,6 +134,7 @@ export function HeaderActions({
   return (
     <>
       <UpdateBadge />
+      <InstallLocationPrompt />
       {chat}
       <IconButton
         icon="snippet"

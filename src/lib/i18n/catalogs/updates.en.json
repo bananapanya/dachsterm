@@ -19,5 +19,14 @@
   "updates.updateSettings.newAvailableVersion": "Available new version: {value1}",
   "updates.updateSettings.version": "Version",
   "updates.updateState.mbDownloaded": "{value1} MB received",
-  "updates.updateState.today": "Today {time}"
+  "updates.updateState.today": "Today {time}",
+  "updates.installLocation.title": "Move to the Applications folder?",
+  "updates.installLocation.body": "DachsTerm is running outside the Applications folder. From here it cannot update itself, and it is easy to mix up with copies elsewhere.",
+  "updates.installLocation.source": "Running from: {path}",
+  "updates.installLocation.replaces": "This replaces DachsTerm {version} in the Applications folder.",
+  "updates.installLocation.replacesUnknown": "This replaces the DachsTerm in the Applications folder.",
+  "updates.installLocation.dontAsk": "Do not ask again for this location",
+  "updates.installLocation.later": "Not now",
+  "updates.installLocation.move": "Move and restart",
+  "updates.installLocation.moving": "Moving…"
 }

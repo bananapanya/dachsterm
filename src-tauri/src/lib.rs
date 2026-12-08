@@ -54,6 +54,7 @@ pub mod git_worktrees;
 mod highlights;
 pub mod hostkeys;
 pub mod inband;
+mod install_location;
 pub mod key_install;
 pub mod kube;
 pub mod local;
@@ -368,6 +369,8 @@ pub fn run() {
             updates::update_auto_set,
             updates::update_check,
             updates::update_install,
+            install_location::install_location_status,
+            install_location::install_location_move,
             tunnels::commands::tunnel_configs,
             tunnels::commands::tunnel_save,
             tunnels::commands::tunnel_start,

@@ -111,6 +111,7 @@ npm run probe:connect                     프록시, ProxyCommand, 경유지 등
 - [ ] `plutil`로 `NSLocalNetworkUsageDescription`, `LSMinimumSystemVersion`, `codesign --verify --deep --strict`
 - [ ] 배포 빌드: `codesign -dv`의 `Authority=Developer ID Application`, `spctl --assess --type execute`의 `source=Notarized Developer ID`, `xcrun stapler validate`
 - [ ] 브라우저로 받은 DMG(격리 속성 있음)에서 설치한 앱이 Gatekeeper 경고 없이 열리는지
+- [ ] 배포 빌드를 DMG에서 바로, 다운로드 폴더에서(앱 위치 무작위화), "DachsTerm 2.app"으로 각각 실행했을 때 응용 프로그램 폴더로 옮길지 묻고, 옮기면 `/Applications/DachsTerm.app`을 바꿔 다시 시작하는지. 일반 폴더에서 실행한 원본은 휴지통으로 가는지
 - [ ] LAN 서버 접속에서 로컬 네트워크 권한 창과 연결
 
 ### M.12 로컬 탭 파일 트리

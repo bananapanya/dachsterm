@@ -1454,5 +1454,9 @@
   "native.agentMonitor.statusLineWriteFailed": "설정 파일을 쓰지 못했습니다.",
   "native.agentMonitor.timedOut": "응답이 늦어 이번 갱신을 건너뛰었습니다.",
   "native.agentMonitor.tooManySources": "한 번에 살펴볼 연결이 너무 많습니다.",
-  "native.agentMonitor.wslListFailed": "실행 중인 WSL 배포판 목록을 읽지 못했습니다."
+  "native.agentMonitor.wslListFailed": "실행 중인 WSL 배포판 목록을 읽지 못했습니다.",
+  "native.installLocation.alreadyInApplications": "이미 응용 프로그램 폴더에서 실행 중입니다.",
+  "native.installLocation.noPermission": "응용 프로그램 폴더에 쓸 권한이 없어 옮기지 못했습니다. Finder에서 DachsTerm을 응용 프로그램 폴더로 끌어 놓으세요.",
+  "native.installLocation.copyFailed": "앱을 응용 프로그램 폴더로 옮기지 못했습니다. 지금 앱은 그대로입니다: {value1}",
+  "native.installLocation.relaunchFailed": "응용 프로그램 폴더로 옮겼지만 다시 시작하지 못했습니다. 응용 프로그램 폴더에서 DachsTerm을 여세요."
 }

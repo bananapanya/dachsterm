@@ -153,6 +153,8 @@
     "allow-update-auto-set",
     "allow-update-check",
     "allow-update-install",
+    "allow-install-location-status",
+    "allow-install-location-move",
     "allow-edit-mode",
     "allow-editor-list",
     "allow-editor-pick",

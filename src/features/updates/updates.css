@@ -42,3 +42,9 @@
   color: var(--color-action-primary);
   font-weight: var(--font-weight-semibold);
 }
+.install-location-source {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}

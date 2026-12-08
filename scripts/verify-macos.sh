@@ -64,7 +64,7 @@ if [ "$native" -eq 1 ]; then
     test:git-settings test:git-diff test:git-start test:git-lines test:file-tab test:file-preview \
     test:document-editor test:mac-page test:named-workspace test:last-work test:folder-favorites \
     test:app-resources test:api-native test:local-agent test:agent-hooks test:agent-channel \
-    test:agent-monitor:ssh test:agent-channel:ssh; do
+    test:agent-monitor:ssh test:agent-channel:ssh test:install-location; do
     npm run "$check"
   done
   npm run test:api-ssh -- --reuse-build

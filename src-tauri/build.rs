@@ -318,6 +318,8 @@ fn main() {
             "update_auto_set",
             "update_check",
             "update_install",
+            "install_location_status",
+            "install_location_move",
             "vault_status",
             "vault_lock",
             "vault_action",
