@@ -1,6 +1,8 @@
 use crate::storage::Result;
 use crate::ui_text::MessageKey as Msg;
 use zeroize::Zeroizing;
+// Not the bundle identifier: this is the one 0.5.8 and earlier used, kept so the passwords saved
+// under it can still be read.
 fn entry(id: &str) -> Result<keyring::Entry> {
     keyring::Entry::new("app.dachsterm.desktop", id)
         .map_err(|_| Msg::NATIVE_CREDENTIALS_CANNOT_USE_OS_SECURITY_VAULT.into())

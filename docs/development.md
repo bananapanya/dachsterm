@@ -197,4 +197,4 @@ docker ps -a --filter label=app.dachsterm.purpose=engine-probe
 
 ## 명명
 
-제품명은 **DachsTerm**, 마스코트는 **Dachs**다. 패키지는 `dachsterm`, Windows 실행 파일은 `dachsterm.exe`, 앱 ID와 OS 보안 저장소 서비스명은 `app.dachsterm.desktop`이다. 이전 이름으로 만든 개발 데이터는 이전하거나 호환하지 않고, 자동 삭제하지도 않는다.
+제품명은 **DachsTerm**, 마스코트는 **Dachs**다. 패키지는 `dachsterm`, Windows 실행 파일은 `dachsterm.exe`, 앱 ID는 `com.bananapanya.dachsterm`이다. OS 보안 저장소 서비스명은 저장된 비밀번호를 계속 읽도록 0.5.8까지의 앱 ID인 `app.dachsterm.desktop`을 유지한다. 이전 이름으로 만든 개발 데이터는 이전하거나 호환하지 않고, 자동 삭제하지도 않는다.

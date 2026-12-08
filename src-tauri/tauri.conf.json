@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DachsTerm",
-  "version": "0.5.8",
-  "identifier": "app.dachsterm.desktop",
+  "version": "0.5.9",
+  "identifier": "com.bananapanya.dachsterm",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",

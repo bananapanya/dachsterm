@@ -237,7 +237,7 @@ Phase 밖에서 사용자 요청으로 추가한 영역이다. ID별 상태는 p
 
 ### 6.4 제품명과 내부 식별자 (N)
 
-- DachsTerm, 내부 이름 `dachsterm`, 앱·저장소 ID `app.dachsterm.desktop`, 테스트 환경 변수 `DACHSTERM_*`. 저장 규약·임시 파일·셸 알림도 같은 이름을 쓴다. 이전 이름의 데이터 이전과 호환은 제공하지 않는다.
+- DachsTerm, 내부 이름 `dachsterm`, 앱 ID `com.bananapanya.dachsterm`, OS 보안 저장소 서비스명 `app.dachsterm.desktop`(0.5.8까지의 앱 ID), 테스트 환경 변수 `DACHSTERM_*`. 저장 규약·임시 파일·셸 알림도 같은 이름을 쓴다. 이전 이름의 데이터 이전과 호환은 제공하지 않는다.
 
 ### 6.5 에이전트 터미널 (AT)
 
