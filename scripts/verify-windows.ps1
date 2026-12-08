@@ -64,8 +64,12 @@ if ($Native) {
   Invoke-Check 'npm.cmd' @('run', 'test:agent-monitor:ssh')
   Invoke-Check 'npm.cmd' @('run', 'test:agent-channel:ssh')
   Invoke-Check 'node' @('scripts/run-ftp.mjs', '--native')
-  Invoke-Check 'npm.cmd' @('run', 'connect:fixture', '--', 'up')
-  Invoke-Check 'npm.cmd' @('run', 'test:connect')
+  try {
+    Invoke-Check 'npm.cmd' @('run', 'connect:fixture', '--', 'up')
+    Invoke-Check 'npm.cmd' @('run', 'test:connect')
+  }
+  # A failed start or check leaves no container running either.
+  finally { & 'npm.cmd' run connect:fixture -- down }
 }
 if ($Package) {
   Invoke-Check 'npm.cmd' @('run', 'tauri', '--', 'build', '--bundles', 'nsis')

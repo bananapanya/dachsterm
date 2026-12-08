@@ -20,7 +20,7 @@ description: MacBook에서 DachsTerm을 빌드·실행·검증하고 결과를 �
 
 ## 3. 실제 SSH 엔진
 
-Docker가 있으면 `npm run probe`와 `npm run probe:engine`을 실행한다. Docker가 없으면 대기로 기록한다. `npm run probe:ftp`는 `.tools/ftp-fixture` Python 환경이 있으면 실행한다.
+Docker가 있으면 `npm run probe`와 `npm run probe:engine`을 실행한다. Docker가 없으면 대기로 기록한다. `npm run probe:ftp`는 `.tools/ftp-fixture` Python 환경이 있으면 실행한다. 검사 뒤 `docker ps`에 `dachsterm-*`가 없는지 보고, Docker를 이 작업에서 켰으면 끈다.
 
 실제 앱 검사는 `bash scripts/verify-macos.sh --native`다. 앱 창은 보이지 않고 포커스를 가져가지 않으므로 사람이 Mac을 쓰는 중에도 돌린다. 시스템 클립보드는 `DACHSTERM_TEST_CLIPBOARD=1`, 검사가 만든 비밀의 키체인 저장은 `DACHSTERM_TEST_KEYCHAIN=1`일 때만 검사한다(`test:native`는 시험용 암호를 로그인 키체인에 저장했다가 지운다).
 

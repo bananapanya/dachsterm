@@ -111,6 +111,8 @@ npm run test:kube-detect       앱 빌드 후 KV.1 합격 시나리오. 위 환�
 
 같은 실행 파일을 빌드와 테스트가 동시에 쓰면 잠금 오류가 난다.
 
+Docker는 검사하는 동안만 쓴다. 꺼져 있어서 켰으면 검사가 끝난 뒤 다시 끈다. `connect:fixture`와 `kube:fixture`를 올렸으면 같은 작업에서 내린다. 검사에 필요 없는 컨테이너와 kind 노드는 켜지 않고, 검사 때문에 멈춘 것이라도 사용자가 요청할 때만 다시 켠다.
+
 `target/debug`가 20GB를 넘으면 `npm run tauri`와 OS별 게이트가 시작할 때 `scripts/trim-build-cache.mjs`로 오래된 빌드를 지운다. 한도는 `DACHSTERM_BUILD_CACHE_GB`로 바꾼다. `cargo`만 쓸 때는 정리되지 않으므로 이 스크립트를 직접 실행한다. `target/install-smoke-*`에 설치된 앱이 있을 수 있으니 `cargo clean`이나 `target` 통째 삭제는 하지 않는다.
 
 ## 아키텍처

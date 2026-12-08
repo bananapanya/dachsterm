@@ -72,8 +72,12 @@ if [ "$native" -eq 1 ]; then
     node "scripts/test-$check-native.mjs"
   done
   node scripts/run-ftp.mjs --native
+  # Set before `up`, so that a failed start or check leaves no container running either.
+  trap 'npm run connect:fixture -- down' EXIT
   npm run connect:fixture -- up
   npm run test:connect
+  trap - EXIT
+  npm run connect:fixture -- down
 fi
 if [ "$package" -eq 1 ]; then
   npm run tauri -- build --debug --bundles app
