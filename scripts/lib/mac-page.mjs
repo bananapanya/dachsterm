@@ -20,11 +20,12 @@ class Keyboard {
 
   async down(key) {
     if (modifierNames[key]) this._held.add(modifierNames[key]);
-    else await this._page._channel.press(key, [...this._held]);
+    else await this._page._channel.hold(key, true, [...this._held]);
   }
 
   async up(key) {
     if (modifierNames[key]) this._held.delete(modifierNames[key]);
+    else await this._page._channel.hold(key, false, [...this._held]);
   }
 
   async press(key, options = {}) {
@@ -388,19 +389,19 @@ export class MacBrowser {
     }, 250);
   }
 
-  async close() {
+  async close(options) {
     clearInterval(this._timer);
     for (const page of this._pages.values()) {
       page._closed = true;
       page._emit('close', page);
     }
-    await this._stop?.();
+    await this._stop?.(options);
   }
 }
 
 /** Starts the app and returns the same shape as `launchNativeApp` on Windows. */
-export async function launchMacPage({ executable, directory, visible }) {
-  const { app, stop, port } = await launchMacApp({ executable, directory, visible });
+export async function launchMacPage(options) {
+  const { app, stop, port } = await launchMacApp(options);
   const browser = new MacBrowser(port, app);
   browser._stop = stop;
   await browser._sync();
@@ -415,5 +416,5 @@ export async function launchMacPage({ executable, directory, visible }) {
   });
   const page = browser._pages.get('main');
   page._viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-  return { app, browser, page, version: 'WKWebView', stop: () => browser.close() };
+  return { app, browser, page, version: 'WKWebView', stop: (options) => browser.close(options) };
 }

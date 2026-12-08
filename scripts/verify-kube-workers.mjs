@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { docker, kubeFixture, kubeScreen } from './lib/kube-native.mjs';
 
 const clusterArg = process.argv.find((arg) => arg.startsWith('--cluster='));
@@ -15,7 +15,7 @@ const cluster = clusterArg ? clusterArg.slice('--cluster='.length) : 'dachsterm-
 const keep = process.argv.includes('--keep');
 // Runs only the stage for a workload watched by the probe alone.
 const onlyProbeRepeat = process.argv.includes('--only-probe-repeat');
-const executable = process.env.DACHSTERM_TEST_BINARY ?? 'target/debug/dachsterm.exe';
+const executable = testBinary();
 const pass = (text) => console.log(`PASS ${text}`);
 const fixture = (action) => kubeFixture(cluster, action);
 const namespace = 'kv9-workers';

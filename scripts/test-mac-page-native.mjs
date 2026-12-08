@@ -57,7 +57,7 @@ try {
       .first()
       .click();
     await expect(dialog).toBeHidden();
-    const pane = page.getByRole('region', { name: /터미널$/ }).nth(opened.length);
+    const pane = page.locator('.terminal-pane').nth(opened.length);
     await expect(pane.locator('.xterm-accessibility-tree')).not.toBeEmpty({ timeout: 20000 });
     opened.push(pane);
     return pane;

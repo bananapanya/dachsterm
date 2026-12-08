@@ -6,12 +6,10 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { openNewConnectionForm } from './native-workspace.mjs';
 
-const executable =
-  process.env.DACHSTERM_EXE ??
-  path.resolve(process.env.CARGO_TARGET_DIR ?? 'target', 'debug', 'dachsterm.exe');
+const executable = process.env.DACHSTERM_EXE ?? testBinary();
 const image = 'dachsterm-tl3-openssh';
 const container = `dachsterm-tl3-ssh-key-${randomUUID()}`;
 const openssh = (tool) => `C:\\Windows\\System32\\OpenSSH\\${tool}.exe`;

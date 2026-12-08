@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { docker, kubeFixture, kubeScreen } from './lib/kube-native.mjs';
 import { chooseTabMenu, openNewConnectionForm } from './native-workspace.mjs';
 
 const clusterArg = process.argv.find((arg) => arg.startsWith('--cluster='));
 const cluster = clusterArg ? clusterArg.slice('--cluster='.length) : 'dachsterm-kv1';
 const keep = process.argv.includes('--keep');
-const executable = process.env.DACHSTERM_TEST_BINARY ?? 'target/debug/dachsterm.exe';
+const executable = testBinary();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const fixture = (action) => kubeFixture(cluster, action);

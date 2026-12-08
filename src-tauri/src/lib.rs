@@ -151,6 +151,13 @@ pub fn run() {
     let context = {
         let mut context = context;
         if let Some(directory) = std::env::var_os("DACHSTERM_TEST_DATA_DIR") {
+            #[cfg(target_os = "macos")]
+            {
+                let window = &mut context.config_mut().app.windows[0];
+                window.data_store_identifier = Some(test_channel::data_store(&directory));
+                // Tauri does not pass the store on from its configuration; setup opens the window.
+                window.create = false;
+            }
             context.config_mut().app.windows[0].data_directory =
                 Some(PathBuf::from(directory).join("webview"));
             if let Ok(port) = std::env::var("DACHSTERM_TEST_CDP_PORT")

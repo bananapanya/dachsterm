@@ -48,6 +48,25 @@ pub fn port() -> Option<u16> {
         .ok()
 }
 
+/// The web view's own store for a test run. WebKit ignores a data folder, so without one every run
+/// would share `localStorage`. `mac-channel.mjs` names it the same way to remove it afterwards.
+pub fn data_store(directory: &std::ffi::OsStr) -> [u8; 16] {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(directory.as_encoded_bytes());
+    digest[..16].try_into().expect("a SHA-256 has 32 bytes")
+}
+
+/// Opens the main window of a test run with its own web store.
+pub fn open_main(app: &AppHandle) -> tauri::Result<()> {
+    let config = &app.config().app.windows[0];
+    if let (false, Some(store)) = (config.create, config.data_store_identifier) {
+        tauri::WebviewWindowBuilder::from_config(app, config)?
+            .data_store_identifier(store)
+            .build()?;
+    }
+    Ok(())
+}
+
 fn visible() -> bool {
     std::env::var("DACHSTERM_TEST_VISIBLE").is_ok_and(|v| v == "1")
 }

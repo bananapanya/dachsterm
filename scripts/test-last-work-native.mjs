@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import {
   chooseTabMenu,
   focusPane,
@@ -27,9 +27,7 @@ import {
 
 if (process.platform !== 'win32') throw new Error('Windows WebView2 is required.');
 
-const executable =
-  process.env.DACHSTERM_EXE ??
-  path.resolve(process.env.CARGO_TARGET_DIR ?? 'target', 'debug', 'dachsterm.exe');
+const executable = process.env.DACHSTERM_EXE ?? testBinary();
 const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-aw12-'));
 const left = path.join(directory, 'left');
 const right = path.join(directory, 'right');

@@ -20,7 +20,11 @@ async function freePort() {
 /** The debug build, or the one `DACHSTERM_TEST_BINARY` names. */
 export const testBinary = () =>
   process.env.DACHSTERM_TEST_BINARY ??
-  path.resolve(`target/debug/dachsterm${process.platform === 'win32' ? '.exe' : ''}`);
+  path.resolve(
+    process.env.CARGO_TARGET_DIR ?? 'target',
+    'debug',
+    process.platform === 'win32' ? 'dachsterm.exe' : 'dachsterm',
+  );
 
 /**
  * `directory` isolates the app's data and WebView profile from the user's. `visible` is for a
@@ -56,7 +60,7 @@ async function launchPage({
   // WKWebView has no CDP endpoint; the debug build's test channel stands in for it.
   if (process.platform === 'darwin') {
     const { launchMacPage } = await import('./mac-page.mjs');
-    return launchMacPage({ executable, directory, visible });
+    return launchMacPage({ executable, directory, visible, env, stderr });
   }
   if (process.platform !== 'win32') throw new Error('Windows WebView2 or macOS is required.');
   if (!existsSync(executable)) throw new Error(`The app is not built: ${executable}`);

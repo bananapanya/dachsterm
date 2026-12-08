@@ -468,6 +468,12 @@ export class Locator {
           if (!isArray && elements.length > 1)
             throw pw.strictModeViolationError(pw.parseSelector(p.selector), elements);
           if (!elements.length && !isArray) return { missing: true };
+          // The test window never becomes the active one, where Playwright calls the focused
+          // element `inactive`. Which element has the page's focus is what the checks ask.
+          if (p.expression === 'to.be.focused') {
+            const focused = elements[0].getRootNode().activeElement === elements[0];
+            return { matches: focused, received: { value: focused ? 'focused' : 'inactive' } };
+          }
           return await pw.expect(elements[0], p, elements, true);
         }, params);
       } catch (error) {

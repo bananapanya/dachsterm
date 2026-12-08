@@ -8,27 +8,18 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { shellRow, windows } from './lib/local-shell.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { chooseTabMenu, choosePalette, focusPane, showSidebarView } from './native-workspace.mjs';
 
-const windows = process.platform === 'win32';
-const executable =
-  process.env.DACHSTERM_EXE ??
-  path.resolve(
-    process.env.CARGO_TARGET_DIR ?? 'target',
-    'debug',
-    windows ? 'dachsterm.exe' : 'dachsterm',
-  );
+const executable = process.env.DACHSTERM_EXE ?? testBinary();
 const directory = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'dachsterm-ix9-')));
 const folder = path.join(directory, 'saved folder');
 const NAME = 'IX9 검사';
 let opened;
 
 /** The shell both tabs use: Windows PowerShell, which every Windows has, or the Mac's own. */
-const shellButton = (page) =>
-  windows
-    ? page.locator('.local-targets').getByTitle('Windows PowerShell 새 터미널 열기')
-    : page.locator('.local-targets .local-target').first();
+const shellButton = (page) => shellRow(page);
 const quote = (text) => `'${text.replaceAll("'", "''")}'`;
 const shell = windows
   ? {

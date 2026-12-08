@@ -9,15 +9,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 
 if (process.platform !== 'win32') {
   console.log('SKIP the registry import is Windows-only.');
   process.exit(0);
 }
-const executable =
-  process.env.DACHSTERM_EXE ??
-  path.resolve(process.env.CARGO_TARGET_DIR ?? 'target', 'debug', 'dachsterm.exe');
+const executable = process.env.DACHSTERM_EXE ?? testBinary();
 
 const vendor = 'HKCU\\Software\\SimonTatham';
 const name = `DachsTerm check ${randomUUID().slice(0, 8)}`;

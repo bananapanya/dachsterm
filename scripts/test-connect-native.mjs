@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { showSidebarView } from './native-workspace.mjs';
 import { verifyAskUsername } from './verify-ask-username.mjs';
 
@@ -29,7 +29,7 @@ const sshClient = path.join(
   'OpenSSH',
   'ssh.exe',
 );
-const executable = process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe');
+const executable = testBinary();
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-connect-'));
 
 const base = {

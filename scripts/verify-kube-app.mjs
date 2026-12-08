@@ -10,14 +10,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { docker, kubeFixture, kubeScreen } from './lib/kube-native.mjs';
 import { chooseTabMenu, showSidebarView } from './native-workspace.mjs';
 
 const clusterArg = process.argv.find((arg) => arg.startsWith('--cluster='));
 const cluster = clusterArg ? clusterArg.slice('--cluster='.length) : 'dachsterm-kapp';
 const keep = process.argv.includes('--keep');
-const executable = process.env.DACHSTERM_TEST_BINARY ?? 'target/debug/dachsterm.exe';
+const executable = testBinary();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pass = (text) => console.log(`PASS ${text}`);
 const fixture = (action) => kubeFixture(cluster, action);

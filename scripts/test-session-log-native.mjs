@@ -11,8 +11,8 @@ import {
   openNewConnectionForm,
   showSidebarView,
 } from './native-workspace.mjs';
-import { launchNativeApp } from './lib/native-app.mjs';
-const binary = process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe');
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
+const binary = testBinary();
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-session-log-'));
 const fixture = `dachsterm-session-log-${randomUUID()}`;
 const docker = (args) => {

@@ -9,6 +9,8 @@ use std::sync::{Arc, atomic::AtomicBool};
 use tauri::Manager;
 
 pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    crate::test_channel::open_main(app.handle())?;
     let directory = app.path().app_data_dir()?;
     // Integration tests isolate all local state; release builds ignore this variable.
     #[cfg(debug_assertions)]

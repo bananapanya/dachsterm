@@ -6,12 +6,12 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { openNewConnectionForm } from './native-workspace.mjs';
 const root = await mkdtemp(path.join(tmpdir(), 'dachsterm-queue-native-'));
 const evidence = path.resolve('target/verification/transfer-queue-native');
 await mkdir(evidence, { recursive: true });
-const binary = process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe');
+const binary = testBinary();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let app,
   opened,

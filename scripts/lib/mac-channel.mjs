@@ -2,9 +2,11 @@
 // talks to it: running code in the page, key and mouse events into the app's own window, and
 // snapshots. The window is transparent and never takes focus, so checks do not fight a person at
 // the keyboard and several apps can run at once.
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, rmSync } from 'node:fs';
 import net from 'node:net';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { installBody } from './mac-injected.mjs';
 
@@ -170,7 +172,7 @@ export class MacChannel {
   inputCounts() {
     return this.evaluate(() => {
       if (!window.__dachstermInput) {
-        const counts = { keyup: 0, mousedown: 0, mouseup: 0, mousemove: 0 };
+        const counts = { keydown: 0, keyup: 0, mousedown: 0, mouseup: 0, mousemove: 0 };
         window.__dachstermInput = counts;
         for (const type of Object.keys(counts))
           window.addEventListener(type, (e) => e.isTrusted && counts[type]++, true);
@@ -201,6 +203,14 @@ export class MacChannel {
     await this.handled('keyup', before);
   }
 
+  /** Half of a key press: a key goes down and stays, or comes up. */
+  async hold(key, down, held = []) {
+    const type = down ? 'keydown' : 'keyup';
+    const before = (await this.inputCounts())[type];
+    await this.request('/key', { ...keyEvent(key, held), down });
+    await this.handled(type, before);
+  }
+
   async type(text, held = []) {
     for (const char of text) await this.press(char === ' ' ? 'Space' : char, held);
   }
@@ -227,8 +237,43 @@ export class MacChannel {
   }
 }
 
-/** `directory` isolates the app's data from the user's. `visible` shows the window to a person. */
-export async function launchMacApp({ executable, directory, visible = false }) {
+/**
+ * The web data the app keeps for this data folder (test_channel.rs names the store the same way).
+ * Scripts restart the app on one folder, so it goes only when the script ends.
+ */
+const stores = new Set();
+function removeStoreAtExit(directory) {
+  const hex = createHash('sha256').update(directory).digest('hex').slice(0, 32);
+  const id = [8, 12, 16, 20].reduceRight((s, at) => `${s.slice(0, at)}-${s.slice(at)}`, hex);
+  if (stores.has(id)) return;
+  stores.add(id);
+  process.once('exit', () => {
+    for (const kind of ['WebKit', 'Caches'])
+      for (const name of [id, id.toUpperCase()])
+        rmSync(path.join(homedir(), 'Library', kind, 'dachsterm', 'WebsiteDataStore', name), {
+          recursive: true,
+          force: true,
+        });
+  });
+}
+
+/** `pid` and the processes under it, as `taskkill /T` takes them on Windows. */
+function processTree(pid) {
+  const rows = execFileSync('/bin/ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8' })
+    .trim()
+    .split('\n')
+    .map((row) => row.trim().split(/\s+/).map(Number));
+  const tree = [pid];
+  for (let i = 0; i < tree.length; i++)
+    for (const [child, parent] of rows) if (parent === tree[i]) tree.push(child);
+  return tree;
+}
+
+/**
+ * `directory` isolates the app's data from the user's. `visible` shows the window to a person.
+ * `env`, `stderr` and `stop({ force })` are those of `launchNativeApp`.
+ */
+export async function launchMacApp({ executable, directory, visible = false, env = {}, stderr }) {
   if (process.platform !== 'darwin') throw new Error('macOS is required.');
   if (!existsSync(executable)) throw new Error(`The app is not built: ${executable}`);
   const port = await freePort();
@@ -239,19 +284,39 @@ export async function launchMacApp({ executable, directory, visible = false }) {
       DACHSTERM_TEST_DATA_DIR: directory,
       DACHSTERM_TEST_CHANNEL_PORT: String(port),
       ...(visible ? { DACHSTERM_TEST_VISIBLE: '1' } : {}),
+      ...env,
     },
   });
   let errors = '';
-  app.stderr.on('data', (chunk) => (errors = (errors + chunk).slice(-4000)));
-  const stop = async () => {
-    if (app.exitCode !== null) return;
-    app.kill('SIGTERM');
-    for (let i = 0; i < 40 && app.exitCode === null; i++) await sleep(100);
-    if (app.exitCode === null) app.kill('SIGKILL');
-  };
+  app.stderr.on('data', (chunk) => {
+    errors = (errors + chunk).slice(-4000);
+    stderr?.(chunk.toString());
+  });
+  removeStoreAtExit(directory);
   const channel = new MacChannel(port);
+  const ended = () => app.exitCode !== null || app.signalCode !== null;
+  const stop = async ({ force = false } = {}) => {
+    if (ended()) return;
+    if (force) {
+      for (const pid of processTree(app.pid)) {
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch {
+          // It ended on its own in between.
+        }
+      }
+    } else {
+      // The window's close button. The page may go away before the call reports back.
+      await channel
+        .evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close'), undefined, 2000)
+        .catch(() => {});
+    }
+    for (let i = 0; i < 40 && !ended(); i++) await sleep(100);
+    if (!ended()) app.kill('SIGKILL');
+    for (let i = 0; i < 20 && !ended(); i++) await sleep(100);
+  };
   for (let i = 0; i < 120; i++) {
-    if (app.exitCode !== null) break;
+    if (ended()) break;
     try {
       const ready = await channel.evaluate(
         () => document.readyState === 'complete' && !!document.querySelector('#root > *'),

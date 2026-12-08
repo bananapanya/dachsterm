@@ -7,11 +7,9 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 
-const executable =
-  process.env.DACHSTERM_EXE ??
-  path.resolve(process.env.CARGO_TARGET_DIR ?? 'target', 'debug', 'dachsterm.exe');
+const executable = process.env.DACHSTERM_EXE ?? testBinary();
 const image = 'dachsterm-tl5-openssh';
 const container = `dachsterm-tl5-network-${randomUUID()}`;
 const directory = mkdtempSync(path.join(tmpdir(), 'dachsterm-tl5-'));

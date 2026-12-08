@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { openTerminalSearch } from './native-workspace.mjs';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-jump-'));
 let page, handle;
@@ -182,7 +182,7 @@ try {
   await page.getByRole('region', { name: '고급 세션 관리' }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'target/verification/session-management-native.png' });
   assert.equal(pageErrors, 0);
-  const binary = process.env.DACHSTERM_TEST_BINARY ?? path.resolve('target/debug/dachsterm.exe');
+  const binary = testBinary();
   await writeFile(
     'target/verification/session-management-native.json',
     JSON.stringify(

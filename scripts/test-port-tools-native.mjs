@@ -10,13 +10,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchNativeApp } from './lib/native-app.mjs';
+import { launchNativeApp, testBinary } from './lib/native-app.mjs';
 import { prepareServices, serviceStages } from './lib/service-tools-stages.mjs';
 import { handoffStages } from './lib/tool-handoff-stages.mjs';
 
-const executable =
-  process.env.DACHSTERM_EXE ??
-  path.resolve(process.env.CARGO_TARGET_DIR ?? 'target', 'debug', 'dachsterm.exe');
+const executable = process.env.DACHSTERM_EXE ?? testBinary();
 const run = randomUUID().slice(0, 8);
 /** Containers are named by the work they check, so two sessions' never collide. */
 const scope = ['--service-only', '--port-only'].some((flag) => process.argv.includes(flag))
