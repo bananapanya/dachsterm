@@ -13,8 +13,9 @@ symlinks = {'Applications': '/Applications'}
 icon = os.path.join(here, '..', 'icons', 'icon.icns')
 background = os.path.join(here, 'background.tiff')
 
-# The window's bounds include its title bar; the background is 660x400 points.
-window_rect = ((200, 120), (660, 432))
+# The bounds include the title bar and the status bar Finder on macOS 27 shows even with
+# show_status_bar off, so the 660x400-point background clears both.
+window_rect = ((200, 120), (660, 462))
 default_view = 'icon-view'
 show_status_bar = False
 show_tab_view = False
