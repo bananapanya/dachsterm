@@ -14,7 +14,6 @@ import { SessionTransfer } from '../features/sessions/SessionTransfer';
 import { VaultPanel, vaultSummary } from '../features/sessions/VaultDialog';
 import type { TerminalSession } from '../features/terminal/session';
 import { TerminalSettingsPanel } from '../features/terminal/TerminalSettings';
-import { SponsorSettings } from '../features/updates/SponsorSettings';
 import { UpdateSettings } from '../features/updates/UpdateSettings';
 import type { Snapshot } from '../lib/ipc';
 import {
@@ -200,12 +199,7 @@ function SettingsWindow({
       />
     ),
     recovery: <MaintenancePanel restored={changed} />,
-    update: (
-      <>
-        <UpdateSettings />
-        <SponsorSettings />
-      </>
-    ),
+    update: <UpdateSettings />,
     about: <AboutSettings />,
   };
   return (

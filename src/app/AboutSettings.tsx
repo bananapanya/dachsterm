@@ -12,8 +12,9 @@ const website = {
 };
 const repository = 'bananapanya/dachsterm';
 const repositoryUrl = `https://github.com/${repository}`;
+const sponsorUrl = 'https://github.com/sponsors/splatoon-git';
 
-/** Settings → 정보: what the app is, its version, and where its source and support are. */
+/** Settings → 정보: what the app is, its version, where its source and support are, and how to sponsor it. */
 export function AboutSettings() {
   const t = useTranslation();
   const locale = useLocale();
@@ -44,6 +45,7 @@ export function AboutSettings() {
       text: t('app.aboutSettings.viewNotices'),
       url: `${repositoryUrl}/blob/main/licenses/THIRD_PARTY_NOTICES.txt`,
     },
+    { label: t('app.aboutSettings.sponsor'), text: 'GitHub Sponsors', url: sponsorUrl },
   ];
   return (
     <div className="about-settings">

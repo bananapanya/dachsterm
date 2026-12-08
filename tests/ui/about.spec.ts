@@ -7,6 +7,7 @@ const links = [
   ['GitHub 이슈', `${repository}/issues`],
   ['Apache License 2.0', `${repository}/blob/main/LICENSE`],
   ['고지 보기', `${repository}/blob/main/licenses/THIRD_PARTY_NOTICES.txt`],
+  ['GitHub Sponsors', 'https://github.com/sponsors/splatoon-git'],
 ];
 
 test('settings show what the app is, its version and where to get in touch', async ({

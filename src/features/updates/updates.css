@@ -2,12 +2,6 @@
   display: grid;
   gap: var(--space-sm);
 }
-/* The sections after the update settings (sponsoring) are set off like one section after another. */
-.update-settings + .dialog-section {
-  margin-top: var(--space-lg-plus);
-  padding-top: var(--space-lg-plus);
-  border-top: var(--border-width-default) solid var(--color-border-subtle);
-}
 .update-version {
   font-family: var(--font-mono);
 }
