@@ -83,7 +83,7 @@ OS별 게이트와 패키지:
 bash scripts/verify-macos.sh                       CI와 같은 macOS 게이트 전체 (--only web|ui|rust로 한 부분만, --native로 실제 앱 검사, --package로 .app 빌드 포함)
 npm run tauri -- build --debug --no-bundle         프런트엔드를 내장한 검사용 실행 파일
 npm run tauri -- build --bundles nsis              Windows 설치 패키지
-npm run tauri -- build --bundles app,dmg           macOS 앱과 DMG
+npm run tauri -- build --bundles app              macOS 앱 (DMG는 이어서 bash scripts/build-dmg.sh)
 ```
 
 단일 테스트:

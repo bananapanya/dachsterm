@@ -213,7 +213,8 @@ npm run dev                                 # 브라우저에서 UI만 실행 (�
 bash scripts/verify-macos.sh                # macOS: CI와 같은 자동 검사
 
 npm run tauri -- build --bundles nsis       # Windows 설치 파일
-npm run tauri -- build --bundles app,dmg    # macOS 앱과 DMG
+npm run tauri -- build --bundles app        # macOS 앱
+bash scripts/build-dmg.sh                   # macOS DMG(위 앱으로)
 ```
 
 설치 파일은 `target/release/bundle/` 아래에 생긴다.

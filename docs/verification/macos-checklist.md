@@ -91,7 +91,7 @@ npm run probe:connect                     프록시, ProxyCommand, 경유지 등
 
 ### 설치와 장시간
 
-- [ ] `npm run tauri -- build --bundles app,dmg` 뒤 설치 → 실행 → 전체 작업 → 종료 → 재실행
+- [ ] `npm run tauri -- build --bundles app`과 `bash scripts/build-dmg.sh` 뒤 설치 → 실행 → 전체 작업 → 종료 → 재실행
 - [ ] 장시간 연결, 대량 출력, 대용량 파일, 반복 연결, 절전·복귀, 네트워크 변경
 - [ ] 산출물 SHA-256 기록. 공개 배포 자격 증명은 코드와 로그에 남기지 않는다
 

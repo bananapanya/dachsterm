@@ -25,8 +25,9 @@ jobs:
         include:
           - os: windows-latest
             bundles: nsis
+          # The DMG is packed by scripts/build-dmg.sh below, which lays out its window.
           - os: macos-latest
-            bundles: app,dmg
+            bundles: app
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -85,8 +86,29 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: npm run tauri -- build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
-      # The Tauri CLI notarizes the app but only signs the DMG, so the DMG, the file people
-      # download, is notarized and stapled here.
+      # The Tauri CLI deletes its temporary keychain after the build, so the certificate goes into
+      # another one in the runner's temp directory to sign the DMG.
+      - name: Build and sign the DMG
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          dmg=$(bash scripts/build-dmg.sh | tail -n 1)
+          keychain="$RUNNER_TEMP/dmg-signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          (umask 077 && printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/dmg-signing.p12")
+          security import "$RUNNER_TEMP/dmg-signing.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/dmg-signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          codesign --sign "$APPLE_SIGNING_IDENTITY" --keychain "$keychain" --timestamp "$dmg"
+          security delete-keychain "$keychain"
+      # The Tauri CLI notarizes the app; the DMG, the file people download, is notarized and
+      # stapled here.
       - name: Notarize the DMG and check signatures
         if: runner.os == 'macOS'
         env:

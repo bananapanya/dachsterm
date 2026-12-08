@@ -26,7 +26,7 @@ npm run tauri -- dev
 | `npm run tauri -- dev` | 네이티브 앱 개발 실행 |
 | `npm run tauri -- build --debug --no-bundle` | 프런트엔드를 내장한 검사용 실행 파일(`target/debug/dachsterm.exe`) |
 | `npm run tauri -- build --bundles nsis` | Windows 실행 파일과 설치 파일(`target/release/bundle/nsis/DachsTerm_<버전>_x64-setup.exe`) |
-| `npm run tauri -- build --bundles app,dmg` | macOS 앱과 DMG(ad hoc 서명. 배포 서명은 아래 "macOS 서명과 공증") |
+| `npm run tauri -- build --bundles app` 뒤 `bash scripts/build-dmg.sh` | macOS 앱(ad hoc 서명. 배포 서명은 아래 "macOS 서명과 공증")과 설치 창 배치를 넣은 DMG(`target/release/bundle/dmg/`). DMG는 Finder 대신 `dmgbuild`(`.tools/dmgbuild`에 자동 설치)가 창 배치를 쓴다. 배경은 `node scripts/generate-dmg-background.mjs`(macOS)로 다시 그린다 |
 | `npm run icons` | `src/assets/brand` 원본에서 앱 아이콘 재생성 |
 
 macOS 배포본은 Developer ID로 서명하고 공증한다. 평소 빌드는 `tauri.macos.conf.json`의 ad hoc 서명(`"-"`)이고, 배포 빌드만 아래 환경 변수로 서명·공증한다. Windows 코드 서명은 하지 않는다(사용자 결정).
@@ -43,19 +43,21 @@ Apple Developer Program(개인, 팀 ID `G7SMGDV27G`)의 두 자격 증명을 쓴
 ```text
 APPLE_SIGNING_IDENTITY="Developer ID Application: TaeDong Kim (G7SMGDV27G)"
 APPLE_API_ISSUER=<Issuer ID>  APPLE_API_KEY=4R5VKKT7YX  APPLE_API_KEY_PATH=<.p8 경로>
-npm run tauri -- build --bundles app,dmg
+npm run tauri -- build --bundles app
+bash scripts/build-dmg.sh
 ```
 
-Tauri CLI가 `.app`에 hardened runtime으로 서명하고 공증을 받아 티켓을 붙인 뒤 DMG를 만든다. DMG는 서명만 하므로 따로 공증하고 티켓을 붙인다.
+Tauri CLI가 `.app`에 hardened runtime으로 서명하고 공증을 받아 티켓을 붙인다. `build-dmg.sh`가 그 앱으로 DMG를 만들고, DMG는 따로 서명·공증하고 티켓을 붙인다.
 
 ```text
+codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp <DMG>
 xcrun notarytool submit <DMG> --wait --key <.p8 경로> --key-id 4R5VKKT7YX --issuer <Issuer ID>
 xcrun stapler staple <DMG>
 ```
 
 확인: 앱은 `codesign --verify --deep --strict`, `spctl --assess --type execute`, DMG는 `spctl --assess --type open --context context:primary-signature`. 둘 다 `source=Notarized Developer ID`이고 `xcrun stapler validate`가 통과해야 한다. 공증은 보통 1분 안팎이다(계정의 첫 제출만 며칠 걸렸다).
 
-CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_PRIVATE_KEY`(`.p8` 내용)를 쓰고, 빌드 뒤 DMG 공증과 위 확인을 실행한다. 시크릿이 하나라도 없으면 macOS 빌드가 실패한다.
+CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_PRIVATE_KEY`(`.p8` 내용)를 쓰고, 빌드 뒤 `build-dmg.sh`로 DMG를 만들어 임시 키체인의 인증서로 서명하고, 공증과 위 확인을 실행한다. 시크릿이 하나라도 없으면 macOS 빌드가 실패한다.
 
 ### 앱 업데이트 배포
 
@@ -75,7 +77,7 @@ CI를 쓸 수 없을 때는 같은 일을 손으로 한다. 각 OS에서 서명 
 
 ```text
 TAURI_SIGNING_PRIVATE_KEY=<키 파일 경로 또는 내용>  TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<암호>
-npm run tauri -- build --bundles app,dmg --config src-tauri/tauri.release.conf.json    macOS
+npm run tauri -- build --bundles app --config src-tauri/tauri.release.conf.json        macOS (DMG는 bash scripts/build-dmg.sh)
 npm run tauri -- build --bundles nsis --config src-tauri/tauri.release.conf.json       Windows
 node scripts/update-release.mjs collect --out release
 ```
