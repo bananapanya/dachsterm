@@ -268,7 +268,7 @@ export function ConnectionTree({
         <button
           className="nav-item local-target"
           style={indent(1)}
-          onClick={() => actions.openLocal(clusterShell, LOCAL_CLUSTER)}
+          onClick={once(() => actions.openLocal(clusterShell, LOCAL_CLUSTER))}
           title={t('tree.clusterHint')}
         >
           <Icon name="kube" size={14} />
@@ -280,7 +280,7 @@ export function ConnectionTree({
           key={target.id}
           className="nav-item local-target"
           style={indent(1)}
-          onClick={() => actions.openLocal(target)}
+          onClick={once(() => actions.openLocal(target))}
           title={t('tree.openShell', { name: target.name })}
         >
           <Icon name="terminal" size={14} />
@@ -387,4 +387,8 @@ export function ConnectionTree({
     </div>
   );
 }
+/** Saved connections open on a double-click, so people double-click these too: that is one open. */
+const once = (run: () => void) => (e: MouseEvent) => {
+  if (e.detail < 2) run();
+};
 const indent = (depth: number) => ({ '--depth': depth }) as CSSProperties;

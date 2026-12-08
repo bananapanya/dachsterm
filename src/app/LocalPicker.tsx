@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon';
 import type { LocalCatalog, LocalTarget } from '../features/terminal/session';
 import { useTranslation } from '../lib/i18n';
 import { desktop } from '../lib/ipc';
+import { isMac } from '../lib/platform';
 
 /** Opens a shell of this computer without a saved connection: PowerShell, WSL or the login shell. */
 export function LocalPicker({
@@ -22,7 +23,7 @@ export function LocalPicker({
   return (
     <Dialog
       title={t('welcome.local')}
-      description={t('app.app.opensAShellOnThis')}
+      description={t(isMac ? 'app.app.opensAShellOnThisMac' : 'app.app.opensAShellOnThis')}
       size="small"
       close={close}
     >

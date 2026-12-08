@@ -59,6 +59,7 @@
   "app.app.moveToWorkspace": "Move to workspace",
   "app.app.noShellFoundCheckInstallation": "No shell was found. Check the installation and refresh.",
   "app.app.opensAShellOnThis": "Opens a shell on this computer without saving a server. WSL opens as the distribution's default user.",
+  "app.app.opensAShellOnThisMac": "Opens a shell on this computer without saving a server.",
   "app.app.preparing": "Preparing…",
   "app.app.searchingForShellOnThis": "Looking for this computer's shells…",
   "app.app.sessionDelete": "Delete session",

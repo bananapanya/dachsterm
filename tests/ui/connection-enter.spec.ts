@@ -11,6 +11,15 @@ test('Space on a saved connection opens its authentication dialog', async ({ pag
   expect(await page.evaluate(() => window.__connectionEnter.connects)).toEqual([]);
 });
 
+test('a double-click on a shell of this computer opens one tab', async ({ page }) => {
+  await page.goto('/tests/ui/fixtures/connection-enter.html');
+  const shell = page.getByRole('button', { name: 'zsh', exact: true });
+  await shell.dblclick();
+  expect(await page.evaluate(() => window.__connectionEnter.shells)).toEqual(['zsh']);
+  await shell.press('Enter');
+  expect(await page.evaluate(() => window.__connectionEnter.shells)).toEqual(['zsh', 'zsh']);
+});
+
 test('a session offers a port check of its host only where something receives it', async ({
   page,
 }) => {

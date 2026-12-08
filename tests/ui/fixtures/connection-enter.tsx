@@ -19,6 +19,8 @@ interface ConnectionEnterFixture {
   handoffs: Handoff[];
   /** The sessions opened as chats, by ID. */
   chats: string[];
+  /** This computer's shells opened, by ID. */
+  shells: string[];
 }
 declare global {
   interface Window {
@@ -26,7 +28,7 @@ declare global {
   }
 }
 
-const state: ConnectionEnterFixture = { connects: [], handoffs: [], chats: [] };
+const state: ConnectionEnterFixture = { connects: [], handoffs: [], chats: [], shells: [] };
 window.__connectionEnter = state;
 const profile: Profile = {
   ...blankProfile(),
@@ -60,7 +62,7 @@ function Fixture() {
     newConnection: ignore,
     newGroup: ignore,
     editGroup: ignore,
-    openLocal: ignore,
+    openLocal: (target) => state.shells.push(target.id),
     pickLocal: ignore,
     refreshLocal: ignore,
   };
@@ -70,7 +72,10 @@ function Fixture() {
         profiles={[profile, chatty]}
         groups={[]}
         query=""
-        local={{ targets: [], warning: null }}
+        local={{
+          targets: [{ id: 'zsh', name: 'zsh', kind: 'shell', follow: 'launch' }],
+          warning: null,
+        }}
         localLoading={false}
         folded={new Set()}
         toggle={ignore}

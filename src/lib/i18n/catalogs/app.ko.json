@@ -59,6 +59,7 @@
   "app.app.moveToWorkspace": "작업 영역으로 이동",
   "app.app.noShellFoundCheckInstallation": "찾은 셸이 없습니다. 설치 상태를 확인하고 새로고침하세요.",
   "app.app.opensAShellOnThis": "서버 등록 없이 이 컴퓨터에서 셸을 엽니다. WSL은 배포판의 기본 사용자로 열립니다.",
+  "app.app.opensAShellOnThisMac": "서버 등록 없이 이 컴퓨터에서 셸을 엽니다.",
   "app.app.preparing": "준비 중…",
   "app.app.searchingForShellOnThis": "이 컴퓨터의 셸을 찾는 중…",
   "app.app.sessionDelete": "세션 삭제",

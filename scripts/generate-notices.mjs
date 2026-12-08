@@ -76,7 +76,8 @@ for (const item of items) {
     try {
       const licensePath = path.resolve(item.root, name);
       if (!licensePath.startsWith(item.root + path.sep)) continue;
-      const body = await readFile(licensePath, 'utf8');
+      // Some packages ship CRLF; the repository keeps these files in LF.
+      const body = (await readFile(licensePath, 'utf8')).replaceAll('\r\n', '\n');
       if (body.length <= 1024 * 1024) texts.push({ name, body });
     } catch {
       /* directories are not license documents */

@@ -8,6 +8,9 @@
   --session-open-mark: 22px;
   padding: var(--space-xs) var(--space-sm) var(--space-md);
   font-size: var(--font-small);
+  /* A right-click in WKWebView selects the word under it. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 .tree-section + .tree-section {
   margin-top: var(--space-sm);

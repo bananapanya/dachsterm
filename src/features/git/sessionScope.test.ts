@@ -44,6 +44,11 @@ describe("a session's edited files in a repository", () => {
     expect(editedFile(file('src/Main.ts'), edited, 'posix')).toBe(true);
   });
 
+  it('matches a decomposed Hangul name with the composed one Git gives', () => {
+    const edited = editedWithin(['/w/메모.md'.normalize('NFD')], '/w', '/w', 'posix');
+    expect(editedFile(file('메모.md'.normalize('NFC')), edited, 'posix')).toBe(true);
+  });
+
   it('keeps a renamed file the session edited under either name', () => {
     const edited = editedWithin(['/w/old.ts'], '/w', '/w', 'posix');
     expect(editedFile(file('new.ts', 'old.ts'), edited, 'posix')).toBe(true);

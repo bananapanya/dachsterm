@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { NewSshKeyButton } from '../../components/NewSshKey';
 import type { Profile } from '../../lib/ipc';
+import { isWindows } from '../../lib/platform';
 
 /** The private key a session logs in with (a path, or a key made on the spot) and its optional
  *  OpenSSH certificate. Without one, `<key>-cert.pub` next to the key is used when it exists. */
@@ -18,7 +19,7 @@ export function LoginKeyField({
           {tr('sessions.loginKeyField.privateKeyFilePath')}
           <input
             required
-            placeholder="C:\Users\…\.ssh\id_ed25519"
+            placeholder={isWindows ? 'C:\\Users\\…\\.ssh\\id_ed25519' : '/Users/…/.ssh/id_ed25519'}
             value={profile.keyPath}
             onChange={(e) => field('keyPath', e.target.value)}
           />

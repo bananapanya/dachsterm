@@ -64,9 +64,12 @@ export type WorktreeRow = WorktreeState & {
   agents: RunningAgent[];
 };
 
-/** A folder as compared: `/` only, no slash at the end, and on Windows lower case with a drive. */
+/**
+ * A folder as compared: `/` only, no slash at the end, and on Windows lower case with a drive.
+ * macOS gives a Hangul name decomposed or composed depending on who wrote it, so both are composed.
+ */
 export function comparablePath(path: string, style: PathStyle) {
-  let out = path.replace(/\\/g, '/');
+  let out = path.normalize('NFC').replace(/\\/g, '/');
   if (style === 'windows') {
     // A Git Bash tab reports `/e/work` for `E:\work`.
     const msys = /^\/([a-z])(?=\/|$)/i.exec(out);
