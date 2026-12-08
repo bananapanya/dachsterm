@@ -1,4 +1,6 @@
-param([switch]$Native, [switch]$Package, [switch]$RequireSigned)
+# -Only web|ui|rust runs one part; windows.yml runs the three side by side.
+# DACHSTERM_UI_SHARD=1/3 runs that share of the UI tests.
+param([ValidateSet('', 'web', 'ui', 'rust')][string]$Only = '', [switch]$Native, [switch]$Package, [switch]$RequireSigned)
 $ErrorActionPreference = 'Stop'
 if ($RequireSigned -and -not $Package) { throw '-RequireSigned requires -Package' }
 $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -8,20 +10,29 @@ function Invoke-Check([string]$Program, [string[]]$Arguments) {
   & $Program @Arguments
   if ($LASTEXITCODE -ne 0) { throw "Check failed: $Program $($Arguments -join ' ')" }
 }
+function Test-Part([string]$Name) { return (-not $Only) -or ($Only -eq $Name) }
 Invoke-Check 'node' @('scripts/trim-build-cache.mjs')
-Invoke-Check 'npm.cmd' @('run', 'typecheck')
-Invoke-Check 'npm.cmd' @('run', 'lint')
-Invoke-Check 'npm.cmd' @('run', 'format:check')
-Invoke-Check 'npm.cmd' @('test')
-Invoke-Check 'npm.cmd' @('run', 'build')
-Invoke-Check 'npm.cmd' @('run', 'test:ui', '--', '--workers=2')
-Invoke-Check 'cargo' @('fmt', '--all', '--check')
-Invoke-Check 'cargo' @('clippy', '--workspace', '--all-targets', '--locked', '--', '-D', 'warnings')
-Invoke-Check 'cargo' @('test', '--workspace', '--locked')
-Invoke-Check 'node' @('scripts/audit-npm.mjs')
-Invoke-Check 'node' @('scripts/audit-dependencies.mjs')
-Invoke-Check 'node' @('scripts/generate-notices.mjs')
-Invoke-Check 'node' @('scripts/fetch-conpty.mjs')
+if (Test-Part 'web') {
+  Invoke-Check 'npm.cmd' @('run', 'typecheck')
+  Invoke-Check 'npm.cmd' @('run', 'lint')
+  Invoke-Check 'npm.cmd' @('run', 'format:check')
+  Invoke-Check 'npm.cmd' @('test')
+  Invoke-Check 'npm.cmd' @('run', 'build')
+  Invoke-Check 'node' @('scripts/audit-npm.mjs')
+}
+if (Test-Part 'ui') {
+  $ui = @('run', 'test:ui', '--', '--workers=2')
+  if ($env:DACHSTERM_UI_SHARD) { $ui += "--shard=$env:DACHSTERM_UI_SHARD" }
+  Invoke-Check 'npm.cmd' $ui
+}
+if (Test-Part 'rust') {
+  Invoke-Check 'cargo' @('fmt', '--all', '--check')
+  Invoke-Check 'cargo' @('clippy', '--workspace', '--all-targets', '--locked', '--', '-D', 'warnings')
+  Invoke-Check 'cargo' @('test', '--workspace', '--locked')
+  Invoke-Check 'node' @('scripts/audit-dependencies.mjs')
+  Invoke-Check 'node' @('scripts/generate-notices.mjs')
+  Invoke-Check 'node' @('scripts/fetch-conpty.mjs')
+}
 if ($Native) {
   Invoke-Check 'npm.cmd' @('run', 'test:native')
   Invoke-Check 'npm.cmd' @('run', 'test:native:edit')

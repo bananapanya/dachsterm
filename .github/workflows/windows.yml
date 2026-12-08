@@ -23,10 +23,34 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+# The parts of verify-windows.ps1 run side by side. One after another they took 20 to 40 minutes,
+# most of it the UI tests.
 jobs:
-  checks:
+  web:
+    name: Types, lint and unit tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked dependencies
+        run: npm ci
+      - name: Types, lint, format, unit tests, build and npm audit
+        shell: pwsh
+        run: ./scripts/verify-windows.ps1 -Only web
+
+  ui:
+    name: UI tests ${{ matrix.shard }}/3
     runs-on: windows-latest
     timeout-minutes: 45
+    strategy:
+      # One failing part does not hide what fails in the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,31 +61,53 @@ jobs:
         run: npm ci
       - name: Browser runtime
         run: npx playwright install chromium
-      - name: Rust toolchain
-        run: rustup show
-      # Every branch restores this, and only main writes it, because push runs on every branch
-      # and branch caches would use up the repository's cache limit.
-      - name: Rust build cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The project's released binary. Building it from source took about six minutes.
-      - name: Audit tool
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-audit@0.22.2
-      - name: Automated Windows gates
+      - name: UI tests
         shell: pwsh
-        run: ./scripts/verify-windows.ps1
+        env:
+          DACHSTERM_UI_SHARD: ${{ matrix.shard }}/3
+        run: ./scripts/verify-windows.ps1 -Only ui
       # Also after a pass: a test that failed once and passed on its retry leaves its first
       # failure's page snapshot and screenshot here, the only way to see why it was flaky.
       - name: Test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: windows-ui-results
-          path: |
-            test-results
-            target/verification
+          name: windows-ui-results-${{ matrix.shard }}
+          path: test-results
           retention-days: 7
           if-no-files-found: ignore
+
+  rust:
+    name: Rust checks
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked dependencies
+        run: npm ci
+      # The app crate wants a frontend folder at compile time; what is in it does not matter to
+      # clippy and the tests.
+      - name: Placeholder frontend
+        shell: bash
+        run: mkdir dist && echo '<!doctype html>' > dist/index.html
+      - name: Rust toolchain
+        run: rustup show
+      # Every branch restores this, and only main writes it: branch caches would use up the
+      # repository's cache limit.
+      - name: Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The project's released binary. Building it from source took about six minutes.
+      - name: Audit tool
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit@0.22.2
+      - name: Rust checks
+        shell: pwsh
+        run: ./scripts/verify-windows.ps1 -Only rust

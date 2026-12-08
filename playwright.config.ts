@@ -16,6 +16,9 @@ export default defineConfig({
   testDir: './tests/ui',
   timeout: ci ? 60_000 : 30_000,
   expect: { timeout: ci ? 15_000 : 5_000 },
+  // Splits the work by test instead of by file: the longest file takes eight minutes on its own in
+  // CI. Every test opens its own page, so none depends on another in its file.
+  fullyParallel: true,
   retries: ci ? 1 : 0,
   reporter: ci ? [['dot'], ['github']] : 'list',
   // The workflows upload test-results even when the run passes, so a flaky test's first failure

@@ -1,15 +1,23 @@
 name: macOS clippy
-# Every push outside main gets a quick macOS compile and lint. Local gates run on Windows only, so
-# code that is used only under #[cfg(windows)] or breaks on macOS otherwise reached the full CI
-# only when dev was pushed to main, many commits later. main runs the full gate in macos.yml.
+# A quick macOS compile and lint of dev. Windows cannot compile what is behind #[cfg(target_os =
+# "macos")], so a merge from there can break macOS without anyone noticing until main runs the full
+# gate. Nobody waits for this: work goes on from dev while it runs, and a failure is fixed next.
+# Only what the Rust build reads can change its result, so other pushes do not start it.
 on:
   push:
-    branches-ignore: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.agents/**'
-      - '.claude/**'
+    branches: [dev]
+    paths:
+      - 'src-tauri/**'
+      - 'crates/**'
+      - 'vendor/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      # build.rs turns these into message keys.
+      - 'src/lib/i18n/ko.json'
+      - 'src/lib/i18n/en.json'
+      - 'src/lib/i18n/catalogs/native.*.json'
+      - '.github/workflows/macos-clippy.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,15 +30,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      # The app crate embeds the built frontend at compile time, so clippy needs dist/.
-      - name: Frontend for the app crate
-        run: |
-          npm ci
-          npm run build
+      # The app crate wants a frontend folder at compile time; what is in it does not matter here.
+      - name: Placeholder frontend
+        run: mkdir dist && echo '<!doctype html>' > dist/index.html
       - name: Rust toolchain
         run: rustup show
       # Restores the cache the full macOS gate saves on main; this job never writes one.

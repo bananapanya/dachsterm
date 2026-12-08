@@ -39,9 +39,12 @@ Mac 실행 결과와 알려진 차이는 [macos-readiness](docs/verification/mac
 브랜치 규칙:
 
 - `dev`가 통합 브랜치다. 작업 브랜치와 worktree는 `dev`에서 만들고 `dev`에 병합한다.
-- `dev`와 작업 브랜치는 언제든 푸시해도 된다. 전체 CI는 `main` 푸시와 `main` 대상 PR에서만 돈다. `main` 밖 푸시에는 `macos-clippy.yml`이 macOS `cargo fmt`·`clippy`만 돌린다. 로컬 게이트는 Windows뿐이어서 `#[cfg(windows)]`에서만 쓰는 코드 같은 macOS 컴파일 오류를 여기서 잡는다. 작업 브랜치를 `dev`에 병합하기 전에 이 결과가 통과인지 `gh run list --workflow macos-clippy.yml --branch <브랜치>`로 확인한다.
-- `main`은 사용자가 요청할 때만 `dev`로 fast-forward해 푸시한다(`git push origin dev:main`). 이때 Windows·macOS CI가 한 번 돈다. `main`에 직접 커밋하지 않는다.
-- `dev`에서 CI가 필요하면 Actions의 `workflow_dispatch`로 `dev`를 지정해 수동 실행한다.
+- `dev`와 작업 브랜치는 언제든 푸시해도 된다. 작업 브랜치 푸시에는 CI가 없다.
+- **CI를 기다리지 않는다.** 로컬 게이트가 통과하면 바로 `dev`에 병합하고, 다음 작업은 그 `dev`에서 곧바로 시작한다. 진행 중인 CI는 병합도 다음 작업도 막지 않는다. CI가 끝나길 기다리려고 폴링하거나 세션을 세워 두지 않는다.
+- `dev` 푸시가 Rust 쪽을 바꾸면 `macos-clippy.yml`이 macOS `cargo fmt`·`clippy`를 돌린다(약 3분). Windows에서는 컴파일되지 않는 macOS 코드의 오류를 잡는다. 결과는 다음 작업을 시작하거나 끝낼 때 `gh run list --branch dev --limit 3`으로 한 번 본다. 실패했으면 그때 가장 먼저 고친다.
+- 먼저 끝난 작업의 코드가 필요하면 병합을 기다리지 말고 그 작업 브랜치에서 갈라진다.
+- `main`은 사용자가 요청할 때만 `dev`로 fast-forward해 푸시한다(`git push origin dev:main`). 이때 Windows·macOS 전체 CI가 한 번 돈다. `main`에 직접 커밋하지 않는다. 릴리스 태그는 이 CI가 통과한 커밋에만 붙인다.
+- `dev`에서 전체 CI를 돌리는 것은 사용자가 요청하거나 CI 자체를 고칠 때만이다(Actions의 `workflow_dispatch`).
 - 병합한 작업 브랜치는 로컬과 원격에서 바로 지운다. 원격에는 `main`과 `dev`, 진행 중인 작업 브랜치만 남긴다.
 - 작업 브랜치에 미커밋 변경을 둔 채 다음 작업으로 넘어가지 않는다. 검증이 막히면 막힌 이유를 progress에 적고 커밋한다.
 
@@ -76,8 +79,8 @@ Windows에서 `cargo`를 찾지 못하면 `$env:PATH = "$env:USERPROFILE\.cargo\
 OS별 게이트와 패키지:
 
 ```text
-./scripts/verify-windows.ps1                       CI와 같은 Windows 게이트 전체 (-Native, -Package로 확장)
-bash scripts/verify-macos.sh                       CI와 같은 macOS 게이트 전체 (--package로 .app 빌드 포함)
+./scripts/verify-windows.ps1                       CI와 같은 Windows 게이트 전체 (-Only web|ui|rust로 한 부분만, -Native·-Package로 확장)
+bash scripts/verify-macos.sh                       CI와 같은 macOS 게이트 전체 (--only web|ui|rust로 한 부분만, --package로 .app 빌드 포함)
 npm run tauri -- build --debug --no-bundle         프런트엔드를 내장한 검사용 실행 파일
 npm run tauri -- build --bundles nsis              Windows 설치 패키지
 npm run tauri -- build --bundles app,dmg           macOS 앱과 DMG

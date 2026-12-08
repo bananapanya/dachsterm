@@ -23,10 +23,33 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+# The parts of verify-macos.sh run side by side. One after another they took about 45 minutes, most
+# of it the UI tests. Free accounts run at most five macOS jobs at once, which is what this uses.
 jobs:
-  checks:
+  web:
+    name: Types, lint and unit tests
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked dependencies
+        run: npm ci
+      - name: Types, lint, format, unit tests, build and npm audit
+        run: bash scripts/verify-macos.sh --only web
+
+  ui:
+    name: UI tests ${{ matrix.shard }}/3
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      # One failing part does not hide what fails in the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,29 +61,52 @@ jobs:
       - name: Browser runtime
         # WebKit is the engine of the macOS app's view; some UI tests run in it here.
         run: npx playwright install chromium webkit
-      - name: Rust toolchain
-        run: rustup show
-      # Every branch restores this, and only main writes it, because push runs on every branch
-      # and branch caches would use up the repository's cache limit.
-      - name: Rust build cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          # macos-clippy.yml restores this key.
-          shared-key: macos
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Audit tool
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-audit@0.22.2
-      - name: Automated macOS gates and app bundle
-        run: bash scripts/verify-macos.sh --package
+      - name: UI tests
+        env:
+          DACHSTERM_UI_SHARD: ${{ matrix.shard }}/3
+        run: bash scripts/verify-macos.sh --only ui
       # Also after a pass: a test that failed once and passed on its retry leaves its first
       # failure's page snapshot and screenshot here, the only way to see why it was flaky.
       - name: Test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: macos-ui-results
+          name: macos-ui-results-${{ matrix.shard }}
           path: test-results
           retention-days: 7
           if-no-files-found: ignore
+
+  rust:
+    name: Rust checks and app bundle
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked dependencies
+        run: npm ci
+      # The app crate wants a frontend folder at compile time; what is in it does not matter to
+      # clippy and the tests, and the app bundle builds its own.
+      - name: Placeholder frontend
+        shell: bash
+        run: mkdir dist && echo '<!doctype html>' > dist/index.html
+      - name: Rust toolchain
+        run: rustup show
+      # Every branch restores this, and only main writes it: branch caches would use up the
+      # repository's cache limit.
+      - name: Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          # macos-clippy.yml restores this key.
+          shared-key: macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The project's released binary. Building it from source took about six minutes.
+      - name: Audit tool
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit@0.22.2
+      - name: Rust checks and app bundle
+        run: bash scripts/verify-macos.sh --only rust --package
