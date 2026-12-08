@@ -32,14 +32,62 @@ images.forEach((buffer, i) => {
   offset += buffer.length;
 });
 await writeFile(new URL('icon.ico', output), Buffer.concat([header, ...images]));
+// macOS shrinks an icon that does not follow its grid into a grey frame: an 824-point rounded
+// square with a 185.4 corner radius, centred on a 1024 canvas. The artwork fills its canvas, so
+// the macOS images fit it to that grid. Windows and the window icon keep the full artwork.
+const grid = { canvas: 1024, shape: 824, radius: 185.4 };
+const macMaster = await (async () => {
+  const { data, info } = await sharp(source)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let [left, top, right, bottom] = [info.width, info.height, 0, 0];
+  for (let y = 0; y < info.height; y++)
+    for (let x = 0; x < info.width; x++)
+      if (data[(y * info.width + x) * 4 + 3] > 128) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+  const inset = (grid.canvas - grid.shape) / 2;
+  // The artwork reaches past the mask, so the grid's corners replace its own rounder ones.
+  const bleed = 8;
+  const art = await sharp(source)
+    .extract({ left, top, width: right - left + 1, height: bottom - top + 1 })
+    .resize(grid.shape + 2 * bleed, grid.shape + 2 * bleed)
+    .png()
+    .toBuffer();
+  // The case colour at the artwork's left edge fills any corner the artwork leaves open.
+  const at = ((top + bottom) >> 1) * info.width * 4 + (left + 4) * 4;
+  const edge = `rgb(${data[at]},${data[at + 1]},${data[at + 2]})`;
+  const square = (fill) =>
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${grid.canvas}" height="${grid.canvas}">` +
+        `<rect x="${inset}" y="${inset}" width="${grid.shape}" height="${grid.shape}" ` +
+        `rx="${grid.radius}" fill="${fill}"/></svg>`,
+    );
+  return sharp({
+    create: {
+      width: grid.canvas,
+      height: grid.canvas,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite([
+      { input: square(edge) },
+      { input: art, left: inset - bleed, top: inset - bleed },
+      { input: square('#fff'), blend: 'dest-in' },
+    ])
+    .png()
+    .toBuffer();
+})();
+const macPng = (size) => sharp(macMaster).resize(size, size).png().toBuffer();
 // Finder draws PNG data in the icp4/icp5/icp6 slots as noise, so the 16 and 32 pixel images use
 // the ARGB slots and the larger ones the PNG slots, the same layout iconutil writes.
 async function argb(size) {
-  const raw = await sharp(source)
-    .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .ensureAlpha()
-    .raw()
-    .toBuffer();
+  const raw = await sharp(macMaster).resize(size, size).ensureAlpha().raw().toBuffer();
   const pixels = size * size;
   const encoded = [Buffer.from('ARGB')];
   // Straight (not premultiplied) alpha, one plane per channel in A, R, G, B order.
@@ -78,14 +126,14 @@ const chunks = await Promise.all(
   [
     ['ic04', 16, argb],
     ['ic05', 32, argb],
-    ['ic11', 32, png],
-    ['ic12', 64, png],
-    ['ic07', 128, png],
-    ['ic13', 256, png],
-    ['ic08', 256, png],
-    ['ic14', 512, png],
-    ['ic09', 512, png],
-    ['ic10', 1024, png],
+    ['ic11', 32, macPng],
+    ['ic12', 64, macPng],
+    ['ic07', 128, macPng],
+    ['ic13', 256, macPng],
+    ['ic08', 256, macPng],
+    ['ic14', 512, macPng],
+    ['ic09', 512, macPng],
+    ['ic10', 1024, macPng],
   ].map(async ([type, size, encode]) => {
     const buffer = await encode(size);
     const head = Buffer.alloc(8);

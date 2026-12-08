@@ -1,5 +1,6 @@
 // A .mjs test because this one reads the disk and the project has no Node type definitions.
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 // Finder draws PNG data in the icp4/icp5/icp6 slots as noise, so the small sizes must use the
@@ -68,5 +69,32 @@ describe('macOS app icon', () => {
         expect([body.readUInt32BE(16), body.readUInt32BE(20)], type).toEqual([size, size]);
       }
     }
+  });
+
+  // macOS puts an icon that fills its canvas in a grey frame. The grid's rounded square is 824
+  // of 1024 points, starting 100 points in.
+  it('leaves the margin of the macOS grid clear', async () => {
+    const png = found.find((chunk) => chunk.type === 'ic10').body;
+    const { data, info } = await sharp(png)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const alpha = (x, y) => data[(y * info.width + x) * 4 + 3];
+    for (const [x, y] of [
+      [90, 512],
+      [512, 90],
+      [933, 512],
+      [512, 933],
+      [130, 130],
+    ])
+      expect(alpha(x, y), `${x},${y}`).toBe(0);
+    for (const [x, y] of [
+      [110, 512],
+      [512, 110],
+      [913, 512],
+      [512, 913],
+      [512, 512],
+    ])
+      expect(alpha(x, y), `${x},${y}`).toBe(255);
   });
 });
