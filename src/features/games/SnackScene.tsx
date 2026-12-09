@@ -1,6 +1,8 @@
 import { tr } from '../../lib/i18n';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useId, useState, type ReactNode } from 'react';
 import { DachsSprite } from './DachsSprite';
+import snackAtlas from '../../assets/brand/dachshund-snack-atlas.webp';
+import { SnackScenery } from './SnackScenery';
 import {
   DACHS_HEIGHT,
   SNACK_FLOOR,
@@ -35,33 +37,15 @@ export const TreatShape = memo(function TreatShape({ kind }: { kind: Treat['kind
   );
 });
 
-const SnackScenery = memo(function SnackScenery({ width }: { width: number }) {
+const TreatDefinitions = memo(function TreatDefinitions({ prefix }: { prefix: string }) {
   return (
-    <>
-      <g className="snack-scenery" aria-hidden="true">
-        <circle cx={width - 75} cy="82" r="28" />
-        <path
-          d={`M0 240 Q${width * 0.25} 130 ${width * 0.5} 240 Q${width * 0.75} 165 ${width} 235 V325 H0Z`}
-        />
-        {[48, width - 44].map((x) => (
-          <g key={x} transform={`translate(${x},0)`}>
-            <path d="M0 292V165 M0 218L-21 201 M0 239L22 215" />
-            <ellipse cy="165" rx="37" ry="51" />
-          </g>
-        ))}
-      </g>
-      <g className="snack-canopy" aria-hidden="true">
-        <path d={`M0 12 Q${width / 2} 42 ${width} 12`} />
-        {Array.from({ length: Math.floor(width / 46) }, (_, i) => (
-          <path key={i} d={`M${i * 46 + 13} 22l10 16 10 -16`} />
-        ))}
-      </g>
-      <g className="snack-floor" aria-hidden="true">
-        <rect y={SNACK_FLOOR} width={width} height="35" />
-        <path d={`M0 ${SNACK_FLOOR} H${width}`} />
-        <path d={`M0 ${SNACK_FLOOR + 18} H${width}`} strokeDasharray="2 22" />
-      </g>
-    </>
+    <defs>
+      {(['bone', 'star', 'onion'] as const).map((kind) => (
+        <g key={kind} id={`${prefix}-${kind}`}>
+          <TreatShape kind={kind} />
+        </g>
+      ))}
+    </defs>
   );
 });
 
@@ -82,12 +66,15 @@ export function SnackScene({
   state: s,
   width,
   phase,
+  children,
 }: {
   state: Snack;
   width: number;
   phase: string;
+  children: ReactNode;
 }) {
   const reduced = useReducedMotion();
+  const prefix = useId();
   const motion = snackMotion(s);
   const running = motion === 'run';
   const stride = Math.sin(s.stride * Math.PI);
@@ -120,7 +107,8 @@ export function SnackScene({
         aria-label={tr('games.snackScene.avoidTheOnionsEarnCandy')}
         data-reduced-motion={reduced}
       >
-        <SnackScenery width={width} />
+        <TreatDefinitions prefix={prefix} />
+        <SnackScenery width={width} course={s.course} />
         {s.items.map((item) => (
           <g
             key={item.id}
@@ -136,9 +124,10 @@ export function SnackScene({
             </title>
             {item.kind === 'onion' && <circle className="snack-hazard-ring" r="22" />}
             {item.kind === 'star' && <circle className="snack-star-halo" r="22" />}
-            <g transform={`rotate(${reduced ? 0 : Math.sin(s.elapsed * 3 + item.id) * 14})`}>
-              <TreatShape kind={item.kind} />
-            </g>
+            <use
+              href={`#${prefix}-${item.kind}`}
+              transform={`rotate(${reduced ? 0 : Math.sin(s.elapsed * 3 + item.id) * 14})`}
+            />
           </g>
         ))}
         <ellipse
@@ -153,6 +142,9 @@ export function SnackScene({
           transform={`translate(${s.x},${SNACK_FLOOR}) scale(${s.facing},1)`}
           opacity={s.shield > 0 ? 0.6 : 1}
         >
+          {s.dashTime > 0 && !reduced && (
+            <path className="snack-dash-trail" d="M-41 -32h-27m18 10h-32m33 11h-17" />
+          )}
           {running && !reduced && (
             <path
               className="adventure-dust"
@@ -162,7 +154,7 @@ export function SnackScene({
           <g
             transform={`translate(${reduced ? 0 : chew * 1.5},${reduced ? 0 : -hop}) rotate(${reduced ? 0 : lean}) scale(1,${reduced ? 1 : 1 - Math.abs(chew) * 0.035})`}
           >
-            <DachsSprite frame={frame} className="snack-sprite" />
+            <DachsSprite frame={frame} className="snack-sprite" source={snackAtlas} />
           </g>
           {motion === 'eat' && (
             <g className="snack-crumbs" opacity={s.reaction / 0.32}>
@@ -266,6 +258,12 @@ export function SnackScene({
                   ? tr('games.snackScene.continueFromBelowAndMunch')
                   : tr('games.snackScene.aDMovementTapOr')}
             </p>
+            {s.over && (
+              <strong className="snack-receipt">
+                {tr('games.snack.receipt', { count: s.stamps, bonus: s.orderPoints })}
+              </strong>
+            )}
+            {children}
           </div>
         </div>
       )}

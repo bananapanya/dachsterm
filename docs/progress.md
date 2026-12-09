@@ -101,7 +101,7 @@
 | 서버 관리 | SM.1 | 서비스·디스크·컨테이너 조회 구현, Windows 앱과 실제 OpenSSH 검증 | Mac |
 | 안정화·배포 | 5.1~5.3 | Windows 자동 검사·NSIS 설치 검사 통과. 5.1 측정에서 결함 2건 수정(출력 펌프, 시간 제한) | 5.1, 5.2, 5.3 |
 | SSH 작업 확장 | 6.1~6.7 | 폴더 전송·큐, 스니펫, 세션 로그, 점프 호스트, 세션 관리·이관, 명령 도우미 구현·Windows 실제 검증. 6.7 PodTree는 KV로 대체돼 제거 | 물리 IME, 외부 실파일, Mac |
-| 게임 | G.1~G.10 (G.8.Q1·Q2 포함) | 미니게임·모험·서바이버·보드게임과 간식 골목 구현. G.7·G.8·G.10 렌더링·경로 탐색 최적화, [Mac 프레임 측정과 패키지 확인](verification/macos-readiness.md#g7g8g10-닥스게임-프레임-측정) | 최적화 후 Windows 실측, G.8.6 장시간·사람 평가, Mac 나머지 |
+| 게임 | G.1~G.10 (G.8.Q1·Q2 포함) | G.5 간식 타임에 세 구간의 주문·낙하 패턴·대시 추가. [Windows 실제 앱 100회 종료·메모리 검증](verification/snack-time.md). 미니게임·모험·서바이버·보드게임·간식 골목 구현. G.7·G.8·G.10 [Mac 프레임 측정과 패키지 확인](verification/macos-readiness.md#g7g8g10-닥스게임-프레임-측정) | G.5는 Mac에서 빌드 후 `npm run test:snack-native`. G.7·G.8·G.10 최적화 후 Windows 실측, G.8.6 장시간·사람 평가, Mac 나머지 |
 | 테마 | T.1~T.8 | 25종. 터미널·선택 탭의 기준색, 사이드바·제목 줄의 명도와 채도, 호버·선택 및 설정 카드의 실제 색을 맞췄다. Terminal Light·Dark(`src/themes/presets/monochrome.ts`)는 순백·순검정 작업면에 반대색 글자와 두 단계의 회색 틀을 쓴다. Windows PowerShell 탭에서 두 테마의 글자·여섯 영역 픽셀 확인, Chromium 관련 34개 통과. [검증 명령과 대표 색상](verification/windows-2026-12-05.md#t8-기준색과-표면-단계) | Mac에서 흑백 테마와 나머지 팔레트의 불투명 세 영역을 비교하고 글라스·투명도(M.48)를 확인. Windows 앱 버튼 확인, T.5~T.7 패키지 앱 프롬프트 확인 |
 | 작업 공간 UI | U.1~U.3 | 로컬 PTY·WSL, 통합 UI, 버튼·터널 설정 정리. Windows 검증 | Mac |
 | 터미널 구조 | U4 | transport 분리와 FTP 탭 xterm 제거, 세션 종류 추론 정리 완료(`transport.ts`, `session.kind`, `sessionKind.ts`). Windows `probe:engine`과 실제 앱 SSH·로컬·FTP·파드 탭 확인 | Mac |

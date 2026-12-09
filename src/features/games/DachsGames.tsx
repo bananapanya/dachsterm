@@ -1,26 +1,20 @@
-import { richText, tr } from '../../lib/i18n';
+import { tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SnackScene, TreatShape } from './SnackScene';
+import { SnackHud } from './SnackHud';
 import './snack.css';
 import {
   SNACK_SECONDS,
   SNACK_STREAK_BONUS,
   SNACK_STREAK_SIZE,
   newSnack,
+  dashSnack,
   stepSnack,
   resizeSnack,
   type SnackInput,
   snackMotion,
 } from './dachsEngines';
-import {
-  RoundControls,
-  Stats,
-  phaseText,
-  useBest,
-  useRound,
-  useBoardWidth,
-  useFrame,
-} from './shared';
+import { RoundControls, phaseText, useRound, useBoardWidth, useFrame } from './shared';
 
 export function DachsSnackGame({ active }: { active: boolean }) {
   const [state, setState] = useState(newSnack);
@@ -32,7 +26,6 @@ export function DachsSnackGame({ active }: { active: boolean }) {
     setPreviousWidth(width);
     setState((s) => resizeSnack(s, previousWidth, width));
   }
-  const best = useBest('snack', state.score);
   const streakProgress = state.combo % SNACK_STREAK_SIZE;
   const playing = active && round.phase === 'playing' && !state.over;
   const input = useRef<SnackInput>({ direction: 0, target: null });
@@ -59,7 +52,13 @@ export function DachsSnackGame({ active }: { active: boolean }) {
     },
     [width],
   );
-  useFrame(playing, tick);
+  useFrame(playing, tick, 30);
+  const dash = () => {
+    if (!playing) return;
+    const direction = { ...input.current };
+    setState((s) => dashSnack(s, direction));
+    board.current?.focus();
+  };
   const keys = () => {
     input.current.direction =
       Number(
@@ -78,9 +77,15 @@ export function DachsSnackGame({ active }: { active: boolean }) {
     const rect = board.current!.getBoundingClientRect();
     return ((clientX - rect.left - board.current!.clientLeft) / board.current!.clientWidth) * width;
   };
+  const restart = () => {
+    clear();
+    setState(newSnack(width));
+  };
+  const controls = <RoundControls round={round} over={state.over} restart={restart} />;
   return (
     <section
       className="game-play dachs-play snack-play"
+      data-course={state.course}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           clear();
@@ -96,52 +101,14 @@ export function DachsSnackGame({ active }: { active: boolean }) {
         }
       }}
     >
-      <div className="snack-heading">
-        <span>{tr('games.dachsGames.littleGardensTreatTime')}</span>
-        <span>
-          {state.elapsed < 15
-            ? tr('games.dachsGames.01SnackSip')
-            : state.elapsed < 30
-              ? tr('games.dachsGames.02SnackShower')
-              : tr('games.dachsGames.03FinalBite')}
-        </span>
-      </div>
-      <Stats score={state.score} best={best}>
-        <div>
-          <span>{tr('games.dachsGames.remainingTime')}</span>
-          <strong data-testid="snack-time">
-            {richText('games.dachsGames.seconds', {
-              value1: Math.ceil(SNACK_SECONDS - state.elapsed),
-            })}
-          </strong>
-        </div>
-        <div>
-          <span>{tr('games.dachsGames.lives')}</span>
-          <strong
-            data-testid="snack-lives"
-            aria-label={tr('games.dachsGames.lives3', { lives: state.lives })}
-          >
-            {'♥'.repeat(state.lives)}
-            {'♡'.repeat(3 - state.lives)}
-          </strong>
-        </div>
-        <div>
-          <span>{tr('games.dachsGames.eatInARow')}</span>
-          <strong data-testid="snack-combo">
-            {richText('games.dachsGames.value', { combo: state.combo })}
-          </strong>
-        </div>
-      </Stats>
-      <div
-        className="snack-clock"
-        role="progressbar"
-        aria-label={tr('games.dachsGames.remainingTreatTime')}
-        aria-valuemin={0}
-        aria-valuemax={45}
-        aria-valuenow={Math.ceil(SNACK_SECONDS - state.elapsed)}
-      >
-        <span style={{ width: `${100 * (1 - state.elapsed / SNACK_SECONDS)}%` }} />
-      </div>
+      <SnackHud
+        course={state.course}
+        progress={state.orderProgress}
+        score={state.score}
+        lives={state.lives}
+        combo={state.combo}
+        seconds={Math.ceil(SNACK_SECONDS - state.elapsed)}
+      />
       <div
         ref={board}
         className="game-board dachs-board snack-board"
@@ -169,6 +136,11 @@ export function DachsSnackGame({ active }: { active: boolean }) {
             clear();
             round.pause();
           }
+          if (key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.repeat) dash();
+          }
         }}
         onPointerDown={(e) => {
           board.current?.focus();
@@ -183,8 +155,24 @@ export function DachsSnackGame({ active }: { active: boolean }) {
         }}
         onPointerCancel={clear}
       >
-        <SnackScene state={state} width={width} phase={round.phase} />
+        <SnackScene state={state} width={width} phase={round.phase}>
+          {state.over || round.phase === 'ready' ? (
+            <div className="game-actions">
+              <button
+                onClick={() => {
+                  if (state.over) restart();
+                  round.start();
+                }}
+              >
+                {tr(state.over ? 'games.shared.restart' : 'games.shared.startGame')}
+              </button>
+            </div>
+          ) : (
+            controls
+          )}
+        </SnackScene>
       </div>
+      {playing && controls}
       <div className="snack-legend" aria-label={tr('games.dachsGames.treatRules')}>
         {(['bone', 'star', 'onion'] as const).map((kind) => (
           <span key={kind}>
@@ -257,20 +245,22 @@ export function DachsSnackGame({ active }: { active: boolean }) {
             {direction < 0 ? tr('games.dachsGames.left') : tr('games.dachsGames.right')}
           </button>
         ))}
+        <button
+          className="snack-dash"
+          disabled={!playing || state.dashCooldown > 0}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={dash}
+        >
+          {state.dashCooldown > 0
+            ? tr('games.snack.recharge', { seconds: Math.ceil(state.dashCooldown) })
+            : tr('games.snack.dash')}
+        </button>
       </div>
       <p className="game-status" role="status">
         {state.over && state.lives > 0
           ? tr('games.dachsGames.treatHuntingCompletedIn45')
           : phaseText(round.phase, state.over)}
       </p>
-      <RoundControls
-        round={round}
-        over={state.over}
-        restart={() => {
-          clear();
-          setState(newSnack(width));
-        }}
-      />
     </section>
   );
 }

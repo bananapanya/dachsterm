@@ -21,6 +21,7 @@
     "probe:engine": "node scripts/run-engine-probe.mjs",
     "test:native": "node scripts/run-engine-probe.mjs --native",
     "test:scent-native": "node scripts/test-scent-native.mjs",
+    "test:snack-native": "node scripts/test-snack-native.mjs",
     "test:adventure-native": "node scripts/test-adventure-native.mjs",
     "test:mac-channel": "node scripts/test-mac-channel-native.mjs",
     "test:mac-page": "node scripts/test-mac-page-native.mjs",

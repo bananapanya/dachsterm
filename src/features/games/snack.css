@@ -1,16 +1,45 @@
 .game-play.snack-play {
   max-width: 900px;
+  --snack-accent: var(--terminal-green);
+}
+.snack-play[data-course='1'] {
+  --snack-accent: var(--terminal-red);
+}
+.snack-play[data-course='2'] {
+  --snack-accent: var(--terminal-blue);
 }
 .snack-heading {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-sm);
   margin-top: var(--space-lg-plus);
   font-size: var(--font-small);
 }
-.snack-heading > span:first-child {
-  opacity: 0.65;
+.snack-heading strong {
+  font-size: var(--font-heading);
+}
+.snack-order {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--border-width-default) dashed var(--game-line);
+  border-radius: var(--radius-small);
+  font-variant-numeric: tabular-nums;
+}
+.snack-order[data-filled='true'] {
+  border-style: solid;
+  background: color-mix(in srgb, var(--snack-accent) 16%, var(--terminal-background));
+}
+.snack-order-stamp,
+.snack-receipt {
+  color: color-mix(in srgb, var(--snack-accent) 60%, var(--terminal-foreground));
+}
+.snack-receipt {
+  display: block;
+  margin-top: var(--space-sm);
 }
 .snack-play .game-stats {
   gap: var(--space-md) var(--space-xl);
@@ -38,7 +67,7 @@
 .snack-clock > span {
   display: block;
   height: 100%;
-  background: var(--terminal-foreground);
+  background: var(--snack-accent);
 }
 .game-board.snack-board {
   position: relative;
@@ -48,33 +77,67 @@
 }
 .snack-board > svg {
   height: auto;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--snack-accent) 14%, var(--terminal-background)),
+    var(--terminal-background) 77%
+  );
 }
 .snack-board text {
   font-family: var(--font-mono);
   fill: currentColor;
 }
-.snack-scenery {
-  fill: currentColor;
-  fill-opacity: 0.045;
+.snack-sky-detail {
+  fill: var(--terminal-yellow);
+  opacity: 0.55;
 }
-.snack-scenery g path {
-  fill: none;
+.snack-far-hill {
+  fill: var(--snack-accent);
+  opacity: 0.14;
+}
+.snack-near-hill {
+  fill: var(--snack-accent);
+  opacity: 0.22;
+}
+.snack-fence {
+  fill: var(--terminal-background);
   stroke: currentColor;
-  stroke-opacity: 0.1;
-  stroke-width: 3;
+  opacity: 0.23;
+}
+.snack-tree {
+  fill: var(--terminal-green);
+  opacity: 0.42;
+}
+.snack-apples {
+  fill: var(--terminal-red);
 }
 .snack-canopy {
-  fill: none;
-  stroke: currentColor;
-  stroke-opacity: 0.13;
+  fill: var(--terminal-yellow);
+  stroke: var(--snack-accent);
+  opacity: 0.65;
   stroke-width: 1;
 }
+.snack-canopy > path:first-child {
+  fill: none;
+}
 .snack-floor rect {
-  fill: currentColor;
-  fill-opacity: 0.045;
+  fill: var(--snack-accent);
+  fill-opacity: 0.16;
 }
 .snack-floor path {
   stroke: var(--game-line);
+}
+.snack-item.star {
+  color: color-mix(in srgb, var(--terminal-yellow) 72%, var(--terminal-foreground));
+}
+.snack-item.onion {
+  color: color-mix(in srgb, var(--terminal-red) 74%, var(--terminal-foreground));
+}
+.snack-dash-trail {
+  fill: none;
+  stroke: var(--snack-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
 }
 .snack-hazard-ring {
   fill: var(--terminal-background);
@@ -107,16 +170,31 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: calc(var(--space-xxl) * 2) var(--space-md) 0;
+  padding: var(--space-xl) var(--space-md) 0;
   pointer-events: none;
 }
 .snack-overlay-card {
   width: min(360px, 100%);
   text-align: center;
+  word-break: keep-all;
   padding: var(--space-lg-plus) var(--space-md);
   border: var(--border-width-default) solid var(--game-line);
   background: color-mix(in srgb, var(--terminal-background) 96%, transparent);
   border-radius: var(--radius-medium);
+}
+.snack-overlay-card .game-actions {
+  justify-content: center;
+  margin-top: var(--space-sm-plus);
+  pointer-events: auto;
+}
+.snack-overlay-card .game-actions button:first-child {
+  background: var(--terminal-foreground);
+  color: var(--terminal-background);
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-small);
+}
+.snack-play > .game-actions {
+  margin-top: var(--space-sm);
 }
 .snack-eyebrow {
   font-size: var(--font-tiny);
@@ -180,7 +258,7 @@
     margin-right: 0;
   }
   .snack-overlay {
-    padding-top: var(--space-xxxl);
+    padding-top: var(--space-md);
   }
   .snack-overlay-card {
     padding: var(--space-md) var(--space-sm);

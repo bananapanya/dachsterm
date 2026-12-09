@@ -82,15 +82,23 @@ test('star hop, reduced motion, resize, timer and round result', async ({ page }
   await expect(page.getByTestId('game-score')).toHaveText(score!);
   await expect(board).toHaveAttribute('data-x', '180');
   await page.getByRole('button', { name: '계속하기', exact: true }).click();
-  await page.clock.runFor(43000);
+  await page.clock.runFor(14000);
+  await expect(board.locator('.snack-tree')).toHaveCount(2);
+  await expect(page.getByText('2 / 3 · 별 과수원')).toBeVisible();
+  await page.clock.runFor(13500);
+  await expect(page.getByText('3 / 3 · 등불 산책길')).toBeVisible();
+  await expect(page.getByTestId('snack-order')).toContainText('연속으로 받기');
+  await page.clock.runFor(16000);
   await expect(page.getByRole('status')).toContainText('45초 간식 사냥 완료');
   await expect(board).toContainText('잘 먹었습니다!');
   await expect(page.getByTestId('snack-time')).toHaveText('0초');
-  const caught = parseInt(await page.getByTestId('snack-combo').innerText(), 10);
-  const bonus = Math.floor(caught / 3) * 20;
-  expect(bonus).toBeGreaterThan(0);
-  await expect(board).toContainText(`최대 ${caught}개 연속 · 연속 보너스 ${bonus}점`);
-  await expect(page.getByTestId('game-score')).toHaveText((caught * 30 + bonus).toLocaleString());
+  await expect(board).toContainText('완성한 주문 2/3 · 주문 보너스 100점');
+  const card = await board.locator('.snack-overlay-card').innerText();
+  const [, bones, stars] = card.match(/간식 (\d+)개 · 별 (\d+)개/)!;
+  const [, bonus] = card.match(/연속 보너스 (\d+)점/)!;
+  await expect(page.getByTestId('game-score')).toHaveText(
+    (Number(bones) * 10 + Number(stars) * 30 + Number(bonus) + 100).toLocaleString(),
+  );
   const finished = await board.innerHTML();
   await page.clock.runFor(1000);
   expect(await board.innerHTML()).toBe(finished);
@@ -110,6 +118,31 @@ test('streak reward is shown on the catch and restarting clears the round', asyn
   await expect(page.getByTestId('snack-combo')).toHaveText('0개');
   await expect(page.getByTestId('game-score')).toHaveText('0');
   await expect(board.locator('.snack-effect, .snack-item')).toHaveCount(0);
+});
+
+test('dash works from keyboard and button and only recharges during play', async ({ page }) => {
+  const board = await setup(page);
+  const dash = page.getByRole('button', { name: '대시', exact: true });
+  await expect(dash).toBeDisabled();
+  await page.getByRole('button', { name: '게임 시작', exact: true }).click();
+  const start = Number(await board.getAttribute('data-x'));
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.press('Space');
+  await page.keyboard.up('ArrowLeft');
+  await page.clock.runFor(110);
+  expect(Number(await board.getAttribute('data-x'))).toBeLessThan(start - 50);
+  await expect(board.locator('.snack-dash-trail')).toBeVisible();
+  await page.keyboard.press('p');
+  await page.clock.runFor(3000);
+  await expect(page.getByRole('button', { name: '대시 · 2초' })).toBeDisabled();
+  await page.getByRole('button', { name: '계속하기', exact: true }).click();
+  await page.clock.runFor(2100);
+  await dash.click();
+  await expect(board).toBeFocused();
+  await expect(page.getByRole('button', { name: '대시 · 2초' })).toBeDisabled();
+  await page.getByRole('button', { name: '다시 시작', exact: true }).click();
+  await expect(page.getByTestId('snack-order')).toContainText('0/5');
+  await expect(dash).toBeDisabled();
 });
 
 test('closing a playing snack tab releases the board and its falling items', async ({ page }) => {

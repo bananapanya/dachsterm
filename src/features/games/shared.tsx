@@ -143,17 +143,22 @@ export function useBoardWidth(board: RefObject<HTMLDivElement | null>) {
   }, [board]);
   return width;
 }
-export function useFrame(running: boolean, tick: (dt: number) => void) {
+export function useFrame(running: boolean, tick: (dt: number) => void, maxFps?: number) {
   useEffect(() => {
     if (!running) return;
     let previous = performance.now();
+    const interval = maxFps ? 1000 / maxFps : 0;
+    let next = previous + interval;
     let frame: number;
     const animate = (now: number) => {
-      tick((now - previous) / 1000);
-      previous = now;
+      if (now >= next) {
+        tick((now - previous) / 1000);
+        previous = now;
+        next = interval ? now + interval - ((now - next) % interval) : now;
+      }
       frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [running, tick]);
+  }, [running, tick, maxFps]);
 }
