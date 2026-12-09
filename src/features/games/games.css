@@ -1,13 +1,15 @@
 .game-terminal {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: var(--space-lg-plus) var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm-plus);
   background: var(--terminal-background);
   color: var(--terminal-foreground);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--font-small);
-  container-type: inline-size;
+  container: game-pane / size;
   --game-line: color-mix(in srgb, var(--terminal-foreground) 35%, var(--terminal-background));
 }
 .game-terminal[hidden] {
@@ -18,7 +20,7 @@
   color: var(--terminal-foreground);
   background: transparent;
   border: var(--border-width-default) solid var(--game-line);
-  border-radius: 0;
+  border-radius: var(--radius-small);
   padding: var(--space-xs-plus) var(--space-sm-plus);
 }
 .game-terminal button:hover:enabled,
@@ -33,25 +35,140 @@
 .game-terminal-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-md);
-  padding-bottom: var(--space-md);
+  gap: var(--space-sm);
+  padding-bottom: var(--space-xs);
   border-bottom: var(--border-width-default) solid var(--game-line);
 }
-.game-terminal-heading small {
-  font: inherit;
+.game-terminal-heading strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-body);
 }
 .game-terminal-heading button {
+  white-space: nowrap;
+  min-height: 24px;
+  padding: var(--space-xxs) var(--space-xs-plus);
+}
+.game-terminal-heading button:last-child {
   border-color: transparent;
-  padding: var(--space-xs) 0;
+}
+.game-terminal:has(.survivor-hub) .game-tools-toggle {
+  display: none;
 }
 .game-terminal kbd {
   font: inherit;
   margin-left: var(--space-sm);
 }
-.game-play {
-  max-width: 620px;
+.game-layout {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-block: var(--space-xs);
+  grid-template-columns: minmax(0, 1fr) clamp(155px, 24%, 250px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'metrics tools' 'arena tools' 'footer tools';
+  gap: var(--space-xs) var(--space-md);
+}
+.game-interface {
+  display: contents;
+}
+.game-metrics,
+.game-interface > .game-stats,
+.strategy-status,
+.trail-hud {
+  grid-area: metrics;
+  min-width: 0;
+}
+.game-arena {
+  grid-area: arena;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.game-arena > :first-child {
+  box-sizing: border-box;
+  width: min(100cqw, calc(100cqh * var(--board-ratio)), var(--board-limit, 100cqw));
+  aspect-ratio: var(--board-ratio);
+  min-width: 0;
+  min-height: 0;
+}
+.game-tools {
+  grid-area: tools;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-start: var(--border-width-default) solid var(--game-line);
+  padding: var(--space-xs) var(--space-sm-plus);
+  line-height: var(--font-leading-normal);
+}
+.game-footer,
+.game-interface > .strategy-options {
+  grid-area: footer;
+}
+.game-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+@container game-pane (width < 560px) {
+  .game-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 26%);
+    grid-template-areas: 'metrics' 'arena' 'footer' 'tools';
+  }
+  .game-tools {
+    border-inline-start: 0;
+    border-top: var(--border-width-default) solid var(--game-line);
+  }
+}
+.game-terminal[data-tools='closed'] .game-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'metrics' 'arena' 'footer';
+}
+.game-terminal[data-tools='closed'] .game-tools {
+  display: none;
+}
+@container game-pane (max-height: 220px) {
+  .game-terminal[data-tools] .game-layout {
+    grid-template: 'arena controls' minmax(0, 1fr) / minmax(0, 1fr) minmax(100px, 34%);
+    column-gap: var(--space-xs);
+  }
+  .game-interface {
+    grid-area: controls;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .game-interface > * {
+    flex: none;
+  }
+  .game-footer,
+  .game-interface > .strategy-options {
+    order: -1;
+    justify-content: start;
+  }
+  .game-tools {
+    border-inline-start: 0;
+    padding: var(--space-xs) 0;
+    overflow: visible;
+  }
 }
 .dachs-board {
   display: block;
@@ -71,8 +188,8 @@
 }
 .dachs-help {
   font-size: var(--font-small);
-  line-height: var(--font-leading-loose);
-  margin: var(--space-md) 0;
+  line-height: var(--font-leading-normal);
+  margin: var(--space-sm) 0;
 }
 .dachs-touch-controls button {
   min-width: 70px;
@@ -82,8 +199,8 @@
 .game-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-xl);
-  margin: var(--space-lg) 0;
+  gap: var(--space-xs) var(--space-md);
+  margin: 0;
 }
 .game-stats > div {
   display: flex;
@@ -92,7 +209,7 @@
 }
 .game-stats strong {
   font-size: var(--font-small);
-  font-weight: var(--font-weight-normal);
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 .game-board {
@@ -108,23 +225,11 @@
 }
 .game-status {
   font-size: var(--font-small);
-  min-height: 20px;
-  margin: var(--space-lg) 0 var(--space-sm);
+  margin: 0;
+  line-height: var(--font-leading-tight);
 }
-.games-footnote {
-  margin: var(--space-xl) 0 0;
-  font-size: var(--font-caption);
-  line-height: var(--font-leading-loose);
-}
-@media (max-width: 700px) {
-  .game-terminal {
-    padding: var(--space-md);
-  }
-}
-
-/* Adventure art uses the same terminal/theme contract; the mascot retains its original colors. */
 .adventure-play {
-  max-width: 1000px;
+  --board-limit: 1000px;
 }
 .adventure-board {
   position: relative;
@@ -134,7 +239,7 @@
   background: var(--terminal-background);
 }
 .adventure-board > svg {
-  height: auto;
+  height: 100%;
 }
 .adventure-board text {
   font-family: var(--font-ui);

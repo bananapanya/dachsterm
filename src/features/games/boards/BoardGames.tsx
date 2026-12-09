@@ -1,3 +1,4 @@
+import { GameArena } from '../GameArena';
 import { richText, tr } from '../../../lib/i18n';
 import { useMemo, useState } from 'react';
 import { Board, MatchOptions, useComputerTurn, useMatchOptions } from './Board';
@@ -168,12 +169,8 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
       .filter(Boolean)
       .join(' · ');
   return (
-    <section className="strategy-match">
-      <MatchOptions {...options} restart={() => reset()} />
-      <p className="strategy-status" role="status">
-        {status}
-      </p>
-      <div className="strategy-stage">
+    <section className="game-layout strategy-match">
+      <GameArena ratio={chess ? 1 : 0.9}>
         <Board
           game={game}
           name={chess ? tr('games.board.chess') : tr('games.board.janggi')}
@@ -183,7 +180,9 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
           targets={cpu || result ? [] : moves.filter((m) => m.from === selected).map((m) => m.to)}
           choose={choose}
         />
-        <aside className="strategy-guide">
+      </GameArena>
+      <div className="game-interface">
+        <footer className="game-footer">
           {pending && (
             <fieldset>
               <legend>{tr('games.board.promotion')}</legend>
@@ -194,6 +193,12 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
               ))}
             </fieldset>
           )}
+          <MatchOptions {...options} restart={() => reset()} />
+        </footer>
+        <p className="strategy-status" role="status">
+          {status}
+        </p>
+        <aside className="game-tools strategy-guide">
           <p>{tr('games.board.selectPiece')}</p>
           {chess ? (
             <details>
@@ -268,26 +273,8 @@ function OthelloBoard({ active }: { active: boolean }) {
   });
   const name = (s: string) => (s === 'first' ? tr('games.board.black') : tr('games.board.white'));
   return (
-    <section className="strategy-match">
-      <MatchOptions
-        {...options}
-        restart={() => {
-          setState(newOthello());
-          setLast(null);
-        }}
-      />
-      <p className="strategy-status" role="status">
-        {result ??
-          [
-            state.skipped && name(state.skipped) + tr('games.board.mustPass'),
-            tr('games.board.toMove', { side: name(state.turn) }),
-            cpu && tr('games.board.computer'),
-          ]
-            .filter(Boolean)
-            .join(' · ')}{' '}
-        <span>{richText('games.board.discCount', { black: black, white: white })}</span>
-      </p>
-      <div className="strategy-stage">
+    <section className="game-layout strategy-match">
+      <GameArena>
         <Board
           game="othello"
           name={tr('games.board.othello')}
@@ -302,7 +289,27 @@ function OthelloBoard({ active }: { active: boolean }) {
             if (active && !cpu) place(sq);
           }}
         />
-        <aside className="strategy-guide">
+      </GameArena>
+      <div className="game-interface">
+        <MatchOptions
+          {...options}
+          restart={() => {
+            setState(newOthello());
+            setLast(null);
+          }}
+        />
+        <p className="strategy-status" role="status">
+          {result ??
+            [
+              state.skipped && name(state.skipped) + tr('games.board.mustPass'),
+              tr('games.board.toMove', { side: name(state.turn) }),
+              cpu && tr('games.board.computer'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}{' '}
+          <span>{richText('games.board.discCount', { black: black, white: white })}</span>
+        </p>
+        <aside className="game-tools strategy-guide">
           <p>{tr('games.board.othelloInstructions')}</p>
           <details>
             <summary>{tr('games.board.othelloRules')}</summary>

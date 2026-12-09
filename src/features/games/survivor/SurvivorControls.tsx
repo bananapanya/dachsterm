@@ -7,7 +7,6 @@ const pads = [
   [0, -1, '↑'],
   [1, -1, '↗'],
   [-1, 0, '←'],
-  [0, 0, 'P'],
   [1, 0, '→'],
   [-1, 1, '↙'],
   [0, 1, '↓'],
@@ -63,26 +62,19 @@ export function SurvivorPad({
   playing,
   focus,
   pointers,
-  pause,
 }: {
   playing: boolean;
   focus: () => void;
   pointers: Map<number, readonly [number, number]>;
-  pause: () => void;
 }) {
   return (
     <div className="survivor-pad" aria-label={tr('games.survivorGame.8DirectionMovement')}>
       {pads.map(([x, y, label]) => (
         <button
           key={label}
-          aria-label={
-            x || y
-              ? tr('games.survivorGame.movement', { label: label })
-              : tr('games.survivorGame.pause')
-          }
+          aria-label={tr('games.survivorGame.movement', { label })}
           disabled={!playing}
           onPointerDown={(e) => {
-            if (!(x || y)) return;
             e.preventDefault();
             focus();
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -91,9 +83,6 @@ export function SurvivorPad({
           onPointerUp={(e) => pointers.delete(e.pointerId)}
           onPointerCancel={(e) => pointers.delete(e.pointerId)}
           onLostPointerCapture={(e) => pointers.delete(e.pointerId)}
-          onClick={() => {
-            if (!x && !y) pause();
-          }}
         >
           {label}
         </button>

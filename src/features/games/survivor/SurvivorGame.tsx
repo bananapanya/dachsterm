@@ -1,5 +1,6 @@
+import { GameArena } from '../GameArena';
 import { GrowthCards } from './GrowthCards';
-import { waveBeat } from './encounters';
+import { SurvivorHud } from './SurvivorHud';
 import { ItemArt } from './ItemArt';
 import { SurvivorPad, SurvivorLoadout } from './SurvivorControls';
 import { richText, tr } from '../../../lib/i18n';
@@ -12,7 +13,6 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useTheme } from '../../../themes/useTheme';
-import { MAX_LEVEL, xpToNextLevel } from './content';
 import { SurvivorAudio } from './audio';
 import { SurvivorController } from './controller';
 import { drawSurvivor } from './renderer';
@@ -321,7 +321,7 @@ export function SurvivorGame({
   return (
     <section
       ref={root}
-      className="survivor-game"
+      className={run ? 'survivor-game game-layout' : 'survivor-game'}
       aria-label={tr('games.survivorGame.dachsSurvivor')}
       data-phase={phase}
       data-revision={revision}
@@ -352,305 +352,269 @@ export function SurvivorGame({
       }}
     >
       {!run ? (
-        <>
-          <SurvivorHub
-            store={controller.store}
-            onStart={(rev) => start(rev)}
-            onTemporaryStart={() => start(0, true)}
-          />
-        </>
+        <SurvivorHub
+          store={controller.store}
+          onStart={(rev) => start(rev)}
+          onTemporaryStart={() => start(0, true)}
+        />
       ) : (
         <>
-          <div className="survivor-hud" aria-label={tr('games.survivorGame.battleInfo')}>
-            <div>
-              <strong>{richText('games.survivorGame.stage', { index: run.stage.index })}</strong>
-              <span>
-                {run.stage.phase === 'wave'
-                  ? tr('games.survivorWave.status', {
-                      beat: tr(waveBeat(run.stage.waveTicks).label),
-                      value1: Math.max(0, Math.ceil((3600 - run.stage.waveTicks) / 60)),
-                    })
-                  : run.stage.phase === 'bossWarning'
-                    ? tr('games.survivorGame.bossAlert')
-                    : tr('games.survivorGame.bossFight', { value1: time(run.stage.bossTicks) })}
-              </span>
-            </div>
-            <div>
-              <label htmlFor="survivor-hp">
-                HP {Math.ceil(run.player.hp)} / {run.player.stats.maxHp}
-              </label>
-              <progress id="survivor-hp" max={run.player.stats.maxHp} value={run.player.hp} />
-            </div>
-            <div>
-              <label htmlFor="survivor-xp">
-                {richText('games.survivorGame.level', {
-                  level: run.level,
-                  value2:
-                    run.level === MAX_LEVEL
-                      ? 'MAX'
-                      : `XP ${Math.floor(run.xp)} / ${xpToNextLevel(run.level)}`,
-                })}
-              </label>
-              <progress
-                id="survivor-xp"
-                max={run.level === MAX_LEVEL ? 1 : xpToNextLevel(run.level)}
-                value={run.level === MAX_LEVEL ? 1 : run.xp}
+          <GameArena ratio={16 / 9}>
+            <div className="survivor-field">
+              <canvas
+                ref={canvas}
+                tabIndex={phase === 'playing' ? 0 : -1}
+                aria-label={tr('games.survivorGame.survivorBattlefieldMoveWithWasd')}
+                role="img"
+                data-tick={run.tick}
+                data-x={Math.round(run.player.x)}
+                data-y={Math.round(run.player.y)}
+                onPointerDown={() => canvas.current?.focus({ preventScroll: true })}
               />
+              {boss && (
+                <div className="survivor-boss">
+                  <label htmlFor="survivor-boss-hp">
+                    {richText('games.survivorGame.forestTyrantHp', {
+                      value1: Math.ceil(boss.hp),
+                      maxHp: boss.maxHp,
+                    })}
+                  </label>
+                  <progress id="survivor-boss-hp" value={boss.hp} max={boss.maxHp} />
+                </div>
+              )}
+              {phase === 'playing' && (
+                <button
+                  className="survivor-dash"
+                  aria-label={tr('games.survivorSkill.dash')}
+                  aria-keyshortcuts="Space"
+                  aria-disabled={run.tick < run.player.dash.readyTick}
+                  onClick={() => {
+                    gesture();
+                    canvas.current?.focus({ preventScroll: true });
+                    if (run.tick >= run.player.dash.readyTick) pendingDash.current = true;
+                  }}
+                >
+                  <ItemArt item="feet" />
+                  <span>
+                    {tr('games.survivorSkill.dash')}
+                    <small>
+                      {run.player.dash.readyTick > run.tick
+                        ? tr('games.survivorSkill.cooldown', {
+                            seconds: Math.ceil((run.player.dash.readyTick - run.tick) / 60),
+                          })
+                        : 'Space'}
+                    </small>
+                  </span>
+                </button>
+              )}
+              {run.stage.phase === 'bossWarning' && (
+                <p className="survivor-warning" role="status">
+                  {tr('games.survivorGame.theForestTyrantIsApproaching')}
+                </p>
+              )}
+              {phase !== 'playing' && (
+                <div
+                  className={
+                    phase === 'choosing' ? 'survivor-panel survivor-choice' : 'survivor-panel'
+                  }
+                  ref={panel}
+                  role="group"
+                  aria-label={
+                    phase === 'choosing'
+                      ? tr('games.survivorGame.selectGrowthCard')
+                      : phase === 'paused'
+                        ? tr('games.survivorGame.pause')
+                        : phase === 'stageClear'
+                          ? tr('games.survivorGame.stagePassed')
+                          : tr('games.survivorGame.challengeResult')
+                  }
+                >
+                  {phase === 'choosing' && run.choice && (
+                    <>
+                      <header className="survivor-choice-heading">
+                        <h2>
+                          {richText('games.survivorGame.levelGrowthSelection', {
+                            level: run.level,
+                          })}
+                        </h2>
+                        <span>
+                          {run.pendingChoices > 1
+                            ? tr('games.survivorGame.remainingSelectionsTimes', {
+                                pendingChoices: run.pendingChoices,
+                              })
+                            : tr('games.survivorGame.battlePaused')}
+                        </span>
+                      </header>
+                      <GrowthCards
+                        choice={run.choice}
+                        choose={choose}
+                        disabled={controller.saveFailed}
+                      />
+                      <div className="survivor-choice-footer">
+                        <span>
+                          {tr('games.survivorGame.moveWithArrowKeysSelect')}
+                          <small>{tr('games.survivorGame.youMayDrawTheSame')}</small>
+                        </span>
+                        <button
+                          disabled={controller.saveFailed || !run.rerolls}
+                          onClick={() => controller.reroll(choiceId!)}
+                        >
+                          {richText('games.survivorGame.drawAgainRTimes', { rerolls: run.rerolls })}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {phase === 'paused' && (
+                    <>
+                      <h2>{tr('games.survivorGame.pause')}</h2>
+                      <p>{tr('games.survivorGame.movementAttackCardAndTime')}</p>
+                      <button disabled={controller.saveFailed} onClick={resume}>
+                        {tr('games.survivorGame.resume')}
+                      </button>
+                      <button onClick={() => controller.finish('abandoned')}>
+                        {tr('games.survivorGame.giveUpChallengeAndSettle')}
+                      </button>
+                      <p>{tr('games.survivorGame.wasdOrArrowKeysMove')}</p>
+                      <p>{tr('games.survivorGame.sections369Must')}</p>
+                      <p>{tr('games.survivorGame.evolution3MinutesOfCumulative')}</p>
+                    </>
+                  )}
+                  {phase === 'stageClear' && (
+                    <>
+                      <h2>
+                        {richText('games.survivorGame.passedStage', { index: run.stage.index })}
+                      </h2>
+                      <p>
+                        {richText('games.survivorGame.hpCumulativeBossRewardGold', {
+                          value1: Math.ceil(run.player.hp),
+                          maxHp: run.player.stats.maxHp,
+                          bossRewardGold: run.bossRewardGold,
+                        })}
+                      </p>
+                      <p>{tr('games.survivorGame.levelEquipmentHpAndDrops')}</p>
+                      <button
+                        disabled={controller.saveFailed}
+                        onClick={() => {
+                          gesture();
+                          controller.next(stageIndex);
+                        }}
+                      >
+                        {richText('games.survivorGame.nextStage', { value1: run.stage.index + 1 })}
+                      </button>
+                      <button
+                        disabled={controller.saveFailed}
+                        onClick={() => controller.finish('retired', stageIndex)}
+                      >
+                        {tr('games.survivorGame.settleAndReturnToShelter')}
+                      </button>
+                    </>
+                  )}
+                  {phase === 'result' && (
+                    <>
+                      <h2>
+                        {run.result === 'defeat'
+                          ? tr('games.survivorGame.fellInTheForest')
+                          : run.result === 'retired'
+                            ? tr('games.survivorGame.challengeCompleted')
+                            : tr('games.survivorGame.challengeAbandoned')}
+                      </h2>
+                      <p>
+                        {richText('games.survivorGame.highestPassedHighestReachedFights', {
+                          highestCompletedStage: run.highestCompletedStage,
+                          highestReachedStage: run.highestReachedStage,
+                          value3: time(run.tick),
+                          bossesDefeated: run.bossesDefeated,
+                        })}
+                      </p>
+                      <p>
+                        {richText('games.survivorGame.levelKilled', {
+                          level: run.level,
+                          kills: run.kills,
+                        })}
+                      </p>
+                      <p>
+                        {richText('games.survivorGame.collectBossFirstBossGold', {
+                          value1: Math.floor(run.gold),
+                          bossRewardGold: run.bossRewardGold,
+                          firstBossGold,
+                          value4: Math.floor(run.gold) + run.bossRewardGold + firstBossGold,
+                        })}
+                      </p>
+                      <p>
+                        {controller.session.temporary
+                          ? tr('games.survivorGame.temporaryPlayNoPayment')
+                          : controller.session.settled
+                            ? tr('games.survivorGame.settlementSavedActualPaymentTotal', {
+                                value1: settlement?.creditedGold ?? 0,
+                                gold: profile.profile.gold,
+                              })
+                            : tr('games.survivorGame.settlementSavingPendingYouCan')}
+                      </p>
+                      <button
+                        disabled={!controller.session.settled}
+                        onClick={() =>
+                          start(profile.profile.revision, controller.session.temporary)
+                        }
+                      >
+                        {tr('games.survivorGame.restart')}
+                      </button>
+                      <button disabled={!controller.session.settled} onClick={controller.hub}>
+                        {tr('games.survivorGame.shelter')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
-            <div>
-              <span>
-                {richText('games.survivorGame.thisRoundCollectBoss', {
-                  value1: Math.floor(run.gold),
-                  bossRewardGold: run.bossRewardGold,
-                })}
-              </span>
-              <span>
-                {richText('games.survivorGame.permanentBalanceKilled', {
-                  gold: profile.profile.gold,
-                  kills: run.kills,
-                })}
-              </span>
+          </GameArena>
+          <div className="game-interface">
+            <div className="game-metrics">
+              <SurvivorHud
+                run={run}
+                balance={profile.profile.gold}
+                bossTime={time(run.stage.bossTicks)}
+              />
+              {controller.session.temporary && (
+                <p role="status">{tr('games.survivorGame.temporaryPlayNoRewardsOr')}</p>
+              )}
+              {(controller.saveFailed || profile.error) && (
+                <div className="survivor-save-error" role="alert">
+                  <p>
+                    {richText('games.survivorGame.maintainsCurrentResult', {
+                      value1: profile.error ?? tr('games.survivorGame.failedToSaveAndPaused'),
+                    })}
+                  </p>
+                  <button onClick={controller.retry}>{tr('games.survivorGame.retrySave')}</button>
+                </div>
+              )}
             </div>
-          </div>
-          {controller.session.temporary && (
-            <p role="status">{tr('games.survivorGame.temporaryPlayNoRewardsOr')}</p>
-          )}
-          {(controller.saveFailed || profile.error) && (
-            <div className="survivor-save-error" role="alert">
-              <p>
-                {richText('games.survivorGame.maintainsCurrentResult', {
-                  value1: profile.error ?? tr('games.survivorGame.failedToSaveAndPaused'),
-                })}
-              </p>
-              <button onClick={controller.retry}>{tr('games.survivorGame.retrySave')}</button>
-            </div>
-          )}
-          <div className="survivor-field">
-            <canvas
-              ref={canvas}
-              tabIndex={phase === 'playing' ? 0 : -1}
-              aria-label={tr('games.survivorGame.survivorBattlefieldMoveWithWasd')}
-              role="img"
-              data-tick={run.tick}
-              data-x={Math.round(run.player.x)}
-              data-y={Math.round(run.player.y)}
-              onPointerDown={() => canvas.current?.focus({ preventScroll: true })}
-            />
-            {boss && (
-              <div className="survivor-boss">
-                <label htmlFor="survivor-boss-hp">
-                  {richText('games.survivorGame.forestTyrantHp', {
-                    value1: Math.ceil(boss.hp),
-                    maxHp: boss.maxHp,
-                  })}
-                </label>
-                <progress id="survivor-boss-hp" value={boss.hp} max={boss.maxHp} />
-              </div>
-            )}
-            {phase === 'playing' && (
-              <button
-                className="survivor-dash"
-                aria-label={tr('games.survivorSkill.dash')}
-                aria-keyshortcuts="Space"
-                aria-disabled={run.tick < run.player.dash.readyTick}
-                onClick={() => {
+            <aside className="game-tools survivor-controls">
+              <SurvivorPad
+                playing={phase === 'playing'}
+                pointers={input.pointers}
+                focus={() => {
                   gesture();
                   canvas.current?.focus({ preventScroll: true });
-                  if (run.tick >= run.player.dash.readyTick) pendingDash.current = true;
                 }}
-              >
-                <ItemArt item="feet" />
-                <span>
-                  {tr('games.survivorSkill.dash')}
-                  <small>
-                    {run.player.dash.readyTick > run.tick
-                      ? tr('games.survivorSkill.cooldown', {
-                          seconds: Math.ceil((run.player.dash.readyTick - run.tick) / 60),
-                        })
-                      : 'Space'}
-                  </small>
-                </span>
-              </button>
-            )}
-            {run.stage.phase === 'bossWarning' && (
-              <p className="survivor-warning" role="status">
-                {tr('games.survivorGame.theForestTyrantIsApproaching')}
-              </p>
-            )}
-            {phase !== 'playing' && (
-              <div
-                className={
-                  phase === 'choosing' ? 'survivor-panel survivor-choice' : 'survivor-panel'
-                }
-                ref={panel}
-                role="group"
-                aria-label={
-                  phase === 'choosing'
-                    ? tr('games.survivorGame.selectGrowthCard')
-                    : phase === 'paused'
-                      ? tr('games.survivorGame.pause')
-                      : phase === 'stageClear'
-                        ? tr('games.survivorGame.stagePassed')
-                        : tr('games.survivorGame.challengeResult')
-                }
-              >
-                {phase === 'choosing' && run.choice && (
-                  <>
-                    <header className="survivor-choice-heading">
-                      <h2>
-                        {richText('games.survivorGame.levelGrowthSelection', { level: run.level })}
-                      </h2>
-                      <span>
-                        {run.pendingChoices > 1
-                          ? tr('games.survivorGame.remainingSelectionsTimes', {
-                              pendingChoices: run.pendingChoices,
-                            })
-                          : tr('games.survivorGame.battlePaused')}
-                      </span>
-                    </header>
-                    <GrowthCards
-                      choice={run.choice}
-                      choose={choose}
-                      disabled={controller.saveFailed}
-                    />
-                    <div className="survivor-choice-footer">
-                      <span>
-                        {tr('games.survivorGame.moveWithArrowKeysSelect')}
-                        <small>{tr('games.survivorGame.youMayDrawTheSame')}</small>
-                      </span>
-                      <button
-                        disabled={controller.saveFailed || !run.rerolls}
-                        onClick={() => controller.reroll(choiceId!)}
-                      >
-                        {richText('games.survivorGame.drawAgainRTimes', { rerolls: run.rerolls })}
-                      </button>
-                    </div>
-                  </>
-                )}
-                {phase === 'paused' && (
-                  <>
-                    <h2>{tr('games.survivorGame.pause')}</h2>
-                    <p>{tr('games.survivorGame.movementAttackCardAndTime')}</p>
-                    <button disabled={controller.saveFailed} onClick={resume}>
-                      {tr('games.survivorGame.resume')}
-                    </button>
-                    <button onClick={() => controller.finish('abandoned')}>
-                      {tr('games.survivorGame.giveUpChallengeAndSettle')}
-                    </button>
-                    <p>{tr('games.survivorGame.wasdOrArrowKeysMove')}</p>
-                    <p>{tr('games.survivorGame.sections369Must')}</p>
-                    <p>{tr('games.survivorGame.evolution3MinutesOfCumulative')}</p>
-                  </>
-                )}
-                {phase === 'stageClear' && (
-                  <>
-                    <h2>
-                      {richText('games.survivorGame.passedStage', { index: run.stage.index })}
-                    </h2>
-                    <p>
-                      {richText('games.survivorGame.hpCumulativeBossRewardGold', {
-                        value1: Math.ceil(run.player.hp),
-                        maxHp: run.player.stats.maxHp,
-                        bossRewardGold: run.bossRewardGold,
-                      })}
-                    </p>
-                    <p>{tr('games.survivorGame.levelEquipmentHpAndDrops')}</p>
-                    <button
-                      disabled={controller.saveFailed}
-                      onClick={() => {
-                        gesture();
-                        controller.next(stageIndex);
-                      }}
-                    >
-                      {richText('games.survivorGame.nextStage', { value1: run.stage.index + 1 })}
-                    </button>
-                    <button
-                      disabled={controller.saveFailed}
-                      onClick={() => controller.finish('retired', stageIndex)}
-                    >
-                      {tr('games.survivorGame.settleAndReturnToShelter')}
-                    </button>
-                  </>
-                )}
-                {phase === 'result' && (
-                  <>
-                    <h2>
-                      {run.result === 'defeat'
-                        ? tr('games.survivorGame.fellInTheForest')
-                        : run.result === 'retired'
-                          ? tr('games.survivorGame.challengeCompleted')
-                          : tr('games.survivorGame.challengeAbandoned')}
-                    </h2>
-                    <p>
-                      {richText('games.survivorGame.highestPassedHighestReachedFights', {
-                        highestCompletedStage: run.highestCompletedStage,
-                        highestReachedStage: run.highestReachedStage,
-                        value3: time(run.tick),
-                        bossesDefeated: run.bossesDefeated,
-                      })}
-                    </p>
-                    <p>
-                      {richText('games.survivorGame.levelKilled', {
-                        level: run.level,
-                        kills: run.kills,
-                      })}
-                    </p>
-                    <p>
-                      {richText('games.survivorGame.collectBossFirstBossGold', {
-                        value1: Math.floor(run.gold),
-                        bossRewardGold: run.bossRewardGold,
-                        firstBossGold,
-                        value4: Math.floor(run.gold) + run.bossRewardGold + firstBossGold,
-                      })}
-                    </p>
-                    <p>
-                      {controller.session.temporary
-                        ? tr('games.survivorGame.temporaryPlayNoPayment')
-                        : controller.session.settled
-                          ? tr('games.survivorGame.settlementSavedActualPaymentTotal', {
-                              value1: settlement?.creditedGold ?? 0,
-                              gold: profile.profile.gold,
-                            })
-                          : tr('games.survivorGame.settlementSavingPendingYouCan')}
-                    </p>
-                    <button
-                      disabled={!controller.session.settled}
-                      onClick={() => start(profile.profile.revision, controller.session.temporary)}
-                    >
-                      {tr('games.survivorGame.restart')}
-                    </button>
-                    <button disabled={!controller.session.settled} onClick={controller.hub}>
-                      {tr('games.survivorGame.shelter')}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-          <SurvivorLoadout weapons={run.weapons} abilities={run.abilities} />
-          <div className="survivor-controls">
-            <SurvivorPad
-              playing={phase === 'playing'}
-              pointers={input.pointers}
-              pause={controller.pause}
-              focus={() => {
-                gesture();
-                canvas.current?.focus({ preventScroll: true });
-              }}
-            />
-            <div>
-              <button onClick={toggleMute} aria-pressed={muted}>
-                {richText('games.survivorGame.soundEffectM', {
-                  value1: muted ? tr('games.survivorGame.off') : tr('games.survivorGame.on'),
-                })}
-              </button>
+              />
+              <SurvivorLoadout weapons={run.weapons} abilities={run.abilities} />
               <p>
                 {richText('games.survivorGame.cumulativeFightsPausePEsc', {
                   value1: time(run.tick),
                 })}
               </p>
               <p>{tr('games.survivorGame.goldTreatRedDashedLine')}</p>
-            </div>
+            </aside>
+            <footer className="game-footer">
+              <button disabled={phase !== 'playing'} onClick={controller.pause}>
+                {tr('games.survivorGame.pause')}
+              </button>
+              <button onClick={toggleMute} aria-pressed={muted}>
+                {richText('games.survivorGame.soundEffectM', {
+                  value1: muted ? tr('games.survivorGame.off') : tr('games.survivorGame.on'),
+                })}
+              </button>
+            </footer>
           </div>
         </>
       )}

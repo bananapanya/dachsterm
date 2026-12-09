@@ -1,3 +1,4 @@
+import { GameArena } from './GameArena';
 import { tr } from '../../lib/i18n';
 import { useRef, useState, type CSSProperties } from 'react';
 import { newTiles, moveTiles } from './tiles';
@@ -19,9 +20,8 @@ export function TilesGame() {
   };
   const swipe = useBoardSwipe(move);
   return (
-    <section className="game-play classic-play">
-      <Stats score={state.score} best={best} />
-      <div className="game-stage">
+    <section className="game-layout classic-play">
+      <GameArena>
         <div
           {...swipe}
           ref={board}
@@ -83,34 +83,39 @@ export function TilesGame() {
             );
           })}
         </div>
-        <aside className="game-guide">
+      </GameArena>
+      <div className="game-interface">
+        <Stats score={state.score} best={best} />
+        <aside className="game-tools game-guide">
           <h3>{tr('games.gamePane.controls')}</h3>
           <p>{tr('games.board.tilesInstructions')}</p>
           <p>{tr('games.gamePane.keepChallengingAfterCreating2048')}</p>
           <DirectionPad move={move} />
         </aside>
-      </div>
-      <p className="game-status" role="status">
-        {state.over
-          ? tr('games.gamePane.noMoreMovesAvailableTry')
-          : state.won
-            ? tr('games.gamePane.2048AchievedChallengeHigherNumbers')
-            : state.turn
-              ? tr('games.board.tilesProgress', {
-                  moves: String(state.turn),
-                  highest: String(Math.max(...state.cells)),
-                })
-              : tr('games.gamePane.useArrowKeysOrDirection')}
-      </p>
-      <div className="game-actions">
-        <button
-          onClick={() => {
-            setState(newTiles());
-            board.current?.focus();
-          }}
-        >
-          {tr('games.survivorGame.restart')}
-        </button>
+        <footer className="game-footer">
+          <p className="game-status" role="status">
+            {state.over
+              ? tr('games.gamePane.noMoreMovesAvailableTry')
+              : state.won
+                ? tr('games.gamePane.2048AchievedChallengeHigherNumbers')
+                : state.turn
+                  ? tr('games.board.tilesProgress', {
+                      moves: String(state.turn),
+                      highest: String(Math.max(...state.cells)),
+                    })
+                  : tr('games.gamePane.useArrowKeysOrDirection')}
+          </p>
+          <div className="game-actions">
+            <button
+              onClick={() => {
+                setState(newTiles());
+                board.current?.focus();
+              }}
+            >
+              {tr('games.survivorGame.restart')}
+            </button>
+          </div>
+        </footer>
       </div>
     </section>
   );

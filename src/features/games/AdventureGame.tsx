@@ -1,9 +1,11 @@
+import { AdventureMapOptions } from './AdventureMapOptions';
+import { GameArena } from './GameArena';
 import { AdventureEffects } from './AdventureEffects';
 import { AdventureRoundStatus } from './AdventureRoundStatus';
 import { richText, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DachsSprite } from './DachsSprite';
-import { RoundControls, useBest, useRound, useBoardWidth, useFrame } from './shared';
+import { RoundControls, useBest, useRound, useArenaWidth, useFrame } from './shared';
 import {
   ADVENTURE_FLOOR as FLOOR,
   ADVENTURE_HEIGHT,
@@ -15,7 +17,7 @@ import {
   adventureMotion,
   type AdventureInput,
 } from './adventureEngine';
-import { BIOMES, randomAdventureSeed } from './adventureLevels';
+import { randomAdventureSeed } from './adventureLevels';
 import {
   AdventureTerrain,
   AdventurePickups,
@@ -28,10 +30,10 @@ import type { Trail } from './adventureGuardian';
 import { useAdventureAudio } from './adventureAudio';
 export function DachsAdventureGame({ active }: { active: boolean }) {
   const [state, setState] = useState(() => newAdventure(randomAdventureSeed()));
-  const [seedText, setSeedText] = useState(String(state.level.seed));
   const level = state.level;
+  const [seedText, setSeedText] = useState(String(level.seed));
   const { board, ...round } = useRound(active);
-  const actualWidth = useBoardWidth(board);
+  const actualWidth = useArenaWidth(board);
   const width = Math.max(480, actualWidth);
   const best = useBest('adventure', Math.floor(state.distance));
   const playing = active && round.phase === 'playing' && !state.over;
@@ -126,7 +128,7 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
   };
   return (
     <section
-      className="game-play dachs-play adventure-play"
+      className="game-layout adventure-play"
       data-biome={level.biome}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
@@ -135,324 +137,290 @@ export function DachsAdventureGame({ active }: { active: boolean }) {
         }
       }}
     >
-      <header className="adventure-heading">
-        <div>
-          <span>{tr('games.adventureGame.stage', { index: level.index + 1 })}</span>
-          <h2>{level.name}</h2>
-        </div>
-        <fieldset className="trail-picker" disabled={round.phase !== 'ready'}>
-          <legend>{tr('games.adventureGame.difficulty')}</legend>
-          {(['easy', 'normal', 'hard'] as const).map((trail) => (
-            <button
-              key={trail}
-              aria-pressed={state.trail === trail}
-              onClick={() => loadMap(level.seed, level.index, trail)}
-            >
-              {tr(`games.adventureGame.${trail}`)}
-            </button>
-          ))}
-        </fieldset>
-      </header>
-      <details className="adventure-map-options">
-        <summary>{tr('games.adventureGame.mapSelectionReplayWithSeed')}</summary>
-        <p>
-          {tr('games.adventureGame.randomAdventureSeed', { seed: level.seed })} ·{' '}
-          {tr('games.adventureGame.sameSeedAndSectionResults')}
-        </p>
-        <div className="game-actions">
-          {BIOMES.map((b, i) => (
-            <button
-              key={b.id}
-              disabled={playing}
-              aria-pressed={level.biome === b.id}
-              onClick={() => loadMap(level.seed, i)}
-            >
-              {b.name}
-            </button>
-          ))}
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!playing && /^\d{1,10}$/.test(seedText) && Number(seedText) <= 4294967295)
-              loadMap(Number(seedText));
+      <GameArena ratio={width / ADVENTURE_HEIGHT}>
+        <div
+          ref={board}
+          className="game-board dachs-board adventure-board"
+          tabIndex={0}
+          role="group"
+          aria-label={tr('games.adventureGame.dachssAdventureGame')}
+          data-seed={level.seed}
+          data-level={level.index}
+          data-x={Math.round(state.x)}
+          data-y={Math.round(state.y)}
+          data-camera={Math.round(camera)}
+          data-motion={motion}
+          data-facing={state.facing}
+          data-checkpoint={state.checkpoint}
+          data-trail={state.trail}
+          data-boss={state.boss.mode}
+          data-attack={state.boss.move}
+          data-target-x={Math.round(state.boss.targetX)}
+          data-boss-health={state.boss.health}
+          data-boss-x={Math.round(state.boss.x)}
+          data-boss-y={Math.round(state.boss.y)}
+          data-hitstop={state.hitstop > 0}
+          onBlur={clear}
+          onKeyUp={(e) => {
+            const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+            if (
+              [
+                'ArrowLeft',
+                'ArrowRight',
+                'a',
+                'd',
+                ' ',
+                'ArrowUp',
+                'w',
+                'j',
+                'x',
+                'p',
+                'ArrowDown',
+                's',
+                'm',
+              ].includes(key)
+            ) {
+              e.stopPropagation();
+              held.current.delete(key);
+              syncDirection();
+            }
           }}
-        >
-          <label>
-            {tr('games.adventureGame.mapSeed')}{' '}
-            <input
-              aria-label={tr('games.adventureGame.mapSeed')}
-              inputMode="numeric"
-              pattern="[0-9]{1,10}"
-              required
-              value={seedText}
-              disabled={playing}
-              onChange={(e) => setSeedText(e.target.value)}
-            />
-          </label>
-          <button
-            disabled={playing || !/^\d{1,10}$/.test(seedText) || Number(seedText) > 4294967295}
-          >
-            {tr('games.adventureGame.generateWithSeed')}
-          </button>
-          <button type="button" disabled={playing} onClick={() => loadMap(randomAdventureSeed())}>
-            {tr('games.adventureGame.newRandomMap')}
-          </button>
-        </form>
-        {playing && <p>{tr('games.adventureGame.pauseToChangeTheMap')}</p>}
-      </details>
-      <AdventureHud state={state} best={best} />
-      <div
-        ref={board}
-        className="game-board dachs-board adventure-board"
-        tabIndex={0}
-        role="group"
-        aria-label={tr('games.adventureGame.dachssAdventureGame')}
-        data-seed={level.seed}
-        data-level={level.index}
-        data-x={Math.round(state.x)}
-        data-y={Math.round(state.y)}
-        data-camera={Math.round(camera)}
-        data-motion={motion}
-        data-facing={state.facing}
-        data-checkpoint={state.checkpoint}
-        data-trail={state.trail}
-        data-boss={state.boss.mode}
-        data-attack={state.boss.move}
-        data-target-x={Math.round(state.boss.targetX)}
-        data-boss-health={state.boss.health}
-        data-boss-x={Math.round(state.boss.x)}
-        data-boss-y={Math.round(state.boss.y)}
-        data-hitstop={state.hitstop > 0}
-        onBlur={clear}
-        onKeyUp={(e) => {
-          const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-          if (
-            [
-              'ArrowLeft',
-              'ArrowRight',
-              'a',
-              'd',
-              ' ',
-              'ArrowUp',
-              'w',
-              'j',
-              'x',
-              'p',
-              'ArrowDown',
-              's',
-              'm',
-            ].includes(key)
-          ) {
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+            const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+            if (
+              ![
+                'ArrowLeft',
+                'ArrowRight',
+                'a',
+                'd',
+                ' ',
+                'ArrowUp',
+                'w',
+                'j',
+                'x',
+                'p',
+                'ArrowDown',
+                's',
+                'm',
+              ].includes(key)
+            )
+              return;
+            e.preventDefault();
             e.stopPropagation();
-            held.current.delete(key);
+            if (!active) return;
+            sound.unlock();
+            if (key === 'm') {
+              if (!e.repeat) sound.toggle();
+              return;
+            }
+            if (key === 'p') {
+              if (e.repeat || state.over) return;
+              clear();
+              if (round.phase === 'paused') round.start();
+              else round.pause();
+              return;
+            }
+            if (!playing) {
+              if (key === ' ' && !e.repeat) continueGame();
+              return;
+            }
+            held.current.add(key);
             syncDirection();
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
-          const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-          if (
-            ![
-              'ArrowLeft',
-              'ArrowRight',
-              'a',
-              'd',
-              ' ',
-              'ArrowUp',
-              'w',
-              'j',
-              'x',
-              'p',
-              'ArrowDown',
-              's',
-              'm',
-            ].includes(key)
-          )
-            return;
-          e.preventDefault();
-          e.stopPropagation();
-          if (!active) return;
-          sound.unlock();
-          if (key === 'm') {
-            if (!e.repeat) sound.toggle();
-            return;
-          }
-          if (key === 'p') {
-            if (e.repeat || state.over) return;
-            clear();
-            if (round.phase === 'paused') round.start();
-            else round.pause();
-            return;
-          }
-          if (!playing) {
-            if (key === ' ' && !e.repeat) continueGame();
-            return;
-          }
-          held.current.add(key);
-          syncDirection();
-          if (!e.repeat && ['ArrowUp', 'w'].includes(key)) action('jump');
-          if (!e.repeat && [' ', 'j', 'x'].includes(key)) action('bite');
-          if (!e.repeat && ['ArrowDown', 's'].includes(key)) action('stomp');
-        }}
-        onPointerDown={() => board.current?.focus()}
-      >
-        <svg
-          viewBox={`0 0 ${width} ${ADVENTURE_HEIGHT}`}
-          role="img"
-          aria-label={tr('games.adventureGame.exploreLeftAndRightJump')}
+            if (!e.repeat && ['ArrowUp', 'w'].includes(key)) action('jump');
+            if (!e.repeat && [' ', 'j', 'x'].includes(key)) action('bite');
+            if (!e.repeat && ['ArrowDown', 's'].includes(key)) action('stomp');
+          }}
+          onPointerDown={() => board.current?.focus()}
         >
-          <g
-            className="adventure-impact-camera"
-            transform={`translate(${Math.sin(state.impact * 140) * state.impact * 16},${Math.cos(state.impact * 170) * state.impact * 8})`}
+          <svg
+            viewBox={`0 0 ${width} ${ADVENTURE_HEIGHT}`}
+            role="img"
+            aria-label={tr('games.adventureGame.exploreLeftAndRightJump')}
           >
-            <AdventureScenery
-              biome={level.biome}
-              end={level.end}
-              camera={camera}
-              width={width}
-              elapsed={state.elapsed}
-            />
             <g
-              transform={`translate(0,${FLOOR * (1 - zoom)}) scale(${zoom}) translate(${-camera},0)`}
+              className="adventure-impact-camera"
+              transform={`translate(${Math.sin(state.impact * 140) * state.impact * 16},${Math.cos(state.impact * 170) * state.impact * 8})`}
             >
-              <AdventureTerrain state={state} />
-              <AdventurePickups state={state} inView={inView} />
-              <AdventureEnemies state={state} inView={inView} />
-              {(state.boss.mode !== 'dormant' || inView(state.boss.x)) && (
-                <AdventureBossView state={state} />
-              )}
-              <ellipse
-                className="adventure-shadow"
-                cx={state.x}
-                cy={FLOOR + 3}
-                rx={Math.max(12, 32 - state.y / 9)}
-                ry="4"
+              <AdventureScenery
+                biome={level.biome}
+                end={level.end}
+                camera={camera}
+                width={width}
+                elapsed={state.elapsed}
               />
               <g
-                transform={`translate(${state.x},${FLOOR - state.y}) scale(${state.facing},1)`}
-                opacity={state.shield > 0 && Math.floor(state.elapsed * 14) % 2 ? 0.4 : 1}
+                transform={`translate(0,${FLOOR * (1 - zoom)}) scale(${zoom}) translate(${-camera},0)`}
               >
-                {state.stomping && (
-                  <path
-                    className="adventure-stomp-trail"
-                    d="M-24 -110v36M0 -120v36M24 -110v36M-17 8L0 24 17 8"
-                  />
+                <AdventureTerrain state={state} />
+                <AdventurePickups state={state} inView={inView} />
+                <AdventureEnemies state={state} inView={inView} />
+                {(state.boss.mode !== 'dormant' || inView(state.boss.x)) && (
+                  <AdventureBossView state={state} />
                 )}
-                {running && (
-                  <path
-                    className="adventure-dust"
-                    d={`M-35 -3h-13 M-40 -10h${-8 - Math.abs(stride) * 10}`}
-                  />
-                )}
+                <ellipse
+                  className="adventure-shadow"
+                  cx={state.x}
+                  cy={FLOOR + 3}
+                  rx={Math.max(12, 32 - state.y / 9)}
+                  ry="4"
+                />
                 <g
-                  transform={`translate(${motion === 'bite' ? 10 : 0},${-bounce}) rotate(${lean}) scale(${motion === 'bite' ? '1.16,0.86' : running ? `1,${1 - Math.abs(stride) * 0.035}` : '1,1'})`}
+                  transform={`translate(${state.x},${FLOOR - state.y}) scale(${state.facing},1)`}
+                  opacity={state.shield > 0 && Math.floor(state.elapsed * 14) % 2 ? 0.4 : 1}
                 >
-                  <DachsSprite frame={sprite} className="adventure-sprite" />
-                </g>
-                {state.attack > 0 && (
-                  <g className="adventure-bite">
-                    <path d="M46 -65Q104 -40 55 -12 M58 -59L69 -46 81 -46 M64 -23L73 -36 87 -35" />
+                  {state.stomping && (
+                    <path
+                      className="adventure-stomp-trail"
+                      d="M-24 -110v36M0 -120v36M24 -110v36M-17 8L0 24 17 8"
+                    />
+                  )}
+                  {running && (
+                    <path
+                      className="adventure-dust"
+                      d={`M-35 -3h-13 M-40 -10h${-8 - Math.abs(stride) * 10}`}
+                    />
+                  )}
+                  <g
+                    transform={`translate(${motion === 'bite' ? 10 : 0},${-bounce}) rotate(${lean}) scale(${motion === 'bite' ? '1.16,0.86' : running ? `1,${1 - Math.abs(stride) * 0.035}` : '1,1'})`}
+                  >
+                    <DachsSprite frame={sprite} className="adventure-sprite" />
                   </g>
-                )}
+                  {state.attack > 0 && (
+                    <g className="adventure-bite">
+                      <path d="M46 -65Q104 -40 55 -12 M58 -59L69 -46 81 -46 M64 -23L73 -36 87 -35" />
+                    </g>
+                  )}
+                </g>
+                <AdventureEffects effects={state.effects} />
               </g>
-              <AdventureEffects effects={state.effects} />
             </g>
-          </g>
-        </svg>
-        {state.boss.mode !== 'dormant' && round.phase === 'playing' && !state.over && (
-          <GuardianHud state={state} />
-        )}
-        {(round.phase !== 'playing' || state.over) && (
-          <AdventureOverlay state={state} phase={round.phase} onContinue={continueGame} />
-        )}
-      </div>
-      <p className="dachs-help">
-        {tr('games.adventureGame.aDMoveWJump')}
-        <br />
-        {level.hint}
-      </p>
-      <div className="game-actions dachs-touch-controls adventure-controls">
-        {([-1, 1] as const).map((direction) => (
+          </svg>
+          {state.boss.mode !== 'dormant' && round.phase === 'playing' && !state.over && (
+            <GuardianHud state={state} />
+          )}
+          {(round.phase !== 'playing' || state.over) && (
+            <AdventureOverlay state={state} phase={round.phase} onContinue={continueGame} />
+          )}
+        </div>
+      </GameArena>
+      <div className="game-interface">
+        <AdventureHud state={state} best={best} />
+        <aside className="game-tools">
+          <div className="game-actions dachs-touch-controls adventure-controls">
+            {([-1, 1] as const).map((direction) => (
+              <button
+                key={direction}
+                disabled={!playing}
+                aria-label={
+                  direction < 0
+                    ? tr('games.adventureGame.moveLeft')
+                    : tr('games.adventureGame.moveRight')
+                }
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  board.current?.focus();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  pointers.current.set(e.pointerId, direction);
+                  syncDirection();
+                }}
+                onPointerUp={releaseDirection}
+                onPointerCancel={releaseDirection}
+                onLostPointerCapture={releaseDirection}
+                onClick={(e) => {
+                  if (e.detail === 0 && playing) {
+                    setState((s) => stepAdventure(s, 0.05, { direction }));
+                    board.current?.focus();
+                  }
+                }}
+              >
+                {direction < 0
+                  ? tr('games.adventureGame.moveLeft2')
+                  : tr('games.adventureGame.moveRight2')}
+              </button>
+            ))}
+            {(['jump', 'bite', 'stomp'] as const).map((kind) => (
+              <button
+                key={kind}
+                disabled={!playing}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  action(kind);
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) action(kind);
+                }}
+              >
+                {kind === 'jump'
+                  ? tr('games.adventureGame.jumpUp')
+                  : kind === 'bite'
+                    ? tr('games.adventureGame.waterAttack')
+                    : tr('games.adventureGame.stepDown')}
+              </button>
+            ))}
+          </div>
+          <header className="adventure-heading">
+            <div>
+              <span>{tr('games.adventureGame.stage', { index: level.index + 1 })}</span>
+              <h2>{level.name}</h2>
+            </div>
+            <fieldset className="trail-picker" disabled={round.phase !== 'ready'}>
+              <legend>{tr('games.adventureGame.difficulty')}</legend>
+              {(['easy', 'normal', 'hard'] as const).map((trail) => (
+                <button
+                  key={trail}
+                  aria-pressed={state.trail === trail}
+                  onClick={() => loadMap(level.seed, level.index, trail)}
+                >
+                  {tr(`games.adventureGame.${trail}`)}
+                </button>
+              ))}
+            </fieldset>
+          </header>
+          <AdventureMapOptions
+            seedText={seedText}
+            setSeedText={setSeedText}
+            seed={level.seed}
+            biome={level.biome}
+            playing={playing}
+            loadMap={loadMap}
+          />
+          <p className="dachs-help">
+            {tr('games.adventureGame.aDMoveWJump')}
+            <br />
+            {level.hint}
+          </p>
+        </aside>
+        <footer className="game-footer trail-footer">
           <button
-            key={direction}
-            disabled={!playing}
-            aria-label={
-              direction < 0
-                ? tr('games.adventureGame.moveLeft')
-                : tr('games.adventureGame.moveRight')
-            }
-            onPointerDown={(e) => {
-              e.preventDefault();
+            className="adventure-sound"
+            aria-pressed={!sound.muted}
+            onClick={() => {
+              sound.toggle();
               board.current?.focus();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              pointers.current.set(e.pointerId, direction);
-              syncDirection();
-            }}
-            onPointerUp={releaseDirection}
-            onPointerCancel={releaseDirection}
-            onLostPointerCapture={releaseDirection}
-            onClick={(e) => {
-              if (e.detail === 0 && playing) {
-                setState((s) => stepAdventure(s, 0.05, { direction }));
-                board.current?.focus();
-              }
             }}
           >
-            {direction < 0
-              ? tr('games.adventureGame.moveLeft2')
-              : tr('games.adventureGame.moveRight2')}
+            {richText('games.adventureGame.soundEffectM', {
+              value1: sound.muted ? tr('games.adventureGame.off') : tr('games.adventureGame.on'),
+            })}
           </button>
-        ))}
-        {(['jump', 'bite', 'stomp'] as const).map((kind) => (
-          <button
-            key={kind}
-            disabled={!playing}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              action(kind);
+          <RoundControls
+            round={{
+              ...round,
+              start: () => {
+                sound.unlock();
+                round.start();
+              },
             }}
-            onClick={(e) => {
-              if (e.detail === 0) action(kind);
+            over={state.over}
+            restart={() => {
+              clear();
+              setState(newAdventure(level.seed, level.index, state.trail));
             }}
-          >
-            {kind === 'jump'
-              ? tr('games.adventureGame.jumpUp')
-              : kind === 'bite'
-                ? tr('games.adventureGame.waterAttack')
-                : tr('games.adventureGame.stepDown')}
-          </button>
-        ))}
+          />
+          <AdventureRoundStatus state={state} phase={round.phase} continueGame={continueGame} />
+        </footer>
       </div>
-      <div className="trail-footer">
-        <button
-          className="adventure-sound"
-          aria-pressed={!sound.muted}
-          onClick={() => {
-            sound.toggle();
-            board.current?.focus();
-          }}
-        >
-          {richText('games.adventureGame.soundEffectM', {
-            value1: sound.muted ? tr('games.adventureGame.off') : tr('games.adventureGame.on'),
-          })}
-        </button>
-        <RoundControls
-          round={{
-            ...round,
-            start: () => {
-              sound.unlock();
-              round.start();
-            },
-          }}
-          over={state.over}
-          restart={() => {
-            clear();
-            setState(newAdventure(level.seed, level.index, state.trail));
-          }}
-        />
-      </div>
-      <AdventureRoundStatus state={state} phase={round.phase} continueGame={continueGame} />
     </section>
   );
 }

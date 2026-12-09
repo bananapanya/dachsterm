@@ -1,3 +1,4 @@
+import { GameArena } from './GameArena';
 import { tr } from '../../lib/i18n';
 import { useCallback, useState, type CSSProperties } from 'react';
 import { BLOCK_SHAPES, newBlocks, moveBlocks, ghostPiece, type BlockAction } from './engines';
@@ -54,20 +55,12 @@ export function BlocksGame({ active }: { active: boolean }) {
   }
   return (
     <section
-      className="game-play classic-play"
+      className="game-layout classic-play"
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) round.pause();
       }}
     >
-      <Stats score={state.score} best={best}>
-        <div>
-          <span>{tr('games.gamePane.lineLevel')}</span>
-          <strong>
-            {state.lines} / {1 + Math.floor(state.lines / 10)}
-          </strong>
-        </div>
-      </Stats>
-      <div className="game-stage">
+      <GameArena ratio={0.5}>
         <div
           className="game-board blocks-board"
           ref={board}
@@ -100,7 +93,17 @@ export function BlocksGame({ active }: { active: boolean }) {
             row.map((cell, x) => <span key={`${x}-${y}`} className={`block-cell block-${cell}`} />),
           )}
         </div>
-        <aside className="game-guide">
+      </GameArena>
+      <div className="game-interface">
+        <Stats score={state.score} best={best}>
+          <div>
+            <span>{tr('games.gamePane.lineLevel')}</span>
+            <strong>
+              {state.lines} / {1 + Math.floor(state.lines / 10)}
+            </strong>
+          </div>
+        </Stats>
+        <aside className="game-tools game-guide">
           <div className="piece-rack">
             <PiecePreview index={state.bag[0]} label={tr('games.gamePane.nextBlock')} />
             <PiecePreview index={state.held} label={tr('games.board.heldPiece')} />
@@ -129,11 +132,13 @@ export function BlocksGame({ active }: { active: boolean }) {
             {tr('games.gamePane.dropImmediately')}
           </button>
         </aside>
+        <footer className="game-footer">
+          <p className="game-status" role="status">
+            {phaseText(round.phase, state.over)}
+          </p>
+          <RoundControls round={round} over={state.over} restart={() => setState(newBlocks())} />
+        </footer>
       </div>
-      <p className="game-status" role="status">
-        {phaseText(round.phase, state.over)}
-      </p>
-      <RoundControls round={round} over={state.over} restart={() => setState(newBlocks())} />
     </section>
   );
 }

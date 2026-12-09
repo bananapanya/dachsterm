@@ -107,7 +107,12 @@ function Fixture() {
       {closed ? (
         <p>탭 닫힘</p>
       ) : (
-        <main className="game-terminal" hidden={!active} inert={!active}>
+        <main
+          className="game-terminal"
+          style={{ height: 'calc(100dvh - 48px)' }}
+          hidden={!active}
+          inert={!active}
+        >
           <SurvivorGame active={active} controller={controller} />
         </main>
       )}

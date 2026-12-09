@@ -1,3 +1,4 @@
+import { GameArena } from './GameArena';
 import { richText, tr } from '../../lib/i18n';
 import { useState } from 'react';
 import { MINE_COUNT, newMines, playMines } from './engines';
@@ -10,21 +11,8 @@ export function MinesGame() {
   const best = useBest('mines', state.won ? state.moves : 0, true);
   const flags = state.cells.filter((c) => c.flag).length;
   return (
-    <section className="game-play classic-play">
-      <Stats
-        score={state.moves}
-        best={best}
-        label={tr('games.gamePane.openCount')}
-        bestLabel={tr('games.gamePane.minimumClicksToWin')}
-      >
-        <div>
-          <span>{tr('games.gamePane.bombsFlags')}</span>
-          <strong>
-            {MINE_COUNT} / {flags}
-          </strong>
-        </div>
-      </Stats>
-      <div className="game-stage">
+    <section className="game-layout classic-play">
+      <GameArena>
         <div
           className="game-board mines-board"
           role="group"
@@ -96,7 +84,22 @@ export function MinesGame() {
             </button>
           ))}
         </div>
-        <aside className="game-guide">
+      </GameArena>
+      <div className="game-interface">
+        <Stats
+          score={state.moves}
+          best={best}
+          label={tr('games.gamePane.openCount')}
+          bestLabel={tr('games.gamePane.minimumClicksToWin')}
+        >
+          <div>
+            <span>{tr('games.gamePane.bombsFlags')}</span>
+            <strong>
+              {MINE_COUNT} / {flags}
+            </strong>
+          </div>
+        </Stats>
+        <aside className="game-tools game-guide">
           <h3>{tr('games.gamePane.9910Mines')}</h3>
           <p>{tr('games.gamePane.theFirstCellAndIts')}</p>
           <p>
@@ -113,23 +116,25 @@ export function MinesGame() {
             })}
           </button>
         </aside>
-      </div>
-      <p className="game-status" role="status">
-        {state.won
-          ? tr('games.gamePane.successYouveFoundAllSafe')
-          : state.over
-            ? tr('games.gamePane.youSteppedOnAMine')
-            : tr('games.gamePane.clickToRevealAllSafe')}
-      </p>
-      <div className="game-actions">
-        <button
-          onClick={() => {
-            setState(newMines());
-            setFlagMode(false);
-          }}
-        >
-          {tr('games.survivorGame.restart')}
-        </button>
+        <footer className="game-footer">
+          <p className="game-status" role="status">
+            {state.won
+              ? tr('games.gamePane.successYouveFoundAllSafe')
+              : state.over
+                ? tr('games.gamePane.youSteppedOnAMine')
+                : tr('games.gamePane.clickToRevealAllSafe')}
+          </p>
+          <div className="game-actions">
+            <button
+              onClick={() => {
+                setState(newMines());
+                setFlagMode(false);
+              }}
+            >
+              {tr('games.survivorGame.restart')}
+            </button>
+          </div>
+        </footer>
       </div>
     </section>
   );

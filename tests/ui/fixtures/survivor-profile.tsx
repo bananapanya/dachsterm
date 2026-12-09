@@ -38,7 +38,7 @@ window.survivorTest = { store, session, failWrites: false };
 void store.connect();
 applyTheme(query.has('dark') ? getTheme('github-dark') : getCurrentTheme());
 createRoot(document.getElementById('root')!).render(
-  <main className="game-terminal">
+  <main className="game-terminal" style={{ height: '100dvh', overflow: 'auto' }}>
     <SurvivorHub
       store={store}
       onStart={(revision) => {

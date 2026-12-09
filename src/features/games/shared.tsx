@@ -130,10 +130,10 @@ export function phaseText(phase: string, over: boolean, won = false) {
         : tr('games.shared.inProgress');
 }
 
-export function useBoardWidth(board: RefObject<HTMLDivElement | null>) {
+export function useArenaWidth(board: RefObject<HTMLDivElement | null>) {
   const [width, setWidth] = useState(600);
   useEffect(() => {
-    const element = board.current;
+    const element = board.current?.parentElement;
     if (!element) return;
     const observer = new ResizeObserver(() => {
       if (element.clientWidth > 0) setWidth(element.clientWidth);

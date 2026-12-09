@@ -138,3 +138,18 @@
     min-height: 130px;
   }
 }
+
+@container game-pane (max-height: 500px) {
+  .survivor-shelter-art {
+    display: none;
+  }
+  .survivor-shelter {
+    grid-template-columns: 1fr;
+  }
+  .survivor-shelter-copy {
+    padding: var(--space-sm-plus);
+  }
+  .survivor-shelter-copy p {
+    margin-block: var(--space-xs);
+  }
+}

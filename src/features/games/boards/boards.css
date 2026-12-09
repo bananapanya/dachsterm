@@ -1,14 +1,14 @@
 .strategy-match {
-  max-width: 700px;
-  margin-top: var(--space-lg);
+  --board-limit: 560px;
 }
 .strategy-options,
 .strategy-status,
-.strategy-guide fieldset {
+.strategy-guide fieldset,
+.strategy-match .game-footer fieldset {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-lg);
+  gap: var(--space-xs) var(--space-sm);
 }
 .strategy-options select,
 .strategy-guide select {
@@ -22,17 +22,11 @@
   margin-left: auto;
 }
 .strategy-status {
-  margin: var(--space-lg) 0 var(--space-sm);
+  margin: 0;
   font-weight: var(--font-weight-semibold);
 }
 .strategy-status span {
   font-weight: var(--font-weight-normal);
-}
-.strategy-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 420px) minmax(140px, 1fr);
-  align-items: start;
-  gap: var(--space-lg);
 }
 .strategy-guide {
   line-height: var(--font-leading-normal);
@@ -56,6 +50,8 @@
 }
 .strategy-board {
   position: relative;
+  container-type: inline-size;
+  grid-auto-rows: minmax(0, 1fr);
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   border: var(--border-width-default) solid var(--game-line);
@@ -65,7 +61,6 @@
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
   min-height: 0;
   min-width: 0;
   padding: 0;
@@ -103,7 +98,7 @@
 }
 .strategy-chess .strategy-piece {
   font-family: 'Segoe UI Symbol', 'Apple Symbols', var(--font-ui);
-  font-size: var(--font-title);
+  font-size: min(10cqw, var(--font-title));
 }
 .strategy-janggi {
   grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -152,7 +147,7 @@
 }
 .strategy-janggi .strategy-piece {
   color: var(--terminal-blue);
-  font-size: var(--font-large);
+  font-size: min(7cqw, var(--font-large));
   font-weight: var(--font-weight-bold);
 }
 .strategy-janggi .strategy-piece[data-side='second'] {
@@ -172,12 +167,4 @@
 .strategy-othello .strategy-piece[data-side='second'] {
   background: var(--color-text-on-action);
   background: light-dark(var(--terminal-background), var(--terminal-foreground));
-}
-@container (max-width: 560px) {
-  .strategy-stage {
-    grid-template-columns: minmax(0, 420px);
-  }
-  .strategy-chess .strategy-piece {
-    font-size: var(--font-display);
-  }
 }

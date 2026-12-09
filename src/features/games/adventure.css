@@ -4,12 +4,12 @@
   justify-content: space-between;
   gap: var(--space-md);
   flex-wrap: wrap;
-  margin-top: var(--space-lg-plus);
+  margin-top: 0;
   font-family: var(--font-ui);
 }
 .adventure-heading h2 {
   margin: 0;
-  font-size: var(--font-title);
+  font-size: var(--font-heading);
   letter-spacing: var(--font-tracking-tight);
   line-height: var(--font-leading-tight);
 }
@@ -36,7 +36,7 @@
   padding: var(--space-xs) var(--space-sm-plus);
 }
 .trail-hud .game-stats {
-  margin: var(--space-md) 0;
+  margin: var(--space-xs) 0;
   font-family: var(--font-ui);
 }
 .trail-hud .game-stats strong {
@@ -49,7 +49,7 @@
 .trail-route {
   position: relative;
   height: 4px;
-  margin: var(--space-lg) 0 var(--space-sm);
+  margin: var(--space-xs) 0;
   border-radius: var(--radius-full);
   background: var(--game-line);
 }
@@ -138,8 +138,10 @@
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-start;
-  padding: var(--space-lg);
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: var(--space-xs);
 }
 .trail-card,
 .adventure-boss-hud {
@@ -150,6 +152,8 @@
   font-family: var(--font-ui);
 }
 .trail-card {
+  max-height: 100%;
+  overflow: auto;
   border-radius: var(--radius-medium);
   border-left: var(--space-xs) solid var(--adventure-accent);
   padding: var(--space-md) var(--space-lg);
@@ -264,7 +268,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
-  margin-top: var(--space-md);
+  margin-top: 0;
 }
 .trail-footer .adventure-sound {
   margin: 0;
@@ -272,7 +276,7 @@
 }
 .adventure-play .adventure-controls {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 60px), 1fr));
   max-width: 690px;
 }
 .adventure-play .adventure-controls button {
@@ -282,18 +286,6 @@
   padding: var(--space-xs);
   font-family: var(--font-ui);
 }
-@container (max-width: 400px) {
-  .adventure-play .adventure-controls {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .adventure-controls button {
-    grid-column: span 2;
-  }
-  .adventure-controls button:nth-child(-n + 2) {
-    grid-column: span 3;
-  }
-}
-
 .guardian-armor {
   fill: none;
   stroke: var(--terminal-yellow);

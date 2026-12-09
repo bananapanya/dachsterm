@@ -10,7 +10,7 @@ import '../../../src/features/games/games.css';
 applyTheme(getCurrentTheme());
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <main className="game-terminal">
+    <main className="game-terminal" style={{ height: '100dvh' }}>
       <header className="game-terminal-heading">닥스의 간식 타임</header>
       <DachsSnackGame active={true} />
     </main>

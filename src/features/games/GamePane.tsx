@@ -1,3 +1,4 @@
+import { GameArena } from './GameArena';
 import { MinesGame } from './MinesGame';
 import { richText, tr } from '../../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -31,13 +32,12 @@ function SnakeGame({ active }: { active: boolean }) {
   const segments = new Map(state.body.map((p, i) => [p.y * 16 + p.x, i]));
   return (
     <section
-      className="game-play classic-play"
+      className="game-layout classic-play"
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) round.pause();
       }}
     >
-      <Stats score={state.score} best={best} />
-      <div className="game-stage">
+      <GameArena>
         <div
           {...swipe}
           className="game-board snake-board"
@@ -80,17 +80,22 @@ function SnakeGame({ active }: { active: boolean }) {
             );
           })}
         </div>
-        <aside className="game-guide">
+      </GameArena>
+      <div className="game-interface">
+        <Stats score={state.score} best={best} />
+        <aside className="game-tools game-guide">
           <h3>{tr('games.gamePane.controls')}</h3>
           <p>{tr('games.board.snakeInstructions')}</p>
           <p>{tr('games.gamePane.food10PointsPTo')}</p>
           <DirectionPad move={move} />
         </aside>
+        <footer className="game-footer">
+          <p className="game-status" role="status">
+            {phaseText(round.phase, state.over, state.won)}
+          </p>
+          <RoundControls round={round} over={state.over} restart={() => setState(newSnake())} />
+        </footer>
       </div>
-      <p className="game-status" role="status">
-        {phaseText(round.phase, state.over, state.won)}
-      </p>
-      <RoundControls round={round} over={state.over} restart={() => setState(newSnake())} />
     </section>
   );
 }
@@ -117,6 +122,19 @@ export default function GamePane({
   registerSurvivorClose?: SurvivorCloseRegistration;
 }) {
   const pane = useRef<HTMLElement>(null);
+  const [roomForTools, setRoomForTools] = useState(true);
+  const [toolsPreference, setToolsPreference] = useState<boolean | null>(null);
+  const showTools = toolsPreference ?? roomForTools;
+  useEffect(() => {
+    const element = pane.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setRoomForTools(width >= 560 || height >= 540);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const boardGame = game === 'chess' || game === 'janggi' || game === 'othello';
   const ClassicGame = !boardGame && game !== 'survivor' ? classicGames[game] : null;
   useEffect(() => {
@@ -127,6 +145,7 @@ export default function GamePane({
     <section
       ref={pane}
       className={`game-terminal ${['blocks', 'snake', 'tiles', 'mines'].includes(game) ? 'classic-terminal' : ''}`}
+      data-tools={showTools ? 'open' : 'closed'}
       role="tabpanel"
       id={`game-panel-${game}`}
       aria-labelledby={`game-tab-${game}`}
@@ -141,9 +160,14 @@ export default function GamePane({
       }}
     >
       <div className="game-terminal-heading">
-        <span>
-          {games.find((item) => item.id === game)?.title} <small>/ local</small>
-        </span>
+        <strong>{games.find((item) => item.id === game)?.title}</strong>
+        <button
+          className="game-tools-toggle"
+          aria-expanded={showTools}
+          onClick={() => setToolsPreference(!showTools)}
+        >
+          {tr('games.gamePane.tools')}
+        </button>
         <button onClick={leave}>
           {richText('games.gamePane.goBackToTasks', { value1: <kbd>Esc</kbd> })}
         </button>
@@ -151,11 +175,6 @@ export default function GamePane({
       {boardGame && <BoardGames game={game} active={active} />}
       {ClassicGame && <ClassicGame active={active} />}
       {game === 'survivor' && <SurvivorGame active={active} registerClose={registerClose} />}
-      <p className="games-footnote">
-        {richText('games.board.tabLifetime', {
-          records: !boardGame && tr('games.board.recordsSaved'),
-        })}
-      </p>
     </section>
   );
 }

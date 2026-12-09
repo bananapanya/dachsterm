@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** Opens the title bar's tools menu unless it is open already. */
 export async function openTools(page: Page) {
@@ -42,3 +42,12 @@ export async function openThemes(page: Page) {
 /** A Windows browser, for tests of what the app does on Windows even when they run on a Mac. */
 export const windowsUserAgent =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+
+/** Laying out every tab at once is in the palette, not in a tab's menu. */
+export async function arrangeTabs(page: Page, title: string) {
+  await page.keyboard.press('Control+Shift+P');
+  const palette = page.getByRole('dialog', { name: '통합 검색' });
+  await palette.getByRole('combobox', { name: '통합 검색어' }).fill(title);
+  await palette.getByRole('option', { name: title }).click();
+  await expect(palette).toHaveCount(0);
+}

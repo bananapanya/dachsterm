@@ -1,3 +1,4 @@
+import { GameArena } from '../GameArena';
 import { useCallback, useEffect, useState } from 'react';
 import { tr } from '../../../lib/i18n';
 import { readSetting, saveSetting } from '../../../lib/saveSetting';
@@ -88,102 +89,104 @@ export function ScentGame({ active }: { active: boolean }) {
   const holdFocus = (e: React.MouseEvent) => e.preventDefault();
   return (
     <section
-      className="scent-game"
+      className="game-layout scent-game"
       data-district={maze.district}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) round.pause();
       }}
     >
-      <header className="scent-mast">
-        <div>
-          <span className="scent-chapter">
-            {tr('games.scent.stage', {
-              current: String(state.stage + 1).padStart(2, '0'),
-              total: mazes.length.toString().padStart(2, '0'),
-            })}
-          </span>
-          <h2>{stageName}</h2>
-        </div>
-        <dl className="scent-hud">
-          <div>
-            <dt>{tr('games.shared.score')}</dt>
-            <dd data-testid="game-score">{String(state.score).padStart(5, '0')}</dd>
-          </div>
-          <div>
-            <dt>{tr('games.shared.bestScore')}</dt>
-            <dd>{String(best).padStart(5, '0')}</dd>
-          </div>
-          <div>
-            <dt>{tr('games.scent.lives')}</dt>
-            <dd
-              className="scent-hearts"
-              aria-label={tr('games.scent.lifeCount', { count: state.lives })}
-            >
-              {[1, 2, 3].map((n) => (
-                <span key={n} aria-hidden="true" className={n > state.lives ? 'spent' : ''}>
-                  ♥
+      <GameArena ratio={maze.width / maze.height}>
+        <div
+          className="scent-field scent-board"
+          data-phase={state.phase}
+          ref={board}
+          role="group"
+          tabIndex={0}
+          aria-label={tr('games.scent.board')}
+          {...(playing ? swipe : {})}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget || e.altKey || e.metaKey || e.ctrlKey) return;
+            const direction = keys[e.key] ?? keys[e.key.toLowerCase()];
+            if (direction) {
+              e.preventDefault();
+              e.stopPropagation();
+              move(direction);
+            } else if (e.key.toLowerCase() === 'p' || e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!e.repeat) action();
+            }
+          }}
+        >
+          <MazeBoard state={state} moving={playing} />
+          {covered && (
+            <div className="scent-cover">
+              <div className="scent-ticket">
+                <strong role="status">{status}</strong>
+                <span>
+                  {ended
+                    ? tr('games.scent.results', { score: state.score, cats: state.tags })
+                    : state.phase === 'clear'
+                      ? tr('games.scent.bonus')
+                      : state.phase === 'caught'
+                        ? tr('games.scent.keepTrail')
+                        : stageName}
                 </span>
-              ))}
-            </dd>
-          </div>
-        </dl>
-      </header>
-      <div className="scent-layout">
-        <div className="scent-field">
-          <div
-            className="scent-board"
-            data-phase={state.phase}
-            ref={board}
-            role="group"
-            tabIndex={0}
-            aria-label={tr('games.scent.board')}
-            {...(playing ? swipe : {})}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget || e.altKey || e.metaKey || e.ctrlKey) return;
-              const direction = keys[e.key] ?? keys[e.key.toLowerCase()];
-              if (direction) {
-                e.preventDefault();
-                e.stopPropagation();
-                move(direction);
-              } else if (e.key.toLowerCase() === 'p' || e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!e.repeat) action();
-              }
-            }}
-          >
-            <MazeBoard state={state} moving={playing} />
-            {covered && (
-              <div className="scent-cover">
-                <div className="scent-ticket">
-                  <strong role="status">{status}</strong>
-                  <span>
-                    {ended
-                      ? tr('games.scent.results', { score: state.score, cats: state.tags })
-                      : state.phase === 'clear'
-                        ? tr('games.scent.bonus')
-                        : state.phase === 'caught'
-                          ? tr('games.scent.keepTrail')
-                          : stageName}
-                  </span>
-                  <button className="scent-primary" onMouseDown={holdFocus} onClick={action}>
-                    {actionText} →
+                <button className="scent-primary" onMouseDown={holdFocus} onClick={action}>
+                  {actionText} →
+                </button>
+                {paused && state.phase === 'running' && (
+                  <button
+                    onMouseDown={holdFocus}
+                    onClick={() => {
+                      setState(newChase());
+                      round.reset();
+                    }}
+                  >
+                    {tr('games.shared.restart')}
                   </button>
-                  {paused && state.phase === 'running' && (
-                    <button
-                      onMouseDown={holdFocus}
-                      onClick={() => {
-                        setState(newChase());
-                        round.reset();
-                      }}
-                    >
-                      {tr('games.shared.restart')}
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
+        </div>
+      </GameArena>
+      <div className="game-interface">
+        <div className="game-metrics">
+          <header className="scent-mast">
+            <div>
+              <span className="scent-chapter">
+                {tr('games.scent.stage', {
+                  current: String(state.stage + 1).padStart(2, '0'),
+                  total: mazes.length.toString().padStart(2, '0'),
+                })}
+              </span>
+              <h2>{stageName}</h2>
+            </div>
+            <dl className="scent-hud">
+              <div>
+                <dt>{tr('games.shared.score')}</dt>
+                <dd data-testid="game-score">{String(state.score).padStart(5, '0')}</dd>
+              </div>
+              <div>
+                <dt>{tr('games.shared.bestScore')}</dt>
+                <dd>{String(best).padStart(5, '0')}</dd>
+              </div>
+              <div>
+                <dt>{tr('games.scent.lives')}</dt>
+                <dd
+                  className="scent-hearts"
+                  aria-label={tr('games.scent.lifeCount', { count: state.lives })}
+                >
+                  {[1, 2, 3].map((n) => (
+                    <span key={n} aria-hidden="true" className={n > state.lives ? 'spent' : ''}>
+                      ♥
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            </dl>
+          </header>
           <div className="scent-tally">
             <span>
               {state.power > 0 && state.phase === 'running'
@@ -195,13 +198,14 @@ export function ScentGame({ active }: { active: boolean }) {
               {collected} / {total}
             </strong>
           </div>
+        </div>
+        <aside className="game-tools scent-guide">
           {playing && (
             <div className="scent-touch">
               <DirectionPad move={move} />
             </div>
           )}
-        </div>
-        <aside className="scent-guide">
+
           <div
             className="scent-postcard"
             aria-hidden="true"
@@ -231,35 +235,35 @@ export function ScentGame({ active }: { active: boolean }) {
                 </select>
               </label>
             )}
-            {!covered && (
-              <button className="scent-primary" onMouseDown={holdFocus} onClick={action}>
-                {playing ? 'Ⅱ' : '▶'} {actionText}
-              </button>
-            )}
+          </div>
+          <div className="scent-keys">
+            <kbd>↑ ↓ ← →</kbd>
+            <span>/</span>
+            <kbd>W A S D</kbd>
+            <span>{tr('games.scent.move')}</span>
+            <kbd>P</kbd>
+            <span>{tr('games.shared.pause')}</span>
           </div>
         </aside>
+        <footer className="game-footer scent-controls">
+          {!covered && (
+            <button className="scent-primary" onMouseDown={holdFocus} onClick={action}>
+              {playing ? 'Ⅱ' : '▶'} {actionText}
+            </button>
+          )}
+          <button
+            onMouseDown={holdFocus}
+            aria-pressed={sound.enabled}
+            onClick={() => {
+              sound.toggle();
+              board.current?.focus();
+            }}
+          >
+            {sound.enabled ? '♪' : '♩'}{' '}
+            {tr(sound.enabled ? 'games.scent.soundOn' : 'games.scent.soundOff')}
+          </button>
+        </footer>
       </div>
-      <footer className="scent-controls">
-        <div className="scent-keys">
-          <kbd>↑ ↓ ← →</kbd>
-          <span>/</span>
-          <kbd>W A S D</kbd>
-          <span>{tr('games.scent.move')}</span>
-          <kbd>P</kbd>
-          <span>{tr('games.shared.pause')}</span>
-        </div>
-        <button
-          onMouseDown={holdFocus}
-          aria-pressed={sound.enabled}
-          onClick={() => {
-            sound.toggle();
-            board.current?.focus();
-          }}
-        >
-          {sound.enabled ? '♪' : '♩'}{' '}
-          {tr(sound.enabled ? 'games.scent.soundOn' : 'games.scent.soundOff')}
-        </button>
-      </footer>
     </section>
   );
 }
