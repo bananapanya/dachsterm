@@ -467,13 +467,13 @@ export function SurvivorGame({
                   {phase === 'paused' && (
                     <>
                       <h2>{tr('games.survivorGame.pause')}</h2>
-                      <p>{tr('games.survivorGame.movementAttackCardAndTime')}</p>
                       <button disabled={controller.saveFailed} onClick={resume}>
                         {tr('games.survivorGame.resume')}
                       </button>
                       <button onClick={() => controller.finish('abandoned')}>
                         {tr('games.survivorGame.giveUpChallengeAndSettle')}
                       </button>
+                      <p>{tr('games.survivorGame.movementAttackCardAndTime')}</p>
                       <p>{tr('games.survivorGame.wasdOrArrowKeysMove')}</p>
                       <p>{tr('games.survivorGame.sections369Must')}</p>
                       <p>{tr('games.survivorGame.evolution3MinutesOfCumulative')}</p>

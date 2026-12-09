@@ -147,6 +147,7 @@ export default function GamePane({
       className={`game-terminal ${['blocks', 'snake', 'tiles', 'mines'].includes(game) ? 'classic-terminal' : ''}`}
       data-tools={showTools ? 'open' : 'closed'}
       role="tabpanel"
+      tabIndex={-1}
       id={`game-panel-${game}`}
       aria-labelledby={`game-tab-${game}`}
       hidden={!visible}
@@ -164,6 +165,7 @@ export default function GamePane({
         <button
           className="game-tools-toggle"
           aria-expanded={showTools}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => setToolsPreference(!showTools)}
         >
           {tr('games.gamePane.tools')}

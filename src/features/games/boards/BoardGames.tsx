@@ -193,12 +193,18 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
               ))}
             </fieldset>
           )}
-          <MatchOptions {...options} restart={() => reset()} />
+          <button onClick={() => reset()}>{tr('games.survivorGame.restart')}</button>
+          {!chess && (
+            <button disabled={!!result || cpu || inCheck} onClick={pass}>
+              {facing ? tr('games.board.acceptDraw') : tr('games.board.pass')}
+            </button>
+          )}
         </footer>
         <p className="strategy-status" role="status">
           {status}
         </p>
         <aside className="game-tools strategy-guide">
+          <MatchOptions {...options} />
           <p>{tr('games.board.selectPiece')}</p>
           {chess ? (
             <details>
@@ -243,9 +249,6 @@ function RoyalBoard({ game, active }: { game: RoyalGame; active: boolean }) {
                   ))}
                 </fieldset>
               )}
-              <button disabled={!!result || cpu || inCheck} onClick={pass}>
-                {facing ? tr('games.board.acceptDraw') : tr('games.board.pass')}
-              </button>
             </>
           )}
         </aside>
@@ -291,13 +294,16 @@ function OthelloBoard({ active }: { active: boolean }) {
         />
       </GameArena>
       <div className="game-interface">
-        <MatchOptions
-          {...options}
-          restart={() => {
-            setState(newOthello());
-            setLast(null);
-          }}
-        />
+        <footer className="game-footer">
+          <button
+            onClick={() => {
+              setState(newOthello());
+              setLast(null);
+            }}
+          >
+            {tr('games.survivorGame.restart')}
+          </button>
+        </footer>
         <p className="strategy-status" role="status">
           {result ??
             [
@@ -310,6 +316,7 @@ function OthelloBoard({ active }: { active: boolean }) {
           <span>{richText('games.board.discCount', { black: black, white: white })}</span>
         </p>
         <aside className="game-tools strategy-guide">
+          <MatchOptions {...options} />
           <p>{tr('games.board.othelloInstructions')}</p>
           <details>
             <summary>{tr('games.board.othelloRules')}</summary>

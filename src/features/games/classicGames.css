@@ -70,16 +70,33 @@
 .block--1 {
   border: var(--border-width-default) dashed var(--game-line);
 }
+.block-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+.block-metrics .game-stats {
+  flex: 1;
+}
 .piece-rack {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
 }
+.piece-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
 .piece-preview h3 {
-  margin-bottom: var(--space-xs);
+  margin: 0;
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-medium);
 }
 .piece-well {
-  height: 52px;
+  width: 32px;
+  height: 27px;
   display: grid;
   place-items: center;
   border: var(--border-width-default) solid var(--rim);
@@ -88,7 +105,7 @@
 }
 .next-block {
   display: grid;
-  grid-template-columns: repeat(var(--columns), 12px);
+  grid-template-columns: repeat(var(--columns), 6px);
   gap: var(--space-hair);
 }
 .game-guide > button {
@@ -316,5 +333,18 @@
   .game-direction-pad {
     display: flex;
     margin-block: var(--space-xs);
+  }
+}
+
+@container game-pane (max-height: 370px) {
+  .classic-play .game-stats > div + div {
+    border: 0;
+    padding: 0;
+  }
+  .block-metrics {
+    display: grid;
+  }
+  .piece-preview {
+    flex-direction: column;
   }
 }

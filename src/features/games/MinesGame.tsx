@@ -110,11 +110,6 @@ export function MinesGame() {
             {tr('games.gamePane.arrowKeysMoveCell')}
           </p>
           <p>{tr('games.board.chordInstructions')}</p>
-          <button aria-pressed={flagMode} onClick={() => setFlagMode((v) => !v)}>
-            {richText('games.gamePane.flagMode', {
-              value1: flagMode ? tr('games.survivorGame.on') : tr('games.survivorGame.off'),
-            })}
-          </button>
         </aside>
         <footer className="game-footer">
           <p className="game-status" role="status">
@@ -125,6 +120,11 @@ export function MinesGame() {
                 : tr('games.gamePane.clickToRevealAllSafe')}
           </p>
           <div className="game-actions">
+            <button aria-pressed={flagMode} onClick={() => setFlagMode((v) => !v)}>
+              {richText('games.gamePane.flagMode', {
+                value1: flagMode ? tr('games.survivorGame.on') : tr('games.survivorGame.off'),
+              })}
+            </button>
             <button
               onClick={() => {
                 setState(newMines());

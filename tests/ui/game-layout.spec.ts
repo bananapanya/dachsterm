@@ -11,11 +11,11 @@ async function expectBoardFits(panel: Locator) {
         const pane = element.closest('.game-terminal')!;
         const p = pane.getBoundingClientRect();
         const b = element.getBoundingClientRect();
-        const inside = (rect: DOMRect) =>
-          rect.left >= p.left - 1 &&
-          rect.right <= p.right + 1 &&
-          rect.top >= p.top - 1 &&
-          rect.bottom <= p.bottom + 1;
+        const inside = (rect: DOMRect, bounds = p) =>
+          rect.left >= bounds.left - 1 &&
+          rect.right <= bounds.right + 1 &&
+          rect.top >= bounds.top - 1 &&
+          rect.bottom <= bounds.bottom + 1;
         const contents = element.querySelectorAll(
           ':scope > svg, :scope > canvas, :scope > button, .block-cell, .number-tile, .snake-cell',
         );
@@ -23,7 +23,9 @@ async function expectBoardFits(panel: Locator) {
           paneOverflows:
             pane.scrollHeight > pane.clientHeight + 1 || pane.scrollWidth > pane.clientWidth + 1,
           boardFits: inside(b) && b.height >= 60 && b.width >= 60,
-          contentsFit: Array.from(contents).every((cell) => inside(cell.getBoundingClientRect())),
+          contentsFit: Array.from(contents).every((cell) =>
+            inside(cell.getBoundingClientRect(), b),
+          ),
           footerFits: Array.from(
             pane.querySelectorAll('.game-footer button, .strategy-options button'),
           ).every((button) => inside(button.getBoundingClientRect())),
@@ -57,6 +59,23 @@ for (const { id, title } of games) {
     await expectBoardFits(panel);
     await tools.click();
     await expect(panel.locator('.game-tools')).toBeHidden();
+    if (id === 'snack') {
+      const start = panel.locator('.snack-board').getByRole('button', { name: '게임 시작' });
+      await expect
+        .poll(() =>
+          start.evaluate((button) => {
+            const r = button.getBoundingClientRect();
+            return button.contains(
+              document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            );
+          }),
+        )
+        .toBe(true);
+      await start.click();
+      await expect(panel.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
+    }
+    await page.setViewportSize({ width: 880, height: 440 });
+    await expectBoardFits(panel);
     await page.setViewportSize({ width: 1420, height: 900 });
     await expectBoardFits(panel);
   });

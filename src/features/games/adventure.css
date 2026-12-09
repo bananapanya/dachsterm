@@ -293,3 +293,15 @@
   stroke-linejoin: round;
   paint-order: stroke;
 }
+
+@container (max-height: 200px) {
+  .trail-card {
+    padding: var(--space-xs) var(--space-sm);
+  }
+  .trail-card > strong {
+    font-size: var(--font-body);
+  }
+  .trail-card p {
+    display: none;
+  }
+}

@@ -18,8 +18,11 @@
   padding: var(--space-xs);
   font: inherit;
 }
-.strategy-options > button {
-  margin-left: auto;
+.strategy-options {
+  margin-bottom: var(--space-sm);
+}
+.strategy-options select {
+  max-width: 100%;
 }
 .strategy-status {
   margin: 0;

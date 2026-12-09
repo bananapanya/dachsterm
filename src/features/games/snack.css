@@ -58,6 +58,7 @@
   display: block;
   padding: 0;
   isolation: isolate;
+  container: snack-board / size;
 }
 .snack-board > svg {
   height: 100%;
@@ -244,17 +245,31 @@
   }
 }
 
-@container (max-height: 180px) {
+@container snack-board (max-height: 245px) {
   .snack-overlay-card .snack-eyebrow,
-  .snack-overlay-note {
+  .snack-overlay-card .snack-overlay-note {
     display: none;
   }
   .snack-overlay-card,
   .snack-overlay-card .game-actions button:first-child {
-    padding: var(--space-xs);
+    padding: var(--space-xs-plus);
   }
-  .snack-overlay-card h3,
+  .snack-overlay-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .snack-overlay-card h3 {
+    order: -2;
+    margin: 0;
+    font-size: var(--font-body);
+  }
   .snack-overlay-card .game-actions {
+    order: -1;
     margin-block: var(--space-xs);
+  }
+}
+@container snack-board (max-height: 120px) {
+  .snack-overlay-card .game-actions {
+    order: -3;
   }
 }

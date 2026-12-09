@@ -310,3 +310,21 @@
     --item-size: 22px;
   }
 }
+
+@container game-pane (max-height: 370px) {
+  .survivor-hud {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  }
+  .survivor-panel {
+    padding: var(--space-xs-plus);
+    font-size: var(--font-small);
+    line-height: var(--font-leading-tight);
+  }
+  .survivor-panel > button {
+    min-height: 28px;
+  }
+  .survivor-panel h2,
+  .survivor-panel > p {
+    margin-block: var(--space-xs);
+  }
+}

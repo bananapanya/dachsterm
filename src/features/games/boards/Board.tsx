@@ -122,10 +122,7 @@ export function MatchOptions({
   setComputer,
   difficulty,
   setDifficulty,
-  restart,
-}: ReturnType<typeof useMatchOptions> & {
-  restart: () => void;
-}) {
+}: ReturnType<typeof useMatchOptions>) {
   return (
     <div className="strategy-options">
       <label>
@@ -148,7 +145,6 @@ export function MatchOptions({
           </select>
         </label>
       )}
-      <button onClick={restart}>{tr('games.survivorGame.restart')}</button>
     </div>
   );
 }

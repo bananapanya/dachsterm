@@ -95,19 +95,21 @@ export function BlocksGame({ active }: { active: boolean }) {
         </div>
       </GameArena>
       <div className="game-interface">
-        <Stats score={state.score} best={best}>
-          <div>
-            <span>{tr('games.gamePane.lineLevel')}</span>
-            <strong>
-              {state.lines} / {1 + Math.floor(state.lines / 10)}
-            </strong>
-          </div>
-        </Stats>
-        <aside className="game-tools game-guide">
+        <div className="game-metrics block-metrics">
+          <Stats score={state.score} best={best}>
+            <div>
+              <span>{tr('games.gamePane.lineLevel')}</span>
+              <strong>
+                {state.lines} / {1 + Math.floor(state.lines / 10)}
+              </strong>
+            </div>
+          </Stats>
           <div className="piece-rack">
             <PiecePreview index={state.bag[0]} label={tr('games.gamePane.nextBlock')} />
             <PiecePreview index={state.held} label={tr('games.board.heldPiece')} />
           </div>
+        </div>
+        <aside className="game-tools game-guide">
           <p>
             {tr('games.gamePane.move')}
             <br />

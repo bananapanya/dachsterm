@@ -196,6 +196,10 @@
   color: var(--scent-cookie);
   font: var(--font-weight-medium) var(--font-small) var(--font-mono);
 }
+.scent-tally strong,
+.scent-tally > span {
+  white-space: nowrap;
+}
 .scent-tally progress {
   min-width: 0;
   flex: 1;
@@ -364,5 +368,21 @@
   }
   .scent-touch {
     display: block;
+  }
+}
+
+@container game-pane (max-height: 370px) {
+  .scent-hud {
+    display: grid;
+    width: 100%;
+    gap: var(--space-xxs);
+  }
+  .scent-hud > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .scent-hud dd {
+    margin: 0;
   }
 }

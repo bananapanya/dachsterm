@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { arrangeTabs, openGame, openPreview } from './helpers';
 
 for (const width of [1280, 800, 560, 360]) {
