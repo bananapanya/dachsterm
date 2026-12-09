@@ -4,14 +4,17 @@ import { drawContext } from './drawContext';
 import { drawHeader, drawPlay, type Geometry } from './drawTop';
 import { cellLength } from './format';
 import type { Grid } from './grid';
+import { layoutOf, type Zone } from './layout';
 import { busy, poseOf, type Scene } from './scene';
-import { drawTimeline, timelineRows } from './timeline';
+import { drawTimeline } from './timeline';
 
-export const MIN_COLS = 72;
-export const MIN_ROWS = 26;
-const PLAY_ROWS = 9;
-/** Narrower than this, the log gives its room to the table. */
-const SIDE_COLS = 110;
+/** The cells inside a zone's border, with `pad` blank columns at each side. */
+const inside = (zone: Zone, pad: number) => [
+  zone.x + 1 + pad,
+  zone.y + 1,
+  zone.w - 2 - 2 * pad,
+  zone.h - 2,
+];
 
 /** Draws one frame and returns where the selectable parts went. */
 export function render(
@@ -24,65 +27,53 @@ export function render(
 ): Geometry {
   const geometry: Geometry = {};
   const p = grid.palette;
-  const { cols, rows } = grid;
+  const { g, cw, ch } = grid;
   grid.clear();
-  if (cols < MIN_COLS || rows < MIN_ROWS) {
-    const first = tr('agentMonitor.tooSmall');
-    const second = tr('agentMonitor.tooSmallSize', {
-      cols,
-      rows,
-      needCols: MIN_COLS,
-      needRows: MIN_ROWS,
-    });
-    grid.text(Math.max(0, (cols - cellLength(first)) >> 1), (rows >> 1) - 1, first, p.warning);
-    grid.text(Math.max(0, (cols - cellLength(second)) >> 1), rows >> 1, second, p.dim);
-    return geometry;
+  const layout = layoutOf(grid.cols, grid.rows, scene.actors.length);
+  if (layout.header) drawHeader(grid, scene, nowMs, dt, paused);
+  let mark = 0;
+  const frame = (zone: Zone, title: string, note?: string) =>
+    grid.box(zone.x, zone.y, zone.w, zone.h, title, '¹²³⁴⁵'[mark++], note);
+  const { play, context, timeline, sessions, log } = layout;
+  if (play) {
+    const working = scene.actors.filter((a) => busy(poseOf(a.session, nowMs))).length;
+    frame(
+      play,
+      tr('agentMonitor.zonePlay'),
+      tr('agentMonitor.playNote', { busy: working, count: scene.actors.length }),
+    );
+    // A short or narrow zone cuts what would leave its border: a hat, a neighbor's name.
+    g.save();
+    g.beginPath();
+    g.rect((play.x + 0.5) * cw, (play.y + 0.5) * ch, (play.w - 1) * cw, (play.h - 1) * ch);
+    g.clip();
+    drawPlay(grid, scene, selected, inside(play, 0), dt, nowMs, geometry);
+    g.restore();
   }
-  drawHeader(grid, scene, nowMs, dt, paused);
-  let y = 1;
-  const working = scene.actors.filter((a) => busy(poseOf(a.session, nowMs))).length;
-  grid.box(
-    0,
-    y,
-    cols,
-    PLAY_ROWS,
-    tr('agentMonitor.zonePlay'),
-    '¹',
-    tr('agentMonitor.playNote', { busy: working, count: scene.actors.length }),
-  );
-  drawPlay(grid, scene, selected, [1, y + 1, cols - 2, PLAY_ROWS - 2], dt, nowMs, geometry);
-  y += PLAY_ROWS;
-  let rest = rows - 1 - y;
-  // The timeline only where the context zone and the sessions below keep room for their rows and detail:
-  // up to four rows of waves per session, as the waves need some height to swell, fewer when they
-  // do not fit.
-  const waveRows =
-    [4, 3, 2, 1].find((n) => rest - timelineRows(scene.actors.length, n) - 2 >= 22) ?? 0;
-  const lineRows = timelineRows(scene.actors.length, waveRows) + 2;
-  const timeline = scene.actors.length > 0 && waveRows > 0;
-  if (timeline) rest -= lineRows;
-  const contextRows = Math.max(10, Math.round(rest * 0.45));
-  grid.box(0, y, cols, contextRows, tr('agentMonitor.zoneContext'), '²');
-  drawContext(grid, scene, selected, [2, y + 1, cols - 4, contextRows - 2], nowMs, geometry);
-  y += contextRows;
-  let mark = 3;
-  const next = () => '¹²³⁴⁵⁶'[mark++ - 1];
+  if (context) {
+    frame(context, tr('agentMonitor.zoneContext'));
+    const area = inside(context, 1);
+    drawContext(grid, scene, selected, area, nowMs, geometry);
+    // Without the play zone, the context zone says that nothing runs.
+    if (!play && !scene.actors.length && area[3] > 0) {
+      const text = tr('agentMonitor.empty');
+      const x = area[0] + Math.max(0, (area[2] - cellLength(text)) >> 1);
+      grid.text(x, area[1] + ((area[3] - 1) >> 1), text, p.dim, area[2]);
+    }
+  }
   if (timeline) {
-    grid.box(0, y, cols, lineRows, tr('agentMonitor.zoneTimeline'), next());
-    drawTimeline(grid, scene, [2, y + 1, cols - 4, lineRows - 2], nowMs, waveRows);
-    y += lineRows;
+    frame(timeline, tr('agentMonitor.zoneTimeline'));
+    drawTimeline(grid, scene, inside(timeline, 1), nowMs, timeline.waveRows);
   }
-  const bottom = rows - 1 - y;
-  const side = cols >= SIDE_COLS;
-  const left = side ? Math.max(70, Math.round(cols * 0.56)) : cols;
-  grid.box(0, y, left, bottom, tr('agentMonitor.zoneSessions'), next());
-  drawTable(grid, scene, selected, [2, y + 1, left - 4, bottom - 2], nowMs, geometry);
-  if (side) {
-    const right = cols - left;
-    grid.box(left, y, right, bottom, tr('agentMonitor.zoneLog'), next());
-    drawLog(grid, scene, [left + 2, y + 1, right - 4, bottom - 2]);
+  if (sessions) {
+    frame(sessions, tr('agentMonitor.zoneSessions'));
+    drawTable(grid, scene, selected, inside(sessions, 1), nowMs, geometry);
   }
-  drawFooter(grid, scene, rows - 1);
+  if (log) {
+    frame(log, tr('agentMonitor.zoneLog'));
+    drawLog(grid, scene, inside(log, 1));
+  }
+  if (layout.footer) drawFooter(grid, scene, grid.rows - 1);
   return geometry;
 }
 
@@ -99,11 +90,11 @@ export function pick(
 ): number | null {
   const count = scene.actors.length;
   const { context, play, table } = geometry;
-  if (context && my >= context.y0 && my <= context.y1) {
+  if (context && my >= context.y0 && my <= context.y1 && mx >= context.x0 && mx <= context.x1) {
     const k = Math.floor((mx - context.x0) / context.slot);
     if (k >= 0 && k < count) return k;
   }
-  if (play && my >= play.y0 && my <= play.y1) {
+  if (play && my >= play.y0 && my <= play.y1 && mx >= play.x0 && mx <= play.x1) {
     let best = -1;
     let distance = Infinity;
     scene.actors.forEach((actor, k) => {

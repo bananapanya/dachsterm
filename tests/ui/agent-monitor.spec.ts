@@ -51,6 +51,27 @@ test('selects with the keyboard and survives sessions leaving and a small window
   expect(errors).toEqual([]);
 });
 
+test('draws what fits in a small window instead of asking for a larger one', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const errors = await open(page);
+  // Short and wide, narrow and tall, and smaller than every zone but the context.
+  for (const [width, height] of [
+    [1400, 300],
+    [420, 700],
+    [420, 300],
+    [260, 150],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => colors(page), { message: `${width}x${height}` }).toBeGreaterThan(40);
+  }
+  // A session in the context zone is still selected by a click.
+  await page.setViewportSize({ width: 420, height: 300 });
+  await expect.poll(() => colors(page)).toBeGreaterThan(40);
+  await page.locator('canvas').click({ position: { x: 300, y: 150 }, button: 'right' });
+  await expect(page.getByRole('menu', { name: '세션 메뉴' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('opens a session menu from the keyboard and from a right click', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   const errors = await open(page);

@@ -59,8 +59,6 @@
   "agentMonitor.keyPause": "일시정지",
   "agentMonitor.usageHint": "사용 한도는 상태 줄 설정 후 표시됩니다",
   "agentMonitor.empty": "실행 중인 에이전트 세션이 없습니다",
-  "agentMonitor.tooSmall": "창이 작아 그릴 수 없습니다",
-  "agentMonitor.tooSmallSize": "{cols}x{rows} · {needCols}x{needRows} 필요",
   "agentMonitor.detailPrompt": "요청",
   "agentMonitor.detailModel": "모델",
   "agentMonitor.detailUse": "자원",

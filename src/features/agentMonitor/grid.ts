@@ -159,9 +159,11 @@ export class Grid {
     g.lineTo(x0, y0 + r);
     g.arcTo(x0, y0, x0 + r, y0, r);
     g.stroke();
-    const tw = cellLength(title) + cellLength(mark);
+    // A box narrower than its title cuts the title.
+    const tw = Math.min(cellLength(title) + cellLength(mark), Math.max(0, w - 6));
     g.clearRect((x + 2) * cw, y * ch + 2, (tw + 2) * cw, ch - 4);
-    this.text(this.text(x + 3, y, mark, p.warning), y, title, p.title);
+    const tx = this.text(x + 3, y, mark, p.warning, tw);
+    this.text(tx, y, title, p.title, x + 3 + tw - tx);
     if (right && cellLength(right) + tw + 8 < w) {
       const rw = cellLength(right);
       g.clearRect((x + w - rw - 4) * cw, y * ch + 2, (rw + 2) * cw, ch - 4);

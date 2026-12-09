@@ -59,8 +59,6 @@
   "agentMonitor.keyPause": "pause",
   "agentMonitor.usageHint": "Usage limits appear once the status line is set up",
   "agentMonitor.empty": "No agent sessions are running",
-  "agentMonitor.tooSmall": "The window is too small to draw",
-  "agentMonitor.tooSmallSize": "{cols}x{rows} · needs {needCols}x{needRows}",
   "agentMonitor.detailPrompt": "prompt",
   "agentMonitor.detailModel": "model",
   "agentMonitor.detailUse": "Use",

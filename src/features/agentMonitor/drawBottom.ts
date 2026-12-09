@@ -10,36 +10,50 @@ import { cacheHit, cellLength, clipCells, clockTime, formatCount, formatSpan } f
 import type { Grid } from './grid';
 import type { LogKind, Scene } from './scene';
 
+/** `drop` is the order a column leaves a narrowing table in, the first at 1; 0 never leaves. */
 type Column = { key: string; title: MessageKey; width: number; drop: number };
 const COLUMNS: Column[] = [
   { key: 'number', title: 'agentMonitor.colNumber', width: 3, drop: 0 },
-  { key: 'host', title: 'agentMonitor.colHost', width: 9, drop: 1 },
+  { key: 'host', title: 'agentMonitor.colHost', width: 9, drop: 3 },
   { key: 'session', title: 'agentMonitor.colSession', width: 16, drop: 0 },
   { key: 'state', title: 'agentMonitor.colState', width: 11, drop: 0 },
-  { key: 'context', title: 'agentMonitor.colContext', width: 18, drop: 0 },
-  // What a session's processes use stays at any width, as the session's state does.
-  { key: 'cpu', title: 'agentMonitor.colCpu', width: 6, drop: 0 },
-  { key: 'memory', title: 'agentMonitor.colMemory', width: 7, drop: 0 },
-  { key: 'age', title: 'agentMonitor.colAge', width: 6, drop: 3 },
+  // The context zone shows the same, so in a narrow table this goes before what only the table has.
+  { key: 'context', title: 'agentMonitor.colContext', width: 18, drop: 4 },
+  // What a session's processes use stays to the last, as the session's state does.
+  { key: 'cpu', title: 'agentMonitor.colCpu', width: 6, drop: 5 },
+  { key: 'memory', title: 'agentMonitor.colMemory', width: 7, drop: 5 },
+  { key: 'age', title: 'agentMonitor.colAge', width: 6, drop: 1 },
   { key: 'cache', title: 'agentMonitor.colCache', width: 6, drop: 2 },
   { key: 'tools', title: 'agentMonitor.colTools', width: 6, drop: 2 },
-  { key: 'errors', title: 'agentMonitor.colErrors', width: 5, drop: 1 },
-  { key: 'subagents', title: 'agentMonitor.colSubagents', width: 5, drop: 3 },
-  { key: 'tokens', title: 'agentMonitor.colTokens', width: 8, drop: 1 },
+  { key: 'errors', title: 'agentMonitor.colErrors', width: 5, drop: 3 },
+  { key: 'subagents', title: 'agentMonitor.colSubagents', width: 5, drop: 1 },
+  { key: 'tokens', title: 'agentMonitor.colTokens', width: 8, drop: 3 },
 ];
+/** The session's name gives up to this many cells before a column that never leaves does. */
+const NAME_MIN = 8;
+/** Columns leave freely down to this order; from the next on, the name narrows first. */
+const FREE_DROPS = 3;
 
-/** The columns that fit `width`, dropping the least needed first. */
-export function fitColumns(width: number) {
+/**
+ * The columns that fit `width`, dropping the least needed first. A narrow table shortens the
+ * session's name before it gives up the context, and the context before the processes' use.
+ */
+export function fitColumns(width: number): Column[] {
   const on = COLUMNS.map(() => true);
   let total = COLUMNS.reduce((sum, c) => sum + c.width, 0);
-  for (const level of [3, 2, 1])
+  const name = COLUMNS.find((c) => c.key === 'session')!;
+  const slack = name.width - NAME_MIN;
+  for (const level of [1, 2, 3, 4, 5])
     COLUMNS.forEach((c, i) => {
-      if (total > width && c.drop === level && on[i]) {
+      if (total - (level > FREE_DROPS ? slack : 0) > width && c.drop === level && on[i]) {
         on[i] = false;
         total -= c.width;
       }
     });
-  return COLUMNS.filter((_, i) => on[i]);
+  const cut = Math.min(slack, Math.max(0, total - width));
+  return COLUMNS.filter((_, i) => on[i]).map((c) =>
+    c === name ? { ...c, width: c.width - cut } : c,
+  );
 }
 
 export function drawTable(
@@ -54,7 +68,10 @@ export function drawTable(
   const p = grid.palette;
   const t = scene.clock;
   const machines = new Map((scene.snapshot?.machines ?? []).map((m) => [m.id, m]));
-  const columns = fitColumns(w);
+  // Narrower than the columns that never leave, the last ones are cut at the zone's edge.
+  const columns = fitColumns(w).filter(
+    (c, i, all) => all.slice(0, i + 1).reduce((sum, o) => sum + o.width, 0) <= w + 1,
+  );
   let cx = x;
   for (const c of columns) {
     grid.text(cx, y, tr(c.title), p.dim, c.width - 1);
@@ -242,6 +259,7 @@ export function drawFooter(grid: Grid, scene: Scene, y: number) {
     ['space', tr('agentMonitor.keyPause')],
     ['⇧F10', tr('agentMonitor.keyMenu')],
   ]) {
+    if (cx + cellLength(key) + 1 + cellLength(label) > grid.cols - 1) return;
     cx = grid.text(cx, y, key, p.warning);
     cx = grid.text(cx + 1, y, label, p.dim) + 3;
   }

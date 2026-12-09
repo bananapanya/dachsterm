@@ -96,9 +96,14 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, dt: number, 
   const snapshot = scene.snapshot;
   const clock = clockTime(nowMs);
   const word = tr('agentMonitor.paused');
-  const end = grid.cols - cellLength(clock) - 3 - (paused ? cellLength(word) + 2 : 0);
-  let cx = grid.text(1, 0, tr('agentMonitor.brand'), p.character);
-  cx = grid.text(cx + 2, 0, '│', p.line) + 2;
+  const brand = tr('agentMonitor.brand');
+  // A window too narrow for both keeps the name and leaves the clock out.
+  const timed = grid.cols >= cellLength(brand) + cellLength(clock) + 6;
+  const blink =
+    timed && paused && grid.cols >= cellLength(brand) + cellLength(clock) + cellLength(word) + 8;
+  const end = timed ? grid.cols - cellLength(clock) - 3 - (blink ? cellLength(word) + 2 : 0) : 0;
+  let cx = grid.text(1, 0, brand, p.character, grid.cols - 2);
+  if (cx + 4 <= end) cx = grid.text(cx + 2, 0, '│', p.line) + 2;
   for (const machine of snapshot?.machines ?? []) {
     const count = scene.actors.filter((a) => a.session.machine === machine.id).length;
     if (!count && !machine.error && machine.kind !== 'local') continue;
@@ -152,15 +157,15 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, dt: number, 
     cx = grid.text(grid.text(cx, 0, '│', p.line) + 2, 0, label, p.dim);
     odometer.draw(grid, cx, 0, p.text, scene.clock);
   }
-  if (paused && Math.floor(performance.now() / 500) % 2)
+  if (blink && Math.floor(performance.now() / 500) % 2)
     grid.text(grid.cols - cellLength(clock) - cellLength(word) - 3, 0, word, p.yellow);
-  grid.text(grid.cols - cellLength(clock) - 1, 0, clock, p.text);
+  if (timed) grid.text(grid.cols - cellLength(clock) - 1, 0, clock, p.text);
 }
 
 /** Where things were drawn, for clicks. */
 export type Geometry = {
-  play?: { y0: number; y1: number };
-  context?: { x0: number; slot: number; y0: number; y1: number };
+  play?: { x0: number; x1: number; y0: number; y1: number };
+  context?: { x0: number; x1: number; slot: number; y0: number; y1: number };
   table?: { x0: number; x1: number; y0: number };
   /** The ended sessions' rows: `first` is the ended session in the top one. */
   ended?: { y0: number; first: number; rows: number };
@@ -184,7 +189,8 @@ export function drawPlay(
   const sy = ch / 2;
   const sw = characterWidth(grid);
   const x0 = x * cw + cw;
-  const x1 = (x + w) * cw - cw - sw;
+  // Narrower than one character, they all stand at the left edge.
+  const x1 = Math.max(x0, (x + w) * cw - cw - sw);
   const span = x1 - x0;
   const ground = (y + h - 2) * ch + 4;
   const usage = scene.snapshot?.usage;
@@ -199,7 +205,7 @@ export function drawPlay(
   grid.g.fillStyle = p.faint;
   for (let px = x * cw + cw; px < (x + w) * cw - cw; px += sx)
     grid.g.fillRect(Math.round(px), ground + 1, Math.max(1, Math.round(sx * 0.5)), 1);
-  geometry.play = { y0: y * ch, y1: (y + h) * ch };
+  geometry.play = { x0: x * cw, x1: (x + w) * cw, y0: y * ch, y1: (y + h) * ch };
   const actors = scene.actors;
   if (!actors.length) {
     const text = tr('agentMonitor.empty');
@@ -246,8 +252,11 @@ export function drawPlay(
 
     const center = actor.x + sw / 2;
     const look = personalityOf(actor.number, actor.key);
-    // Above the hat, with room for a hop.
-    const by = ground - (6 + headroom(look.accessory, actor.session.program)) * sy - ch * 0.55;
+    // Above the hat, with room for a hop; in a short zone, as high as the zone goes.
+    const by = Math.max(
+      y * ch + ch * 0.5,
+      ground - (6 + headroom(look.accessory, actor.session.program)) * sy - ch * 0.55,
+    );
     let bubble = '';
     let color = p.dim;
     if (compacting) [bubble, color] = [`${tr(poseLabel.compact)}…`, p.warning];

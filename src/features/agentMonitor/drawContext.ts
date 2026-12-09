@@ -38,6 +38,7 @@ export function drawContext(
   const slot = Math.max(6, Math.floor(w / actors.length));
   geometry.context = {
     x0: x * grid.cw,
+    x1: (x + w) * grid.cw,
     slot: slot * grid.cw,
     y0: y * grid.ch,
     y1: (y + h) * grid.ch,
@@ -51,36 +52,38 @@ export function drawContext(
     const tw = Math.min(TANK_MAX, Math.max(6, slot - 3 - SIDE_MIN));
     const room0 = Math.min(PIPES_MAX + 2 + AMBIENT_MAX, slot - 3 - tw);
     const side = room0 >= 8 ? room0 : 0;
-    const th = h - 2;
+    // A zone too short for a tank keeps the labels.
+    const th = Math.max(0, h - 2);
     const sel = k === selected;
     // The tank stands in the middle of the slot, or at its left with the room beside it; the
     // labels start under the tank and may run to the slot's end.
     const spare = slot - 2 - tw;
     const bx = sx + 1 + (side ? 0 : Math.max(0, Math.floor(spare / 2)));
     const room = sx + slot - 1 - bx;
-    drawTank(
-      grid,
-      {
-        level: actor.level,
-        activity: actor.activity,
-        phase: actor.phase,
-        seed: actor.number * 97,
-        particles: actor.particles,
-        embers: actor.embers,
-        glow: glowOf(t, actor.glowAt),
-        selected: sel,
-        draining: actor.compactUntil > t,
-        stops: colors.stops,
-      },
-      bx,
-      y,
-      tw,
-      th,
-      t,
-    );
-    if (actor.compactUntil > t && Math.floor(t * 4) % 2)
+    if (th > 0)
+      drawTank(
+        grid,
+        {
+          level: actor.level,
+          activity: actor.activity,
+          phase: actor.phase,
+          seed: actor.number * 97,
+          particles: actor.particles,
+          embers: actor.embers,
+          glow: glowOf(t, actor.glowAt),
+          selected: sel,
+          draining: actor.compactUntil > t,
+          stops: colors.stops,
+        },
+        bx,
+        y,
+        tw,
+        th,
+        t,
+      );
+    if (th > 0 && actor.compactUntil > t && Math.floor(t * 4) % 2)
       grid.text(bx + 1, y, tr(poseLabel.compact), p.warning);
-    if (side) {
+    if (side && th > 0) {
       const sx0 = bx + tw + 1;
       // Side by side the pipes take half the room, up to their widest; the scene takes the rest.
       const across = subs.length > 0 && side >= SIDE_MIN + 2 + AMBIENT_BESIDE;
@@ -96,9 +99,11 @@ export function drawContext(
     }
     const ly = y + th;
     const context = actor.session.context;
-    if (sel) grid.band(bx, ly, room, 2, p.selection);
+    if (ly >= y + h) return;
+    if (sel) grid.band(bx, ly, room, Math.min(2, y + h - ly), p.selection);
     const cx = grid.text(bx + 1, ly, String(actor.number), colors.accent);
     grid.text(cx + 1, ly, actor.session.name, sel ? p.title : p.text, room - 3);
+    if (ly + 1 >= y + h) return;
     const warn = context.percent > 80;
     let px = grid.text(
       bx + 1,

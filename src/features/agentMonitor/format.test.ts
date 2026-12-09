@@ -57,4 +57,22 @@ describe('table columns', () => {
     // What the session's processes use stays when the table narrows.
     expect(fitColumns(70).map((c) => c.key)).toEqual(expect.arrayContaining(['cpu', 'memory']));
   });
+
+  it('shorten the name, then give up the context, in a table narrower than the essentials', () => {
+    const width = (columns: { width: number }[]) => columns.reduce((sum, c) => sum + c.width, 0);
+    const slim = fitColumns(55);
+    expect(slim.map((c) => c.key)).toEqual([
+      'number',
+      'session',
+      'state',
+      'context',
+      'cpu',
+      'memory',
+    ]);
+    expect(width(slim)).toBe(55);
+    const narrow = fitColumns(40);
+    expect(narrow.map((c) => c.key)).toEqual(['number', 'session', 'state', 'cpu', 'memory']);
+    expect(width(narrow)).toBeLessThanOrEqual(40);
+    expect(fitColumns(22).map((c) => c.key)).toEqual(['number', 'session', 'state']);
+  });
 });
