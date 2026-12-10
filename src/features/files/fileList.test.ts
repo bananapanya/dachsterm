@@ -100,7 +100,17 @@ describe('childPath', () => {
   it('joins under Linux, drive and share roots without doubling separators', () => {
     expect(childPath('/', 'a')).toBe('/a');
     expect(childPath('/app/mesim', 'a')).toBe('/app/mesim/a');
-    expect(childPath('C:\\', 'a')).toBe('C:/a');
-    expect(childPath('C:\\Users\\me', 'a')).toBe('C:\\Users\\me/a');
+    expect(childPath('C:\\', 'a')).toBe('C:\\a');
+    expect(childPath('C:\\Users\\me', 'a')).toBe('C:\\Users\\me\\a');
+    expect(childPath('\\\\nas\\share\\', 'a')).toBe('\\\\nas\\share\\a');
+  });
+
+  it("keeps one separator in a Windows path, also in an opened subfolder's names", () => {
+    expect(childPath('E:\\Work\\dachsterm', 'src')).toBe('E:\\Work\\dachsterm\\src');
+    expect(childPath('E:\\Work\\dachsterm', 'src/app')).toBe('E:\\Work\\dachsterm\\src\\app');
+    expect(childPath('C:\\Users\\me', '..')).toBe('C:\\Users\\me\\..');
+    // A server's Windows paths are POSIX in SFTP, and a POSIX name may hold a backslash.
+    expect(childPath('/C:/Users', 'a/b')).toBe('/C:/Users/a/b');
+    expect(childPath('/srv', 'a\\b')).toBe('/srv/a\\b');
   });
 });

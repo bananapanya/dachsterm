@@ -1,4 +1,5 @@
 import { getLocale } from '../../lib/i18n';
+import { isWindowsPath } from './pathSegments';
 export type FileEntry = {
   name: string;
   directory: boolean;
@@ -89,9 +90,15 @@ export function selectionAfterClick(
   return [name];
 }
 
-/** Local paths may be Windows paths; the backend accepts `/` after any directory form. */
-export const childPath = (directory: string, name: string) =>
-  `${directory.replace(/[\\/]+$/, '')}/${name}`;
+/**
+ * A name under a folder, written with the folder's own separator. A Windows folder of this PC
+ * takes `\`, also between the parts of a name inside an opened subfolder (`src/app`), since a
+ * Windows name cannot hold `/`. A POSIX name may hold `\`, so only its `/` separates.
+ */
+export function childPath(directory: string, name: string) {
+  const folder = directory.replace(/[\\/]+$/, '');
+  return isWindowsPath(directory) ? `${folder}\\${name.replace(/\//g, '\\')}` : `${folder}/${name}`;
+}
 
 export type FileListing = { path: string; entries: FileEntry[] };
 export type BatchOutcome = { completed: string[]; errors: string[] };
