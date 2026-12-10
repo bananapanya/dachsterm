@@ -55,7 +55,10 @@ Object.defineProperty(navigator, 'clipboard', {
 });
 
 const params = new URLSearchParams(location.search);
-/** `local`, `wsl`, `ssh`, `tmux` or `ftp`; `pwsh` and `cmd` are local shells of a Windows PC. */
+/**
+ * `local`, `wsl`, `ssh`, `tmux` or `ftp`; `pwsh` and `cmd` are local shells of a Windows PC.
+ * `none` is no tab at all, where the sidebar shows this PC's files through its first shell.
+ */
 const tab = params.get('tab') ?? 'local';
 const windows = tab === 'pwsh' || tab === 'cmd';
 if (params.has('transfer')) {
@@ -88,6 +91,8 @@ const tree: Record<string, FileEntry[]> = windows
       '/home/u': [entry('project', true), entry('my dir', true), entry('notes.txt', false)],
       '/home/u/project': [],
       '/home/u/my dir': [],
+      '/': [entry('home', true)],
+      '/Volumes/USB': [entry('photos', true)],
     };
 function listing(asked: string) {
   // The backend reports the folder in the system's own form; the panel joins names with `/`.
@@ -139,6 +144,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command.startsWith('plugin:event|')) return 0;
       if (command === 'transfer_batch') return void record.changes.push(args);
       if (command === 'local_files_home') return home;
+      if (command === 'local_files_roots')
+        return windows ? ['C:\\', 'D:\\'] : ['/', '/Volumes/USB'];
       if (command === 'local_files_list' || command === 'sftp_list')
         return listing(String(args.path));
       if (command === 'sftp_change') return void record.changes.push(args);
@@ -204,7 +211,10 @@ const { FtpPane } = await import('../../../src/features/files/FtpPane');
 applyTheme(getCurrentTheme());
 const terminal = folderTerminal(
   (from, opening) => void record.opened.push([from.tabId, opening]),
+  (place, opening) =>
+    void record.opened.push([place.kind === 'local' ? place.target.id : place.profile.id, opening]),
   (shown) => void record.shown.push(shown.kind === 'session' ? shown.tabId : shown.kind),
+  [targets.wsl, targets.local],
 );
 const searching = params.has('search');
 const handoff = {
@@ -220,10 +230,13 @@ createRoot(document.getElementById('root')!).render(
       >
         <div className="sidebar-file-panel">
           <SidebarFiles
-            session={session}
+            session={tab === 'none' ? undefined : session}
             showConnections={() => {}}
             analyzeFolder={() => {}}
             startAgent={(folder) => void record.agents.push(folder)}
+            agentHere={(from, agent, folder) =>
+              void record.agents.push(`${agent} ${from ? from.tabId : 'pc'} ${folder}`)
+            }
             openChat={(folder) => void record.chats.push(folder)}
             terminal={terminal}
             openFile={() => {}}

@@ -109,6 +109,32 @@ export function CommitRefPill({
   );
 }
 
+/**
+ * A commit's branches and tags on a line of their own under its subject, so a narrow sidebar
+ * still shows their names. The lanes run on beside them.
+ */
+export function CommitGraphRefLine({
+  row,
+  columns,
+  step,
+  children,
+}: {
+  row: GraphRow;
+  columns: number;
+  step: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className="git-graph-refline"
+      style={{ '--git-lanes': `${columns * step}px` } as React.CSSProperties}
+    >
+      <Rail row={row} columns={columns} step={step} />
+      {children}
+    </span>
+  );
+}
+
 /** The lanes that continue past an opened commit, so the graph is not cut there. */
 function Rail({ row, columns, step }: { row: GraphRow; columns: number; step: number }) {
   return (

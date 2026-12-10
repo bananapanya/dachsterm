@@ -72,3 +72,11 @@ export function foldCount(widths: readonly number[], available: number, fold: nu
   }
   return widths.length - kept;
 }
+
+/** How the drive menu names a top: `C:` for a drive, a Mac volume by its name, others whole. */
+export function driveLabel(root: string) {
+  const drive = driveRoot.exec(root);
+  if (drive) return drive[1].toUpperCase();
+  const volume = /^\/Volumes\/([^/]+)\/?$/.exec(root);
+  return volume ? volume[1] : root;
+}

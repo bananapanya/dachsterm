@@ -218,7 +218,7 @@ const app = gitLinks({
   tools: { open: () => {} },
   savedProfile: (tab) => tab.profile,
 });
-const terminal = { openHere: () => {}, insertPath: () => {} };
+const terminal = { openHere: () => {}, insertPath: () => {}, openOnPc: () => {} };
 const worktrees = state.appLinks
   ? app.worktrees(session, terminal)
   : state.links

@@ -221,7 +221,9 @@ function Harness() {
   };
   const folders = folderTerminal(
     () => {},
+    () => {},
     (shown) => void record.shown.push(shown.kind === 'session' ? shown.tabId : shown.kind),
+    [],
   );
   const tools = useToolTabs({
     workspace,
@@ -261,6 +263,7 @@ function Harness() {
               showConnections={() => {}}
               analyzeFolder={() => {}}
               startAgent={() => {}}
+              agentHere={() => {}}
               openChat={() => {}}
               terminal={folders}
               openFile={files.open}

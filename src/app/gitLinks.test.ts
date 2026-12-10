@@ -87,7 +87,7 @@ describe('gitLinks', () => {
     tools: { open: vi.fn() },
     savedProfile: (t: TerminalSession) => t.profile,
   });
-  const terminal = { openHere: vi.fn(), insertPath: vi.fn() };
+  const terminal = { openHere: vi.fn(), insertPath: vi.fn(), openOnPc: vi.fn() };
   it('opens a terminal, an agent or a review in the worktree on the view tab machine', () => {
     const view = tab({ kind: 'ssh', name: 'view', directory: '/srv/app' });
     const d = deps([view]);

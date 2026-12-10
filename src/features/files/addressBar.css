@@ -101,7 +101,8 @@
   font-size: var(--font-small);
   border-color: var(--color-border-default);
 }
-.address-bar .address-copy {
+.address-bar .address-copy,
+.address-bar .address-drive {
   width: 32px;
   height: var(--control-height);
   flex-shrink: 0;

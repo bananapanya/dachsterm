@@ -1,11 +1,12 @@
 import type { MenuItem } from '../components/ContextMenu';
+import type { AgentCommand } from '../features/agents/agentHere';
 import { insertText, quotedPath } from '../features/terminal/pathInsert';
-import type { TerminalSession } from '../features/terminal/session';
+import type { LocalTarget, TerminalSession } from '../features/terminal/session';
 import { localTargetOf } from '../features/terminal/sessionKind';
 import { tr } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
 import { showsWorkspace } from './inputPanes';
-import type { Opening } from './tabOpening';
+import type { Opening, TabPlace } from './tabOpening';
 import type { TabRef } from './workspaceLayout';
 
 /** The part of a tab that decides what its folders can be taken to. */
@@ -29,37 +30,52 @@ export function openHereBlocked(tab: FolderTab): string | null {
 export const insertBlocked = (tab: FolderTab) =>
   hasShell(tab) ? null : tr('app.folderActions.noTerminalForPath');
 
-/** The two ways from a folder of a tab's files to a terminal. */
+/** The ways from a folder of a tab's files, or of this PC's with no tab open, to a terminal. */
 export type FolderTerminal = {
   /** A new tab on the same connection or shell that starts in the folder. */
   openHere(session: TerminalSession, folder: string): void;
   /** Types the path, quoted for the tab's shell, into the tab's terminal. Enter is never sent. */
   insertPath(session: TerminalSession, path: string): void;
+  /** This PC's first shell. The sidebar shows its files while no tab is open. */
+  pc?: LocalTarget;
+  /** A new tab of `pc` that starts in the folder, for those files. */
+  openOnPc(folder: string): void;
 };
 
-export const folderTerminal = (
+export function folderTerminal(
   openLike: (session: TerminalSession, opening: Opening) => void,
+  openTab: (place: TabPlace, opening: Opening) => void,
   /** Brings a tab to the front, since the files on screen may belong to a tab behind. */
   show: (tab: TabRef) => void,
-): FolderTerminal => ({
-  openHere: (session, folder) => openLike(session, { folder }),
-  insertPath(session, path) {
-    const text = quotedPath(session, path);
-    show({ kind: 'session', tabId: session.tabId });
-    // A tab showing the Kubernetes workspace has its shell hidden, and nothing is typed unseen.
-    if (showsWorkspace(session) || !insertText(session, text))
-      return session.notice(tr('app.folderActions.pathNotTyped', { path: text }));
-    // A tab that was behind can take the keyboard only once it is drawn.
-    requestAnimationFrame(() => session.terminal.focus());
-  },
-});
+  locals: readonly LocalTarget[],
+): FolderTerminal {
+  const pc = locals.find((target) => target.kind === 'shell');
+  return {
+    pc,
+    openOnPc: (folder) => pc && openTab({ kind: 'local', target: pc }, { folder }),
+    openHere: (session, folder) => openLike(session, { folder }),
+    insertPath(session, path) {
+      const text = quotedPath(session, path);
+      show({ kind: 'session', tabId: session.tabId });
+      // A tab showing the Kubernetes workspace has its shell hidden, and nothing is typed unseen.
+      if (showsWorkspace(session) || !insertText(session, text))
+        return session.notice(tr('app.folderActions.pathNotTyped', { path: text }));
+      // A tab that was behind can take the keyboard only once it is drawn.
+      requestAnimationFrame(() => session.terminal.focus());
+    },
+  };
+}
 
 export type FolderMenuActions = {
   openHere(path: string): void;
-  insertPath(path: string): void;
+  /** Absent with no terminal to type into: this PC's files while no tab is open. */
+  insertPath?(path: string): void;
   /** Absent unless the editor the user chose is one that opens folders. */
   openInEditor?(path: string): void;
-  openChat(path: string): void;
+  /** Starts Claude Code or Codex in a new tab in the folder, after the agent's own dialog. */
+  agentHere?(path: string, agent: AgentCommand): void;
+  /** Absent where a chat has no tab to take its connection from. */
+  openChat?(path: string): void;
   startAgent(path: string): void;
   /** Absent where files cannot be searched: FTP, and a window without the search tab. */
   search?(path: string): void;
@@ -82,26 +98,32 @@ export type FolderMenuActions = {
 export function folderMenu(tab: FolderTab, path: string, actions: FolderMenuActions): MenuItem[] {
   const remote = tab.kind === 'ssh';
   const local = localTargetOf(tab)?.kind === 'shell';
-  const { openInEditor } = actions;
+  const { openInEditor, insertPath, agentHere, openChat } = actions;
   const items: MenuItem[] = [];
-  if (!openHereBlocked(tab))
+  if (!openHereBlocked(tab)) {
     items.push({
       label: tr('app.folderActions.openTerminalHere'),
       run: () => actions.openHere(path),
     });
-  if (!insertBlocked(tab))
-    items.push({ label: tr('app.folderActions.insertPath'), run: () => actions.insertPath(path) });
+    if (agentHere)
+      items.push(
+        { label: tr('app.folderActions.claudeHere'), run: () => agentHere(path, 'claude') },
+        { label: tr('app.folderActions.codexHere'), run: () => agentHere(path, 'codex') },
+      );
+  }
+  if (insertPath && !insertBlocked(tab))
+    items.push({ label: tr('app.folderActions.insertPath'), run: () => insertPath(path) });
   if (local && openInEditor)
     items.push({ label: tr('app.folderActions.openInEditor'), run: () => openInEditor(path) });
   const { search } = actions;
   if (search && (remote || tab.kind === 'local'))
     items.push({ label: tr('app.folderActions.searchHere'), run: () => search(path) });
   if (items.length) items[0].separated = true;
-  if (remote || local)
+  if (openChat && (remote || local))
     items.push({
       label: tr('app.sidebarFiles.openChatHere'),
       separated: true,
-      run: () => actions.openChat(path),
+      run: () => openChat(path),
     });
   if (remote) items.push({ label: tr('tree.agent'), run: () => actions.startAgent(path) });
   // A named folder's place is a saved session or a shell of this PC, as the recent folders use.

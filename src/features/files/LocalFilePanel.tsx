@@ -1,6 +1,6 @@
 import type { BatchOutcome as Outcome, ClickKeys, FileListing as Listing } from './fileList';
 import { tr } from '../../lib/i18n';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { call, errorText } from '../../lib/ipc';
 import { useFileDrop } from '../../lib/fileDrop';
 import { useFileDragOut } from './dragOut';
@@ -17,6 +17,7 @@ import { AddressBar } from './AddressBar';
 import { FileListTools, FileOptions } from './FileListTools';
 import { FollowControl, useDirectoryFollow } from './follow';
 import { LocalFileDialog, saveEditor, type LocalFileOperation } from './LocalFileDialog';
+import { folderMemory, useLocalStart } from './localFileStart';
 
 type Clipboard = { targetId: string; operation: 'copy' | 'move'; paths: string[] };
 
@@ -26,7 +27,11 @@ const shareClipboard = (value: Clipboard | null) => {
   sharedClipboard = value;
 };
 
-type LocalFilesProps = { session: TerminalSession; target: LocalTarget };
+type LocalFilesProps = {
+  /** None for this PC's files while no tab is open; the panel then follows no terminal. */
+  session?: TerminalSession;
+  target: LocalTarget;
+};
 
 export function LocalFilePanel({ session, target }: LocalFilesProps) {
   const targetId = target.id;
@@ -52,7 +57,7 @@ export function LocalFilePanel({ session, target }: LocalFilesProps) {
         if (request !== requestId.current) return;
         setListing(data);
         setSelection(select ? [select] : []);
-        session.rememberFileLocation(data.path);
+        folderMemory(session, targetId).remember(data.path);
       } catch (e) {
         if (request === requestId.current) setError(errorText(e));
       } finally {
@@ -62,21 +67,7 @@ export function LocalFilePanel({ session, target }: LocalFilesProps) {
     [session, targetId],
   );
   const { follow, setFollow } = useDirectoryFollow(session, load);
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const start =
-        session.fileLocation() ?? (await call<string>('local_files_home', { targetId }));
-      // The terminal's own directory wins once it has reported one.
-      if (alive && !(session.wantsDirectoryFollow() && session.snapshot().directory))
-        await load(start);
-    })().catch((e) => {
-      if (alive) setError(errorText(e));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [load, session, targetId]);
+  useLocalStart(session, targetId, load, setError);
   const view = useMemo(() => ({ showHidden, filter, sort }), [showHidden, filter, sort]);
   const listFolder = useCallback(
     (folder: string) => call<Listing>('local_files_list', { targetId, path: folder }),
@@ -207,6 +198,7 @@ export function LocalFilePanel({ session, target }: LocalFilesProps) {
     }
   }
   const editable = !!selected && !selected.directory;
+  const name = session ? target.name : tr('sftp.localFilePanel.thisPc');
   return (
     <aside
       ref={panel}
@@ -214,9 +206,9 @@ export function LocalFilePanel({ session, target }: LocalFilesProps) {
       aria-label={tr('sftp.localFilePanel.localFileExplorer')}
       onKeyDown={fileKey}
     >
-      <div className="file-header" title={target.name}>
+      <div className="file-header" title={name}>
         <span className="status-dot online" />
-        <span className="file-header-name">{target.name}</span>
+        <span className="file-header-name">{name}</span>
         <span className="protocol">{target.kind === 'wsl' ? 'WSL' : 'LOCAL'}</span>
       </div>
       <AddressBar
@@ -272,7 +264,7 @@ export function LocalFilePanel({ session, target }: LocalFilesProps) {
           setSelection([]);
         }}
       >
-        <FollowControl session={session} follow={follow} setFollow={setFollow} />
+        {session && <FollowControl session={session} follow={follow} setFollow={setFollow} />}
       </FileOptions>
       {error && !operation && (
         <div role="alert" className="inline-error">

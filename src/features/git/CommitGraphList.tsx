@@ -9,7 +9,12 @@ import {
 } from '../../components/ContextMenu';
 import { call, errorText } from '../../lib/ipc';
 import type { Source } from '../../lib/source';
-import { CommitGraphDetail, CommitGraphLanes, CommitRefPill } from './CommitGraphParts';
+import {
+  CommitGraphDetail,
+  CommitGraphLanes,
+  CommitGraphRefLine,
+  CommitRefPill,
+} from './CommitGraphParts';
 import { CommitHoverCard } from './CommitHoverCard';
 import { commitMenuItems } from './commitGraphMenu';
 import {
@@ -135,7 +140,11 @@ function Row({
       >
         <CommitGraphLanes row={row} columns={columns} step={step} current={current} />
         <span className="git-graph-subject">{commit.subject}</span>
-        <RefPills refs={commit.refs} refMenu={on.refMenu} />
+        {commit.refs.length > 0 && (
+          <CommitGraphRefLine row={row} columns={columns} step={step}>
+            <RefPills refs={commit.refs} refMenu={on.refMenu} />
+          </CommitGraphRefLine>
+        )}
       </div>
       {opened && (
         <CommitGraphDetail

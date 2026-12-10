@@ -59,6 +59,7 @@ pub mod key_install;
 pub mod kube;
 pub mod local;
 mod local_agent;
+mod local_drives;
 mod local_files;
 mod local_links;
 mod local_start;
@@ -269,6 +270,7 @@ pub fn run() {
             local::local_ack,
             local::local_close,
             local_files::local_files_home,
+            local_drives::local_files_roots,
             local_files::local_files_list,
             local_files::local_files_change,
             local_files::local_files_batch,

@@ -117,6 +117,8 @@
   "app.fileActions.findContaining": "파일 내용 찾기: {text}",
   "app.folderActions.addWorkspaceFolder": "작업 공간 폴더로 추가…",
   "app.folderActions.cannotOpenTerminalHere": "이 탭의 폴더에서는 터미널을 열 수 없습니다.",
+  "app.folderActions.claudeHere": "여기서 Claude Code 열기…",
+  "app.folderActions.codexHere": "여기서 Codex 열기…",
   "app.folderActions.insertPath": "터미널에 경로 넣기",
   "app.folderActions.noTerminalForPath": "이 탭에는 경로를 넣을 터미널이 없습니다.",
   "app.folderActions.openInEditor": "외부 편집기로 폴더 열기",

@@ -130,6 +130,7 @@ fn main() {
             "local_ack",
             "local_close",
             "local_files_home",
+            "local_files_roots",
             "local_files_list",
             "local_files_change",
             "local_files_batch",

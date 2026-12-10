@@ -11,6 +11,7 @@ import type { TerminalSession } from '../features/terminal/session';
 import { editExternally } from '../lib/externalEdit';
 import { useHandoff } from '../lib/handoff';
 import { errorText } from '../lib/ipc';
+import type { AgentCommand } from '../features/agents/agentHere';
 import { folderMenu, type FolderMenuActions, type FolderTerminal } from './folderActions';
 import { editorOpensFolders, useFolderEditors } from './useFolderEditors';
 
@@ -23,6 +24,7 @@ export function SidebarFiles({
   analyzeFolder,
   workspaceFolder,
   startAgent,
+  agentHere,
   openChat,
   terminal,
   openFile,
@@ -32,6 +34,8 @@ export function SidebarFiles({
   /** Absent where named workspaces are not kept. */
   workspaceFolder?: (session: TerminalSession) => FolderMenuActions['workspaceFolder'];
   startAgent: (folder: string) => void;
+  /** Claude Code or Codex in a new tab in the folder; with no tab, on this PC's shell. */
+  agentHere: (session: TerminalSession | undefined, agent: AgentCommand, folder: string) => void;
   /** Opens a chat whose agent works in this folder (AC.1). */
   openChat: (folder: string) => void;
   terminal: FolderTerminal;
@@ -40,6 +44,8 @@ export function SidebarFiles({
   const marks = useGitFileMarks(props.session);
   const session = props.session;
   const localShell = session && localTargetOf(session);
+  // With no tab open, the panel shows this PC's files through its first shell.
+  const pc = session ? undefined : terminal.pc;
   const editors = useFolderEditors(localShell?.kind === 'shell');
   const handoff = useHandoff();
   const canSearch = handoff.can('fileSearch');
@@ -47,6 +53,7 @@ export function SidebarFiles({
   // out of them and they do not change every render.
   const links = {
     startAgent,
+    agentHere,
     openChat,
     analyzeFolder,
     workspaceFolder,
@@ -90,6 +97,7 @@ export function SidebarFiles({
                           folder,
                         ).catch((e) => session.notice(errorText(e)))
                     : undefined,
+                agentHere: (folder, agent) => start.current.agentHere(session, agent, folder),
                 openChat: (folder) => start.current.openChat(folder),
                 startAgent: (folder) => start.current.startAgent(folder),
                 search: canSearch
@@ -118,14 +126,28 @@ export function SidebarFiles({
                   : [],
               ),
           }
-        : marks,
-    [marks, session, localShell, canSearch],
+        : pc
+          ? {
+              // This PC's files with no tab: no Git marks, which come from a tab's own status,
+              // and no terminal to type a path into.
+              mark: () => undefined,
+              listed: () => {},
+              folderActions: (path) =>
+                folderMenu({ kind: 'local', localTarget: pc, profile: {} }, path, {
+                  openHere: (folder) => start.current.terminal.openOnPc(folder),
+                  agentHere: (folder, agent) => start.current.agentHere(undefined, agent, folder),
+                  // Only a server's folders offer the preset agents.
+                  startAgent: () => {},
+                }),
+            }
+          : marks,
+    [marks, session, localShell, pc, canSearch],
   );
   const opener = session && ((path: string, pinned: boolean) => openFile(session, path, pinned));
   return (
     <FileDecorationsContext.Provider value={decorations}>
       <FileOpenContext.Provider value={opener ?? null}>
-        <FileSidebar {...props} />
+        <FileSidebar {...props} pc={pc} />
       </FileOpenContext.Provider>
     </FileDecorationsContext.Provider>
   );

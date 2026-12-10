@@ -19,6 +19,7 @@ import { modKey } from '../../lib/platform';
 import { quotePath, type LocalShell } from '../../lib/shell';
 import type { Source } from '../../lib/source';
 import { AddressCandidates } from './AddressCandidates';
+import { DriveButton } from './DriveButton';
 import { completionSeparator, findEntry, splitLast, tabCompletion } from './pathCompletion';
 import { foldCount, isWindowsPath, joinPath, pathSegments } from './pathSegments';
 import { rememberFolder } from './recentFolders';
@@ -276,6 +277,7 @@ export function AddressBar({
       }}
     >
       <div className="address-row">
+        {source.kind === 'local' && <DriveButton targetId={source.targetId} go={go} />}
         {editing ? (
           <div className="address-edit">
             <input

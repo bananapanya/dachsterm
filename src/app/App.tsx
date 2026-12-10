@@ -240,7 +240,7 @@ export function App() {
       : requestConnect(place.profile, undefined, opening);
   const openLike = (t: TerminalSession, opening: Opening) =>
     openTab(placeOf(t, savedProfile(t)), opening);
-  const folders = folderTerminal(openLike, workspace.open);
+  const folders = folderTerminal(openLike, openTab, workspace.open, localCatalog.targets);
   const kubeTabs = useKubeTabs({ workspace, theme, tabs, setTabs, closeTab });
   const reviews = useReviewTabs({ workspace, sessions: tabs, narrow, chats: () => chats });
   const files = useFileTabs({ workspace, sessions: tabs, narrow, fail: setError });

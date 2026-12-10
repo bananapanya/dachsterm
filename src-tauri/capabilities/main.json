@@ -175,6 +175,7 @@
     "allow-local-ack",
     "allow-local-close",
     "allow-local-files-home",
+    "allow-local-files-roots",
     "allow-local-files-list",
     "allow-local-files-change",
     "allow-local-files-batch",

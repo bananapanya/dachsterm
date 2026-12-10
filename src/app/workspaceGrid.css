@@ -61,12 +61,16 @@
 .tab-strip::-webkit-scrollbar {
   display: none;
 }
+/*
+ * A tab is as wide as its title while the bar has room, up to a long name's width. When tabs
+ * crowd, the longer ones give up width first; past the minimum the bar scrolls.
+ */
 .session-tab {
   position: relative;
   display: flex;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: min(8rem, 70%);
-  max-width: 12rem;
+  max-width: 18rem;
   height: 100%;
   align-items: center;
   border-right: var(--border-width-default) solid var(--color-border-subtle);

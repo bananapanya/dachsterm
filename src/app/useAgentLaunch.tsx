@@ -46,6 +46,9 @@ async function serverStart(
   return { start: { ...start, launch, ready }, joined: () => joined };
 }
 
+const placeName = (place: TabPlace) =>
+  place.kind === 'local' ? place.target.name : place.profile.name;
+
 /** A tmux session outlives its connection, and with it the agent's place in the channel. */
 const channelBlocked = (place: TabPlace) =>
   place.kind === 'saved' && place.profile.tmuxSession
@@ -54,7 +57,8 @@ const channelBlocked = (place: TabPlace) =>
 
 type Here = {
   place: TabPlace;
-  session: TerminalSession;
+  /** None for a folder of this PC's files while no tab is open. */
+  session?: TerminalSession;
   agent: AgentCommand;
   beside?: Beside;
   /** Where to start instead of the tab's own folder, such as a worktree's. */
@@ -98,7 +102,7 @@ export function useAgentLaunch(
     tree: { ask, favorites: favorites.rows },
     here: (
       place: TabPlace,
-      session: TerminalSession,
+      session: TerminalSession | undefined,
       agent: AgentCommand,
       beside?: Beside,
       folder?: string,
@@ -133,9 +137,9 @@ export function useAgentLaunch(
         {here && (
           <AgentHereDialog
             agent={here.agent}
-            sessionName={here.session.profile.name}
+            sessionName={here.session?.profile.name ?? placeName(here.place)}
             remote={here.place.kind === 'saved'}
-            folder={here.folder ?? folderOf(here.session)}
+            folder={here.folder ?? (here.session && folderOf(here.session))}
             favorite={herePlace ? { kind: 'offer' } : undefined}
             channelBlocked={channelBlocked(here.place)}
             start={({ command, folder, choice, favorite }) => {

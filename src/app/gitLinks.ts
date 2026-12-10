@@ -24,7 +24,7 @@ export type GitLinkDeps = {
   agent: {
     here(
       place: TabPlace,
-      session: TerminalSession,
+      session: TerminalSession | undefined,
       agent: AgentCommand,
       beside?: undefined,
       folder?: string,

@@ -143,6 +143,52 @@ describe('what a folder of a tab can be taken to', () => {
   });
 });
 
+describe('starting Claude Code or Codex in a folder', () => {
+  const withAgents = (which: FolderTab, extra: Partial<FolderMenuActions> = {}) => {
+    const { ran, list } = actions();
+    const items = folderMenu(which, '/srv/app', {
+      ...list,
+      agentHere: (path, agent) => void ran.push(`${agent} ${path}`),
+      ...extra,
+    });
+    return { ran, items };
+  };
+
+  it('follows the terminal item wherever a new terminal can start there', () => {
+    for (const which of [tabs.local, tabs.wsl, tabs.ssh]) {
+      const { ran, items } = withAgents(which);
+      expect(items.slice(0, 3).map((item) => item.label)).toEqual([
+        '여기서 터미널 열기',
+        '여기서 Claude Code 열기…',
+        '여기서 Codex 열기…',
+      ]);
+      items[1].run();
+      items[2].run();
+      expect(ran).toEqual(['claude /srv/app', 'codex /srv/app']);
+    }
+  });
+
+  it('is not offered where no new terminal can start', () => {
+    for (const which of [tabs.tmux, tabs.kube, tabs.ftp, tabs.pod, tabs.telnet])
+      expect(withAgents(which).items.map((item) => item.label)).not.toContain(
+        '여기서 Claude Code 열기…',
+      );
+  });
+
+  it('leaves out the path and the chat for files with no tab behind them', () => {
+    const { items } = withAgents(tabs.local, {
+      insertPath: undefined,
+      openInEditor: undefined,
+      openChat: undefined,
+    });
+    expect(items.map((item) => item.label)).toEqual([
+      '여기서 터미널 열기',
+      '여기서 Claude Code 열기…',
+      '여기서 Codex 열기…',
+    ]);
+  });
+});
+
 describe('searching under a folder', () => {
   const searching = (which: FolderTab) => {
     const { ran, list } = actions();
@@ -194,10 +240,22 @@ describe('from a folder to a terminal', () => {
   }
   const frames = () => vi.stubGlobal('requestAnimationFrame', (run: () => void) => run());
 
+  it("opens this PC's first shell in a folder for files with no tab", () => {
+    const openTab = vi.fn();
+    const folders = folderTerminal(vi.fn(), openTab, vi.fn(), [wsl, shell]);
+    expect(folders.pc).toBe(shell);
+    folders.openOnPc('C:\\work');
+    expect(openTab).toHaveBeenCalledWith({ kind: 'local', target: shell }, { folder: 'C:\\work' });
+    const none = folderTerminal(vi.fn(), openTab, vi.fn(), [wsl]);
+    expect(none.pc).toBeUndefined();
+    none.openOnPc('/srv');
+    expect(openTab).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the same place again with the folder as its start', () => {
     const openLike = vi.fn();
     const { session } = fakeSession();
-    folderTerminal(openLike, vi.fn()).openHere(session, '/srv/app');
+    folderTerminal(openLike, vi.fn(), vi.fn(), []).openHere(session, '/srv/app');
     expect(openLike).toHaveBeenCalledWith(session, { folder: '/srv/app' });
   });
 
@@ -205,7 +263,7 @@ describe('from a folder to a terminal', () => {
     frames();
     const show = vi.fn();
     const { session, pasted, notices, focus } = fakeSession();
-    folderTerminal(vi.fn(), show).insertPath(session, "/srv/my dir/it's");
+    folderTerminal(vi.fn(), vi.fn(), show, []).insertPath(session, "/srv/my dir/it's");
     expect(show).toHaveBeenCalledWith({ kind: 'session', tabId: 't1' });
     expect(pasted).toEqual(["'/srv/my dir/it'\\''s' "]);
     expect(pasted[0]).not.toMatch(/[\r\n]/);
@@ -216,14 +274,20 @@ describe('from a folder to a terminal', () => {
   it('writes a WSL path for a Linux shell and a Windows path for its own shell', () => {
     frames();
     const linux = fakeSession('connected', {}, wsl);
-    folderTerminal(vi.fn(), vi.fn()).insertPath(linux.session, '/home/me/my dir');
+    folderTerminal(vi.fn(), vi.fn(), vi.fn(), []).insertPath(linux.session, '/home/me/my dir');
     expect(linux.pasted).toEqual(["'/home/me/my dir' "]);
     // Outside a Mac a local shell that is not `cmd` is PowerShell.
     const windows = fakeSession('connected', {}, { ...shell, id: 'pwsh' });
-    folderTerminal(vi.fn(), vi.fn()).insertPath(windows.session, 'C:\\Program Files\\$(x)');
+    folderTerminal(vi.fn(), vi.fn(), vi.fn(), []).insertPath(
+      windows.session,
+      'C:\\Program Files\\$(x)',
+    );
     expect(windows.pasted).toEqual(["'C:\\Program Files\\$(x)' "]);
     const prompt = fakeSession('connected', {}, { ...shell, id: 'cmd' });
-    folderTerminal(vi.fn(), vi.fn()).insertPath(prompt.session, 'C:\\Program Files\\app');
+    folderTerminal(vi.fn(), vi.fn(), vi.fn(), []).insertPath(
+      prompt.session,
+      'C:\\Program Files\\app',
+    );
     expect(prompt.pasted).toEqual(['"C:\\Program Files\\app" ']);
   });
 
@@ -232,7 +296,7 @@ describe('from a folder to a terminal', () => {
       fakeSession('closed'),
       fakeSession('connected', { kube: true }),
     ]) {
-      folderTerminal(vi.fn(), vi.fn()).insertPath(session, '/srv/app');
+      folderTerminal(vi.fn(), vi.fn(), vi.fn(), []).insertPath(session, '/srv/app');
       expect(pasted).toEqual([]);
       expect(notices).toEqual(['입력하지 않았습니다. 경로: /srv/app']);
     }

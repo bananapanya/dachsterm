@@ -1,6 +1,6 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-12-09
+- 마지막 갱신: 2026-12-10
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
@@ -8,6 +8,7 @@
 
 - **AP.14 작업대.** 컬렉션 없이 요청을 보내고 이력·편집 탭에서 보관하거나 성능 테스트를 시작할 수 있다. 새 컬렉션·폴더·요청은 기본 이름으로 즉시 만든다. TCP 데스크톱 작업대에서 텍스트·HEX·전문 필드를 편집하면서 전송 바이트를 확인한다. 연결 설정·Mock·검증·레이아웃 화면을 점검했다. Windows 앱에서 독립 TCP 수신기와 세 입력 모드의 바이트가 일치했고, 네이티브 API 32건과 실제 OpenSSH 9건이 통과했다. HTTP·TCP 검증은 선택한 규칙만 펼치고 판정 당시 기대값과 실제값을 표시한다. TCP 변수·추출은 별도 탭에서 입력한다. API 성능 테스트에서 각 요청의 응답을 열 수 있다. 실제 HTTP 응답을 여섯 차트로 보고 최근 50회 중 최대 세 실행을 비교한다. Mock 서비스는 등록 목록에서 시작·정지하고 OpenAPI 또는 WSDL에서 HTTP 경로와 SOAP 응답 규칙을 가져온다. Mock 편집은 한 응답으로 시작해 필요할 때 조건별·순차 응답을 늘리고, 조건과 응답 헤더를 JSON 없이 고른다. 자동완성 목록은 공용 `SuggestInput`으로 테마를 따른다. 작업 탭이 열리면 시작 화면을 숨긴다. Mac 실기기 AP.14는 대기 중이다. [작업대 검증 기록](verification/api-workbench-ux.md)
 
+- **UI 테스트 실패 1건(기존)**: `kube-tree.spec.ts`의 "services, pods and their resources are shown"이 2026-12-10 `dev`(`8fa514b`)에서 Windows로 매번 실패한다. 원인은 조사하지 않았다.
 - **베타 단계.** 계획한 기능 ID는 모두 구현돼 `dev`에 병합됐다(AM의 후속 항목과 선택인 AM.8 제외). 상용 안정판 승인은 하지 않았다.
 - **Windows**: 기능별 자동 게이트, 실제 앱(WebView2) 검사, 실제 OpenSSH·FTP/FTPS·kind 환경 검사로 검증했다. 물리 IME, OS 파일 창·드롭, 절전·네트워크 전환, 일부 장비·외부 프로그램 확인이 남았다. 2026-12-03에 Windows 게이트와 실제 SSH·네이티브 검사를 한 번 다 돌렸다([기록](verification/windows-2026-12-02.md)). 최근 Windows 산출물은 UI.1 release ZIP이다. 2026-12-05에 AM 사용 한도 표시 설정·해제(이 PC·WSL·SSH), GE.3 끌어내기, 후원 버튼, G.5, 테마·배율·영어 화면을 실제 앱으로 확인하고, 그 과정에서 찾은 결함 넷(WSL 파일 끌어내기 때 앱 종료 포함)과 사용자가 보고한 터미널 결함 둘(방향키 뒤 한글 조합이 다른 글자로 들어감, Windows에서 Ctrl+V로 클립보드 이미지가 붙지 않음)을 고쳤다([기록](verification/windows-2026-12-05.md)).
 - **macOS**: 자동 게이트, 실제 앱(WKWebView) 자동 검사 전체(`verify-macos.sh --native`), 실제 OpenSSH·FTP 엔진 검사를 2026-12-08에 통과했다([기록](verification/macos-readiness.md#실제-앱-자동-검사)). 사람이 확인할 항목만 M.*에 남았다.
@@ -104,7 +105,7 @@
 | SSH 작업 확장 | 6.1~6.7 | 폴더 전송·큐, 스니펫, 세션 로그, 점프 호스트, 세션 관리·이관, 명령 도우미 구현·Windows 실제 검증. 6.7 PodTree는 KV로 대체돼 제거 | 물리 IME, 외부 실파일, Mac |
 | 게임 | G.1~G.10 (G.8.Q1·Q2 포함) | G.5 간식 타임에 세 구간의 주문·낙하 패턴·대시 추가. [Windows 실제 앱 100회 종료·메모리 검증](verification/snack-time.md). 미니게임·모험·서바이버·보드게임·간식 골목 구현. G.7·G.8·G.10 [Mac 프레임 측정과 패키지 확인](verification/macos-readiness.md#g7g8g10-닥스게임-프레임-측정) | G.5는 Mac에서 빌드 후 `npm run test:snack-native`. G.7·G.8·G.10 최적화 후 Windows 실측, G.8.6 장시간·사람 평가, Mac 나머지 |
 | 테마 | T.1~T.8 | 25종. 터미널·선택 탭의 기준색, 사이드바·제목 줄의 명도와 채도, 호버·선택 및 설정 카드의 실제 색을 맞췄다. Terminal Light·Dark(`src/themes/presets/monochrome.ts`)는 순백·순검정 작업면에 반대색 글자와 두 단계의 회색 틀을 쓴다. Windows PowerShell 탭에서 두 테마의 글자·여섯 영역 픽셀 확인, Chromium 관련 34개 통과. [검증 명령과 대표 색상](verification/windows-2026-12-05.md#t8-기준색과-표면-단계) | Mac에서 흑백 테마와 나머지 팔레트의 불투명 세 영역을 비교하고 글라스·투명도(M.48)를 확인. Windows 앱 버튼 확인, T.5~T.7 패키지 앱 프롬프트 확인 |
-| 작업 공간 UI | U.1~U.3 | 로컬 PTY·WSL, 통합 UI, 버튼·터널 설정 정리. Windows 검증 | Mac |
+| 작업 공간 UI | U.1~U.3 | 로컬 PTY·WSL, 통합 UI, 버튼·터널 설정 정리. Windows 검증. 탭 폭은 제목 길이를 따르고 탭이 많을 때만 줄어든다(2026-12-10) | Mac |
 | 터미널 구조 | U4 | transport 분리와 FTP 탭 xterm 제거, 세션 종류 추론 정리 완료(`transport.ts`, `session.kind`, `sessionKind.ts`). Windows `probe:engine`과 실제 앱 SSH·로컬·FTP·파드 탭 확인 | Mac |
 | 보안 | S.1(RSA·인증·터미널 기본기), S.1~S.12(보안 점검) | `ring` RSA 대체, 점검 수정분(S.7 포함) `dev` 병합, Mac 게이트 통과 | S.7 실제 OpenSSH 왕복, Windows 확인 |
 | 가져오기 | I.1, I.2 | 세션 JSON·외부 가져오기, 이 PC 설정 찾기. Windows 실제 앱 검증 | 실제 외부 설정 파일, Mac |
@@ -119,11 +120,11 @@
 | 쿠버네티스 | KV.0~KV.13 | 구현·kind 실측. Windows 실제 앱(KV.1~KV.5, KV.8, KV.9), Mac 패키지 앱(KV.9 런타임 탭, KV.11~KV.13) | KV.4 kind 실측·실제 앱, KV.10 실환경, Windows 실제 앱(KV.11~KV.13), Mac(M.23) |
 | 터미널 작업 공간 | TW.1~TW.11 | 구현. 동시 입력·조작표·설정·대화상자 정리, 한 줄로 이어진 분할선 함께 움직이기(TW.11) | Docker 네이티브, M.14 |
 | Git·편집 | GE.1~GE.15 | 구현·문서. Windows GE 범위 회귀 통과 | GE.3, GE.4, GE.8, M.16~M.20 |
-| Git 기능 보강 | GV.0~GV.9 | 구현·문서. Windows 자동 검사, SSH·이 PC·WSL 탭 실제 앱 검사 | Mac(M.56~M.59, M.61) |
+| Git 기능 보강 | GV.0~GV.9 | 구현·문서. Windows 자동 검사, SSH·이 PC·WSL 탭 실제 앱 검사. 그래프의 브랜치·태그 표시를 커밋 아래 줄로 옮겨(줄바꿈 허용) 좁은 사이드바에서도 이름이 보인다(2026-12-10, `모두`·`자동` 범위 자체는 정상이었다) | Mac(M.56~M.59, M.61) |
 | 도구 메뉴 | TL.0~TL.10 | 터널·SSH 키·문서 편집기·네트워크 도구 구현, Windows 실제 앱 검증 | M.21, M.22, 표준 사용자 계정 |
 | 에이전트 채팅 | AC.0~AC.11 | 구현, Windows에서 이 PC 채팅을 실제 CLI로 확인 | SSH 서버의 실제 CLI, HTTPS 자격 증명, 훅, 패키지 앱, Mac |
 | 기능 통합 | IX.0~IX.10 | IX.1~IX.6·IX.8·IX.9 구현, IX.7 완료, IX.10 문서, IX.0 (2)~(4) 실측 | IX.0 (1), IX.2 Windows, IX.3 실제 앱(M.31), IX.4 실제 앱(M.34), IX.5 실제 앱(M.42), IX.6 실제 앱(M.38)·Windows, IX.8 실제 앱(M.44), IX.9 실제 SSH·Mac, IX.10 나머지(IX.7 Windows·경유지·OTP·Keychain 회귀) |
-| 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, FX.1~FX.6 구현, FX.7 문서·회귀 완료(검증 대기). FX.3 뒤 파일 행의 접근성 이름이 `seen .txt`처럼 줄기와 확장자 사이에 공백이 들어가던 회귀를 고쳤다(`017d95e`, `file-keys.spec` 재현 테스트, Windows `test-local-native` 18줄 통과) | FX.0 Windows 대기, FX.1~FX.6 사람(M.35, M.39~M.41, M.43, M.45)·Windows 확인 |
+| 파일 탐색 | FX.0~FX.7 | FX.0 Mac 실측 완료, FX.1~FX.6 구현, FX.7 문서·회귀 완료(검증 대기). 2026-12-10 사용성 보완: 탭이 없으면 파일 보기가 이 PC의 첫 셸로 로컬 파일을 보이고(`localFileStart.ts`), 주소줄 왼쪽 드라이브 버튼이 Windows 드라이브·Mac `/Volumes`·WSL `/mnt/*`로 바로 간다(`local_drives.rs`의 `local_files_roots`), 폴더 우클릭에 `여기서 Claude Code 열기…`·`여기서 Codex 열기…`가 터미널 항목 뒤에 붙는다. Windows(미커밋 트리): vitest 2,414, Playwright 1,113 중 1,111 통과(실패 2건 중 `api-variables` 1건은 재실행 통과, `kube-tree.spec.ts` "services, pods…"는 수정 전 `dev`에서도 실패), clippy·cargo fmt·`local_drives` 시험 3건, 디버그 빌드 실제 앱(WebView2)에서 탭 없는 이 PC 목록, 드라이브 C:/D:/E: 이동, 두 폴더 메뉴, Claude Code 시작 창, 그래프 브랜치 줄, 탭 폭(3개 전체 제목, 9개 축소)을 화면으로 확인. FX.3 뒤 파일 행의 접근성 이름이 `seen .txt`처럼 줄기와 확장자 사이에 공백이 들어가던 회귀를 고쳤다(`017d95e`, `file-keys.spec` 재현 테스트, Windows `test-local-native` 18줄 통과) | FX.0 Windows 대기, FX.1~FX.6 사람(M.35, M.39~M.41, M.43, M.45)·Windows 확인, 드라이브 버튼의 Mac `/Volumes` 목록과 탭 없는 파일 보기(Mac 실제 앱 미확인) |
 | 상용 대비 보완 | CG.0~CG.10 | 프록시·ProxyCommand·인증서·Telnet·시리얼·업데이트·하이라이트·ZMODEM·X11 구현. Mac 실환경·패키지 앱, Windows `test:connect`·`probe:connect` 통과 | 장비·외부 프로그램 확인, CG.6 릴리스 |
 | 파일 미리보기 | FV.1~FV.6 | 구현. Windows 실제 앱·실제 SSH 검사 통과 | FV.6 |
 | UI 일관성 | UI.1, UI.2 | 네 보기와 중앙 작업 화면을 개선했다. 글자 크기를 한 단계 올리고 화면 배율 설정, 새 연결 폼, 시작 화면, 설정 배치를 고쳤다(`feat/ui-1-comfort-review`). Windows 125% 실제 앱에서 연결 설정 저장, 파일 목록·전송·재개, Git 이력·diff·부분 스테이징, API 전송과 응답 복사를 확인했다. [수정 범위와 검증](verification/workspace-ui.md). UI.2는 통합 검색과 시작 화면(위 남은 작업) | Windows 다른 OS 배율, Mac 실기기 |

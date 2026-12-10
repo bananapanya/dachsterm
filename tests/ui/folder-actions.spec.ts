@@ -54,6 +54,47 @@ test('a folder of a local shell opens a terminal, takes its path and opens the e
   expect(await added(page)).toEqual([]);
 });
 
+test("with no tab open, this PC's files show and a folder opens a terminal or an agent", async ({
+  page,
+}) => {
+  await open(page, 'tab=none');
+  const files = page.getByRole('complementary', { name: '로컬 파일 탐색' });
+  const address = files.getByLabel('로컬 경로', { exact: true });
+  await expect(files.locator('.file-header-name')).toHaveText('이 PC');
+  await expect(address).toHaveAttribute('data-path', '/home/u');
+  // No terminal to follow or to type a path into, and no tab to take a chat from.
+  await expect(files.getByText('터미널 경로 따라가기')).toHaveCount(0);
+  await folderMenu(page);
+  expect(await added(page)).toEqual([here]);
+  await expect(item(page, '여기서 Claude Code 열기…')).toBeVisible();
+  await item(page, here).click();
+  await folderMenu(page);
+  await item(page, '여기서 Codex 열기…').click();
+  const result = await record(page);
+  expect(result.opened).toEqual([['default-shell', { folder: '/home/u/project' }]]);
+  expect(result.agents).toEqual(['codex pc /home/u/project']);
+
+  // The drive button goes to another top without typing its path.
+  await files.getByRole('button', { name: '드라이브 이동' }).click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['/', 'USB']);
+  await item(page, 'USB').click();
+  await expect(address).toHaveAttribute('data-path', '/Volumes/USB');
+  await expect(row(page, 'photos')).toBeVisible();
+});
+
+test('a tab of this PC offers Claude Code and Codex after the terminal item', async ({ page }) => {
+  await open(page, 'tab=local');
+  await folderMenu(page);
+  const labels = await page.getByRole('menu').getByRole('menuitem').allTextContents();
+  expect(labels.slice(labels.indexOf(here), labels.indexOf(here) + 3)).toEqual([
+    here,
+    '여기서 Claude Code 열기…',
+    '여기서 Codex 열기…',
+  ]);
+  await item(page, '여기서 Claude Code 열기…').click();
+  expect((await record(page)).agents).toEqual(['claude tab-1 /home/u/project']);
+});
+
 test('the editor item needs the chosen editor to be one that opens folders', async ({ page }) => {
   await open(page, 'tab=local&editors=none');
   await folderMenu(page);

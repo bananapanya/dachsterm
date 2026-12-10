@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import type { AgentCommand } from '../features/agents/agentHere';
 import { FileHistoryHost } from '../features/git/FileHistoryPanel';
 import { GitView } from '../features/git/GitView';
 import type { TerminalSession } from '../features/terminal/session';
@@ -6,6 +7,7 @@ import type { FolderMenuActions, FolderTerminal } from './folderActions';
 import { gitLinks, type GitLinkDeps } from './gitLinks';
 import { SidebarFiles } from './SidebarFiles';
 import type { SidebarView } from './SidebarTabs';
+import { placeOf, type TabPlace } from './tabOpening';
 import type { FileTabOpeners } from './useFileTabs';
 
 const ApiSidebar = lazy(() => import('../features/api/ApiSidebar'));
@@ -50,6 +52,13 @@ export function SidebarViews({
   files: FileTabOpeners;
 }) {
   const links = gitLinks(git);
+  // A folder of a tab's files starts the agent on the same target; with no tab, on this PC.
+  const agentHere = (tab: TerminalSession | undefined, agent: AgentCommand, folder: string) => {
+    const place: TabPlace | undefined = tab
+      ? placeOf(tab, git.savedProfile(tab))
+      : terminal.pc && { kind: 'local', target: terminal.pc };
+    if (place) git.agent.here(place, tab, agent, undefined, folder);
+  };
   return (
     <>
       <div
@@ -63,6 +72,7 @@ export function SidebarViews({
           session={session}
           showConnections={showConnections}
           startAgent={startAgent}
+          agentHere={agentHere}
           openChat={openChat}
           analyzeFolder={analyzeFolder}
           workspaceFolder={workspaceFolder}

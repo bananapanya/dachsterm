@@ -117,6 +117,8 @@
   "app.fileActions.findContaining": "Find in files: {text}",
   "app.folderActions.addWorkspaceFolder": "Add as Workspace Folder…",
   "app.folderActions.cannotOpenTerminalHere": "A terminal cannot be opened in this tab's folders.",
+  "app.folderActions.claudeHere": "Open Claude Code here…",
+  "app.folderActions.codexHere": "Open Codex here…",
   "app.folderActions.insertPath": "Insert path into terminal",
   "app.folderActions.noTerminalForPath": "This tab has no terminal to insert the path into.",
   "app.folderActions.openInEditor": "Open folder in external editor",

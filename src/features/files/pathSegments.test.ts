@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldCount, joinPath, pathSegments, separatorOf } from './pathSegments';
+import { driveLabel, foldCount, joinPath, pathSegments, separatorOf } from './pathSegments';
 
 describe('pathSegments', () => {
   it('splits a POSIX path from its root', () => {
@@ -76,5 +76,15 @@ describe('foldCount', () => {
   it('always keeps the last segment', () => {
     expect(foldCount([10, 20, 300], 40, 8)).toBe(2);
     expect(foldCount([300], 40, 8)).toBe(0);
+  });
+});
+
+describe('driveLabel', () => {
+  it('names a drive by its letter and a Mac volume by its name', () => {
+    expect(driveLabel('C:\\')).toBe('C:');
+    expect(driveLabel('d:\\')).toBe('D:');
+    expect(driveLabel('/Volumes/USB 1')).toBe('USB 1');
+    expect(driveLabel('/')).toBe('/');
+    expect(driveLabel('/mnt/c')).toBe('/mnt/c');
   });
 });

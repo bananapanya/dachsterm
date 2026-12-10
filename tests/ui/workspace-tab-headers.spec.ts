@@ -20,6 +20,8 @@ async function boxes(list: Locator) {
         textY: title ? title.top - parent.top : null,
         textHeight: title?.height ?? null,
         textWidth: title?.width ?? null,
+        /** The title is cut with an ellipsis. */
+        cut: text ? text.scrollWidth > text.clientWidth : false,
       };
     }),
   );
@@ -66,7 +68,11 @@ for (const locale of ['ko', 'en']) {
       body: JSON.stringify(initial),
       contentType: 'application/json',
     });
-    expect(new Set(initial.map((box) => box.width)).size).toBe(1);
+    // With room to spare a title shows whole, so tabs are as wide as their titles. Only a very
+    // long one, the runner's, stops at the widest a tab gets (18rem).
+    expect(initial.map((box) => box.cut)).toEqual([false, false, false, true, false]);
+    expect(initial[3].width).toBe(288);
+    expect(new Set(initial.map((box) => box.width)).size).toBeGreaterThan(1);
     expect(new Set(initial.map((box) => box.height)).size).toBe(1);
     expect(new Set(initial.map((box) => box.textY)).size).toBe(1);
     expect(new Set(initial.map((box) => box.textHeight)).size).toBe(1);
@@ -90,7 +96,9 @@ for (const locale of ['ko', 'en']) {
     await expect(draft).toBeInViewport();
     const narrow = await boxes(strip);
     expect(narrow.map((box) => box.height)).toEqual(initial.map((box) => box.height));
-    expect(new Set(narrow.map((box) => box.width)).size).toBe(1);
+    // Crowded, the tabs give up width instead, and none gets narrower than a short title needs.
+    expect(narrow.some((box, i) => box.width < initial[i].width)).toBe(true);
+    expect(narrow.every((box) => box.width >= 128 && (box.textWidth ?? 0) >= 24)).toBe(true);
     await page.setViewportSize({ width: 1180, height: 660 });
     await page.evaluate(() => window.__grid.workspace.preset('columns'));
     await expect(page.getByRole('tablist')).toHaveCount(2);

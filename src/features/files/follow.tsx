@@ -2,32 +2,43 @@ import { tr } from '../../lib/i18n';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { TerminalSession } from '../terminal/session';
 
-/** Shared by the remote and local panels, because a connection's terminal drives both. */
+const noSubscribe = () => () => {};
+const noState = () => null;
+
+/**
+ * Shared by the remote and local panels, because a connection's terminal drives both. A local
+ * panel with no tab has no terminal to follow.
+ */
 export function useDirectoryFollow(
-  session: TerminalSession,
+  session: TerminalSession | undefined,
   load: (path: string) => unknown,
   paused = false,
 ) {
-  const [follow, setFollow] = useState(() => session.wantsDirectoryFollow());
+  const [follow, setFollow] = useState(() => session?.wantsDirectoryFollow() ?? false);
   const lastDirectory = useRef<string | null>(null);
-  const state = useSyncExternalStore(session.subscribe, session.snapshot);
+  const state = useSyncExternalStore(
+    session?.subscribe ?? noSubscribe,
+    session?.snapshot ?? noState,
+  );
+  const status = state?.status;
+  const directory = state?.directory;
   useEffect(() => {
     if (
       follow &&
       !paused &&
-      state.status === 'connected' &&
-      state.directory &&
-      state.directory !== lastDirectory.current
+      status === 'connected' &&
+      directory &&
+      directory !== lastDirectory.current
     ) {
-      lastDirectory.current = state.directory;
-      void load(state.directory);
+      lastDirectory.current = directory;
+      void load(directory);
     }
-  }, [follow, load, paused, state.directory, state.status]);
+  }, [follow, load, paused, directory, status]);
   return {
     follow,
     setFollow(value: boolean) {
       lastDirectory.current = null;
-      session.setFollowDirectory(value);
+      session?.setFollowDirectory(value);
       setFollow(value);
     },
   };
