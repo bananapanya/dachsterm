@@ -1063,7 +1063,7 @@
     {
       "ecosystem": "cargo",
       "name": "ecdsa",
-      "version": "0.17.0",
+      "version": "0.17.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/signatures",
       "licenseTextsFound": 2
@@ -2551,7 +2551,7 @@
     {
       "ecosystem": "cargo",
       "name": "p521",
-      "version": "0.14.0",
+      "version": "0.14.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/elliptic-curves",
       "licenseTextsFound": 2
@@ -3271,7 +3271,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/serde",
       "licenseTextsFound": 2
@@ -3287,7 +3287,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/serde",
       "licenseTextsFound": 2
@@ -3343,7 +3343,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/serde",
       "licenseTextsFound": 2
