@@ -19,6 +19,8 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-08, macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, `740d7ef`(그 뒤는 문서와 검사 스크립트만). 단계별로 실행해 모두 통과: typecheck·lint·format·vitest 259파일 2,391·build·Playwright 1,107(작업자 5개)·fmt·clippy·cargo test(lib 1,216, 16 무시; agent_monitor 105; ssh_probe 1)·감사·`.app` 묶음. lint는 이 Mac에만 있는 `.github/modernize/`(저장소에 없는 편집기 확장 파일)를 빼고 돌렸다. 묶은 앱은 실행하지 않았다 |
 | Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-08, `fix/mac-leftovers`. 모두 종료 0, PASS 15·75·26 |
 | Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | `probe:connect`는 2026-12-08 PASS 10. 나머지는 CG 각 브랜치 병합 전 통과 |
+| 에이전트 탭 이름·탭 폭(WKWebView) | 2026-12-11, macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, `c36b81f`. `npm run tauri -- build --debug --bundles app` 종료 0. 디버그 앱을 보이지 않는 창으로 띄워(`launchNativeApp`, 임시 스크립트, 대역 `claude`가 OSC 7501 `working`을 보냄) 로컬 셸 탭 메뉴 `같은 경로에서 Claude Code…`로 `workspace-mobile`에서 시작했다. 1280px 창에서 탭 이름 `workspace-mobile`(112/112px)과 `작업 중` 배지(35/35px)가 잘리지 않았고 탭 폭은 195px였다. 툴팁은 `zsh · 기본 셸 · <전체 경로>`였다. 900px 창을 세 칸으로 나누면(에이전트 칸 약 165px) 배지가 먼저 0px이 되고 이름이 89/112px로 잘렸다. 칸 폭이 이름·닫기 칸·탭 메뉴 단추의 합보다 좁기 때문이다. 사람이 직접 보지는 않았다 |
+| Git 받기·보내기 표시(WKWebView) | 2026-12-11, 같은 `c36b81f` 디버그 앱, 자동 조작. 이 저장소를 임시 폴더에 복제해 `git reset --hard HEAD~2`(병합 커밋에서 두 단계라 git 기준 3개 뒤처짐) 뒤 로컬 셸 탭에서 그 폴더로 이동했다. 헤더 `↓3 받기`, 그래프 `받을 커밋 3개 · origin/dev` 띠와 세 행의 받기 표시·왼쪽 띠(청록 `rgb(40,111,109)`)가 나왔다. 빈 커밋 하나를 만들자 `↑1 ↓3 동기화`로 바뀌고 `보낼 커밋 1개` 띠(파랑 `rgb(49,95,131)`)가 생겼다. 사람이 직접 보지는 않았다 |
 
 Playwright는 Mac에서도 대부분 Chromium으로 실행된다. macOS에서는 WebKit으로 `*.webkit.spec.ts`와 창 모양 설정 검사(`window-appearance.spec.ts`)도 실행한다. WKWebView 앱 결과는 실기기에서 따로 기록한다.
 
