@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GitViewEntry, GitViewResult } from '../../src/features/git/gitViewModel';
-import type { CommitDetail, GitGraphResult } from '../../src/features/git/commitGraphModel';
+import type {
+  CommitDetail,
+  GitGraphResult,
+  GraphCommit,
+} from '../../src/features/git/commitGraphModel';
 import type {} from './fixtures/git-view';
 
 const hash = (letter: string) => letter.repeat(40);
@@ -125,7 +129,7 @@ test('shows the branch and the changed files by group, asking once for the tab f
 }) => {
   await open(page);
   await expect(page.locator('.git-view-branch')).toContainText('main');
-  await expect(page.locator('.git-view-sync')).toHaveText('↑2 ↓1');
+  await expect(page.locator('.git-view-sync')).toHaveText('↑2 ↓1동기화');
   await expect(page.locator('.git-groups .git-group-head')).toHaveText([
     /스테이지됨\s*2/,
     /변경\s*2/,
@@ -653,7 +657,7 @@ test('each button says what it does, even when it cannot be pressed', async ({ p
   await page.locator('.git-commit-tip').hover();
   await expect(tip).toHaveText('스테이지된 변경이 없습니다');
   await page.locator('.git-view-sync').hover();
-  await expect(tip).toHaveText('origin/main 대비 앞섬 2 · 뒤처짐 1');
+  await expect(tip).toContainText('origin/main과 갈라졌습니다. 보낼 커밋 2개, 받을 커밋 1개');
   await page.mouse.move(700, 450);
   await expect(tip).toHaveCount(0);
 });
@@ -1027,6 +1031,59 @@ test('network actions are typed in the terminal and never sent to git_apply', as
   expect(await applied(page)).toEqual([]);
   await page.locator('.git-output summary').click();
   await expect(page.locator('.git-output li').first()).toContainText('터미널에 입력');
+});
+
+test('says whether the branch is behind or ahead, and marks the commits to pull or push', async ({
+  page,
+}) => {
+  const commit = (letter: string, parents: string[], refs: GraphCommit['refs'] = []) => ({
+    hash: hash(letter),
+    parents: parents.map(hash),
+    author: 'x',
+    time: 1,
+    subject: `commit ${letter}`,
+    refs,
+  });
+  const behind: GitGraphResult = {
+    kind: 'graph',
+    hasMore: false,
+    commits: [
+      commit('d', ['c'], [{ kind: 'remote', name: 'origin/main', current: false }]),
+      commit('c', ['b']),
+      commit('b', ['a'], [{ kind: 'branch', name: 'main', current: true }]),
+      commit('a', []),
+    ],
+  };
+  await open(page, {
+    result: { ...repo, ahead: 0, behind: 2 } as GitViewResult,
+    graph: behind,
+  });
+  const sync = page.locator('.git-view-sync');
+  await expect(sync).toHaveText('↓2받기');
+  await expect(sync).toHaveAttribute('data-sync', 'pull');
+  await expect(page.locator('.git-graph-band')).toHaveText(['받을 커밋 2개 · origin/main']);
+  const rows = page.locator('.git-graph-row');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toHaveAttribute('data-sync', 'incoming');
+  await expect(rows.nth(1)).toHaveAttribute('data-sync', 'incoming');
+  await expect(rows.nth(2)).not.toHaveAttribute('data-sync');
+  await expect(rows.nth(3)).not.toHaveAttribute('data-sync');
+
+  await sync.click();
+  const ask = page.getByRole('dialog', { name: '터미널에 입력' });
+  await ask.getByRole('button', { name: '입력', exact: true }).click();
+  await expect.poll(async () => (await state(page)).sent.at(-1)).toBe('git pull\r');
+});
+
+test('an ahead branch offers push, and a branch in step shows no sync state', async ({ page }) => {
+  await open(page, { result: { ...repo, ahead: 3, behind: 0 } as GitViewResult });
+  await expect(page.locator('.git-view-sync')).toHaveText('↑3보내기');
+  await page.close();
+  const next = await page.context().newPage();
+  await open(next, { result: { ...repo, ahead: 0, behind: 0 } as GitViewResult });
+  await expect(next.locator('.git-view-branch')).toContainText('main');
+  await expect(next.locator('.git-view-sync')).toHaveCount(0);
+  await expect(next.locator('.git-graph-band')).toHaveCount(0);
 });
 
 test('force push is only --force-with-lease, behind a confirmation', async ({ page }) => {

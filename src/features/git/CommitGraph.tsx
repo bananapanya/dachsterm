@@ -7,6 +7,7 @@ import type { TerminalSession } from '../terminal/session';
 import { CommitList } from './CommitGraphList';
 import { graphMax, graphStopped, type CommitFileOrigin, type GraphScope } from './commitGraphModel';
 import type { DiffFile } from './gitDiff';
+import type { SyncSide } from './gitSync';
 import type { CommitActions } from './gitIntegrate';
 import type { RefMenu } from './gitManage';
 import { moveFocus } from './GitViewList';
@@ -55,6 +56,7 @@ type OpenCommitFile = (file: DiffFile, origin: CommitFileOrigin, pinned: boolean
 function Body({
   source,
   folder,
+  upstream,
   version,
   scope,
   notice,
@@ -64,6 +66,7 @@ function Body({
 }: {
   source: Source;
   folder: string;
+  upstream?: SyncSide;
   version: string;
   scope: GraphScope;
   notice: (text: string) => void;
@@ -98,6 +101,7 @@ function Body({
         commits={result.commits}
         source={source}
         folder={folder}
+        upstream={upstream}
         notice={notice}
         openFile={openFile}
         refMenu={refMenu}
@@ -146,6 +150,7 @@ function Tool({
 export function CommitGraph({
   session,
   folder,
+  upstream,
   version,
   notice,
   open,
@@ -157,6 +162,8 @@ export function CommitGraph({
   /** The parent remounts this per connection, so the source read here stays the right one. */
   session: TerminalSession;
   folder: string;
+  /** The branch's upstream and how far apart they are, to mark incoming and outgoing commits. */
+  upstream?: SyncSide;
   version: string;
   notice: (text: string) => void;
   open: boolean;
@@ -253,6 +260,7 @@ export function CommitGraph({
           <Body
             source={source}
             folder={folder}
+            upstream={upstream}
             version={version}
             scope={scope}
             notice={notice}

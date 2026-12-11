@@ -1,6 +1,6 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-12-10
+- 마지막 갱신: 2026-12-11
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
@@ -120,7 +120,7 @@
 | 쿠버네티스 | KV.0~KV.13 | 구현·kind 실측. Windows 실제 앱(KV.1~KV.5, KV.8, KV.9), Mac 패키지 앱(KV.9 런타임 탭, KV.11~KV.13) | KV.4 kind 실측·실제 앱, KV.10 실환경, Windows 실제 앱(KV.11~KV.13), Mac(M.23) |
 | 터미널 작업 공간 | TW.1~TW.11 | 구현. 동시 입력·조작표·설정·대화상자 정리, 한 줄로 이어진 분할선 함께 움직이기(TW.11) | Docker 네이티브, M.14 |
 | Git·편집 | GE.1~GE.15 | 구현·문서. Windows GE 범위 회귀 통과 | GE.3, GE.4, GE.8, M.16~M.20 |
-| Git 기능 보강 | GV.0~GV.9 | 구현·문서. Windows 자동 검사, SSH·이 PC·WSL 탭 실제 앱 검사. 그래프의 브랜치·태그 표시를 커밋 아래 줄로 옮겨(줄바꿈 허용) 좁은 사이드바에서도 이름이 보인다(2026-12-10, `모두`·`자동` 범위 자체는 정상이었다) | Mac(M.56~M.59, M.61) |
+| Git 기능 보강 | GV.0~GV.9 | 구현·문서. Windows 자동 검사, SSH·이 PC·WSL 탭 실제 앱 검사. 그래프의 브랜치·태그 표시를 커밋 아래 줄로 옮겨(줄바꿈 허용) 좁은 사이드바에서도 이름이 보인다(2026-12-10, `모두`·`자동` 범위 자체는 정상이었다). 2026-12-11 Git 보기 헤더의 `↑n ↓m`을 앞섬·뒤처짐이 있을 때만 뜨는 `받기`·`보내기`·`동기화` 버튼으로 바꾸고, 그래프에 받을 커밋·보낼 커밋의 구간 표시와 행 표시를 넣었다(`gitSync.ts`). macOS `verify-macos.sh --only ui`(Playwright 1,124)·vitest 전체 통과, 실제 앱 미확인 | Mac(M.56~M.59, M.61), 받기·보내기 표시의 실제 앱 확인 |
 | 도구 메뉴 | TL.0~TL.10 | 터널·SSH 키·문서 편집기·네트워크 도구 구현, Windows 실제 앱 검증 | M.21, M.22, 표준 사용자 계정 |
 | 에이전트 채팅 | AC.0~AC.11 | 구현, Windows에서 이 PC 채팅을 실제 CLI로 확인 | SSH 서버의 실제 CLI, HTTPS 자격 증명, 훅, 패키지 앱, Mac |
 | 기능 통합 | IX.0~IX.10 | IX.1~IX.6·IX.8·IX.9 구현, IX.7 완료, IX.10 문서, IX.0 (2)~(4) 실측 | IX.0 (1), IX.2 Windows, IX.3 실제 앱(M.31), IX.4 실제 앱(M.34), IX.5 실제 앱(M.42), IX.6 실제 앱(M.38)·Windows, IX.8 실제 앱(M.44), IX.9 실제 SSH·Mac, IX.10 나머지(IX.7 Windows·경유지·OTP·Keychain 회귀) |

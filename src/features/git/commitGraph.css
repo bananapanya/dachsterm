@@ -92,6 +92,51 @@
   stroke: var(--color-text-primary);
   stroke-width: 2;
 }
+/* Commits to pull and to push: an edge and an arrow by the subject. An incoming commit is not in
+   this branch yet, so its node is hollow and broken. */
+.git-graph-row[data-sync='incoming'],
+.git-graph-band[data-sync='incoming'] {
+  --git-sync: var(--color-status-info);
+}
+.git-graph-row[data-sync='outgoing'],
+.git-graph-band[data-sync='outgoing'] {
+  --git-sync: var(--color-action-primary);
+}
+.git-graph-row[data-sync] {
+  box-shadow: inset var(--border-width-focus) 0 0 var(--git-sync);
+}
+.git-graph-row[data-sync='incoming'] .git-graph-dot {
+  fill: var(--color-surface-panel);
+  stroke-dasharray: 2 1.5;
+}
+.git-graph-sync {
+  display: inline-flex;
+  flex: none;
+  color: var(--git-sync);
+}
+.git-graph-band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-height: 20px;
+  padding-left: calc(var(--git-lanes) + var(--space-xs) + var(--space-xs));
+  padding-right: var(--space-sm);
+  color: var(--git-sync);
+  font-size: var(--font-caption);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+.git-graph-band .git-graph-rail {
+  left: var(--space-xs);
+}
+.git-graph-band > svg:not(.git-graph-rail) {
+  flex: none;
+}
+.git-graph-band-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .git-graph-subject {
   overflow: hidden;
   flex: 1;

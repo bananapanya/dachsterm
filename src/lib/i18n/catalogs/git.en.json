@@ -246,7 +246,7 @@
   "git.gitOutput.output": "Output ",
   "git.gitRowMenu.openDiff": "Open diff",
   "git.gitRowMenu.openFile": "Open File",
-  "git.gitStatus.aheadOfBehind": "{upstream} ahead of {ahead} · behind {behind}",
+  "git.gitStatus.aheadOfBehind": "Ahead of {upstream} by {ahead} · behind by {behind}",
   "git.gitStatus.branch": "branch {value1} · {upstream}",
   "git.gitStatus.changes": "Changed {value1} items",
   "git.gitStatus.changes2": "Changes {value1} items{value2}{value3}",
@@ -276,7 +276,6 @@
   "git.gitView.settingsGit": "Settings → Git",
   "git.gitView.showGitStatusOfThis": "SSH, Local, WSL tabs open to display the Git status of that folder.",
   "git.gitView.sshLocalOrWslTabs": "SSH, Local, WSL tabs available.",
-  "git.gitViewHeader.aheadOfBehind": "Ahead by {ahead}, behind by {behind} relative to {upstream}",
   "git.gitViewHeader.moreBranchesTagsStashForce": "See more: branches, tags, stash, force push, etc.",
   "git.gitViewHeader.refreshGit": "Refresh Git",
   "git.gitViewHeader.refreshGitStatusAndHistory": "Refresh Git status and history",
@@ -460,5 +459,15 @@
   "git.conflict.current": "Current",
   "git.conflict.incoming": "Incoming",
   "git.conflict.both": "Both",
-  "git.conflict.compare": "Compare"
+  "git.conflict.compare": "Compare",
+  "git.gitSync.pull": "Pull",
+  "git.gitSync.push": "Push",
+  "git.gitSync.sync": "Sync",
+  "git.gitSync.pullTip": "Commits to pull from {upstream}: {behind} (as of the last fetch).\nClick to run git pull in the terminal.",
+  "git.gitSync.pushTip": "Commits to push to {upstream}: {ahead}.\nClick to run git push in the terminal.",
+  "git.gitSync.syncTip": "Diverged from {upstream}. Commits to push: {ahead}, to pull: {behind} (as of the last fetch).\nClick to run git pull, then git push, in the terminal.",
+  "git.gitSync.incomingBand": "{count} incoming · {upstream}",
+  "git.gitSync.outgoingBand": "{count} outgoing",
+  "git.gitSync.incomingRow": "Incoming: only the remote branch has this commit so far.",
+  "git.gitSync.outgoingRow": "Outgoing: only this branch has this commit so far."
 }

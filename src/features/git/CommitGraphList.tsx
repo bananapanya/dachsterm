@@ -1,5 +1,5 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   anchorBelow,
   ContextMenu,
@@ -9,7 +9,9 @@ import {
 } from '../../components/ContextMenu';
 import { call, errorText } from '../../lib/ipc';
 import type { Source } from '../../lib/source';
+import { Icon } from '../../components/Icon';
 import {
+  CommitGraphBand,
   CommitGraphDetail,
   CommitGraphLanes,
   CommitGraphRefLine,
@@ -28,6 +30,7 @@ import {
 } from './commitGraphModel';
 import type { DiffFile } from './gitDiff';
 import type { CommitActions } from './gitIntegrate';
+import { syncBands, syncMarks, type SyncMark, type SyncSide } from './gitSync';
 import { refTargetOf, type RefMenu } from './gitManage';
 import { repoFilePath } from './gitViewModel';
 import { useCommitDetail, type DetailState } from './useCommitGraph';
@@ -88,6 +91,7 @@ function Row({
   first,
   opened,
   detail,
+  sync,
   on,
 }: {
   commit: GraphCommit;
@@ -96,6 +100,8 @@ function Row({
   step: number;
   first: boolean;
   opened: boolean;
+  /** Only the upstream has it, or only this branch does. */
+  sync: SyncMark | undefined;
   detail: DetailState | undefined;
   on: RowHandlers;
 }) {
@@ -106,6 +112,7 @@ function Row({
         className="git-graph-row"
         data-git-row=""
         data-git-head={current || undefined}
+        data-sync={sync}
         role="button"
         aria-expanded={opened}
         tabIndex={first ? 0 : -1}
@@ -139,6 +146,11 @@ function Row({
         onBlur={on.hoverEnd}
       >
         <CommitGraphLanes row={row} columns={columns} step={step} current={current} />
+        {sync && (
+          <span className="git-graph-sync" title={syncRowText[sync]}>
+            <Icon name={sync === 'incoming' ? 'gitPull' : 'gitPush'} size={12} />
+          </span>
+        )}
         <span className="git-graph-subject">{commit.subject}</span>
         {commit.refs.length > 0 && (
           <CommitGraphRefLine row={row} columns={columns} step={step}>
@@ -160,6 +172,22 @@ function Row({
   );
 }
 
+const syncRowText: Record<SyncMark, string> = {
+  get incoming() {
+    return tr('git.gitSync.incomingRow');
+  },
+  get outgoing() {
+    return tr('git.gitSync.outgoingRow');
+  },
+};
+
+function bandLabel(mark: SyncMark, upstream: SyncSide) {
+  const name = upstream.upstream ?? '';
+  return mark === 'incoming'
+    ? tr('git.gitSync.incomingBand', { count: upstream.behind, upstream: name })
+    : tr('git.gitSync.outgoingBand', { count: upstream.ahead, upstream: name });
+}
+
 type OpenMenu = { at: MenuPoint; label: string; items: MenuItem[] };
 
 /** The commits, each opening to the files it changed. A file opens the commit's diff in a tab. */
@@ -167,6 +195,7 @@ export function CommitList({
   commits,
   source,
   folder,
+  upstream,
   notice,
   openFile,
   refMenu,
@@ -175,6 +204,8 @@ export function CommitList({
   commits: GraphCommit[];
   source: Source;
   folder: string;
+  /** Marks the commits to pull and to push. */
+  upstream?: SyncSide;
   notice: (text: string) => void;
   openFile: (file: DiffFile, origin: CommitFileOrigin, pinned: boolean) => void;
   refMenu?: RefMenu;
@@ -183,6 +214,9 @@ export function CommitList({
 }) {
   const { rows, columns } = useMemo(() => layoutGraph(commits), [commits]);
   const step = graphStep(columns);
+  const upstreamName = upstream?.upstream;
+  const marks = useMemo(() => syncMarks(commits, upstreamName), [commits, upstreamName]);
+  const bands = useMemo(() => syncBands(commits, marks), [commits, marks]);
   const { opened, details, toggle, load } = useCommitDetail(source, folder);
   const { hover, show, keep, hide, close } = useCommitHover<GraphCommit>();
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -240,19 +274,33 @@ export function CommitList({
   return (
     <>
       <ul className="git-list" ref={list}>
-        {commits.map((commit, index) => (
-          <Row
-            key={commit.hash}
-            commit={commit}
-            row={rows[index]!}
-            columns={columns}
-            step={step}
-            first={index === 0}
-            opened={opened === commit.hash}
-            detail={details.get(commit.hash)}
-            on={on}
-          />
-        ))}
+        {commits.map((commit, index) => {
+          const band = upstream && bands.get(index);
+          return (
+            <Fragment key={commit.hash}>
+              {band && (
+                <CommitGraphBand
+                  above={rows[index - 1]}
+                  columns={columns}
+                  step={step}
+                  mark={band}
+                  label={bandLabel(band, upstream)}
+                />
+              )}
+              <Row
+                commit={commit}
+                row={rows[index]!}
+                columns={columns}
+                step={step}
+                first={index === 0}
+                opened={opened === commit.hash}
+                detail={details.get(commit.hash)}
+                sync={marks.get(commit.hash)}
+                on={on}
+              />
+            </Fragment>
+          );
+        })}
       </ul>
       {menu && (
         <ContextMenu

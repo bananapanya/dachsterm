@@ -276,7 +276,6 @@
   "git.gitView.settingsGit": "설정 → Git",
   "git.gitView.showGitStatusOfThis": "SSH, 로컬, WSL 탭을 열면 그 폴더의 Git 상태를 보여 줍니다.",
   "git.gitView.sshLocalOrWslTabs": "SSH, 로컬, WSL 탭에서 사용할 수 있습니다.",
-  "git.gitViewHeader.aheadOfBehind": "{upstream} 대비 앞섬 {ahead} · 뒤처짐 {behind}",
   "git.gitViewHeader.moreBranchesTagsStashForce": "더 보기: 브랜치, 태그, stash, 강제 push 등",
   "git.gitViewHeader.refreshGit": "Git 새로 고침",
   "git.gitViewHeader.refreshGitStatusAndHistory": "Git 상태와 이력 새로 고침",
@@ -460,5 +459,15 @@
   "git.conflict.current": "현재 것",
   "git.conflict.incoming": "들어오는 것",
   "git.conflict.both": "둘 다",
-  "git.conflict.compare": "비교"
+  "git.conflict.compare": "비교",
+  "git.gitSync.pull": "받기",
+  "git.gitSync.push": "보내기",
+  "git.gitSync.sync": "동기화",
+  "git.gitSync.pullTip": "{upstream}에서 받을 커밋 {behind}개가 있습니다(마지막 fetch 기준).\n누르면 터미널에서 git pull을 실행합니다.",
+  "git.gitSync.pushTip": "{upstream}에 보낼 커밋 {ahead}개가 있습니다.\n누르면 터미널에서 git push를 실행합니다.",
+  "git.gitSync.syncTip": "{upstream}과 갈라졌습니다. 보낼 커밋 {ahead}개, 받을 커밋 {behind}개(마지막 fetch 기준).\n누르면 터미널에서 git pull 뒤 git push를 실행합니다.",
+  "git.gitSync.incomingBand": "받을 커밋 {count}개 · {upstream}",
+  "git.gitSync.outgoingBand": "보낼 커밋 {count}개",
+  "git.gitSync.incomingRow": "받을 커밋: 원격 브랜치에만 있고 이 브랜치에는 아직 없습니다.",
+  "git.gitSync.outgoingRow": "보낼 커밋: 이 브랜치에만 있고 원격 브랜치에는 아직 없습니다."
 }

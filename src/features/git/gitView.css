@@ -52,11 +52,37 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The branch's place against its upstream, shown only when they differ, as the action that fixes
+   it. Direction reads by arrow and verb as well as color. */
 .git-view-sync {
-  flex-shrink: 0;
-  color: var(--color-text-secondary);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xxs);
+  height: var(--control-size-icon);
+  min-height: 0;
+  padding: 0 var(--space-xs);
+  border: var(--border-width-default) solid currentColor;
+  border-radius: var(--radius-medium);
+  background: transparent;
+  font-size: var(--font-small);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+.git-view-sync[data-sync='pull'] {
+  color: var(--color-status-info);
+}
+.git-view-sync[data-sync='push'] {
+  color: var(--color-action-primary);
+}
+.git-view-sync[data-sync='sync'] {
+  color: var(--color-status-warning);
+}
+.git-view-sync:hover:not(:disabled) {
+  background: var(--color-action-hover);
+}
+.git-view-sync-count {
   font-family: var(--font-mono);
-  font-size: var(--font-caption);
 }
 .git-view-tool {
   flex-shrink: 0;

@@ -13,6 +13,7 @@ import {
   type GraphRef,
   type GraphRow,
 } from './commitGraphModel';
+import type { SyncMark } from './gitSync';
 import { splitPath } from './gitViewModel';
 import type { DetailState } from './useCommitGraph';
 
@@ -132,6 +133,38 @@ export function CommitGraphRefLine({
       <Rail row={row} columns={columns} step={step} />
       {children}
     </span>
+  );
+}
+
+const bandIcon: Record<SyncMark, IconName> = { incoming: 'gitPull', outgoing: 'gitPush' };
+
+/**
+ * A line naming the run of incoming or outgoing commits that starts under it. The lanes of the row
+ * above run on beside it; the first row has none above.
+ */
+export function CommitGraphBand({
+  above,
+  columns,
+  step,
+  mark,
+  label,
+}: {
+  above: GraphRow | undefined;
+  columns: number;
+  step: number;
+  mark: SyncMark;
+  label: string;
+}) {
+  return (
+    <li
+      className="git-graph-band"
+      data-sync={mark}
+      style={{ '--git-lanes': `${columns * step}px` } as React.CSSProperties}
+    >
+      {above && <Rail row={above} columns={columns} step={step} />}
+      <Icon name={bandIcon[mark]} size={12} />
+      <span className="git-graph-band-label">{label}</span>
+    </li>
   );
 }
 

@@ -2,6 +2,8 @@ import { tr } from '../../lib/i18n';
 import { isMenuKey, type MenuPoint } from '../../components/ContextMenu';
 import { Icon } from '../../components/Icon';
 import { branchLabel } from './gitStatus';
+import { GitSyncButton } from './GitSyncButton';
+import type { SyncState } from './gitSync';
 import type { GitViewRepo } from './gitViewModel';
 
 /** The branch and how far it is from its upstream, with the view's two small buttons. */
@@ -11,6 +13,7 @@ export function GitViewHeader({
   more,
   switchBranch,
   branchMenu,
+  runSync,
   busy,
 }: {
   repo: GitViewRepo | null;
@@ -19,15 +22,10 @@ export function GitViewHeader({
   switchBranch: () => void;
   /** The current branch's menu, on a right click of its button. */
   branchMenu: (name: string, at: MenuPoint | HTMLElement) => void;
+  /** Pull, push, or both, as the branch's place against its upstream asks. */
+  runSync: (state: SyncState) => void;
   busy: boolean;
 }) {
-  const upstream =
-    repo?.upstream &&
-    tr('git.gitViewHeader.aheadOfBehind', {
-      upstream: repo.upstream,
-      ahead: repo.ahead,
-      behind: repo.behind,
-    });
   return (
     <div className="git-view-head">
       <span className="git-view-branch-area">
@@ -55,11 +53,7 @@ export function GitViewHeader({
                 <Icon name="chevron" size={10} />
               </span>
             </button>
-            {repo.upstream && (
-              <span className="git-view-sync" data-tip={upstream ?? undefined}>
-                ↑{repo.ahead} ↓{repo.behind}
-              </span>
-            )}
+            <GitSyncButton repo={repo} run={runSync} busy={busy} />
           </>
         )}
       </span>

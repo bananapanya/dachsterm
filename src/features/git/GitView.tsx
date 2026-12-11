@@ -226,6 +226,13 @@ export function GitView({
         more={menu.more}
         switchBranch={() => setDialog({ kind: 'checkout' })}
         branchMenu={(name, at) => menu.ref({ kind: 'branch', name, current: true }, at)}
+        runSync={(state) =>
+          state.kind === 'pull'
+            ? void write.runInTerminal(networkCommands.pull)
+            : state.kind === 'push'
+              ? remote.push()
+              : remote.sync()
+        }
         busy={write.busy}
       />
       {repo && <GitProgressLine repo={repo} source={source} write={write} ask={setDialog} />}
@@ -333,6 +340,7 @@ ${graphRefresh}`}
             key={`${session.connectionId}\n${repo.root}`}
             session={session}
             folder={repo.root}
+            upstream={repo}
             version={`${repo.oid}\n${repo.upstream}\n${repo.ahead}\n${repo.behind}\n${graphRefresh}`}
             notice={setNotice}
             open={panes.open}
