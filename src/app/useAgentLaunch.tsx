@@ -10,6 +10,7 @@ import { tr } from '../lib/i18n';
 import { channelLaunch } from './agentChannelLaunch';
 import { hookedLaunch } from './agentHookLaunch';
 import { noteAgentStart } from './agentRestore';
+import { noteAgentFolder } from './agentTabFolder';
 import { agentOpening, favoritePlaceOf, type FolderFavorite } from './folderFavorites';
 import { folderOf, type Opening, type TabPlace } from './tabOpening';
 import { useFolderFavorites } from './useFolderFavorites';
@@ -109,6 +110,7 @@ export function useAgentLaunch(
     ) => setHere({ place, session, agent, beside, folder }),
     connect(session: TerminalSession, secret: string | null, remember: boolean, at: Opening) {
       at.opened?.(session);
+      noteAgentFolder(session, at);
       void serverStart(session, at).then(async ({ start, joined }) => {
         const result = await connectWithLaunch(session, secret, remember, start);
         noteAgentStart(session, start.launch, result, joined());

@@ -137,8 +137,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/*
+ * A terminal tab's badges give up their width before its name, which says where the tab works: an
+ * agent tab's name is its folder. Past that the name is cut at the tab's width.
+ */
+.terminal-tab-name {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+/*
+ * The width is set as well as the basis: WebKit sizes a tab by its content with the button's own
+ * content width, not its basis, so the tab came out that much narrower and cut its title.
+ */
 .session-tab .workspace-tab-close {
   flex: 0 0 var(--control-size-icon, var(--space-xl));
+  width: var(--control-size-icon, var(--space-xl));
   display: grid;
   place-content: center;
   padding: 0;

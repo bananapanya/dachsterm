@@ -530,7 +530,10 @@ try {
   await expect(summary).toContainText('am-ended ended', { timeout: 15_000 });
   console.log('PASS an ended session of this PC is listed under the table');
   await (await sessionMenu('am-ended')).getByRole('menuitem', { name: '이 세션 이어서' }).click();
-  await expect(shells).toHaveCount(3);
+  // A tab the app starts an agent in is named by the agent's folder.
+  const agentTab = (folder) => page.getByRole('tab', { name: path.basename(folder) });
+  await expect(agentTab(endedWork)).toHaveCount(1);
+  await expect(shells).toHaveCount(2);
   const resumed = shell().locator('.xterm-accessibility-tree');
   await ran(await quitAndSayFolder(endedId), resumed, `claude --resume ${endedId}`);
   await expect(resumed).toContainText(`AMPWD:${realpathSync.native(endedWork)}`, {
@@ -553,7 +556,8 @@ try {
   )
     .getByRole('menuitem', { name: '이 세션 이어서' })
     .click();
-  await expect(shells).toHaveCount(4);
+  await expect(agentTab(codexEndedWork)).toHaveCount(1);
+  await expect(shells).toHaveCount(2);
   const codexResumed = shell().locator('.xterm-accessibility-tree');
   await ran(await quitAndSayFolder(codexEndedId), codexResumed, `codex resume ${codexEndedId}`);
   await expect(codexResumed).toContainText(`AMPWD:${realpathSync.native(codexEndedWork)}`, {
