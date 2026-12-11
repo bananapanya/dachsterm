@@ -9,6 +9,7 @@ import { isRecording, useLogStatus } from '../features/terminal/logStatus';
 import { capabilities } from '../features/terminal/sessionKind';
 import { gitSentence, gitTooltip } from '../features/git/gitStatus';
 import { gitStatusOf, useGitStatus } from '../features/git/useGitStatus';
+import { agentFolderOf, folderName } from './agentTabFolder';
 import { tabKey } from './workspaceLayout';
 
 /** A shape with the word, so a state never depends on color alone. Connected is the quiet dot. */
@@ -65,9 +66,13 @@ export function SessionTab({
   const program = useShownProgram(session);
   // The open tab's pane carries the outline; a tab out of sight colors its name instead.
   const attention = active ? null : paneAttention(program);
+  // A tab opened for an agent is named by the folder it works in, with the place in the tooltip.
+  const folder = agentFolderOf(session);
+  const name = folder ? folderName(folder) : session.profile.name;
+  const place = folder ? `${session.profile.name} · ${folder}` : session.profile.name;
   // The branch shows in the status bar; the tab carries it only for its name and tooltip.
   const label = [
-    session.profile.name,
+    name,
     program && programSummaryText(program),
     subagentCountText(subagents),
     repo && gitSentence(repo),
@@ -81,13 +86,13 @@ export function SessionTab({
         role="tab"
         aria-selected={active}
         aria-label={label.length > 1 ? label.join(' ') : undefined}
-        title={repo ? gitTooltip(repo) : session.profile.name}
+        title={repo ? [folder && place, gitTooltip(repo)].filter(Boolean).join('\n') : place}
         onClick={select}
       >
         {!program && state.status === 'connected' && (
           <span className="tab-dot" aria-hidden="true" />
         )}
-        <span className="workspace-tab-title">{session.profile.name}</span>
+        <span className="workspace-tab-title terminal-tab-name">{name}</span>
         {program ? <StatusBadge summary={program} /> : <ConnectionMark status={state.status} />}
         {state.status === 'connected' && <SubagentBadge list={subagents} />}
         {isRecording(log) && (
@@ -98,7 +103,7 @@ export function SessionTab({
       </button>
       <button
         className="workspace-tab-close"
-        aria-label={tr('app.sessionTab.tabClose', { name: session.profile.name })}
+        aria-label={tr('app.sessionTab.tabClose', { name })}
         // Focusing the group would mark a result seen and drop its badge, moving this button
         // away before the click ends.
         onPointerDown={(e) => e.stopPropagation()}

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TerminalSession } from '../features/terminal/session';
 import { ProgramStatus } from '../features/terminal/programStatus';
 import { AgentSignQueue } from '../features/terminal/agentSign';
+import { noteAgentFolder } from './agentTabFolder';
 import { SessionTab } from './SessionTab';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -149,6 +150,18 @@ describe('session tab status', () => {
     if (now.type !== 'agentSign') throw new Error('a sign request');
     await act(() => agentSign.answer(now, { decision: 'deny' }));
     expect(label()).toBe('연결됨');
+  });
+
+  it('names a tab opened for an agent by its folder, with the place in its tooltip', async () => {
+    const { session, render, host } = setup();
+    noteAgentFolder(session, {
+      launch: { folder: '/Users/me/Work/workspace-mobile', command: 'claude' },
+    });
+    await render(false);
+    const tab = host.querySelector<HTMLElement>('[role=tab]')!;
+    expect(host.querySelector('.workspace-tab-title')?.textContent).toBe('workspace-mobile');
+    expect(tab.title).toBe('server · /Users/me/Work/workspace-mobile');
+    expect(host.querySelector('[aria-label="workspace-mobile 탭 닫기"]')).not.toBeNull();
   });
 
   it("closes on the first click though the group's focus would drop its badge", () => {

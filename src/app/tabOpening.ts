@@ -10,6 +10,7 @@ import type { ThemeDefinition } from '../themes/contract';
 import { channelLaunch } from './agentChannelLaunch';
 import { hookedLaunch } from './agentHookLaunch';
 import { noteAgentStart } from './agentRestore';
+import { noteAgentFolder } from './agentTabFolder';
 import { localClusterOf, localTabProfile, type LocalClusterProfile } from './connectionSections';
 import type { Beside } from './useWorkspaceLayout';
 import { tabKey, type TabRef } from './workspaceLayout';
@@ -88,6 +89,7 @@ export async function startLocal(
   failed: (message: string) => void,
 ) {
   at.opened?.(session);
+  noteAgentFolder(session, at);
   const target = localTargetOf(session);
   const where = { shell: target ? localShell(target, isMac) : 'posix', remote: false } as const;
   const hooked =
