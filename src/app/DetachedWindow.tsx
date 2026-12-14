@@ -68,7 +68,8 @@ export function DetachedWindow({ id }: { id: string }) {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [toggleFullscreen, session]);
-  const [filesOpen, setFilesOpen] = useState(true);
+  const [showFiles, setShowFiles] = useState(true);
+  const filesOpen = session?.kind === 'ssh' && showFiles;
   useEffect(() => {
     let disposed = false;
     let current: TerminalSession | undefined;
@@ -98,10 +99,12 @@ export function DetachedWindow({ id }: { id: string }) {
       >
         {session && <DetachedProgramStatus session={session} />}
         <ToolbarMenu label={tr('app.detachedWindow.menu')}>
-          <button aria-pressed={filesOpen} onClick={() => setFilesOpen((v) => !v)}>
-            <Icon name="folder" size={16} />
-            {tr('app.detachedWindow.remoteFiles')}
-          </button>
+          {session?.kind === 'ssh' && (
+            <button aria-pressed={filesOpen} onClick={() => setShowFiles((v) => !v)}>
+              <Icon name="folder" size={16} />
+              {tr('app.detachedWindow.remoteFiles')}
+            </button>
+          )}
           <button disabled={!session} onClick={() => session?.view.set({ search: true })}>
             {tr('app.detachedWindow.searchTerminal')}
           </button>
@@ -136,7 +139,7 @@ export function DetachedWindow({ id }: { id: string }) {
             reconnect={() => setError(tr('app.detachedWindow.endTheConnectionAndReconnect'))}
           />
         )}
-        {filesOpen && <FilePanel session={session ?? undefined} />}
+        {filesOpen && <FilePanel session={session} />}
       </div>
       <StatusBar
         session={session ?? undefined}

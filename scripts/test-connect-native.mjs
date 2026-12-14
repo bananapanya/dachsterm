@@ -12,7 +12,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchNativeApp, testBinary } from './lib/native-app.mjs';
-import { showSidebarView } from './native-workspace.mjs';
+import { chooseTabMenu, showSidebarView } from './native-workspace.mjs';
 import { verifyAskUsername } from './verify-ask-username.mjs';
 
 const secrets = path.join(tmpdir(), 'dachsterm-connect-fixture');
@@ -243,7 +243,29 @@ try {
   await type(`printf 'CG10_TELNET_%s_END\\n' "$TERM"`);
   await seen('CG10_TELNET_xterm-256color_END');
   assert(!(await rows().innerText()).includes(secret('user.password')));
-  await close(telnet);
+  stage = 'telnet: detach and keep typing without a file panel';
+  const id = await pane().getAttribute('data-connection-id');
+  const detached = () =>
+    page
+      .context()
+      .pages()
+      .find((p) => p.url().includes(`detached=${id}`));
+  await chooseTabMenu(page, '새 창으로 분리');
+  await expect.poll(() => Boolean(detached()), { timeout: 15_000 }).toBe(true);
+  const moved = detached();
+  const terminal = moved.locator('.detached-grid .terminal-pane');
+  await expect(terminal.locator('.xterm-rows')).toContainText('CG10_TELNET_xterm-256color_END');
+  await expect(moved.locator('.files')).toHaveCount(0);
+  await terminal.locator('.xterm-helper-textarea').focus();
+  await moved.keyboard.type("printf 'CG10_AFTER_%s_END\\n' DETACH");
+  await moved.keyboard.press('Enter');
+  await expect(terminal.locator('.xterm-rows')).toContainText('CG10_AFTER_DETACH_END');
+  // On macOS the window may close before its response reaches the test channel.
+  await moved
+    .evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close', {}))
+    .catch(() => {});
+  await expect.poll(() => Boolean(detached()), { timeout: 15_000 }).toBe(false);
+  console.log('PASS Telnet detached terminal replay and input without a file panel');
 
   // W.2: sessions saved without a user name ask for it, also on a jump host and for `%r`.
   await verifyAskUsername({

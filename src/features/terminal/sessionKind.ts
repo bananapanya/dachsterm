@@ -11,7 +11,7 @@ export type SessionCapabilities = {
   guide: boolean;
   /** The tab menu and "split right" can open the same target again. */
   split: boolean;
-  /** Can move to a separate window. Only SSH connections can be handed over. */
+  /** Can hand the terminal over to a separate window. */
   detach: boolean;
   /** Server monitoring runs over this connection. */
   monitor: boolean;

@@ -15,6 +15,7 @@ import { FollowControl, useDirectoryFollow } from './follow';
 import { useFileDragOut } from './dragOut';
 import { isDeleteKey } from './fileMenuItems';
 import { sessionSource } from '../terminal/sessionKind';
+import type { Source } from '../../lib/source';
 import { RemoteFileDialog, useRemoteFilePreferences } from './RemoteFileDialog';
 import { RemoteFileMenu, type SelectionAction } from './RemoteFileMenu';
 import type { RemoteFileOperation } from './remoteFileOperation';
@@ -30,7 +31,8 @@ export function FilePanel({
   session?: TerminalSession;
   showConnections?: () => void;
 }) {
-  if (!session)
+  const source = session && sessionSource(session);
+  if (!session || !source || source.kind === 'local')
     return (
       <aside className="files" aria-label={tr('sftp.filePanel.browseFiles')}>
         <div className="file-empty">
@@ -43,11 +45,11 @@ export function FilePanel({
         </div>
       </aside>
     );
-  return <ConnectedFiles key={session.connectionId} session={session} />;
+  return <ConnectedFiles key={session.connectionId} session={session} source={source} />;
 }
-function ConnectedFiles({ session }: { session: TerminalSession }) {
+function ConnectedFiles({ session, source }: { session: TerminalSession; source: Source }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
-  const id = session.connectionId;
+  const { connectionId: id, profile } = session;
   const isFtp = session.kind === 'ftp';
   const [hidden, setHidden] = useState(false);
   const [context, setContext] = useState<MenuPoint | null>(null);
@@ -94,7 +96,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
   const base = listing.path.replace(/\/$/, '');
   const target = selected ? `${base}/${selected.name}` : listing.path;
   const selectedPaths = withoutNested(selection).map((name) => `${base}/${name}`);
-  const drag = useFileDragOut(sessionSource(session), (n) => `${base}/${n}`, selection, setError);
+  const drag = useFileDragOut(source, (n) => `${base}/${n}`, selection, setError);
   function choose(entry: Entry, event: ClickKeys) {
     const names = selectionAfterClick(
       visible.map((row) => row.name),
@@ -199,20 +201,17 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
       onKeyDown={fileKey}
       aria-busy={working}
     >
-      <div
-        className="file-header"
-        title={`${session.profile.name} · ${userAtHost(session.profile)}`}
-      >
+      <div className="file-header" title={`${profile.name} · ${userAtHost(profile)}`}>
         <span className={`status-dot ${state.status === 'connected' ? 'online' : ''}`} />
         <span className="file-header-name">
-          {session.profile.name} · {session.profile.host}
+          {profile.name} · {profile.host}
         </span>
-        <span className="protocol">{isFtp ? session.profile.protocol.toUpperCase() : 'SFTP'}</span>
+        <span className="protocol">{isFtp ? profile.protocol.toUpperCase() : 'SFTP'}</span>
       </div>
       <AddressBar
         label={tr('sftp.filePanel.remotePath')}
-        source={sessionSource(session)!}
-        place={session.profile.id}
+        source={source}
+        place={profile.id}
         path={listing.path}
         go={load}
       />
@@ -367,10 +366,10 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
       </div>
       <RemoteTransferTray
         id={id}
-        profile={session.profile}
+        profile={profile}
         isFtp={isFtp}
-        transfers={transfers.filter((job) => job.profileId === session.profile.id)}
-        edits={edits.filter((edit) => edit.profileId === session.profile.id)}
+        transfers={transfers.filter((job) => job.profileId === profile.id)}
+        edits={edits.filter((edit) => edit.profileId === profile.id)}
         conflict={conflict}
         setConflict={setConflict}
         run={run}
@@ -395,7 +394,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           openDefault={() =>
             void run('edit_open_default', {
               id,
-              profileId: session.profile.id,
+              profileId: profile.id,
               path: target,
               uploadMode: preferences.uploadMode,
             })
@@ -411,7 +410,7 @@ function ConnectedFiles({ session }: { session: TerminalSession }) {
           operation={operation}
           preferences={preferences}
           connectionId={id}
-          profileId={session.profile.id}
+          profileId={profile.id}
           run={run}
           remove={batch.remove}
           refresh={refresh}
