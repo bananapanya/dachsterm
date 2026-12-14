@@ -14,6 +14,7 @@ import type { ProgramStatus } from './programStatus';
 import type { SessionState } from './sessionTypes';
 import { attachTerminalLinks } from './terminalLinks';
 import { programNotifier } from './terminalNotify';
+import { onTerminalInput } from './inputOrigin';
 import type { TerminalTransport } from './transport';
 
 /**
@@ -40,8 +41,10 @@ export type ScreenHost = {
   target(): HighlightTarget;
   notice(message: string): void;
   copy(text: string): void;
-  /** Typed as if by the user. The session drops it while not connected or replaying. */
+  /** Typed by the user. The session drops it while not connected or replaying. */
   send(data: string): void;
+  /** Put in by the terminal or the app for this shell only, never for the input group. */
+  sendOwn(data: string): void;
   directory(path: string): void;
   program(program: GuideProgram | null): void;
   /** A server address to offer, or highlighting paused by the output rate. */
@@ -90,7 +93,7 @@ export function createScreen(theme: ThemeDefinition, host: ScreenHost): Terminal
           tmuxMissing: () => host.notice(tr('terminal.session.tmuxIsNotAvailableOn')),
           attention: programNotifier(reporter),
         },
-    respond: (data) => host.send(data),
+    respond: (data) => host.sendOwn(data),
   });
   if (transport.links)
     attachTerminalLinks(terminal, {
@@ -102,12 +105,12 @@ export function createScreen(theme: ThemeDefinition, host: ScreenHost): Terminal
     {
       ...reporter,
       target: host.target,
-      send: (data) => host.send(data),
+      send: (data) => host.sendOwn(data),
       paused: (highlightPaused) => host.show({ highlightPaused }),
     },
     theme,
   );
-  terminal.onData((data) => host.send(data));
+  onTerminalInput(terminal, (data, typed) => (typed ? host.send(data) : host.sendOwn(data)));
   terminal.onResize(({ cols, rows }) => host.resized(cols, rows));
   return { terminal, fit, search, highlighter };
 }

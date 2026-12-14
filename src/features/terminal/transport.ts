@@ -56,7 +56,8 @@ export type TerminalTransport = {
    */
   readonly consoleHost: boolean;
   open(request: OpenRequest): Promise<unknown>;
-  input(id: string, data: string): Promise<unknown>;
+  /** `group` is true for typed input, which may go to the other terminals of the input group. */
+  input(id: string, data: string, group: boolean): Promise<unknown>;
   ack(id: string, seq: number): Promise<unknown>;
   /** Absent when the far end has no terminal size to set. */
   resize?(id: string, cols: number, rows: number): Promise<unknown>;
@@ -76,7 +77,7 @@ const sshCommands = {
       launch,
       onEvent,
     }),
-  input: (id: string, data: string) => call('terminal_input', { id, data }),
+  input: (id: string, data: string, group: boolean) => call('terminal_input', { id, data, group }),
   ack: (id: string, seq: number) => call('terminal_ack', { id, seq }),
   close: (id: string) => call('disconnect', { id }),
   reopen: (profile: Profile) => remoteTransport(profile),
@@ -187,7 +188,7 @@ export function localTransport(
         rows,
         onEvent,
       }),
-    input: (id, data) => call('local_input', { id, data }),
+    input: (id, data, group) => call('local_input', { id, data, group }),
     ack: (id, seq) => call('local_ack', { id, seq }),
     resize: (id, cols, rows) => call('local_resize', { id, cols, rows }),
     close: (id) => call('local_close', { id }),
@@ -213,6 +214,7 @@ export function podTransport(launch: PodTerminalLaunch): TerminalTransport {
     consoleHost: isWindows,
     open: ({ id, cols, rows, onEvent }) =>
       call('kube_terminal_open', { id, launch, cols, rows, onEvent }),
+    // Pod shells are never in the input group, so everything goes to this one.
     input: (id, data) => call('kube_terminal_input', { id, data }),
     ack: (id, seq) => call('kube_terminal_ack', { id, seq }),
     resize: (id, cols, rows) => call('kube_terminal_resize', { id, cols, rows }),

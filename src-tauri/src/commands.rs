@@ -400,6 +400,7 @@ pub fn terminal_input(
     state: State<AppState>,
     id: String,
     data: String,
+    group: bool,
 ) -> Result<()> {
     state.broadcast.send(
         &state.connections,
@@ -407,6 +408,7 @@ pub fn terminal_input(
         &id,
         window.label(),
         &data,
+        group,
     )
 }
 #[tauri::command]

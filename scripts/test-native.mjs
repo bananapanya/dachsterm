@@ -719,9 +719,27 @@ try {
   await page.locator('.tab-strip').getByRole('tab').first().click();
   await command('echo MIXED_FROM_SSH');
   await output('MIXED_FROM_SSH', mixedLocal);
+  // The local console host asks its tab for the cursor position. xterm's answer is for that
+  // shell alone: shared with the group it was typed in front of the SSH command as `24R`.
+  const mixedSsh = page.locator(`.terminal-pane[data-connection-id="${firstBroadcastId}"]`);
+  await expect
+    .poll(async () =>
+      (await mixedSsh.locator('.xterm-rows > div').allInnerTexts()).some(
+        (row) => row.replace(/\s+/g, ' ').trim() === 'MIXED_FROM_SSH',
+      ),
+    )
+    .toBe(true);
+  assert(
+    !(await mixedSsh.locator('.xterm-accessibility-tree').innerText()).includes(
+      'command not found',
+    ),
+    'the SSH shell received only what was typed',
+  );
   await shellClose(page, '명령 프롬프트').click();
   await expect.poll(async () => (await invoke('broadcast_status')).selected.length).toBe(0);
-  console.log('PASS native mixed local/SSH input in both directions and local close resets group');
+  console.log(
+    'PASS native mixed local/SSH input in both directions, terminal answers kept to their tab, local close resets group',
+  );
   await arrangeTabs(page, '하나로');
   stage = 'workspace SFTP and monitoring';
   await showSidebarView(page, '파일');

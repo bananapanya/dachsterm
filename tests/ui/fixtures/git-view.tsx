@@ -166,7 +166,8 @@ const session = {
   localTarget:
     state.tab === 'local' ? (state.localTarget ?? { id: 'wsl:U', kind: 'wsl' }) : undefined,
   terminal: { focus: () => {}, buffer: { active: { type: state.buffer } } },
-  send: (data: string) => state.sent.push(data),
+  // The view types for this tab alone, never for the input group.
+  sendOwn: (data: string) => state.sent.push(data),
   subscribe: (listener: () => void) => {
     listeners.add(listener);
     return () => {

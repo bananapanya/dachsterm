@@ -50,7 +50,7 @@ export class TerminalSession {
     supportsHook: () =>
       call<boolean>('terminal_supports_directory_hook', { id: this.connectionId }),
     hook: () => shellHook({ guide: terminalPreferences().programGuide, git: this.gitHook }),
-    type: (data) => this.send(data),
+    type: (data) => this.sendOwn(data),
     write: (data) => this.terminal.write(data),
     report: (status) => this.update({ ...this.current, directoryHook: status }),
   });
@@ -84,7 +84,9 @@ export class TerminalSession {
   }
   typeDirectoryHook() {
     this.directoryHookInstaller.cancel();
-    this.send(shellHook({ guide: terminalPreferences().programGuide, git: this.gitHook }) + '\r');
+    this.sendOwn(
+      shellHook({ guide: terminalPreferences().programGuide, git: this.gitHook }) + '\r',
+    );
     this.terminal.focus();
   }
   readonly tabId = crypto.randomUUID();
@@ -115,6 +117,7 @@ export class TerminalSession {
       notice: (message) => this.notice(message),
       copy: (text) => this.copyText(text),
       send: (data) => this.send(data),
+      sendOwn: (data) => this.sendOwn(data),
       directory: (path) => this.setDirectory(path),
       program: (guideProgram) => {
         const guideRun = (this.current.guideRun ?? 0) + 1;
@@ -162,7 +165,7 @@ export class TerminalSession {
   disposed = false;
   private pending = false;
   private readonly input = new InputQueue({
-    send: (data) => this.transport.input(this.connectionId, data),
+    send: (data, group) => this.transport.input(this.connectionId, data, group),
     notice: (message) => this.notice(message),
     disposed: () => this.disposed,
   });
@@ -367,10 +370,22 @@ export class TerminalSession {
       this.notice(errorText(e));
     }
   }
+  /** What the user typed or pasted. It also reaches the other terminals of the input group. */
   send(data: string) {
+    this.enqueue(data, true);
+  }
+  /**
+   * What the app or the terminal itself puts in for this shell: answers to the program, hooks
+   * and lines the app types. Never shared with the input group, where it would land on other
+   * command lines as text.
+   */
+  sendOwn(data: string) {
+    this.enqueue(data, false);
+  }
+  private enqueue(data: string, group: boolean) {
     if (this.current.status !== 'connected' || this.replaying) return;
     this.directoryHookInstaller.noteInput();
-    this.input.push(data);
+    this.input.push(data, group);
   }
   async disconnect() {
     await this.transport.close(this.connectionId).catch((e) => this.notice(errorText(e)));
