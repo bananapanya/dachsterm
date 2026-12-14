@@ -1,5 +1,5 @@
 import { richText, tr } from '../../lib/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SettingGroup, SettingRow } from '../../components/SettingRows';
 import { desktop, errorText } from '../../lib/ipc';
 import {
@@ -17,7 +17,13 @@ import {
 } from './updateState';
 import './updates.css';
 
-function PhaseView({ phase, install }: { phase: UpdatePhase; install: () => void }) {
+function PhaseView({
+  phase,
+  install,
+}: {
+  phase: UpdatePhase;
+  install: (phase: Extract<UpdatePhase, { state: 'available' | 'ready' }>) => void;
+}) {
   switch (phase.state) {
     case 'idle':
       return null;
@@ -60,6 +66,7 @@ function PhaseView({ phase, install }: { phase: UpdatePhase; install: () => void
       );
     }
     case 'available':
+    case 'ready':
       return (
         <div className="update-available">
           <p>
@@ -67,11 +74,17 @@ function PhaseView({ phase, install }: { phase: UpdatePhase; install: () => void
               value1: <strong>{phase.version}</strong>,
             })}
           </p>
-          {phase.notes && <pre className="update-notes">{phase.notes}</pre>}
+          {phase.state === 'available' && phase.notes && (
+            <pre className="update-notes">{phase.notes}</pre>
+          )}
           <p className="field-help">{tr('updates.updateSettings.installingWillCloseAllOpen')}</p>
           <div className="form-actions">
-            <button className="primary" onClick={install}>
-              {tr('updates.updateSettings.downloadAndInstall')}
+            <button className="primary" onClick={() => install(phase)}>
+              {tr(
+                phase.state === 'ready'
+                  ? 'updates.updateSettings.installNow'
+                  : 'updates.updateSettings.downloadAndInstall',
+              )}
             </button>
           </div>
         </div>
@@ -80,9 +93,22 @@ function PhaseView({ phase, install }: { phase: UpdatePhase; install: () => void
 }
 
 /** Settings → 업데이트: the version, the automatic check, and installing what it found. */
-export function UpdateSettings() {
+export function UpdateSettings({ restartBlocked }: { restartBlocked: () => boolean }) {
   const status = useUpdateStatus();
   const [error, setError] = useState('');
+  const guard = useRef<(() => boolean) | null>(null);
+  useLayoutEffect(() => {
+    guard.current = restartBlocked;
+    return () => {
+      guard.current = null;
+    };
+  }, [restartBlocked]);
+  const mayRestart = () => {
+    if (!guard.current) return false;
+    if (!guard.current()) return true;
+    setError(tr('updates.updateSettings.unsaved'));
+    return false;
+  };
   useEffect(() => {
     void loadUpdates().catch((e) => setError(errorText(e)));
   }, []);
@@ -118,7 +144,10 @@ export function UpdateSettings() {
       </SettingGroup>
       <p className="field-help">{tr('updates.updateSettings.enabledWhenTheAppStarts')}</p>
       {status.unavailable && <p className="update-unavailable">{status.unavailable}</p>}
-      <PhaseView phase={status.phase} install={() => run(installUpdate)} />
+      <PhaseView
+        phase={status.phase}
+        install={(phase) => run(() => installUpdate(phase, mayRestart))}
+      />
       {separateError(status.phase, error) && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button disabled={busy || blocked} onClick={() => run(() => checkUpdates(false))}>

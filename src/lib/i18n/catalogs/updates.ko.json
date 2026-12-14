@@ -9,6 +9,8 @@
   "updates.updateSettings.checkingForNewVersion": "새 버전을 확인하는 중…",
   "updates.updateSettings.currentVersion": "현재 버전",
   "updates.updateSettings.downloadAndInstall": "내려받아 설치",
+  "updates.updateSettings.installNow": "설치 후 다시 시작",
+  "updates.updateSettings.unsaved": "저장하지 않은 작업이 있어 설치를 보류했습니다. 파일과 API 작업을 저장하거나 해당 탭을 닫은 뒤 다시 시도하세요.",
   "updates.updateSettings.downloadInProgress": "내려받기 진행",
   "updates.updateSettings.downloading": "{version} 내려받는 중 · {value2}",
   "updates.updateSettings.enabledWhenTheAppStarts": "켜 두면 앱을 시작할 때와 하루에 한 번 공개 배포 위치에서 새 버전 정보를 받아 옵니다. 이 요청에는 세션·계정 정보가 들어가지 않습니다. 새 버전은 내려받은 뒤 배포 서명을 확인하고, 설치는 사용자가 누를 때만 합니다.",

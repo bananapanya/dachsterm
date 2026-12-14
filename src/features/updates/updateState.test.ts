@@ -18,6 +18,7 @@ describe('update state', () => {
       [{ state: 'failed', message: 'x' }, null],
       [{ state: 'available', version: '0.6.0', notes: null, date: null }, '0.6.0'],
       [{ state: 'downloading', version: '0.6.0', received: 1, total: 2 }, '0.6.0'],
+      [{ state: 'ready', version: '0.6.0' }, '0.6.0'],
       [{ state: 'installing', version: '0.6.0' }, '0.6.0'],
     ];
     for (const [phase, version] of phases) expect(pendingVersion(phase)).toBe(version);

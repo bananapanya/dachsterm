@@ -106,6 +106,7 @@ function Harness() {
     case 'settings':
       return (
         <SettingsDialog
+          restartBlocked={() => false}
           open
           setOpen={noop}
           snapshot={snapshot}

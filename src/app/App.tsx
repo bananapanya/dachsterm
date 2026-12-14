@@ -151,10 +151,8 @@ export function App() {
       }
     }
   }, []);
-  useEffect(() => {
-    // SQLite is an external store; refresh sets state only after the IPC response.
-    void refresh();
-  }, [refresh]);
+  // SQLite is an external store; refresh sets state only after the IPC response.
+  useEffect(() => void refresh(), [refresh]);
   async function action(command: string, args: Record<string, unknown>) {
     try {
       await call(command, args);
@@ -266,10 +264,11 @@ export function App() {
   const owner = selected ?? [files, tools, reviews].map((t) => t.owner(focusedKey)).find(Boolean);
   const chats = useChatTabs({ workspace, sessions: tabs, snapshot, follow: owner, openTab });
   const scope = serverScope(owner, chats.focusedProfile, tabs, snapshot.profiles);
+  const hasUnsaved = () => api.hasUnsaved || files.hasUnsaved();
   useWindowClose({
     confirm: async () =>
       settleSurvivorBeforeClose() && (await api.confirmClose()) && files.confirmWindowClose(),
-    blocked: () => !settleSurvivorBeforeClose() || api.hasUnsaved || files.hasUnsaved(),
+    blocked: () => !settleSurvivorBeforeClose() || hasUnsaved(),
     fail: setError,
   });
   const tabMenu = useTabMenu({
@@ -578,6 +577,7 @@ export function App() {
         {agent.dialogs}
         {chats.dialog}
         <SettingsDialog
+          restartBlocked={hasUnsaved}
           open={settingsOpen}
           setOpen={setSettingsOpen}
           snapshot={snapshot}

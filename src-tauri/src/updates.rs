@@ -42,6 +42,10 @@ pub enum Phase {
         received: u64,
         total: Option<u64>,
     },
+    /// Wait for the main window to check for unsaved work again after the download.
+    Ready {
+        version: String,
+    },
     /// The package is verified and being put in place. The app restarts once it is.
     Installing {
         version: String,
@@ -61,23 +65,73 @@ impl Phase {
 }
 
 #[derive(Default)]
-pub struct Updates {
-    phase: Mutex<Phase>,
-    found: Mutex<Option<Update>>,
+pub struct Updates(Mutex<UpdateState>);
+
+#[derive(Default)]
+struct UpdateState {
+    phase: Phase,
+    found: Option<Update>,
+    /// The plugin has verified these bytes. They never travel through the webview.
+    verified: Option<Vec<u8>>,
 }
 
 impl Updates {
     fn set(&self, phase: Phase) {
-        *self.phase.lock().unwrap() = phase;
+        self.0.lock().unwrap().phase = phase;
     }
-    /// Moves to `next` unless a check or an install is already running.
-    fn start(&self, next: Phase) -> bool {
-        let mut phase = self.phase.lock().unwrap();
-        if phase.busy() {
+    fn fail(&self, error: &Error) -> String {
+        let message = describe(error);
+        self.set(Phase::Failed {
+            message: message.clone(),
+        });
+        message
+    }
+    /// A daily check must not replace a package the user has already downloaded.
+    fn start_check(&self, automatic: bool) -> bool {
+        let mut state = self.0.lock().unwrap();
+        if state.phase.busy() || (automatic && matches!(state.phase, Phase::Ready { .. })) {
             return false;
         }
-        *phase = next;
+        *state = UpdateState {
+            phase: Phase::Checking,
+            ..Default::default()
+        };
         true
+    }
+    fn start_download(&self, version: &str) -> Result<Update> {
+        let mut state = self.0.lock().unwrap();
+        if state.phase.busy() {
+            return Err(Msg::NATIVE_UPDATES_UPDATE_CHECK_OR_INSTALLATION_IS.into());
+        }
+        if !matches!(&state.phase, Phase::Available { version: v, .. } if v == version) {
+            return Err(Msg::NATIVE_UPDATES_NO_NEW_VERSION_AVAILABLE_FOR.into());
+        }
+        let update = state
+            .found
+            .clone()
+            .ok_or_else(|| Msg::NATIVE_UPDATES_NO_NEW_VERSION_AVAILABLE_FOR.to_string())?;
+        state.phase = Phase::Downloading {
+            version: version.into(),
+            received: 0,
+            total: None,
+        };
+        Ok(update)
+    }
+    fn start_install(&self, version: &str) -> Result<(Update, Vec<u8>)> {
+        let mut state = self.0.lock().unwrap();
+        if state.phase.busy() {
+            return Err(Msg::NATIVE_UPDATES_UPDATE_CHECK_OR_INSTALLATION_IS.into());
+        }
+        if !matches!(&state.phase, Phase::Ready { version: v } if v == version) {
+            return Err(Msg::NATIVE_UPDATES_NO_NEW_VERSION_AVAILABLE_FOR.into());
+        }
+        let (Some(update), Some(bytes)) = (state.found.take(), state.verified.take()) else {
+            return Err(Msg::NATIVE_UPDATES_NO_NEW_VERSION_AVAILABLE_FOR.into());
+        };
+        state.phase = Phase::Installing {
+            version: version.into(),
+        };
+        Ok((update, bytes))
     }
 }
 
@@ -182,7 +236,7 @@ async fn status(app: &AppHandle) -> Result<UpdateStatus> {
         current: app.package_info().version.to_string(),
         auto,
         unavailable: reason(app),
-        phase: app.state::<Updates>().phase.lock().unwrap().clone(),
+        phase: app.state::<Updates>().0.lock().unwrap().phase.clone(),
     })
 }
 
@@ -230,7 +284,7 @@ pub async fn update_check(app: AppHandle, automatic: bool) -> Result<UpdateStatu
         return Ok(current);
     }
     let updates = app.state::<Updates>();
-    if !updates.start(Phase::Checking) {
+    if !updates.start_check(automatic) {
         return Ok(current);
     }
     let found = match updater(&app) {
@@ -241,19 +295,19 @@ pub async fn update_check(app: AppHandle, automatic: bool) -> Result<UpdateStatu
     };
     match found {
         Ok(Some(update)) => {
-            updates.set(Phase::Available {
+            let mut state = updates.0.lock().unwrap();
+            state.phase = Phase::Available {
                 version: update.version.clone(),
                 notes: update.body.clone().filter(|b| !b.trim().is_empty()),
                 date: update.date.map(|d| d.to_string()),
-            });
-            *updates.found.lock().unwrap() = Some(update);
+            };
+            state.found = Some(update);
         }
         Ok(None) => {
             let checked = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs());
             updates.set(Phase::Latest { checked });
-            *updates.found.lock().unwrap() = None;
         }
         Err(e) => updates.set(Phase::Failed {
             message: describe(&e),
@@ -262,33 +316,14 @@ pub async fn update_check(app: AppHandle, automatic: bool) -> Result<UpdateStatu
     status(&app).await
 }
 
-/// Downloads, verifies and installs the update the last check found, then restarts. On Windows the
-/// installer takes over and this never returns; on macOS the new bundle is in place before any
-/// session closes, so a failed install leaves the app running as it was.
+/// Downloading may take minutes. Do not commit to restarting while the user can still edit.
 #[tauri::command]
-pub async fn update_install(app: AppHandle) -> Result<()> {
+pub async fn update_download(app: AppHandle, version: String) -> Result<()> {
     if let Some(reason) = reason(&app) {
         return Err(reason.into());
     }
     let updates = app.state::<Updates>();
-    let Some(update) = updates.found.lock().unwrap().clone() else {
-        return Err(Msg::NATIVE_UPDATES_NO_NEW_VERSION_AVAILABLE_FOR.into());
-    };
-    let version = update.version.clone();
-    if !updates.start(Phase::Downloading {
-        version: version.clone(),
-        received: 0,
-        total: None,
-    }) {
-        return Err(Msg::NATIVE_UPDATES_UPDATE_CHECK_OR_INSTALLATION_IS.into());
-    }
-    let fail = |e: &Error| {
-        let message = describe(e);
-        updates.set(Phase::Failed {
-            message: message.clone(),
-        });
-        message
-    };
+    let update = updates.start_download(&version)?;
     let mut received = 0u64;
     let bytes = update
         .download(
@@ -303,14 +338,26 @@ pub async fn update_install(app: AppHandle) -> Result<()> {
             || {},
         )
         .await
-        .map_err(|e| fail(&e))?;
-    updates.set(Phase::Installing {
-        version: version.clone(),
-    });
+        .map_err(|e| updates.fail(&e))?;
+    let mut state = updates.0.lock().unwrap();
+    state.verified = Some(bytes);
+    state.phase = Phase::Ready { version };
+    Ok(())
+}
+
+/// Only install the verified package the main window just approved. On Windows the installer
+/// takes over. On macOS the new bundle is in place before any session closes.
+#[tauri::command]
+pub async fn update_install(app: AppHandle, version: String) -> Result<()> {
+    if let Some(reason) = reason(&app) {
+        return Err(reason.into());
+    }
+    let updates = app.state::<Updates>();
+    let (update, bytes) = updates.start_install(&version)?;
     let installed = tauri::async_runtime::spawn_blocking(move || update.install(bytes)).await;
     match installed {
         Ok(Ok(())) => {}
-        Ok(Err(e)) => return Err(fail(&e)),
+        Ok(Err(e)) => return Err(updates.fail(&e)),
         Err(_) => {
             let message = Msg::NATIVE_UPDATES_UPDATE_INSTALLATION_WAS_INTERRUPTED_CURRENT.text();
             updates.set(Phase::Failed {
@@ -372,15 +419,31 @@ mod tests {
     #[test]
     fn only_a_running_check_or_install_blocks_another() {
         let updates = Updates::default();
-        assert!(updates.start(Phase::Checking));
-        assert!(!updates.start(Phase::Checking));
+        assert!(updates.start_check(true));
+        assert!(!updates.start_check(false));
         updates.set(Phase::Failed {
             message: String::new(),
         });
-        assert!(updates.start(Phase::Installing {
-            version: "1.0.0".into()
-        }));
-        assert!(!updates.start(Phase::Checking));
+        assert!(updates.start_check(false));
+        updates.set(Phase::Installing {
+            version: "1.0.0".into(),
+        });
+        assert!(!updates.start_check(false));
+    }
+
+    #[test]
+    fn pending_package_survives_automatic_checks_and_rejects_other_versions() {
+        let updates = Updates::default();
+        assert!(updates.start_install("1.0.0").is_err());
+        updates.set(Phase::Ready {
+            version: "1.0.0".into(),
+        });
+        updates.0.lock().unwrap().verified = Some(vec![1]);
+        assert!(!updates.start_check(true));
+        assert!(updates.start_install("2.0.0").is_err());
+        assert!(updates.0.lock().unwrap().verified.is_some());
+        assert!(updates.start_check(false));
+        assert!(updates.0.lock().unwrap().verified.is_none());
     }
 
     #[test]

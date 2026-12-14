@@ -318,6 +318,7 @@ fn main() {
             "update_status",
             "update_auto_set",
             "update_check",
+            "update_download",
             "update_install",
             "install_location_status",
             "install_location_move",

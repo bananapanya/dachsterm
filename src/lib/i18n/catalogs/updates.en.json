@@ -9,6 +9,8 @@
   "updates.updateSettings.checkingForNewVersion": "Checking for new version…",
   "updates.updateSettings.currentVersion": "Current version",
   "updates.updateSettings.downloadAndInstall": "Download and install",
+  "updates.updateSettings.installNow": "Install and restart",
+  "updates.updateSettings.unsaved": "Installation paused because you have unsaved work. Save your files and API changes or close their tabs, then try again.",
   "updates.updateSettings.downloadInProgress": "Downloading in progress",
   "updates.updateSettings.downloading": "{version} Downloading... · {value2}",
   "updates.updateSettings.enabledWhenTheAppStarts": "Keep enabled to receive new version information once per day from the public deployment location when the app starts. This request does not include session or account information. New versions are downloaded and verified with a deployment signature, and installation occurs only when the user clicks to confirm.",

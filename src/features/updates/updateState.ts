@@ -1,7 +1,6 @@
-import { getLocale } from '../../lib/i18n';
-import { tr } from '../../lib/i18n';
+import { getLocale, tr } from '../../lib/i18n';
 import { useSyncExternalStore } from 'react';
-import { call, desktop } from '../../lib/ipc';
+import { call, desktop, errorText } from '../../lib/ipc';
 
 /** Mirrors `updates::Phase` in the backend. */
 export type UpdatePhase =
@@ -10,6 +9,7 @@ export type UpdatePhase =
   | { state: 'latest'; checked: number }
   | { state: 'available'; version: string; notes: string | null; date: string | null }
   | { state: 'downloading'; version: string; received: number; total: number | null }
+  | { state: 'ready'; version: string }
   | { state: 'installing'; version: string }
   | { state: 'failed'; message: string };
 
@@ -27,6 +27,7 @@ export function pendingVersion(phase: UpdatePhase): string | null {
   switch (phase.state) {
     case 'available':
     case 'downloading':
+    case 'ready':
     case 'installing':
       return phase.version;
     default:
@@ -99,27 +100,48 @@ export async function setAutoUpdates(on: boolean) {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Downloads and installs the update the last check found. The app restarts once it is in place,
- * so success never comes back here. Progress is read while the install runs, one request at a
- * time.
- */
-export async function installUpdate() {
+/** Keep reporting progress even if the user leaves the settings panel. */
+async function downloadUpdate(version: string) {
   let running = true;
-  const install = call('update_install').finally(() => {
+  const download = call('update_download', { version }).finally(() => {
     running = false;
   });
   const watch = (async () => {
     while (running) {
       await pause(400);
-      if (running) publish(await call<UpdateStatus>('update_status'));
+      if (running) await loadUpdates();
     }
-  })();
+  })().catch(() => {
+    // The final status request below can recover from a failed progress read.
+  });
   try {
-    await install;
+    await download;
   } finally {
-    await watch.catch(() => undefined);
+    await watch;
     await loadUpdates();
+  }
+}
+
+/** A long download can outlive both the original settings panel and its decision to restart. */
+export async function installUpdate(
+  phase: Extract<UpdatePhase, { state: 'available' | 'ready' }>,
+  mayRestart: () => boolean,
+) {
+  if (!current || current.phase !== phase || !mayRestart()) return;
+  const { version } = phase;
+  if (phase.state === 'available') {
+    publish({ ...current, phase: { state: 'downloading', version, received: 0, total: null } });
+    await downloadUpdate(version);
+    if (!mayRestart()) return;
+  }
+  if (current?.phase.state !== 'ready' || current.phase.version !== version) return;
+  publish({ ...current, phase: { state: 'installing', version } });
+  try {
+    await call('update_install', { version });
+  } catch (error) {
+    // An IPC failure must also release the settings dialog if status cannot be read.
+    publish({ ...current, phase: { state: 'failed', message: errorText(error) } });
+    throw error;
   }
 }
 

@@ -15,6 +15,7 @@ import { VaultPanel, vaultSummary } from '../features/sessions/VaultDialog';
 import type { TerminalSession } from '../features/terminal/session';
 import { TerminalSettingsPanel } from '../features/terminal/TerminalSettings';
 import { UpdateSettings } from '../features/updates/UpdateSettings';
+import { useUpdateStatus } from '../features/updates/updateState';
 import type { Snapshot } from '../lib/ipc';
 import {
   onSettingsRequest,
@@ -142,12 +143,14 @@ function writeSection(section: SettingsSection) {
  * here opens another dialog; each category edits in place and saves as it changes.
  */
 function SettingsWindow({
+  restartBlocked,
   snapshot,
   session,
   request,
   changed,
   close,
 }: {
+  restartBlocked: () => boolean;
   snapshot: Snapshot;
   session: TerminalSession | undefined;
   request: SettingsRequest | null;
@@ -156,6 +159,7 @@ function SettingsWindow({
   close: () => void;
 }) {
   const t = useTranslation();
+  const installing = useUpdateStatus()?.phase.state === 'installing';
   const label = (entry: Entry) => (entry.label === 'Git' ? entry.label : t(entry.label));
   const [section, setSection] = useState<SettingsSection>(() => request?.section ?? readSection());
   const narrow = useNarrowViewport();
@@ -199,11 +203,17 @@ function SettingsWindow({
       />
     ),
     recovery: <MaintenancePanel restored={changed} />,
-    update: <UpdateSettings />,
+    update: <UpdateSettings restartBlocked={restartBlocked} />,
     about: <AboutSettings />,
   };
   return (
-    <Dialog title={t('settings.title')} size="large" className="settings-window" close={close}>
+    <Dialog
+      title={t('settings.title')}
+      size="large"
+      className="settings-window"
+      close={close}
+      closeDisabled={installing}
+    >
       <nav
         className="settings-nav"
         role="tablist"
@@ -267,12 +277,14 @@ function SettingsWindow({
 
 /** Always mounted in the main window, so a link anywhere in the app can open a category. */
 export function SettingsDialog({
+  restartBlocked,
   open,
   setOpen,
   snapshot,
   session,
   changed,
 }: {
+  restartBlocked: () => boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
   snapshot: Snapshot;
@@ -292,6 +304,7 @@ export function SettingsDialog({
   if (!open) return null;
   return (
     <SettingsWindow
+      restartBlocked={restartBlocked}
       snapshot={snapshot}
       session={session}
       request={request}

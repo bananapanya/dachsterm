@@ -370,6 +370,7 @@ pub fn run() {
             updates::update_status,
             updates::update_auto_set,
             updates::update_check,
+            updates::update_download,
             updates::update_install,
             install_location::install_location_status,
             install_location::install_location_move,
