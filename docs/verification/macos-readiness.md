@@ -4,7 +4,7 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 
 - **실기기 결과와 CI 결과를 구분한다.** macOS CI(`macos.yml`)는 빌드와 자동 테스트만 확인한다. 앱을 띄우지 않으므로 Keychain, IME, 파일 대화상자, 실제 SSH 접속, 권한 창은 CI 통과로 기록하지 않는다.
 - Mac 실기기 결과는 대부분 에이전트의 **자동 조작**(System Events·CGEvent 입력, 창 캡처·디스크 내용·서버 기록으로 판정)이다. 사람이 직접 확인한 항목은 따로 표시한다.
-- 실행 환경: macOS 26.5, Apple Silicon. 다른 macOS 버전에서는 실행하지 않았다.
+- 실행 환경은 Apple Silicon Mac이다. macOS 버전은 각 검사 기록에 따르며, 별도 표기가 없는 초기 검사는 26.5에서 했다.
 
 ## 자동 게이트와 실제 SSH 엔진
 
@@ -16,13 +16,40 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | T 버튼 대비 | macOS 27.2.1 arm64, `8d462f1`. `npx vitest run src/themes` 56건 통과. Playwright에서 16개 테마의 전송·삭제 버튼 기본·호버·누름 대비가 모두 4.5:1 이상. 시작·설정·연결·채팅 등 18개 화면의 활성 버튼 호버·누름 상태도 Chromium·WebKit 각각 3,552회 측정해 기준 미달 0건. `npm run tauri -- build --debug --bundles app`으로 만든 앱을 격리 데이터로 열어 Classic 시작 화면의 연결 버튼과 선택 탭을 창 캡처로 확인. 나머지 테마의 패키지 앱 조작과 Windows 실기기는 대기 |
 | N.2 앱 아이콘 | macOS 27.2.1 arm64, `aeaeba22` 위 미커밋 변경. `npm run icons`와 `npm run tauri -- build --debug --bundles app` 통과. [번들·표시 검사](#n2-앱-아이콘)에서 WKWebView 제목 표시줄과 시스템 아이콘을 확인했다. Dock 실표시는 미확인 |
 | UI 닥스 포즈 (§2.4) | macOS 27.2.1 arm64, `2c6476f` 위 미커밋 변경. `Welcome.tsx`·`SettingsDialog.tsx`에서 투명 WebP 두 장을 사용한다. typecheck·build·변경 코드 ESLint·Prettier, 토큰 테스트 4건, Playwright layout·updates 7건 통과. Chromium·WebKit에서 크림·GitHub Dark 테마, 창 너비 350~1280px의 시작 화면 표시·숨김, 업데이트 탭 전환과 이미지 디코딩 확인. 이번 확인은 프런트엔드 범위이며 패키지 앱 표시는 대기 |
-| Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-08, macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, `740d7ef`(그 뒤는 문서와 검사 스크립트만). 단계별로 실행해 모두 통과: typecheck·lint·format·vitest 259파일 2,391·build·Playwright 1,107(작업자 5개)·fmt·clippy·cargo test(lib 1,216, 16 무시; agent_monitor 105; ssh_probe 1)·감사·`.app` 묶음. lint는 이 Mac에만 있는 `.github/modernize/`(저장소에 없는 편집기 확장 파일)를 빼고 돌렸다. 묶은 앱은 실행하지 않았다 |
-| Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-08, `fix/mac-leftovers`. 모두 종료 0, PASS 15·75·26 |
-| Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | `probe:connect`는 2026-12-08 PASS 10. 나머지는 CG 각 브랜치 병합 전 통과 |
+| Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-14, `f5e9250c` 위 변경. 웹·UI·Rust·디버그 앱 번들을 나눠 실행했다. [결과와 범위](#파일-탭과-분리-창) |
+| Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-14, `f5e9250c` 위 변경. 모두 종료 0, PASS 15·75·26 |
+| Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | `probe:serial`은 2026-12-14 가상 포트로 통과. `probe:connect`는 2026-12-08 PASS 10. 나머지는 CG 각 브랜치 병합 전 통과 |
 | 에이전트 탭 이름·탭 폭(WKWebView) | 2026-12-11, macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, `c36b81f`. `npm run tauri -- build --debug --bundles app` 종료 0. 디버그 앱을 보이지 않는 창으로 띄워(`launchNativeApp`, 임시 스크립트, 대역 `claude`가 OSC 7501 `working`을 보냄) 로컬 셸 탭 메뉴 `같은 경로에서 Claude Code…`로 `workspace-mobile`에서 시작했다. 1280px 창에서 탭 이름 `workspace-mobile`(112/112px)과 `작업 중` 배지(35/35px)가 잘리지 않았고 탭 폭은 195px였다. 툴팁은 `zsh · 기본 셸 · <전체 경로>`였다. 900px 창을 세 칸으로 나누면(에이전트 칸 약 165px) 배지가 먼저 0px이 되고 이름이 89/112px로 잘렸다. 칸 폭이 이름·닫기 칸·탭 메뉴 단추의 합보다 좁기 때문이다. 사람이 직접 보지는 않았다 |
 | Git 받기·보내기 표시(WKWebView) | 2026-12-11, 같은 `c36b81f` 디버그 앱, 자동 조작. 이 저장소를 임시 폴더에 복제해 `git reset --hard HEAD~2`(병합 커밋에서 두 단계라 git 기준 3개 뒤처짐) 뒤 로컬 셸 탭에서 그 폴더로 이동했다. 헤더 `↓3 받기`, 그래프 `받을 커밋 3개 · origin/dev` 띠와 세 행의 받기 표시·왼쪽 띠(청록 `rgb(40,111,109)`)가 나왔다. 빈 커밋 하나를 만들자 `↑1 ↓3 동기화`로 바뀌고 `보낼 커밋 1개` 띠(파랑 `rgb(49,95,131)`)가 생겼다. 사람이 직접 보지는 않았다 |
 
 Playwright는 Mac에서도 대부분 Chromium으로 실행된다. macOS에서는 WebKit으로 `*.webkit.spec.ts`와 창 모양 설정 검사(`window-appearance.spec.ts`)도 실행한다. WKWebView 앱 결과는 실기기에서 따로 기록한다.
+
+### 파일 탭과 분리 창
+
+2026-12-14, `f5e9250c` 위 미커밋 변경을 검사하고 `725a876c`까지 반영했다. macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, Xcode Command Line Tools, Docker 29.8.0. 수정 전 Chromium과 WebKit에서 저장 중 마지막 입력 누락, 한글 원격 경로 혼동, Telnet·시리얼 분리 창의 빈 화면을 재현했다.
+
+- `npx playwright test`로 `file-tab.spec.ts`, `detached-terminal.spec.ts`, `updates.spec.ts`의 새 검사 10건을 임시 설정으로 Chromium과 WebKit에서 각각 실행해 20건 통과했다. 이 검사는 시험용 IPC 응답을 쓴다.
+- **GE.6** — 첫 쓰기 응답을 늦추고 한 글자를 추가한 뒤 탭 또는 창 닫기에서 저장을 선택했다. 첫 응답의 해시로 최신 내용까지 저장했다. 첫 쓰기가 충돌하면 재시도하지 않고 편집 탭을 남겼다.
+- **GE.5** — SSH에서 한글 표기가 같은 NFC·NFD 경로 두 개를 각각 열고, 편집한 파일의 경로로만 저장했다.
+- **CG.4·CG.5** — Telnet과 시리얼을 분리하면 터미널만 보이고, SSH를 분리하면 파일 패널과 메뉴도 보였다.
+- **CG.6** — 작업이 남으면 다운로드를 막았다. 다운로드 중 미저장 상태로 바뀌거나 설정을 닫으면 설치를 보류했다. 미저장 작업이 없으면 한 번 눌러 설치를 요청했으며 실패 뒤 설정을 닫을 수 있었다. 실제 패키지 교체와 재시작은 [별도 확인](app-updates.md)이 필요하다.
+
+임시 Playwright 검사도 같은 두 브라우저에서 통과했다. 느린 저장 중 실행 취소, 다른 이름으로 저장, 같은 버전의 중복 저장을 각각 확인했다(6건). `App`에서 파일을 미저장으로 등록하거나 API 탭에 URL을 입력하면 업데이트 명령을 보내지 않았다(4건, 업데이트 응답 대역).
+
+**자동 게이트**
+
+- 이 Mac의 Git 제외 폴더 `.github/modernize/.runtime`에 있는 외부 도구를 검사에서 빼려고, 추적 파일과 새 파일을 임시 폴더에 복사해 `npm ci --no-audit --no-fund` 뒤 실행했다. `bash scripts/verify-macos.sh --only web`의 타입 검사·린트·포맷·Vitest 264파일 2,428건·빌드·npm 감사 통과. `DACHSTERM_UI_SHARD=1/2`, `2/2`로 각각 `bash scripts/verify-macos.sh --only ui` 통과(568건씩). 분할 실행 뒤 `App.tsx`의 미저장 조회를 게임 종료 처리와 분리한 최종 코드로 `npm run test:ui -- --workers=5 --reporter=dot`을 다시 실행해 1,136건 전부 통과했다. 이때 검사한 소스·테스트 변경 파일 34개는 `725a876c`와 일치한다.
+- 원래 트리에서 `bash scripts/verify-macos.sh --only rust` 통과. fmt·clippy·cargo test(1,223 + 105 + 1건 통과, 16건 무시)·감사·고지문 검사를 실행했다. `npm run tauri -- build --debug --bundles app`과 `codesign --verify --deep --strict target/debug/bundle/macos/DachsTerm.app` 통과. 디버그용 ad hoc 서명이다.
+
+**Mac 디버그 앱 자동 조작과 서버 확인**
+
+- `npm run test:native:edit`에서 실제 OpenSSH·SFTP로 한글 NFC·NFD 파일을 별도 탭에 열었다. NFD 파일을 편집해 저장한 뒤 Linux 쪽에서 두 파일을 읽어 해당 파일만 바뀐 것을 확인했다. 충돌, 덮어쓰기, 탭 닫기, 외부 편집도 통과했다. `npm run test:git-diff`와 `npm run test:git-diff:ssh`에서 로컬과 SSH의 비교 탭 저장 통과.
+- `npm run test:file-tab` 첫 실행은 마지막 **저장 안 함** 클릭에서 검사 통로 응답을 받지 못했다. `scripts/test-local-native.mjs`가 창 종료를 함께 기다리고 종료 코드 0과 파일 원문을 확인하도록 보완했다. 이후 두 번 통과했다. 로컬 한글 이름과 파일 권한도 유지됐다. 검사 스크립트 변경 뒤 `npx eslint`와 `npx prettier --check`로 해당 파일을 다시 검사했다.
+- `node scripts/run-engine-probe.mjs --native --appearance-only --reuse-build`에서 실제 SSH 분리 창의 출력 재생·새 명령 입력·파일 패널과 테마 변경을 확인했다.
+- `npm run connect:fixture -- up` 뒤 `npm run test:connect`에서 Telnet을 분리하고 이전 출력, 파일 패널 없음, 새 명령의 출력까지 확인했다. `npm run probe:serial`에서 가상 포트 송수신·분리 통과. `npm run connect:fixture -- down` 뒤 실행 중인 DachsTerm 컨테이너는 없다.
+- `node --input-type=module`에서 `launchNativeApp`으로 격리한 앱의 `update_download`와 `update_install`이 모두 디버그 빌드 안내와 함께 거절되고 상태가 유지되는지 확인했다. `testFirstRequest`의 로컬 HTTP 요청도 통과했다.
+- `npm run test:api-native`에서 32건 통과. OS 파일 창과 개인 Keychain이 필요한 항목은 제외했다.
+- 이번 변경에서 Windows·WSL, 실제 USB 시리얼 장치, 릴리스 설치·재시작은 확인하지 않았다. Mac 디버그 빌드에서는 업데이트가 꺼져 있다. Mac과 Windows에서 서명된 시험 버전으로 미저장 상태, 설치와 세션 정리를 확인한다.
 
 ### N.2 앱 아이콘
 

@@ -6,6 +6,8 @@
 
 ## 현재 상태
 
+- **GE.5·GE.6, CG.4~CG.6** — `useFileTabs.tsx`에서 원격 파일 이름을 원문으로 구분하고, `fileSave.ts`에서 저장 중 추가한 편집까지 저장해야 탭과 창이 닫히도록 고쳤다. `DetachedWindow.tsx`는 SSH에서만 파일 패널을 연다. `updates.rs`와 `UpdateSettings.tsx`는 다운로드와 설치를 나누고 파일·API 미저장 작업을 두 번 확인한다. 다운로드 중 업데이트 화면을 떠나면 설치를 보류한다. Mac 자동 게이트와 실제 SFTP·Telnet 검사를 통과했다. Windows, USB 시리얼 실물, 서명된 패키지 설치는 대기 중이다. [Mac 검증 기록](verification/macos-readiness.md#파일-탭과-분리-창).
+
 - **AP.14 작업대.** 컬렉션 없이 요청을 보내고 이력·편집 탭에서 보관하거나 성능 테스트를 시작할 수 있다. 새 컬렉션·폴더·요청은 기본 이름으로 즉시 만든다. TCP 데스크톱 작업대에서 텍스트·HEX·전문 필드를 편집하면서 전송 바이트를 확인한다. 연결 설정·Mock·검증·레이아웃 화면을 점검했다. Windows 앱에서 독립 TCP 수신기와 세 입력 모드의 바이트가 일치했고, 네이티브 API 32건과 실제 OpenSSH 9건이 통과했다. HTTP·TCP 검증은 선택한 규칙만 펼치고 판정 당시 기대값과 실제값을 표시한다. TCP 변수·추출은 별도 탭에서 입력한다. API 성능 테스트에서 각 요청의 응답을 열 수 있다. 실제 HTTP 응답을 여섯 차트로 보고 최근 50회 중 최대 세 실행을 비교한다. Mock 서비스는 등록 목록에서 시작·정지하고 OpenAPI 또는 WSDL에서 HTTP 경로와 SOAP 응답 규칙을 가져온다. Mock 편집은 한 응답으로 시작해 필요할 때 조건별·순차 응답을 늘리고, 조건과 응답 헤더를 JSON 없이 고른다. 자동완성 목록은 공용 `SuggestInput`으로 테마를 따른다. 작업 탭이 열리면 시작 화면을 숨긴다. Mac 실기기 AP.14는 대기 중이다. [작업대 검증 기록](verification/api-workbench-ux.md)
 
 - **flaky UI 테스트**: 2026-12-10 Windows 전체 실행에서 `kube-tree.spec.ts` "services, pods and their resources are shown"이 수정 전 `dev`(`8fa514b`)에서도 실패했다가 다음 전체 실행에서 통과했고, `git-blame.spec.ts` 한글 조합 1건·`session-form.spec.ts` 사용자명 1건·`api-variables.spec.ts` 1건은 전체 실행에서만 실패하고 단독 재실행에서 통과했다. 원인은 조사하지 않았다.
@@ -83,7 +85,7 @@
 ## 다음 첫 행동
 
 1. `gh run list`로 최신 `main` CI와 `dev`의 `macOS clippy` 결과를 확인한다. 실패하면 다른 작업보다 먼저 고친다.
-2. 설치된 0.5.8에서 공개된 0.5.9로 실제 업데이트와 앱 ID 변경에 따른 데이터 폴더 교체를 Mac과 Windows(NSIS)에서 확인한다(CG.6, [app-updates](verification/app-updates.md)).
+2. CG.6은 수정 빌드에서 파일과 API 요청을 각각 편집하고 미저장 상태로 설치가 차단되는지 먼저 확인한다. 저장 뒤 Mac과 Windows(NSIS)에서 서명된 시험 패키지 설치·재시작·세션 정리를 확인한다. 0.5.8 → 0.5.9 앱 ID 변경에 따른 데이터 폴더 교체 검증도 남았다([app-updates](verification/app-updates.md)).
 3. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 자동 검사로 볼 수 있는 것은 끝났고 사람 확인만 남았다. 우선순위: 한글 입력, 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, 우클릭 붙여넣기, 분리 창 `Cmd+W`.
 4. IX: 패키지 앱에서 OS 알림을 눌렀을 때의 동작(IX.0(1))을 본다. Mac 알림은 허용된 상태다. M.36은 새 사용자 계정이나 다른 Mac에 처음 설치할 때 알림이 뜨는지로 다시 본다. Windows에서는 같은 항목과 IX.2 팔레트의 키·IME를 본다. IX.4는 사람이 Mac `tauri dev`에서 트리 메뉴 `포트 포워딩…` → 브라우저로 열기 → 닫기를 본다(M.34). IX.6은 같은 자리에서 M.38을, IX.5는 로그인된 CLI 에이전트가 있는 서버로 M.42를 본다. IX.8은 M.44를 본다. IX.9는 구현·병합됐고 IX.10 문서도 끝났다. 남은 것은 IX.9의 실제 SSH·Mac 확인과 IX.10 회귀다. 클러스터는 `bash scripts/kube-fixture.sh <이름> up`으로 띄운다.
 5. 사람 확인을 모아 한 번에 한다: UI.1 OS 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, Windows 물리 IME.
