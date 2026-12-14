@@ -12,17 +12,28 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 |---|---|
 | AP.0 API 작업대 | macOS 26.7.2 arm64 CI에서 후보 8개를 release 빌드하고 기능 검사·감사를 통과했다. GPU 속성 조회의 앱 종료(RM.2)를 고친 디버그 앱에서 10MB JSON 첫 화면 두 프레임 중앙값은 표시 창 51ms, 투명 창 79ms였다. 두 모드 모두 1초 주기 12회 갱신을 기한 안에 마쳤다. [검증 명령·원본 CI](api-workbench.md). MacBook에서 제품 화면을 확인하는 단계는 AP.14다. |
 | T.8 창 모양과 Studio 테마 | `0f1c611`의 Chromium·WebKit에서 두 창의 독립 설정, 저장 복원, 터미널 배경 픽셀 검사가 통과했다. [전체 CI](https://github.com/splatoon-git/dachsterm-workspace/actions/runs/47517634354)는 브라우저 검사 905개 중 902개 통과. Chromium의 에이전트 훅 안내·세션 메뉴·Git 줄 작성자 3건이 실패해 다음 단계로 넘어가지 않았다. [동일 앱 소스의 별도 검사](https://github.com/splatoon-git/dachsterm-workspace/actions/runs/47519552903)에서 Apple Silicon용 DachsTerm.app 빌드, Vitest 2,197개, 테마·투명도 UI 31개와 Clippy가 통과했다. 후속 Rust 테스트는 Git 이름 변경 이력의 임시 경로 비교 한 건이 실패했다(동일 경로의 /private/var와 /var 표기 차이). Mac에서 실제 SSH 창의 유리 재질과 가독성 확인은 M.48에 남겨뒀다. |
-| macOS CI | 실행 `47256378692`(`395ed3c`) 성공. 그 앞 `c154201`의 실행 `47227322477`은 Playwright 1건(`local-files.spec.ts`)으로 실패해 Rust 단계까지 가지 못했다. 빌드와 자동 테스트만 |
+| macOS CI | [실행 49239772893](https://github.com/bananapanya/dachsterm/actions/runs/49239772893) (`ac46b661`) 성공. 빌드와 자동 테스트만 실행했다. |
 | T 버튼 대비 | macOS 27.2.1 arm64, `8d462f1`. `npx vitest run src/themes` 56건 통과. Playwright에서 16개 테마의 전송·삭제 버튼 기본·호버·누름 대비가 모두 4.5:1 이상. 시작·설정·연결·채팅 등 18개 화면의 활성 버튼 호버·누름 상태도 Chromium·WebKit 각각 3,552회 측정해 기준 미달 0건. `npm run tauri -- build --debug --bundles app`으로 만든 앱을 격리 데이터로 열어 Classic 시작 화면의 연결 버튼과 선택 탭을 창 캡처로 확인. 나머지 테마의 패키지 앱 조작과 Windows 실기기는 대기 |
 | N.2 앱 아이콘 | macOS 27.2.1 arm64, `aeaeba22` 위 미커밋 변경. `npm run icons`와 `npm run tauri -- build --debug --bundles app` 통과. [번들·표시 검사](#n2-앱-아이콘)에서 WKWebView 제목 표시줄과 시스템 아이콘을 확인했다. Dock 실표시는 미확인 |
 | UI 닥스 포즈 (§2.4) | macOS 27.2.1 arm64, `2c6476f` 위 미커밋 변경. `Welcome.tsx`·`SettingsDialog.tsx`에서 투명 WebP 두 장을 사용한다. typecheck·build·변경 코드 ESLint·Prettier, 토큰 테스트 4건, Playwright layout·updates 7건 통과. Chromium·WebKit에서 크림·GitHub Dark 테마, 창 너비 350~1280px의 시작 화면 표시·숨김, 업데이트 탭 전환과 이미지 디코딩 확인. 이번 확인은 프런트엔드 범위이며 패키지 앱 표시는 대기 |
-| Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-14, `0e55cc34` 위 변경. 웹·UI·Rust·디버그 앱 번들을 나눠 실행했다. UI 2건은 별도 재실행으로 확인했다. [결과와 범위](#터미널-출력과-실패한-명령) |
+| Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-14, `ac46b661`. 웹·UI·Rust·디버그 앱 번들 통과. [결과와 범위](#v0514-검증) |
 | Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-14, `0e55cc34` 위 변경. 모두 종료 0, PASS 15·75·26 |
 | Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | `probe:serial`은 2026-12-14 가상 포트로 통과. `probe:connect`는 2026-12-08 PASS 10. 나머지는 CG 각 브랜치 병합 전 통과 |
 | 에이전트 탭 이름·탭 폭(WKWebView) | 2026-12-11, macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, `c36b81f`. `npm run tauri -- build --debug --bundles app` 종료 0. 디버그 앱을 보이지 않는 창으로 띄워(`launchNativeApp`, 임시 스크립트, 대역 `claude`가 OSC 7501 `working`을 보냄) 로컬 셸 탭 메뉴 `같은 경로에서 Claude Code…`로 `workspace-mobile`에서 시작했다. 1280px 창에서 탭 이름 `workspace-mobile`(112/112px)과 `작업 중` 배지(35/35px)가 잘리지 않았고 탭 폭은 195px였다. 툴팁은 `zsh · 기본 셸 · <전체 경로>`였다. 900px 창을 세 칸으로 나누면(에이전트 칸 약 165px) 배지가 먼저 0px이 되고 이름이 89/112px로 잘렸다. 칸 폭이 이름·닫기 칸·탭 메뉴 단추의 합보다 좁기 때문이다. 사람이 직접 보지는 않았다 |
 | Git 받기·보내기 표시(WKWebView) | 2026-12-11, 같은 `c36b81f` 디버그 앱, 자동 조작. 이 저장소를 임시 폴더에 복제해 `git reset --hard HEAD~2`(병합 커밋에서 두 단계라 git 기준 3개 뒤처짐) 뒤 로컬 셸 탭에서 그 폴더로 이동했다. 헤더 `↓3 받기`, 그래프 `받을 커밋 3개 · origin/dev` 띠와 세 행의 받기 표시·왼쪽 띠(청록 `rgb(40,111,109)`)가 나왔다. 빈 커밋 하나를 만들자 `↑1 ↓3 동기화`로 바뀌고 `보낼 커밋 1개` 띠(파랑 `rgb(49,95,131)`)가 생겼다. 사람이 직접 보지는 않았다 |
 
 Playwright는 Mac에서도 대부분 Chromium으로 실행된다. macOS에서는 WebKit으로 `*.webkit.spec.ts`와 창 모양 설정 검사(`window-appearance.spec.ts`)도 실행한다. WKWebView 앱 결과는 실기기에서 따로 기록한다.
+
+### v0.5.14 검증
+
+2026-12-14, `ac46b661`, macOS 27.2.1 arm64, Command Line Tools, Node 26.0.0, rustc 1.99.1. `main`의 [Windows](https://github.com/bananapanya/dachsterm/actions/runs/49239772995)와 [macOS](https://github.com/bananapanya/dachsterm/actions/runs/49239772893) CI가 모두 성공했다. 아래는 이 Mac에서 실행한 결과다.
+
+- `git archive`로 꺼낸 커밋에서 `npm ci --offline --no-audit --no-fund`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`(265개 파일 2,449건), `npm run build`, `node scripts/audit-npm.mjs` 통과. Vite가 500kB를 넘는 번들을 경고했다.
+- `bash scripts/verify-macos.sh --only ui` 1,138건 통과. 채팅 시험 중 Vite가 `fileDrop.ts`에서 `unregisterListener`를 찾지 못한 오류를 한 번 기록했다. 브라우저 시험용 `fixtures/chat.tsx`는 Tauri의 이벤트 해제 함수를 제공하지 않는다. 앱에서 같은 오류가 나는지는 확인하지 않았다. 업데이트 보류, 파일 저장, 독립 창, 터미널 표시를 임시 Playwright 설정으로 WebKit에서 별도 검사해 15건이 통과했다.
+- `bash scripts/verify-macos.sh --only rust --package` 통과. Rust 1,223 + 105 + 1건 통과, 16건 무시. 감사에서 등록된 예외 1건, 고지 624개 구성 요소 확인. `codesign --verify --deep --strict`와 `plutil`로 디버그 앱의 서명, 앱 ID, 버전 0.5.14 확인.
+- `npm run test:install-location`으로 임시 응용 프로그램 폴더의 0.0.1을 0.5.14 디버그 앱으로 교체하고 재시작했다. `npm run test:file-tab`은 로컬 파일의 저장·충돌·이름·권한 등 11건 통과, WSL은 Mac에서 제외했다.
+- 5.3·CG.6에서 [릴리스 초안](https://github.com/bananapanya/dachsterm/actions/runs/49242764586)의 파일 4개를 `gh release download`로 받았다. GitHub의 SHA-256과 일치했고, 0.5.13의 공개 키로 Windows NSIS 설치 파일과 Mac 업데이트 파일의 minisign 서명과 서명된 버전 0.5.14를 검증했다(Node `crypto`).
+- DMG를 읽기 전용으로 연결해 `ditto`로 임시 폴더에 설치했다. DMG, 복사한 앱, 업데이트 압축을 푼 앱 모두 `codesign --verify --strict`, `spctl`의 `source=Notarized Developer ID`, `xcrun stapler validate`를 확인했다. 두 앱은 `com.bananapanya.dachsterm` 0.5.14, arm64이며 `cmp`로 실행 파일이 같음을 확인했다. 공개 뒤 `curl`로 신·구 주소의 `latest.json`이 검증한 명세와 같고 세 패키지의 응답이 HTTP 200임을 확인했다. Windows 설치 환경이 없고 이 Mac의 기존 앱과 데이터를 보존하기 위해 Windows 설치, 서명된 앱의 실제 실행과 앱 내 업데이트는 확인하지 않았다.
 
 ### 터미널 출력과 실패한 명령
 
