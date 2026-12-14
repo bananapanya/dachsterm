@@ -57,6 +57,20 @@ for (const [name, height, width] of [
   });
 }
 
+test('a failure received while hidden gets a visible mark on return at the same size', async ({
+  page,
+}) => {
+  await page.evaluate(() => window.__terminalPane.setActive(false));
+  await expect(page.locator('.terminal-pane')).toBeHidden();
+  await write(page, '\x1b]133;A\x07$ false\r\n\x1b]133;C\x07\x1b]133;D;1\x07\x1b]133;A\x07$ ');
+  // Give the overlay its normal measurement frame while the pane is still hidden.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+  const bar = page.locator('.command-failed');
+  await expect(bar).toHaveCount(0);
+  await page.evaluate(() => window.__terminalPane.setActive(true));
+  await expect(bar).toBeVisible();
+});
+
 test('the terminal input refuses inline predictions, which would resend the line', async ({
   page,
 }) => {

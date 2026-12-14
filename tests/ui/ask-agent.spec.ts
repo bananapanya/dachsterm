@@ -95,6 +95,11 @@ test.describe('the chat side', () => {
 });
 
 test.describe('a failed command in the terminal', () => {
+  const openTerminal = async (page: Page, handoff = true) => {
+    await page.goto(`/tests/ui/fixtures/terminal-pane.html${handoff ? '?handoff' : ''}`);
+    await page.waitForFunction(() => Boolean(window.__terminalPane?.session));
+  };
+
   const fail = (page: Page) =>
     page.evaluate(() => {
       // A prompt, a command that failed with its output, and the next prompt, as a shell hook says.
@@ -105,7 +110,7 @@ test.describe('a failed command in the terminal', () => {
     });
 
   test('its bar offers to ask an agent where a chat can open', async ({ page }) => {
-    await page.goto('/tests/ui/fixtures/terminal-pane.html?handoff');
+    await openTerminal(page);
     await fail(page);
     const bar = page.getByRole('button', { name: '실패한 명령 · 종료 코드 2' });
     await expect(bar).toBeVisible();
@@ -120,8 +125,40 @@ test.describe('a failed command in the terminal', () => {
     expect(handoff.draft.text).toContain('출력:\n```text\ncc main.c\nmain.c:3: error\n```');
   });
 
+  test('a trimmed command cannot be replaced by another at the same row while its menu is open', async ({
+    page,
+  }) => {
+    await openTerminal(page);
+    await expect(page.locator('.xterm-rows')).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.__terminalPane.session.terminal.rows))
+      .not.toBe(24);
+    await page.evaluate(() => {
+      const { terminal } = window.__terminalPane.session;
+      terminal.options.scrollback = 0;
+      terminal.write('\x1b]133;A\x07$ false\r\n\x1b]133;C\x07\x1b]133;D;1\x07\x1b]133;A\x07$ ');
+    });
+    const first = page.getByRole('button', { name: '실패한 명령 · 종료 코드 1' });
+    await first.click();
+    const menu = page.getByRole('menu', { name: '실패한 명령 메뉴' });
+    await expect(menu).toBeVisible();
+    await page.evaluate(() => {
+      const { terminal } = window.__terminalPane.session;
+      // Trim just the first row. The next failed command now occupies row zero.
+      terminal.write(
+        'other\r\n\x1b]133;C\x07\x1b]133;D;2\x07\x1b]133;A\x07$ ' +
+          '\r\n'.repeat(terminal.rows - 2),
+      );
+    });
+    await expect(first).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '실패한 명령 · 종료 코드 2' })).toBeVisible();
+    await menu.getByRole('menuitem').click();
+    expect(await page.evaluate(() => window.__terminalPane.handoffs)).toEqual([]);
+    await expect(page.locator('.connection-message')).toContainText('더는 화면 기록에 없습니다');
+  });
+
   test('without a receiver the bar is only a mark', async ({ page }) => {
-    await page.goto('/tests/ui/fixtures/terminal-pane.html');
+    await openTerminal(page, false);
     await fail(page);
     await expect(page.locator('.command-failed')).toHaveCount(1);
     await expect(page.getByRole('button', { name: /실패한 명령/ })).toHaveCount(0);

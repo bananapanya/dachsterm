@@ -276,6 +276,7 @@ export class TerminalSession {
           // byte, so historical DSR/DA queries cannot write responses to the shell.
           this.terminal.write(this.replayScrubber.flush(), () => {
             if (this.disposed || this.connectionId !== id) return;
+            this.highlighter.finishReplay();
             this.replaying = false;
             this.update({ ...this.current, replaying: false });
           });
@@ -384,6 +385,7 @@ export class TerminalSession {
     this.input.clear();
     this.directoryHookInstaller.cancel();
     this.screen?.terminal.reset();
+    this.screen?.highlighter.refreshRules();
     this.keyboard.reset();
     this.programStatus.reset();
     this.screen?.terminal.writeln(tr('terminal.session.newConnectionPreviousCommandsWill'));

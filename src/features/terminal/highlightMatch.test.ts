@@ -29,7 +29,12 @@ describe('matchLines', () => {
     expect(started).toEqual(['a', 'b']);
   });
 
-  it('stops at the match limit', () => {
-    expect(matchLines([rule('a')], ['a'.repeat(maxMatches + 10)])).toHaveLength(maxMatches);
+  it('stops at the match limit without starting more expressions', () => {
+    const started: string[] = [];
+    const matches = matchLines([rule('a'), rule('b')], ['a'.repeat(maxMatches + 10)], (r) =>
+      started.push(r.id),
+    );
+    expect(matches).toHaveLength(maxMatches);
+    expect(started).toEqual(['a']);
   });
 });

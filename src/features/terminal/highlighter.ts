@@ -5,7 +5,8 @@ import { reportActivity } from '../../lib/activity';
 import { sessionTab } from '../../lib/handoff';
 import { notificationBody } from '../../lib/notifications';
 import type { ThemeDefinition } from '../../themes/contract';
-import { logicalLines, logicalStart, matchSpans, type LogicalLine } from './highlightBuffer';
+import { matchSpans, type CellSpan, type LogicalLine } from './highlightBuffer';
+import { HighlightScan } from './highlightScan';
 import type { Match } from './highlightMatch';
 import {
   highlightHex,
@@ -31,8 +32,6 @@ export const batchDecorations = 200;
 export const liveDecorations = 2000;
 /** Output faster than this pauses highlighting; matching would fall behind the screen. */
 export const pauseBytesPerSecond = 4 * 1024 * 1024;
-/** Rows one batch reads at most. Older rows of a burst are skipped. */
-const maxRows = 1000;
 const scanDelayMs = 16;
 
 export type HighlighterHost = {
@@ -66,17 +65,17 @@ export class Highlighter {
   private theme: ThemeDefinition;
   private on = true;
   private pausedNow = false;
-  /** The start of the logical line the cursor was on after the last batch. */
-  private resume: IMarker | null = null;
-  /** Rules that already fired on that line, so a line still being written fires once. */
-  private fired = new Set<string>();
+  private rules: HighlightRule[] = [];
+  /** Replacing the scan also cancels work waiting for the worker or the input check. */
+  private current: HighlightScan | null = null;
   private painted: Painted[] = [];
   private timer = 0;
   private busy = false;
   private again = false;
-  private rate = { start: 0, bytes: 0 };
+  private rate = { start: 0, bytes: 0, last: 0 };
   private rateTimer = 0;
   private lastTrigger = -Infinity;
+  private checking: HighlightScan | null = null;
   private unavailable = false;
   private disposed = false;
   private readonly subscriptions: IDisposable[] = [];
@@ -88,11 +87,12 @@ export class Highlighter {
     private readonly worker: HighlightWorker = highlightWorker(),
   ) {
     this.theme = theme;
-    this.subscriptions.push(host.terminal.onWriteParsed(() => this.schedule()));
-    // New or changed rules apply to output from now on; what is painted stays until it scrolls away.
-    this.unsubscribe = subscribeHighlightRules(() => {
-      if (!this.rules().length) this.clear();
-    });
+    this.subscriptions.push(
+      host.terminal.onWriteParsed(() => this.schedule()),
+      host.terminal.buffer.onBufferChange(() => this.restart()),
+    );
+    this.unsubscribe = subscribeHighlightRules(() => this.refreshRules());
+    this.refreshRules();
   }
 
   get enabled() {
@@ -101,33 +101,74 @@ export class Highlighter {
 
   /** The tab menu's switch. Off removes this tab's colors and stops its notices and answers. */
   setEnabled(value: boolean) {
+    if (this.on === value) return;
     this.on = value;
-    if (!value) this.clear();
-    // Turning on again starts at the cursor: earlier lines must not fire their rules late.
-    else if (this.host.terminal.buffer.active.type === 'normal')
-      this.markResume(logicalStart(this.host.terminal.buffer.active, this.cursorRow()));
+    this.refreshRules();
+  }
+
+  /** Reconnecting may have changed the profile or its tags. */
+  refreshRules() {
+    const target = this.host.target();
+    this.rules = this.on ? activeHighlightRules().filter((rule) => ruleApplies(rule, target)) : [];
+    if (!this.rules.length) {
+      this.clear();
+      this.rate = { start: 0, bytes: 0, last: 0 };
+      if (this.pausedNow) this.setPaused(false);
+    }
+    this.restart();
+  }
+
+  /** Snapshot before xterm parses live bytes, even if both writes share one onWriteParsed. */
+  finishReplay() {
+    this.restart();
+    if (this.rules.some((rule) => rule.color)) void this.scan(true);
+  }
+
+  private restart() {
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+    this.again = false;
+    this.current?.dispose();
+    this.current = null;
+    const terminal = this.host.terminal;
+    if (
+      !this.rules.length ||
+      this.pausedNow ||
+      this.unavailable ||
+      this.disposed ||
+      terminal.buffer.active.type !== 'normal'
+    )
+      return;
+    this.current = new HighlightScan(terminal);
   }
 
   /** Called for every output frame, before it is written. */
   output(bytes: number) {
+    if (!this.rules.length || this.unavailable) return;
     const now = performance.now();
     if (now - this.rate.start >= 1000) {
-      const rate = (this.rate.bytes * 1000) / Math.max(1, now - this.rate.start);
-      this.rate = { start: now, bytes: 0 };
-      if (this.pausedNow && rate <= pauseBytesPerSecond) this.setPaused(false);
+      const rate = (this.rate.bytes * 1000) / (now - this.rate.start);
+      if (this.pausedNow && (rate <= pauseBytesPerSecond || now - this.rate.last >= 1000))
+        this.setPaused(false);
+      this.rate = { start: now, bytes: 0, last: now };
     }
+    if (bytes) this.rate.last = now;
     this.rate.bytes += bytes;
-    // Only a tab with rules to run says it paused them.
-    if (!this.pausedNow && this.rate.bytes > pauseBytesPerSecond && this.on && this.rules().length)
-      this.setPaused(true);
+    if (!this.pausedNow && this.rate.bytes > pauseBytesPerSecond) this.setPaused(true);
+    // A burst can span several measurement windows and stop without another frame.
+    if (this.pausedNow && !this.rateTimer)
+      this.rateTimer = window.setTimeout(() => {
+        this.rateTimer = 0;
+        this.output(0);
+      }, 1100);
   }
 
   private setPaused(value: boolean) {
     this.pausedNow = value;
-    this.host.paused(value);
     window.clearTimeout(this.rateTimer);
-    // Output that stops altogether sends no frame to resume on.
-    if (value) this.rateTimer = window.setTimeout(() => this.output(0), 1100);
+    this.rateTimer = 0;
+    this.restart();
+    this.host.paused(value);
   }
 
   setTheme(theme: ThemeDefinition) {
@@ -145,12 +186,8 @@ export class Highlighter {
     this.subscriptions.forEach((s) => s.dispose());
     this.unsubscribe();
     this.clear();
-    this.resume?.dispose();
-  }
-
-  private rules() {
-    const target = this.host.target();
-    return activeHighlightRules().filter((rule) => ruleApplies(rule, target));
+    this.current?.dispose();
+    this.current = null;
   }
 
   private clear() {
@@ -159,6 +196,7 @@ export class Highlighter {
   }
 
   private schedule() {
+    if (!this.current || this.host.replaying()) return;
     if (this.busy) {
       this.again = true;
       return;
@@ -171,45 +209,29 @@ export class Highlighter {
     return buffer.baseY + buffer.cursorY;
   }
 
-  /** Marks where the next batch starts: the logical line the cursor is on now. */
-  private markResume(row: number) {
-    this.resume?.dispose();
-    this.resume = this.host.terminal.registerMarker(row - this.cursorRow());
-  }
-
-  private async scan() {
+  private async scan(history = false) {
     this.timer = 0;
-    const terminal = this.host.terminal;
-    // Decorations and markers live in the normal buffer; full-screen programs draw elsewhere.
-    if (terminal.buffer.active.type !== 'normal') return;
-    const buffer = terminal.buffer.active;
-    const cursor = this.cursorRow();
-    const end = logicalStart(buffer, cursor);
-    const rules = this.on && !this.pausedNow && !this.unavailable ? this.rules() : [];
-    // No mark yet, or the terminal was reset: the buffer holds only output not yet read.
-    const resumed = this.resume && !this.resume.isDisposed ? this.resume.line : null;
-    const first = logicalStart(buffer, Math.max(resumed ?? 0, cursor - maxRows));
-    const carried = resumed !== null && first === resumed;
-    this.markResume(end);
-    if (!rules.length) {
-      this.fired.clear();
-      return;
-    }
-    const lines = logicalLines(buffer, first, cursor);
-    const anchor = terminal.registerMarker(first - cursor);
+    const { current, rules } = this;
+    if (!current || (!history && this.host.replaying())) return;
+    const batch = current.read(history);
+    if (!batch) return;
+    const { lines, anchor } = batch;
     this.busy = true;
     try {
       const result = await this.worker.match(
         rules.map(({ id, pattern, ignoreCase }) => ({ id, pattern, ignoreCase })),
         lines.map((line) => line.text),
       );
-      // The tab closed while the worker matched.
-      if (this.disposed) return;
+      if (current !== this.current) return;
       if (result.kind === 'timeout') this.stopped(result.rule);
       else if (result.kind === 'unavailable') {
         this.unavailable = true;
+        this.restart();
         this.host.notice(tr('terminal.highlighter.couldNotStartHighlightInspection'));
-      } else this.apply(rules, lines, result.matches, anchor, carried);
+      } else {
+        if (!anchor.isDisposed) this.paint(rules, lines, result.matches, anchor.line);
+        if (!history) this.act(rules, lines, current.fresh(rules, batch, result.matches));
+      }
     } finally {
       anchor.dispose();
       this.busy = false;
@@ -236,25 +258,6 @@ export class Highlighter {
     void saveHighlightRules(items).catch(() => {});
   }
 
-  private apply(
-    rules: HighlightRule[],
-    lines: LogicalLine[],
-    matches: Match[],
-    anchor: IMarker,
-    carried: boolean,
-  ) {
-    const lastLine = lines.length - 1;
-    const fired = new Set<string>();
-    const fresh = matches.filter((match) => {
-      const key = `${rules[match.rule].id}:${match.start}:${lines[match.line].text.slice(match.start, match.end)}`;
-      if (match.line === lastLine) fired.add(key);
-      return !(carried && match.line === 0 && this.fired.has(key));
-    });
-    this.fired = fired;
-    if (!anchor.isDisposed) this.paint(rules, lines, matches, anchor.line);
-    this.act(rules, lines, fresh);
-  }
-
   private paint(rules: HighlightRule[], lines: LogicalLine[], matches: Match[], top: number) {
     // The line still being written is drawn again, so its earlier colors go first.
     this.painted = this.painted.filter((item) => {
@@ -262,16 +265,18 @@ export class Highlighter {
       if (!keep) item.marker.dispose();
       return keep;
     });
-    const spans = matches.flatMap((match) => {
+    // Work backwards so a dense batch maps only the spans that will actually be painted.
+    const spans: (CellSpan & { color: HighlightColor })[] = [];
+    for (let i = matches.length - 1; i >= 0 && spans.length < batchDecorations; i--) {
+      const match = matches[i];
       const color = rules[match.rule].color;
-      if (!color) return [];
-      return matchSpans(lines[match.line].cells, match.start, match.end).map((span) => ({
-        ...span,
-        color,
-      }));
-    });
+      if (!color) continue;
+      const rows = matchSpans(lines[match.line].cells, match.start, match.end);
+      for (let j = rows.length - 1; j >= 0 && spans.length < batchDecorations; j--)
+        spans.push({ ...rows[j], color });
+    }
     const cursor = this.cursorRow();
-    for (const span of spans.slice(-batchDecorations)) {
+    for (const span of spans.reverse()) {
       const marker = this.host.terminal.registerMarker(top + span.row - cursor);
       const decoration = this.decorate(marker, span.x, span.width, span.color);
       this.painted.push({ marker, decoration, color: span.color, x: span.x, width: span.width });
@@ -325,19 +330,23 @@ export class Highlighter {
   }
 
   private async trigger(rule: HighlightRule, text: string) {
-    const now = Date.now();
-    if (now - this.lastTrigger < triggerIntervalMs) return;
-    this.lastTrigger = now;
+    const current = this.current;
+    if (!current || current === this.checking || Date.now() - this.lastTrigger < triggerIntervalMs)
+      return;
+    this.checking = current;
     const id = this.host.connectionId();
     // Typing reaches every pane of a multi-input group, and a trigger answers one tab only.
     const status = await call<BroadcastStatus>('broadcast_status').catch(() => null);
+    if (current === this.checking) this.checking = null;
+    if (current !== this.current || id !== this.host.connectionId() || this.host.replaying())
+      return;
+    this.lastTrigger = Date.now();
     if (!status || (status.selected.length > 1 && status.selected.includes(id))) {
       this.host.notice(
         tr('terminal.highlighter.triggerIsCurrentlyInSimultaneous', { name: rule.name }),
       );
       return;
     }
-    if (id !== this.host.connectionId() || this.host.replaying()) return;
     this.host.send(triggerInput(text));
     this.host.notice(tr('terminal.highlighter.triggerInput', { name: rule.name }));
   }

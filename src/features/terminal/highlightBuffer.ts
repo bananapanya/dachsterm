@@ -1,50 +1,38 @@
 import type { IBuffer, IBufferCell, IBufferLine } from '@xterm/xterm';
 
-/** Where each UTF-16 unit of a logical line sits: the row from the scan's first row, and cells. */
-export type LineCells = { row: Uint16Array; col: Uint16Array; width: Uint8Array };
-export type LogicalLine = { text: string; cells: LineCells };
+/** Printable ASCII has a one-to-one mapping. Other rows also track each UTF-16 unit's cell. */
+type Columns = { col: Uint16Array; width: Uint8Array };
+export type LineCells = { row: number; start: number; end: number; columns?: Columns }[];
+/** The first physical row relative to the scan, even for an empty logical line. */
+export type LogicalLine = { row: number; text: string; cells: LineCells };
 /** A run of cells on one row, the shape an xterm decoration takes. */
 export type CellSpan = { row: number; x: number; width: number };
 
 type BufferLike = Pick<IBuffer, 'getLine' | 'getNullCell'>;
-type LineLike = Pick<IBufferLine, 'isWrapped' | 'length' | 'getCell' | 'translateToString'>;
-
-/** Printable ASCII fills one cell per character, so the row's text maps straight onto its cells. */
 const plainAscii = /^[\x20-\x7e]*$/;
 
-function appendRow(
-  line: LineLike,
-  row: number,
-  cell: IBufferCell,
-  text: string[],
-  rows: number[],
-  cols: number[],
-  widths: number[],
-) {
+function readRow(line: IBufferLine, cell: IBufferCell): { text: string; columns?: Columns } {
   const plain = line.translateToString(false);
-  if (plain.length === line.length && plainAscii.test(plain)) {
-    for (let x = 0; x < plain.length; x++) {
-      text.push(plain[x]);
-      rows.push(row);
-      cols.push(x);
-      widths.push(1);
-    }
-    return;
-  }
+  if (plain.length === line.length && plainAscii.test(plain)) return { text: plain };
+  // A standalone zero-width mark can appear in translateToString without occupying a cell.
+  // Build both the string and the offsets from the same visible cells.
+  let text = '';
+  const col: number[] = [];
+  const width: number[] = [];
   for (let x = 0; x < line.length; x++) {
     const current = line.getCell(x, cell);
     if (!current) break;
-    const width = current.getWidth();
+    const size = current.getWidth();
     // The second cell of a wide character carries nothing of its own.
-    if (width === 0) continue;
+    if (size === 0) continue;
     const chars = current.getChars() || ' ';
-    for (const unit of chars.split('')) {
-      text.push(unit);
-      rows.push(row);
-      cols.push(x);
-      widths.push(width);
+    text += chars;
+    for (let i = 0; i < chars.length; i++) {
+      col.push(x);
+      width.push(size);
     }
   }
+  return { text, columns: { col: Uint16Array.from(col), width: Uint8Array.from(width) } };
 }
 
 /**
@@ -54,53 +42,58 @@ function appendRow(
 export function logicalLines(buffer: BufferLike, first: number, last: number): LogicalLine[] {
   const cell = buffer.getNullCell();
   const lines: LogicalLine[] = [];
-  let text: string[] = [];
-  let rows: number[] = [];
-  let cols: number[] = [];
-  let widths: number[] = [];
+  let text = '';
+  let cells: LineCells = [];
   const flush = () => {
+    if (!cells.length) return;
+    const row = cells[0].row;
     let end = text.length;
     while (end > 0 && text[end - 1] === ' ') end--;
-    lines.push({
-      text: text.slice(0, end).join(''),
-      cells: {
-        row: Uint16Array.from(rows.slice(0, end)),
-        col: Uint16Array.from(cols.slice(0, end)),
-        width: Uint8Array.from(widths.slice(0, end)),
-      },
-    });
-    text = [];
-    rows = [];
-    cols = [];
-    widths = [];
+    while (cells.length && cells[cells.length - 1].start >= end) cells.pop();
+    if (cells.length) cells[cells.length - 1].end = end;
+    lines.push({ row, text: text.slice(0, end), cells });
+    text = '';
+    cells = [];
   };
   for (let y = first; y <= last; y++) {
-    const line = buffer.getLine(y) as LineLike | undefined;
+    const line = buffer.getLine(y);
     if (!line) break;
-    if (y > first && !line.isWrapped) flush();
-    appendRow(line, y - first, cell, text, rows, cols, widths);
+    if (!line.isWrapped) flush();
+    const { text: part, columns } = readRow(line, cell);
+    const start = text.length;
+    text += part;
+    cells.push({ row: y - first, start, end: text.length, columns });
   }
-  if (last >= first) flush();
+  flush();
   return lines;
 }
 
-/** The first row of the logical line that holds `row`. */
-export function logicalStart(buffer: Pick<IBuffer, 'getLine'>, row: number) {
+/** The first row of the logical line that holds `row`, within the scan budget. */
+export function logicalStart(buffer: Pick<IBuffer, 'getLine'>, row: number, lowerBound = 0) {
   let y = row;
-  while (y > 0 && buffer.getLine(y)?.isWrapped) y--;
+  while (y > lowerBound && buffer.getLine(y)?.isWrapped) y--;
   return y;
 }
 
 /** A match's cells, one span per row it covers. */
 export function matchSpans(cells: LineCells, start: number, end: number): CellSpan[] {
   const spans: CellSpan[] = [];
-  for (let i = start; i < end && i < cells.row.length; i++) {
-    const row = cells.row[i];
-    const x = cells.col[i];
-    const right = x + cells.width[i];
-    const last = spans[spans.length - 1];
-    if (last && last.row === row) last.width = Math.max(last.width, right - last.x);
-    else spans.push({ row, x, width: right - x });
+  if (start >= end) return spans;
+  // A long wrapped line can have many matches. Skip rows preceding this match in one search.
+  let low = 0;
+  let high = cells.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (cells[mid].end <= start) low = mid + 1;
+    else high = mid;
+  }
+  for (let i = low; i < cells.length && cells[i].start < end; i++) {
+    const { row, start: offset, end: limit, columns } = cells[i];
+    const first = Math.max(start, offset) - offset;
+    const last = Math.min(end, limit) - offset - 1;
+    const x = columns ? columns.col[first] : first;
+    const right = columns ? columns.col[last] + columns.width[last] : last + 1;
+    spans.push({ row, x, width: right - x });
   }
   return spans;
 }

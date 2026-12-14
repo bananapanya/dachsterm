@@ -349,7 +349,7 @@ export function TerminalPane({
         />
       )}
       <div className="live-terminal" ref={host} />
-      <FailedCommandMarks session={session} />
+      {active && <FailedCommandMarks key={session.tabId} session={session} />}
       {children}
     </section>
   );

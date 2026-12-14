@@ -34,9 +34,9 @@ export function matchLines(
   started: (rule: MatchRule) => void = () => {},
 ): Match[] {
   const matches: Match[] = [];
-  rules.forEach((rule, index) => {
+  for (const [index, rule] of rules.entries()) {
     const regex = expression(rule);
-    if (!regex) return;
+    if (!regex) continue;
     started(rule);
     for (let line = 0; line < lines.length; line++) {
       regex.lastIndex = 0;
@@ -49,9 +49,9 @@ export function matchLines(
           continue;
         }
         matches.push({ line, rule: index, start: found.index, end: found.index + found[0].length });
-        if (matches.length >= maxMatches) return;
+        if (matches.length >= maxMatches) return matches;
       }
     }
-  });
-  return matches.slice(0, maxMatches);
+  }
+  return matches;
 }

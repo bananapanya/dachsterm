@@ -2,6 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blankProfile, type PodTerminalLaunch, type Profile } from '../../lib/ipc';
 import { getTheme } from '../../themes/registry';
+import { blankRule } from './highlightRules';
+import { applyHighlightLibrary } from './highlightStore';
+import { highlightWorker } from './highlightWorker';
+import { matchLines } from './highlightMatch';
 import { TerminalSession } from './session';
 import type { SessionEvent } from './sessionTypes';
 import type { OpenRequest, TerminalTransport } from './transport';
@@ -79,6 +83,48 @@ afterEach(() => {
 });
 
 describe('TerminalSession over a transport', () => {
+  it.each([false, true])(
+    'only acts on live matches after replay (dense history: %s)',
+    async (dense) => {
+      const { transport, opened } = fakeTransport();
+      const session = open(transport);
+      await session.connect(null);
+      const notice = vi.spyOn(session, 'notice');
+      const paint = vi.spyOn(session.terminal, 'registerDecoration');
+      const worker = vi
+        .spyOn(highlightWorker(), 'match')
+        .mockImplementation(async (rules, lines) => ({
+          kind: 'done',
+          matches: matchLines(rules, lines),
+        }));
+      const bytes = (value: string) => [...new TextEncoder().encode(value)];
+      vi.useFakeTimers();
+      try {
+        applyHighlightLibrary({
+          revision: 1,
+          items: [
+            { ...blankRule(), name: '색', pattern: 'x' },
+            { ...blankRule(), name: '오류', pattern: 'ERROR', notify: true },
+          ],
+        });
+        emit(opened[0], { type: 'replay', active: true });
+        emit(opened[0], connected);
+        const past = dense ? 'x'.repeat(2100) : 'ERROR past';
+        emit(opened[0], { type: 'data', seq: 1, bytes: bytes(past + '\r\nERROR') });
+        emit(opened[0], { type: 'replay', active: false });
+        emit(opened[0], { type: 'data', seq: 2, bytes: bytes(' old\r\nERROR live') });
+        await vi.advanceTimersByTimeAsync(100);
+        expect(session.snapshot().replaying).toBe(false);
+        expect(paint).toHaveBeenCalledTimes(dense ? 202 : 3);
+        expect(notice.mock.calls).toEqual([["하이라이트 '오류': ERROR live"]]);
+      } finally {
+        worker.mockRestore();
+        applyHighlightLibrary({ revision: 2, items: [] });
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('reaches the shell only through its transport', async () => {
     const { transport, calls, opened } = fakeTransport();
     const onConnected = vi.fn();

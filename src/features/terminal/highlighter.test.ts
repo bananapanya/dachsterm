@@ -10,11 +10,12 @@ import { Highlighter, pauseBytesPerSecond } from './highlighter';
 
 const calls: { command: string; args?: Record<string, unknown> }[] = [];
 let broadcast: string[] = [];
+let check: Promise<void> | undefined;
 vi.mock('../../lib/ipc', () => ({
   call: (command: string, args?: Record<string, unknown>) => {
     calls.push({ command, args });
     if (command === 'broadcast_status')
-      return Promise.resolve({ targets: [], selected: broadcast });
+      return Promise.resolve(check).then(() => ({ targets: [], selected: broadcast }));
     return Promise.resolve(null);
   },
   errorText: String,
@@ -46,6 +47,8 @@ const rule = (patch: Partial<HighlightRule>): HighlightRule => ({
   ...patch,
 });
 
+const cleanup: (() => void)[] = [];
+
 function setup(rules: HighlightRule[], tags: string[] = []) {
   applyHighlightLibrary({ revision: 1, items: rules });
   const terminal = new Terminal({ cols: 20, rows: 6, allowProposedApi: true });
@@ -58,6 +61,7 @@ function setup(rules: HighlightRule[], tags: string[] = []) {
   const notices: string[] = [];
   const sent: string[] = [];
   const paused: boolean[] = [];
+  const worker = syncWorker();
   const highlighter = new Highlighter(
     {
       terminal,
@@ -71,8 +75,12 @@ function setup(rules: HighlightRule[], tags: string[] = []) {
       paused: (v) => paused.push(v),
     },
     themes[0],
-    syncWorker(),
+    worker,
   );
+  cleanup.push(() => {
+    highlighter.dispose();
+    terminal.dispose();
+  });
   // xterm schedules its parsing with timers too, so they advance while the write waits.
   const write = async (text: string) => {
     const written = new Promise<void>((done) => terminal.write(text, done));
@@ -80,16 +88,114 @@ function setup(rules: HighlightRule[], tags: string[] = []) {
     await written;
     await vi.advanceTimersByTimeAsync(50);
   };
-  return { terminal, highlighter, painted, notices, sent, paused, write };
+  return { terminal, highlighter, worker, painted, notices, sent, paused, write };
 }
 
 describe('Highlighter', () => {
+  // Each test starts outside the previous test's app-wide notification cooldown.
+  let now = 0;
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+    now += 60_000;
+    vi.useFakeTimers({ now, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
     calls.length = 0;
     broadcast = [];
+    check = undefined;
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    cleanup.splice(0).forEach((dispose) => dispose());
+    vi.useRealTimers();
+  });
+
+  it.each(['disable', 'edit'])(
+    'discards a delayed match after a rule change (%s)',
+    async (change) => {
+      const item = rule({ notify: true, send: { text: 'y', confirmedAt: 1 } });
+      const { worker, highlighter, painted, notices, sent, write } = setup([item]);
+      let finish!: () => void;
+      vi.spyOn(worker, 'match').mockImplementationOnce(
+        (rules, lines) =>
+          new Promise((resolve) => {
+            finish = () => resolve({ kind: 'done', matches: matchLines(rules, lines) });
+          }),
+      );
+      await write('ERROR\r\n');
+      if (change === 'disable') {
+        highlighter.setEnabled(false);
+        highlighter.setEnabled(true);
+      } else applyHighlightLibrary({ revision: 2, items: [{ ...item, pattern: 'other' }] });
+      finish();
+      await vi.advanceTimersByTimeAsync(50);
+      expect({ painted, notices, sent }).toEqual({ painted: [], notices: [], sent: [] });
+      await write(change === 'disable' ? 'ERROR' : 'other');
+      expect(sent).toEqual(['y']);
+    },
+  );
+
+  it.each(['disable', 'delete', 'dispose'])(
+    'cancels input awaiting the broadcast check on %s',
+    async (change) => {
+      const { highlighter, sent, notices, write } = setup([
+        rule({ send: { text: 'y', confirmedAt: 1 } }),
+      ]);
+      let finish!: () => void;
+      check = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      await write('ERROR');
+      expect(calls.some((c) => c.command === 'broadcast_status')).toBe(true);
+      if (change === 'disable') highlighter.setEnabled(false);
+      else if (change === 'delete') applyHighlightLibrary({ revision: 2, items: [] });
+      else highlighter.dispose();
+      finish();
+      await vi.advanceTimersByTimeAsync(50);
+      expect({ sent, notices }).toEqual({ sent: [], notices: [] });
+    },
+  );
+
+  it('does no marker work without applicable rules and skips old text when rules arrive', async () => {
+    const { terminal, notices, write } = setup([rule({ scope: { kind: 'tags', tags: ['web'] } })]);
+    const mark = vi.spyOn(terminal, 'registerMarker');
+    await write('ERROR\r\nERROR');
+    expect(mark).not.toHaveBeenCalled();
+    applyHighlightLibrary({ revision: 2, items: [rule({ notify: true })] });
+    await write(' old\r\n');
+    expect(notices).toEqual([]);
+    await write('ERROR new');
+    expect(notices).toEqual(["하이라이트 '오류': ERROR new"]);
+  });
+
+  it('skips an overlong wrapped line without matching a truncated suffix', async () => {
+    const { terminal, worker, notices, write } = setup([rule({ notify: true })]);
+    terminal.options.scrollback = 3000;
+    const match = vi.spyOn(worker, 'match');
+    await write('ERROR' + 'x'.repeat(21_000) + 'ERROR\r\nfine');
+    expect(match.mock.calls[0][1].map((line) => line.length)).toEqual([4]);
+    expect(notices).toEqual([]);
+    await write('\r\nERROR new');
+    expect(notices).toEqual(["하이라이트 '오류': ERROR new"]);
+  });
+
+  it('resumes after a large burst goes quiet and only acts on fresh output', async () => {
+    const { highlighter, paused, notices, write } = setup([rule({ notify: true })]);
+    highlighter.output(pauseBytesPerSecond * 2);
+    await write('ERROR');
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(paused).toEqual([true, false]);
+    await write(' old\r\nERROR new');
+    expect(notices).toEqual(["하이라이트 '오류': ERROR new"]);
+  });
+
+  it('keeps the last 200 painted spans in order, including a wrapped match', async () => {
+    const { painted, write } = setup([rule({ pattern: 'x|ERROR' })]);
+    await write('x'.repeat(218) + 'ERROR');
+    expect(painted).toHaveLength(200);
+    expect(painted[0].x).toBe(0);
+    expect(painted[0].marker.line).toBe(1);
+    expect(painted.slice(-2).map(({ x, width }) => [x, width])).toEqual([
+      [18, 2],
+      [0, 3],
+    ]);
+  });
 
   it('colors matches with the theme palette, across wrapped rows and wide characters', async () => {
     const { painted, write } = setup([rule({})]);
@@ -136,8 +242,34 @@ describe('Highlighter', () => {
       rule({ pattern: 'Continue', color: null, send: { text: 'y', confirmedAt: 1 } }),
     ]);
     await write('Continue\r\n');
+    await write('Continue\r\n');
     expect(sent).toEqual([]);
     expect(notices.join()).toMatch(/동시 입력/);
+    expect(calls.filter((c) => c.command === 'broadcast_status')).toHaveLength(1);
+  });
+
+  it('never answers old output below the cursor or after moving back and forth', async () => {
+    const { highlighter, sent, write } = setup([rule({ send: { text: 'y', confirmedAt: 1 } })]);
+    highlighter.setEnabled(false);
+    await write('top\r\nERROR\x1b[A');
+    highlighter.setEnabled(true);
+    await write('\x1b[B');
+    await write('\x1b[A');
+    await write('\x1b[B');
+    expect(sent).toEqual([]);
+    await write('\r\nERROR');
+    expect(sent).toEqual(['y']);
+  });
+
+  it('does not rescan old scrollback when clearing the screen removes the cursor marker', async () => {
+    const { highlighter, sent, write } = setup([rule({ send: { text: 'y', confirmedAt: 1 } })]);
+    highlighter.setEnabled(false);
+    await write('ERROR old\r\n' + 'ok\r\n'.repeat(19));
+    highlighter.setEnabled(true);
+    await write('\x1b[H\x1b[2J');
+    expect(sent).toEqual([]);
+    await write('ERROR new');
+    expect(sent).toEqual(['y']);
   });
 
   it('notifies on a match and follows the rule scope', async () => {

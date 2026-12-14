@@ -32,13 +32,14 @@ function fakeTerminal() {
       },
     }),
   };
-  const markers: { line: number; dispose(): void }[] = [];
+  const markers: { id: number; line: number; dispose(): void }[] = [];
   const terminal = {
     buffer: { active: buffer },
     scrolled: [] as (number | 'bottom')[],
     registerMarker(offset = 0) {
       const disposers: (() => void)[] = [];
       const marker = {
+        id: markers.length + 1,
         line: buffer.baseY + buffer.cursorY + offset,
         onDispose: (fn: () => void) => disposers.push(fn),
         dispose() {
@@ -165,7 +166,7 @@ describe('waiting prompt', () => {
     marks.handle('C');
     expect(marks.promptWaiting).toBe(false);
     marks.handle('D;2');
-    expect(marks.failedLines()).toEqual([{ line: 3, exit: 2 }]);
+    expect(marks.failedLines()).toMatchObject([{ line: 3, exit: 2 }]);
     marks.handle('A');
     expect(marks.promptWaiting).toBe(true);
   });
@@ -211,7 +212,7 @@ describe('command marks', () => {
     at(9);
     marks.handle('D;2');
     // C arrives on the line under the command.
-    expect(marks.failedLines()).toEqual([{ line: 3, exit: 2 }]);
+    expect(marks.failedLines()).toMatchObject([{ line: 3, exit: 2 }]);
     expect(finished).toHaveBeenCalledWith(2, 40_000);
   });
 
@@ -263,7 +264,7 @@ describe('command marks', () => {
     vi.setSystemTime(31_000);
     at(5);
     marks.handle('D;2');
-    expect(marks.failedLines()).toEqual([{ line: 1, exit: 2 }]);
+    expect(marks.failedLines()).toMatchObject([{ line: 1, exit: 2 }]);
     expect(finished).toHaveBeenCalledWith(2, 31_000);
   });
 
@@ -297,14 +298,31 @@ describe('command marks', () => {
 
   it('forgets marks trimmed out of the scrollback', () => {
     const { marks, at, markers } = setup();
+    expect(marks.hasFailures).toBe(false);
     marks.handle('A');
     marks.handle('C');
     at(1);
     marks.handle('D;1');
-    expect(marks.failedLines()).toHaveLength(1);
+    const [failure] = marks.failedLines();
+    expect(marks.hasFailures).toBe(true);
     markers[0].dispose();
+    expect(marks.hasFailures).toBe(false);
+    expect(marks.failedById(failure.id)).toBeNull();
     expect(marks.failedLines()).toEqual([]);
     expect(marks.jump(-1)).toBe(false);
+  });
+
+  it('only returns failures inside the requested viewport', () => {
+    const { marks, at } = setup();
+    for (const y of [0, 1, 3, 4]) {
+      at(y);
+      marks.handle('A');
+      at(y + 1);
+      marks.handle('C');
+      marks.handle('D;2');
+    }
+    expect(marks.failedLines(1, 4).map((mark) => mark.line)).toEqual([1, 3]);
+    expect(marks.failedLines(5, 10)).toEqual([]);
   });
 
   it('jumps between prompts from the top of the view', () => {
@@ -334,8 +352,40 @@ describe('command marks', () => {
     expect(promptJumpKey(key({ code: 'ArrowLeft', ctrlKey: true, shiftKey: true }))).toBeNull();
   });
 
+  it('keeps later commands out of the draft when the failed command printed nothing', () => {
+    const { marks, at, lines, buffer } = setup();
+    const screen = ['$ false', '$ echo unrelated', 'unrelated'];
+    screen.forEach((text, y) => lines.set(y, text));
+    buffer.length = screen.length;
+    marks.handle('A');
+    at(1);
+    marks.handle('C');
+    marks.handle('D;1');
+    marks.handle('A');
+    expect(marks.failedById(marks.failedLines()[0].id)).toEqual({
+      command: '$ false',
+      exit: 1,
+      output: '',
+    });
+  });
+
+  it('follows the selected failure when its markers move during scrolling', () => {
+    const { marks, at, lines, markers, buffer } = setup();
+    at(1);
+    marks.handle('A');
+    at(2);
+    marks.handle('C');
+    marks.handle('D;2');
+    const [selected] = marks.failedLines();
+    for (const marker of markers) marker.line--;
+    lines.set(0, '$ make');
+    lines.set(1, 'error');
+    buffer.length = 2;
+    expect(marks.failedById(selected.id)).toEqual({ command: '$ make', exit: 2, output: 'error' });
+  });
+
   it('reads a failed command and its output up to the next prompt', () => {
-    const { marks, at, lines, wrapped, buffer } = setup();
+    const { marks, at, lines, wrapped, buffer, markers } = setup();
     const screen = ['$ make', 'cc main.c', 'main.c:3: error  ', '', '$ ls', 'a  b'];
     screen.forEach((text, y) => lines.set(y, text));
     buffer.length = screen.length;
@@ -346,15 +396,16 @@ describe('command marks', () => {
     marks.handle('D;2');
     at(4);
     marks.handle('A');
-    expect(marks.failedAt(0)).toEqual({
+    const [first] = marks.failedLines();
+    expect(marks.failedById(first.id)).toEqual({
       command: '$ make',
       exit: 2,
       output: 'cc main.c\nmain.c:3: error',
     });
     // Only a failed mark has a command to read.
-    expect(marks.failedAt(4)).toBeNull();
+    expect(marks.failedById(markers[2].id)).toBeNull();
     buffer.type = 'alternate';
-    expect(marks.failedAt(0)).toBeNull();
+    expect(marks.failedById(first.id)).toBeNull();
     buffer.type = 'normal';
 
     // A long command wraps over rows, and the last command reads to the end of the buffer.
@@ -367,8 +418,9 @@ describe('command marks', () => {
     at(7);
     marks.handle('C');
     marks.handle('D;64');
-    expect(marks.failedLines().at(-1)).toEqual({ line: 6, exit: 64 });
-    expect(marks.failedAt(6)).toEqual({
+    const second = marks.failedLines()[1];
+    expect(second).toMatchObject({ line: 6, exit: 64 });
+    expect(marks.failedById(second.id)).toEqual({
       command: '$ very long command --flag',
       exit: 64,
       output: 'no such flag',

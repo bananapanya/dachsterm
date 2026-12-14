@@ -180,6 +180,17 @@ try {
         send: null,
         enabled: true,
       },
+      {
+        id: 'cg7-replay',
+        name: 'CG7 replay',
+        pattern: '^CG7_ASK$',
+        ignoreCase: false,
+        scope: { kind: 'all' },
+        color: null,
+        notify: false,
+        send: { text: 'echo CG7_REPLY_$phase\n', confirmedAt: Date.now() },
+        enabled: true,
+      },
     ],
   });
   await page.reload();
@@ -243,6 +254,12 @@ try {
   await type(`printf 'CG10_TELNET_%s_END\\n' "$TERM"`);
   await seen('CG10_TELNET_xterm-256color_END');
   assert(!(await rows().innerText()).includes(secret('user.password')));
+  stage = 'telnet: answer a live trigger before moving';
+  // Only the output matches. The shell variable records when an answer actually reached it.
+  await type("phase=FIRST; printf 'CG7_%s\\n' ASK");
+  await seen('CG7_REPLY_FIRST');
+  await type("phase=REPLAY; printf 'CG7_%s\\n' READY");
+  await seen('CG7_READY');
   stage = 'telnet: detach and keep typing without a file panel';
   const id = await pane().getAttribute('data-connection-id');
   const detached = () =>
@@ -260,6 +277,12 @@ try {
   await moved.keyboard.type("printf 'CG10_AFTER_%s_END\\n' DETACH");
   await moved.keyboard.press('Enter');
   await expect(terminal.locator('.xterm-rows')).toContainText('CG10_AFTER_DETACH_END');
+  stage = 'telnet: answer only fresh output after replay';
+  await moved.keyboard.type("phase=LIVE; printf 'CG7_%s\\n' ASK");
+  await moved.keyboard.press('Enter');
+  await expect(terminal.locator('.xterm-rows')).toContainText('CG7_REPLY_LIVE');
+  await expect(terminal.locator('.xterm-rows')).not.toContainText('CG7_REPLY_REPLAY');
+  console.log('PASS highlight trigger answered live prompts on both sides of a detach, not replay');
   // On macOS the window may close before its response reaches the test channel.
   await moved
     .evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close', {}))

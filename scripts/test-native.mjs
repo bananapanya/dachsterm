@@ -453,6 +453,17 @@ try {
     console.log('PASS native SSH detached window glass, transparency and theme without disconnect');
     return { mainPage, detachedId };
   }
+  async function closeDetachedWindow({ mainPage, detachedId }) {
+    const closedWindow = page.waitForEvent('close');
+    await closeWindow(page).catch(() => {
+      // The page may go away before the click reports back.
+    });
+    await closedWindow;
+    page = mainPage;
+    await expect
+      .poll(async () => (await invoke('monitor_get', { id: detachedId }))?.status)
+      .toBe('disconnected');
+  }
   if (process.env.DACHSTERM_API_ONLY === '1') {
     stage = 'SSH API request';
     const { testApiSsh } = await import('./lib/test-api-ssh.mjs');
@@ -461,7 +472,7 @@ try {
   }
   if (process.env.DACHSTERM_APPEARANCE_ONLY === '1') {
     const result = await verifyDetachedAppearance();
-    page = result.mainPage;
+    await closeDetachedWindow(result);
     throw finishedEarly;
   }
   if (process.env.DACHSTERM_NAMED_WORKSPACE_ONLY === '1') {
@@ -1019,7 +1030,7 @@ try {
     '한글 편집 확인',
   );
   console.log('PASS native search/font/scrollback/resize / top/htop/vim Korean editing');
-  const { mainPage, detachedId } = await verifyDetachedAppearance();
+  const detached = await verifyDetachedAppearance();
 
   // One title bar: no system frame, the app's own buttons and the connection's name.
   // A Mac draws the title bar under the system's own buttons.
@@ -1032,15 +1043,7 @@ try {
     await expect.poll(() => invoke('plugin:window|is_maximized')).toBe(false);
   }
   await page.screenshot({ path: path.join(screenshots, 'detached-window.png') });
-  const closedWindow = page.waitForEvent('close');
-  await closeWindow(page).catch(() => {
-    // The page may go away before the click reports back.
-  });
-  await closedWindow;
-  page = mainPage;
-  await expect
-    .poll(async () => (await invoke('monitor_get', { id: detachedId }))?.status)
-    .toBe('disconnected');
+  await closeDetachedWindow(detached);
   await page.locator('.tab-strip').getByRole('tab').first().click();
   await connected();
   console.log(

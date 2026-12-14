@@ -16,7 +16,7 @@ type CommandRecord = {
   startedAt?: number;
   exit?: number;
 };
-export type FailedLine = { line: number; exit: number };
+export type FailedLine = { id: number; line: number; exit: number };
 /** A failed command as the terminal shows it: the line it was typed on and what it printed. */
 export type FailedCommand = { command: string; exit: number; output: string };
 type Host = {
@@ -85,6 +85,8 @@ export function promptJumpKey(event: KeyboardEvent): -1 | 1 | null {
 
 export class CommandMarks {
   private records: CommandRecord[] = [];
+  /** Scrolling the terminal only needs the subset that can draw a bar. */
+  private readonly failures = new Set<CommandRecord>();
   /** The latest prompt, which owns the command typed at it. */
   private current: CommandRecord | null = null;
   /** The shell reports command starts itself, so Enter is not needed. */
@@ -188,7 +190,10 @@ export class CommandMarks {
     }
     if (current.startedAt === undefined || current.exit !== undefined) return;
     current.exit = mark.exit;
-    if (mark.exit !== 0) this.changed();
+    if (mark.exit !== 0) {
+      this.failures.add(current);
+      this.changed();
+    }
     const ms = now - current.startedAt;
     if (!this.host.replaying() && isLongCommand(ms, terminalPreferences().longCommandNotify))
       this.host.finished?.(mark.exit, ms);
@@ -205,7 +210,7 @@ export class CommandMarks {
       this.records.splice(index, 1);
       if (this.current === record) this.current = null;
       record.command?.dispose();
-      if (record.exit) this.changed();
+      if (this.failures.delete(record)) this.changed();
     });
     this.records.push(record);
     this.current = record;
@@ -250,22 +255,24 @@ export class CommandMarks {
     else if (direction > 0) this.terminal.scrollToBottom();
     return true;
   }
-  /** The failed command marked at `line`, with its output up to the next prompt. */
-  failedAt(line: number): FailedCommand | null {
-    const at = this.records.findIndex((r) => r.exit && (r.command ?? r.prompt).line === line);
+  /** A menu may outlive the row number it opened on. Follow the prompt's stable marker ID. */
+  failedById(id: number): FailedCommand | null {
+    const at = this.records.findIndex((r) => r.prompt.id === id);
     const record = this.records[at];
     const buffer = this.terminal.buffer.active;
     if (!record?.exit || buffer.type !== 'normal') return null;
+    const line = (record.command ?? record.prompt).line;
+    if (line < 0) return null;
     // A long command wraps; the shell may mark its last row.
     let start = line;
     while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
     let end = start + 1;
     while (buffer.getLine(end)?.isWrapped) end++;
-    const next = this.records[at + 1]?.prompt.line ?? -1;
+    const next = this.records[at + 1]?.prompt.line ?? buffer.length;
     return {
       command: this.text(start, end),
       exit: record.exit,
-      output: this.text(end, next > end ? next : buffer.length),
+      output: this.text(end, next),
     };
   }
   /** Rows `from` to before `to`, with wrapped rows joined back into their lines. */
@@ -281,11 +288,16 @@ export class CommandMarks {
     }
     return text.replace(/\s+$/, '');
   }
-  failedLines(): FailedLine[] {
-    return this.records.flatMap((r) => {
+  get hasFailures() {
+    return this.failures.size > 0;
+  }
+  failedLines(from = 0, to = Infinity): FailedLine[] {
+    const lines: FailedLine[] = [];
+    for (const r of this.failures) {
       const line = (r.command ?? r.prompt).line;
-      return r.exit && line >= 0 ? [{ line, exit: r.exit }] : [];
-    });
+      if (r.exit && line >= from && line < to) lines.push({ id: r.prompt.id, line, exit: r.exit });
+    }
+    return lines;
   }
 }
 

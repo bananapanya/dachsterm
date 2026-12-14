@@ -16,13 +16,51 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | T 버튼 대비 | macOS 27.2.1 arm64, `8d462f1`. `npx vitest run src/themes` 56건 통과. Playwright에서 16개 테마의 전송·삭제 버튼 기본·호버·누름 대비가 모두 4.5:1 이상. 시작·설정·연결·채팅 등 18개 화면의 활성 버튼 호버·누름 상태도 Chromium·WebKit 각각 3,552회 측정해 기준 미달 0건. `npm run tauri -- build --debug --bundles app`으로 만든 앱을 격리 데이터로 열어 Classic 시작 화면의 연결 버튼과 선택 탭을 창 캡처로 확인. 나머지 테마의 패키지 앱 조작과 Windows 실기기는 대기 |
 | N.2 앱 아이콘 | macOS 27.2.1 arm64, `aeaeba22` 위 미커밋 변경. `npm run icons`와 `npm run tauri -- build --debug --bundles app` 통과. [번들·표시 검사](#n2-앱-아이콘)에서 WKWebView 제목 표시줄과 시스템 아이콘을 확인했다. Dock 실표시는 미확인 |
 | UI 닥스 포즈 (§2.4) | macOS 27.2.1 arm64, `2c6476f` 위 미커밋 변경. `Welcome.tsx`·`SettingsDialog.tsx`에서 투명 WebP 두 장을 사용한다. typecheck·build·변경 코드 ESLint·Prettier, 토큰 테스트 4건, Playwright layout·updates 7건 통과. Chromium·WebKit에서 크림·GitHub Dark 테마, 창 너비 350~1280px의 시작 화면 표시·숨김, 업데이트 탭 전환과 이미지 디코딩 확인. 이번 확인은 프런트엔드 범위이며 패키지 앱 표시는 대기 |
-| Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-14, `f5e9250c` 위 변경. 웹·UI·Rust·디버그 앱 번들을 나눠 실행했다. [결과와 범위](#파일-탭과-분리-창) |
-| Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-14, `f5e9250c` 위 변경. 모두 종료 0, PASS 15·75·26 |
+| Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-14, `0e55cc34` 위 변경. 웹·UI·Rust·디버그 앱 번들을 나눠 실행했다. UI 2건은 별도 재실행으로 확인했다. [결과와 범위](#터미널-출력과-실패한-명령) |
+| Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-14, `0e55cc34` 위 변경. 모두 종료 0, PASS 15·75·26 |
 | Mac에서 `probe:connect`, `probe:telnet`, `probe:serial`, `probe:inband` | `probe:serial`은 2026-12-14 가상 포트로 통과. `probe:connect`는 2026-12-08 PASS 10. 나머지는 CG 각 브랜치 병합 전 통과 |
 | 에이전트 탭 이름·탭 폭(WKWebView) | 2026-12-11, macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, `c36b81f`. `npm run tauri -- build --debug --bundles app` 종료 0. 디버그 앱을 보이지 않는 창으로 띄워(`launchNativeApp`, 임시 스크립트, 대역 `claude`가 OSC 7501 `working`을 보냄) 로컬 셸 탭 메뉴 `같은 경로에서 Claude Code…`로 `workspace-mobile`에서 시작했다. 1280px 창에서 탭 이름 `workspace-mobile`(112/112px)과 `작업 중` 배지(35/35px)가 잘리지 않았고 탭 폭은 195px였다. 툴팁은 `zsh · 기본 셸 · <전체 경로>`였다. 900px 창을 세 칸으로 나누면(에이전트 칸 약 165px) 배지가 먼저 0px이 되고 이름이 89/112px로 잘렸다. 칸 폭이 이름·닫기 칸·탭 메뉴 단추의 합보다 좁기 때문이다. 사람이 직접 보지는 않았다 |
 | Git 받기·보내기 표시(WKWebView) | 2026-12-11, 같은 `c36b81f` 디버그 앱, 자동 조작. 이 저장소를 임시 폴더에 복제해 `git reset --hard HEAD~2`(병합 커밋에서 두 단계라 git 기준 3개 뒤처짐) 뒤 로컬 셸 탭에서 그 폴더로 이동했다. 헤더 `↓3 받기`, 그래프 `받을 커밋 3개 · origin/dev` 띠와 세 행의 받기 표시·왼쪽 띠(청록 `rgb(40,111,109)`)가 나왔다. 빈 커밋 하나를 만들자 `↑1 ↓3 동기화`로 바뀌고 `보낼 커밋 1개` 띠(파랑 `rgb(49,95,131)`)가 생겼다. 사람이 직접 보지는 않았다 |
 
 Playwright는 Mac에서도 대부분 Chromium으로 실행된다. macOS에서는 WebKit으로 `*.webkit.spec.ts`와 창 모양 설정 검사(`window-appearance.spec.ts`)도 실행한다. WKWebView 앱 결과는 실기기에서 따로 기록한다.
+
+### 터미널 출력과 실패한 명령
+
+2026-12-14, `0e55cc34` 위 미커밋 변경. macOS 27.2.1 arm64, Xcode Command Line Tools, Node 26.0.0, rustc 1.99.1, Docker 29.8.0. 검사 전에 Docker가 실행 중이었다.
+
+- **CG.7** — `highlighter.ts`와 `highlightScan.ts`가 규칙 변경, 검사 일시 중지, 재접속 때 이전 검사 결과와 전송 대기 중인 입력을 버린다. `session.ts`가 분리 창의 재생이 끝나는 시점에 xterm의 내용을 구분한다. 재생 기록은 색만 입히고 새 출력과 따로 검사한다. `npx vitest run src/features/terminal/{highlighter,session}.test.ts`에서 검사 중 규칙 수정·끄기, 동시 입력 확인 중 삭제·탭 닫기, 과거 오류와 새 오류가 한꺼번에 도착하는 상황, 8MiB 출력 직후 멈춤을 재현하고 수정했다. 재생 기록에 일치 항목 2,100개가 있어도 새 오류에만 알림이 한 번 떴다.
+- **CG.7 성능** — `highlightBuffer.ts`에서 ASCII 행은 문자마다 셀을 저장하지 않는다. `highlightBuffer.test.ts`에서 한글·이모지·결합문자와 여러 행에 걸친 일치 위치를 확인했다. 한 번에 검사할 1,000행의 앞에서 잘린 줄은 생략한다. `highlightMatch.ts`는 일치 항목 2,000개를 모으면 이후 규칙을 실행하지 않는다. 표시할 위치는 뒤에서부터 200곳만 모은다.
+- **DX.9·IX.5** — `commandMarks.ts`에서 출력 없이 실패한 명령 다음의 명령과 출력을 초안에 포함하던 문제를 단위 테스트로 재현했다. `FailedCommandMarks.tsx`는 메뉴를 열 때 선택한 명령을 마커 ID로 추적하고 보이는 실패만 측정한다. `TerminalPane.tsx`는 숨긴 탭에서 표시 갱신을 멈춘다. 수정 전 Chromium에서 `ask-agent.spec.ts`와 `terminal-visibility.spec.ts`의 새 검사 두 건이 실패했고, 수정 후 같은 행에 다른 실패가 와도 초안을 잘못 넘기지 않으며 같은 크기로 탭을 다시 열 때 실패 표시가 보였다.
+
+**대량 출력 측정**
+
+`node scripts/measure-highlight.mjs`를 수정 전과 최종 소스에서 각각 한 번 실행했다. 32KiB씩 xterm 그리기 콜백을 기다려 32MiB를 연속 출력한 뒤 5초 동안 초당 3MiB로 보냈다. 아래 지연은 두 번째 구간의 프레임 시간이다. 브라우저 측정이므로 SSH 네트워크와 Tauri IPC 시간은 빠져 있다.
+
+| 브라우저 | 규칙 수 | 연속 출력 MiB/s 전 → 후 | 지연 중앙값 ms 전 → 후 | 지연 95백분위 ms 전 → 후 |
+|---|---:|---:|---:|---:|
+| Chromium | 0 | 6.0 → 5.7 | 5.2 → 5.6 | 6.2 → 7.2 |
+| Chromium | 10 | 3.8 → 5.1 | 8.3 → 8.3 | 10.7 → 9.8 |
+| WebKit | 0 | 3.8 → 3.9 | 8.0 → 8.0 | 10.0 → 11.0 |
+| WebKit | 10 | 2.9 → 3.6 | 10.0 → 9.0 | 14.0 → 13.0 |
+
+Chromium에서 규칙 10개로 연속 출력한 수정본만 초당 4MiB를 넘어 강조 검사가 잠시 멈췄다. 속도를 제한한 구간에서는 전부 검사했고, 규칙이 없을 때의 지연은 개선되지 않았다.
+
+별도 Node 측정에서는 xterm 120열 × 1,000행을 채우고 `logicalLines`와 행마다 `worker` 한 곳의 `matchSpans`만 비교했다. 수정 전과 후를 번갈아 10회씩 예열한 뒤 51회씩 측정한 중앙값은 ASCII 3.30 → 0.91ms, 절반이 한글을 포함한 경우 3.68 → 1.66ms였다. 같은 위치와 폭을 반환하는지 합계도 비교했다.
+
+**실제 서버와 Rust 검사**
+
+- `bash scripts/verify-macos.sh --only rust`에서 fmt, clippy, cargo test(1,223 + 105 + 1건 통과, 16건 무시), 의존성 감사(등록된 예외 1건), 라이선스 고지 검사가 통과했다.
+- `npm run probe`, `npm run probe:engine`, `npm run probe:ftp`가 모두 종료 코드 0으로 끝났다. 실제 OpenSSH와 FTP·FTPS에서 각각 PASS 15·75·26줄을 확인했다.
+
+**웹과 앱 검사**
+
+- Git에서 제외한 외부 도구가 린트에 섞이지 않게 추적 파일과 변경 파일을 임시 폴더로 복사했다. `npm ci --offline --no-audit --no-fund`와 `bash scripts/verify-macos.sh --only web`으로 최종 앱 소스의 타입 검사·린트·포맷·Vitest 265파일 2,449건·빌드·npm 감사 통과. Vite의 500kB 초과 번들 경고가 있다.
+- `DACHSTERM_UI_SHARD`를 1/3, 2/3, 3/3으로 나눠 `bash scripts/verify-macos.sh --only ui`를 실행했다. 1,138건 중 1,136건이 첫 실행에 통과했다. HTML 서식 표시와 새 파일의 Git 줄 표시가 5초를 넘겼다. `npx playwright test tests/ui/api-response.spec.ts:148 tests/ui/git-lines.spec.ts:140 --workers=1 --repeat-each=2`에서 4건 모두 통과했다. 원인은 확인하지 못했다.
+- 전체 UI 검사 이후 화면 지우기로 xterm 마커가 사라져도 스크롤 기록의 옛 명령에 응답하지 않게 고쳤다. 추가 WebKit 검사에서 시험 페이지가 준비되기 전에 접근한 `ask-agent.spec.ts`도 준비 상태를 기다리게 바꿨다. 최종 소스에서 `npx playwright test`의 임시 설정으로 `ask-agent.spec.ts`의 실패 메뉴, `terminal-visibility.spec.ts`의 숨김·복원·크기 변경, `highlight.spec.ts`의 실제 워커·테마 검사를 Chromium과 WebKit에서 각각 두 번 실행해 40건 통과했다.
+- `npm run tauri -- build --debug --bundles app`과 `codesign --verify --deep --strict target/debug/bundle/macos/DachsTerm.app` 통과. 디버그용 ad hoc 서명이다. 빌드에 사용한 JS 진입 파일이 최종 웹 게이트 빌드와 바이트 단위로 같았다.
+- `npm run connect:fixture -- up` 뒤 `npm run test:connect`로 WKWebView에서 실제 SSH 출력의 색을 확인했다. Telnet의 동일한 출력에 대한 자동 입력은 분리 전과 후의 실시간 출력에만 도착했다. 재생 중에는 도착하지 않았다. 검사를 마치고 `npm run connect:fixture -- down`으로 정리했다.
+- `node scripts/run-engine-probe.mjs --native --appearance-only --reuse-build`에서 실제 SSH 분리 창에 이전 출력이 보이고 입력과 테마 변경 뒤 연결이 유지됐다. 첫 실행은 분리 창을 남겨 마무리 중 앱을 강제 종료했다. `scripts/test-native.mjs`의 단독 검사에서도 분리 창을 닫고 연결 해제를 확인하게 했다. 해당 파일의 ESLint·Prettier·`node --check` 및 같은 명령 재실행이 통과했고 앱이 정상 종료됐다. 실행 중인 DachsTerm 검사 컨테이너는 없었다.
+- 임시 Node 스크립트에서 `launchNativeApp`과 `cleanShell`로 격리한 로컬 zsh에 `false` 뒤 다른 명령을 입력했다. 실패 표시를 눌러 질문 메뉴와 채팅 열기 창까지 확인하고 취소했다. 실제 채팅을 시작하거나 메시지를 보내지 않았다. Windows·WSL, Mac에서 사람이 확인할 Bash 3.2 명령 경계(M.15)와 초안·IME(M.42)는 대기 중이다.
 
 ### 파일 탭과 분리 창
 
@@ -152,7 +190,7 @@ macOS 27.2.1 arm64, Node 26.0.0, `143f4ba` 위 G.5 미커밋 변경에서 확인
 | M.39 | 중간 | 대기 | FX.2 폴더에서 넘어가기: 폴더·빈 곳·주소줄 우클릭의 `여기서 터미널 열기`, `터미널에 경로 넣기`, `외부 편집기로 폴더 열기`, 팔레트 `현재 폴더에서 터미널 열기`·`현재 폴더 경로를 터미널에 넣기` | 자동 검사와 실제 셸: Rust 실제 PTY 시험(시작 폴더, 링크 폴더의 `PWD`), 이 Mac의 bash 3.2·zsh 5.9와 Docker의 Alpine·Debian bash·zsh·fish에서 `cd` 줄 인용([기록](file-explorer.md#fx2-폴더에서-넘어가기)). 앱은 띄우지 않음 | 사람이 `.app`에서: 이 PC 셸 폴더에서 열면 사용자 설정을 읽는 `zsh -l`이 그 폴더에서 시작하고 `/tmp/…`가 `/private/tmp/…`로 바뀌지 않음. 밖에서 지운 폴더는 탭 없이 오류 줄만. SSH 폴더에서 열면 새 탭 첫 프롬프트에 `cd` 한 줄이 한 번 들어가고 재접속 때 다시 넣지 않음, 테마 프롬프트 계정은 안내 창. `터미널에 경로 넣기`는 공백·한글(NFD) 이름이 인용되고 Enter 없음. Finder로 실행한 패키지 앱에서 `외부 편집기로 폴더 열기`(편집기가 꺼져 있을 때 포함) |
 | M.40 | 중간 | 대기 | FX.6 압축 파일 탐색: `.zip`·`.jar`·`.war`·`.tar`·`.tar.gz`·`.tgz`를 누르면 탭에 항목 트리, 항목을 눌러 같은 탭에서 미리보기, 행 우클릭 `내보내기…`·`경로 복사` | 자동 검사와 실제 OpenSSH: Rust 시험(`archive_view` 50개), 이 Mac `python3`으로 서버 도우미를 Rust 쪽과 견줌, Docker의 OpenSSH 서버에서 목록·항목 읽기·내보내기·중지 뒤 프로세스 정리 4건([기록](file-explorer.md#fx6-압축-파일-탐색)). 앱은 띄우지 않음 | 사람이 `.app`에서: 이 PC와 SSH 서버의 압축 파일 목록·항목(글·그림·PDF)·`목록으로`, `내보내기…`의 저장 대화상자와 결과, `경로 복사`(WKWebView 클립보드), 수백 MB `tar.gz`의 진행 숫자와 `중지`, Finder로 만든 한글 이름 ZIP과 Windows에서 만든 CP949 이름 ZIP의 이름 표시 |
 | M.41 | 중간 | 대기 | FX.3 파일 목록 키보드와 가독성: `↑↓`·`Home`·`End` 이동, `→`·`←` 펼치기·접기, `Enter`·`Space` 열기, `Option+↑`·`Cmd+↑` 상위 폴더, `Option+←/→`·`Cmd+[`·`Cmd+]`·마우스 옆 버튼의 뒤로·앞으로, 글자 입력으로 이동, `Cmd+Backspace` 삭제, 긴 이름의 줄임과 넓은 패널의 수정 시각 칸 | 자동 검사만: vitest와 Playwright(Chromium, 새 spec은 WebKit 엔진에서도 15개 통과)([기록](file-explorer.md#fx3-목록-가독성과-키보드-이동)). 앱은 띄우지 않음 | 사람이 `tauri dev`나 `.app`에서: 행을 누른 뒤 `↑↓`가 동작하는지(WKWebView는 누른 버튼에 포커스를 주지 않을 수 있다), `Cmd+↑`·`Cmd+[`·`Cmd+]`·`Cmd+Backspace`, 주소줄 편집·이름 바꾸기·`파일 찾기…` 입력 칸에서는 `Option+←/→`가 낱말 이동만 하는지, 마우스 옆 버튼이 오는지, 한글 입력 상태의 글자 이동(`ㅎ`로 `한글…`)과 Finder가 만든 NFD 이름, 긴 이름이 확장자를 남기고 줄어드는 모양, 사이드바를 넓혔을 때 수정 시각 칸 |
-| M.42 | 중간 | 대기 | IX.5 에이전트에게 묻기: 쿠버네티스 문제 행·문제 파드·원인 보기·파드 로그·로그 검색 결과의 `에이전트에게 묻기…`, 터미널 실패 표시 막대의 메뉴, 탭 헤더의 `선택 영역을 채팅에 넣기`. 초안은 입력창에 들어가고 전송은 사용자가 한다 | 자동 검사만: vitest와 Playwright(Chromium, 채팅 WebKit spec 포함)([기록](integration.md#ix5-검증)). 앱은 띄우지 않음 | 사람이 로그인된 CLI 에이전트가 있는 서버로: 문제 파드 행에서 고르면 열린 채팅 고르기 창이 뜨고 입력창에 초안이 들어가며 전송되지 않는지, 쓰던 글 뒤에 붙는지, 한글 조합 중 입력창. 로그 줄 우클릭(WKWebView는 우클릭이 낱말을 선택한다)에서 그 줄이 잡히는지, 6px 실패 표시 막대를 누르기 쉬운지, zsh·bash 3.2에서 실패한 명령의 출력이 맞게 잡히는지, 새 SSH 채팅이 열린 터미널의 연결을 함께 써서 다시 로그인하지 않는지 |
+| M.42 | 중간 | 일부 확인 | IX.5 에이전트에게 묻기: 쿠버네티스 문제 행·문제 파드·원인 보기·파드 로그·로그 검색 결과의 `에이전트에게 묻기…`, 터미널 실패 표시 막대의 메뉴, 탭 헤더의 `선택 영역을 채팅에 넣기`. 초안은 입력창에 들어가고 전송은 사용자가 한다 | Vitest와 Playwright([기록](integration.md#ix5-검증)), [Mac 디버그 앱 자동 조작](#터미널-출력과-실패한-명령)으로 로컬 zsh에서 실패 막대 클릭과 채팅 열기 창 확인. 실제 채팅은 시작하지 않음 | 사람이 로그인된 CLI 에이전트가 있는 서버로: 문제 파드 행에서 고르면 열린 채팅 고르기 창이 뜨고 입력창에 초안이 들어가며 전송되지 않는지, 쓰던 글 뒤에 붙는지, 한글 조합 중 입력창. 로그 줄 우클릭(WKWebView는 우클릭이 낱말을 선택한다)에서 그 줄이 잡히는지, 6px 실패 표시 막대를 누르기 쉬운지, zsh·bash 3.2에서 실패한 명령의 출력이 맞게 잡히는지, 새 SSH 채팅이 열린 터미널의 연결을 함께 써서 다시 로그인하지 않는지 |
 | M.43 | 중간 | 대기 | FX.4 찾기 탭과 이름 찾기: 폴더·빈 곳·주소줄 우클릭의 `이 폴더에서 찾기…`, 팔레트 `파일 이름으로 찾기…`, 중앙 탭 `찾기`(찾을 폴더, 낱말, 옵션, 결과의 한 번·두 번 누르기와 `폴더에서 보기`·`경로 복사`·`터미널에 경로 넣기`) | 자동 검사와 실제 OpenSSH: Rust 시험(`file_search` 32개), Playwright(Chromium), Docker의 OpenSSH 서버에서 이름 검색·상한·출력 없는 `find`의 중지 뒤 프로세스 정리 3건([기록](file-explorer.md#fx4-찾기-탭과-이름-찾기)). 앱은 띄우지 않음 | 사람이 `.app`에서: 이 PC와 SSH 폴더에서 찾기 → 결과 열기, `폴더에서 보기`가 사이드바를 그 폴더로 옮기고 파일을 선택하는지, `터미널에 경로 넣기`. 한글 조합 중 `Enter`가 검색하지 않고 조합이 끝난 뒤 300ms 쉬면 시작하는지(WKWebView의 `compositionend` 순서), `node_modules`가 있는 큰 저장소에서 `숨김·무시된 파일 포함`의 진행 표시와 `중지`, Finder가 만든 NFD 한글 이름이 키보드로 친 낱말로 찾아지는지 |
 | M.44 | 중간 | 대기 | IX.8 서버 범위: 팔레트의 `이 서버 · <세션 이름>` 묶음(파일 보기, 파일 이름으로 찾기…, 채팅으로 열기…, 변경 검토, 서버 포트 열기…, 포트 개통 확인…, 쿠버네티스 화면 열기), 연결 트리 세션 행의 열린 탭·채팅·터널 수 표시, 채팅 `현재 탭 따라가기`와 네트워크 도구 출발지의 기본값 | 자동 검사만: vitest와 Playwright(Chromium, 트리 표시 한 장면은 WebKit 엔진)([기록](integration.md#ix8-검증)). 앱은 띄우지 않음 | 사람이 `tauri dev`나 `.app`에서: SSH 탭·그 파일 탭·채팅 탭에서 팔레트 맨 위에 묶음이 나오고 각 항목이 화면만 여는지, 탭·채팅·터널을 열고 닫을 때 트리 표시가 바뀌는지(터널은 2초 안), 누를 때마다 다음 탭으로 가는지, 터널 표시가 그 서버를 대상으로 터널 창을 여는지(자동 검사로는 확인하지 못함), SSH 탭에서 연 네트워크 도구가 로그인 없이 그 서버를 출발지로 고르고 점검은 시작하지 않는지, 파일·검토 탭에서 `Cmd+Shift+A`의 `새 채팅` 위치, 검토 탭을 보는 동안 사이드바 Git이 그 터미널을 가리키는지, 팔레트의 한글 입력 |
 | M.45 | 중간 | 대기 | FX.5 파일 내용 찾기: 찾기 탭의 `이름 \| 내용` 전환과 `정규식` 옵션, 파일별로 묶은 줄 결과, 줄을 누르면 편집기가 그 줄에서 열림, 팔레트 `파일 내용 찾기…` | 자동 검사와 실제 OpenSSH: Rust 시험, Playwright(Chromium, 옵션 체크박스는 WebKit 엔진), 이 Mac의 `rg` 15.1.0으로 만든 명령 줄 실행, Docker의 OpenSSH 서버에서 GNU `grep` 방식의 내용 검색·상한·출력 없는 `grep`의 중지 뒤 프로세스 정리 3건([기록](file-explorer.md#fx5-파일-내용-찾기)). 앱은 띄우지 않음 | 사람이 `.app`에서: 내용 결과의 줄을 누르면 편집기가 그 줄로 스크롤하고 줄을 선택하는지(Markdown은 원문 보기로), 옵션 체크박스가 WKWebView에서 보이는지(WebKit에서 폭 0이던 결함을 고쳤다), 한글 조합 중 `Enter`가 검색을 시작하지 않는지, 큰 폴더에서 숨김·무시 파일을 포함한 내용 찾기(약 10초 규모)의 진행 표시와 `중지` |
