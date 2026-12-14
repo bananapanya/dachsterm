@@ -47,19 +47,29 @@ export function useFileSave({
   /** The file now holds this text, with this hash. */
   saved?: (hash: string, text: string) => void;
 }) {
-  const base = useRef(hash);
+  const base = useRef({ target: path, baseHash: hash });
   const running = useRef<Promise<SaveOutcome> | null>(null);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const write = (target: string, baseHash: string | null): Promise<SaveOutcome> => {
-    if (running.current) return running.current;
+  const write = async (destination?: {
+    target: string;
+    baseHash: string | null;
+  }): Promise<SaveOutcome> => {
     const handle = editor.current;
-    if (!handle) return Promise.resolve('failed');
-    // Typing while the save runs must stay marked as unsaved, so only this version becomes clean.
+    if (!handle) return 'failed';
     const version = handle.version();
+    // A second Save (including Save on close) waits for the first one's hash. Only a
+    // request for the same revision can share its success. Never retry a conflict.
+    while (running.current) {
+      const outcome = await running.current;
+      if (outcome === 'failed' || outcome === 'conflict') return outcome;
+      if (editor.current !== handle || handle.version() !== version) return 'changed';
+      if (!destination && outcome === 'saved') return 'saved';
+    }
+    const { target, baseHash } = destination ?? base.current;
     const content = handle.getValue();
     setError('');
     setNotice('');
@@ -81,14 +91,14 @@ export function useFileSave({
           setConflict({ path: target, hash: result.hash, expected: baseHash });
           return finish('conflict');
         }
-        base.current = result.hash;
+        base.current = { target, baseHash: result.hash };
         handle.markClean(version);
         setConflict(null);
         saved?.(result.hash, content);
         notifyGitChange({ kind: 'saved', source });
         if (result.notice) setNotice(result.notice);
         if (target !== path) moved(target);
-        return finish('saved');
+        return finish(handle.version() === version ? 'saved' : 'changed');
       },
       (reason) => {
         setError(errorText(reason));
@@ -104,10 +114,10 @@ export function useFileSave({
     conflict,
     error,
     notice,
-    save: () => write(path, base.current),
-    saveAs: (target: string) => write(target, null),
+    save: () => write(),
+    saveAs: (target: string) => write({ target, baseHash: null }),
     /** Replaces exactly the version the conflict reported; if it moved on, this conflicts again. */
-    overwrite: (found: Conflict) => write(found.path, found.hash),
+    overwrite: (found: Conflict) => write({ target: found.path, baseHash: found.hash }),
     dismissConflict: () => setConflict(null),
   };
 }

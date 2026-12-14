@@ -99,6 +99,27 @@ test.describe('opening files', () => {
     expect((await state(page)).calls.filter((c) => c.path === '/a.txt')).toHaveLength(1);
   });
 
+  test('distinct NFC and NFD names on one server keep their own tabs and save paths', async ({
+    page,
+  }) => {
+    const nfc = '한글.txt';
+    const nfd = nfc.normalize('NFD');
+    await open(page, { ['/' + nfc]: text('first'), ['/' + nfd]: text('second') });
+    await row(page, nfc).dblclick();
+    await expect(editor(page)).toContainText('first');
+    await row(page, nfd).dblclick();
+    await expect(editor(page)).toContainText('second');
+    await expect(page.getByRole('tab')).toHaveCount(3);
+    await typeAtEnd(page, 'X');
+    await page.keyboard.press(modS);
+    await expect
+      .poll(async () => (await state(page)).writes.map((w) => w.path))
+      .toEqual(['/' + nfd]);
+    await row(page, nfc).click();
+    await expect(editor(page)).toContainText('first');
+    expect((await state(page)).calls.map((c) => c.path)).toEqual(['/' + nfc, '/' + nfd]);
+  });
+
   test('a click with a modifier only selects', async ({ page }) => {
     await open(page, files);
     await row(page, 'a.txt').click({ modifiers: ['ControlOrMeta'] });
@@ -769,6 +790,50 @@ test.describe('closing with unsaved edits', () => {
     await dialog(page).getByRole('button', { name: '저장', exact: true }).click();
     await expect(dirtyTab(page, 'a.txt')).toHaveCount(0);
     expect((await state(page)).writes[0].content).toBe('내용x');
+  });
+
+  async function editDuringSave(page: Page, answers: Answers = []) {
+    await open(page, files, 'connected', answers);
+    await row(page, 'a.txt').click();
+    await typeAtEnd(page, 'X');
+    await page.evaluate(() => {
+      window.__fileTab.holdWrite = true;
+    });
+    await page.keyboard.press(modS);
+    await page.waitForFunction(() => !!window.__releaseWrite);
+    await page.keyboard.type('Y');
+    await expect(editor(page)).toContainText('내용XY');
+  }
+
+  for (const target of ['tab', 'window']) {
+    test(`saving on ${target} close includes edits made during an earlier write`, async ({
+      page,
+    }) => {
+      await editDuringSave(page);
+      const closing =
+        target === 'window' ? page.evaluate(() => window.__fileTab.closeWindow!()) : null;
+      if (!closing) await closeButton(page, 'a.txt').click();
+      await dialog(page).getByRole('button', { name: '저장', exact: true }).click();
+      await expect(dialog(page).getByRole('button', { name: /저장 중/ })).toBeDisabled();
+      await page.evaluate(() => window.__releaseWrite!());
+      if (closing) expect(await closing).toBe(true);
+      else await expect(page.locator('[data-file-tab="/a.txt"]')).toHaveCount(0);
+      expect((await state(page)).writes).toMatchObject([
+        { content: '내용X' },
+        { content: '내용XY', baseHash: 'saved-1' },
+      ]);
+    });
+  }
+
+  test('a queued save never retries a conflict or closes the edited tab', async ({ page }) => {
+    await editDuringSave(page, [{ status: 'conflict', hash: 'theirs' }]);
+    await closeButton(page, 'a.txt').click();
+    await dialog(page).getByRole('button', { name: '저장', exact: true }).click();
+    await page.evaluate(() => window.__releaseWrite!());
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByRole('alertdialog', { name: '저장 충돌' })).toBeVisible();
+    await expect(editor(page)).toContainText('내용XY');
+    expect((await state(page)).writes).toHaveLength(1);
   });
 
   test('a save that hits a conflict keeps the tab open with the card', async ({ page }) => {

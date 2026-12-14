@@ -93,7 +93,7 @@ export function UnsavedDialog({
       ? tr('editor.fileDialogs.save2', { value1: names[0] })
       : tr('editor.fileDialogs.unsavedFiles', { value1: names.length });
   return (
-    <Dialog title={title} size="small" close={cancel}>
+    <Dialog title={title} size="small" close={cancel} closeDisabled={busy}>
       <p>{tr('editor.fileDialogs.unsavedChangesExistIfYou')}</p>
       {names.length > 1 && (
         <ul>

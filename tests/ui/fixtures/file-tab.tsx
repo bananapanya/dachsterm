@@ -40,6 +40,8 @@ declare global {
       writes: { path: string; content: string; encoding: string; baseHash: string | null }[];
       /** Answers for the next writes; after these, each write saves as `saved-N`. */
       answers: WriteAnswer[];
+      /** Suspend just the next file_write until the test releases it. */
+      holdWrite?: boolean;
       /** `confirmWindowClose`, what closing the window asks. */
       closeWindow?: () => Promise<boolean>;
       /** By `<compare kind>:<path>`. */
@@ -96,6 +98,7 @@ declare global {
     };
     /** Lets a waiting `archive_list` answer. */
     __archiveRelease?: () => void;
+    __releaseWrite?: () => void;
     __pwned?: boolean;
     __fileTabEnd?: () => void;
   }
@@ -194,6 +197,10 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'file_write') {
         const write = args as Window['__fileTab']['writes'][number];
         state.writes.push(write);
+        if (state.holdWrite) {
+          state.holdWrite = false;
+          await new Promise<void>((resolve) => (window.__releaseWrite = resolve));
+        }
         const answer = state.answers.shift() ?? {
           status: 'saved' as const,
           hash: `saved-${state.writes.length}`,

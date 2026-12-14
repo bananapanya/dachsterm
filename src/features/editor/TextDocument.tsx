@@ -117,7 +117,7 @@ export function TextDocument({
   const [handle, setHandle] = useState<EditorHandle | null>(null);
   const ready = handle !== null;
   const [saves, setSaves] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  const [edited, setEdited] = useState(false);
   const [facts, setFacts] = useState(() => textFacts(file.text));
   const [saveAsOpen, setSaveAsOpen] = useState(false);
   const [discarding, setDiscarding] = useState<Discarding | null>(null);
@@ -133,6 +133,7 @@ export function TextDocument({
     saved: () => setSaves((count) => count + 1),
   });
   const { conflict } = saving;
+  const dirty = edited || saving.saving;
 
   const pretty = useMemo(
     () => (json && view === 'rendered' ? prettyJson(renderedText) : null),
@@ -338,7 +339,7 @@ export function TextDocument({
               setHandle(next);
             }}
             onDirtyChange={(next) => {
-              setDirty(next);
+              setEdited(next);
               if (next) pin();
             }}
             onSave={() => void save()}

@@ -76,7 +76,7 @@ function GitDiffDocument({
   const [controls, setControls] = useState<DiffLines | null>(null);
   const [view, setView] = useState({ dividerOffset: 0, count: 0 });
   useEffect(() => controls?.observeView(setView), [controls]);
-  const [dirty, setDirty] = useState(false);
+  const [edited, setEdited] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [server, setServer] = useState<ServerText | null>(null);
   // Fixed for this editor's life: text typed while a save runs must not be replaced by what it
@@ -94,6 +94,7 @@ function GitDiffDocument({
     saved: adopt,
   });
   const { conflict } = saving;
+  const dirty = edited || saving.saving;
   const lines = useGitLines({ source, target, diff, live, dirty });
   const [mixedLineBreaks] = useState(
     () => modified.kind === 'text' && textFacts(modified.text).eol === '혼합',
@@ -210,7 +211,7 @@ function GitDiffDocument({
             lines.attach?.(ready);
           }}
           onDirtyChange={(next) => {
-            setDirty(next);
+            setEdited(next);
             if (next) pin();
           }}
           onSave={() => void save()}

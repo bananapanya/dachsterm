@@ -10,6 +10,7 @@ import type { TerminalSession } from '../features/terminal/session';
 import { sessionSource } from '../features/terminal/sessionKind';
 import { fileHistoryOf, requestFileHistory } from '../lib/fileHistoryRequest';
 import { errorText } from '../lib/ipc';
+import { isMac } from '../lib/platform';
 import { sameSource, type Source } from '../lib/source';
 import type { AppShortcut } from './appShortcuts';
 import { chooseDocument, type PickedDocument } from './documentPicker';
@@ -38,12 +39,12 @@ const ownedBy = (session: TerminalSession): FileOwner => ({
 });
 /** Only a Windows path uses a backslash as a separator; elsewhere it is part of a file name. */
 const windowsPath = (path: string) => /^([A-Za-z]:|\\\\)/.test(path);
-/**
- * A folder tree and a listing can spell one Windows path with different slashes, and macOS can
- * give the same Korean name in either Unicode form.
- */
-const comparable = (path: string) =>
-  (windowsPath(path) ? path.replaceAll('\\', '/') : path).normalize('NFC');
+/** Remote servers and WSL can keep distinct files with canonically equivalent names. */
+const comparable = (source: Source, path: string) => {
+  if (source.kind !== 'local') return path;
+  if (isMac) return path.normalize('NFC');
+  return windowsPath(path) ? path.replaceAll('\\', '/') : path;
+};
 const nameOf = (path: string) => path.split(windowsPath(path) ? /[\\/]/ : '/').pop() || path;
 
 /** File tabs (GE.5), and where the file panels meet the workspace. */
@@ -77,7 +78,9 @@ export function useFileTabs({
   const openedFile = (source: Source, path: string) =>
     files.find(
       (file) =>
-        !file.diff && sameSource(file.source, source) && comparable(file.path) === comparable(path),
+        !file.diff &&
+        sameSource(file.source, source) &&
+        comparable(source, file.path) === comparable(source, path),
     );
   const focused = fileOf(workspace.focusedGroup.active);
   const focusedId = focused?.id;

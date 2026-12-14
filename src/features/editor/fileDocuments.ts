@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-export type SaveOutcome = 'saved' | 'conflict' | 'failed';
+/** A successful write of an older revision ('changed') does not let a tab close. */
+export type SaveOutcome = 'saved' | 'changed' | 'conflict' | 'failed';
 
 /**
  * A text file's live editing state, for what sits outside its tab: the tab header, closing, and the

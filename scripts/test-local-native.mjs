@@ -808,11 +808,14 @@ async function checkDiscardCloses(page, command, pane) {
   await editor.click();
   await page.keyboard.type('x');
   await closeWindow(page);
-  await page
+  const discard = page
     .getByRole('dialog', { name: 'leave.txt 저장' })
-    .getByRole('button', { name: '저장 안 함', exact: true })
-    .click();
-  await expect.poll(() => app.exitCode, { timeout: 15000 }).not.toBe(null);
+    .getByRole('button', { name: '저장 안 함', exact: true });
+  await expect(discard).toBeVisible();
+  // The window can disappear before the Mac test channel acknowledges the mouse-up.
+  const exited = new Promise((resolve) => app.once('exit', resolve));
+  await Promise.race([discard.click(), exited]);
+  await expect.poll(() => app.exitCode, { timeout: 15000 }).toBe(0);
   assert.equal(await readFile(path.join(folder, 'leave.txt'), 'utf8'), '버릴 내용');
   console.log('PASS do not save closes the real window and writes nothing');
 }

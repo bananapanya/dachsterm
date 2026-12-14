@@ -28,6 +28,7 @@ export function Dialog({
   size = 'medium',
   children,
   close,
+  closeDisabled = false,
   className,
   portal = false,
   footer,
@@ -37,6 +38,7 @@ export function Dialog({
   size?: DialogSize;
   children: ReactNode;
   close: () => void;
+  closeDisabled?: boolean;
   className?: string;
   /** Render outside a workspace pane whose toolbar and form styles cascade to descendants. */
   portal?: boolean;
@@ -66,7 +68,7 @@ export function Dialog({
       className={`dialog-${size}${className ? ` ${className}` : ''}`}
       onCancel={(event) => {
         event.preventDefault();
-        close();
+        if (!closeDisabled) close();
       }}
       aria-label={title}
       aria-describedby={description ? `${id}-description` : undefined}
@@ -79,6 +81,7 @@ export function Dialog({
         <button
           type="button"
           className="dialog-close"
+          disabled={closeDisabled}
           aria-label={t('common.closeDialog')}
           onClick={close}
         >

@@ -120,6 +120,26 @@ export async function verifyFileSave({ page, pane, invoke, docker, probe, setSta
   await expect(dirty).toHaveCount(0);
   assert.equal(cat(), '탭 내용 한글 입력!?');
   assert.equal(leftovers(), '0');
+
+  setStage('GE.5 distinct NFC and NFD names on SFTP');
+  const nfc = '한글.txt';
+  const nfd = nfc.normalize('NFD');
+  const row = (name) => files.locator(`[data-file-name="${name}"]`);
+  put('first', `${dir}/${nfc}`);
+  put('second', `${dir}/${nfd}`);
+  await files.getByRole('button', { name: '파일 새로 고침', exact: true }).click();
+  await row(nfc).dblclick();
+  await expect(editor).toContainText('first');
+  await row(nfd).dblclick();
+  await expect(editor).toContainText('second');
+  await edit('X');
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => cat(`${dir}/${nfd}`)).toBe('secondX');
+  assert.equal(cat(`${dir}/${nfc}`), 'first');
+  for (const name of [nfd, nfc])
+    await page.getByRole('button', { name: `${name} 탭 닫기`, exact: true }).click();
+  console.log('PASS GE.5 two SFTP tabs for NFC and NFD names save to distinct files');
+
   shell(`rm -rf ${dir}`);
   await files.getByLabel('원격 경로 편집', { exact: true }).click();
   await files.getByLabel('원격 경로', { exact: true }).fill('/home/probe');
