@@ -34,7 +34,7 @@
 
 | ID | 심각도 | 상태 | 내용 | 조치 | 규모 |
 |---|---|---|---|---|---|
-| T5 | 중간 | 대부분 처리 | `test:native` 불안정. 스크립트의 경합과 짧은 대기를 고쳤고 제품 결함은 확인되지 않았다. 분할 단계 실패 1건은 원인 미확인이고 부하 상태 재검증은 하지 않았다. [기록](verification/native-test-flakiness.md) | 다시 실패하면 남긴 진단으로 분할 단계 원인 확인 | S |
+| T5 | 중간 | 대부분 처리 | `test:native` 불안정. 스크립트의 경합과 짧은 대기를 고쳤다. 2026-12-14 분할 단계 실패와 함께 그룹 입력에 터미널 응답이 섞이는 제품 결함을 찾아 고쳤다. 분할 단계 실패가 그 때문이었는지는 아직 확정하지 않았고 부하 상태 재검증은 하지 않았다. [기록](verification/native-test-flakiness.md) | 다시 실패하면 남긴 진단으로 분할 단계 원인 확인 | S |
 | T6 | 낮음 | 확인 | 검사 스크립트의 반복. 앱 실행·IPC 호출 준비가 `test-jump-native`·`test-maintenance-native`·`test-session-transfer-native`에, 클러스터 준비와 마무리가 `verify-kube-*` 5개에 복사돼 있다 | `scripts/lib`의 공용 함수로. kind·OpenSSH 환경에서 다시 실행해야 한다 | S |
 
 ## 합치지 말아야 할 것

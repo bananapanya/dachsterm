@@ -43,7 +43,7 @@ const request: OpenRequest = {
 async function commands(transport: TerminalTransport) {
   vi.mocked(call).mockClear();
   await transport.open(request);
-  await transport.input('x', 'ls');
+  await transport.input('x', 'ls', true);
   await transport.ack('x', 3);
   await transport.resize?.('x', 100, 30);
   await transport.close('x');
@@ -67,7 +67,7 @@ describe('terminal transports', () => {
           onEvent,
         },
       ],
-      ['terminal_input', { id: 'x', data: 'ls' }],
+      ['terminal_input', { id: 'x', data: 'ls', group: true }],
       ['terminal_ack', { id: 'x', seq: 3 }],
       ['terminal_resize', { id: 'x', cols: 100, rows: 30 }],
       ['disconnect', { id: 'x' }],
@@ -118,7 +118,7 @@ describe('terminal transports', () => {
   it("runs this computer's shell through the local commands", async () => {
     expect(await commands(localTransport(shell))).toEqual([
       ['local_open', { id: 'x', targetId: 'pwsh', channel: null, cols: 80, rows: 24, onEvent }],
-      ['local_input', { id: 'x', data: 'ls' }],
+      ['local_input', { id: 'x', data: 'ls', group: true }],
       ['local_ack', { id: 'x', seq: 3 }],
       ['local_resize', { id: 'x', cols: 100, rows: 30 }],
       ['local_close', { id: 'x' }],

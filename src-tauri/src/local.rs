@@ -527,6 +527,7 @@ pub fn local_input(
     state: State<AppState>,
     id: String,
     data: String,
+    group: bool,
 ) -> Result<()> {
     if data.len() > 16384 {
         return Err(Msg::NATIVE_LOCAL_INPUT_SIZE_LIMIT_EXCEEDED.into());
@@ -538,6 +539,7 @@ pub fn local_input(
         &id,
         window.label(),
         &data,
+        group,
     )
 }
 #[tauri::command]

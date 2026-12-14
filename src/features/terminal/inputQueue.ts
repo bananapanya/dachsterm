@@ -5,8 +5,8 @@ const maxQueued = 65536;
 const maxMessage = 4096;
 
 type Host = {
-  /** One IPC message to the terminal's backend. */
-  send: (data: string) => Promise<unknown>;
+  /** One IPC message to the terminal's backend. `group` lets it reach the input group. */
+  send: (data: string, group: boolean) => Promise<unknown>;
   notice: (message: string) => void;
   disposed: () => boolean;
 };
@@ -15,15 +15,18 @@ type Host = {
  * Typed and pasted text on its way to the backend, sent in order. Both the queue and each IPC
  * message are bounded, and a message never splits a surrogate pair.
  */
+type Part = { data: string; group: boolean };
+
 export class InputQueue {
-  private queue: string[] = [];
+  private queue: Part[] = [];
   private sending = false;
   constructor(private readonly host: Host) {}
   clear() {
     this.queue = [];
   }
-  push(data: string) {
-    if (this.queue.reduce((n, s) => n + s.length, 0) + data.length > maxQueued) {
+  /** `group` is true only for what the user typed or pasted. */
+  push(data: string, group: boolean) {
+    if (this.queue.reduce((n, part) => n + part.data.length, 0) + data.length > maxQueued) {
       this.host.notice(tr('terminal.inputQueue.pasteShouldBeSplitInto'));
       return;
     }
@@ -31,18 +34,21 @@ export class InputQueue {
     for (const character of data) {
       chunk += character;
       if (chunk.length >= maxMessage) {
-        this.queue.push(chunk);
+        this.queue.push({ data: chunk, group });
         chunk = '';
       }
     }
-    if (chunk) this.queue.push(chunk);
+    if (chunk) this.queue.push({ data: chunk, group });
     void this.flush();
   }
   private async flush() {
     if (this.sending) return;
     this.sending = true;
     try {
-      while (this.queue.length && !this.host.disposed()) await this.host.send(this.queue.shift()!);
+      while (this.queue.length && !this.host.disposed()) {
+        const { data, group } = this.queue.shift()!;
+        await this.host.send(data, group);
+      }
     } catch (e) {
       this.queue = [];
       this.host.notice(errorText(e));

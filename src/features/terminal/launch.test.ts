@@ -131,7 +131,8 @@ describe('starting a new tab', () => {
       connect,
       snapshot: () => ({ status: 'connected' }),
       directoryHookInstaller: { atPrompt: () => true, idle: () => true },
-      send: (text: string) => void typed.push(text),
+      // The start line is for this shell, never the input group.
+      sendOwn: (text: string) => void typed.push(text),
     } as unknown as TerminalSession;
     return { session, typed, connect };
   }

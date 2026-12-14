@@ -41,7 +41,7 @@ function copyInto(session: TerminalSession, command: string): KubeCopyResult {
     return { typed: 'run' };
   }
   // Nothing says what this hidden shell is doing, so the user presses Enter after looking at it.
-  session.send(command);
+  session.sendOwn(command);
   session.terminal.focus();
   return { typed: 'wait' };
 }

@@ -58,6 +58,6 @@ export function shellFacts(session: TerminalSession): ShellFacts {
 /** As if the user typed the line and pressed Enter, so questions land where they can be answered. */
 export function typeInTerminal(session: TerminalSession, command: string) {
   commandMarksOf(session.terminal)?.typedCommand();
-  session.send(`${command}\r`);
+  session.sendOwn(`${command}\r`);
   session.terminal.focus();
 }

@@ -85,6 +85,8 @@ impl Broadcast {
             selected: ids.clone(),
         }
     }
+    /// `group` is true only for what the user typed. The terminal's answers to a program and what
+    /// the app types for one shell go to `source` alone, or they land on other command lines.
     pub fn send(
         &self,
         connections: &Connections,
@@ -92,6 +94,7 @@ impl Broadcast {
         source: &str,
         window: &str,
         data: &str,
+        group: bool,
     ) -> Result<()> {
         if data.len() > 32768 {
             return Err(Msg::NATIVE_BROADCAST_INPUT_MUST_BE_LESS_THAN.into());
@@ -104,15 +107,12 @@ impl Broadcast {
             connections.control(source)?.broker.check(window)?;
         }
         let mut ids = self.ids.lock().unwrap();
-        if ids.iter().any(|id| !Self::ready(connections, locals, id)) {
+        // Typed input still stops a group that lost a member. An answer only needs its own shell.
+        if group && ids.iter().any(|id| !Self::ready(connections, locals, id)) {
             ids.clear();
             return Err(Msg::NATIVE_BROADCAST_THE_TARGET_CONNECTION_HAS_BEEN.into());
         }
-        let selected = if ids.iter().any(|id| id == source) {
-            ids.clone()
-        } else {
-            vec![source.to_string()]
-        };
+        let selected = recipients(&ids, source, group);
         let mut queues = Vec::new();
         let mut encoded = Vec::new();
         for id in &selected {
@@ -134,6 +134,14 @@ impl Broadcast {
         dispatch(&queues, encoded)
     }
 }
+/// The group when typed input comes from one of its members, otherwise the source alone.
+fn recipients(ids: &[String], source: &str, group: bool) -> Vec<String> {
+    if group && ids.iter().any(|id| id == source) {
+        ids.to_vec()
+    } else {
+        vec![source.to_string()]
+    }
+}
 fn dispatch(queues: &[tokio::sync::mpsc::Sender<Input>], encoded: Vec<Vec<u8>>) -> Result<()> {
     let permits = queues
         .iter()
@@ -152,6 +160,14 @@ fn dispatch(queues: &[tokio::sync::mpsc::Sender<Input>], encoded: Vec<Vec<u8>>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_typed_input_reaches_the_group() {
+        let ids = vec!["local".to_string(), "ssh".to_string()];
+        assert_eq!(recipients(&ids, "local", true), ids);
+        // A cursor position answer from the local console host is for that shell alone.
+        assert_eq!(recipients(&ids, "local", false), vec!["local".to_string()]);
+        assert_eq!(recipients(&ids, "other", true), vec!["other".to_string()]);
+    }
     #[test]
     fn backpressure_does_not_partially_deliver_a_group() {
         let (first, mut first_rx) = tokio::sync::mpsc::channel(1);

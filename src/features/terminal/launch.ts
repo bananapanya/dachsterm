@@ -116,7 +116,7 @@ export async function connectWithLaunch(
       state: session.snapshot,
       current: () => !session.disposed && session.connectionId === id,
       atPrompt: () => promptReady(session.directoryHookInstaller, session.snapshot().directory),
-      type: (typed) => session.send(typed),
+      type: (typed) => session.sendOwn(typed),
     },
     text,
   );
