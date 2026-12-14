@@ -14,7 +14,7 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | T.8 창 모양과 Studio 테마 | `0f1c611`의 Chromium·WebKit에서 두 창의 독립 설정, 저장 복원, 터미널 배경 픽셀 검사가 통과했다. [전체 CI](https://github.com/splatoon-git/dachsterm-workspace/actions/runs/47517634354)는 브라우저 검사 905개 중 902개 통과. Chromium의 에이전트 훅 안내·세션 메뉴·Git 줄 작성자 3건이 실패해 다음 단계로 넘어가지 않았다. [동일 앱 소스의 별도 검사](https://github.com/splatoon-git/dachsterm-workspace/actions/runs/47519552903)에서 Apple Silicon용 DachsTerm.app 빌드, Vitest 2,197개, 테마·투명도 UI 31개와 Clippy가 통과했다. 후속 Rust 테스트는 Git 이름 변경 이력의 임시 경로 비교 한 건이 실패했다(동일 경로의 /private/var와 /var 표기 차이). Mac에서 실제 SSH 창의 유리 재질과 가독성 확인은 M.48에 남겨뒀다. |
 | macOS CI | 실행 `47256378692`(`395ed3c`) 성공. 그 앞 `c154201`의 실행 `47227322477`은 Playwright 1건(`local-files.spec.ts`)으로 실패해 Rust 단계까지 가지 못했다. 빌드와 자동 테스트만 |
 | T 버튼 대비 | macOS 27.2.1 arm64, `8d462f1`. `npx vitest run src/themes` 56건 통과. Playwright에서 16개 테마의 전송·삭제 버튼 기본·호버·누름 대비가 모두 4.5:1 이상. 시작·설정·연결·채팅 등 18개 화면의 활성 버튼 호버·누름 상태도 Chromium·WebKit 각각 3,552회 측정해 기준 미달 0건. `npm run tauri -- build --debug --bundles app`으로 만든 앱을 격리 데이터로 열어 Classic 시작 화면의 연결 버튼과 선택 탭을 창 캡처로 확인. 나머지 테마의 패키지 앱 조작과 Windows 실기기는 대기 |
-| N.2 앱 아이콘 | macOS 27.2.1 arm64, `d56e96d` 위 미커밋 아이콘 변경에서 `npm run icons`와 `npm run tauri -- build --debug --bundles app` 종료 0. Info.plist가 지정한 `Resources/icon.icns`가 생성본과 바이트 단위로 일치했다. Dock 실표시는 미확인 |
+| N.2 앱 아이콘 | macOS 27.2.1 arm64, `aeaeba22` 위 미커밋 변경. `npm run icons`와 `npm run tauri -- build --debug --bundles app` 통과. [번들·표시 검사](#n2-앱-아이콘)에서 WKWebView 제목 표시줄과 시스템 아이콘을 확인했다. Dock 실표시는 미확인 |
 | UI 닥스 포즈 (§2.4) | macOS 27.2.1 arm64, `2c6476f` 위 미커밋 변경. `Welcome.tsx`·`SettingsDialog.tsx`에서 투명 WebP 두 장을 사용한다. typecheck·build·변경 코드 ESLint·Prettier, 토큰 테스트 4건, Playwright layout·updates 7건 통과. Chromium·WebKit에서 크림·GitHub Dark 테마, 창 너비 350~1280px의 시작 화면 표시·숨김, 업데이트 탭 전환과 이미지 디코딩 확인. 이번 확인은 프런트엔드 범위이며 패키지 앱 표시는 대기 |
 | Mac에서 `bash scripts/verify-macos.sh --package`의 각 단계 | 2026-12-08, macOS 27.2.1 arm64, Node 26.0.0, rustc 1.99.1, `740d7ef`(그 뒤는 문서와 검사 스크립트만). 단계별로 실행해 모두 통과: typecheck·lint·format·vitest 259파일 2,391·build·Playwright 1,107(작업자 5개)·fmt·clippy·cargo test(lib 1,216, 16 무시; agent_monitor 105; ssh_probe 1)·감사·`.app` 묶음. lint는 이 Mac에만 있는 `.github/modernize/`(저장소에 없는 편집기 확장 파일)를 빼고 돌렸다. 묶은 앱은 실행하지 않았다 |
 | Mac에서 `npm run probe`, `probe:engine`, `probe:ftp` | 2026-12-08, `fix/mac-leftovers`. 모두 종료 0, PASS 15·75·26 |
@@ -23,6 +23,15 @@ Mac 빌드와 동작의 현재 상태, 남은 작업 ID, Windows와의 알려진
 | Git 받기·보내기 표시(WKWebView) | 2026-12-11, 같은 `c36b81f` 디버그 앱, 자동 조작. 이 저장소를 임시 폴더에 복제해 `git reset --hard HEAD~2`(병합 커밋에서 두 단계라 git 기준 3개 뒤처짐) 뒤 로컬 셸 탭에서 그 폴더로 이동했다. 헤더 `↓3 받기`, 그래프 `받을 커밋 3개 · origin/dev` 띠와 세 행의 받기 표시·왼쪽 띠(청록 `rgb(40,111,109)`)가 나왔다. 빈 커밋 하나를 만들자 `↑1 ↓3 동기화`로 바뀌고 `보낼 커밋 1개` 띠(파랑 `rgb(49,95,131)`)가 생겼다. 사람이 직접 보지는 않았다 |
 
 Playwright는 Mac에서도 대부분 Chromium으로 실행된다. macOS에서는 WebKit으로 `*.webkit.spec.ts`와 창 모양 설정 검사(`window-appearance.spec.ts`)도 실행한다. WKWebView 앱 결과는 실기기에서 따로 기록한다.
+
+### N.2 앱 아이콘
+
+2026-12-14, `aeaeba22` 위 아이콘 변경. macOS 27.2.1 arm64, Node 26.0.0, Rust 1.99.1, Xcode Command Line Tools에서 확인했다.
+
+- 작업 트리의 `bash scripts/verify-macos.sh --only web --package`는 Git에서 제외된 `.github/modernize/.runtime/`의 외부 도구 파일에서 ESLint 오류 4건으로 멈췄다. 변경 사항을 포함한 Git 추적 파일만 임시 폴더에 복사해 `npm ci --no-audit --no-fund`와 `bash scripts/verify-macos.sh --only web`을 실행했다. 타입 검사·린트·포맷·Vitest 2,428건·빌드·npm 감사가 통과했다. 앱 번들은 원래 트리에서 별도로 빌드했다.
+- `npm run icons` 후 `npx vitest run src/assets/brand/appIcon.test.mjs` 3건 통과. Node와 sharp로 PNG 3개와 ICO 7개 크기(16~256px)를 원화 축소본과, ICNS 10개 이미지를 Mac 격자에 맞춘 1024px 이미지의 축소본과 비교해 저장 픽셀 일치를 확인했다. `iconutil -c iconset`은 16·32px ARGB의 반투명 경계 색을 바꿔 내보내므로 이 두 크기는 ARGB를 직접 풀어 비교했다. 같은 PNG로 `iconutil -c icns`가 만든 ARGB와 채널값 차이는 최대 1이었다.
+- `npx playwright test tests/ui/layout.spec.ts tests/ui/window-appearance.spec.ts --workers=2` 8건 통과(Chromium 7, WebKit 1). `npm run tauri -- build --debug --bundles app` 후 `codesign --verify --deep --strict` 통과. Info.plist가 지정하는 `Resources/icon.icns`는 생성본과 `cmp` 결과가 일치했다.
+- 격리한 디버그 번들을 `launchNativeApp`으로 실행했다. WKWebView의 `.title-brand img`가 새 32px PNG와 바이트 단위로 일치하며 18×18px로 보임을 확인했다. `NSWorkspace.icon(forFile:)`으로 16~256px에서 확인한 16·32px의 밝은 테두리는 설치된 0.5.13과 DachsHouse에도 있었다. 직접 설치하지 않아 Dock과 Windows 작업 표시줄은 다음 패키지에서 확인한다.
 
 ### 실제 앱 자동 검사
 
