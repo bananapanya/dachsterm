@@ -4,7 +4,7 @@
 //! protocol is marked experimental; anything unrecognised is skipped rather than shown.
 use super::{
     approval::Decision,
-    claude::cut,
+    claude::{cut, first_line},
     event::{Account, ChatEvent, Choice, Limit, Sent},
     graph::Subagents,
 };

@@ -1,5 +1,6 @@
+use crate::archive_view::{HELPER, HELPER_BOOT};
 use crate::ui_text::MessageKey as Msg;
-use crate::{AppState, ssh::Connections, storage::Result};
+use crate::{AppState, remote_exec::OpenChannel, ssh::Connections, storage::Result};
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -11,6 +12,8 @@ pub struct Request {
     pub encoding: String,
     pub limit_mb: u64,
 }
+/// The longest request line `archive_helper.py` reads.
+const REQUEST_LIMIT: usize = 16 * 1024 * 1024;
 #[derive(Deserialize)]
 struct Response {
     ok: bool,
@@ -26,23 +29,30 @@ pub async fn run(connections: &Connections, id: &str, request: Request) -> Resul
     for path in request.paths.iter().chain(std::iter::once(&request.target)) {
         crate::sftp::path(path)?;
     }
-    let command = format!(
-        "python3 -c '{}'",
-        include_str!("archive_helper.py").replace('\'', "'\"'\"'")
-    );
+    // What goes to stdin: the helper itself, then the request on one line.
+    let mut input = HELPER.as_bytes().to_vec();
+    serde_json::to_writer(&mut input, &request).map_err(crate::failure::remote_command)?;
+    input.push(b'\n');
+    if input.len() - HELPER.len() > REQUEST_LIMIT {
+        return Err(Msg::NATIVE_ARCHIVE_CHECK_YOUR_COMPRESSION_SETTINGS.into());
+    }
+    // The helper arrives on stdin: a csh or tcsh login shell refuses newlines inside quotes.
+    let command = format!("python3 -c '{HELPER_BOOT}' {}", HELPER.len());
     let handle = connections.handle(id)?;
-    let mut channel = handle
+    let channel = handle
         .channel_open_session()
         .await
         .map_err(crate::failure::remote_command)?;
+    // Closes the channel when `run` returns, the timeout included, so the server stops the work.
+    let mut open = OpenChannel(Some(channel));
+    let channel = open.0.as_mut().expect("just opened");
     let work = async {
         channel
             .exec(true, command)
             .await
             .map_err(crate::failure::remote_command)?;
-        let bytes = serde_json::to_vec(&request).map_err(crate::failure::remote_command)?;
         channel
-            .data(&bytes[..])
+            .data(&input[..])
             .await
             .map_err(crate::failure::remote_command)?;
         channel

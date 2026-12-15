@@ -310,6 +310,13 @@ test('approvals: once, for this chat, refused, and a question answered', async (
     .getByRole('button', { name: '거부' })
     .click();
   await expect(page.getByText('거부함 · Bash rm -rf build')).toBeVisible();
+  // A heredoc shows its first line only: what follows could differ next time, so it is not offered.
+  await ask('r5', 'Bash', "python3 - <<'EOF'…");
+  const heredoc = page.getByRole('group', { name: 'Bash 승인 요청' });
+  await expect(
+    heredoc.getByRole('button', { name: '이 채팅에서 이 명령은 묻지 않기' }),
+  ).toHaveCount(0);
+  await heredoc.getByRole('button', { name: '거부' }).click();
 
   await emit(page, [
     {
@@ -342,6 +349,7 @@ test('approvals: once, for this chat, refused, and a question answered', async (
     { id: expect.any(String), request: 'r1', allow: true, answers: null },
     { id: expect.any(String), request: 'r2', allow: true, answers: null },
     { id: expect.any(String), request: 'r3', allow: false, answers: null },
+    { id: expect.any(String), request: 'r5', allow: false, answers: null },
     { id: expect.any(String), request: 'r4', allow: true, answers: { 'Which colour?': 'Blue' } },
   ]);
 });

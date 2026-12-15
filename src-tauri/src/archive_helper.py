@@ -248,7 +248,7 @@ def view(request):
     finally:os._exit(code)
 
 try:
-    request=json.loads(sys.stdin.buffer.readline(1024*1024))
+    request=json.loads(sys.stdin.buffer.readline(16*1024*1024))
     if request.get("operation") in ("list","read"):view(request)
     print(json.dumps(run(request),ensure_ascii=True))
 except Exception as error:

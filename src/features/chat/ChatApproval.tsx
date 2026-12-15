@@ -2,7 +2,7 @@ import { tr } from '../../lib/i18n';
 import { useState } from 'react';
 import type { ChatSession } from './chatSession';
 import type { ChatEdit, ChatItem, ChatQuestion } from './chatState';
-import { scopeText } from './chatText';
+import { approvalScope, scopeText } from './chatText';
 
 /** A file edit as removed and added lines. */
 export function EditLines({ edit }: { edit: ChatEdit }) {
@@ -183,13 +183,15 @@ export function ApprovalCard({
           >
             {tr('chat.chatApproval.approveThisOnce')}
           </button>
-          <button
-            type="button"
-            disabled={offline}
-            onClick={() => void session.answer(item.request, 'chat')}
-          >
-            {scopeText(item.tool)}
-          </button>
+          {approvalScope(item.tool, item.summary) && (
+            <button
+              type="button"
+              disabled={offline}
+              onClick={() => void session.answer(item.request, 'chat')}
+            >
+              {scopeText(item.tool)}
+            </button>
+          )}
           <button
             type="button"
             disabled={offline}

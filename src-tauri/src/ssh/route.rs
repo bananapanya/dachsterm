@@ -371,10 +371,18 @@ async fn authenticate_hop(
                 .await
                 .map_err(|_| UiText::key(MessageKey::SSH_PASSWORD_FAILED))
         } else {
-            let key = crate::ssh_keys::load(&p.key_path, &secret).map_err(|e| match e {
-                crate::ssh_keys::LoadError::Decode => UiText::key(MessageKey::SSH_DECODE_KEY),
-                crate::ssh_keys::LoadError::File(detail) => detail.into(),
-            })?;
+            // The file read and an encrypted key's KDF take up to seconds: off the async workers.
+            let (path, passphrase) = (p.key_path.clone(), secret.clone());
+            let key =
+                tokio::task::spawn_blocking(move || crate::ssh_keys::load(&path, &passphrase))
+                    .await
+                    .map_err(|_| UiText::key(MessageKey::SSH_DECODE_KEY))?
+                    .map_err(|e| match e {
+                        crate::ssh_keys::LoadError::Decode => {
+                            UiText::key(MessageKey::SSH_DECODE_KEY)
+                        }
+                        crate::ssh_keys::LoadError::File(detail) => detail.into(),
+                    })?;
             if forward_agent {
                 crate::agent_keys::keep_login(manager, id, &key);
             }

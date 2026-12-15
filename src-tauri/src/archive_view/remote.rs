@@ -21,10 +21,10 @@ use std::{
 };
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader, ReadBuf};
 
-const HELPER: &str = include_str!("../archive_helper.py");
+pub(crate) const HELPER: &str = include_str!("../archive_helper.py");
 /// Reads the helper from stdin, so the command line holds no quote or backslash for a login shell
 /// to read its own way, and stdin stays open: the helper ends when the channel closes.
-const BOOT: &str = "import sys;exec(sys.stdin.buffer.read(int(sys.argv[1])))";
+pub(crate) const BOOT: &str = "import sys;exec(sys.stdin.buffer.read(int(sys.argv[1])))";
 /// What a login shell's own files may print before the helper's first line.
 const NOISE_LIMIT: u64 = 64 * 1024;
 /// One line of the helper: 500 rows at most, each name written as ASCII escapes.

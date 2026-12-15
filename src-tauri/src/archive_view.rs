@@ -19,6 +19,7 @@ use tauri::{State, ipc::Channel};
 mod local;
 mod name;
 mod remote;
+pub(crate) use remote::{BOOT as HELPER_BOOT, HELPER};
 mod tar_archive;
 #[cfg(test)]
 mod test_archives;

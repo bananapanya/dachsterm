@@ -1,10 +1,12 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-12-14
+- 마지막 갱신: 2026-12-15
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
 ## 현재 상태
+
+- **전체 리뷰 수정(2026-12-15, `fix/review-hardening`)** — ProxyCommand의 `%h`·`%r`에 셸 문자나 `-`로 시작하는 호스트·사용자명이 들어가면 실행하지 않는다(`ssh/proxy_command.rs`). 압축·풀기(`archive.rs`)는 채널을 `OpenChannel`로 쥐어 시간 초과에도 닫고, 도우미를 표준 입력으로 보내 csh 로그인 셸에서도 돈다. 채팅의 "이 채팅에서 허용"은 첫 줄만 보이거나 잘린 명령(요약이 `…`로 끝남)을 기억하지 않고, 시작 중에 닫은 채팅은 시작이 끝나면 에이전트를 끝낸다. Windows AltGr(Ctrl+Alt)+N이 단축키로 잡히지 않는다. 로컬 파드 탭의 ACK 대기를 절전 복귀에 안전한 단계 수로 바꿨고, 암호화 키 복호화를 `spawn_blocking`으로 옮겼다. 서버 관리 로그 따라가기는 한 번 실패해도 계속하고, 모니터 오류는 다음 성공에서 지운다. 고치지 않은 발견은 [architecture-review](architecture-review.md) R1~R12. 검증(미커밋 작업 트리, macOS): `verify-macos.sh`의 web·ui·rust 단계 통과(Vitest 2,450, Playwright 1,138, Rust 1,224+105+1, clippy·fmt·npm audit). 단 lint는 저장소 밖 로컬 도구 파일(`.github/modernize/.runtime/`, git 무시)을 `--ignore-pattern`으로 뺐다. `probe:engine` PASS 75줄(실제 OpenSSH의 ZIP/TAR/TGZ 압축·풀기 왕복 포함). Windows 게이트와 AltGr 실제 키보드는 미확인
 
 - **GE.5·GE.6, CG.4~CG.6** — `useFileTabs.tsx`에서 원격 파일 이름을 원문으로 구분하고, `fileSave.ts`에서 저장 중 추가한 편집까지 저장해야 탭과 창이 닫히도록 고쳤다. `DetachedWindow.tsx`는 SSH에서만 파일 패널을 연다. `updates.rs`와 `UpdateSettings.tsx`는 다운로드와 설치를 나누고 파일·API 미저장 작업을 두 번 확인한다. 다운로드 중 업데이트 화면을 떠나면 설치를 보류한다. Mac 자동 게이트와 실제 SFTP·Telnet 검사를 통과했다. Windows, USB 시리얼 실물, 서명된 패키지 설치는 대기 중이다. [Mac 검증 기록](verification/macos-readiness.md#파일-탭과-분리-창).
 
@@ -35,6 +37,7 @@
 | 5.2 (M.*) | Mac 실기기. 자동으로 볼 수 있는 것은 끝났다 | 사람 확인: 한글 입력기, Finder 끌어 놓기, 파일 대화상자, OS 알림, 클립보드, 글라스 모양, Finder로 실행한 패키지 앱(M.3·M.4). 항목은 macos-readiness |
 | 5.1 | Windows 장애 측정(2026-12-03): blip·stall·blackhole·suspend·suspend-drop·quit-graceful·quit-kill, 연결 반복 150회, 출력 256MiB, 2GiB 업·다운로드 SHA 일치 통과. `link`는 Docker Desktop에서 연결이 끊기지 않아 장애가 걸리지 않았다. 60분 장시간은 서버 VM 시계가 건너뛴 초를 틱 개수에서 빼도록 검사를 고친 뒤(`64e97c5`) 통과했다(스트림당 3,577틱, 틱 번호 빈 곳 없음, RSS 31MiB). [기록](verification/windows-2026-12-02.md) | 실제 OS 절전·네트워크 전환, 실제 앱 대량 출력(사람) |
 | 5.1 | 사람 조작: Windows 물리 IME(조합·받침·vim·탭 전환·resize, M.32 한글 처리기가 조합에 끼어들지 않는지), OS 파일 선택·드롭, GUI 편집기 왕복, Windows 수동 체크리스트 M1~M10 | 사람 확인. [Windows 체크리스트](verification/windows-release-checklist.md) |
+| R1~R12 | 2026-12-15 리뷰에서 찾고 고치지 않은 버그. R1(하드 링크 없는 드라이브로 받기 실패)이 가장 크다 | [architecture-review](architecture-review.md#프로세스와-문서-실제-버그) |
 | T5 | `test:native` 분할 단계 실패 원인 미확인. 2026-12-14 `261dd1fb`에서 다시 `output('SPLIT_0')`로 실패했고(PASS 157줄 뒤), 그 SSH 화면에 `-bash: 24Recho: command not found`가 남았다. 원인은 그룹 입력 누출이었다. 로컬 명령 프롬프트(ConPTY)의 커서 위치 질의에 xterm이 보낸 응답(`ESC[행;열R`)이 그룹의 SSH 셸에 입력처럼 전달됐다. 고침: `inputOrigin.ts`가 xterm 코어의 `onUserInput`으로 사용자 입력을 구분한다. `session.sendOwn`과 `terminal_input`·`local_input`의 `group` 인자로 xterm 응답, 강조 규칙 응답, 셸 훅, 시작 명령은 자기 셸에만 보낸다. `test:native` 혼합 입력 단계에 SSH 쪽 명령이 깨지지 않았는지 보는 검사를 넣었다. 수정본은 Windows에서 `test:native`를 한 번에 통과했다(PASS 169줄, 분할 단계 포함). 누출이 분할 실패의 원인이었는지는 이 한 번으로 확정하지 않는다. FTPS `enter directory` 실패는 이후 재현되지 않았으나 고친 것은 아니다. 2026-12-03 부하 상태 재실행에서 bad authentication과 DX.9 프롬프트 이동이 각 1회 실패했고 3번째 실행에 PASS 77줄로 통과했다. 분할 단계 실패는 재현되지 않았다. 2026-12-05에는 `test:native`가 한 번에 통과했다(PASS 153줄, 60만 파일 찾기 중지 포함, [기록](verification/windows-2026-12-05.md)) | [native-test-flakiness](verification/native-test-flakiness.md) |
 | U4 후반 | 코드 정리 완료·`dev` 병합: FTP 탭은 xterm을 만들지 않고(`terminalScreen.ts`, `capabilities().terminal`), `session.ts` 밖의 종류 추론은 `session.kind`와 `localTargetOf`(`sessionKind.ts`)로 바꿨다. 터널 창의 서버 포트 보기가 파드 탭을 SSH 연결로 쓰던 결함도 고쳤다. FTP transport의 손 훅·Git 도우미·프로그램 안내는 꺼졌다. typecheck·lint·format, 관련 vitest, Playwright 10개 spec 115 통과(병합 전 브랜치). 범위 밖에서 본 FTPS 세션의 터미널 아이콘은 고쳤다(`isFtpProtocol`) | Windows 실제 앱에서 SSH·로컬·FTP·FTPS 탭 확인 완료(FTP 탭에 xterm 없음, 재접속 전후). 파드 셸 탭(열기, 연결 종료 뒤 트리로 복귀, 파드가 사라진 뒤 새 파드로 재접속, 분리 메뉴 없음)은 `test:kube-app`에 넣어 통과(2026-12-04). 남은 것: Mac |
 | S.7 | 수정·`dev` 병합: `session-bind`의 서명을 검증하고, 로그인 요청의 세션 ID가 검증된 바인딩과 같을 때만 카드에 호스트키를 보낸다(검증 전에는 행을 숨김). 서명이 틀린 바인딩, 이미 다른 키에 묶인 세션, 16개를 넘는 바인딩은 FAILURE로 답한다. `cargo test agent` 34, clippy·fmt, `agent-sign.spec` 9 통과(병합 전 브랜치) | Windows 실제 앱에서 서명 카드가 검증된 바인딩의 호스트키 지문을 보여 줌(`test:native`). 남은 것: Mac 실기기 |
@@ -85,14 +88,15 @@
 ## 다음 첫 행동
 
 1. `gh run list`로 최신 `main` CI와 `dev`의 `macOS clippy` 결과를 확인한다. 실패하면 다른 작업보다 먼저 고친다.
-2. CG.7의 분리 전후 자동 입력은 Windows 디버그 앱(`261dd1fb`)의 `npm run test:connect`로 확인했다(PASS 8줄: 재생 출력에 응답하지 않음, Telnet 분리 창, 프록시·인증서·ProxyCommand, W.2). DX.9 실패 표시(종료 코드, 빈 줄·성공 제외)와 프롬프트 이동은 같은 커밋의 `npm run test:native`에서 통과했다. 실패 표시에서 에이전트에게 묻는 초안(IX.5)은 Windows 실제 앱에서 보지 않았다. Mac은 M.15·M.42에서 사람이 실패 표시와 초안 내용을 확인한다. CG.6은 수정 빌드에서 파일과 API 요청을 각각 편집하고 미저장 상태로 설치가 차단되는지 먼저 확인한다. 저장 뒤 Mac과 Windows(NSIS)에서 서명된 시험 패키지 설치·재시작·세션 정리를 확인한다. 0.5.8 → 0.5.9 앱 ID 변경에 따른 데이터 폴더 교체 검증도 남았다([app-updates](verification/app-updates.md)).
-3. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 자동 검사로 볼 수 있는 것은 끝났고 사람 확인만 남았다. 우선순위: 한글 입력, 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, 우클릭 붙여넣기, 분리 창 `Cmd+W`.
-4. IX: 패키지 앱에서 OS 알림을 눌렀을 때의 동작(IX.0(1))을 본다. Mac 알림은 허용된 상태다. M.36은 새 사용자 계정이나 다른 Mac에 처음 설치할 때 알림이 뜨는지로 다시 본다. Windows에서는 같은 항목과 IX.2 팔레트의 키·IME를 본다. IX.4는 사람이 Mac `tauri dev`에서 트리 메뉴 `포트 포워딩…` → 브라우저로 열기 → 닫기를 본다(M.34). IX.6은 같은 자리에서 M.38을, IX.5는 로그인된 CLI 에이전트가 있는 서버로 M.42를 본다. IX.8은 M.44를 본다. IX.9는 구현·병합됐고 IX.10 문서도 끝났다. 남은 것은 IX.9의 실제 SSH·Mac 확인과 IX.10 회귀다. 클러스터는 `bash scripts/kube-fixture.sh <이름> up`으로 띄운다.
-5. 사람 확인을 모아 한 번에 한다: UI.1 OS 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, Windows 물리 IME.
-6. FX: 사람이 Mac `tauri dev`나 `.app`에서 파일 패널 주소줄의 한글 조합 중 `Enter`·`Tab`을 확인한다(M.35). 사람이 Mac `.app`에서 FX.2(M.39), FX.6(M.40), FX.3(M.41), FX.4(M.43), FX.5(M.45)를 본다. FX의 구현은 끝났다.
-7. AM: Mac에서 M.46을 본다. Claude Code가 있는 SSH 서버가 생기면 서버 세션 읽기를 확인한다.
-8. AW·GV: 구현과 Windows 실제 앱 확인은 끝났다. Mac에서 M.49~M.61을 보고, 실제 CLI가 있는 SSH 서버가 생기면 상태 훅 설치 뒤의 실제 턴과 에이전트 채널 왕복을 확인한다.
-9. AP.14는 Apple Silicon MacBook에서 `mac-verify`로 [수동 검증표](verification/api-workbench.md#ap14-수동-검증)의 폴더 선택·Keychain·Mock 바인드·WKWebView 대시보드를 확인하고 결과를 기록한다.
+2. R1: exFAT 디스크 이미지(`hdiutil create -fs ExFAT`)로 받기 실패를 재현하고, 덮어쓰지 않는 이름 바꾸기로 대체한다. 이어서 R3·R9 순서로 작은 항목을 고친다. Windows에서는 이번 리뷰 수정 중 AltGr+N을 실제 키보드로 본다.
+3. CG.7의 분리 전후 자동 입력은 Windows 디버그 앱(`261dd1fb`)의 `npm run test:connect`로 확인했다(PASS 8줄: 재생 출력에 응답하지 않음, Telnet 분리 창, 프록시·인증서·ProxyCommand, W.2). DX.9 실패 표시(종료 코드, 빈 줄·성공 제외)와 프롬프트 이동은 같은 커밋의 `npm run test:native`에서 통과했다. 실패 표시에서 에이전트에게 묻는 초안(IX.5)은 Windows 실제 앱에서 보지 않았다. Mac은 M.15·M.42에서 사람이 실패 표시와 초안 내용을 확인한다. CG.6은 수정 빌드에서 파일과 API 요청을 각각 편집하고 미저장 상태로 설치가 차단되는지 먼저 확인한다. 저장 뒤 Mac과 Windows(NSIS)에서 서명된 시험 패키지 설치·재시작·세션 정리를 확인한다. 0.5.8 → 0.5.9 앱 ID 변경에 따른 데이터 폴더 교체 검증도 남았다([app-updates](verification/app-updates.md)).
+4. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 자동 검사로 볼 수 있는 것은 끝났고 사람 확인만 남았다. 우선순위: 한글 입력, 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, 우클릭 붙여넣기, 분리 창 `Cmd+W`.
+5. IX: 패키지 앱에서 OS 알림을 눌렀을 때의 동작(IX.0(1))을 본다. Mac 알림은 허용된 상태다. M.36은 새 사용자 계정이나 다른 Mac에 처음 설치할 때 알림이 뜨는지로 다시 본다. Windows에서는 같은 항목과 IX.2 팔레트의 키·IME를 본다. IX.4는 사람이 Mac `tauri dev`에서 트리 메뉴 `포트 포워딩…` → 브라우저로 열기 → 닫기를 본다(M.34). IX.6은 같은 자리에서 M.38을, IX.5는 로그인된 CLI 에이전트가 있는 서버로 M.42를 본다. IX.8은 M.44를 본다. IX.9는 구현·병합됐고 IX.10 문서도 끝났다. 남은 것은 IX.9의 실제 SSH·Mac 확인과 IX.10 회귀다. 클러스터는 `bash scripts/kube-fixture.sh <이름> up`으로 띄운다.
+6. 사람 확인을 모아 한 번에 한다: UI.1 OS 배율, FV.6 실제 문서, W.1 구형 WebView2 PC, Windows 물리 IME.
+7. FX: 사람이 Mac `tauri dev`나 `.app`에서 파일 패널 주소줄의 한글 조합 중 `Enter`·`Tab`을 확인한다(M.35). 사람이 Mac `.app`에서 FX.2(M.39), FX.6(M.40), FX.3(M.41), FX.4(M.43), FX.5(M.45)를 본다. FX의 구현은 끝났다.
+8. AM: Mac에서 M.46을 본다. Claude Code가 있는 SSH 서버가 생기면 서버 세션 읽기를 확인한다.
+9. AW·GV: 구현과 Windows 실제 앱 확인은 끝났다. Mac에서 M.49~M.61을 보고, 실제 CLI가 있는 SSH 서버가 생기면 상태 훅 설치 뒤의 실제 턴과 에이전트 채널 왕복을 확인한다.
+10. AP.14는 Apple Silicon MacBook에서 `mac-verify`로 [수동 검증표](verification/api-workbench.md#ap14-수동-검증)의 폴더 선택·Keychain·Mock 바인드·WKWebView 대시보드를 확인하고 결과를 기록한다.
 
 ## 기능 영역별 상태
 

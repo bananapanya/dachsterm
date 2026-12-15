@@ -56,6 +56,7 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
         if (alive) {
           setView(data);
           setNow(Date.now());
+          setError('');
         }
       } catch (e) {
         if (alive) setError(errorText(e));

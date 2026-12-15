@@ -44,7 +44,7 @@ pub(crate) async fn open(
         });
     };
     let Some(proxy) = proxy.endpoint() else {
-        let command = proxy_command::expand(proxy.command().unwrap_or(""), p);
+        let command = proxy_command::expand(proxy.command().unwrap_or(""), p)?;
         let (stream, stderr) = proxy_command::spawn(&command)?;
         return Ok(Opened {
             stream: Box::new(stream),
