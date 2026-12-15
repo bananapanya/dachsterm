@@ -435,7 +435,7 @@ export function App() {
         <TitleBar
           fail={setError}
           center={<CommandCenter run={actions.runAction} />}
-          end={<HeaderActions run={actions.run} chat={chats.launcher} />}
+          end={<HeaderActions run={actions.run} chat={chats.launcher} fail={setError} />}
         >
           <HeaderMenus
             sidebarOpen={sidebar.open}

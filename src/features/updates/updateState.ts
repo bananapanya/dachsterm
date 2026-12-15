@@ -67,6 +67,46 @@ export function checkedText(checked: number, now = new Date()) {
     : `${at.toLocaleDateString(getLocale())} ${time}`;
 }
 
+/** The title bar notice's words for a phase that `pendingVersion` names. */
+export function badgeText(phase: UpdatePhase, version: string) {
+  switch (phase.state) {
+    case 'downloading': {
+      const percent = progressPercent(phase);
+      return percent === null
+        ? tr('updates.updateBadge.downloading')
+        : tr('updates.updateBadge.downloadingPercent', { percent });
+    }
+    case 'ready':
+      return tr('updates.updateBadge.ready', { version });
+    case 'installing':
+      return tr('updates.updateBadge.installing');
+    default:
+      return tr('updates.updateBadge.newVersion', { version });
+  }
+}
+
+/** Settings → 업데이트's status line: the running version, then what the last check found. */
+export function statusLine({ current, phase }: UpdateStatus) {
+  const head = tr('updates.updateSettings.currentVersion', { version: current });
+  const found = (() => {
+    switch (phase.state) {
+      case 'idle':
+        return null;
+      case 'checking':
+        return tr('updates.updateSettings.checkingForNewVersion');
+      case 'latest':
+        return tr('updates.updateSettings.latestVersionLastChecked', {
+          value1: checkedText(phase.checked),
+        });
+      case 'failed':
+        return phase.message;
+      default:
+        return tr('updates.updateSettings.newVersion', { version: phase.version });
+    }
+  })();
+  return found ? `${head} · ${found}` : head;
+}
+
 let current: UpdateStatus | null = null;
 const listeners = new Set<() => void>();
 function publish(next: UpdateStatus) {

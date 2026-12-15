@@ -2,12 +2,7 @@ import { tr } from '../../lib/i18n';
 import { useEffect } from 'react';
 import { Icon } from '../../components/Icon';
 import { requestSettings } from '../../lib/settingsRequest';
-import {
-  pendingVersion,
-  progressPercent,
-  startAutomaticChecks,
-  useUpdateStatus,
-} from './updateState';
+import { badgeText, pendingVersion, startAutomaticChecks, useUpdateStatus } from './updateState';
 import './updates.css';
 
 /**
@@ -19,22 +14,12 @@ export function UpdateBadge() {
   useEffect(() => startAutomaticChecks(), []);
   const version = status && pendingVersion(status.phase);
   if (!status || !version) return null;
-  const { phase } = status;
-  const percent = phase.state === 'downloading' ? progressPercent(phase) : null;
-  const text =
-    phase.state === 'installing'
-      ? tr('updates.updateBadge.installing', { version })
-      : phase.state === 'downloading'
-        ? tr('updates.updateBadge.downloading', {
-            version,
-            value2: percent === null ? '' : ` ${percent}%`,
-          })
-        : tr('updates.updateBadge.newVersion', { version });
+  const text = badgeText(status.phase, version);
   return (
     <button
       className="update-badge"
       aria-label={text}
-      title={`${text} · ${tr('updates.updateBadge.installFromSettingsUpdate')}`}
+      title={tr('updates.updateBadge.tooltip', { version })}
       onClick={() => requestSettings({ section: 'update' })}
     >
       <Icon name="download" size={14} />

@@ -4,15 +4,8 @@ import { SettingGroup } from '../components/SettingRows';
 import { loadUpdates, useUpdateStatus } from '../features/updates/updateState';
 import { useLocale, useTranslation } from '../lib/i18n';
 import { call, desktop, errorText } from '../lib/ipc';
+import { appLinks, repository } from './appLinks';
 import './aboutSettings.css';
-
-const website = {
-  ko: 'https://bananapanya.com/apps/dachsterm/',
-  en: 'https://bananapanya.com/en/apps/dachsterm/',
-};
-const repository = 'bananapanya/dachsterm';
-const repositoryUrl = `https://github.com/${repository}`;
-const sponsorUrl = 'https://github.com/sponsors/splatoon-git';
 
 /** Settings → 정보: what the app is, its version, where its source and support are, and how to sponsor it. */
 export function AboutSettings() {
@@ -27,25 +20,27 @@ export function AboutSettings() {
     setError('');
     void call('url_open', { url }).catch((e) => setError(errorText(e)));
   };
+  // The shared order of every app's About links: website, GitHub, contact, sponsor, then what
+  // only this app needs.
   const links = [
-    { label: t('app.aboutSettings.website'), text: 'bananapanya.com', url: website[locale] },
-    { label: 'GitHub', text: repository, url: repositoryUrl },
+    {
+      label: t('app.aboutSettings.website'),
+      text: 'bananapanya.com',
+      url: appLinks.website(locale),
+    },
+    { label: 'GitHub', text: repository, url: appLinks.github },
     {
       label: t('app.aboutSettings.contact'),
       text: t('app.aboutSettings.issues'),
-      url: `${repositoryUrl}/issues`,
+      url: appLinks.issues,
     },
-    {
-      label: t('app.aboutSettings.license'),
-      text: 'Apache License 2.0',
-      url: `${repositoryUrl}/blob/main/LICENSE`,
-    },
+    { label: t('app.aboutSettings.sponsor'), text: 'GitHub Sponsors', url: appLinks.sponsor },
+    { label: t('app.aboutSettings.license'), text: 'Apache License 2.0', url: appLinks.license },
     {
       label: t('app.aboutSettings.openSource'),
       text: t('app.aboutSettings.viewNotices'),
-      url: `${repositoryUrl}/blob/main/licenses/THIRD_PARTY_NOTICES.txt`,
+      url: appLinks.notices,
     },
-    { label: t('app.aboutSettings.sponsor'), text: 'GitHub Sponsors', url: sponsorUrl },
   ];
   return (
     <div className="about-settings">

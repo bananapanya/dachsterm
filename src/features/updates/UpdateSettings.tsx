@@ -4,7 +4,6 @@ import { SettingGroup, SettingRow } from '../../components/SettingRows';
 import { desktop, errorText } from '../../lib/ipc';
 import {
   checkUpdates,
-  checkedText,
   installUpdate,
   isBusy,
   loadUpdates,
@@ -12,6 +11,7 @@ import {
   progressText,
   separateError,
   setAutoUpdates,
+  statusLine,
   useUpdateStatus,
   type UpdatePhase,
 } from './updateState';
@@ -25,20 +25,12 @@ function PhaseView({
   install: (phase: Extract<UpdatePhase, { state: 'available' | 'ready' }>) => void;
 }) {
   switch (phase.state) {
+    // The status line above says these.
     case 'idle':
-      return null;
     case 'checking':
-      return <p role="status">{tr('updates.updateSettings.checkingForNewVersion')}</p>;
     case 'latest':
-      return (
-        <p role="status">
-          {richText('updates.updateSettings.latestVersionLastChecked', {
-            value1: checkedText(phase.checked),
-          })}
-        </p>
-      );
     case 'failed':
-      return <p role="alert">{phase.message}</p>;
+      return null;
     case 'installing':
       return (
         <p role="status">
@@ -92,7 +84,10 @@ function PhaseView({
   }
 }
 
-/** Settings → 업데이트: the version, the automatic check, and installing what it found. */
+/**
+ * Settings → 업데이트: the automatic check, a check now, the version and what the last check found,
+ * and installing what it found.
+ */
 export function UpdateSettings({ restartBlocked }: { restartBlocked: () => boolean }) {
   const status = useUpdateStatus();
   const [error, setError] = useState('');
@@ -129,9 +124,6 @@ export function UpdateSettings({ restartBlocked }: { restartBlocked: () => boole
   return (
     <div className="update-settings">
       <SettingGroup title={tr('updates.updateSettings.version')}>
-        <SettingRow label={tr('updates.updateSettings.currentVersion')}>
-          <span className="update-version">{status.current}</span>
-        </SettingRow>
         <SettingRow label={tr('updates.updateSettings.autoCheckForNewVersion')}>
           <input
             type="checkbox"
@@ -141,6 +133,15 @@ export function UpdateSettings({ restartBlocked }: { restartBlocked: () => boole
             onChange={(e) => run(() => setAutoUpdates(e.target.checked))}
           />
         </SettingRow>
+        {/* Not a SettingRow: its <label> would rename the button to the status line. */}
+        <div className="setting-row">
+          <span role={status.phase.state === 'failed' ? 'alert' : 'status'}>
+            {statusLine(status)}
+          </span>
+          <button disabled={busy || blocked} onClick={() => run(() => checkUpdates(false))}>
+            {tr('updates.updateSettings.checkNow')}
+          </button>
+        </div>
       </SettingGroup>
       <p className="field-help">{tr('updates.updateSettings.enabledWhenTheAppStarts')}</p>
       {status.unavailable && <p className="update-unavailable">{status.unavailable}</p>}
@@ -149,11 +150,6 @@ export function UpdateSettings({ restartBlocked }: { restartBlocked: () => boole
         install={(phase) => run(() => installUpdate(phase, mayRestart))}
       />
       {separateError(status.phase, error) && <p role="alert">{error}</p>}
-      <div className="form-actions">
-        <button disabled={busy || blocked} onClick={() => run(() => checkUpdates(false))}>
-          {tr('updates.updateSettings.checkNow')}
-        </button>
-      </div>
     </div>
   );
 }

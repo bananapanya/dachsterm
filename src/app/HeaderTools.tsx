@@ -8,6 +8,7 @@ import { InstallLocationPrompt } from '../features/updates/InstallLocationPrompt
 import { tr, useTranslation } from '../lib/i18n';
 import { desktop } from '../lib/ipc';
 import { shortcutOf, type ActionId } from './actionCatalog';
+import { useAppMenu } from './appMenu';
 import type { AppShortcut } from './appShortcuts';
 
 function IconButton({
@@ -121,16 +122,22 @@ export function HeaderMenus({
   );
 }
 
-/** Right of the title bar: what used to sit in the view and tools menus, one icon each. */
+/**
+ * Right of the title bar: what used to sit in the view and tools menus, one icon each. Like the
+ * update notice here, the macOS menu bar's About, update and help items belong to the main window.
+ */
 export function HeaderActions({
   run,
   chat,
+  fail,
 }: {
   run: (shortcut: AppShortcut) => void;
   /** The agent chat launcher, which keeps its own popover. */
   chat: ReactNode;
+  fail: (message: string) => void;
 }) {
   const t = useTranslation();
+  useAppMenu(fail);
   return (
     <>
       <UpdateBadge />

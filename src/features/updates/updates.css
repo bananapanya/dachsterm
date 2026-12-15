@@ -2,9 +2,6 @@
   display: grid;
   gap: var(--space-sm);
 }
-.update-version {
-  font-family: var(--font-mono);
-}
 .update-unavailable {
   color: var(--color-status-warning);
 }
@@ -34,13 +31,18 @@
 .update-progress progress {
   width: 100%;
 }
-/* The title bar notice. Only there while a new version waits, so it may stand out. */
+/* The title bar notice: an accent pill, there only while a new version waits, so it may stand out. */
 .tools > .update-badge {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xxs);
-  color: var(--color-action-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-action-primary);
+  color: var(--color-text-on-action);
   font-weight: var(--font-weight-semibold);
+}
+.tools > .update-badge:hover {
+  background: color-mix(in srgb, var(--color-action-primary) 88%, var(--color-text-primary));
 }
 .install-location-source {
   color: var(--color-text-secondary);

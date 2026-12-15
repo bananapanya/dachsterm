@@ -162,6 +162,12 @@ function SettingsWindow({
   const installing = useUpdateStatus()?.phase.state === 'installing';
   const label = (entry: Entry) => (entry.label === 'Git' ? entry.label : t(entry.label));
   const [section, setSection] = useState<SettingsSection>(() => request?.section ?? readSection());
+  // A request while the window is open, such as from the macOS menu bar, moves to its category.
+  const [requested, setRequested] = useState(request);
+  if (request !== requested) {
+    setRequested(request);
+    if (request) setSection(request.section);
+  }
   const narrow = useNarrowViewport();
   const panel = useRef<HTMLElement>(null);
   useLayoutEffect(() => {

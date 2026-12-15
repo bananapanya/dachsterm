@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 const repository = 'https://github.com/bananapanya/dachsterm';
+// The shared order of the apps' About links: website, GitHub, contact, sponsor, then the license.
 const links = [
   ['bananapanya.com', 'https://bananapanya.com/apps/dachsterm/'],
   ['bananapanya/dachsterm', repository],
   ['GitHub 이슈', `${repository}/issues`],
+  ['GitHub Sponsors', 'https://github.com/sponsors/splatoon-git'],
   ['Apache License 2.0', `${repository}/blob/main/LICENSE`],
   ['고지 보기', `${repository}/blob/main/licenses/THIRD_PARTY_NOTICES.txt`],
-  ['GitHub Sponsors', 'https://github.com/sponsors/splatoon-git'],
 ];
 
 test('settings show what the app is, its version and where to get in touch', async ({
@@ -43,6 +44,14 @@ test('settings show what the app is, its version and where to get in touch', asy
     .poll(() => page.evaluate(() => (window as unknown as { opened: string[] }).opened))
     .toEqual(links.map(([, url]) => url));
   await expect(panel.getByRole('alert')).toHaveCount(0);
+  await expect(panel.locator('.setting-row > span')).toHaveText([
+    '웹사이트',
+    'GitHub',
+    '문의',
+    '후원하기',
+    '라이선스',
+    '오픈소스 고지',
+  ]);
 });
 
 test('the about links need the desktop app', async ({ page }) => {

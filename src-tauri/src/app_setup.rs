@@ -28,7 +28,10 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     );
     ui_text::load_locale(&store);
     #[cfg(target_os = "macos")]
-    app.set_menu(crate::macos_menu::build(app.handle())?)?;
+    {
+        app.set_menu(crate::macos_menu::build(app.handle())?)?;
+        app.on_menu_event(crate::macos_menu::on_event);
+    }
     git_config::program::load(&store);
     let transfers = Arc::new(sftp::Transfers::default());
     transfers
