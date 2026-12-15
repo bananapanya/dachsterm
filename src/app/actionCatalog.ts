@@ -207,12 +207,17 @@ export const sameShortcut = (a: AppShortcut, b: AppShortcut) =>
 export const actionFor = (shortcut: AppShortcut) =>
   entries.find((entry) => entry.shortcut && sameShortcut(entry.shortcut, shortcut));
 
-type Keys = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
+type Keys = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> &
+  Partial<Pick<KeyboardEvent, 'getModifierState'>>;
 
+// Windows reports AltGr as Ctrl+Alt: AltGr+N types a letter on some layouts, never a shortcut.
 export const pressed = (keys: KeyBinding, e: Keys) =>
   e.code === keys.code &&
   (keys.plain ||
-    ((e.ctrlKey || e.metaKey) && e.shiftKey === !!keys.shift && e.altKey === !!keys.alt));
+    (!e.getModifierState?.('AltGraph') &&
+      (e.ctrlKey || e.metaKey) &&
+      e.shiftKey === !!keys.shift &&
+      e.altKey === !!keys.alt));
 
 const keyNames: Record<string, string> = {
   Comma: ',',

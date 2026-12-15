@@ -847,6 +847,7 @@
   "native.proxy.verifyProxyHostPortAnd": "Check the proxy host, port, and username. The username must be 255 bytes or less.",
   "native.proxyCommand.cannotExecuteProxyCommand": "Cannot execute proxy command: {value1}",
   "native.proxyCommand.unableToOpenInputOutput": "Cannot open input/output for proxy command.",
+  "native.proxyCommand.unsafeHostOrUser": "The host or user name substituted into the proxy command contains shell characters or spaces, or starts with \"-\". Check the session's host and user name.",
   "native.putty.puttyLoopbackTunnelReceptionIs": "PuTTY putty loopback receive tunnel was excluded.",
   "native.putty.puttyPpkKeysAreNot": "PuTTY PPK keys are not automatically converted. Export your PuTTY key as an OpenSSH key using PuTTYgen, then specify the key path in the session.",
   "native.putty.puttySessionsUsingProtocolsOther": "Excluded SSH and Telnet session protocols from PuTTY.",

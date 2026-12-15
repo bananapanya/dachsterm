@@ -28,7 +28,8 @@ export type AppShortcut =
   | { name: 'palette' }
   | { name: 'settings' };
 
-type Keys = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
+type Keys = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> &
+  Partial<Pick<KeyboardEvent, 'getModifierState'>>;
 
 /**
  * Command+W closes the focused tab, as in other Mac apps, and with no tab left the window. The menu

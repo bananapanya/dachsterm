@@ -216,11 +216,12 @@ const editTools = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 /**
  * What "allow for this chat" covers: every file edit, the same command again, or the same tool.
  * The agent's own way of widening a permission did not hold in this mode (AC.5 measurement), so
- * the app remembers it for the chat instead.
+ * the app remembers it for the chat instead. A command summary ending in `…` left lines or a long
+ * tail out, and a later command with the same start could differ there: it is never remembered.
  */
-export function approvalScope(tool: string, summary: string) {
+export function approvalScope(tool: string, summary: string): string | null {
   if (editTools.has(tool)) return 'edit';
-  if (tool === 'Bash') return `Bash ${summary}`;
+  if (tool === 'Bash') return summary.endsWith('…') ? null : `Bash ${summary}`;
   return tool;
 }
 

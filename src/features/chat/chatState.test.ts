@@ -210,6 +210,8 @@ describe('chat state', () => {
     expect(ended.items.at(-1)).toMatchObject({ kind: 'approval', status: 'expired' });
     expect(approvalScope('Edit', '/a')).toBe(approvalScope('Write', '/b'));
     expect(approvalScope('Bash', 'npm test')).not.toBe(approvalScope('Bash', 'rm -rf /'));
+    // A heredoc's first line, or a cut-off command, would also cover a different rest.
+    expect(approvalScope('Bash', "python3 - <<'EOF'…")).toBeNull();
   });
 
   it('keeps a turn and its approval through a lost connection, to go on after reconnecting', () => {

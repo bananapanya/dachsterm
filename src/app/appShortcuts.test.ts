@@ -30,6 +30,13 @@ describe('app shortcuts', () => {
     });
   });
 
+  it('leaves AltGr letters to the focused field', () => {
+    // Windows reports AltGr as Ctrl+Alt; AltGr+N types a letter on some layouts.
+    const altGr = { ...key('KeyN', { ctrl: true, alt: true }), getModifierState: () => true };
+    expect(appShortcut(altGr)).toBeNull();
+    expect(appShortcut(key('KeyN', { ctrl: true, alt: true }))).toEqual({ name: 'newApi' });
+  });
+
   it('leaves shell and editor keys to the terminal', () => {
     for (const code of ['KeyF', 'KeyB', 'KeyM', 'Backslash', 'KeyC', 'KeyV'])
       expect(appShortcut(key(code, { ctrl: true }))).toBeNull();

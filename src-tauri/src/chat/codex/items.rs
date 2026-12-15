@@ -1,5 +1,5 @@
 //! Codex thread items and the requests that wait for the user, as chat events.
-use super::{MAX_DETAIL, MAX_OUTPUT, MAX_SUMMARY, Reader, cut, text};
+use super::{MAX_DETAIL, MAX_OUTPUT, MAX_SUMMARY, Reader, cut, first_line, text};
 use crate::chat::event::{ChatEvent, Question, QuestionOption};
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
@@ -20,7 +20,7 @@ pub(super) fn unwrapped(command: &str) -> String {
 }
 
 fn line_of(text: &str) -> String {
-    cut(text.lines().next().unwrap_or_default(), MAX_SUMMARY)
+    first_line(text, MAX_SUMMARY)
 }
 
 /// An MCP result's text blocks.

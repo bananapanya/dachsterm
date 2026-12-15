@@ -79,12 +79,12 @@ function Inspector({
     async function load() {
       try {
         const report = await call<Report>('server_inspect', { id, query });
-        if (!active) return;
-        setResult({ query, revision, report });
-        if (follow && logs) timer = setTimeout(() => void load(), 3000);
+        if (active) setResult({ query, revision, report });
       } catch (e) {
         if (active) setResult({ query, revision, error: errorText(e) });
       }
+      // A failed read is tried again too: one refused channel must not end following for good.
+      if (active && follow && logs) timer = setTimeout(() => void load(), 3000);
     }
     void load();
     return () => {

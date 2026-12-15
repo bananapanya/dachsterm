@@ -350,12 +350,15 @@ async fn start_local(
                     failed = true;
                     break;
                 }
-                let until = std::time::Instant::now() + Duration::from_secs(30);
+                // 3000 counted 10ms steps, not a deadline on the clock: after the PC wakes from
+                // sleep the clock has moved on, and the window has not drawn the frame yet.
+                let mut steps = 0;
                 while *ack.borrow() < seq && !*stop.borrow() {
-                    if std::time::Instant::now() > until {
+                    if steps == 3000 {
                         failed = true;
                         break;
                     }
+                    steps += 1;
                     std::thread::sleep(Duration::from_millis(10));
                 }
                 if failed {

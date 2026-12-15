@@ -190,6 +190,17 @@ pub(super) fn cut(text: &str, limit: usize) -> String {
     kept
 }
 
+/// The first line of `text`, ending in `…` when anything was left out: a later line or the end of
+/// a long one. An approval remembered for the chat never covers a summary that ends in `…`.
+pub(super) fn first_line(text: &str, limit: usize) -> String {
+    let line = text.lines().next().unwrap_or_default();
+    let mut kept = cut(line, limit);
+    if line.len() < text.trim_end().len() && !kept.ends_with('…') {
+        kept.push('…');
+    }
+    kept
+}
+
 /// One line that says what a tool call is about: its command, file, pattern or address.
 pub(super) fn summary(name: &str, input: &Value) -> String {
     let field = |key: &str| input.get(key).and_then(Value::as_str);
@@ -205,7 +216,7 @@ pub(super) fn summary(name: &str, input: &Value) -> String {
     }
     .or_else(|| input.as_object()?.values().find_map(Value::as_str))
     .unwrap_or_default();
-    cut(chosen.lines().next().unwrap_or_default(), MAX_SUMMARY)
+    first_line(chosen, MAX_SUMMARY)
 }
 
 pub(super) fn edit_of(name: &str, input: &Value) -> Option<Edit> {
@@ -707,10 +718,17 @@ mod tests {
         );
     }
 
+    // Anything left out ends the summary in `…`, so no approval for the chat covers it.
     #[test]
     fn a_command_is_summed_up_by_its_first_line() {
         let input = json!({ "command": "cd /w\nnpm test", "description": "run" });
-        assert_eq!(summary("Bash", &input), "cd /w");
+        assert_eq!(summary("Bash", &input), "cd /w…");
+        let bash = |command: &str| summary("Bash", &json!({ "command": command }));
+        assert_eq!(bash("npm test\n"), "npm test");
+        assert_eq!(
+            bash(&"a".repeat(300)),
+            format!("{}…", "a".repeat(MAX_SUMMARY))
+        );
         assert_eq!(summary("Unknown", &json!({ "x": "y" })), "y");
     }
 

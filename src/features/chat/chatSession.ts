@@ -141,19 +141,9 @@ export class ChatSession {
   }
 
   /** Reads a server chat from the history again from the start, where its runner still is. */
-  private async reopen(connection: string) {
+  private reopen(connection: string) {
     this.reopening = false;
-    this.set({ ...this.state, phase: 'starting' });
-    const token = this.reading + 1;
-    try {
-      await call('chat_reopen', { id: this.id, connection, onEvent: this.channel() });
-      this.started = true;
-      if (this.reading === token && this.state.phase === 'starting')
-        this.set({ ...this.state, phase: 'ready' });
-    } catch (e) {
-      if (this.reading === token)
-        this.set(withNotice({ ...this.state, phase: 'ended' }, 'error', errorText(e)));
-    }
+    return this.begin('chat_reopen', (onEvent) => ({ id: this.id, connection, onEvent }));
   }
 
   /**
@@ -208,7 +198,7 @@ export class ChatSession {
       if (
         event.kind === 'approvalAsked' &&
         !event.questions.length &&
-        this.trusted.has(approvalScope(event.tool, event.summary))
+        this.trusted.has(approvalScope(event.tool, event.summary) ?? '')
       )
         void this.answer(event.request, 'allow', { auto: true });
       // The context use changes with every turn; the agent answers in its own time.
@@ -219,16 +209,26 @@ export class ChatSession {
   }
 
   /** Starts the agent: on a server through `connection`, or on this PC when it is null. */
-  private async start(connection: string | null) {
+  private start(connection: string | null) {
+    const { id, folder, program, startWith, resume } = this;
+    const args = { id, folder, program, start: { ...startWith, resume } };
+    if (connection)
+      return this.begin('chat_start', (onEvent) => ({ ...args, connection, onEvent }));
+    return this.begin('chat_start_local', (onEvent) => ({ ...args, onEvent }));
+  }
+
+  /** Runs `command`, which starts or reopens the agent to read into a new channel. */
+  private async begin(
+    command: string,
+    args: (onEvent: Channel<ChatEvent>) => Record<string, unknown>,
+  ) {
     this.set({ ...this.state, phase: 'starting' });
     // Taken before the channel, which cannot be made outside the desktop app.
     const token = this.reading + 1;
     try {
-      const { id, folder, program, startWith, resume } = this;
-      const start = { ...startWith, resume };
-      const args = { id, folder, program, start, onEvent: this.channel() };
-      if (connection) await call('chat_start', { ...args, connection });
-      else await call('chat_start_local', args);
+      await call(command, args(this.channel()));
+      // Closed while starting: the backend had no chat to close then, so the agent is ended now.
+      if (this.closed) return void call('chat_close', { id: this.id }).catch(() => {});
       this.started = true;
       if (this.reading === token && this.state.phase === 'starting')
         this.set({ ...this.state, phase: 'ready' });
@@ -307,7 +307,8 @@ export class ChatSession {
     const id = this.id;
     const item = this.state.items.find((i) => i.kind === 'approval' && i.request === request);
     if (!this.live() || item?.kind !== 'approval' || item.status !== 'pending') return;
-    if (decision === 'chat') this.trusted.add(approvalScope(item.tool, item.summary));
+    const scope = decision === 'chat' ? approvalScope(item.tool, item.summary) : null;
+    if (scope) this.trusted.add(scope);
     const allow = decision !== 'deny';
     const answer = extra.answers ? Object.values(extra.answers).join(' · ') : '';
     this.set(
