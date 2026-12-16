@@ -55,6 +55,7 @@
     "test:named-workspace": "node scripts/test-named-workspace-native.mjs",
     "test:last-work": "node scripts/test-last-work-native.mjs",
     "test:folder-favorites": "node scripts/test-folder-favorites-native.mjs",
+    "measure:app": "node scripts/measure-app.mjs",
     "test:app-resources": "node scripts/test-app-resources-native.mjs",
     "test:api-ssh": "node scripts/run-engine-probe.mjs --native --api-only",
     "test:api-native": "node scripts/test-api-collections-native.mjs",

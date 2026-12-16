@@ -1,5 +1,5 @@
-import { useSyncExternalStore, type ComponentProps } from 'react';
-import { KubeWorkspace, type KubeCopyResult } from '../features/kube/KubeWorkspace';
+import { lazy, Suspense, useSyncExternalStore, type ComponentProps } from 'react';
+import type { KubeCopyResult } from '../features/kube/KubeWorkspace';
 import { kubeDisplay } from '../features/kube/kubeModel';
 import { LocalCluster } from '../features/kube/localCluster';
 import type { PodTerminalRequest } from '../features/kube/podShell';
@@ -9,7 +9,12 @@ import type { TerminalSession } from '../features/terminal/session';
 import { capabilities } from '../features/terminal/sessionKind';
 import { shellFacts, shellReadiness, typeInTerminal } from '../features/terminal/shellReadiness';
 import { SessionTerminal } from './SessionTerminal';
+import { tr } from '../lib/i18n';
 import './sessionPane.css';
+
+const KubeWorkspace = lazy(async () => ({
+  default: (await import('../features/kube/KubeWorkspace')).KubeWorkspace,
+}));
 
 type TerminalProps = ComponentProps<typeof SessionTerminal>;
 type KubeProps = TerminalProps & { openPodTerminal: (request: PodTerminalRequest) => void };
@@ -61,22 +66,24 @@ function KubeOrTerminal({ openPodTerminal, ...props }: KubeProps) {
     <div className="session-pane">
       {display !== 'off' && (
         <LocalCluster.Provider value={session.kind === 'local'}>
-          <KubeWorkspace
-            key={session.connectionId}
-            connectionId={session.connectionId}
-            persist={session.profile.workspace === 'kubernetes'}
-            session={session.profile.id}
-            sessionName={session.profile.name}
-            tabId={session.tabId}
-            visible={active}
-            focused={focused ?? false}
-            display={display}
-            showTerminal={() => session.view.set({ kubeTerminal: true })}
-            showWorkspace={() => session.view.set({ kubeTerminal: false })}
-            copy={(command) => copyInto(session, command)}
-            focusPod={view.kubeFocus}
-            openTerminal={openPodTerminal}
-          />
+          <Suspense fallback={terminalShown ? null : <p>{tr('app.app.preparing')}</p>}>
+            <KubeWorkspace
+              key={session.connectionId}
+              connectionId={session.connectionId}
+              persist={session.profile.workspace === 'kubernetes'}
+              session={session.profile.id}
+              sessionName={session.profile.name}
+              tabId={session.tabId}
+              visible={active}
+              focused={focused ?? false}
+              display={display}
+              showTerminal={() => session.view.set({ kubeTerminal: true })}
+              showWorkspace={() => session.view.set({ kubeTerminal: false })}
+              copy={(command) => copyInto(session, command)}
+              focusPod={view.kubeFocus}
+              openTerminal={openPodTerminal}
+            />
+          </Suspense>
         </LocalCluster.Provider>
       )}
       <SessionTerminal

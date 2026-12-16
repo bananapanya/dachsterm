@@ -1,6 +1,7 @@
 /**
  * A value read from the backend on an interval and shared by everything that watches it. A
- * request is sent only after the previous one returns, and polling stops when nothing watches.
+ * request is sent only after the previous one returns, and polling stops when nothing watches. A
+ * hidden window shows nothing, so its polling waits until the window is seen again.
  */
 export class Poller<T> {
   value: T;
@@ -31,6 +32,7 @@ export class Poller<T> {
       if (!this.listeners.size) {
         clearTimeout(this.timer);
         this.timer = undefined;
+        globalThis.document?.removeEventListener('visibilitychange', this.seen);
         this.options.idle?.();
       }
     };
@@ -62,11 +64,14 @@ export class Poller<T> {
         if (this.listeners.size && !this.timer)
           this.timer = setTimeout(() => {
             this.timer = undefined;
-            void this.poll();
+            if (globalThis.document?.hidden)
+              document.addEventListener('visibilitychange', this.seen, { once: true });
+            else void this.poll();
           }, this.options.interval);
       });
     return this.inFlight;
   }
+  private readonly seen = () => void this.refresh();
   private publish(value: T) {
     if (this.options.equal?.(this.value, value)) return;
     this.value = value;

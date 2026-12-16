@@ -12,7 +12,8 @@ import { InputQueue } from './inputQueue';
 import { InbandTransfer } from './inbandTransfer';
 import { capabilities } from './sessionKind';
 import { createScreen, type TerminalScreen } from './terminalScreen';
-import type { SessionEvent as Event, SessionState } from './sessionTypes';
+import type { SessionState } from './sessionTypes';
+import { sessionEvent, type SessionMessage } from './terminalFrame';
 export type { LocalCatalog, LocalTarget, SessionState } from './sessionTypes';
 import { podTransport, remoteTransport, type TerminalTransport } from './transport';
 import { Channel } from '@tauri-apps/api/core';
@@ -171,7 +172,7 @@ export class TerminalSession {
   });
   private replaying = false;
   private readonly replayScrubber = new ReplayHookScrubber();
-  private channel?: Channel<Event>;
+  private channel?: Channel<SessionMessage>;
   private transport: TerminalTransport;
   constructor(
     public profile: Profile,
@@ -244,7 +245,7 @@ export class TerminalSession {
     this.pending = true;
     this.autoDirectoryHook = true;
     const id = this.connectionId;
-    this.channel = new Channel<Event>();
+    this.channel = new Channel<SessionMessage>();
     this.bindEvents(this.channel, id);
     // A tab without a terminal sends xterm's default size, which its transport does not use.
     const { cols, rows } = this.screen?.terminal ?? { cols: 80, rows: 24 };
@@ -266,10 +267,11 @@ export class TerminalSession {
       if (this.disposed) await this.transport.close(id).catch(() => {});
     }
   }
-  private bindEvents(channel: Channel<Event>, id: string) {
+  private bindEvents(channel: Channel<SessionMessage>, id: string) {
     const decoder = new TerminalDecoder(this.profile.encoding ?? 'utf-8');
-    channel.onmessage = (event) => {
+    channel.onmessage = (message) => {
       if (this.disposed || this.connectionId !== id) return;
+      const event = sessionEvent(message);
       if (event.type === 'replay') {
         if (event.active) {
           this.replaying = true;
@@ -341,7 +343,7 @@ export class TerminalSession {
     this.connectionId = id;
     this.neverConnected = false;
     this.terminal.resize(cols, rows);
-    this.channel = new Channel<Event>();
+    this.channel = new Channel<SessionMessage>();
     this.bindEvents(this.channel, id);
     await call('attach_terminal', { id, onEvent: this.channel });
     await this.loadGitHook(id);

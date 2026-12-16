@@ -1,13 +1,17 @@
-//! Output pump for terminals that read a russh channel: the SSH terminal and the pod terminal
-//! over SSH. The local PTY reads its own way (`local.rs`) and keeps its own rules.
+//! Output pump for every terminal: a russh channel (SSH, a pod over SSH) or a PTY of this PC
+//! (`pty_output.rs`).
 //!
 //! One frame is in flight at a time, and the next is sent only after the window acknowledges
 //! the last one has been drawn, so a busy server cannot outrun the screen. While a frame waits,
 //! the data that arrives is gathered into the next frame, up to 32KiB. Sending each SSH message
 //! as its own frame kept a terminal at one ~4KiB message per round trip (the 5.1 endurance
-//! measurement).
+//! measurement). A source slower than the round trip, such as Windows' console host, would still
+//! send hundreds of small frames a second, each drawn by itself, so a frame that is not full also
+//! waits until `GATHER` after the last one. The first output after a pause, such as the echo of a
+//! key, goes out at once.
 //!
-//! A window that acknowledges nothing for 30 one-second steps ends the connection. The steps
+//! A window that acknowledges nothing for 30 one-second steps ends the connection, except a local
+//! shell's, which has no server to let go of and waits for as long as it takes. The steps
 //! are counted, not measured: after the PC wakes from sleep the clock may have moved on by
 //! hours, and that must count as one step rather than end every connection that was drawing.
 use crate::ui_text::MessageKey as Msg;
@@ -16,6 +20,8 @@ use std::future::Future;
 use tokio::{sync::watch, time::Instant};
 
 const FRAME: usize = 32768;
+/// Less than one refresh of the screen, so waiting for it does not show.
+const GATHER: std::time::Duration = std::time::Duration::from_millis(8);
 const STEP: std::time::Duration = std::time::Duration::from_secs(1);
 const STALL_STEPS: u32 = 30;
 
@@ -39,13 +45,14 @@ pub(crate) enum Other {
 }
 
 /// Sends output as frames until the source ends or `other` ends it. Returns once every byte
-/// has been handed to `send`; the last frame may still be waiting for its ACK.
+/// has been handed to `send`; the last frame may still be waiting for its ACK. `stalled` is the
+/// error for a window that stopped drawing, or `None` to wait for it.
 pub(crate) async fn pump<S: Source>(
     source: &mut S,
     ack: &mut watch::Receiver<u64>,
     mut send: impl FnMut(u64, Vec<u8>) -> Result<(), String>,
     mut other: impl FnMut(ChannelMsg) -> Other,
-    stalled: &str,
+    stalled: Option<&str>,
 ) -> Result<(), String> {
     let mut seq = 0_u64;
     let mut pending: Vec<u8> = Vec::new();
@@ -54,14 +61,18 @@ pub(crate) async fn pump<S: Source>(
     let mut stalls = 0;
     let stall = tokio::time::sleep(STEP);
     tokio::pin!(stall);
+    let gathered = tokio::time::sleep(std::time::Duration::ZERO);
+    tokio::pin!(gathered);
     loop {
         let acked = *ack.borrow_and_update();
-        if acked >= seq && !pending.is_empty() {
+        let ready = !pending.is_empty() && acked >= seq;
+        if ready && (pending.len() >= FRAME || !open || gathered.deadline() <= Instant::now()) {
             let rest = pending.split_off(pending.len().min(FRAME));
             seq += 1;
             send(seq, std::mem::replace(&mut pending, rest))?;
             stalls = 0;
             stall.as_mut().reset(Instant::now() + STEP);
+            gathered.as_mut().reset(Instant::now() + GATHER);
             continue;
         }
         if !open && pending.is_empty() {
@@ -88,9 +99,12 @@ pub(crate) async fn pump<S: Source>(
                 stalls = 0;
                 stall.as_mut().reset(Instant::now() + STEP);
             }
-            () = &mut stall, if waiting => {
+            () = &mut gathered, if ready => {}
+            () = &mut stall, if waiting && stalled.is_some() => {
                 stalls += 1;
-                if stalls >= STALL_STEPS {
+                if let Some(stalled) = stalled
+                    && stalls >= STALL_STEPS
+                {
                     return Err(stalled.to_string());
                 }
                 stall.as_mut().reset(Instant::now() + STEP);
@@ -142,7 +156,7 @@ mod tests {
                     }
                     _ => Other::Ignore,
                 },
-                "stalled",
+                Some("stalled"),
             )
             .await
         });
@@ -188,6 +202,31 @@ mod tests {
         let all: Vec<u8> = frames.iter().flat_map(|f| f.1.clone()).collect();
         let expected: Vec<u8> = (0..=16u8).flat_map(|i| [i; 4096]).collect();
         assert_eq!(all, expected, "bytes reordered or lost");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn small_output_in_a_row_shares_a_frame_and_the_first_goes_at_once() {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let (frames, ack, task) = start(rx);
+        for round in 0..2u64 {
+            let sent = Instant::now();
+            tx.send(data(b"a")).unwrap();
+            frames_reach(&frames, round as usize * 2 + 1).await;
+            assert_eq!(Instant::now(), sent, "the first output waited");
+            ack.send(round * 2 + 1).unwrap();
+            for _ in 0..5 {
+                tx.send(data(b"b")).unwrap();
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            assert_eq!(frames.lock().unwrap().len(), round as usize * 2 + 1);
+            tokio::time::sleep(GATHER).await;
+            assert_eq!(frames.lock().unwrap().last().unwrap().1, b"bbbbb");
+            ack.send(round * 2 + 2).unwrap();
+            tokio::time::sleep(GATHER * 2).await;
+        }
+        tx.send(ChannelMsg::Close).unwrap();
+        task.await.unwrap().unwrap();
+        assert_eq!(frames.lock().unwrap().len(), 4);
     }
 
     #[tokio::test]

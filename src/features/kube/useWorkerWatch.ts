@@ -34,6 +34,7 @@ import {
   podStateKey,
   selectorName,
   summarize,
+  withoutGonePods,
   workerCells,
   type PodWatchState,
   type WorkerWatch,
@@ -118,6 +119,11 @@ export function useWorkerWatch(
     pump.current?.();
   }, [targets]);
 
+  const existing = useRef(pods);
+  useLayoutEffect(() => {
+    existing.current = pods;
+  }, [pods]);
+
   useEffect(() => {
     if (!polling || !kube) return;
     let timer: number | undefined;
@@ -136,7 +142,11 @@ export function useWorkerWatch(
             outcome.state,
           );
           const key = podStateKey(task.namespace, task.pod);
-          setStates((all) => ({ ...all, [key]: outcome.apply(all[key] ?? emptyPodState(), now) }));
+          // A rollout replaces every pod, and the old names never come back.
+          setStates((all) => ({
+            ...withoutGonePods(all, existing.current),
+            [key]: outcome.apply(all[key] ?? emptyPodState(), now),
+          }));
           pump.current?.();
         });
       }

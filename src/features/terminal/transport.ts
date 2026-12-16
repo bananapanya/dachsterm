@@ -3,7 +3,8 @@ import { call, type PodTerminalLaunch, type Profile, type TerminalLaunch } from 
 import { isWindows } from '../../lib/platform';
 import type { DirectoryHookMode } from './directoryHook';
 import type { SessionKind } from './sessionKind';
-import type { LocalTarget, SessionEvent } from './sessionTypes';
+import type { LocalTarget } from './sessionTypes';
+import type { SessionMessage } from './terminalFrame';
 
 /** What opening a connection is given. Each transport takes the fields it needs. */
 export type OpenRequest = {
@@ -14,7 +15,7 @@ export type OpenRequest = {
   launch?: TerminalLaunch;
   cols: number;
   rows: number;
-  onEvent: Channel<SessionEvent>;
+  onEvent: Channel<SessionMessage>;
 };
 
 /**

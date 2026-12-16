@@ -20,7 +20,7 @@ export type SessionEvent =
   | InbandNotice
   | HostKeyRequest
   | { type: 'state'; status: string; message: UiText }
-  | { type: 'data'; seq: number; bytes: number[] };
+  | { type: 'data'; seq: number; bytes: number[] | Uint8Array };
 export type SessionState = {
   status: string;
   message: UiText;

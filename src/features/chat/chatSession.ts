@@ -7,6 +7,7 @@ import { currentSign } from '../../lib/signRequests';
 import { readablePath, withAttachments, type ChatAttachment } from './chatAttachments';
 import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
+import { ChatNotifier } from './chatNotifier';
 import type { ChatHandover, ChatOrigin, ChatPlace } from './chatPlace';
 import type { ChatProgram } from './chatPlaces';
 import {
@@ -48,7 +49,7 @@ export class ChatSession {
   /** Text handed to the prompt box, which the user sends or not. */
   readonly drafts = new DraftBox();
   private state = initialChat;
-  private listeners = new Set<() => void>();
+  private readonly notifier = new ChatNotifier();
   /** What the user allowed "for this chat", by `approvalScope`. */
   private trusted = new Set<string>();
   /** Whether the backend has the agent, so a new connection attaches rather than starts. */
@@ -76,14 +77,11 @@ export class ChatSession {
     this.link.subscribe(this.follow);
   }
 
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
-  };
+  subscribe = this.notifier.subscribe;
   snapshot = () => this.state;
   private set(next: ChatState) {
     this.state = next;
-    this.listeners.forEach((listener) => listener());
+    this.notifier.now();
   }
 
   open = () => {
@@ -191,7 +189,9 @@ export class ChatSession {
     channel.onmessage = (event) => {
       if (this.reading !== token) return;
       if (event.kind === 'ended' && event.reason === 'disconnected') return this.lost();
-      this.set(applyChatEvent(this.state, event));
+      this.state = applyChatEvent(this.state, event);
+      if (event.kind === 'textDelta') this.notifier.soon();
+      else this.notifier.now();
       if (event.kind === 'logFull') void this.continueChat();
       // Codex names its models only in a chat; the settings offer the last list (AC.6).
       if (event.kind === 'capabilities' && this.program === 'codex') rememberModels(event.models);

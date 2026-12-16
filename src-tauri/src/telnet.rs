@@ -126,7 +126,7 @@ pub(crate) async fn run(
         };
         let stalled = Msg::NATIVE_TELNET_TERMINAL_RENDERING_RESPONSE_TIMEOUT_CONNECTION.text();
         let mut source = crate::inband::Inband::new(reader, manager.inband_context(&id, &sink)?);
-        pump(&mut source, &mut ack, send, |_| Other::End, stalled).await?;
+        pump(&mut source, &mut ack, send, |_| Other::End, Some(stalled)).await?;
         if flooded.load(std::sync::atomic::Ordering::Relaxed) {
             return Err(Msg::NATIVE_TELNET_TELNET_SERVER_SENT_TOO_MANY.into());
         }

@@ -4,21 +4,22 @@ use crate::{
     AppState,
     ssh::{Event, Input},
     storage::Result,
+    terminal_output::{Other, pump},
 };
 use portable_pty::{PtySize, native_pty_system};
 use serde::Serialize;
 use std::{
     collections::HashMap,
-    io::{Read, Write},
+    io::Write,
     path::PathBuf,
     sync::{
-        Arc, Condvar, Mutex,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
 use tauri::{State, ipc::Channel};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc, watch};
 
 #[derive(Clone, Serialize)]
 pub struct Target {
@@ -50,7 +51,9 @@ pub struct Control {
     killer: Mutex<Box<dyn portable_pty::ChildKiller + Send + Sync>>,
     stopped: AtomicBool,
     exited: AtomicBool,
-    ack: (Mutex<u64>, Condvar),
+    ack: watch::Sender<u64>,
+    /// Ends the output of a tab that is closing, whatever the window has drawn.
+    closed: Notify,
     /// The app's agent for this tab (DX.13), when the setting was on as it opened.
     agent: Option<crate::local_agent::Tab>,
     /// A WSL tab's HTTPS Git credential pipe (DX.14), likewise.
@@ -70,7 +73,7 @@ impl Control {
         self.stopped.store(true, Ordering::SeqCst);
         // Wake a blocking input worker so cancellation also drops the PTY master.
         let _ = self.input.try_send(Input::Data(Vec::new()));
-        self.ack.1.notify_all();
+        self.closed.notify_one();
         if let Some(agent) = &self.agent {
             agent.close();
         }
@@ -309,7 +312,7 @@ pub async fn local_open(
     channel: Option<String>,
     cols: u16,
     rows: u16,
-    on_event: Channel<Event>,
+    on_event: Channel,
 ) -> Result<()> {
     let locals = state.locals.clone();
     let logs = state.connections.logs.clone();
@@ -343,8 +346,7 @@ pub async fn local_open(
     };
     let events = on_event.clone();
     let sink: crate::ssh::Sink = Arc::new(move |e| {
-        events
-            .send(e)
+        e.send(&events)
             .map_err(|_| Msg::NATIVE_LOCAL_TAB_SUBSCRIPTION_ENDED.into())
     });
     let agent = crate::local_agent::start(store.clone(), &target, sink.clone()).await?;
@@ -379,7 +381,7 @@ pub async fn local_open(
         let pair = native_pty_system()
             .openpty(dimensions)
             .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_PTY.text())?;
-        let mut reader = pair
+        let reader = pair
             .master
             .try_clone_reader()
             .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_OUTPUT.text())?;
@@ -397,6 +399,7 @@ pub async fn local_open(
             .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_START_LOCAL_SHELL.text())?;
         drop(pair.slave);
         let (tx, mut rx) = mpsc::channel(16);
+        let (ack, mut acked) = watch::channel(0);
         let control = Arc::new(Control {
             input: tx,
             name: target.name.clone(),
@@ -405,7 +408,8 @@ pub async fn local_open(
             killer: Mutex::new(child.clone_killer()),
             stopped: AtomicBool::new(false),
             exited: AtomicBool::new(false),
-            ack: (Mutex::new(0), Condvar::new()),
+            ack,
+            closed: Notify::new(),
             agent,
             credentials,
         });
@@ -461,60 +465,44 @@ pub async fn local_open(
                 input_control.stop();
             }
         });
-        if on_event
-            .send(Event::State {
-                status: "connected".into(),
-                message: Msg::NATIVE_LOCAL_LOCAL_SHELL
-                    .format(&[("name", &target.name)])
-                    .into(),
-            })
-            .is_err()
-        {
+        let connected = Event::State {
+            status: "connected".into(),
+            message: Msg::NATIVE_LOCAL_LOCAL_SHELL
+                .format(&[("name", &target.name)])
+                .into(),
+        };
+        if connected.send(&on_event).is_err() {
             control.stop();
         }
-        std::thread::spawn(move || {
-            let mut bytes = [0u8; 32768];
-            let mut seq = 0;
-            loop {
-                let n = match reader.read(&mut bytes) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => n,
-                };
-                // ConPTY close can wait for its output pipe: drain after cancellation
-                // while the input worker drops the master, without queueing more IPC.
-                if control.stopped.load(Ordering::SeqCst) {
-                    continue;
-                }
-                seq += 1;
-                logs.data(&id, &bytes[..n]);
-                if on_event
-                    .send(Event::Data {
-                        seq,
-                        bytes: bytes[..n].to_vec(),
-                    })
-                    .is_err()
-                {
-                    control.stop();
-                    continue;
-                }
-                // Only one bounded frame is in flight; cancellation wakes an ACK wait.
-                let mut ack = control.ack.0.lock().unwrap();
-                while *ack < seq && !control.stopped.load(Ordering::SeqCst) {
-                    ack = control
-                        .ack
-                        .1
-                        .wait_timeout(ack, Duration::from_millis(200))
-                        .unwrap()
-                        .0;
-                }
+        let (read_control, read_logs, read_id) = (control.clone(), logs.clone(), id.clone());
+        let mut output = crate::pty_output::read(reader, move |piece| {
+            // What a closing tab still prints is read, but neither logged nor shown.
+            (!read_control.stopped.load(Ordering::SeqCst)).then(|| {
+                read_logs.data(&read_id, piece);
+                piece.to_vec()
+            })
+        });
+        tauri::async_runtime::spawn(async move {
+            let send = |seq, bytes| {
+                Event::Data { seq, bytes }
+                    .send(&on_event)
+                    .map_err(|e| e.to_string())
+            };
+            let pump = pump(&mut output, &mut acked, send, |_| Other::Ignore, None);
+            // Only a window that is gone fails the pump, and then nobody is left to tell.
+            tokio::select! {
+                _ = pump => {}
+                () = control.closed.notified() => {}
             }
+            drop(output);
             control.stop();
             logs.close(&id);
             locals.entries.lock().unwrap().remove(&id);
-            let _ = on_event.send(Event::State {
+            let closed = Event::State {
                 status: "closed".into(),
                 message: Msg::NATIVE_LOCAL_LOCAL_SHELL_HAS_TERMINATED_OPENING.into(),
-            });
+            };
+            let _ = closed.send(&on_event);
         });
         Ok(())
     })
@@ -554,12 +542,13 @@ pub fn local_resize(state: State<AppState>, id: String, cols: u16, rows: u16) ->
 }
 #[tauri::command]
 pub fn local_ack(state: State<AppState>, id: String, seq: u64) -> Result<()> {
-    let c = state.locals.control(&id)?;
-    let mut ack = c.ack.0.lock().unwrap();
-    if seq == *ack + 1 {
-        *ack = seq;
-        c.ack.1.notify_all();
-    }
+    state.locals.control(&id)?.ack.send_if_modified(|ack| {
+        let next = seq == *ack + 1;
+        if next {
+            *ack = seq;
+        }
+        next
+    });
     Ok(())
 }
 #[tauri::command]
@@ -582,6 +571,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn local_shell_sees_truecolor() {
+        use std::io::Read;
         let args = ["-c", "printf '<%s>' \"$COLORTERM\"; sleep 5"];
         let target = target("sh", "sh", "shell", "/bin/sh".into(), &args);
         let pair = native_pty_system().openpty(size(80, 24).unwrap()).unwrap();

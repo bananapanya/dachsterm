@@ -5,12 +5,13 @@ use crate::{
     AppState,
     ssh::{Event, Input},
     storage::Result,
+    terminal_output::{Other, pump},
 };
 pub use launch::Launch;
 use launch::{Labels, LocalPod};
 use std::{
     collections::HashMap,
-    io::{Read, Write},
+    io::Write,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -18,7 +19,7 @@ use std::{
     time::Duration,
 };
 use tauri::{State, ipc::Channel};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{Notify, mpsc, watch};
 struct Control {
     input: mpsc::Sender<Input>,
     stop: watch::Sender<bool>,
@@ -71,11 +72,12 @@ impl Drop for RemoteChannel {
         }
     }
 }
-fn emit(sink: &Channel<Event>, status: &str, message: &str) {
-    let _ = sink.send(Event::State {
+fn emit(sink: &Channel, status: &str, message: &str) {
+    let state = Event::State {
         status: status.into(),
         message: message.into(),
-    });
+    };
+    let _ = state.send(sink);
 }
 #[tauri::command]
 pub async fn kube_terminal_open(
@@ -84,7 +86,7 @@ pub async fn kube_terminal_open(
     launch: Launch,
     cols: u16,
     rows: u16,
-    on_event: Channel<Event>,
+    on_event: Channel,
 ) -> Result<()> {
     uuid::Uuid::parse_str(&id).map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_ID_ERROR.text())?;
     if !(2..=1000).contains(&cols) || !(1..=1000).contains(&rows) {
@@ -169,7 +171,7 @@ async fn start_ssh(
     command: String,
     cols: u16,
     rows: u16,
-    sink: Channel<Event>,
+    sink: Channel,
     mut rx: mpsc::Receiver<Input>,
     mut stop: watch::Receiver<bool>,
     mut ack: watch::Receiver<u64>,
@@ -198,21 +200,22 @@ async fn start_ssh(
         emit(&sink, "connected", &labels.title);
         let output = async {
             let send = |seq, bytes| {
-                sink.send(Event::Data { seq, bytes })
+                Event::Data { seq, bytes }
+                    .send(&sink)
                     .map_err(|_| Msg::NATIVE_TERMINAL_OUTPUT_SUBSCRIPTION_ENDED.to_string())
             };
             let other = |m| match m {
                 russh::ChannelMsg::ExitStatus { exit_status } if exit_status != 0 => {
-                    crate::terminal_output::Other::Fail(labels.failed.to_string())
+                    Other::Fail(labels.failed.to_string())
                 }
-                _ => crate::terminal_output::Other::Ignore,
+                _ => Other::Ignore,
             };
-            crate::terminal_output::pump(
+            pump(
                 &mut reader,
                 &mut ack,
                 send,
                 other,
-                Msg::NATIVE_TERMINAL_OUTPUT_ACK_TIMEOUT.text(),
+                Some(Msg::NATIVE_TERMINAL_OUTPUT_ACK_TIMEOUT.text()),
             )
             .await
         };
@@ -249,10 +252,10 @@ async fn start_local(
     pod: LocalPod,
     cols: u16,
     rows: u16,
-    sink: Channel<Event>,
+    sink: Channel,
     mut rx: mpsc::Receiver<Input>,
     stop: watch::Receiver<bool>,
-    ack: watch::Receiver<u64>,
+    mut ack: watch::Receiver<u64>,
     labels: Labels,
 ) -> Result<()> {
     let (program, args, env, mut filter) = launch::pty_process(pod);
@@ -266,7 +269,7 @@ async fn start_local(
                 pixel_height: 0,
             })
             .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_PTY_CREATION_FAILED.text())?;
-        let mut reader = pair
+        let reader = pair
             .master
             .try_clone_reader()
             .map_err(|_| Msg::NATIVE_TERMINAL_TERMINAL_READ_CREATION_FAILED.text())?;
@@ -286,23 +289,36 @@ async fn start_local(
         let mut killer = child.clone_killer();
         let finished = Arc::new(AtomicBool::new(false));
         let child_failed = Arc::new(AtomicBool::new(false));
+        let ended = Arc::new(Notify::new());
         let child_result = child_failed.clone();
-        let end = finished.clone();
-        let input_stop = stop.clone();
+        let (end, end_input) = (finished.clone(), ended.clone());
         std::thread::spawn(move || {
             child_result.store(!child.wait().is_ok_and(|s| s.success()), Ordering::SeqCst);
             end.store(true, Ordering::SeqCst);
+            end_input.notify_one();
         });
         let end = finished.clone();
+        let mut input_stop = stop.clone();
         std::thread::spawn(move || {
-            while !*input_stop.borrow() && !end.load(Ordering::SeqCst) {
-                match rx.try_recv() {
-                    Ok(Input::Data(b)) => {
+            // Waits without polling: a quiet pod tab must not wake the processor.
+            let mut next = || {
+                tauri::async_runtime::block_on(async {
+                    tokio::select! {
+                        biased;
+                        _ = input_stop.wait_for(|stopped| *stopped) => None,
+                        () = ended.notified() => None,
+                        input = rx.recv() => input,
+                    }
+                })
+            };
+            while let Some(input) = next() {
+                match input {
+                    Input::Data(b) => {
                         if writer.write_all(&b).and_then(|_| writer.flush()).is_err() {
                             break;
                         }
                     }
-                    Ok(Input::Resize(c, r)) => {
+                    Input::Resize(c, r) => {
                         let _ = pair.master.resize(portable_pty::PtySize {
                             cols: c as u16,
                             rows: r as u16,
@@ -310,10 +326,6 @@ async fn start_local(
                             pixel_height: 0,
                         });
                     }
-                    Err(mpsc::error::TryRecvError::Empty) => {
-                        std::thread::sleep(Duration::from_millis(10))
-                    }
-                    Err(_) => break,
                 }
             }
             if !end.load(Ordering::SeqCst) {
@@ -331,46 +343,32 @@ async fn start_local(
             }
         });
         emit(&sink, "connected", &labels.title);
-        std::thread::spawn(move || {
-            let mut bytes = [0u8; 32768];
-            let mut seq = 0;
-            let mut failed = false;
-            while let Ok(n) = reader.read(&mut bytes) {
-                if n == 0 {
-                    break;
-                }
-                let data = filter
-                    .as_mut()
-                    .map_or_else(|| bytes[..n].to_vec(), |f| f.push(&bytes[..n]));
-                if *stop.borrow() || data.is_empty() {
-                    continue;
-                }
-                seq += 1;
-                if sink.send(Event::Data { seq, bytes: data }).is_err() {
-                    failed = true;
-                    break;
-                }
-                // 3000 counted 10ms steps, not a deadline on the clock: after the PC wakes from
-                // sleep the clock has moved on, and the window has not drawn the frame yet.
-                let mut steps = 0;
-                while *ack.borrow() < seq && !*stop.borrow() {
-                    if steps == 3000 {
-                        failed = true;
-                        break;
-                    }
-                    steps += 1;
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-                if failed {
-                    break;
-                }
-            }
-            if finished.load(Ordering::SeqCst)
-                && child_failed.load(Ordering::SeqCst)
-                && !*stop.borrow()
-            {
-                failed = true;
-            }
+        let reading = stop.clone();
+        let mut output = crate::pty_output::read(reader, move |piece| {
+            let kept = match &mut filter {
+                Some(filter) => filter.push(piece),
+                None => piece.to_vec(),
+            };
+            (!*reading.borrow() && !kept.is_empty()).then_some(kept)
+        });
+        let mut stopping = stop.clone();
+        tauri::async_runtime::spawn(async move {
+            let send = |seq, bytes| {
+                Event::Data { seq, bytes }
+                    .send(&sink)
+                    .map_err(|e| e.to_string())
+            };
+            let shown = tokio::select! {
+                biased;
+                _ = stopping.wait_for(|stopped| *stopped) => Ok(()),
+                shown = pump(&mut output, &mut ack, send, |_| Other::Ignore, Some(labels.failed)) => shown,
+            };
+            drop(output);
+            // A command that ended by itself in an error, unlike one the user closed.
+            let failed = shown.is_err()
+                || finished.load(Ordering::SeqCst)
+                    && child_failed.load(Ordering::SeqCst)
+                    && !*stop.borrow();
             if let Ok(c) = manager.control(&id) {
                 let _ = c.stop.send(true);
             }

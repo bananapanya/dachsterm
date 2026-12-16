@@ -35,6 +35,8 @@ export const MAX_BOARD_SOURCES = 20;
 export const INITIAL_TAIL = 200;
 const MAX_LINES_PER_SOURCE = 2000;
 const MAX_LINES_MERGED = 10_000;
+/** Pods that went away and may be followed again, such as after a short gap in the pod list. */
+const MAX_GONE_SOURCES = 20;
 /** Sources arrive a little out of step; further back than this is not worth the time. */
 const MAX_REORDER_STEPS = 200;
 
@@ -275,6 +277,20 @@ export class LineStore {
     }
     merged[at + 1] = line;
     trimmed(merged, MAX_LINES_MERGED);
+  }
+
+  /**
+   * Lets go of sources that are no longer followed, oldest first, past the few that may come back.
+   * A board left open over rollouts and jobs meets new pod names for as long as it is open.
+   */
+  retain(followed: ReadonlySet<string>) {
+    const gone = [...this.last.keys()].filter((key) => !followed.has(key));
+    for (const key of gone.slice(0, -MAX_GONE_SOURCES)) {
+      this.bySource.delete(key);
+      this.last.delete(key);
+      this.resuming.delete(key);
+      this.errors.delete(key);
+    }
   }
 
   /** Clears the screen. The last times stay, so a restart does not bring the lines back. */

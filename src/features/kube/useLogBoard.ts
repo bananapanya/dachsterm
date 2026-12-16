@@ -125,6 +125,7 @@ export function useLogBoard(
     setPhase('live');
     setError('');
     setEnded({});
+    store.retain(new Set(streamSources.map((source) => source.key)));
     const request: StreamRequest[] = streamSources.map((source) => {
       const since = store.lastTime(source.key);
       if (since) store.resume(source.key);

@@ -50,18 +50,17 @@ export async function lastWorkOff(page) {
   });
 }
 
-async function launchPage({
+/**
+ * Starts the Windows app and waits for its CDP endpoint, without connecting to it. Playwright keeps
+ * every IPC response in the page's process, so a memory measurement connects by itself.
+ */
+export async function startWindowsApp({
   executable = testBinary(),
   directory,
   visible = false,
   env = {},
   stderr,
 }) {
-  // WKWebView has no CDP endpoint; the debug build's test channel stands in for it.
-  if (process.platform === 'darwin') {
-    const { launchMacPage } = await import('./mac-page.mjs');
-    return launchMacPage({ executable, directory, visible, env, stderr });
-  }
   if (process.platform !== 'win32') throw new Error('Windows WebView2 or macOS is required.');
   if (!existsSync(executable)) throw new Error(`The app is not built: ${executable}`);
   const port = await freePort();
@@ -101,6 +100,17 @@ async function launchPage({
     await shutdown();
     throw new Error('The app did not open its debugging endpoint.');
   }
+  return { app, port, endpoint, shutdown };
+}
+
+async function launchPage({ executable = testBinary(), ...options }) {
+  // WKWebView has no CDP endpoint; the debug build's test channel stands in for it.
+  if (process.platform === 'darwin') {
+    const { directory, visible = false, env = {}, stderr } = options;
+    const { launchMacPage } = await import('./mac-page.mjs');
+    return launchMacPage({ executable, directory, visible, env, stderr });
+  }
+  const { app, endpoint, shutdown } = await startWindowsApp({ executable, ...options });
   const browser = await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
   for (let i = 0; i < 80; i++) {
     const page = browser

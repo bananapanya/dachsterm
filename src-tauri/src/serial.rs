@@ -239,7 +239,14 @@ async fn run_port(
         };
         let stalled = Msg::NATIVE_SERIAL_TERMINAL_RENDERING_RESPONSE_TIMEOUT_CONNECTION.text();
         let mut source = crate::inband::Inband::new(reader, manager.inband_context(&id, &sink)?);
-        pump(&mut source, &mut ack, send, |_| Other::Ignore, stalled).await?;
+        pump(
+            &mut source,
+            &mut ack,
+            send,
+            |_| Other::Ignore,
+            Some(stalled),
+        )
+        .await?;
         Err(LOST.to_string())
     };
     let input_loop = async {

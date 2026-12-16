@@ -1,6 +1,7 @@
-import { richText, tr } from '../../lib/i18n';
+import { richText, tr, useLocale } from '../../lib/i18n';
 import {
   lazy,
+  memo,
   Suspense,
   useLayoutEffect,
   useRef,
@@ -110,18 +111,25 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function Item({
+/**
+ * One entry of the conversation. A reply arrives in many small pieces, and only the entry being
+ * written is drawn again for each, however long the conversation is.
+ */
+const Item = memo(function Item({
   item,
-  agents,
+  agent,
   session,
   offline,
 }: {
   item: ChatItem;
-  agents: ChatAgent[];
+  /** The subagent this entry's tool call started, if it started one. */
+  agent?: ChatAgent;
   session: ChatSession;
   /** The connection is lost: an approval waits for it to come back. */
   offline: boolean;
 }) {
+  // The parent's redraw for a new language does not reach a memoized entry.
+  useLocale();
   switch (item.kind) {
     case 'user':
       return (
@@ -151,7 +159,7 @@ function Item({
         </li>
       );
     case 'tool':
-      return <Tool item={item} agent={agents.find((a) => a.call === item.call)} />;
+      return <Tool item={item} agent={agent} />;
     case 'approval':
       return <ApprovalCard item={item} session={session} offline={offline} />;
     case 'notice':
@@ -164,7 +172,7 @@ function Item({
         </li>
       );
   }
-}
+});
 
 /** A conversation with the agent of a server or of this PC, in the manner of an editor's chat. */
 export function ChatPane({
@@ -230,7 +238,9 @@ export function ChatPane({
             <Item
               key={item.id}
               item={item}
-              agents={chat.agents}
+              agent={
+                item.kind === 'tool' ? chat.agents.find((a) => a.call === item.call) : undefined
+              }
               session={session}
               offline={offline}
             />

@@ -179,7 +179,7 @@ pub async fn connect(
     secret: Option<String>,
     remember: Option<bool>,
     launch: Option<crate::terminal_start::Launch>,
-    on_event: Channel<Event>,
+    on_event: Channel,
 ) -> Result<()> {
     let secret = secret.map(Zeroizing::new);
     let state = app.state::<AppState>();
@@ -277,8 +277,8 @@ pub async fn connect(
                     }
                 });
             }
-            on_event
-                .send(event)
+            event
+                .send(&on_event)
                 .map_err(|_| Msg::NATIVE_COMMANDS_TERMINAL_SUBSCRIPTION_HAS_EXPIRED.into())
         }),
         state.store.clone(),

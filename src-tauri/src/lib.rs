@@ -79,6 +79,7 @@ mod notification_permission;
 mod prompt_files;
 mod prompt_local;
 mod proxy_protocol;
+mod pty_output;
 mod remote_exec;
 mod remote_name;
 mod remote_ports;
@@ -103,6 +104,7 @@ pub mod ssh_keys;
 mod stops;
 pub mod storage;
 pub mod telnet;
+mod terminal_history;
 mod terminal_output;
 pub mod terminal_start;
 #[cfg(all(debug_assertions, target_os = "macos"))]

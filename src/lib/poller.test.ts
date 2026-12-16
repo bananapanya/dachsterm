@@ -39,4 +39,21 @@ describe('poller', () => {
     expect(poller.value).toBe(3);
     stop();
   });
+
+  it('waits while the window is hidden and asks at once when it is seen again', async () => {
+    const page = Object.assign(new EventTarget(), { hidden: true });
+    vi.stubGlobal('document', page);
+    const stop = make().subscribe(() => {});
+    pending.shift()!(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(read).toHaveBeenCalledTimes(1);
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(read).toHaveBeenCalledTimes(2);
+    pending.shift()!(2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(read).toHaveBeenCalledTimes(3);
+    stop();
+    vi.unstubAllGlobals();
+  });
 });

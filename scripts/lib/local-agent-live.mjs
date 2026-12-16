@@ -74,7 +74,14 @@ async function watchReports(page) {
     window.__reports = [];
     callbacks.set = (id, callback) =>
       set(id, (raw) => {
-        const bytes = raw?.message?.type === 'data' ? raw.message.bytes : null;
+        const message = raw?.message;
+        // Long output comes as raw bytes after the frame's eight-byte number.
+        const bytes =
+          message instanceof ArrayBuffer
+            ? new Uint8Array(message, 8)
+            : message?.type === 'data'
+              ? message.bytes
+              : null;
         if (bytes)
           for (const match of decoder
             .decode(Uint8Array.from(bytes))

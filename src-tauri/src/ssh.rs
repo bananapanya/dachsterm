@@ -304,7 +304,7 @@ async fn run(
         };
         let stalled = Msg::NATIVE_SSH_TERMINAL_RENDERING_RESPONSE_TIMEOUT_CONNECTION.text();
         let mut reader = crate::inband::Inband::new(reader, manager.inband_context(&id, &sink)?);
-        pump(&mut reader, &mut ack, send, other, stalled).await?;
+        pump(&mut reader, &mut ack, send, other, Some(stalled)).await?;
         if session.is_closed() {
             Err(crate::terminal_start::lost_message(&p).to_string())
         } else {

@@ -5,7 +5,8 @@ export class TerminalDecoder {
     this.decoder = new TextDecoder(label);
   }
   push(bytes: number[] | Uint8Array) {
-    return this.decoder.decode(new Uint8Array(bytes), { stream: true });
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    return this.decoder.decode(data, { stream: true });
   }
   finish() {
     return this.decoder.decode();

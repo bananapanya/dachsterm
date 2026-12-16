@@ -24,6 +24,7 @@ import {
   seriesSelector,
   summarize,
   verdictLine,
+  withoutGonePods,
   workerCells,
   type MetricPoint,
   type ProbePoint,
@@ -238,6 +239,23 @@ const runtime = (closeWait: number): Runtime => ({
   },
   listen: [],
   counters: { listenOverflows: null, listenDrops: null, retransmitted: null },
+});
+
+describe('pods that went away', () => {
+  const states = { 'web/a-1': emptyPodState(), 'web/a-2': emptyPodState() };
+
+  it('drops their readings and keeps the rest as they are', () => {
+    const left = withoutGonePods(states, [{ namespace: 'web', name: 'a-2' }]);
+    expect(Object.keys(left)).toEqual(['web/a-2']);
+    expect(left['web/a-2']).toBe(states['web/a-2']);
+  });
+
+  it('changes nothing while the list is missing, empty or the same', () => {
+    expect(withoutGonePods(states, null)).toBe(states);
+    expect(withoutGonePods(states, [])).toBe(states);
+    const same = ['a-1', 'a-2'].map((name) => ({ namespace: 'web', name }));
+    expect(withoutGonePods(states, same)).toBe(states);
+  });
 });
 
 describe('reading an answer', () => {

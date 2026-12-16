@@ -8,6 +8,7 @@ import type {
   ProbeRead,
   Runtime,
 } from './runtimeTypes';
+import type { KubePod } from './snapshotTypes';
 import { workloadGroupId } from './tree';
 
 export const DEFAULT_MINUTES = 5;
@@ -244,6 +245,17 @@ export const emptyPodState = (): PodWatchState => ({
   probeNote: '',
 });
 export const podStateKey = (namespace: string, pod: string) => `${namespace}/${pod}`;
+
+/** The readings of pods that still exist. An empty list may be a failed read, so it drops nothing. */
+export function withoutGonePods(
+  states: Record<string, PodWatchState>,
+  pods: readonly Pick<KubePod, 'namespace' | 'name'>[] | null,
+): Record<string, PodWatchState> {
+  if (!pods?.length) return states;
+  const live = new Set(pods.map((pod) => podStateKey(pod.namespace, pod.name)));
+  const kept = Object.entries(states).filter(([key]) => live.has(key));
+  return kept.length === Object.keys(states).length ? states : Object.fromEntries(kept);
+}
 
 export function applyMetricRead(
   state: PodWatchState,

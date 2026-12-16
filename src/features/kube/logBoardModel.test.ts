@@ -186,6 +186,22 @@ describe('LineStore', () => {
     expect(store.lines(key).at(-1)?.text).toBe('line 4999');
   });
 
+  it('lets go of pods that went away, but not of the followed or the last few gone', () => {
+    const store = new LineStore();
+    const pod = (n: number) => ({ key: `web/job-${n}/app`, lane: 'pods' as const });
+    store.add(source, time(0), 'followed and quiet');
+    for (let n = 1; n <= 100; n++) {
+      store.add(pod(n), time(n % 60), 'ERROR x');
+      store.retain(new Set([key, pod(n).key]));
+    }
+    expect(store.lines(key)).toHaveLength(1);
+    expect(store.lines(pod(100).key)).toHaveLength(1);
+    expect(store.lines(pod(99).key)).toHaveLength(1);
+    expect(store.lines(pod(50).key)).toHaveLength(0);
+    expect(store.lastTime(pod(50).key)).toBeNull();
+    expect(store.errorCount(pod(50).key)).toBe(0);
+  });
+
   it('counts errors and a clear does not bring lines back on restart', () => {
     const store = new LineStore();
     store.add(source, time(1), 'ERROR x');

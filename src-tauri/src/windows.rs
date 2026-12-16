@@ -3,21 +3,18 @@ use crate::{
     AppState,
     ssh::{Event, Sink},
     storage::{Profile, Result, named_workspaces::Bounds},
+    terminal_history::History,
     window_restore::{WindowState, place},
 };
 use serde::Serialize;
-use std::{
-    collections::VecDeque,
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 use tauri::{Manager, State, ipc::Channel};
 pub struct Broker {
     inner: Mutex<Stream>,
 }
 struct Stream {
     target: Sink,
-    history: VecDeque<Event>,
-    bytes: usize,
+    history: History,
     state: Option<Event>,
     owner: String,
 }
@@ -26,8 +23,7 @@ impl Broker {
         Self {
             inner: Mutex::new(Stream {
                 target,
-                history: VecDeque::new(),
-                bytes: 0,
+                history: History::default(),
                 state: None,
                 owner: "main".into(),
             }),
@@ -35,14 +31,8 @@ impl Broker {
     }
     pub fn send(&self, event: Event) -> Result<()> {
         let mut s = self.inner.lock().unwrap();
-        if let Event::Data { bytes, .. } = &event {
-            s.bytes += bytes.len();
-            s.history.push_back(event.clone());
-            while s.bytes > 2 * 1024 * 1024 {
-                if let Some(Event::Data { bytes, .. }) = s.history.pop_front() {
-                    s.bytes -= bytes.len();
-                }
-            }
+        if let Event::Data { seq, bytes } = &event {
+            s.history.push(*seq, bytes);
         } else if !matches!(
             event,
             Event::AgentSign(_)
@@ -76,8 +66,8 @@ impl Broker {
         if let Some(state) = s.state.clone() {
             target(state)?;
         }
-        for event in &s.history {
-            target(event.clone())?;
+        for (seq, bytes) in s.history.frames() {
+            target(Event::Data { seq, bytes })?;
         }
         target(Event::Replay { active: false })?;
         s.owner = label;
@@ -235,7 +225,7 @@ pub fn attach_terminal(
     window: tauri::WebviewWindow,
     state: State<AppState>,
     id: String,
-    on_event: Channel<Event>,
+    on_event: Channel,
 ) -> Result<()> {
     if window.label() != format!("terminal-{id}") {
         return Err(Msg::NATIVE_WINDOWS_INVALID_WINDOW.into());
@@ -243,8 +233,7 @@ pub fn attach_terminal(
     state.connections.control(&id)?.broker.attach(
         window.label().into(),
         Arc::new(move |e| {
-            on_event
-                .send(e)
+            e.send(&on_event)
                 .map_err(|_| Msg::NATIVE_WINDOWS_WINDOW_SUBSCRIPTION_ENDED.into())
         }),
     )
