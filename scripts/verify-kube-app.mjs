@@ -1,6 +1,6 @@
 // KV.6, KV.11 and KV.13 in the real app against a real OpenSSH server and a real kind cluster:
 // the live log board, operate mode and a pod delete from the tree, and a local cluster tab that runs
-// this computer's kubectl (logs, a port forward, and no kubectl left once the tab closes). Then the
+// this computer's kubectl (a pod shell, logs, a port forward, and no kubectl left once the tab closes). Then the
 // same workspace in English (I18N.3), listing any Korean text it still shows. Windows only, like
 // the other kube checks. Never print the fixture's passwords.
 import { expect } from '@playwright/test';
@@ -75,14 +75,14 @@ function localKubeconfig() {
   return result.stdout;
 }
 
-/** kubectl processes the app itself started. */
-function kubectlChildren(pid) {
+/** kubectl processes the app itself started, all or those of one `command`. */
+function kubectlChildren(pid, command = '') {
   const result = spawnSync(
     'powershell',
     [
       '-NoProfile',
       '-Command',
-      `@(Get-CimInstance Win32_Process -Filter "Name='kubectl.exe' AND ParentProcessId=${pid}").Count`,
+      `@(Get-CimInstance Win32_Process -Filter "Name='kubectl.exe' AND ParentProcessId=${pid} AND CommandLine LIKE '%${command}%'").Count`,
     ],
     { encoding: 'utf8', timeout: 60_000, windowsHide: true },
   );
@@ -294,6 +294,30 @@ try {
   await open(`kind-${cluster}`, second);
   await expect(header().getByRole('tab', { name: '로컬 터미널', exact: true })).toBeVisible();
   pass("a local cluster tab finds this computer's kubectl and the KUBECONFIG cluster");
+
+  stage = 'local pod shell';
+  await row(second).click({ button: 'right' });
+  await podMenu.getByRole('menuitem', { name: /^셸/ }).click();
+  await expect(sessionTabs()).toHaveCount(3);
+  await typed(shell, 'LOCAL_SHELL');
+  // More than a screen at once, every line of it in order.
+  await page.keyboard.type('seq 1 20000; echo SEQ_$((20000+1))');
+  await page.keyboard.press('Enter');
+  await expect(shell.locator('.xterm-accessibility-tree')).toContainText(
+    /19999\s*20000\s*SEQ_20001/,
+    {
+      timeout: 60_000,
+    },
+  );
+  assert.equal(
+    kubectlChildren(app.app.pid, ' exec '),
+    1,
+    'the shell is one kubectl on this computer',
+  );
+  await chooseTabMenu(page, '연결 종료', shell);
+  await expect(sessionTabs()).toHaveCount(2, { timeout: 15_000 });
+  await expect.poll(() => kubectlChildren(app.app.pid, ' exec '), { timeout: 20_000 }).toBe(0);
+  pass("a pod shell through this computer's kubectl prints 20,000 lines and leaves no kubectl");
 
   stage = 'local port forward';
   await row(second).click({ button: 'right' });
