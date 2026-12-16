@@ -53,6 +53,8 @@ export function drawTimeline(
   const color = kindColors(p);
   const rgb = kindRgb(p);
   const fg = p.foreground;
+  const title = toRgb(p.title);
+  const faint = toRgb(p.faint);
   const now = nowMs / 1000;
   const nameWidth = Math.max(8, Math.min(18, Math.floor(w / 4)));
   const pw = (w - 1) * 2;
@@ -139,7 +141,7 @@ export function drawTimeline(
       const fade = 0.5 + 0.5 * Math.pow(i / pw, 1.2);
       if (s.subStrength >= 0.05) {
         const sy = Math.round(mid - s.subValue * amp * 0.55);
-        dots.dot(i, sy, paint(rgb.agent, (0.34 + 0.2 * s.subStrength) * fade));
+        dots.dot(i, sy, rgb.agent, (0.34 + 0.2 * s.subStrength) * fade);
         if (strength < 0.05) {
           previous = null;
           continue;
@@ -147,16 +149,15 @@ export function drawTimeline(
       }
       if (strength < 0.05) {
         // Calm: a dotted waterline drifting by.
-        if ((i + Math.floor(t * 3)) % 3 === 0) dots.dot(i, Math.round(mid), p.faint);
+        if ((i + Math.floor(t * 3)) % 3 === 0) dots.dot(i, Math.round(mid), faint);
         previous = null;
         continue;
       }
       const bright = (0.62 + 0.38 * strength) * fade;
-      let main = paint(tone, bright);
+      let main = bright;
       if (s.live) {
         const head = Math.max(0, 1 - (pw - 1 - i) / 16);
-        if (head > 0)
-          main = paint(tone, Math.min(1, bright + head * (0.45 + 0.3 * hash(frame, i, 5))));
+        if (head > 0) main = Math.min(1, bright + head * (0.45 + 0.3 * hash(frame, i, 5)));
       }
       const yi = Math.round(mid - value * amp);
       // Joined to the dot before, so steep slopes stay one line.
@@ -164,21 +165,20 @@ export function drawTimeline(
         previous !== null && Math.abs(previous - yi) > 1
           ? [Math.min(previous, yi), Math.max(previous, yi)]
           : [yi, yi];
-      for (let j = a; j <= b; j++) dots.dot(i, j, main);
-      if (ph >= 12) dots.dot(i, value >= 0 ? yi + 1 : yi - 1, paint(tone, bright * 0.7));
+      for (let j = a; j <= b; j++) dots.dot(i, j, tone, main);
+      if (ph >= 12) dots.dot(i, value >= 0 ? yi + 1 : yi - 1, tone, bright * 0.7);
       previous = yi;
       // Echoes: a weaker flipped wave and a fainter half wave, twisting like strands of light.
       if (ph >= 8) {
-        dots.dot(i, Math.round(mid + value * amp * 0.62), paint(tone, bright * 0.55));
-        if (i % 2 === 0)
-          dots.dot(i, Math.round(mid - value * amp * 0.32), paint(tone, bright * 0.3));
+        dots.dot(i, Math.round(mid + value * amp * 0.62), tone, bright * 0.55);
+        if (i % 2 === 0) dots.dot(i, Math.round(mid - value * amp * 0.32), tone, bright * 0.3);
       }
     }
     for (const mark of stream.marks) {
       const i = Math.round(pw - 1 - (now - mark.at) * PACE);
       if (i < 0 || i >= pw) continue;
       for (let j = 0; j < ph; j++)
-        if (mark.prompt || j % 2 === 0) dots.dot(i, j, mark.prompt ? p.title : p.faint);
+        if (mark.prompt || j % 2 === 0) dots.dot(i, j, mark.prompt ? title : faint);
     }
 
     // Now, at the right end: a new call spreads a ring, otherwise a dot.

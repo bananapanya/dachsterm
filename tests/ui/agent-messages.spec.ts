@@ -38,9 +38,10 @@ const record = (page: Page) =>
 const drawAfterNewSample = (page: Page) =>
   page.evaluate(async () => {
     const w = window as unknown as Recorder & Window;
+    // The screen has the sample when this returns, so no frame recorded below shows the old rows.
+    w.__setSnapshot(w.__sampleSnapshot(Date.now()));
     w.__drawn = [];
     w.__dashes = 0;
-    w.__setSnapshot(w.__sampleSnapshot(Date.now()));
     await new Promise((resolve) => setTimeout(resolve, 2000));
     const canvas = document.querySelector('canvas')!;
     const half = canvas.clientWidth / 2;

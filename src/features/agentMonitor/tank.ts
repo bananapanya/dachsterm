@@ -1,4 +1,4 @@
-import { gradient, mix, paint, toRgb, type Rgb } from '../../themes/adapters/agentMonitor';
+import { gradient, mix, toRgb, type Rgb } from '../../themes/adapters/agentMonitor';
 import { dotGrid } from './dots';
 import type { Ember } from './embers';
 import type { Grid } from './grid';
@@ -100,43 +100,32 @@ export function drawTank(
   h: number,
   t: number,
 ) {
-  const { g, palette: p } = grid;
+  const p = grid.palette;
   const fg = p.foreground;
   // Dots sit as braille does in a terminal, so the liquid shows bands. Row j counts up from the
   // bottom; row -1 is the bottom of the glass, in the tank's last cell row.
   const cols = Math.max(4, w * 2);
   const rows = Math.max(4, h * 4 - 1);
   const dots = dotGrid(grid, x, y);
-  const radius = dots.radius;
-  const path = (i: number, j: number, r = radius) => dots.path(i, rows - 1 - j, r);
-  const dotAt = (i: number, j: number) => {
-    g.beginPath();
-    path(i, j);
-    g.fill();
-  };
-  const dot = (i: number, j: number, color: string) => dots.dot(i, rows - 1 - j, color);
+  const dot = (i: number, j: number, color: Rgb, opacity = 1) =>
+    dots.dot(i, rows - 1 - j, color, opacity);
 
   // The tube: walls of every other dot and a bottom row, as an outline of glass. Column 0 and the
   // last are the walls; the liquid fills the columns between.
   const last = cols - 1;
-  g.fillStyle = o.selected ? p.title : p.line;
-  g.beginPath();
+  const glass = toRgb(o.selected ? p.title : p.line);
   for (let j = 0; j < rows; j += 2) {
-    path(0, j);
-    path(last, j);
+    dot(0, j, glass);
+    dot(last, j, glass);
   }
-  for (let i = 0; i <= last; i++) path(i, -1);
-  g.fill();
+  for (let i = 0; i <= last; i++) dot(i, -1, glass);
   const warn = o.level > WARN;
   // The scale outside the left wall, and the warning share on both sides.
-  g.fillStyle = p.faint;
-  g.beginPath();
-  for (const share of GUIDES) path(-1, Math.round(rows * share));
-  g.fill();
-  g.fillStyle = paint(p.warningRgb, warn ? 0.9 : 0.5);
+  const faint = toRgb(p.faint);
+  for (const share of GUIDES) dot(-1, Math.round(rows * share), faint);
   const mark = Math.round(rows * WARN);
-  dotAt(-1, mark);
-  dotAt(cols, mark);
+  dot(-1, mark, p.warningRgb, warn ? 0.9 : 0.5);
+  dot(cols, mark, p.warningRgb, warn ? 0.9 : 0.5);
 
   const stir = stirOf(o.activity);
   const swell = o.draining ? 1.8 : 1;
@@ -161,32 +150,25 @@ export function drawTank(
     return c;
   };
   const frame = Math.floor(t * 20);
-  // Row by row, so each row sets its color once.
+  // Row by row, so each row mixes its color once.
   for (let j = 0; j < rows; j++) {
-    g.fillStyle = paint(shade(j), 1);
-    g.beginPath();
-    for (let i = 1; i < last; i++) if (j < tops[i] - 1) path(i, j);
-    g.fill();
+    const color = shade(j);
+    for (let i = 1; i < last; i++) if (j < tops[i] - 1) dot(i, j, color);
   }
   // The surface glints; hot liquid flickers there.
   for (let i = 1; i < last; i++) {
     const j = tops[i] - 1;
     if (j < 0) continue;
     const flicker = warn ? 0.5 + 0.5 * hash(i * 31, frame >> 1, o.seed) : 0.75;
-    dot(i, j, paint(mix(shade(j), fg, Math.max(0.55 * flicker, glow)), 1));
+    dot(i, j, mix(shade(j), fg, Math.max(0.55 * flicker, glow)));
   }
 
   const inside = (i: number, j: number) => i >= 1 && i < last && j >= 0 && j + 1 < tops[i];
-  const hole = (i: number, j: number) => {
-    g.beginPath();
-    path(i, j, radius + 0.6);
-    grid.punch();
-  };
   // A bubble: a dot missing from the liquid with a bright one above it.
   const glint = (i: number, j: number) => {
     if (!inside(i, j)) return;
-    hole(i, j);
-    dot(i, j + 1, paint(mix(fg, shade(j), 0.4), 1));
+    dots.cut(i, rows - 1 - j);
+    dot(i, j + 1, mix(fg, shade(j), 0.4));
   };
   if (o.level > 0.05 && stir > 0.02) {
     const count = Math.ceil(stir * 5);
@@ -202,7 +184,7 @@ export function drawTank(
     const i = 1 + Math.round(particle.u * Math.max(0, last - 2));
     const j = Math.round(particle.h * rows);
     if (!particle.splash) glint(i, j);
-    else if (j >= tops[i] && j < rows + 3) dot(i, j, paint(warn ? p.warningRgb : fg, 0.9));
+    else if (j >= tops[i] && j < rows + 3) dot(i, j, warn ? p.warningRgb : fg, 0.9);
   }
 
   // Working: embers rise from the surface and flicker, the warning color turning to the
@@ -215,8 +197,8 @@ export function drawTank(
     const flicker = 0.8 + 0.2 * hash(k, frame >> 1, o.seed);
     const fade = climb > 0.8 ? (1 - climb) * 5 : 1;
     const c = mix(p.warningRgb, fg, climb);
-    dot(i, j, paint(c, flicker * fade));
-    if (j - 1 >= tops[i]) dot(i, j - 1, paint(c, 0.45 * flicker * fade));
+    dot(i, j, c, flicker * fade);
+    if (j - 1 >= tops[i]) dot(i, j - 1, c, 0.45 * flicker * fade);
   });
 
   // Overheated: sparks jump above the surface.
@@ -227,7 +209,7 @@ export function drawTank(
       const r = hash(i * 97, o.seed, step);
       if (r <= 0.86) continue;
       const up = 1 + Math.floor(hash(i, step, 7) * 5);
-      if (tops[i] + up < rows) dot(i, tops[i] + up, paint(mix(hot, p.warningRgb, r), 1));
+      if (tops[i] + up < rows) dot(i, tops[i] + up, mix(hot, p.warningRgb, r));
     }
   }
 }

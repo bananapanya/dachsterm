@@ -5,27 +5,66 @@ use crate::discovery::{
     subagent_id,
 };
 use crate::ended::{ENDED_LISTED, ENDED_MS, FoundEnded, HEAD_MAX, Program, session_of};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 const STATUSLINE_MAX: u64 = 256 * 1024;
 
+/// The project folders that hold each running session's files. A session's files stay where they
+/// are, so every project is searched only for a session not found yet, and for all of them again
+/// after [`SEARCH_AGAIN`], in case one went on in another folder.
+#[derive(Default)]
+pub struct Places {
+    found: HashMap<String, Vec<PathBuf>>,
+    searched: Option<Instant>,
+}
+
+const SEARCH_AGAIN: Duration = Duration::from_secs(30);
+
+impl Places {
+    fn forget_old(&mut self) {
+        if self.searched.is_none_or(|at| at.elapsed() >= SEARCH_AGAIN) {
+            self.found.clear();
+            self.searched = Some(Instant::now());
+        }
+    }
+
+    /// The folders of session `id`, searched for among `projects` when they are not known.
+    fn of(&mut self, id: &str, projects: impl FnOnce() -> Vec<PathBuf>) -> Vec<PathBuf> {
+        if let Some(known) = self.found.get(id) {
+            return known.clone();
+        }
+        let mut holding = projects();
+        holding.retain(|p| {
+            p.join(format!("{id}.jsonl")).is_file() || p.join(id).join("subagents").is_dir()
+        });
+        if !holding.is_empty() {
+            self.found.insert(id.to_owned(), holding.clone());
+        }
+        holding
+    }
+}
+
 /// `claude` is `~/.claude`. `alive` decides from the session file whether its process still runs.
-pub fn discover(claude: &Path, alive: impl Fn(&crate::SessionFile) -> bool) -> Discovery {
+/// `places` is kept between calls.
+pub fn discover(
+    claude: &Path,
+    alive: impl Fn(&crate::SessionFile) -> bool,
+    places: &mut Places,
+) -> Discovery {
     let mut discovery = Discovery::default();
     let Ok(entries) = fs::read_dir(claude.join("sessions")) else {
         return discovery;
     };
-    let projects: Vec<PathBuf> = fs::read_dir(claude.join("projects"))
-        .map(|dirs| {
-            dirs.flatten()
-                .map(|d| d.path())
-                .filter(|p| p.is_dir())
-                .collect()
-        })
-        .unwrap_or_default();
+    places.forget_old();
+    let projects = || -> Vec<PathBuf> {
+        fs::read_dir(claude.join("projects"))
+            .map(|dirs| dirs.flatten().map(|d| d.path()).collect())
+            .unwrap_or_default()
+    };
     for path in entries
         .flatten()
         .map(|e| e.path())
@@ -40,7 +79,7 @@ pub fn discover(claude: &Path, alive: impl Fn(&crate::SessionFile) -> bool) -> D
             continue;
         }
         let id = session.file.session_id.clone();
-        for project in &projects {
+        for project in places.of(&id, projects) {
             let transcript = project.join(format!("{id}.jsonl"));
             if let Some(stat) = stat(&transcript) {
                 session.transcript = Some(stat);
@@ -395,7 +434,8 @@ mod tests {
                 .any(|f| f.pid == 11 && f.session_id == "dead-1")
         );
 
-        let discovery = discover(&claude, |file| file.pid == 10);
+        let mut places = Places::default();
+        let discovery = discover(&claude, |file| file.pid == 10, &mut places);
         assert_eq!(discovery.sessions.len(), 1);
         let session = &discovery.sessions[0];
         assert_eq!(session.transcript.as_ref().unwrap().size, 11);
@@ -422,6 +462,38 @@ mod tests {
         assert_eq!(chunks[0].bytes, b"3456");
         assert_eq!(chunks[0].size, 11);
         assert!(chunks[1].bytes.is_empty());
+
+        // The next poll knows the folder: it sees the file grow and a new subagent there, and
+        // still finds a session that started meanwhile.
+        put("projects/p/live-1.jsonl", "0123456789\n0123456789\n");
+        put("projects/p/live-1/subagents/agent-x2.jsonl", "{}\n");
+        put("sessions/12.json", r#"{"pid":12,"sessionId":"live-2"}"#);
+        let alive = |file: &crate::SessionFile| file.pid != 11;
+        let sizes = |discovery: &Discovery| {
+            let mut found: Vec<_> = discovery
+                .sessions
+                .iter()
+                .map(|s| {
+                    let size = s.transcript.as_ref().map(|t| t.size);
+                    (s.file.session_id.clone(), size, s.subagents.len())
+                })
+                .collect();
+            found.sort();
+            found
+        };
+        // Not asked anything yet, `live-2` has no files and is searched for again each time.
+        assert_eq!(
+            sizes(&discover(&claude, alive, &mut places)),
+            [("live-1".into(), Some(22), 2), ("live-2".into(), None, 0)]
+        );
+        put("projects/q/live-2.jsonl", "{}\n");
+        assert_eq!(
+            sizes(&discover(&claude, alive, &mut places)),
+            [
+                ("live-1".into(), Some(22), 2),
+                ("live-2".into(), Some(3), 0)
+            ]
+        );
         let _ = fs::remove_dir_all(claude.parent().unwrap());
     }
 }

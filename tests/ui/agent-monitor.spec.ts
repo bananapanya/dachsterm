@@ -66,9 +66,54 @@ test('draws what fits in a small window instead of asking for a larger one', asy
   }
   // A session in the context zone is still selected by a click.
   await page.setViewportSize({ width: 420, height: 300 });
+  // The canvas of the size before has colors too: wait for the new one, where the click lands.
+  await expect
+    .poll(() => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width))
+    .toBe(420);
   await expect.poll(() => colors(page)).toBeGreaterThan(40);
   await page.locator('canvas').click({ position: { x: 300, y: 150 }, button: 'right' });
   await expect(page.getByRole('menu', { name: '세션 메뉴' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('reaches every session when there are more than fit', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const errors = await open(page);
+  const total = 40;
+  await page.evaluate((count) => {
+    const next = window.__sampleSnapshot(Date.now());
+    const sessions = Array.from({ length: count }, (_, i) => {
+      const id = { key: `local/n${i}`, sessionId: `n${i}`, machine: 'local' };
+      return { ...next.sessions[i % 4], ...id, name: `many-${i}` };
+    });
+    window.__setSnapshot({ ...next, sessions, conflicts: [] });
+  }, total);
+  await expect(page.locator('.sr-only')).toContainText(`many-${total - 1}`);
+  const canvas = page.locator('canvas');
+  const menu = page.getByRole('menu', { name: '세션 메뉴' });
+  const review = menu.getByRole('menuitem', { name: /이 세션의 변경 검토/ });
+  const box = (await canvas.boundingBox())!;
+  // The bottom table row shows another session once the last one is selected: what a click picks
+  // follows what the table scrolled to.
+  const rowOfTable = async () => {
+    await page.mouse.click(box.x + 120, box.y + 841, { button: 'right' });
+    await review.click();
+    return page.evaluate(() => window.__reviewed.at(-1)?.name);
+  };
+  await expect.poll(() => colors(page)).toBeGreaterThan(40);
+  const before = await rowOfTable();
+  // A click before the table is drawn again would pick, and go back to, the row it showed.
+  const drawn = () =>
+    page.evaluate(async () => {
+      for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+    });
+  await expect(async () => {
+    await canvas.focus();
+    await page.keyboard.press('End');
+    await drawn();
+    expect(await rowOfTable()).toBe(`many-${total - 1}`);
+  }).toPass();
+  expect(before).not.toBe(`many-${total - 1}`);
   expect(errors).toEqual([]);
 });
 

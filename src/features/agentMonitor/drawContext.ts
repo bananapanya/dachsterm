@@ -6,6 +6,7 @@ import { kindRgb } from './kindColors';
 import { drawSubagentPipes } from './drawSubagents';
 import { poseLabel, sessionColors, type Geometry } from './drawTop';
 import type { Scene } from './scene';
+import { SLOT_MIN, type Span } from './crowd';
 import { drawTank } from './tank';
 
 /** The widest a session's tank grows, in cells. */
@@ -19,12 +20,13 @@ const AMBIENT_MAX = 96;
 const AMBIENT_BESIDE = 12;
 
 /**
- * The context zone: each session's tank and, beside it, its subagents' pipes at the bottom and
+ * The context zone: the tank of each session in `span` and, beside it, its subagents' pipes at the bottom and
  * its scene: beside the pipes where the slot is wide, in the rows above them where it is not.
  */
 export function drawContext(
   grid: Grid,
   scene: Scene,
+  span: Span,
   selected: number,
   area: number[],
   nowMs: number,
@@ -33,13 +35,14 @@ export function drawContext(
   const [x, y, w, h] = area;
   const p = grid.palette;
   const t = scene.clock;
-  const actors = scene.actors;
+  const actors = scene.actors.slice(span.first, span.first + span.count);
   if (!actors.length) return;
-  const slot = Math.max(6, Math.floor(w / actors.length));
+  const slot = Math.max(SLOT_MIN, Math.floor(w / actors.length));
   geometry.context = {
     x0: x * grid.cw,
     x1: (x + w) * grid.cw,
     slot: slot * grid.cw,
+    ...span,
     y0: y * grid.ch,
     y1: (y + h) * grid.ch,
   };
@@ -54,7 +57,7 @@ export function drawContext(
     const side = room0 >= 8 ? room0 : 0;
     // A zone too short for a tank keeps the labels.
     const th = Math.max(0, h - 2);
-    const sel = k === selected;
+    const sel = span.first + k === selected;
     // The tank stands in the middle of the slot, or at its left with the room beside it; the
     // labels start under the tank and may run to the slot's end.
     const spare = slot - 2 - tw;

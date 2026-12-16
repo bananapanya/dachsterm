@@ -25,9 +25,10 @@ const SHOWN = 2;
 const accent = (grid: Grid, actor: Actor) =>
   grid.palette.sessions[(actor.number - 1) % grid.palette.sessions.length].accent;
 
-const center = (grid: Grid, actor: Actor, sub: SubActor | null) => {
-  if (sub?.x != null) return sub.x + 4 * MINI_SCALE * (grid.cw / 2);
-  return actor.x === null ? null : actor.x + 9 * (grid.cw / 2);
+const center = (grid: Grid, scale: number, actor: Actor, sub: SubActor | null) => {
+  const sx = (grid.cw / 2) * scale;
+  if (sub?.x != null) return sub.x + 4 * MINI_SCALE * sx;
+  return actor.x === null ? null : actor.x + 9 * sx;
 };
 
 /**
@@ -51,8 +52,8 @@ export function drawMessageLines(
     const from = placeOf<Actor, SubActor>(m.from, scene.actors);
     const to = placeOf<Actor, SubActor>(m.to, scene.actors);
     if (!from || !to) continue;
-    const x0 = center(grid, from.actor, from.sub);
-    const x1 = center(grid, to.actor, to.sub);
+    const x0 = center(grid, scene.play.scale, from.actor, from.sub);
+    const x1 = center(grid, scene.play.scale, to.actor, to.sub);
     if (x0 === null || x1 === null) continue;
     const route = messageRoute(x0, x1, left, right, cw, m.summary);
     if (!route) continue;
@@ -60,7 +61,7 @@ export function drawMessageLines(
     const reach = Math.min(1, age / REACH_MS);
     const alpha = Math.max(0, Math.min(1, (MESSAGE_SHOW_MS - age) / FADE_MS));
     const color = accent(grid, from.actor);
-    const y0 = ground - 4 * (ch / 2);
+    const y0 = ground - 4 * (ch / 2) * scene.play.scale;
     // The control point that puts the arch's top just under the bubble.
     const peak = 2 * (top + ch * 1.6) - y0;
     // A dotted arch over the characters between, drawn out from the sender.

@@ -16,7 +16,7 @@ import { channelItems } from './channelMenu';
 import { messageText, readingMessages } from './agentMessages';
 import { endedName, pickEnded } from './ended';
 import { Grid } from './grid';
-import { pick, render } from './render';
+import { nothingDrawn, pick, render } from './render';
 import { Scene } from './scene';
 import { endedMenu, sessionMenu, type SessionLinks } from './sessionMenu';
 import type { Snapshot } from './types';
@@ -24,6 +24,9 @@ import { useStatusLineSetup } from './useStatusLineSetup';
 import './agentMonitor.css';
 
 const FRAME = 1 / 30;
+/** Seconds a frame lasts while every session sleeps, and while the screen is paused. */
+const CALM_FRAME = 1 / 15;
+const PAUSED_FRAME = 1 / 4;
 /** The screen reader's summary ends with this many of the latest messages between agents. */
 const SUMMARY_MESSAGES = 3;
 const reducedMotion = () =>
@@ -59,7 +62,7 @@ export function AgentMonitorScreen({
     selected: 0,
     paused: false,
     dirty: true,
-    geometry: {} as ReturnType<typeof render>,
+    drawn: nothingDrawn(),
   });
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme);
   const latest = useRef(channel);
@@ -130,9 +133,15 @@ export function AgentMonitorScreen({
       handle = requestAnimationFrame(tick);
       pending += Math.min(0.1, (time - last) / 1000);
       last = time;
-      if (pending < FRAME) return;
-      const still = reducedMotion();
       const state = view.current;
+      const least = state.paused
+        ? PAUSED_FRAME
+        : scene.current.calm(Date.now())
+          ? CALM_FRAME
+          : FRAME;
+      // What the user or a new reading changed shows at the next frame.
+      if (pending < (state.dirty ? FRAME : least)) return;
+      const still = reducedMotion();
       const dt = state.paused || still ? 0 : pending;
       pending = 0;
       // Reduced motion: values change only when a read brings new ones.
@@ -140,10 +149,19 @@ export function AgentMonitorScreen({
       const g = grid.current;
       const box = frame.current;
       if (!g || !box) return;
-      g.fit(box.clientWidth, box.clientHeight, window.devicePixelRatio || 1);
+      const resized = g.fit(box.clientWidth, box.clientHeight, window.devicePixelRatio || 1);
       const now = Date.now();
       scene.current.step(dt, now, still);
-      state.geometry = render(g, scene.current, state.selected, dt, now, state.paused);
+      render(
+        g,
+        scene.current,
+        state.selected,
+        dt,
+        now,
+        state.paused,
+        state.drawn,
+        state.dirty || resized,
+      );
       state.dirty = false;
     };
     handle = requestAnimationFrame(tick);
@@ -197,7 +215,7 @@ export function AgentMonitorScreen({
     const box = canvas.current?.getBoundingClientRect();
     if (!g || !box) return;
     const hit = pick(
-      view.current.geometry,
+      view.current.drawn.geometry,
       scene.current,
       g,
       event.clientX - box.left,
@@ -211,7 +229,7 @@ export function AgentMonitorScreen({
     if (!g || !box) return;
     event.preventDefault();
     const hit = pick(
-      view.current.geometry,
+      view.current.drawn.geometry,
       scene.current,
       g,
       event.clientX - box.left,

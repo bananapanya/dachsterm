@@ -1,11 +1,14 @@
-import { gradient, paint, toRgb, type Rgb } from '../../../themes/adapters/agentMonitor';
+import { gradient, toRgb, type Rgb } from '../../../themes/adapters/agentMonitor';
 import { dotGrid } from '../dots';
 import type { Grid } from '../grid';
 
+/** The dots of the scene being drawn, as opacity, blue, green and red bytes; 0 is no dot. */
+let cells = new Uint32Array(0);
+
 /**
- * Dots to draw in one area, gathered by color and drawn at the end, so a scene of thousands of
- * dots sets each color once. Dot (i, j) counts from the area's top left; dots outside are dropped,
- * and a dot drawn twice takes the later color.
+ * Dots to draw in one area, gathered and drawn at the end. Dot (i, j) counts from the area's top
+ * left; dots outside are dropped, and a dot drawn twice takes the later color. One scene draws at
+ * a time, so they share the room the dots are gathered in.
  */
 export function dotCanvas(grid: Grid, x: number, y: number, w: number, h: number) {
   const cols = w * 2;
@@ -13,30 +16,24 @@ export function dotCanvas(grid: Grid, x: number, y: number, w: number, h: number
   const dots = dotGrid(grid, x, y);
   const back = toRgb(grid.palette.background);
   const fg = grid.palette.foreground;
-  const colorAt = new Map<number, string>();
+  if (cells.length < cols * rows) cells = new Uint32Array(cols * rows);
+  else cells.fill(0);
   /** Dot (i, j) in `c` at opacity `a`: faint dots let the pane's background through. */
   const plot = (i: number, j: number, c: Rgb, a = 1) => {
     const ii = Math.round(i);
     const jj = Math.round(j);
     if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || a <= 0.03) return;
-    // Sixteen steps of fade are enough, and keep the colors few.
-    colorAt.set(jj * cols + ii, paint(c, Math.round(Math.min(1, a) * 16) / 16));
+    const opacity = Math.round(Math.min(1, a) * 255);
+    cells[jj * cols + ii] =
+      (opacity << 24) | ((c[2] & 255) << 16) | ((c[1] & 255) << 8) | (c[0] & 255);
   };
   const flush = () => {
-    const byColor = new Map<string, number[]>();
-    for (const [at, color] of colorAt) {
-      let list = byColor.get(color);
-      if (!list) byColor.set(color, (list = []));
-      list.push(at);
+    for (let at = 0; at < cols * rows; at++) {
+      const v = cells[at];
+      if (!v) continue;
+      const color: Rgb = [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
+      dots.dot(at % cols, Math.floor(at / cols), color, (v >>> 24) / 255);
     }
-    const g = grid.g;
-    for (const [color, list] of byColor) {
-      g.fillStyle = color;
-      g.beginPath();
-      for (const at of list) dots.path(at % cols, Math.floor(at / cols));
-      g.fill();
-    }
-    colorAt.clear();
   };
   return { cols, rows, plot, flush, back, fg };
 }

@@ -71,7 +71,27 @@ roadmap §6.19. 작업이 끝나 더 참조하지 않으면 지운다.
 - 크레이트 시험 28개 통과(사본 파싱, 숫자 없는 새 사본 건너뛰기, 지난 리셋 제외). `sh` 스크립트를 실제로 돌리는 `cfg(unix)` 시험에 사본 두 개를 더했으나 Windows에서는 돌지 않는다. 같은 DISCOVER 스크립트를 WSL Ubuntu-24.04의 `dash`로 돌려 새 사본 4개만, 공백 있는 경로, 초 단위 시각이 나오는 것을 확인했다. BSD `stat -f %m` 분기는 Mac 대기.
 - 실제 앱(디버그 빌드, 이 PC의 실제 `~/.claude`): 터미널 세션 없이 VS Code 세션 둘만 실행 중일 때 맨 윗줄에 `5h 38% 리셋 1m │ 7d 5% 리셋 6d14h  36m 전 기준`이 나왔다.
 
+## 자원 사용과 세션이 많을 때 (2026-12-16, 브랜치 `feat/am-resource`)
+
+커밋 직전 소스로 검사했고, 그 뒤 문서만 고쳤다.
+
+화면 그리기(Chromium, d3d11, 1600×1000, 움직이는 fixture). 값은 한 코어를 100%로 본 화면 프로세스 + GPU 프로세스 CPU다. 잰 뒤 캐릭터 자리 잡기만 조금 고쳤다.
+
+| 세션 | 전 | 후 |
+|---|---|---|
+| 1 | 25.6 + 39.6 | 12.6 + 8.2 |
+| 4 | 34.6 + 60.1 | 15.2 + 8.1 |
+| 12 | 50.5 + 94.3 | 20.2 + 10.3 |
+| 24 | 49.5 + 92.0 | 22.6 + 10.2 |
+| 40 | 54.4 + 103.4 | 23.1 + 10.7 |
+
+- 읽기: 이 PC의 실제 `~/.claude`에서 세션 찾기가 한 번에 약 65ms → 9ms(릴리스 빌드, 첫 번째는 160ms). 서브에이전트 파일 목록 `sh` 구문은 파일 0·1·2·100개에서 옛 구문과 출력이 같았고, 100개일 때 WSL `dash`에서 142ms → 6ms다. 세션이 없는 WSL 배포판과 서버는 10초마다 읽으므로, 그곳에서 새로 시작한 세션은 최대 10초 늦게 나온다.
+- 자동 검사: vitest 2,466, `cargo test --workspace` 1,184 + 103, Playwright 1,129, typecheck·prettier·clippy·fmt·빌드·의존성 감사 통과. `verify-windows.ps1`은 git이 무시하는 `.tools/promo/capture-agent-monitor.mjs`의 eslint 오류에서 멈춰, 그 폴더를 빼고 나머지 단계를 하나씩 돌렸다.
+- 실제 앱(디버그 빌드): `test-agent-monitor-native.mjs`(이 PC·WSL Ubuntu-24.04), `test:agent-monitor:ssh`(Docker OpenSSH) 통과. 세션이 많을 때의 화면은 브라우저 fixture(4·12·24·40개)로만 확인했다.
+- 가끔 실패하던 `agent-messages.spec.ts`: 새 값이 화면에 반영되기 전 프레임까지 기록해 옛 로그 줄과 섞였다. fixture의 `__setSnapshot`이 바로 반영하게 고쳤고, 두 스펙을 30번씩 반복해 330개가 모두 통과했다.
+
 대기:
 
 - Claude Code가 있는 실제 SSH 서버. 읽기 경로(앱의 SSH 연결, `sh` 스크립트, 증분 읽기, 생존 확인)는 위 OpenSSH 검사로 확인했다.
 - Mac: 빌드, `/bin/sh` 로컬 읽기, 프로세스 생존 확인(`kill -0`), 사본 시각의 BSD `stat -f %m`, WKWebView의 캔버스 글꼴 폭.
+- Mac: 바뀐 그리기(WKWebView의 `putImageData`·`destination-over`)의 모양과 CPU, 서브에이전트 목록 구문의 `/bin/sh`·BSD `wc`.

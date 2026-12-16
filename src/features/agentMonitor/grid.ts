@@ -1,4 +1,5 @@
 import { gradient, paint, type MonitorPalette, type Rgb } from '../../themes/adapters/agentMonitor';
+import { DotLayer } from './dotLayer';
 import { cellLength, cellWidth } from './format';
 
 const FONT_PX = 13;
@@ -20,6 +21,9 @@ export class Grid {
   private font = '';
   /** Drawn widths of narrow characters in the current font. */
   private widths = new Map<string, number>();
+  /** Each zone's dots, and the one being drawn with its top left in device pixels. */
+  private layers = new Map<string, DotLayer>();
+  private open: { layer: DotLayer; x: number; y: number } | null = null;
 
   constructor(
     readonly g: CanvasRenderingContext2D,
@@ -45,12 +49,13 @@ export class Grid {
 
   /**
    * Resizes when the size differs. A frame can run after the page changes size but before the
-   * resize observer does, and would otherwise be drawn at the old size.
+   * resize observer does, and would otherwise be drawn at the old size. Says whether it did, as a
+   * resized canvas is empty.
    */
   fit(width: number, height: number, ratio: number) {
-    if (width !== this.width || height !== this.height || ratio !== this.ratio) {
-      this.resize(width, height, ratio);
-    }
+    if (width === this.width && height === this.height && ratio === this.ratio) return false;
+    this.resize(width, height, ratio);
+    return true;
   }
 
   /** The grid's font family at `px` pixels, for glyphs drawn smaller than a cell. */
@@ -63,8 +68,13 @@ export class Grid {
    * transparency is set, so the canvas itself never paints the background color.
    */
   clear() {
+    this.g.clearRect(0, 0, this.width, this.height);
+    this.prepare();
+  }
+
+  /** Sets what every text relies on: needed before drawing a frame that clears only some zones. */
+  prepare() {
     const g = this.g;
-    g.clearRect(0, 0, this.width, this.height);
     g.font = this.font;
     g.textBaseline = 'middle';
     g.textAlign = 'left';
@@ -139,7 +149,16 @@ export class Grid {
   }
 
   /** A rounded single-line box with a title in its top edge and an optional note at the right. */
-  box(x: number, y: number, w: number, h: number, title: string, mark: string, right?: string) {
+  box(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    title: string,
+    mark: string,
+    right = '',
+    rightColor = this.palette.dim,
+  ) {
     const { g, cw, ch, palette: p } = this;
     const r = 5;
     const x0 = Math.round(x * cw + cw / 2) + 0.5;
@@ -167,7 +186,7 @@ export class Grid {
     if (right && cellLength(right) + tw + 8 < w) {
       const rw = cellLength(right);
       g.clearRect((x + w - rw - 4) * cw, y * ch + 2, (rw + 2) * cw, ch - 4);
-      this.text(x + w - rw - 3, y, right, p.dim);
+      this.text(x + w - rw - 3, y, right, rightColor);
     }
   }
 
@@ -234,14 +253,52 @@ export class Grid {
     this.g.clearRect(x * this.cw, y * this.ch, w * this.cw, h * this.ch);
   }
 
-  /** Cuts the current path out of what is drawn, so the pane's background shows through it. */
-  punch() {
-    const g = this.g;
-    g.save();
-    g.globalCompositeOperation = 'destination-out';
-    // Any opaque color cuts the same hole.
-    g.fillStyle = this.palette.background;
-    g.fill();
-    g.restore();
+  /** A zone's whole cells as device pixels. */
+  private bounds(x: number, y: number, w: number, h: number) {
+    const at = (v: number) => Math.round(v * this.ratio);
+    const x0 = at(x * this.cw);
+    const y0 = at(y * this.ch);
+    return { x0, y0, w: at((x + w) * this.cw) - x0, h: at((y + h) * this.ch) - y0 };
+  }
+
+  /**
+   * Empties a zone to draw it again while the others keep what they show. Its edges fall on
+   * device pixels, so nothing of the last frame is left along them.
+   */
+  clearZone(x: number, y: number, w: number, h: number) {
+    const b = this.bounds(x, y, w, h);
+    const r = this.ratio;
+    this.g.clearRect(b.x0 / r, b.y0 / r, b.w / r, b.h / r);
+  }
+
+  /** The pixels of art `scale` times as large, as whole device pixels across: no uneven columns. */
+  crispScale(scale: number, least: number) {
+    const full = (this.cw / 2) * this.ratio;
+    if (scale >= 1) return 1;
+    return Math.max(Math.ceil(full * least), Math.floor(full * scale)) / full;
+  }
+
+  /** Runs `draw`, whose dots in these cells are gathered and then put under its text. */
+  withDots(name: string, [x, y, w, h]: readonly number[], draw: () => void) {
+    const b = this.bounds(x, y, w, h);
+    let layer = this.layers.get(name);
+    if (!layer) this.layers.set(name, (layer = new DotLayer()));
+    layer.begin(Math.max(0, b.w), Math.max(0, b.h));
+    this.open = { layer, x: b.x0, y: b.y0 };
+    draw();
+    this.open = null;
+    layer.flush(this.g, b.x0, b.y0);
+  }
+
+  /** A round dot at a pixel position, in the open dot layer. */
+  dot(px: number, py: number, radius: number, color: Rgb, opacity: number) {
+    const { open, ratio: r } = this;
+    open?.layer.dot(px * r - open.x, py * r - open.y, radius * r, color, opacity);
+  }
+
+  /** Takes a round piece out of the open layer's dots. */
+  cutDot(px: number, py: number, radius: number) {
+    const { open, ratio: r } = this;
+    open?.layer.cut(px * r - open.x, py * r - open.y, radius * r);
   }
 }

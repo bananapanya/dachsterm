@@ -34,6 +34,11 @@ export class Odometer {
     return Math.min(1, (t - this.changedAt) / ROLL);
   }
 
+  /** Still climbing or rolling at `t`, with `value` the count to reach. */
+  moving(value: number, t: number) {
+    return this.shown !== value || this.progress(t) < 1;
+  }
+
   /** The character `i` places from the right before the latest change. */
   previous(i: number) {
     return this.before[this.before.length - 1 - i] ?? '';

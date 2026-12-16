@@ -16,10 +16,14 @@ describe('ended session rows', () => {
     const grid = { cw: 10, ch: 20 } as Grid;
     const scene = { actors: [{}, {}] } as Scene;
     const geometry = {
-      table: { x0: 0, x1: 500, y0: 100 },
+      table: { x0: 0, x1: 500, y0: 100, first: 0, count: scene.actors.length },
       ended: { y0: 180, first: 3, rows: 2 },
     };
     expect(pick(geometry, scene, grid, 50, 125)).toBe(1);
+    // A table scrolled past its first session.
+    const scrolled = { table: { ...geometry.table, first: 1, count: 1 } };
+    expect(pick(scrolled, scene, grid, 50, geometry.table.y0 + 5)).toBe(1);
+    expect(pick(scrolled, scene, grid, 50, 125)).toBeNull();
     // The heading between the two lists is no session.
     expect(pick(geometry, scene, grid, 50, 165)).toBeNull();
     expect(pick(geometry, scene, grid, 50, 185)).toBe(2 + 3);

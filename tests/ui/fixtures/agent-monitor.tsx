@@ -1,5 +1,6 @@
 // Isolated UI fixture. This is not part of the production entry point and reads no machine.
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { AgentMonitorScreen } from '../../../src/features/agentMonitor/AgentMonitorScreen';
 import type { ReviewedSession } from '../../../src/features/agentMonitor/sessionMenu';
@@ -52,7 +53,8 @@ window.__reviewed = [];
 
 function Fixture() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => sample(Date.now()));
-  window.__setSnapshot = setSnapshot;
+  // At once, effects included: a test knows that the next frame draws the new snapshot.
+  window.__setSnapshot = (next) => flushSync(() => setSnapshot(next));
   const [channel, setChannel] = useState(noChannel);
   window.__setChannel = setChannel;
   useEffect(() => {
