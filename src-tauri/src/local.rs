@@ -16,7 +16,6 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
 };
 use tauri::{State, ipc::Channel};
 use tokio::sync::{Notify, mpsc, watch};
@@ -243,7 +242,7 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
                 .args(["--list", "--quiet"])
                 .creation_flags(0x08000000)
                 .kill_on_drop(true);
-            match tokio::time::timeout(Duration::from_secs(5), command.output()).await {
+            match tokio::time::timeout(std::time::Duration::from_secs(5), command.output()).await {
                 Ok(Ok(output)) if output.status.success() => {
                     for name in decode_wsl(&output.stdout)
                         .trim_start_matches('\u{feff}')
@@ -593,7 +592,7 @@ mod tests {
             }
             let _ = tx.send(output);
         });
-        let output = rx.recv_timeout(Duration::from_secs(10));
+        let output = rx.recv_timeout(std::time::Duration::from_secs(10));
         child.kill().unwrap();
         assert_eq!(output.as_deref(), Ok("<truecolor>"));
     }
