@@ -2,6 +2,7 @@ import { tr, type MessageKey } from '../../lib/i18n';
 import { cellLength, centerWithin, clipCells, clockTime, formatCount, formatSpan } from './format';
 import type { Grid } from './grid';
 import { drawCharacter, drawMini, headroom, MINI_SCALE, personalityOf } from './character';
+import { characterScale, minisBeside, type Span } from './crowd';
 import { drawMessageLines } from './drawMessages';
 import { busy, poseOf, type Actor, type Pose, type Scene } from './scene';
 import { MINI_HEAD } from './hats';
@@ -91,6 +92,12 @@ function usage(grid: Grid, x: number, u: UsageParts, value: number, stops: numbe
  */
 const odometers = new WeakMap<Scene, Odometer>();
 
+const outputOf = (scene: Scene) => scene.actors.reduce((n, a) => n + a.session.tokens.output, 0);
+
+/** The output count is climbing, so the header changes with every frame. */
+export const headerMoves = (scene: Scene) =>
+  odometers.get(scene)?.moving(outputOf(scene), scene.clock) ?? true;
+
 export function drawHeader(grid: Grid, scene: Scene, nowMs: number, dt: number, paused: boolean) {
   const p = grid.palette;
   const snapshot = scene.snapshot;
@@ -147,7 +154,7 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, dt: number, 
     room = room && cx + cellLength(asOf) + 2 <= end;
     if (room) cx = grid.text(cx, 0, asOf, p.dim) + 2;
   }
-  const output = scene.actors.reduce((sum, a) => sum + a.session.tokens.output, 0);
+  const output = outputOf(scene);
   const label = `${tr('agentMonitor.outputTokens')} `;
   const count = formatCount(output);
   let odometer = odometers.get(scene);
@@ -164,18 +171,27 @@ export function drawHeader(grid: Grid, scene: Scene, nowMs: number, dt: number, 
 
 /** Where things were drawn, for clicks. */
 export type Geometry = {
-  play?: { x0: number; x1: number; y0: number; y1: number };
-  context?: { x0: number; x1: number; slot: number; y0: number; y1: number };
-  table?: { x0: number; x1: number; y0: number };
+  /** `width` is a character's. */
+  play?: { x0: number; x1: number; y0: number; y1: number; width: number };
+  context?: { x0: number; x1: number; slot: number; y0: number; y1: number } & Span;
+  table?: { x0: number; x1: number; y0: number } & Span;
   /** The ended sessions' rows: `first` is the ended session in the top one. */
   ended?: { y0: number; first: number; rows: number };
 };
 
-const characterWidth = (grid: Grid) => 18 * (grid.cw / 2);
+/** What each pose says over a character whose place has no room for its words. */
+const shortBubble = (pose: Pose, working: boolean) =>
+  working ? '›' : pose === 'wait' ? '?' : pose === 'sleep' ? 'z' : '';
 
+/**
+ * The characters of the sessions in `span`, on the ground under the sky. Each keeps to its place;
+ * where the places are narrow the characters are drawn smaller, with shorter labels and bubbles
+ * and only the subagents that fit, the rest as a count.
+ */
 export function drawPlay(
   grid: Grid,
   scene: Scene,
+  span: Span,
   selected: number,
   area: number[],
   dt: number,
@@ -185,13 +201,23 @@ export function drawPlay(
   const [x, y, w, h] = area;
   const { cw, ch, palette: p } = grid;
   const t = scene.clock;
-  const sx = cw / 2;
-  const sy = ch / 2;
-  const sw = characterWidth(grid);
+  const inner = (w - 2) * cw;
+  const n = span.count;
+  const fullWidth = 18 * (cw / 2);
+  const wanted = characterScale(inner / Math.max(1, n), fullWidth, 6 * MINI_SCALE * cw);
+  const scale = grid.crispScale(wanted, 0.5);
+  // Another width moves every place: the characters stand at theirs at once.
+  const resized = scene.play.width !== inner;
+  scene.play.scale = scale;
+  scene.play.width = inner;
+  const sx = (cw / 2) * scale;
+  const sy = (ch / 2) * scale;
+  const sw = fullWidth * scale;
   const x0 = x * cw + cw;
   // Narrower than one character, they all stand at the left edge.
   const x1 = Math.max(x0, (x + w) * cw - cw - sw);
-  const span = x1 - x0;
+  const reach = x1 - x0;
+  const place = inner / Math.max(1, n);
   const ground = (y + h - 2) * ch + 4;
   const usage = scene.snapshot?.usage;
   const limited = (usage?.rateLimitedUntil ?? 0) > nowMs;
@@ -203,37 +229,54 @@ export function drawPlay(
     t,
   );
   grid.g.fillStyle = p.faint;
-  for (let px = x * cw + cw; px < (x + w) * cw - cw; px += sx)
-    grid.g.fillRect(Math.round(px), ground + 1, Math.max(1, Math.round(sx * 0.5)), 1);
-  geometry.play = { x0: x * cw, x1: (x + w) * cw, y0: y * ch, y1: (y + h) * ch };
-  const actors = scene.actors;
-  if (!actors.length) {
+  for (let px = x * cw + cw; px < (x + w) * cw - cw; px += cw / 2)
+    grid.g.fillRect(Math.round(px), ground + 1, Math.max(1, Math.round(cw / 4)), 1);
+  geometry.play = { x0: x * cw, x1: (x + w) * cw, y0: y * ch, y1: (y + h) * ch, width: sw };
+  if (!scene.actors.length) {
     const text = tr('agentMonitor.empty');
     grid.text(x + Math.max(0, (w - cellLength(text)) >> 1), y + (h >> 1) - 1, text, p.dim);
     return;
   }
-  const n = actors.length;
   const f8 = Math.floor(t * 8);
   const f6 = Math.floor(t * 6);
   const f3 = Math.floor(t * 3);
   const clashes = clashesOf(scene);
   const glares = glaresOf(clashes);
-  actors.forEach((actor, k) => {
-    const home = x0 + (span * (k + 0.5)) / n;
+  const step = 12 * MINI_SCALE * sx;
+  scene.actors.forEach((actor, index) => {
+    const k = index - span.first;
+    if (k < 0 || k >= n) {
+      // Out of view: it comes back at its place.
+      actor.x = null;
+      for (const sub of actor.subs.values()) sub.x = null;
+      return;
+    }
+    const subs = [...actor.subs.values()];
+    const shown = minisBeside(subs.length, place, sw, step);
+    const middle = x0 + (reach * (k + 0.5)) / n;
+    // A full place: the character moves over for the subagents at its right.
+    const over = sw / 2 + shown * step - place / 2;
+    const home = middle - (shown ? Math.max(0, Math.min(over, (place - sw) / 2)) : 0);
+    /** How far a resting character wanders from its place, to both sides together. */
+    const wander = Math.max(0, reach / n - sw * 1.2 - shown * step);
     const pose = poseOf(actor.session, nowMs);
     const working = busy(pose);
     const compacting = actor.compactUntil > t;
-    if (actor.x === null) {
+    // Without movement (reduced motion, or paused while its place moved) it stands there at once.
+    const away = actor.x !== null && Math.abs(actor.x - home) > place / 2;
+    if (actor.x === null || resized || scene.still || (dt === 0 && away)) {
       actor.x = home;
       actor.targetX = home;
     }
     if (working || pose === 'wait' || compacting) actor.targetX = home;
     else if (pose === 'sleep') {
-      if (Math.abs(actor.x - home) > span / n / 2) actor.targetX = home;
+      if (Math.abs(actor.x - home) > wander / 2 + 1) actor.targetX = home;
     }
+    // The places moved, as sessions came or went: back to its own.
+    else if (Math.abs(actor.targetX - home) > place) actor.targetX = home;
     // A resting character wanders near its own place.
     else if (Math.abs(actor.targetX - actor.x) < 1 && Math.random() < dt * 0.4)
-      actor.targetX = home + (Math.random() - 0.5) * Math.max(0, span / n - sw * 1.2);
+      actor.targetX = home + (Math.random() - 0.5) * wander;
     const d = actor.targetX - actor.x;
     let moving = false;
     if (Math.abs(d) > 0.5 && dt > 0) {
@@ -243,12 +286,13 @@ export function drawPlay(
     }
     actor.x = Math.max(x0, Math.min(x1, actor.x));
 
-    drawCharacter(grid, actor, pose, actor.x, ground, t, {
+    const move = {
       moving,
       direction: moving ? Math.sign(d) : 0,
       flash: compacting && f8 % 2 === 1,
       glare: glares.get(actor),
-    });
+    };
+    drawCharacter(grid, actor, pose, actor.x, ground, t, move, scale);
 
     const center = actor.x + sw / 2;
     const look = personalityOf(actor.number, actor.key);
@@ -266,8 +310,9 @@ export function drawPlay(
       [bubble, color] = [f3 % 2 ? tr('agentMonitor.bubbleAllow') : '', p.yellow];
     else if (pose === 'sleep')
       [bubble, color] = [['z', 'zZ', 'zZz'][Math.floor(t * 1.5) % 3], p.dim];
+    if (cellLength(bubble) * cw > place) bubble = shortBubble(pose, working);
     if (bubble) grid.textAt(center - (cellLength(bubble) * cw) / 2, by, bubble, color);
-    if (k === selected) {
+    if (index === selected) {
       // Above the bubble when the area is tall enough, otherwise beside it.
       const above = by - ch * 0.9 >= y * ch + ch * 0.6;
       const side = (Math.max(6, cellLength(bubble)) / 2 + 1.5) * cw;
@@ -281,35 +326,41 @@ export function drawPlay(
     const number = String(actor.number);
     // Long names are cut to the character's share of the width, and a tag stays in that share
     // while its character wanders, so neighbors' tags do not overlap.
-    const share = Math.floor(span / n / cw) - 2;
-    const name = clipCells(actor.session.name, Math.max(4, share - cellLength(number) - 1));
-    const slot = home + sw / 2;
+    const share = Math.floor(reach / n / cw) - 2 - cellLength(number) - 1;
+    // A few letters tell nothing: the number alone, which the table and the tanks repeat.
+    const name = share < 4 ? '' : clipCells(actor.session.name, share);
+    const slot = middle + sw / 2;
     const lx = centerWithin(
       center,
-      (cellLength(number) + 1 + cellLength(name)) * cw,
-      slot - span / n / 2 + cw,
-      slot + span / n / 2 - cw,
+      (cellLength(number) + (name ? 1 + cellLength(name) : 0)) * cw,
+      slot - reach / n / 2 + (name ? cw : 0),
+      slot + reach / n / 2 - (name ? cw : 0),
     );
     const ly = ground + ch * 0.8;
     grid.textAt(lx, ly, number, sessionColors(grid, actor).accent);
-    grid.textAt(lx + (cellLength(number) + 1) * cw, ly, name, k === selected ? p.title : p.dim);
+    grid.textAt(lx + (cellLength(number) + 1) * cw, ly, name, index === selected ? p.title : p.dim);
 
     // Subagents: small characters following their parent.
-    [...actor.subs.values()].forEach((sub, i) => {
-      const step = 12 * MINI_SCALE * sx;
+    subs.forEach((sub, i) => {
+      if (i >= shown) {
+        sub.x = null;
+        return;
+      }
       let tx = actor.x! + sw + sx * 2 + i * step;
       if (tx > x1 + sw - 10 * MINI_SCALE * sx) tx = actor.x! - (i + 1) * step;
       if (sub.x === null) sub.x = actor.x! + sw / 2;
-      sub.x += (tx - sub.x) * Math.min(1, dt * 3);
+      sub.x += (tx - sub.x) * (dt === 0 ? 1 : Math.min(1, dt * 3));
       if (sub.doneAt !== null && Math.floor(t * 12) % 2) return;
       const active = sub.doneAt === null;
       const hop = active && Math.floor(t * 5 + sub.phase) % 2 ? -1 : 0;
-      drawMini(grid, sub, sub.x, ground + hop, active && f6 % 2 === 1, active);
-      if (active)
+      drawMini(grid, sub, sub.x, ground + hop, active && f6 % 2 === 1, active, scale);
+      // The last one carries the count of those without room.
+      const rest = i === shown - 1 ? subs.length - shown : 0;
+      if (active || rest)
         grid.textAt(
-          sub.x + 4 * MINI_SCALE * sx,
+          sub.x + (rest ? 0 : 4 * MINI_SCALE * sx),
           ground - (4 + MINI_HEAD) * MINI_SCALE * sy - ch * 0.5,
-          '·',
+          rest ? `+${rest}` : '·',
           p.magenta,
         );
     });

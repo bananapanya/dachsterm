@@ -276,6 +276,7 @@ export function drawCharacter(
   ground: number,
   t: number,
   move: { moving: boolean; direction: number; flash: boolean; glare?: -1 | 1 },
+  scale: number,
 ) {
   const p = grid.palette;
   const look = personalityOf(actor.number, actor.key);
@@ -289,18 +290,25 @@ export function drawCharacter(
   const { frame, dx, dy } = motionOf(look, mood, pose, t, move.moving);
   // Glaring at the session that edits the same file.
   if (move.glare && !move.moving && frame.eyes === 'open') frame.eyeDx = move.glare;
-  const sx = grid.cw / 2;
-  const sy = grid.ch / 2;
+  const sx = (grid.cw / 2) * scale;
+  const sy = (grid.ch / 2) * scale;
   const codex = actor.session.program === 'codex';
   const body = move.flash ? p.title : codex ? p.codex : p.character;
   const top = ground - CHARACTER_ROWS * sy;
   const left = x + dx * sx;
   const map = codex ? codexMap(frame) : characterMap(frame);
-  grid.pixels(map, left, top + dy * sy, lookColors(p, body));
+  grid.pixels(map, left, top + dy * sy, lookColors(p, body), scale, scale);
   // A closed eye is a short line low in its pixel.
   map.forEach((row, r) => {
     for (let c = row.indexOf('-'); c >= 0; c = row.indexOf('-', c + 1))
-      grid.pixels(['#'], left + c * sx, top + (r + dy + 0.55) * sy, { '#': p.eye }, 1, 0.3);
+      grid.pixels(
+        ['#'],
+        left + c * sx,
+        top + (r + dy + 0.55) * sy,
+        { '#': p.eye },
+        scale,
+        0.3 * scale,
+      );
   });
 }
 
@@ -332,15 +340,17 @@ export function drawMini(
   ground: number,
   step: boolean,
   active: boolean,
+  scale: number,
 ) {
+  const size = MINI_SCALE * scale;
   const map = miniMap(miniHatOf(sub.view.agentType ?? sub.view.id), step);
-  const top = ground - map.length * (grid.ch / 2) * MINI_SCALE;
+  const top = ground - map.length * (grid.ch / 2) * size;
   grid.pixels(
     map,
     x,
     top,
     lookColors(grid.palette, active ? grid.palette.subagent : grid.palette.title),
-    MINI_SCALE,
-    MINI_SCALE,
+    size,
+    size,
   );
 }

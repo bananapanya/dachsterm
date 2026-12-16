@@ -1,4 +1,4 @@
-import { gradient, mix, paint, toRgb, type Rgb } from '../../themes/adapters/agentMonitor';
+import { gradient, mix, toRgb, type Rgb } from '../../themes/adapters/agentMonitor';
 import { dotGrid } from './dots';
 import type { Grid } from './grid';
 import { hash } from './tank';
@@ -44,7 +44,7 @@ export function drawPipe(
   height: 1 | 2,
   t: number,
 ) {
-  const { g, palette: p } = grid;
+  const p = grid.palette;
   const fg = p.foreground;
   const cols = Math.max(4, cells * 2);
   const last = cols - 1;
@@ -54,14 +54,12 @@ export function drawPipe(
   const inner = Array.from({ length: rows - 2 }, (_, j) => j + 1);
 
   // The glass: every other dot on the top and bottom rows, and a closed far end.
-  g.fillStyle = p.line;
-  g.beginPath();
+  const glass = toRgb(p.line);
   for (let i = 0; i <= last; i += 2) {
-    dots.path(i, 0);
-    dots.path(i, bottom);
+    dots.dot(i, 0, glass);
+    dots.dot(i, bottom, glass);
   }
-  for (const j of inner) dots.path(last, j);
-  g.fill();
+  for (const j of inner) dots.dot(last, j, glass);
 
   const reach = Math.round(Math.min(1, o.share) * (last - 1));
   if (reach <= 0) return;
@@ -72,15 +70,13 @@ export function drawPipe(
     return o.done ? mix(c, fg, 0.5) : c;
   };
   for (let i = 0; i < reach; i++) {
-    g.fillStyle = paint(shade(i), 1);
-    g.beginPath();
-    for (const j of inner) dots.path(i, j);
-    g.fill();
+    const color = shade(i);
+    for (const j of inner) dots.dot(i, j, color);
   }
   const frame = Math.floor(t * 20);
   const head = reach - 1;
   const flicker = o.running ? 0.45 + 0.35 * hash(head, frame >> 1, o.seed) : 0.55;
-  for (const j of inner) dots.dot(head, j, paint(mix(shade(head), fg, flicker), 1));
+  for (const j of inner) dots.dot(head, j, mix(shade(head), fg, flicker));
   if (!o.running) return;
 
   // Bubbles: a dot missing from the liquid with a bright one ahead of it, running to the head.
@@ -90,10 +86,8 @@ export function drawPipe(
     const i = Math.floor(run % reach);
     if (i + 1 >= head) continue;
     const j = 1 + (Math.floor(run / reach + k * 7) % inner.length);
-    g.beginPath();
-    dots.path(i, j, dots.radius + 0.6);
-    grid.punch();
-    dots.dot(i + 1, j, paint(mix(fg, shade(i), 0.4), 1));
+    dots.cut(i, j);
+    dots.dot(i + 1, j, mix(fg, shade(i), 0.4));
   }
   // Sparks off the head, warm near it and cooling as they fly.
   const step = Math.floor(frame / 2);
@@ -103,6 +97,6 @@ export function drawPipe(
     const away = 1 + Math.floor(hash(k, step, o.seed + 1) * 3);
     if (head + away > last - 1) continue;
     const j = Math.floor(hash(k, step, o.seed + 2) * rows);
-    dots.dot(head + away, j, paint(mix(p.warningRgb, fg, away / 3), 1 - away * 0.2));
+    dots.dot(head + away, j, mix(p.warningRgb, fg, away / 3), 1 - away * 0.2);
   }
 }

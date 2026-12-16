@@ -232,7 +232,7 @@ pub fn read_local(
 ) -> Result<super::Read> {
     let claude = claude_dir()?;
     let codex = codex_dir()?;
-    let mut discovery = agent_monitor::fs::discover(&claude, alive);
+    let mut discovery = agent_monitor::fs::discover(&claude, alive, &mut machine.places);
     discovery.codex = agent_monitor::fs::codex_sessions(&codex);
     let unreadable = discovery.unreadable;
     let live = super::live_ids(&discovery);

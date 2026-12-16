@@ -12,7 +12,9 @@ use crate::ended::{ENDED_DAYS, ENDED_LISTED, FoundEnded, HEAD_MAX, Program};
 
 /// Lists running sessions. Only `kill -0` and `/proc` decide whether a process runs; neither starts
 /// anything. `.key` files beside the session files are never opened. Each running session's process
-/// joins `$G`, the processes whose use [`crate::processes`] lists.
+/// joins `$G`, the processes whose use [`crate::processes`] lists. One `wc` sizes all of a session's
+/// subagents, as there can be a hundred and this runs every two seconds; its line with the total
+/// names no file.
 const DISCOVER: &str = r#"H="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 e() { printf '\n@@%s\n' "$N"; }
 b() { cat "$1" 2>/dev/null; e; }
@@ -33,7 +35,9 @@ for f in "$H"/sessions/*.json; do
   for d in "$H"/projects/*/"$s"/subagents; do
     [ -d "$d" ] || continue
     for m in "$d"/agent-*.meta.json; do [ -f "$m" ] && { printf '@@M %s %s\n' "$s" "$m"; b "$m"; }; done
-    for t in "$d"/agent-*.jsonl; do [ -f "$t" ] && { printf '@@A %s %s %s\n' "$s" "$(z "$t")" "$t"; e; }; done
+    wc -c "$d"/agent-*.jsonl 2>/dev/null | while read -r n t; do
+      case $t in "$d"/agent-*) printf '@@A %s %s %s\n' "$s" "$n" "$t"; e;; esac
+    done
   done
   l="$H/agent-monitor/$s.json"
   [ -f "$l" ] && [ "$(z "$l")" -lt 262144 ] && { printf '@@L %s\n' "$s"; b "$l"; }

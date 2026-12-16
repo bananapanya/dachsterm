@@ -25,6 +25,9 @@ use tauri::State;
 
 /// More SSH tabs than this in one poll is not a real workspace.
 const SSH_MAX: usize = 64;
+/// How long a WSL distribution or a server without a running session is left alone. Reading one
+/// starts a shell there, which every two seconds is much for finding nothing again.
+const REST_MS: i64 = 10_000;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -51,6 +54,18 @@ struct Slot {
     codex: Option<CodexLimits>,
     /// The sessions that ended lately, from the last read that listed them.
     ended: Vec<EndedView>,
+    /// Not read before this time, unless the ended sessions are asked for too.
+    rest_until: i64,
+}
+
+/// Until when to leave a machine alone after a read at `now` that found `sessions`. This PC
+/// (`far` is false) never rests: a session started here shows at once.
+fn rest_after(far: bool, sessions: usize, now: i64) -> i64 {
+    if far && sessions == 0 {
+        now + REST_MS
+    } else {
+        0
+    }
 }
 
 #[derive(Default)]
@@ -63,6 +78,9 @@ struct Machine {
     ended: EndedReader,
     /// The sessions' processes between readings, for the CPU they used in between.
     trees: crate::resources::TreeSampler,
+    /// Where this PC's sessions keep their files; only Windows reads them in place.
+    #[cfg(windows)]
+    places: agent_monitor::fs::Places,
 }
 
 /// What reading one machine found.
@@ -212,6 +230,7 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>, ended: bool) -> Snapshot
                 usage: None,
                 codex: None,
                 ended: Vec::new(),
+                rest_until: 0,
             });
             slot.view.label = job.view.label;
             slot.view.error = job.view.error;
@@ -220,20 +239,22 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>, ended: bool) -> Snapshot
                 slot.ended.clear();
             }
             if let Some(source) = job.source
+                && (ended || now >= slot.rest_until)
                 && let Some(machine) = slot.machine.take()
             {
+                let far = !matches!(source, Source::Local);
                 let task =
                     tauri::async_runtime::spawn(read(machine, source, job.id.clone(), now, ended));
-                running.push((job.id, task));
+                running.push((job.id, far, task));
             }
         }
     }
     let mut done = Vec::new();
-    for (id, task) in running {
-        done.push((id, task.await));
+    for (id, far, task) in running {
+        done.push((id, far, task.await));
     }
     let mut slots = monitors.slots.lock().unwrap();
-    for (id, result) in done {
+    for (id, far, result) in done {
         let Some(slot) = slots.get_mut(&id) else {
             continue;
         };
@@ -244,6 +265,7 @@ async fn poll(monitors: &AgentMonitors, jobs: Vec<Job>, ended: bool) -> Snapshot
                 slot.machine = Some(machine);
                 match outcome {
                     Ok(read) => {
+                        slot.rest_until = rest_after(far, read.views.len(), now);
                         slot.last = read.views;
                         slot.view.unreadable = read.unreadable;
                         slot.view.error = None;
@@ -360,4 +382,16 @@ async fn read(
     }
     .await;
     (machine, outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_far_machine_without_sessions_rests() {
+        assert_eq!(rest_after(true, 0, 5_000), 5_000 + REST_MS);
+        assert_eq!(rest_after(true, 1, 5_000), 0);
+        assert_eq!(rest_after(false, 0, 5_000), 0);
+    }
 }

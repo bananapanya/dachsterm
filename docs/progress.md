@@ -1,10 +1,12 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-12-15
+- 마지막 갱신: 2026-12-16
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
 ## 현재 상태
+
+- **에이전트 모니터 자원 줄이기·세션이 많을 때(2026-12-16, `dev` 병합)** — 점을 메모리에서 찍어 한 번에 올리고(`dotLayer.ts`) 움직이는 구역만 다시 그린다(`render.ts`). 화면·GPU 프로세스 CPU 합이 세션 4개에서 95% → 23%, 40개에서 158% → 34%(브라우저 fixture). 세션이 많으면 캐릭터를 50%까지 줄이고, 다 들어가지 않으면 선택을 따라 움직이는 일부와 `1–10 / 24`를 보인다(`crowd.ts`). 이 PC 세션 찾기는 폴더를 기억하고, 세션이 없는 WSL·서버는 10초마다 읽는다. Windows 게이트 단계와 실제 앱(이 PC·WSL·Docker OpenSSH)을 통과했다. Mac은 대기. [검증 기록](verification/agent-monitor.md#자원-사용과-세션이-많을-때-2026-12-16-브랜치-featam-resource)
 
 - **공통 규격: 업데이트 표시와 정보(2026-12-15, v0.5.16에 포함)** — 제목 줄 배지를 강조색 알약으로 바꾸고 문구를 `새 버전 {v}`·`다운로드 중 {n}%`·`{v} 설치 준비됨`·`설치 중`, 툴팁을 `DachsTerm {v} · 눌러서 업데이트 화면 열기`로 맞췄다. **설정 → 업데이트**는 `업데이트 자동 확인`, `지금 확인`, `현재 버전 {v} · 결과` 상태 줄로 정리했다. **설정 → 정보** 링크는 웹사이트·GitHub·문의·후원하기·라이선스·오픈소스 고지 순서다(주소는 `src/app/appLinks.ts`). macOS 앱 메뉴는 기본 About 패널 대신 `DachsTerm에 관하여`(설정 → 정보)와 `업데이트 확인…`(설정 → 업데이트를 열고 확인 시작)을, 도움말 메뉴는 사용 설명서·웹사이트·GitHub·문제 신고 및 기능 제안·후원하기를 둔다(`macos_menu.rs`가 `app-menu` 이벤트로 메인 창에 보내고 `src/app/appMenu.ts`가 처리). 검증(macOS): typecheck, 바꾼 파일 eslint·prettier, vitest 2,458, Playwright `about`·`updates`·`dialog-layout`·`button-contrast`·`palette`(chromium) 통과, `cargo test -p dachsterm --lib macos_menu`, clippy `-p dachsterm --all-targets`, `cargo fmt --check` 통과. 실제 앱에서 메뉴 항목을 누르는 확인과 Windows 게이트는 하지 않았다
 - **전체 리뷰 수정(2026-12-15, v0.5.15에 포함)** — ProxyCommand의 `%h`·`%r`에 셸 문자나 `-`로 시작하는 호스트·사용자명이 들어가면 실행하지 않는다(`ssh/proxy_command.rs`). 압축·풀기(`archive.rs`)는 채널을 `OpenChannel`로 쥐어 시간 초과에도 닫고, 도우미를 표준 입력으로 보내 csh 로그인 셸에서도 돈다. 채팅의 "이 채팅에서 허용"은 첫 줄만 보이거나 잘린 명령(요약이 `…`로 끝남)을 기억하지 않고, 시작 중에 닫은 채팅은 시작이 끝나면 에이전트를 끝낸다. Windows AltGr(Ctrl+Alt)+N이 단축키로 잡히지 않는다. 로컬 파드 탭의 ACK 대기를 절전 복귀에 안전한 단계 수로 바꿨고, 암호화 키 복호화를 `spawn_blocking`으로 옮겼다. 서버 관리 로그 따라가기는 한 번 실패해도 계속하고, 모니터 오류는 다음 성공에서 지운다. 고치지 않은 발견은 [architecture-review](architecture-review.md) R1~R12. 검증(미커밋 작업 트리, macOS): `verify-macos.sh`의 web·ui·rust 단계 통과(Vitest 2,450, Playwright 1,138, Rust 1,224+105+1, clippy·fmt·npm audit). 단 lint는 저장소 밖 로컬 도구 파일(`.github/modernize/.runtime/`, git 무시)을 `--ignore-pattern`으로 뺐다. `probe:engine` PASS 75줄(실제 OpenSSH의 ZIP/TAR/TGZ 압축·풀기 왕복 포함). Windows 게이트와 AltGr 실제 키보드는 미확인

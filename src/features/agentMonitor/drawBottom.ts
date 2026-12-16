@@ -1,6 +1,7 @@
 import { tr, type MessageKey } from '../../lib/i18n';
 import { logRows } from './agentMessages';
 import { conflictLines } from './conflicts';
+import type { Span } from './crowd';
 import { drawDetail, stateLabel } from './drawDetail';
 import { drawEnded, drawEndedDetail } from './drawEnded';
 import { drawMessageLog } from './drawMessages';
@@ -59,6 +60,7 @@ export function fitColumns(width: number): Column[] {
 export function drawTable(
   grid: Grid,
   scene: Scene,
+  span: Span,
   selected: number,
   area: number[],
   nowMs: number,
@@ -77,16 +79,17 @@ export function drawTable(
     grid.text(cx, y, tr(c.title), p.dim, c.width - 1);
     cx += c.width;
   }
-  geometry.table = { x0: x * grid.cw, x1: (x + w) * grid.cw, y0: (y + 1) * grid.ch };
-  const rows = Math.min(scene.actors.length, h - 1);
+  geometry.table = { x0: x * grid.cw, x1: (x + w) * grid.cw, y0: (y + 1) * grid.ch, ...span };
+  const rows = span.count;
   const numbers = new Map(scene.actors.map((a) => [a.session.key, a.number]));
   const conflicts = scene.snapshot?.conflicts ?? [];
   const conflicted = new Set(conflicts.flatMap((c) => c.sessions));
-  scene.actors.slice(0, rows).forEach((actor, k) => {
+  scene.actors.slice(span.first, span.first + rows).forEach((actor, k) => {
+    const chosen = span.first + k === selected;
     const ry = y + 1 + k;
     const s = actor.session;
     const colors = sessionColors(grid, actor);
-    if (k === selected) grid.band(x - 1, ry, w + 2, 1, p.selection);
+    if (chosen) grid.band(x - 1, ry, w + 2, 1, p.selection);
     let cx = x;
     for (const c of columns) {
       const max = c.width - 1;
@@ -105,7 +108,7 @@ export function drawTable(
           break;
         }
         case 'session':
-          grid.text(cx, ry, clipCells(s.name, max), k === selected ? p.title : p.text, max);
+          grid.text(cx, ry, clipCells(s.name, max), chosen ? p.title : p.text, max);
           break;
         case 'state': {
           const [label, color] = stateLabel(grid, actor, t, nowMs);

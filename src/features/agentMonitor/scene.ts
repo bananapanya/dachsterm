@@ -147,6 +147,10 @@ export class Scene {
   readonly use = new UseTrend();
   /** The last step was told to keep still (reduced motion). */
   still = false;
+  /** The first session each zone shows when they do not all fit (see `crowd.ts`). */
+  readonly first = { play: 0, context: 0, table: 0 };
+  /** The play zone as last drawn: its characters' share of their full size, and its width. */
+  readonly play = { scale: 1, width: 0 };
   private seen = new Set<string>();
 
   constructor(private readonly random: () => number = Math.random) {}
@@ -288,6 +292,13 @@ export class Scene {
 
   private push(line: LogLine) {
     this.log.push(line);
+  }
+
+  /** Nothing is going on: every session sleeps, so the scene moves slowly at most. */
+  calm(nowMs: number) {
+    return this.actors.every(
+      (a) => poseOf(a.session, nowMs) === 'sleep' && !a.subs.size && a.compactUntil <= this.clock,
+    );
   }
 
   burst(actor: Actor, splashes: number, bubbles: number) {
