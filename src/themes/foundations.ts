@@ -80,7 +80,8 @@ export const monoFoundations: Foundations = {
 /**
  * Pixel-art chrome. The bitmap faces are drawn on a 12px grid, so text sizes are multiples of it
  * (18px is sharp at 2x) and spacing between letters stays on whole pixels. Corners are square,
- * outlines are two pixels and shadows are a solid offset block. The system fonts follow for the
+ * outlines are two pixels and shadows are a solid offset block in the accent color, a second
+ * color under the outline as in a sprite. The system fonts follow for the
  * glyphs the bitmap faces lack.
  */
 export const pixelFoundations: Foundations = {
@@ -108,8 +109,8 @@ export const pixelFoundations: Foundations = {
   radius: { xs: '0px', small: '0px', medium: '0px', large: '0px', full: '0px' },
   borderWidth: { default: '2px', focus: '2px' },
   shadow: {
-    panel: '4px 4px 0 var(--color-border-input)',
-    popup: '4px 4px 0 var(--color-border-input)',
+    panel: '4px 4px 0 var(--color-action-accent)',
+    popup: '4px 4px 0 var(--color-action-accent)',
   },
   motion: { fast: '0ms' },
 };

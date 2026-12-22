@@ -30,7 +30,7 @@ describe('theme contract', () => {
   it('preserves the classic default and safely falls back for unknown persisted IDs', () => {
     expect(defaultTheme.id).toBe('pms-retro-light');
     expect(new Set(themes.map((theme) => theme.id)).size).toBe(themes.length);
-    expect(themes).toHaveLength(28);
+    expect(themes).toHaveLength(26);
     expect(getTheme('removed')).toBe(defaultTheme);
     expect(getTheme(null)).toBe(defaultTheme);
     for (const theme of themes) {
@@ -86,9 +86,9 @@ describe('theme contract', () => {
     }
     expect(theme.foundations.font.ui).toBe(theme.foundations.font.mono);
   });
-  it('draws the pixel themes on the 12px grid of their bitmap faces with square corners', () => {
+  it('draws the pixel theme on the 12px grid of its bitmap faces with square corners', () => {
     const pixel = themes.filter((theme) => theme.category === '픽셀');
-    expect(pixel.map((theme) => theme.id)).toEqual(['pixel-light', 'pixel-dark', 'pixel-pocket']);
+    expect(pixel.map((theme) => theme.id)).toEqual(['pixel']);
     for (const { foundations } of pixel) {
       const { font, radius, borderWidth, shadow } = foundations;
       expect(font.ui.startsWith('Galmuri11, ')).toBe(true);
@@ -105,23 +105,42 @@ describe('theme contract', () => {
       expect(borderWidth.default).toBe('2px');
       expect(shadow.popup).toMatch(/^\d+px \d+px 0 /);
     }
+    // Three primaries on white: every outline is the blue of actions, what is selected is
+    // yellow and the accent is red. The white is not tinted, and not the brightest white.
+    for (const { color } of pixel) {
+      const hue = (hex: string) => {
+        const { a, b } = oklab(hex);
+        return (Math.atan2(b, a) * 180) / Math.PI;
+      };
+      expect(color.border.default).toBe(color.action.primary);
+      expect(color.border.input).toBe(color.action.primary);
+      expect(hue(color.action.primary)).toBeLessThan(-80);
+      expect(hue(color.action.primary)).toBeGreaterThan(-110);
+      expect(hue(color.action.selected)).toBeGreaterThan(85);
+      expect(hue(color.action.selected)).toBeLessThan(105);
+      expect(hue(color.action.accent)).toBeGreaterThan(15);
+      expect(hue(color.action.accent)).toBeLessThan(40);
+      const paper = oklab(color.surface.panel);
+      expect(Math.hypot(paper.a, paper.b)).toBeLessThan(1);
+      expect(paper.lightness).toBeGreaterThan(95);
+      expect(paper.lightness).toBeLessThan(98);
+    }
     // Every other theme keeps the shared shape, so a pixel theme changes no other theme.
     expect(getTheme('retro-light').foundations).toBe(defaultTheme.foundations);
   });
   it('pairs a theme with its family for the other system appearance', () => {
     for (const [from, scheme, to] of [
-      ['pixel-light', 'dark', 'pixel-dark'],
       ['retro-blue-dark', 'light', 'retro-blue-light'],
       ['github-dark', 'light', 'github-light'],
       ['terminal-light', 'dark', 'terminal-dark'],
       ['nord', 'dark', 'nord'],
       // No sibling: another theme of the same category.
-      ['pixel-pocket', 'dark', 'pixel-dark'],
       ['terminal-green', 'light', 'terminal-light'],
       // Neither: the standard theme of that appearance.
       ['pms-retro-light', 'dark', 'github-dark'],
       ['dracula', 'light', 'pms-retro-light'],
       ['studio-blue', 'dark', 'github-dark'],
+      ['pixel', 'dark', 'github-dark'],
     ] as const)
       expect(themeFor(scheme, getTheme(from)).id, from).toBe(to);
     for (const theme of themes)
