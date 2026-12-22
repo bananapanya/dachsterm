@@ -22,8 +22,8 @@ crypto-bigint = { version = "=0.7.10", features = ["zeroize"] }
 pkcs1 = { version = "=0.8.0-rc.4", features = ["pem"] }
 pkcs8 = { version = "=0.11.0", features = ["encryption", "pem"] }
 tokio = { version = "1", features = ["full"] }
-russh-sftp = "=3.0.1"
-suppaftp = { version = "=12.2.1", features = ["tokio-rustls-ring", "no-log"] }
+russh-sftp = "=4.0.0"
+suppaftp = { version = "=13.1.0", features = ["tokio-rustls-ring", "no-log"] }
 rustls-native-certs = "=0.8.5"
 # The service check reads the certificate a server presents (TL.8).
 x509-cert = "=0.3.0"

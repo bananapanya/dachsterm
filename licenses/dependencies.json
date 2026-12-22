@@ -1878,6 +1878,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "jiff-core",
+      "version": "1.1.1",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/jiff",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
       "name": "jiff-static",
       "version": "0.2.39",
       "license": "Unlicense OR MIT",
@@ -1904,6 +1912,14 @@
       "ecosystem": "cargo",
       "name": "jiff",
       "version": "0.2.39",
+      "license": "Unlicense OR MIT",
+      "repository": "https://github.com/BurntSushi/jiff",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "jiff",
+      "version": "1.1.1",
       "license": "Unlicense OR MIT",
       "repository": "https://github.com/BurntSushi/jiff",
       "licenseTextsFound": 2
@@ -3039,7 +3055,7 @@
     {
       "ecosystem": "cargo",
       "name": "russh-sftp",
-      "version": "3.0.1",
+      "version": "4.0.0",
       "license": "Apache-2.0",
       "repository": "https://github.com/AspectUnk/russh-sftp",
       "licenseTextsFound": 1
@@ -3631,7 +3647,7 @@
     {
       "ecosystem": "cargo",
       "name": "suppaftp",
-      "version": "12.2.1",
+      "version": "13.1.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/veeso/suppaftp",
       "licenseTextsFound": 2
