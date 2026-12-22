@@ -33,6 +33,8 @@ type Palette = Pick<ThemeDefinition, 'id' | 'name' | 'description' | 'category' 
     string,
     string,
   ];
+  /** The terminal cursor, with `onAccent` inside it. The action color when left out. */
+  cursor?: string;
   /** Shape and type of the chrome. The shared defaults when left out. */
   foundations?: Foundations;
 };
@@ -92,8 +94,8 @@ export function createTheme(p: Palette): ThemeDefinition {
     terminal: {
       background: panel,
       foreground: primary,
-      cursor: p.primary,
-      cursorAccent: p.onAction,
+      cursor: p.cursor ?? p.primary,
+      cursorAccent: p.cursor ? p.onAccent : p.onAction,
       selectionBackground: p.interaction[2],
       selectionForeground: primary,
       black,

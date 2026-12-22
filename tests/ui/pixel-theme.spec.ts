@@ -16,10 +16,10 @@ const ratio = async (page: Page) => (await cells(page)).ratio;
 // The bitmap face is half an em wide. Every system monospace font is wider.
 const pixelCell = 0.5;
 
-test('a pixel theme saved before starting measures the terminal with its own face', async ({
+test('the pixel theme saved before starting measures the terminal with its own face', async ({
   page,
 }) => {
-  await page.addInitScript(() => localStorage.setItem('dachsterm.theme', 'pixel-dark'));
+  await page.addInitScript(() => localStorage.setItem('dachsterm.theme', 'pixel'));
   await page.goto('/tests/ui/fixtures/terminal-pane.html');
   await expect(page.locator('.xterm-rows')).toBeVisible();
   // The terminal is created before the font file arrives and first measures the fallback.
@@ -27,7 +27,7 @@ test('a pixel theme saved before starting measures the terminal with its own fac
   await expect(page.locator('body')).toHaveCSS('font-family', /^Galmuri11/);
 });
 
-test('picking a pixel theme and leaving it again refits the open terminal', async ({ page }) => {
+test('picking the pixel theme and leaving it again refits the open terminal', async ({ page }) => {
   await page.goto('/tests/ui/fixtures/terminal-pane.html');
   await expect(page.locator('.xterm-rows')).toBeVisible();
   // The first fit has run once the pane holds more than xterm's initial 80 columns.
@@ -35,7 +35,7 @@ test('picking a pixel theme and leaving it again refits the open terminal', asyn
   const before = await cells(page);
   expect(before.ratio).toBeGreaterThan(0.55);
 
-  await page.evaluate(() => window.__terminalPane.applyTheme('pixel-light'));
+  await page.evaluate(() => window.__terminalPane.applyTheme('pixel'));
   await expect.poll(() => ratio(page)).toBeCloseTo(pixelCell, 2);
   // Narrower cells: the same pane holds more columns, so the shell is told the new size.
   await expect.poll(async () => (await cells(page)).cols).toBeGreaterThan(before.cols);
@@ -47,7 +47,7 @@ test('picking a pixel theme and leaving it again refits the open terminal', asyn
 test('the terminal face draws text but leaves lines and blocks to a font one cell wide', async ({
   page,
 }) => {
-  await page.addInitScript(() => localStorage.setItem('dachsterm.theme', 'pixel-pocket'));
+  await page.addInitScript(() => localStorage.setItem('dachsterm.theme', 'pixel'));
   await page.goto('/tests/ui/fixtures/terminal-pane.html');
   await expect(page.locator('.xterm-rows')).toBeVisible();
   await expect.poll(() => ratio(page)).toBeCloseTo(pixelCell, 2);

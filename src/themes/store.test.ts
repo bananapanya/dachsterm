@@ -29,9 +29,9 @@ afterEach(() => vi.unstubAllGlobals());
 describe('theme choice', () => {
   it('uses the saved theme whatever the system appearance while not following it', async () => {
     systemAppearance(true);
-    localStorage.setItem('dachsterm.theme', 'pixel-light');
+    localStorage.setItem('dachsterm.theme', 'pixel');
     const store = await load();
-    expect(store.getCurrentTheme().id).toBe('pixel-light');
+    expect(store.getCurrentTheme().id).toBe('pixel');
     expect(store.selectTheme('nord')).toBe(true);
     expect(store.getCurrentTheme().id).toBe('nord');
     expect(localStorage.getItem('dachsterm.theme')).toBe('nord');
@@ -40,23 +40,23 @@ describe('theme choice', () => {
 
   it('pairs the theme in use with its family for the other appearance', async () => {
     const system = systemAppearance(false);
-    localStorage.setItem('dachsterm.theme', 'pixel-light');
+    localStorage.setItem('dachsterm.theme', 'retro-light');
     const store = await load();
     const seen: string[] = [];
     const unsubscribe = store.subscribeTheme(() => seen.push(store.getCurrentTheme().id));
     expect(store.setFollowSystem(true)).toBe(true);
     expect(store.getThemeChoice()).toMatchObject({
       followSystem: true,
-      light: { id: 'pixel-light' },
-      dark: { id: 'pixel-dark' },
-      current: { id: 'pixel-light' },
+      light: { id: 'retro-light' },
+      dark: { id: 'retro-dark' },
+      current: { id: 'retro-light' },
     });
-    expect(localStorage.getItem('dachsterm.theme.dark')).toBe('pixel-dark');
+    expect(localStorage.getItem('dachsterm.theme.dark')).toBe('retro-dark');
     // Turning it on changed what the settings show but not the theme on screen.
-    expect(seen).toEqual(['pixel-light']);
+    expect(seen).toEqual(['retro-light']);
     system.turn('dark');
     system.turn('light');
-    expect(seen).toEqual(['pixel-light', 'pixel-dark', 'pixel-light']);
+    expect(seen).toEqual(['retro-light', 'retro-dark', 'retro-light']);
     unsubscribe();
   });
 
@@ -107,9 +107,9 @@ describe('theme choice', () => {
     const store = await load();
     const unsubscribe = store.subscribeTheme(() => {});
     localStorage.setItem('dachsterm.theme.followSystem', 'true');
-    localStorage.setItem('dachsterm.theme.light', 'pixel-pocket');
+    localStorage.setItem('dachsterm.theme.light', 'pixel');
     window.dispatchEvent(new StorageEvent('storage', { key: 'dachsterm.theme.light' }));
-    expect(store.getCurrentTheme().id).toBe('pixel-pocket');
+    expect(store.getCurrentTheme().id).toBe('pixel');
     unsubscribe();
   });
 
@@ -120,8 +120,8 @@ describe('theme choice', () => {
       throw new DOMException('Unavailable', 'QuotaExceededError');
     });
     expect(store.setFollowSystem(true)).toBe(false);
-    expect(store.selectTheme('pixel-light')).toBe(false);
-    expect(store.getCurrentTheme().id).toBe('pixel-light');
+    expect(store.selectTheme('pixel')).toBe(false);
+    expect(store.getCurrentTheme().id).toBe('pixel');
     setItem.mockRestore();
   });
 });
