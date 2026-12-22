@@ -36,6 +36,7 @@ export default defineConfig({
               /window-appearance\.spec\.ts$/,
               /agent-tab-title\.spec\.ts$/,
               /chat-usability\.spec\.ts$/,
+              /pixel-theme\.spec\.ts$/,
             ],
           },
         ]

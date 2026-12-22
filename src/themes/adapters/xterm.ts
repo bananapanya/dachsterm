@@ -1,4 +1,4 @@
-import type { ITerminalOptions, ITheme } from '@xterm/xterm';
+import type { ITerminalOptions, ITheme, Terminal } from '@xterm/xterm';
 import type { ThemeDefinition } from '../contract';
 import { hasTransparentBackground } from '../appearance';
 export function terminalTheme(
@@ -31,4 +31,14 @@ const powerlineFonts =
 
 export function terminalFontFamily(theme: ThemeDefinition): string {
   return `${theme.foundations.font.mono}, ${powerlineFonts}`;
+}
+
+/**
+ * Sets the theme's typeface and has xterm measure a cell again. xterm measures only when the
+ * family changes, so a bundled face that arrives later would keep its fallback's cell size.
+ */
+export function applyTerminalFont(terminal: Pick<Terminal, 'options'>, theme: ThemeDefinition) {
+  const family = terminalFontFamily(theme);
+  if (terminal.options.fontFamily === family) terminal.options.fontFamily = 'monospace';
+  terminal.options.fontFamily = family;
 }

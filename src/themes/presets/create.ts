@@ -1,4 +1,4 @@
-import type { ThemeDefinition } from '../contract';
+import type { Foundations, ThemeDefinition } from '../contract';
 import { foundations } from '../foundations';
 
 type Palette = Pick<ThemeDefinition, 'id' | 'name' | 'description' | 'category' | 'colorScheme'> & {
@@ -33,7 +33,10 @@ type Palette = Pick<ThemeDefinition, 'id' | 'name' | 'description' | 'category' 
     string,
     string,
   ];
-  monoUI?: boolean;
+  /** The terminal cursor, with `onAccent` inside it. The action color when left out. */
+  cursor?: string;
+  /** Shape and type of the chrome. The shared defaults when left out. */
+  foundations?: Foundations;
 };
 
 /** Only theme definitions contain palette values; every renderer shares this contract. */
@@ -67,13 +70,7 @@ export function createTheme(p: Palette): ThemeDefinition {
     },
     category: p.category,
     colorScheme: p.colorScheme,
-    foundations: p.monoUI
-      ? {
-          ...foundations,
-          font: { ...foundations.font, ui: foundations.font.mono },
-          radius: { xs: '2px', small: '3px', medium: '6px', large: '8px', full: '999px' },
-        }
-      : foundations,
+    foundations: p.foundations ?? foundations,
     color: {
       surface: { app, panel, subtle, header },
       text: { primary, secondary, onAction: p.onAction, onStatus: panel, disabled: secondary },
@@ -97,8 +94,8 @@ export function createTheme(p: Palette): ThemeDefinition {
     terminal: {
       background: panel,
       foreground: primary,
-      cursor: p.primary,
-      cursorAccent: p.onAction,
+      cursor: p.cursor ?? p.primary,
+      cursorAccent: p.cursor ? p.onAccent : p.onAction,
       selectionBackground: p.interaction[2],
       selectionForeground: primary,
       black,

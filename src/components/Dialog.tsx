@@ -54,6 +54,8 @@ export function Dialog({
     dialog.showModal();
     (
       dialog.querySelector<HTMLElement>('[autofocus]') ??
+      // The choice in use, before a switch that merely happens to be on above it.
+      dialog.querySelector<HTMLInputElement>('.dialog-body input[type="radio"]:checked') ??
       dialog.querySelector<HTMLInputElement>('.dialog-body input:checked') ??
       dialog.querySelector<HTMLInputElement>('.dialog-body input')
     )?.focus();

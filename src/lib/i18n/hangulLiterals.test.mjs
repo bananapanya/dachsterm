@@ -28,7 +28,9 @@ const allowed = {
   'src/themes/presets/collection.ts': 'theme category ids',
   'src/themes/presets/light.ts': 'theme category ids',
   'src/themes/presets/monochrome.ts': 'theme category ids',
+  'src/themes/presets/pixel.ts': 'theme category ids',
   'src/themes/presets/retro.ts': 'theme category ids',
+  'src/themes/themeFonts.ts': 'a Hangul letter that asks the browser for the Korean part of a font',
 };
 /** Folders whose copy has not moved to the catalogs yet. Empty since I18N.3. */
 /** @type {string[]} */

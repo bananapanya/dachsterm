@@ -16,6 +16,8 @@ const themeToken =
   /var\(\s*(--(?:space|font|radius|border-width|shadow|motion|layer|color|terminal|chart)-[a-z0-9-]*[a-z0-9])\s*[,)]/g;
 
 const withoutComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '');
+// A font face states which weight its file holds, and its descriptors cannot take var().
+const withoutFontFaces = (text) => text.replace(/@font-face\s*\{[^}]*\}/g, '');
 
 describe('theme tokens in stylesheets', () => {
   it('reserves micro and tiny text for illustrations, file icons and games', () => {
@@ -74,14 +76,16 @@ describe('theme tokens in stylesheets', () => {
     const found = sources
       .filter(([file]) => file.endsWith('.css'))
       .flatMap(([file, text]) =>
-        [...withoutComments(text).matchAll(declaration)].flatMap(([, property, value]) => {
-          const bare = value.replace(/var\([^()]*\)/g, '').trim();
-          const hardcoded =
-            (sized.test(property) && literalSize.test(bare.replace(/\b0(?:px|em|rem)\b/g, ''))) ||
-            (property.endsWith('radius') && /\d%/.test(bare)) ||
-            (unitless.test(property) && /^(?:\d|bold\b)/.test(bare));
-          return hardcoded ? [`${file}: ${property}: ${value.trim()}`] : [];
-        }),
+        [...withoutFontFaces(withoutComments(text)).matchAll(declaration)].flatMap(
+          ([, property, value]) => {
+            const bare = value.replace(/var\([^()]*\)/g, '').trim();
+            const hardcoded =
+              (sized.test(property) && literalSize.test(bare.replace(/\b0(?:px|em|rem)\b/g, ''))) ||
+              (property.endsWith('radius') && /\d%/.test(bare)) ||
+              (unitless.test(property) && /^(?:\d|bold\b)/.test(bare));
+            return hardcoded ? [`${file}: ${property}: ${value.trim()}`] : [];
+          },
+        ),
       );
     expect(found).toEqual([]);
   });

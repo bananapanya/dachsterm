@@ -10,12 +10,16 @@
   border: 0;
   min-width: 0;
 }
+/* A list's title, drawn like the title of a group of settings. */
 .theme-picker legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  padding: 0;
+  margin-bottom: var(--space-sm);
+  font-size: var(--font-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--font-leading-tight);
+}
+.theme-picker + .theme-picker {
+  margin-top: var(--space-lg-plus);
 }
 .theme-grid {
   display: grid;
@@ -146,6 +150,14 @@
   white-space: nowrap;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
+}
+/* While the theme follows the system: which appearance this card was picked for. */
+.theme-card-label .theme-card-slot {
+  padding: 0 var(--space-xs-plus);
+  border-radius: var(--radius-xs);
+  color: var(--color-action-on-accent);
+  background: var(--color-action-accent);
+  font-weight: var(--font-weight-medium);
 }
 .theme-card > p {
   margin: var(--space-xs) 0 0;

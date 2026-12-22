@@ -1,0 +1,33 @@
+/*
+ * Bitmap faces for the pixel themes. A face is fetched only once a theme that names it is shown.
+ * Bold exists for the proportional face alone; bold terminal text is thickened by the browser.
+ */
+@font-face {
+  font-family: Galmuri11;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/galmuri/dist/Galmuri11.woff2') format('woff2');
+}
+@font-face {
+  font-family: Galmuri11;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/galmuri/dist/Galmuri11-Bold.woff2') format('woff2');
+}
+/*
+ * The terminal face. It draws lines, blocks, arrows and symbols (U+2000 to U+27FF) two cells wide
+ * where a terminal gives them one, which breaks every full-screen program. Those are left to the
+ * next font in the list; the ranges here are the ones whose widths match the terminal's cells.
+ */
+@font-face {
+  font-family: GalmuriMono11;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/galmuri/dist/GalmuriMono11.woff2') format('woff2');
+  unicode-range:
+    U+0020-017F, U+0370-04FF, U+1100-11FF, U+2800-28FF, U+3000-33FF, U+4E00-9FFF, U+AC00-D7A3,
+    U+F900-FAFF, U+FF00-FFEF;
+}

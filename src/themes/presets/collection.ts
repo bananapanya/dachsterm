@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import { monoFoundations } from '../foundations';
 import { createTheme } from './create';
 
 // Palettes follow their references, adjusted where needed to meet the contrast tests.
@@ -278,7 +279,7 @@ export const greenTheme = createTheme({
   onAccent: '#08110B',
   interaction: ['#183523', '#234A31', '#21442E'],
   status: ['#70EB96', '#7CDDD5', '#E2CE82', '#F3998F'],
-  monoUI: true,
+  foundations: monoFoundations,
   ansi: [
     '#030705',
     '#F3998F',
@@ -316,7 +317,7 @@ export const amberTheme = createTheme({
   onAccent: '#181006',
   interaction: ['#372817', '#4B3820', '#48341B'],
   status: ['#BDD18A', '#9BC8D2', '#FFD070', '#F59B7D'],
-  monoUI: true,
+  foundations: monoFoundations,
   ansi: [
     '#100B05',
     '#F59B7D',

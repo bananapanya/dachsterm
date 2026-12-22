@@ -18,7 +18,7 @@ SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀
 
 **`workspace-pms`에서는 라이트 레트로 컬러셋만 참고한다. 디자인 콘셉트, 화면 배치, 컴포넌트 스타일은 가져오지 않는다.**
 
-- SSH 작업에 맞는 현대적이고 간결한 데스크톱 UI를 독립적으로 설계한다. 레트로풍 장식, 종이 질감, 픽셀 폰트, 옛 OS 스타일, 과장된 입체 테두리는 요구사항이 아니다.
+- SSH 작업에 맞는 현대적이고 간결한 데스크톱 UI를 독립적으로 설계한다. 레트로풍 장식, 종이 질감, 픽셀 폰트, 옛 OS 스타일, 과장된 입체 테두리는 요구사항이 아니다. 기본 화면의 기준이며, 고를 수 있는 테마가 기초 토큰으로 자기 모양을 갖는 것은 막지 않는다(§2.6 T.9).
 - 색상 원본은 `D:/Work/workspace-pms/pms_front/src/plugins/vuetify/theme.js`의 `retroColors`다. Vue/Vuetify 구현과 업무 화면 구조는 이식하지 않는다.
 - 크림색 라이트 테마를 기본으로 여러 테마를 제공하며(§2.6), 모든 테마가 공통 토큰 계약과 등록 구조를 쓴다.
 
@@ -93,9 +93,15 @@ SSH 작업 흐름을 중심으로 SSH, SFTP·FTP/FTPS, 외부 파일 편집, 멀
 ### 2.6 여러 테마 (T)
 
 - 기존 크림색 화면을 `DachsTerm Classic` 기본값으로 보존하고 저장 ID `pms-retro-light`를 유지한다.
-- 제공: GitHub White·Dark, Solarized Light·Dark, Dracula, Nord, Catppuccin Mocha, Gruvbox Light·Dark, Retro Light·Dark, Retro Blue Light·Dark, Terminal Light·Dark·Green·Amber.
+- 제공: GitHub White·Dark, Solarized Light·Dark, Dracula, Nord, Catppuccin Mocha, Gruvbox Light·Dark, Retro Light·Dark, Retro Blue Light·Dark, Terminal Light·Dark·Green·Amber, Studio 7종(T.8), Pixel(T.9).
 - 공식 팔레트를 참고해 의미 토큰과 ANSI 대비를 조정한다. 공식 포트나 원본 복제라고 표기하지 않는다.
 - T.8: iMac 마감색을 참고한 Studio 7종과, 테마에서 독립적인 리퀴드 글라스·배경 투명도 전역 설정. 기본값은 끔·0%이며 메인 창과 분리한 터미널 창이 함께 따른다.
+- T.9 모양까지 바꾸는 테마와 자동 전환(사용자 요청, 2026-12-22):
+  - 픽셀 1종(Pixel, 밝은 테마). 색은 건담 RX-78-2와 그 배색을 딴 레트로 키캡의 삼원색이다: 눈부시지 않은 흰 바탕(순백도 아이보리도 아님)에 윤곽선·동작은 코발트 파랑, 선택은 노랑, 강조(떠 있는 창의 그림자·터미널 커서)는 빨강. 앱 화면과 사용자 문서에는 그 이름을 쓰지 않는다. 색 외의 모양은 테마의 기초 토큰 재정의로만 만든다(`pixelFoundations`: 픽셀 글꼴, 12px 격자의 글자 크기, 모서리 0, 테두리 2px, 번지지 않는 그림자, 전환 0ms). 컴포넌트는 테마 ID나 분류로 분기하지 않는다.
+  - 글꼴은 한글을 포함한 OFL 1.1 비트맵 글꼴(`galmuri`의 Galmuri11·Bold, GalmuriMono11)을 앱에 넣는다. 터미널용 글꼴은 칸 너비가 맞는 문자 범위로 제한하고(`unicode-range`), 선·블록·화살표·기호(U+2000~27FF)는 다음 글꼴이 그린다. 이 글꼴이 그 문자들을 두 칸 너비로 그려 전체 화면 프로그램이 깨지기 때문이다.
+  - 넣은 글꼴은 늦게 도착하므로 터미널(xterm)·편집기(Monaco)·에이전트 모니터 캔버스는 글꼴이 로드되면 칸을 다시 재고 터미널은 크기를 다시 맞춘다. 테마가 글꼴을 바꿀 때도 같다.
+  - 시스템 밝기에 맞춘 전환: 끔이 기본값이다. 켜면 밝을 때와 어두울 때의 테마를 하나씩 고르고(`dachsterm.theme.light`·`.dark`), 반대쪽은 같은 계열(ID의 `-light`·`-dark`, 없으면 같은 분류)이나 표준 테마로 채운다. 끄면 보이는 테마로 고정한다. 모든 창이 함께 따른다.
+  - 선택 화면은 밝은 테마와 어두운 테마로 나눠 보여 준다.
 - 설정의 미리보기 카드에서 고르면 UI·열린 xterm·차트에 즉시 반영하고 저장해 새 창·재시작 때 복원한다. 알 수 없는 ID는 기본값, 저장 실패는 화면에 알린다. 레이아웃과 마스코트는 공통이다.
 
 ## 3. 기술 구조

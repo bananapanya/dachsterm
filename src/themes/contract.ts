@@ -75,7 +75,7 @@ export type ThemeDefinition = {
   id: string;
   name: string;
   description: string;
-  category: '기본' | '화이트' | '다크' | '레트로' | '터미널' | 'Studio';
+  category: '기본' | '화이트' | '다크' | '레트로' | '픽셀' | '터미널' | 'Studio';
   colorScheme: 'light' | 'dark';
   foundations: Foundations;
   color: {

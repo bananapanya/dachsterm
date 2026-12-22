@@ -5,15 +5,19 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import {
+  applyTerminalFont,
   terminalColorOptions,
   terminalFontFamily,
   terminalTheme,
 } from '../../themes/adapters/xterm';
+import { useThemeFontLoads } from '../../themes/themeFonts';
 import type { ThemeDefinition } from '../../themes/contract';
 export function TerminalPreview({ theme }: { theme: ThemeDefinition }) {
   const transparent = useSyncExternalStore(subscribeAppearance, hasTransparentBackground);
+  const fontLoads = useThemeFontLoads();
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<Terminal | null>(null);
+  const fitter = useRef<FitAddon | null>(null);
   useEffect(() => {
     const terminal = new Terminal({
       ...terminalColorOptions(theme),
@@ -27,6 +31,7 @@ export function TerminalPreview({ theme }: { theme: ThemeDefinition }) {
     terminal.loadAddon(fit);
     terminal.open(host.current!);
     instance.current = terminal;
+    fitter.current = fit;
     terminal.writeln(tr('terminal.terminalPreview.dachstermTerminalPreview'));
     terminal.writeln(tr('terminal.terminalPreview.koreanUtf8NotConnected'));
     for (const [code, label] of [
@@ -57,9 +62,11 @@ export function TerminalPreview({ theme }: { theme: ThemeDefinition }) {
   useEffect(() => {
     if (instance.current) {
       instance.current.options.theme = terminalTheme(theme, transparent);
-      instance.current.options.fontFamily = terminalFontFamily(theme);
+      applyTerminalFont(instance.current, theme);
+      // The typeface sets the cell size, so the same box holds a different number of columns.
+      if (host.current?.clientWidth) fitter.current?.fit();
     }
-  }, [theme, transparent]);
+  }, [theme, transparent, fontLoads]);
   return (
     <div
       className="terminal-preview"

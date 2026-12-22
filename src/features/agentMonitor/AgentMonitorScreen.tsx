@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { agentMonitorPalette } from '../../themes/adapters/agentMonitor';
 import { getCurrentTheme, subscribeTheme } from '../../themes/store';
+import { useThemeFontLoads } from '../../themes/themeFonts';
 import { ContextMenu, isMenuKey, type MenuRequest } from '../../components/ContextMenu';
 import { tr } from '../../lib/i18n';
 import { call, errorText } from '../../lib/ipc';
@@ -65,6 +66,8 @@ export function AgentMonitorScreen({
     drawn: nothingDrawn(),
   });
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme);
+  // The grid measures a cell when it is built, so build it again once a bundled face has arrived.
+  const fontLoads = useThemeFontLoads();
   const latest = useRef(channel);
   useEffect(() => {
     latest.current = channel;
@@ -109,7 +112,7 @@ export function AgentMonitorScreen({
     grid.current = new Grid(context, theme.foundations.font.mono);
     grid.current.palette = agentMonitorPalette(theme);
     view.current.dirty = true;
-  }, [theme]);
+  }, [theme, fontLoads]);
 
   useEffect(() => {
     const box = frame.current;
@@ -122,7 +125,7 @@ export function AgentMonitorScreen({
     const observer = new ResizeObserver(fit);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [theme]);
+  }, [theme, fontLoads]);
 
   useEffect(() => {
     if (!visible) return;

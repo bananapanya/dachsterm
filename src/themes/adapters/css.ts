@@ -1,4 +1,5 @@
 import type { ThemeDefinition } from '../contract';
+import '../fonts.css';
 function flatten(value: object, prefix = ''): Record<string, string> {
   return Object.fromEntries(
     Object.entries(value).flatMap(([key, child]) => {
