@@ -53,10 +53,9 @@ export function useThreadView(count: number, tail: unknown) {
 
   // What is drawn can grow without a new entry: a reply's Markdown arriving, a tool's output
   // unfolded, a narrower window. While following, the end stays in view through that too.
-  const following = useRef(!away);
-  useEffect(() => {
-    following.current = !away;
-  }, [away]);
+  // `following` changes with the reader's own move, not with the drawing after it: the list can
+  // be measured again in between, and older entries just drawn in must not count as new output.
+  const following = useRef(true);
   useEffect(() => {
     const view = thread.current;
     const content = column.current;
@@ -68,7 +67,15 @@ export function useThreadView(count: number, tail: unknown) {
     return () => observer.disconnect();
   }, []);
 
-  const leave = () => setLeft((was) => was ?? { count, tail });
+  const leave = () => {
+    following.current = false;
+    setLeft((was) => was ?? { count, tail });
+  };
+  const back = () => {
+    following.current = true;
+    setLeft(null);
+    setPinned(null);
+  };
   const older = () => {
     const view = thread.current;
     if (!view || start === 0) return;
@@ -90,10 +97,7 @@ export function useThreadView(count: number, tail: unknown) {
       const view = thread.current;
       if (!view) return;
       if (view.scrollHeight - view.scrollTop - view.clientHeight < edge) {
-        if (left) {
-          setLeft(null);
-          setPinned(null);
-        }
+        if (left) back();
         return;
       }
       if (!left) {
@@ -103,10 +107,7 @@ export function useThreadView(count: number, tail: unknown) {
       if (view.scrollTop < edge) older();
     },
     /** Goes back to the end and follows it again. */
-    toLatest: () => {
-      setLeft(null);
-      setPinned(null);
-    },
+    toLatest: back,
     /** Draws the entry at `index` if the window starts after it. The caller scrolls to it. */
     reveal: (index: number) => {
       if (index >= start) return;
