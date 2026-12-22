@@ -1,56 +1,64 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useRef, useState } from 'react';
-import { useFileDrop } from '../../lib/fileDrop';
-import { call, errorText } from '../../lib/ipc';
-import {
-  addFiles,
-  sizeText,
-  type AttachItem,
-  type ChatAttachment,
-  type ClipboardImage,
-} from './chatAttachments';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChatAttached, ContextRing } from './ChatAttached';
 import { appendDraft } from './chatDraft';
+import { mentionAt, mentionMatches, withMention, type FileList } from './chatMention';
 import type { ChatSession } from './chatSession';
-import { AgentsPanel, ContextPanel, ModelPanel, ModePanel, UsagePanel } from './ChatPanels';
+import {
+  AgentsPanel,
+  ContextPanel,
+  EffortPanel,
+  ModelPanel,
+  ModePanel,
+  UsagePanel,
+} from './ChatPanels';
 import { canSend, type ChatState } from './chatState';
+import { ChatSuggest, type Suggestion } from './ChatSuggest';
+import { ChatTodos } from './ChatTodos';
+import { BranchPanel, FolderPanel, WorkChips } from './ChatWork';
 import { recallStep, sentTexts, type Recall } from './promptHistory';
-import { commandMatches, effortLabel, limitLabel, modeLabel, modeOf, modelLabel } from './chatText';
+import {
+  commandMatches,
+  effortLabel,
+  effortLevels,
+  limitLabel,
+  modeLabel,
+  modeOf,
+  modelLabel,
+} from './chatText';
+import { useAttachments } from './useAttachments';
+import './chatWork.css';
 
-type Panel = 'model' | 'context' | 'agents' | 'mode' | 'usage' | null;
-
-/** How full the context window is, as a ring. */
-function ContextRing({ percentage }: { percentage: number }) {
-  const circumference = 2 * Math.PI * 6;
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="chat-ring">
-      <circle cx="8" cy="8" r="6" />
-      <circle
-        cx="8"
-        cy="8"
-        r="6"
-        className="used"
-        strokeDasharray={`${(circumference * percentage) / 100} ${circumference}`}
-      />
-    </svg>
-  );
-}
+type Panel = 'model' | 'effort' | 'context' | 'agents' | 'mode' | 'usage' | 'folder' | 'branch';
+/** The rows drawn of a long list of commands or files; typing narrows it. */
+const maxRows = 50;
 
 /**
- * The prompt box with its row of controls, as an editor's chat has them: commands, subagents,
- * permission mode, usage, context, model with effort, and send or stop.
+ * The prompt box with its controls, as an editor's chat has them: commands and files to name,
+ * subagents, permission mode, usage, context, model and effort, send or stop, and under them
+ * where the agent works.
  */
 export function ChatComposer({ session, chat }: { session: ChatSession; chat: ChatState }) {
   const [draft, setDraft] = useState(session.view.draft);
+  /** Where the caret is, which says whether a file is being named. */
+  const [caret, setCaret] = useState(draft.length);
   /** Going back through what was sent, with the arrow keys. Typing ends it. */
   const [recall, setRecall] = useState<Recall | null>(null);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [pick, setPick] = useState(0);
   const [dismissed, setDismissed] = useState('');
-  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
-  const [attachError, setAttachError] = useState('');
+  const [files, setFiles] = useState<FileList | null>(null);
   const [given, setGiven] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  /** Where the caret goes once a changed draft is drawn. */
+  const caretNext = useRef<number | null>(null);
+  const working = chat.phase === 'working';
+  const ended = chat.phase === 'ended';
+  /** Settings would go nowhere until the chat is attached again; a draft can wait. */
+  const offline = chat.phase === 'disconnected';
+  const attach = useAttachments(form, session.place.kind === 'ssh', !ended);
+  const { attachments } = attach;
   // Text from elsewhere in the app goes after what is typed. The user reads it and sends it.
   useEffect(
     () =>
@@ -71,45 +79,56 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
     element.setSelectionRange(element.value.length, element.value.length);
     element.scrollTop = element.scrollHeight;
   }, [given]);
-  const working = chat.phase === 'working';
-  const ended = chat.phase === 'ended';
-  /** Settings would go nowhere until the chat is attached again; a draft can wait. */
-  const offline = chat.phase === 'disconnected';
-  const remote = session.place.kind === 'ssh';
+  useLayoutEffect(() => {
+    if (caretNext.current === null) return;
+    box.current?.setSelectionRange(caretNext.current, caretNext.current);
+    setCaret(caretNext.current);
+    caretNext.current = null;
+  }, [draft]);
+
   const empty = !draft.trim() && !attachments.length;
-  /** A server receives at most 20 MiB a file; this PC's files are only named. */
-  const addPaths = async (paths: string[]) => {
-    if (!paths.length) return;
-    setAttachError('');
-    try {
-      const items = await call<AttachItem[]>('prompt_files_inspect', { paths, upload: remote });
-      setAttachments((list) => addFiles(list, paths, items));
-    } catch (e) {
-      setAttachError(errorText(e));
-    }
-  };
-  const dropping = useFileDrop(form, (paths) => void addPaths(paths), !ended);
-  const pasteImage = async () => {
-    setAttachError('');
-    try {
-      const image = await call<ClipboardImage | null>('prompt_clipboard_inspect');
-      if (image)
-        setAttachments((list) => [
-          ...list,
-          { id: crypto.randomUUID(), kind: 'clipboard', digest: image.digest, ...image.item },
-        ]);
-    } catch (e) {
-      setAttachError(errorText(e));
-    }
-  };
   const known = !!chat.account;
-  const commands = dismissed === draft ? [] : commandMatches(chat, draft).slice(0, 8);
+  const hidden = dismissed === draft;
+  const commands = hidden ? [] : commandMatches(chat, draft).slice(0, maxRows);
+  const mention = hidden || commands.length ? null : mentionAt(draft, caret);
+  const naming = mention !== null;
+  // The files are asked for when a name is begun, and again once a turn may have changed them.
+  useEffect(() => {
+    if (!naming) return;
+    let live = true;
+    void session.work.files().then((list) => live && setFiles(list));
+    return () => {
+      live = false;
+    };
+  }, [naming, session, chat.phase]);
+  // Up to 20,000 paths are ranked: not again for every piece of a reply drawn meanwhile.
+  const word = mention?.word;
+  const paths = useMemo(
+    () => (word !== undefined && files ? mentionMatches(files.files, word, maxRows) : []),
+    [files, word],
+  );
+  const rows: Suggestion[] = commands.length
+    ? commands.map((c) => ({ key: c.value, title: `/${c.value}`, hint: c.hint, detail: c.detail }))
+    : paths.map((path) => {
+        const cut = path.lastIndexOf('/') + 1;
+        return { key: path, title: path.slice(cut), detail: path.slice(0, cut) };
+      });
+  const at = Math.min(pick, rows.length - 1);
+
   const running = chat.agents.filter((a) => a.status === 'running').length;
   const agentsText = running
     ? tr('chat.chatComposer.agentRunning', { running })
     : tr('chat.chatComposer.agent', { value1: chat.agents.length });
   const risky = modeOf(chat.permissionMode)?.risky;
   const shortLimit = chat.limits.find((l) => l.name === 'five_hour') ?? chat.limits[0];
+  // The effort has a chip of its own when the model in use takes one, or Claude's Ultracode is on.
+  const efforts = effortLevels(chat).length > 0 || (session.program === 'claude' && known);
+  const effort = [
+    effortLabel(chat.effort) || tr('chat.chatPanels.effort'),
+    chat.ultracode && 'Ultracode',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const toggle = (next: Panel) => setPanel((open) => (open === next ? null : next));
   const close = () => setPanel(null);
   const submit = async () => {
@@ -118,19 +137,33 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
     if (empty || !canSend(chat)) return;
     setRecall(null);
     setDraft('');
-    setAttachments([]);
+    attach.set([]);
     if (!(await session.send(text, sending))) {
       // What was typed or attached while it was being sent stays, after what comes back.
       setDraft((typed) => (typed ? `${text}\n\n${typed}` : text));
-      setAttachments((added) => [...sending, ...added]);
+      attach.set((added) => [...sending, ...added]);
     }
   };
-  const chooseCommand = (name: string) => {
-    setDraft(`/${name} `);
+  const choose = (index: number) => {
     setPick(0);
     box.current?.focus();
+    if (commands.length) return setDraft(`/${commands[index].value} `);
+    if (!mention || !paths[index]) return;
+    const next = withMention(draft, mention.from, caret, paths[index]);
+    caretNext.current = next.caret;
+    setDraft(next.text);
   };
-  const chip = (name: Exclude<Panel, null>, label: string, children: React.ReactNode) => (
+  /** Begins a command or a file's name from its button, where the caret is. */
+  const begin = (sign: '/' | '@') => {
+    setDismissed('');
+    box.current?.focus();
+    if (sign === '/') return setDraft('/');
+    const before = draft.slice(0, caret);
+    const put = before && !/\s$/.test(before) ? ' @' : '@';
+    caretNext.current = caret + put.length;
+    setDraft(before + put + draft.slice(caret));
+  };
+  const chip = (name: Panel, label: string, children: React.ReactNode) => (
     <button
       type="button"
       className="chat-chip"
@@ -142,66 +175,37 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
       {children}
     </button>
   );
+  const panelProps = { session, chat, close };
   return (
     <form
       ref={form}
-      className={`chat-composer${dropping ? ' dropping' : ''}`}
+      className={`chat-composer${attach.dropping ? ' dropping' : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      {commands.length > 0 && (
-        <ul
-          className="chat-popover chat-commands"
-          role="listbox"
-          aria-label={tr('chat.chatComposer.command')}
-        >
-          {commands.map((c, i) => (
-            <li
-              key={c.value}
-              role="option"
-              aria-selected={i === pick}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                chooseCommand(c.value);
-              }}
-            >
-              <b>/{c.value}</b>
-              {c.hint && <span className="chat-hint">{c.hint}</span>}
-              <span className="chat-detail">{c.detail}</span>
-            </li>
-          ))}
-        </ul>
+      {rows.length > 0 && (
+        <ChatSuggest
+          label={commands.length ? tr('chat.chatComposer.command') : tr('chat.chatComposer.files')}
+          rows={rows}
+          pick={at}
+          choose={choose}
+          note={
+            !commands.length && files?.truncated ? tr('chat.chatComposer.moreFiles') : undefined
+          }
+        />
       )}
-      {panel === 'model' && <ModelPanel session={session} chat={chat} close={close} />}
-      {panel === 'mode' && <ModePanel session={session} chat={chat} close={close} />}
+      {panel === 'model' && <ModelPanel {...panelProps} />}
+      {panel === 'effort' && <EffortPanel {...panelProps} />}
+      {panel === 'mode' && <ModePanel {...panelProps} />}
       {panel === 'usage' && <UsagePanel chat={chat} close={close} />}
       {panel === 'context' && <ContextPanel chat={chat} close={close} />}
       {panel === 'agents' && <AgentsPanel chat={chat} close={close} />}
-      {(attachments.length > 0 || attachError) && (
-        <ul className="chat-attachments" aria-label={tr('chat.chatComposer.attach')}>
-          {attachments.map((a) => (
-            <li key={a.id}>
-              <span className="chat-attachment-name">{a.name}</span>
-              <span className="chat-detail">{sizeText(a.size)}</span>
-              <button
-                type="button"
-                className="chat-icon"
-                aria-label={tr('chat.chatComposer.removeAttachment', { name: a.name })}
-                onClick={() => setAttachments((list) => list.filter((x) => x !== a))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-          {attachError && (
-            <li className="chat-attach-error" role="alert">
-              {attachError}
-            </li>
-          )}
-        </ul>
-      )}
+      {panel === 'folder' && <FolderPanel {...panelProps} />}
+      {panel === 'branch' && <BranchPanel {...panelProps} />}
+      <ChatTodos todos={chat.todos} working={working} />
+      <ChatAttached attachments={attachments} error={attach.error} remove={attach.remove} />
       <textarea
         ref={box}
         aria-label={tr('chat.chatComposer.prompt')}
@@ -217,32 +221,32 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
                 ? tr('chat.chatComposer.continueInstructionCanBeSent')
                 : tr('chat.chatComposer.tellTheDachsWhatTo')
         }
-        aria-expanded={commands.length > 0}
+        aria-expanded={rows.length > 0}
         onChange={(e) => {
           setDraft(e.target.value);
+          setCaret(e.target.selectionStart);
           setRecall(null);
           setPick(0);
         }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         onPaste={(e) => {
-          // An image goes as an attachment; text pastes as usual.
           const image = Array.from(e.clipboardData.files).some((f) => f.type.startsWith('image/'));
           if (!image) return;
           e.preventDefault();
-          void pasteImage();
+          void attach.pasteImage();
         }}
         onKeyDown={(e) => {
           // Keys never act while an input method is composing.
           if (e.nativeEvent.isComposing) return;
-          if (commands.length) {
+          if (rows.length) {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
-              const step = e.key === 'ArrowDown' ? 1 : commands.length - 1;
-              setPick((pick + step) % commands.length);
+              setPick((at + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length);
               return;
             }
             if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
               e.preventDefault();
-              chooseCommand(commands[pick].value);
+              choose(at);
               return;
             }
             if (e.key === 'Escape') {
@@ -279,11 +283,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           aria-label={tr('chat.chatComposer.fileAttachment')}
           title={tr('chat.chatComposer.fileAttachmentDragAndDrop')}
           disabled={ended}
-          onClick={() =>
-            void call<string[]>('chat_pick_files').then(addPaths, (e) =>
-              setAttachError(errorText(e)),
-            )
-          }
+          onClick={() => void attach.pick()}
         >
           +
         </button>
@@ -293,13 +293,19 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           aria-label={tr('chat.chatComposer.command')}
           title={tr('chat.chatComposer.command2')}
           disabled={ended || !chat.offers.commands.length}
-          onClick={() => {
-            setDraft('/');
-            setDismissed('');
-            box.current?.focus();
-          }}
+          onClick={() => begin('/')}
         >
           /
+        </button>
+        <button
+          type="button"
+          className="chat-icon"
+          aria-label={tr('chat.chatComposer.nameAFile')}
+          title={tr('chat.chatComposer.nameAFile2')}
+          disabled={ended || offline}
+          onClick={() => begin('@')}
+        >
+          @
         </button>
         {known && chip('agents', agentsText, agentsText)}
         <span className="chat-spacer" />
@@ -333,14 +339,9 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           chip(
             'model',
             tr('chat.chatComposer.model', { value1: modelLabel(chat) }),
-            [
-              modelLabel(chat),
-              chat.effort && effortLabel(chat.effort),
-              chat.ultracode && 'Ultracode',
-            ]
-              .filter(Boolean)
-              .join(' · '),
+            modelLabel(chat),
           )}
+        {efforts && chip('effort', tr('chat.chatComposer.effort', { level: effort }), effort)}
         {working && empty ? (
           <button
             type="button"
@@ -368,6 +369,12 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           </button>
         )}
       </div>
+      <WorkChips
+        session={session}
+        chat={chat}
+        open={panel === 'folder' || panel === 'branch' ? panel : null}
+        toggle={toggle}
+      />
     </form>
   );
 }

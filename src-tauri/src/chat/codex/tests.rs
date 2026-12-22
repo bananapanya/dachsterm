@@ -51,7 +51,8 @@ fn starts_a_thread_and_reads_what_the_agent_offers() {
         [
             ChatEvent::Started {
                 session: "th1".into(),
-                model: "gpt-x".into()
+                model: "gpt-x".into(),
+                cwd: String::new(),
             },
             ChatEvent::Mode {
                 mode: "default".into()
@@ -217,7 +218,8 @@ fn a_command_its_approval_and_a_refusal() {
             id: "e1".into(),
             name: "Bash".into(),
             summary: "curl -sI https://example.com | head -1".into(),
-            edit: None
+            edit: None,
+            body: String::new(),
         }]
     );
     let ask = r#"{"method":"item/commandExecution/requestApproval","id":0,"params":{"kind":"command","threadId":"th1","turnId":"t1","itemId":"e1","reason":"Allow network?","command":"/bin/zsh -lc 'curl -sI https://example.com | head -1'","availableDecisions":["accept","cancel"]}}"#;
@@ -241,7 +243,7 @@ fn a_command_its_approval_and_a_refusal() {
     assert_eq!(summary, "curl -sI https://example.com | head -1");
     assert_eq!(detail, "Allow network?");
     assert_eq!(
-        sent(&answer_message(input, Decision::Deny)),
+        sent(&answer_message(input, Decision::Deny("why".into()))),
         json!({ "id": 0, "result": { "decision": "decline" } })
     );
     assert_eq!(
@@ -474,4 +476,70 @@ fn a_shell_wrapper_is_taken_off_only_when_it_is_one() {
     assert_eq!(unwrapped("bash -c 'ls'"), "ls");
     assert_eq!(unwrapped("git log -c 'x'"), "git log -c 'x'");
     assert_eq!(unwrapped("ls -la"), "ls -la");
+}
+
+#[test]
+fn the_plan_the_reasoning_and_the_folder_reach_the_chat() {
+    use crate::chat::event::{Todo, TodoStatus};
+    let mut reader = started();
+    let thread = THREAD.replace(r#""model":"gpt-x","#, r#""model":"gpt-x","cwd":"/w/app","#);
+    assert!(matches!(
+        &reader.read(&thread)[0],
+        ChatEvent::Started { cwd, .. } if cwd == "/w/app"
+    ));
+    let plan = |steps: Value| {
+        notify(
+            "turn/plan/updated",
+            json!({ "threadId": "th1", "plan": steps }),
+        )
+    };
+    assert_eq!(
+        reader.read(&plan(json!([
+            { "step": "read", "status": "completed" },
+            { "step": "write", "status": "inProgress" },
+            { "step": "check", "status": "pending" },
+        ]))),
+        [ChatEvent::Todos {
+            items: vec![
+                Todo {
+                    text: "read".into(),
+                    status: TodoStatus::Done
+                },
+                Todo {
+                    text: "write".into(),
+                    status: TodoStatus::Running
+                },
+                Todo {
+                    text: "check".into(),
+                    status: TodoStatus::Pending
+                },
+            ],
+        }]
+    );
+    let thought = |method: &str, delta: &str| {
+        notify(
+            method,
+            json!({ "threadId": "th1", "itemId": "r1", "delta": delta }),
+        )
+    };
+    assert_eq!(
+        reader.read(&thought("item/reasoning/summaryTextDelta", "First ")),
+        [ChatEvent::ThinkingDelta {
+            text: "First ".into()
+        }]
+    );
+    assert!(
+        reader
+            .read(&thought("item/reasoning/textDelta", ""))
+            .is_empty()
+    );
+    // A subagent's plan and thoughts are its own: the conversation's list is not replaced.
+    assert!(
+        reader
+            .read(&notify(
+                "turn/plan/updated",
+                json!({ "threadId": "other", "plan": [{ "step": "x", "status": "pending" }] }),
+            ))
+            .is_empty()
+    );
 }

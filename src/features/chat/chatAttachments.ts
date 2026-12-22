@@ -4,7 +4,13 @@ import { call } from '../../lib/ipc';
  * Files and clipboard images waiting in the composer. Nothing is uploaded or saved until the
  * message is sent, so removing a chip costs nothing.
  */
-export type ChatAttachment = { id: string; name: string; size: number } & (
+export type ChatAttachment = {
+  id: string;
+  name: string;
+  size: number;
+  /** The attachment drawn small, once it is known to be a picture (`chatPictures.ts`). */
+  picture?: string;
+} & (
   | { kind: 'file'; path: string }
   /** `digest` is the clipboard image the user saw; a changed clipboard is refused at send. */
   | { kind: 'clipboard'; digest: string }

@@ -41,6 +41,7 @@ import { checkGitStart } from './verify-git-start.mjs';
 import { checkDocumentEditor } from './verify-document-editor.mjs';
 import { checkFilePreview, fileOpener } from './verify-file-preview.mjs';
 import { checkChatApprovals, checkLocalChats } from './verify-chat-native.mjs';
+import { checkChatSurface } from './verify-chat-surface-native.mjs';
 import { checkLimitAlert, writeLimitCopy } from './verify-limit-alert.mjs';
 import {
   cdLine,
@@ -68,6 +69,8 @@ import { launchNativeApp } from './lib/native-app.mjs';
 const chatOnly = process.argv.includes('--chat-only');
 // `--chat-approvals-only`: one claude turn whose approval is answered from the title bar (AW.8).
 const chatApprovalsOnly = process.argv.includes('--chat-approvals-only');
+// `--chat-surface-only`: the branch, folder, files and going back of a claude chat (AC.13).
+const chatSurfaceOnly = process.argv.includes('--chat-surface-only');
 // `--limit-alert-only`: the limit alert from a made-up Claude Code folder (AW.8).
 const limitAlertOnly = process.argv.includes('--limit-alert-only');
 const filePreviewOnly = process.argv.includes('--file-preview-only');
@@ -88,9 +91,12 @@ const shell = windows ? 'Windows PowerShell' : 'zsh · 기본 셸';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-local-'));
 // On a Mac this stands in for Claude Code, whose first start would write to the person's own folder.
 // The chat checks are the ones that ask for the real, logged-in program, and get it.
-const realAgents = chatOnly || chatApprovalsOnly;
-const programs = mac && !realAgents ? path.join(directory, 'bin') : undefined;
-if (programs) {
+const realAgents = chatOnly || chatApprovalsOnly || chatSurfaceOnly;
+// On a Mac, DACHSTERM_TEST_AGENT_DIR names the folder whose real `claude` and `codex` come
+// first, for a machine that has more than one version of them.
+const agentDir = realAgents ? process.env.DACHSTERM_TEST_AGENT_DIR : undefined;
+const programs = mac && !realAgents ? path.join(directory, 'bin') : agentDir;
+if (programs && !agentDir) {
   await mkdir(programs);
   await writeFile(path.join(programs, 'claude'), '#!/bin/sh\necho STANDIN_STARTED\nexec cat\n', {
     mode: 0o755,
@@ -1482,6 +1488,10 @@ try {
   }
   if (chatApprovalsOnly) {
     await checkChatApprovals({ page, directory });
+    throw finished;
+  }
+  if (chatSurfaceOnly) {
+    await checkChatSurface({ page, directory });
     throw finished;
   }
   if (limitAlertOnly) {

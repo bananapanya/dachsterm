@@ -78,7 +78,7 @@ handover = {
     ...initialChat,
     phase: 'working',
     session: '0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a',
-    items: [{ kind: 'user', id: 1, text: '로그를 정리해 줘', files: [] }],
+    items: [{ kind: 'user', id: 1, text: '로그를 정리해 줘', files: [], pictures: [], after: '' }],
     next: 2,
   },
   connection: 'c1',

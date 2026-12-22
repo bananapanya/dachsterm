@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 import { useCallback, useState, useSyncExternalStore, type MouseEvent } from 'react';
-import { approvalTitle, EditLines } from '../features/chat/ChatApproval';
+import { approvalTitle } from '../features/chat/ChatApproval';
+import { EditLines } from '../features/chat/ChatEditLines';
 import { chatName } from '../features/chat/chatPlace';
 import type { ChatSession } from '../features/chat/chatSession';
 import { canAllow, canDeny, pendingApprovals, type ApprovalRow } from './pendingApprovals';

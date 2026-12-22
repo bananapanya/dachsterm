@@ -19,13 +19,13 @@ describe('chat state', () => {
   it('runs a turn from the user message to the agent reply', () => {
     let state = withSent(ready, '안녕');
     expect(state.phase).toBe('working');
-    state = applyChatEvent(state, { kind: 'started', session: 's', model: 'm' });
+    state = applyChatEvent(state, { kind: 'started', session: 's', model: 'm', cwd: '' });
     state = applyChatEvent(state, { kind: 'text', text: '반가워요' });
     state = applyChatEvent(state, { kind: 'turnFinished', ok: true, detail: null });
     expect(state.phase).toBe('ready');
     expect(state.model).toBe('m');
     expect(state.items).toEqual([
-      { kind: 'user', id: 1, text: '안녕', files: [] },
+      { kind: 'user', id: 1, text: '안녕', files: [], pictures: [], after: '' },
       { kind: 'agent', id: 2, text: '반가워요', streaming: false },
     ]);
   });
@@ -95,6 +95,7 @@ describe('chat state', () => {
       name: 'Bash',
       summary: 'npm test',
       edit: null,
+      body: '',
     });
     state = applyChatEvent(state, { kind: 'toolFinished', id: 't1', ok: true, output: 'ok' });
     expect(state.items.at(-1)).toMatchObject({ status: 'done', output: 'ok' });
@@ -104,6 +105,7 @@ describe('chat state', () => {
       name: 'Read',
       summary: '/a',
       edit: null,
+      body: '',
     });
     state = applyChatEvent(state, { kind: 'turnFinished', ok: true, detail: null });
     expect(state.items.at(-1)).toMatchObject({ call: 't2', status: 'failed' });
@@ -111,7 +113,7 @@ describe('chat state', () => {
 
   it('keeps other calls running and an approval waiting when a call starts beside them', () => {
     const tool = (id: string) =>
-      ({ kind: 'toolStarted', id, name: 'Bash', summary: id, edit: null }) as const;
+      ({ kind: 'toolStarted', id, name: 'Bash', summary: id, edit: null, body: '' }) as const;
     let state = applyChatEvent(withSent(ready, 'x'), { kind: 'textDelta', text: '볼게요' });
     state = applyChatEvent(state, tool('t1'));
     expect(state.items.find((i) => i.kind === 'agent')).toMatchObject({ streaming: false });
@@ -123,6 +125,7 @@ describe('chat state', () => {
       summary: 't1',
       detail: '',
       edit: null,
+      plan: '',
       questions: [],
     });
     state = applyChatEvent(state, tool('t2'));
@@ -146,6 +149,7 @@ describe('chat state', () => {
         summary: 'npm test',
         detail: '',
         edit: null,
+        plan: '',
         questions: [],
       });
     const done = (state: ChatState, ok: boolean) =>
@@ -263,6 +267,7 @@ describe('chat state', () => {
       name: 'Read',
       summary: '/a.txt',
       edit: null,
+      body: '',
     });
     state = applyChatEvent(state, { kind: 'toolFinished', id: 't', ok: true, output: 'secret' });
     state = applyChatEvent(state, { kind: 'text', text: '고쳤습니다.' });
@@ -278,6 +283,7 @@ describe('chat state', () => {
       summary: 'npm test',
       detail: '',
       edit: null,
+      plan: '',
       questions: [],
     });
     expect(waitsForUser(asked)).toBe(true);
@@ -301,6 +307,7 @@ describe('chat state', () => {
         summary: '/a',
         detail: '',
         edit: null,
+        plan: '',
         questions: [],
       },
     );
@@ -337,11 +344,13 @@ describe('chat state', () => {
   });
 
   it('keeps the session and shows messages read back from before a restart', () => {
-    let state = applyChatEvent(ready, { kind: 'started', session: 's1', model: 'm' });
+    let state = applyChatEvent(ready, { kind: 'started', session: 's1', model: 'm', cwd: '' });
     expect(state.session).toBe('s1');
     state = applyChatEvent(state, { kind: 'userText', text: '이전 질문' });
     expect(state.phase).toBe('working');
-    expect(state.items).toEqual([{ kind: 'user', id: 1, text: '이전 질문', files: [] }]);
+    expect(state.items).toEqual([
+      { kind: 'user', id: 1, text: '이전 질문', files: [], pictures: [], after: '' },
+    ]);
     state = applyChatEvent(state, { kind: 'turnFinished', ok: true, detail: null });
     state = applyChatEvent(state, { kind: 'logFull' });
     expect(state.items.at(-1)).toMatchObject({ kind: 'notice', tone: 'info' });

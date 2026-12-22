@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-files"
+description = "Enables the chat_files command without any pre-configured scope."
+commands.allow = ["chat_files"]
+
+[[permission]]
+identifier = "deny-chat-files"
+description = "Denies the chat_files command without any pre-configured scope."
+commands.deny = ["chat_files"]

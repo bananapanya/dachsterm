@@ -3,8 +3,8 @@ import { findItems, shownMatch, stepMatch } from './chatFind';
 import type { ChatItem } from './chatTypes';
 
 const items: ChatItem[] = [
-  { kind: 'user', id: 1, text: 'README를 고쳐 줘', files: ['notes.txt'] },
-  { kind: 'thinking', id: 2, started: 0, seconds: 3 },
+  { kind: 'user', id: 1, text: 'README를 고쳐 줘', files: ['notes.txt'], pictures: [], after: '' },
+  { kind: 'thinking', id: 2, started: 0, seconds: 3, text: '' },
   {
     kind: 'tool',
     id: 3,
@@ -12,6 +12,7 @@ const items: ChatItem[] = [
     name: 'Bash',
     summary: 'cat README.md',
     edit: null,
+    body: '',
     status: 'done',
     output: 'Hello readme\nsecond line',
   },

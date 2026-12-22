@@ -87,6 +87,7 @@ mod tests {
             name: "Agent".into(),
             summary: "look".into(),
             edit: None,
+            body: String::new(),
         };
         let text = ChatEvent::Text {
             text: "the subagent's own words".into(),

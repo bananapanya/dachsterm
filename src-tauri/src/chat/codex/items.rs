@@ -69,6 +69,7 @@ impl Reader {
                 name: name.into(),
                 summary,
                 edit: None,
+                body: String::new(),
             }]
         };
         match item["type"].as_str().unwrap_or_default() {
@@ -288,6 +289,7 @@ impl Reader {
             summary,
             detail,
             edit: None,
+            plan: String::new(),
             questions,
             input,
         }]

@@ -8,7 +8,7 @@ const emit = (page: Page, events: ChatEvent[]) =>
 async function open(page: Page) {
   await page.goto('/tests/ui/fixtures/chat.html');
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
-  await emit(page, [{ kind: 'started', session: 's', model: 'claude-opus-5-5' }]);
+  await emit(page, [{ kind: 'started', session: 's', model: 'claude-opus-5-5', cwd: '' }]);
 }
 
 test('the new chat button does not make the header taller', async ({ page }) => {
@@ -36,6 +36,7 @@ test('a turn streams Markdown, shows its tools and can be stopped', async ({ pag
       name: 'Edit',
       summary: '/Users/me/work/app/a.txt',
       edit: { path: '/Users/me/work/app/a.txt', before: 'hello', after: 'bye' },
+      body: '',
     },
     { kind: 'toolFinished', id: 't1', ok: true, output: 'The file was updated' },
     { kind: 'textDelta', text: '`a.txt`의 ' },
@@ -197,15 +198,22 @@ test('permission mode, effort, usage, a new chat beside and copying', async ({ p
   ]);
   const calls = () => page.evaluate(() => window.__chat.calls.map((c) => c.command));
 
-  await expect(page.getByRole('button', { name: '모델 Opus' })).toHaveText('Opus · High');
-  await page.getByRole('button', { name: '모델 Opus' }).click();
-  await page.getByRole('group', { name: '추론 강도' }).getByRole('button', { name: 'Max' }).click();
+  // The effort has its own chip beside the model's (AC.13).
+  await expect(page.getByRole('button', { name: '모델 Opus' })).toHaveText('Opus');
+  await page.getByRole('button', { name: '추론 강도: High' }).click();
+  const efforts = page.getByRole('dialog', { name: '추론 강도' });
+  await expect(efforts.getByRole('button', { name: /^High/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await efforts.getByRole('button', { name: /^Max/ }).click();
   expect(await calls()).toContain('chat_set_effort');
-  await expect(page.getByRole('button', { name: '모델 Opus' })).toHaveText('Opus · Max');
+  await expect(page.getByRole('button', { name: '추론 강도: Max' })).toHaveText('Max');
+  await page.getByRole('button', { name: '추론 강도: Max' }).click();
   await page.getByRole('switch', { name: /Ultracode/ }).check();
   expect(await calls()).toContain('chat_set_ultracode');
-  await expect(page.getByRole('button', { name: '모델 Opus' })).toHaveText(
-    'Opus · Max · Ultracode',
+  await expect(page.getByRole('button', { name: '추론 강도: Max · Ultracode' })).toHaveText(
+    'Max · Ultracode',
   );
   await emit(page, [{ kind: 'turnFinished', ok: true, detail: null }]);
   await page.keyboard.press('Escape');
@@ -294,6 +302,7 @@ test('approvals: once, for this chat, refused, and a question answered', async (
         summary,
         detail: '',
         edit: null,
+        plan: '',
         questions: [],
       },
     ]);
@@ -336,6 +345,7 @@ test('approvals: once, for this chat, refused, and a question answered', async (
       summary: '',
       detail: '',
       edit: null,
+      plan: '',
       questions: [
         {
           question: 'Which colour?',
@@ -356,11 +366,17 @@ test('approvals: once, for this chat, refused, and a question answered', async (
   await expect(page.getByText('답함: Blue')).toBeVisible();
 
   expect(await answers()).toEqual([
-    { id: expect.any(String), request: 'r1', allow: true, answers: null },
-    { id: expect.any(String), request: 'r2', allow: true, answers: null },
-    { id: expect.any(String), request: 'r3', allow: false, answers: null },
-    { id: expect.any(String), request: 'r5', allow: false, answers: null },
-    { id: expect.any(String), request: 'r4', allow: true, answers: { 'Which colour?': 'Blue' } },
+    { id: expect.any(String), request: 'r1', allow: true, answers: null, note: null },
+    { id: expect.any(String), request: 'r2', allow: true, answers: null, note: null },
+    { id: expect.any(String), request: 'r3', allow: false, answers: null, note: null },
+    { id: expect.any(String), request: 'r5', allow: false, answers: null, note: null },
+    {
+      id: expect.any(String),
+      request: 'r4',
+      allow: true,
+      answers: { 'Which colour?': 'Blue' },
+      note: null,
+    },
   ]);
 });
 
@@ -388,6 +404,7 @@ test('a server chat waits through a lost connection and answers after reconnecti
       summary: './deploy.sh',
       detail: '',
       edit: null,
+      plan: '',
       questions: [],
     },
     { kind: 'ended', reason: 'disconnected', detail: null },
@@ -455,7 +472,7 @@ test('a codex chat starts codex and offers its own modes and efforts', async ({ 
   });
   await expect(page.locator('.chat-head')).toContainText('codex · zsh · 기본 셸');
   await emit(page, [
-    { kind: 'started', session: 'th1', model: 'gpt-x' },
+    { kind: 'started', session: 'th1', model: 'gpt-x', cwd: '' },
     { kind: 'mode', mode: 'default' },
     { kind: 'effort', level: 'high' },
     {
@@ -485,13 +502,12 @@ test('a codex chat starts codex and offers its own modes and efforts', async ({ 
     await page.evaluate(() => JSON.parse(localStorage.getItem('dachsterm.chatModels') ?? '[]')),
   ).toEqual([{ value: 'gpt-x', label: 'GPT-X', levels: ['low', 'high', 'ultra'] }]);
 
-  await page.getByRole('button', { name: '모델 GPT-X' }).click();
-  const efforts = page.getByRole('group', { name: '추론 강도' });
-  await expect(efforts.getByRole('button', { name: 'Ultra' })).toBeVisible();
+  await page.getByRole('button', { name: '추론 강도: High' }).click();
+  const efforts = page.getByRole('dialog', { name: '추론 강도' });
+  await expect(efforts.getByRole('button', { name: /^Ultra/ })).toBeVisible();
   await expect(page.getByRole('switch', { name: /Ultracode/ })).toHaveCount(0);
-  await efforts.getByRole('button', { name: 'Low' }).click();
+  await efforts.getByRole('button', { name: /^Low/ }).click();
   expect(await calls()).toContain('chat_set_effort');
-  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: '권한 모드 기본' }).click();
   const modes = page.getByRole('dialog', { name: '권한 모드' });

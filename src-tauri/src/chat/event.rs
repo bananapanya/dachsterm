@@ -8,20 +8,29 @@ use serde::Serialize;
     rename_all_fields = "camelCase"
 )]
 pub enum ChatEvent {
-    /// The agent's session began, or a new one replaced it.
-    Started { session: String, model: String },
+    /// The agent's session began, or a new one replaced it. `cwd` is the folder it works in, as
+    /// the agent names it; empty when it does not say.
+    Started {
+        session: String,
+        model: String,
+        cwd: String,
+    },
     /// More of the agent's reply as it is written. A `Text` for the same block follows.
     TextDelta { text: String },
     /// A finished piece of the agent's reply. It replaces the deltas written for it.
     Text { text: String },
     /// The agent began (`done: false`) or finished thinking.
     Thinking { done: bool },
-    /// The agent called a tool. `summary` is one line: the command, file or pattern.
+    /// More of what the agent thinks, when it shows its thinking. Many agents show none.
+    ThinkingDelta { text: String },
+    /// The agent called a tool. `summary` is one line: the command, file or pattern. `body` is
+    /// what the step unfolds to besides its output: a plan, a subagent's task, a long command.
     ToolStarted {
         id: String,
         name: String,
         summary: String,
         edit: Option<Edit>,
+        body: String,
     },
     /// A tool call's result, cut to a length a chat can show.
     ToolFinished {
@@ -102,6 +111,8 @@ pub enum ChatEvent {
         summary: String,
         detail: String,
         edit: Option<Edit>,
+        /// The plan the agent asks to carry out, empty for any other tool.
+        plan: String,
         /// The question tool's questions, empty for any other tool.
         questions: Vec<Question>,
         #[serde(skip)]
@@ -122,6 +133,11 @@ pub enum ChatEvent {
     /// The server's log of the agent's output passed its limit at the end of a turn. The tab goes on
     /// with a new runner that continues the same session; nothing more is read from this one.
     LogFull,
+    /// The agent's own to-do list, whole, each time it changes.
+    Todos { items: Vec<Todo> },
+    /// A place in the conversation the agent can go back to: `id` names what it last said. A
+    /// conversation continued from there forgets what came after (`StartSettings::at`).
+    Mark { id: String },
 }
 
 /// Messages the app sent the agent, to tell their echo from messages read back (AC.9).
@@ -149,7 +165,7 @@ impl Sent {
             return vec![];
         }
         vec![ChatEvent::UserText {
-            text: super::claude::cut(text, 64 * 1024),
+            text: super::tool_input::cut(text, 64 * 1024),
         }]
     }
 }
@@ -172,6 +188,22 @@ pub struct Edit {
     pub path: String,
     pub before: String,
     pub after: String,
+}
+
+/// One entry of the agent's to-do list.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Todo {
+    pub text: String,
+    pub status: TodoStatus,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TodoStatus {
+    Pending,
+    Running,
+    Done,
 }
 
 /// One thing the user can pick: a model, a command or an agent. `hint` is a command's arguments,

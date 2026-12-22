@@ -18,6 +18,7 @@ const ask = (
   summary,
   detail: '',
   edit: null,
+  plan: '',
   questions: [],
   ...more,
 });
@@ -36,8 +37,8 @@ test('the chat popover gathers waiting approvals to allow or refuse by chat', as
   const waiting = popover.getByRole('region', { name: '승인 대기' });
   await expect(waiting).toHaveCount(0);
 
-  await emit(page, 0, [{ kind: 'started', session: 's1', model: 'm' }]);
-  await emit(page, 1, [{ kind: 'started', session: 's2', model: 'm' }]);
+  await emit(page, 0, [{ kind: 'started', session: 's1', model: 'm', cwd: '' }]);
+  await emit(page, 1, [{ kind: 'started', session: 's2', model: 'm', cwd: '' }]);
   await emit(page, 0, [
     ask('r1', 'Bash', 'npm test'),
     ask('r2', 'Edit', 'src/app.ts', {
@@ -108,7 +109,10 @@ test('an approval answered in the chat leaves the list, and a chat window only p
   const icon = page.getByRole('button', { name: /^에이전트 채팅/ });
   const popover = page.getByRole('region', { name: '에이전트 채팅', exact: true });
   await expect(popover).toBeVisible();
-  await emit(page, 0, [{ kind: 'started', session: 's1', model: 'm' }, ask('r1', 'Bash', 'ls')]);
+  await emit(page, 0, [
+    { kind: 'started', session: 's1', model: 'm', cwd: '' },
+    ask('r1', 'Bash', 'ls'),
+  ]);
   await expect(popover.getByRole('group', { name: 'Bash 승인 요청' })).toBeVisible();
   await page
     .locator('.chat-pane')

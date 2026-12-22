@@ -2,8 +2,8 @@ import { call, errorText } from '../../lib/ipc';
 import { withAnswered, withNotice, type ChatState } from './chatState';
 import { approvalScope } from './chatText';
 
-/** The chat whose approvals are answered. */
-interface Asked {
+/** The chat that is asked: its approvals answered, its settings changed. */
+export interface Asked {
   id: () => string;
   /** Whether the agent can be reached now. */
   live: () => boolean;
@@ -33,12 +33,13 @@ export class ChatAnswers {
 
   /**
    * Answers an approval: allow once, allow for this chat, refuse, or answer a question with
-   * `answers` (question to chosen labels).
+   * `answers` (question to chosen labels). `note` goes with a refusal, for the agent to read:
+   * why not, or what to do instead.
    */
   answer = async (
     request: string,
     decision: 'allow' | 'chat' | 'deny',
-    extra: { auto?: boolean; answers?: Record<string, string> } = {},
+    extra: { auto?: boolean; answers?: Record<string, string>; note?: string } = {},
   ) => {
     const { chat } = this;
     const item = chat.state().items.find((i) => i.kind === 'approval' && i.request === request);
@@ -46,7 +47,8 @@ export class ChatAnswers {
     const scope = decision === 'chat' ? approvalScope(item.tool, item.summary) : null;
     if (scope) this.trusted.add(scope);
     const allow = decision !== 'deny';
-    const answer = extra.answers ? Object.values(extra.answers).join(' · ') : '';
+    const note = allow ? '' : (extra.note?.trim() ?? '');
+    const answer = extra.answers ? Object.values(extra.answers).join(' · ') : note;
     chat.set(
       withAnswered(chat.state(), request, allow ? 'allowed' : 'denied', {
         auto: extra.auto,
@@ -54,7 +56,8 @@ export class ChatAnswers {
       }),
     );
     try {
-      await call('chat_answer', { id: chat.id(), request, allow, answers: extra.answers ?? null });
+      const answers = extra.answers ?? null;
+      await call('chat_answer', { id: chat.id(), request, allow, answers, note: note || null });
     } catch (e) {
       // The agent still waits for this answer, so the card comes back to be answered again.
       if (scope) this.trusted.delete(scope);

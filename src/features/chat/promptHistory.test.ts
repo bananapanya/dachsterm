@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { ChatItem } from './chatTypes';
 import { recallStep, sentTexts } from './promptHistory';
 
-const user = (id: number, text: string): ChatItem => ({ kind: 'user', id, text, files: [] });
+const user = (id: number, text: string): ChatItem => ({
+  kind: 'user',
+  id,
+  text,
+  files: [],
+  pictures: [],
+  after: '',
+});
 const box = (text: string, caret = text.length) => ({ text, from: caret, to: caret });
 
 describe('going back through sent messages', () => {

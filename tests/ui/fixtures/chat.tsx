@@ -1,5 +1,6 @@
 // Isolated UI fixture. This is not part of the production entry point.
 import { createRoot } from 'react-dom/client';
+import type { GitRefs } from '../../../src/features/chat/chatGit';
 import type { ChatEvent } from '../../../src/features/chat/chatState';
 import type { Profile } from '../../../src/lib/ipc';
 import type { SignEvent } from '../../../src/lib/signRequests';
@@ -21,9 +22,26 @@ declare global {
     __linkSend: (event: SignEvent) => void;
     /** Opens the find box, as the tab menu's entry does. */
     __chatFind: () => void;
+    /** The chat folder's repository (AC.13); null is a folder that is none. */
+    __git: GitRefs | null;
+    /** Why switching branches fails, or empty when it works. */
+    __checkoutProblem: string;
   }
 }
 window.__chat = { calls: [] };
+window.__git = {
+  root: '/Users/me/work/app',
+  worktrees: [
+    { path: '/Users/me/work/app', branch: 'refs/heads/dev' },
+    { path: '/Users/me/work/app-fix', branch: 'refs/heads/fix' },
+  ],
+  refs: ['refs/heads/dev', 'refs/heads/fix', 'refs/heads/main', 'refs/remotes/origin/feat/x'],
+  truncated: false,
+};
+window.__checkoutProblem = '';
+/** A red dot, for an attachment that is a picture. */
+const picture =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const query = new URLSearchParams(location.search);
 // `own`: no terminal to share, so a server chat logs in on its own.
 window.__via = query.has('own') ? null : 'terminal-1';
@@ -71,7 +89,33 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         }));
       if (command === 'prompt_clipboard_inspect')
         return { item: { name: 'clipboard.png', size: 20480 }, digest: 'seen' };
+      if (command === 'chat_git_refs') {
+        if (!window.__git) throw 'not a git repository';
+        return window.__git;
+      }
+      if (command === 'chat_checkout') {
+        if (window.__checkoutProblem) throw window.__checkoutProblem;
+        const branch = `refs/heads/${plain.branch as string}`;
+        const git = window.__git!;
+        window.__git = {
+          ...git,
+          refs: git.refs.includes(branch) ? git.refs : [...git.refs, branch],
+          worktrees: git.worktrees.map((w, i) => (i ? w : { ...w, branch })),
+        };
+        return null;
+      }
+      if (command === 'chat_files')
+        return {
+          files: ['README.md', 'src/main.ts', 'src/chat/ChatPane.tsx', 'docs/my notes.md'],
+          truncated: false,
+        };
+      if (command === 'chat_attachment_picture')
+        return plain.digest || /\.png$/.test((plain.path as string | null) ?? '') ? picture : null;
+      if (command === 'chat_pick_folder') return '/Users/me/work/picked';
       if (command === 'chat_clipboard_local') return '/tmp/dachsterm-chat/clipboard-1.png';
+      // A folder that is not there: the agent cannot start in it.
+      if (command === 'chat_start_local' && plain.folder === '/nowhere')
+        throw '폴더를 찾을 수 없습니다.';
       if (['chat_start_local', 'chat_start', 'chat_attach', 'chat_reopen'].includes(command)) {
         // Each reading is a new channel, and Tauri numbers its messages from zero.
         channel = (onEvent as { id: number }).id;

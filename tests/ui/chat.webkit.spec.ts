@@ -9,7 +9,7 @@ test('menu items over the composer start at the left edge in WebKit', async ({ p
   await page.goto('/tests/ui/fixtures/chat.html');
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
   const events: ChatEvent[] = [
-    { kind: 'started', session: 's', model: 'claude-opus-5-5' },
+    { kind: 'started', session: 's', model: 'claude-opus-5-5', cwd: '' },
     {
       kind: 'capabilities',
       models: [

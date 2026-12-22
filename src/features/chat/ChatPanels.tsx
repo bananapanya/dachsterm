@@ -1,10 +1,11 @@
 import { richText, tr } from '../../lib/i18n';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { ChatSession } from './chatSession';
 import type { ChatState } from './chatState';
 import { RunGraph } from './RunGraph';
 import {
   costText,
+  effortDetail,
   effortLabel,
   effortLevels,
   limitLabel,
@@ -21,16 +22,23 @@ import {
 export function Popover({
   label,
   close,
+  focus,
   children,
 }: {
   label: string;
   close: () => void;
+  /** What takes the focus instead of the list itself, such as a box to type in. */
+  focus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   // Escape reaches the list only with the focus in it, and a click in a Mac's WebView leaves the
   // focus where it was.
-  useEffect(() => root.current?.focus(), []);
+  useEffect(() => {
+    const wanted = focus?.current;
+    // A box that is disabled takes no focus, and Escape would then not reach the list.
+    (wanted && !wanted.matches(':disabled') ? wanted : root.current)?.focus();
+  }, [focus]);
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const target = e.target as Element;
@@ -63,7 +71,6 @@ export function Popover({
 type Props = { session: ChatSession; chat: ChatState; close: () => void };
 
 export function ModelPanel({ session, chat, close }: Props) {
-  const levels = effortLevels(chat);
   return (
     <Popover label={tr('chat.chatPanels.model')} close={close}>
       {chat.offers.models.map((m) => (
@@ -80,6 +87,29 @@ export function ModelPanel({ session, chat, close }: Props) {
           <span className="chat-detail">{m.detail}</span>
         </button>
       ))}
+    </Popover>
+  );
+}
+
+/** How hard the agent thinks, and for Claude whether every turn is run as agent workflows. */
+export function EffortPanel({ session, chat, close }: Props) {
+  return (
+    <Popover label={tr('chat.chatPanels.effortLevel')} close={close}>
+      {effortLevels(chat).map((level) => (
+        <button
+          key={level}
+          type="button"
+          className={chat.effort === level ? 'on' : undefined}
+          aria-pressed={chat.effort === level}
+          onClick={() => {
+            close();
+            void session.setEffort(level);
+          }}
+        >
+          <b>{effortLabel(level)}</b>
+          <span className="chat-detail">{effortDetail(level)}</span>
+        </button>
+      ))}
       {session.program === 'claude' && (
         <label className="chat-switch">
           <span>
@@ -94,21 +124,6 @@ export function ModelPanel({ session, chat, close }: Props) {
             onChange={(e) => void session.setUltracode(e.target.checked)}
           />
         </label>
-      )}
-      {levels.length > 0 && (
-        <div className="chat-effort" role="group" aria-label={tr('chat.chatPanels.effortLevel')}>
-          <span>{tr('chat.chatPanels.effort')}</span>
-          {levels.map((level) => (
-            <button
-              key={level}
-              type="button"
-              aria-pressed={chat.effort === level}
-              onClick={() => void session.setEffort(level)}
-            >
-              {effortLabel(level)}
-            </button>
-          ))}
-        </div>
       )}
     </Popover>
   );
@@ -182,9 +197,48 @@ export function UsagePanel({ chat, close }: Omit<Props, 'session'>) {
   );
 }
 
+/**
+ * What fills the context window, as one bar cut where each part ends, and the parts under it with
+ * the same colours (AC.13). What is free is the bar's empty end.
+ */
+function ContextGraph({ context }: { context: NonNullable<ChatState['context']> }) {
+  const max = Math.max(context.max, 1);
+  const share = (tokens: number) => Math.min(100, (tokens / max) * 100);
+  let series = 0;
+  const parts = context.parts.map((part) => ({ ...part, series: part.free ? -1 : series++ % 4 }));
+  return (
+    <>
+      <div className="chat-context-bar" aria-hidden="true">
+        {parts
+          .filter((part) => !part.free && part.tokens > 0)
+          .map((part) => (
+            <span
+              key={part.name}
+              className={`series-${part.series}`}
+              style={{ width: `${share(part.tokens)}%` }}
+            />
+          ))}
+      </div>
+      <ul className="chat-parts chat-context-parts">
+        {parts.map((part) => (
+          <li key={part.name} className={part.free ? 'free' : undefined}>
+            <span>
+              <i className={part.free ? undefined : `series-${part.series}`} aria-hidden="true" />
+              {part.name}
+            </span>
+            <span>
+              {tokenText(part.tokens)} · {share(part.tokens).toFixed(1)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function ContextPanel({ chat, close }: Omit<Props, 'session'>) {
   if (!chat.context) return null;
-  const { used, max, percentage, parts } = chat.context;
+  const { used, max, percentage } = chat.context;
   return (
     <Popover label={tr('chat.chatPanels.context')} close={close}>
       <p className="chat-popover-title">
@@ -194,14 +248,7 @@ export function ContextPanel({ chat, close }: Omit<Props, 'session'>) {
           percentage,
         })}
       </p>
-      <ul className="chat-parts">
-        {parts.map((part) => (
-          <li key={part.name} className={part.free ? 'free' : undefined}>
-            <span>{part.name}</span>
-            <span>{tokenText(part.tokens)}</span>
-          </li>
-        ))}
-      </ul>
+      <ContextGraph context={chat.context} />
       {chat.lastTurn && (
         <>
           <p className="chat-popover-title">{tr('chat.chatPanels.lastTurn')}</p>

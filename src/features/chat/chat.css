@@ -309,6 +309,7 @@
   outline: 0;
 }
 .chat-popover > button,
+.chat-branches > button,
 .chat-commands > li {
   display: flex;
   justify-content: flex-start;
@@ -325,9 +326,12 @@
   text-align: left;
   cursor: pointer;
 }
-.chat-popover > button:hover,
+.chat-popover > button:hover:not(:disabled),
 .chat-popover > button.on,
-.chat-commands > li:hover,
+.chat-branches > button:hover:not(:disabled),
+.chat-branches > button.on,
+.chat-branches > button[aria-selected='true'],
+.chat-commands > li[role='option']:hover,
 .chat-commands > li[aria-selected='true'] {
   background: var(--color-action-selected);
 }
@@ -545,6 +549,8 @@
 }
 .chat-switch {
   display: flex;
+  /* A label is a column elsewhere in the app, with inputs as wide as it. */
+  flex-direction: row;
   align-items: center;
   gap: var(--space-md);
   margin-top: var(--space-xs);
@@ -558,6 +564,10 @@
   flex: 1;
   min-width: 0;
   flex-direction: column;
+}
+.chat-switch input {
+  flex: none;
+  width: auto;
 }
 .chat-switch b {
   font-weight: var(--font-weight-semibold);

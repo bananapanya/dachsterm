@@ -3,7 +3,7 @@
 //! runs detached on the server (`runner`); on this PC it is a child process (`local`). Either way
 //! its output reaches the tab as `ChatEvent`s. The agent is `claude` or `codex` (`program`).
 use crate::ui_text::MessageKey as Msg;
-mod approval;
+pub mod approval;
 pub mod attach;
 mod claude;
 mod codex;
@@ -17,8 +17,11 @@ mod outlet;
 mod program;
 mod runner;
 mod sockets;
+mod todos;
+mod tool_input;
 mod tree;
 pub mod window;
+pub mod workplace;
 
 use crate::{
     AppState, login_only,
@@ -426,39 +429,6 @@ pub async fn chat_set_ultracode(state: State<'_, AppState>, id: String, on: bool
 #[tauri::command]
 pub async fn chat_usage(state: State<'_, AppState>, id: String) -> Result<()> {
     change(&state, &id, |agent| Ok(agent.usage())).await
-}
-
-/// Answers an approval the agent is waiting for. `answers` answers the question tool, by question.
-#[tauri::command]
-pub async fn chat_answer(
-    state: State<'_, AppState>,
-    id: String,
-    request: String,
-    allow: bool,
-    answers: Option<HashMap<String, String>>,
-) -> Result<()> {
-    let chat = state.chats.get(&id)?;
-    // Taken out first, so two answers to one request cannot both go.
-    let asking = chat
-        .asking
-        .take(&request)
-        .ok_or(Msg::NATIVE_CHAT_THIS_REQUEST_HAS_ALREADY_BEEN.text())?;
-    let decision = match (allow, answers) {
-        (false, _) => approval::Decision::Deny,
-        (true, Some(answers)) => approval::Decision::Answer(answers),
-        (true, None) => approval::Decision::Allow,
-    };
-    let line = chat
-        .reader
-        .lock()
-        .unwrap()
-        .answer(&request, &asking.input, decision);
-    let sent = deliver(&state, &id, &line).await;
-    if sent.is_err() {
-        // The agent still waits: the answer did not reach it, and the user can give it again.
-        chat.asking.put_back(request, asking);
-    }
-    sent
 }
 
 /// One line to the agent's input, in the order lines were given.

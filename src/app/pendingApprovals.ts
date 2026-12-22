@@ -9,7 +9,7 @@ export type ApprovalRow = {
   request: string;
   tool: string;
   summary: string;
-  /** A question with choices: only the chat itself can answer it. */
+  /** A question with choices, or a plan to read (AC.13): only the chat itself can answer it. */
   question: boolean;
   /** The change a file edit makes, when the agent sent it. */
   edit: ChatEdit | null;
@@ -29,7 +29,7 @@ export function pendingApprovals(state: ChatState): ApprovalRow[] {
             request: item.request,
             tool: item.tool,
             summary: item.summary,
-            question: item.questions.length > 0,
+            question: item.questions.length > 0 || item.plan !== '',
             edit: item.edit,
             needsPreview: item.edit !== null || editTools.has(item.tool),
           },
