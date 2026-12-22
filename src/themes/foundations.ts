@@ -69,3 +69,47 @@ export const foundations: Foundations = {
     tooltip: '110',
   },
 };
+
+/** Terminal-styled chrome: the terminal's own typeface throughout, with tighter corners. */
+export const monoFoundations: Foundations = {
+  ...foundations,
+  font: { ...foundations.font, ui: foundations.font.mono },
+  radius: { xs: '2px', small: '3px', medium: '6px', large: '8px', full: '999px' },
+};
+
+/**
+ * Pixel-art chrome. The bitmap faces are drawn on a 12px grid, so text sizes are multiples of it
+ * (18px is sharp at 2x) and spacing between letters stays on whole pixels. Corners are square,
+ * outlines are two pixels and shadows are a solid offset block. The system fonts follow for the
+ * glyphs the bitmap faces lack.
+ */
+export const pixelFoundations: Foundations = {
+  ...foundations,
+  font: {
+    ...foundations.font,
+    ui: `Galmuri11, ${foundations.font.ui}`,
+    mono: `GalmuriMono11, ${foundations.font.mono}`,
+    caption: '12px',
+    small: '12px',
+    body: '12px',
+    heading: '18px',
+    large: '18px',
+    display: '24px',
+    title: '24px',
+    hero: '36px',
+    // The family has a regular and a bold face. Anything between would be smeared by the browser.
+    weightMedium: '700',
+    weightSemibold: '700',
+    trackingTighter: '0px',
+    trackingTight: '0px',
+    trackingWide: '1px',
+    trackingWider: '2px',
+  },
+  radius: { xs: '0px', small: '0px', medium: '0px', large: '0px', full: '0px' },
+  borderWidth: { default: '2px', focus: '2px' },
+  shadow: {
+    panel: '4px 4px 0 var(--color-border-input)',
+    popup: '4px 4px 0 var(--color-border-input)',
+  },
+  motion: { fast: '0ms' },
+};

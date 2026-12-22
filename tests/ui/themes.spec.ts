@@ -91,6 +91,64 @@ test('theme synchronizes across open windows, new windows and storage removal', 
   await fresh.close();
 });
 
+test('the theme changes with the system appearance, with a pick for each', async ({ page }) => {
+  const html = page.locator('html');
+  const follow = page.getByRole('checkbox', { name: '시스템 밝기에 맞춰 바꾸기' });
+  const radio = (name: string) => page.getByRole('radio', { name, exact: true });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await openThemes(page);
+  await radio('Pixel Pocket').check();
+  await follow.check();
+  // The theme in use stays for the appearance it has, and its family fills in the other one.
+  await expect(html).toHaveAttribute('data-theme', 'pixel-pocket');
+  await expect(radio('Pixel Pocket')).toBeChecked();
+  await expect(radio('Pixel Dark')).toBeChecked();
+  await expect(page.locator('.theme-card', { hasText: 'Pixel Pocket' })).toContainText('밝을 때');
+  await expect(page.locator('.theme-card', { hasText: 'Pixel Dark' })).toContainText('어두울 때');
+
+  // A pick for the appearance the system does not have now is kept for later.
+  await radio('Nord').check();
+  await expect(radio('Pixel Dark')).not.toBeChecked();
+  await expect(html).toHaveAttribute('data-theme', 'pixel-pocket');
+  await expect(page.locator('.theme-current')).toHaveText(
+    '밝을 때 Pixel Pocket, 어두울 때 Nord · 지금은 Pixel Pocket · 자동 저장',
+  );
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'nord');
+  await expect(html).toHaveCSS('color-scheme', 'dark');
+  await radio('Dracula').check();
+  await expect(html).toHaveAttribute('data-theme', 'dracula');
+
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dracula');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).toHaveAttribute('data-theme', 'pixel-pocket');
+
+  // Turning it off keeps what is on screen, whatever the system does next.
+  await openThemes(page);
+  await follow.uncheck();
+  await expect(html).toHaveAttribute('data-theme', 'pixel-pocket');
+  await expect(radio('Dracula')).not.toBeChecked();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'pixel-pocket');
+  expect(await page.evaluate(() => localStorage.getItem('dachsterm.theme'))).toBe('pixel-pocket');
+});
+
+test('opening the theme settings focuses the theme in use, not a switch that is on', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('dachsterm.settings.section', 'appearance');
+    localStorage.setItem('dachsterm.appearance.glass', 'true');
+    localStorage.setItem('dachsterm.theme.followSystem', 'true');
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'DachsTerm Classic', exact: true })).toBeFocused();
+});
+
 for (const width of [1280, 560, 360]) {
   test(`theme picker keyboard navigation and layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

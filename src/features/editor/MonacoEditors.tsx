@@ -8,9 +8,9 @@ import CssWorker from 'monaco-editor/language/css/css.worker?worker';
 import HtmlWorker from 'monaco-editor/language/html/html.worker?worker';
 import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import TsWorker from 'monaco-editor/language/typescript/ts.worker?worker';
-import type { ThemeDefinition } from '../../themes/contract';
-import { editorTheme } from '../../themes/adapters/editor';
+import { editorFont, editorTheme } from '../../themes/adapters/editor';
 import { getCurrentTheme, subscribeTheme } from '../../themes/store';
+import { useThemeFontLoads } from '../../themes/themeFonts';
 import type { CodeEditorProps, DiffEditorProps, EditorHandle } from './editorTypes';
 import { getEditorView, setEditorView, subscribeEditorView, type EditorView } from './editorView';
 import { applyHints, applyModelSchema } from './templateHints';
@@ -37,21 +37,6 @@ window.MonacoEnvironment = {
     }
   },
 };
-
-function fontOptions(
-  theme: ThemeDefinition,
-  size: number | null,
-  defaultSize: CodeEditorProps['defaultFontSize'] = 'body',
-  singleLine = false,
-) {
-  const font = theme.foundations.font;
-  return {
-    fontFamily: font.mono,
-    fontSize: singleLine
-      ? Number.parseFloat(font.small)
-      : (size ?? Number.parseFloat(font[defaultSize])),
-  };
-}
 
 const sharedOptions: monaco.editor.IEditorOptions = {
   automaticLayout: true,
@@ -152,11 +137,16 @@ function documentHandle(
 /** Monaco has one theme per window, so every editor can re-register it safely. */
 function useEditorTheme() {
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme);
+  const fontLoads = useThemeFontLoads();
   useEffect(() => {
     const name = `dachsterm-${theme.id}`;
     monaco.editor.defineTheme(name, editorTheme(theme));
     monaco.editor.setTheme(name);
   }, [theme]);
+  // Monaco measured the fallback of a bundled typeface that had not arrived yet.
+  useEffect(() => {
+    if (fontLoads) monaco.editor.remeasureFonts();
+  }, [fontLoads]);
   return theme;
 }
 
@@ -190,7 +180,7 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
     const model = monaco.editor.createModel(first.value, first.language);
     const editor = monaco.editor.create(host.current, {
       ...sharedOptions,
-      ...fontOptions(first.theme, first.view.fontSize, first.defaultFontSize, first.singleLine),
+      ...editorFont(first.theme, first.view.fontSize, first.defaultFontSize, first.singleLine),
       ...viewOptions(first.view),
       model,
       readOnly: first.readOnly,
@@ -276,7 +266,7 @@ export function MonacoCodeEditor(props: CodeEditorProps) {
   }, [readOnly, ariaLabel]);
   useEffect(() => {
     editorRef.current?.updateOptions(
-      fontOptions(theme, view.fontSize, props.defaultFontSize, props.singleLine),
+      editorFont(theme, view.fontSize, props.defaultFontSize, props.singleLine),
     );
   }, [theme, view.fontSize, props.defaultFontSize, props.singleLine]);
   useEffect(() => {
@@ -330,7 +320,7 @@ export function MonacoDiffEditor(props: DiffEditorProps) {
     };
     const editor = monaco.editor.createDiffEditor(host.current, {
       ...sharedOptions,
-      ...fontOptions(first.theme, first.fontSize, first.defaultFontSize),
+      ...editorFont(first.theme, first.fontSize, first.defaultFontSize),
       renderSideBySide: first.layout === 'split',
       // The layout is the user's choice; do not switch it for a narrow pane.
       useInlineViewWhenSpaceIsLimited: false,
@@ -392,7 +382,7 @@ export function MonacoDiffEditor(props: DiffEditorProps) {
     });
   }, [layout, readOnly, ariaLabel]);
   useEffect(() => {
-    editorRef.current?.updateOptions(fontOptions(theme, fontSize, props.defaultFontSize));
+    editorRef.current?.updateOptions(editorFont(theme, fontSize, props.defaultFontSize));
   }, [theme, fontSize, props.defaultFontSize]);
 
   return <div ref={host} className="editor-host" />;

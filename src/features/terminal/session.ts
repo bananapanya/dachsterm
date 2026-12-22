@@ -24,7 +24,7 @@ import {
   type Profile,
   type TerminalLaunch,
 } from '../../lib/ipc';
-import { terminalFontFamily, terminalTheme } from '../../themes/adapters/xterm';
+import { applyTerminalFont, terminalTheme } from '../../themes/adapters/xterm';
 import type { ThemeDefinition } from '../../themes/contract';
 export class TerminalSession {
   followDirectory?: boolean;
@@ -232,7 +232,7 @@ export class TerminalSession {
   applyTheme(theme: ThemeDefinition, transparent?: boolean) {
     this.theme = theme;
     this.terminal.options.theme = terminalTheme(theme, transparent);
-    this.terminal.options.fontFamily = terminalFontFamily(theme);
+    applyTerminalFont(this.terminal, theme);
     this.highlighter.setTheme(theme);
   }
   configure(fontSize: number, scrollback: number) {

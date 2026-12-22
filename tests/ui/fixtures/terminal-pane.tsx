@@ -7,11 +7,11 @@ import { TerminalSession } from '../../../src/features/terminal/session';
 import { TerminalSettings } from '../../../src/features/terminal/TerminalSettings';
 import { applyHighlightLibrary } from '../../../src/features/terminal/highlightStore';
 import type { HighlightRule } from '../../../src/features/terminal/highlightRules';
-import { themes } from '../../../src/themes/registry';
 import type { Profile } from '../../../src/lib/ipc';
 import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
 import { applyTheme } from '../../../src/themes/adapters/css';
-import { getCurrentTheme } from '../../../src/themes/store';
+import { getCurrentTheme, selectTheme } from '../../../src/themes/store';
+import { useTheme } from '../../../src/themes/useTheme';
 import '../../../src/app/styles.css';
 import '../../../src/app/workspace.css';
 
@@ -50,22 +50,24 @@ const profile: Profile = {
   hasSecret: false,
 };
 
-const theme = getCurrentTheme();
-applyTheme(theme);
-const session = new TerminalSession(profile, theme, () => {});
+const initial = getCurrentTheme();
+applyTheme(initial);
+const session = new TerminalSession(profile, initial, () => {});
 const sent: string[] = [];
 session.terminal.onData((data) => sent.push(data));
 
 function Fixture() {
   const [active, setActive] = useState(true);
   const [settings, setSettings] = useState(false);
+  // The pane gets the theme from the store as it does in the app, so a pick reaches it the same way.
+  const theme = useTheme();
   useEffect(() => {
     window.__terminalPane = {
       session,
       sent,
       setActive,
       highlight: (items) => applyHighlightLibrary({ revision: 1, items }),
-      applyTheme: (id) => session.applyTheme(themes.find((t) => t.id === id)!),
+      applyTheme: (id) => void selectTheme(id),
       handoffs,
     };
   }, []);

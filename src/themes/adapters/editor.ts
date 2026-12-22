@@ -76,3 +76,19 @@ export function editorTheme(theme: ThemeDefinition): EditorThemeData {
     ),
   };
 }
+
+/** An editor's typeface and size. A one-line editor sits in a form and takes the form's size. */
+export function editorFont(
+  theme: ThemeDefinition,
+  size: number | null,
+  defaultSize: 'small' | 'body' = 'body',
+  singleLine = false,
+) {
+  const font = theme.foundations.font;
+  return {
+    fontFamily: font.mono,
+    fontSize: singleLine
+      ? Number.parseFloat(font.small)
+      : (size ?? Number.parseFloat(font[defaultSize])),
+  };
+}

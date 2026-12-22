@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { defaultTheme, getTheme, themes } from './registry';
+import { defaultTheme, getTheme, themeFor, themes } from './registry';
 import { cssVariables } from './adapters/css';
 import { terminalFontFamily, terminalTheme } from './adapters/xterm';
 import type { ThemeDefinition } from './contract';
@@ -30,7 +30,7 @@ describe('theme contract', () => {
   it('preserves the classic default and safely falls back for unknown persisted IDs', () => {
     expect(defaultTheme.id).toBe('pms-retro-light');
     expect(new Set(themes.map((theme) => theme.id)).size).toBe(themes.length);
-    expect(themes).toHaveLength(25);
+    expect(themes).toHaveLength(28);
     expect(getTheme('removed')).toBe(defaultTheme);
     expect(getTheme(null)).toBe(defaultTheme);
     for (const theme of themes) {
@@ -85,6 +85,48 @@ describe('theme contract', () => {
       expect([r, g]).toEqual([g, b]);
     }
     expect(theme.foundations.font.ui).toBe(theme.foundations.font.mono);
+  });
+  it('draws the pixel themes on the 12px grid of their bitmap faces with square corners', () => {
+    const pixel = themes.filter((theme) => theme.category === '픽셀');
+    expect(pixel.map((theme) => theme.id)).toEqual(['pixel-light', 'pixel-dark', 'pixel-pocket']);
+    for (const { foundations } of pixel) {
+      const { font, radius, borderWidth, shadow } = foundations;
+      expect(font.ui.startsWith('Galmuri11, ')).toBe(true);
+      expect(font.mono.startsWith('GalmuriMono11, ')).toBe(true);
+      // The system fonts stay in the list for the glyphs the bitmap faces lack.
+      expect(font.ui).toContain(defaultTheme.foundations.font.ui);
+      expect(font.mono).toContain(defaultTheme.foundations.font.mono);
+      // Sizes for reading are whole multiples of the grid at 2x, and none is between weights.
+      for (const size of ['caption', 'small', 'body', 'heading', 'large', 'display'] as const)
+        expect(Number.parseFloat(font[size]) % 6, size).toBe(0);
+      for (const weight of [font.weightNormal, font.weightMedium, font.weightSemibold])
+        expect(['400', '700']).toContain(weight);
+      expect(new Set(Object.values(radius))).toEqual(new Set(['0px']));
+      expect(borderWidth.default).toBe('2px');
+      expect(shadow.popup).toMatch(/^\d+px \d+px 0 /);
+    }
+    // Every other theme keeps the shared shape, so a pixel theme changes no other theme.
+    expect(getTheme('retro-light').foundations).toBe(defaultTheme.foundations);
+  });
+  it('pairs a theme with its family for the other system appearance', () => {
+    for (const [from, scheme, to] of [
+      ['pixel-light', 'dark', 'pixel-dark'],
+      ['retro-blue-dark', 'light', 'retro-blue-light'],
+      ['github-dark', 'light', 'github-light'],
+      ['terminal-light', 'dark', 'terminal-dark'],
+      ['nord', 'dark', 'nord'],
+      // No sibling: another theme of the same category.
+      ['pixel-pocket', 'dark', 'pixel-dark'],
+      ['terminal-green', 'light', 'terminal-light'],
+      // Neither: the standard theme of that appearance.
+      ['pms-retro-light', 'dark', 'github-dark'],
+      ['dracula', 'light', 'pms-retro-light'],
+      ['studio-blue', 'dark', 'github-dark'],
+    ] as const)
+      expect(themeFor(scheme, getTheme(from)).id, from).toBe(to);
+    for (const theme of themes)
+      for (const scheme of ['light', 'dark'] as const)
+        expect(themeFor(scheme, theme).colorScheme).toBe(scheme);
   });
   it.each(themes)('$name steps its surfaces from content out to the frame', (theme) => {
     const { panel, subtle, app } = theme.color.surface;
