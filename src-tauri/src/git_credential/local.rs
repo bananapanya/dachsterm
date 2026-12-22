@@ -63,11 +63,12 @@ pub fn find(store: &Store, vault: &Vault, request: &Request) -> Option<Credentia
     Some(found)
 }
 
-/// "Save on this PC": the OS store first and without a lock, then the reference under
-/// `mutation`. Only a value the user typed on the card gets here; a server's value never does.
+/// "Save on this PC", all of it under `mutation`: a master password turned on or changed between
+/// storing the value and its reference would leave a value the vault cannot read. Only a value the
+/// user typed on the card gets here; a server's value never does.
 pub fn save(state: &AppState, request: &Request, credential: &Credential) -> Result<()> {
-    let reference = state.vault.save(&state.store, &credential.password)?;
     let _guard = state.mutation.lock().unwrap();
+    let reference = state.vault.save(&state.store, &credential.password)?;
     let result = state.store.set_git_credential(GitCredential {
         protocol: request.protocol.clone(),
         host: request.host.to_ascii_lowercase(),

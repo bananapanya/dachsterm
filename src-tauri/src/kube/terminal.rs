@@ -346,6 +346,7 @@ async fn start_local(
         let reading = stop.clone();
         let mut output = crate::pty_output::read(reader, move |piece| {
             let kept = match &mut filter {
+                Some(filter) if piece.is_empty() => filter.finish(),
                 Some(filter) => filter.push(piece),
                 None => piece.to_vec(),
             };

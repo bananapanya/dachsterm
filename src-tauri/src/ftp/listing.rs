@@ -1,4 +1,4 @@
-use super::{Encoding, Session, Stream, failure, path};
+use super::{Encoding, Session, Stream, exists, failure, path};
 use crate::{
     sftp::{Entry, Listing},
     storage::Result,
@@ -7,7 +7,7 @@ use crate::{
 use std::time::Duration;
 use suppaftp::Status;
 use tokio::io::AsyncReadExt;
-async fn lines(ftp: &mut Stream, command: &str, encoding: &str) -> Result<Vec<String>> {
+pub(super) async fn lines(ftp: &mut Stream, command: &str, encoding: &str) -> Result<Vec<String>> {
     let (_, mut stream) = ftp
         .custom_data_command(command, &[Status::AboutToSend, Status::AlreadyOpen])
         .await
@@ -33,6 +33,14 @@ async fn lines(ftp: &mut Stream, command: &str, encoding: &str) -> Result<Vec<St
     }
     Ok(lines)
 }
+/// `LIST` leaves dot files out on vsftpd and others unless `-a` asks for them. A server that takes
+/// `-a` for a name refuses it or lists nothing, so only an answer with `.` in it counts.
+async fn plain_list(ftp: &mut Stream, encoding: &str) -> Result<Vec<String>> {
+    match lines(ftp, "LIST -a", encoding).await {
+        Ok(all) if all.iter().any(|line| line.trim_end().ends_with(" .")) => Ok(all),
+        _ => lines(ftp, "LIST", encoding).await,
+    }
+}
 pub async fn list(session: &Session, directory: &str) -> Result<Listing> {
     path(directory)?;
     tokio::time::timeout(Duration::from_secs(30), async {
@@ -43,7 +51,7 @@ pub async fn list(session: &Session, directory: &str) -> Result<Listing> {
         let (lines, mlsd) = match lines(&mut ftp, "MLSD", &session.profile.encoding).await {
             Ok(lines) => (lines, true),
             Err(_) => (
-                lines(&mut ftp, "LIST", &session.profile.encoding).await?,
+                plain_list(&mut ftp, &session.profile.encoding).await?,
                 false,
             ),
         };
@@ -97,21 +105,6 @@ pub async fn list(session: &Session, directory: &str) -> Result<Listing> {
     .await
     .map_err(|_| Msg::NATIVE_FTP_FTP_LIST_RETRIEVAL_TIMED_OUT.text())?
 }
-pub async fn exists(ftp: &mut Stream, target: &str, encoding: &str) -> Result<bool> {
-    path(target)?;
-    let (directory, name) = target
-        .rsplit_once('/')
-        .ok_or(Msg::NATIVE_FTP_FTP_REQUIRES_AN_ABSOLUTE_PATH.text())?;
-    let directory = if directory.is_empty() { "/" } else { directory };
-    let names = tokio::time::timeout(
-        Duration::from_secs(30),
-        lines(ftp, &format!("NLST {directory}"), encoding),
-    )
-    .await
-    .map_err(|_| Msg::NATIVE_FTP_THE_FTP_DESTINATION_TIMEOUT_HAS.text())??;
-    Ok(names.iter().any(|p| p.rsplit('/').next() == Some(name)))
-}
-
 pub async fn change(session: &Session, operation: &str, target: &str, value: &str) -> Result<()> {
     path(target)?;
     let mut ftp = session.open().await?;

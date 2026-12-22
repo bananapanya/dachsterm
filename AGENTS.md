@@ -109,6 +109,7 @@ npm run probe                  Phase 0 실증
 npm run probe:engine           제품 엔진을 실제 OpenSSH로 검사(SSH·SFTP·터널·모니터링·에이전트·Git 등)
 npm run test:native            앱 빌드 후 실제 앱 UI로 실제 SSH 접속
 npm run probe:ftp              FTP/FTPS/CP949. Python 환경 .tools/ftp-fixture 필요(scripts/ftp-fixture-requirements.txt). --native는 실제 앱까지
+npm run probe:ftp-hidden       목록에서 점 파일을 숨기는 실제 vsftpd로 덮어쓰기 방지 검사(Docker)
 npm run probe:kube-forward     IX.4 포트 포워딩의 서버 프로세스·터널 정리를 실제 OpenSSH로. connect:fixture up 필요
 node scripts/test-<기능>-native.mjs    실제 앱 개별 검사. npm run tauri -- build --debug --no-bundle이 먼저 필요
 npm run connect:fixture -- <up|status|serial|down>    CG 검사 환경(HTTP·SOCKS5 프록시, 경유지, Telnet, X 서버, 가상 시리얼). serial은 macOS·socat 필요

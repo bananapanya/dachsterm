@@ -35,15 +35,7 @@ import { InputScopeControl, InputScopeMark } from '../features/terminal/InputSco
 import { useInputScope } from '../features/terminal/useInputScope';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from '../themes/useTheme';
-import {
-  call,
-  desktop,
-  errorText,
-  blankProfile,
-  type Profile,
-  type Snapshot,
-  type Group,
-} from '../lib/ipc';
+import { call, desktop, errorText, blankProfile, type Profile, type Group } from '../lib/ipc';
 import { SessionForm } from '../features/sessions/SessionForm';
 import { TerminalSession, type LocalCatalog, type LocalTarget } from '../features/terminal/session';
 import { SessionPane } from './SessionPane';
@@ -55,6 +47,7 @@ import { useReviewTabs } from './useReviewTabs';
 import { useFileTabs } from './useFileTabs';
 import { useToolTabs } from './useToolTabs';
 import { useKubeTabs } from './useKubeTabs';
+import { useSessionList } from './useSessionList';
 import { useVaultGate } from './useVaultGate';
 import { tmuxCloseNotice } from './tmuxNotice';
 import { SessionTab } from './SessionTab';
@@ -79,7 +72,6 @@ import { games, type GameId } from '../features/games/catalog';
 export function App() {
   const theme = useTheme();
   const narrow = useNarrowViewport();
-  const [snapshot, setSnapshot] = useState<Snapshot>({ profiles: [], groups: [] });
   const [localCatalog, setLocalCatalog] = useState<LocalCatalog>({ targets: [], warning: null });
   const [localLoading, setLocalLoading] = useState(desktop);
   const [localOpen, setLocalOpen] = useState(false);
@@ -140,19 +132,7 @@ export function App() {
     connect(profile, value, session, remember, opening),
   );
   const [tabs, setTabs] = useState<TerminalSession[]>([]);
-  const refresh = useCallback(async () => {
-    if (desktop) {
-      try {
-        const next = await call<Snapshot>('sessions');
-        setSnapshot(next);
-        if (next.credentialWarning) setError(next.credentialWarning);
-      } catch (e) {
-        setError(errorText(e));
-      }
-    }
-  }, []);
-  // SQLite is an external store; refresh sets state only after the IPC response.
-  useEffect(() => void refresh(), [refresh]);
+  const { snapshot, refresh } = useSessionList(setError);
   async function action(command: string, args: Record<string, unknown>) {
     try {
       await call(command, args);

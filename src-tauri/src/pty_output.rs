@@ -23,7 +23,8 @@ impl Source for PtySource {
 }
 
 /// Reads the PTY on a thread of its own until it ends. `keep` turns a piece into what the window
-/// gets, or drops it. Once the source is dropped the rest is read and dropped: closing Windows'
+/// gets, or drops it; an empty piece at the end asks for what it held back. Once the source is
+/// dropped the rest is read and dropped: closing Windows'
 /// console host can wait for its output to be read. A closed tab does not wait for that end: on
 /// macOS a program left in the background keeps the PTY open for as long as it runs.
 pub(crate) fn read(
@@ -37,6 +38,9 @@ pub(crate) fn read(
             if let Some(piece) = keep(&bytes[..n]) {
                 let _ = output.blocking_send(piece);
             }
+        }
+        if let Some(rest) = keep(&[]).filter(|rest| !rest.is_empty()) {
+            let _ = output.blocking_send(rest);
         }
     });
     PtySource(source)

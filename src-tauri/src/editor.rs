@@ -10,6 +10,7 @@ use std::{
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 mod connection_auto;
+mod recovery;
 pub use connection_auto::Listed;
 const LIMIT: u64 = 32 * 1024 * 1024;
 #[derive(Clone, Serialize, Deserialize)]
@@ -38,6 +39,8 @@ pub struct Edit {
 pub struct Editors {
     pub entries: Mutex<HashMap<String, Edit>>,
     pub busy: tokio::sync::Mutex<()>,
+    /// Taken before `entries`, and never while holding it.
+    writing: Mutex<()>,
     cancel: Mutex<HashMap<String, tokio::sync::watch::Sender<bool>>>,
 }
 fn ask_mode() -> String {
@@ -136,24 +139,25 @@ impl Editors {
     pub fn list(&self) -> Vec<Edit> {
         self.entries.lock().unwrap().values().cloned().collect()
     }
-    pub fn recover(&self, root: &Path) {
-        if let Ok(dirs) = std::fs::read_dir(root) {
-            for entry in dirs.flatten() {
-                let file = entry.path().join("recovery.json");
-                if let Ok(data) = crate::maintenance::read_config(&file)
-                    && data.len() < 65536
-                    && let Ok(mut edit) = serde_json::from_slice::<Edit>(&data)
-                {
-                    if edit.local.parent() != Some(entry.path().as_path()) || !edit.local.is_file()
-                    {
-                        continue;
-                    }
-                    edit.status = "recovery".into();
-                    edit.message = Msg::NATIVE_EDITOR_A_SAVED_VERSION_IS_AVAILABLE.into();
-                    self.entries.lock().unwrap().insert(edit.id.clone(), edit);
-                }
+    /// Changes an edit and writes it down. The entries are free again before the disk is touched:
+    /// `edit_list` runs on the main thread and must not wait for it. `writing` keeps the records in
+    /// the order of the changes. Returns whether `change` wanted the edit written.
+    fn change(&self, id: &str, change: impl FnOnce(&mut Edit) -> Result<bool>) -> Result<bool> {
+        let _writing = self.writing.lock().unwrap();
+        let edit = {
+            let mut entries = self.entries.lock().unwrap();
+            let edit = entries
+                .get_mut(id)
+                .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
+            if edit.status == recovery::UNREADABLE {
+                return Err(edit.message.clone());
             }
-        }
+            if !change(edit)? {
+                return Ok(false);
+            }
+            edit.clone()
+        };
+        persist(&edit).map(|()| true)
     }
     #[allow(clippy::too_many_arguments)]
     pub async fn start(
@@ -171,7 +175,8 @@ impl Editors {
         if actual.id != profile {
             return Err(Msg::NATIVE_EDITOR_MISMATCHED_EDIT_SESSION_TARGET.into());
         }
-        if self.list().len() >= 32 {
+        let known = self.list();
+        if (known.iter().filter(|e| e.status != recovery::UNREADABLE)).count() >= 32 {
             return Err(Msg::NATIVE_EDITOR_EDITING_OPERATIONS_ARE_LIMITED_TO.into());
         }
         if !opener.valid() {
@@ -293,13 +298,16 @@ impl Editors {
                     Msg::NATIVE_EDITOR_LOCAL_VERSION_SAVED_WAITING_FOR.text()
                 }
                 .into();
-                let mut entries = self.entries.lock().unwrap();
-                if *cancelled.borrow() {
-                    return Ok(());
-                }
-                persist(&edit)?;
-                entries.insert(id.into(), edit);
-                return Ok(());
+                return self
+                    .change(id, |entry| {
+                        // `pause` cancels under the same lock, so it cannot be undone from here.
+                        let write = !*cancelled.borrow();
+                        if write {
+                            *entry = edit;
+                        }
+                        Ok(write)
+                    })
+                    .map(|_| ());
             }
         }
         let result: Result<()> = async {
@@ -464,38 +472,36 @@ impl Editors {
         });
     }
     pub fn pause(&self, id: &str) -> Result<()> {
-        let mut entries = self.entries.lock().unwrap();
-        let edit = entries
-            .get_mut(id)
-            .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
-        if edit.status == "committing" {
-            return Err(Msg::NATIVE_EDITOR_CHECKING_REMOTE_REPLACEMENT_COMPLETION_STOP.into());
-        }
-        if let Some(cancel) = self.cancel.lock().unwrap().get(id) {
-            cancel.send_replace(true);
-        }
-        if edit.status != "uploading" {
+        self.change(id, |edit| {
+            if edit.status == "committing" {
+                return Err(Msg::NATIVE_EDITOR_CHECKING_REMOTE_REPLACEMENT_COMPLETION_STOP.into());
+            }
+            if let Some(cancel) = self.cancel.lock().unwrap().get(id) {
+                cancel.send_replace(true);
+            }
+            if edit.status == "uploading" {
+                return Ok(false);
+            }
             edit.status = "recovery".into();
             edit.message = Msg::NATIVE_EDITOR_DETECTION_STOPPED_CHANGES_PRESERVED.into();
-            persist(edit)?;
-        }
-        Ok(())
+            Ok(true)
+        })
+        .map(|_| ())
     }
     pub async fn set_mode(&self, id: &str, mode: &str) -> Result<()> {
         if !["ask", "auto", "manual"].contains(&mode) {
             return Err(Msg::NATIVE_EDITOR_UPLOAD_METHOD_ERROR.into());
         }
         let _guard = self.busy.lock().await;
-        let mut entries = self.entries.lock().unwrap();
-        let edit = entries
-            .get_mut(id)
-            .ok_or(Msg::NATIVE_EDITOR_NO_EDIT_OPERATIONS_PERFORMED.text())?;
-        edit.upload_mode = mode.into();
-        edit.mode_after_connection = None;
-        if edit.status == "pending" {
-            edit.status = "watching".into();
-        }
-        persist(edit)
+        self.change(id, |edit| {
+            edit.upload_mode = mode.into();
+            edit.mode_after_connection = None;
+            if edit.status == "pending" {
+                edit.status = "watching".into();
+            }
+            Ok(true)
+        })
+        .map(|_| ())
     }
     pub async fn close(&self, id: &str, root: &Path) -> Result<()> {
         let _guard = self.busy.lock().await;
