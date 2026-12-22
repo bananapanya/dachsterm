@@ -109,6 +109,81 @@ describe('chat state', () => {
     expect(state.items.at(-1)).toMatchObject({ call: 't2', status: 'failed' });
   });
 
+  it('keeps other calls running and an approval waiting when a call starts beside them', () => {
+    const tool = (id: string) =>
+      ({ kind: 'toolStarted', id, name: 'Bash', summary: id, edit: null }) as const;
+    let state = applyChatEvent(withSent(ready, 'x'), { kind: 'textDelta', text: '볼게요' });
+    state = applyChatEvent(state, tool('t1'));
+    expect(state.items.find((i) => i.kind === 'agent')).toMatchObject({ streaming: false });
+    state = applyChatEvent(state, {
+      kind: 'approvalAsked',
+      request: 'r1',
+      call: 't1',
+      tool: 'Bash',
+      summary: 't1',
+      detail: '',
+      edit: null,
+      questions: [],
+    });
+    state = applyChatEvent(state, tool('t2'));
+    expect(state.items.find((i) => i.kind === 'tool' && i.call === 't1')).toMatchObject({
+      status: 'running',
+    });
+    expect(waitsForUser(state)).toBe(true);
+    state = applyChatEvent(state, { kind: 'toolFinished', id: 't1', ok: true, output: '' });
+    expect(state.items.find((i) => i.kind === 'tool' && i.call === 't2')).toMatchObject({
+      status: 'running',
+    });
+  });
+
+  it('an approval ends with its call when this chat did not see the answer', () => {
+    const ask = (call: string) =>
+      applyChatEvent(withSent(ready, 'x'), {
+        kind: 'approvalAsked',
+        request: 'r1',
+        call,
+        tool: 'Bash',
+        summary: 'npm test',
+        detail: '',
+        edit: null,
+        questions: [],
+      });
+    const done = (state: ChatState, ok: boolean) =>
+      applyChatEvent(state, { kind: 'toolFinished', id: 't1', ok, output: '' });
+    expect(done(ask('t1'), true).items.at(-1)).toMatchObject({ status: 'allowed' });
+    expect(done(ask('t1'), false).items.at(-1)).toMatchObject({ status: 'settled' });
+    expect(waitsForUser(done(ask('t1'), false))).toBe(false);
+    // Another call's result, or an answer already shown, changes nothing.
+    expect(done(ask('t9'), true).items.at(-1)).toMatchObject({ status: 'pending' });
+    expect(done(withAnswered(ask('t1'), 'r1', 'denied'), true).items.at(-1)).toMatchObject({
+      status: 'denied',
+    });
+    // An answer that could not be sent puts the card back.
+    const back = withAnswered(withAnswered(ask('t1'), 'r1', 'allowed'), 'r1', 'pending');
+    expect(waitsForUser(back)).toBe(true);
+  });
+
+  it('goes on writing the same reply after a message sent meanwhile', () => {
+    let state = applyChatEvent(withSent(ready, 'x'), { kind: 'textDelta', text: '안' });
+    state = withSent(state, '하나 더');
+    state = applyChatEvent(state, { kind: 'textDelta', text: '녕' });
+    state = applyChatEvent(state, { kind: 'text', text: '안녕하세요' });
+    const replies = state.items.filter((i) => i.kind === 'agent');
+    expect(replies).toEqual([expect.objectContaining({ text: '안녕하세요', streaming: false })]);
+  });
+
+  it('times a turn from its first message and closes thinking it left open', () => {
+    let state = withSent(ready, 'x', [], 1000);
+    expect(state.turnSince).toBe(1000);
+    // A message queued during the turn does not start the time again.
+    state = withSent(state, 'y', [], 5000);
+    expect(state.turnSince).toBe(1000);
+    state = applyChatEvent(state, { kind: 'thinking', done: false }, 6000);
+    state = applyChatEvent(state, { kind: 'turnFinished', ok: true, detail: null }, 9000);
+    expect(state.turnSince).toBeNull();
+    expect(state.items.find((i) => i.kind === 'thinking')).toMatchObject({ seconds: 3 });
+  });
+
   it('a stopped turn is not an error', () => {
     const stopping = { ...withSent(ready, 'x'), stopping: true };
     const state = applyChatEvent(stopping, {
@@ -198,6 +273,7 @@ describe('chat state', () => {
     const asked = applyChatEvent(withSent(ready, 'x'), {
       kind: 'approvalAsked',
       request: 'r1',
+      call: '',
       tool: 'Bash',
       summary: 'npm test',
       detail: '',
@@ -220,6 +296,7 @@ describe('chat state', () => {
       {
         kind: 'approvalAsked',
         request: 'r1',
+        call: '',
         tool: 'Edit',
         summary: '/a',
         detail: '',

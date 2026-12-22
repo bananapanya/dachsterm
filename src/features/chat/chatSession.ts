@@ -3,16 +3,18 @@ import { Channel } from '@tauri-apps/api/core';
 import { resumeLine } from '../../lib/agentResume';
 import { call, errorText } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
+import { oneAtATime } from '../../lib/oneAtATime';
 import { currentSign } from '../../lib/signRequests';
+import { ChatAnswers } from './chatAnswers';
 import { readablePath, withAttachments, type ChatAttachment } from './chatAttachments';
 import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
 import { ChatNotifier } from './chatNotifier';
+import { ChatView } from './chatView';
 import type { ChatHandover, ChatOrigin, ChatPlace } from './chatPlace';
 import type { ChatProgram } from './chatPlaces';
 import {
   applyChatEvent,
-  withAnswered,
   canSend,
   initialChat,
   withDisconnected,
@@ -23,7 +25,6 @@ import {
   type ChatEvent,
   type ChatState,
 } from './chatState';
-import { approvalScope } from './chatText';
 
 const linkCommands = () => ({
   connect: 'chat_open',
@@ -48,10 +49,18 @@ export class ChatSession {
   readonly link = new LoginLink(linkCommands(), (text) => this.notice(text, 'info'));
   /** Text handed to the prompt box, which the user sends or not. */
   readonly drafts = new DraftBox();
+  /** The find box and the words not sent yet, which a pane drawn again or another window keep. */
+  readonly view = new ChatView();
   private state = initialChat;
   private readonly notifier = new ChatNotifier();
-  /** What the user allowed "for this chat", by `approvalScope`. */
-  private trusted = new Set<string>();
+  /** The answers to the agent's approvals, and what the user allowed "for this chat". */
+  private readonly answers = new ChatAnswers({
+    id: () => this.id,
+    live: () => this.live(),
+    state: () => this.state,
+    set: (next) => this.set(next),
+  });
+  answer = this.answers.answer;
   /** Whether the backend has the agent, so a new connection attaches rather than starts. */
   private started = false;
   /** The SSH connection the agent is reached through now. */
@@ -198,7 +207,7 @@ export class ChatSession {
       if (
         event.kind === 'approvalAsked' &&
         !event.questions.length &&
-        this.trusted.has(approvalScope(event.tool, event.summary) ?? '')
+        this.answers.allows(event.tool, event.summary)
       )
         void this.answer(event.request, 'allow', { auto: true });
       // The context use changes with every turn; the agent answers in its own time.
@@ -252,13 +261,18 @@ export class ChatSession {
     }
   }
 
-  private refreshContext = async () => {
-    if (!this.live()) return;
-    const id = this.id;
-    // Not worth a message in the conversation: the indicators just keep their last values.
-    await call('chat_context', { id }).catch(() => {});
-    await call('chat_usage', { id }).catch(() => {});
-  };
+  /**
+   * One asking at a time: a chat read back from its log ends many turns at once, and each asking
+   * waits its turn behind the user's own messages. A failure is not worth a message in the
+   * conversation: the indicators just keep their last values.
+   */
+  private refreshContext = oneAtATime(
+    async () => {
+      await call('chat_context', { id: this.id }).catch(() => {});
+      await call('chat_usage', { id: this.id }).catch(() => {});
+    },
+    () => this.live(),
+  );
 
   /** Whether the agent can be reached now. */
   private live() {
@@ -276,7 +290,11 @@ export class ChatSession {
     try {
       await call(command, { id: this.id, ...args });
     } catch (e) {
-      this.set(withNotice({ ...this.state, ...undone }, 'error', errorText(e)));
+      // A phase shown for the request is taken back only if nothing else changed it meanwhile:
+      // a connection lost during the request must stay lost, to be connected again.
+      const { phase, ...rest } = undone;
+      const back = phase && this.state.phase === shown.phase ? { phase } : {};
+      this.set(withNotice({ ...this.state, ...rest, ...back }, 'error', errorText(e)));
     }
   }
   private settable = () => this.live() && this.state.phase !== 'ended';
@@ -293,32 +311,6 @@ export class ChatSession {
     if (!this.live() || this.state.phase !== 'ready') return;
     const undone = { ultracode: !on, phase: 'ready' } as const;
     await this.request('chat_set_ultracode', { on }, { ultracode: on, phase: 'working' }, undone);
-  };
-
-  /**
-   * Answers an approval: allow once, allow for this chat, refuse, or answer a question with
-   * `answers` (question to chosen labels).
-   */
-  answer = async (
-    request: string,
-    decision: 'allow' | 'chat' | 'deny',
-    extra: { auto?: boolean; answers?: Record<string, string> } = {},
-  ) => {
-    const id = this.id;
-    const item = this.state.items.find((i) => i.kind === 'approval' && i.request === request);
-    if (!this.live() || item?.kind !== 'approval' || item.status !== 'pending') return;
-    const scope = decision === 'chat' ? approvalScope(item.tool, item.summary) : null;
-    if (scope) this.trusted.add(scope);
-    const allow = decision !== 'deny';
-    const answer = extra.answers ? Object.values(extra.answers).join(' · ') : '';
-    this.set(
-      withAnswered(this.state, request, allow ? 'allowed' : 'denied', { auto: extra.auto, answer }),
-    );
-    try {
-      await call('chat_answer', { id, request, allow, answers: extra.answers ?? null });
-    } catch (e) {
-      this.set(withNotice(this.state, 'error', errorText(e)));
-    }
   };
 
   /** Changes the permission mode. The agent confirms it, or the chat says why not. */
@@ -353,7 +345,11 @@ export class ChatSession {
       await call('chat_send', { id, text: withAttachments(text, paths) });
       return true;
     } catch (e) {
-      this.set(withNotice({ ...this.state, phase: before }, 'error', errorText(e)));
+      // Back to waiting for a message only if this one began the turn and nothing else has moved
+      // the chat on since: a connection lost while sending stays lost, to be connected again.
+      const idle = before !== 'working' && this.state.phase === 'working';
+      const undone = idle ? { phase: before, turnSince: null } : {};
+      this.set(withNotice({ ...this.state, ...undone }, 'error', errorText(e)));
       return false;
     }
   };
@@ -373,7 +369,8 @@ export class ChatSession {
     startWith: this.startWith,
     state: { ...this.state, signing: null },
     connection: this.connection,
-    trusted: [...this.trusted],
+    trusted: this.answers.list(),
+    draft: this.view.draft,
   });
 
   /** The tab moved: it lets go of the chat and of its login without ending either. */
@@ -390,7 +387,8 @@ export class ChatSession {
     const session = new ChatSession(place, folder, program, startWith, origin);
     session.state = state;
     session.started = true;
-    session.trusted = new Set(given.trusted);
+    session.answers.trust(given.trusted);
+    if (typeof given.draft === 'string') session.view.keepDraft(given.draft);
     session.wasWorking = state.phase === 'working';
     // A server chat that was disconnected waits for "reconnect", as it did in the tab.
     if (place.kind === 'local') void session.attach('');

@@ -225,6 +225,7 @@ fn a_command_its_approval_and_a_refusal() {
         ChatEvent::ApprovalAsked {
             request,
             tool,
+            call,
             summary,
             detail,
             input,
@@ -235,6 +236,8 @@ fn a_command_its_approval_and_a_refusal() {
         panic!();
     };
     assert_eq!((request.as_str(), tool.as_str()), ("codex-0", "Bash"));
+    // The command it is for, whose end takes the question away.
+    assert_eq!(call, "e1");
     assert_eq!(summary, "curl -sI https://example.com | head -1");
     assert_eq!(detail, "Allow network?");
     assert_eq!(

@@ -87,8 +87,10 @@ const finished = Symbol('agent-only');
 const shell = windows ? 'Windows PowerShell' : 'zsh · 기본 셸';
 const directory = await mkdtemp(path.join(tmpdir(), 'dachsterm-local-'));
 // On a Mac this stands in for Claude Code, whose first start would write to the person's own folder.
-const programs = path.join(directory, 'bin');
-if (mac) {
+// The chat checks are the ones that ask for the real, logged-in program, and get it.
+const realAgents = chatOnly || chatApprovalsOnly;
+const programs = mac && !realAgents ? path.join(directory, 'bin') : undefined;
+if (programs) {
   await mkdir(programs);
   await writeFile(path.join(programs, 'claude'), '#!/bin/sh\necho STANDIN_STARTED\nexec cat\n', {
     mode: 0o755,

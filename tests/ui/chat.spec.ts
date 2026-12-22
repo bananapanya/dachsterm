@@ -286,7 +286,16 @@ test('approvals: once, for this chat, refused, and a question answered', async (
   await prompt.press('Enter');
   const ask = (request: string, tool: string, summary: string) =>
     emit(page, [
-      { kind: 'approvalAsked', request, tool, summary, detail: '', edit: null, questions: [] },
+      {
+        kind: 'approvalAsked',
+        request,
+        call: '',
+        tool,
+        summary,
+        detail: '',
+        edit: null,
+        questions: [],
+      },
     ]);
   const answers = () =>
     page.evaluate(() =>
@@ -322,6 +331,7 @@ test('approvals: once, for this chat, refused, and a question answered', async (
     {
       kind: 'approvalAsked',
       request: 'r4',
+      call: '',
       tool: 'AskUserQuestion',
       summary: '',
       detail: '',
@@ -373,6 +383,7 @@ test('a server chat waits through a lost connection and answers after reconnecti
     {
       kind: 'approvalAsked',
       request: 'r1',
+      call: '',
       tool: 'Bash',
       summary: './deploy.sh',
       detail: '',

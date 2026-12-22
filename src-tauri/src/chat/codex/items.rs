@@ -283,6 +283,7 @@ impl Reader {
         };
         vec![ChatEvent::ApprovalAsked {
             request,
+            call: params["itemId"].as_str().unwrap_or_default().to_string(),
             tool,
             summary,
             detail,

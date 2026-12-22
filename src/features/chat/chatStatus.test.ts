@@ -13,6 +13,7 @@ const ask = (state: ChatState, request: string, question = '') =>
   applyChatEvent(state, {
     kind: 'approvalAsked',
     request,
+    call: '',
     tool: question ? 'AskUserQuestion' : 'Bash',
     summary: 'npm test',
     detail: '',

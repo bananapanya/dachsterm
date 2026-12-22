@@ -14,7 +14,10 @@ import {
   tokenText,
 } from './chatText';
 
-/** A list over the composer. It closes on Escape or a press anywhere else. */
+/**
+ * A list over the composer. It closes on Escape or a press anywhere else. The chip that opened it
+ * closes it by its own click, so a press on that chip is not one from outside.
+ */
 export function Popover({
   label,
   close,
@@ -25,9 +28,15 @@ export function Popover({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  // Escape reaches the list only with the focus in it, and a click in a Mac's WebView leaves the
+  // focus where it was.
+  useEffect(() => root.current?.focus(), []);
   useEffect(() => {
     const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
+      const target = e.target as Element;
+      if (root.current?.contains(target) || target.closest?.('.chat-chip[aria-expanded="true"]'))
+        return;
+      close();
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
@@ -38,6 +47,7 @@ export function Popover({
       className="chat-popover"
       role="dialog"
       aria-label={label}
+      tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();

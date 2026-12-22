@@ -1,6 +1,7 @@
 import { tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { keptSteps } from './chatAgents';
+import { durationText } from './chatText';
 import type { ChatAgent } from './chatTypes';
 import { ranSeconds, runGraph, type GraphRow } from './runLanes';
 import './runGraph.css';
@@ -21,14 +22,6 @@ const states = {
     return tr('chat.chatPanels.failed');
   },
 } as const;
-
-function durationText(seconds: number) {
-  if (seconds < 60) return tr('chat.runGraph.seconds', { seconds });
-  return tr('chat.runGraph.minutesSeconds', {
-    minutes: Math.floor(seconds / 60),
-    seconds: seconds % 60,
-  });
-}
 
 /** The lanes of one row: those running past it, and the branch it starts or ends. */
 function Lanes({ row, lanes }: { row: GraphRow | null; lanes: number }) {

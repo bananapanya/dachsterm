@@ -24,7 +24,11 @@ async fn blocking<T: Send + 'static>(
 #[tauri::command]
 pub async fn chat_history(state: State<'_, AppState>) -> Result<Vec<ChatRecord>> {
     let store = state.store.clone();
-    blocking(move || store.chat_history()).await
+    let rows = blocking(move || store.chat_history()).await?;
+    // A chat open now, in a tab or a window of its own, is not one to open again: a second
+    // start under its ID fails, and closing that tab would end the first one's agent.
+    let open = state.chats.open_ids();
+    Ok(rows.into_iter().filter(|r| !open.contains(&r.id)).collect())
 }
 
 /// Takes a chat off the list. A runner still on its server is stopped with the next chat there.

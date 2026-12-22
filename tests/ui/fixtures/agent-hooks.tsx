@@ -113,6 +113,7 @@ function TabHeader() {
       chat: {
         owns: () => false,
         again: none,
+        find: none,
         copy: none,
         terminal: () => null,
         toTerminal: none,

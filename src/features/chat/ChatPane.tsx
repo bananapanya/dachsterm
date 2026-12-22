@@ -1,25 +1,27 @@
-import { richText, tr, useLocale } from '../../lib/i18n';
+import { tr } from '../../lib/i18n';
 import {
-  lazy,
-  memo,
-  Suspense,
+  useEffect,
+  useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
-import { call } from '../../lib/ipc';
+import { findItems, shownMatch, stepMatch } from './chatFind';
 import { placeDetail, placeTitle } from './chatPlace';
 import type { ChatSession } from './chatSession';
-import { ApprovalCard, EditLines } from './ChatApproval';
 import { ChatComposer } from './ChatComposer';
-import { waitsForUser, type ChatAgent, type ChatItem, type ChatPhase } from './chatState';
+import { ChatFindBox } from './ChatFindBox';
+import { Item } from './ChatItems';
+import { waitsForUser, type ChatAgent, type ChatPhase } from './chatState';
+import { durationText } from './chatText';
+import { clearFound, markFound } from './findHighlight';
+import { useThreadView } from './useThreadView';
 import './chat.css';
-
-// The Markdown renderer is its own chunk, loaded with the first reply.
-const MarkdownPreview = lazy(() => import('../../components/MarkdownPreview'));
+import './chatThread.css';
 
 const waiting: Partial<Record<ChatPhase, string>> = {
   get starting() {
@@ -27,152 +29,16 @@ const waiting: Partial<Record<ChatPhase, string>> = {
   },
 };
 
-function Reply({ text, streaming }: { text: string; streaming: boolean }) {
-  return (
-    <Suspense fallback={<p className="chat-plain">{text}</p>}>
-      <MarkdownPreview text={text} className={`chat-markdown${streaming ? ' streaming' : ''}`} />
-    </Suspense>
-  );
+/** How long the turn has run, once that is worth saying. It counts on by itself. */
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.round((now - since) / 1000);
+  return seconds < 5 ? null : <span className="chat-elapsed"> {durationText(seconds)}</span>;
 }
-
-const toolStates = {
-  get running() {
-    return tr('chat.chatPane.running');
-  },
-  get done() {
-    return tr('chat.chatPane.completed');
-  },
-  get failed() {
-    return tr('chat.chatPane.failed');
-  },
-} as const;
-
-function Tool({
-  item,
-  agent,
-}: {
-  item: Extract<ChatItem, { kind: 'tool' }>;
-  /** The subagent this call started, if it started one. */
-  agent?: ChatAgent;
-}) {
-  const [open, setOpen] = useState(false);
-  const hasBody = !!item.edit || !!item.output;
-  return (
-    <li className={`chat-step tool ${agent?.status ?? item.status}`}>
-      <button
-        type="button"
-        className="chat-tool"
-        aria-expanded={hasBody ? open : undefined}
-        disabled={!hasBody}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <b>{agent ? tr('chat.chatPane.agent', { role: agent.role }) : item.name}</b>
-        <span className="chat-tool-summary">{agent?.task ?? item.summary}</span>
-        <span className="sr-only">{toolStates[agent?.status ?? item.status]}</span>
-      </button>
-      {agent && (
-        <p className={`chat-subagent ${agent.status}`}>
-          {agent.status === 'running' ? tr('chat.chatPane.subAgentIsWorking') : agent.summary}
-        </p>
-      )}
-      {open && item.edit && <EditLines edit={item.edit} />}
-      {open && item.output && <pre className="chat-output">{item.output}</pre>}
-    </li>
-  );
-}
-
-/** Copies one message. It says so for a moment, since the clipboard itself shows nothing. */
-function CopyButton({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className="chat-copy"
-      aria-label={done ? tr('chat.chatPane.copied') : tr('common.copy')}
-      title={done ? tr('chat.chatPane.copied') : tr('common.copy')}
-      onClick={() =>
-        void call('clipboard_write_text', { text }).then(() => {
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        })
-      }
-    >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        {done ? (
-          <path d="M3.5 8.5l3 3 6-7" />
-        ) : (
-          <>
-            <rect x="5" y="5" width="8" height="8" rx="1.5" />
-            <path d="M3 10.5V4a1 1 0 0 1 1-1h6.5" />
-          </>
-        )}
-      </svg>
-    </button>
-  );
-}
-
-/**
- * One entry of the conversation. A reply arrives in many small pieces, and only the entry being
- * written is drawn again for each, however long the conversation is.
- */
-const Item = memo(function Item({
-  item,
-  agent,
-  session,
-  offline,
-}: {
-  item: ChatItem;
-  /** The subagent this entry's tool call started, if it started one. */
-  agent?: ChatAgent;
-  session: ChatSession;
-  /** The connection is lost: an approval waits for it to come back. */
-  offline: boolean;
-}) {
-  // The parent's redraw for a new language does not reach a memoized entry.
-  useLocale();
-  switch (item.kind) {
-    case 'user':
-      return (
-        <li className="chat-you">
-          {item.text}
-          {item.files.length > 0 && (
-            <span className="chat-you-files">
-              {richText('chat.chatPane.attachment', { value1: item.files.join(', ') })}
-            </span>
-          )}
-          <CopyButton text={item.text} />
-        </li>
-      );
-    case 'agent':
-      return (
-        <li className="chat-step chat-reply">
-          <Reply text={item.text} streaming={item.streaming} />
-          {!item.streaming && <CopyButton text={item.text} />}
-        </li>
-      );
-    case 'thinking':
-      return (
-        <li className={`chat-step quiet${item.seconds === null ? ' running' : ''}`}>
-          {item.seconds === null
-            ? tr('chat.chatPane.thinking')
-            : tr('chat.chatPane.thoughtForSeconds', { seconds: item.seconds })}
-        </li>
-      );
-    case 'tool':
-      return <Tool item={item} agent={agent} />;
-    case 'approval':
-      return <ApprovalCard item={item} session={session} offline={offline} />;
-    case 'notice':
-      return (
-        <li
-          className={`chat-notice ${item.tone}`}
-          role={item.tone === 'error' ? 'alert' : undefined}
-        >
-          {item.text}
-        </li>
-      );
-  }
-});
 
 /** A conversation with the agent of a server or of this PC, in the manner of an editor's chat. */
 export function ChatPane({
@@ -188,16 +54,53 @@ export function ChatPane({
 }) {
   const chat = useSyncExternalStore(session.subscribe, session.snapshot);
   const link = useSyncExternalStore(session.link.subscribe, session.link.snapshot);
-  const thread = useRef<HTMLDivElement>(null);
-  const stuck = useRef(true);
+  const { find: finding } = useSyncExternalStore(session.view.subscribe, session.view.snapshot);
+  const pane = useRef<HTMLElement>(null);
+  const [query, setQuery] = useState('');
+  const [chosen, setChosen] = useState<number | null>(null);
+  /** Counts the steps, so a step to the match already shown brings it back into view. */
+  const [seek, setSeek] = useState(0);
   const { place, folder, program } = session;
+  const { items } = chat;
   const title = placeTitle(place);
-  const last = chat.items.at(-1);
-  // Follows new output unless the user has scrolled up to read.
+  const last = items.at(-1);
+  const view = useThreadView(items.length, last);
+  const { thread, column, start } = view;
+  const agents = useMemo(() => {
+    const byCall = new Map<string, ChatAgent>();
+    for (const agent of chat.agents) byCall.set(agent.call, agent);
+    return byCall;
+  }, [chat.agents]);
+
+  const matches = useMemo(() => (finding ? findItems(items, query) : []), [finding, items, query]);
+  const match = shownMatch(matches, chosen);
+  const matchIndex = match === null ? -1 : items.findIndex((item) => item.id === match);
+  /** The match and step last brought into view, so scrolling or older entries do not pull back. */
+  const sought = useRef('');
+  const show = useEffectEvent((index: number) => view.reveal(index));
   useLayoutEffect(() => {
-    const view = thread.current;
-    if (view && stuck.current) view.scrollTop = view.scrollHeight;
-  }, [chat.items.length, last]);
+    const key = `${match}:${seek}`;
+    if (matchIndex < 0 || sought.current === key) return;
+    // The window opens far enough back to draw the match first; this runs again once it has.
+    if (matchIndex < start) return show(matchIndex);
+    column.current?.children[matchIndex - start]?.scrollIntoView({ block: 'center' });
+    sought.current = key;
+  }, [column, match, matchIndex, seek, start]);
+  // Every drawing while finding: a reply being written is drawn again with new text nodes.
+  useLayoutEffect(() => {
+    const list = column.current;
+    if (!list) return;
+    list.querySelector(':scope > [data-found]')?.removeAttribute('data-found');
+    if (!finding) return clearFound(session);
+    markFound(session, list, query);
+    if (matchIndex >= start) list.children[matchIndex - start]?.setAttribute('data-found', '');
+  });
+  useEffect(() => () => clearFound(session), [session]);
+  const closeFind = () => {
+    session.view.set({ find: false });
+    pane.current?.querySelector<HTMLElement>('.chat-composer textarea')?.focus();
+  };
+
   const offline = chat.phase === 'disconnected';
   const reconnecting = offline && link.status === 'connecting';
   const status = chat.phase === 'connecting' || reconnecting ? link.message : waiting[chat.phase];
@@ -205,7 +108,21 @@ export function ChatPane({
   // Not while the agent waits for the user, or while its reply is visibly being written.
   const busy = working && !waitsForUser(chat) && !(last?.kind === 'agent' && last.streaming);
   return (
-    <section className="chat-pane" aria-label={tr('chat.chatPane.agentChat', { title })}>
+    <section
+      ref={pane}
+      className="chat-pane"
+      aria-label={tr('chat.chatPane.agentChat', { title })}
+      onKeyDown={(e) => {
+        // With Shift too, the terminal's own search key, which has nothing to search here.
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyF') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!finding) return session.view.set({ find: true });
+        const box = pane.current?.querySelector<HTMLInputElement>('.chat-find input');
+        box?.focus();
+        box?.select();
+      }}
+    >
       <header className="chat-head">
         <strong>{title}</strong>
         <span>{[program, placeDetail(place), folder].filter(Boolean).join(' · ')}</span>
@@ -221,74 +138,104 @@ export function ChatPane({
           </button>
         )}
       </header>
-      <div
-        className="chat-thread"
-        ref={thread}
-        onScroll={(e) => {
-          const view = e.currentTarget;
-          stuck.current = view.scrollHeight - view.scrollTop - view.clientHeight < 40;
-        }}
-      >
-        <ol
-          className="chat-column"
-          aria-label={tr('chat.chatPane.conversation')}
-          aria-live="polite"
-        >
-          {chat.items.map((item) => (
-            <Item
-              key={item.id}
-              item={item}
-              agent={
-                item.kind === 'tool' ? chat.agents.find((a) => a.call === item.call) : undefined
-              }
-              session={session}
-              offline={offline}
-            />
-          ))}
-          {busy && (
-            <li className="chat-step quiet running">
-              {chat.stopping ? tr('chat.chatPane.stopping') : tr('chat.chatPane.connecting')}
-            </li>
+      <div className="chat-body">
+        {finding && (
+          <ChatFindBox
+            query={query}
+            setQuery={(next) => {
+              setQuery(next);
+              // The newest match as of now: a reply written later does not pull the view to it.
+              setChosen(findItems(items, next).at(-1) ?? null);
+            }}
+            at={match === null ? 0 : matches.indexOf(match) + 1}
+            total={matches.length}
+            step={(back) => {
+              setChosen(stepMatch(matches, match, back));
+              setSeek((n) => n + 1);
+            }}
+            close={closeFind}
+          />
+        )}
+        <div className="chat-thread" ref={thread} onScroll={view.onScroll}>
+          {start > 0 && (
+            <div className="chat-older">
+              <button type="button" onClick={view.older}>
+                {tr('chat.chatPane.showEarlier', { count: start })}
+              </button>
+            </div>
           )}
-        </ol>
-        {(link.hostKey || link.authPrompt) && (
-          <div className="chat-cards">
-            {link.hostKey && (
-              <HostKeyCard
-                request={link.hostKey}
-                answer={(accept) => void session.link.trust(accept)}
+          <ol
+            ref={column}
+            className="chat-column"
+            aria-label={tr('chat.chatPane.conversation')}
+            // Reading back through the conversation is not news to be read out.
+            aria-live={view.away ? 'off' : 'polite'}
+          >
+            {items.slice(start).map((item) => (
+              <Item
+                key={item.id}
+                item={item}
+                agent={item.kind === 'tool' ? agents.get(item.call) : undefined}
+                session={session}
+                offline={offline}
+                found={item.id === match}
               />
+            ))}
+            {busy && (
+              <li className="chat-step quiet running">
+                {chat.stopping ? tr('chat.chatPane.stopping') : tr('chat.chatPane.connecting')}
+                {!chat.stopping && chat.turnSince !== null && <Elapsed since={chat.turnSince} />}
+              </li>
             )}
-            {link.authPrompt && (
-              <AuthPromptCard
-                key={link.authPrompt.challenge}
-                host={link.profile?.host ?? ''}
-                prompt={link.authPrompt}
-                reply={(responses) => session.link.reply(responses)}
-                cancel={session.cancelLogin}
-              />
-            )}
-          </div>
-        )}
-        {cards}
-        {status && (
-          <p className="chat-status" role="status">
-            {status}
-          </p>
-        )}
-        {offline && !reconnecting && !link.hostKey && !link.authPrompt && (
-          <div className="chat-reconnect">
-            <button type="button" className="primary" onClick={session.reconnect}>
-              {tr('chat.chatPane.reconnect')}
-            </button>
-          </div>
-        )}
-        {chat.phase === 'ended' && chat.session && (
-          <div className="chat-reconnect">
-            <button type="button" className="primary" onClick={() => void session.continueChat()}>
-              {tr('chat.chatPane.continueConversation')}
-            </button>
-          </div>
+          </ol>
+          {(link.hostKey || link.authPrompt) && (
+            <div className="chat-cards">
+              {link.hostKey && (
+                <HostKeyCard
+                  request={link.hostKey}
+                  answer={(accept) => void session.link.trust(accept)}
+                />
+              )}
+              {link.authPrompt && (
+                <AuthPromptCard
+                  key={link.authPrompt.challenge}
+                  host={link.profile?.host ?? ''}
+                  prompt={link.authPrompt}
+                  reply={(responses) => session.link.reply(responses)}
+                  cancel={session.cancelLogin}
+                />
+              )}
+            </div>
+          )}
+          {cards}
+          {status && (
+            <p className="chat-status" role="status">
+              {status}
+            </p>
+          )}
+          {offline && !reconnecting && !link.hostKey && !link.authPrompt && (
+            <div className="chat-reconnect">
+              <button type="button" className="primary" onClick={session.reconnect}>
+                {tr('chat.chatPane.reconnect')}
+              </button>
+            </div>
+          )}
+          {chat.phase === 'ended' && chat.session && (
+            <div className="chat-reconnect">
+              <button type="button" className="primary" onClick={() => void session.continueChat()}>
+                {tr('chat.chatPane.continueConversation')}
+              </button>
+            </div>
+          )}
+        </div>
+        {view.away && (
+          <button
+            type="button"
+            className={`chat-latest${view.unseen ? ' unseen' : ''}`}
+            onClick={view.toLatest}
+          >
+            {view.unseen ? tr('chat.chatPane.newBelow') : tr('chat.chatPane.toLatest')}
+          </button>
         )}
       </div>
       <ChatComposer session={session} chat={chat} />

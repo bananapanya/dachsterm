@@ -1,0 +1,127 @@
+/* What sits around a long conversation: the find box, the way back to earlier entries and to the
+ * latest, and the marks of what was found. Theme tokens only. */
+.chat-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-older {
+  display: flex;
+  justify-content: center;
+  max-width: var(--chat-width);
+  margin: 0 auto var(--space-md);
+}
+.chat-older button,
+.chat-latest {
+  min-height: 0;
+  padding: var(--space-xxs) var(--space-md);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-panel);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  cursor: pointer;
+}
+.chat-older button:hover,
+.chat-latest:hover {
+  background: var(--color-action-hover);
+  color: var(--color-text-primary);
+}
+/* Over the end of the thread, shown only while the reader is away from it. */
+.chat-latest {
+  position: absolute;
+  z-index: var(--layer-pane-search);
+  left: 50%;
+  bottom: var(--space-sm);
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-popup);
+  white-space: nowrap;
+}
+.chat-latest.unseen {
+  border-color: var(--color-action-primary);
+  color: var(--color-text-primary);
+}
+.chat-elapsed {
+  font-variant-numeric: tabular-nums;
+}
+.chat-find {
+  position: absolute;
+  z-index: var(--layer-pane-search);
+  top: var(--space-sm);
+  right: var(--space-lg);
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  width: min(380px, calc(100% - 2 * var(--space-lg)));
+  padding: var(--space-xs);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-medium);
+  background-color: var(--glass-popup, var(--color-surface-panel));
+  box-shadow: var(--shadow-popup);
+}
+.chat-find input {
+  flex: 1;
+  width: 100%;
+  min-width: 40px;
+  min-height: 0;
+  height: 28px;
+  font-size: var(--font-small);
+}
+.chat-find button {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+.chat-find-count {
+  flex-shrink: 0;
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.chat-find-count.none {
+  color: var(--color-status-error);
+}
+/* The entry finding shows now. Its words are marked by the highlight below where there is one. */
+.chat-column > li[data-found] {
+  outline: var(--border-width-focus) solid var(--color-focus-ring);
+  outline-offset: var(--space-xs);
+  border-radius: var(--radius-small);
+}
+::highlight(chat-find) {
+  background-color: var(--color-action-selected);
+  color: var(--color-text-primary);
+}
+/* A reply's code block, with a button that copies it. */
+.chat-markdown pre {
+  position: relative;
+}
+.chat-markdown .markdown-copy {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  min-height: 0;
+  padding: var(--space-xxs) var(--space-sm);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-panel);
+  color: var(--color-text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--font-caption);
+  opacity: 0;
+  cursor: pointer;
+  /* Selecting the code by hand does not take the button's word with it. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.chat-markdown pre:hover > .markdown-copy,
+.chat-markdown .markdown-copy:focus-visible {
+  opacity: 1;
+}
+.chat-markdown .markdown-copy:hover {
+  color: var(--color-text-primary);
+}

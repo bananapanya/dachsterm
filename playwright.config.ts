@@ -31,7 +31,12 @@ export default defineConfig({
           {
             name: 'webkit',
             use: { browserName: 'webkit' as const },
-            testMatch: [webkit, /window-appearance\.spec\.ts$/, /agent-tab-title\.spec\.ts$/],
+            testMatch: [
+              webkit,
+              /window-appearance\.spec\.ts$/,
+              /agent-tab-title\.spec\.ts$/,
+              /chat-usability\.spec\.ts$/,
+            ],
           },
         ]
       : []),
