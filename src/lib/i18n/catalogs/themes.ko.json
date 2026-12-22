@@ -36,7 +36,7 @@
   "themes.monochrome.dark": "검은 바탕에 흰 글자와 짙은 회색 프레임",
   "themes.category.terminal": "터미널",
   "themes.category.pixel": "픽셀",
-  "themes.pixel.tricolor": "픽셀 글꼴 · 흰 바탕에 파랑·빨강·노랑 원색",
+  "themes.pixel.tricolor": "픽셀 글꼴 · 흰 바탕에 파랑·빨강·노랑과 회색",
   "themes.themePicker.followSystem": "시스템 밝기에 맞춰 바꾸기",
   "themes.themePicker.followSystemHelp": "시스템이 밝을 때와 어두울 때 쓸 테마를 아래에서 하나씩 고릅니다.",
   "themes.themePicker.lightThemes": "밝은 테마",

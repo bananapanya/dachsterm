@@ -106,28 +106,26 @@ describe('theme contract', () => {
       expect(borderWidth.frame).toBe('4px');
       expect(shadow.popup).toMatch(/^\d+px \d+px 0 /);
     }
-    // Three primaries on white: every outline is the blue of actions, what is selected is
-    // yellow and the accent is red. The white is not tinted, and not the brightest white.
-    for (const { color } of pixel) {
-      const hue = (hex: string) => {
-        const { a, b } = oklab(hex);
-        return (Math.atan2(b, a) * 180) / Math.PI;
-      };
-      expect(color.border.default).toBe(color.action.primary);
-      expect(color.border.input).toBe(color.action.primary);
-      // The frame is banded like the toy: blue above the content, red below it.
-      expect(color.border.frameTop).toBe(color.action.primary);
-      expect(color.border.frameBottom).toBe(color.action.accent);
-      expect(hue(color.action.primary)).toBeLessThan(-80);
-      expect(hue(color.action.primary)).toBeGreaterThan(-110);
-      expect(hue(color.action.selected)).toBeGreaterThan(85);
-      expect(hue(color.action.selected)).toBeLessThan(105);
-      expect(hue(color.action.accent)).toBeGreaterThan(15);
-      expect(hue(color.action.accent)).toBeLessThan(40);
-      const paper = oklab(color.surface.panel);
-      expect(Math.hypot(paper.a, paper.b)).toBeLessThan(1);
-      expect(paper.lightness).toBeGreaterThan(95);
-      expect(paper.lightness).toBeLessThan(98);
+    // The five colors of the toy: off-white, with its blue, red, yellow and gray as given. Blue
+    // is every outline and the band over the content, red the accent and the band under it,
+    // yellow the header strips, and gray the quieter text.
+    for (const { color, terminal } of pixel) {
+      expect(color.action.primary).toBe('#2C52B3');
+      expect(color.border.default).toBe('#2C52B3');
+      expect(color.border.input).toBe('#2C52B3');
+      expect(color.border.frameTop).toBe('#2C52B3');
+      expect(color.action.accent).toBe('#FB2F38');
+      expect(color.border.frameBottom).toBe('#FB2F38');
+      expect(terminal.cursor).toBe('#FB2F38');
+      expect(color.surface.header).toBe('#FFF867');
+      expect(color.text.secondary).toBe('#5A5B6D');
+      // White that is seen as white, but neither the brightest white nor ivory.
+      for (const surface of [color.surface.panel, color.surface.subtle, color.surface.app]) {
+        const paper = oklab(surface);
+        expect(Math.hypot(paper.a, paper.b), surface).toBeLessThan(1);
+        expect(paper.lightness, surface).toBeGreaterThan(92);
+        expect(paper.lightness, surface).toBeLessThan(98);
+      }
     }
     // Every other theme keeps the shared shape, so a pixel theme changes no other theme.
     for (const theme of themes.filter((theme) => theme.category !== '픽셀')) {

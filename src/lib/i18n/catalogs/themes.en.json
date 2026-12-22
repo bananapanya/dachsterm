@@ -36,7 +36,7 @@
   "themes.monochrome.dark": "White on black with a charcoal frame",
   "themes.category.terminal": "Terminal",
   "themes.category.pixel": "Pixel",
-  "themes.pixel.tricolor": "Pixel type · blue, red and yellow on white",
+  "themes.pixel.tricolor": "Pixel type · blue, red, yellow and gray on white",
   "themes.themePicker.followSystem": "Change with the system's appearance",
   "themes.themePicker.followSystemHelp": "Pick one theme below for when the system is light and one for when it is dark.",
   "themes.themePicker.lightThemes": "Light themes",

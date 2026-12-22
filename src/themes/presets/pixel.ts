@@ -2,11 +2,13 @@ import { tr } from '../../lib/i18n';
 import { pixelFoundations } from '../foundations';
 import { createTheme } from './create';
 
-// The colors of a late-1970s toy robot, and of the keycap sets made after it: a white that is
-// not bright, with cobalt blue, red and yellow. Blue is the ink of every outline and of the
-// actions and the band under the title bar, yellow marks what is selected, and red is the
-// accent: the band over the status bar, the solid drop shadow under whatever floats, and the
-// terminal cursor.
+// The five colors of a late-1970s toy robot, and of the keycap sets made after it. The blue, red,
+// yellow and gray are its own; the white is taken down a little so a whole window of it is easy
+// on the eyes. Blue is the ink of every outline and action and the band under the title bar.
+// Red is the accent: the band over the status bar, the solid drop shadow under whatever floats
+// and the terminal cursor. Yellow fills the header strips, and a deeper yellow marks what is
+// selected so it shows on them. Gray is the quieter text. Text that is itself red, green or
+// yellow is a darker shade, since the given colors are too light to read on white.
 export const pixelTheme = createTheme({
   id: 'pixel',
   name: 'Pixel',
@@ -16,33 +18,33 @@ export const pixelTheme = createTheme({
     return tr('themes.pixel.tricolor');
   },
   foundations: pixelFoundations,
-  surfaces: ['#DBD9D3', '#F5F3EF', '#E8E7E2', '#E2E1DB'],
-  text: ['#161F32', '#3D485E'],
-  borders: ['#033FB2', '#879FCB', '#033FB2'],
-  primary: '#033FB2',
+  surfaces: ['#E8E6E2', '#F6F4F0', '#EFEDE9', '#FFF867'],
+  text: ['#181928', '#5A5B6D'],
+  borders: ['#2C52B3', '#9B9DAE', '#2C52B3'],
+  primary: '#2C52B3',
   onAction: '#FCFCF9',
-  accent: '#D00016',
-  onAccent: '#FCFCF9',
-  cursor: '#D00016',
-  frame: ['#033FB2', '#D00016'],
-  interaction: ['#CCE2FE', '#B3D4FE', '#F9D32D'],
-  status: ['#005E28', '#00537C', '#744700', '#AD0010'],
+  accent: '#FB2F38',
+  onAccent: '#060613',
+  cursor: '#FB2F38',
+  frame: ['#2C52B3', '#FB2F38'],
+  interaction: ['#E0EAFE', '#C6DAFE', '#FBE34C'],
+  status: ['#005E28', '#005182', '#6F4502', '#A20118'],
   ansi: [
-    '#161F32',
-    '#C60014',
+    '#181928',
+    '#BB021D',
     '#007835',
-    '#8C6802',
-    '#0647C1',
+    '#876B01',
+    '#2C52B3',
     '#94228F',
     '#016F82',
-    '#555B66',
-    '#586072',
-    '#95000C',
+    '#5A5B6D',
+    '#5D5F72',
+    '#940015',
     '#005725',
-    '#694E03',
-    '#003094',
+    '#665002',
+    '#15338A',
     '#6D0F69',
     '#00515F',
-    '#161F32',
+    '#181928',
   ],
 });
