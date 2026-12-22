@@ -61,6 +61,24 @@ test('a long conversation draws its newest part and the rest on request', async 
   await expect.poll(async () => Math.abs((await first.boundingBox())!.y - was)).toBeLessThan(2);
 });
 
+test('going to the top from the end brings older entries in above what was there', async ({
+  page,
+}) => {
+  await open(page);
+  await emit(page, turns(130));
+  await expect(page.getByText('답변 130', { exact: true })).toBeInViewport();
+  // Straight from following the end: the entries drawn in above must not be taken for new
+  // output and pull the view back down.
+  const first = page.getByText('질문 31', { exact: true });
+  const was = await thread(page).evaluate((view) => {
+    view.scrollTop = 0;
+    return view.querySelector('.chat-column > li')!.getBoundingClientRect().top;
+  });
+  await expect(entries(page)).toHaveCount(260);
+  await expect.poll(async () => Math.abs((await first.boundingBox())!.y - was)).toBeLessThan(2);
+  await expect(page.getByRole('button', { name: '최신으로' })).toBeVisible();
+});
+
 test('the view stays where the reader is and offers the way back to new output', async ({
   page,
 }) => {
