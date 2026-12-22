@@ -345,12 +345,11 @@ fn stored_passphrase(
     reference.map(|r| vault.get(store, &r)).transpose()
 }
 
-/// "Save on this PC" on the card. The OS store is written first and without any lock; the
-/// reference then goes into the session or the local keys under `mutation` (see
-/// `Store::set_forward_secret`).
+/// "Save on this PC" on the card. All of it under `mutation`: a master password turned on or changed
+/// between storing the value and its reference would leave a value the vault cannot read.
 fn remember_passphrase(state: &AppState, unlock: &Unlock, passphrase: &str) -> Result<()> {
-    let reference = state.vault.save(&state.store, passphrase)?;
     let _guard = state.mutation.lock().unwrap();
+    let reference = state.vault.save(&state.store, passphrase)?;
     match &unlock.keys {
         KeyOwner::Session(profile) => {
             state

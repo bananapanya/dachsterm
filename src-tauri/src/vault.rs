@@ -189,6 +189,7 @@ impl Vault {
             .map_err(|_| Msg::NATIVE_VAULT_AUTHENTICATION_INFORMATION_ENCODING_ERROR.text())?;
         Ok(Zeroizing::new(value.to_owned()))
     }
+    /// Callers hold `AppState.mutation` until the reference is stored.
     pub fn save(&self, store: &Store, value: &str) -> Result<String> {
         let enabled = config(store)?.is_some();
         let id = format!(
