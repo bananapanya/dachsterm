@@ -103,6 +103,7 @@ describe('theme contract', () => {
         expect(['400', '700']).toContain(weight);
       expect(new Set(Object.values(radius))).toEqual(new Set(['0px']));
       expect(borderWidth.default).toBe('2px');
+      expect(borderWidth.frame).toBe('4px');
       expect(shadow.popup).toMatch(/^\d+px \d+px 0 /);
     }
     // Three primaries on white: every outline is the blue of actions, what is selected is
@@ -114,6 +115,9 @@ describe('theme contract', () => {
       };
       expect(color.border.default).toBe(color.action.primary);
       expect(color.border.input).toBe(color.action.primary);
+      // The frame is banded like the toy: blue above the content, red below it.
+      expect(color.border.frameTop).toBe(color.action.primary);
+      expect(color.border.frameBottom).toBe(color.action.accent);
       expect(hue(color.action.primary)).toBeLessThan(-80);
       expect(hue(color.action.primary)).toBeGreaterThan(-110);
       expect(hue(color.action.selected)).toBeGreaterThan(85);
@@ -126,6 +130,11 @@ describe('theme contract', () => {
       expect(paper.lightness).toBeLessThan(98);
     }
     // Every other theme keeps the shared shape, so a pixel theme changes no other theme.
+    for (const theme of themes.filter((theme) => theme.category !== '픽셀')) {
+      expect(theme.foundations.borderWidth.frame).toBe(theme.foundations.borderWidth.default);
+      expect(theme.color.border.frameTop).toBe(theme.color.border.default);
+      expect(theme.color.border.frameBottom).toBe(theme.color.border.default);
+    }
     expect(getTheme('retro-light').foundations).toBe(defaultTheme.foundations);
   });
   it('pairs a theme with its family for the other system appearance', () => {

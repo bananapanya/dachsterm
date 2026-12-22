@@ -33,6 +33,8 @@ type Palette = Pick<ThemeDefinition, 'id' | 'name' | 'description' | 'category' 
     string,
     string,
   ];
+  /** The lines under the title bar and over the status bar. The outline when left out. */
+  frame?: readonly [top: string, bottom: string];
   /** The terminal cursor, with `onAccent` inside it. The action color when left out. */
   cursor?: string;
   /** Shape and type of the chrome. The shared defaults when left out. */
@@ -74,7 +76,13 @@ export function createTheme(p: Palette): ThemeDefinition {
     color: {
       surface: { app, panel, subtle, header },
       text: { primary, secondary, onAction: p.onAction, onStatus: panel, disabled: secondary },
-      border: { default: p.borders[0], subtle: p.borders[1], input: p.borders[2] },
+      border: {
+        default: p.borders[0],
+        subtle: p.borders[1],
+        input: p.borders[2],
+        frameTop: p.frame?.[0] ?? p.borders[0],
+        frameBottom: p.frame?.[1] ?? p.borders[0],
+      },
       action: {
         primary: p.primary,
         default: panel,

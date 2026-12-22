@@ -62,7 +62,7 @@
   gap: var(--space-xs);
   padding: 0 var(--space-xs-plus);
   background: var(--color-surface-app);
-  border-bottom: var(--border-width-default) solid var(--color-border-default);
+  border-bottom: var(--border-width-frame) solid var(--color-border-frame-top);
 }
 .theme-mini-toolbar > i {
   width: 4px;
