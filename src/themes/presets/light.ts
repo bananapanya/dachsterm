@@ -24,7 +24,13 @@ export const lightTheme = {
     surface,
     text,
     status,
-    border: { default: '#D8D0C0', subtle: '#E3DCCD', input: '#8B8271' },
+    border: {
+      default: '#D8D0C0',
+      subtle: '#E3DCCD',
+      input: '#8B8271',
+      frameTop: '#D8D0C0',
+      frameBottom: '#D8D0C0',
+    },
     action: {
       primary: '#315F83',
       default: surface.panel,

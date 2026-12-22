@@ -4,8 +4,9 @@ import { createTheme } from './create';
 
 // The colors of a late-1970s toy robot, and of the keycap sets made after it: a white that is
 // not bright, with cobalt blue, red and yellow. Blue is the ink of every outline and of the
-// actions, yellow marks what is selected, and red is the accent: the solid drop shadow under
-// whatever floats, and the terminal cursor.
+// actions and the band under the title bar, yellow marks what is selected, and red is the
+// accent: the band over the status bar, the solid drop shadow under whatever floats, and the
+// terminal cursor.
 export const pixelTheme = createTheme({
   id: 'pixel',
   name: 'Pixel',
@@ -23,6 +24,7 @@ export const pixelTheme = createTheme({
   accent: '#D00016',
   onAccent: '#FCFCF9',
   cursor: '#D00016',
+  frame: ['#033FB2', '#D00016'],
   interaction: ['#CCE2FE', '#B3D4FE', '#F9D32D'],
   status: ['#005E28', '#00537C', '#744700', '#AD0010'],
   ansi: [
