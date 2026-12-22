@@ -412,10 +412,9 @@ pub(crate) async fn resumed(
             return Err(Msg::NATIVE_SFTP_TRANSFER_IN_PROGRESS_REMOTE_SOURCE.into());
         }
         committing.store(true, std::sync::atomic::Ordering::SeqCst);
-        tokio::fs::hard_link(&temp, &plan.local)
+        crate::place_file::without_replacing(&temp, &plan.local)
             .await
             .map_err(|_| Msg::NATIVE_SFTP_CANNOT_COMPLETE_TRANSFER_WITHOUT_OVERWRITING.text())?;
-        tokio::fs::remove_file(temp).await.map_err(failure)?;
     }
     Ok(())
 }

@@ -943,10 +943,7 @@ impl<'a> Backend<'a> {
                 .await
                 .map_err(failure::disk)?;
         } else {
-            tokio::fs::hard_link(&n.plan.local, &n.local)
-                .await
-                .map_err(failure::disk)?;
-            tokio::fs::remove_file(&n.plan.local)
+            crate::place_file::without_replacing(&n.plan.local, &n.local)
                 .await
                 .map_err(failure::disk)?;
         }

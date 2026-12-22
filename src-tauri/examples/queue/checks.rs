@@ -88,6 +88,27 @@ pub async fn run(
     compare_tree(&source, &out);
     println!("PASS queue nested/empty/Korean/space/same-name/24-small-files exact roundtrip");
 
+    // `DACHSTERM_PROBE_NO_LINKS_DIR` names a folder on an exFAT or FAT32 drive, which has no hard
+    // links to finish a download with. Only the downloads go there: macOS adds `._` files to such
+    // a drive, and an upload from it would count them.
+    if let Some(drive) = std::env::var_os("DACHSTERM_PROBE_NO_LINKS_DIR") {
+        let drive = tempfile::tempdir_in(drive)?;
+        let out = drive.path().join("왕복");
+        let down = start(&q, remote.clone(), out.clone(), false, "skip")?;
+        completed(&q, &down).await?;
+        compare_tree(&source, &out);
+        let kept = out.join("같은 이름.txt");
+        std::fs::write(&kept, b"already here")?;
+        let again = start(&q, remote.clone(), out.clone(), false, "skip")?;
+        completed(&q, &again).await?;
+        assert_eq!(std::fs::read(&kept)?, b"already here");
+        for item in std::fs::read_dir(&out)? {
+            let name = item?.file_name().to_string_lossy().into_owned();
+            assert!(!name.contains(".dachsterm-"), "left behind: {name}");
+        }
+        println!("PASS queue download to a drive without hard links, nothing replaced or left");
+    }
+
     // A separate folder: on file systems that keep both forms the source name no longer matches.
     let nfd_source = local.path().join("nfd");
     std::fs::create_dir(&nfd_source)?;
