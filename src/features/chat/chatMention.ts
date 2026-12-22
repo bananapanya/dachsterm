@@ -53,7 +53,9 @@ export const mentionText = (path: string) => (/\s/.test(path) ? `@"${path}"` : `
 /** `text` with the mention at `from`..`caret` replaced by `path`, and where the caret goes. */
 export function withMention(text: string, from: number, caret: number, path: string) {
   const put = `${mentionText(path)} `;
-  // A space already after the caret is not doubled.
-  const rest = text.slice(caret).replace(/^ /, '');
+  // The rest of a name the caret stands in goes with it: up to the quote that closes it, or to
+  // the end of the word. A space already after it is not doubled.
+  const tail = text[from + 1] === '"' ? /^[^"\n]*"/ : /^[^\s"@]*/;
+  const rest = text.slice(caret).replace(tail, '').replace(/^ /, '');
   return { text: text.slice(0, from) + put + rest, caret: from + put.length };
 }

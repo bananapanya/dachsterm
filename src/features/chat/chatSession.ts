@@ -90,7 +90,7 @@ export class ChatSession {
     this.id = origin?.id ?? crypto.randomUUID();
     this.reopening = !!origin?.reopen;
     this.resume = origin?.session ?? '';
-    this.fresh = !this.resume && !this.reopening;
+    this.fresh = origin?.fresh ?? (!this.resume && !this.reopening);
     this.state = { ...this.state, session: this.resume };
     this.link.subscribe(this.follow);
   }
@@ -182,6 +182,8 @@ export class ChatSession {
     await call('chat_close', { id: this.id }).catch(() => {
       // An agent already gone has nothing to close.
     });
+    // The tab was closed meanwhile: no agent is started for it.
+    if (this.closed) return false;
     this.started = false;
     this.resume = resume;
     if (this.place.kind === 'local') return this.start(null);
@@ -210,9 +212,10 @@ export class ChatSession {
    * line that continues the session in the agent's own screen comes back. Null when it cannot.
    */
   handOff = (): string | null => {
-    const { phase, session } = this.state;
+    const { phase, session, rewound } = this.state;
     const line = resumeLine(this.program, session);
-    if (!line || (phase !== 'ready' && phase !== 'ended')) return null;
+    // The agent's own screen would continue the whole session, with what was just gone back over.
+    if (!line || rewound || (phase !== 'ready' && phase !== 'ended')) return null;
     this.close();
     return line;
   };
@@ -288,6 +291,8 @@ export class ChatSession {
         this.set({ ...this.state, phase: 'ready' });
       return true;
     } catch (e) {
+      // A start that failed half way may have left the agent, and a closed tab ends none later.
+      if (this.closed) void call('chat_close', { id: this.id }).catch(() => {});
       if (this.reading === token)
         this.set(withNotice({ ...this.state, phase: 'ended' }, 'error', errorText(e)));
       return false;
@@ -362,6 +367,7 @@ export class ChatSession {
     state: { ...this.state, signing: null },
     connection: this.connection,
     trusted: this.answers.list(),
+    fresh: this.fresh,
     draft: this.view.draft,
   });
 
@@ -375,7 +381,7 @@ export class ChatSession {
   /** The chat in the window it moved to, reading on where the tab stopped (AC.4). */
   static adopt(given: ChatHandover): ChatSession {
     const { id, place, folder, program, startWith, state } = given;
-    const origin = { id, reopen: false, session: state.session };
+    const origin = { id, reopen: false, session: state.session, fresh: given.fresh };
     const session = new ChatSession(place, folder, program, startWith, origin);
     session.state = state;
     session.started = true;

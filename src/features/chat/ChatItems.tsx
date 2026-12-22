@@ -108,20 +108,40 @@ function Thinking({
  */
 function RewindButton({ id, session }: { id: number; session: ChatSession }) {
   const [asking, setAsking] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  // The button pressed gives way to the question, and the question to the button: the focus
+  // goes along, to the answer that changes nothing.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asking) cancel.current?.focus();
+    else if (asked.current) button.current?.focus();
+    asked.current = asking;
+  }, [asking]);
   if (asking)
     return (
-      <span className="chat-rewind-ask" role="group" aria-label={tr('chat.chatPane.goBackToHere')}>
+      <span
+        className="chat-rewind-ask"
+        role="group"
+        aria-label={tr('chat.chatPane.goBackToHere')}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.stopPropagation();
+          setAsking(false);
+        }}
+      >
         <span>{tr('chat.chatPane.forgetFromHere')}</span>
         <button type="button" className="primary" onClick={() => void session.rewind(id)}>
           {tr('chat.chatPane.goBack')}
         </button>
-        <button type="button" onClick={() => setAsking(false)}>
+        <button ref={cancel} type="button" onClick={() => setAsking(false)}>
           {tr('common.cancel')}
         </button>
       </span>
     );
   return (
     <button
+      ref={button}
       type="button"
       className="chat-copy chat-rewind"
       aria-label={tr('chat.chatPane.goBackToHere')}

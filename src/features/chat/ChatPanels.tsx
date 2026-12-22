@@ -57,7 +57,8 @@ export function Popover({
       aria-label={label}
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        // Escape during a composition only gives the composition up.
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
           e.stopPropagation();
           close();
         }
@@ -122,6 +123,8 @@ export function EffortPanel({ session, chat, close }: Props) {
             checked={chat.ultracode}
             disabled={chat.phase !== 'ready'}
             onChange={(e) => void session.setUltracode(e.target.checked)}
+            // Enter in a checkbox sends the form around it, which here is the prompt box.
+            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           />
         </label>
       )}

@@ -1,5 +1,5 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChatAttached, ContextRing } from './ChatAttached';
 import { appendDraft } from './chatDraft';
 import { mentionAt, mentionMatches, withMention, type FileList } from './chatMention';
@@ -51,6 +51,14 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
   const [given, setGiven] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const listId = useId();
+  // A list that closes by Escape or a choice takes the focus away with it: back to the prompt.
+  const hadPanel = useRef(false);
+  useEffect(() => {
+    if (hadPanel.current && !panel && document.activeElement === document.body)
+      box.current?.focus();
+    hadPanel.current = !!panel;
+  }, [panel]);
   /** Where the caret goes once a changed draft is drawn. */
   const caretNext = useRef<number | null>(null);
   const working = chat.phase === 'working';
@@ -123,12 +131,10 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
   const shortLimit = chat.limits.find((l) => l.name === 'five_hour') ?? chat.limits[0];
   // The effort has a chip of its own when the model in use takes one, or Claude's Ultracode is on.
   const efforts = effortLevels(chat).length > 0 || (session.program === 'claude' && known);
-  const effort = [
-    effortLabel(chat.effort) || tr('chat.chatPanels.effort'),
-    chat.ultracode && 'Ultracode',
-  ]
+  const level = [effortLabel(chat.effort), chat.ultracode && 'Ultracode']
     .filter(Boolean)
     .join(' · ');
+  const effort = level || tr('chat.chatPanels.effort');
   const toggle = (next: Panel) => setPanel((open) => (open === next ? null : next));
   const close = () => setPanel(null);
   const submit = async () => {
@@ -187,6 +193,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
     >
       {rows.length > 0 && (
         <ChatSuggest
+          id={listId}
           label={commands.length ? tr('chat.chatComposer.command') : tr('chat.chatComposer.files')}
           rows={rows}
           pick={at}
@@ -222,6 +229,8 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
                 : tr('chat.chatComposer.tellTheDachsWhatTo')
         }
         aria-expanded={rows.length > 0}
+        aria-controls={rows.length ? listId : undefined}
+        aria-activedescendant={rows.length ? `${listId}-${at}` : undefined}
         onChange={(e) => {
           setDraft(e.target.value);
           setCaret(e.target.selectionStart);
@@ -292,7 +301,8 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           className="chat-icon"
           aria-label={tr('chat.chatComposer.command')}
           title={tr('chat.chatComposer.command2')}
-          disabled={ended || !chat.offers.commands.length}
+          // A command is the whole message: one begun over words already typed would lose them.
+          disabled={ended || !chat.offers.commands.length || !!draft.trim()}
           onClick={() => begin('/')}
         >
           /
@@ -341,7 +351,8 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
             tr('chat.chatComposer.model', { value1: modelLabel(chat) }),
             modelLabel(chat),
           )}
-        {efforts && chip('effort', tr('chat.chatComposer.effort', { level: effort }), effort)}
+        {efforts &&
+          chip('effort', level ? tr('chat.chatComposer.effort', { level }) : effort, effort)}
         {working && empty ? (
           <button
             type="button"

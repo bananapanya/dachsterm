@@ -28,7 +28,13 @@ export const chatName = ({ place, program }: { place: ChatPlace; program: ChatPr
  * A chat from the history (AC.9): `reopen` reads a server's runner again from the start of its
  * log; `session` is the agent's session to continue when there is no runner to read.
  */
-export type ChatOrigin = { id: string; reopen: boolean; session: string };
+export type ChatOrigin = {
+  id: string;
+  reopen: boolean;
+  session: string;
+  /** The conversation began in this chat, though it has a session by now: a tab that moved. */
+  fresh?: boolean;
+};
 
 /** What a chat tab hands to the window it moves to: the chat as it is, and how it is reached. */
 export type ChatHandover = {
@@ -40,6 +46,8 @@ export type ChatHandover = {
   state: ChatState;
   connection: string | null;
   trusted: string[];
+  /** The conversation began in this chat, so its first message can still be gone back to. */
+  fresh?: boolean;
   /** What was typed in the prompt box and not sent. */
   draft?: string;
 };

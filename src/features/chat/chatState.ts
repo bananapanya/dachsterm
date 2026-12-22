@@ -57,8 +57,23 @@ onLocaleChange(() => {
   endings = buildEndings();
 });
 
+/**
+ * The agent writes, thinks or uses a tool while the chat waits for a message: a turn began that no
+ * message sent from here started. One handed over just as the turn before it ended does that, and
+ * so does a background task of the agent's that reports back. The chat works until that turn ends,
+ * so it can be stopped and is not moved or taken back under the agent.
+ */
+const inTurn = (state: ChatState, now: number): ChatState =>
+  state.phase === 'ready' ? { ...state, phase: 'working', turnSince: now } : state;
+
 /** `now` stamps thinking, so its length can be shown. */
-export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.now()): ChatState {
+export function applyChatEvent(given: ChatState, event: ChatEvent, now = Date.now()): ChatState {
+  const begins =
+    event.kind === 'textDelta' ||
+    event.kind === 'text' ||
+    event.kind === 'toolStarted' ||
+    (event.kind === 'thinking' && !event.done);
+  const state = begins ? inTurn(given, now) : given;
   switch (event.kind) {
     case 'started': {
       const { session, model } = event;

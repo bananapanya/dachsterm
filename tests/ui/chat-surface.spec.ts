@@ -36,6 +36,19 @@ test('a file is named with @ and a command found by part of its name', async ({ 
   // Nothing was sent: Enter chose the file.
   expect(await calls(page, 'chat_send')).toHaveLength(0);
 
+  // The list names its chosen row to the prompt, which keeps the focus.
+  await prompt.fill('fix @src/main.ts @R');
+  await expect(prompt).toHaveAttribute(
+    'aria-activedescendant',
+    (await files.getByRole('option', { selected: true }).getAttribute('id'))!,
+  );
+  // The whole name the caret stands in is replaced, not only what is before it.
+  await prompt.fill('see @src/main and more');
+  for (let i = 0; i < ' and more'.length + 'ain'.length; i++) await prompt.press('ArrowLeft');
+  await prompt.press('Enter');
+  await expect(prompt).toHaveValue('see @src/main.ts and more');
+  await prompt.fill('fix @src/main.ts ');
+
   // The button begins a name where the caret is, and a path with a space is quoted.
   await page.getByRole('button', { name: '파일 지정' }).click();
   await expect(prompt).toHaveValue('fix @src/main.ts @');
@@ -61,6 +74,11 @@ test('a file is named with @ and a command found by part of its name', async ({ 
       account: { plan: 'Claude Max', email: '' },
     },
   ]);
+  // A command is the whole message, so its button does not begin one over words already typed.
+  const command = page.getByRole('button', { name: '명령', exact: true });
+  await expect(command).toBeDisabled();
+  await prompt.fill('');
+  await expect(command).toBeEnabled();
   await prompt.fill('/');
   const commands = page.getByRole('listbox', { name: '명령' });
   // Every command is in the list, which scrolls to the one chosen.
@@ -113,9 +131,98 @@ test('the branch is switched, made and refused from its chip', async ({ page }) 
   expect((await calls(page, 'chat_checkout')).map((c) => c.args)).toMatchObject([
     { root: '/Users/me/work/app', branch: 'main', create: false },
     { branch: 'main', create: false },
-    { branch: 'feat/new', create: true },
-    { branch: 'feat/x', create: false },
+    { branch: 'feat/new', create: true, from: null },
+    // The remote it was listed under is named, so Git does not guess between two that have it.
+    { branch: 'feat/x', create: false, from: 'origin/feat/x' },
   ]);
+});
+
+test('Enter takes the branch that was typed, and the keys are told to a screen reader', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      const git = window.__git!;
+      window.__git = { ...git, refs: [...git.refs, 'refs/heads/dev-2'] };
+    });
+  });
+  await open(page);
+  const prompt = page.getByRole('textbox', { name: '프롬프트' });
+  await page.getByRole('button', { name: '브랜치: dev' }).click();
+  const panel = page.getByRole('dialog', { name: '브랜치' });
+  const find = panel.getByRole('combobox', { name: '브랜치 찾기 또는 새 이름' });
+  const chosen = panel.getByRole('option', { selected: true });
+  const pointsAtChosen = async () =>
+    expect(find).toHaveAttribute('aria-activedescendant', (await chosen.getAttribute('id'))!);
+
+  // Nothing typed: the current branch, which Enter leaves alone. The keys pass over it and over
+  // the branch another worktree holds.
+  await expect(chosen).toHaveText('dev현재');
+  await pointsAtChosen();
+  await find.press('Enter');
+  await expect(panel).toBeVisible();
+  expect(await calls(page, 'chat_checkout')).toHaveLength(0);
+  await find.press('ArrowDown');
+  await expect(chosen).toHaveText('main');
+  await pointsAtChosen();
+  await find.press('ArrowUp');
+  await expect(chosen).toHaveText('origin/feat/x원격에서 가져오기');
+
+  // The current branch is listed first and has the letters typed, yet Enter switches.
+  await find.fill('dev');
+  await expect(panel.getByRole('option')).toHaveText(['dev현재', 'dev-2']);
+  await expect(chosen).toHaveText('dev-2');
+  await pointsAtChosen();
+  await find.press('Enter');
+  await expect(page.getByRole('button', { name: '브랜치: dev-2' })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  // The list took the focus and gives it to the prompt when it goes.
+  await expect(prompt).toBeFocused();
+
+  await page.getByRole('button', { name: '브랜치: dev-2' }).click();
+  await expect(find).toBeFocused();
+  await find.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(prompt).toBeFocused();
+});
+
+test('a switch that fails after its list was closed says so in the conversation', async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.__checkoutDelay = 300;
+    window.__checkoutProblem = '커밋하지 않은 변경이 있습니다.';
+  });
+  await page.getByRole('button', { name: '브랜치: dev' }).click();
+  const panel = page.getByRole('dialog', { name: '브랜치' });
+  await panel.getByRole('option', { name: 'main' }).click();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('list', { name: '대화' })).toContainText(
+    '커밋하지 않은 변경이 있습니다.',
+  );
+  await expect(page.getByRole('button', { name: '브랜치: dev' })).toBeVisible();
+});
+
+test('a turn the agent begins by itself can be stopped like any other', async ({ page }) => {
+  await open(page);
+  const stop = page.getByRole('button', { name: '작업 중지' });
+  await expect(stop).toHaveCount(0);
+  // A background task reports back, or a message was handed over as the last turn ended.
+  await emit(page, [{ kind: 'textDelta', text: '이어서 ' }]);
+  await expect(stop).toBeVisible();
+  // Not moved to another folder under the agent.
+  await page.getByRole('button', { name: /^작업 폴더:/ }).click();
+  const folders = page.getByRole('dialog', { name: '작업 폴더' });
+  await expect(folders.getByRole('button', { name: '이동' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await emit(page, [
+    { kind: 'text', text: '이어서 했습니다.' },
+    { kind: 'turnFinished', ok: true, detail: null },
+  ]);
+  await expect(stop).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '보내기' })).toBeVisible();
 });
 
 test('a folder that is no repository has no branch chip', async ({ page }) => {
@@ -157,7 +264,7 @@ test('the chat moves to another folder and continues there', async ({ page }) =>
   const conversation = page.getByRole('list', { name: '대화' });
   await expect(conversation).toContainText('폴더를 찾을 수 없습니다.');
   await expect(conversation).toContainText(
-    '/Users/me/work/app-fix에서 시작하지 못해 원래 폴더로 돌아왔습니다.',
+    '그 폴더에서 시작하지 못해 /Users/me/work/app-fix(으)로 돌아왔습니다.',
   );
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toHaveValue('아직 보내지 않은 말');
@@ -232,7 +339,9 @@ test('a codex chat that cannot start elsewhere keeps its conversation', async ({
   const box = page.getByRole('dialog', { name: '작업 폴더' }).getByRole('textbox');
   await box.fill('/nowhere');
   await box.press('Enter');
-  await expect(page.getByRole('list', { name: '대화' })).toContainText('원래 폴더로 돌아왔습니다.');
+  await expect(page.getByRole('list', { name: '대화' })).toContainText(
+    '그 폴더에서 시작하지 못해 /Users/me/work/app(으)로 돌아왔습니다.',
+  );
   // Back in its folder it continues the thread it had, not a new one.
   expect((await calls(page, 'chat_start_local')).map((c) => c.args)).toMatchObject([
     {},
@@ -476,8 +585,14 @@ test('the conversation goes back to before a message, whose words return to the 
   const second = conversation.locator('.chat-you', { hasText: '둘째 질문' });
   await second.hover();
   await second.getByRole('button', { name: '이 메시지 전으로 되돌리기' }).click();
-  // Asked once more, and cancelling leaves everything.
+  // Asked once more, and cancelling leaves everything. The focus goes to the answer that
+  // changes nothing, and Escape is that answer too.
   await expect(second).toContainText('여기부터의 대화를 지웁니다.');
+  await expect(second.getByRole('button', { name: '취소' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(second).not.toContainText('여기부터의 대화를 지웁니다.');
+  await expect(second.getByRole('button', { name: '이 메시지 전으로 되돌리기' })).toBeFocused();
+  await second.getByRole('button', { name: '이 메시지 전으로 되돌리기' }).click();
   await second.getByRole('button', { name: '취소' }).click();
   await expect(conversation).toContainText('셋째 질문의 답');
 

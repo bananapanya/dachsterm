@@ -7,7 +7,13 @@ const maxCells = 400_000;
 /** Lines that stay are shown this near a change; the rest of a long run is folded into a gap. */
 const context = 2;
 
-const split = (text: string) => (text ? text.split('\n') : []);
+/** The lines of `text`. The line break that ends the last one begins no further, empty line. */
+function split(text: string) {
+  if (!text) return [];
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  return lines;
+}
 
 /** The longest run of lines both sides share, as pairs of their positions. */
 function shared(before: string[], after: string[]): [number, number][] {
@@ -78,4 +84,12 @@ export function editLines(before: string, after: string) {
     added: lines.filter((l) => l.kind === 'add').length,
     removed: lines.filter((l) => l.kind === 'del').length,
   };
+}
+
+const known = new WeakMap<object, ReturnType<typeof editLines>>();
+/** `editLines` of an edit, worked out once for its counts, its lines and each place showing them. */
+export function linesOf(edit: { before: string; after: string }) {
+  let lines = known.get(edit);
+  if (!lines) known.set(edit, (lines = editLines(edit.before, edit.after)));
+  return lines;
 }

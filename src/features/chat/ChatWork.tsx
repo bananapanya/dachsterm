@@ -1,10 +1,19 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../components/Icon';
 import { call, errorText } from '../../lib/ipc';
 import { folderProblem } from '../../lib/shell';
 import { recentFolders, rememberFolder } from './chatFolders';
-import { branchChoices, folderLabel, type BranchChoice } from './chatGit';
+import {
+  branchChoices,
+  choiceKey,
+  chosenIndex,
+  fixedChoice,
+  folderLabel,
+  samePath,
+  steppedIndex,
+  type BranchChoice,
+} from './chatGit';
 import { Popover } from './ChatPanels';
 import { localFolder, readLaunch } from './chatPlaces';
 import type { ChatSession } from './chatSession';
@@ -24,9 +33,10 @@ function folderRows(session: ChatSession, here: string, worktrees: { path: strin
       ? recentFolders(place.profile.id)
       : readLaunch().recent.flatMap((w) => (w.kind === 'local' && w.folder ? [w.folder] : []));
   const trees = worktrees.map((w) => w.path);
+  const listed = (path: string) => samePath(path, here) || trees.some((t) => samePath(t, path));
   return {
-    trees: trees.filter((path) => path !== here),
-    recent: recent.filter((path) => path !== here && !trees.includes(path)),
+    trees: trees.filter((path) => !samePath(path, here)),
+    recent: recent.filter((path) => !listed(path)),
   };
 }
 
@@ -144,25 +154,36 @@ const branchDetail = (choice: BranchChoice) =>
 export function BranchPanel({ session, chat, close }: Props) {
   const { git, switching } = useSyncExternalStore(session.work.subscribe, session.work.snapshot);
   const [typed, setTyped] = useState('');
-  const [pick, setPick] = useState(0);
+  /** The row the arrow keys chose, by its key: the list may be read again under it. */
+  const [picked, setPicked] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
+  const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  /** Whether the list is still open when a switch it began is over. */
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => void (open.current = false);
+  }, []);
   // Branches made in a terminal since the chip was drawn are in the list it opens.
   useEffect(() => void session.work.refresh(), [session]);
   const choices = git ? branchChoices(git, typed) : [];
-  const at = Math.min(pick, choices.length - 1);
+  const at = chosenIndex(choices, picked, typed);
   const can = idle(chat) && !switching;
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [at, choices.length]);
-  const fixed = (choice: BranchChoice) =>
-    choice.kind === 'local' && (choice.current || choice.elsewhere);
   const choose = async (choice: BranchChoice | undefined) => {
-    if (!choice || !can || fixed(choice)) return;
-    const branch = choice.kind === 'remote' ? choice.branch : choice.name;
-    const failed = await session.work.checkout(branch, choice.kind === 'create');
-    if (failed) setProblem(failed);
+    if (!choice || !can || fixedChoice(choice)) return;
+    const remote = choice.kind === 'remote';
+    const branch = remote ? choice.branch : choice.name;
+    const create = choice.kind === 'create';
+    const result = await session.work.checkout(branch, create, remote ? choice.name : undefined);
+    if (result.kind === 'skipped') return;
+    // A list closed meanwhile has nowhere to say why not, so the conversation says it.
+    if (!open.current) return void (result.kind === 'failed' && session.notice(result.why));
+    if (result.kind === 'failed') setProblem(result.why);
     else close();
   };
   return (
@@ -173,21 +194,23 @@ export function BranchPanel({ session, chat, close }: Props) {
         role="combobox"
         aria-label={tr('chat.chatWork.findOrNameABranch')}
         aria-expanded
-        aria-controls="chat-branches"
+        aria-autocomplete="list"
+        aria-controls={`${id}-list`}
+        aria-activedescendant={choices[at] ? `${id}-${at}` : undefined}
         placeholder={tr('chat.chatWork.findOrNameABranch')}
         spellCheck={false}
         value={typed}
         onChange={(e) => {
           setTyped(e.target.value);
-          setPick(0);
+          setPicked(null);
           setProblem('');
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            if (choices.length)
-              setPick((at + (e.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length);
+            const next = choices[steppedIndex(choices, at, e.key === 'ArrowDown')];
+            if (next) setPicked(choiceKey(next));
           } else if (e.key === 'Enter') {
             e.preventDefault();
             void choose(choices[at]);
@@ -195,7 +218,7 @@ export function BranchPanel({ session, chat, close }: Props) {
         }}
       />
       <div
-        id="chat-branches"
+        id={`${id}-list`}
         className="chat-branches"
         ref={list}
         role="listbox"
@@ -203,12 +226,15 @@ export function BranchPanel({ session, chat, close }: Props) {
       >
         {choices.map((choice, index) => (
           <button
-            key={`${choice.kind}:${choice.name}`}
+            key={choiceKey(choice)}
+            id={`${id}-${index}`}
             type="button"
             role="option"
+            // The arrow keys in the box above walk the list; Tab goes past it.
+            tabIndex={-1}
             aria-selected={index === at}
             className={choice.kind === 'local' && choice.current ? 'on' : undefined}
-            disabled={!can || fixed(choice)}
+            disabled={!can || fixedChoice(choice)}
             onClick={() => void choose(choice)}
           >
             <Icon

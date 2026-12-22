@@ -1,10 +1,13 @@
 import { call, errorText } from '../../lib/ipc';
+import { oneAtATime } from '../../lib/oneAtATime';
 import type { Asked } from './chatAnswers';
 import { gitOf, type ChatGit, type GitRefs } from './chatGit';
 import type { FileList } from './chatMention';
 
 /** `git` is null in a folder that is no repository, and until the first answer. */
 export type WorkState = { git: ChatGit | null; switching: boolean };
+/** How a switch of branch went. `skipped` when there was nothing to switch, or one already runs. */
+export type Switched = { kind: 'done' } | { kind: 'failed'; why: string } | { kind: 'skipped' };
 
 const nothing: FileList = { files: [], truncated: false };
 
@@ -54,50 +57,60 @@ export class ChatWorkplace {
     this.set({ git: null, switching: false });
   }
 
-  /** Asks for the repository. A folder that is none, or no git there, leaves `git` null. */
-  refresh = async () => {
-    const folder = this.folder();
-    if (!folder || !this.chat.live()) return;
-    const token = ++this.asking;
-    this.fresh = true;
-    let git: ChatGit | null = null;
-    try {
-      git = gitOf(await call<GitRefs>('chat_git_refs', { id: this.chat.id(), folder }));
-    } catch {
-      // Not a repository, or no git there: the chip is simply not shown.
-    }
-    if (token === this.asking) this.set({ ...this.state, git });
-  };
+  /**
+   * Asks for the repository. A folder that is none, or no git there, leaves `git` null. One
+   * asking at a time: every turn read back from a server's log would else ask on its own.
+   */
+  refresh = oneAtATime(
+    async () => {
+      const folder = this.folder();
+      if (!folder) return;
+      const token = ++this.asking;
+      this.fresh = true;
+      let git: ChatGit | null = null;
+      try {
+        git = gitOf(await call<GitRefs>('chat_git_refs', { id: this.chat.id(), folder }));
+      } catch {
+        // Not a repository, or no git there: the chip is simply not shown.
+      }
+      if (token === this.asking) this.set({ ...this.state, git });
+    },
+    () => this.chat.live(),
+  );
 
   /**
-   * Switches to `branch`, or makes it when `create` is set. Gives back why it could not, such as
-   * uncommitted changes in the way; nothing is stashed or thrown away to make it work.
+   * Switches to `branch`, or makes it when `create` is set; one only a remote has is made from
+   * `from`, as `origin/name`. Says why it could not, such as uncommitted changes in the way;
+   * nothing is stashed or thrown away to make it work.
    */
-  checkout = async (branch: string, create: boolean): Promise<string | null> => {
+  checkout = async (branch: string, create: boolean, from?: string): Promise<Switched> => {
     const root = this.state.git?.root;
-    if (!root || this.state.switching) return null;
+    if (!root || this.state.switching) return { kind: 'skipped' };
     this.set({ ...this.state, switching: true });
-    let problem: string | null = null;
+    let result: Switched = { kind: 'done' };
     try {
-      await call('chat_checkout', { id: this.chat.id(), root, branch, create });
+      const remote = from ?? null;
+      await call('chat_checkout', { id: this.chat.id(), root, branch, create, from: remote });
     } catch (e) {
-      problem = errorText(e);
+      result = { kind: 'failed', why: errorText(e) };
     }
     this.set({ ...this.state, switching: false });
     this.listed = null;
     await this.refresh();
-    return problem;
+    return result;
   };
 
   /** The files under the folder, asked once until something may have changed them. */
   files = (): Promise<FileList> => {
     const folder = this.folder();
     if (!folder || !this.chat.live()) return Promise.resolve(nothing);
-    this.listed ??= call<FileList>('chat_files', { id: this.chat.id(), folder }).catch(() => {
-      // A list that could not be read is asked for again with the next `@`.
-      this.listed = null;
+    if (this.listed) return this.listed;
+    const asked = call<FileList>('chat_files', { id: this.chat.id(), folder }).catch(() => {
+      // A list that could not be read is asked for again with the next `@`, unless a later
+      // asking has already taken its place.
+      if (this.listed === asked) this.listed = null;
       return nothing;
     });
-    return this.listed;
+    return (this.listed = asked);
   };
 }

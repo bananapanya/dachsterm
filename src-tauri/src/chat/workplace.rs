@@ -6,7 +6,7 @@ use crate::{
     AppState,
     git_apply::{self, FailReason, GitAction, GitApplyResult},
     git_diff::{self, GitRefs},
-    git_run::{GitHost, args, git_read},
+    git_run::{GitHost, NO_GIT, args, git_read},
     remote_exec::{self, Failure, Limits, quote},
     storage::Result,
     ui_text::MessageKey as Msg,
@@ -65,8 +65,9 @@ pub async fn chat_git_refs(
     git_diff::refs(&host, &folder).await
 }
 
-/// Switches the repository at `root` to `branch`, or makes it there when `create` is set. Git
-/// refuses when uncommitted changes are in the way; nothing is stashed or thrown away for it.
+/// Switches the repository at `root` to `branch`, or makes it there when `create` is set. A branch
+/// only a remote has is made from `from` (`origin/name`), which it then follows. Git refuses when
+/// uncommitted changes are in the way; nothing is stashed or thrown away for it.
 #[tauri::command]
 pub async fn chat_checkout(
     state: State<'_, AppState>,
@@ -74,23 +75,46 @@ pub async fn chat_checkout(
     root: String,
     branch: String,
     create: bool,
+    from: Option<String>,
 ) -> Result<()> {
     let host = host(&state, &id).await?;
-    let action = match create {
-        true => GitAction::BranchCreate { name: branch },
-        false => GitAction::Checkout { branch },
+    switch(&host, &root, branch, create, from).await
+}
+
+async fn switch(
+    host: &GitHost,
+    root: &str,
+    branch: String,
+    create: bool,
+    from: Option<String>,
+) -> Result<()> {
+    // What the files would become, for asking afterwards why they could not.
+    let target = match &from {
+        Some(remote) => format!("refs/remotes/{remote}"),
+        None => branch.clone(),
     };
-    match git_apply::apply(&host, &root, &action).await? {
+    let action = match (create, from) {
+        (true, _) => GitAction::BranchCreate { name: branch },
+        (false, Some(remote)) => GitAction::BranchTrack {
+            name: branch,
+            remote,
+        },
+        (false, None) => GitAction::Checkout { branch },
+    };
+    match git_apply::apply(host, root, &action).await? {
         GitApplyResult::Done { .. } => Ok(()),
-        GitApplyResult::Failed {
-            reason: FailReason::Uncommitted,
-            ..
-        } => Err(Msg::NATIVE_WORKPLACE_UNCOMMITTED_CHANGES_ARE_IN_THE_WAY.into()),
         // Git's words for a switch that changed files block start with "error: Your local
-        // changes…", which tells little here; the state of the folder is asked instead.
-        GitApplyResult::Failed { .. } if !create && changed(&host, &root).await => {
+        // changes…", which tells little here; the folder is asked instead.
+        GitApplyResult::Failed {
+            reason: FailReason::Git,
+            ..
+        } if !create && in_the_way(host, root, &target).await => {
             Err(Msg::NATIVE_WORKPLACE_UNCOMMITTED_CHANGES_ARE_IN_THE_WAY.into())
         }
+        GitApplyResult::Failed {
+            reason: FailReason::Timeout | FailReason::TooLarge,
+            ..
+        } => Err(Msg::NATIVE_WORKPLACE_SWITCHING_TOOK_TOO_LONG.into()),
         GitApplyResult::Failed { detail, .. } | GitApplyResult::Paused { detail, .. } => {
             Err(Msg::NATIVE_WORKPLACE_COULD_NOT_SWITCH_BRANCH
                 .format(&[("detail", &cut(&detail, 300))]))
@@ -98,13 +122,28 @@ pub async fn chat_checkout(
     }
 }
 
-/// Whether the folder holds anything changed or untracked. One that cannot be asked counts as not.
-async fn changed(host: &GitHost, root: &str) -> bool {
-    let command = args(["status", "--porcelain", "-z"]);
-    match git_read(host, root, &[command], LIST_LIMITS).await {
-        Ok(output) => output.exit == Some(0) && !output.stdout.is_empty(),
-        Err(_) => false,
+/// Whether a switch to `target` failed over the folder's own changes: something is changed or
+/// untracked, and Git's trial of the switch, which writes nothing, stops over it. A target that
+/// is gone, or a folder that cannot be asked, is another failure, told in Git's words.
+async fn in_the_way(host: &GitHost, root: &str, target: &str) -> bool {
+    let ran = |command: Vec<String>| async move {
+        git_read(host, root, &[command], LIST_LIMITS).await.ok()
+    };
+    let known = args(["rev-list", "--no-walk", "--quiet", "HEAD", target, "--"]);
+    if !ran(known).await.is_some_and(|out| out.exit == Some(0)) {
+        return false;
     }
+    let status = args(["status", "--porcelain", "-z"]);
+    if !ran(status)
+        .await
+        .is_some_and(|out| out.exit == Some(0) && !out.stdout.is_empty())
+    {
+        return false;
+    }
+    let trial = args(["read-tree", "-n", "-m", "-u", "HEAD", target]);
+    ran(trial)
+        .await
+        .is_some_and(|out| !matches!(out.exit, Some(0) | Some(NO_GIT)))
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -122,31 +161,42 @@ fn listed(mut files: Vec<String>) -> FileList {
     FileList { files, truncated }
 }
 
+/// A list too long or too slow to read: nothing is named, and the list says that it is cut.
+fn cut_short() -> FileList {
+    FileList {
+        files: vec![],
+        truncated: true,
+    }
+}
+
+/// A name that is not UTF-8 was read with a replacement sign in it, and names no file as written.
+fn spelled(path: &str) -> bool {
+    !path.is_empty() && !path.contains('\u{fffd}')
+}
+
 /// What Git knows of the folder, tracked or not, without what it ignores. None outside a
 /// repository or without git.
 async fn git_files(host: &GitHost, folder: &str) -> Option<FileList> {
     let command = args(["ls-files", "-z", "-co", "--exclude-standard"]);
     let output = match git_read(host, folder, &[command], GIT_LIMITS).await {
         Ok(output) => output,
-        // A repository with more names than are read. Listing the folder instead would name what
-        // Git ignores, so the list stays empty and says that it is cut.
-        Err(Failure::TooLarge) => {
-            return Some(FileList {
-                files: vec![],
-                truncated: true,
-            });
-        }
+        // A repository with more names than are read, or one too slow to list. Listing the folder
+        // instead would name what Git ignores and take as long again, so the list stays empty and
+        // says that it is cut.
+        Err(Failure::TooLarge | Failure::TimedOut) => return Some(cut_short()),
         Err(_) => return None,
     };
     if output.exit != Some(0) {
         return None;
     }
-    let files = String::from_utf8_lossy(&output.stdout)
+    let mut files: Vec<String> = String::from_utf8_lossy(&output.stdout)
         .split('\0')
-        .filter(|path| !path.is_empty())
+        .filter(|path| spelled(path))
         .take(MAX_FILES + 1)
         .map(String::from)
         .collect();
+    // A file in conflict is listed once for each side of it.
+    files.dedup();
     Some(listed(files))
 }
 
@@ -194,10 +244,11 @@ fn walk(folder: &Path, depth: usize, time: Duration) -> FileList {
     }
 }
 
-/// The same on a server, with `find`. One more line than a list holds tells that it was cut.
+/// The same on a server, with `find`. One more line than a list holds tells that it was cut. The
+/// home folder, where a chat without a folder works, is listed only directly, as on this PC.
 fn find_script(folder: &str) -> String {
     format!(
-        "cd -- {} && find . -maxdepth {MAX_DEPTH} \\( -name '.?*' -o -name node_modules -o -name target \\) -prune -o -type f -print 2>/dev/null | head -n {}",
+        "cd -- {} || exit 1; depth={MAX_DEPTH}; [ \"$(pwd -P)\" = \"$(cd && pwd -P)\" ] && depth=1; find . -maxdepth $depth \\( -name '.?*' -o -name node_modules -o -name target \\) -prune -o -type f -print 2>/dev/null | head -n {}",
         quote(folder),
         MAX_FILES + 1
     )
@@ -207,7 +258,7 @@ fn found(stdout: &[u8]) -> FileList {
     let files = String::from_utf8_lossy(stdout)
         .lines()
         .filter_map(|line| line.strip_prefix("./"))
-        .filter(|path| !path.is_empty())
+        .filter(|path| spelled(path))
         .map(String::from)
         .collect();
     listed(files)
@@ -227,8 +278,12 @@ pub async fn chat_files(
     }
     match &host {
         GitHost::Remote(handle) => {
-            let output = remote_exec::run(handle, &find_script(&folder), LIST_LIMITS).await?;
-            Ok(found(&output.stdout))
+            match remote_exec::run(handle, &find_script(&folder), LIST_LIMITS).await {
+                Ok(output) => Ok(found(&output.stdout)),
+                // Asked again with every `@`, a folder too large to read would be read each time.
+                Err(Failure::TimedOut | Failure::TooLarge) => Ok(cut_short()),
+                Err(failure) => Err(failure.into()),
+            }
         }
         _ => tokio::task::spawn_blocking(move || {
             let folder = Path::new(&folder);
@@ -260,6 +315,11 @@ fn data_url(kind: &str, bytes: &[u8]) -> String {
 }
 
 fn picture_of(path: &Path) -> Option<String> {
+    // An attachment is named by its whole path; anything else would be read from where the app
+    // happens to run.
+    if !path.is_absolute() {
+        return None;
+    }
     let kind = picture_type(path)?;
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() || meta.len() > MAX_PICTURE {
@@ -320,6 +380,103 @@ mod tests {
         assert!(late.truncated && late.files.len() < 2);
     }
 
+    /// A repository of this PC's git with two remotes that both have branch `x`.
+    fn repository() -> Option<(GitHost, tempfile::TempDir)> {
+        let program = crate::git_credential::git_program()?;
+        let folder = tempfile::tempdir().unwrap();
+        let git = |at: &Path, args: &[&str]| {
+            let done = std::process::Command::new(&program)
+                .current_dir(at)
+                .args([
+                    "-c",
+                    "user.name=probe",
+                    "-c",
+                    "user.email=probe@example.invalid",
+                ])
+                .args([
+                    "-c",
+                    "commit.gpgsign=false",
+                    "-c",
+                    "core.hooksPath=.git/hooks",
+                ])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{args:?}: {done:?}");
+        };
+        let work = folder.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        git(&work, &["init", "-q", "-b", "main"]);
+        std::fs::write(work.join("f.txt"), "one\n").unwrap();
+        git(&work, &["add", "."]);
+        git(&work, &["commit", "-q", "-m", "one"]);
+        git(&work, &["checkout", "-q", "-b", "other"]);
+        std::fs::write(work.join("f.txt"), "two\n").unwrap();
+        std::fs::write(work.join("new.txt"), "new\n").unwrap();
+        git(&work, &["add", "."]);
+        git(&work, &["commit", "-q", "-m", "two"]);
+        git(&work, &["checkout", "-q", "main"]);
+        for remote in ["origin", "upstream"] {
+            let bare = folder.path().join(format!("{remote}.git"));
+            git(
+                folder.path(),
+                &["init", "-q", "--bare", bare.to_str().unwrap()],
+            );
+            git(&work, &["remote", "add", remote, bare.to_str().unwrap()]);
+            let from = if remote == "origin" { "main" } else { "other" };
+            git(&work, &["push", "-q", remote, &format!("{from}:x")]);
+            git(&work, &["fetch", "-q", remote]);
+        }
+        Some((GitHost::Native(Some(program)), folder))
+    }
+
+    #[tokio::test]
+    async fn a_switch_says_why_it_failed_and_follows_the_remote_that_was_picked() {
+        let Some((host, folder)) = repository() else {
+            return;
+        };
+        let work = folder.path().join("work");
+        let root = work.to_str().unwrap();
+        let uncommitted: String = Msg::NATIVE_WORKPLACE_UNCOMMITTED_CHANGES_ARE_IN_THE_WAY.into();
+        let to = |branch: &str, from: Option<&str>| {
+            switch(&host, root, branch.into(), false, from.map(String::from))
+        };
+
+        // A change to a file the other branch also changed is in the way.
+        std::fs::write(work.join("f.txt"), "mine\n").unwrap();
+        assert_eq!(to("other", None).await, Err(uncommitted.clone()));
+        std::fs::write(work.join("f.txt"), "one\n").unwrap();
+        // So is a file not tracked here that the other branch has.
+        std::fs::write(work.join("new.txt"), "mine\n").unwrap();
+        assert_eq!(to("other", None).await, Err(uncommitted.clone()));
+        // A branch that is gone fails in Git's words, whatever else lies in the folder.
+        let gone = to("gone", None).await.unwrap_err();
+        assert_ne!(gone, uncommitted);
+        assert!(gone.contains("gone"), "{gone}");
+        std::fs::remove_file(work.join("new.txt")).unwrap();
+
+        // Two remotes have `x`: the one picked is followed, without Git guessing.
+        std::fs::write(work.join("unrelated.txt"), "kept\n").unwrap();
+        assert_eq!(to("x", Some("upstream/x")).await, Ok(()));
+        let git = |args: &[&str]| args.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+        let asked = git(&["rev-parse", "--abbrev-ref", "HEAD", "@{upstream}"]);
+        let output = git_read(&host, root, &[asked], LIST_LIMITS).await.unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .collect::<Vec<_>>(),
+            ["x", "upstream/x"]
+        );
+        assert_eq!(
+            std::fs::read_to_string(work.join("f.txt")).unwrap(),
+            "two\n"
+        );
+        // The branch is here now, so making it again from the other remote fails in Git's words.
+        assert_eq!(to("main", None).await, Ok(()));
+        let taken = to("x", Some("origin/x")).await.unwrap_err();
+        assert_ne!(taken, uncommitted);
+    }
+
     #[test]
     fn a_list_longer_than_it_holds_is_cut_and_says_so() {
         let many = (0..MAX_FILES + 1).map(|n| format!("f{n}")).collect();
@@ -332,8 +489,10 @@ mod tests {
     #[test]
     fn the_server_listing_quotes_the_folder_and_reads_find_lines() {
         let script = find_script("/home/a b/it's");
-        assert!(script.starts_with("cd -- '/home/a b/it'\\''s' && find . -maxdepth 6"));
-        let list = found(b"./a.txt\n./src/b c.rs\n.\nnoise\n");
+        assert!(script.starts_with("cd -- '/home/a b/it'\\''s' || exit 1; depth=6;"));
+        assert!(script.contains("find . -maxdepth $depth "));
+        // A name that is not UTF-8 cannot be written into a message as it is, so it is left out.
+        let list = found(b"./a.txt\n./src/b c.rs\n.\nnoise\n./bad\xff.txt\n");
         assert_eq!(list.files, ["a.txt", "src/b c.rs"]);
     }
 
@@ -351,5 +510,6 @@ mod tests {
         assert_eq!(picture_of(&text), None);
         assert_eq!(picture_of(&folder.path().join("missing.png")), None);
         assert_eq!(picture_of(folder.path()), None);
+        assert_eq!(picture_of(Path::new("shot.PNG")), None);
     }
 }

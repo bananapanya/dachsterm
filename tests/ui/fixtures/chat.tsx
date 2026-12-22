@@ -26,6 +26,8 @@ declare global {
     __git: GitRefs | null;
     /** Why switching branches fails, or empty when it works. */
     __checkoutProblem: string;
+    /** How long a switch of branch takes, in ms, for what is done meanwhile. */
+    __checkoutDelay: number;
   }
 }
 window.__chat = { calls: [] };
@@ -39,6 +41,7 @@ window.__git = {
   truncated: false,
 };
 window.__checkoutProblem = '';
+window.__checkoutDelay = 0;
 /** A red dot, for an attachment that is a picture. */
 const picture =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -94,6 +97,8 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         return window.__git;
       }
       if (command === 'chat_checkout') {
+        const wait = window.__checkoutDelay;
+        if (wait) await new Promise((done) => setTimeout(done, wait));
         if (window.__checkoutProblem) throw window.__checkoutProblem;
         const branch = `refs/heads/${plain.branch as string}`;
         const git = window.__git!;

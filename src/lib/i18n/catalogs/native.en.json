@@ -1470,5 +1470,6 @@
   "native.installLocation.relaunchFailed": "The app was moved to the Applications folder but could not restart. Open DachsTerm from Applications.",
   "native.approval.theUserRejectedAndSaid": "User rejected and said: {note}",
   "native.workplace.uncommittedChangesAreInTheWay": "Uncommitted changes are in the way. Commit or stash them first.",
-  "native.workplace.couldNotSwitchBranch": "Could not switch the branch. {detail}"
+  "native.workplace.couldNotSwitchBranch": "Could not switch the branch. {detail}",
+  "native.workplace.switchingTookTooLong": "Switching the branch took too long. Check the repository and try again."
 }

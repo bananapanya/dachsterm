@@ -117,20 +117,32 @@ export async function checkLocalChats({ page, directory, relaunch }) {
     console.log(`PASS ${program}: a local chat answers in the real app`);
   }
 
-  // AC.5 on claude, whose default mode asks before a command that writes.
+  // AC.5 on claude, whose default mode asks before a command that writes. This machine's own
+  // rules for claude may run the command unasked (an allow rule for its shell tool); the app
+  // leaves those rules alone, and there is then nothing to refuse here. The messages are sent
+  // either way, since the steps below look for them.
   const note = path.join(folder, 'note.txt');
   let pane = await openChat(page, 'claude', folder);
   await send(pane, NOTE);
   const card = pane.getByRole('group', { name: /승인 요청/ });
-  await card.getByRole('button', { name: '거부', exact: true }).click({ timeout: TURN });
+  const deny = card.getByRole('button', { name: '거부', exact: true });
+  await expect
+    .poll(async () => (await deny.count()) > 0 || existsSync(note), { timeout: TURN })
+    .toBe(true);
+  const asks = (await deny.count()) > 0;
+  if (asks) await deny.click();
   await settled(pane);
-  expect(existsSync(note)).toBe(false);
+  if (asks) expect(existsSync(note)).toBe(false);
   // The same request again would be answered from the refusal above, so it is asked anew.
   await send(pane, AGAIN);
-  await card.getByRole('button', { name: '이번만 허용' }).click({ timeout: TURN });
+  if (asks) await card.getByRole('button', { name: '이번만 허용' }).click({ timeout: TURN });
   await settled(pane);
   await expect.poll(() => existsSync(note), { timeout: 30_000 }).toBe(true);
-  console.log('PASS claude: a refused command did not run, an allowed one did');
+  console.log(
+    asks
+      ? 'PASS claude: a refused command did not run, an allowed one did'
+      : "SKIP claude: this machine's own claude rules run the command unasked, so none was refused",
+  );
 
   // AC.12: sent messages come back with the arrow keys, and the conversation can be searched.
   const prompt = pane.getByRole('textbox', { name: '프롬프트' });
