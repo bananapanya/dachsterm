@@ -395,6 +395,7 @@
   "native.format.windowsExecutable": "Windows executable",
   "native.format.word972003Document": "Word 97-2003 document",
   "native.format.zipArchive": "ZIP compression",
+  "native.ftp.hiddenNameUnknown": "The server does not say whether a hidden file with this name exists, so the operation was stopped to avoid overwriting it.",
   "native.ftp.aNewDestinationItemAppeared": "Copying... destination item has been created.",
   "native.ftp.absolutePathIsRequired": "Absolute path is required.",
   "native.ftp.cannotCompleteTransferWithoutOverwriting": "Cannot complete without overwriting the local target.",

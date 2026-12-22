@@ -395,6 +395,7 @@
   "native.format.windowsExecutable": "Windows 실행 파일",
   "native.format.word972003Document": "Word 97-2003 문서",
   "native.format.zipArchive": "ZIP 압축",
+  "native.ftp.hiddenNameUnknown": "이 이름의 숨김 파일이 이미 있는지 서버가 알려 주지 않아, 덮어쓰지 않도록 작업을 멈췄습니다.",
   "native.ftp.aNewDestinationItemAppeared": "복사 중 대상 항목이 생겼습니다.",
   "native.ftp.absolutePathIsRequired": "절대 경로가 필요합니다.",
   "native.ftp.cannotCompleteTransferWithoutOverwriting": "로컬 대상을 덮어쓰지 않고 완료할 수 없습니다.",

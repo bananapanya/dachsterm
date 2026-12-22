@@ -75,6 +75,7 @@
     "format": "prettier --write src scripts tests *.ts *.js *.json src-tauri/*.json src-tauri/capabilities/*.json",
     "format:check": "prettier --check src scripts tests *.ts *.js *.json src-tauri/*.json src-tauri/capabilities/*.json",
     "probe:ftp": "node scripts/run-ftp.mjs",
+    "probe:ftp-hidden": "node scripts/run-vsftpd.mjs",
     "probe:prompt-branch": "node scripts/probe-prompt-branch.mjs",
     "probe:folder-cd": "node scripts/probe-folder-cd.mjs",
     "probe:endurance": "node scripts/run-endurance.mjs",

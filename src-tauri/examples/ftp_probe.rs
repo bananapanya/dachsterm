@@ -1,3 +1,5 @@
+#[path = "queue/hidden_names.rs"]
+mod hidden_names;
 #[path = "queue/checks.rs"]
 mod queue_checks;
 use dachsterm::{
@@ -65,11 +67,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let store = Arc::new(Store::open(&root.path().join("sessions.db"))?);
     let manager = Arc::new(Connections::default());
-    for (protocol, port, encoding) in [
-        ("ftp", env("FTP_PORT"), "utf-8"),
-        ("ftps", env("FTPS_PORT"), "utf-8"),
-        ("ftp", env("FTP_LEGACY_PORT"), "euc-kr"),
-    ] {
+    // `npm run probe:ftp-hidden`: vsftpd, for the dot files only.
+    let hiding = std::env::var("DACHSTERM_FTP_HIDING_PORT").ok();
+    let servers = match hiding.clone() {
+        Some(port) => vec![("ftp", port, "utf-8")],
+        None => vec![
+            ("ftp", env("FTP_PORT"), "utf-8"),
+            ("ftps", env("FTPS_PORT"), "utf-8"),
+            ("ftp", env("FTP_LEGACY_PORT"), "euc-kr"),
+        ],
+    };
+    for (protocol, port, encoding) in servers {
         let profile = store.save(
             Profile {
                 id: String::new(),
@@ -125,6 +133,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let id = connect(&manager, &store, profile.clone(), env("FTP_PASSWORD")).await?;
         println!("CHECK {protocol}/{encoding}: connected");
+        hidden_names::run(manager.clone(), &id).await?;
+        if hiding.is_some() {
+            continue;
+        }
         queue_checks::run(manager.clone(), &id, "/").await?;
         let session = manager.ftp_session(&id)?;
         let directory = format!("/한글 {}", uuid::Uuid::new_v4());

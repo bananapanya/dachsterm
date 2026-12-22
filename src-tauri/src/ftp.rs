@@ -168,7 +168,10 @@ pub async fn run(
     Ok(())
 }
 mod listing;
-pub use listing::{change, exists, list};
+mod presence;
+pub use listing::{change, list};
+pub use presence::exists;
+pub(crate) use presence::{Found, find};
 
 pub(crate) async fn transfer_source(
     session: &Session,

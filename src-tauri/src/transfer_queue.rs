@@ -88,6 +88,7 @@ fn policy(value: &str) -> Result<()> {
         Err(Msg::NATIVE_TRANSFER_QUEUE_INVALID_CONFLICT_POLICY.into())
     }
 }
+mod ftp_meta;
 mod ledger;
 mod paths;
 mod same_names;
@@ -604,38 +605,7 @@ impl<'a> Backend<'a> {
                 Err(e) => Err(sftp::failure(e)),
             }
         } else {
-            let (parent, name) = path
-                .rsplit_once('/')
-                .ok_or(Msg::NATIVE_TRANSFER_QUEUE_REMOTE_PATH_ERROR.text())?;
-            let parent = if parent.is_empty() { "/" } else { parent };
-            let listing = self.listing(parent).await?;
-            if listing.path.trim_end_matches('/') != parent.trim_end_matches('/') {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_FTP_PATH_IS_INTERPRETED_AS.into());
-            }
-            if let Some(e) = listing.entries.into_iter().find(|e| e.name == name) {
-                let source = if !e.directory && !e.symlink {
-                    let mut ftp = self.ftp.as_ref().unwrap().open().await?;
-                    let size = ftp.size(path).await.map_err(ftp::failure)? as u64;
-                    let modified = ftp
-                        .mdtm(path)
-                        .await
-                        .map_err(|_| {
-                            Msg::NATIVE_TRANSFER_QUEUE_FTP_TRANSFER_REQUIRES_SIZE_MDTM.text()
-                        })?
-                        .to_string();
-                    let _ = ftp.quit().await;
-                    Some(Source { size, modified })
-                } else {
-                    None
-                };
-                Ok(Some(Metadata {
-                    directory: e.directory,
-                    link: e.symlink,
-                    source,
-                }))
-            } else {
-                Ok(None)
-            }
+            ftp_meta::find(self.ftp.as_ref().unwrap(), path).await
         }
     }
     async fn remote_guard(&self, path: &str, include_leaf: bool) -> Result<()> {
