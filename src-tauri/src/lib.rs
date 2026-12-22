@@ -113,6 +113,7 @@ mod test_channel;
 pub mod transfer_queue;
 pub mod tunnels;
 pub mod ui_text;
+mod update_mark;
 mod updates;
 pub mod vault;
 #[cfg(windows)]

@@ -34,10 +34,24 @@ macOS 26.5(Apple Silicon). 저장소 키 대신 scratchpad의 일회용 시험 �
 
 시험 뒤 고친 것(실제 앱에서 재실행하지 않음): 실패 문구 중복 제거(`separateError`, 단위 테스트), 안내 문구 "설치할 수 있는 새 버전: <버전>"(조사 문제), 설치 버튼을 `primary`로.
 
+## 앱 아이콘 표시 (2026-12-22, `bee27e21` 위 `feat/cg6-dock-update-mark` 미커밋 트리)
+
+새 버전을 알고 있는 동안(`available`·`downloading`·`ready`·`installing`) 앱 아이콘에 표시를 붙인다. macOS는 Dock 배지 `↑`, Windows는 메인 창 작업 표시줄 단추의 오버레이(파란 원 위 흰 화살표, 코드로 그린 32px RGBA)다. `update_check`·`update_download`·`update_install`이 끝날 때마다 `update_mark.rs`가 상태에 맞춘다. 웹뷰에 새 명령이나 권한은 없다.
+
+macOS 27.2(Apple Silicon). 식별자 `app.dachsterm.updatetest`, 버전 0.5.1, 엔드포인트 `http://127.0.0.1:8765/latest.json`(Python `http.server`)으로 덮어쓴 배포 빌드(`npm run tauri -- build --bundles app --config <덮어쓰기>`, ad hoc 서명)를 `open -n`으로 실행했다. Dock 배지는 `lsappinfo info -long <ASN>`의 `StatusLabel`로 읽었다.
+
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| 새 버전 발견 | `latest.json`이 9.9.9인 채로 실행 | 23:38:14 시작 → 23:38:24 `GET /latest.json` → `"StatusLabel"={ "label"="↑" }` |
+| 새 버전 없음 | `latest.json`을 0.5.1로 바꾸고 앱 메뉴 **업데이트 확인…**(System Events) | 23:38:48 `GET /latest.json` → `"StatusLabel"={ "label"=kCFNULL }` |
+
+자동 검사: `cargo test --workspace --locked` 1,248+105+1 통과(표시할 상태 판정, 오버레이 픽셀), `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo fmt --all --check` 통과. 내려받기·설치 중의 표시 유지와 실패 뒤 사라짐은 상태 판정 단위 테스트로만 확인했고 실제 앱에서는 보지 않았다.
+
 ## 남은 확인
 
 - 서명된 시험 빌드로 파일과 API 요청을 각각 편집하고 설치가 차단되는지 확인한다. 저장 후 다운로드 도중 설정을 닫고 앱을 계속 쓸 수 있는지, 다시 설정을 열어 받은 버전을 설치하면 한 번만 재시작하는지 확인한다.
 - **Windows NSIS 실제 설치**: 대기. 이 Mac에는 Windows 대상 Rust 표준 라이브러리도 없어 `#[cfg(windows)]` 경로(`on_before_exit`에서 세션 정리)는 컴파일조차 확인하지 못했다. Windows에서 `cargo clippy`로 컴파일을 확인하고, 위와 같은 방식으로 0.5.1 → 0.5.2 NSIS 설치(passive 설치 창, 다시 시작, 서명 없는 설치 파일의 SmartScreen 표시 여부)를 확인한다.
+- **Windows 작업 표시줄 오버레이**: 대기. `update_mark.rs`의 `#[cfg(windows)]` 분기(`set_overlay_icon`)는 이 Mac에서 컴파일하지 못했다(`cargo check --target x86_64-pc-windows-msvc`가 `ring` 빌드에서 실패). Windows에서 `cargo clippy`로 컴파일을 확인하고, 시험 빌드로 새 버전을 찾았을 때 작업 표시줄 단추에 표시가 붙고 밝은·어두운 작업 표시줄에서 보이는지, 새 버전이 없으면 사라지는지 확인한다.
 - macOS 설치 경로에서 열린 SSH·로컬 탭이 닫히고 세션 로그가 저장되는지(위 첫 시도는 사용자 종료로 보인다).
 - 브라우저로 받은 DMG에서 처음 설치할 때의 Gatekeeper 확인(격리 속성 있음). 이 시험의 0.5.1은 로컬 빌드라 격리 속성이 없었다.
 - ad hoc 서명이 바뀐 새 번들이 이전 버전이 저장한 Keychain 항목을 읽을 때 접근 확인 창이 뜨는지. 이 시험에는 저장한 인증정보가 없었다.
