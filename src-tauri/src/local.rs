@@ -19,6 +19,7 @@ use std::{
 };
 use tauri::{State, ipc::Channel};
 use tokio::sync::{Notify, mpsc, watch};
+mod starting;
 
 #[derive(Clone, Serialize)]
 pub struct Target {
@@ -89,6 +90,8 @@ pub struct Locals {
     closing: AtomicBool,
     targets: Mutex<HashMap<String, Target>>,
     entries: Mutex<HashMap<String, Arc<Control>>>,
+    /// Taken after `entries` where both are needed.
+    starting: Mutex<starting::Tabs>,
 }
 impl Locals {
     pub(crate) fn target(&self, id: &str) -> Result<Target> {
@@ -369,14 +372,7 @@ pub async fn local_open(
         c.tab
     });
     tauri::async_runtime::spawn_blocking(move || {
-        // Serialize startup with insertion so duplicate IDs cannot orphan a process.
-        let mut entries = locals.entries.lock().unwrap();
-        if locals.closing.load(Ordering::SeqCst) {
-            return Err(Msg::NATIVE_LOCAL_APPLICATION_IS_CLOSING.into());
-        }
-        if entries.contains_key(&id) || entries.len() >= 32 {
-            return Err(Msg::NATIVE_LOCAL_LOCAL_TERMINAL_ID_IS_DUPLICATED.into());
-        }
+        let starting = locals.starting(&id)?;
         let pair = native_pty_system()
             .openpty(dimensions)
             .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_PTY.text())?;
@@ -420,8 +416,7 @@ pub async fn local_open(
             &format!("local:{}", target.id),
             &target.name,
         );
-        entries.insert(id.clone(), control.clone());
-        drop(entries);
+        starting.opened(&control)?;
         let exit_control = control.clone();
         std::thread::spawn(move || {
             let _ = child.wait();
@@ -552,9 +547,7 @@ pub fn local_ack(state: State<AppState>, id: String, seq: u64) -> Result<()> {
 }
 #[tauri::command]
 pub fn local_close(state: State<AppState>, id: String) {
-    if let Ok(c) = state.locals.control(&id) {
-        c.stop();
-    }
+    state.locals.close(&id);
 }
 
 #[cfg(test)]

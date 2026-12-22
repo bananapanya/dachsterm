@@ -61,6 +61,8 @@ struct State {
 pub struct Transfers {
     state: Mutex<State>,
     store: Mutex<Option<Arc<Store>>>,
+    /// Held while a record is written; see `ledger`.
+    writing: Mutex<()>,
 }
 
 #[derive(Serialize)]
@@ -86,6 +88,7 @@ fn policy(value: &str) -> Result<()> {
         Err(Msg::NATIVE_TRANSFER_QUEUE_INVALID_CONFLICT_POLICY.into())
     }
 }
+mod ledger;
 mod paths;
 mod same_names;
 pub use paths::component;
@@ -114,91 +117,6 @@ fn overlaps(a: &str, b: &str) -> bool {
 }
 
 impl Transfers {
-    fn persist(&self, r: &Record) -> Result<()> {
-        let value = serde_json::to_string(r).map_err(failure::disk)?;
-        if value.len() > MAX_RECORD {
-            return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_LOG_HAS_EXCEEDED_THE.into());
-        }
-        if let Some(store) = self.store.lock().unwrap().as_ref() {
-            let key = format!("queue:{}", r.root.view.id);
-            if store.queue_bytes_except(&key)? + value.len() > MAX_TOTAL_RECORD {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_QUEUE_LOG_IS_CAPPED.into());
-            }
-            store.set_setting(&key, &value)?;
-        }
-        Ok(())
-    }
-    pub fn recover(&self, store: Arc<Store>) -> Result<()> {
-        if store.queue_bytes()? > MAX_TOTAL_RECORD {
-            return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_LOG_HAS_EXCEEDED.into());
-        }
-        let values = store.queue_records()?;
-        if values.len() > MAX_JOBS {
-            return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_HAS_EXCEEDED_THE.into());
-        }
-        let mut recovered = Vec::new();
-        let mut total = 0;
-        for (key, value) in values {
-            if value.len() > MAX_RECORD {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_RESTORE_LOG_SIZE_EXCEEDED.into());
-            }
-            let mut r: Record = if key.starts_with("transfer:") {
-                let p: Plan = serde_json::from_str(&value).map_err(|_| {
-                    Msg::NATIVE_TRANSFER_QUEUE_UNABLE_TO_INTERPRET_PREVIOUS_TRANSFER.text()
-                })?;
-                Record {
-                    version: 1,
-                    root: p.clone(),
-                    policy: "error".into(),
-                    scanned: true,
-                    nodes: vec![Node {
-                        local: p.local.clone(),
-                        remote: p.remote.clone(),
-                        plan: p,
-                        directory: false,
-                        state: "pending".into(),
-                        target: None,
-                        prepared: true,
-                        error: String::new(),
-                    }],
-                    order: recovered.len() as u64,
-                    legacy: true,
-                }
-            } else {
-                serde_json::from_str(&value).map_err(|_| {
-                    Msg::NATIVE_TRANSFER_QUEUE_UNABLE_TO_INTERPRET_TRANSFER_QUEUE.text()
-                })?
-            };
-            validate_record(&r)?;
-            total += r.nodes.len();
-            if total > MAX_ALL_NODES {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_RESTORE_QUEUE_ITEM_LIMIT_EXCEEDED.into());
-            }
-            if !terminal(&r.root.view.status) && r.root.view.status != "cancelled" {
-                r.root.view.status = "paused".into();
-                r.root.view.message =
-                    Msg::NATIVE_TRANSFER_QUEUE_RESTART_RECOVERY_CLICK_RETRY_TO.into();
-            }
-            recovered.push(Job {
-                record: r,
-                cancel: watch::channel(false).0,
-                requested: String::new(),
-                current: None,
-            });
-        }
-        let mut state = self.state.lock().unwrap();
-        if !state.jobs.is_empty() {
-            return Err(Msg::NATIVE_TRANSFER_QUEUE_CANNOT_RECOVER_WHILE_A_TRANSFER.into());
-        }
-        *self.store.lock().unwrap() = Some(store.clone());
-        // Persist the migration before deleting each old record.
-        for job in &recovered {
-            self.persist(&job.record)?;
-            store.remove_setting(&format!("transfer:{}", job.record.root.view.id))?;
-        }
-        state.jobs = recovered;
-        Ok(())
-    }
     pub fn list(&self) -> Vec<Transfer> {
         let state = self.state.lock().unwrap();
         let mut jobs: Vec<_> = state.jobs.iter().collect();
@@ -270,7 +188,8 @@ impl Transfers {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_SELECTION_IS_BETWEEN1_AND.into());
         }
         let c = connections.control(&connection)?;
-        let mut state = self.state.lock().unwrap();
+        let writing = self.writing.lock().unwrap();
+        let state = self.state.lock().unwrap();
         if state.jobs.len() + roots.len() > MAX_JOBS {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_THE_QUEUE_HOLDS_A_MAXIMUM.into());
         }
@@ -282,6 +201,7 @@ impl Transfers {
             .map(|j| target_key(&j.record.root))
             .collect();
         let order = state.jobs.iter().map(|j| j.record.order).max().unwrap_or(0);
+        drop(state);
         for (remote, local) in roots {
             remote_path(&remote)?;
             local_path(&local)?;
@@ -330,13 +250,14 @@ impl Transfers {
             store.save_queue_records(&records.collect::<Result<Vec<_>>>()?, false)?;
         }
         let ids = created.iter().map(|r| r.root.view.id.clone()).collect();
-        state.jobs.extend(created.into_iter().map(|record| Job {
+        let jobs = created.into_iter().map(|record| Job {
             record,
             cancel: watch::channel(false).0,
             requested: String::new(),
             current: None,
-        }));
-        drop(state);
+        });
+        self.state.lock().unwrap().jobs.extend(jobs);
+        drop(writing);
         self.kick(connections);
         Ok(ids)
     }
@@ -348,14 +269,13 @@ impl Transfers {
         {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_INVALID_QUEUE_OPERATION.into());
         }
-        let mut s = self.state.lock().unwrap();
+        let _writing = self.writing.lock().unwrap();
         for id in ids {
-            if !s.jobs.iter().any(|j| &j.record.root.view.id == id) {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.into());
-            }
+            self.job(id, |_| ())?;
         }
         for id in ids {
             if action == "first" {
+                let s = self.state.lock().unwrap();
                 let index = s
                     .jobs
                     .iter()
@@ -368,46 +288,45 @@ impl Transfers {
                 ordered.sort_by_key(|&i| s.jobs[i].record.order);
                 ordered.retain(|&i| i != index);
                 ordered.insert(0, index);
+                let mut records: Vec<_> =
+                    ordered.iter().map(|&i| s.jobs[i].record.clone()).collect();
+                drop(s);
+                for (order, r) in records.iter_mut().enumerate() {
+                    r.order = order as u64;
+                }
                 if let Some(store) = self.store.lock().unwrap().as_ref() {
-                    let records = ordered.iter().enumerate().map(|(order, &i)| {
-                        let mut r = s.jobs[i].record.clone();
-                        r.order = order as u64;
-                        let value = serde_json::to_string(&r).map_err(failure::disk)?;
+                    let records = records.iter().map(|r| {
+                        let value = serde_json::to_string(r).map_err(failure::disk)?;
                         Ok((format!("queue:{}", r.root.view.id), value))
                     });
                     store.save_queue_records(&records.collect::<Result<Vec<_>>>()?, true)?;
                 }
-                for (order, i) in ordered.into_iter().enumerate() {
-                    s.jobs[i].record.order = order as u64;
+                for r in &records {
+                    // One that was discarded meanwhile has no place left to change.
+                    let _ = self.job(&r.root.view.id, |j| j.record.order = r.order);
                 }
                 continue;
-            }
-            let j = s
-                .jobs
-                .iter_mut()
-                .find(|j| &j.record.root.view.id == id)
-                .unwrap();
-            if terminal(&j.record.root.view.status) {
-                continue;
-            }
-            if j.record.root.view.status == "discarding" {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_CLEANING_UP_PARTIAL_FILES.into());
             }
             let status = if action == "pause" {
                 "paused"
             } else {
                 "cancelled"
             };
-            if active(&j.record.root.view.status) {
-                j.requested = status.into();
-                j.cancel.send_replace(true);
-            } else {
-                let mut r = j.record.clone();
+            let waiting = self.job(id, |j| match j.record.root.view.status.as_str() {
+                "completed" => Ok(None),
+                "discarding" => Err(Msg::NATIVE_TRANSFER_QUEUE_CLEANING_UP_PARTIAL_FILES.into()),
+                "running" | "scanning" => {
+                    j.requested = status.into();
+                    j.cancel.send_replace(true);
+                    Ok(None)
+                }
+                _ => Ok::<_, String>(Some(j.record.clone())),
+            })??;
+            if let Some(mut r) = waiting {
                 r.root.view.status = status.into();
                 r.root.view.message =
                     Msg::NATIVE_TRANSFER_QUEUE_PARTIAL_FILES_AND_EMPTY_FOLDERS.into();
-                self.persist(&r)?;
-                j.record = r;
+                self.replace(r)?;
             }
         }
         Ok(())
@@ -419,33 +338,30 @@ impl Transfers {
         profile: String,
         connection: Option<String>,
     ) -> Result<()> {
-        let mut s = self.state.lock().unwrap();
-        let j = s
-            .jobs
-            .iter_mut()
-            .find(|j| j.record.root.view.id == id)
-            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.text())?;
+        let writing = self.writing.lock().unwrap();
+        let mut r = self.record(&id)?;
         if !matches!(
-            j.record.root.view.status.as_str(),
+            r.root.view.status.as_str(),
             "paused" | "failed" | "cancelled"
         ) {
             return Err(Msg::NATIVE_TRANSFER_QUEUE_CANNOT_RESUME_IN_THIS_STATE.into());
         }
-        let connection = connection.unwrap_or_else(|| j.record.root.view.connection_id.clone());
-        check_connection(&connections, &j.record.root, &connection, &profile)?;
-        let mut r = j.record.clone();
+        let connection = connection.unwrap_or_else(|| r.root.view.connection_id.clone());
+        check_connection(&connections, &r.root, &connection, &profile)?;
         r.root.view.connection_id = connection;
         r.root.view.status = "queued".into();
         r.root.view.message = Msg::NATIVE_TRANSFER_QUEUE_USER_CONFIRMATION_RESUMING_PENDING.into();
-        self.persist(&r)?;
-        j.record = r;
-        j.requested.clear();
-        j.cancel.send_replace(false);
-        drop(s);
+        self.replace(r)?;
+        self.job(&id, |j| {
+            j.requested.clear();
+            j.cancel.send_replace(false);
+        })?;
+        drop(writing);
         self.kick(connections);
         Ok(())
     }
     fn kick(self: &Arc<Self>, connections: Arc<Connections>) {
+        let _writing = self.writing.lock().unwrap();
         let mut s = self.state.lock().unwrap();
         while s.active.len() < MAX_ACTIVE {
             let index = s
@@ -472,28 +388,6 @@ impl Transfers {
                 queue.worker(connections, id, rx).await;
             });
         }
-    }
-    fn update(&self, id: &str, edit: impl FnOnce(&mut Record)) -> Result<()> {
-        let mut s = self.state.lock().unwrap();
-        let other: usize = s
-            .jobs
-            .iter()
-            .filter(|j| j.record.root.view.id != id)
-            .map(|j| j.record.nodes.len())
-            .sum();
-        let j = s
-            .jobs
-            .iter_mut()
-            .find(|j| j.record.root.view.id == id)
-            .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.text())?;
-        let mut r = j.record.clone();
-        edit(&mut r);
-        if other + r.nodes.len() > MAX_ALL_NODES {
-            return Err(Msg::NATIVE_TRANSFER_QUEUE_THE_TOTAL_NUMBER_OF_QUEUE.into());
-        }
-        self.persist(&r)?;
-        j.record = r;
-        Ok(())
     }
     fn record(&self, id: &str) -> Result<Record> {
         self.state
@@ -531,8 +425,8 @@ impl Transfers {
             }
         }.await;
         {
-            let mut s = self.state.lock().unwrap();
-            if let Some(j) = s.jobs.iter_mut().find(|j| j.record.root.view.id == id) {
+            let _writing = self.writing.lock().unwrap();
+            let ended = self.job(&id, |j| {
                 j.record.root.view.status = if result.is_ok() {
                     "completed".into()
                 } else if !j.requested.is_empty() {
@@ -552,14 +446,19 @@ impl Transfers {
                 j.record.root.view.message = result.err().unwrap_or_else(|| {
                     Msg::NATIVE_TRANSFER_QUEUE_TRANSFER_COMPLETED_COMPLETED_ITEMS_WILL.into()
                 });
-                if let Err(e) = self.persist(&j.record) {
+                j.record.clone()
+            });
+            if let Ok(record) = ended
+                && let Err(e) = self.persist(&record)
+            {
+                let _ = self.job(&id, |j| {
                     j.record.root.view.status = "failed".into();
                     j.record.root.view.message =
                         Msg::NATIVE_TRANSFER_QUEUE_FAILED_TO_SAVE_RECOVERY_RECORD
                             .format(&[("e", &e)]);
-                }
+                });
             }
-            s.active.remove(&id);
+            self.state.lock().unwrap().active.remove(&id);
         }
         self.kick(connections);
     }
@@ -1355,18 +1254,15 @@ impl Transfers {
         connection: &str,
     ) -> Result<()> {
         let r = {
-            let mut s = self.state.lock().unwrap();
-            let j = s
-                .jobs
-                .iter_mut()
-                .find(|j| j.record.root.view.id == id)
-                .ok_or(Msg::NATIVE_TRANSFER_QUEUE_NO_TRANSFER_TASKS.text())?;
-            if active(&j.record.root.view.status) || j.record.root.view.status == "queued" {
-                return Err(Msg::NATIVE_TRANSFER_QUEUE_FIRST_PAUSE_THE_TRANSFER.into());
-            }
-            let r = j.record.clone();
-            j.record.root.view.status = "discarding".into();
-            r
+            let _writing = self.writing.lock().unwrap();
+            self.job(id, |j| {
+                if active(&j.record.root.view.status) || j.record.root.view.status == "queued" {
+                    return Err(Msg::NATIVE_TRANSFER_QUEUE_FIRST_PAUSE_THE_TRANSFER.to_string());
+                }
+                let r = j.record.clone();
+                j.record.root.view.status = "discarding".into();
+                Ok(r)
+            })??
         };
         let result: Result<()> = async {
             if r.root.upload && r.root.view.status != "completed" {
@@ -1410,12 +1306,15 @@ impl Transfers {
                     }
                 }
             }
-            if let Some(store) = self.store.lock().unwrap().as_ref() {
-                store.remove_setting(&format!("queue:{id}"))?;
-            }
             Ok(())
         }
         .await;
+        // With the record: a new order written in between would bring it back.
+        let _writing = self.writing.lock().unwrap();
+        let result = result.and_then(|()| match self.store.lock().unwrap().as_ref() {
+            Some(store) => store.remove_setting(&format!("queue:{id}")),
+            None => Ok(()),
+        });
         let mut s = self.state.lock().unwrap();
         if result.is_ok() {
             s.jobs.retain(|j| j.record.root.view.id != id);
