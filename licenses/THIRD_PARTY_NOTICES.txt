@@ -43061,6 +43061,37 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
+========== cargo: jiff-core 1.1.1 (Unlicense OR MIT) ==========
+
+--- COPYING ---
+This project is dual-licensed under the Unlicense and MIT licenses.
+
+You may use this code under the terms of either license.
+
+--- LICENSE-MIT ---
+The MIT License (MIT)
+
+Copyright (c) 2015 Andrew Gallant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
 ========== cargo: jiff-static 0.2.39 (Unlicense OR MIT) ==========
 
 --- COPYING ---
@@ -43155,6 +43186,37 @@ THE SOFTWARE.
 
 
 ========== cargo: jiff 0.2.39 (Unlicense OR MIT) ==========
+
+--- COPYING ---
+This project is dual-licensed under the Unlicense and MIT licenses.
+
+You may use this code under the terms of either license.
+
+--- LICENSE-MIT ---
+The MIT License (MIT)
+
+Copyright (c) 2015 Andrew Gallant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+========== cargo: jiff 1.1.1 (Unlicense OR MIT) ==========
 
 --- COPYING ---
 This project is dual-licensed under the Unlicense and MIT licenses.
@@ -65634,7 +65696,7 @@ THE SOFTWARE.
    limitations under the License.
 
 
-========== cargo: russh-sftp 3.0.1 (Apache-2.0) ==========
+========== cargo: russh-sftp 4.0.0 (Apache-2.0) ==========
 
 --- LICENSE ---
                                  Apache License
@@ -79874,9 +79936,9 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
 
 
-========== cargo: suppaftp 12.2.1 (MIT OR Apache-2.0) ==========
+========== cargo: suppaftp 13.1.0 (MIT OR Apache-2.0) ==========
 
---- https://raw.githubusercontent.com/veeso/suppaftp/18e0a88b0047dcffbf778c59ed5900b7e19251db/LICENSE-APACHE ---
+--- https://raw.githubusercontent.com/veeso/suppaftp/6238c84db44921b3c76b19bfe81345ba315434cf/LICENSE-APACHE ---
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -80080,7 +80142,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
    limitations under the License.
 
 
---- https://raw.githubusercontent.com/veeso/suppaftp/18e0a88b0047dcffbf778c59ed5900b7e19251db/LICENSE-MIT ---
+--- https://raw.githubusercontent.com/veeso/suppaftp/6238c84db44921b3c76b19bfe81345ba315434cf/LICENSE-MIT ---
 Copyright (c) 2015 The rust-ftp Developers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
