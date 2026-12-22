@@ -29,7 +29,7 @@ test('the run graph draws subagents side by side and one inside another, with th
   await page.goto('/tests/ui/fixtures/chat.html');
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
   await emit(page, [
-    { kind: 'started', session: 's', model: 'claude-opus-5-5' },
+    { kind: 'started', session: 's', model: 'claude-opus-5-5', cwd: '' },
     capabilities,
     started('a', 'Explore', '결제 모듈 탐색', null),
     started('b', 'Plan', '테스트 계획', null),
@@ -82,7 +82,10 @@ test('without subagents the panel says which agents there are instead of a graph
 }) => {
   await page.goto('/tests/ui/fixtures/chat.html');
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
-  await emit(page, [{ kind: 'started', session: 's', model: 'claude-opus-5-5' }, capabilities]);
+  await emit(page, [
+    { kind: 'started', session: 's', model: 'claude-opus-5-5', cwd: '' },
+    capabilities,
+  ]);
   await page.getByRole('button', { name: '에이전트 0' }).click();
   await expect(page.getByRole('dialog', { name: '서브에이전트' })).toContainText(
     '아직 서브에이전트가 없습니다.',

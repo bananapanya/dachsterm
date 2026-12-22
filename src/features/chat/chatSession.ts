@@ -3,14 +3,16 @@ import { Channel } from '@tauri-apps/api/core';
 import { resumeLine } from '../../lib/agentResume';
 import { call, errorText } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
-import { oneAtATime } from '../../lib/oneAtATime';
 import { currentSign } from '../../lib/signRequests';
-import { ChatAnswers } from './chatAnswers';
+import { ChatAnswers, type Asked } from './chatAnswers';
 import { readablePath, withAttachments, type ChatAttachment } from './chatAttachments';
 import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
 import { ChatNotifier } from './chatNotifier';
+import { ChatMoves } from './chatMoves';
+import { ChatSettings } from './chatSettings';
 import { ChatView } from './chatView';
+import { ChatWorkplace } from './chatWorkplace';
 import type { ChatHandover, ChatOrigin, ChatPlace } from './chatPlace';
 import type { ChatProgram } from './chatPlaces';
 import {
@@ -45,6 +47,8 @@ export class ChatSession {
   private reopening: boolean;
   /** The session the next start continues, empty for a new conversation. */
   private resume: string;
+  /** The conversation began in this chat, so going back to its first message starts it anew. */
+  private readonly fresh: boolean;
   /** Its own login, which forwards the agent and Git credentials; their notices join the chat. */
   readonly link = new LoginLink(linkCommands(), (text) => this.notice(text, 'info'));
   /** Text handed to the prompt box, which the user sends or not. */
@@ -54,13 +58,16 @@ export class ChatSession {
   private state = initialChat;
   private readonly notifier = new ChatNotifier();
   /** The answers to the agent's approvals, and what the user allowed "for this chat". */
-  private readonly answers = new ChatAnswers({
+  private readonly asked: Asked = {
     id: () => this.id,
     live: () => this.live(),
     state: () => this.state,
     set: (next) => this.set(next),
-  });
+  };
+  private readonly answers = new ChatAnswers(this.asked);
   answer = this.answers.answer;
+  /** The folder's Git branches and the files a message can name (AC.13). */
+  readonly work = new ChatWorkplace(this.asked, () => this.state.cwd || this.folder);
   /** Whether the backend has the agent, so a new connection attaches rather than starts. */
   private started = false;
   /** The SSH connection the agent is reached through now. */
@@ -73,7 +80,8 @@ export class ChatSession {
 
   constructor(
     readonly place: ChatPlace,
-    readonly folder = '',
+    /** The folder it was opened in; empty is the login or home folder. `moveTo` changes it. */
+    public folder = '',
     readonly program: ChatProgram = 'claude',
     /** The mode, model and effort it starts with (AC.6). */
     readonly startWith: ChatStart = plainStart,
@@ -82,6 +90,7 @@ export class ChatSession {
     this.id = origin?.id ?? crypto.randomUUID();
     this.reopening = !!origin?.reopen;
     this.resume = origin?.session ?? '';
+    this.fresh = !this.resume && !this.reopening;
     this.state = { ...this.state, session: this.resume };
     this.link.subscribe(this.follow);
   }
@@ -158,17 +167,43 @@ export class ChatSession {
    * full. The old agent, if any is left, is closed first; the conversation stays on screen.
    */
   continueChat = async () => {
-    if (this.closed || !this.state.session) return;
+    if (!this.closed && this.state.session) await this.restart(this.state.session);
+  };
+
+  /**
+   * Ends the agent, if one is left, and starts one that continues `resume`. False when it could
+   * not start; a start that waits for a login is not known to have failed.
+   */
+  private async restart(resume: string): Promise<boolean> {
     this.reading++;
+    // Nothing is sent or restarted again while the old agent closes. Its list of tasks goes with
+    // it: the new agent does not know the list's entries, so it would never bring it up to date.
+    this.set({ ...this.state, phase: 'starting', todos: [] });
     await call('chat_close', { id: this.id }).catch(() => {
       // An agent already gone has nothing to close.
     });
     this.started = false;
-    this.resume = this.state.session;
-    if (this.place.kind === 'local') return void this.start(null);
-    if (this.connection) return void this.start(this.connection);
+    this.resume = resume;
+    if (this.place.kind === 'local') return this.start(null);
+    if (this.connection) return this.start(this.connection);
     this.connect();
-  };
+    return true;
+  }
+
+  /** Going back in the conversation and moving to another folder (AC.13). */
+  private readonly moves = new ChatMoves(this.asked, {
+    closed: () => this.closed,
+    program: () => this.program,
+    fresh: () => this.fresh,
+    folder: () => this.folder,
+    setFolder: (folder) => void (this.folder = folder),
+    restart: (resume) => this.restart(resume),
+    draft: (text) => this.drafts.offer(text),
+    forget: () => this.work.forget(),
+  });
+  canRewind = this.moves.canRewind;
+  rewind = this.moves.rewind;
+  moveTo = this.moves.moveTo;
 
   /**
    * Hands the conversation to a terminal, between turns (design §4): the runner is closed and the
@@ -199,9 +234,10 @@ export class ChatSession {
       if (this.reading !== token) return;
       if (event.kind === 'ended' && event.reason === 'disconnected') return this.lost();
       this.state = applyChatEvent(this.state, event);
-      if (event.kind === 'textDelta') this.notifier.soon();
+      if (event.kind === 'textDelta' || event.kind === 'thinkingDelta') this.notifier.soon();
       else this.notifier.now();
       if (event.kind === 'logFull') void this.continueChat();
+      this.moves.saw(event);
       // Codex names its models only in a chat; the settings offer the last list (AC.6).
       if (event.kind === 'capabilities' && this.program === 'codex') rememberModels(event.models);
       if (
@@ -212,7 +248,9 @@ export class ChatSession {
         void this.answer(event.request, 'allow', { auto: true });
       // The context use changes with every turn; the agent answers in its own time.
       if (event.kind === 'turnFinished' || event.kind === 'capabilities')
-        void this.refreshContext();
+        void this.settings.refresh();
+      // The agent may have switched branches or made files during the turn.
+      if (event.kind === 'turnFinished' || event.kind === 'started') this.work.stale();
     };
     return channel;
   }
@@ -220,7 +258,10 @@ export class ChatSession {
   /** Starts the agent: on a server through `connection`, or on this PC when it is null. */
   private start(connection: string | null) {
     const { id, folder, program, startWith, resume } = this;
-    const args = { id, folder, program, start: { ...startWith, resume } };
+    // After going back, until the agent has replied from there, every start begins at that place:
+    // one that failed, or a move to another folder, must not bring back what was forgotten.
+    const at = this.state.rewound ? this.state.mark : '';
+    const args = { id, folder, program, start: { ...startWith, resume, at } };
     if (connection)
       return this.begin('chat_start', (onEvent) => ({ ...args, connection, onEvent }));
     return this.begin('chat_start_local', (onEvent) => ({ ...args, onEvent }));
@@ -230,20 +271,26 @@ export class ChatSession {
   private async begin(
     command: string,
     args: (onEvent: Channel<ChatEvent>) => Record<string, unknown>,
-  ) {
+  ): Promise<boolean> {
     this.set({ ...this.state, phase: 'starting' });
     // Taken before the channel, which cannot be made outside the desktop app.
     const token = this.reading + 1;
     try {
       await call(command, args(this.channel()));
       // Closed while starting: the backend had no chat to close then, so the agent is ended now.
-      if (this.closed) return void call('chat_close', { id: this.id }).catch(() => {});
+      if (this.closed) {
+        void call('chat_close', { id: this.id }).catch(() => {});
+        return true;
+      }
       this.started = true;
+      this.work.stale();
       if (this.reading === token && this.state.phase === 'starting')
         this.set({ ...this.state, phase: 'ready' });
+      return true;
     } catch (e) {
       if (this.reading === token)
         this.set(withNotice({ ...this.state, phase: 'ended' }, 'error', errorText(e)));
+      return false;
     }
   }
 
@@ -261,74 +308,18 @@ export class ChatSession {
     }
   }
 
-  /**
-   * One asking at a time: a chat read back from its log ends many turns at once, and each asking
-   * waits its turn behind the user's own messages. A failure is not worth a message in the
-   * conversation: the indicators just keep their last values.
-   */
-  private refreshContext = oneAtATime(
-    async () => {
-      await call('chat_context', { id: this.id }).catch(() => {});
-      await call('chat_usage', { id: this.id }).catch(() => {});
-    },
-    () => this.live(),
-  );
-
   /** Whether the agent can be reached now. */
   private live() {
     return this.started && (this.place.kind === 'local' || this.connection !== null);
   }
 
-  /** A request that changes a setting: `shown` at once, `undone` if the agent was not reached. */
-  private async request(
-    command: string,
-    args: Record<string, unknown>,
-    shown: Partial<ChatState> = {},
-    undone: Partial<ChatState> = {},
-  ) {
-    this.set({ ...this.state, ...shown });
-    try {
-      await call(command, { id: this.id, ...args });
-    } catch (e) {
-      // A phase shown for the request is taken back only if nothing else changed it meanwhile:
-      // a connection lost during the request must stay lost, to be connected again.
-      const { phase, ...rest } = undone;
-      const back = phase && this.state.phase === shown.phase ? { phase } : {};
-      this.set(withNotice({ ...this.state, ...rest, ...back }, 'error', errorText(e)));
-    }
-  }
-  private settable = () => this.live() && this.state.phase !== 'ended';
-
-  /** Changes the effort for the next turns. */
-  setEffort = async (level: string) => {
-    if (!this.settable()) return;
-    const undone = { effort: this.state.effort };
-    await this.request('chat_set_effort', { level }, { effort: level }, undone);
-  };
-
-  /** Ultracode runs as a short turn of its own, so it waits until no turn is running. */
-  setUltracode = async (on: boolean) => {
-    if (!this.live() || this.state.phase !== 'ready') return;
-    const undone = { ultracode: !on, phase: 'ready' } as const;
-    await this.request('chat_set_ultracode', { on }, { ultracode: on, phase: 'working' }, undone);
-  };
-
-  /** Changes the permission mode. The agent confirms it, or the chat says why not. */
-  setMode = async (mode: string) => {
-    if (this.settable()) await this.request('chat_set_mode', { mode });
-  };
-
-  /** Switches the model for the next turns. A refusal comes back as a problem in the chat. */
-  setModel = async (model: string) => {
-    if (!this.settable()) return;
-    await this.request('chat_set_model', { model }, { chosen: model }, { chosen: '' });
-  };
-
-  /** Stops the running turn. The agent stays for the next message. */
-  interrupt = async () => {
-    if (!this.live() || this.state.phase !== 'working') return;
-    await this.request('chat_interrupt', {}, { stopping: true }, { stopping: false });
-  };
+  /** The model, effort and permission mode, and stopping a turn. */
+  private readonly settings = new ChatSettings(this.asked);
+  setEffort = this.settings.setEffort;
+  setUltracode = this.settings.setUltracode;
+  setMode = this.settings.setMode;
+  setModel = this.settings.setModel;
+  interrupt = this.settings.interrupt;
 
   /** False when the message could not be handed over; the reason is in the conversation. */
   send = async (text: string, attachments: ChatAttachment[] = []) => {
@@ -336,7 +327,8 @@ export class ChatSession {
     if (!this.live() || !canSend(this.state) || (!text.trim() && !attachments.length)) return false;
     const before = this.state.phase;
     const names = attachments.map((a) => a.name);
-    this.set(withSent(this.state, text, names));
+    const pictures = attachments.flatMap((a) => a.picture ?? []);
+    this.set(withSent(this.state, text, names, undefined, pictures));
     try {
       const paths: string[] = [];
       const remote = this.place.kind === 'ssh';

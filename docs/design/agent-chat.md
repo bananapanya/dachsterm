@@ -159,6 +159,7 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
 | AC.9 | 재접속·앱 재시작 복원·이어가기·터미널로 열기·로그 상한 | **구현(2026-12-02).** Windows 실제 앱에서 재시작 뒤 지난 채팅을 같은 세션으로 이어감. 대기: 서버 채팅 재시작 복원·터미널로 열기 실측 |
 | AC.11 | SSH 키 서명·Git 자격 증명 전달(§9.3) | **구현(2026-12-02).** OpenSSH 픽스처와 가짜 `claude`로 서명·재연결 뒤 `git push` 성공(앱 경로). 대기: HTTPS 자격 증명 실측, 실제 CLI |
 | AC.12 | 사용성 보강: 대화에서 찾기, 보낸 메시지 다시 쓰기, 최신으로 이동, 긴 대화 창 내기, 코드 블록 복사, 턴 경과 시간, 리뷰에서 나온 결함 수정 | **구현(2026-12-22).** Vitest, Playwright(Chromium·WebKit), Rust 단위 테스트, Mac 실제 앱의 이 PC 채팅. 대기: Windows 실제 앱 |
+| AC.13 | 작업 화면: 작업 폴더·브랜치 칩, `@` 파일 지정, 명령 찾기, 추론 강도 칩, 컨텍스트 막대, 할 일 목록, 도구 종류·줄 단위 diff·생각 내용, 계획 카드·거부 사유·직접 입력 답, 그림 미리보기, 메시지 전으로 되돌리기(§9.9) | **구현(2026-12-23).** Vitest, Playwright, Mac 실제 앱에서 실제 `claude`로 확인. 대기: Windows, 서버 채팅, Codex 실제 CLI |
 | AC.10 | 문서·회귀·Mac 실기기 | **진행(2026-12-03).** 실제 CLI 검사(`probe:chat-live`)와 네이티브 채팅 검사(`test:chat-native`) 추가. 대기: 패키지된 앱, Mac 실기기, 사용자 안내서 |
 
 ## 7. 제외
@@ -227,6 +228,21 @@ engineering-rules §4는 제품 코드가 호출하지 않는 명령과 함수�
 - 승인 카드와 도구 호출(AC.12): `approvalAsked`가 도구 호출 ID(`call`)를 싣는다. 그 호출의 `toolFinished`가 오면 백엔드는 보관한 입력을 버리고 화면은 답하지 않은 카드를 닫는다. 도구 시작은 쓰던 답만 끝내고 다른 실행 중 도구와 대기 중 카드는 건드리지 않는다.
 - 진입점: §9.7을 따른다.
 - 모델 목록: `claude`는 `--help`의 별칭(`opus`, `sonnet`, `haiku`, `fable`)을 `agentOptions.ts`에 둔다. `codex`는 앱 서버의 `model/list`로 받는다(AC.6).
+
+### 9.9 작업 화면 (AC.13, 2026-12-23)
+
+편집기 확장의 채팅 화면에 있는 것 가운데 빠져 있던 것을 넣었다. 새 정규화 이벤트는 `started.cwd`, `thinkingDelta`, `toolStarted.body`, `approvalAsked.plan`, `todos`, `mark`다.
+
+- **작업 위치 명령은 채팅 ID로 받는다.** `chat_git_refs`·`chat_checkout`·`chat_files`(`chat/workplace.rs`)는 채팅 항목에서 Git 호스트(서버 채팅은 그 채팅의 연결, 이 PC는 앱이 찾은 git)를 정해 기존 `git_diff::refs`·`git_apply::apply`를 부른다. 화면은 연결 ID나 `Source`를 몰라도 되고, 채팅 기능이 Git 기능의 화면 코드를 import하지 않는다.
+- **브랜치 전환은 막히면 멈춘다.** 커밋하지 않은 변경이 막으면 이유만 알리고 stash·버리기는 하지 않는다. 턴 중에는 바꾸지 않는다(에이전트가 쓰는 파일이 바뀐다).
+- **작업 폴더 이동**은 에이전트를 끝내고 새 폴더에서 다시 시작하는 것이다. `claude` 2.1.354는 `--resume`이 다른 폴더에서도 같은 세션을 이으므로 대화를 잇고, `codex` 스레드는 시작한 폴더에 묶이므로 새 대화로 시작한다. 시작 명령이 실패하면 원래 폴더에서 원래 대화를 이어 다시 시작한다(`chatMoves.ts`). `claude` 2.1.16은 다른 폴더에서 `No conversation found with session ID`로 첫 메시지에서 끝난다(시작은 성공한다). 버전이나 오류 문구로 가르지 않고, 옮긴 뒤 답이 오기 전에 에이전트가 끝나면 원래 폴더로 돌아가 대화를 잇고 보낸 메시지를 입력창에 되돌린다.
+- **되돌리기는 대화만.** `claude`의 `--resume <세션> --resume-session-at <assistant 줄 uuid>`를 쓴다. 백엔드는 메인 에이전트의 assistant 줄마다 `mark{id}`를 보내고, 화면은 사용자 메시지마다 그 직전의 mark를 `after`로 기억한다. 되돌리면 `after` 위치에서 이어 가는 에이전트를 새로 시작한다. 이 채팅에서 시작한 대화의 첫 메시지는 새 대화로 시작한다. 파일 되돌리기(`--rewind-files`)는 쓰지 않는다: 서버 채팅과 Codex에서 같은 보장을 줄 수 없고, 사용자 파일을 앱이 되돌리는 일은 범위 밖이다. Codex에는 버튼을 보이지 않는다.
+- **할 일 목록**은 `TodoWrite`(전체 교체), `TaskCreate`/`TaskUpdate`(증분, 결과의 `#N`으로 ID를 맞춤), Codex `turn/plan/updated`(전체 교체)를 `chat/todos.rs`가 한 목록으로 만든다. 서브에이전트의 것은 메인 목록에 넣지 않는다.
+- **생각 내용**은 올 때만 보인다. `claude` 2.1.354의 `thinking_delta`는 글 없이 토큰 수만 오는 경우가 있어 비어 있으면 시간만 표시한다. Codex는 `item/reasoning/summaryTextDelta`·`textDelta`를 쓴다. 생각 하나에 16,000자까지 둔다.
+- **거부 사유**는 `claude`의 `can_use_tool` 응답 `message`로 간다(4,000자까지). Codex 승인 응답에는 글을 실을 자리가 없어 입력 칸을 보이지 않는다.
+- **줄 단위 diff**는 화면에서 LCS로 만든다(`chatDiff.ts`). 양쪽 줄 수의 곱이 40만을 넘으면 비교하지 않고 전부 빠지고 들어온 것으로 보인다. `MultiEdit`은 백엔드가 고친 곳들을 `⋯` 줄로 이어 보낸다.
+- **`@` 파일 목록**은 `git ls-files -co --exclude-standard`, 저장소가 아니면 깊이 6까지(서버는 `find`, 이 PC는 `ignore` 크레이트)로 2만 개까지 받는다. 화면은 한 번 받아 두고 턴이 끝나면 버린다.
+- **그림 미리보기**는 열린 채팅의 메모리에만 둔다. 백엔드가 12MiB 이하의 PNG·JPEG·GIF·WebP를 data URL로 주고 화면이 긴 변 320px JPEG로 줄인다. 저장하지 않으므로 다시 연 채팅에는 없다.
 
 ### 9.8 Codex 어댑터 (AC.3, 2026-11-10)
 

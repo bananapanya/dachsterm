@@ -10,7 +10,7 @@ const emit = (page: Page, events: ChatEvent[]) =>
 async function open(page: Page) {
   await page.goto('/tests/ui/fixtures/chat.html');
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
-  await emit(page, [{ kind: 'started', session: 's', model: 'claude-opus-5-5' }]);
+  await emit(page, [{ kind: 'started', session: 's', model: 'claude-opus-5-5', cwd: '' }]);
 }
 
 /** A conversation read back from a log: `count` finished turns of one message and one reply. */
@@ -125,7 +125,7 @@ test('find goes through the whole conversation from the newest match', async ({ 
   await open(page);
   await emit(page, [
     { kind: 'userText', text: '바늘 하나' },
-    { kind: 'toolStarted', id: 't1', name: 'Bash', summary: 'cat notes.txt', edit: null },
+    { kind: 'toolStarted', id: 't1', name: 'Bash', summary: 'cat notes.txt', edit: null, body: '' },
     { kind: 'toolFinished', id: 't1', ok: true, output: 'first line\nNEEDLE in the output' },
     { kind: 'text', text: '찾았습니다.' },
     { kind: 'turnFinished', ok: true, detail: null },
@@ -258,7 +258,7 @@ test('an approval answered where this chat did not see it stops waiting', async 
   await open(page);
   await emit(page, [
     { kind: 'userText', text: '테스트 돌려 줘' },
-    { kind: 'toolStarted', id: 't1', name: 'Bash', summary: 'npm test', edit: null },
+    { kind: 'toolStarted', id: 't1', name: 'Bash', summary: 'npm test', edit: null, body: '' },
     {
       kind: 'approvalAsked',
       request: 'r1',
@@ -267,10 +267,11 @@ test('an approval answered where this chat did not see it stops waiting', async 
       summary: 'npm test',
       detail: '',
       edit: null,
+      plan: '',
       questions: [],
     },
     // A second call beside it leaves the first running and its question open.
-    { kind: 'toolStarted', id: 't2', name: 'Read', summary: '/a.txt', edit: null },
+    { kind: 'toolStarted', id: 't2', name: 'Read', summary: '/a.txt', edit: null, body: '' },
   ]);
   await expect(page.getByRole('button', { name: '이번만 허용' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Bash/ })).toContainText('실행 중');

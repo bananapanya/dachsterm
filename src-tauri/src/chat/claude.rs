@@ -1,20 +1,22 @@
 //! `claude -p` in stream-json mode (docs/verification/agent-chat.md, AC.0). The CLI's message
 //! shapes change between versions, so everything about them stays in this file and anything
 //! unrecognised is skipped rather than shown.
-use super::event::{Account, ChatEvent, Choice, ContextPart, Edit, Limit, Sent};
+use super::event::{Account, ChatEvent, Choice, ContextPart, Limit, Sent};
 use super::graph::Subagents;
+use super::todos::Todos;
+pub(super) use super::tool_input::{MAX_OUTPUT, MAX_SUMMARY, body_of, cut, edit_of, summary};
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
 pub const PROGRAM: &str = "claude";
 const MAX_DETAIL: usize = 500;
-const MAX_SUMMARY: usize = 200;
-/// A tool's output or an edit's text in the chat; the full text stays in the agent's own record.
-const MAX_OUTPUT: usize = 8000;
+/// What the agent thinks, when it shows it: enough to follow, not its whole record.
+const MAX_THINKING: usize = 16_000;
 
-/// Arguments after the program path, continuing session `resume` when given (AC.9).
-pub fn arguments(resume: Option<&str>) -> Vec<String> {
+/// Arguments after the program path, continuing session `resume` when given (AC.9), from the
+/// place `at` in it when that is given too: what came after is forgotten (AC.13).
+pub fn arguments(resume: Option<&str>, at: Option<&str>) -> Vec<String> {
     let mut arguments: Vec<String> = [
         "-p",
         "--input-format",
@@ -35,6 +37,9 @@ pub fn arguments(resume: Option<&str>) -> Vec<String> {
     .to_vec();
     if let Some(session) = resume {
         arguments.extend(["--resume".to_string(), session.to_string()]);
+        if let Some(at) = at {
+            arguments.extend(["--resume-session-at".to_string(), at.to_string()]);
+        }
     }
     arguments
 }
@@ -180,57 +185,6 @@ fn limits(windows: &Value, percent_of: impl Fn(&Value) -> Option<f64>, resets: &
             })
         })
         .collect()
-}
-
-pub(super) fn cut(text: &str, limit: usize) -> String {
-    let mut kept: String = text.chars().take(limit).collect();
-    if kept.len() < text.len() {
-        kept.push('…');
-    }
-    kept
-}
-
-/// The first line of `text`, ending in `…` when anything was left out: a later line or the end of
-/// a long one. An approval remembered for the chat never covers a summary that ends in `…`.
-pub(super) fn first_line(text: &str, limit: usize) -> String {
-    let line = text.lines().next().unwrap_or_default();
-    let mut kept = cut(line, limit);
-    if line.len() < text.trim_end().len() && !kept.ends_with('…') {
-        kept.push('…');
-    }
-    kept
-}
-
-/// One line that says what a tool call is about: its command, file, pattern or address.
-pub(super) fn summary(name: &str, input: &Value) -> String {
-    let field = |key: &str| input.get(key).and_then(Value::as_str);
-    let chosen = match name {
-        "Bash" => field("command"),
-        "Read" | "Write" | "Edit" | "MultiEdit" => field("file_path"),
-        "NotebookEdit" => field("notebook_path"),
-        "Grep" | "Glob" => field("pattern"),
-        "WebFetch" => field("url"),
-        "WebSearch" => field("query"),
-        "Agent" | "Task" => field("description"),
-        _ => None,
-    }
-    .or_else(|| input.as_object()?.values().find_map(Value::as_str))
-    .unwrap_or_default();
-    first_line(chosen, MAX_SUMMARY)
-}
-
-pub(super) fn edit_of(name: &str, input: &Value) -> Option<Edit> {
-    let field = |key: &str| input.get(key).and_then(Value::as_str);
-    let (before, after) = match name {
-        "Edit" => (field("old_string")?, field("new_string")?),
-        "Write" => ("", field("content")?),
-        _ => return None,
-    };
-    Some(Edit {
-        path: field("file_path")?.to_string(),
-        before: cut(before, MAX_OUTPUT),
-        after: cut(after, MAX_OUTPUT),
-    })
 }
 
 /// A tool result's text. It comes as a string or as a list of blocks.
@@ -384,6 +338,7 @@ fn said(value: &Value) -> Vec<ChatEvent> {
                     id: block["id"].as_str()?.to_string(),
                     summary: summary(&name, &block["input"]),
                     edit: edit_of(&name, &block["input"]),
+                    body: body_of(&name, &block["input"]),
                     name,
                 })
             }
@@ -420,6 +375,9 @@ pub struct Reader {
     /// The kind of each content block of the message being streamed, by index.
     blocks: HashMap<u64, String>,
     sent: Sent,
+    todos: Todos,
+    /// How much thinking was shown for the block being streamed.
+    thought: usize,
 }
 
 impl Reader {
@@ -451,7 +409,12 @@ impl Reader {
                 }
                 self.session = Some(session.clone());
                 self.model = Some(model.clone());
-                vec![ChatEvent::Started { session, model }]
+                let cwd = text("cwd").unwrap_or_default().to_string();
+                vec![ChatEvent::Started {
+                    session,
+                    model,
+                    cwd,
+                }]
             }
             (Some("system"), Some("task_started")) if value["task_type"] == "local_agent" => {
                 let id = text("task_id").unwrap_or_default().to_string();
@@ -496,17 +459,32 @@ impl Reader {
                 vec![ChatEvent::Limits { limits }]
             }
             (Some("stream_event"), _) => self.stream(&value["event"]),
-            (Some("assistant"), _) => said(&value),
+            (Some("assistant"), _) => self.main_said(&value),
             // A message of the user's own, given back by `--replay-user-messages`.
             (Some("user"), _) if value["message"]["content"].is_string() => self
                 .sent
                 .echo(value["message"]["content"].as_str().unwrap_or_default()),
-            (Some("user"), _) => results(&value),
+            (Some("user"), _) => {
+                let mut events = results(&value);
+                let listed: Vec<ChatEvent> = events
+                    .iter()
+                    .filter_map(|event| match event {
+                        ChatEvent::ToolFinished { id, ok, output } => {
+                            self.todos.finished(id, *ok, output)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                events.extend(listed);
+                events
+            }
             (Some("result"), subtype) => {
                 let failed = value["is_error"].as_bool().unwrap_or(true);
                 let detail = failed.then(|| {
                     cut(
                         text("result")
+                            // A turn that never ran, such as a session that cannot be continued.
+                            .or(value["errors"][0].as_str())
                             .or(subtype)
                             .unwrap_or(Msg::NATIVE_CLAUDE_ERROR.text()),
                         MAX_DETAIL,
@@ -530,6 +508,26 @@ impl Reader {
             }
             _ => vec![],
         }
+    }
+
+    /// What the conversation's own agent said: its text and calls, its to-do list when a call
+    /// changes it, and the place this leaves the conversation at, to go back to later.
+    fn main_said(&mut self, value: &Value) -> Vec<ChatEvent> {
+        let mut events = said(value);
+        let blocks = value["message"]["content"].as_array();
+        for block in blocks.into_iter().flatten() {
+            if block["type"] != "tool_use" {
+                continue;
+            }
+            let (id, name) = (block["id"].as_str(), block["name"].as_str());
+            if let (Some(id), Some(name)) = (id, name) {
+                events.extend(self.todos.called(id, name, &block["input"]));
+            }
+        }
+        if let Some(id) = value["uuid"].as_str() {
+            events.push(ChatEvent::Mark { id: id.into() });
+        }
+        events
     }
 
     /// A subagent's message, as steps of its run. Its prompt and partial messages show nothing.
@@ -557,9 +555,21 @@ impl Reader {
                 let kind = event["content_block"]["type"].as_str().unwrap_or_default();
                 self.blocks.insert(index, kind.to_string());
                 if kind == "thinking" {
+                    self.thought = 0;
                     vec![ChatEvent::Thinking { done: false }]
                 } else {
                     vec![]
+                }
+            }
+            // Empty when the agent keeps its thinking to itself, as most versions do.
+            Some("content_block_delta") if event["delta"]["type"] == "thinking_delta" => {
+                let text = event["delta"]["thinking"].as_str().unwrap_or_default();
+                let room = MAX_THINKING.saturating_sub(self.thought);
+                let shown: String = text.chars().take(room).collect();
+                self.thought += shown.chars().count();
+                match shown.is_empty() {
+                    true => vec![],
+                    false => vec![ChatEvent::ThinkingDelta { text: shown }],
                 }
             }
             Some("content_block_delta") if event["delta"]["type"] == "text_delta" => {
@@ -599,7 +609,8 @@ mod tests {
             reader.read(INIT),
             [ChatEvent::Started {
                 session: "s1".into(),
-                model: "claude-haiku-5-5".into()
+                model: "claude-haiku-5-5".into(),
+                cwd: "/w".into(),
             }]
         );
         assert_eq!(
@@ -613,6 +624,7 @@ mod tests {
                     name: "Bash".into(),
                     summary: String::new(),
                     edit: None,
+                    body: String::new(),
                 },
             ]
         );
@@ -656,6 +668,14 @@ mod tests {
                 detail: Some("error_during_execution".into())
             })
         );
+        let why = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["No conversation found","more"]}"#;
+        assert_eq!(
+            reader.read(why).last(),
+            Some(&ChatEvent::TurnFinished {
+                ok: false,
+                detail: Some("No conversation found".into())
+            })
+        );
     }
 
     // Partial message and tool shapes recorded from claude 2.1.319; texts replaced.
@@ -693,11 +713,12 @@ mod tests {
                 id: "t2".into(),
                 name: "Edit".into(),
                 summary: "/w/a.txt".into(),
-                edit: Some(Edit {
+                edit: Some(crate::chat::event::Edit {
                     path: "/w/a.txt".into(),
                     before: "hello".into(),
                     after: "bye".into()
                 }),
+                body: String::new(),
             }]
         );
         assert_eq!(
@@ -936,5 +957,74 @@ mod tests {
         assert!(!line.contains('\n'));
         let value: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(value["message"]["content"], "줄\n바꿈 \"따옴표\"");
+    }
+
+    #[test]
+    fn what_the_agent_said_leaves_a_place_to_go_back_to() {
+        let mut reader = Reader::default();
+        let line = r#"{"type":"assistant","uuid":"u-1","message":{"content":[{"type":"text","text":"hi"}]},"parent_tool_use_id":null}"#;
+        assert_eq!(
+            reader.read(line),
+            [
+                ChatEvent::Text { text: "hi".into() },
+                ChatEvent::Mark { id: "u-1".into() }
+            ]
+        );
+    }
+
+    #[test]
+    fn thinking_is_shown_only_when_the_agent_shows_it() {
+        let mut reader = Reader::default();
+        let delta = |text: &str| {
+            json!({"type":"stream_event","event":{"type":"content_block_delta","index":0,
+                "delta":{"type":"thinking_delta","thinking":text,"estimated_tokens":50}}})
+            .to_string()
+        };
+        reader.read(r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking"}}}"#);
+        assert!(reader.read(&delta("")).is_empty());
+        assert_eq!(
+            reader.read(&delta("first, ")),
+            [ChatEvent::ThinkingDelta {
+                text: "first, ".into()
+            }]
+        );
+        // What is shown stops at its limit, however much more the agent thinks.
+        let long = "가".repeat(MAX_THINKING);
+        let shown = reader.read(&delta(&long));
+        let [ChatEvent::ThinkingDelta { text }] = shown.as_slice() else {
+            panic!("{shown:?}");
+        };
+        assert_eq!(text.chars().count(), MAX_THINKING - 7);
+        assert!(reader.read(&delta("more")).is_empty());
+    }
+
+    #[test]
+    fn the_agents_to_do_list_follows_its_calls_and_their_results() {
+        let mut reader = Reader::default();
+        let call = |id: &str, name: &str, input: Value| {
+            json!({"type":"assistant","message":{"content":[
+                {"type":"tool_use","id":id,"name":name,"input":input}]},"parent_tool_use_id":null})
+            .to_string()
+        };
+        let made = reader.read(&call("t1", "TaskCreate", json!({ "subject": "look" })));
+        assert!(
+            matches!(&made[0], ChatEvent::ToolStarted { name, summary, .. }
+            if name == "TaskCreate" && summary == "look")
+        );
+        assert!(matches!(&made[1], ChatEvent::Todos { items } if items.len() == 1));
+        let result = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Task #1 created successfully: look"}]}}"#;
+        assert_eq!(reader.read(result).len(), 1, "the result alone");
+        let done = reader.read(&call(
+            "t2",
+            "TaskUpdate",
+            json!({ "taskId": "1", "status": "completed" }),
+        ));
+        let Some(ChatEvent::Todos { items }) = done.last() else {
+            panic!("{done:?}");
+        };
+        assert_eq!(items[0].status, crate::chat::event::TodoStatus::Done);
+        // A subagent's own list is not the conversation's.
+        let sub = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s1","name":"TodoWrite","input":{"todos":[]}}]},"parent_tool_use_id":"toolu_1"}"#;
+        assert!(reader.read(sub).is_empty());
     }
 }

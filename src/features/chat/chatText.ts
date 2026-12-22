@@ -15,12 +15,26 @@ export function modelLabel(state: ChatState) {
   return named?.label ?? state.model;
 }
 
-/** The commands whose name starts with what follows `/`, while the draft is only a command. */
+/**
+ * The commands that answer what follows `/`, while the draft is only a command: those whose name
+ * starts with it first, then those with it inside the name, then those that say it in their
+ * description. All of them: the list scrolls.
+ */
 export function commandMatches(state: ChatState, draft: string) {
   const typed = /^\/(\S*)$/.exec(draft);
   if (!typed) return [];
   const word = typed[1].toLowerCase();
-  return state.offers.commands.filter((c) => c.value.toLowerCase().startsWith(word));
+  const rank = (c: { value: string; detail: string }) => {
+    const name = c.value.toLowerCase();
+    if (name.startsWith(word)) return 0;
+    if (name.includes(word)) return 1;
+    return c.detail.toLowerCase().includes(word) ? 2 : 3;
+  };
+  return state.offers.commands
+    .map((command, at) => ({ command, at, rank: rank(command) }))
+    .filter((c) => c.rank < 3)
+    .sort((a, b) => a.rank - b.rank || a.at - b.at)
+    .map((c) => c.command);
 }
 
 /** Tokens as people read them: 980, 25.2k, 1.2M. */
@@ -142,6 +156,29 @@ const effortNames: Record<string, string> = {
   ultra: 'Ultra',
 };
 export const effortLabel = (level: string) => effortNames[level] ?? level;
+
+/** What a level means for the turn, in a few words. Empty for one the chat has no words for. */
+export function effortDetail(level: string) {
+  switch (level) {
+    case 'none':
+      return tr('chat.chatText.effortNone');
+    case 'minimal':
+      return tr('chat.chatText.effortMinimal');
+    case 'low':
+      return tr('chat.chatText.effortLow');
+    case 'medium':
+      return tr('chat.chatText.effortMedium');
+    case 'high':
+      return tr('chat.chatText.effortHigh');
+    case 'xhigh':
+      return tr('chat.chatText.effortXhigh');
+    case 'max':
+    case 'ultra':
+      return tr('chat.chatText.effortMax');
+    default:
+      return '';
+  }
+}
 
 /** The effort levels the model in use takes. */
 export function effortLevels(state: ChatState) {

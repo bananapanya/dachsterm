@@ -88,6 +88,13 @@ pub async fn chat_pick_files() -> Result<Vec<String>> {
         .collect())
 }
 
+/// Asks for a folder on this PC for a chat to work in. None when the user picks nothing.
+#[tauri::command]
+pub async fn chat_pick_folder() -> Result<Option<String>> {
+    let picked = rfd::AsyncFileDialog::new().pick_folder().await;
+    Ok(picked.map(|folder| folder.path().to_string_lossy().into_owned()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

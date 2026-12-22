@@ -64,13 +64,27 @@ export type ChatQuestion = {
   options: { label: string; detail: string }[];
 };
 
+/** One entry of the agent's own to-do list. */
+export type ChatTodo = { text: string; status: 'pending' | 'running' | 'done' };
+
 /** What the backend sends a chat tab (src-tauri/src/chat/event.rs). */
 export type ChatEvent =
-  | { kind: 'started'; session: string; model: string }
+  /** `cwd` is the folder the agent works in, as it names it; empty when it does not say. */
+  | { kind: 'started'; session: string; model: string; cwd: string }
   | { kind: 'textDelta'; text: string }
   | { kind: 'text'; text: string }
   | { kind: 'thinking'; done: boolean }
-  | { kind: 'toolStarted'; id: string; name: string; summary: string; edit: ChatEdit | null }
+  /** What the agent thinks, when it shows it. */
+  | { kind: 'thinkingDelta'; text: string }
+  | {
+      kind: 'toolStarted';
+      id: string;
+      name: string;
+      summary: string;
+      edit: ChatEdit | null;
+      /** What the step unfolds to besides its output: a plan, a subagent's task, a long command. */
+      body: string;
+    }
   | { kind: 'toolFinished'; id: string; ok: boolean; output: string }
   | {
       kind: 'capabilities';
@@ -107,6 +121,8 @@ export type ChatEvent =
       summary: string;
       detail: string;
       edit: ChatEdit | null;
+      /** The plan the agent asks to carry out, empty for any other tool. */
+      plan: string;
       questions: ChatQuestion[];
     }
   | { kind: 'turnFinished'; ok: boolean; detail: string | null }
@@ -118,15 +134,22 @@ export type ChatEvent =
   /** A message sent before the app restarted, read back with the rest of the chat (AC.9). */
   | { kind: 'userText'; text: string }
   /** The server's log passed its limit; the chat goes on in a new runner (AC.9). */
-  | { kind: 'logFull' };
+  | { kind: 'logFull' }
+  | { kind: 'todos'; items: ChatTodo[] }
+  /** A place in the conversation the agent can go back to (AC.13). */
+  | { kind: 'mark'; id: string };
 
 export type ChatItem =
-  /** `files` are the attachments' names, shown under the words. */
-  | { kind: 'user'; id: number; text: string; files: string[] }
+  /**
+   * `files` are the attachments' names, shown under the words, and `pictures` those of them that
+   * are pictures, drawn small. `after` is the place the conversation was at before this message,
+   * which going back to it needs; empty for the first message and when the agent names no places.
+   */
+  | { kind: 'user'; id: number; text: string; files: string[]; pictures: string[]; after: string }
   /** `streaming` while the reply is still being written. */
   | { kind: 'agent'; id: number; text: string; streaming: boolean }
-  /** `seconds` once the thinking is over. */
-  | { kind: 'thinking'; id: number; started: number; seconds: number | null }
+  /** `seconds` once the thinking is over. `text` is the thinking itself, when the agent shows it. */
+  | { kind: 'thinking'; id: number; started: number; seconds: number | null; text: string }
   | {
       kind: 'tool';
       id: number;
@@ -134,6 +157,7 @@ export type ChatItem =
       name: string;
       summary: string;
       edit: ChatEdit | null;
+      body: string;
       status: 'running' | 'done' | 'failed';
       output: string;
     }
@@ -152,8 +176,10 @@ export type ChatItem =
       summary: string;
       detail: string;
       edit: ChatEdit | null;
+      plan: string;
       questions: ChatQuestion[];
       status: 'pending' | 'allowed' | 'denied' | 'expired' | 'settled';
       auto: boolean;
+      /** What the user chose for a question, or said with a refusal. */
       answer: string;
     };

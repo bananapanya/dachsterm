@@ -3,11 +3,13 @@
 //! input: allowed as it is, allowed with the user's answers to a question, or refused.
 //! Shapes measured with claude 2.1.319 (docs/verification/agent-chat.md).
 use super::event::{ChatEvent, Question, QuestionOption};
-use crate::ui_text::MessageKey as Msg;
+use crate::{AppState, storage::Result, ui_text::MessageKey as Msg};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Mutex};
 
 const MAX_TEXT: usize = 2000;
+/// What the user says with a refusal, for the agent to read.
+const MAX_NOTE: usize = 4000;
 
 /// An approval the agent waits for: the input its answer carries back, and the tool call it is
 /// for, whose result ends the wait however it was answered.
@@ -108,16 +110,56 @@ pub fn asked(
         summary: summary(tool, input),
         detail: cut(request["description"].as_str().unwrap_or_default()),
         edit: edit(tool, input),
+        plan: match tool {
+            "ExitPlanMode" => super::tool_input::body_of(tool, input),
+            _ => String::new(),
+        },
         questions: questions(input),
         input: input.clone(),
     }
 }
 
 /// What the user decided. `answers` maps each question to the chosen labels, joined by ", ".
+/// A refusal may say why, or what to do instead; the agent reads it and goes on from there.
 pub enum Decision {
     Allow,
     Answer(HashMap<String, String>),
-    Deny,
+    Deny(String),
+}
+
+/// Answers an approval the agent is waiting for. `answers` answers the question tool, by question;
+/// `note` goes with a refusal.
+#[tauri::command]
+pub async fn chat_answer(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    request: String,
+    allow: bool,
+    answers: Option<HashMap<String, String>>,
+    note: Option<String>,
+) -> Result<()> {
+    let chat = state.chats.get(&id)?;
+    // Taken out first, so two answers to one request cannot both go.
+    let asking = chat
+        .asking
+        .take(&request)
+        .ok_or(Msg::NATIVE_CHAT_THIS_REQUEST_HAS_ALREADY_BEEN.text())?;
+    let decision = match (allow, answers) {
+        (false, _) => Decision::Deny(note.unwrap_or_default().chars().take(MAX_NOTE).collect()),
+        (true, Some(answers)) => Decision::Answer(answers),
+        (true, None) => Decision::Allow,
+    };
+    let line = chat
+        .reader
+        .lock()
+        .unwrap()
+        .answer(&request, &asking.input, decision);
+    let sent = super::deliver(&state, &id, &line).await;
+    if sent.is_err() {
+        // The agent still waits: the answer did not reach it, and the user can give it again.
+        chat.asking.put_back(request, asking);
+    }
+    sent
 }
 
 /// The control response for a request, given the input the agent asked with.
@@ -131,9 +173,13 @@ pub fn answer_message(request_id: &str, input: &Value, decision: Decision) -> St
             }
             json!({ "behavior": "allow", "updatedInput": input })
         }
-        Decision::Deny => {
+        Decision::Deny(note) if note.trim().is_empty() => {
             json!({ "behavior": "deny", "message": Msg::NATIVE_APPROVAL_THE_USER_REJECTED_THE_ACTION.text() })
         }
+        Decision::Deny(note) => json!({
+            "behavior": "deny",
+            "message": Msg::NATIVE_APPROVAL_THE_USER_REJECTED_AND_SAID.format(&[("note", &note.trim())]),
+        }),
     };
     json!({
         "type": "control_response",
@@ -187,9 +233,29 @@ mod tests {
         let allow: Value =
             serde_json::from_str(&answer_message("r2", &input, Decision::Allow)).unwrap();
         assert_eq!(allow["response"]["response"]["updatedInput"], input);
-        let deny: Value =
-            serde_json::from_str(&answer_message("r2", &input, Decision::Deny)).unwrap();
-        assert_eq!(deny["response"]["response"]["behavior"], "deny");
+        let refuse = |note: &str| -> Value {
+            let line = answer_message("r2", &input, Decision::Deny(note.into()));
+            serde_json::from_str::<Value>(&line).unwrap()["response"]["response"].clone()
+        };
+        assert_eq!(refuse("")["behavior"], "deny");
+        assert_eq!(refuse("  ")["message"], refuse("")["message"]);
+        let said = refuse(" use npm ci instead ");
+        assert_eq!(said["behavior"], "deny");
+        let message = said["message"].as_str().unwrap();
+        assert!(message.ends_with("use npm ci instead"), "{message}");
+    }
+
+    #[test]
+    fn a_plan_to_carry_out_comes_with_its_request() {
+        let plan = |tool: &str| {
+            let request = json!({ "tool_name": tool, "input": { "plan": "# Plan\n1. do" } });
+            match asked("r3", &request, |_, _| String::new(), |_, _| None) {
+                ChatEvent::ApprovalAsked { plan, .. } => plan,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(plan("ExitPlanMode"), "# Plan\n1. do");
+        assert_eq!(plan("Bash"), "");
     }
     #[test]
     fn a_request_waits_until_its_call_or_the_turn_is_over() {

@@ -270,3 +270,23 @@
 - **`main` CI가 찾은 결함(수정):** Windows CI(51069762583)의 `chat-usability.spec.ts` 한 건이 실패했다. 대화 끝을 따라가던 상태에서 바로 맨 위로 올리면, 위에 그려 넣은 이전 항목을 새 출력으로 보고 화면이 끝으로 돌아갔다. 따라가기 여부를 그린 뒤의 효과가 아니라 스크롤을 처리하는 시점에 바꾸도록 고쳤다(`useThreadView.ts`). 같은 상황을 바로 만드는 검사를 더했고, 수정 전 Mac Chromium에서 3회 중 2회 실패, 수정 후 채팅 spec 전체를 3회씩 돌려 132 통과.
 - **미확인:** Windows 게이트와 Windows 실제 앱(이번 변경은 Mac에서만 돌렸다. `tree.rs`의 Windows 경로는 바꾸지 않았다). 실제 서버의 큰 승인 답 왕복, 실제 CLI에서 병렬 도구 호출과 서버 기록 다시 읽기의 화면.
 - **남긴 것:** 이 탭이 보내지 않은 턴(다른 곳에서 이어진 세션, 다시 읽기 직후)은 시작 신호가 없어 `준비됨`으로 보이고 중지할 수 없다. 다시 연 Codex 채팅은 모드·모델·추론 강도와 모델 목록을 잃는다. 서버 기록 다시 읽기는 지난 턴마다 활동 목록과 알림을 낸다. 독립 창으로 옮기는 순간의 이벤트 유실 가능성, 이미지와 글을 함께 붙여넣으면 글이 빠지는 것, WKWebView에서 한글 조합 중 Enter 처리는 확인하지 않았다.
+
+## AC.13 작업 화면 (2026-12-23, `feat/ac13-chat-surface`)
+
+- **기능:** 작업 폴더 칩과 이동(`ChatWork.tsx`, `chatMoves.ts`), 브랜치 칩과 전환·만들기(`chat/workplace.rs`의 `chat_git_refs`·`chat_checkout`), `@` 파일 지정(`chat_files`, `chatMention.ts`), 명령을 이름 일부·설명으로 찾기, 추론 강도 칩과 메뉴, 컨텍스트 막대, 할 일 목록(`chat/todos.rs`, `ChatTodos.tsx`), 도구 종류 아이콘·`+N −M`·줄 단위 diff(`chatDiff.ts`)·서브에이전트 지시·긴 명령 본문, 생각 내용, 계획 카드·거부 사유·직접 입력 답(`ChatApproval.tsx`, `chat/approval.rs`), 첨부 그림 미리보기(`chat_attachment_picture`), 메시지 전으로 되돌리기(`--resume-session-at`).
+- **CLI 실측(Mac):**
+  - `--resume <세션> --resume-session-at <assistant 줄의 uuid>`는 그 줄까지로 대화를 되돌린다(`message.id`가 아니라 줄의 `uuid`). 세션 ID는 그대로이고 그 뒤 메시지는 그 지점에서 갈라져 기록된다. 2.1.16과 2.1.354 모두 된다.
+  - **다른 폴더에서 `--resume`:** 2.1.354는 대화를 잇고 기록도 원래 폴더의 세션 파일에 이어 쓴다. 2.1.16은 시작은 되지만 첫 메시지에서 `No conversation found with session ID`로 끝난다. 처음 실측은 셸의 2.1.354로 했고, 앱은 검사 환경의 로그인 셸 PATH에서 먼저 잡힌 `/opt/homebrew/bin/claude` 2.1.16을 실행해 결과가 달랐다. 그래서 옮긴 뒤 답이 오기 전에 에이전트가 끝나면 원래 폴더로 돌아가 대화를 잇게 했다.
+  - **2.1.16의 거부 뒤 오류:** 승인을 거부하면(사유가 있든 없든) 그 턴의 다음 API 요청이 `400 tool_use ids must be unique`로 실패한다. 앱 없이 CLI만으로 재현된다(새 세션, 이어 간 세션 모두). 2.1.354는 거부 사유를 읽고 따른다(`hot`의 반대말을 답하라는 사유에 `cold`).
+  - `thinking_delta`는 글 없이 오는 경우가 많다. 그때는 시간만 보인다.
+  - 이 Mac의 CLI 설정은 `Bash`를 통째로 허용하고 기본 모드가 `auto`라, 2.1.354는 셸 명령에 승인을 묻지 않는다. 검사의 거부 단계는 설정과 무관하게 묻는 계획 카드로 한다.
+- **리뷰에서 나와 고친 것(독립 리뷰 1회):** 되돌린 뒤 시작이 실패하거나 폴더를 옮기면 되돌린 위치를 잃고 잊은 대화가 돌아오던 것(되돌린 상태를 `rewound`로 두고 답이 올 때까지 모든 시작에 위치를 넘긴다), 닫는 동안 다시 시작·보내기가 겹치던 것(다시 시작 첫 줄에서 `시작 중`), Codex가 옮기지 못하면 원래 스레드를 잃던 것, 다시 시작한 뒤 갱신되지 않는 할 일 목록이 남던 것, 세션이 바뀌어도 옛 위치가 남던 것, 4MiB를 넘는 `git ls-files`가 `.gitignore`를 무시하는 폴더 훑기로 넘어가던 것(16MiB까지 읽고 넘으면 빈 목록과 잘림 표시), 홈 폴더에서 `@`가 문서·사진 폴더를 훑던 것(홈은 바로 아래만, 5초 제한), 조합을 끝내는 Enter가 브랜치 전환·거부로 처리될 수 있던 것(keyCode 229), Codex 서브에이전트의 계획이 대화의 할 일 목록을 바꾸던 것. 계획 승인은 제목 줄의 승인 목록에서 답하지 못하게 했고(계획을 읽어야 한다), 계획 카드에서 **이 채팅에서 묻지 않기**를 뺐다.
+- **실제 앱에서 찾아 고친 것:** 막힌 브랜치 전환이 git 원문(`error: Your local changes…`)으로 나오던 것(전환이 실패하고 폴더에 변경이 있으면 미커밋 안내), 턴 실패 사유가 `error_during_execution`뿐이던 것(CLI의 `errors` 첫 줄을 보인다), 옛 CLI에서 폴더를 옮기면 채팅이 끝나던 것(위 폴백). Playwright에서 찾은 것: 작업 폴더 패널의 `<form>`이 입력창 폼 안에 들어가 Enter가 화면을 다시 읽던 것.
+- **게이트(macOS, 미커밋 트리):** `bash scripts/verify-macos.sh --only web`(typecheck·lint·format, Vitest 279파일 2,538, build, npm 감사), `--only ui`(Playwright 1,181), `--only rust`(fmt, clippy `-D warnings`, `cargo test --workspace` 1,266+105+1, 의존성 감사) 통과.
+- **새 자동 검사:** `chatSurface.test.ts`(줄 단위 diff, `@` 찾기, 브랜치 선택지, 도구 종류, 새 이벤트, 명령 찾기, 되돌리기와 `rewound`), `pendingApprovals.test.ts`(계획은 채팅에서만), `tests/ui/chat-surface.spec.ts` 14건(파일·명령 찾기, 브랜치 전환·만들기·막힘, 폴더 이동과 실패 시 복귀, 옮긴 폴더에서 잇지 못하는 에이전트, Codex, 컨텍스트 막대와 할 일, 도구 펼침, 계획·거부 사유·직접 입력, 그림, 되돌리기), Rust `workplace`(파일 목록·홈 깊이·시간 제한·그림), `todos`, `tool_input`, `approval`(거부 사유·계획), `claude`(위치 표시·생각·실패 사유), `codex`(계획·추론·폴더), `program`(`--resume-session-at` 검증).
+- **실제 앱(Mac WKWebView, 미커밋 트리로 빌드한 `target/debug/dachsterm`, 로그인한 CLI):**
+  - `DACHSTERM_TEST_AGENT_DIR=$HOME/.local/bin npm run test:chat-surface`(`claude` 2.1.354) 5단계 통과: 브랜치 만들기·미커밋 변경으로 막힘·전환, `@`로 파일 지정, 메시지 전으로 되돌린 뒤 에이전트가 그 앞만 기억, 다른 폴더로 옮겨 대화 이어가기, 계획 카드에서 사유를 적어 거부하면 에이전트가 그 말을 따름.
+  - 같은 검사를 변수 없이(2.1.16) 돌리면 앞의 3단계와 "옮기지 못해 원래 폴더로 돌아와 이어감"까지 통과하고, 마지막 거부 단계는 위 CLI 오류로 실패한다(계획 카드 수정 전 빌드에서 확인).
+  - `npm run test:chat-native`(기존 6단계, `claude` 2.1.16·`codex`) 통과: 왕복, 거부·허용, 방향키·찾기, 독립 창 이동, 재시작 뒤 이어가기.
+- **미확인:** Windows 게이트와 Windows 실제 앱(이번 변경은 Mac에서만 돌렸다. `chat_pick_folder`의 Windows 대화상자와 Windows의 git 실행 포함). SSH 서버 채팅의 브랜치·파일 목록·폴더 이동(원격 `find` 스크립트는 단위 테스트, git은 기존 Git 기능의 경로만 확인). 실제 CLI에서 할 일 목록·생각 내용·서브에이전트 지시·그림 미리보기·직접 입력 답의 화면(Playwright와 단위 테스트로만 확인). Codex 실제 CLI의 계획·추론 요약·폴더 이동. 한글 조합 중 Enter(사람 확인).
+- **남긴 것:** 그림이 도착하기 전에 보낸 메시지에는 미리보기가 붙지 않는다. 큰 그림 여러 장을 한 번에 붙이면 미리보기를 만드는 동안 메모리를 많이 쓴다(장당 12MiB까지 읽음). 브랜치 목록의 화살표 선택은 화면 읽기에 전달되지 않는다(`aria-activedescendant` 없음). 되돌리기는 대화만 되돌리고 파일은 그대로다.

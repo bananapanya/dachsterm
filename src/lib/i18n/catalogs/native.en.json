@@ -1467,5 +1467,8 @@
   "native.installLocation.alreadyInApplications": "The app already runs from the Applications folder.",
   "native.installLocation.noPermission": "No permission to write to the Applications folder, so the app was not moved. Drag DachsTerm into Applications in Finder.",
   "native.installLocation.copyFailed": "Could not move the app into the Applications folder. This app is unchanged: {value1}",
-  "native.installLocation.relaunchFailed": "The app was moved to the Applications folder but could not restart. Open DachsTerm from Applications."
+  "native.installLocation.relaunchFailed": "The app was moved to the Applications folder but could not restart. Open DachsTerm from Applications.",
+  "native.approval.theUserRejectedAndSaid": "User rejected and said: {note}",
+  "native.workplace.uncommittedChangesAreInTheWay": "Uncommitted changes are in the way. Commit or stash them first.",
+  "native.workplace.couldNotSwitchBranch": "Could not switch the branch. {detail}"
 }

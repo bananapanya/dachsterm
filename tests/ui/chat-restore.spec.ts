@@ -22,7 +22,7 @@ test('a chat from before the restart is read again, approval and all, then conti
 
   // The log from the start: the user's message comes back with the reply and a waiting approval.
   await emit(page, [
-    { kind: 'started', session: SESSION, model: 'claude-opus-5-5' },
+    { kind: 'started', session: SESSION, model: 'claude-opus-5-5', cwd: '' },
     { kind: 'userText', text: '배포 스크립트 실행해 줘' },
     { kind: 'text', text: '실행하겠습니다.' },
     {
@@ -33,6 +33,7 @@ test('a chat from before the restart is read again, approval and all, then conti
       summary: './deploy.sh',
       detail: '',
       edit: null,
+      plan: '',
       questions: [],
     },
   ]);
@@ -50,7 +51,10 @@ test('a chat from before the restart is read again, approval and all, then conti
   await emit(page, [{ kind: 'ended', reason: 'exited', detail: null }]);
   await page.getByRole('button', { name: '대화 이어서 시작' }).click();
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
-  const commands = (await calls(page)).map((c) => c.command);
+  // The new runner's folder is then asked for its branch, which is not part of the order.
+  const commands = (await calls(page))
+    .map((c) => c.command)
+    .filter((command) => command !== 'chat_git_refs');
   // The old runner is closed before the new one starts.
   expect(commands.slice(-2)).toEqual(['chat_close', 'chat_start']);
   const started = (await calls(page)).find((c) => c.command === 'chat_start');
@@ -66,7 +70,7 @@ test('a full log goes on in a new runner at the end of a turn', async ({ page })
   await page.goto('/tests/ui/fixtures/chat.html?ssh');
   await expect(page.getByRole('textbox', { name: '프롬프트' })).toBeEnabled();
   await emit(page, [
-    { kind: 'started', session: SESSION, model: 'claude-opus-5-5' },
+    { kind: 'started', session: SESSION, model: 'claude-opus-5-5', cwd: '' },
     { kind: 'turnFinished', ok: true, detail: null },
     { kind: 'logFull' },
   ]);

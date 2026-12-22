@@ -1,25 +1,13 @@
 import { richText, tr, useLocale } from '../../lib/i18n';
-import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Icon } from '../../components/Icon';
 import { call } from '../../lib/ipc';
 import type { ChatSession } from './chatSession';
-import { ApprovalCard, EditLines } from './ChatApproval';
+import { ApprovalCard } from './ChatApproval';
+import { EditCounts, EditLines } from './ChatEditLines';
+import { Reply } from './ChatMarkdown';
 import type { ChatAgent, ChatItem } from './chatState';
-
-// The Markdown renderer is its own chunk, loaded with the first reply.
-const MarkdownPreview = lazy(() => import('../../components/MarkdownPreview'));
-
-function Reply({ text, streaming }: { text: string; streaming: boolean }) {
-  return (
-    <Suspense fallback={<p className="chat-plain">{text}</p>}>
-      <MarkdownPreview
-        text={text}
-        className={`chat-markdown${streaming ? ' streaming' : ''}`}
-        // A block still being written is drawn again many times a second.
-        copyCode={!streaming}
-      />
-    </Suspense>
-  );
-}
+import { bodyIsProse, toolIcon, toolLabel } from './chatTools';
 
 const toolStates = {
   get running() {
@@ -45,7 +33,7 @@ function Tool({
   found: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const hasBody = !!item.edit || !!item.output;
+  const hasBody = !!item.edit || !!item.output || !!item.body;
   const shown = open || found;
   return (
     <li className={`chat-step tool ${agent?.status ?? item.status}`}>
@@ -56,8 +44,12 @@ function Tool({
         disabled={!hasBody}
         onClick={() => setOpen((v) => !v)}
       >
-        <b>{agent ? tr('chat.chatPane.agent', { role: agent.role }) : item.name}</b>
+        <span className="chat-tool-icon">
+          <Icon name={toolIcon(item.name)} size={13} />
+        </span>
+        <b>{agent ? tr('chat.chatPane.agent', { role: agent.role }) : toolLabel(item.name)}</b>
         <span className="chat-tool-summary">{agent?.task ?? item.summary}</span>
+        {item.edit && <EditCounts edit={item.edit} />}
         <span className="sr-only">{toolStates[agent?.status ?? item.status]}</span>
       </button>
       {agent && (
@@ -65,9 +57,79 @@ function Tool({
           {agent.status === 'running' ? tr('chat.chatPane.subAgentIsWorking') : agent.summary}
         </p>
       )}
+      {shown &&
+        item.body &&
+        (bodyIsProse(item.name) ? (
+          <div className="chat-tool-body">
+            <Reply text={item.body} />
+          </div>
+        ) : (
+          <pre className="chat-output">{item.body}</pre>
+        ))}
       {shown && item.edit && <EditLines edit={item.edit} />}
       {shown && item.output && <pre className="chat-output">{item.output}</pre>}
     </li>
+  );
+}
+
+/** The agent thinking. What it thought unfolds when it shows it, which it does not always. */
+function Thinking({
+  item,
+  found,
+}: {
+  item: Extract<ChatItem, { kind: 'thinking' }>;
+  found: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const running = item.seconds === null;
+  const label = running
+    ? tr('chat.chatPane.thinking')
+    : tr('chat.chatPane.thoughtForSeconds', { seconds: item.seconds ?? 0 });
+  if (!item.text) return <li className={`chat-step quiet${running ? ' running' : ''}`}>{label}</li>;
+  const shown = open || found;
+  return (
+    <li className={`chat-step quiet${running ? ' running' : ''}`}>
+      <button
+        type="button"
+        className="chat-tool"
+        aria-expanded={shown}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {label}
+      </button>
+      {shown && <p className="chat-thought">{item.text}</p>}
+    </li>
+  );
+}
+
+/**
+ * Goes back to before a message: asked once more in place, since what followed is forgotten.
+ * The message's words return to the prompt box.
+ */
+function RewindButton({ id, session }: { id: number; session: ChatSession }) {
+  const [asking, setAsking] = useState(false);
+  if (asking)
+    return (
+      <span className="chat-rewind-ask" role="group" aria-label={tr('chat.chatPane.goBackToHere')}>
+        <span>{tr('chat.chatPane.forgetFromHere')}</span>
+        <button type="button" className="primary" onClick={() => void session.rewind(id)}>
+          {tr('chat.chatPane.goBack')}
+        </button>
+        <button type="button" onClick={() => setAsking(false)}>
+          {tr('common.cancel')}
+        </button>
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className="chat-copy chat-rewind"
+      aria-label={tr('chat.chatPane.goBackToHere')}
+      title={tr('chat.chatPane.goBackToHere')}
+      onClick={() => setAsking(true)}
+    >
+      <Icon name="undo" size={12} />
+    </button>
   );
 }
 
@@ -115,6 +177,7 @@ export const Item = memo(function Item({
   session,
   offline,
   found,
+  rewindable = false,
 }: {
   item: ChatItem;
   /** The subagent this entry's tool call started, if it started one. */
@@ -124,6 +187,8 @@ export const Item = memo(function Item({
   offline: boolean;
   /** Finding shows this entry now. */
   found: boolean;
+  /** The conversation can go back to before this message (AC.13). */
+  rewindable?: boolean;
 }) {
   // The parent's redraw for a new language does not reach a memoized entry.
   useLocale();
@@ -132,11 +197,19 @@ export const Item = memo(function Item({
       return (
         <li className="chat-you">
           {item.text}
+          {item.pictures.length > 0 && (
+            <span className="chat-you-pictures">
+              {item.pictures.map((picture, index) => (
+                <img key={index} src={picture} alt={tr('chat.chatPane.attachedPicture')} />
+              ))}
+            </span>
+          )}
           {item.files.length > 0 && (
             <span className="chat-you-files">
               {richText('chat.chatPane.attachment', { value1: item.files.join(', ') })}
             </span>
           )}
+          {rewindable && <RewindButton id={item.id} session={session} />}
           <CopyButton text={item.text} />
         </li>
       );
@@ -148,13 +221,7 @@ export const Item = memo(function Item({
         </li>
       );
     case 'thinking':
-      return (
-        <li className={`chat-step quiet${item.seconds === null ? ' running' : ''}`}>
-          {item.seconds === null
-            ? tr('chat.chatPane.thinking')
-            : tr('chat.chatPane.thoughtForSeconds', { seconds: item.seconds })}
-        </li>
-      );
+      return <Thinking item={item} found={found} />;
     case 'tool':
       return <Tool item={item} agent={agent} found={found} />;
     case 'approval':

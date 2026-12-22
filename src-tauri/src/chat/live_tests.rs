@@ -310,7 +310,7 @@ async fn approvals(program: Program, mode: &str, ask: &str) {
     let line = live.reader.lock().unwrap().user_message(ask).unwrap();
     live.seen.clear();
     live.agent.send(&line).await.unwrap();
-    live.answer(Decision::Deny).await;
+    live.answer(Decision::Deny(String::new())).await;
     live.until(|e| matches!(e, ChatEvent::TurnFinished { .. }))
         .await;
     assert!(!folder.join("note.txt").exists(), "a refused command ran");

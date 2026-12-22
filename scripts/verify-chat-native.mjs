@@ -29,7 +29,7 @@ async function openPopover(page) {
 }
 
 /** Opens a new chat of `program` in `folder` from the title bar, as the launcher's fixed place. */
-async function openChat(page, program, folder) {
+export async function openChat(page, program, folder) {
   const place = { kind: 'local', folder, program };
   await page.evaluate(
     ({ place }) => {
@@ -73,7 +73,7 @@ async function usableModel(page, pane, program) {
  * Types `text` and sends it once the chat takes messages: the field is open while the agent is
  * still starting, and Enter does nothing until it has.
  */
-async function submit(prompt, text) {
+export async function submit(prompt, text) {
   await prompt.fill(text);
   await expect(async () => {
     await prompt.press('Enter');
@@ -82,7 +82,7 @@ async function submit(prompt, text) {
 }
 
 /** Sends `text` and waits until the agent is ready for the next message. */
-async function send(pane, text) {
+export async function send(pane, text) {
   const prompt = pane.getByRole('textbox', { name: '프롬프트' });
   const before = await pane.getByRole('list', { name: '대화' }).locator(':scope > li').count();
   await submit(prompt, text);
@@ -91,11 +91,11 @@ async function send(pane, text) {
     .toBeGreaterThan(before);
   return before;
 }
-async function settled(pane) {
+export async function settled(pane) {
   await expect(pane.locator('.chat-step.running')).toHaveCount(0, { timeout: TURN });
   await expect(pane.getByRole('textbox', { name: '프롬프트' })).toBeEnabled({ timeout: TURN });
 }
-async function replied(pane, word, from) {
+export async function replied(pane, word, from) {
   const items = pane.getByRole('list', { name: '대화' }).locator(':scope > li');
   await expect
     .poll(async () => (await items.allInnerTexts()).slice(from).join('\n').toLowerCase(), {

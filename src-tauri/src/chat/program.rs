@@ -30,7 +30,7 @@ impl Program {
     /// Arguments after the program's path. Codex continues a thread by request, not argument.
     pub fn arguments(self, start: &StartSettings) -> Vec<String> {
         match self {
-            Self::Claude => claude::arguments(start.resumed()),
+            Self::Claude => claude::arguments(start.resumed(), start.rewound()),
             Self::Codex => codex::arguments(),
         }
     }
@@ -74,11 +74,18 @@ pub struct StartSettings {
     /// The agent's session or thread to continue, empty for a new conversation (AC.9).
     #[serde(default)]
     pub resume: String,
+    /// The place in that session to continue from, as a `Mark` named it: what the agent said
+    /// after it is forgotten (AC.13). Empty continues from the end.
+    #[serde(default)]
+    pub at: String,
 }
 
 impl StartSettings {
     pub fn resumed(&self) -> Option<&str> {
         (!self.resume.is_empty()).then_some(self.resume.as_str())
+    }
+    pub fn rewound(&self) -> Option<&str> {
+        (!self.at.is_empty()).then_some(self.at.as_str())
     }
 }
 
@@ -108,10 +115,11 @@ impl Reader {
     /// The lines that start the conversation once the agent runs, with `start` applied before the
     /// first message. A value the agent does not take is refused before anything runs.
     pub fn opening(&mut self, start: &StartSettings) -> Result<Vec<String>> {
-        // Both agents name their sessions by UUID; anything else never came from them.
-        if start
-            .resumed()
-            .is_some_and(|id| uuid::Uuid::parse_str(id).is_err())
+        // Both agents name their sessions by UUID; anything else never came from them. So does
+        // the Claude CLI name a place in one, and Codex has no going back to one.
+        let named = |id: Option<&str>| id.is_none_or(|id| uuid::Uuid::parse_str(id).is_ok());
+        let rewinds = matches!(self, Self::Claude(_)) && start.resumed().is_some();
+        if !named(start.resumed()) || !named(start.rewound()) || (!rewinds && !start.at.is_empty())
         {
             return Err(Msg::NATIVE_PROGRAM_UNKNOWN_SESSION_TO_CONTINUE.into());
         }
@@ -222,7 +230,7 @@ mod tests {
             mode: mode.into(),
             model: model.into(),
             effort: effort.into(),
-            resume: String::new(),
+            ..StartSettings::default()
         }
     }
     const SESSION: &str = "0f8e5f8c-3a6b-4c1e-9d2a-5b7c8d9e0f1a";
@@ -278,7 +286,8 @@ mod tests {
             [
                 ChatEvent::Started {
                     session: "th1".into(),
-                    model: "gpt-y".into()
+                    model: "gpt-y".into(),
+                    cwd: String::new(),
                 },
                 ChatEvent::Mode {
                     mode: "readOnly".into()
@@ -331,6 +340,35 @@ mod tests {
         for program in [Program::Claude, Program::Codex] {
             assert!(program.reader().opening(&bad).is_err());
         }
+    }
+
+    #[test]
+    fn a_chat_goes_back_to_a_place_in_a_session_only_claude_named() {
+        let place = "c165846d-c50b-4b8d-8dcd-7086c019bf8f";
+        let rewound = |resume: &str, at: &str| StartSettings {
+            resume: resume.into(),
+            at: at.into(),
+            ..StartSettings::default()
+        };
+        let back = rewound(SESSION, place);
+        assert!(Program::Claude.reader().opening(&back).is_ok());
+        let arguments = Program::Claude.arguments(&back);
+        assert!(arguments.ends_with(&[
+            "--resume".to_string(),
+            SESSION.to_string(),
+            "--resume-session-at".to_string(),
+            place.to_string()
+        ]));
+        // A place without its session, one that is no ID, and Codex, which cannot go back.
+        for bad in [rewound("", place), rewound(SESSION, "--help")] {
+            assert!(Program::Claude.reader().opening(&bad).is_err(), "{bad:?}");
+        }
+        assert!(Program::Codex.reader().opening(&back).is_err());
+        assert!(
+            !Program::Claude
+                .arguments(&rewound("", place))
+                .contains(&"--resume-session-at".to_string())
+        );
     }
 
     #[test]

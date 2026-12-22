@@ -4,9 +4,9 @@
 //! protocol is marked experimental; anything unrecognised is skipped rather than shown.
 use super::{
     approval::Decision,
-    claude::{cut, first_line},
     event::{Account, ChatEvent, Choice, Limit, Sent},
     graph::Subagents,
+    tool_input::{cut, first_line},
 };
 use crate::ui_text::MessageKey as Msg;
 use serde_json::{Value, json};
@@ -150,6 +150,8 @@ pub struct Reader {
     server: bool,
     /// The sandbox guidance was given; it comes once a chat.
     guided: bool,
+    /// The plan the agent keeps for the turn, shown as its to-do list.
+    todos: super::todos::Todos,
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -209,7 +211,8 @@ fn models(list: &Value) -> Vec<Choice> {
 
 /// The reply to one of the agent's requests, from what the card kept of it.
 pub fn answer_message(input: &Value, decision: Decision) -> String {
-    let deny = matches!(decision, Decision::Deny);
+    // Codex's answers carry no words; a refusal's note stays with the card.
+    let deny = matches!(decision, Decision::Deny(_));
     let result = match input["method"].as_str().unwrap_or_default() {
         "item/tool/requestUserInput" => {
             let answers = match decision {
@@ -434,7 +437,11 @@ impl Reader {
                 // A model or effort chosen at the start goes with the first turn, before any output.
                 let model = self.chosen.clone().unwrap_or_else(|| self.model.clone());
                 let mut events = vec![
-                    ChatEvent::Started { session, model },
+                    ChatEvent::Started {
+                        session,
+                        model,
+                        cwd: text(result, "cwd"),
+                    },
                     ChatEvent::Mode {
                         mode: self.mode.name().into(),
                     },
@@ -535,6 +542,19 @@ impl Reader {
                 }
                 _ => vec![],
             },
+            "item/reasoning/summaryTextDelta" | "item/reasoning/textDelta" => {
+                match params["delta"].as_str() {
+                    Some(delta) if !delta.is_empty() => {
+                        vec![ChatEvent::ThinkingDelta { text: delta.into() }]
+                    }
+                    _ => vec![],
+                }
+            }
+            "turn/plan/updated" => self
+                .todos
+                .replace(&params["plan"], "step")
+                .into_iter()
+                .collect(),
             "item/started" => self.item_started(&params["item"]),
             "item/completed" => self.item_completed(&params["item"]),
             "thread/tokenUsage/updated" => {

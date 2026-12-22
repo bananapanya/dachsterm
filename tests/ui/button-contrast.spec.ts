@@ -29,7 +29,9 @@ for (const kind of ['send', 'delete'] as const) {
       await page.goto('/tests/ui/fixtures/chat.html');
       const prompt = page.getByRole('textbox', { name: '프롬프트' });
       await expect(prompt).toBeEnabled();
-      await page.evaluate(() => window.__chatEmit([{ kind: 'started', session: 's', model: 'm' }]));
+      await page.evaluate(() =>
+        window.__chatEmit([{ kind: 'started', session: 's', model: 'm', cwd: '' }]),
+      );
       await prompt.fill('메시지');
     } else {
       await page.goto('/tests/ui/fixtures/dialog-audit.html?screen=file-delete');

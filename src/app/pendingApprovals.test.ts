@@ -20,7 +20,7 @@ function asked(
   state: ChatState,
   request: string,
   tool: string,
-  more: { edit?: ChatEdit; question?: boolean } = {},
+  more: { edit?: ChatEdit; question?: boolean; plan?: string } = {},
 ) {
   return applyChatEvent(state, {
     kind: 'approvalAsked',
@@ -30,6 +30,7 @@ function asked(
     summary: `${tool} summary`,
     detail: '',
     edit: more.edit ?? null,
+    plan: more.plan ?? '',
     questions: more.question
       ? [{ question: 'Which?', header: '', multi: false, options: [{ label: 'A', detail: '' }] }]
       : [],
@@ -49,6 +50,13 @@ describe('approvals gathered from chats', () => {
     expect(rows[0]).toMatchObject({ tool: 'Edit', edit, needsPreview: true, question: false });
     expect(rows[1]).toMatchObject({ question: true, needsPreview: false });
     expect(pendingApprovals(initialChat)).toEqual([]);
+  });
+
+  it('leaves a plan to the chat, where it can be read before it is approved', () => {
+    const [row] = pendingApprovals(asked(initialChat, 'r1', 'ExitPlanMode', { plan: '# Plan' }));
+    expect(row.question).toBe(true);
+    expect(canAllow(row, { previewed: true, offline: false })).toBe(false);
+    expect(canDeny(row, false)).toBe(false);
   });
 
   it('allows a command at once, a file edit only after its change was opened', () => {

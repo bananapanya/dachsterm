@@ -1467,5 +1467,8 @@
   "native.installLocation.alreadyInApplications": "이미 응용 프로그램 폴더에서 실행 중입니다.",
   "native.installLocation.noPermission": "응용 프로그램 폴더에 쓸 권한이 없어 옮기지 못했습니다. Finder에서 DachsTerm을 응용 프로그램 폴더로 끌어 놓으세요.",
   "native.installLocation.copyFailed": "앱을 응용 프로그램 폴더로 옮기지 못했습니다. 지금 앱은 그대로입니다: {value1}",
-  "native.installLocation.relaunchFailed": "응용 프로그램 폴더로 옮겼지만 다시 시작하지 못했습니다. 응용 프로그램 폴더에서 DachsTerm을 여세요."
+  "native.installLocation.relaunchFailed": "응용 프로그램 폴더로 옮겼지만 다시 시작하지 못했습니다. 응용 프로그램 폴더에서 DachsTerm을 여세요.",
+  "native.approval.theUserRejectedAndSaid": "사용자가 거부했습니다. 사용자의 말: {note}",
+  "native.workplace.uncommittedChangesAreInTheWay": "커밋하지 않은 변경이 있어 브랜치를 바꿀 수 없습니다. 먼저 커밋하거나 스태시하세요.",
+  "native.workplace.couldNotSwitchBranch": "브랜치를 바꾸지 못했습니다. {detail}"
 }

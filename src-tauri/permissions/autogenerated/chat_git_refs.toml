@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-git-refs"
+description = "Enables the chat_git_refs command without any pre-configured scope."
+commands.allow = ["chat_git_refs"]
+
+[[permission]]
+identifier = "deny-chat-git-refs"
+description = "Denies the chat_git_refs command without any pre-configured scope."
+commands.deny = ["chat_git_refs"]

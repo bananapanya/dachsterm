@@ -179,6 +179,7 @@ export function ChatPane({
                 session={session}
                 offline={offline}
                 found={item.id === match}
+                rewindable={session.canRewind(item)}
               />
             ))}
             {busy && (

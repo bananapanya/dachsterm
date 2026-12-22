@@ -18,6 +18,7 @@ const ask = (state: ChatState, request: string, question = '') =>
     summary: 'npm test',
     detail: '',
     edit: null,
+    plan: '',
     questions: question ? [{ question, header: '', multi: false, options: [] }] : [],
   });
 

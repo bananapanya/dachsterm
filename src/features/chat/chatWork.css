@@ -1,0 +1,232 @@
+/* Where a chat works, what it is doing now, and what its steps unfold to (AC.13). */
+.chat-work-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding-top: var(--space-xs);
+  border-top: var(--border-width-default) solid var(--color-border-subtle);
+}
+.chat-work-chip {
+  min-width: 0;
+}
+.chat-work-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-work-chip svg,
+.chat-branches svg {
+  flex: none;
+  align-self: center;
+}
+.chat-work-here {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.chat-work-form {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+}
+.chat-work-form input {
+  flex: 1;
+  min-width: 0;
+}
+.chat-work-find {
+  width: 100%;
+  margin-bottom: var(--space-xs);
+}
+.chat-work-problem {
+  color: var(--color-status-error);
+  white-space: pre-wrap;
+}
+.chat-branches {
+  max-height: 220px;
+  overflow: auto;
+}
+
+/* The agent's to-do list, over the prompt. */
+.chat-todos {
+  padding-bottom: var(--space-xs);
+  border-bottom: var(--border-width-default) solid var(--color-border-subtle);
+  font-size: var(--font-small);
+}
+.chat-todos-head {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chat-todos-head b {
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+.chat-todos ol {
+  max-height: 180px;
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.chat-todos li {
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-xxs) 0;
+}
+.chat-todos li.done {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+.chat-todos li.running {
+  font-weight: var(--font-weight-semibold);
+}
+.chat-todos li.running > span:first-child {
+  color: var(--color-action-primary);
+}
+
+/* What fills the context window. */
+.chat-context-bar {
+  display: flex;
+  height: 10px;
+  margin: 0 var(--space-sm) var(--space-xs);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+}
+.chat-context-bar > span {
+  min-width: 1px;
+}
+.chat-context-parts li > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.chat-context-parts i {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 var(--border-width-default) var(--color-border-default);
+}
+.chat-context-parts i[class] {
+  box-shadow: none;
+}
+.chat-context-bar > .series-0,
+.chat-context-parts .series-0 {
+  background: var(--chart-series-0);
+}
+.chat-context-bar > .series-1,
+.chat-context-parts .series-1 {
+  background: var(--chart-series-1);
+}
+.chat-context-bar > .series-2,
+.chat-context-parts .series-2 {
+  background: var(--chart-series-2);
+}
+.chat-context-bar > .series-3,
+.chat-context-parts .series-3 {
+  background: var(--chart-series-3);
+}
+
+/* A step's kind, what it changed, and what it unfolds to. */
+.chat-tool-icon {
+  display: inline-flex;
+  align-self: center;
+  color: var(--color-text-secondary);
+}
+.chat-edit-counts {
+  display: inline-flex;
+  gap: var(--space-xs);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.chat-edit-counts .add {
+  color: var(--color-status-success);
+}
+.chat-edit-counts .del {
+  color: var(--color-status-error);
+}
+.chat-diff .gap {
+  color: var(--color-text-secondary);
+}
+.chat-tool-body,
+.chat-plan {
+  max-height: 360px;
+  padding: var(--space-sm) var(--space-md);
+  overflow: auto;
+  border-radius: var(--radius-small);
+  background: var(--color-surface-subtle);
+  font-size: var(--font-small);
+}
+.chat-tool-body {
+  margin-top: var(--space-xs);
+}
+.chat-plan {
+  background: var(--color-surface-panel);
+}
+.chat-thought {
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-md);
+  border-left: var(--border-width-focus) solid var(--color-border-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Pictures sent with a message, and waiting to be sent. */
+.chat-you-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+.chat-you-pictures img {
+  max-width: 160px;
+  max-height: 120px;
+  border-radius: var(--radius-small);
+  object-fit: cover;
+}
+.chat-attachment-picture {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  object-fit: cover;
+}
+
+/* Going back to before a message. Its button stands left of the copy button, as wide as it. */
+.chat-you > .chat-rewind {
+  right: calc(var(--space-xs) + 24px + var(--space-xxs));
+}
+.chat-rewind-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  font-size: var(--font-small);
+  color: var(--color-text-secondary);
+}
+
+/* Words for an approval or a question. */
+.chat-approval-note,
+.chat-question-other {
+  width: 100%;
+}
+.chat-approval-said {
+  color: var(--color-text-secondary);
+}
+.chat-commands > .chat-suggest-note {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  cursor: default;
+}
