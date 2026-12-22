@@ -86,7 +86,7 @@ impl StartSettings {
 /// because the agent takes the setting only with the next turn, or nothing to do.
 pub enum Change {
     Line(String),
-    Event(ChatEvent),
+    Event(Box<ChatEvent>),
     Nothing,
 }
 
@@ -184,7 +184,7 @@ impl Reader {
             Self::Claude(_) => claude::effort_message(level)
                 .map(Change::Line)
                 .ok_or_else(|| Msg::NATIVE_PROGRAM_UNKNOWN_EFFORT_LEVEL.into()),
-            Self::Codex(reader) => Ok(Change::Event(reader.set_effort(level)?)),
+            Self::Codex(reader) => Ok(Change::Event(Box::new(reader.set_effort(level)?))),
         }
     }
 
@@ -193,7 +193,7 @@ impl Reader {
             Self::Claude(_) => claude::mode_message(mode)
                 .map(Change::Line)
                 .ok_or_else(|| Msg::NATIVE_PROGRAM_UNKNOWN_PERMISSION_MODE.into()),
-            Self::Codex(reader) => Ok(Change::Event(reader.set_mode(mode)?)),
+            Self::Codex(reader) => Ok(Change::Event(Box::new(reader.set_mode(mode)?))),
         }
     }
 

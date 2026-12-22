@@ -17,6 +17,7 @@
   "components.keyFiles.pleaseEnterAKeyFile": "Please enter the key file path.",
   "components.keyFiles.upToKeysCanBe": "The keys to be transferred are limited to a maximum of {MAX_FORWARD_KEYS}.",
   "components.keyFiles.verifying": "Verifying…",
+  "components.markdownPreview.copied": "Copied",
   "components.markdownPreview.openInBrowser": "Open in browser?",
   "components.metricChart.connecting": "Measuring...",
   "components.metricChart.recentSamples": "{label} Recent {value2} samples",

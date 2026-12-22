@@ -28,6 +28,7 @@ test('a chat from before the restart is read again, approval and all, then conti
     {
       kind: 'approvalAsked',
       request: 'r1',
+      call: '',
       tool: 'Bash',
       summary: './deploy.sh',
       detail: '',

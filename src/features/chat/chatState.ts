@@ -44,6 +44,8 @@ export type ChatState = {
   stopping: boolean;
   /** A key signature or Git credential the chat's own login waits on (AC.11). */
   signing: 'agentSign' | 'gitCredential' | null;
+  /** When the running turn was sent from here. Null for a turn read back, whose start was not seen. */
+  turnSince: number | null;
 };
 
 export const initialChat: ChatState = {
@@ -65,6 +67,7 @@ export const initialChat: ChatState = {
   next: 1,
   stopping: false,
   signing: null,
+  turnSince: null,
 };
 
 type Without<T> = T extends unknown ? Omit<T, 'id'> : never;
@@ -98,8 +101,8 @@ function updateLast<K extends ChatItem['kind']>(
 export const withNotice = (state: ChatState, tone: 'info' | 'error', text: string) =>
   add(state, { kind: 'notice', tone, text });
 
-/** Nothing is still being written once a turn or the chat is over. */
-function settle(state: ChatState): ChatState {
+/** Nothing is still being written, thought, run or asked once a turn or the chat is over. */
+function settle(state: ChatState, now = Date.now()): ChatState {
   return {
     ...state,
     items: state.items.map((item) =>
@@ -109,9 +112,44 @@ function settle(state: ChatState): ChatState {
           ? { ...item, status: 'failed' }
           : item.kind === 'approval' && item.status === 'pending'
             ? { ...item, status: 'expired' }
-            : item,
+            : item.kind === 'thinking' && item.seconds === null
+              ? { ...item, seconds: thought(item.started, now) }
+              : item,
     ),
   };
+}
+
+const thought = (started: number, now: number) => Math.max(1, Math.round((now - started) / 1000));
+
+/**
+ * A tool call ends the reply written before it, and nothing else: other calls started with it run
+ * on beside it, and an approval waits until its own call is over.
+ */
+function endReply(state: ChatState): ChatState {
+  return (
+    updateLast(
+      state,
+      'agent',
+      (i) => i.streaming,
+      (i) => ({ ...i, streaming: false }),
+    ) ?? state
+  );
+}
+
+/**
+ * The call an approval was for is over, so the approval is too. One still pending was answered
+ * where this chat did not see it: before the app restarted, or by the agent's own rules.
+ */
+function settleApproval(state: ChatState, call: string, ok: boolean): ChatState {
+  if (!call) return state;
+  return (
+    updateLast(
+      state,
+      'approval',
+      (i) => i.call === call && i.status === 'pending',
+      (i) => ({ ...i, status: ok ? 'allowed' : 'settled' }),
+    ) ?? state
+  );
 }
 
 function buildEndings(): Record<
@@ -137,7 +175,14 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
       return { ...state, session: event.session, model: event.model, chosen: '' };
     // A message read back starts its turn, as one sent here does.
     case 'userText':
-      return add({ ...state, phase: 'working' }, { kind: 'user', text: event.text, files: [] });
+      return add(
+        {
+          ...state,
+          phase: 'working',
+          turnSince: state.phase === 'working' ? state.turnSince : null,
+        },
+        { kind: 'user', text: event.text, files: [] },
+      );
     case 'logFull':
       return withNotice(state, 'info', tr('chat.chatState.logFull'));
     case 'capabilities':
@@ -182,6 +227,7 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
       return add(state, {
         kind: 'approval',
         request,
+        call: event.call,
         tool,
         summary,
         detail,
@@ -195,18 +241,16 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
     case 'problem':
       return withNotice({ ...state, chosen: '' }, 'error', event.text);
     case 'textDelta': {
-      const last = state.items.at(-1);
-      if (last?.kind === 'agent' && last.streaming)
-        return updateLast(
+      // The reply being written, even with a message or a notice after it: `text` replaces the
+      // same one, and a second entry for the rest would leave the reply on screen twice.
+      return (
+        updateLast(
           state,
           'agent',
-          (i) => i === last,
-          (i) => ({
-            ...i,
-            text: i.text + event.text,
-          }),
-        )!;
-      return add(state, { kind: 'agent', text: event.text, streaming: true });
+          (i) => i.streaming,
+          (i) => ({ ...i, text: i.text + event.text }),
+        ) ?? add(state, { kind: 'agent', text: event.text, streaming: true })
+      );
     }
     case 'text':
       // The finished block replaces what was streamed for it, which may have missed pieces.
@@ -229,14 +273,11 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
           state,
           'thinking',
           (i) => i.seconds === null,
-          (i) => ({
-            ...i,
-            seconds: Math.max(1, Math.round((now - i.started) / 1000)),
-          }),
+          (i) => ({ ...i, seconds: thought(i.started, now) }),
         ) ?? state
       );
     case 'toolStarted':
-      return add(settle(state), {
+      return add(endReply(state), {
         kind: 'tool',
         call: event.id,
         name: event.name,
@@ -246,7 +287,7 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
         output: '',
       });
     case 'toolFinished':
-      return (
+      return settleApproval(
         updateLast(
           state,
           'tool',
@@ -256,13 +297,16 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
             status: event.ok ? 'done' : 'failed',
             output: event.output,
           }),
-        ) ?? state
+        ) ?? state,
+        event.id,
+        event.ok,
       );
     case 'turnFinished': {
       const next: ChatState = {
-        ...settle(state),
+        ...settle(state, now),
         phase: state.phase === 'ended' ? 'ended' : 'ready',
         stopping: false,
+        turnSince: null,
       };
       if (event.ok) return next;
       if (state.stopping) return withNotice(next, 'info', tr('chat.chatState.stopped'));
@@ -276,7 +320,7 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
       if (event.reason === 'disconnected') return withDisconnected(state);
       const [text, tone] = endings[event.reason];
       return withNotice(
-        { ...settle(state), phase: 'ended' },
+        { ...settle(state, now), phase: 'ended' },
         tone,
         event.detail ? `${text}\n${event.detail}` : text,
       );
@@ -285,8 +329,17 @@ export function applyChatEvent(state: ChatState, event: ChatEvent, now = Date.no
 }
 
 /** The user's message, shown at once. The agent reads it when the current turn allows. */
-export const withSent = (state: ChatState, text: string, files: string[] = []): ChatState =>
-  add({ ...state, phase: 'working' }, { kind: 'user', text, files });
+export const withSent = (
+  state: ChatState,
+  text: string,
+  files: string[] = [],
+  now = Date.now(),
+): ChatState =>
+  add(
+    // A message sent during a turn joins it, and the turn has run since its first one.
+    { ...state, phase: 'working', turnSince: state.phase === 'working' ? state.turnSince : now },
+    { kind: 'user', text, files },
+  );
 
 /** Messages are accepted during a turn too: the agent folds them into it (AC.0 measurement). */
 export const canSend = (state: ChatState) => state.phase === 'ready' || state.phase === 'working';
@@ -324,11 +377,14 @@ export function withReattached(state: ChatState, wasWorking: boolean): ChatState
   return withNotice({ ...state, phase }, 'info', tr('chat.chatState.reconnected'));
 }
 
-/** Marks an approval as answered: allowed, refused, or allowed with a question's answer. */
+/**
+ * Marks an approval as answered: allowed, refused, or allowed with a question's answer. `pending`
+ * puts it back, for an answer that did not reach the agent.
+ */
 export function withAnswered(
   state: ChatState,
   request: string,
-  status: 'allowed' | 'denied',
+  status: 'allowed' | 'denied' | 'pending',
   extra: { auto?: boolean; answer?: string } = {},
 ): ChatState {
   return {

@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 import type { KubeMenu } from '../features/kube/kubeModel';
 import type { SessionCapabilities } from '../features/terminal/sessionKind';
+import { modKey } from '../lib/platform';
 import { shortcutOf } from './actionCatalog';
 
 export type TabCommand =
@@ -26,6 +27,7 @@ export type TabCommand =
   | 'fileHistory'
   | 'kube'
   | 'newChat'
+  | 'findChat'
   | 'copyChat'
   | 'chatTerminal'
   | 'chatWindow';
@@ -126,6 +128,8 @@ export function tabMenuEntries(state: TabMenuState): TabMenuEntry[] {
   if (state.chat)
     view.push(
       { command: 'newChat', label: tr('app.tabMenu.newChatAtSameLocation') },
+      // The chat's own key while it has the focus, not an app shortcut: Ctrl+F is the shell's.
+      { command: 'findChat', label: tr('app.tabMenu.findInConversation'), shortcut: modKey('F') },
       { command: 'copyChat', label: tr('app.tabMenu.copyConversation') },
     );
   if (typeof state.chatTerminal === 'boolean')

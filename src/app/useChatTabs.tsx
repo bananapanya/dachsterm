@@ -94,6 +94,13 @@ export function useChatTabs({
     at?: { beside: Beside; id: string },
   ) => {
     const { place, folder, program } = target;
+    // A chat from the history that is open already is shown: a second one under its ID could
+    // not start, and closing it would end the first one's agent.
+    const there = origin && !at && chats.find((c) => c.session.id === origin.id);
+    if (there) {
+      workspace.open(refOf(there));
+      return there.session;
+    }
     const start = startOfChat(program, mode);
     const session = new ChatSession(place, folder, program, start, origin);
     const chat: Chat = { id: at?.id ?? crypto.randomUUID(), session };
@@ -358,8 +365,9 @@ export function useChatTabs({
         setChats((old) => old.filter((c) => c !== chat));
         workspace.close(key);
       },
+      find: (key: string) => byKey(key)?.session.view.set({ find: true }),
       copy: (key: string) => {
-        const chat = chats.find((c) => tabKey(refOf(c)) === key);
+        const chat = byKey(key);
         // A failed copy has nowhere better to be said than the chat itself, which shows nothing.
         if (chat)
           void call('clipboard_write_text', {

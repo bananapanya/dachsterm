@@ -13,6 +13,7 @@ const ask = (
 ): ChatEvent => ({
   kind: 'approvalAsked',
   request,
+  call: '',
   tool,
   summary,
   detail: '',

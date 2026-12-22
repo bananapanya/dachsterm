@@ -17,6 +17,7 @@
   "components.keyFiles.pleaseEnterAKeyFile": "키 파일 경로를 입력하세요.",
   "components.keyFiles.upToKeysCanBe": "전달할 키는 최대 {MAX_FORWARD_KEYS}개입니다.",
   "components.keyFiles.verifying": "확인 중…",
+  "components.markdownPreview.copied": "복사됨",
   "components.markdownPreview.openInBrowser": "브라우저로 열까요?",
   "components.metricChart.connecting": "측정 중",
   "components.metricChart.recentSamples": "{label} 최근 {value2}개 샘플",

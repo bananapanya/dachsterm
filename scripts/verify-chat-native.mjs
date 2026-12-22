@@ -16,6 +16,7 @@ const NOTE =
 
 const AGAIN =
   'I changed my mind. Run that shell command now to create note.txt; I will allow it this time.';
+const DRAFT = 'not sent yet';
 
 /** Opens the title bar's chat popover. */
 async function openPopover(page) {
@@ -131,6 +132,31 @@ export async function checkLocalChats({ page, directory, relaunch }) {
   await expect.poll(() => existsSync(note), { timeout: 30_000 }).toBe(true);
   console.log('PASS claude: a refused command did not run, an allowed one did');
 
+  // AC.12: sent messages come back with the arrow keys, and the conversation can be searched.
+  const prompt = pane.getByRole('textbox', { name: '프롬프트' });
+  await prompt.focus();
+  await prompt.press('ArrowUp');
+  await expect(prompt).toHaveValue(AGAIN);
+  await prompt.press('ArrowUp');
+  await expect(prompt).toHaveValue(NOTE);
+  await prompt.press('ArrowDown');
+  await prompt.press('ArrowDown');
+  await expect(prompt).toHaveValue('');
+  await chooseTabMenu(page, '대화에서 찾기');
+  const find = pane.getByRole('textbox', { name: '대화에서 찾기' });
+  await expect(find).toBeFocused();
+  await find.fill('NOTE.TXT');
+  await expect(pane.getByRole('search').getByRole('status')).toHaveText(/^\d+ \/ \d+$/);
+  await expect(pane.locator('.chat-column > li[data-found]')).toHaveCount(1);
+  await find.press('Escape');
+  await expect(find).toHaveCount(0);
+  await prompt.press('ControlOrMeta+f');
+  await expect(find).toBeFocused();
+  await find.press('Escape');
+  // Words not sent yet go along to the chat's own window.
+  await prompt.fill(DRAFT);
+  console.log('PASS claude: sent messages are recalled and the conversation is searched');
+
   // AC.4: the chat moves to a window of its own and goes on there.
   const pages = () =>
     page
@@ -145,6 +171,7 @@ export async function checkLocalChats({ page, directory, relaunch }) {
   expect(detached).toBeTruthy();
   const moved = detached.locator('.chat-pane');
   await expect(moved.getByRole('list', { name: '대화' })).toContainText(/note\.txt/i);
+  await expect(moved.getByRole('textbox', { name: '프롬프트' })).toHaveValue(DRAFT);
   const at = await send(moved, 'Reply with exactly one word: dachs. Do not run any tools.');
   await replied(moved, 'dachs', at);
   await settled(moved);

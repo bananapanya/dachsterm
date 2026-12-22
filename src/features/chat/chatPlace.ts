@@ -40,4 +40,6 @@ export type ChatHandover = {
   state: ChatState;
   connection: string | null;
   trusted: string[];
+  /** What was typed in the prompt box and not sent. */
+  draft?: string;
 };

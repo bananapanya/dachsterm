@@ -19,6 +19,8 @@ declare global {
     __linkEmit: (status: string, message: string) => void;
     /** Sends a request or notice of a forwarding connection to the chat's own login (AC.11). */
     __linkSend: (event: SignEvent) => void;
+    /** Opens the find box, as the tab menu's entry does. */
+    __chatFind: () => void;
   }
 }
 window.__chat = { calls: [] };
@@ -131,6 +133,7 @@ const session = ssh
     )
   : new ChatSession({ kind: 'local', name: 'zsh · 기본 셸' }, '/Users/me/work/app', program);
 session.open();
+window.__chatFind = () => session.view.set({ find: true });
 createRoot(document.getElementById('root')!).render(
   <div style={{ width: 900, height: 640, display: 'flex' }}>
     <ChatCell
