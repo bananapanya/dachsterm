@@ -62,6 +62,17 @@ impl Phase {
             Phase::Checking | Phase::Downloading { .. } | Phase::Installing { .. }
         )
     }
+    /// A newer version is known and not installed yet. The title bar says so, and so does the
+    /// mark on the app's icon.
+    fn pending(&self) -> bool {
+        matches!(
+            self,
+            Phase::Available { .. }
+                | Phase::Downloading { .. }
+                | Phase::Ready { .. }
+                | Phase::Installing { .. }
+        )
+    }
 }
 
 #[derive(Default)]
@@ -255,6 +266,12 @@ fn updater(app: &AppHandle) -> std::result::Result<tauri_plugin_updater::Updater
     builder.build()
 }
 
+/// Brings the mark on the app's icon in line with the phase a command left.
+fn mark(app: &AppHandle) {
+    let pending = app.state::<Updates>().0.lock().unwrap().phase.pending();
+    crate::update_mark::show(app, pending);
+}
+
 #[tauri::command]
 pub async fn update_status(app: AppHandle) -> Result<UpdateStatus> {
     status(&app).await
@@ -279,7 +296,13 @@ pub async fn update_auto_set(app: AppHandle, on: bool) -> Result<UpdateStatus> {
 /// user asks for always runs.
 #[tauri::command]
 pub async fn update_check(app: AppHandle, automatic: bool) -> Result<UpdateStatus> {
-    let current = status(&app).await?;
+    let checked = check(&app, automatic).await;
+    mark(&app);
+    checked
+}
+
+async fn check(app: &AppHandle, automatic: bool) -> Result<UpdateStatus> {
+    let current = status(app).await?;
     if (automatic && !current.auto) || current.unavailable.is_some() {
         return Ok(current);
     }
@@ -287,7 +310,7 @@ pub async fn update_check(app: AppHandle, automatic: bool) -> Result<UpdateStatu
     if !updates.start_check(automatic) {
         return Ok(current);
     }
-    let found = match updater(&app) {
+    let found = match updater(app) {
         Ok(updater) => tokio::time::timeout(CHECK_TIMEOUT, updater.check())
             .await
             .unwrap_or(Err(Error::Network("timeout".into()))),
@@ -313,13 +336,19 @@ pub async fn update_check(app: AppHandle, automatic: bool) -> Result<UpdateStatu
             message: describe(&e),
         }),
     }
-    status(&app).await
+    status(app).await
 }
 
 /// Downloading may take minutes. Do not commit to restarting while the user can still edit.
 #[tauri::command]
 pub async fn update_download(app: AppHandle, version: String) -> Result<()> {
-    if let Some(reason) = reason(&app) {
+    let downloaded = download(&app, version).await;
+    mark(&app);
+    downloaded
+}
+
+async fn download(app: &AppHandle, version: String) -> Result<()> {
+    if let Some(reason) = reason(app) {
         return Err(reason.into());
     }
     let updates = app.state::<Updates>();
@@ -349,7 +378,13 @@ pub async fn update_download(app: AppHandle, version: String) -> Result<()> {
 /// takes over. On macOS the new bundle is in place before any session closes.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, version: String) -> Result<()> {
-    if let Some(reason) = reason(&app) {
+    let installed = install(&app, version).await;
+    mark(&app);
+    installed
+}
+
+async fn install(app: &AppHandle, version: String) -> Result<()> {
+    if let Some(reason) = reason(app) {
         return Err(reason.into());
     }
     let updates = app.state::<Updates>();
@@ -444,6 +479,35 @@ mod tests {
         assert!(updates.0.lock().unwrap().verified.is_some());
         assert!(updates.start_check(false));
         assert!(updates.0.lock().unwrap().verified.is_none());
+    }
+
+    #[test]
+    fn the_icon_is_marked_from_finding_a_version_until_it_is_installed() {
+        let version = || String::from("1.0.0");
+        let pending = [
+            Phase::Available {
+                version: version(),
+                notes: None,
+                date: None,
+            },
+            Phase::Downloading {
+                version: version(),
+                received: 0,
+                total: None,
+            },
+            Phase::Ready { version: version() },
+            Phase::Installing { version: version() },
+        ];
+        assert!(pending.iter().all(Phase::pending));
+        let quiet = [
+            Phase::Idle,
+            Phase::Checking,
+            Phase::Latest { checked: 0 },
+            Phase::Failed {
+                message: String::new(),
+            },
+        ];
+        assert!(!quiet.iter().any(Phase::pending));
     }
 
     #[test]
