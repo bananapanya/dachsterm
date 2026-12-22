@@ -407,6 +407,9 @@ mod tests {
         let work = folder.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
         git(&work, &["init", "-q", "-b", "main"]);
+        // Git for Windows turns line ends into CRLF on checkout by default; a file then written
+        // here with LF would be a change of its own, whatever its words.
+        git(&work, &["config", "core.autocrlf", "false"]);
         std::fs::write(work.join("f.txt"), "one\n").unwrap();
         git(&work, &["add", "."]);
         git(&work, &["commit", "-q", "-m", "one"]);
