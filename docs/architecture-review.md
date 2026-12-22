@@ -5,21 +5,6 @@
 - 표시: **확인** = 코드·명령 출력으로 확인 / **보고** = 코드 리뷰 결과이며 재확인하지 않음
 - 줄 수는 테스트를 포함한 파일 전체 기준이다. 구조 정리는 ID 단위의 별도 작업으로 진행한다.
 
-## 프로세스와 문서, 실제 버그
-
-2026-12-15 전체 리뷰에서 찾았으나 고치지 않은 것이다. 같은 리뷰에서 고친 것(ProxyCommand `%h`·`%r` 셸 주입, 압축 채널 미종료, 채팅 Bash 승인 범위, 시작 중 닫은 채팅, AltGr 단축키 등)은 git 이력에 있다.
-
-| ID | 심각도 | 상태 | 내용 | 조치 | 규모 |
-|---|---|---|---|---|---|
-| R2 | 중간 | 보고 | FTP의 존재 확인이 `NLST`·`-a` 없는 `LIST`에 기대 vsftpd 등 기본 설정에서 점 파일이 보이지 않는다(`ftp/listing.rs`). 건너뛰기 정책의 업로드·새 파일·이름 바꾸기가 기존 `.env` 등을 덮어쓰고, 점 파일인 스테이징 파일이 남는다 | 대상 경로를 `SIZE`/`MDTM`/`MLST`·`CWD`로 직접 확인하고 모르면 있는 것으로 본다. vsftpd fixture로 재현 | M |
-| R4 | 중간 | Mac 확인 대기 | macOS 로컬 탭에서 백그라운드 프로세스(`nohup … &`, `disown`)가 PTY 슬레이브를 쥐면 탭을 닫아도 항목이 남아 32개 한도를 차지하던 문제. 이제 닫은 탭은 출력 끝을 기다리지 않고 정리한다(`local.rs`, `pty_output.rs`) | Mac 실기기에서 `nohup sleep 600 &` 뒤 탭 닫기로 확인하고 이 항목을 지운다 | S |
-| R6 | 중간 | 보고 | 락을 쥔 채 디스크에 쓴다(§6): `transfer_queue.rs`의 `persist`(SQLite), `editor.rs`의 `persist`·`pause`·`set_mode`(fsync), `local.rs`의 `local_open`(PTY·프로세스 시작·세션 로그). 같은 락을 sync 명령(`transfer_list`, `edit_list`, `local_input`, `local_ack`)이 메인 스레드에서 잡아 UI가 멈출 수 있다 | 값 복사 → 락 해제 → 쓰기. `transfer_queue.rs`는 순증 금지 파일이라 B4와 함께 | M |
-| R7 | 중간 | 보고 | `editor.rs`의 `recover`가 읽거나 해석하지 못한 `recovery.json`을 조용히 건너뛴다(§6). 저장하지 않은 편집이 목록에서 사라지고 `edits/<id>/`는 남는다 | 읽지 못한 항목을 경로와 함께 오류 항목으로 표시 | S |
-| R8 | 낮음 | 보고 | `Vault::save`가 금고 사용 여부를 `mutation` 밖에서 읽는다. 마스터 암호를 켜는 중에 "이 PC에 저장"이 겹치면 평문 참조가 붙어 이후 암호 변경이 실패할 수 있다 | 판단과 참조 기록을 `mutation` 안에서 | S |
-| R9 | 중간 | 보고 | macOS 터미널의 우클릭·Cmd+Shift+V 붙여넣기가 `navigator.clipboard.readText()`에 기댄다(`TerminalPane.tsx`). WKWebView는 별도 "붙여넣기" 말풍선을 띄우거나 거부한다. macos-readiness의 "우클릭 붙여넣기 실패, 원인 미확인"과 맞는다 | 백엔드 클립보드 읽기 명령을 쓰고 `readText`는 대체 경로로 | S |
-| R10 | 낮음 | 보고 | `App.tsx`의 `refresh`가 응답 순서를 확인하지 않아 늦게 온 옛 `sessions` 응답이 새 목록을 덮을 수 있다. 이어서 재접속이 옛 프로필을 `expected`로 보내 거부된다 | 요청 번호 ref로 마지막 응답만 반영. `App.tsx` 순증 금지라 U1 분리와 함께 | S |
-| R12 | 낮음 | 보고 | 기타: `hostkeys::check`·`remember`의 동기 파일 IO가 async 안에서 돈다(`ssh/host_key.rs`). 파드 로그 키워드 필터가 1MiB를 넘는 줄의 나머지를 새 줄로 다루고 마지막 줄바꿈 없는 줄을 버린다(`kube/log_keywords.rs`). 같은 ID의 분리 요청 두 개가 겹치면 진 쪽이 이긴 쪽 항목을 지운다(`windows.rs`) | 각각 작은 수정 | S |
-
 ## 백엔드 구조
 
 | ID | 심각도 | 상태 | 내용 | 조치 | 규모 |

@@ -30,6 +30,10 @@ const subscribe = (listener: () => void) =>
   desktop ? queues.subscribe(listener) : () => undefined;
 const snapshot = () => queues.value;
 
+/** The edits a session's file panel shows. One whose record is damaged could be any session's. */
+export const editsOf = (edits: readonly ExternalEdit[], profileId: string) =>
+  edits.filter((edit) => edit.profileId === profileId || edit.status === 'unreadable');
+
 /**
  * Whether an upload over `connectionId` finished since the reading before, so the folder shown
  * may hold a new file. An upload that came and finished between two readings counts too.

@@ -5,7 +5,7 @@ import type { Opening } from '../../../src/app/tabOpening';
 import type { FileEntry } from '../../../src/features/files/fileList';
 import type { Transfer } from '../../../src/features/files/TransferQueue';
 import type { LocalTarget, TerminalSession } from '../../../src/features/terminal/session';
-import type { InstalledEditor } from '../../../src/lib/externalEdit';
+import type { ExternalEdit, InstalledEditor } from '../../../src/lib/externalEdit';
 import { HandoffContext, type Handoff } from '../../../src/lib/handoff';
 import { applyTheme } from '../../../src/themes/adapters/css';
 import { getCurrentTheme } from '../../../src/themes/store';
@@ -15,6 +15,7 @@ import '../../../src/app/workspace.css';
 declare global {
   interface Window {
     __folderTransfer?: Transfer;
+    __folderEdits?: ExternalEdit[];
     __dropFiles(paths: string[], position: { x: number; y: number }): void;
     __followRemoteDirectory(path: string): void;
     __folderActions: {
@@ -151,7 +152,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
       if (command === 'sftp_change') return void record.changes.push(args);
       if (command === 'transfer_list')
         return window.__folderTransfer ? [{ ...window.__folderTransfer }] : [];
-      if (command === 'edit_list') return [];
+      if (command === 'edit_list') return window.__folderEdits ?? [];
       if (command === 'file_clipboard') return null;
       // `?editors=none` is a PC without an editor that opens folders.
       if (command === 'editor_list')

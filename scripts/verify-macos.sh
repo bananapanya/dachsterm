@@ -63,7 +63,7 @@ if [ "$native" -eq 1 ]; then
     test:ssh-key test:session-log test:import-detect test:network-base test:port-tools \
     test:git-settings test:git-diff test:git-start test:git-lines test:file-tab test:file-preview \
     test:document-editor test:mac-page test:named-workspace test:last-work test:folder-favorites \
-    test:app-resources test:api-native test:local-agent test:agent-hooks test:agent-channel \
+    test:app-resources test:api-native test:local-close test:local-agent test:agent-hooks test:agent-channel \
     test:agent-monitor:ssh test:agent-channel:ssh test:install-location; do
     npm run "$check"
   done
@@ -72,6 +72,7 @@ if [ "$native" -eq 1 ]; then
     node "scripts/test-$check-native.mjs"
   done
   node scripts/run-ftp.mjs --native
+  npm run probe:ftp-hidden -- --reuse-build
   # Set before `up`, so that a failed start or check leaves no container running either.
   trap 'npm run connect:fixture -- down' EXIT
   npm run connect:fixture -- up

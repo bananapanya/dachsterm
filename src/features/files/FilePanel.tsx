@@ -21,7 +21,7 @@ import { RemoteFileMenu, type SelectionAction } from './RemoteFileMenu';
 import type { RemoteFileOperation } from './remoteFileOperation';
 import { RemoteTransferTray, TransferPolicyPicker } from './RemoteTransferTray';
 import { useRemoteListing } from './useRemoteListing';
-import { useFileQueues } from './useFileQueues';
+import { editsOf, useFileQueues } from './useFileQueues';
 import { useRemoteFileBatch } from './useRemoteFileBatch';
 import { RemoteFileToolbar } from './RemoteFileToolbar';
 export function FilePanel({
@@ -369,7 +369,7 @@ function ConnectedFiles({ session, source }: { session: TerminalSession; source:
         profile={profile}
         isFtp={isFtp}
         transfers={transfers.filter((job) => job.profileId === profile.id)}
-        edits={edits.filter((edit) => edit.profileId === profile.id)}
+        edits={editsOf(edits, profile.id)}
         conflict={conflict}
         setConflict={setConflict}
         run={run}
