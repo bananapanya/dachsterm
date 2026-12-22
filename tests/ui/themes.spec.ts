@@ -45,10 +45,10 @@ test('every theme applies to the existing terminal and persists across reload', 
     await expect(page.locator('.status-bar')).toHaveCSS('background-color', rgb(app));
     // The lines that part the frame from the content: a band of its own color in a theme that has one.
     const { frameTop, frameBottom } = theme.color.border;
-    const band = theme.foundations.borderWidth.frame;
-    await expect(page.locator('.toolbar')).toHaveCSS('border-bottom-width', band);
+    const band = theme.foundations.borderWidth;
+    await expect(page.locator('.toolbar')).toHaveCSS('border-bottom-width', band.frameTop);
     await expect(page.locator('.toolbar')).toHaveCSS('border-bottom-color', rgb(frameTop));
-    await expect(page.locator('.status-bar')).toHaveCSS('border-top-width', band);
+    await expect(page.locator('.status-bar')).toHaveCSS('border-top-width', band.frameBottom);
     await expect(page.locator('.status-bar')).toHaveCSS('border-top-color', rgb(frameBottom));
     await expect(page.locator('.workspace-sidebar')).toHaveCSS('background-color', rgb(subtle));
     await expect(page.locator('.tab-strip')).toHaveCSS('background-color', rgb(subtle));

@@ -2,13 +2,13 @@ import { tr } from '../../lib/i18n';
 import { pixelFoundations } from '../foundations';
 import { createTheme } from './create';
 
-// The five colors of a late-1970s toy robot, and of the keycap sets made after it. The blue, red,
-// yellow and gray are its own; the white is taken down a little so a whole window of it is easy
-// on the eyes. Blue is the ink of every outline and action and the band under the title bar.
-// Red is the accent: the band over the status bar, the solid drop shadow under whatever floats
-// and the terminal cursor. Yellow fills the header strips, and a deeper yellow marks what is
-// selected so it shows on them. Gray is the quieter text. Text that is itself red, green or
-// yellow is a darker shade, since the given colors are too light to read on white.
+// The five colors of a late-1970s toy robot, and of the keycap sets made after it, in its own
+// proportions. White and gray are the base: the white is taken down a little so a whole window
+// of it is easy on the eyes. Blue is the one bold color: every outline and action, and the thick
+// band under the title bar. Red and yellow only mark edges. Red is the thin line over the status
+// bar, the solid drop shadow under whatever floats and the terminal cursor. Yellow is what is
+// selected. Text that is itself red, green or yellow is a darker shade, since the given colors
+// are too light to read on white.
 export const pixelTheme = createTheme({
   id: 'pixel',
   name: 'Pixel',
@@ -18,7 +18,7 @@ export const pixelTheme = createTheme({
     return tr('themes.pixel.tricolor');
   },
   foundations: pixelFoundations,
-  surfaces: ['#E8E6E2', '#F6F4F0', '#EFEDE9', '#FFF867'],
+  surfaces: ['#DBDCE2', '#F5F4F1', '#E8E8EE', '#DEDFE5'],
   text: ['#181928', '#5A5B6D'],
   borders: ['#2C52B3', '#9B9DAE', '#2C52B3'],
   primary: '#2C52B3',
@@ -27,7 +27,7 @@ export const pixelTheme = createTheme({
   onAccent: '#060613',
   cursor: '#FB2F38',
   frame: ['#2C52B3', '#FB2F38'],
-  interaction: ['#E0EAFE', '#C6DAFE', '#FBE34C'],
+  interaction: ['#D6E3FE', '#C6DAFE', '#FFF867'],
   status: ['#005E28', '#005182', '#6F4502', '#A20118'],
   ansi: [
     '#181928',
