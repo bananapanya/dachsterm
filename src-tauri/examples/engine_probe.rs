@@ -1,5 +1,7 @@
 #[path = "queue/checks.rs"]
 mod queue_checks;
+#[path = "queue/same_names.rs"]
+mod same_name_checks;
 // Runs the actual product engine against the ephemeral OpenSSH fixture. No secret output.
 mod agent_checks;
 mod archive_checks;
@@ -364,6 +366,13 @@ async fn run() -> Result<()> {
         client.connected(true).await?;
         return search_checks::run(&manager, &client.id).await;
     }
+    // `run-engine-probe --same-names-only`: downloads whose names meet on this computer's drive alone.
+    if std::env::var_os("DACHSTERM_PROBE_SAME_NAMES_ONLY").is_some() {
+        let p = store.save(base(), None)?;
+        let mut client = begin(&manager, &store, &paths, p, env("PASSWORD"))?;
+        client.connected(true).await?;
+        return same_name_checks::run(manager.clone(), &client.id, "/tmp").await;
+    }
     // `run-engine-probe --credentials-only`: the HTTPS credential checks alone, after a change there.
     if std::env::var_os("DACHSTERM_PROBE_CREDENTIALS_ONLY").is_some() {
         if std::env::var_os("DACHSTERM_PROBE_VERSIONS_ONLY").is_none() {
@@ -385,6 +394,7 @@ async fn run() -> Result<()> {
         .while_idle(async {
             queue_checks::run(manager.clone(), &id, "/tmp").await?;
             println!("PASS queue suite cleanup");
+            same_name_checks::run(manager.clone(), &id, "/tmp").await?;
             workspace_checks::files(manager.clone(), &id, &store.list()?.profiles[0].id).await?;
             workspace_checks::services(manager.clone(), &id, &p.id).await?;
             archive_checks::run(&manager, &id).await?;

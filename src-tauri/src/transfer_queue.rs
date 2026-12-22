@@ -87,8 +87,10 @@ fn policy(value: &str) -> Result<()> {
     }
 }
 mod paths;
+mod same_names;
 pub use paths::component;
 use paths::{local_path, remote_path};
+use same_names::{first_of_each_name, folder_key, target_key, written_by_this_task};
 async fn local_guard(path: &Path) -> Result<()> {
     local_path(path)?;
     refuse_links(path).await
@@ -104,14 +106,6 @@ fn stamp(m: &std::fs::Metadata) -> Result<Source> {
             .as_nanos()
             .to_string(),
     })
-}
-fn target_key(p: &Plan) -> String {
-    if p.upload {
-        format!("{}:{}", p.destination, p.remote)
-    } else {
-        let p = p.local.to_string_lossy().replace('\\', "/");
-        if cfg!(windows) { p.to_lowercase() } else { p }
-    }
 }
 fn overlaps(a: &str, b: &str) -> bool {
     a == b
@@ -1045,8 +1039,7 @@ impl Transfers {
             } else {
                 uuid::Uuid::new_v4().to_string()
             };
-            let key = target_key(&p);
-            if !names.insert(key) {
+            if !names.insert(folder_key(&p)) {
                 return Err(
                     Msg::NATIVE_TRANSFER_QUEUE_DUPLICATE_DESTINATION_OR_CASE_SENSITIVE.into(),
                 );
@@ -1141,6 +1134,7 @@ impl Transfers {
             })?;
             r = self.record(id)?;
         }
+        let first = first_of_each_name(&r.nodes);
         for index in 0..r.nodes.len() {
             check_cancel(&cancelled)?;
             let mut n = r.nodes[index].clone();
@@ -1187,7 +1181,11 @@ impl Transfers {
                             refresh(record);
                         })?;
                         continue;
-                    } else if r.policy == "rename" {
+                    } else if r.policy == "rename"
+                        || r.policy == "overwrite"
+                            && !n.directory
+                            && written_by_this_task(&r.nodes, &first, index).await?
+                    {
                         let old_local = n.local.clone();
                         let old_remote = n.remote.clone();
                         let suffix = format!(" (DachsTerm {})", &n.plan.view.id[..8]);
