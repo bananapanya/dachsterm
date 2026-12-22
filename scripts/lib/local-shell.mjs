@@ -41,8 +41,9 @@ export function cleanShell(directory, first) {
   mkdirSync(folder, { recursive: true });
   // Read last, after /etc/zprofile has put the system's folders in front.
   writeFileSync(path.join(folder, '.zlogin'), first ? `path=('${first}' $path)\n` : '');
-  // A .zshrc keeps zsh from asking a new user to set one up.
-  writeFileSync(path.join(folder, '.zshrc'), '');
+  // A .zshrc keeps zsh from asking a new user to set one up. Its prompt fits a narrow pane: when
+  // one that wrapped is resized, zsh draws it again from a row higher and wipes the output there.
+  writeFileSync(path.join(folder, '.zshrc'), "PROMPT='%# '\n");
   return { SHELL: '/bin/zsh', ZDOTDIR: folder };
 }
 
