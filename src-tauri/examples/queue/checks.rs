@@ -5,7 +5,10 @@ use dachsterm::{
 };
 use std::{path::Path, sync::Arc, time::Duration};
 
-async fn settled(q: &Transfers, id: &str) -> Result<sftp::Transfer, Box<dyn std::error::Error>> {
+pub async fn settled(
+    q: &Transfers,
+    id: &str,
+) -> Result<sftp::Transfer, Box<dyn std::error::Error>> {
     tokio::time::timeout(Duration::from_secs(180), async {
         loop {
             let t = q.list().into_iter().find(|t| t.id == id).unwrap();
@@ -18,7 +21,7 @@ async fn settled(q: &Transfers, id: &str) -> Result<sftp::Transfer, Box<dyn std:
     .await
     .map_err(Into::into)
 }
-async fn completed(q: &Transfers, id: &str) -> Result<(), Box<dyn std::error::Error>> {
+pub async fn completed(q: &Transfers, id: &str) -> Result<(), Box<dyn std::error::Error>> {
     let t = settled(q, id).await?;
     assert_eq!(t.status, "completed", "{}", t.message);
     Ok(())

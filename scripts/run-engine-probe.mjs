@@ -45,6 +45,9 @@ const apiOnly = process.argv.includes('--api-only');
 if (apiOnly) env.DACHSTERM_API_ONLY = '1';
 const searchOnly = process.argv.includes('--search-only');
 if (searchOnly) env.DACHSTERM_PROBE_SEARCH_ONLY = '1';
+// `--same-names-only`: downloads whose names differ only by case or Unicode form.
+const sameNamesOnly = process.argv.includes('--same-names-only');
+if (sameNamesOnly) env.DACHSTERM_PROBE_SAME_NAMES_ONLY = '1';
 // `--git-versions-only`: the version servers alone, after the Debian checks have passed.
 if (process.argv.includes('--git-versions-only')) {
   env.DACHSTERM_PROBE_CREDENTIALS_ONLY = '1';
@@ -132,7 +135,7 @@ try {
   if (!ready) throw new Error('OpenSSH fixture startup timeout');
   // `--key-install-only` (IX.7), `--archive-only` and `--search-only` need only the OpenSSH
   // fixture, not the Git servers.
-  if (!keyInstallOnly && !archiveOnly && !searchOnly && !apiOnly) {
+  if (!keyInstallOnly && !archiveOnly && !searchOnly && !sameNamesOnly && !apiOnly) {
     // The HTTPS Git server answers as git.test on a network only the probe's containers join.
     capture(['network', 'create', '--label', 'app.dachsterm.purpose=engine-probe', network]);
     networkCreated = true;
