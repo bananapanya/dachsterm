@@ -80,6 +80,8 @@ impl Keywords {
 pub struct LineFilter {
     keywords: Keywords,
     pending: Vec<u8>,
+    /// The start of this line was dropped, so the rest of it goes too.
+    dropping: bool,
 }
 /// A line longer than this is dropped rather than held forever.
 const MAX_PENDING: usize = 1024 * 1024;
@@ -88,21 +90,42 @@ impl LineFilter {
         Self {
             keywords,
             pending: Vec::new(),
+            dropping: false,
         }
     }
 
     /// The whole lines of `piece` that match, with their line endings as they came.
     pub fn push(&mut self, piece: &[u8]) -> Vec<u8> {
+        let piece = if self.dropping {
+            let Some(end) = piece.iter().position(|byte| *byte == b'\n') else {
+                return Vec::new();
+            };
+            self.dropping = false;
+            &piece[end + 1..]
+        } else {
+            piece
+        };
         self.pending.extend_from_slice(piece);
         let Some(last) = self.pending.iter().rposition(|byte| *byte == b'\n') else {
             if self.pending.len() > MAX_PENDING {
                 self.pending.clear();
+                self.dropping = true;
             }
             return Vec::new();
         };
         let rest = self.pending.split_off(last + 1);
         let complete = std::mem::replace(&mut self.pending, rest);
-        complete
+        self.matching(&complete)
+    }
+
+    /// The last line of a log that ended without a line ending.
+    pub fn finish(&mut self) -> Vec<u8> {
+        let rest = std::mem::take(&mut self.pending);
+        self.matching(&rest)
+    }
+
+    fn matching(&self, lines: &[u8]) -> Vec<u8> {
+        lines
             .split_inclusive(|byte| *byte == b'\n')
             .filter(|line| self.keywords.matches(&String::from_utf8_lossy(line)))
             .flatten()
@@ -121,6 +144,18 @@ mod tests {
         assert_eq!(filter.push(b"Error one\r\nfine\r\nerr"), b"Error one\r\n");
         assert_eq!(filter.push(b"or two\r\nerror debug\r\n"), b"error two\r\n");
         assert_eq!(filter.push(b"no newline yet"), b"");
+        assert_eq!(filter.finish(), b"");
+        assert_eq!(filter.push(b"last error"), b"");
+        assert_eq!(filter.finish(), b"last error");
+        assert_eq!(filter.finish(), b"");
+    }
+
+    #[test]
+    fn the_rest_of_a_dropped_line_is_not_a_line_of_its_own() {
+        let mut filter = LineFilter::new(Keywords::parse("error").unwrap());
+        assert_eq!(filter.push(&vec![b'x'; MAX_PENDING + 1]), b"");
+        assert_eq!(filter.push(b" error in the same line"), b"");
+        assert_eq!(filter.push(b" error\nerror next\n"), b"error next\n");
     }
 
     #[test]

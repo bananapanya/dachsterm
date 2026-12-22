@@ -2,7 +2,7 @@
 use super::{Event, Host};
 use crate::hostkeys;
 use crate::ui_text::{MessageKey, UiText};
-use russh::keys::{HashAlg, PublicKeyOrCertificate};
+use russh::keys::{HashAlg, PublicKey, PublicKeyOrCertificate};
 use std::time::Duration;
 use tokio::time::timeout;
 
@@ -15,7 +15,7 @@ impl Host {
             return Err(UiText::key(MessageKey::SSH_HOST_CERTIFICATE));
         }
         let key = &key.public_key();
-        if hostkeys::check(&self.paths, &self.profile.host, self.profile.port, key)? {
+        if self.known(key, false).await? {
             return Ok(true);
         }
         let _ = self.waiting.send(true);
@@ -40,11 +40,26 @@ impl Host {
             return Err(UiText::key(MessageKey::SSH_TRUST_DENIED));
         }
         let _ = self.waiting.send(false);
-        let _guard = self.manager.host_lock.lock().unwrap();
-        // Recheck under the writer lock: simultaneous first connections cannot overwrite trust.
-        if !hostkeys::check(&self.paths, &self.profile.host, self.profile.port, key)? {
-            hostkeys::remember(&self.paths[0], &self.profile.host, self.profile.port, key)?;
-        }
-        Ok(true)
+        self.known(key, true).await
+    }
+
+    /// Whether the key is already trusted, or with `remember` is from now on. The files are read
+    /// off the async threads: a home folder on a slow network drive would hold up every connection.
+    async fn known(&self, key: &PublicKey, remember: bool) -> std::result::Result<bool, UiText> {
+        let (manager, paths) = (self.manager.clone(), self.paths.clone());
+        let (host, port, key) = (self.profile.host.clone(), self.profile.port, key.clone());
+        tokio::task::spawn_blocking(move || {
+            if !remember {
+                return hostkeys::check(&paths, &host, port, &key);
+            }
+            let _guard = manager.host_lock.lock().unwrap();
+            // Recheck under the writer lock: simultaneous first connections cannot overwrite trust.
+            if !hostkeys::check(&paths, &host, port, &key)? {
+                hostkeys::remember(&paths[0], &host, port, &key)?;
+            }
+            Ok(true)
+        })
+        .await
+        .map_err(|_| UiText::key(MessageKey::SSH_KNOWN_READ))?
     }
 }

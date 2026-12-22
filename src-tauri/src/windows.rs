@@ -7,7 +7,10 @@ use crate::{
     window_restore::{WindowState, place},
 };
 use serde::Serialize;
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::hash_map::Entry,
+    sync::{Arc, Mutex},
+};
 use tauri::{Manager, State, ipc::Channel};
 pub struct Broker {
     inner: Mutex<Stream>,
@@ -114,16 +117,18 @@ pub async fn detach_terminal(
     if app.get_webview_window(&label).is_some() {
         return Err(Msg::NATIVE_WINDOWS_WINDOW_IS_ALREADY_DETACHED.into());
     }
-    state.detached.lock().unwrap().insert(
-        id.clone(),
-        Detached {
-            id: id.clone(),
-            profile: profile.clone(),
-            cols,
-            rows,
-            restore,
-        },
-    );
+    let entry = Detached {
+        id: id.clone(),
+        profile: profile.clone(),
+        cols,
+        rows,
+        restore,
+    };
+    // A second request for the same tab must not take the first one's entry with it when it fails.
+    match state.detached.lock().unwrap().entry(id.clone()) {
+        Entry::Occupied(_) => return Err(Msg::NATIVE_WINDOWS_WINDOW_IS_ALREADY_DETACHED.into()),
+        Entry::Vacant(slot) => slot.insert(entry),
+    };
     let url = format!("index.html?detached={id}");
     if let Err(error) = open_window(&app, &label, url, &profile.name, bounds) {
         state.detached.lock().unwrap().remove(&id);
