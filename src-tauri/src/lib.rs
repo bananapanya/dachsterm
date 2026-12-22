@@ -76,6 +76,7 @@ pub mod monitoring;
 mod named_workspaces;
 pub mod net_tools;
 mod notification_permission;
+mod place_file;
 mod prompt_files;
 mod prompt_local;
 mod proxy_protocol;

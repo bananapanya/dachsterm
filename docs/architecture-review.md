@@ -11,7 +11,6 @@
 
 | ID | 심각도 | 상태 | 내용 | 조치 | 규모 |
 |---|---|---|---|---|---|
-| R1 | 높음 | 확인 | 받기 완료를 `tokio::fs::hard_link`로만 한다(`sftp.rs`, `ftp.rs`, `transfer_queue.rs`의 `commit`). 하드 링크가 없는 exFAT·FAT32 USB나 일부 SMB 공유로 받으면 끝까지 받은 뒤 "덮어쓰지 않고 완료할 수 없음"으로 실패하고 `.dachsterm-*.part`가 남는다 | 지원하지 않을 때 덮어쓰지 않는 이름 바꾸기(Windows `MoveFileExW` 무 `REPLACE_EXISTING`, macOS `renamex_np(RENAME_EXCL)`)로 대체. 재시작 복구 규약과 함께, exFAT 디스크 이미지로 검사 | M |
 | R2 | 중간 | 보고 | FTP의 존재 확인이 `NLST`·`-a` 없는 `LIST`에 기대 vsftpd 등 기본 설정에서 점 파일이 보이지 않는다(`ftp/listing.rs`). 건너뛰기 정책의 업로드·새 파일·이름 바꾸기가 기존 `.env` 등을 덮어쓰고, 점 파일인 스테이징 파일이 남는다 | 대상 경로를 `SIZE`/`MDTM`/`MLST`·`CWD`로 직접 확인하고 모르면 있는 것으로 본다. vsftpd fixture로 재현 | M |
 | R3 | 중간 | 확인 | `transfer_queue.rs`의 `target_key`가 Windows에서만 대소문자를 접고 유니코드 정규화를 하지 않는다. macOS(APFS)에서 서버 폴더에 `README.md`·`Readme.md` 또는 NFC·NFD 이름이 함께 있으면 덮어쓰기 정책의 폴더 받기가 한 파일로 다른 파일을 바꾼다 | macOS·Windows에서 NFC + 대소문자 접기 키, 또는 같은 작업이 쓴 대상은 덮어쓰지 않기 | S |
 | R4 | 중간 | Mac 확인 대기 | macOS 로컬 탭에서 백그라운드 프로세스(`nohup … &`, `disown`)가 PTY 슬레이브를 쥐면 탭을 닫아도 항목이 남아 32개 한도를 차지하던 문제. 이제 닫은 탭은 출력 끝을 기다리지 않고 정리한다(`local.rs`, `pty_output.rs`) | Mac 실기기에서 `nohup sleep 600 &` 뒤 탭 닫기로 확인하고 이 항목을 지운다 | S |

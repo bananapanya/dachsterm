@@ -384,10 +384,9 @@ pub(crate) async fn transfer(
             return Err(Msg::NATIVE_FTP_FTP_SOURCE_HAS_CHANGED_PARTIAL.into());
         }
         committing.store(true, std::sync::atomic::Ordering::SeqCst);
-        tokio::fs::hard_link(&temp, &plan.local)
+        crate::place_file::without_replacing(&temp, &plan.local)
             .await
             .map_err(|_| Msg::NATIVE_FTP_CANNOT_COMPLETE_TRANSFER_WITHOUT_OVERWRITING.text())?;
-        tokio::fs::remove_file(temp).await.map_err(failure)?;
     }
     let _ = ftp.quit().await;
     Ok(())
