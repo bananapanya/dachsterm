@@ -34,5 +34,16 @@
   "themes.category.retro": "레트로",
   "themes.monochrome.light": "흰 바탕에 검은 글자와 연회색 프레임",
   "themes.monochrome.dark": "검은 바탕에 흰 글자와 짙은 회색 프레임",
-  "themes.category.terminal": "터미널"
+  "themes.category.terminal": "터미널",
+  "themes.category.pixel": "픽셀",
+  "themes.pixel.light": "픽셀 글꼴 · 크림 바탕에 남색 잉크",
+  "themes.pixel.dark": "픽셀 글꼴 · 남보라 밤에 민트와 분홍",
+  "themes.pixel.pocket": "픽셀 글꼴 · 옛 휴대용 게임기의 연둣빛 화면",
+  "themes.themePicker.followSystem": "시스템 밝기에 맞춰 바꾸기",
+  "themes.themePicker.followSystemHelp": "시스템이 밝을 때와 어두울 때 쓸 테마를 아래에서 하나씩 고릅니다.",
+  "themes.themePicker.lightThemes": "밝은 테마",
+  "themes.themePicker.darkThemes": "어두운 테마",
+  "themes.themePicker.whenLight": "밝을 때",
+  "themes.themePicker.whenDark": "어두울 때",
+  "themes.themePicker.followingThemes": "밝을 때 {light}, 어두울 때 {dark} · 지금은 {current} · {saved}"
 }

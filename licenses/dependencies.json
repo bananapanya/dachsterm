@@ -4854,6 +4854,14 @@
     },
     {
       "ecosystem": "npm",
+      "name": "galmuri",
+      "version": "2.40.3",
+      "license": "OFL-1.1",
+      "repository": null,
+      "licenseTextsFound": 1
+    },
+    {
+      "ecosystem": "npm",
       "name": "immediate",
       "version": "3.0.6",
       "license": "MIT",

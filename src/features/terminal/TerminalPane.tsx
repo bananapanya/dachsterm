@@ -12,6 +12,7 @@ import {
 import '@xterm/xterm/css/xterm.css';
 import type { ThemeDefinition } from '../../themes/contract';
 import { hasTransparentBackground, subscribeAppearance } from '../../themes/appearance';
+import { useThemeFontLoads } from '../../themes/themeFonts';
 import type { TerminalSession } from './session';
 import { clipboardText } from '../../lib/clipboardText';
 import { call, errorText } from '../../lib/ipc';
@@ -87,6 +88,7 @@ export function TerminalPane({
   const [paste, setPaste] = useState<{ id: string; text: string } | null>(null);
   const preferences = useTerminalPreferences();
   const transparent = useSyncExternalStore(subscribeAppearance, hasTransparentBackground);
+  const fontLoads = useThemeFontLoads();
   const reach = useInputReach(session.connectionId);
   const pane = useRef<HTMLElement>(null);
   const attachments = usePromptAttachments(session, active, pane);
@@ -230,11 +232,12 @@ export function TerminalPane({
   }, [session, preferences.macOptionAsMeta]);
   useEffect(() => {
     session.applyTheme(theme, transparent);
-  }, [session, theme, transparent]);
+  }, [session, theme, transparent, fontLoads]);
   useEffect(() => {
     session.configure(fontSize, scrollback);
+    // A theme's typeface changes the cell size too, again once a bundled face has arrived.
     if (active) return afterRendererResumes(() => fitTerminal(session));
-  }, [session, active, fontSize, scrollback]);
+  }, [session, active, fontSize, scrollback, theme, fontLoads]);
   useEffect(() => {
     // Visibility is shared by all split panes; keyboard ownership is not.
     // Keep focus in a pane's search/select controls when the user chooses them.

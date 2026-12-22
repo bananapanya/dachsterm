@@ -1,5 +1,6 @@
 import { lightTheme } from './presets/light';
 import { terminalLightTheme, terminalDarkTheme } from './presets/monochrome';
+import { pixelLightTheme, pixelDarkTheme, pixelPocketTheme } from './presets/pixel';
 import { studioThemes } from './presets/studio';
 import type { ThemeDefinition } from './contract';
 import {
@@ -34,6 +35,9 @@ export const themes: readonly ThemeDefinition[] = [
   retroDarkTheme,
   retroBlueLightTheme,
   retroBlueDarkTheme,
+  pixelLightTheme,
+  pixelDarkTheme,
+  pixelPocketTheme,
   solarizedLightTheme,
   solarizedDarkTheme,
   terminalLightTheme,
@@ -45,4 +49,22 @@ export const themes: readonly ThemeDefinition[] = [
 export const defaultTheme = lightTheme;
 export function getTheme(id?: string | null): ThemeDefinition {
   return themes.find((theme) => theme.id === id) ?? defaultTheme;
+}
+
+/**
+ * The theme to pair with `near` for the other system appearance: its light or dark sibling, then
+ * another theme of its category, otherwise the standard theme of that appearance.
+ */
+export function themeFor(
+  scheme: ThemeDefinition['colorScheme'],
+  near: ThemeDefinition,
+): ThemeDefinition {
+  if (near.colorScheme === scheme) return near;
+  const candidates = themes.filter((theme) => theme.colorScheme === scheme);
+  const sibling = near.id.replace(/-(?:light|dark)$/, '-' + scheme);
+  return (
+    candidates.find((theme) => theme.id === sibling) ??
+    candidates.find((theme) => theme.category === near.category) ??
+    (scheme === 'dark' ? darkTheme : defaultTheme)
+  );
 }

@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import { monoFoundations } from '../foundations';
 import { createTheme } from './create';
 
 export const terminalLightTheme = createTheme({
@@ -9,7 +10,7 @@ export const terminalLightTheme = createTheme({
   get description() {
     return tr('themes.monochrome.light');
   },
-  monoUI: true,
+  foundations: monoFoundations,
   surfaces: ['#E6E6E6', '#FFFFFF', '#F3F3F3', '#EEEEEE'],
   text: ['#000000', '#505050'],
   borders: ['#C4C4C4', '#D7D7D7', '#747474'],
@@ -47,7 +48,7 @@ export const terminalDarkTheme = createTheme({
   get description() {
     return tr('themes.monochrome.dark');
   },
-  monoUI: true,
+  foundations: monoFoundations,
   surfaces: ['#1F1F1F', '#000000', '#141414', '#292929'],
   text: ['#FFFFFF', '#BDBDBD'],
   borders: ['#404040', '#303030', '#828282'],
