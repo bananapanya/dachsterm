@@ -288,6 +288,7 @@ pub fn run() {
             file_write::file_write,
             shell_probe::terminal_supports_directory_hook,
             desktop_bridge::clipboard_write_text,
+            desktop_bridge::clipboard_read_text,
             desktop_bridge::url_open,
             desktop_bridge::notification_show,
             notification_permission::notification_permission,

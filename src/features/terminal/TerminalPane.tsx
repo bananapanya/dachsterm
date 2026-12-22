@@ -13,6 +13,7 @@ import '@xterm/xterm/css/xterm.css';
 import type { ThemeDefinition } from '../../themes/contract';
 import { hasTransparentBackground, subscribeAppearance } from '../../themes/appearance';
 import type { TerminalSession } from './session';
+import { clipboardText } from '../../lib/clipboardText';
 import { call, errorText } from '../../lib/ipc';
 import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { EndedCard } from '../../components/EndedCard';
@@ -95,7 +96,7 @@ export function TerminalPane({
     const id = session.connectionId;
     if (session.snapshot().status !== 'connected') return;
     try {
-      const text = await navigator.clipboard.readText();
+      const text = await clipboardText();
       if (id !== session.connectionId || session.snapshot().status !== 'connected') return;
       if (!text) await attachImage();
       else if (needsPasteConfirmation(text)) setPaste({ id, text });

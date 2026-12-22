@@ -46,6 +46,23 @@ pub async fn clipboard_write_text(text: String) -> Result<()> {
     })?
 }
 
+/// The clipboard's text, empty when it holds none. Only the user's own paste calls it: WKWebView
+/// answers `navigator.clipboard.readText()` with a "Paste" bubble of its own, or refuses it.
+#[tauri::command]
+pub async fn clipboard_read_text() -> Result<String> {
+    let failed = || Msg::NATIVE_PROMPT_FILES_FAILED_TO_READ_CLIPBOARD.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let read = arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_text());
+        match read {
+            Ok(text) => Ok(text),
+            Err(arboard::Error::ContentNotAvailable) => Ok(String::new()),
+            Err(_) => Err(failed()),
+        }
+    })
+    .await
+    .map_err(|_| failed())?
+}
+
 #[tauri::command]
 pub async fn url_open(url: String) -> Result<()> {
     check_url(&url)?;

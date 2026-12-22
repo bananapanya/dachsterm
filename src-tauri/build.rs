@@ -145,6 +145,7 @@ fn main() {
             "file_write",
             "terminal_supports_directory_hook",
             "clipboard_write_text",
+            "clipboard_read_text",
             "url_open",
             "notification_show",
             "notification_permission",
