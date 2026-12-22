@@ -284,6 +284,7 @@
   "native.editor.newPathRequired": "New path needed",
   "native.editor.noEditOperationsPerformed": "No editing performed",
   "native.editor.noPlainExtension": "Files without an extension, or with special characters in it, cannot be opened in the default program.",
+  "native.editor.recoveryRecordUnreadable": "The record of this edit could not be read, so its server file is unknown. The file is still at the location below. Copy what you need, then delete the folder yourself.",
   "native.editor.savingDetectedRemoteFileSynchronized": "Saving detection in progress · Remote file synchronization completed",
   "native.editor.serverDoesNotSupportAtomic": "The server does not support atomic replacement. Please save it with a different name.",
   "native.editor.serverFileWasAlsoModified": "Server file has also been modified. The updated version has been preserved.",

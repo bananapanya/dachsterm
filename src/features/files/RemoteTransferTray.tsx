@@ -137,54 +137,58 @@ export function RemoteTransferTray({
               {tr('sftp.filePanel.cancelUpload')}
             </button>
           )}
-          <details>
-            <summary>{tr('sftp.filePanel.modifiedRecover')}</summary>
+          {edit.status === 'unreadable' ? (
             <code>{edit.local}</code>
-            <label>
-              {tr('sftp.filePanel.actionAfterSave')}
-              <select
-                value={edit.uploadMode}
-                disabled={edit.status === 'uploading' || edit.status === 'committing'}
-                onChange={(e) => void run('edit_mode', { id: edit.id, mode: e.target.value })}
-              >
-                <option value="ask">{tr('sftp.filePanel.uploadConfirmation')}</option>
-                <option value="auto">{tr('sftp.filePanel.autoUpload')}</option>
-                <option value="manual">{tr('sftp.filePanel.manualUpload')}</option>
-              </select>
-            </label>
-            <div className="file-toolbar">
-              <button onClick={() => void resolve(edit, 'retry')}>
-                {tr('sftp.filePanel.retry')}
-              </button>
-              <button onClick={() => void resolve(edit, 'pause')}>
-                {tr('sftp.filePanel.stopDetection')}
-              </button>
-              <button onClick={() => void run('edit_close', { id: edit.id })}>
-                {tr('sftp.filePanel.synchronizeFileCleanup')}
-              </button>
-            </div>
-            {edit.status !== 'watching' && (
+          ) : (
+            <details>
+              <summary>{tr('sftp.filePanel.modifiedRecover')}</summary>
+              <code>{edit.local}</code>
+              <label>
+                {tr('sftp.filePanel.actionAfterSave')}
+                <select
+                  value={edit.uploadMode}
+                  disabled={edit.status === 'uploading' || edit.status === 'committing'}
+                  onChange={(e) => void run('edit_mode', { id: edit.id, mode: e.target.value })}
+                >
+                  <option value="ask">{tr('sftp.filePanel.uploadConfirmation')}</option>
+                  <option value="auto">{tr('sftp.filePanel.autoUpload')}</option>
+                  <option value="manual">{tr('sftp.filePanel.manualUpload')}</option>
+                </select>
+              </label>
               <div className="file-toolbar">
-                <button
-                  onClick={() => {
-                    open({ kind: 'overwrite', editId: edit.id });
-                  }}
-                >
-                  {tr('sftp.filePanel.overwrite')}
+                <button onClick={() => void resolve(edit, 'retry')}>
+                  {tr('sftp.filePanel.retry')}
                 </button>
-                <button onClick={() => void resolve(edit, 'reload')}>
-                  {tr('sftp.filePanel.downloadAgain')}
+                <button onClick={() => void resolve(edit, 'pause')}>
+                  {tr('sftp.filePanel.stopDetection')}
                 </button>
-                <button
-                  onClick={() => {
-                    open({ kind: 'saveAs', editId: edit.id, value: `${edit.remote}.copy` });
-                  }}
-                >
-                  {tr('sftp.filePanel.rename2')}
+                <button onClick={() => void run('edit_close', { id: edit.id })}>
+                  {tr('sftp.filePanel.synchronizeFileCleanup')}
                 </button>
               </div>
-            )}
-          </details>
+              {edit.status !== 'watching' && (
+                <div className="file-toolbar">
+                  <button
+                    onClick={() => {
+                      open({ kind: 'overwrite', editId: edit.id });
+                    }}
+                  >
+                    {tr('sftp.filePanel.overwrite')}
+                  </button>
+                  <button onClick={() => void resolve(edit, 'reload')}>
+                    {tr('sftp.filePanel.downloadAgain')}
+                  </button>
+                  <button
+                    onClick={() => {
+                      open({ kind: 'saveAs', editId: edit.id, value: `${edit.remote}.copy` });
+                    }}
+                  >
+                    {tr('sftp.filePanel.rename2')}
+                  </button>
+                </div>
+              )}
+            </details>
+          )}
         </div>
       ))}
       {!transfers.length && !edits.length && (
