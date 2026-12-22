@@ -182,6 +182,15 @@ export function resetText(resetsAt: string, now = Date.now()) {
   });
 }
 
+/** A length of time as people say it: seconds, then minutes and seconds. */
+export function durationText(seconds: number) {
+  if (seconds < 60) return tr('chat.runGraph.seconds', { seconds });
+  return tr('chat.runGraph.minutesSeconds', {
+    minutes: Math.floor(seconds / 60),
+    seconds: seconds % 60,
+  });
+}
+
 export const costText = (usd: number) => `$${usd < 1 ? usd.toFixed(3) : usd.toFixed(2)}`;
 
 /** The conversation as Markdown, for the clipboard. Tool output is left out; its line stays. */

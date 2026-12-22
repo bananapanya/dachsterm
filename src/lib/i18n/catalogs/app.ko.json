@@ -294,6 +294,7 @@
   "app.tabMenu.closeOtherTabs": "다른 탭 닫기",
   "app.tabMenu.codexInSameFolder": "같은 경로에서 Codex…",
   "app.tabMenu.agentStatusSetup": "에이전트 상태 표시 설정…",
+  "app.tabMenu.findInConversation": "대화에서 찾기",
   "app.tabMenu.copyConversation": "대화 복사",
   "app.tabMenu.disconnect": "연결 종료",
   "app.tabMenu.mergeAllTabs": "모든 탭 하나로",

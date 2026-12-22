@@ -304,6 +304,10 @@
   background: var(--color-surface-panel);
   box-shadow: var(--shadow-popup);
 }
+/* Focused when it opens, for its Escape key; the list itself is not something to tab to. */
+.chat-popover:focus {
+  outline: 0;
+}
 .chat-popover > button,
 .chat-commands > li {
   display: flex;

@@ -25,6 +25,7 @@ function asked(
   return applyChatEvent(state, {
     kind: 'approvalAsked',
     request,
+    call: '',
     tool,
     summary: `${tool} summary`,
     detail: '',

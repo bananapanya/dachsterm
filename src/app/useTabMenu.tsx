@@ -47,6 +47,7 @@ export type TabActions = {
   chat: {
     owns: (key: string) => boolean;
     again: (key: string) => void;
+    find: (key: string) => void;
     copy: (key: string) => void;
     terminal: (key: string) => boolean | null;
     toTerminal: (key: string) => void;
@@ -132,6 +133,10 @@ export function useTabMenu({
       reload: () => actions.files.reload(key),
       fileHistory: () => actions.files.history(key)?.(),
       newChat: () => actions.chat.again(key),
+      findChat: () => {
+        select();
+        actions.chat.find(key);
+      },
       copyChat: () => actions.chat.copy(key),
       chatTerminal: () => actions.chat.toTerminal(key),
       chatWindow: () => actions.chat.toWindow(key),

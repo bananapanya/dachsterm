@@ -14,7 +14,8 @@ use std::{
     time::Duration,
 };
 
-/// Messages larger than this would not fit a command line; attachments go as uploaded paths.
+/// A typed message is not larger than this; attachments go as uploaded paths. An answer to an
+/// approval carries the tool's input back and can be far larger.
 pub const MAX_MESSAGE: usize = 64 * 1024;
 /// One line of agent output. A tool result can be large, but not without bound.
 const MAX_LINE: usize = 16 * 1024 * 1024;
@@ -150,13 +151,11 @@ fn alive_check(dir: &str) -> String {
     format!("p=$(cat {dir}/pid 2>/dev/null) && kill -0 \"$p\" 2>/dev/null || exit {GONE}")
 }
 
-fn send_script(id: &str, line: &str) -> String {
+/// Copies its input to the agent's. One line, as `run_with_input` needs; the message is never
+/// part of it, so its size and its quotes do not meet a command line's limits.
+fn send_script(id: &str) -> String {
     let dir = folder_of(id);
-    format!(
-        "{}\nprintf '%s\\n' {} > {dir}/in",
-        alive_check(&dir),
-        quote(line)
-    )
+    format!("{}; cat > {dir}/in", alive_check(&dir))
 }
 
 /// Streams the output file from `offset` and ends once the agent has exited. The loop also stops
@@ -231,8 +230,11 @@ pub async fn start(
 }
 
 pub async fn send(handle: &Handle, id: &str, line: &str) -> Result<()> {
-    let output = remote_exec::run(handle, &send_script(id, line), QUICK).await?;
-    match output.exit {
+    let input = format!("{line}\n");
+    let output =
+        remote_exec::run_with_input(handle, &send_script(id), input.as_bytes(), QUICK).await?;
+    // No output at all: the server ran nothing under `sh`, which a started runner rules out.
+    match output.and_then(|output| output.exit) {
         Some(0) => Ok(()),
         Some(GONE) => Err(Msg::NATIVE_RUNNER_AGENT_TERMINATED_CANNOT_SEND.into()),
         _ => Err(Msg::NATIVE_RUNNER_FAILED_TO_SEND_MESSAGE.into()),
@@ -422,9 +424,10 @@ mod tests {
     }
 
     #[test]
-    fn a_message_is_one_quoted_argument() {
-        let script = send_script(ID, "{\"text\":\"$(reboot) '\"}");
-        assert!(script.contains("printf '%s\\n' '{\"text\":\"$(reboot) '\\''\"}'"));
+    fn a_message_goes_by_input_in_a_script_of_one_line() {
+        let script = send_script(ID);
+        assert!(!script.contains('\n'));
+        assert!(script.ends_with(&format!("; cat > \"$HOME/.cache/dachsterm/chat/{ID}\"/in")));
         assert!(script.contains(&format!("exit {GONE}")));
     }
 

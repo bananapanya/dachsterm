@@ -219,9 +219,12 @@ pub fn answer_message(input: &Value, decision: Decision) -> String {
                     .into_iter()
                     .flatten()
                     .filter_map(|q| {
+                        // One choice a question, so a label with a comma in it stays whole.
                         let chosen = answers.get(q["question"].as_str()?)?;
-                        let labels: Vec<&str> = chosen.split(", ").collect();
-                        Some((q["id"].as_str()?.to_string(), json!({ "answers": labels })))
+                        Some((
+                            q["id"].as_str()?.to_string(),
+                            json!({ "answers": [chosen] }),
+                        ))
                     })
                     .collect(),
                 _ => serde_json::Map::new(),

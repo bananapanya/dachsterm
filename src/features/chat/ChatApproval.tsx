@@ -130,6 +130,9 @@ const settled = {
   get expired() {
     return tr('chat.chatApproval.endBeforeAnswering');
   },
+  get settled() {
+    return tr('chat.chatApproval.settled');
+  },
 } as const;
 
 /** An approval the agent waits for, or, once answered, one line saying how. */

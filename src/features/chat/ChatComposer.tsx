@@ -13,6 +13,7 @@ import { appendDraft } from './chatDraft';
 import type { ChatSession } from './chatSession';
 import { AgentsPanel, ContextPanel, ModelPanel, ModePanel, UsagePanel } from './ChatPanels';
 import { canSend, type ChatState } from './chatState';
+import { recallStep, sentTexts, type Recall } from './promptHistory';
 import { commandMatches, effortLabel, limitLabel, modeLabel, modeOf, modelLabel } from './chatText';
 
 type Panel = 'model' | 'context' | 'agents' | 'mode' | 'usage' | null;
@@ -39,7 +40,9 @@ function ContextRing({ percentage }: { percentage: number }) {
  * permission mode, usage, context, model with effort, and send or stop.
  */
 export function ChatComposer({ session, chat }: { session: ChatSession; chat: ChatState }) {
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(session.view.draft);
+  /** Going back through what was sent, with the arrow keys. Typing ends it. */
+  const [recall, setRecall] = useState<Recall | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [pick, setPick] = useState(0);
   const [dismissed, setDismissed] = useState('');
@@ -57,6 +60,10 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
       }),
     [session],
   );
+  // Kept with the chat, so the words survive the pane being drawn again or moved to a window.
+  useEffect(() => {
+    session.view.keepDraft(draft);
+  }, [session, draft]);
   useEffect(() => {
     const element = box.current;
     if (!given || !element) return;
@@ -109,11 +116,13 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
     const text = draft;
     const sending = attachments;
     if (empty || !canSend(chat)) return;
+    setRecall(null);
     setDraft('');
     setAttachments([]);
     if (!(await session.send(text, sending))) {
-      setDraft(text);
-      setAttachments(sending);
+      // What was typed or attached while it was being sent stays, after what comes back.
+      setDraft((typed) => (typed ? `${text}\n\n${typed}` : text));
+      setAttachments((added) => [...sending, ...added]);
     }
   };
   const chooseCommand = (name: string) => {
@@ -211,6 +220,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         aria-expanded={commands.length > 0}
         onChange={(e) => {
           setDraft(e.target.value);
+          setRecall(null);
           setPick(0);
         }}
         onPaste={(e) => {
@@ -238,6 +248,20 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
             if (e.key === 'Escape') {
               e.preventDefault();
               setDismissed(draft);
+              return;
+            }
+          }
+          const arrow = e.key === 'ArrowUp' || e.key === 'ArrowDown';
+          if (arrow && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+            const { value, selectionStart: from, selectionEnd: to } = e.currentTarget;
+            const sent = sentTexts(chat.items);
+            const next = recallStep(sent, recall, { text: value, from, to }, e.key === 'ArrowUp');
+            if (next) {
+              e.preventDefault();
+              setDraft(next.text);
+              setRecall(next.recall);
+              // A recalled command is words to send again, not a search of the command list.
+              setDismissed(next.text);
               return;
             }
           }

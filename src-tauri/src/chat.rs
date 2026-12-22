@@ -77,12 +77,16 @@ struct Chat {
     reader: Mutex<program::Reader>,
     /// Where the chat's events go: the tab's channel, or held while the tab moves (AC.4).
     events: Mutex<outlet::Outlet>,
-    /// Approvals the agent is waiting for, with the input each answer must carry back. They stay
-    /// while the chat is disconnected, so an answer after reconnecting still finds its input.
-    asking: Mutex<HashMap<String, serde_json::Value>>,
+    /// Approvals the agent is waiting for. They stay while the chat is disconnected, so an answer
+    /// after reconnecting still finds its input.
+    asking: approval::Waiting,
 }
 
 impl Chats {
+    /// The chats with an agent now, in a tab or a window of their own.
+    fn open_ids(&self) -> HashSet<String> {
+        self.entries.lock().unwrap().keys().cloned().collect()
+    }
     fn get(&self, id: &str) -> Result<Arc<Chat>> {
         self.entries
             .lock()
@@ -111,7 +115,7 @@ impl Chats {
             reading: Mutex::new(None),
             reader: Mutex::new(reader),
             events: Mutex::default(),
-            asking: Mutex::default(),
+            asking: approval::Waiting::default(),
         });
         entries.insert(id.to_string(), chat.clone());
         Some(chat)
@@ -434,11 +438,10 @@ pub async fn chat_answer(
     answers: Option<HashMap<String, String>>,
 ) -> Result<()> {
     let chat = state.chats.get(&id)?;
-    let input = chat
+    // Taken out first, so two answers to one request cannot both go.
+    let asking = chat
         .asking
-        .lock()
-        .unwrap()
-        .remove(&request)
+        .take(&request)
         .ok_or(Msg::NATIVE_CHAT_THIS_REQUEST_HAS_ALREADY_BEEN.text())?;
     let decision = match (allow, answers) {
         (false, _) => approval::Decision::Deny,
@@ -449,8 +452,13 @@ pub async fn chat_answer(
         .reader
         .lock()
         .unwrap()
-        .answer(&request, &input, decision);
-    deliver(&state, &id, &line).await
+        .answer(&request, &asking.input, decision);
+    let sent = deliver(&state, &id, &line).await;
+    if sent.is_err() {
+        // The agent still waits: the answer did not reach it, and the user can give it again.
+        chat.asking.put_back(request, asking);
+    }
+    sent
 }
 
 /// One line to the agent's input, in the order lines were given.
@@ -474,7 +482,7 @@ async fn change(
         Change::Line(line) => write(state, &chat, &line).await,
         Change::Event(event) => {
             // A tab that is gone sees nothing; the agent still takes the change.
-            chat.emit(event);
+            chat.emit(*event);
             Ok(())
         }
         Change::Nothing => Ok(()),
@@ -532,13 +540,8 @@ fn forward(chat: &Chat) -> impl FnMut(&str) -> ControlFlow<()> + Send + '_ {
         let events_of_line = chat.reader.lock().unwrap().read(line);
         let mut turn_over = false;
         for event in events_of_line {
+            chat.asking.follow(&event);
             match &event {
-                ChatEvent::ApprovalAsked { request, input, .. } => {
-                    chat.asking
-                        .lock()
-                        .unwrap()
-                        .insert(request.clone(), input.clone());
-                }
                 ChatEvent::Started { session, .. } => history::named(chat, session),
                 ChatEvent::TurnFinished { .. } => turn_over = true,
                 _ => {}

@@ -247,3 +247,26 @@
 - **대기:** 채팅의 Git 자격 증명(HTTPS) 전달 실측(이 단계는 agent 서명만 본다), 로그인한 실제 `claude`·`codex`가 서버에서 `SSH_AUTH_SOCK`을 자식 명령에 넘기는지, BusyBox 서버, Mac 실기기.
 - **대기:** 중첩 서브(서브가 시작한 서브)의 실제 모양, Codex 서브 스레드(`collabAgentToolCall`) 실측, AC.8 훅(대화형 `claude`에 훅 설정이 필요해 이 PC 전역 설정을 바꾸지 않는다는 조건으로 하지 않음).
 - **마지막 회귀(Windows, `32cd001` 위 문서만 미커밋):** `npm run typecheck`, `npm run lint`, `npm run format:check` 통과. `npx vitest run src` 171파일 통과·1 건너뜀, 1751 통과·1 건너뜀. Playwright `chat`, `chat-restore`, `chat-window`, `chat-run-graph`, `chat-launcher`, `chat-settings`, `ask-agent`, `chat-sign` 32 통과.
+
+## AC.12 사용성 보강과 리뷰 결함 수정 (2026-12-22, `feat/ac12-chat-usability`)
+
+- **기능:** 대화에서 찾기(`Ctrl/Cmd+F`, 탭 메뉴. `chatFind.ts`·`ChatFindBox.tsx`·`findHighlight.ts`), 보낸 메시지 다시 쓰기(`promptHistory.ts`), 대화 끝을 떠나면 따라가지 않고 **최신으로**를 보이는 스크롤과 최근 200개만 그리는 창(`useThreadView.ts`), 끝난 답의 코드 블록 복사(`MarkdownPreview`의 `copyCode`), 5초 넘는 턴의 경과 시간, 쓰다 만 글을 칸 이동·독립 창 분리 뒤에도 유지(`chatView.ts`).
+- **고친 결함(채팅 코드 리뷰):**
+  - 도구가 시작될 때마다 다른 실행 중 도구를 `실패`로, 답하지 않은 승인 카드를 `답하기 전에 끝남`으로 바꾸던 것(병렬 도구 호출). 생각 단계는 턴이 끝나도 닫히지 않았다.
+  - 승인 답을 에이전트에 보내지 못해도 카드가 답한 것으로 남고 백엔드가 요청을 지워 다시 답할 수 없던 것. 이제 카드와 보관한 입력이 되돌아온다.
+  - 서버 기록을 다시 읽은 채팅에서 이미 답한 승인이 대기 중으로 돌아오던 것. `approvalAsked`에 도구 호출 ID를 싣고 그 호출의 결과가 오면 카드와 보관한 입력을 정리한다. 턴이 끝나면 보관한 입력을 모두 버린다.
+  - 스트리밍 중에 메시지를 보내거나 알림이 끼면 답이 두 번 그려지던 것.
+  - 보내기 실패가 그 사이 바뀐 상태(연결 끊김 등)와 새로 쓴 글을 덮어쓰던 것.
+  - 독립 창으로 옮긴 채팅이 **지난 채팅**에 나와 같은 ID로 다시 열리던 것(`chat_history`가 열린 채팅을 뺀다. 작업 공간 복원도 그런 채팅은 새 대화로 연다).
+  - macOS에서 이 PC 채팅을 닫을 때 에이전트가 자기 그룹으로 띄운 명령이 남던 것(`tree.rs`: 프로세스 그룹과 함께 후손 프로세스를 `ps`로 찾아 끝낸다).
+  - 서버 채팅의 메시지와 승인 답을 명령줄에 실어 보내던 것. 표준 입력으로 보내므로 큰 편집 승인(입력 전체를 되돌려 보냄)도 명령줄 길이 한도에 걸리지 않고, 서버의 프로세스 목록에 내용이 보이지 않는다.
+  - Codex 질문 답을 `, `로 쪼개 쉼표가 든 선택지가 깨지던 것. 팝오버를 연 칩을 다시 누르면 닫혔다 바로 다시 열리던 것.
+  - 다시 읽기에서 턴 끝마다 보내던 `chat_context`·`chat_usage`를 한 번에 하나로 줄였다(`lib/oneAtATime.ts`).
+- **게이트(macOS, 미커밋 트리):** `bash scripts/verify-macos.sh --only web`(typecheck·lint·format, Vitest 277파일 2,502, build, npm 감사), `--only ui`(Playwright 1,156), `--only rust`(fmt, clippy `-D warnings`, `cargo test --workspace` 1,246+105+1, 의존성 감사) 통과. 게이트 뒤 `ChatPane.tsx`의 단축키 한 줄과 검사 스크립트를 바꿨고, typecheck·lint·format·Vitest 2,502와 Playwright 채팅 spec 42를 다시 돌려 통과했다.
+- **새 자동 검사:** `chatFind.test.ts`, `promptHistory.test.ts`, `useThreadView.test.ts`, `oneAtATime.test.ts`, `chatState.test.ts`(병렬 도구, 호출로 닫히는 승인, 이어 쓰는 답, 턴 시간), `tests/ui/chat-usability.spec.ts` 8건(Chromium과 WebKit 모두: 창 내기와 위치 유지, 최신으로, 숨겼다 보인 칸, 찾기, 방향키, 코드 복사, 경과 시간, 승인 정리), Rust `approval`(대기 목록), `tree`(자기 그룹의 자식, 후손 찾기), `runner`(한 줄 스크립트).
+- **실제 앱(Mac WKWebView, 미커밋 트리로 빌드한 `target/debug/dachsterm`, 로그인한 `claude`·`codex`):** `npm run test:chat-native` 6단계 통과. 왕복(`claude`·`codex`), 거부·허용, 방향키로 보낸 메시지 불러오기·탭 메뉴와 `Cmd+F`의 대화에서 찾기, 독립 창 이동(쓰다 만 글 유지 포함), 재시작 뒤 이어가기. Mac에서 이 검사가 통과한 것은 처음이다. 그 전에는 검사가 PATH 앞에 둔 가짜 `claude`가 실제 CLI 대신 실행돼 돌 수 없었고, 실제 CLI를 쓰는 검사에서는 그 대역을 두지 않게 고쳤다.
+- **실제 CLI 백엔드(Mac):** `cargo test -p dachsterm --lib --locked chat::live_tests::claude_round_trip -- --ignored` 통과(모델 15개, 한 턴, 이어가기).
+- **실제 OpenSSH(Mac, Docker):** `node scripts/run-engine-probe.mjs --native --agent-only --reuse-build` PASS 65줄, 종료 코드 0. 서버 채팅의 메시지가 표준 입력 경로로 가짜 `claude`에 닿아 `git push` 서명 단계 둘이 통과했다. 보내기 스크립트는 이 PC의 `sh`와 FIFO로 따옴표가 섞인 360KB 한 줄이 그대로 전달되고 에이전트가 없으면 종료 코드 3을 내는 것을 따로 확인했다.
+- **`main` CI가 찾은 결함(수정):** Windows CI(51069762583)의 `chat-usability.spec.ts` 한 건이 실패했다. 대화 끝을 따라가던 상태에서 바로 맨 위로 올리면, 위에 그려 넣은 이전 항목을 새 출력으로 보고 화면이 끝으로 돌아갔다. 따라가기 여부를 그린 뒤의 효과가 아니라 스크롤을 처리하는 시점에 바꾸도록 고쳤다(`useThreadView.ts`). 같은 상황을 바로 만드는 검사를 더했고, 수정 전 Mac Chromium에서 3회 중 2회 실패, 수정 후 채팅 spec 전체를 3회씩 돌려 132 통과.
+- **미확인:** Windows 게이트와 Windows 실제 앱(이번 변경은 Mac에서만 돌렸다. `tree.rs`의 Windows 경로는 바꾸지 않았다). 실제 서버의 큰 승인 답 왕복, 실제 CLI에서 병렬 도구 호출과 서버 기록 다시 읽기의 화면.
+- **남긴 것:** 이 탭이 보내지 않은 턴(다른 곳에서 이어진 세션, 다시 읽기 직후)은 시작 신호가 없어 `준비됨`으로 보이고 중지할 수 없다. 다시 연 Codex 채팅은 모드·모델·추론 강도와 모델 목록을 잃는다. 서버 기록 다시 읽기는 지난 턴마다 활동 목록과 알림을 낸다. 독립 창으로 옮기는 순간의 이벤트 유실 가능성, 이미지와 글을 함께 붙여넣으면 글이 빠지는 것, WKWebView에서 한글 조합 중 Enter 처리는 확인하지 않았다.

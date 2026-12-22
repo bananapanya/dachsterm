@@ -101,6 +101,8 @@ export type ChatEvent =
   | {
       kind: 'approvalAsked';
       request: string;
+      /** The tool call it is for, whose result settles it. Empty when the agent names none. */
+      call: string;
       tool: string;
       summary: string;
       detail: string;
@@ -138,18 +140,20 @@ export type ChatItem =
   | { kind: 'notice'; id: number; tone: 'info' | 'error'; text: string }
   /**
    * The agent waits for the user before a tool call. `auto` marks one allowed by an earlier
-   * "for this chat" answer; `answer` is what the user chose for a question.
+   * "for this chat" answer; `answer` is what the user chose for a question. `settled` is one whose
+   * tool call failed without an answer from here: read back after a restart, or refused elsewhere.
    */
   | {
       kind: 'approval';
       id: number;
       request: string;
+      call: string;
       tool: string;
       summary: string;
       detail: string;
       edit: ChatEdit | null;
       questions: ChatQuestion[];
-      status: 'pending' | 'allowed' | 'denied' | 'expired';
+      status: 'pending' | 'allowed' | 'denied' | 'expired' | 'settled';
       auto: boolean;
       answer: string;
     };

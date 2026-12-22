@@ -96,6 +96,8 @@ pub enum ChatEvent {
     /// The agent waits for the user before a tool call. `input` stays here, for the answer.
     ApprovalAsked {
         request: String,
+        /// The tool call it is for, whose result settles it. Empty when the agent names none.
+        call: String,
         tool: String,
         summary: String,
         detail: String,
