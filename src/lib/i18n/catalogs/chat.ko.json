@@ -210,5 +210,5 @@
   "chat.chatApproval.rejectAndSay": "거부하고 전달",
   "chat.chatApproval.keepPlanning": "계속 계획",
   "chat.chatWork.cannotContinueThere": "옮긴 폴더에서 에이전트가 대화를 이어 가지 못해 {folder}(으)로 돌아왔습니다. 대화는 여기서 이어집니다. 에이전트 프로그램이 오래된 버전이면 다른 폴더에서 대화를 잇지 못합니다. 그 폴더에서 일하려면 새 채팅을 여세요.",
-  "chat.chatWork.stayedIn": "{folder}에서 시작하지 못해 원래 폴더로 돌아왔습니다."
+  "chat.chatWork.stayedIn": "그 폴더에서 시작하지 못해 {folder}(으)로 돌아왔습니다."
 }

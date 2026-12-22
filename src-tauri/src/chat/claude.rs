@@ -437,6 +437,12 @@ impl Reader {
                     summary: cut(text("summary").unwrap_or_default(), MAX_DETAIL),
                 }]
             }
+            // The agent says when its mode changes: set from here, or left by itself once a
+            // plan it made is approved.
+            (Some("system"), Some("status")) => text("permissionMode")
+                .map(|mode| ChatEvent::Mode { mode: mode.into() })
+                .into_iter()
+                .collect(),
             (Some("control_response"), _) => answer(&value["response"]),
             (Some("control_request"), _) if value["request"]["subtype"] == "can_use_tool" => {
                 vec![super::approval::asked(
@@ -862,6 +868,23 @@ mod tests {
         ));
         assert!(model_problem("claude-opus-5-5[1m]").is_none());
         assert!(model_problem("opus; rm").is_some());
+    }
+
+    #[test]
+    fn follows_the_mode_the_agent_says_it_is_in() {
+        // Recorded from claude 2.1.354 after `set_permission_mode`; the same line comes when the
+        // agent leaves plan mode by itself.
+        let mut reader = Reader::default();
+        let status = r#"{"type":"system","subtype":"status","status":null,"permissionMode":"plan","uuid":"u","session_id":"s1"}"#;
+        assert_eq!(
+            reader.read(status),
+            [ChatEvent::Mode {
+                mode: "plan".into()
+            }]
+        );
+        let other =
+            r#"{"type":"system","subtype":"status","status":"compacting","session_id":"s1"}"#;
+        assert!(reader.read(other).is_empty());
     }
 
     #[test]

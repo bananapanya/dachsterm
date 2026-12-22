@@ -58,6 +58,12 @@ pub enum GitAction {
     Checkout {
         branch: String,
     },
+    /// A new branch that follows `remote` (`origin/name`), switched to. Naming the remote keeps
+    /// Git from guessing between two remotes that have the name.
+    BranchTrack {
+        name: String,
+        remote: String,
+    },
     #[serde(rename_all = "camelCase")]
     StashPush {
         message: String,
@@ -404,6 +410,14 @@ fn plan(action: &GitAction) -> Result<Vec<Vec<String>>> {
             // The `--` makes it a branch even when a file has the same name.
             let mut command = without_paths(["checkout", "-q"]);
             command.extend([branch.clone(), "--".into()]);
+            Ok(vec![command])
+        }
+        GitAction::BranchTrack { name, remote } => {
+            check_name(name)?;
+            check_name(remote)?;
+            let mut command = without_paths(["checkout", "-q", "-b"]);
+            let from = format!("refs/remotes/{remote}");
+            command.extend([name.clone(), "--track".into(), from, "--".into()]);
             Ok(vec![command])
         }
         GitAction::StashPush {

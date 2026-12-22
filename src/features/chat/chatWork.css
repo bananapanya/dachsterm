@@ -47,6 +47,10 @@
   max-height: 220px;
   overflow: auto;
 }
+/* "Current" and "in another worktree" say why a row cannot be taken: the name is cut first. */
+.chat-branches .chat-detail {
+  flex: none;
+}
 
 /* The agent's to-do list, over the prompt. */
 .chat-todos {

@@ -144,6 +144,27 @@ fn names_cannot_be_read_as_options() {
         })
         .is_err()
     );
+    let track = |name: &str, remote: &str| {
+        plan(&GitAction::BranchTrack {
+            name: name.into(),
+            remote: remote.into(),
+        })
+    };
+    // The remote's branch is named in full, so a local branch called `origin/x` is not taken.
+    assert_eq!(
+        track("x", "origin/x").unwrap()[0][1..],
+        [
+            "checkout",
+            "-q",
+            "-b",
+            "x",
+            "--track",
+            "refs/remotes/origin/x",
+            "--"
+        ]
+    );
+    assert!(track("-f", "origin/x").is_err());
+    assert!(track("x", "origin/x y").is_err());
     assert!(
         plan(&GitAction::Tag {
             name: "-d".into(),

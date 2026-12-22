@@ -476,6 +476,9 @@ fn a_shell_wrapper_is_taken_off_only_when_it_is_one() {
     assert_eq!(unwrapped("bash -c 'ls'"), "ls");
     assert_eq!(unwrapped("git log -c 'x'"), "git log -c 'x'");
     assert_eq!(unwrapped("ls -la"), "ls -la");
+    // Cut right after the opening quote: nothing to take, and nothing to panic over.
+    assert_eq!(unwrapped("sh -c '"), "sh -c '");
+    assert_eq!(unwrapped("bash -lc ''"), "");
 }
 
 #[test]

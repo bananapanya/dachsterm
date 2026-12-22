@@ -332,8 +332,8 @@ export function useChatTabs({
       terminal: (key: string) => {
         const chat = chats.find((c) => tabKey(refOf(c)) === key);
         if (chat?.session.place.kind !== 'ssh') return null;
-        const { phase, session } = chat.session.snapshot();
-        return !!session && (phase === 'ready' || phase === 'ended');
+        const { phase, session, rewound } = chat.session.snapshot();
+        return !!session && !rewound && (phase === 'ready' || phase === 'ended');
       },
       toTerminal: (key: string) => {
         const chat = chats.find((c) => tabKey(refOf(c)) === key);

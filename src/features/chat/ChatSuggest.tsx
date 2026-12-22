@@ -8,12 +8,15 @@ export type Suggestion = { key: string; title: string; hint?: string; detail?: s
  * keeps the focus; this only shows the rows, keeps the chosen one in view and takes a press.
  */
 export function ChatSuggest({
+  id,
   label,
   rows,
   pick,
   choose,
   note,
 }: {
+  /** Names the list and, with its place, each row, for the box that has the focus to point at. */
+  id: string;
   label: string;
   rows: Suggestion[];
   pick: number;
@@ -22,20 +25,24 @@ export function ChatSuggest({
   note?: string;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  // Only when another row is chosen: a reply being written draws the list again and again, and a
+  // list scrolled by hand must stay where it was put.
+  const chosen = rows[pick]?.key;
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
-  }, [pick, rows]);
+  }, [pick, chosen]);
   return (
-    <ul ref={list} className="chat-popover chat-commands" role="listbox" aria-label={label}>
+    <ul ref={list} id={id} className="chat-popover chat-commands" role="listbox" aria-label={label}>
       {rows.map((row, index) => (
         <li
           key={row.key}
+          id={`${id}-${index}`}
           role="option"
           aria-selected={index === pick}
           onPointerDown={(e) => {
             // The box keeps the focus, and with it the caret the choice is put at.
             e.preventDefault();
-            choose(index);
+            if (e.button === 0) choose(index);
           }}
         >
           <b>{row.title}</b>

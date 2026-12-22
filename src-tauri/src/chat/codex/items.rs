@@ -11,8 +11,13 @@ pub(super) fn unwrapped(command: &str) -> String {
             continue;
         };
         let shell = &command[..at];
-        if !shell.contains(' ') && shell.ends_with("sh") && command.ends_with('\'') {
-            let inner = &command[at + flag.len()..command.len() - 1];
+        // A command cut right after the opening quote has no inner part to take.
+        let inner = command.get(at + flag.len()..command.len() - 1);
+        if let Some(inner) = inner
+            && !shell.contains(' ')
+            && shell.ends_with("sh")
+            && command.ends_with('\'')
+        {
             return inner.replace("'\\''", "'");
         }
     }

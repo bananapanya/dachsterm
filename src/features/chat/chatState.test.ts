@@ -9,6 +9,7 @@ import {
   withLinkEnded,
   withReattached,
   withSent,
+  type ChatEvent,
   type ChatState,
 } from './chatState';
 import { approvalScope, chatTranscript, commandMatches, modelLabel, tokenText } from './chatText';
@@ -28,6 +29,35 @@ describe('chat state', () => {
       { kind: 'user', id: 1, text: '안녕', files: [], pictures: [], after: '' },
       { kind: 'agent', id: 2, text: '반가워요', streaming: false },
     ]);
+  });
+
+  it('works while the agent does, also in a turn that no message from here began', () => {
+    // A message handed over just as the turn before it ended, or a background task reporting
+    // back: the agent writes, thinks or uses a tool while the chat waited for a message.
+    const began: ChatEvent[] = [
+      { kind: 'textDelta', text: '이어서' },
+      { kind: 'text', text: '이어서 합니다' },
+      { kind: 'thinking', done: false },
+      { kind: 'toolStarted', id: 't', name: 'Bash', summary: 'ls', edit: null, body: '' },
+    ];
+    for (const event of began) {
+      const state = applyChatEvent(ready, event, 5000);
+      expect(state, event.kind).toMatchObject({ phase: 'working', turnSince: 5000 });
+      const over = applyChatEvent(state, { kind: 'turnFinished', ok: true, detail: null });
+      expect(over).toMatchObject({ phase: 'ready', turnSince: null });
+    }
+    // What says nothing of a turn leaves the chat waiting, and an ended chat stays ended.
+    const quiet: ChatEvent[] = [
+      { kind: 'thinking', done: true },
+      { kind: 'todos', items: [] },
+      { kind: 'mark', id: 'a1' },
+    ];
+    for (const event of quiet) expect(applyChatEvent(ready, event).phase, event.kind).toBe('ready');
+    const ended: ChatState = { ...ready, phase: 'ended' };
+    expect(applyChatEvent(ended, { kind: 'text', text: '늦은 글' }).phase).toBe('ended');
+    // A turn already timed keeps its start.
+    const sent = withSent(ready, 'x', [], 1000);
+    expect(applyChatEvent(sent, { kind: 'textDelta', text: 'y' }, 5000).turnSince).toBe(1000);
   });
 
   it('says why a turn failed', () => {

@@ -37,6 +37,12 @@ function keepFocus(e: MouseEvent<HTMLElement>) {
   });
 }
 
+/** What a row asks. A plan is answered like a question, in its chat, but named as a plan. */
+const titleOf = (row: Pick<ApprovalRow, 'tool' | 'question'>) =>
+  row.question && row.tool !== 'ExitPlanMode'
+    ? tr('chat.chatApproval.agentIsAsking')
+    : approvalTitle(row.tool);
+
 function Row({
   row,
   offline,
@@ -49,7 +55,7 @@ function Row({
   go(): void;
 }) {
   const [previewed, setPreviewed] = useState(false);
-  const title = row.question ? tr('chat.chatApproval.agentIsAsking') : approvalTitle(row.tool);
+  const title = titleOf(row);
   const allowed = canAllow(row, { previewed, offline });
   // An edit whose change did not come with it, or a question, is answered in the chat itself.
   const inChat = row.question || (row.needsPreview && !row.edit);
@@ -157,9 +163,7 @@ function WindowGroup({ entry, go }: { entry: WindowApprovals; go(): void }) {
               role="group"
               aria-label={tr('chat.chatApproval.approvalRequestFor', { tool: row.tool })}
             >
-              <span className="chat-approvals-title">
-                {row.question ? tr('chat.chatApproval.agentIsAsking') : approvalTitle(row.tool)}
-              </span>
+              <span className="chat-approvals-title">{titleOf(row)}</span>
               {!row.question && row.summary && (
                 <code className="chat-approvals-what">{row.summary}</code>
               )}

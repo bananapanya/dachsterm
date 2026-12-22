@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { editLines } from './chatDiff';
-import { branchChoices, branchNameFits, folderLabel, gitOf, type GitRefs } from './chatGit';
+import { editLines, linesOf } from './chatDiff';
+import {
+  branchChoices,
+  branchNameFits,
+  choiceKey,
+  chosenIndex,
+  folderLabel,
+  gitOf,
+  samePath,
+  steppedIndex,
+  type GitRefs,
+} from './chatGit';
 import { mentionAt, mentionMatches, mentionText, withMention } from './chatMention';
 import {
   applyChatEvent,
@@ -47,6 +57,25 @@ describe('an edit as lines', () => {
     expect(lines.map((l) => l.kind)).toEqual(['del', 'add', 'gap', 'del', 'add']);
   });
 
+  it('counts a last line once, whether or not a line break ends it', () => {
+    // Nearly every file written ends in a line break, which begins no further line.
+    expect(editLines('', 'a\nb\n')).toMatchObject({ added: 2, removed: 0 });
+    expect(editLines('x\n', '')).toMatchObject({ added: 0, removed: 1 });
+    expect(editLines('a\nb\n', 'a\nc\n').lines).toEqual([
+      { kind: 'same', text: 'a' },
+      { kind: 'del', text: 'b' },
+      { kind: 'add', text: 'c' },
+    ]);
+    // An empty line inside the text is one.
+    expect(editLines('', 'a\n\nb')).toMatchObject({ added: 3 });
+  });
+
+  it('works an edit out once for every place that shows it', () => {
+    const edit = { path: 'a.ts', before: 'a', after: 'b' };
+    expect(linesOf(edit)).toBe(linesOf(edit));
+    expect(linesOf(edit)).toEqual(editLines('a', 'b'));
+  });
+
   it('does not compare two sides too large to', () => {
     const many = (prefix: string) => Array.from({ length: 700 }, (_, i) => prefix + i).join('\n');
     expect(editLines(many('a'), many('b'))).toMatchObject({ added: 700, removed: 700 });
@@ -88,6 +117,20 @@ describe('naming a file with @', () => {
       caret: 17,
     });
     expect(mentionText('my docs/a b.md')).toBe('@"my docs/a b.md"');
+  });
+
+  it('replaces the whole name the caret stands in, not only what is before it', () => {
+    // The caret after `@src/ma`, with `in.ts` still behind it.
+    expect(withMention('see @src/main.ts now', 4, 11, 'src/main.tsx').text).toBe(
+      'see @src/main.tsx now',
+    );
+    // A quoted name goes up to the quote that closes it; one not closed keeps what follows.
+    expect(withMention('see @"my no" now', 4, 9, 'docs/my notes.md').text).toBe(
+      'see @"docs/my notes.md" now',
+    );
+    expect(withMention('see @"my and more', 4, 9, 'docs/my notes.md').text).toBe(
+      'see @"docs/my notes.md" and more',
+    );
   });
 });
 
@@ -136,6 +179,52 @@ describe('a chat folder and its branches', () => {
     for (const bad of ['-x', 'a..b', 'a/', 'a.lock', 'a~1', 'a:b', 'a b'])
       expect(branchNameFits(bad), bad).toBe(false);
     expect(branchNameFits('기능/새-브랜치')).toBe(true);
+  });
+
+  it('takes on Enter the branch that was named, never silently the current one', () => {
+    const typed = (word: string, picked: string | null = null) => {
+      const choices = branchChoices(git, word);
+      return choices[chosenIndex(choices, picked, word)];
+    };
+    // Nothing typed: the current branch, which Enter leaves alone.
+    expect(typed('')).toMatchObject({ name: 'dev', current: true });
+    // `d` is in the current `dev`, which is listed first; the first branch to switch to is taken.
+    const here = gitOf({ ...refs, refs: [...refs.refs, 'refs/heads/dev-2'] });
+    const choices = branchChoices(here, 'dev');
+    expect(choices.map((c) => c.name)).toEqual(['dev', 'dev-2']);
+    expect(choices[chosenIndex(choices, null, 'dev')].name).toBe('dev-2');
+    // A name typed in full wins over one it is only part of.
+    const more = gitOf({ ...refs, refs: ['refs/heads/a-main', ...refs.refs] });
+    const named = branchChoices(more, 'main');
+    expect(named.map((c) => c.name)).toEqual(['a-main', 'main']);
+    expect(named[chosenIndex(named, null, 'main')].name).toBe('main');
+    expect(typed('feat/x')).toMatchObject({ kind: 'remote', branch: 'feat/x' });
+    // A row the arrow keys chose stays chosen while it is listed, wherever it moved to.
+    expect(typed('', 'local:main')).toMatchObject({ name: 'main' });
+    expect(typed('ma', 'local:fix')).toMatchObject({ name: 'main' });
+  });
+
+  it('walks with the arrow keys past the branches that cannot be switched to', () => {
+    const choices = branchChoices(git, '');
+    const names = (at: number, down: boolean) => choices[steppedIndex(choices, at, down)].name;
+    // dev (current) and fix (another worktree) are passed over.
+    expect(names(0, true)).toBe('main');
+    expect(names(2, true)).toBe('origin/feat/x');
+    expect(names(3, true)).toBe('main');
+    expect(names(0, false)).toBe('origin/feat/x');
+    expect(choiceKey(choices[3])).toBe('remote:origin/feat/x');
+    // Nothing to go to: it stays.
+    const fixed = branchChoices(git, 'fix');
+    expect(steppedIndex(fixed, 0, true)).toBe(0);
+    expect(steppedIndex([], 0, true)).toBe(0);
+  });
+
+  it('knows a Windows folder however its parts are divided', () => {
+    expect(samePath('C:/Users/me/app', 'C:\\Users\\me\\app\\')).toBe(true);
+    expect(samePath('/w/app/', '/w/app')).toBe(true);
+    expect(samePath('/w/app', '/w/app-fix')).toBe(false);
+    // On a server a backslash is a letter of the name like any other.
+    expect(samePath('/w/a\\b', '/w/a/b')).toBe(false);
   });
 
   it('shows a long folder by its last two parts', () => {
