@@ -49,9 +49,9 @@ export type Foundations = {
     trackingWider: string;
   };
   radius: { xs: string; small: string; medium: string; large: string; full: string };
-  // `frame` is the line between the window's frame and its content: under the title bar and
+  // `frameTop` and `frameBottom` are the lines between the window's frame and its content: under the title bar and
   // over the status bar.
-  borderWidth: { default: string; focus: string; frame: string };
+  borderWidth: { default: string; focus: string; frameTop: string; frameBottom: string };
   shadow: { panel: string; popup: string };
   motion: { fast: string };
   // Stacking order, lowest first. The names say what sits on what; only the order matters.
@@ -91,7 +91,7 @@ export type ThemeDefinition = {
       onStatus: string;
       disabled: string;
     };
-    // `frameTop` and `frameBottom` color the lines of `borderWidth.frame`.
+    // `frameTop` and `frameBottom` color the lines of those widths in `borderWidth`.
     border: {
       default: string;
       subtle: string;

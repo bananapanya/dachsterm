@@ -103,12 +103,13 @@ describe('theme contract', () => {
         expect(['400', '700']).toContain(weight);
       expect(new Set(Object.values(radius))).toEqual(new Set(['0px']));
       expect(borderWidth.default).toBe('2px');
-      expect(borderWidth.frame).toBe('4px');
+      expect(borderWidth.frameTop).toBe('6px');
+      expect(borderWidth.frameBottom).toBe('2px');
       expect(shadow.popup).toMatch(/^\d+px \d+px 0 /);
     }
-    // The five colors of the toy: off-white, with its blue, red, yellow and gray as given. Blue
-    // is every outline and the band over the content, red the accent and the band under it,
-    // yellow the header strips, and gray the quieter text.
+    // The five colors of the toy in its proportions. White and gray are the base. Blue is the
+    // bold one: every outline and the thick band over the content. Red and yellow only mark
+    // edges: the thin line under the content, the cursor and what is selected.
     for (const { color, terminal } of pixel) {
       expect(color.action.primary).toBe('#2C52B3');
       expect(color.border.default).toBe('#2C52B3');
@@ -117,19 +118,21 @@ describe('theme contract', () => {
       expect(color.action.accent).toBe('#FB2F38');
       expect(color.border.frameBottom).toBe('#FB2F38');
       expect(terminal.cursor).toBe('#FB2F38');
-      expect(color.surface.header).toBe('#FFF867');
+      expect(color.action.selected).toBe('#FFF867');
       expect(color.text.secondary).toBe('#5A5B6D');
-      // White that is seen as white, but neither the brightest white nor ivory.
-      for (const surface of [color.surface.panel, color.surface.subtle, color.surface.app]) {
+      // No surface is a color: white that is neither the brightest white nor ivory, then grays.
+      for (const surface of Object.values(color.surface)) {
         const paper = oklab(surface);
         expect(Math.hypot(paper.a, paper.b), surface).toBeLessThan(1);
-        expect(paper.lightness, surface).toBeGreaterThan(92);
+        expect(paper.lightness, surface).toBeGreaterThan(88);
         expect(paper.lightness, surface).toBeLessThan(98);
       }
     }
     // Every other theme keeps the shared shape, so a pixel theme changes no other theme.
     for (const theme of themes.filter((theme) => theme.category !== '픽셀')) {
-      expect(theme.foundations.borderWidth.frame).toBe(theme.foundations.borderWidth.default);
+      const { borderWidth } = theme.foundations;
+      expect(borderWidth.frameTop).toBe(borderWidth.default);
+      expect(borderWidth.frameBottom).toBe(borderWidth.default);
       expect(theme.color.border.frameTop).toBe(theme.color.border.default);
       expect(theme.color.border.frameBottom).toBe(theme.color.border.default);
     }
