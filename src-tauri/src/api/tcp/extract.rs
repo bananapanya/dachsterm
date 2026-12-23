@@ -115,6 +115,13 @@ impl Context {
     }
 }
 impl Capture {
+    /// Whether a rule stores what it reads as a secret, so the message it reads from is hidden.
+    /// Merely having a rule no longer hides every received message.
+    pub fn secret(&self) -> bool {
+        self.rules
+            .iter()
+            .any(|r| r.scope != "runtime" || env::runtime_secret(&r.name, ""))
+    }
     pub fn select(
         &self,
         fields: Option<&Value>,

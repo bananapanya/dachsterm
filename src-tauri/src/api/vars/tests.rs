@@ -167,3 +167,22 @@ fn body_previews_mask_credentials_in_unsaved_json_and_form_inputs() {
         );
     }
 }
+
+#[test]
+fn an_extracted_value_that_is_not_a_secret_is_shown_and_still_never_expanded() {
+    let req = input(json!({"url":"https://example.test/orders/{{id}}"}));
+    let mut bindings = Bindings::new();
+    bindings.insert("id".into(), binding("{{key}}", "runtime", false));
+    bindings.insert("key".into(), binding("fixture", "environment", true));
+    let (wire, _) = prepare(
+        bindings,
+        req,
+        zeroize::Zeroizing::new(String::new()),
+        Path::new("."),
+    )
+    .unwrap();
+    // Braces a server sent stay text, so they cannot pull a secret into the next request.
+    assert!(wire.url.ends_with("/orders/{{key}}"), "{}", wire.url);
+    assert!(!wire.masks.url);
+    assert!(!wire.masks.any());
+}

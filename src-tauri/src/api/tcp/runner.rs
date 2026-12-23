@@ -152,7 +152,7 @@ async fn exchange(
         .transpose()?;
     let sent_text = c.encoding.decode(bytes).ok();
     let hide = secret
-        || spec.capture.is_some()
+        || spec.capture.as_ref().is_some_and(|c| c.secret())
         || super::traffic::private(sent_fields.as_ref(), sent_text.as_deref());
     let key = if c.correlation.is_empty() {
         None

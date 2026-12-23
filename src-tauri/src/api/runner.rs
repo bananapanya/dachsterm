@@ -237,11 +237,8 @@ impl Job<'_> {
         Ok(Some(Detail {
             method: short(&response.sent.method, 64),
             url: short(&response.sent.url, 1024),
-            sent: if outcome.sensitive {
-                "••••".into()
-            } else {
-                short(&response.sent.body, 1024)
-            },
+            // The engine's copy of what was sent already has its secret values hidden.
+            sent: short(&response.sent.body, 1024),
             received,
         }))
     }

@@ -179,6 +179,9 @@ pub struct Response {
     pub oauth: Option<super::oauth::TokenInfo>,
     #[serde(skip)]
     pub(crate) raw_headers: hyper::HeaderMap,
+    /// The access token an OAuth 2.0 request was sent with, so a display can hide it.
+    #[serde(skip)]
+    pub(crate) issued: Option<zeroize::Zeroizing<String>>,
     pub status: u16,
     pub reason: String,
     pub elapsed_ms: f64,

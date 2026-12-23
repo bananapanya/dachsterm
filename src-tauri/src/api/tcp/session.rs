@@ -130,7 +130,8 @@ async fn read(
         let mut captured = vec![];
         frames.push(&buf[..n], |payload| {
             let mut log = log.lock().unwrap();
-            let fields = log.push(spec, false, payload, spec.capture.is_some(), vec![]);
+            let secret = spec.capture.as_ref().is_some_and(|c| c.secret());
+            let fields = log.push(spec, false, payload, secret, vec![]);
             let paired = log.last_paired();
             received |= paired;
             if paired && let Some(cap) = &spec.capture {
