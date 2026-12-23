@@ -162,3 +162,34 @@ fn extracted_override_is_opaque_and_preserves_the_shared_default() {
         "shared"
     );
 }
+
+#[test]
+fn a_runtime_value_is_secret_only_as_a_credential_or_over_a_secret_variable() {
+    let mut bindings = Bindings::new();
+    bindings.insert(
+        "pin".into(),
+        Binding {
+            value: String::new(),
+            source: "environment".into(),
+            secret: true,
+        },
+    );
+    let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl";
+    for (name, value, secret) in [
+        ("orderId", "42", false),
+        ("next", "/orders?page=2", false),
+        ("version", "1.2.3", false),
+        ("plan", "basic plan", false),
+        ("note", "eyJ.not.a.token", false),
+        ("accessToken", "42", true),
+        ("sessionId", "42", true),
+        ("session", jwt, true),
+        ("auth", "Bearer 0123456789abcdef", true),
+        ("auth", "basic dXNlcjpwYXNz", true),
+        ("pin", "42", true),
+    ] {
+        overlay(&mut bindings, name, value);
+        assert_eq!(bindings[name].secret, secret, "{name}={value}");
+        assert_eq!(bindings[name].source, "runtime");
+    }
+}

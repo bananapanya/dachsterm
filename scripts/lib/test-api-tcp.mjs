@@ -116,11 +116,12 @@ export async function testApiTcp(page, root) {
     await expect(client.locator('output')).toContainText('연결됨');
     await client.getByRole('button', { name: '보내기', exact: true }).click();
     await expect(client.locator('ol')).toContainText('✓ tcpFixtureBytes');
-    await expect(client.locator('ol')).not.toContainText('응답');
+    // A capture under a plain name does not hide the message it read from or the checked values.
+    await expect(client.locator('ol')).toContainText('응답');
     await checkTab.click();
     await expect(
       results.locator('tbody tr').last().locator('td[data-value] .api-verdict-value'),
-    ).toHaveText(['••••', '••••']);
+    ).toHaveText(['FFFF', 'EC9D']);
     const resolved = await invoke('api_resolve_preview', {
       root,
       path: name + '.req.json',
@@ -129,7 +130,7 @@ export async function testApiTcp(page, root) {
       text: '{{tcpFixtureBytes}}',
     });
     expect(resolved.tokens[0].source).toBe('runtime');
-    expect(resolved.tokens[0].value).toBe('••••');
+    expect(resolved.tokens[0].value).toBe('EC9D91');
     await client.getByRole('button', { name: '끊기', exact: true }).click();
     console.log(
       'PASS creates a TCP request in the sidebar and exchanges a correlated message with a loopback mock',

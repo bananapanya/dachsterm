@@ -35,12 +35,29 @@ impl Masks {
                         .decode_utf8_lossy(),
                 )
     }
-    pub fn sensitive(&self) -> bool {
-        self.url
-            || self.body
-            || self.method
-            || !self.secrets.is_empty()
-            || !self.header_values.is_empty()
+    /// The secret values alone, joined by `more`: what a later display has to hide.
+    pub fn known(&self, more: impl IntoIterator<Item = Zeroizing<String>>) -> Masks {
+        let mut known = Masks {
+            secrets: self.secrets.clone(),
+            ..Default::default()
+        };
+        more.into_iter().for_each(|value| known.add(value));
+        known
+    }
+    pub fn add(&mut self, value: Zeroizing<String>) {
+        if !value.is_empty() && !self.secrets.contains(&value) {
+            self.secrets.push(value);
+            // Longest first, so `redact` never leaves the tail of a longer secret behind.
+            self.secrets
+                .sort_unstable_by_key(|s| std::cmp::Reverse(s.len()));
+        }
+    }
+    pub fn any(&self) -> bool {
+        !self.secrets.is_empty()
+    }
+    /// Whether `value` holds one of the secrets, as sent or percent-encoded.
+    pub fn within(&self, value: &str) -> bool {
+        self.contains_secret(value) || self.encoded_secret(value)
     }
     pub fn redact(&self, mut value: String) -> String {
         if self.encoded_secret(&value) {

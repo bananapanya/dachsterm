@@ -183,10 +183,22 @@ pub async fn api_send(
             return Err(files::INVALID_METADATA.into());
         }
         let rules = std::mem::take(&mut request.extract);
-        let sensitive = request.masks.sensitive()
-            || !secret.is_empty()
-            || matches!(request.auth.kind, http::model::AuthKind::Oauth2)
-            || !rules.is_empty();
+        // Every secret this request sends. What is shown or kept afterwards is hidden where one of
+        // them appears in it, not merely because the request used one.
+        let mut known = request.masks.known(
+            request
+                .headers
+                .iter()
+                .filter(|h| {
+                    h.enabled
+                        && request
+                            .masks
+                            .header_values
+                            .contains(&h.name.to_ascii_lowercase())
+                })
+                .map(|h| Zeroizing::new(h.value.clone()))
+                .chain([secret.clone()]),
+        );
         let method = if request.masks.method {
             "••••".into()
         } else {
@@ -247,6 +259,7 @@ pub async fn api_send(
                         return Err(files::INVALID_TARGET.into());
                     }
                     env::store_extracted(state, &root, &selected, &name, &token.value, "secret")
+                        .map(drop)
                 })
                 .await?;
             }
@@ -270,7 +283,7 @@ pub async fn api_send(
             Some(id) => state.connections.net.while_active(&id, send).await,
             None => send.await,
         };
-        let response = match response {
+        let mut response = match response {
             Ok(response) => response,
             Err(error) => {
                 if !batch {
@@ -293,23 +306,12 @@ pub async fn api_send(
                 return Err(error);
             }
         };
-        let (response, checks) = if assertions.is_empty() {
-            (response, vec![])
-        } else {
-            tokio::task::spawn_blocking(move || {
-                let checks = super::checks::http_observed(
-                    &assertions,
-                    &response,
-                    &schemas,
-                    (!batch).then_some(sensitive),
-                );
-                (response, checks)
-            })
-            .await
-            .map_err(|_| files::INVALID_METADATA)?
-        };
-        let (response, extraction_errors) = if rules.is_empty() {
-            (response, Vec::new())
+        if let Some(token) = response.issued.take() {
+            known.add(token);
+        }
+        // Extraction runs first: a value it has just stored as a secret is hidden in the checks too.
+        let (response, extraction_errors, stored) = if rules.is_empty() {
+            (response, Vec::new(), Vec::new())
         } else {
             let expected = context.id.clone();
             with_collection_state(app.clone(), move |state| {
@@ -319,13 +321,35 @@ pub async fn api_send(
                     }
                     Ok(dir)
                 });
+                let mut stored = Vec::new();
                 let errors = extraction::apply(&rules, &response, |rule, value| {
                     let dir = current.as_ref().map_err(Clone::clone)?;
-                    env::store_extracted(state, dir, &selected, &rule.name, value, &rule.scope)
+                    if env::store_extracted(state, dir, &selected, &rule.name, value, &rule.scope)?
+                    {
+                        stored.push(Zeroizing::new(value.to_owned()));
+                    }
+                    Ok(())
                 });
-                Ok((response, errors))
+                Ok((response, errors, stored))
             })
             .await?
+        };
+        stored.into_iter().for_each(|value| known.add(value));
+        let (response, checks, sensitive) = if assertions.is_empty() && !known.any() {
+            (response, vec![], false)
+        } else {
+            tokio::task::spawn_blocking(move || {
+                let checks = super::checks::http_observed(
+                    &assertions,
+                    &response,
+                    &schemas,
+                    (!batch).then_some(&known),
+                );
+                let sensitive = super::checks::discloses(&known, &response);
+                (response, checks, sensitive)
+            })
+            .await
+            .map_err(|_| files::INVALID_METADATA)?
         };
         let history = if batch {
             Ok(None)

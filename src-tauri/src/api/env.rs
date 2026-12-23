@@ -351,6 +351,13 @@ pub(super) fn production(root: &Path, data: &Path, name: &str) -> Result<bool> {
     Ok(!name.is_empty() && Scopes::new(root, data)?.environment(name)?["production"] == true)
 }
 
+pub(super) fn runtime_secret(name: &str, value: &str) -> bool {
+    // A session identifier signs a person in by itself, like a token.
+    super::request::sensitive_name(name)
+        || name.to_ascii_lowercase().contains("session")
+        || super::request::credential_like(value)
+}
+
 pub(super) fn bindings(
     state: &AppState,
     root: &Path,
@@ -362,17 +369,26 @@ pub(super) fn bindings(
     let runtime = state.api_runtime.variables.lock().map_err(|_| PRIVATE)?;
     if let Some(values) = runtime.get(&(scopes.id, environment.to_owned())) {
         for (name, value) in values {
-            bindings.insert(
-                name.clone(),
-                Binding {
-                    value: value.to_string(),
-                    source: "runtime".into(),
-                    secret: true,
-                },
-            );
+            overlay(&mut bindings, name, value);
         }
     }
     Ok(bindings)
+}
+
+/// Puts a value extracted during this run over the variable of the same name.
+/// It lives in memory only. Hiding every one of them blanked the address of any request that used
+/// an extracted id, so one is hidden only where it is a credential: by its name, by its shape, or
+/// because it replaces a secret variable.
+fn overlay(bindings: &mut Bindings, name: &str, value: &str) {
+    let secret = runtime_secret(name, value) || bindings.get(name).is_some_and(|b| b.secret);
+    bindings.insert(
+        name.into(),
+        Binding {
+            value: value.into(),
+            source: "runtime".into(),
+            secret,
+        },
+    );
 }
 
 impl Scopes {
@@ -448,6 +464,7 @@ impl Scopes {
 
 pub(super) type RuntimeValues = BTreeMap<(String, String), BTreeMap<String, Zeroizing<String>>>;
 
+/// Stores an extracted value and tells whether it is now a secret.
 pub(super) fn store_extracted(
     state: &AppState,
     root: &Path,
@@ -455,7 +472,7 @@ pub(super) fn store_extracted(
     name: &str,
     value: &str,
     scope: &str,
-) -> Result<()> {
+) -> Result<bool> {
     valid_key(name)?;
     if value.len() > 1024 * 1024 {
         return Err(INVALID.into());
@@ -468,12 +485,14 @@ pub(super) fn store_extracted(
             return Err(INVALID.into());
         }
         values.insert(name.into(), Zeroizing::new(value.into()));
-        return Ok(());
+        return Ok(runtime_secret(name, value));
     }
     if !matches!(scope, "environment" | "secret") || environment.is_empty() {
         return Err(INVALID.into());
     }
-    edit::extracted(&scopes, environment, name, value, scope == "secret")
+    // A value kept in an environment outlives the run, so it stays hidden whatever it is called.
+    edit::extracted(&scopes, environment, name, value, scope == "secret")?;
+    Ok(true)
 }
 
 fn counters(path: &Path) -> Result<Value> {
