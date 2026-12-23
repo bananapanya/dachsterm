@@ -2,7 +2,14 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { call, errorText } from '../../../lib/ipc';
 import type { Source } from '../../../lib/sourceLink';
 import type { HttpResponse } from '../response/types';
-import { authScope, checked, wireRequest, type RequestData, type Snapshot } from './model';
+import {
+  authScope,
+  checked,
+  tokenScope,
+  wireRequest,
+  type RequestData,
+  type Snapshot,
+} from './model';
 import { rememberReplay } from '../collections/historyReplay';
 import { isBlankDraft } from './draft';
 import type { RequestFolder } from '../collections/requestFolder';
@@ -244,7 +251,7 @@ export function useRequest(
               root,
               environment,
               source,
-              authScope(state.draft, state.base.inheritedAuth),
+              tokenScope(state.draft, state.base.inheritedAuth),
             ]),
             at:
               response.oauth.expiresIn == null
@@ -289,7 +296,7 @@ export function useRequest(
         root,
         environment,
         source,
-        authScope(state.draft, state.base?.inheritedAuth ?? null),
+        tokenScope(state.draft, state.base?.inheritedAuth ?? null),
       ])
         ? tokenExpiry.at
         : undefined,

@@ -82,7 +82,11 @@ test('request preview marks undefined variables and rules are passed to send in 
   ]);
   await page.getByRole('button', { name: '추출 실패 1건' }).click();
   await expect(page.getByRole('region', { name: '응답', exact: true })).toContainText('$.missing');
-  await expect(page.getByRole('button', { name: '응답 작업' })).toHaveCount(0);
+  // A response that used a private value can be saved to a file but not kept as an example.
+  await page.getByRole('button', { name: '응답 작업' }).click();
+  await expect(page.getByRole('menuitem', { name: '받은 본문을 파일로 저장…' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '예제로 저장' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page
     .getByRole('region', { name: '응답', exact: true })
     .getByRole('button', { name: '본문', exact: true })

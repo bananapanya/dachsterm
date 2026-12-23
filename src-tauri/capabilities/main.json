@@ -62,6 +62,7 @@
     "allow-api-measure-history-run",
     "allow-api-send",
     "allow-api-send-cancel",
+    "allow-api-response-save",
     "allow-api-history",
     "allow-api-history-delete",
     "allow-api-cookies",

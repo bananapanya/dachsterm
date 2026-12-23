@@ -141,7 +141,8 @@ function DecodedBody({ response, previous, onCheck, onExtract, onSaveToFile }: B
   const t = useTranslation(),
     { DiffEditor, Pdf } = useApiEditors();
   const mime = contentType(response);
-  const binary = /^(image\/|application\/pdf)/i.test(mime);
+  // Only what the preview can draw starts there. An SVG or an icon opens as text, not blank.
+  const binary = /^(?:image\/(?:png|jpeg|webp|gif|bmp|avif)|application\/pdf)\b/i.test(mime);
   const [mode, setMode] = useState<'code' | 'tree' | 'preview' | 'diff'>(
     binary ? 'preview' : 'code',
   );

@@ -4,25 +4,37 @@ import { contentType, responseBytes, responseText } from '../response/responseMo
 export function effectiveAuth(d: RequestData, inherited: Auth | null): Auth {
   return !d.auth || d.auth.type === 'inherit' ? (inherited ?? { type: 'none' }) : d.auth;
 }
+// The part of an address that says which server receives the request. An address that starts
+// with a variable has no parseable origin, so its leading variable or authority stands in.
+function server(address: string | undefined) {
+  if (!address) return '';
+  try {
+    return new URL(address).origin;
+  } catch {
+    return (
+      /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:\{\{[^{}]*\}\}|[^/?#{}])*/i.exec(address)?.[0] ?? address
+    );
+  }
+}
+// A typed credential is kept for one server and one kind of authentication. The fields a
+// person fills in around it (user name, key name, client ID) do not name another receiver.
 export function authScope(draft: RequestData | null, inherited: Auth | null) {
   if (!draft) return '';
   const auth = effectiveAuth(draft, inherited);
-  let origin = draft.url;
-  try {
-    origin = new URL(draft.url).origin;
-  } catch {
-    // An unfinished address is scoped to its exact text.
-  }
+  return JSON.stringify([server(draft.url), auth.type, server(auth.tokenUrl)]);
+}
+
+// An issued token belongs to the exact client it was issued to.
+export function tokenScope(draft: RequestData | null, inherited: Auth | null) {
+  if (!draft) return '';
+  const auth = effectiveAuth(draft, inherited);
   return JSON.stringify([
-    origin,
-    auth.type,
-    auth.username ?? '',
-    auth.name ?? '',
-    auth.location ?? 'header',
+    authScope(draft, inherited),
     auth.tokenUrl,
     auth.clientId,
     auth.grant,
     auth.scope,
+    auth.username ?? '',
   ]);
 }
 

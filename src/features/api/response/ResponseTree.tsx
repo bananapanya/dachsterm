@@ -8,7 +8,15 @@ import {
 import { useTranslation } from '../../../lib/i18n';
 import type { AddCheck, AddExtraction } from './types';
 import type { Json } from './responseModel';
-import { jsonMatches, jsonKey, parseXml, xmlPath } from './responseModel';
+import {
+  jsonMatches,
+  jsonKey,
+  jsonText,
+  parseJsonExact,
+  parseXml,
+  showJson,
+  xmlPath,
+} from './responseModel';
 
 type TreeValue = Json | Node;
 type Branch = { count: number; child: (index: number) => Row };
@@ -46,13 +54,9 @@ function treeRow(label: string, path: string, value: TreeValue): Row {
     path,
     summary: '',
     assertion: () =>
-      value instanceof Node
-        ? (value.textContent ?? value.nodeValue ?? '')
-        : typeof value === 'string'
-          ? value
-          : JSON.stringify(value),
+      value instanceof Node ? (value.textContent ?? value.nodeValue ?? '') : jsonText(value),
     value: () =>
-      value instanceof Node ? new XMLSerializer().serializeToString(value) : JSON.stringify(value),
+      value instanceof Node ? new XMLSerializer().serializeToString(value) : showJson(value),
   };
   let branch: Branch;
   if (value instanceof Element) {
@@ -95,7 +99,7 @@ function treeRow(label: string, path: string, value: TreeValue): Row {
       },
     };
   } else {
-    row.summary = JSON.stringify(value);
+    row.summary = showJson(value);
     return row;
   }
   if (branch.count) row.children = sliceBranch(row, branch, 0, branch.count);
@@ -129,7 +133,7 @@ function roots(source: string, xml: boolean, filter: string) {
         : { ...treeRow('', filter, node), virtual: true },
     );
   }
-  const root: Json = JSON.parse(source);
+  const root = parseJsonExact(source);
   if (filter) {
     const matches = jsonMatches(root, filter);
     if (matches.length <= 100)
@@ -139,7 +143,7 @@ function roots(source: string, xml: boolean, filter: string) {
       label: filter,
       path: '',
       summary: '[' + matches.length + ']',
-      value: () => JSON.stringify(matches.map((m) => m.value)),
+      value: () => showJson(matches.map((m) => m.value)),
     };
     group.children = sliceBranch(
       group,

@@ -1,6 +1,13 @@
 import { tr } from '../../../lib/i18n';
 import { effectiveAuth } from './credentials';
-export { effectiveAuth, authScope, publicExample, publicXml, privateField } from './credentials';
+export {
+  effectiveAuth,
+  authScope,
+  tokenScope,
+  publicExample,
+  publicXml,
+  privateField,
+} from './credentials';
 import { invalidCheckPath, normalizeCheckRules, type CheckRule } from './checkRules';
 export { checkTargets, checkOps, type CheckRule } from './checkRules';
 import { UserError } from '../../../lib/ipc';
@@ -332,24 +339,27 @@ export function wireRequest(d: RequestData, snap: Snapshot, mode: 'send' | 'prev
     pathParams: Object.fromEntries(
       Object.entries(d.pathParams ?? {}).filter(([, v]) => v.includes('{{')),
     ),
-    variables: d.variables,
-    preRequest: d.preRequest,
-    extract: d.extract,
-    checks: d.checks,
-    responseSchemas: d.responseSchemas,
+    // A hand-edited file can hold `null` where the engine accepts only a list or nothing.
+    variables: d.variables ?? undefined,
+    preRequest: d.preRequest ?? undefined,
+    extract: d.extract ?? undefined,
+    checks: d.checks ?? undefined,
+    responseSchemas: d.responseSchemas ?? undefined,
     url,
     headers: [...inheritedRows(d.headers, snap.inheritedHeaders), ...(d.headers ?? [])].filter(
       (r) => r.name.trim() && r.enabled !== false,
     ),
     auth: effectiveAuth(d, snap.inheritedAuth),
-    settings: d.settings,
+    settings: d.settings ?? undefined,
     body:
-      body?.type === 'binary'
-        ? { type: 'binary', file: body.source }
-        : body && {
-            type: body.type,
-            text: body.text,
-            rows: body.rows?.filter((r) => r.name && r.enabled !== false),
-          },
+      body == null
+        ? undefined
+        : body.type === 'binary'
+          ? { type: 'binary', file: body.source }
+          : {
+              type: body.type,
+              text: body.text,
+              rows: body.rows?.filter((r) => r.name && r.enabled !== false),
+            },
   };
 }

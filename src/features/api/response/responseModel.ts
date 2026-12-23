@@ -25,6 +25,53 @@ export function responseText(bytes: Uint8Array, mime: string, override: string) 
 }
 export const contentType = (response: HttpResponse) =>
   response.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? '';
+const extensions: [RegExp, string][] = [
+  [/json/i, 'json'],
+  [/xml/i, 'xml'],
+  [/^text\/html/i, 'html'],
+  [/^text\/csv/i, 'csv'],
+  [/^text\//i, 'txt'],
+  [/^application\/pdf/i, 'pdf'],
+  [/^application\/zip/i, 'zip'],
+  [/^image\/(png|jpeg|gif|webp|bmp|avif)/i, '$1'],
+];
+/** The name to suggest when saving a received body: the server's own, else the address's. */
+export function responseFileName(response: HttpResponse) {
+  const disposition =
+    response.headers.find((h) => h.name.toLowerCase() === 'content-disposition')?.value ?? '';
+  const encoded = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(disposition)?.[1];
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(disposition);
+  let name = '';
+  try {
+    name = encoded ? decodeURIComponent(encoded.trim()) : '';
+  } catch {
+    // A malformed encoded name falls back to the plain one.
+  }
+  name ||= (plain?.[1] ?? plain?.[2] ?? '').trim();
+  if (!name) {
+    const path = (response.timeline.at(-1)?.url ?? response.sent.url).split(/[?#]/)[0];
+    const last =
+      path
+        .replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '')
+        .split('/')
+        .at(-1) ?? '';
+    try {
+      name = decodeURIComponent(last);
+    } catch {
+      name = last;
+    }
+  }
+  name = name.split(/[\\/]/).at(-1) ?? '';
+  if (!name || name.includes('•')) name = 'response';
+  if (/\.[A-Za-z0-9]{1,8}$/.test(name)) return name;
+  const mime = contentType(response);
+  const match = extensions.find(([pattern]) => pattern.test(mime));
+  if (!match) return name;
+  const extension = match[1].startsWith('$')
+    ? (match[0].exec(mime)?.[1].toLowerCase().replace('jpeg', 'jpg') ?? '')
+    : match[1];
+  return name + '.' + extension;
+}
 export function curlOf(sent: HttpResponse['sent']) {
   const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
   const args = [
@@ -37,6 +84,28 @@ export function curlOf(sent: HttpResponse['sent']) {
   return [...args, '--', quote(sent.url)].join(' ');
 }
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+// A whole number JavaScript cannot hold exactly, such as a 64-bit ID, is carried as marked
+// text so the tree shows and copies the digits the server sent, as the code view does.
+const EXACT = '\u0000#';
+export function parseJsonExact(source: string): Json {
+  if (!/\d{16}/.test(source)) return JSON.parse(source) as Json;
+  JSON.parse(source);
+  return JSON.parse(
+    source.replace(/"(?:\\[\s\S]|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (token) =>
+      token[0] === '"' || !/^-?\d+$/.test(token) || Number.isSafeInteger(Number(token))
+        ? token
+        : JSON.stringify(EXACT + token),
+    ),
+  ) as Json;
+}
+/** JSON text of a value from `parseJsonExact`, with the exact digits back in place. */
+export function showJson(value: Json) {
+  return JSON.stringify(value).replace(/"\\u0000#(-?\d+)"/g, '$1');
+}
+/** The text a check compares: a string as it is, anything else as JSON. */
+export function jsonText(value: Json) {
+  return typeof value === 'string' && !value.startsWith(EXACT) ? value : showJson(value);
+}
 const object = (v: Json): v is Json[] | Record<string, Json> => v !== null && typeof v === 'object';
 export type JsonMatch = { path: string; value: Json };
 export const jsonKey = (path: string, key: string) =>

@@ -72,6 +72,20 @@ describe('request fields', () => {
     expect(authScope(doc, null)).not.toBe(
       authScope({ ...doc, url: 'https://other.example' }, null),
     );
+    const templated = { ...doc, url: '{{baseUrl}}/orders?page=1' };
+    expect(authScope(templated, null)).toBe(
+      authScope({ ...templated, url: '{{baseUrl}}/orders/7?page=2' }, null),
+    );
+    expect(authScope(templated, null)).not.toBe(
+      authScope({ ...templated, url: '{{otherUrl}}/orders' }, null),
+    );
+    expect(authScope({ ...doc, url: 'https://{{host}}/a' }, null)).not.toBe(
+      authScope({ ...doc, url: 'https://{{host}}.evil.example/a' }, null),
+    );
+    const basic = { ...doc, auth: { type: 'basic' as const, username: 'a' } };
+    expect(authScope(basic, null)).toBe(
+      authScope({ ...basic, auth: { ...basic.auth, username: 'ab' } }, null),
+    );
     expect(publicExample('marker: example-value', 'example-value', [])).toBe('marker: ••••');
     expect(authScope(doc, { type: 'apiKey', name: 'X-Example', location: 'query' })).toBe(
       authScope(doc, { location: 'query', name: 'X-Example', type: 'apiKey' }),

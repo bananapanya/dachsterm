@@ -170,6 +170,7 @@
   "api.copyFailed": "Could not copy to clipboard.",
   "api.response.copyBody": "Copy response body",
   "api.response.copiedBody": "Response body copied.",
+  "api.response.saveBody": "Save received body to a file…",
   "api.invalidFilterBody": "Could not parse the body or evaluate the path.",
   "api.formatted": "Format",
   "api.bodyCode": "Code",

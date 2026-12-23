@@ -248,6 +248,7 @@ pub fn run() {
             api::server_measure::history::api_measure_history_run,
             api::execution::api_send,
             api::execution::api_send_cancel,
+            api::execution::api_response_save,
             api::execution::api_history,
             api::execution::api_history_delete,
             api::execution::api_cookies,

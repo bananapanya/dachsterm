@@ -21,6 +21,8 @@ export function CollectionFile({
   const [problem, setProblem] = useState('');
   async function pick() {
     try {
+      // A request not yet in a collection has no folder for the file to be read from.
+      if (!root) throw new UserError(t('api.request.fileNeedsCollection'));
       const path = await call<string | null>('local_file_pick');
       if (!path) return;
       const normalize = (s: string) =>

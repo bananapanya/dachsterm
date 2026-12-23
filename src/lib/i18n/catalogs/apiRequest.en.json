@@ -74,6 +74,7 @@
   "api.request.description": "Description",
   "api.request.value": "Value",
   "api.request.outside": "Choose a file inside this collection.",
+  "api.request.fileNeedsCollection": "Save the request to a collection first. A file is chosen from inside that collection folder.",
   "api.request.filePath": "File path in collection",
   "api.request.chooseFile": "Choose file",
   "api.request.partType": "Part type",

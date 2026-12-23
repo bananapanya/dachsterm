@@ -371,6 +371,57 @@ pub async fn api_send_cancel(state: State<'_, AppState>, id: String) -> Result<(
     Ok(())
 }
 
+/// A name from a response header or an address, reduced to one safe file name.
+fn response_file_name(name: &str) -> String {
+    let name: String = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"|?*"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .take(120)
+        .collect();
+    let name = name.trim_matches([' ', '.']);
+    if name.is_empty() {
+        "response".into()
+    } else {
+        name.into()
+    }
+}
+
+/// Write the body that already arrived, so saving it never sends the request again.
+#[tauri::command]
+pub async fn api_response_save(app: AppHandle, name: String, body_base64: String) -> Result<bool> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    // The largest response the engine keeps is 50 MiB before Base64.
+    if body_base64.len() > 72 * 1024 * 1024 {
+        return Err(Msg::NATIVE_API_HTTP_INVALID.into());
+    }
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_title(Msg::NATIVE_API_REQUEST_SAVE_RESPONSE.text())
+        .set_file_name(response_file_name(&name))
+        .save_file()
+        .await
+    else {
+        return Ok(false);
+    };
+    let path = file.path().to_owned();
+    crate::blocking::blocking(app, move |_| {
+        let bytes = STANDARD
+            .decode(body_base64)
+            .map_err(|_| Msg::NATIVE_API_HTTP_INVALID)?;
+        crate::maintenance::atomic_write(&path, &bytes)?;
+        Ok(true)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn api_cookies(app: AppHandle, root: String) -> Result<Vec<CookieSummary>> {
     let context = context(&app, root, None).await?;
@@ -424,4 +475,20 @@ pub async fn api_history_delete(app: AppHandle, root: String, id: i64) -> Result
         store.delete_api_history(scope, id)
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::response_file_name;
+
+    #[test]
+    fn a_suggested_response_file_name_is_one_safe_component() {
+        assert_eq!(response_file_name("../../etc/pass:wd"), "pass_wd");
+        assert_eq!(
+            response_file_name("C:\\dir\\보고서 1.xlsx"),
+            "보고서 1.xlsx"
+        );
+        assert_eq!(response_file_name(" . "), "response");
+        assert_eq!(response_file_name(&"a".repeat(300)).len(), 120);
+    }
 }

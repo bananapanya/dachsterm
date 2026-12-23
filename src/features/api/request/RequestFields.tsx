@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { RequestDescription } from './RequestDescription';
 import '../../../components/settingRows.css';
 import { useTranslation } from '../../../lib/i18n';
@@ -23,6 +23,8 @@ import { BodyTypePicker } from './BodyTypePicker';
 import { AuthFields } from './RequestAuth';
 import { ChecksEditor } from './ChecksEditor';
 import { RowDrafts } from './RowDrafts';
+import { RowDraftsContext } from './useEditableRows';
+import { rememberBody, switchBody } from './bodySwitch';
 import { EditorFontSize } from '../EditorFontSize';
 export const sections = [
   'params',
@@ -61,6 +63,7 @@ type Props = RequestFieldsProps;
 function BodyFields({ root, path, environment, base, doc, patch, save }: Props) {
   const handle = useRef<{ getValue(): string } | null>(null);
   const [problem, setProblem] = useState('');
+  const memory = useContext(RowDraftsContext);
   const t = useTranslation(),
     body = doc.body ?? { type: 'none' };
   const bodyType = body.type,
@@ -82,18 +85,14 @@ function BodyFields({ root, path, environment, base, doc, patch, save }: Props) 
           change={(type) => {
             setProblem('');
             if (type === 'soap') {
+              rememberBody(memory, body);
               patch({
                 method: 'POST',
                 soap: { version: '1.1', action: '' },
                 body: { type: 'xml', text: bodyType === 'xml' && text ? text : soapTemplate() },
               });
               setSoapTab('envelope');
-            } else if (
-              ['json', 'xml', 'text'].includes(type) &&
-              ['json', 'xml', 'text'].includes(bodyType)
-            ) {
-              patch({ soap: null, body: { ...body, type } });
-            } else patch({ soap: null, body: { type } });
+            } else patch({ soap: null, body: switchBody(memory, body, type) });
           }}
         />
         {(bodyType === 'json' || bodyType === 'xml') && (!doc.soap || soapTab === 'envelope') && (
