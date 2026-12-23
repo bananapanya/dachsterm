@@ -193,3 +193,33 @@ Windows WebView2 v6 검사용 앱에서 실제 HTTP 응답을 받은 다음 이�
 - Windows Chromium의 요청·응답·컬렉션·변수·curl 5개 스펙에서 25건이 통과했다. 이력 검색·삭제와 ⋯ 메뉴를 추가한 뒤 컬렉션과 기존 작업 탭 드래그 스펙 27건이 통과했다. 두 집계에는 공통 시험이 있다. [요청과 컬렉션](../../tests/ui/api-collections.spec.ts) · [기존 드래그 동작](../../tests/ui/workspace-drag.spec.ts)
 - 한국어 1280×800 크림색 / 360×640 Nord, 영어 800×600 GitHub Dark / 560×720 Solarized Light에서 요청의 8개 하위 탭, 환경 표, 이름 우선 생성, 이력 보기, 파일·URL·붙여 넣기를 확인했다. 실행 머신의 `target/verification/ap-ux-ui-matrix.json`과 같은 위치의 `ap-ux-*.png`가 로컬 산출물이다. 앱 홈을 Tauri 밖에서 연 캡처에는 데스크톱 연결 안내가 표시된다.
 - 실제 Windows 검사 진입점은 `npm run test:api-native`와 `npm run test:api-ssh -- --reuse-build`다. 네이티브 검사 소스, 실행 시점별 결과, Mac 실기기 체크리스트를 함께 볼 수 있다. [Windows 네이티브 검사](../../scripts/test-api-collections-native.mjs) · [AP 검증 시점과 조건](api-workbench.md) · [macOS 준비 상태](macos-readiness.md)
+
+## 리뷰와 보완 (2026-12-23)
+
+HTTP 엔진, 요청·응답 화면, 실행기·Mock·TCP·측정·가져오기를 세 갈래로 나눠 코드를 읽고, 지적 사항을 코드에서 다시 확인한 것만 고쳤다. API 명령은 고치기 전 54개가 `generate_handler!`·`build.rs`·capabilities·자동 생성 권한·호출부에서 모두 일치했고, 명령 하나(`api_response_save`)를 더했다.
+
+고친 것:
+
+| 영역 | 내용 | 재현 테스트 |
+| --- | --- | --- |
+| 리다이렉트 | 다른 출처로 넘어갈 때 이름에 `signature`·`token` 등이 든 쿼리를 모두 지워 서명된 주소가 403이 됐다. 이제 이 요청이 보낸 값과 같은 것만 지우고, 남는 쿼리의 순서와 인코딩을 그대로 둔다. 따라갈 수 없는 `Location`(앱 스킴, 주소가 아닌 값)은 일반 오류 대신 그 3xx 응답을 보여 준다 | `http::tests::cross_origin_redirects_…`, `transport_tests::bodyless_requests_…` |
+| 전송 | 본문 없는 DELETE·OPTIONS·사용자 지정 메서드가 HTTP/1.1에서 `Transfer-Encoding: chunked`로 나갔다. `Cookie` 헤더 행이 보관된 쿠키를 대체했다. SSH 출발지에서 남은 프록시 설정이 연결 재사용을 껐다 | 같은 전송 테스트, `http::tests::a_cookie_row_…` |
+| 실패 안내 | TLS 실패를 유효 기간 지남·아직 아님·발급 기관·호스트 이름으로 구분한다. 실패한 요청도 이력에 주소가 남고, 이력 기록 실패가 요청 오류를 가리지 않는다 | `http::tests::https_verifies_the_peer_…` |
+| 다시 가져오기 | 스펙에서 온 요청을 복제하면 같은 식별자가 둘이 되어 다시 가져오기가 형식 오류로 실패했다. 트리에서 먼저 오는 것을 스펙의 요청으로 보고 사본은 건드리지 않는다 | `reimport::tests::reimport_updates_the_original_…` |
+| Mock·TCP | accept 오류 한 번에 수신기가 멈추고 화면은 실행 중으로 남았다. 컬렉션을 목록에서 닫아도 그 Mock과 TCP 세션이 계속 돌았다. 고정 경로가 퍼센트 인코딩된 한글·공백 요청과 맞지 않았다. TCP 세션이 끝난 뒤 보내면 상한 초과로 안내됐다 | `mock::rules::…literal_route_segments_…` |
+| 실행기 | CSV의 빈 줄(끝의 여분 줄바꿈 포함)과 헤더 공백, CP949 파일을 읽지 못했다 | `runner::data::tests::skips_blank_lines_…` |
+| 가져오기·내보내기 | 길이를 자른 이름이 공백·점으로 끝날 수 있었다. 내보내기에 TCP 요청이 주소 없는 HTTP 요청으로 섞였다 | — |
+| 인증 값 | 주소가 `{{baseUrl}}`로 시작하면 주소를 고칠 때마다, 사용자 이름·키 이름을 고칠 때마다 탭의 임시 인증 값이 지워졌다. 이제 서버(호스트나 맨 앞 변수)와 인증 방식, 토큰 주소가 바뀔 때만 지운다 | `request/model.test.ts` |
+| curl | 브라우저의 bash(`$'…'`)·Windows 명령 프롬프트(`^`) 복사 형식, `-sSL`처럼 묶은 옵션, 출력 전용 옵션을 읽지 못했다. 내보낸 명령이 HEAD에서 멈추고 텍스트 본문의 Content-Type이 달랐다. 붙여넣기 교체가 SOAP 설정을 남기고 출발지·프록시를 지웠다 | `exchange/curl.test.ts` |
+| 본문·저장 | 본문 종류를 바꾸면 내용이 사라졌다. 다른 이름으로 저장과 이력 보관이 응답·본문 스키마를 버렸다. 컬렉션 밖 요청의 파일 첨부가 OS마다 다르게 실패했다. 손으로 고친 파일의 `null` 때문에 보내기가 실패했다 | `request/bodySwitch.test.ts`, `draft::tests::a_new_request_keeps_…` |
+| 응답 | 받은 본문을 다시 보내지 않고 파일로 저장한다(**응답 작업 → 받은 본문을 파일로 저장…**). 트리가 2^53을 넘는 정수를 틀리게 보였다. 미리보기할 수 없는 `image/*`가 빈 화면으로 열렸다 | `response/responseModel.test.ts`, `api-workspace-interaction.spec.ts` |
+| 환경 | 고른 환경이 재시작하면 풀렸다. 컬렉션별로 기억하고, 운영 환경은 다시 열 때 복원하지 않는다 | `variables/rememberedEnvironment.test.ts` |
+
+고치지 않고 남긴 것:
+
+- 사용자 결정이 필요한 것(가리는 기준): 추출·실행 중 변수는 모두 비밀로 취급해, 주소에 쓰면 보낸 요청·이력이 `••••`가 되고 그 값이 든 다른 출처 리다이렉트를 막는다. 인증 값이나 추출 규칙이 하나라도 있으면 검증 결과의 기대값·실제값과 **예제로 저장**을 숨긴다.
+- 엔진: 본문 수신 중 끊기면 받은 부분까지 버림, 여러 주소를 차례로만 시도(IPv6 실패 뒤 IPv4로 늦게 넘어감), HTTP/1.1 헤더 이름이 소문자로 나감, 쿠키 저장소가 출발지별로 나뉘지 않음, 압축 응답이 상한을 넘으면 파일 저장도 실패, OAuth 토큰의 만료 여유·401 재시도, 응답 스트리밍(SSE).
+- 화면: 폴더·컬렉션의 Auth와 공통 헤더 편집, 환경 삭제·이름 변경, 쿠키 값 보기·개별 삭제, multipart 파트별 Content-Type과 컬렉션 밖 파일, 숫자 설정 칸을 비울 수 없음, 열린 탭·미저장 초안의 재시작 복원, SOAP 요청의 curl 내보내기.
+- 실행기·Mock·TCP: 저장된 실행 결과에 실패 사유가 없음, TCP Raw 경계가 `read()` 한 번을 메시지로 봄, 실행기의 TCP 단계가 레이아웃 해석 실패를 단계 오류로 처리, 메시지마다 연결 모드에서 응답 없는 전문 뒤 세션 종료, TCP TLS가 컬렉션 인증서 설정을 쓰지 않음, 손상된 레이아웃 하나가 목록 전체를 막음, Mock 연결의 120초 상한, Mock의 CORS·삭제·이름 변경, 다시 가져오기가 사용자가 더한 쿼리 행을 지움, 큰 OpenAPI의 스키마가 파일 상한을 넘으면 가져오기 전체가 실패.
+
+검증: 결과는 [진행 현황](../progress.md)에 적는다. `api_response_save`의 저장 대화상자는 Mac 자동 검사가 열지 않아 사람이 확인해야 한다.

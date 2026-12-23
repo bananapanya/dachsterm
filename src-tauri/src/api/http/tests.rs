@@ -492,6 +492,10 @@ async fn https_verifies_the_peer_accepts_an_explicit_ca_and_marks_unverified_req
             )
             .await;
         assert_eq!(result.is_ok(), ok);
+        if let Err(error) = &result {
+            // The reason names what is missing: a CA file for this private issuer.
+            assert_eq!(*error, Msg::NATIVE_API_HTTP_TLS_ISSUER.text());
+        }
         if let Ok(r) = result {
             assert_eq!(plain(&r), b"tls");
             assert_eq!(r.tls_unverified, unverified);
