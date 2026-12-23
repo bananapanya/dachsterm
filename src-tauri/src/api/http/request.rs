@@ -88,6 +88,19 @@ fn add(headers: &mut HeaderMap, name: &str, value: &str, append: bool) -> Result
     Ok(())
 }
 
+/// A Cookie row adds to the stored cookies. One of the same name replaces the stored one.
+fn merge_cookies(stored: &str, row: &str) -> String {
+    let name = |pair: &str| pair.split('=').next().unwrap_or("").trim().to_owned();
+    let typed: Vec<String> = row.split(';').map(name).collect();
+    stored
+        .split(';')
+        .map(str::trim)
+        .filter(|pair| !pair.is_empty() && !typed.contains(&name(pair)))
+        .chain(std::iter::once(row.trim()))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 pub(in crate::api) struct Exchange<'a> {
     pub digest: Option<header::HeaderValue>,
     pub url: Url,
@@ -123,9 +136,33 @@ impl<'a> Exchange<'a> {
             secret,
         })
     }
-    pub fn redirect(&mut self, location: &str, status: u16) -> Result<()> {
+    /// The address a `Location` names, or nothing when this client cannot go there: an app
+    /// scheme such as `myapp://callback`, or a value that is not an address.
+    pub fn target(&self, location: &HeaderValue) -> Option<Url> {
+        let location = String::from_utf8_lossy(location.as_bytes());
+        checked(self.url.join(&location).ok()?).ok()
+    }
+    /// Whether this request itself carried the value, so a `Location` holding it is an echo.
+    fn sent(&self, value: &str) -> bool {
+        let input = self.input;
+        let query = |url: &str| {
+            url.split_once('?').is_some_and(|(_, query)| {
+                url::form_urlencoded::parse(query.as_bytes()).any(|(_, v)| v.contains(value))
+            })
+        };
+        !value.is_empty()
+            && (input.url.contains(value)
+                || query(&input.url)
+                || query(self.url.as_str())
+                || input.body.text.contains(value)
+                || input
+                    .headers
+                    .iter()
+                    .chain(&input.body.rows)
+                    .any(|row| row.enabled && row.value.contains(value)))
+    }
+    pub fn redirect(&mut self, mut next: Url, status: u16) -> Result<()> {
         self.digest = None;
-        let mut next = checked(self.url.join(location).map_err(|_| INVALID)?)?;
         next.set_fragment(None);
         let to_get = (status == 303 && self.method != Method::HEAD)
             || (matches!(status, 301 | 302) && self.method == Method::POST);
@@ -140,22 +177,26 @@ impl<'a> Exchange<'a> {
             }
             self.credentials = false;
             if let Some(query) = next.query() {
-                // A Location may echo a credential-bearing query string back to us.
-                let keep: Vec<_> = url::form_urlencoded::parse(query.as_bytes())
-                    .filter(|(k, v)| {
-                        !private_name(k)
-                            && !self.input.masks.contains_secret(k)
-                            && !self.input.masks.contains_secret(v)
+                // A Location may echo a credential-bearing query string back to us. A value the
+                // server made itself, such as a presigned signature, is its own to pass on, and
+                // the pairs that stay keep their order and encoding for that signature.
+                let keep = query
+                    .split('&')
+                    .filter(|part| {
+                        let Some((k, v)) = url::form_urlencoded::parse(part.as_bytes()).next()
+                        else {
+                            return true;
+                        };
+                        !(private_name(&k) && self.sent(&v))
+                            && !self.input.masks.contains_secret(&k)
+                            && !self.input.masks.contains_secret(&v)
                             && !(matches!(self.input.auth.kind, AuthKind::ApiKey)
                                 && *k == self.input.auth.name)
                             && (self.secret.is_empty() || !v.contains(self.secret))
                     })
-                    .map(|(k, v)| (k.into_owned(), v.into_owned()))
-                    .collect();
-                next.set_query(None);
-                if !keep.is_empty() {
-                    next.query_pairs_mut().extend_pairs(keep);
-                }
+                    .collect::<Vec<_>>()
+                    .join("&");
+                next.set_query((!keep.is_empty()).then_some(&keep));
             }
         }
         if to_get {
@@ -211,8 +252,8 @@ impl<'a> Exchange<'a> {
                 false,
             )?;
         }
-        if let Some(cookies) = jar {
-            add(headers, "cookie", &cookies, false)?;
+        if let Some(cookies) = &jar {
+            add(headers, "cookie", cookies, false)?;
         }
         let mut overridden = std::collections::HashSet::new();
         for field in self.input.headers.iter().filter(|row| row.enabled) {
@@ -257,7 +298,15 @@ impl<'a> Exchange<'a> {
                 _ => {}
             }
             let append = !overridden.insert(name.clone());
-            add(headers, &name, &field.value, append)?;
+            let merged;
+            let value = match &jar {
+                Some(stored) if name == "cookie" && !append => {
+                    merged = merge_cookies(stored, &field.value);
+                    &merged
+                }
+                _ => &field.value,
+            };
+            add(headers, &name, value, append)?;
         }
         if self.credentials {
             let auth = &self.input.auth;

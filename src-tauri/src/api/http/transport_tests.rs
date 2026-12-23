@@ -166,3 +166,47 @@ async fn decodes_supported_responses_and_limits_expansion_before_replacing_a_fil
         handler.await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn bodyless_requests_send_no_framing_and_an_unfollowable_location_is_the_response() {
+    let (base, server) = listener().await;
+    let handler = tokio::spawn(async move {
+        let (mut socket, _) = server.accept().await.unwrap();
+        for method in ["DELETE", "OPTIONS"] {
+            let (head, body) = request(&mut socket).await;
+            assert!(head.starts_with(&format!("{method} /item HTTP/1.1")));
+            let head = head.to_ascii_lowercase();
+            assert!(!head.contains("transfer-encoding") && !head.contains("content-length"));
+            assert!(body.is_empty());
+            reply(&mut socket, "204 No Content", "", &[]).await;
+        }
+        let (head, _) = request(&mut socket).await;
+        assert!(head.to_ascii_lowercase().contains("content-length: 0"));
+        reply(
+            &mut socket,
+            "302 Found",
+            "Location: myapp://callback?code=7\r\n",
+            b"moved",
+        )
+        .await;
+    });
+    let tmp = tempfile::tempdir().unwrap();
+    let engine = HttpEngine::default();
+    for method in ["DELETE", "OPTIONS"] {
+        let req = input(json!({"method":method,"url":format!("{base}/item")}));
+        let r = engine
+            .send(req, "", &jar(tmp.path()), tmp.path(), None)
+            .await
+            .unwrap();
+        assert_eq!(r.status, 204);
+    }
+    let req = input(json!({"method":"POST","url":format!("{base}/login")}));
+    let r = engine
+        .send(req, "", &jar(tmp.path()), tmp.path(), None)
+        .await
+        .unwrap();
+    handler.await.unwrap();
+    assert_eq!(r.status, 302);
+    assert_eq!(plain(&r), b"moved");
+    assert_eq!(r.timeline.len(), 1);
+}

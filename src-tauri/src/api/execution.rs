@@ -252,7 +252,8 @@ pub async fn api_send(
             }
             return Ok(Some(SendResult::Token { oauth }));
         }
-        let attempted_url = if sensitive || request.masks.url {
+        // The same address a completed exchange records; history blanks its query values.
+        let attempted_url = if request.masks.url {
             "••••".to_owned()
         } else {
             request.masks.redact(request.url.clone())
@@ -281,12 +282,13 @@ pub async fn api_send(
                         0,
                         started.elapsed().as_secs_f64() * 1000.0,
                     );
-                    state
+                    // The person needs the reason the request failed, not a history write error.
+                    let _ = state
                         .api_runtime
                         .history(move || {
                             history::append(&history_store, &history_scope, &history_dir, entry)
                         })
-                        .await?;
+                        .await;
                 }
                 return Err(error);
             }

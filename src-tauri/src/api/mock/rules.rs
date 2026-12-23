@@ -208,6 +208,11 @@ pub(super) struct Input<'a> {
     pub ip: IpAddr,
 }
 
+/// A client sends `/사용자` as percent-encoded bytes while the route is written as text.
+fn decoded(segment: &str) -> std::borrow::Cow<'_, str> {
+    percent_encoding::percent_decode_str(segment).decode_utf8_lossy()
+}
+
 fn capture(pattern: &str, path: &str) -> Option<(Vec<u8>, Fields)> {
     let mut score = Vec::new();
     let mut fields = Fields::new();
@@ -223,14 +228,9 @@ fn capture(pattern: &str, path: &str) -> Option<(Vec<u8>, Fields)> {
             if part.is_empty() {
                 return None;
             }
-            fields.insert(
-                key.into(),
-                percent_encoding::percent_decode_str(part)
-                    .decode_utf8_lossy()
-                    .into_owned(),
-            );
+            fields.insert(key.into(), decoded(part).into_owned());
             score.push(1);
-        } else if segment == part {
+        } else if segment == part || decoded(segment) == decoded(part) {
             score.push(2);
         } else {
             return None;
@@ -469,6 +469,14 @@ impl Context<'_, '_> {
 #[cfg(test)]
 mod soap_tests {
     use super::*;
+    #[test]
+    fn literal_route_segments_match_percent_encoded_requests() {
+        let encoded = "/api/%EC%82%AC%EC%9A%A9%EC%9E%90/a%20b/7";
+        let (_, fields) = capture("/api/사용자/a b/:id", encoded).unwrap();
+        assert_eq!(fields["id"], "7");
+        assert!(capture("/api/사용자/a b/:id", "/api/%EC%82%AC/a%20b/7").is_none());
+        assert!(capture("/api/100%/:id", "/api/100%25/7").is_some());
+    }
     #[test]
     fn versioned_soap_routes_match_media_envelope_body_qname_and_action() {
         let routes: Vec<Route> = serde_json::from_value(serde_json::json!([

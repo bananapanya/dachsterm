@@ -34,6 +34,10 @@ impl Listeners {
     pub(super) fn shutdown(&self) {
         self.active.lock().unwrap().clear();
     }
+    /// Dropping an entry stops its listener, as `shutdown` does.
+    pub(super) fn stop_collection(&self, root: &str) {
+        self.active.lock().unwrap().retain(|key, _| key.0 != root);
+    }
 }
 
 fn folder(root: &Path, create: bool) -> Result<PathBuf> {

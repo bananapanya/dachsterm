@@ -316,7 +316,8 @@ pub async fn run(
         tokio::select! {
             _=peers.join_next(),if !peers.is_empty()=>{},
             next=socket.accept(),if peers.len()<32=>{
-                let (io,_)=next.map_err(crate::failure::disk)?;
+                // A reset before accept fails that one accept, not the responder.
+                let Ok((io,_))=next else{tokio::time::sleep(Duration::from_millis(50)).await;continue};
                 peer=peer.wrapping_add(1);
                 peers.spawn(respond(peer,io,spec.clone(),rules.clone(),log.clone()));
             }

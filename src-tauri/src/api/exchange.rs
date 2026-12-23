@@ -127,6 +127,8 @@ fn portable_name(
     while stem.len() > 160 {
         stem.pop();
     }
+    // The byte cut can end on a space or a dot, which Windows and the name check refuse.
+    stem.truncate(stem.trim_end_matches([' ', '.']).len());
     if stem.is_empty() {
         stem = "Untitled".into();
     }

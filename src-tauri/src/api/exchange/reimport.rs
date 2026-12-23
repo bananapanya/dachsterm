@@ -222,15 +222,18 @@ fn prepare(root: &Path, fresh: &Path, kind: &str) -> Result<(Vec<Change>, Writes
         if doc["specKind"] != kind && !old_format {
             continue;
         }
+        // Duplicate and Save As copy the spec identity with the request. The first one in tree
+        // order stays the spec's request; a later copy is the person's own and is left alone.
+        let id = key(&doc);
+        if catalog.contains_key(&id) {
+            continue;
+        }
         if old_format && doc["operationId"].as_str().unwrap_or("").is_empty() {
-            let k = old_body_key(&doc);
-            if legacy.insert(k, path.clone()).is_some() {
-                return Err(INVALID.into());
-            }
+            legacy
+                .entry(old_body_key(&doc))
+                .or_insert_with(|| path.clone());
         }
-        if catalog.insert(key(&doc), path).is_some() {
-            return Err(INVALID.into());
-        }
+        catalog.insert(id, path);
     }
     let mut incoming = vec![];
     paths(&collection::tree(fresh)?.items, &mut incoming)?;
@@ -416,5 +419,35 @@ mod tests {
                 .changes
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn reimport_updates_the_original_and_leaves_its_duplicate_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let root =
+            materialize(dir.path(), spec(&input("/a", true)), &mut Report::default()).unwrap();
+        let original = root.join("Publish.req.json");
+        let copy = root.join("Publish copy.req.json");
+        let mut duplicate = files::read_json(&original).unwrap();
+        duplicate["name"] = "Publish copy".into();
+        duplicate["seq"] = 99.into();
+        files::write_json(&copy, &duplicate, true).unwrap();
+        let updated = input("/a/v2", true);
+        let preview = run(&root, spec(&updated), "openapi", Report::default(), None).unwrap();
+        assert_eq!(preview.changes.len(), 1);
+        assert_eq!(preview.changes[0].path, "Publish.req.json");
+        run(
+            &root,
+            spec(&updated),
+            "openapi",
+            Report::default(),
+            Some(&preview.revision),
+        )
+        .unwrap();
+        assert_eq!(
+            files::read_json(&original).unwrap()["url"],
+            "{{baseUrl}}/a/v2?size=3"
+        );
+        assert_eq!(files::read_json(&copy).unwrap(), duplicate);
     }
 }
