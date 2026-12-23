@@ -10,7 +10,7 @@
   "sessions.forwardKeysField.exampleKeyRegisteredWithGit": "Example: key registered with Git hosting · …\\.ssh\\id_git",
   "sessions.forwardKeysField.keyToTransmit": "Forward keys",
   "sessions.forwardKeysField.loginKeyPrivateKeyFile": "Login key (above private key file)",
-  "sessions.forwardKeysField.serverShowsOnlyPublicKeys": "On the server, only the public key is displayed, and the private key is used only when signing on this PC. Maximum {MAX_FORWARD_KEYS} keys. The passphrase for encrypted keys is asked the first time signing is allowed. If this PC does not have an SSH agent, it will silently skip.",
+  "sessions.forwardKeysField.serverShowsOnlyPublicKeys": "On the server, only the public key is displayed, and the private key is used only when signing on this PC. Maximum {MAX_FORWARD_KEYS} keys. The passphrase for encrypted keys is asked the first time signing is allowed. If this PC has no SSH agent, it is skipped without a message.",
   "sessions.forwardKeysField.useSshAgentKeyFrom": "Also use this PC's SSH agent key",
   "sessions.foundSources.anotherFile": "Other file…",
   "sessions.foundSources.couldNotFindTheSession": "Could not find sessions in PuTTY registry, session bookmark file, or ~/.ssh/config.",

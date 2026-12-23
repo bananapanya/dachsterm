@@ -443,7 +443,7 @@
   "git.gitIntegrate.skipBody": "Leaves out {commit}, where the rebase stopped, and goes on with the next commit. Its change is dropped from the branch.",
   "git.gitIntegrate.takeCurrent": "Take current",
   "git.gitIntegrate.takeIncoming": "Take incoming",
-  "git.gitIntegrate.deletesFile": "{label} — deletes the file",
+  "git.gitIntegrate.deletesFile": "{label} · deletes the file",
   "git.gitIntegrate.resolveSideTitle": "Resolve with one side",
   "git.gitIntegrate.resolveSideAction": "Resolve",
   "git.gitIntegrate.resolveSideBody": "Replaces {path} with ‘{side}’ and marks it resolved. Edits you made to the file are lost.",

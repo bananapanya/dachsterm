@@ -443,7 +443,7 @@
   "git.gitIntegrate.skipBody": "rebase가 멈춘 커밋 {commit}을(를) 적용하지 않고 다음 커밋으로 넘어갑니다. 이 커밋의 변경은 브랜치에서 빠집니다.",
   "git.gitIntegrate.takeCurrent": "현재 것으로",
   "git.gitIntegrate.takeIncoming": "들어오는 것으로",
-  "git.gitIntegrate.deletesFile": "{label} — 파일 지움",
+  "git.gitIntegrate.deletesFile": "{label} · 파일 지움",
   "git.gitIntegrate.resolveSideTitle": "한쪽 내용으로 해결",
   "git.gitIntegrate.resolveSideAction": "해결",
   "git.gitIntegrate.resolveSideBody": "{path}을(를) ‘{side}’ 쪽으로 바꾸고 해결됨으로 표시합니다. 이 파일에서 직접 고친 내용은 사라집니다.",

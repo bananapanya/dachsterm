@@ -42,7 +42,7 @@
   "sftp.filePanel.actionAfterSave": "Actions after saving",
   "sftp.filePanel.addToQueue": "Add to queue",
   "sftp.filePanel.additionalArgumentsJsonArray": "Additional arguments (JSON array)",
-  "sftp.filePanel.allOptionsOtherThanPreserve": "Except for original preservation, other options convert to the selected encoding when opening and saving with local UTF-8. Unrepresentable characters are not uploaded.",
+  "sftp.filePanel.allOptionsOtherThanPreserve": "All options except keeping the original bytes open the file as UTF-8 on this PC and convert it to the selected encoding on save. Files with characters the encoding cannot represent are not uploaded.",
   "sftp.filePanel.ascendingColumn": "{column}, ascending",
   "sftp.filePanel.autoUpload": "Auto upload",
   "sftp.filePanel.autoUploadOnSave": "Auto-upload when saving",

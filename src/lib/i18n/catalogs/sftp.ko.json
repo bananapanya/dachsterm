@@ -42,7 +42,7 @@
   "sftp.filePanel.actionAfterSave": "저장 후 동작",
   "sftp.filePanel.addToQueue": "큐에 추가",
   "sftp.filePanel.additionalArgumentsJsonArray": "추가 인자 (JSON 배열)",
-  "sftp.filePanel.allOptionsOtherThanPreserve": "원본 유지 외의 옵션은 로컬 UTF-8로 열고 저장할 때 선택한 인코딩으로 변환합니다. 표현 불가능한 문자는 업로드하지 않습니다.",
+  "sftp.filePanel.allOptionsOtherThanPreserve": "원본 유지 외의 옵션은 로컬 UTF-8로 열고 저장할 때 선택한 인코딩으로 변환합니다. 그 인코딩으로 쓸 수 없는 문자가 있으면 업로드하지 않습니다.",
   "sftp.filePanel.ascendingColumn": "{column} 오름차순",
   "sftp.filePanel.autoUpload": "자동 업로드",
   "sftp.filePanel.autoUploadOnSave": "저장할 때 자동 업로드",

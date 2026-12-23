@@ -110,8 +110,8 @@ describe('sending alerts', () => {
     vi.setSystemTime(clock + 2000);
     render({ issues: withAlerts(['n1', 'n2']) });
     expect(activityLog.snapshot().map((e) => [e.title, e.body, e.read])).toEqual([
-      ['prod — 쿠버네티스 문제 1건', 'n2 NotReady', false],
-      ['prod — 쿠버네티스 문제 1건', 'n1 NotReady', true],
+      ['prod · 쿠버네티스 문제 1건', 'n2 NotReady', false],
+      ['prod · 쿠버네티스 문제 1건', 'n1 NotReady', true],
     ]);
     expect(activityLog.snapshot()[0].open).toEqual({
       kind: 'tab',

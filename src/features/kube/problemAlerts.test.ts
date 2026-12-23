@@ -39,7 +39,7 @@ describe('the alert switch', () => {
 describe('the alert text', () => {
   it('names the session in the title and the problems in the body', () => {
     expect(alertMessage('prod', [problem('n1'), problem('n2', 'x')])).toEqual({
-      title: 'prod — 쿠버네티스 문제 2건',
+      title: 'prod · 쿠버네티스 문제 2건',
       body: 'n1 NotReady · n2 x',
     });
   });
@@ -49,7 +49,7 @@ describe('the alert text', () => {
       'prod',
       Array.from({ length: 8 }, (_, i) => problem(`n${i}`)),
     );
-    expect(title).toBe('prod — 쿠버네티스 문제 8건');
+    expect(title).toBe('prod · 쿠버네티스 문제 8건');
     expect(body).toBe('n0 NotReady · n1 NotReady · n2 NotReady · n3 NotReady · n4 NotReady 외 3건');
   });
 

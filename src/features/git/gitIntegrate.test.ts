@@ -211,7 +211,7 @@ describe('an unresolved file', () => {
     const ask = vi.fn();
     const items = conflictRowItems(row('DU'), { busy: false, ask, progress: rebase });
     expect(labels(items)).toEqual([
-      '현재 것으로 — 파일 지움 (main)',
+      '현재 것으로 · 파일 지움 (main)',
       '들어오는 것으로 (1a2b3c4 고친 것)',
     ]);
     items[1]!.run();

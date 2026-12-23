@@ -186,7 +186,7 @@ test('with alerts on, a hidden tab polls only problem kinds and notifies once', 
   expect([...kinds].sort()).toEqual(['hpas', 'jobs', 'nodes', 'pods', 'pvcs', 'workloads']);
   await expect.poll(() => notifications(page)).toHaveLength(1);
   const [{ args }] = await notifications(page);
-  expect(args.title).toBe('prod-bastion — 쿠버네티스 문제 1건');
+  expect(args.title).toBe('prod-bastion · 쿠버네티스 문제 1건');
   expect(args.body).toContain('web/api-1');
 
   await page.clock.runFor(20_000);
