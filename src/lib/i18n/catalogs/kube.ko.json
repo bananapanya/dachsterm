@@ -657,7 +657,7 @@
   "kube.portForwardModel.targetNotFound": "대상을 찾을 수 없습니다. 지워졌거나 이름이 바뀌었을 수 있습니다.",
   "kube.portForwardModel.timedOut": "kubectl이 20초 안에 포워딩을 시작하지 못했습니다.",
   "kube.problemAlerts.externalItems": " 외 {more}건",
-  "kube.problemAlerts.kubernetesIssueItems": "{sessionName} — 쿠버네티스 문제 {value2}건",
+  "kube.problemAlerts.kubernetesIssueItems": "{sessionName} · 쿠버네티스 문제 {value2}건",
   "kube.problems.failed": "실패",
   "kube.problems.failedJob": "실패 Job",
   "kube.problems.faultyPod": "문제 파드",

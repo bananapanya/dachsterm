@@ -283,7 +283,7 @@ test('a rebase can skip a commit, and names its sides the other way round', asyn
 
   await conflictRow(page).click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: /^현재 것으로/ })).toHaveText(
-    '현재 것으로 — 파일 지움 (main)',
+    '현재 것으로 · 파일 지움 (main)',
   );
   await choose(page, '들어오는 것으로 (1a2b3c4 고친 것)');
   const take = dialog(page, '한쪽 내용으로 해결');

@@ -66,7 +66,7 @@ test.describe('save window', () => {
       '채팅 · prod-web · /srv/app',
     ]);
     await expect(dialog).toContainText(
-      '저장하지 않는 탭: 파일 2개 · 게임 1개 — 터미널·채팅 탭만 저장합니다.',
+      '저장하지 않는 탭: 파일 2개 · 게임 1개. 터미널·채팅 탭만 저장합니다.',
     );
     await expect(dialog).toContainText('연결 시 자동 시작: cache');
     await expect(dialog).toContainText('비밀번호와 입력한 명령은 저장하지 않습니다.');

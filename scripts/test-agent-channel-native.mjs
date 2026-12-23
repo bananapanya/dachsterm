@@ -237,7 +237,7 @@ ${(await screen(pane).textContent()).replace(/\s+/g, ' ')}`);
   console.log('PASS the receiving tab shows the waiting message');
   await page.locator('.activity-toggle').click();
   const activity = page.locator('.activity-popover');
-  await expect(activity).toContainText(`${receiver.name} — 에이전트 채널 메시지`);
+  await expect(activity).toContainText(`${receiver.name} · 에이전트 채널 메시지`);
   await expect(activity).toContainText(`${sender.name} → ${receiver.name}`);
   await expect(activity).not.toContainText('from the claude stand-in');
   await page.keyboard.press('Escape');

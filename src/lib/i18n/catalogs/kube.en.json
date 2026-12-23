@@ -657,7 +657,7 @@
   "kube.portForwardModel.targetNotFound": "Cannot find the target. It may have been deleted or renamed.",
   "kube.portForwardModel.timedOut": "kubectl did not start forwarding within 20 seconds.",
   "kube.problemAlerts.externalItems": " and {more} more",
-  "kube.problemAlerts.kubernetesIssueItems": "{sessionName} — Kubernetes issues {value2} items",
+  "kube.problemAlerts.kubernetesIssueItems": "{sessionName} · Kubernetes issues: {value2}",
   "kube.problems.failed": "Failed",
   "kube.problems.failedJob": "Failed job",
   "kube.problems.faultyPod": "Problem Pod",

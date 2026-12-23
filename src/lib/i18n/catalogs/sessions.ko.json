@@ -10,7 +10,7 @@
   "sessions.forwardKeysField.exampleKeyRegisteredWithGit": "예: Git 호스팅에 등록한 키 · …\\.ssh\\id_git",
   "sessions.forwardKeysField.keyToTransmit": "전달할 키",
   "sessions.forwardKeysField.loginKeyPrivateKeyFile": "로그인 키 (위의 개인키 파일)",
-  "sessions.forwardKeysField.serverShowsOnlyPublicKeys": "서버에는 공개키만 보이고, 개인키는 이 PC에서 서명할 때만 씁니다. 최대 {MAX_FORWARD_KEYS}개. 암호화된 키의 Passphrase는 처음 서명을 허용할 때 묻습니다. 이 PC의 SSH agent가 없으면 조용히 건너뜁니다.",
+  "sessions.forwardKeysField.serverShowsOnlyPublicKeys": "서버에는 공개키만 보이고, 개인키는 이 PC에서 서명할 때만 씁니다. 최대 {MAX_FORWARD_KEYS}개. 암호화된 키의 Passphrase는 처음 서명을 허용할 때 묻습니다. 이 PC에 SSH agent가 없으면 알리지 않고 건너뜁니다.",
   "sessions.forwardKeysField.useSshAgentKeyFrom": "이 PC의 SSH agent 키도 사용",
   "sessions.foundSources.anotherFile": "다른 파일…",
   "sessions.foundSources.couldNotFindTheSession": "PuTTY 레지스트리, 세션 북마크 파일, ~/.ssh/config에서 세션을 찾지 못했습니다.",
