@@ -26,6 +26,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   clippy:
+    # A version commit changes only the version fields and goes to main in the same push, where the
+    # full macOS gate lints it. Not running here leaves that gate one more of the scarce macOS
+    # runners. The run still replaces an older one in the concurrency group, so what was pushed to
+    # dev just before the version commit is linted by the gate on main as well.
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Raise the version to ')
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
