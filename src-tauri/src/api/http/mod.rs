@@ -62,6 +62,7 @@ impl HttpEngine {
                     .run(&request, &token.value, cookies, root, destination)
                     .await?;
                 response.oauth = Some(token.info());
+                response.issued = Some(token.value);
                 Ok(response)
             } else {
                 self.run(&request, secret, cookies, root, destination).await
@@ -176,6 +177,7 @@ impl HttpEngine {
             }
             return Ok(Response {
                 oauth: None,
+                issued: None,
                 status: status.as_u16(),
                 reason: parts
                     .extensions

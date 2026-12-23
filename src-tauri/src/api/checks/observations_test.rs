@@ -65,7 +65,8 @@ fn schema_observations_identify_validation_and_configuration_failures() {
         (json!({"201":{"type":false}}), "schemaUnreadable", false),
         (Value::Null, "schemaMissing", false),
     ] {
-        let out = serde_json::to_value(http_observed(&rules, &r, &schema, Some(false))).unwrap();
+        let out = serde_json::to_value(http_observed(&rules, &r, &schema, Some(&Masks::default())))
+            .unwrap();
         assert_eq!(out[0]["passed"], passes);
         assert_eq!(out[0]["detail"]["state"], expected_state);
         assert!(out[0]["detail"].get("actual").is_none());
@@ -75,6 +76,7 @@ fn schema_observations_identify_validation_and_configuration_failures() {
 fn response(body: &str) -> Response {
     Response {
         oauth: None,
+        issued: None,
         raw_headers: Default::default(),
         status: 201,
         reason: String::new(),
@@ -115,8 +117,13 @@ fn http_exposes_safe_metadata_without_copying_secret_headers_or_resolved_variabl
         rule("header", "invalid header", "missing", ""),
         rule("header", "x-absent", "missing", ""),
     ];
-    let result =
-        serde_json::to_value(http_observed(&rules, &res, &Value::Null, Some(false))).unwrap();
+    let result = serde_json::to_value(http_observed(
+        &rules,
+        &res,
+        &Value::Null,
+        Some(&Masks::default()),
+    ))
+    .unwrap();
     for i in 0..2 {
         assert_eq!(result[i]["passed"], true);
         assert_eq!(result[i]["detail"]["state"], "masked");
@@ -163,7 +170,13 @@ fn private_frames_and_sensitive_siblings_cannot_disclose_body_values() {
     assert!(!tcp.to_string().contains("fixture-marker"));
     assert_eq!(tcp[1]["detail"]["actual"], wire.len().to_string());
     let r = response(r#"{"privateKey":"fixture-marker","code":"visible"}"#);
-    let http = serde_json::to_value(http_observed(&rules, &r, &Value::Null, Some(false))).unwrap();
+    let http = serde_json::to_value(http_observed(
+        &rules,
+        &r,
+        &Value::Null,
+        Some(&Masks::default()),
+    ))
+    .unwrap();
     assert_eq!(http[0]["detail"]["state"], "masked");
     assert!(!http.to_string().contains("fixture-marker"));
     let truncated = Response {
@@ -175,9 +188,49 @@ fn private_frames_and_sensitive_siblings_cannot_disclose_body_values() {
         &[rule],
         &truncated,
         &Value::Null,
-        Some(false),
+        Some(&Masks::default()),
     ))
     .unwrap();
     assert_eq!(unavailable[0]["detail"]["state"], "unavailable");
     assert_eq!(unavailable[0]["passed"], false);
+}
+
+#[test]
+fn a_value_is_hidden_only_where_it_holds_a_secret_the_request_used() {
+    let known = Masks::default().known([zeroize::Zeroizing::new("fixture key+1".to_owned())]);
+    let r =
+        response(r#"{"echo":"fixture key+1","link":"/next?k=fixture%20key%2B1","code":"visible"}"#);
+    let rules = [
+        rule("jsonPath", "$.code", "eq", "visible"),
+        rule("jsonPath", "$.echo", "exists", ""),
+        rule("jsonPath", "$.echo", "contains", "fixture"),
+        rule("jsonPath", "$.link", "contains", "/next"),
+        rule("jsonPath", "$.code", "eq", "fixture key+1"),
+    ];
+    let out = serde_json::to_value(http_observed(&rules, &r, &Value::Null, Some(&known))).unwrap();
+    // The request used a secret, and a value that does not hold it is still shown.
+    assert_eq!(out[0]["detail"]["expected"], "visible");
+    assert_eq!(out[0]["detail"]["actual"], "visible");
+    assert_eq!(out[1]["detail"]["state"], "present");
+    // A rule whose value holds the secret hides what it was compared with as well.
+    assert_eq!(out[2]["detail"]["state"], "masked");
+    assert_eq!(out[2]["detail"]["expected"], "••••");
+    assert_eq!(out[3]["detail"]["state"], "masked");
+    assert_eq!(out[4]["detail"]["expected"], "••••");
+    assert!(!out.to_string().contains("fixture key"));
+    assert!(!out.to_string().contains("fixture%20key"));
+
+    assert!(discloses(&known, &r));
+    assert!(!discloses(&known, &response(r#"{"code":"visible"}"#)));
+    assert!(!discloses(&Masks::default(), &r));
+    let mut header = response("{}");
+    header
+        .raw_headers
+        .insert("x-echo", "fixture key+1".parse().unwrap());
+    assert!(discloses(&known, &header));
+    let cut = Response {
+        truncated: true,
+        ..response("")
+    };
+    assert!(discloses(&known, &cut));
 }

@@ -23,7 +23,7 @@ export async function testRunnerTcp(page, root, port) {
     const snap = await invoke('api_request_read', { path });
     const extract =
       name === 'Captured'
-        ? [{ source: 'field', expression: 'message', name: 'runnerReceipt', scope: 'runtime' }]
+        ? [{ source: 'field', expression: 'message', name: 'receiptToken', scope: 'runtime' }]
         : [];
     await invoke('api_request_save', {
       path,

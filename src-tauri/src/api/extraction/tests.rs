@@ -64,6 +64,7 @@ fn extraction_uses_raw_headers_cookies_and_preserves_failed_values() {
         truncated: false,
         decoded: false,
         oauth: None,
+        issued: None,
         body_base64: STANDARD.encode(br#"{"hello":"world"}"#),
         headers: vec![],
         sent: Sent {

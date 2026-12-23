@@ -145,6 +145,25 @@ fn validate_identity(value: &Value) -> Result<()> {
     Ok(())
 }
 
+/// A value that is a credential whatever its variable is called: a JWT or a whole
+/// `Authorization` value. Names are checked by `sensitive_name`.
+pub(super) fn credential_like(value: &str) -> bool {
+    let value = value.trim();
+    let token = |b: u8| b.is_ascii_alphanumeric() || b"-._~+/=".contains(&b);
+    let scheme = value.split_once(' ').is_some_and(|(scheme, rest)| {
+        (scheme.eq_ignore_ascii_case("bearer") || scheme.eq_ignore_ascii_case("basic"))
+            && rest.len() >= 8
+            && rest.bytes().all(token)
+    });
+    let mut parts = value.split('.');
+    let jwt = matches!(
+        (parts.next(), parts.next(), parts.next(), parts.next()),
+        (Some(head), Some(claims), Some(_), None)
+            if head.starts_with("eyJ") && claims.starts_with("eyJ")
+    ) && value.bytes().all(token);
+    scheme || jwt
+}
+
 pub(super) fn sensitive_name(name: &str) -> bool {
     let folded = name.to_ascii_lowercase().replace(['-', '_'], "");
     [

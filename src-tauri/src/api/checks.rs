@@ -3,6 +3,7 @@ mod result;
 use super::{
     extraction::{json, xml},
     http::Response,
+    vars::Masks,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 pub(crate) use result::Verdict;
@@ -137,30 +138,38 @@ fn verdict(r: &Rule, value: Observed, private: Option<bool>) -> Verdict {
     Verdict::rule(r, passed, &observed, private)
 }
 
+fn body_text(response: &Response) -> Option<String> {
+    (!response.truncated)
+        .then(|| STANDARD.decode(&response.body_base64).ok())
+        .flatten()
+        .map(|bytes| super::extraction::decode(&bytes, &response.raw_headers))
+}
+
+/// Whether what came back holds a secret this request used or a value it has just stored as one.
+/// A response cut short cannot be read through, so it counts as holding one.
+pub(super) fn discloses(known: &Masks, response: &Response) -> bool {
+    known.any()
+        && (response.truncated
+            || response
+                .raw_headers
+                .values()
+                .any(|v| known.within(&String::from_utf8_lossy(v.as_bytes())))
+            || body_text(response).is_some_and(|text| known.within(&text)))
+}
+
+/// `known` is `None` for a batch run, which keeps no values at all. Otherwise a rule's values are
+/// hidden where they hold one of the known secrets, not merely because the request used one.
 pub(super) fn http_observed(
     rules: &[Rule],
     response: &Response,
     schemas: &Value,
-    private: Option<bool>,
+    known: Option<&Masks>,
 ) -> Vec<Verdict> {
     if rules.is_empty() {
         return vec![];
     }
-    let text = (!response.truncated)
-        .then(|| STANDARD.decode(&response.body_base64).ok())
-        .flatten()
-        .map(|bytes| Cow::Owned(super::extraction::decode(&bytes, &response.raw_headers)));
-    let body = Body::new(text);
-    let private = private.map(|sensitive| {
-        sensitive
-            || response.sent.url.contains("••••")
-            || response.sent.body.contains("••••")
-            || response
-                .sent
-                .headers
-                .iter()
-                .any(|h| h.value.contains("••••"))
-    });
+    let body = Body::new(body_text(response).map(Cow::Owned));
+    let private = known.map(|_| false);
     let body_private = OnceCell::new();
     rules
         .iter()
@@ -168,7 +177,7 @@ pub(super) fn http_observed(
             if r.selector.len() > 4096 || r.expected.len() > 8192 {
                 return Verdict::rule(r, false, &Observed::State("unavailable"), private);
             }
-            let mut hide = private;
+            let mut hide = known.map(|known| known.within(&r.expected));
             let value = match r.target.as_str() {
                 "status" => Observed::Value(response.status.to_string()),
                 "time" => Observed::Value(response.elapsed_ms.to_string()),
@@ -214,6 +223,9 @@ pub(super) fn http_observed(
                     body.observe(r)
                 }
             };
+            if let (Some(known), Observed::Value(seen)) = (known, &value) {
+                hide = hide.map(|secret| secret || known.within(seen));
+            }
             verdict(r, value, hide)
         })
         .collect()
