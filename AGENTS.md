@@ -41,10 +41,11 @@ Mac 실행 결과와 알려진 차이는 [macos-readiness](docs/verification/mac
 - `dev`가 통합 브랜치다. 작업 브랜치와 worktree는 `dev`에서 만들고 `dev`에 병합한다.
 - `dev`와 작업 브랜치는 언제든 푸시해도 된다. 작업 브랜치 푸시에는 CI가 없다.
 - **CI를 기다리지 않는다.** 로컬 게이트가 통과하면 바로 `dev`에 병합하고, 다음 작업은 그 `dev`에서 곧바로 시작한다. 진행 중인 CI는 병합도 다음 작업도 막지 않는다. CI가 끝나길 기다리려고 폴링하거나 세션을 세워 두지 않는다.
-- `dev` 푸시가 Rust 쪽을 바꾸면 `macos-clippy.yml`이 macOS `cargo fmt`·`clippy`를 돌린다(약 3분). Windows에서는 컴파일되지 않는 macOS 코드의 오류를 잡는다. 결과는 다음 작업을 시작하거나 끝낼 때 `gh run list --branch dev --limit 3`으로 한 번 본다. 실패했으면 그때 가장 먼저 고친다.
+- `dev` 푸시가 Rust 쪽을 바꾸면 `macos-clippy.yml`이 macOS `cargo fmt`·`clippy`를 돌린다(약 3분). Windows에서는 컴파일되지 않는 macOS 코드의 오류를 잡는다. 결과는 다음 작업을 시작하거나 끝낼 때 `gh run list --branch dev --limit 3`으로 한 번 본다. 실패했으면 그때 가장 먼저 고친다. 제목이 `Raise the version to`로 시작하는 버전 커밋에서는 돌지 않는다(같은 커밋을 `main`의 전체 CI가 검사한다).
 - 먼저 끝난 작업의 코드가 필요하면 병합을 기다리지 말고 그 작업 브랜치에서 갈라진다.
 - `main`은 사용자가 요청할 때만 `dev`로 fast-forward해 푸시한다(`git push origin dev:main`). 이때 Windows·macOS 전체 CI가 한 번 돈다. `main`에 직접 커밋하지 않는다. 릴리스 태그는 이 CI가 통과한 커밋에만 붙인다.
-- `dev`에서 전체 CI를 돌리는 것은 사용자가 요청하거나 CI 자체를 고칠 때만이다(Actions의 `workflow_dispatch`).
+- GitHub이 Mac 러너를 배정하지 못해 시작도 못 한 작업(단계가 하나도 없이 실패로 끝난 실행)은 `rerun-unassigned.yml`이 12번째 시도까지 다시 건다. 실제로 돌다가 실패한 작업은 다시 걸지 않으므로 그때는 원인을 고친다. 이 재실행은 테스트 실패가 아니므로 실패로 기록하지 않는다.
+- `dev`에서 전체 CI를 돌리는 것은 사용자가 요청하거나 CI 자체를 고칠 때, 그리고 릴리스 전 반대편 OS 확인 때만이다(Actions의 `workflow_dispatch`). 릴리스할 변경을 Windows에서 돌려 보지 않았으면 버전을 올리기 전에 `gh workflow run windows.yml --ref dev`로 Windows 전체 CI(약 8분)를 돌려 통과를 확인한다. Mac 쪽은 `dev`의 macOS clippy 결과를 확인하는 것으로 하고, Mac 러너가 부족하므로 macOS 전체 CI는 `main`에서 한 번만 돌린다.
 - 병합한 작업 브랜치는 로컬과 원격에서 바로 지운다. 원격에는 `main`과 `dev`, 진행 중인 작업 브랜치만 남긴다.
 - 작업 브랜치에 미커밋 변경을 둔 채 다음 작업으로 넘어가지 않는다. 검증이 막히면 막힌 이유를 progress에 적고 커밋한다.
 

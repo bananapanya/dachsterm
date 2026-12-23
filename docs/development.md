@@ -68,7 +68,7 @@ CI(`release.yml`)는 저장소 시크릿 `APPLE_CERTIFICATE`(`.p12`의 base64), 
 키를 바꿀 때는 새 공개 키를 `plugins.updater.pubkey`에 넣은 버전을 **이전 키로 서명해** 한 번 배포한 뒤 저장소 시크릿을 새 키로 바꾼다. 설치된 앱은 자기 안의 공개 키로만 검증하므로, 이 순서를 건너뛰면 이전 버전 사용자는 업데이트를 받지 못한다. 이전 키는 시크릿에만 있어도 CI 배포로 이 순서를 밟을 수 있다.
 
 1. 최초 1회: `npx tauri signer generate -w <저장소 밖 경로>`로 키를 만들고, `.pub` 파일 내용을 `plugins.updater.pubkey`에 넣어 커밋한다. 개인 키 파일 내용과 암호를 저장소 시크릿 `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`로 등록한다(`gh secret set <이름>`은 값을 입력받으므로 명령줄과 기록에 남지 않는다).
-2. `package.json`, `src-tauri/Cargo.toml`, `tauri.conf.json`의 버전을 올려 `main`에 반영한다. `requireSignedVersion`이 켜져 있어 서명에 기록된 버전과 `latest.json`의 버전이 다르면 설치하지 않는다.
+2. 버전을 올리기 전에 반대편 OS를 확인한다. 릴리스할 변경을 Windows에서 돌려 보지 않았으면 `gh workflow run windows.yml --ref dev`로 Windows 전체 CI를 돌려 통과를 보고, `dev`의 macOS clippy가 성공인지 본다. 그런 다음 `package.json`, `src-tauri/Cargo.toml`, `tauri.conf.json`의 버전을 올려 `Raise the version to <버전>` 커밋으로 `main`에 반영한다. Mac 러너를 받지 못해 시작하지 못한 CI 작업은 `rerun-unassigned.yml`이 다시 건다. `requireSignedVersion`이 켜져 있어 서명에 기록된 버전과 `latest.json`의 버전이 다르면 설치하지 않는다.
 3. 주석 태그를 푸시한다: `git tag -a v<버전> -m "<릴리스 노트>"`, `git push origin v<버전>`. 태그 메시지가 앱 업데이트 화면과 릴리스 페이지의 노트가 된다.
 4. `release.yml`이 태그와 세 매니페스트의 버전이 같은지 확인하고, Windows·macOS에서 설치 파일과 서명된 업데이트 파일을 빌드해 `latest.json`과 함께 **초안 릴리스**로 올린다. 초안은 `releases/latest`에 잡히지 않는다.
 5. 초안의 파일을 내려받아 설치를 확인한 뒤 공개한다(`gh release edit v<버전> --draft=false && gh workflow run releases.yml --repo bananapanya/bananapanya.com`). 공개하는 순간 자동 확인을 켠 앱이 업데이트를 받기 시작한다. 뒤의 명령은 사이트의 다운로드 페이지를 바로 갱신한다. 빠뜨리면 하루에 한 번 하는 확인 때 바뀐다.
