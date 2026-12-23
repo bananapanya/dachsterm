@@ -7,7 +7,7 @@ use crate::{
     storage::{Result, Store},
     ui_text::MessageKey as Msg,
 };
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tokio::sync::Semaphore;
 
 // A read must see a finished tree edit, including edits that move a body sidecar.
@@ -122,7 +122,13 @@ pub async fn api_collection_open(app: AppHandle, root: String) -> Result<String>
 
 #[tauri::command]
 pub async fn api_collection_close(app: AppHandle, root: String) -> Result<()> {
-    with_collections(app, move |store| store.forget_api_collection(&root)).await
+    let closed = root.clone();
+    with_collections(app.clone(), move |store| store.forget_api_collection(&root)).await?;
+    // The Mock list shows open collections only, so a listener left running could not be stopped.
+    let runtime = &app.state::<crate::AppState>().api_runtime;
+    runtime.mocks.stop_collection(&closed);
+    runtime.tcp.close_collection(&closed);
+    Ok(())
 }
 
 #[tauri::command]

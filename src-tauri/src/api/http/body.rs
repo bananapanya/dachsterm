@@ -57,7 +57,15 @@ impl Parts {
             .flat_map(ReaderStream::new)
             .map_ok(Frame::data);
         Payload {
-            body: StreamBody::new(data).boxed_unsync(),
+            // A stream of unknown length makes HTTP/1.1 send `Transfer-Encoding: chunked`, which
+            // some servers refuse on a DELETE or OPTIONS that has no body at all.
+            body: if self.length == 0 {
+                http_body_util::Empty::new()
+                    .map_err(|never| match never {})
+                    .boxed_unsync()
+            } else {
+                StreamBody::new(data).boxed_unsync()
+            },
             length: self.length,
             content_type,
             preview,

@@ -101,6 +101,26 @@ test('timing phases share an axis and a saved example opens under the request de
   );
   expect(starts).toEqual([...starts].sort((a, b) => a - b));
   await reply.getByRole('button', { name: '응답 작업' }).click();
+  await page.getByRole('menuitem', { name: '받은 본문을 파일로 저장…' }).click();
+  // The body that arrived is written as it is; the request is not sent a second time.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const calls = (
+          window as unknown as {
+            requestFixture: { calls: { command: string; args: Record<string, unknown> }[] };
+          }
+        ).requestFixture.calls;
+        const saved = calls.find((c) => c.command === 'api_response_save')?.args;
+        return [
+          calls.filter((c) => c.command === 'api_send').length,
+          saved?.name,
+          !!saved?.bodyBase64,
+        ];
+      }),
+    )
+    .toEqual([1, 'orders.json', true]);
+  await reply.getByRole('button', { name: '응답 작업' }).click();
   await page.getByRole('menuitem', { name: '예제로 저장' }).click();
   const form = page.getByRole('dialog', { name: '응답 예제 추가' });
   await expect(form).toBeVisible();

@@ -95,29 +95,94 @@ export function parseCurl(text: string) {
   function header(name: string, value: string) {
     headers.push({ name, value: scrub(name, value, issues) });
   }
+  const seconds = (text: string) => {
+    const ms = Math.round(Number(text) * 1000);
+    return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 600_000) : invalid();
+  };
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
+    let arg = args[i];
     if (end || !arg.startsWith('-')) {
       addUrl(arg);
       continue;
     }
-    const inline = /^(--[\w-]+)=(.*)$/s.exec(arg) ?? /^(-[XHdFub])(.+)$/s.exec(arg);
+    // `-sSL` is three switches written as one word.
+    if (/^-[sSvLkGIifN#g]{2,}$/.test(arg)) {
+      args.splice(i, 1, ...Array.from(arg.slice(1), (flag) => '-' + flag));
+      arg = args[i];
+    }
+    const inline = /^(--[\w.-]+)=(.*)$/s.exec(arg) ?? /^(-[XHdFubAemowx])(.+)$/s.exec(arg);
     const option = inline?.[1] ?? arg;
     const value = () => inline?.[2] ?? args[++i] ?? invalid();
     switch (option) {
       case '--':
         end = true;
         break;
+      // These change only what the command prints.
       case '-s':
       case '--silent':
       case '-S':
-      case '-sS':
       case '--show-error':
       case '-v':
       case '--verbose':
+      case '-i':
+      case '--include':
+      case '-f':
+      case '--fail':
+      case '--fail-with-body':
+      case '-N':
+      case '--no-buffer':
+      case '-#':
+      case '--progress-bar':
+      case '--no-progress-meter':
+      case '-g':
+      case '--globoff':
+      case '--http2':
+        break;
+      case '-o':
+      case '--output':
+      case '-w':
+      case '--write-out':
+        value();
         break;
       case '--compressed':
         omitted.push(option);
+        break;
+      // Reported and left out: the request is still the same request without them.
+      case '-x':
+      case '--proxy':
+      case '-U':
+      case '--proxy-user':
+      case '--cacert':
+      case '-E':
+      case '--cert':
+      case '--key':
+      case '--resolve':
+      case '--connect-to':
+      case '-c':
+      case '--cookie-jar':
+      case '--retry':
+      case '--retry-delay':
+      case '--retry-max-time':
+      case '--limit-rate':
+        value();
+        omitted.push(option);
+        break;
+      case '-m':
+      case '--max-time':
+        settings.timeoutMs = seconds(value());
+        break;
+      case '--connect-timeout':
+        settings.connectTimeoutMs = seconds(value());
+        break;
+      case '--max-redirs': {
+        const count = Number(value());
+        if (!Number.isInteger(count) || count < 0) invalid();
+        settings.maxRedirects = Math.min(count, 30);
+        break;
+      }
+      case '--http1.1':
+      case '--http1.0':
+        settings.httpVersion = 'http1';
         break;
       case '-A':
       case '--user-agent':
@@ -290,7 +355,9 @@ export function exportCurl(
   collectionVerifyTls = true,
 ) {
   const issues: string[] = [];
-  const args = ['curl', '-X', quote(doc.method)];
+  // `-X HEAD` makes the command wait for a body that never comes.
+  const args =
+    doc.method.toUpperCase() === 'HEAD' ? ['curl', '-I'] : ['curl', '-X', quote(doc.method)];
   const auth = effectiveAuth(doc, base.inheritedAuth);
   const customKey = auth.type === 'apiKey' ? auth.name : undefined;
   const pathUrl = urlWithPathParams(doc.url, (name) => {
@@ -342,11 +409,14 @@ export function exportCurl(
       );
     }
   } else if (body.text !== undefined) {
-    if (
-      !headers.some((h) => h.enabled !== false && h.name.toLowerCase() === 'content-type') &&
-      (body.type === 'json' || body.type === 'xml')
-    )
-      addHeader('Content-Type', 'application/' + body.type);
+    // Name the type this app sends; without one the command would send a form type.
+    if (!headers.some((h) => h.enabled !== false && h.name.toLowerCase() === 'content-type'))
+      addHeader(
+        'Content-Type',
+        body.type === 'json' || body.type === 'xml'
+          ? 'application/' + body.type
+          : 'text/plain; charset=utf-8',
+      );
     args.push('--data-raw', quote(body.text));
   }
   const command = [...args, '--', quote(url)].join(' ');

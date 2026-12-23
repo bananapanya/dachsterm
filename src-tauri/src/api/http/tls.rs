@@ -17,6 +17,28 @@ use suppaftp::tokio_rustls::{
 use tokio::{io::AsyncReadExt, sync::OnceCell};
 
 const TLS: Msg = Msg::NATIVE_API_HTTP_TLS;
+
+/// Name the certificate check that failed. What to do next differs: a CA file for an unknown
+/// issuer, the right host name for a mismatch, nothing on this side for an expired one.
+fn handshake_failure(error: &std::io::Error) -> Msg {
+    use suppaftp::tokio_rustls::rustls::{CertificateError as Cert, Error};
+    let reason = error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<Error>());
+    match reason {
+        Some(Error::InvalidCertificate(Cert::Expired | Cert::ExpiredContext { .. })) => {
+            Msg::NATIVE_API_HTTP_TLS_EXPIRED
+        }
+        Some(Error::InvalidCertificate(Cert::NotValidYet | Cert::NotValidYetContext { .. })) => {
+            Msg::NATIVE_API_HTTP_TLS_NOT_YET
+        }
+        Some(Error::InvalidCertificate(Cert::UnknownIssuer)) => Msg::NATIVE_API_HTTP_TLS_ISSUER,
+        Some(Error::InvalidCertificate(
+            Cert::NotValidForName | Cert::NotValidForNameContext { .. },
+        )) => Msg::NATIVE_API_HTTP_TLS_NAME,
+        _ => TLS,
+    }
+}
 type Verdict<T> = std::result::Result<T, suppaftp::tokio_rustls::rustls::Error>;
 
 /// Only used when verification is explicitly disabled. The handshake still checks the signature.
@@ -143,7 +165,7 @@ pub(in crate::api) async fn connect(
     let stream = TlsConnector::from(Arc::new(config))
         .connect(name, stream)
         .await
-        .map_err(|_| TLS)?;
+        .map_err(|error| handshake_failure(&error))?;
     let session = stream.get_ref().1;
     use suppaftp::tokio_rustls::rustls::ProtocolVersion;
     let version = session.protocol_version().map(|v| match v {

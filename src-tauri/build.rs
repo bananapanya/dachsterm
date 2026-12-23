@@ -103,6 +103,7 @@ fn main() {
             "api_measure_history_run",
             "api_send",
             "api_send_cancel",
+            "api_response_save",
             "api_history",
             "api_history_delete",
             "api_cookies",

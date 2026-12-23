@@ -32,6 +32,27 @@ pub(super) fn root(state: &AppState, selected: &str) -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// A copy is checked against the same schemas as its original. `request::save` writes only
+/// what the editor edits, and a new file has no earlier version to keep them from.
+fn carry_schemas(file: &std::path::Path, document: &Value) -> Result<()> {
+    let responses = document.get("responseSchemas").filter(|v| v.is_object());
+    let body = document["body"].get("schema").filter(|v| v.is_object());
+    if responses.is_none() && body.is_none() {
+        return Ok(());
+    }
+    let mut saved = files::read_json(file)?;
+    if let Some(schemas) = responses {
+        saved["responseSchemas"] = schemas.clone();
+    }
+    if let Some(schema) = body
+        && saved["body"].is_object()
+        && saved["body"].get("schema").is_none()
+    {
+        saved["body"]["schema"] = schema.clone();
+    }
+    files::write_json(file, &saved, true)
+}
+
 // Build sidecars and validate the complete document in a private staging directory.
 // Publish with the same no-clobber copy used by the collection tree.
 #[tauri::command]
@@ -69,7 +90,9 @@ pub async fn api_request_create(
             },
         )?;
         let before = request::read(&stage, &path)?;
+        let schemas = document.clone();
         request::save(&stage, &path, document, &before.revision)?;
+        carry_schemas(&files::resolve(&stage, &path)?, &schemas)?;
         let relative = if parent.is_empty() {
             path.clone()
         } else {
@@ -92,6 +115,23 @@ pub async fn api_request_create(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_request_keeps_the_schemas_of_the_document_it_was_made_from() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("copy.req.json");
+        let saved = serde_json::json!({"format":1,"name":"copy","body":{"type":"json","file":"copy.body.json"}});
+        files::write_json(&file, &saved, false).unwrap();
+        carry_schemas(&file, &serde_json::json!({"body":{"type":"json"}})).unwrap();
+        assert_eq!(files::read_json(&file).unwrap(), saved);
+        let schema = serde_json::json!({"type":"object"});
+        let document = serde_json::json!({"responseSchemas":{"200":schema},"body":{"type":"json","schema":schema}});
+        carry_schemas(&file, &document).unwrap();
+        let copied = files::read_json(&file).unwrap();
+        assert_eq!(copied["responseSchemas"]["200"], schema);
+        assert_eq!(copied["body"]["schema"], schema);
+        assert_eq!(copied["body"]["file"], "copy.body.json");
+    }
 
     #[test]
     fn allocates_portable_names_using_actual_directory_entries() {

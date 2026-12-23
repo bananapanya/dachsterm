@@ -253,7 +253,8 @@ impl Service {
                 _=&mut stop=>break,
                 Some(_)=tasks.join_next(),if !tasks.is_empty()=>(),
                 result=listener.accept(),if tasks.len()<64=>{
-                    let Ok((tcp,peer))=result else{break};
+                    // A reset before accept or a full descriptor table fails one accept, not the listener.
+                    let Ok((tcp,peer))=result else{tokio::time::sleep(Duration::from_millis(50)).await;continue};
                     let service=self.clone();
                     tasks.spawn(async move{
                         let serve=async {

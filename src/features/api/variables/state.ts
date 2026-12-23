@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { call, errorText } from '../../../lib/ipc';
 import type { Row } from '../request/model';
+import { rememberEnvironment, rememberedEnvironments, restorable } from './rememberedEnvironment';
 
 export type EnvRow = {
   name: string;
@@ -35,6 +36,8 @@ export type CertificateBinding = {
 };
 export const variablesChanged = 'dachsterm-api-variables';
 const selected = new Map<string, string>();
+// Choices saved by an earlier run wait here until that collection's environments are read.
+const remembered = rememberedEnvironments();
 const subscribers = new Set<() => void>();
 export const selectedEnvironment = (root: string) => selected.get(root) ?? '';
 function subscribe(fn: () => void) {
@@ -48,7 +51,9 @@ export function useSelectedEnvironment(root: string) {
   return [
     name,
     (next: string) => {
+      remembered.delete(root);
       selected.set(root, next);
+      rememberEnvironment(root, next);
       subscribers.forEach((fn) => fn());
     },
   ] as const;
@@ -65,6 +70,12 @@ export function useVariableState(root: string, path: string) {
           if (id === generation) {
             setState(next);
             setError('');
+          }
+          const name = restorable(remembered.get(root), next.environments);
+          remembered.delete(root);
+          if (name && !selected.has(root)) {
+            selected.set(root, name);
+            subscribers.forEach((fn) => fn());
           }
         },
         (e) => {

@@ -337,6 +337,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         }
         return response;
       }
+      if (command === 'api_response_save') return true;
       throw new Error(command);
     },
   },

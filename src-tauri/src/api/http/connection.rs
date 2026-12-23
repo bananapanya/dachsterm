@@ -143,6 +143,11 @@ impl PartialEq for Key {
             && self.http_version == other.http_version
     }
 }
+/// A proxy applies to this computer only; a remote origin dials the server itself.
+fn proxied(settings: &Settings, dialer: &Dialer) -> bool {
+    settings.proxy.is_some() && matches!(dialer, Dialer::Local)
+}
+
 struct Idle {
     key: Key,
     conn: Connection,
@@ -170,7 +175,7 @@ impl HttpEngine {
         hop: &mut Hop,
     ) -> Result<Connection> {
         if settings.ca_file.is_empty()
-            && settings.proxy.is_none()
+            && !proxied(settings, dialer)
             && settings.client_certificates.is_empty()
         {
             let key = Key::new(root, url, settings, dialer);
@@ -242,7 +247,7 @@ impl HttpEngine {
         conn: Connection,
     ) {
         if !settings.ca_file.is_empty()
-            || settings.proxy.is_some()
+            || proxied(settings, dialer)
             || !settings.client_certificates.is_empty()
             || conn.sender.closed()
         {

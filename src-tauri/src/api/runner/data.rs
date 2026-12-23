@@ -43,6 +43,10 @@ fn csv(input: &str) -> Result<Vec<Row>> {
                 if ch == '\r' {
                     chars.next_if_eq(&'\n');
                 }
+                // A blank line, such as the extra one a spreadsheet leaves at the end, is not a row.
+                if record.is_empty() && field.is_empty() && !closed {
+                    continue;
+                }
                 record.push(std::mem::take(&mut field));
                 records.push(std::mem::take(&mut record));
                 closed = false;
@@ -62,7 +66,12 @@ fn csv(input: &str) -> Result<Vec<Row>> {
         records.push(record);
     }
     let mut iter = records.into_iter();
-    let header = iter.next().ok_or(INVALID)?;
+    let header: Vec<String> = iter
+        .next()
+        .ok_or(INVALID)?
+        .iter()
+        .map(|name| name.trim().to_owned())
+        .collect();
     if header.len() > 256 {
         return Err(INVALID.into());
     }
@@ -80,6 +89,17 @@ fn csv(input: &str) -> Result<Vec<Row>> {
         Ok(header.iter().cloned().zip(row).collect())
     })
     .collect()
+}
+
+/// A spreadsheet on Korean Windows saves CSV as CP949 unless told otherwise.
+fn text(bytes: Vec<u8>) -> Result<String> {
+    match String::from_utf8(bytes) {
+        Ok(text) => Ok(text),
+        Err(error) => encoding_rs::EUC_KR
+            .decode_without_bom_handling_and_without_replacement(error.as_bytes())
+            .map(|text| text.into_owned())
+            .ok_or_else(|| INVALID.into()),
+    }
 }
 
 fn json_rows(input: &str) -> Result<Vec<Row>> {
@@ -122,15 +142,16 @@ pub async fn api_runner_data(app: AppHandle) -> Result<Option<DataFile>> {
         if files::is_link(&m) || !m.is_file() || m.len() > LIMIT as u64 {
             return Err(INVALID.into());
         }
-        let mut s = String::new();
+        let mut bytes = Vec::new();
         fs::File::open(&path)
             .map_err(disk)?
             .take(LIMIT as u64 + 1)
-            .read_to_string(&mut s)
-            .map_err(|_| INVALID)?;
-        if s.len() > LIMIT {
+            .read_to_end(&mut bytes)
+            .map_err(disk)?;
+        if bytes.len() > LIMIT {
             return Err(INVALID.into());
         }
+        let s = text(bytes)?;
         let s = s.trim_start_matches('\u{feff}');
         let name = path
             .file_name()
@@ -162,5 +183,19 @@ mod tests {
         assert!(csv("a,a\n1,2\n").is_err());
         assert!(csv("a\n\"broken").is_err());
         assert_eq!(json_rows(r#"[{"a":1,"b":null}]"#).unwrap()[0]["a"], "1");
+    }
+    #[test]
+    fn skips_blank_lines_trims_header_names_and_reads_cp949() {
+        let rows = csv("id, name\r\n\r\n1,one\r\n\r\n2,\"\"\r\n\r\n").unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["name"], "one");
+        assert_eq!(rows[1]["name"], "");
+        assert_eq!(csv("a\n\"\"\n").unwrap().len(), 1);
+        let (cp949, _, _) = encoding_rs::EUC_KR.encode("이름\n홍길동\n");
+        assert_eq!(
+            csv(&text(cp949.into_owned()).unwrap()).unwrap()[0]["이름"],
+            "홍길동"
+        );
+        assert!(text(vec![0xff, 0xff]).is_err());
     }
 }

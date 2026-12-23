@@ -143,6 +143,8 @@ impl HttpEngine {
                 && settings.follow_redirects
                 && matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308)
                 && let Some(location) = parts.headers.get(header::LOCATION)
+                // A Location that cannot be followed ends the chain with this response.
+                && let Some(next) = exchange.target(location)
             {
                 if redirects >= settings.max_redirects {
                     return Err(Msg::NATIVE_API_HTTP_REDIRECT.into());
@@ -152,7 +154,7 @@ impl HttpEngine {
                 if body.is_end_stream() {
                     self.recycle(root, &exchange.url, settings, &input.dialer, conn);
                 }
-                exchange.redirect(location.to_str().map_err(|_| INVALID)?, status.as_u16())?;
+                exchange.redirect(next, status.as_u16())?;
                 timeline.push(hop);
                 continue;
             }

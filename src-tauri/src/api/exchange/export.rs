@@ -195,6 +195,10 @@ fn items(
             ItemKind::Request => {
                 let snapshot = request::read(root, &item.path)?;
                 let mut doc = snapshot.document;
+                // The exchange format has no socket request; an HTTP item with no URL would mislead.
+                if doc["tcp"].is_object() {
+                    continue;
+                }
                 let mut combined: Vec<_> = snapshot
                     .inherited_headers
                     .into_iter()

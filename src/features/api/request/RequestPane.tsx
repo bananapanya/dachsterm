@@ -91,6 +91,8 @@ export default function RequestPane({
       ...current,
       ...doc,
       name: current.name,
+      soap: null,
+      settings: { ...current.settings, ...doc.settings }, // the chosen origin and proxy stay
       pathParams: {},
       preRequest: [],
       extract: [],

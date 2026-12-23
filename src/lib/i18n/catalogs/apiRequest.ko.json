@@ -74,6 +74,7 @@
   "api.request.description": "설명",
   "api.request.value": "값",
   "api.request.outside": "컬렉션 안에 있는 파일을 선택하세요.",
+  "api.request.fileNeedsCollection": "파일을 붙이려면 먼저 요청을 컬렉션에 저장하세요. 파일은 그 컬렉션 폴더 안에서 고릅니다.",
   "api.request.filePath": "컬렉션 기준 파일 경로",
   "api.request.chooseFile": "파일 선택",
   "api.request.partType": "파트 종류",

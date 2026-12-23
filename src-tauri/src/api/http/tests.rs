@@ -214,26 +214,25 @@ fn redirects_never_replay_templated_secrets_to_other_origins() {
     )
     .unwrap();
     let mut exchange = request::Exchange::new(&req, &secret).unwrap();
-    exchange.redirect("/same", 307).unwrap();
+    follow(&mut exchange, "/same", 307).unwrap();
     assert!(exchange.include_body);
     for status in [307, 308] {
-        assert!(
-            exchange
-                .redirect("https://other.local/forward", status)
-                .is_err()
-        );
+        assert!(follow(&mut exchange, "https://other.local/forward", status).is_err());
     }
     assert!(
-        exchange
-            .redirect("https://other.local/two%20words%2F%C3%A9", 303)
-            .is_err()
-    );
-    exchange
-        .redirect(
-            "https://other.local/path?tag=two+words%2F%C3%A9&public=keep",
-            303,
+        follow(
+            &mut exchange,
+            "https://other.local/two%20words%2F%C3%A9",
+            303
         )
-        .unwrap();
+        .is_err()
+    );
+    follow(
+        &mut exchange,
+        "https://other.local/path?tag=two+words%2F%C3%A9&public=keep",
+        303,
+    )
+    .unwrap();
     assert!(!exchange.credentials && !exchange.include_body);
     assert_eq!(
         exchange.url.as_str(),
@@ -242,6 +241,53 @@ fn redirects_never_replay_templated_secrets_to_other_origins() {
     assert_eq!(
         req.masks.redact("/same?tag=two+words%2F%C3%A9".into()),
         "••••"
+    );
+}
+
+#[tokio::test]
+async fn a_cookie_row_adds_to_stored_cookies_and_replaces_one_of_the_same_name() {
+    let tmp = tempfile::tempdir().unwrap();
+    let req = input(json!({"method":"GET","url":"http://first.local/",
+        "headers":[{"name":"Cookie","value":"theme=dark; sid=typed"}]}));
+    let exchange = request::Exchange::new(&req, "").unwrap();
+    let (built, _) = exchange
+        .build(tmp.path(), Some("sid=stored; lang=ko".into()))
+        .await
+        .unwrap();
+    assert_eq!(built.headers()["cookie"], "lang=ko; theme=dark; sid=typed");
+}
+
+fn follow(exchange: &mut request::Exchange<'_>, location: &str, status: u16) -> Result<()> {
+    let location = hyper::header::HeaderValue::from_str(location).unwrap();
+    let next = exchange.target(&location).unwrap();
+    exchange.redirect(next, status)
+}
+
+#[test]
+fn cross_origin_redirects_keep_server_made_signatures_and_drop_echoed_credentials() {
+    let req = input(
+        json!({"method":"GET","url":"http://first.local/start?token=typed-by-hand",
+        "headers":[{"name":"X-Api-Token","value":"header-literal"}]}),
+    );
+    let mut exchange = request::Exchange::new(&req, "").unwrap();
+    follow(
+        &mut exchange,
+        "https://cdn.local/file?X-Amz-Credential=a%2Fb&flag&X-Amz-Signature=ab%20cd&token=typed-by-hand&access_token=header-literal&q=a+b",
+        302,
+    )
+    .unwrap();
+    assert_eq!(
+        exchange.url.as_str(),
+        "https://cdn.local/file?X-Amz-Credential=a%2Fb&flag&X-Amz-Signature=ab%20cd&q=a+b"
+    );
+    for location in ["myapp://callback?code=1", "mailto:a@b.local", "http://"] {
+        let location = hyper::header::HeaderValue::from_str(location).unwrap();
+        assert!(exchange.target(&location).is_none());
+    }
+    let korean = hyper::header::HeaderValue::from_bytes("/경로".as_bytes()).unwrap();
+    assert_eq!(
+        exchange.target(&korean).unwrap().path(),
+        "/%EA%B2%BD%EB%A1%9C"
     );
 }
 
@@ -446,6 +492,10 @@ async fn https_verifies_the_peer_accepts_an_explicit_ca_and_marks_unverified_req
             )
             .await;
         assert_eq!(result.is_ok(), ok);
+        if let Err(error) = &result {
+            // The reason names what is missing: a CA file for this private issuer.
+            assert_eq!(*error, Msg::NATIVE_API_HTTP_TLS_ISSUER.text());
+        }
         if let Ok(r) = result {
             assert_eq!(plain(&r), b"tls");
             assert_eq!(r.tls_unverified, unverified);

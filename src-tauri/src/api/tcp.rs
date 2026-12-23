@@ -106,6 +106,12 @@ impl Sessions {
     pub(super) fn shutdown(&self) {
         self.0.lock().unwrap().clear();
     }
+    pub(super) fn close_collection(&self, root: &str) {
+        self.0
+            .lock()
+            .unwrap()
+            .retain(|_, p| p.spec.selected != root);
+    }
 }
 
 #[tauri::command]
@@ -250,7 +256,11 @@ pub async fn api_tcp_write(
         checks,
         response,
     })
-    .map_err(|_| LIMIT)?;
+    .map_err(|error| match error {
+        mpsc::error::TrySendError::Full(_) => LIMIT,
+        // The session ended between the lookup and this send.
+        mpsc::error::TrySendError::Closed(_) => Msg::NATIVE_API_TCP_CLOSED,
+    })?;
     done.await.map_err(|_| INVALID)?
 }
 impl Spec {

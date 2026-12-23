@@ -16,7 +16,7 @@ import { formatBytes } from '../../../lib/formatBytes';
 import { ResponseBody } from './ResponseBody';
 import { useResponseCopy } from './useResponseCopy';
 import { CheckResults } from './CheckResults';
-import { curlOf } from './responseModel';
+import { curlOf, responseFileName } from './responseModel';
 import { soapFault } from './soapFault';
 import type { AddCheck, AddExtraction, HttpHeader, HttpHop, HttpResponse } from './types';
 import './response.css';
@@ -203,14 +203,32 @@ export default function ResponsePane({
   }, [section, response]);
   const fault = useMemo(() => soapFault(response), [response]);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
   // Reset body-local display state when another request completes.
   const [shown, setShown] = useState(response);
   const [generation, setGeneration] = useState(0);
   if (shown !== response) {
     setShown(response);
     setGeneration(generation + 1);
+    setSaveError('');
     if (preferChecks) setSection('checks');
   }
+  // The bytes that arrived are saved as they are, so a POST is not sent a second time.
+  const actions = [
+    ...(response.bodyBase64 && !response.truncated
+      ? [
+          {
+            label: t('api.response.saveBody'),
+            run: () =>
+              void call('api_response_save', {
+                name: responseFileName(response),
+                bodyBase64: response.bodyBase64,
+              }).catch((e: unknown) => setSaveError(errorText(e))),
+          },
+        ]
+      : []),
+    ...(onSaveExample ? [{ label: t('api.saveExample'), run: onSaveExample }] : []),
+  ];
   return (
     <section aria-label={t('api.response')} className="api-response">
       <header className="api-response-header">
@@ -246,7 +264,7 @@ export default function ResponsePane({
             </button>
           )}
           {layoutControl}
-          {onSaveExample && (
+          {!!actions.length && (
             <button
               type="button"
               className="api-response-more"
@@ -259,16 +277,21 @@ export default function ResponsePane({
               <Icon name="more" size={15} />
             </button>
           )}
-          {menu && onSaveExample && (
+          {menu && !!actions.length && (
             <ContextMenu
               at={menu}
               label={t('api.request.responseActions')}
               close={() => setMenu(null)}
-              items={[{ label: t('api.saveExample'), run: onSaveExample }]}
+              items={actions}
             />
           )}
         </div>
       </header>
+      {saveError && (
+        <p role="alert" className="api-body-notice">
+          {saveError}
+        </p>
+      )}
       {fault && (
         <div role="alert" className="api-warning api-soap-fault">
           <strong>SOAP Fault · {fault.code}</strong>

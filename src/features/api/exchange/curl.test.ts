@@ -85,6 +85,59 @@ describe('copied curl requests', () => {
         .url,
     ).toBe('https://example.test/path?q=1&name=a%20b#part');
   });
+  it('reads a browser copy for bash with a quoted body', () => {
+    const { document } = parseCurl(
+      'curl \'https://example.test/a\' -H \'content-type: application/json\' --data-raw $\'{\\n  "name": "O\\\'Brien",\\n  "won": "\\u20a9"\\n}\'',
+    );
+    expect(document.body).toEqual({
+      type: 'json',
+      text: '{\n  "name": "O\'Brien",\n  "won": "₩"\n}',
+    });
+    expect(document.method).toBe('POST');
+  });
+  it('reads a browser copy for the Windows command prompt', () => {
+    const { document } = parseCurl(
+      'curl ^"https://example.test/a?x=1^&y=2^" ^\r\n  -H ^"accept: */*^" ^\r\n  --data-raw ^"^{^\\^"a^\\^":1^}^"',
+    );
+    expect(document.url).toBe('https://example.test/a?x=1&y=2');
+    expect(document.headers).toEqual([
+      { name: 'accept', value: '*/*' },
+      { name: 'Content-Type', value: 'application/x-www-form-urlencoded' },
+    ]);
+    expect(document.body?.text).toBe('{"a":1}');
+  });
+  it('splits joined switches, applies time limits and reports options it leaves out', () => {
+    const { document, omitted } = parseCurl(
+      'curl -sSLk -i -m 2.5 --connect-timeout=3 --http1.1 -o out.json -x http://proxy.local:3128 https://example.test',
+    );
+    expect(document.settings).toEqual({
+      followRedirects: true,
+      verifyTls: false,
+      timeoutMs: 2500,
+      connectTimeoutMs: 3000,
+      httpVersion: 'http1',
+    });
+    expect(omitted).toEqual(['-x']);
+    expect(document.url).toBe('https://example.test');
+  });
+  it('exports HEAD as a head request and names the type of a text body', () => {
+    const base = (document: RequestData): Snapshot => ({
+      revision: '',
+      inheritedAuth: null,
+      inheritedHeaders: [],
+      document,
+    });
+    const head: RequestData = { name: 'h', method: 'HEAD', url: 'https://example.test' };
+    expect(exportCurl(head, base(head), '')).toMatch(/^curl -I /);
+    expect(parseCurl(exportCurl(head, base(head), '')).document.method).toBe('HEAD');
+    const text: RequestData = {
+      name: 't',
+      method: 'POST',
+      url: 'https://example.test',
+      body: { type: 'text', text: 'a=1' },
+    };
+    expect(exportCurl(text, base(text), '')).toContain("'Content-Type: text/plain; charset=utf-8'");
+  });
   it('rejects incomplete or unsupported commands without treating them as requests', () => {
     for (const input of [
       "curl 'oops",
