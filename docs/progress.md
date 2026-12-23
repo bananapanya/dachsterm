@@ -1,12 +1,14 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-12-23
+- 마지막 갱신: 2026-12-24
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
 ## 현재 상태
 
 - **API 작업대 리뷰와 보완(2026-12-23, AP, v0.5.22)** — 엔진·화면·실행기/Mock/TCP를 나눠 읽고 확인된 결함을 고쳤다. 다른 출처 리다이렉트가 서명된 주소의 쿼리를 지우던 것, 본문 없는 DELETE가 chunked로 나가던 것, `Cookie` 행이 보관 쿠키를 대체하던 것, 스펙 요청을 복제하면 다시 가져오기가 실패하던 것, accept 오류 한 번에 Mock·TCP 수신기가 멈추던 것, 닫은 컬렉션의 Mock·TCP 세션이 남던 것, 빈 줄·CP949 CSV, 주소나 사용자 이름을 고칠 때마다 임시 인증 값이 지워지던 것, 본문 종류를 바꾸면 내용이 사라지던 것을 고쳤다. 더한 것: 받은 본문을 파일로 저장(`api_response_save`), TLS 실패 이유 구분, 브라우저의 bash·명령 프롬프트 형식 curl 붙여넣기, 컬렉션별 환경 기억(운영 환경 제외), 2^53을 넘는 정수 표시. 검증(macOS, 이 커밋의 코드): `bash scripts/verify-macos.sh` 통과(Vitest 2,554, Playwright 1,184, Rust 1,276+105+1·17건 기본 제외, 의존성 점검 0건). 실제 앱 `npm run test:api-native`는 16회 중 14회 통과했다(PASS 32줄, 파일 선택·Keychain 단계는 Mac에서 건너뜀). 처음 3회 중 2회가 이번에 바꾸지 않은 사이드바 트리의 끌어 옮기기(`test-api-collections-native.mjs:120`)와 더블클릭으로 열기(`lib/test-api-request.mjs:214`)에서 멈췄고, 뒤의 13회는 연속 통과했다. 원인은 찾지 못했고 수정 전 빌드와 같은 횟수로 비교하지는 않았다. Windows는 `main` CI 통과만 확인했다. Windows 실제 앱과 Mac의 저장·파일 선택 대화상자는 확인하지 않았다. [고친 것과 남긴 것](verification/api-workbench-ux.md#리뷰와-보완-2026-12-23)
+
+- **화면 문구와 안내서 어체 정리(2026-12-24, 릴리스 전)** — 이름 뒤 줄표를 `·`로 맞추고, 번역투·비유 문장과 가져오기 안내에 섞인 개발용 메모를 고쳤다(한·영 카탈로그, README, 사용 안내서). PuTTY 가져오기 영어 문구의 오역 두 곳(암호를 encryption으로 옮김)도 고쳤다. 검증(macOS, 위 AP 변경과 합친 `31fe4f50`): `verify-macos.sh`의 web(Vitest 2,554)·rust(1,279+105+1·17건 기본 제외, 의존성 점검 0건) 통과, Playwright 1,184 통과(두 샤드). 바뀐 활동 제목을 기대하는 `test-agent-channel-native.mjs`는 고치기만 하고 실제 앱으로 돌리지 않았다.
 
 - **API 작업대의 가리는 기준 완화(2026-12-24, AP, 사용자 결정, 릴리스 전)** — 비밀 값이 쓰였다는 이유로 전체를 가리지 않고 값이 든 자리만 가린다(roadmap §6.24). 실행 중 범위로 추출한 값은 자격 증명일 때만 비밀이다(`env.rs`의 `runtime_secret`: 이름, JWT·`Bearer`·`Basic` 모양, 같은 이름의 비밀 변수). 그래서 추출한 ID를 쓴 주소가 `••••`가 되지 않고 다른 출처 리다이렉트도 막히지 않는다. 환경에 저장한 추출 값은 전처럼 비밀이고, 추출 값을 변수로 다시 풀지 않는 것도 그대로다. 검증 결과는 이 요청이 쓴 비밀 값(비밀 변수, 인증 값, 발급 토큰, 비밀로 추출한 값)이 든 조건만 가리고(`checks.rs`), 예제 저장과 실행 결과의 받은 본문은 응답에 그런 값이 있을 때만 막는다(`checks::discloses`). TCP도 비밀로 저장하는 추출 규칙이 있을 때만 수신 메시지를 가린다. 검증(macOS, `f72c9ced`): `bash scripts/verify-macos.sh` 통과(Vitest 2,554, Playwright 1,184, Rust 1,279+105+1·17건 기본 제외), 실제 앱 `npm run test:api-native` 3회 모두 통과(PASS 32줄. TCP 검사는 평범한 이름의 추출이 값을 보이는지, 실행기 검사는 비밀 이름의 추출이 화면과 저장 결과에서 가려지는지 본다). Windows는 확인하지 않았다.
 
