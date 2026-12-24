@@ -35,6 +35,6 @@ function ChatSignCard({ link }: { link: LoginLink }) {
 }
 
 /** A chat as a tab or a window shows it, with the requests of its own login. */
-export function ChatCell({ session, again }: { session: ChatSession; again?: () => void }) {
-  return <ChatPane session={session} again={again} cards={<ChatSignCard link={session.link} />} />;
+export function ChatCell(props: { session: ChatSession; again?: () => void; visible?: boolean }) {
+  return <ChatPane {...props} cards={<ChatSignCard link={props.session.link} />} />;
 }

@@ -10,6 +10,7 @@ import SaveDraftDialog from './SaveDraftDialog';
 import { FolderDropTargets } from './FolderDropTargets';
 import { RequestHistoryRow } from './RequestHistoryRow';
 import { readHistory, type HistoryEntry } from './history';
+import { requestSent } from '../variables/state';
 
 export function RequestHistory({
   collections,
@@ -34,6 +35,11 @@ export function RequestHistory({
       setError(errorText(e));
     }
   }
+  useEffect(() => {
+    const sent = () => setRevision((n) => n + 1);
+    window.addEventListener(requestSent, sent);
+    return () => window.removeEventListener(requestSent, sent);
+  }, []);
   useEffect(() => {
     let live = true;
     readHistory(['', ...collections.filter((c) => c.tree).map((c) => c.root)]).then((result) => {

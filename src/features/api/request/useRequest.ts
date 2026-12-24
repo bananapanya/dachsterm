@@ -13,6 +13,7 @@ import {
 import { rememberReplay } from '../collections/historyReplay';
 import { isBlankDraft } from './draft';
 import type { RequestFolder } from '../collections/requestFolder';
+import { requestSent } from '../variables/state';
 
 type State = { base: Snapshot | null; draft: RequestData | null; conflict: Snapshot | null };
 type Action =
@@ -265,12 +266,12 @@ export function useRequest(
           setResponses((old) => [{ ...response, sourceName }, ...old.slice(0, 1)]);
           setNotice([response.cookieError, response.historyError].filter(Boolean).join(' '));
         }
-        window.dispatchEvent(new Event('dachsterm-api-changed'));
+        window.dispatchEvent(new Event(requestSent));
       }
     } catch (e) {
       if (runId.current === id) {
         setNotice(errorText(e));
-        window.dispatchEvent(new Event('dachsterm-api-changed'));
+        window.dispatchEvent(new Event(requestSent));
       }
     } finally {
       if (runId.current === id) {

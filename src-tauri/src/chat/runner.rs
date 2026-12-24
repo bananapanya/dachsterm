@@ -331,11 +331,15 @@ impl LineBuffer {
         data: &[u8],
         on_line: &mut impl FnMut(&[u8]) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
+        // What was pending has no line end, and is not looked through again: a long line comes in
+        // hundreds of pieces. Nothing is fed after `on_line` stopped the reading.
+        let mut look = self.pending.len();
         self.pending.extend_from_slice(data);
         let mut start = 0;
-        while let Some(at) = self.pending[start..].iter().position(|b| *b == b'\n') {
-            let flow = on_line(&self.pending[start..start + at]);
-            start += at + 1;
+        while let Some(at) = self.pending[look..].iter().position(|b| *b == b'\n') {
+            let flow = on_line(&self.pending[start..look + at]);
+            start = look + at + 1;
+            look = start;
             if flow.is_break() {
                 self.pending.drain(..start);
                 return flow;
@@ -505,8 +509,11 @@ mod tests {
         };
         let _ = buffer.feed(b"one\ntw", &mut take);
         let _ = buffer.feed(b"o\nthr", &mut take);
-        assert_eq!(seen, ["one", "two"]);
         assert_eq!(buffer.pending, b"thr");
+        let _ = buffer.feed(b"ee", &mut take);
+        let _ = buffer.feed(b"\n\nfour\nfi", &mut take);
+        assert_eq!(seen, ["one", "two", "three", "", "four"]);
+        assert_eq!(buffer.pending, b"fi");
 
         let mut buffer = LineBuffer::default();
         let mut count = 0;

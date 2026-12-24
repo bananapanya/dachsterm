@@ -77,6 +77,13 @@ describe('flattenTree', () => {
 describe('withoutNested', () => {
   it('drops items already covered by a selected folder', () => {
     expect(withoutNested(['src', 'src/a', 'src/b/c', 'srcx', 'd'])).toEqual(['src', 'srcx', 'd']);
+    // Several levels up, whichever was selected first; a name alone is no folder of another.
+    expect(withoutNested(['a/b/c/d', 'a/b', 'a/bc', '/x'])).toEqual(['a/b', 'a/bc', '/x']);
+  });
+  it('takes every row of a large listing', () => {
+    const names = Array.from({ length: 20_000 }, (_, i) => `folder/file ${i}.txt`);
+    expect(withoutNested(names)).toEqual(names);
+    expect(withoutNested([...names, 'folder'])).toEqual(['folder']);
   });
 });
 

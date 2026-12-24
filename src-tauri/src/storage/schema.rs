@@ -1,4 +1,6 @@
-use super::{Result, api_history, api_measurements, chats, db_error, named_workspaces};
+use super::{
+    Result, api_history, api_measurements, chats, db_error, named_workspaces, transfer_records,
+};
 use crate::ui_text::MessageKey as Msg;
 use rusqlite::Connection;
 
@@ -42,8 +44,10 @@ pub(super) fn prepare(connection: &mut Connection) -> Result<()> {
     tx.execute_batch(chats::SCHEMA).map_err(db_error)?;
     // Version 6 moves API history into SQLite. Older writers would recreate stale JSON.
     tx.execute_batch(api_history::SCHEMA).map_err(db_error)?;
-    // An additive table can coexist with older version 6 writers.
+    // Additive tables can coexist with older version 6 writers.
     tx.execute_batch(api_measurements::SCHEMA)
+        .map_err(db_error)?;
+    tx.execute_batch(transfer_records::SCHEMA)
         .map_err(db_error)?;
     tx.pragma_update(None, "user_version", 6)
         .map_err(db_error)?;

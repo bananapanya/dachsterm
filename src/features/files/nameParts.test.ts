@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLocale } from '../../lib/i18n';
 import { modifiedText, nameParts, rowTooltip } from './nameParts';
 
 const parts = (name: string) => {
@@ -73,6 +74,19 @@ describe('rowTooltip', () => {
     permissions: 0o100644,
   };
   const when = (ms: number) => `t${ms}`;
+
+  it('writes the time as the display language does', () => {
+    const time = new Date(file.modified * 1000);
+    try {
+      for (const locale of ['ko', 'en'] as const) {
+        setLocale(locale);
+        expect(rowTooltip(file)).toContain(time.toLocaleString(locale));
+      }
+    } finally {
+      setLocale('ko');
+    }
+    expect(rowTooltip({ ...file, modified: Number.NaN })).not.toContain('Invalid');
+  });
 
   it('has the whole name, the size and the time of the last change', () => {
     expect(rowTooltip(file, when)).toBe(

@@ -151,16 +151,14 @@ export function resolveSources(
     if (entry.scope.kind === 'controller') continue;
     const inScope = podsOf(entry.scope, pods, services);
     const options = { allContainers: false, previous: false };
+    const nodes = new Map(inScope.map((pod) => [`${pod.namespace}/${pod.name}`, pod.node]));
     for (const target of searchTargets(inScope, options)) {
-      const pod = inScope.find(
-        (item) => item.namespace === target.namespace && item.name === target.pod,
-      );
       add({
         key: sourceKey(target.namespace, target.pod, target.containers[0]),
         namespace: target.namespace,
         pod: target.pod,
         container: target.containers[0],
-        node: pod?.node ?? '',
+        node: nodes.get(`${target.namespace}/${target.pod}`) ?? '',
         lane: 'pods',
         filter: entry.filter,
       });

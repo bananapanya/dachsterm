@@ -39,7 +39,7 @@ DachsTerm은 서버 작업에 필요한 도구를 한 앱에 모은 무료 SSH �
 - **비밀은 OS에 맡긴다.** 비밀번호와 Passphrase는 Windows 자격 증명 관리자와 macOS 키체인에 보관하고 앱의 DB에는 참조만 둔다.
 
 > [!NOTE]
-> **0.x 베타다.** 화면은 한국어와 영어를 제공한다(**설정 → 일반 → 언어**). Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/bananapanya/dachsterm/issues)로 알려 주면 좋다.
+> 화면은 한국어와 영어를 제공한다(**설정 → 일반 → 언어**). Windows 11에서 주로 쓰고 검증하며, macOS(Apple Silicon)는 일부 기능을 실기기에서 확인하는 중이다. 문제를 발견하면 [이슈](https://github.com/bananapanya/dachsterm/issues)로 알려 주면 좋다.
 
 ## 설치
 
@@ -117,7 +117,7 @@ macOS에서는 단축키의 `Ctrl`을 `Cmd`로 바꿔 누른다.
 - [에이전트 채널](docs/user-guide.md#에이전트-채널): 이 PC와 서버, Claude Code와 Codex 사이에서 에이전트끼리 짧은 메시지 주고받기(설정 파일을 바꾸지 않고 서버에 설치하는 것 없음)
 - [에이전트 세션 모니터](docs/user-guide.md#에이전트-세션-모니터): 이 PC·WSL·서버의 Claude Code·Codex 세션, 끝난 세션 이어 하기, 사용 한도 알림
 
-**API 작업대** (0.5.7 다음 버전부터)
+**API 작업대**
 
 - [HTTP·SOAP·TCP 요청](docs/user-guide.md#api-작업대): 이 PC에서 직접, 또는 SSH 서버를 거쳐 서버에서만 열리는 주소로 전송
 - 폴더에 저장하는 컬렉션, 환경 변수와 OS 보안 저장소의 비밀 변수, Basic·Bearer·API Key·Digest·OAuth 2.0과 클라이언트 인증서

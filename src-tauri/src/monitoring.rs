@@ -278,10 +278,7 @@ impl Monitors {
                         Ok(raw) => {
                             let sample = sample(&raw, previous.as_ref(), &interface);
                             previous = Some(raw);
-                            job.view.history.push(sample);
-                            if job.view.history.len() > 120 {
-                                job.view.history.remove(0);
-                            }
+                            keep(&mut job.view.history, sample);
                             job.view.status = "ready".into();
                             job.view.message =
                                 Msg::NATIVE_MONITORING_LINUX_INDEPENDENT_CHANNEL_COLLECTION.into();
@@ -303,6 +300,18 @@ impl Monitors {
             }
         });
         Ok(())
+    }
+}
+/// The window shows only the latest disks and interfaces, and a container host has dozens of each:
+/// kept with all 120 samples, they made every reading of the history over 1MB.
+fn keep(history: &mut Vec<Sample>, sample: Sample) {
+    if let Some(last) = history.last_mut() {
+        last.disks = Vec::new();
+        last.interfaces = Vec::new();
+    }
+    history.push(sample);
+    if history.len() > 120 {
+        history.remove(0);
     }
 }
 #[tauri::command]
@@ -349,6 +358,28 @@ mod tests {
         let s = sample(&reset, Some(&next), "all");
         assert!(s.cpu.is_none());
         assert!(s.rx.is_none());
+    }
+    #[test]
+    fn only_the_latest_sample_keeps_its_disks_and_interfaces() {
+        let mut history = Vec::new();
+        for i in 0..121 {
+            let mut now = raw(100 + i, 50, 100);
+            now.disks = vec![Disk {
+                mount: "/".into(),
+                total: 10,
+                used: 5,
+                available: 5,
+            }];
+            keep(&mut history, sample(&now, None, "all"));
+        }
+        assert_eq!(history.len(), 120);
+        let (last, older) = history.split_last().unwrap();
+        assert_eq!((last.disks.len(), last.interfaces.len()), (1, 1));
+        assert!(
+            older
+                .iter()
+                .all(|s| s.disks.is_empty() && s.interfaces.is_empty())
+        );
     }
     #[test]
     fn invalid_or_unsupported_output() {

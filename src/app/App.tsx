@@ -371,7 +371,7 @@ export function App() {
   const renderCell = (tab: TabRef, { visible, focused }: CellState) => {
     if (tab.kind === 'api') return api.renderCell(tab, focused);
     if (tab.kind === 'review') return reviews.renderCell(tab);
-    if (tab.kind === 'chat') return chats.renderCell(tab);
+    if (tab.kind === 'chat') return chats.renderCell(tab, visible);
     if (tab.kind === 'tool' || tab.kind === 'server') return tools.renderCell(tab, visible);
     if (tab.kind === 'file' || tab.kind === 'diff') return files.renderCell(tab);
     if (tab.kind === 'preview') return <TerminalPreviewCell theme={theme} />;

@@ -212,7 +212,7 @@ impl Tunnels {
                         tokio::select! {
                             Some(_)=children.join_next(), if !children.is_empty()=>{},
                             socket=async{listener.as_ref().unwrap().accept().await},if listener.is_some() && children.len()<64=>{
-                                let Ok((mut socket,_))=socket else{break;};let h=handle.clone();let c=c.clone();
+                                let Ok((mut socket,_))=socket else{break;};let _=socket.set_nodelay(true);let h=handle.clone();let c=c.clone();
                                 children.spawn(async move {
                                     let destination=if c.kind=="dynamic" {match tokio::time::timeout(Duration::from_secs(10),socks(&mut socket)).await {Ok(Ok(v))=>v,_=>return}}else{(c.host,c.target_port)};
                                     let result=tokio::time::timeout(Duration::from_secs(10),h.channel_open_direct_tcpip(destination.0,destination.1 as u32,"127.0.0.1",0)).await;
@@ -222,7 +222,7 @@ impl Tunnels {
                                 });
                             },
                             incoming=async{forwarded.as_mut().unwrap().recv().await},if forwarded.is_some() && children.len()<64=>{
-                                let Some(channel)=incoming else{break;};let c=c.clone();children.spawn(async move {if let Ok(Ok(mut socket))=tokio::time::timeout(Duration::from_secs(10),TcpStream::connect((c.host.as_str(),c.target_port))).await{let _=tokio::io::copy_bidirectional(&mut socket,&mut channel.into_stream()).await;}});
+                                let Some(channel)=incoming else{break;};let c=c.clone();children.spawn(async move {if let Ok(Ok(mut socket))=tokio::time::timeout(Duration::from_secs(10),TcpStream::connect((c.host.as_str(),c.target_port))).await{let _=socket.set_nodelay(true);let _=tokio::io::copy_bidirectional(&mut socket,&mut channel.into_stream()).await;}});
                             }
                         }
                     }

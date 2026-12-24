@@ -11,6 +11,8 @@ export type LogStatus = {
   error?: string;
 };
 export const LOG_POLL_MS = 750;
+/** Every tab asks, and most never record. Starting one here asks at once (`refreshLogStatus`). */
+const OFF_POLL_MS = 3000;
 const off: LogStatus = { state: 'off', path: '', message: '', bytes: 0 };
 export const isRecording = (status: LogStatus) =>
   ['recording', 'paused', 'stopping'].includes(status.state);
@@ -24,7 +26,7 @@ const poller = (id: string) => {
       id,
       (found = new Poller({
         read: () => call<LogStatus>('log_status', { id }),
-        interval: LOG_POLL_MS,
+        interval: (status) => (isRecording(status) ? LOG_POLL_MS : OFF_POLL_MS),
         initial: off,
         failed: (last, e) => ({ ...last, error: errorText(e) }),
         idle: () => pollers.delete(id),

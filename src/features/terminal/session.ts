@@ -226,8 +226,9 @@ export class TerminalSession {
     this.current = state;
     this.listeners.forEach((fn) => fn());
   }
+  /** The same again tells nothing new: a binary file on screen gives one for each frame. */
   notice(message: string) {
-    this.update({ ...this.current, message });
+    if (this.current.message !== message) this.update({ ...this.current, message });
   }
   applyTheme(theme: ThemeDefinition, transparent?: boolean) {
     this.theme = theme;

@@ -38,6 +38,9 @@ pub(crate) async fn open(
             .await
             .map_err(|_| UiText::key(MessageKey::SSH_CONNECT_TIMEOUT))?
             .map_err(|_| UiText::key(MessageKey::SSH_UNREACHABLE))?;
+        // Typing goes out a key at a time; Nagle would hold each key back for an ACK. The SSH
+        // library sets this only on connections it opens itself.
+        let _ = stream.set_nodelay(true);
         return Ok(Opened {
             stream: Box::new(stream),
             stderr: None,
@@ -68,6 +71,7 @@ pub(crate) async fn open(
                 Msg::NATIVE_FIRST_HOP_CANNOT_CONNECT_TO_PROXY
                     .format(&[("host", &proxy.host), ("port", &proxy.port)])
             })?;
+        let _ = stream.set_nodelay(true);
         if proxy.socks {
             socks5(&mut stream, &p.host, p.port, auth).await?;
         } else {

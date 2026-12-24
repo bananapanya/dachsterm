@@ -39,7 +39,12 @@ export function useTcp() {
       try {
         const page = await call<Page>('api_tcp_poll', { id, after });
         if (stopped || current.current !== id) return;
-        setStatus(page);
+        // The same status again, five times a second, would draw every message received so far.
+        setStatus((old) =>
+          old && old.state === page.state && old.error === page.error && old.port === page.port
+            ? old
+            : page,
+        );
         if (page.items.length) {
           after = page.items.at(-1)!.seq;
           // Include decoded fields and check evidence in the same history budget as wire data.

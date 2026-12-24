@@ -6,9 +6,9 @@ import { useFileDrop } from '../../lib/fileDrop';
 import type { TerminalSession } from '../terminal/session';
 import { Icon } from '../../components/Icon';
 import { Dialog, defaultChoice } from '../../components/Dialog';
-import { dayOf, selectionAfterClick, withoutNested, type FileEntry as Entry } from './fileList';
+import { dayOf, selectionAfterClick, type FileEntry as Entry } from './fileList';
 import type { MenuPoint } from '../../components/ContextMenu';
-import { FileListArea, FileTreeRow, useFileTree } from './fileTree';
+import { FileListArea, FileTreeRow, useFileTree, useSelected } from './fileTree';
 import { AddressBar } from './AddressBar';
 import { FileListTools, FileOptions } from './FileListTools';
 import { FollowControl, useDirectoryFollow } from './follow';
@@ -48,7 +48,7 @@ export function FilePanel({
   return <ConnectedFiles key={session.connectionId} session={session} source={source} />;
 }
 function ConnectedFiles({ session, source }: { session: TerminalSession; source: Source }) {
-  const state = useSyncExternalStore(session.subscribe, session.snapshot);
+  const status = useSyncExternalStore(session.subscribe, () => session.snapshot().status);
   const { connectionId: id, profile } = session;
   const isFtp = session.kind === 'ftp';
   const [hidden, setHidden] = useState(false);
@@ -67,10 +67,10 @@ function ConnectedFiles({ session, source }: { session: TerminalSession; source:
   const preferences = useRemoteFilePreferences();
   const { listing, busy, load, refresh, selectedEntries, setSelectedEntries } = useRemoteListing(
     id,
-    state.status === 'connected',
+    status === 'connected',
     setError,
   );
-  const selection = selectedEntries.map((entry) => entry.name);
+  const selection = useMemo(() => selectedEntries.map((entry) => entry.name), [selectedEntries]);
   const selected = selectedEntries.at(-1);
   const { follow, setFollow } = useDirectoryFollow(session, load, isFtp || working);
   const reload = () => void refresh(listing.path, selected?.name);
@@ -84,7 +84,7 @@ function ConnectedFiles({ session, source }: { session: TerminalSession; source:
         setPendingDrop({ directory: listing.path, paths });
       }
     },
-    state.status === 'connected' && !pendingDrop && !operation && !working,
+    status === 'connected' && !pendingDrop && !operation && !working,
   );
   const view = useMemo(() => ({ showHidden: hidden, filter, sort }), [hidden, filter, sort]);
   const listFolder = useCallback(
@@ -95,7 +95,7 @@ function ConnectedFiles({ session, source }: { session: TerminalSession; source:
   const { rows: visible, toggle } = tree;
   const base = listing.path.replace(/\/$/, '');
   const target = selected ? `${base}/${selected.name}` : listing.path;
-  const selectedPaths = withoutNested(selection).map((name) => `${base}/${name}`);
+  const { selectedNames, selectedPaths } = useSelected(selection, listing.path);
   const drag = useFileDragOut(source, (n) => `${base}/${n}`, selection, setError);
   function choose(entry: Entry, event: ClickKeys) {
     const names = selectionAfterClick(
@@ -202,7 +202,7 @@ function ConnectedFiles({ session, source }: { session: TerminalSession; source:
       aria-busy={working}
     >
       <div className="file-header" title={`${profile.name} · ${userAtHost(profile)}`}>
-        <span className={`status-dot ${state.status === 'connected' ? 'online' : ''}`} />
+        <span className={`status-dot ${status === 'connected' ? 'online' : ''}`} />
         <span className="file-header-name">
           {profile.name} · {profile.host}
         </span>
@@ -318,7 +318,7 @@ function ConnectedFiles({ session, source }: { session: TerminalSession; source:
           <FileTreeRow
             key={e.name}
             row={e}
-            selected={selection.includes(e.name)}
+            selected={selectedNames.has(e.name)}
             toggle={() => toggle(e.name)}
             disabled={working}
             onClick={(event) => choose(e, event)}
@@ -342,7 +342,7 @@ function ConnectedFiles({ session, source }: { session: TerminalSession; source:
           <p className="muted file-list-empty">
             {filter && listing.entries.length
               ? tr('tree.noResults')
-              : state.status === 'connected'
+              : status === 'connected'
                 ? tr('sftp.filePanel.thisFolderIsEmpty')
                 : tr('sftp.filePanel.loadsFilesAfterConnection')}
           </p>

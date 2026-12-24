@@ -327,6 +327,10 @@ async fn run(
         Ok(())
     };
     let health = async {
+        // Most sessions have no jump host to watch, and each open tab would wake for nothing.
+        if route.is_direct() {
+            std::future::pending::<()>().await;
+        }
         loop {
             tokio::time::sleep(Duration::from_millis(200)).await;
             if let Some(hop) = route.broken_hop() {
