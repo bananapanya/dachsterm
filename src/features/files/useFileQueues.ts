@@ -55,6 +55,25 @@ export function uploadLanded(
   );
 }
 
+/** While more uploads are on their way, the folder is not listed again for each that finishes. */
+export const relistMs = 5000;
+
+/** How long to wait before listing the folder for an upload that finished, last listed at `last`. */
+export function relistDelay(
+  list: readonly Transfer[],
+  connectionId: string,
+  last: number,
+  now: number,
+) {
+  const more = list.some(
+    (t) =>
+      t.connectionId === connectionId &&
+      t.direction === 'upload' &&
+      ['queued', 'scanning', 'running'].includes(t.status),
+  );
+  return more ? Math.max(0, last + relistMs - now) : 0;
+}
+
 /**
  * The transfer queue, external edits and file clipboard a file panel shows. `landed` runs when an
  * upload over the panel's connection finishes, so the listing shows the file without F5, in the
@@ -68,15 +87,28 @@ export function useFileQueues(
   const { transfers, edits, clipboard } = useSyncExternalStore(subscribe, snapshot);
   const statuses = useRef<ReadonlyMap<string, string> | null>(null);
   const callbacks = useRef({ landed, onClipboard });
+  const relist = useRef<{ last: number; timer?: ReturnType<typeof setTimeout> }>({ last: 0 });
   useEffect(() => {
     callbacks.current = { landed, onClipboard };
   });
   useEffect(() => {
     // The first reading only sets the starting point.
     if (transfers === empty.transfers) return;
-    if (uploadLanded(statuses.current, transfers, connectionId)) callbacks.current.landed();
+    const { current } = relist;
+    const waiting = current.timer !== undefined;
+    if (waiting || uploadLanded(statuses.current, transfers, connectionId)) {
+      clearTimeout(current.timer);
+      const list = () => {
+        relist.current = { last: Date.now() };
+        callbacks.current.landed();
+      };
+      const delay = relistDelay(transfers, connectionId, current.last, Date.now());
+      if (delay) current.timer = setTimeout(list, delay);
+      else list();
+    }
     statuses.current = new Map(transfers.map((t) => [t.id, t.status]));
   }, [transfers, connectionId]);
+  useEffect(() => () => clearTimeout(relist.current.timer), []);
   useEffect(() => {
     callbacks.current.onClipboard(clipboard);
   }, [clipboard]);

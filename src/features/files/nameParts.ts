@@ -34,6 +34,27 @@ export function modifiedText(seconds: number | null) {
   return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+const formats = new Map<string, Intl.DateTimeFormat>();
+/**
+ * What `toLocaleString` says, from a formatter kept per language. WebKit builds a new one for each
+ * `toLocaleString` call, which took 150ms for the tooltips of 5,000 rows.
+ */
+function localTime(ms: number) {
+  const locale = getLocale();
+  let format = formats.get(locale);
+  if (!format) {
+    const numeric = 'numeric' as const;
+    format = new Intl.DateTimeFormat(locale, {
+      ...{ year: numeric, month: numeric, day: numeric },
+      ...{ hour: numeric, minute: numeric, second: numeric },
+    });
+    formats.set(locale, format);
+  }
+  const date = new Date(ms);
+  // The formatter throws where `toLocaleString` says the date is invalid.
+  return Number.isNaN(date.getTime()) ? '' : format.format(date);
+}
+
 type Described = Pick<FileEntry, 'directory' | 'symlink' | 'size' | 'modified' | 'permissions'> & {
   label: string;
 };
@@ -42,10 +63,7 @@ type Described = Pick<FileEntry, 'directory' | 'symlink' | 'size' | 'modified' |
  * A row's tooltip: the whole name, which the row may have cut short, and under it what is known
  * of the size, the time of the last change and the permissions.
  */
-export function rowTooltip(
-  row: Described,
-  when = (ms: number) => new Date(ms).toLocaleString(getLocale()),
-) {
+export function rowTooltip(row: Described, when = localTime) {
   const details = [
     row.directory || row.size === null ? '' : formatBytes(row.size),
     row.modified === null ? '' : when(row.modified * 1000),

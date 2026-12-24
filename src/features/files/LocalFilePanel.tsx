@@ -10,9 +10,16 @@ import { copyPathsItem, fileKeys, isDeleteKey } from './fileMenuItems';
 import { isMac } from '../../lib/platform';
 import { localShell } from '../../lib/shell';
 import type { LocalTarget, TerminalSession } from '../terminal/session';
-import { childPath, selectionAfterClick, withoutNested } from './fileList';
+import { childPath, selectionAfterClick } from './fileList';
 import { ContextMenu, type MenuPoint } from '../../components/ContextMenu';
-import { FileAction, FileListArea, FileTreeRow, formatBytes, useFileTree } from './fileTree';
+import {
+  FileAction,
+  FileListArea,
+  FileTreeRow,
+  formatBytes,
+  useFileTree,
+  useSelected,
+} from './fileTree';
 import { AddressBar } from './AddressBar';
 import { FileListTools, FileOptions } from './FileListTools';
 import { FollowControl, useDirectoryFollow } from './follow';
@@ -80,7 +87,7 @@ export function LocalFilePanel({ session, target }: LocalFilesProps) {
     setSelection(selectionAfterClick(names, selection, row.name, anchor.current, keys));
     anchor.current = row.name;
   }
-  const selectedPaths = withoutNested(selection).map((name) => childPath(listing.path, name));
+  const { selectedNames, selectedPaths } = useSelected(selection, listing.path);
   const selected = selection.length === 1 ? rows.find((e) => e.name === selection[0]) : undefined;
   const source = { kind: 'local', targetId } as const;
   const drag = useFileDragOut(source, (n) => childPath(listing.path, n), selection, setError);
@@ -276,7 +283,7 @@ export function LocalFilePanel({ session, target }: LocalFilesProps) {
           <FileTreeRow
             key={row.name}
             row={row}
-            selected={selection.includes(row.name)}
+            selected={selectedNames.has(row.name)}
             toggle={() => toggle(row.name)}
             onClick={(event) => choose(row, event)}
             onContextMenu={(event) => {

@@ -1,28 +1,23 @@
 import { tr } from '../../lib/i18n';
 import { formatBytes } from '../../lib/formatBytes';
 import {
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
 } from 'react';
-import { FileTypeIcon } from '../../components/FileTypeIcon';
 import { Icon, type IconName } from '../../components/Icon';
 import { ContextMenu, type MenuItem, type MenuRequest } from '../../components/ContextMenu';
-import { fileMarkLabels, useFileDecorations } from '../../components/fileDecorations';
+import { useFileDecorations } from '../../components/fileDecorations';
 import { useFileOpener } from '../../components/fileOpen';
-import { useGitDisplay } from '../../lib/gitDisplay';
 import {
   childPath,
   flattenTree,
   type ClickKeys,
   type FileEntry,
   type FileListView,
-  type TreeRow,
 } from './fileList';
-import { modifiedText, nameParts, rowTooltip } from './nameParts';
 import { isWindowsPath } from './pathSegments';
 import { TabStopContext, useTreeKeys, type TreeNav } from './useTreeKeys';
 import './files.css';
@@ -137,104 +132,6 @@ export function useFileTree<T extends FileEntry>(
   };
 }
 
-export function FileTreeRow<T extends FileEntry>({
-  row,
-  selected,
-  toggle,
-  enter,
-  onClick,
-  onKeyDown,
-  ...button
-}: {
-  row: TreeRow<T> & { path?: string };
-  selected: boolean;
-  toggle: () => void;
-  /** A double click or Enter on a row that is not a file this window opens in a tab. */
-  enter?: () => void;
-} & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const decorations = useFileDecorations();
-  const open = useFileOpener();
-  const { treeMarks } = useGitDisplay();
-  const stop = useContext(TabStopContext);
-  const mark = row.path ? decorations?.mark(row.path) : undefined;
-  // A link may lead to a folder, so a click only previews a plain file.
-  const file = open && row.path && !row.directory && !row.symlink ? row.path : null;
-  const pin = () => (file ? open?.(file, true) : enter?.());
-  // A folder's dots are part of its name.
-  const { stem, extension } = row.directory
-    ? { stem: row.label, extension: '' }
-    : nameParts(row.label);
-  const end = `${extension}${row.symlink ? ' ↗' : ''}`;
-  return (
-    <div className="file-tree-row" style={{ '--file-depth': row.depth } as React.CSSProperties}>
-      {row.directory ? (
-        <button
-          type="button"
-          className={`file-tree-toggle ${row.expanded ? 'open' : ''}`}
-          aria-label={`${row.expanded ? tr('sftp.fileTree.collapse') : tr('sftp.fileTree.expand')}: ${row.label}`}
-          aria-expanded={row.expanded}
-          // The arrow keys open and close folders from the row.
-          tabIndex={-1}
-          onClick={toggle}
-        >
-          <Icon name="chevron" size={12} />
-        </button>
-      ) : (
-        <span className="file-tree-toggle" />
-      )}
-      <button
-        title={rowTooltip(row)}
-        {...button}
-        tabIndex={stop === undefined ? button.tabIndex : stop === row.name ? 0 : -1}
-        onClick={(event) => {
-          // WebKit leaves a clicked button unfocused, and the keys would then go nowhere.
-          event.currentTarget.focus({ preventScroll: true });
-          onClick?.(event);
-          // A modifier only changes the selection.
-          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-          if (row.directory) toggle();
-          else if (file) open?.(file, false);
-        }}
-        onDoubleClick={pin}
-        onKeyDown={(event) => {
-          onKeyDown?.(event);
-          const bare = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
-          if (event.key !== 'Enter' || !bare || event.nativeEvent.isComposing) return;
-          // Not the button's own click: Enter does what a double click does.
-          event.preventDefault();
-          pin();
-        }}
-        data-file-name={row.name}
-        className={`file-row ${selected ? 'selected' : ''}`}
-        aria-pressed={selected}
-      >
-        {row.directory ? <Icon name="folder" size={16} /> : <FileTypeIcon name={row.name} />}
-        {/* Laid out apart, the stem and the type would be read as two words. */}
-        <span
-          className="file-name"
-          aria-hidden="true"
-          data-git-name={mark && treeMarks !== 'letter' ? mark : undefined}
-        >
-          <span className="file-name-stem">{stem}</span>
-          {end && <span className="file-name-end">{end}</span>}
-        </span>
-        <span className="sr-only">{stem + end}</span>
-        {mark &&
-          (treeMarks === 'color' ? (
-            <span className="sr-only">, Git {fileMarkLabels[mark]}</span>
-          ) : (
-            <small className="file-git-mark" data-mark={mark} title={`Git ${fileMarkLabels[mark]}`}>
-              <span aria-hidden="true">{mark === 'folder' ? '•' : mark}</span>
-              <span className="sr-only">, Git {fileMarkLabels[mark]}</span>
-            </small>
-          ))}
-        {!row.directory && <small className="file-row-size">{formatBytes(row.size)}</small>}
-        <small className="file-row-modified">{modifiedText(row.modified)}</small>
-      </button>
-    </div>
-  );
-}
-
 /**
  * The rows of a file panel. A right click on its empty part opens what the app adds for the folder
  * on screen, the same items a folder row's menu gets.
@@ -331,4 +228,6 @@ export function FileAction({
   );
 }
 
+export { FileTreeRow } from './FileTreeRow';
+export { useSelected } from './useSelected';
 export { formatBytes };

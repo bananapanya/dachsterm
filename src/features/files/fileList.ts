@@ -67,7 +67,12 @@ export function flattenTree<T extends FileEntry>(
 
 /** Selecting a folder and something inside it must act on the folder once. */
 export function withoutNested(names: string[]) {
-  return names.filter((name) => !names.some((other) => name.startsWith(`${other}/`)));
+  const selected = new Set(names);
+  return names.filter((name) => {
+    for (let end = name.lastIndexOf('/'); end > 0; end = name.lastIndexOf('/', end - 1))
+      if (selected.has(name.slice(0, end))) return false;
+    return true;
+  });
 }
 
 /** The keys held during a click on a row, which change how it selects. */
