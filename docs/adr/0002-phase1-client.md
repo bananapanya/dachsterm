@@ -10,7 +10,7 @@
 
 호스트키는 인증 전에 검증한다. 앱 `known_hosts`와 사용자의 `~/.ssh/known_hosts`에서 exact/wildcard/negated/hashed host와 포트를 구분한다. `@revoked`가 일치하면 다른 파일에 정상 키가 있어도 거부한다. 호스트 인증서와 지원하지 않는 marker는 거부한다. 저장 키가 있고 제시된 키가 어느 것과도 맞지 않으면 알고리즘이 바뀐 경우도 차단한다. 공개키 comment는 키 동일성 비교에서 제외한다. 최초 지문 확인은 동일 handshake에서 이루어지며, 신뢰를 기록할 때 lock 안에서 재검증한다.
 
-터미널 출력은 Tauri Channel로 전달한다. 32KiB 단위 바이트 배열을 xterm에 전달하고, `terminal.write` 완료 콜백의 sequence ACK 후 다음 프레임을 보낸다. xterm이 UTF-8의 분할 바이트를 조립한다. russh 수신 window 256KiB, channel buffer 8, 입력 큐 64, IPC 입력 32KiB, 프런트엔드 대기 입력 64K UTF-16 code unit 상한을 둔다. 출력 ACK는 30초, 입력 전송은 10초 제한이다. 출력과 입력 future를 분리하여 출력 ACK 대기 중에도 입력·종료가 가능하다.
+터미널 출력은 Tauri Channel로 전달한다. 32KiB 단위 바이트 배열을 xterm에 전달하고, `terminal.write` 완료 콜백의 sequence ACK 후 다음 프레임을 보낸다. xterm이 UTF-8의 분할 바이트를 조립한다. russh 수신 window 1MiB(처음에는 256KiB. 왕복 한 번에 받는 양이 창 크기로 묶여 먼 서버에서 받기가 느렸다), channel buffer 8, 입력 큐 64, IPC 입력 32KiB, 프런트엔드 대기 입력 64K UTF-16 code unit 상한을 둔다. 출력 ACK는 30초, 입력 전송은 10초 제한이다. 출력과 입력 future를 분리하여 출력 ACK 대기 중에도 입력·종료가 가능하다.
 
 SQLite(WAL, schema version 1, foreign keys)는 비밀이 없는 프로필·그룹·최근 접속과 OS credential 참조만 저장한다. Windows Credential Manager / macOS Keychain은 keyring native backend를 사용한다. 비밀번호·Passphrase 입력은 React 상태에 보관하지 않고 제출 직후 DOM에서 지운다. Rust에서는 Zeroizing을 사용하고 오류는 정해진 설명으로 반환한다. JS 문자열의 완전한 메모리 소거를 보장하지는 않는다. 개인키 내용은 Rust에서만 읽는다.
 

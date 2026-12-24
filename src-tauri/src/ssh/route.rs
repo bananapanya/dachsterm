@@ -93,6 +93,9 @@ impl Route {
             Arc::downgrade(self.session.0.as_ref().unwrap()),
         );
     }
+    pub fn is_direct(&self) -> bool {
+        self.hops.is_empty()
+    }
     /// The 1-based number of a jump host whose connection has gone.
     pub fn broken_hop(&self) -> Option<usize> {
         self.hops.iter().position(|h| h.is_closed()).map(|i| i + 1)
@@ -312,7 +315,11 @@ async fn authenticate_hop(
         keepalive_interval: Some(Duration::from_secs(p.keepalive)),
         keepalive_max: 3,
         channel_buffer_size: 8,
-        window_size: 256 * 1024,
+        // One window per round trip is the most a download gets, so a far server needs more than
+        // the 256KiB that is enough for a terminal: at 40ms that held SFTP and tunnels to about
+        // 3MB/s. OpenSSH gives a terminal the same 1MiB. More would put more of a download in
+        // front of the typing echo on a slow line, since both share this connection.
+        window_size: 1024 * 1024,
         maximum_packet_size: 32768,
         ..Default::default()
     };
