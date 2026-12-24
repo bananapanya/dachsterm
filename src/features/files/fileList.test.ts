@@ -107,6 +107,8 @@ describe('childPath', () => {
   it('joins under Linux, drive and share roots without doubling separators', () => {
     expect(childPath('/', 'a')).toBe('/a');
     expect(childPath('/app/mesim', 'a')).toBe('/app/mesim/a');
+    // A backslash ends this folder's name; without it the path would be another folder's file.
+    expect(childPath('/srv/x\\', 'a')).toBe('/srv/x\\/a');
     expect(childPath('C:\\', 'a')).toBe('C:\\a');
     expect(childPath('C:\\Users\\me', 'a')).toBe('C:\\Users\\me\\a');
     expect(childPath('\\\\nas\\share\\', 'a')).toBe('\\\\nas\\share\\a');
