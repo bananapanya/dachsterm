@@ -235,6 +235,9 @@ export function BranchPanel({ session, chat, close }: Props) {
             aria-selected={index === at}
             className={choice.kind === 'local' && choice.current ? 'on' : undefined}
             disabled={!can || fixedChoice(choice)}
+            // The box keeps the focus. A pressed row would take it and lose it at once, disabled
+            // while the switch runs, and Escape would no longer reach the list.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => void choose(choice)}
           >
             <Icon

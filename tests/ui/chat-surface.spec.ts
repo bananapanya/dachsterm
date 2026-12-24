@@ -197,6 +197,8 @@ test('a switch that fails after its list was closed says so in the conversation'
   await page.getByRole('button', { name: '브랜치: dev' }).click();
   const panel = page.getByRole('dialog', { name: '브랜치' });
   await panel.getByRole('option', { name: 'main' }).click();
+  // The pressed row is disabled while the switch runs. Escape has to reach the list all the same.
+  await expect(panel.getByRole('option', { name: 'main' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole('list', { name: '대화' })).toContainText(
