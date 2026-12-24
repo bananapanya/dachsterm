@@ -449,22 +449,19 @@ impl Editors {
             loop {
                 tokio::time::sleep(Duration::from_secs(2)).await;
                 editors.expire_connection_auto(&connections).await;
-                for edit in editors
-                    .list()
-                    .into_iter()
-                    .filter(|e| e.status == "watching")
-                {
-                    // Two samples debounce partial writes; sync uses a single serialized upload queue.
-                    let before = tokio::fs::metadata(&edit.local)
-                        .await
-                        .ok()
-                        .and_then(|m| m.modified().ok());
+                let watched = editors.list().into_iter();
+                let watched: Vec<_> = watched.filter(|e| e.status == "watching").collect();
+                // Two samples debounce partial writes; sync uses a single serialized upload queue.
+                // One pause for all of them: one each found a save among 32 files after 13s.
+                let mut before = Vec::with_capacity(watched.len());
+                for edit in &watched {
+                    before.push(modified(&edit.local).await);
+                }
+                if !watched.is_empty() {
                     tokio::time::sleep(Duration::from_millis(350)).await;
-                    let after = tokio::fs::metadata(&edit.local)
-                        .await
-                        .ok()
-                        .and_then(|m| m.modified().ok());
-                    if before == after {
+                }
+                for (edit, before) in watched.iter().zip(before) {
+                    if before == modified(&edit.local).await {
                         let _ = editors.sync(&connections, &edit.id, "auto", None).await;
                     }
                 }
@@ -550,6 +547,10 @@ impl Editors {
         self.cancel.lock().unwrap().remove(id);
         Ok(())
     }
+}
+async fn modified(path: &Path) -> Option<std::time::SystemTime> {
+    let metadata = tokio::fs::metadata(path).await.ok()?;
+    metadata.modified().ok()
 }
 pub(crate) async fn atomic_replace(
     connections: &Connections,
