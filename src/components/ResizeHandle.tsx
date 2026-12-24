@@ -57,17 +57,23 @@ export function ResizeHandle({
         onStart?.(e.altKey);
         const start = horizontal ? e.clientY : e.clientX;
         const target = e.currentTarget;
-        const move = (event: PointerEvent) =>
-          onChange(
-            Math.max(
-              min,
-              Math.min(
-                max,
-                value + ((horizontal ? event.clientY : event.clientX) - start) * (reverse ? -1 : 1),
-              ),
-            ),
-          );
+        // A mouse can report many moves in one frame, and each size is laid out by every terminal.
+        let frame = 0;
+        let size = value;
+        const apply = () => {
+          frame = 0;
+          onChange(size);
+        };
+        const move = (event: PointerEvent) => {
+          const moved = (horizontal ? event.clientY : event.clientX) - start;
+          size = Math.max(min, Math.min(max, value + moved * (reverse ? -1 : 1)));
+          frame ||= requestAnimationFrame(apply);
+        };
         const end = () => {
+          if (frame) {
+            cancelAnimationFrame(frame);
+            apply();
+          }
           onEnd?.();
           target.removeEventListener('pointermove', move);
           target.removeEventListener('pointerup', end);

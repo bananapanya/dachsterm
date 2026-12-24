@@ -83,6 +83,18 @@ afterEach(() => {
 });
 
 describe('TerminalSession over a transport', () => {
+  it('says once that broken characters were replaced, not for every frame', async () => {
+    const { transport, opened } = fakeTransport();
+    const session = open(transport);
+    await session.connect(null);
+    emit(opened[0], connected);
+    const told = vi.fn();
+    session.subscribe(told);
+    for (let seq = 1; seq <= 20; seq++) emit(opened[0], { type: 'data', seq, bytes: [0xff, 0x41] });
+    expect(session.snapshot().message).toContain('대체');
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
   it.each([false, true])(
     'only acts on live matches after replay (dense history: %s)',
     async (dense) => {

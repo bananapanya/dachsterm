@@ -1,24 +1,23 @@
 import { tr } from '../../lib/i18n';
 import { Icon } from '../../components/Icon';
 import { modKey } from '../../lib/platform';
+import { useGitDraft, type GitWrite } from './useGitWrite';
 import './gitMessage.css';
 
 /** The message and the commit button, the two write controls that are always shown. */
 export function GitCommitBox({
-  draft,
-  setDraft,
+  write,
   stagedCount,
-  busy,
   commit,
   more,
 }: {
-  draft: string;
-  setDraft: (draft: string) => void;
+  write: GitWrite;
   stagedCount: number;
-  busy: boolean;
   commit: () => void;
   more: (anchor: HTMLElement) => void;
 }) {
+  const draft = useGitDraft(write);
+  const { busy, setDraft } = write;
   const ready = !busy && stagedCount > 0 && !!draft.trim();
   const tip = busy
     ? tr('git.gitCommitBox.runningGitCommand')

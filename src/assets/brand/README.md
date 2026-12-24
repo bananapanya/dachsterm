@@ -19,6 +19,8 @@
 - Greeting: three-quarter view facing left toward the on-screen text, sitting with one short front paw extended slightly forward and lifted in a natural offer-to-shake pose. Gentle smile.
 - Resting: low horizontal silhouette curled up for a nap with the head resting on the front paws at the left, eyes softly shut and tail tucked around body.
 
+`dachs-face.webp`는 `dachshund-face.png`를 168×168px로 축소한 WebP(`cwebp -resize 168 168 -q 86 -alpha_q 100`)다. 56px로 그리는 명령 창의 빈 화면이 쓴다. 2.1MB 원본을 앱에 넣지 않으려는 것이고, 세 배 배율까지 흐려지지 않는다.
+
 ## 모험 전용 동작 atlas (G.4 / 2026-11-05)
 
 `dachshund-adventure-atlas.png`: 내장 image_gen 도구로 `dachshund-full.png`를 외형·화풍 참조로 생성. 1536×1024 RGBA, 512×512 셀의 3열×2행. 원본 두 파일을 대체하지 않는다. 순서: 서기 / 달리기 A / 달리기 B / 점프 / 물기 / 피격. SVG viewBox로 셀을 표시하고 방향 반전·프레임 전환은 게임 상태에서 계산한다. 실제 alpha 확인(0~254), 외부 파일 경로에 런타임 의존하지 않는다.

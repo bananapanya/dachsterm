@@ -40,7 +40,8 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
     let alive = true;
     let pending = false;
     async function poll() {
-      if (pending) return;
+      // Nobody sees a hidden window's status bar.
+      if (pending || document.hidden) return;
       pending = true;
       try {
         let data = await call<Monitor | null>('monitor_get', { id });
@@ -66,9 +67,12 @@ export function MonitorBar({ session }: { session: TerminalSession }) {
     }
     void poll();
     const timer = setInterval(() => void poll(), 1000);
+    const seen = () => void poll();
+    document.addEventListener('visibilitychange', seen);
     return () => {
       alive = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', seen);
     };
   }, [id, state.status]);
   const current = view?.connectionId === id ? view.history.at(-1) : undefined;

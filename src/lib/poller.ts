@@ -12,7 +12,8 @@ export class Poller<T> {
   constructor(
     private readonly options: {
       read: () => Promise<T>;
-      interval: number;
+      /** The pause after each reading, or what gives it for the value just read. */
+      interval: number | ((value: T) => number);
       initial: T;
       /** The value to show when a request fails; the last value is passed in. */
       failed: (last: T, error: unknown) => T;
@@ -61,13 +62,17 @@ export class Poller<T> {
       .catch((e) => publish(this.options.failed(this.value, e)))
       .finally(() => {
         this.inFlight = undefined;
+        const { interval } = this.options;
         if (this.listeners.size && !this.timer)
-          this.timer = setTimeout(() => {
-            this.timer = undefined;
-            if (globalThis.document?.hidden)
-              document.addEventListener('visibilitychange', this.seen, { once: true });
-            else void this.poll();
-          }, this.options.interval);
+          this.timer = setTimeout(
+            () => {
+              this.timer = undefined;
+              if (globalThis.document?.hidden)
+                document.addEventListener('visibilitychange', this.seen, { once: true });
+              else void this.poll();
+            },
+            typeof interval === 'number' ? interval : interval(this.value),
+          );
       });
     return this.inFlight;
   }

@@ -238,10 +238,8 @@ export function GitView({
       {repo && <GitProgressLine repo={repo} source={source} write={write} ask={setDialog} />}
       {repo && (
         <GitCommitBox
-          draft={write.draft}
-          setDraft={write.setDraft}
+          write={write}
           stagedCount={stagedCount}
-          busy={write.busy}
           commit={() => void commit()}
           more={menu.commitMore}
         />

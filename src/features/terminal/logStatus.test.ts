@@ -43,6 +43,16 @@ describe('session log status', () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
+  it('asks less often about a session that is not recorded', async () => {
+    const stop = subscribeLogStatus('e', () => {});
+    pending.shift()!(status('off'));
+    await vi.advanceTimersByTimeAsync(LOG_POLL_MS * 2);
+    expect(call).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(LOG_POLL_MS * 3);
+    expect(call).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it('refreshes at once, joining a request already on its way', async () => {
     const stop = subscribeLogStatus('c', () => {});
     const refreshed = refreshLogStatus('c');

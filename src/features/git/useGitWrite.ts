@@ -27,9 +27,11 @@ class GitWriteStore {
     this.version++;
     this.listeners.forEach((listener) => listener());
   }
+  /** Only the message box reads the draft while it is typed (`useGitDraft`), so the version, and
+   * with it the view and its list of changes, stays as it is. */
   setDraft = (draft: string) => {
     this.draft = draft;
-    this.changed();
+    this.listeners.forEach((listener) => listener());
   };
   add(entries: Omit<GitLogEntry, 'id'>[]) {
     const fresh = entries.map((entry) => ({ ...entry, id: this.nextId++ })).reverse();
@@ -147,7 +149,11 @@ export function useGitWrite({
     busy,
     identityMissing,
     source,
-    draft: store?.draft ?? '',
+    /** The message as it is now, for an action to read. A component shows it with `useGitDraft`. */
+    get draft() {
+      return store?.draft ?? '';
+    },
+    subscribe: (store ?? noStore).subscribe,
     setDraft: store?.setDraft ?? (() => {}),
     log: store?.log ?? [],
     apply,
@@ -159,3 +165,7 @@ export function useGitWrite({
 }
 
 export type GitWrite = ReturnType<typeof useGitWrite>;
+
+/** The commit message while it is typed. */
+export const useGitDraft = (write: Pick<GitWrite, 'subscribe' | 'draft'>) =>
+  useSyncExternalStore(write.subscribe, () => write.draft);

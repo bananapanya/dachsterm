@@ -1,6 +1,6 @@
 import { richText, tr } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import face from '../../assets/brand/dachshund-face.png';
+import face from '../../assets/brand/dachs-face.webp';
 import { ContextMenu, type MenuItem, type MenuPoint } from '../../components/ContextMenu';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
