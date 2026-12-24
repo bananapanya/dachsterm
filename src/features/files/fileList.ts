@@ -101,8 +101,10 @@ export function selectionAfterClick(
  * Windows name cannot hold `/`. A POSIX name may hold `\`, so only its `/` separates.
  */
 export function childPath(directory: string, name: string) {
-  const folder = directory.replace(/[\\/]+$/, '');
-  return isWindowsPath(directory) ? `${folder}\\${name.replace(/\//g, '\\')}` : `${folder}/${name}`;
+  if (isWindowsPath(directory))
+    return `${directory.replace(/[\\/]+$/, '')}\\${name.replace(/\//g, '\\')}`;
+  // Elsewhere a backslash is part of the folder's name.
+  return `${directory.replace(/\/+$/, '')}/${name}`;
 }
 
 export type FileListing = { path: string; entries: FileEntry[] };
