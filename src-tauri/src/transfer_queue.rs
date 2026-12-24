@@ -91,6 +91,7 @@ fn policy(value: &str) -> Result<()> {
 mod ftp_meta;
 mod ledger;
 mod paths;
+mod remote_links;
 mod same_names;
 pub use paths::component;
 use paths::{local_path, remote_path};
@@ -608,28 +609,6 @@ impl<'a> Backend<'a> {
             ftp_meta::find(self.ftp.as_ref().unwrap(), path).await
         }
     }
-    async fn remote_guard(&self, path: &str, include_leaf: bool) -> Result<()> {
-        remote_path(path)?;
-        let parts: Vec<_> = path.split('/').filter(|p| !p.is_empty()).collect();
-        let count = if include_leaf {
-            parts.len()
-        } else {
-            parts.len().saturating_sub(1)
-        };
-        let mut current = String::new();
-        for part in parts.into_iter().take(count) {
-            current.push('/');
-            current.push_str(part);
-            match self.remote_meta(&current).await? {
-                Some(m) if m.link => {
-                    return Err(Msg::NATIVE_TRANSFER_QUEUE_CANNOT_FOLLOW_REMOTE_LINK.into());
-                }
-                Some(_) => {}
-                None => break,
-            }
-        }
-        Ok(())
-    }
     async fn target(&self, n: &Node) -> Result<Option<Metadata>> {
         if n.plan.upload {
             self.remote_meta(&n.remote).await
@@ -901,7 +880,8 @@ impl Transfers {
             p.source = if meta.directory {
                 None
             } else {
-                Some(b.source(&p).await?)
+                // What `source` would ask the server for again.
+                meta.source
             };
             p.view.id = if nodes.is_empty() {
                 r.root.view.id.clone()
@@ -1026,8 +1006,7 @@ impl Transfers {
             }
             local_guard(&n.local).await?;
             local_guard(&n.plan.local).await?;
-            b.remote_guard(&n.remote, true).await?;
-            b.remote_guard(&n.plan.remote, true).await?;
+            b.remote_guards(&[&n.remote, &n.plan.remote]).await?;
             if !n.prepared {
                 let target = b.target(&n).await?;
                 if target.as_ref().is_some_and(|m| m.link) {
@@ -1045,10 +1024,14 @@ impl Transfers {
                                 child.state = "skipped".into();
                             }
                         }
-                        self.update(id, |record| {
-                            record.nodes = r.nodes.clone();
-                            refresh(record);
-                        })?;
+                        if n.directory {
+                            self.update(id, |record| {
+                                record.nodes = r.nodes.clone();
+                                refresh(record);
+                            })?;
+                        } else {
+                            self.update_node(id, index, &r.nodes[index])?;
+                        }
                         continue;
                     } else if r.policy == "rename"
                         || r.policy == "overwrite"
@@ -1100,7 +1083,12 @@ impl Transfers {
                 }
                 n.prepared = true;
                 r.nodes[index] = n.clone();
-                self.update(id, |record| record.nodes = r.nodes.clone())?;
+                if n.directory {
+                    // A renamed folder moved the items below it too.
+                    self.update(id, |record| record.nodes = r.nodes.clone())?;
+                } else {
+                    self.update_node(id, index, &n)?;
+                }
             }
             if n.directory {
                 match b.target(&n).await? {
@@ -1115,7 +1103,7 @@ impl Transfers {
             } else {
                 if n.plan.source.is_none() {
                     n.plan.source = Some(b.source(&n.plan).await?);
-                    self.update(id, |r| r.nodes[index] = n.clone())?;
+                    self.update_node(id, index, &n)?;
                 }
                 if b.source(&n.plan).await? != *n.plan.source.as_ref().unwrap() {
                     return Err(Msg::NATIVE_TRANSFER_QUEUE_SOURCE_SIZE_OR_MODIFICATION_TIME.into());
@@ -1158,7 +1146,7 @@ impl Transfers {
                             "transferring"
                         }
                         .into();
-                        self.update(id, |r| r.nodes[index] = n.clone())?;
+                        self.update_node(id, index, &n)?;
                         let base: u64 = r
                             .nodes
                             .iter()
@@ -1200,7 +1188,7 @@ impl Transfers {
                     check_cancel(&cancelled)?;
                     if !r.legacy {
                         n.state = "committing".into();
-                        self.update(id, |r| r.nodes[index] = n.clone())?;
+                        self.update_node(id, index, &n)?;
                         committing.store(true, std::sync::atomic::Ordering::SeqCst);
                         let result = b.commit(&n).await;
                         committing.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -1209,11 +1197,8 @@ impl Transfers {
                 }
             }
             n.state = "completed".into();
-            r.nodes[index] = n.clone();
-            self.update(id, |r| {
-                r.nodes[index] = n;
-                refresh(r);
-            })?;
+            self.update_node(id, index, &n)?;
+            r.nodes[index] = n;
         }
         Ok(())
     }

@@ -33,7 +33,12 @@ pub async fn open(connections: &Connections, id: &str) -> Result<SftpSession> {
             .request_subsystem(true, "sftp")
             .await
             .map_err(failure)?;
-        SftpSession::new(channel.into_stream())
+        // 1MiB of writes on the way, as the receiving window allows for reads (`ssh/route.rs`).
+        let config = russh_sftp::client::Config {
+            max_concurrent_writes: 32,
+            ..Default::default()
+        };
+        SftpSession::new_with_config(channel.into_stream(), config)
             .await
             .map_err(failure)
     })
@@ -288,11 +293,13 @@ pub(crate) async fn resumed(
     let total = original.size;
     let mut buffer = vec![0; 65536];
     if plan.upload {
-        if s.symlink_metadata(&plan.remote).await.is_ok() {
+        let temp = format!("{}.dachsterm-{}.part", plan.remote, plan.view.id);
+        let (target, existing) =
+            tokio::join!(s.symlink_metadata(&plan.remote), s.symlink_metadata(&temp));
+        if target.is_ok() {
             return Err(Msg::NATIVE_SFTP_TARGET_FILE_ALREADY_EXISTS_NOT.into());
         }
-        let temp = format!("{}.dachsterm-{}.part", plan.remote, plan.view.id);
-        let existing = s.symlink_metadata(&temp).await;
+        let exists = existing.is_ok();
         let offset = match existing {
             Ok(m) => {
                 if !m.file_type().is_file() {
@@ -312,7 +319,6 @@ pub(crate) async fn resumed(
             return Err(Msg::NATIVE_SFTP_THE_PARTIAL_FILE_IS_LARGER.into());
         }
         let mut input = tokio::fs::File::open(&plan.local).await.map_err(failure)?;
-        let exists = s.symlink_metadata(&temp).await.is_ok();
         if exists {
             let mut check = s.open(&temp).await.map_err(failure)?;
             prefix(&mut input, &mut check, offset).await?;

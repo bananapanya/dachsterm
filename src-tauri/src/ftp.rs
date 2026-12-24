@@ -3,6 +3,7 @@ use crate::ui_text::MessageKey as Msg;
 use std::{sync::Arc, time::Duration};
 use suppaftp::{
     tokio::{AsyncRustlsConnector, AsyncRustlsFtpStream},
+    tokio_rustls::rustls::ClientConfig,
     types::FileType,
 };
 use tokio::{io::AsyncReadExt, sync::watch};
@@ -11,6 +12,9 @@ pub type Stream = AsyncRustlsFtpStream;
 pub struct Session {
     pub profile: Profile,
     secret: Zeroizing<String>,
+    /// Read once: a folder transfer logs in many times per file, and the PC's certificates are
+    /// slow to load.
+    tls: tokio::sync::OnceCell<Arc<ClientConfig>>,
 }
 #[derive(Debug)]
 struct Encoding(String);
@@ -68,45 +72,12 @@ impl Session {
                 .map_err(failure)?;
             ftp.set_passive_nat_workaround(true); // Data peer must be the control peer, never the supplied PASV host.
             if self.profile.protocol == "ftps" {
-                let mut roots = suppaftp::tokio_rustls::rustls::RootCertStore::empty();
-                let native = tokio::task::spawn_blocking(rustls_native_certs::load_native_certs)
-                    .await
-                    .map_err(failure)?;
-                roots.add_parsable_certificates(native.certs);
-                if !self.profile.tls_ca_path.is_empty() {
-                    let file = tokio::fs::File::open(&self.profile.tls_ca_path)
-                        .await
-                        .map_err(|_| Msg::NATIVE_FTP_UNABLE_TO_READ_TLS_CA.text())?;
-                    let mut cert = Vec::new();
-                    file.take(1024 * 1024 + 1)
-                        .read_to_end(&mut cert)
-                        .await
-                        .map_err(failure)?;
-                    if cert.len() > 1024 * 1024 {
-                        return Err(Msg::NATIVE_FTP_TLS_CA_FILE_IS_TOO.into());
-                    }
-                    use suppaftp::tokio_rustls::rustls::pki_types::{
-                        CertificateDer, pem::PemObject,
-                    };
-                    let certificates = CertificateDer::pem_slice_iter(&cert)
-                        .collect::<std::result::Result<Vec<_>, _>>()
-                        .map_err(|_| Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_FORMAT_ERROR.text())?;
-                    if certificates.is_empty() {
-                        return Err(Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_IS_MISSING.into());
-                    }
-                    for certificate in certificates {
-                        roots
-                            .add(certificate)
-                            .map_err(|_| Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_FORMAT_ERROR.text())?;
-                    }
-                }
-                if roots.is_empty() {
-                    return Err(Msg::NATIVE_FTP_FAILED_TO_LOAD_TRUSTED_TLS.into());
-                }
-                let config = suppaftp::tokio_rustls::rustls::ClientConfig::builder()
-                    .with_root_certificates(roots)
-                    .with_no_client_auth();
-                let connector = suppaftp::tokio_rustls::TlsConnector::from(Arc::new(config));
+                let config = self
+                    .tls
+                    .get_or_try_init(|| self.tls_config())
+                    .await?
+                    .clone();
+                let connector = suppaftp::tokio_rustls::TlsConnector::from(config);
                 ftp = ftp
                     .into_secure(AsyncRustlsConnector::from(connector), &self.profile.host)
                     .await
@@ -133,6 +104,45 @@ impl Session {
         .await
         .map_err(|_| Msg::NATIVE_FTP_FTP_CONNECTION_TIMED_OUT.text())?
     }
+    async fn tls_config(&self) -> Result<Arc<ClientConfig>> {
+        let mut roots = suppaftp::tokio_rustls::rustls::RootCertStore::empty();
+        let native = tokio::task::spawn_blocking(rustls_native_certs::load_native_certs)
+            .await
+            .map_err(failure)?;
+        roots.add_parsable_certificates(native.certs);
+        if !self.profile.tls_ca_path.is_empty() {
+            let file = tokio::fs::File::open(&self.profile.tls_ca_path)
+                .await
+                .map_err(|_| Msg::NATIVE_FTP_UNABLE_TO_READ_TLS_CA.text())?;
+            let mut cert = Vec::new();
+            file.take(1024 * 1024 + 1)
+                .read_to_end(&mut cert)
+                .await
+                .map_err(failure)?;
+            if cert.len() > 1024 * 1024 {
+                return Err(Msg::NATIVE_FTP_TLS_CA_FILE_IS_TOO.into());
+            }
+            use suppaftp::tokio_rustls::rustls::pki_types::{CertificateDer, pem::PemObject};
+            let certificates = CertificateDer::pem_slice_iter(&cert)
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(|_| Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_FORMAT_ERROR.text())?;
+            if certificates.is_empty() {
+                return Err(Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_IS_MISSING.into());
+            }
+            for certificate in certificates {
+                roots
+                    .add(certificate)
+                    .map_err(|_| Msg::NATIVE_FTP_TLS_CA_CERTIFICATE_FORMAT_ERROR.text())?;
+            }
+        }
+        if roots.is_empty() {
+            return Err(Msg::NATIVE_FTP_FAILED_TO_LOAD_TRUSTED_TLS.into());
+        }
+        let config = ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        Ok(Arc::new(config))
+    }
 }
 pub async fn run(
     manager: Arc<crate::ssh::Connections>,
@@ -146,6 +156,7 @@ pub async fn run(
     let session = Arc::new(Session {
         profile: profile.clone(),
         secret,
+        tls: Default::default(),
     });
     let mut ftp = session.open().await?;
     manager.ftp.lock().unwrap().insert(id.clone(), session);
