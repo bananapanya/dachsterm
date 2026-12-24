@@ -35,6 +35,11 @@ export type CertificateBinding = {
   passwordVariable: string;
 };
 export const variablesChanged = 'dachsterm-api-variables';
+/**
+ * A request was sent: it may have set variables or cookies and is in the history. The collections'
+ * files are as they were, so `dachsterm-api-changed`, which reads all of them again, is not sent.
+ */
+export const requestSent = 'dachsterm-api-sent';
 const selected = new Map<string, string>();
 // Choices saved by an earlier run wait here until that collection's environments are read.
 const remembered = rememberedEnvironments();
@@ -85,12 +90,14 @@ export function useVariableState(root: string, path: string) {
     };
     refresh();
     window.addEventListener(variablesChanged, refresh);
+    window.addEventListener(requestSent, refresh);
     window.addEventListener('dachsterm-api-changed', refresh);
     window.addEventListener('dachsterm-api-reread', refresh);
     window.addEventListener('focus', refresh);
     return () => {
       generation++;
       window.removeEventListener(variablesChanged, refresh);
+      window.removeEventListener(requestSent, refresh);
       window.removeEventListener('dachsterm-api-changed', refresh);
       window.removeEventListener('dachsterm-api-reread', refresh);
       window.removeEventListener('focus', refresh);

@@ -383,9 +383,11 @@ export function useChatTabs({
         )
       );
     },
-    renderCell: (tab: ChatRef) => {
-      const chat = find(tab);
-      return chat && <ChatCell session={chat.session} again={() => open(chat.session)} />;
+    renderCell: (tab: ChatRef, visible: boolean) => {
+      const session = find(tab)?.session;
+      return (
+        session && <ChatCell session={session} again={() => open(session)} visible={visible} />
+      );
     },
   };
 }

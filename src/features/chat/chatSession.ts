@@ -236,9 +236,9 @@ export class ChatSession {
     channel.onmessage = (event) => {
       if (this.reading !== token) return;
       if (event.kind === 'ended' && event.reason === 'disconnected') return this.lost();
-      this.state = applyChatEvent(this.state, event);
-      if (event.kind === 'textDelta' || event.kind === 'thinkingDelta') this.notifier.soon();
-      else this.notifier.now();
+      const before = this.state;
+      this.state = applyChatEvent(before, event);
+      this.notifier.after(before, this.state);
       if (event.kind === 'logFull') void this.continueChat();
       this.moves.saw(event);
       // Codex names its models only in a chat; the settings offer the last list (AC.6).

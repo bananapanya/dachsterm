@@ -13,6 +13,7 @@ import {
 } from '../collections/model';
 import { readCollections } from '../collections/useCollections';
 import { requests } from '../runner/model';
+import { requestSent } from '../variables/state';
 import './measurementSources.css';
 
 type Source = 'collections' | 'history';
@@ -50,7 +51,11 @@ export function MeasurementSourcePicker({
   useEffect(() => {
     const refresh = () => setRevision((n) => n + 1);
     window.addEventListener('dachsterm-api-changed', refresh);
-    return () => window.removeEventListener('dachsterm-api-changed', refresh);
+    window.addEventListener(requestSent, refresh);
+    return () => {
+      window.removeEventListener('dachsterm-api-changed', refresh);
+      window.removeEventListener(requestSent, refresh);
+    };
   }, []);
   useEffect(() => {
     let alive = true;

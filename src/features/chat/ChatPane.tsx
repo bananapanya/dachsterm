@@ -29,6 +29,8 @@ const waiting: Partial<Record<ChatPhase, string>> = {
   },
 };
 
+const unfollowed = () => () => {};
+
 /** How long the turn has run, once that is worth saying. It counts on by itself. */
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now());
@@ -45,14 +47,17 @@ export function ChatPane({
   session,
   again,
   cards,
+  visible = true,
 }: {
   session: ChatSession;
   /** Opens another chat in the same place and folder; a window of its own has no tabs for it. */
   again?: () => void;
   /** What the chat's own login asks besides logging in: a key signature or Git credential. */
   cards?: ReactNode;
+  /** A tab behind another draws nothing as the chat goes on. It is drawn once when it is shown. */
+  visible?: boolean;
 }) {
-  const chat = useSyncExternalStore(session.subscribe, session.snapshot);
+  const chat = useSyncExternalStore(visible ? session.subscribe : unfollowed, session.snapshot);
   const link = useSyncExternalStore(session.link.subscribe, session.link.snapshot);
   const { find: finding } = useSyncExternalStore(session.view.subscribe, session.view.snapshot);
   const pane = useRef<HTMLElement>(null);
