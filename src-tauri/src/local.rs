@@ -359,6 +359,8 @@ pub async fn local_open(
         .cloned()
         .chain(agent_env.into_iter().flatten())
         .collect();
+    // Before the member is tied to this tab: the channel drops members whose tab is not present.
+    let starting = locals.starting(&id)?;
     if let Some(member) = channel {
         env.extend(crate::agent_channel::commands::local_env(
             &agent_channel,
@@ -372,7 +374,6 @@ pub async fn local_open(
         c.tab
     });
     tauri::async_runtime::spawn_blocking(move || {
-        let starting = locals.starting(&id)?;
         let pair = native_pty_system()
             .openpty(dimensions)
             .map_err(|_| Msg::NATIVE_LOCAL_FAILED_TO_CREATE_LOCAL_PTY.text())?;

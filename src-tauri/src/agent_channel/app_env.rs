@@ -22,7 +22,7 @@ impl Environment for AppEnv {
         let state = self.app.state::<AppState>();
         match link {
             LinkKey::Waiting => true,
-            LinkKey::Local(terminal) => state.locals.control(terminal).is_ok(),
+            LinkKey::Local(terminal) => state.locals.present(terminal),
             LinkKey::Ssh(connection) => state.connections.handle(connection).is_ok(),
         }
     }
