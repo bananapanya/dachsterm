@@ -84,58 +84,19 @@ const macMaster = await (async () => {
     .toBuffer();
 })();
 const macPng = (size) => sharp(macMaster).resize(size, size).png().toBuffer();
-// Finder draws PNG data in the icp4/icp5/icp6 slots as noise, so the 16 and 32 pixel images use
-// the ARGB slots and the larger ones the PNG slots, the same layout iconutil writes.
-async function argb(size) {
-  const raw = await sharp(macMaster).resize(size, size).ensureAlpha().raw().toBuffer();
-  const pixels = size * size;
-  const encoded = [Buffer.from('ARGB')];
-  // Straight (not premultiplied) alpha, one plane per channel in A, R, G, B order.
-  for (const channel of [3, 0, 1, 2]) {
-    const plane = Buffer.alloc(pixels);
-    for (let i = 0; i < pixels; i++) plane[i] = raw[i * 4 + channel];
-    encoded.push(packBits(plane));
-  }
-  return Buffer.concat(encoded);
-}
-// The icns run-length code: 0x00-0x7f copies the next n+1 bytes, 0x80-0xff repeats the next byte
-// n-0x80+3 times.
-function packBits(plane) {
-  const out = [];
-  let i = 0;
-  while (i < plane.length) {
-    let run = 1;
-    while (run < 130 && i + run < plane.length && plane[i + run] === plane[i]) run++;
-    if (run >= 3) {
-      out.push(0x80 + run - 3, plane[i]);
-      i += run;
-      continue;
-    }
-    const start = i;
-    while (
-      i < plane.length &&
-      i - start < 128 &&
-      !(plane[i] === plane[i + 1] && plane[i] === plane[i + 2])
-    )
-      i++;
-    out.push(i - start - 1, ...plane.subarray(start, i));
-  }
-  return Buffer.from(out);
-}
+// No 16 or 32 pixel images: macOS 26 and later puts those on a grey plate, but scales a larger one
+// down without it. They must not go in the icp4/icp5/icp6 slots either, where Finder draws noise.
 const chunks = await Promise.all(
   [
-    ['ic04', 16, argb],
-    ['ic05', 32, argb],
-    ['ic11', 32, macPng],
-    ['ic12', 64, macPng],
-    ['ic07', 128, macPng],
-    ['ic13', 256, macPng],
-    ['ic08', 256, macPng],
-    ['ic14', 512, macPng],
-    ['ic09', 512, macPng],
-    ['ic10', 1024, macPng],
-  ].map(async ([type, size, encode]) => {
-    const buffer = await encode(size);
+    ['ic12', 64],
+    ['ic07', 128],
+    ['ic13', 256],
+    ['ic08', 256],
+    ['ic14', 512],
+    ['ic09', 512],
+    ['ic10', 1024],
+  ].map(async ([type, size]) => {
+    const buffer = await macPng(size);
     const head = Buffer.alloc(8);
     head.write(type);
     head.writeUInt32BE(buffer.length + 8, 4);

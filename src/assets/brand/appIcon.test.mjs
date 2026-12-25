@@ -3,19 +3,16 @@ import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
-// Finder draws PNG data in the icp4/icp5/icp6 slots as noise, so the small sizes must use the
-// ARGB slots. Pixel sizes per slot follow the icns format.
+// Pixel sizes per slot follow the icns format. The 16 and 32 pixel slots stay out: macOS 26 and
+// later puts those images on a grey plate. Finder draws the icp4/icp5/icp6 slots as noise.
 const slots = {
-  ic04: { size: 16, format: 'ARGB' },
-  ic05: { size: 32, format: 'ARGB' },
-  ic11: { size: 32, format: 'PNG' },
-  ic12: { size: 64, format: 'PNG' },
-  ic07: { size: 128, format: 'PNG' },
-  ic13: { size: 256, format: 'PNG' },
-  ic08: { size: 256, format: 'PNG' },
-  ic14: { size: 512, format: 'PNG' },
-  ic09: { size: 512, format: 'PNG' },
-  ic10: { size: 1024, format: 'PNG' },
+  ic12: 64,
+  ic07: 128,
+  ic13: 256,
+  ic08: 256,
+  ic14: 512,
+  ic09: 512,
+  ic10: 1024,
 };
 
 function chunks(file) {
@@ -31,23 +28,6 @@ function chunks(file) {
   return found;
 }
 
-// The icns run-length code: 0x00-0x7f copies the next n+1 bytes, 0x80-0xff repeats the next byte
-// n-0x80+3 times.
-function unpackedLength(body) {
-  let length = 0;
-  for (let i = 0; i < body.length;) {
-    const control = body[i];
-    if (control < 0x80) {
-      length += control + 1;
-      i += control + 2;
-    } else {
-      length += control - 0x80 + 3;
-      i += 2;
-    }
-  }
-  return length;
-}
-
 describe('macOS app icon', () => {
   const file = readFileSync(new URL('../../../src-tauri/icons/icon.icns', import.meta.url));
   const found = chunks(file);
@@ -60,14 +40,9 @@ describe('macOS app icon', () => {
 
   it('stores each image at the size its slot declares', () => {
     for (const { type, body } of found) {
-      const { size, format } = slots[type];
-      if (format === 'ARGB') {
-        expect(body.toString('latin1', 0, 4), type).toBe('ARGB');
-        expect(unpackedLength(body.subarray(4)), type).toBe(size * size * 4);
-      } else {
-        expect(body.subarray(1, 4).toString('latin1'), type).toBe('PNG');
-        expect([body.readUInt32BE(16), body.readUInt32BE(20)], type).toEqual([size, size]);
-      }
+      const size = slots[type];
+      expect(body.subarray(1, 4).toString('latin1'), type).toBe('PNG');
+      expect([body.readUInt32BE(16), body.readUInt32BE(20)], type).toEqual([size, size]);
     }
   });
 
