@@ -11,7 +11,8 @@ export default ts.config(
       'src-tauri/gen/**',
       'test-results/**',
       'test-results-native/**',
-      // A local tool's working files, which git ignores too.
+      // Local tools and their working files, which git ignores too.
+      '.tools/**',
       '.github/modernize/**',
     ],
   },
