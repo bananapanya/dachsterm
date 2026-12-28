@@ -3242,7 +3242,7 @@
       "version": "0.41.0",
       "license": "MPL-2.0",
       "repository": "https://github.com/servo/stylo",
-      "licenseTextsFound": 0
+      "licenseTextsFound": 2
     },
     {
       "ecosystem": "cargo",
@@ -4981,5 +4981,5 @@
       "licenseTextsFound": 2
     }
   ],
-  "missingLicenseTexts": 1
+  "missingLicenseTexts": 0
 }
