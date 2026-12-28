@@ -68,7 +68,10 @@ try {
   for (let tab = 1; tab <= TABS; tab++) {
     await openRunClose(app.page, line, tab);
     const pid = (await started()).at(-1);
-    // Otherwise the tab ended because its program did, which proves nothing.
+    // Otherwise the tab ended because its program did, which proves nothing. The shell writes the
+    // pid as it forks, so on a busy machine `ps` can still show the shell for a moment.
+    for (let i = 0; i < 40 && /zsh|bash/.test(state(pid)); i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
     assert.match(state(pid), /sleep 600/, 'the background program ended with the tab');
   }
   console.log(`PASS ${TABS} closed tabs gave their places back while their programs ran on`);
