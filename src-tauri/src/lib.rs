@@ -1,13 +1,3 @@
-// Tauri embeds the common-controls v6 manifest in binaries. Cargo builds the
-// lib unit-test harness separately, and its dialog imports need the same manifest.
-#[cfg(all(test, windows, target_env = "msvc"))]
-#[link(
-    name = "resource.lib",
-    kind = "static",
-    modifiers = "+verbatim,-bundle"
-)]
-unsafe extern "C" {}
-
 use crate::ui_text::MessageKey as Msg;
 pub mod agent_channel;
 mod agent_filter;
