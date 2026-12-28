@@ -143,6 +143,30 @@ try {
   await page.reload();
   await expect(page.getByRole('searchbox', { name: '세션 검색' })).toBeVisible();
   pass('reload brings the app page back and locators work again');
+
+  // The system glass sits behind the web view. AppKit lays both out on every resize, and a reload
+  // loads the page over the custom protocol with the glass already in place.
+  const root = page.locator('html');
+  const glass = (on) =>
+    page.evaluate((value) => localStorage.setItem('dachsterm.appearance.glass', value), String(on));
+  await glass(true);
+  for (let round = 0; round < 3; round++) {
+    await page.reload();
+    await expect(root).toHaveAttribute('data-native-glass', 'true');
+    for (const [width, height] of [
+      [700, 520],
+      [1100, 760],
+      [1280, 820],
+    ]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height]);
+    }
+  }
+  await glass(false);
+  await page.reload();
+  await expect(root).toHaveAttribute('data-native-glass', 'false');
+  await expect(page.getByRole('searchbox', { name: '세션 검색' })).toBeVisible();
+  pass('window glass survives reloads and resizes, and turns off');
 } finally {
   await stop();
   rmSync(directory, { recursive: true, force: true });

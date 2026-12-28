@@ -59,9 +59,9 @@ pub fn data_store(directory: &std::ffi::OsStr) -> [u8; 16] {
 /// Opens the main window of a test run with its own web store.
 pub fn open_main(app: &AppHandle) -> tauri::Result<()> {
     let config = &app.config().app.windows[0];
-    if let (false, Some(store)) = (config.create, config.data_store_identifier) {
+    if let (false, Some(store)) = (config.create, config.profile_identifier) {
         tauri::WebviewWindowBuilder::from_config(app, config)?
-            .data_store_identifier(store)
+            .profile_identifier(store)
             .build()?;
     }
     Ok(())

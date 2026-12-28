@@ -19,6 +19,8 @@ use std::{
 };
 use tauri::{State, ipc::Channel};
 use tokio::sync::{Notify, mpsc, watch};
+#[cfg(any(windows, test))]
+mod pwsh;
 mod starting;
 
 #[derive(Clone, Serialize)]
@@ -212,17 +214,14 @@ pub async fn local_targets(state: State<'_, AppState>) -> Result<Catalog> {
                 .ok_or(Msg::NATIVE_LOCAL_COULD_NOT_FIND_WINDOWS_PATH.text())?,
         );
         let system = root.join("System32");
-        if let Some(pf) = std::env::var_os("ProgramFiles") {
-            let pwsh = PathBuf::from(pf).join("PowerShell/7/pwsh.exe");
-            if pwsh.is_file() {
-                targets.push(target(
-                    "pwsh",
-                    "PowerShell 7",
-                    "shell",
-                    pwsh,
-                    &["-NoLogo", "-NoExit", "-Command", POWERSHELL_FOLLOW],
-                ));
-            }
+        if let Some(pwsh) = pwsh::find() {
+            targets.push(target(
+                "pwsh",
+                "PowerShell 7",
+                "shell",
+                pwsh,
+                &["-NoLogo", "-NoExit", "-Command", POWERSHELL_FOLLOW],
+            ));
         }
         targets.push(target(
             "powershell",

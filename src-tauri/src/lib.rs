@@ -1,13 +1,3 @@
-// Tauri embeds the common-controls v6 manifest in binaries. Cargo builds the
-// lib unit-test harness separately, and its dialog imports need the same manifest.
-#[cfg(all(test, windows, target_env = "msvc"))]
-#[link(
-    name = "resource.lib",
-    kind = "static",
-    modifiers = "+verbatim,-bundle"
-)]
-unsafe extern "C" {}
-
 use crate::ui_text::MessageKey as Msg;
 pub mod agent_channel;
 mod agent_filter;
@@ -165,8 +155,8 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             {
                 let window = &mut context.config_mut().app.windows[0];
-                window.data_store_identifier = Some(test_channel::data_store(&directory));
-                // Tauri does not pass the store on from its configuration; setup opens the window.
+                window.profile_identifier = Some(test_channel::data_store(&directory));
+                // Setup opens the window with this store (`test_channel::open_main`).
                 window.create = false;
             }
             context.config_mut().app.windows[0].data_directory =

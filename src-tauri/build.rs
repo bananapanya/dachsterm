@@ -45,10 +45,6 @@ fn message_keys() {
     std::fs::write(out.join("message_keys.rs"), keys).expect("write message key identifiers");
 }
 fn main() {
-    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-        let out = std::env::var("OUT_DIR").expect("OUT_DIR");
-        println!("cargo:rustc-link-search=native={out}");
-    }
     message_keys();
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
