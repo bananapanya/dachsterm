@@ -239,9 +239,25 @@
     {
       "ecosystem": "cargo",
       "name": "bit-set",
+      "version": "0.11.1",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/contain-rs/bit-vec",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "bit-set",
       "version": "0.8.0",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/contain-rs/bit-set",
+      "licenseTextsFound": 2
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "bit-vec",
+      "version": "0.10.2",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/contain-rs/bit-vec",
       "licenseTextsFound": 2
     },
     {
@@ -358,14 +374,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "bs58",
-      "version": "0.5.1",
-      "license": "MIT/Apache-2.0",
-      "repository": "https://github.com/Nullus157/bs58-rs",
-      "licenseTextsFound": 2
-    },
-    {
-      "ecosystem": "cargo",
       "name": "bstr",
       "version": "1.14.0",
       "license": "MIT OR Apache-2.0",
@@ -423,7 +431,7 @@
     {
       "ecosystem": "cargo",
       "name": "cargo_metadata",
-      "version": "0.19.2",
+      "version": "0.23.1",
       "license": "MIT",
       "repository": "https://github.com/oli-obk/cargo_metadata",
       "licenseTextsFound": 1
@@ -439,7 +447,7 @@
     {
       "ecosystem": "cargo",
       "name": "cargo-platform",
-      "version": "0.1.9",
+      "version": "0.3.5",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/cargo",
       "licenseTextsFound": 2
@@ -499,14 +507,6 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/stream-ciphers",
       "licenseTextsFound": 2
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "chrono",
-      "version": "0.4.45",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/chronotope/chrono",
-      "licenseTextsFound": 1
     },
     {
       "ecosystem": "cargo",
@@ -743,7 +743,7 @@
     {
       "ecosystem": "cargo",
       "name": "cssparser",
-      "version": "0.37.0",
+      "version": "0.38.0",
       "license": "MPL-2.0",
       "repository": "https://github.com/servo/rust-cssparser",
       "licenseTextsFound": 1
@@ -999,7 +999,7 @@
     {
       "ecosystem": "cargo",
       "name": "dom_query",
-      "version": "0.28.0",
+      "version": "0.30.1",
       "license": "MIT",
       "repository": "https://github.com/niklak/dom_query",
       "licenseTextsFound": 1
@@ -1023,7 +1023,7 @@
     {
       "ecosystem": "cargo",
       "name": "drag",
-      "version": "2.1.1",
+      "version": "2.2.0",
       "license": "Apache-2.0 OR MIT",
       "repository": null,
       "licenseTextsFound": 2
@@ -1615,7 +1615,7 @@
     {
       "ecosystem": "cargo",
       "name": "html5ever",
-      "version": "0.39.0",
+      "version": "0.40.1",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/html5ever",
       "licenseTextsFound": 2
@@ -1691,14 +1691,6 @@
       "license": "MIT",
       "repository": "https://github.com/hyperium/hyper",
       "licenseTextsFound": 1
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "iana-time-zone",
-      "version": "0.1.65",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/strawlab/iana-time-zone",
-      "licenseTextsFound": 2
     },
     {
       "ecosystem": "cargo",
@@ -1927,7 +1919,7 @@
     {
       "ecosystem": "cargo",
       "name": "json-patch",
-      "version": "4.2.0",
+      "version": "5.0.0",
       "license": "MIT/Apache-2.0",
       "repository": "https://github.com/idubrov/json-patch",
       "licenseTextsFound": 2
@@ -1935,7 +1927,7 @@
     {
       "ecosystem": "cargo",
       "name": "jsonptr",
-      "version": "0.7.1",
+      "version": "0.8.2",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/chanced/jsonptr",
       "licenseTextsFound": 2
@@ -2095,7 +2087,7 @@
     {
       "ecosystem": "cargo",
       "name": "markup5ever",
-      "version": "0.39.0",
+      "version": "0.40.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/html5ever",
       "licenseTextsFound": 2
@@ -2207,7 +2199,7 @@
     {
       "ecosystem": "cargo",
       "name": "muda",
-      "version": "0.20.0",
+      "version": "0.22.3",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/muda",
       "licenseTextsFound": 3
@@ -2663,7 +2655,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_codegen",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "repository": "https://github.com/rust-phf/rust-phf",
       "licenseTextsFound": 1
@@ -2671,7 +2663,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_generator",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "repository": "https://github.com/rust-phf/rust-phf",
       "licenseTextsFound": 1
@@ -2679,7 +2671,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_macros",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "repository": "https://github.com/rust-phf/rust-phf",
       "licenseTextsFound": 1
@@ -2687,7 +2679,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_shared",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "repository": "https://github.com/rust-phf/rust-phf",
       "licenseTextsFound": 1
@@ -2695,7 +2687,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "repository": "https://github.com/rust-phf/rust-phf",
       "licenseTextsFound": 1
@@ -3206,22 +3198,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "schemars",
-      "version": "0.9.0",
-      "license": "MIT",
-      "repository": "https://github.com/GREsau/schemars",
-      "licenseTextsFound": 1
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "schemars",
-      "version": "1.2.3",
-      "license": "MIT",
-      "repository": "https://github.com/GREsau/schemars",
-      "licenseTextsFound": 1
-    },
-    {
-      "ecosystem": "cargo",
       "name": "scopeguard",
       "version": "1.2.0",
       "license": "MIT OR Apache-2.0",
@@ -3263,10 +3239,10 @@
     {
       "ecosystem": "cargo",
       "name": "selectors",
-      "version": "0.38.0",
+      "version": "0.41.0",
       "license": "MPL-2.0",
       "repository": "https://github.com/servo/stylo",
-      "licenseTextsFound": 2
+      "licenseTextsFound": 0
     },
     {
       "ecosystem": "cargo",
@@ -3407,7 +3383,7 @@
     {
       "ecosystem": "cargo",
       "name": "servo_arc",
-      "version": "0.4.3",
+      "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/stylo",
       "licenseTextsFound": 2
@@ -3542,14 +3518,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "softbuffer",
-      "version": "0.4.8",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/rust-windowing/softbuffer",
-      "licenseTextsFound": 2
-    },
-    {
-      "ecosystem": "cargo",
       "name": "spki",
       "version": "0.8.1",
       "license": "Apache-2.0 OR MIT",
@@ -3615,7 +3583,7 @@
     {
       "ecosystem": "cargo",
       "name": "string_cache_codegen",
-      "version": "0.6.1",
+      "version": "0.11.2",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/string-cache",
       "licenseTextsFound": 2
@@ -3623,7 +3591,7 @@
     {
       "ecosystem": "cargo",
       "name": "string_cache",
-      "version": "0.9.0",
+      "version": "0.11.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/string-cache",
       "licenseTextsFound": 2
@@ -3719,7 +3687,7 @@
     {
       "ecosystem": "cargo",
       "name": "tao",
-      "version": "0.37.2",
+      "version": "0.38.0",
       "license": "Apache-2.0",
       "repository": "https://github.com/tauri-apps/tao",
       "licenseTextsFound": 2
@@ -3735,7 +3703,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-build",
-      "version": "2.7.4",
+      "version": "2.8.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 2
@@ -3743,7 +3711,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-codegen",
-      "version": "2.7.4",
+      "version": "2.8.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 2
@@ -3751,7 +3719,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-macros",
-      "version": "2.7.4",
+      "version": "2.8.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 2
@@ -3775,7 +3743,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-plugin",
-      "version": "2.7.2",
+      "version": "2.8.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 1
@@ -3783,7 +3751,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-runtime-wry",
-      "version": "2.12.3",
+      "version": "2.14.0",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 2
@@ -3791,7 +3759,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-runtime",
-      "version": "2.12.2",
+      "version": "2.13.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 2
@@ -3799,7 +3767,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-utils",
-      "version": "2.10.2",
+      "version": "2.11.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 2
@@ -3823,7 +3791,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri",
-      "version": "2.12.5",
+      "version": "2.13.1",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/tauri",
       "licenseTextsFound": 2
@@ -3915,14 +3883,6 @@
       "license": "Unicode-3.0",
       "repository": "https://github.com/unicode-org/icu4x",
       "licenseTextsFound": 1
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "tinyvec",
-      "version": "1.13.3",
-      "license": "Zlib OR Apache-2.0 OR MIT",
-      "repository": "https://github.com/Lokathor/tinyvec",
-      "licenseTextsFound": 3
     },
     {
       "ecosystem": "cargo",
@@ -4063,7 +4023,7 @@
     {
       "ecosystem": "cargo",
       "name": "tray-icon",
-      "version": "0.25.1",
+      "version": "0.27.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/tauri-apps/tray-icon",
       "licenseTextsFound": 3
@@ -4255,7 +4215,7 @@
     {
       "ecosystem": "cargo",
       "name": "web_atoms",
-      "version": "0.2.6",
+      "version": "0.3.0",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/servo/html5ever",
       "licenseTextsFound": 2
@@ -4607,7 +4567,7 @@
     {
       "ecosystem": "cargo",
       "name": "wry",
-      "version": "0.57.1",
+      "version": "0.58.2",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/tauri-apps/wry",
       "licenseTextsFound": 3
@@ -4799,10 +4759,10 @@
     {
       "ecosystem": "npm",
       "name": "@tauri-apps/api",
-      "version": "2.12.4",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
       "repository": null,
-      "licenseTextsFound": 3
+      "licenseTextsFound": 2
     },
     {
       "ecosystem": "npm",
@@ -5021,5 +4981,5 @@
       "licenseTextsFound": 2
     }
   ],
-  "missingLicenseTexts": 0
+  "missingLicenseTexts": 1
 }

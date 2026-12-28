@@ -1,11 +1,4 @@
 {
   "npm": [],
-  "cargo": [
-    {
-      "id": "RUSTSEC-2026-0543",
-      "package": "chrono",
-      "reason": "Unmaintained notice, not a vulnerability, and chrono is not compiled into the app: cargo tree finds it for neither released target. cargo metadata, which the audit reads, still lists it as an optional dependency of serde_with, and russh-util uses it on wasm only. Remove when both drop it.",
-      "review": "2027-03-22"
-    }
-  ]
+  "cargo": []
 }

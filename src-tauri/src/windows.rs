@@ -181,8 +181,8 @@ pub fn open_window(
     // Test runs keep every window out of the person's way (debug builds only), and their windows
     // share one web store.
     #[cfg(all(debug_assertions, target_os = "macos"))]
-    let builder = match app.config().app.windows[0].data_store_identifier {
-        Some(store) => builder.data_store_identifier(store),
+    let builder = match app.config().app.windows[0].profile_identifier {
+        Some(store) => builder.profile_identifier(store),
         None => builder,
     }
     .focused(crate::test_channel::port().is_none());
