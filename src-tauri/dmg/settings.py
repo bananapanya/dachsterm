@@ -15,7 +15,7 @@ background = os.path.join(here, 'background.tiff')
 
 # The bounds include the title bar and the status bar Finder on macOS 27 shows even with
 # show_status_bar off, so the 660x400-point background clears both.
-window_rect = ((200, 120), (660, 462))
+window_rect = ((180, 120), (660, 462))
 default_view = 'icon-view'
 show_status_bar = False
 show_tab_view = False
@@ -25,4 +25,4 @@ show_sidebar = False
 icon_size = 128
 text_size = 13
 arrange_by = None
-icon_locations = {os.path.basename(app): (170, 190), 'Applications': (490, 190)}
+icon_locations = {os.path.basename(app): (160, 202), 'Applications': (500, 202)}
