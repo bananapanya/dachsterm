@@ -1,10 +1,15 @@
 # DachsTerm 진행 현황
 
-- 마지막 갱신: 2026-12-26
+- 마지막 갱신: 2026-12-28
 
 현재 상태와 남은 작업만 둔다. 지난 작업 경과는 git 이력에서 찾는다. Mac 항목의 정본은 [macos-readiness](verification/macos-readiness.md)와 [Mac 체크리스트](verification/macos-checklist.md)다.
 
 ## 현재 상태
+
+- **새 OS 대비(2026-12-28, `chore/os-readiness`)** — ① Windows: Microsoft Store·WinGet으로 설치한 PowerShell 7을 찾는다(`local/pwsh.rs`). 7.7부터 MSI 없이 MSIX만 나와 `Program Files`에는 없고 `%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe` 별칭만 생긴다. ② Tauri 2.13.1(tao 0.38.0, wry 0.58.2)·`drag` 2.2.0. `tauri-build` 2.8.1이 앱 리소스를 테스트 실행 파일에도 넣으므로 `lib.rs`·`build.rs`의 같은 우회 코드는 지웠다(남기면 Windows 테스트 링크가 중복 VERSION으로 실패). ③ CI 액션을 Node 24용으로 올리고, 배포 Mac 빌드를 `macos-26`에 고정했다. 링크한 SDK가 창 모양과 AppKit 동작을 정하므로 `macos-latest`가 바뀔 때 저절로 달라지지 않게 한다. macOS 27 SDK로 올리는 것은 화면을 확인하고 따로 정한다.
+  - 검증: [Mac 기록](verification/macos-readiness.md#새-os-대비). Windows 전체 CI(`77a81e58`, [52236484456](https://github.com/bananapanya/dachsterm/actions/runs/52236484456))는 Rust 1,243+103+1(25건 기본 제외)·web·ui 통과. Rust는 첫 시도에 `chat::tree` 테스트 1건이 PowerShell 시작을 30초 안에 받지 못해 실패했고 같은 커밋 재실행에서 통과했다. 기다리는 상한을 90초로 늘렸다.
+  - 대기: Windows 실제 앱(MSIX PowerShell 7 탭, Tauri 2.13.1로 `verify-windows.ps1 -Native`), 바뀐 `release.yml`의 리허설(`gh workflow run release.yml --ref dev`), macOS 27에서 유리를 켜고 창 가장자리를 손으로 끄는 확인(M.48).
+  - 지켜볼 것: tao #1414(macOS 26 이상에서 전체 화면을 나갔다 다시 들어갈 때 종료)와 wry #1988 수정은 병합됐지만 tao 0.38.0·wry 0.58.2에 없다. 다음 Tauri 갱신 때 들어왔는지 본다. `keyring`이 쓰는 파일 기반 Keychain API는 폐기 예정 표시만 있고 제거 날짜는 없다.
 
 - **에이전트 채널에서 시작 중인 탭이 빠지던 결함(2026-12-26, AW.10, `fix/channel-starting-tab`)** — 채널에 참여시켜 연 로컬 탭이 셸을 띄우는 동안 2초마다 도는 채널 점검에 걸리면, 닫힌 탭으로 여겨져 멤버와 토큰이 사라졌다(`11fb98a9`, v0.5.18부터). 멤버를 탭에 묶기 전에 탭 자리를 먼저 잡고, 채널은 시작 중인 탭도 있는 탭으로 본다(`Locals::present`). 재현: 셸 시작을 6초 늦춘 임시 빌드에서 `test:agent-channel`이 수정 전에는 실패하고 수정 후에는 통과했다.
   - 검증(Windows, 병합 전 작업 트리): `verify-windows.ps1 -Only rust` 통과(1,241+103+1, 25건 기본 제외). 디버그 빌드로 `test:agent-channel:ssh`를 네 갈래로 20회(수정 전에는 다른 검사와 겹친 20회 중 3회 실패)와 `test:agent-channel`·`test-workspace-native`·`test:local-conpty`·`test:git-start` 통과. Mac 실기기에서는 확인하지 않았다.
@@ -129,7 +134,7 @@
 
 ## 다음 첫 행동
 
-1. `gh run list`로 최신 `main` CI와 `dev`의 `macOS clippy` 결과를 확인한다. 실패하면 다른 작업보다 먼저 고친다. 그다음 Windows에서 v1.0.0의 성능 변경을 실제 앱으로 확인한다: `verify-windows.ps1 -Native`와 `npm run probe:engine`, 이전 버전에서 폴더 전송을 멈춘 뒤 1.0.0으로 올려 이어받기.
+1. `gh run list`로 최신 `main` CI와 `dev`의 `macOS clippy` 결과를 확인한다. 실패하면 다른 작업보다 먼저 고친다. 다음 태그 전에 `gh workflow run release.yml --ref dev`로 리허설한다(`release.yml`이 바뀌었다). 그다음 Windows에서 v1.0.0의 성능 변경을 실제 앱으로 확인한다: `verify-windows.ps1 -Native`와 `npm run probe:engine`, 이전 버전에서 폴더 전송을 멈춘 뒤 1.0.0으로 올려 이어받기.
 2. Windows에서 `npm run test:chat-native`(AC.12)와 `npm run test:chat-surface`(AC.13)를 실제 앱에서 확인한다(자동 게이트는 `main` CI에서 통과했고, 실제 앱은 Mac에서만 돌렸다. AC.13은 폴더 찾아보기 대화상자도 본다). `test:chat-surface`의 마지막 단계는 승인 거부를 쓰므로 `claude`가 2.1.16처럼 오래됐으면 CLI 오류로 실패한다. Mac에서 사람이 패키지 앱의 터미널 붙여넣기(R9)를 본다. Windows에서는 R1(exFAT USB로 받기)과 AltGr+N을 실제 장치로 본다.
 3. CG.7의 분리 전후 자동 입력은 Windows 디버그 앱(`261dd1fb`)의 `npm run test:connect`로 확인했다(PASS 8줄: 재생 출력에 응답하지 않음, Telnet 분리 창, 프록시·인증서·ProxyCommand, W.2). DX.9 실패 표시(종료 코드, 빈 줄·성공 제외)와 프롬프트 이동은 같은 커밋의 `npm run test:native`에서 통과했다. 실패 표시에서 에이전트에게 묻는 초안(IX.5)은 Windows 실제 앱에서 보지 않았다. Mac은 M.15·M.42에서 사람이 실패 표시와 초안 내용을 확인한다. CG.6은 수정 빌드에서 파일과 API 요청을 각각 편집하고 미저장 상태로 설치가 차단되는지 먼저 확인한다. 저장 뒤 Mac과 Windows(NSIS)에서 서명된 시험 패키지 설치·재시작·세션 정리를 확인한다. 0.5.8 → 0.5.9 앱 ID 변경에 따른 데이터 폴더 교체 검증도 남았다([app-updates](verification/app-updates.md)).
 4. MacBook에서 `mac-verify`로 [Mac 체크리스트](verification/macos-checklist.md)와 M.* 항목을 확인한다. 자동 검사로 볼 수 있는 것은 끝났고 사람 확인만 남았다. 우선순위: 한글 입력, 패키지 앱의 LAN 접속과 Finder 한글 파일 업로드, 우클릭 붙여넣기, 분리 창 `Cmd+W`.

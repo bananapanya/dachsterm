@@ -170,7 +170,8 @@ mod tests {
         let mut child = command.spawn().unwrap();
         let tree = Tree::of(&child);
         let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
-        let started = tokio::time::timeout(Duration::from_secs(30), lines.next_line()).await;
+        // Only a guard against a hang: PowerShell took over 30 seconds to start on a busy CI runner.
+        let started = tokio::time::timeout(Duration::from_secs(90), lines.next_line()).await;
         let grandchild: u32 = started.unwrap().unwrap().unwrap().trim().parse().unwrap();
         assert!(alive(grandchild));
         tree.end();
