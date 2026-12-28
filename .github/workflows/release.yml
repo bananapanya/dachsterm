@@ -31,13 +31,15 @@ jobs:
           - os: windows-latest
             bundles: nsis
           # The DMG is packed by scripts/build-dmg.sh below, which lays out its window.
-          - os: macos-latest
+          # A fixed version, not macos-latest: the SDK the app is linked with decides which AppKit
+          # behavior and look macOS gives it, so a newer one is a change to check on a Mac first.
+          - os: macos-26
             bundles: app
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -145,7 +147,7 @@ jobs:
           node scripts/update-release.mjs collect --out release --config src-tauri/tauri.release.conf.json
           if [ "$RUNNER_OS" = macOS ]; then cp target/release/bundle/dmg/*.dmg release/; fi
           ls -l release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ runner.os }}
           path: release
@@ -159,11 +161,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: release
