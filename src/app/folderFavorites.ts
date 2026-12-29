@@ -7,7 +7,9 @@ import {
 } from '../features/agents/agentHere';
 import { buildAgentCommand, type AgentChoice } from '../features/agents/agentOptions';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
+import { tr } from '../lib/i18n';
 import type { Profile } from '../lib/ipc';
+import { storedValue } from '../lib/storedValue';
 import type { FolderPlace } from '../lib/workspaceFolders';
 import type { Opening, TabPlace } from './tabOpening';
 import { samePlace } from './workspaceFolderItems';
@@ -24,7 +26,18 @@ export type FolderFavorite = {
   /** Empty for the login folder of a server, or the home folder of this PC. */
   folder: string;
   agent: AgentChoice & { program: AgentCommand };
+  /** One click opens a chat there instead of a terminal with the agent (AC.14). */
+  chat?: true;
 };
+
+/**
+ * This PC with no particular shell, as a favorite made for a chat has it. A terminal opened from it
+ * uses the first shell.
+ */
+export const thisPc: FolderPlace = { kind: 'local', targetId: 'pc' };
+/** A chat runs the agent on this PC or a server, never inside a WSL distribution. */
+export const canChat = (place: FolderPlace) =>
+  place.kind === 'saved' || !place.targetId.startsWith('wsl:');
 
 const storeKey = 'dachsterm.folderFavorites';
 export const MAX_FAVORITES = 30;
@@ -40,7 +53,7 @@ function placeFrom(value: unknown): FolderPlace | null {
 /** One stored entry, or null when any part of it cannot be used as it is. */
 function favoriteFrom(value: unknown): FolderFavorite | null {
   if (!value || typeof value !== 'object') return null;
-  const { id, name, place, folder, agent } = value as Record<string, unknown>;
+  const { id, name, place, folder, agent, chat } = value as Record<string, unknown>;
   const at = placeFrom(place);
   const program = (agent as { program?: unknown } | null)?.program;
   if (typeof id !== 'string' || !id || typeof name !== 'string' || favoriteNameProblem(name))
@@ -48,7 +61,14 @@ function favoriteFrom(value: unknown): FolderFavorite | null {
   if (!at || typeof folder !== 'string' || startFolderProblem(at.kind === 'saved', folder))
     return null;
   if (!isAgentCommand(program)) return null;
-  return { id, name, place: at, folder, agent: { ...choiceOf(program, agent), program } };
+  return {
+    id,
+    name,
+    place: at,
+    folder,
+    agent: { ...choiceOf(program, agent), program },
+    ...(chat === true && canChat(at) ? { chat } : {}),
+  };
 }
 
 /** The saved favorites; a damaged list reads as empty and an unusable entry is left out. */
@@ -89,7 +109,8 @@ export function withFavorite(
   const same = (f: FolderFavorite) =>
     samePlace(f.place, favorite.place) &&
     f.folder === favorite.folder &&
-    f.agent.program === favorite.agent.program;
+    f.agent.program === favorite.agent.program &&
+    !!f.chat === !!favorite.chat;
   const own = list.findIndex((f) => f.id === favorite.id);
   if (own >= 0)
     return list.map((f, i) => (i === own ? favorite : f)).filter((f, i) => i === own || !same(f));
@@ -97,6 +118,24 @@ export function withFavorite(
   if (at >= 0) return list.map((f, i) => (i === at ? { ...favorite, id: f.id } : f));
   return list.length >= MAX_FAVORITES ? null : [...list, favorite];
 }
+
+const store = storedValue(storeKey, readFavorites);
+export const useFavorites = store.use;
+
+/** Replaces the list everywhere it is shown; false when the storage refused it. */
+export function saveFavorites(list: readonly FolderFavorite[]): boolean {
+  if (!writeFavorites(list)) return false;
+  store.set([...list]);
+  return true;
+}
+/** Adds the favorite, or replaces the one it stands for; the reason when it was not kept. */
+export function keepFavorite(favorite: FolderFavorite): string | null {
+  const next = withFavorite(store.get(), favorite);
+  if (!next) return tr('tree.folderFavoriteFull', { max: MAX_FAVORITES });
+  return saveFavorites(next) ? null : tr('tree.folderFavoriteNotSaved');
+}
+export const dropFavorite = (id: string) =>
+  void saveFavorites(store.get().filter((f) => f.id !== id));
 
 /** The place a favorite opens on now, or null when its session or shell is gone. */
 export function tabPlaceOf(
@@ -109,7 +148,9 @@ export function tabPlaceOf(
     const profile = profiles.find((p) => p.id === place.profileId);
     return profile ? { kind: 'saved', profile } : null;
   }
-  const target = locals.find((t) => t.id === place.targetId);
+  const target = samePlace(place, thisPc)
+    ? locals.find((t) => t.kind === 'shell')
+    : locals.find((t) => t.id === place.targetId);
   return target ? { kind: 'local', target } : null;
 }
 
@@ -138,3 +179,31 @@ export function agentOpening(
 }
 
 export const favoriteCommand = (favorite: FolderFavorite) => buildAgentCommand(favorite.agent);
+
+/** What a new favorite starts from: a place and folder, and the agent of a chat that ran there. */
+export type FavoriteDraft = Pick<FolderFavorite, 'place' | 'folder'> &
+  Partial<Pick<FolderFavorite, 'agent'>>;
+
+/** What the connection tree does with a folder favorite outside of chats. */
+export type FavoriteActions = {
+  /** Starts the agent in a new terminal tab there, or null when its session or shell is gone. */
+  start(favorite: FolderFavorite): (() => void) | null;
+  /** Asks for the favorite's new folder, way to open and name. */
+  edit(favorite: FolderFavorite): void;
+  /** Asks for a folder to keep, starting from the one given. */
+  add(from?: FavoriteDraft): void;
+};
+
+/** How a favorite's place reads: its session's, distribution's or shell's name, or this PC. */
+export function placeNameOf(
+  place: FolderPlace,
+  profiles: readonly Profile[],
+  locals: readonly LocalTarget[] = [],
+): string {
+  if (samePlace(place, thisPc)) return tr('chat.chatSession.thisPc');
+  const name =
+    place.kind === 'saved'
+      ? profiles.find((p) => p.id === place.profileId)?.name
+      : locals.find((l) => l.id === place.targetId)?.name;
+  return name ?? tr('app.workspaceFolderItems.gone');
+}

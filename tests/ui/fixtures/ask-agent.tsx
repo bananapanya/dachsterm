@@ -109,7 +109,7 @@ function Harness() {
           aria-label={`채팅 ${i + 1}`}
           style={{ width: 900, height: 360, display: 'flex' }}
         >
-          <ChatPane session={c.session} again={() => {}} />
+          <ChatPane session={c.session} tab={{ again: () => {}, anew: () => {} }} />
         </section>
       ))}
       {asker.dialog}

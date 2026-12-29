@@ -1,5 +1,6 @@
 import { folderProblem } from '../../lib/shell';
 import { saveSetting } from '../../lib/saveSetting';
+import { readLaunch } from './chatPlaces';
 
 /** Recent chat folders by saved session ID, newest first. Only folders a chat was opened in. */
 export const chatFoldersKey = 'dachsterm.chatFolders';
@@ -29,6 +30,14 @@ function read(): Saved {
 }
 
 export const recentFolders = (profileId: string) => read()[profileId] ?? [];
+
+/** The recent folders of a saved session, or of this PC for null. */
+export const recentFoldersAt = (profileId: string | null) =>
+  profileId === null
+    ? [
+        ...new Set(readLaunch().recent.flatMap((w) => (w.kind === 'local' ? [w.folder] : []))),
+      ].filter(Boolean)
+    : recentFolders(profileId);
 
 /** Puts `folder` first for the session. The login folder (empty) is not worth remembering. */
 export function rememberFolder(profileId: string, folder: string) {

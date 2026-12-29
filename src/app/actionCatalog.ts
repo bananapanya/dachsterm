@@ -170,6 +170,11 @@ export const actionCatalog = [
     keys: { code: 'KeyA', shift: true },
     run: (c) => c.chats.toggleLauncher(),
   }),
+  titled('chat.chatOpenDialog.newChatInAFolder', {
+    id: 'chat.choose',
+    group: 'chat',
+    run: (c) => c.chats.choose(),
+  }),
   titled('app.shortcutList.moveToNextInputWait', {
     id: 'chat.nextAgent',
     group: 'chat',

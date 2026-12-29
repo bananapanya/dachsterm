@@ -50,6 +50,35 @@ function OpenChat({ chat, current, go }: { chat: Open; current: boolean; go: () 
   );
 }
 
+/** Folders a chat opens in with one click. */
+function Places({
+  title,
+  rows,
+  done,
+}: {
+  title: string;
+  rows: readonly (Described & { key: string; go(): void })[];
+  done(run: () => void): () => void;
+}) {
+  if (!rows.length) return null;
+  return (
+    <>
+      <h3>{title}</h3>
+      <ul aria-label={title}>
+        {rows.map((row) => (
+          <li key={row.key}>
+            <button type="button" className="chat-launch-row" onClick={done(row.go)}>
+              <strong>{row.title}</strong>
+              <span className="chat-launch-detail">{row.detail}</span>
+              <small className="chat-launch-program">{row.program}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** Waiting chats, counted on the title bar icon so they are seen with the popover closed. */
 function useWaiting(chats: readonly Open[]) {
   const read = () =>
@@ -75,6 +104,8 @@ export function ChatLauncher({
   launch,
   setLaunch,
   choices,
+  choose,
+  favorites,
   describe,
   openNew,
   openAt,
@@ -90,6 +121,10 @@ export function ChatLauncher({
   setLaunch(next: ChatLaunch): void;
   /** What can be fixed: the focused tab's workspace, then the recent ones. */
   choices: ChatWorkspace[];
+  /** Asks for the computer and folder of a new chat (AC.14). */
+  choose(): void;
+  /** The folder favorites a chat can open in. */
+  favorites: readonly (Described & { key: string; go(): void })[];
   describe(workspace: ChatWorkspace): Described | null;
   openNew(): void;
   openAt(workspace: ChatWorkspace): void;
@@ -124,9 +159,9 @@ export function ChatLauncher({
   const blocked = 'reason' in target;
   const { fixed } = launch;
   const fixedAt = fixed ? choices.findIndex((c) => sameWorkspace(c, fixed)) : -1;
-  const recent = launch.recent.flatMap((w) => {
+  const recent = launch.recent.flatMap((w, i) => {
     const described = describe(w);
-    return described ? [{ workspace: w, ...described }] : [];
+    return described ? [{ key: String(i), go: () => openAt(w), ...described }] : [];
   });
   const done = (run: () => void) => () => {
     setOpen(false);
@@ -188,6 +223,10 @@ export function ChatLauncher({
               </span>
             </span>
           </button>
+          <button type="button" className="chat-launch-row" onClick={done(choose)}>
+            <Icon name="folder" size={14} />
+            <span>{tr('app.chatLauncher.chooseFolder')}</span>
+          </button>
           <fieldset className="chat-launch-mode">
             <legend>{tr('settings.agents')}</legend>
             {chatPrograms.map((program) => (
@@ -244,26 +283,8 @@ export function ChatLauncher({
               })}
             </select>
           )}
-          {recent.length > 0 && (
-            <>
-              <h3>{tr('app.chatLauncher.recentWorkspace')}</h3>
-              <ul aria-label={tr('app.chatLauncher.recentWorkspace')}>
-                {recent.map((r, i) => (
-                  <li key={i}>
-                    <button
-                      type="button"
-                      className="chat-launch-row"
-                      onClick={done(() => openAt(r.workspace))}
-                    >
-                      <strong>{r.title}</strong>
-                      <span className="chat-launch-detail">{r.detail}</span>
-                      <small className="chat-launch-program">{r.program}</small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          <Places title={tr('app.chatLauncher.favorites')} rows={favorites} done={done} />
+          <Places title={tr('app.chatLauncher.recentWorkspace')} rows={recent} done={done} />
           <h3>{tr('app.chatLauncher.openChat')}</h3>
           {chats.length ? (
             <ul aria-label={tr('app.chatLauncher.openChat')}>

@@ -81,12 +81,15 @@ test('a file is named with @ and a command found by part of its name', async ({ 
   await expect(command).toBeEnabled();
   await prompt.fill('/');
   const commands = page.getByRole('listbox', { name: '명령' });
-  // Every command is in the list, which scrolls to the one chosen.
-  await expect(commands.getByRole('option')).toHaveCount(15);
+  // The chat's own commands come first, then every one of the agent's; the list scrolls to the
+  // one chosen.
+  await expect(commands.getByRole('option', { name: /skill-/ })).toHaveCount(12);
+  await expect(commands.getByRole('option').first()).toContainText('/new');
   await prompt.press('ArrowUp');
   await expect(commands.getByRole('option', { name: '/compact' })).toBeInViewport();
   await prompt.fill('/re');
   await expect(commands.getByRole('option')).toHaveText(['/review', '/code-review']);
+  // The chat has no context to show yet, so only the agent's command answers.
   await prompt.fill('/context');
   await expect(commands.getByRole('option')).toHaveText(['/compactShrink the context']);
 });

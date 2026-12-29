@@ -77,6 +77,8 @@ export type FolderMenuActions = {
   /** Absent where a chat has no tab to take its connection from. */
   openChat?(path: string): void;
   startAgent(path: string): void;
+  /** Asks how to keep the folder among the connection tree's favorites (AC.14). */
+  favorite?(path: string): void;
   /** Absent where files cannot be searched: FTP, and a window without the search tab. */
   search?(path: string): void;
   /**
@@ -126,6 +128,13 @@ export function folderMenu(tab: FolderTab, path: string, actions: FolderMenuActi
       run: () => openChat(path),
     });
   if (remote) items.push({ label: tr('tree.agent'), run: () => actions.startAgent(path) });
+  const { favorite } = actions;
+  if (favorite && (remote || localTargetOf(tab)))
+    items.push({
+      label: tr('app.folderActions.addFavorite'),
+      separated: true,
+      run: () => favorite(path),
+    });
   // A named folder's place is a saved session or a shell of this PC, as the recent folders use.
   const named = actions.workspaceFolder;
   if (named && (remote || localTargetOf(tab)))

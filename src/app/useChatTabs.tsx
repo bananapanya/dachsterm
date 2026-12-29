@@ -1,15 +1,13 @@
 import { tr } from '../lib/i18n';
-import { useEffect, useMemo, useState } from 'react';
-import {
-  forgetChat,
-  loadChatHistory,
-  originOf,
-  type ChatRecord,
-} from '../features/chat/chatHistory';
+import { useMemo, useState } from 'react';
 import { channelChosen } from '../features/agents/agentHere';
 import { rememberFolder } from '../features/chat/chatFolders';
-import { ChatOpenDialog } from '../features/chat/ChatOpenDialog';
-import { opensAsChat, startOfChat, useChatDefaults } from '../features/chat/chatDefaults';
+import {
+  opensAsChat,
+  startOfChat,
+  useChatDefaults,
+  type ChatStart,
+} from '../features/chat/chatDefaults';
 import {
   sameWorkspace,
   saveLaunch,
@@ -30,9 +28,12 @@ import { sshChatPlace, targetOf, type ChatTarget } from './chatTarget';
 import { useChatActivity } from './useActivitySources';
 import { ChatLauncher, type Described, type LaunchTarget } from './ChatLauncher';
 import { ChatCell } from './ChatCell';
-import { useAskAgent } from './useAskAgent';
+import { useAskAgent, type NewChat } from './useAskAgent';
 import { ChatTab } from './ChatTab';
-import type { PastChat } from './PastChats';
+import { favoriteOf, workspaceAt } from './chatFavorites';
+import { useFavorites } from './folderFavorites';
+import { useNewChat } from './useNewChat';
+import { usePastChats } from './usePastChats';
 import type { ChatShortcuts } from './RecentChats';
 import type { ChatPlace as OpenChat } from './serverScope';
 import type { Opening, TabPlace } from './tabOpening';
@@ -73,23 +74,22 @@ export function useChatTabs({
   openTab: (place: TabPlace, opening?: Opening) => void;
 }) {
   const [chats, setChats] = useState<Chat[]>([]);
-  const [history, setHistory] = useState<ChatRecord[]>([]);
-  const [asking, setAsking] = useState<{ profile: Profile; folder?: string } | null>(null);
   const [launching, setLaunching] = useState(false);
   const saved = useLaunch();
+  const favorites = useFavorites();
   const defaults = useChatDefaults();
   const ids = useMemo(() => new Set(profiles.map((p) => p.id)), [profiles]);
   const launch = useMemo(() => withoutMissing(saved, ids), [saved, ids]);
   const setLaunch = (next: ChatLaunch) => saveLaunch(next);
   /**
    * Opens a chat whose agent works in `folder`; empty means the login or home folder. It starts
-   * with the settings' defaults for its agent, or the mode the start screen chose (AC.6). A chat
+   * with the settings' defaults for its agent, or what the start screen chose (AC.6). A chat
    * from the history comes back under its own ID (AC.9). `at` puts it in one group under a given
    * tab ID, as a restored workspace does (IX.9).
    */
   const open = (
     target: Target,
-    mode?: string,
+    start: ChatStart = startOfChat(target.program),
     origin?: ChatOrigin,
     at?: { beside: Beside; id: string },
   ) => {
@@ -101,7 +101,6 @@ export function useChatTabs({
       workspace.open(refOf(there));
       return there.session;
     }
-    const start = startOfChat(program, mode);
     const session = new ChatSession(place, folder, program, start, origin);
     const chat: Chat = { id: at?.id ?? crypto.randomUUID(), session };
     if (place.kind === 'ssh') rememberFolder(place.profile.id, folder);
@@ -163,57 +162,46 @@ export function useChatTabs({
     ...launch.recent,
   ].filter((w, i, all) => all.findIndex((o) => sameWorkspace(o, w)) === i);
   const show = (chat: Chat) => workspace.open(refOf(chat));
-  // The list is read when the launcher opens, so it shows chats closed since.
-  useEffect(() => {
-    if (!launching) return;
-    let current = true;
-    loadChatHistory().then(
-      (rows) => current && setHistory(rows),
-      // Outside the desktop app, or a store that cannot be read: the list stays empty.
-      () => current && setHistory([]),
-    );
-    return () => {
-      current = false;
-    };
-  }, [launching]);
-  const past = history.flatMap((record): PastChat[] => {
-    if (chats.some((c) => c.session.id === record.id)) return [];
-    const { profileId, folder, program } = record;
-    const w: ChatWorkspace =
-      profileId === null
-        ? { kind: 'local', folder, program }
-        : { kind: 'ssh', profileId, folder, program };
-
-    const at = resolve(w);
-    const described = describe(w);
-    if (!at || !described) return [];
-    return [
-      {
-        id: record.id,
-        ...described,
-        running: originOf(record).reopen,
-        go: () => open(at, undefined, originOf(record)),
-        forget: () => {
-          setHistory((rows) => rows.filter((r) => r !== record));
-          // A row that stays only comes back the next time the list is read.
-          void forgetChat(record.id).catch(() => {});
-        },
-      },
-    ];
+  const past = usePastChats({
+    reading: launching,
+    isOpen: (id) => chats.some((c) => c.session.id === id),
+    resolve,
+    describe,
+    open: (at, origin) => open(at, undefined, origin),
   });
   const sshPlace = (profile: Profile) => sshChatPlace(sessions, profile);
-  const asker = useAskAgent({
-    chats,
-    profiles,
-    program,
-    open: ({ profile, folder, program: agent }) => {
-      const place: ChatPlace = profile ? sshPlace(profile) : { kind: 'local', name: '' };
-      return open({ place, folder, program: agent });
-    },
-    show,
+  const openNew = ({ profile, folder, program: agent }: NewChat, start?: ChatStart) => {
+    const place: ChatPlace = profile ? sshPlace(profile) : { kind: 'local', name: '' };
+    return open({ place, folder, program: agent }, start);
+  };
+  const asker = useAskAgent({ chats, profiles, program, open: openNew, show });
+  const newChat = useNewChat({ profiles, program, open: openNew });
+  /** The start screen with every computer to choose from, at the focused tab's own. */
+  const choose = () => {
+    const from = typeof followed === 'string' ? null : followed;
+    newChat.choose(from?.place.kind === 'ssh' ? from.place.profile : null, from?.folder);
+  };
+  /** Shows the chat open in a workspace, or opens one. */
+  const goTo = (w: ChatWorkspace) => {
+    const there = chats.find((c) => sameWorkspace(workspaceOf(c.session), w));
+    const at = resolve(w);
+    if (there) show(there);
+    else if (at) open(at);
+  };
+  const kept = favorites.flatMap((f) => {
+    const w = workspaceAt(f);
+    const described = w && describe(w);
+    if (!w || !described) return [];
+    const { title, detail, program: agent } = described;
+    const go = () => goTo(w);
+    return [{ key: f.id, title: f.name, detail: `${title} · ${detail}`, program: agent, go }];
   });
   const tree: ChatShortcuts = {
-    ask: (profile, folder) => setAsking({ profile, folder }),
+    ask: newChat.ask,
+    at: (favorite) => {
+      const w = workspaceAt(favorite);
+      return w && resolve(w) ? () => goTo(w) : null;
+    },
     opens: (profile) => opensAsChat(profile, defaults),
     recent: launch.recent.flatMap((w, i) => {
       const at = resolve(w);
@@ -227,6 +215,7 @@ export function useChatTabs({
           open: !!there,
           go: () => (there ? show(there) : open(at)),
           again: () => open(at),
+          at: favoriteOf(w, ''),
           forget: () => setLaunch(withoutRecent(launch, w)),
         },
       ];
@@ -262,6 +251,9 @@ export function useChatTabs({
     focusedProfile: focusedPlace?.kind === 'ssh' ? focusedPlace.profile.id : null,
     /** Opens or closes the title bar's chat popover. */
     toggleLauncher: () => setLaunching((v) => !v),
+    choose,
+    /** The kept folders, then the recent ones, as the palette opens them. */
+    shortcuts: [...kept, ...tree.recent],
     launcher: (
       <ChatLauncher
         open={launching}
@@ -270,6 +262,8 @@ export function useChatTabs({
         launch={launch}
         setLaunch={setLaunch}
         choices={choices}
+        choose={choose}
+        favorites={kept}
         describe={describe}
         openNew={() => typeof target !== 'string' && open(target)}
         openAt={(w) => {
@@ -285,8 +279,9 @@ export function useChatTabs({
         }}
       />
     ),
-    /** A chat in a folder of the tab's own place, sharing its connection (§9.7). */
-    openFrom: (session: TerminalSession, folder: string) => {
+    /** A chat in a folder of the tab's own place, sharing its connection (§9.7), or of this PC. */
+    openFrom: (session: TerminalSession | undefined, folder: string) => {
+      if (!session) return void open({ place: { kind: 'local', name: '' }, folder, program });
       const at = targetOf(session, program, folder);
       if (typeof at !== 'string') open(at);
     },
@@ -294,20 +289,7 @@ export function useChatTabs({
     tree,
     /** Takes a draft for a chat's prompt box (`askAgent`). */
     askAgent: asker.ask,
-    dialog:
-      asker.dialog ??
-      (asking && (
-        <ChatOpenDialog
-          profile={asking.profile}
-          folder={asking.folder}
-          program={program}
-          open={(folder, chosen, mode) => {
-            setAsking(null);
-            open({ place: sshPlace(asking.profile), folder, program: chosen }, mode);
-          }}
-          close={() => setAsking(null)}
-        />
-      )),
+    dialog: asker.dialog ?? newChat.dialog,
     close,
     /** A chat tab as a saved workspace keeps it: place, folder, agent, history and header. */
     savedOf: (id: string) => {
@@ -385,9 +367,14 @@ export function useChatTabs({
     },
     renderCell: (tab: ChatRef, visible: boolean) => {
       const session = find(tab)?.session;
-      return (
-        session && <ChatCell session={session} again={() => open(session)} visible={visible} />
-      );
+      const actions = session && {
+        again: () => open(session),
+        anew: () => {
+          open(session, session.startWith);
+          close(tabKey(tab));
+        },
+      };
+      return session && <ChatCell session={session} tab={actions} visible={visible} />;
     },
   };
 }

@@ -220,6 +220,7 @@ fn main() {
             "chat_context",
             "chat_set_model",
             "chat_set_effort",
+            "chat_set_output_style",
             "chat_set_mode",
             "chat_usage",
             "chat_set_ultracode",

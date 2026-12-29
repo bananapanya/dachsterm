@@ -62,7 +62,7 @@ import { TitleBar } from './TitleBar';
 import { AppError } from './AppError';
 import { CommandCenter } from './CommandCenter';
 import { useWorkspaceSidebar, WorkspaceSidebar } from './WorkspaceSidebar';
-import { useFolded } from './ConnectionTree';
+import { useFolded } from './useFolded';
 import { folderOf, localSession, placeOf, sessionKey, sessionRef, startLocal } from './tabOpening';
 import type { LocalOpening, Opening, TabPlace } from './tabOpening';
 import { HeaderActions, HeaderMenus } from './HeaderTools';
@@ -314,7 +314,7 @@ export function App() {
       openLocal: (target) => openLocal(target),
       sessions: tabs,
       tabTitle: (key) => [api, reviews, files, tools, chats].map((t) => t.title(key)).find(Boolean),
-      chats: chats.tree.recent,
+      chats: chats.shortcuts,
       currentTab: tabMenu.focusedItems,
       server: scope,
     }),
@@ -472,7 +472,7 @@ export function App() {
               session={owner}
               showConnections={() => void sidebar.show('connections')}
               startAgent={(folder) => owner && agent.ask(savedProfile(owner), folder)}
-              openChat={(folder) => owner && chats.openFrom(owner, folder)}
+              openChat={(folder) => chats.openFrom(owner, folder)}
               terminal={folders}
               git={{ tabs, reviews, agent, workspace, tools, savedProfile }}
               analyzeFolder={(path) => owner && tools.server(owner, path)}

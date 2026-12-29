@@ -309,3 +309,15 @@
 - **실제 앱(Mac WKWebView, 미커밋 트리의 `target/debug/dachsterm`, `claude` 2.1.354):** `npm run test:chat-surface` 5단계 통과(막힌 전환의 안내는 실제 git으로 지난다). `npm run test:chat-native`는 왕복 2건과 방향키·찾기, 독립 창, 재시작 뒤 이어가기 통과. 승인 거부·허용 단계는 이 Mac의 CLI 설정이 셸 명령을 묻지 않고 실행해 건너뛰었다(스크립트가 그 경우를 `SKIP`으로 알린다. 2.1.16이 있던 때에는 통과했다).
 - **미확인:** Windows 전부. SSH 서버 채팅의 추적 브랜치·홈 폴더 목록(스크립트 문자열만 단위 테스트). 실제 CLI에서 계획 승인 뒤 모드 칩이 바뀌는 화면(줄 형식은 실측, 화면은 단위 테스트).
 - **고치지 않고 둔 것:** `@낱말`이 파일 경로의 글자 순서와만 맞아도 `Enter`가 파일을 고른다(`@types/node` 같은 글은 `Esc`로 목록을 닫고 보낸다). 이름에 `/`가 든 원격은 브랜치 이름을 잘못 자른다. Codex는 거부 사유를 받지 않는다(칸이 없다). 옮긴 뒤 답이 오기 전에 독립 창으로 옮기면 옛 CLI의 원래 폴더 복귀가 이어지지 않는다. 메인 입력창의 조합 중 `Enter`는 사람 확인이 남았다.
+
+## AC.14 보기·보내기·작업 폴더 (2026-12-29, `feat/ac14-chat-output`)
+
+- **기능:** 대화 폭과 보기 방식(`chatPrefs.ts`, `chatRows.ts`, `ChatSteps.tsx`, `ChatViewPanel.tsx`), `claude` 응답 스타일(`chat_set_output_style`, `chat/claude/answer.rs`), 앱 명령(`chatCommands.ts`), 보내기 방식과 대기 목록(`chatQueue.ts`, `chatSend.ts`, `ChatQueued.tsx`), 위치·폴더를 골라 여는 새 채팅(`PlaceFolderFields.tsx`, `useNewChat.tsx`), 채팅으로 여는 폴더 즐겨찾기(`folderFavorites.ts`, `FavoriteRows.tsx`, `FolderFavoriteDialog.tsx`).
+- **CLI 실측(Mac, `claude` 2.1.358):** `apply_flag_settings {outputStyle}`은 시작 직후와 대화 중에 모두 적용되고, 다음 턴의 `init` 줄이 바뀐 이름을 알려 준다. `cargo test -p dachsterm --lib --locked chat::live_tests::claude_output_style -- --ignored`(`Concise`로 시작, `Explanatory`로 변경, 두 턴 모두 답함) 통과.
+- **게이트(macOS, 미커밋 트리):** `bash scripts/verify-macos.sh --only web`(Vitest 286파일 2,583)과 `--only rust`(1,291+105+1, 18건 기본 제외) 통과. Playwright(Chromium·WebKit) 1,192건은 네 샤드로 나눠 1,190건 통과, 2건 실패. 하나는 새 테스트가 앱이 그려지기 전에 단축키를 누른 것, 하나는 기존 `api-request.spec.ts`가 코드 편집기의 빈 `alert`까지 집은 것이라 테스트를 고쳤다. 고친 두 파일과 `chat-output.spec.ts`를 5회 반복해 90건 통과했다. 전체 묶음은 다시 돌리지 않았다.
+- **실제 앱(Mac WKWebView, 미커밋 트리로 빌드한 디버그 앱, 로그인한 CLI):**
+  - `npm run test:chat-surface` 6단계 통과. 새 단계는 응답 스타일을 바꾼 뒤 에이전트가 그 이름을 알려 주는지, 작업 중에 `Cmd+Enter`로 보낸 메시지가 대기하다가 턴이 끝나면 저절로 전달되어 답을 받는지 본다.
+  - `npm run test:chat-native` 통과(`claude`·`codex` 왕복, 방향키와 찾기, 독립 창, 재시작 뒤 이어가기). 승인 거부·허용은 이 Mac의 CLI 설정이 `Bash`를 통째로 허용해 건너뜀.
+  - `npm run test:folder-favorites` 6단계 통과(터미널로 여는 즐겨찾기).
+  - `npm run test:chat-approvals`는 실패했다. 같은 CLI 설정 때문에 승인 카드가 뜨지 않아 240초를 기다리다 끝난다. 제목 줄에서 답하는 승인은 이번 변경 뒤 Playwright로만 확인했다.
+- **미확인:** Windows 게이트와 실제 앱, SSH 서버 채팅의 실제 CLI(응답 스타일·대기 목록·폴더 고르기), 패키지 앱, 채팅으로 여는 즐겨찾기와 폴더 고르기의 실제 앱 동작(Playwright로만 확인), Codex 실제 CLI의 대기 목록.

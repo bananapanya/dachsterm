@@ -1,7 +1,8 @@
 // AC.13 in the real app with the real, logged-in `claude`: the folder's branch is switched and
 // made from the chat, a file is named with `@`, the conversation goes back to before a message
 // and moves to another folder, and a plan is shown on its card, where a refusal carries words the
-// agent reads. Each step spends one small turn. Run by
+// agent reads. The output style is changed, and a message waits for the running turn to end
+// (AC.14). Each step spends one or two small turns. Run by
 // `test-local-native.mjs --chat-surface-only`.
 import { expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -97,8 +98,34 @@ async function surface({ page, directory }) {
   await prompt.fill('');
   console.log('PASS claude chat: a file of the folder is found and named with @');
 
+  // The output style is the agent's own setting: it still names it once it has run a turn.
+  const settings = pane.getByRole('button', { name: '대화 설정' });
+  await settings.click();
+  await pane
+    .getByRole('group', { name: '응답 스타일' })
+    .getByRole('button', { name: 'Explanatory', exact: true })
+    .click();
+  await page.keyboard.press('Escape');
+  let from = await send(pane, word('mango'));
+  // Sent to wait while that turn runs, and handed over by itself when it ends.
+  await prompt.fill(word('grape'));
+  await prompt.press('ControlOrMeta+Enter');
+  const waiting = pane.getByRole('region', { name: '대기 중인 메시지' });
+  await expect(waiting.getByRole('listitem')).toHaveCount(1);
+  await replied(pane, 'mango', from + 1);
+  await expect(waiting).toHaveCount(0, { timeout: TURN });
+  const queued = conversation.locator('.chat-you', { hasText: 'grape' });
+  await expect(queued).toBeVisible();
+  await expect
+    .poll(async () => (await since(pane, from)).split('grape').length, { timeout: TURN })
+    .toBeGreaterThan(2);
+  await settled(pane);
+  await expect(settings).toContainText('Explanatory');
+  await expect(conversation.getByRole('alert')).toHaveCount(0);
+  console.log('PASS claude chat: the output style changes, and a message waits for its turn');
+
   // Going back to before a message: the agent forgets it and what followed.
-  let from = await send(pane, word('plum'));
+  from = await send(pane, word('plum'));
   await replied(pane, 'plum', from);
   await settled(pane);
   from = await send(pane, word('kiwi'));

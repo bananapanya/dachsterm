@@ -90,7 +90,7 @@ function Fixture() {
   return (
     <div style={{ display: 'flex', gap: 16 }}>
       <div style={{ width: 560, height: 640, display: 'flex' }}>
-        <ChatCell session={first} again={() => {}} />
+        <ChatCell session={first} tab={{ again: () => {}, anew: () => {} }} />
       </div>
       <div className="tools">
         <ChatLauncher
@@ -100,6 +100,8 @@ function Fixture() {
           launch={{ mode: 'follow', fixed: null, recent: [], program: 'claude' }}
           setLaunch={() => {}}
           choices={[]}
+          choose={() => {}}
+          favorites={[]}
           describe={() => null}
           openNew={() => {}}
           openAt={() => {}}

@@ -824,6 +824,7 @@
   "native.program.selectGitExecutable": "Select Git executable file",
   "native.program.unknownAgentProgram": "Unknown agent program.",
   "native.program.unknownEffortLevel": "Unknown effort.",
+  "native.program.unknownOutputStyle": "Unknown output style.",
   "native.program.unknownPermissionMode": "Unknown permission mode.",
   "native.program.unknownSessionToContinue": "Unknown conversation to continue.",
   "native.promptFiles.20mibPerFileUpTo": "20MiB per file, up to 10 files at a time. Larger files should be sent using the file panel.",

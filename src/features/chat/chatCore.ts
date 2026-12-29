@@ -31,7 +31,15 @@ export type ChatState = {
   /** The model the agent reported. `chosen` is what the user picked since, until it reports. */
   model: string;
   chosen: string;
-  offers: { models: ChatChoice[]; commands: ChatChoice[]; agents: ChatChoice[] };
+  offers: {
+    models: ChatChoice[];
+    commands: ChatChoice[];
+    agents: ChatChoice[];
+    /** The output styles, by the agent's names. Empty when it has none. */
+    styles: string[];
+  };
+  /** The output style in use. */
+  style: string;
   permissionMode: string;
   context: ChatContext | null;
   /** Subagents of this chat, newest last. */
@@ -63,7 +71,8 @@ export const initialChat: ChatState = {
   todos: [],
   model: '',
   chosen: '',
-  offers: { models: [], commands: [], agents: [] },
+  offers: { models: [], commands: [], agents: [], styles: [] },
+  style: '',
   permissionMode: '',
   context: null,
   agents: [],

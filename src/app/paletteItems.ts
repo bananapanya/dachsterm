@@ -26,7 +26,7 @@ export type PaletteSources = {
   sessions: TerminalSession[];
   /** The header of any other tab that a tab hook owns. */
   tabTitle(key: string): string | undefined;
-  chats: RecentChat[];
+  chats: readonly Pick<RecentChat, 'key' | 'title' | 'detail' | 'go'>[];
   /** Opens the command window on a snippet; the palette itself sends nothing to a terminal. */
   openSnippet(id: string): void;
   /** What the focused tab's own menu offers. */

@@ -208,5 +208,8 @@
   "common.add": "Add",
   "common.none": "None",
   "common.folder": "Folder",
-  "common.upload": "Upload"
+  "common.upload": "Upload",
+  "tree.folderFavoriteAdd": "Add a folder…",
+  "tree.folderFavoriteChat": "Open a chat with {agent}",
+  "tree.folderFavoriteChatHint": "{place}\nClick to open a chat with {agent} in this folder · right-click for more"
 }

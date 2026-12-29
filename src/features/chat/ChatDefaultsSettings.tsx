@@ -1,18 +1,54 @@
 import { tr } from '../../lib/i18n';
+import { modKey } from '../../lib/platform';
 import { SettingGroup, SettingRow } from '../../components/SettingRows';
 import {
   saveChatDefaults,
   useChatDefaults,
   useKnownModels,
+  useKnownStyles,
   type ChatOpenAs,
   type ChatStart,
 } from './chatDefaults';
 import { chatPrograms, saveLaunch, useLaunch, type ChatProgram } from './chatPlaces';
+import {
+  detailOptions,
+  saveChatPrefs,
+  styleLabel,
+  useChatPrefs,
+  wayOptions,
+  widthOptions,
+  type PrefOption,
+} from './chatPrefs';
 import { effortLabel, modesOf } from './chatText';
 import './chat.css';
 
 /** A model the settings offer: its name for the agent, a label, and the efforts it takes. */
 export type OfferedModel = { value: string; label: string; levels: readonly string[] };
+
+/** A setting of the conversation as a row with its choices. */
+function PrefRow<T extends string>({
+  label,
+  options,
+  value,
+  set,
+}: {
+  label: string;
+  options: PrefOption<T>[];
+  value: T;
+  set: (value: T) => void;
+}) {
+  return (
+    <SettingRow label={label}>
+      <select value={value} onChange={(e) => set(e.target.value as T)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </SettingRow>
+  );
+}
 
 /**
  * Settings → Agents → Chat (AC.6, design §3): what a double-click on a session opens, the agent a
@@ -28,6 +64,8 @@ export function ChatDefaultsSettings({
   const saved = useChatDefaults();
   const launch = useLaunch();
   const codexModels = useKnownModels();
+  const styles = useKnownStyles();
+  const prefs = useChatPrefs();
   const offered: Record<ChatProgram, readonly OfferedModel[]> = {
     claude: claudeModels,
     codex: codexModels,
@@ -64,6 +102,38 @@ export function ChatDefaultsSettings({
             ))}
           </select>
         </SettingRow>
+      </SettingGroup>
+      <SettingGroup
+        title={tr('chat.chatDefaults.conversation')}
+        note={tr('chat.chatDefaults.appliesToOpenChats')}
+      >
+        <PrefRow
+          label={tr('chat.chatPrefs.detail')}
+          options={detailOptions()}
+          value={prefs.detail}
+          set={(detail) => saveChatPrefs({ detail })}
+        />
+        <PrefRow
+          label={tr('chat.chatPrefs.width')}
+          options={widthOptions()}
+          value={prefs.width}
+          set={(width) => saveChatPrefs({ width })}
+        />
+        <PrefRow
+          label={tr('chat.chatPrefs.whileWorking')}
+          options={wayOptions()}
+          value={prefs.whileWorking}
+          set={(whileWorking) => saveChatPrefs({ whileWorking })}
+        />
+        <PrefRow
+          label={tr('chat.chatPrefs.sendKey')}
+          options={[
+            { value: 'enter', label: 'Enter', detail: '' },
+            { value: 'mod', label: modKey('Enter'), detail: '' },
+          ]}
+          value={prefs.sendKey}
+          set={(sendKey) => saveChatPrefs({ sendKey })}
+        />
       </SettingGroup>
       {chatPrograms.map((program) => {
         const start = saved.start[program];
@@ -117,9 +187,32 @@ export function ChatDefaultsSettings({
                 ))}
               </select>
             </SettingRow>
+            {program === 'claude' && (
+              <SettingRow label={tr('chat.chatPrefs.style')}>
+                <select
+                  value={start.style ?? ''}
+                  onChange={(e) => change(program, { style: e.target.value || undefined })}
+                >
+                  <option value="">{tr('chat.chatDefaults.agentDefault')}</option>
+                  {start.style && !styles.includes(start.style) && (
+                    <option value={start.style}>{styleLabel(start.style)}</option>
+                  )}
+                  {styles.map((style) => (
+                    <option key={style} value={style}>
+                      {styleLabel(style)}
+                    </option>
+                  ))}
+                </select>
+              </SettingRow>
+            )}
             {mode?.risky && (
               <p className="field-help chat-setting-note chat-risky-note" role="note">
                 {tr('chat.chatDefaults.riskyDefault')}
+              </p>
+            )}
+            {program === 'claude' && !styles.length && (
+              <p className="field-help chat-setting-note">
+                {tr('chat.chatDefaults.stylesAfterAChat')}
               </p>
             )}
             {program === 'codex' && !models.length && (

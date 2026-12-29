@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { ChatTabActions } from '../features/chat/ChatComposer';
 import { ChatPane } from '../features/chat/ChatPane';
 import type { ChatSession } from '../features/chat/chatSession';
 import { AgentSignCard } from '../features/terminal/AgentSignCard';
@@ -35,6 +36,6 @@ function ChatSignCard({ link }: { link: LoginLink }) {
 }
 
 /** A chat as a tab or a window shows it, with the requests of its own login. */
-export function ChatCell(props: { session: ChatSession; again?: () => void; visible?: boolean }) {
+export function ChatCell(props: { session: ChatSession; tab?: ChatTabActions; visible?: boolean }) {
   return <ChatPane {...props} cards={<ChatSignCard link={props.session.link} />} />;
 }

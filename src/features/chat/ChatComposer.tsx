@@ -1,44 +1,49 @@
 import { tr } from '../../lib/i18n';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChatAttached, ContextRing } from './ChatAttached';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { call } from '../../lib/ipc';
+import { requestSettings } from '../../lib/settingsRequest';
+import { ChatAttached } from './ChatAttached';
+import { ChatChips, ChatPanel, type Panel } from './ChatChips';
 import { appendDraft } from './chatDraft';
-import { mentionAt, mentionMatches, withMention, type FileList } from './chatMention';
+import type { AppCommandId } from './chatCommands';
+import { otherWay, useChatPrefs, type SendWay } from './chatPrefs';
 import type { ChatSession } from './chatSession';
-import {
-  AgentsPanel,
-  ContextPanel,
-  EffortPanel,
-  ModelPanel,
-  ModePanel,
-  UsagePanel,
-} from './ChatPanels';
 import { canSend, type ChatState } from './chatState';
-import { ChatSuggest, type Suggestion } from './ChatSuggest';
+import { ChatQueued } from './ChatQueued';
+import { SendButtons } from './ChatSendButtons';
+import { ChatSuggest } from './ChatSuggest';
 import { ChatTodos } from './ChatTodos';
-import { BranchPanel, FolderPanel, WorkChips } from './ChatWork';
+import { WorkChips } from './ChatWork';
 import { recallStep, sentTexts, type Recall } from './promptHistory';
-import {
-  commandMatches,
-  effortLabel,
-  effortLevels,
-  limitLabel,
-  modeLabel,
-  modeOf,
-  modelLabel,
-} from './chatText';
+import { chatTranscript } from './chatText';
 import { useAttachments } from './useAttachments';
+import { usePromptList } from './usePromptList';
 import './chatWork.css';
 
-type Panel = 'model' | 'effort' | 'context' | 'agents' | 'mode' | 'usage' | 'folder' | 'branch';
-/** The rows drawn of a long list of commands or files; typing narrows it. */
-const maxRows = 50;
+/** What the chat's tab does for it. A chat in a window of its own has none of it. */
+export type ChatTabActions = {
+  /** Opens another chat in the same place and folder. */
+  again: () => void;
+  /** Starts a new conversation in the tab's place; the one it had stays among the past chats. */
+  anew: () => void;
+};
 
 /**
  * The prompt box with its controls, as an editor's chat has them: commands and files to name,
  * subagents, permission mode, usage, context, model and effort, send or stop, and under them
  * where the agent works.
  */
-export function ChatComposer({ session, chat }: { session: ChatSession; chat: ChatState }) {
+export function ChatComposer({
+  session,
+  chat,
+  tab,
+}: {
+  session: ChatSession;
+  chat: ChatState;
+  tab?: ChatTabActions;
+}) {
+  const prefs = useChatPrefs();
+  const { git } = useSyncExternalStore(session.work.subscribe, session.work.snapshot);
   const [draft, setDraft] = useState(session.view.draft);
   /** Where the caret is, which says whether a file is being named. */
   const [caret, setCaret] = useState(draft.length);
@@ -47,7 +52,6 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
   const [panel, setPanel] = useState<Panel | null>(null);
   const [pick, setPick] = useState(0);
   const [dismissed, setDismissed] = useState('');
-  const [files, setFiles] = useState<FileList | null>(null);
   const [given, setGiven] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -95,69 +99,56 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
   }, [draft]);
 
   const empty = !draft.trim() && !attachments.length;
-  const known = !!chat.account;
-  const hidden = dismissed === draft;
-  const commands = hidden ? [] : commandMatches(chat, draft).slice(0, maxRows);
-  const mention = hidden || commands.length ? null : mentionAt(draft, caret);
-  const naming = mention !== null;
-  // The files are asked for when a name is begun, and again once a turn may have changed them.
-  useEffect(() => {
-    if (!naming) return;
-    let live = true;
-    void session.work.files().then((list) => live && setFiles(list));
-    return () => {
-      live = false;
-    };
-  }, [naming, session, chat.phase]);
-  // Up to 20,000 paths are ranked: not again for every piece of a reply drawn meanwhile.
-  const word = mention?.word;
-  const paths = useMemo(
-    () => (word !== undefined && files ? mentionMatches(files.files, word, maxRows) : []),
-    [files, word],
-  );
-  const rows: Suggestion[] = commands.length
-    ? commands.map((c) => ({ key: c.value, title: `/${c.value}`, hint: c.hint, detail: c.detail }))
-    : paths.map((path) => {
-        const cut = path.lastIndexOf('/') + 1;
-        return { key: path, title: path.slice(cut), detail: path.slice(0, cut) };
-      });
+  const source = { chat, program: session.program, git: !!git, tab: !!tab };
+  const list = usePromptList(session, source, { draft, caret, hidden: dismissed === draft });
+  const { rows } = list;
   const at = Math.min(pick, rows.length - 1);
 
-  const running = chat.agents.filter((a) => a.status === 'running').length;
-  const agentsText = running
-    ? tr('chat.chatComposer.agentRunning', { running })
-    : tr('chat.chatComposer.agent', { value1: chat.agents.length });
-  const risky = modeOf(chat.permissionMode)?.risky;
-  const shortLimit = chat.limits.find((l) => l.name === 'five_hour') ?? chat.limits[0];
-  // The effort has a chip of its own when the model in use takes one, or Claude's Ultracode is on.
-  const efforts = effortLevels(chat).length > 0 || (session.program === 'claude' && known);
-  const level = [effortLabel(chat.effort), chat.ultracode && 'Ultracode']
-    .filter(Boolean)
-    .join(' · ');
-  const effort = level || tr('chat.chatPanels.effort');
   const toggle = (next: Panel) => setPanel((open) => (open === next ? null : next));
   const close = () => setPanel(null);
-  const submit = async () => {
+  const submit = async (way: SendWay = prefs.whileWorking) => {
     const text = draft;
     const sending = attachments;
     if (empty || !canSend(chat)) return;
     setRecall(null);
     setDraft('');
     attach.set([]);
-    if (!(await session.send(text, sending))) {
+    if (!(await session.queue.submit(text, sending, way))) {
       // What was typed or attached while it was being sent stays, after what comes back.
       setDraft((typed) => (typed ? `${text}\n\n${typed}` : text));
       attach.set((added) => [...sending, ...added]);
     }
   };
+  /** What the chat does itself for a command, instead of sending it to the agent. */
+  const command = (id: AppCommandId) => {
+    setDraft('');
+    switch (id) {
+      case 'new':
+        return tab?.again();
+      case 'clear':
+        return tab?.anew();
+      case 'permissions':
+        return setPanel('mode');
+      case 'find':
+        return session.view.set({ find: true });
+      case 'settings':
+        return requestSettings({ section: 'agents' });
+      case 'copy':
+        return void call('clipboard_write_text', { text: chatTranscript(chat) }).then(() =>
+          session.notice(tr('chat.chatCommands.copied'), 'info'),
+        );
+      default:
+        return setPanel(id);
+    }
+  };
   const choose = (index: number) => {
     setPick(0);
     box.current?.focus();
-    if (commands.length) return setDraft(`/${commands[index].value} `);
-    if (!mention || !paths[index]) return;
-    const next = withMention(draft, mention.from, caret, paths[index]);
-    caretNext.current = next.caret;
-    setDraft(next.text);
+    const chosen = list.choice(index);
+    if (!chosen) return;
+    if (chosen.kind === 'command') return command(chosen.id);
+    if (chosen.caret !== undefined) caretNext.current = chosen.caret;
+    setDraft(chosen.text);
   };
   /** Begins a command or a file's name from its button, where the caret is. */
   const begin = (sign: '/' | '@') => {
@@ -169,19 +160,6 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
     caretNext.current = caret + put.length;
     setDraft(before + put + draft.slice(caret));
   };
-  const chip = (name: Panel, label: string, children: React.ReactNode) => (
-    <button
-      type="button"
-      className="chat-chip"
-      aria-label={label}
-      aria-expanded={panel === name}
-      disabled={ended || offline}
-      onClick={() => toggle(name)}
-    >
-      {children}
-    </button>
-  );
-  const panelProps = { session, chat, close };
   return (
     <form
       ref={form}
@@ -194,24 +172,31 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
       {rows.length > 0 && (
         <ChatSuggest
           id={listId}
-          label={commands.length ? tr('chat.chatComposer.command') : tr('chat.chatComposer.files')}
+          label={list.label}
           rows={rows}
           pick={at}
           choose={choose}
-          note={
-            !commands.length && files?.truncated ? tr('chat.chatComposer.moreFiles') : undefined
-          }
+          note={list.note}
         />
       )}
-      {panel === 'model' && <ModelPanel {...panelProps} />}
-      {panel === 'effort' && <EffortPanel {...panelProps} />}
-      {panel === 'mode' && <ModePanel {...panelProps} />}
-      {panel === 'usage' && <UsagePanel chat={chat} close={close} />}
-      {panel === 'context' && <ContextPanel chat={chat} close={close} />}
-      {panel === 'agents' && <AgentsPanel chat={chat} close={close} />}
-      {panel === 'folder' && <FolderPanel {...panelProps} />}
-      {panel === 'branch' && <BranchPanel {...panelProps} />}
+      <ChatPanel
+        panel={panel}
+        session={session}
+        chat={chat}
+        settings={!!tab}
+        send={(way) => void submit(way)}
+        close={close}
+      />
       <ChatTodos todos={chat.todos} working={working} />
+      <ChatQueued
+        queue={session.queue}
+        phase={chat.phase}
+        edit={(message) => {
+          setDraft((typed) => appendDraft(typed, message.text));
+          attach.set((added) => [...message.attachments, ...added]);
+          setGiven((n) => n + 1);
+        }}
+      />
       <ChatAttached attachments={attachments} error={attach.error} remove={attach.remove} />
       <textarea
         ref={box}
@@ -278,11 +263,14 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
               return;
             }
           }
-          // Enter sends; Shift+Enter is a new line.
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            void submit();
-          }
+          // Shift+Enter is a new line. Enter sends, unless the user keeps it for new lines too.
+          if (e.key !== 'Enter' || e.shiftKey) return;
+          const mod = e.ctrlKey || e.metaKey;
+          const plain = prefs.sendKey === 'enter';
+          if (!plain && !mod) return;
+          e.preventDefault();
+          const way = prefs.whileWorking;
+          void submit(plain && mod ? otherWay(way) : way);
         }}
       />
       <div className="chat-composer-row">
@@ -302,7 +290,7 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
           aria-label={tr('chat.chatComposer.command')}
           title={tr('chat.chatComposer.command2')}
           // A command is the whole message: one begun over words already typed would lose them.
-          disabled={ended || !chat.offers.commands.length || !!draft.trim()}
+          disabled={ended || !!draft.trim()}
           onClick={() => begin('/')}
         >
           /
@@ -317,73 +305,22 @@ export function ChatComposer({ session, chat }: { session: ChatSession; chat: Ch
         >
           @
         </button>
-        {known && chip('agents', agentsText, agentsText)}
-        <span className="chat-spacer" />
-        {chat.permissionMode &&
-          chip(
-            'mode',
-            tr('chat.chatComposer.permissionMode', { value1: modeLabel(chat.permissionMode) }),
-            <span className={risky ? 'chat-risky' : undefined}>
-              {modeLabel(chat.permissionMode)}
-            </span>,
-          )}
-        {shortLimit &&
-          chip(
-            'usage',
-            tr('chat.chatComposer.usage', {
-              value1: limitLabel(shortLimit.name),
-              value2: Math.round(shortLimit.percent),
-            }),
-            `${limitLabel(shortLimit.name)} ${Math.round(shortLimit.percent)}%`,
-          )}
-        {chat.context &&
-          chip(
-            'context',
-            tr('chat.chatComposer.contextUsed', { percentage: chat.context.percentage }),
-            <>
-              <ContextRing percentage={chat.context.percentage} />
-              {chat.context.percentage}%
-            </>,
-          )}
-        {(chat.model || chat.chosen) &&
-          chip(
-            'model',
-            tr('chat.chatComposer.model', { value1: modelLabel(chat) }),
-            modelLabel(chat),
-          )}
-        {efforts &&
-          chip('effort', level ? tr('chat.chatComposer.effort', { level }) : effort, effort)}
-        {working && empty ? (
-          <button
-            type="button"
-            className="primary chat-send"
-            aria-label={tr('chat.chatComposer.stopTask')}
-            title={tr('chat.chatComposer.stopTask')}
-            disabled={chat.stopping}
-            onClick={() => void session.interrupt()}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="4" y="4" width="8" height="8" rx="1" />
-            </svg>
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="primary chat-send"
-            aria-label={tr('chat.chatComposer.send')}
-            title={tr('chat.chatComposer.sendEnter')}
-            disabled={!canSend(chat) || empty}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
-            </svg>
-          </button>
-        )}
+        <ChatChips session={session} chat={chat} open={panel} toggle={toggle} />
+        <SendButtons
+          working={working}
+          stopping={chat.stopping}
+          empty={empty}
+          can={canSend(chat)}
+          choosing={panel === 'send'}
+          choose={() => toggle('send')}
+          stop={() => void session.interrupt()}
+        />
       </div>
       <WorkChips
         session={session}
         chat={chat}
-        open={panel === 'folder' || panel === 'branch' ? panel : null}
+        git={git}
+        open={panel === 'folder' || panel === 'branch' || panel === 'view' ? panel : null}
         toggle={toggle}
       />
     </form>

@@ -419,6 +419,16 @@ pub async fn chat_set_mode(state: State<'_, AppState>, id: String, mode: String)
     change(&state, &id, |agent| agent.mode(&mode)).await
 }
 
+/// Changes the output style from the next turn on. That turn's start confirms it.
+#[tauri::command]
+pub async fn chat_set_output_style(
+    state: State<'_, AppState>,
+    id: String,
+    style: String,
+) -> Result<()> {
+    change(&state, &id, |agent| agent.output_style(&style)).await
+}
+
 /// Turns Ultracode on or off for this session. It runs as a short turn of its own.
 #[tauri::command]
 pub async fn chat_set_ultracode(state: State<'_, AppState>, id: String, on: bool) -> Result<()> {

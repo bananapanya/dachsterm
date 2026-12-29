@@ -147,8 +147,11 @@ function Page() {
             toggle={() => {}}
             actions={{
               connect: () => {},
-              agents: { ask: () => {}, favorites: [] },
-              chats: { ask: () => {}, opens: () => false, recent: [] },
+              agents: {
+                ask: () => {},
+                favorites: { start: () => null, edit: () => {}, add: () => {} },
+              },
+              chats: { ask: () => {}, opens: () => false, at: () => null, recent: [] },
               edit: () => {},
               toggleFavorite: () => {},
               duplicate: () => {},

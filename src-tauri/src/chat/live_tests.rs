@@ -377,3 +377,37 @@ async fn claude_subagent() {
     live.end().await;
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// AC.14: the agent starts in the output style asked for, and changes to another one between turns.
+#[tokio::test]
+#[ignore = "spends turns of the logged-in claude"]
+async fn claude_output_style() {
+    let folder = scratch();
+    let start = StartSettings {
+        style: "Concise".into(),
+        ..cheap(Program::Claude)
+    };
+    let mut live = Live::start(Program::Claude, start, &folder).await;
+    let ask = "Reply with exactly one word: pong. Do not run any tools.";
+    let named = |seen: &[ChatEvent], wanted: &str| {
+        seen.iter()
+            .any(|e| matches!(e, ChatEvent::OutputStyle { style } if style == wanted))
+    };
+    let before = live.seen.clone();
+    assert!(live.turn(ask).await, "{:?}", kinds(&live.seen));
+    let first = [before, live.seen.clone()].concat();
+    assert!(
+        live.said("pong") && named(&first, "Concise"),
+        "{:?}",
+        kinds(&first)
+    );
+
+    let change = live.reader.lock().unwrap().output_style("Explanatory");
+    live.apply(change).await;
+    assert!(live.turn(ask).await, "{:?}", kinds(&live.seen));
+    let changed = named(&live.seen, "Explanatory");
+    assert!(live.said("pong") && changed, "{:?}", kinds(&live.seen));
+    eprintln!("claude: started in one output style and changed to another, answering in both");
+    live.end().await;
+    let _ = std::fs::remove_dir_all(&folder);
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-set-output-style"
+description = "Enables the chat_set_output_style command without any pre-configured scope."
+commands.allow = ["chat_set_output_style"]
+
+[[permission]]
+identifier = "deny-chat-set-output-style"
+description = "Denies the chat_set_output_style command without any pre-configured scope."
+commands.deny = ["chat_set_output_style"]

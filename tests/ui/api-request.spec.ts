@@ -237,7 +237,8 @@ test('a deleted SSH origin blocks sending until the user selects an available or
   await page.goto('/tests/ui/fixtures/api-request.html?origin=removed');
   const send = page.getByRole('button', { name: '보내기', exact: true });
   await expect(send).toBeDisabled();
-  await expect(page.getByRole('alert')).toContainText('removed');
+  // The code editor adds empty alerts of its own once it has loaded.
+  await expect(page.getByRole('alert').filter({ hasText: 'removed' })).toBeVisible();
   await page.getByRole('radio', { name: 'SSH 서버 경유' }).check();
   await page.getByRole('button', { name: '세션 선택' }).click();
   await page.getByRole('button', { name: /스테이징.*연결됨/ }).click();

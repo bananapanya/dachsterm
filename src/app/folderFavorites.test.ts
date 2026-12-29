@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { defaultFavoriteName } from '../features/agents/agentHere';
 import type { LocalTarget } from '../features/terminal/sessionTypes';
 import type { Profile } from '../lib/ipc';
+import { favoriteOf, workspaceAt } from './chatFavorites';
 import {
   agentOpening,
   favoriteCommand,
@@ -10,6 +11,7 @@ import {
   MAX_FAVORITES,
   readFavorites,
   tabPlaceOf,
+  thisPc,
   withFavorite,
   writeFavorites,
   type FolderFavorite,
@@ -111,6 +113,31 @@ describe('folder favorites', () => {
       launch: { folder: '', command },
     });
     expect(agentOpening({ kind: 'local', target: pwsh }, '', command).folder).toBeUndefined();
+  });
+
+  it('keeps a favorite that opens a chat apart from one that starts a terminal', () => {
+    const chat = favorite({ id: 'f2', chat: true });
+    expect(withFavorite([favorite()], chat)).toEqual([favorite(), chat]);
+    expect(writeFavorites([chat])).toBe(true);
+    expect(readFavorites()).toEqual([chat]);
+    // No chat runs inside a distribution, so such an entry reads as a terminal's.
+    const wsl = favorite({ place: { kind: 'local', targetId: 'wsl:Ubuntu' }, chat: true });
+    writeFavorites([wsl]);
+    expect(readFavorites()[0].chat).toBeUndefined();
+    expect(workspaceAt(wsl)).toBeNull();
+    expect(workspaceAt(chat)).toEqual({
+      kind: 'ssh',
+      profileId: 'p1',
+      folder: '/srv/app',
+      program: 'claude',
+    });
+  });
+
+  it('opens a terminal for this PC in its first shell', () => {
+    const wsl: LocalTarget = { id: 'wsl:U', name: 'U', kind: 'wsl', follow: 'launch' };
+    const kept = favoriteOf({ kind: 'local', folder: '/Users/me/app', program: 'codex' }, '이 PC');
+    expect(kept).toMatchObject({ name: 'app', place: thisPc, chat: true });
+    expect(tabPlaceOf(kept, [], [wsl, pwsh])).toEqual({ kind: 'local', target: pwsh });
   });
 
   it('keeps no favorite for the cluster tab of this PC', () => {

@@ -46,6 +46,8 @@ function Fixture() {
       launch={{ mode: 'follow', fixed: null, recent: [], program: 'claude' }}
       setLaunch={() => {}}
       choices={[]}
+      choose={() => {}}
+      favorites={[]}
       describe={() => null}
       openNew={() => {}}
       openAt={() => {}}

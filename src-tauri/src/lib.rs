@@ -426,6 +426,7 @@ pub fn run() {
             chat::chat_context,
             chat::chat_set_model,
             chat::chat_set_effort,
+            chat::chat_set_output_style,
             chat::chat_set_mode,
             chat::chat_usage,
             chat::chat_set_ultracode,

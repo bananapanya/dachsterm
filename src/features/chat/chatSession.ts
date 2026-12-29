@@ -5,11 +5,13 @@ import { call, errorText } from '../../lib/ipc';
 import { LoginLink } from '../../lib/loginLink';
 import { currentSign } from '../../lib/signRequests';
 import { ChatAnswers, type Asked } from './chatAnswers';
-import { readablePath, withAttachments, type ChatAttachment } from './chatAttachments';
-import { plainStart, rememberModels, type ChatStart } from './chatDefaults';
+import type { ChatAttachment } from './chatAttachments';
+import { plainStart, rememberModels, rememberStyles, type ChatStart } from './chatDefaults';
 import { DraftBox } from './chatDraft';
 import { ChatNotifier } from './chatNotifier';
 import { ChatMoves } from './chatMoves';
+import { ChatQueue } from './chatQueue';
+import { sendMessage } from './chatSend';
 import { ChatSettings } from './chatSettings';
 import { ChatView } from './chatView';
 import { ChatWorkplace } from './chatWorkplace';
@@ -17,13 +19,11 @@ import type { ChatHandover, ChatOrigin, ChatPlace } from './chatPlace';
 import type { ChatProgram } from './chatPlaces';
 import {
   applyChatEvent,
-  canSend,
   initialChat,
   withDisconnected,
   withLinkEnded,
   withNotice,
   withReattached,
-  withSent,
   type ChatEvent,
   type ChatState,
 } from './chatState';
@@ -84,15 +84,16 @@ export class ChatSession {
     public folder = '',
     readonly program: ChatProgram = 'claude',
     /** The mode, model and effort it starts with (AC.6). */
-    readonly startWith: ChatStart = plainStart,
+    public startWith: ChatStart = plainStart,
     origin?: ChatOrigin,
   ) {
     this.id = origin?.id ?? crypto.randomUUID();
     this.reopening = !!origin?.reopen;
     this.resume = origin?.session ?? '';
     this.fresh = origin?.fresh ?? (!this.resume && !this.reopening);
-    this.state = { ...this.state, session: this.resume };
+    this.state = { ...this.state, session: this.resume, style: startWith.style ?? '' };
     this.link.subscribe(this.follow);
+    this.subscribe(() => this.queue.pump());
   }
 
   subscribe = this.notifier.subscribe;
@@ -121,6 +122,7 @@ export class ChatSession {
   /** Ends the agent, then lets go of the chat's own connection, which the ending needs. */
   close = () => {
     this.closed = true;
+    this.queue.close();
     this.reading++;
     // A start that failed half way may have left the agent; the backend ignores an unknown chat.
     // An agent out of reach because the chat is disconnected is left on the server (AC.9).
@@ -238,11 +240,16 @@ export class ChatSession {
       if (event.kind === 'ended' && event.reason === 'disconnected') return this.lost();
       const before = this.state;
       this.state = applyChatEvent(before, event);
+      if (event.kind === 'turnFinished') this.queue.turnOver(event.ok && !before.stopping);
+      if (event.kind === 'ended') this.queue.hold();
       this.notifier.after(before, this.state);
       if (event.kind === 'logFull') void this.continueChat();
       this.moves.saw(event);
       // Codex names its models only in a chat; the settings offer the last list (AC.6).
-      if (event.kind === 'capabilities' && this.program === 'codex') rememberModels(event.models);
+      if (event.kind === 'capabilities') {
+        if (this.program === 'codex') rememberModels(event.models);
+        else rememberStyles(event.styles);
+      }
       if (
         event.kind === 'approvalAsked' &&
         !event.questions.length &&
@@ -323,33 +330,24 @@ export class ChatSession {
   setEffort = this.settings.setEffort;
   setUltracode = this.settings.setUltracode;
   setMode = this.settings.setMode;
+  /** Kept for the agent's next start too: moved, gone back or continued, the chat writes alike. */
+  setStyle = async (style: string) => {
+    if (await this.settings.setStyle(style)) this.startWith = { ...this.startWith, style };
+  };
   setModel = this.settings.setModel;
   interrupt = this.settings.interrupt;
 
   /** False when the message could not be handed over; the reason is in the conversation. */
-  send = async (text: string, attachments: ChatAttachment[] = []) => {
-    const id = this.id;
-    if (!this.live() || !canSend(this.state) || (!text.trim() && !attachments.length)) return false;
-    const before = this.state.phase;
-    const names = attachments.map((a) => a.name);
-    const pictures = attachments.flatMap((a) => a.picture ?? []);
-    this.set(withSent(this.state, text, names, undefined, pictures));
-    try {
-      const paths: string[] = [];
-      const remote = this.place.kind === 'ssh';
-      for (const attachment of attachments)
-        paths.push(await readablePath(attachment, remote, this.connection));
-      await call('chat_send', { id, text: withAttachments(text, paths) });
-      return true;
-    } catch (e) {
-      // Back to waiting for a message only if this one began the turn and nothing else has moved
-      // the chat on since: a connection lost while sending stays lost, to be connected again.
-      const idle = before !== 'working' && this.state.phase === 'working';
-      const undone = idle ? { phase: before, turnSince: null } : {};
-      this.set(withNotice({ ...this.state, ...undone }, 'error', errorText(e)));
-      return false;
-    }
+  send = (text: string, attachments: ChatAttachment[] = []) => {
+    const reach = { remote: this.place.kind === 'ssh', connection: () => this.connection };
+    return sendMessage(this.asked, reach, text, attachments);
   };
+  /** Messages that wait for the running turn to end (AC.14). */
+  readonly queue = new ChatQueue({
+    phase: () => this.state.phase,
+    send: this.send,
+    stop: async () => void (this.state.stopping || (await this.interrupt())),
+  });
 
   /** Whether the tab can move to a window of its own (AC.4): its agent runs. */
   movable = () => this.started && !this.closed;
@@ -369,11 +367,13 @@ export class ChatSession {
     trusted: this.answers.list(),
     fresh: this.fresh,
     draft: this.view.draft,
+    queue: this.queue.snapshot(),
   });
 
   /** The tab moved: it lets go of the chat and of its login without ending either. */
   moved = () => {
     this.closed = true;
+    this.queue.close();
     this.reading++;
     this.link.handOver();
   };
@@ -387,6 +387,7 @@ export class ChatSession {
     session.started = true;
     session.answers.trust(given.trusted);
     if (typeof given.draft === 'string') session.view.keepDraft(given.draft);
+    if (given.queue) session.queue.restore(given.queue);
     session.wasWorking = state.phase === 'working';
     // A server chat that was disconnected waits for "reconnect", as it did in the tab.
     if (place.kind === 'local') void session.attach('');
