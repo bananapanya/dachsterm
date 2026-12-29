@@ -6,7 +6,7 @@ import { ChatAttached } from './ChatAttached';
 import { ChatChips, ChatPanel, type Panel } from './ChatChips';
 import { appendDraft } from './chatDraft';
 import type { AppCommandId } from './chatCommands';
-import { otherWay, useChatPrefs, type SendWay } from './chatPrefs';
+import { modWay, usualWay, useChatPrefs, type SendWay } from './chatPrefs';
 import type { ChatSession } from './chatSession';
 import { canSend, type ChatState } from './chatState';
 import { ChatQueued } from './ChatQueued';
@@ -106,7 +106,7 @@ export function ChatComposer({
 
   const toggle = (next: Panel) => setPanel((open) => (open === next ? null : next));
   const close = () => setPanel(null);
-  const submit = async (way: SendWay = prefs.whileWorking) => {
+  const submit = async (way: SendWay = usualWay) => {
     const text = draft;
     const sending = attachments;
     if (empty || !canSend(chat)) return;
@@ -269,8 +269,7 @@ export function ChatComposer({
           const plain = prefs.sendKey === 'enter';
           if (!plain && !mod) return;
           e.preventDefault();
-          const way = prefs.whileWorking;
-          void submit(plain && mod ? otherWay(way) : way);
+          void submit(plain && mod ? modWay : usualWay);
         }}
       />
       <div className="chat-composer-row">

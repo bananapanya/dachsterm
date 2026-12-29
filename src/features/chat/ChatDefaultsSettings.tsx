@@ -15,7 +15,6 @@ import {
   saveChatPrefs,
   styleLabel,
   useChatPrefs,
-  wayOptions,
   widthOptions,
   type PrefOption,
 } from './chatPrefs';
@@ -118,12 +117,6 @@ export function ChatDefaultsSettings({
           options={widthOptions()}
           value={prefs.width}
           set={(width) => saveChatPrefs({ width })}
-        />
-        <PrefRow
-          label={tr('chat.chatPrefs.whileWorking')}
-          options={wayOptions()}
-          value={prefs.whileWorking}
-          set={(whileWorking) => saveChatPrefs({ whileWorking })}
         />
         <PrefRow
           label={tr('chat.chatPrefs.sendKey')}

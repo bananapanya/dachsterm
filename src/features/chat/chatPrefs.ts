@@ -11,15 +11,20 @@ export type ChatWidth = (typeof chatWidths)[number];
 export const chatDetails = ['compact', 'normal', 'verbose'] as const;
 export type ChatDetail = (typeof chatDetails)[number];
 /** What a message sent during a turn does: joins the turn, waits for its end, or stops it. */
-export const sendWays = ['steer', 'queue', 'interrupt'] as const;
-export type SendWay = (typeof sendWays)[number];
+export type SendWay = 'steer' | 'queue' | 'interrupt';
+/**
+ * The ways the keys send during a turn. They are fixed: the way is chosen for each message, from
+ * the list next to the send button, and is not a setting.
+ */
+export const usualWay: SendWay = 'steer';
+/** Ctrl or Command with Enter, where Enter alone sends. */
+export const modWay: SendWay = 'queue';
 /** `mod` sends with Ctrl or Command and Enter, and Enter alone is a new line. */
 export const sendKeys = ['enter', 'mod'] as const;
 export type SendKey = (typeof sendKeys)[number];
 export type ChatPrefs = {
   width: ChatWidth;
   detail: ChatDetail;
-  whileWorking: SendWay;
   sendKey: SendKey;
 };
 
@@ -27,7 +32,6 @@ export const chatPrefsKey = 'dachsterm.chatView';
 export const defaultPrefs: ChatPrefs = {
   width: 'full',
   detail: 'normal',
-  whileWorking: 'steer',
   sendKey: 'enter',
 };
 
@@ -39,11 +43,10 @@ export function readPrefs(): ChatPrefs {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(chatPrefsKey) ?? 'null');
     if (!saved || typeof saved !== 'object') return defaultPrefs;
-    const { width, detail, whileWorking, sendKey } = saved as Record<string, unknown>;
+    const { width, detail, sendKey } = saved as Record<string, unknown>;
     return {
       width: oneOf(chatWidths, width, defaultPrefs.width),
       detail: oneOf(chatDetails, detail, defaultPrefs.detail),
-      whileWorking: oneOf(sendWays, whileWorking, defaultPrefs.whileWorking),
       sendKey: oneOf(sendKeys, sendKey, defaultPrefs.sendKey),
     };
   } catch {
@@ -56,9 +59,6 @@ const prefs = storedValue(chatPrefsKey, readPrefs);
 export const chatPrefs = prefs.get;
 export const useChatPrefs = prefs.use;
 export const saveChatPrefs = (patch: Partial<ChatPrefs>) => prefs.set({ ...prefs.get(), ...patch });
-
-/** The way Ctrl/Cmd+Enter sends during a turn: waiting, or joining when waiting is the usual way. */
-export const otherWay = (way: SendWay): SendWay => (way === 'queue' ? 'steer' : 'queue');
 
 /** One choice of a setting: its name and, where the name does not say it all, what it does. */
 export type PrefOption<T extends string> = { value: T; label: string; detail: string };

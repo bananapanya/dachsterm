@@ -172,8 +172,10 @@ test('a message during a turn waits, is changed, and goes when the turn ends', a
 
 test('Enter can be kept for new lines', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: '대화 설정' }).click();
-  await page.getByRole('group', { name: '보내기 키' }).getByRole('button').nth(1).click();
+  const panel = await settings(page);
+  // How a message is sent during a turn is chosen for each message, not here.
+  await expect(panel.getByRole('button', { name: '끝나면 보내기' })).toHaveCount(0);
+  await panel.getByRole('group', { name: '보내기 키' }).getByRole('button').nth(1).click();
   await page.keyboard.press('Escape');
   await prompt(page).fill('one');
   await prompt(page).press('Enter');
