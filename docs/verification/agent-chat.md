@@ -314,8 +314,9 @@
 
 - **기능:** 대화 폭과 보기 방식(`chatPrefs.ts`, `chatRows.ts`, `ChatSteps.tsx`, `ChatViewPanel.tsx`), `claude` 응답 스타일(`chat_set_output_style`, `chat/claude/answer.rs`), 앱 명령(`chatCommands.ts`), 보내기 방식과 대기 목록(`chatQueue.ts`, `chatSend.ts`, `ChatQueued.tsx`), 위치·폴더를 골라 여는 새 채팅(`PlaceFolderFields.tsx`, `useNewChat.tsx`), 채팅으로 여는 폴더 즐겨찾기(`folderFavorites.ts`, `FavoriteRows.tsx`, `FolderFavoriteDialog.tsx`).
 - **CLI 실측(Mac, `claude` 2.1.358):** `apply_flag_settings {outputStyle}`은 시작 직후와 대화 중에 모두 적용되고, 다음 턴의 `init` 줄이 바뀐 이름을 알려 준다. `cargo test -p dachsterm --lib --locked chat::live_tests::claude_output_style -- --ignored`(`Concise`로 시작, `Explanatory`로 변경, 두 턴 모두 답함) 통과.
-- **게이트(macOS, 미커밋 트리):** `bash scripts/verify-macos.sh --only web`(Vitest 286파일 2,583)과 `--only rust`(1,291+105+1, 18건 기본 제외) 통과. Playwright(Chromium·WebKit) 1,192건은 네 샤드로 나눠 1,190건 통과, 2건 실패. 하나는 새 테스트가 앱이 그려지기 전에 단축키를 누른 것, 하나는 기존 `api-request.spec.ts`가 코드 편집기의 빈 `alert`까지 집은 것이라 테스트를 고쳤다. 고친 두 파일과 `chat-output.spec.ts`를 5회 반복해 90건 통과했다. 전체 묶음은 다시 돌리지 않았다.
-- **실제 앱(Mac WKWebView, 미커밋 트리로 빌드한 디버그 앱, 로그인한 CLI):**
+- **게이트(macOS):** `bash scripts/verify-macos.sh --only rust`(1,291+105+1, 18건 기본 제외, 커밋 전 트리)와 `--only web`(Vitest 286파일 2,583, `75bd93f1`) 통과. Playwright(Chromium·WebKit, `75bd93f1`)는 네 샤드로 나눠 1,192건 중 1,191건 통과. 실패한 `kube-tree.spec.ts`의 `0초 전`은 디버그 빌드와 겹쳐 느려져 1초를 넘긴 것이라(단독 15회 통과) 몇 초든 받도록 고쳤다. 첫 실행에서 나온 대기 결함 2건(새 즐겨찾기 테스트, `api-request.spec.ts`)도 고쳤다.
+- **의존성:** 첫 검사는 `node_modules`가 잠금 파일보다 오래된 채(`@tauri-apps/api`·`cli` 2.12.4, 잠금 2.13.x) 돌렸다. `npm ci` 뒤 web·Playwright·실제 앱 검사를 다시 돌린 결과가 위와 아래의 값이다.
+- **실제 앱(Mac WKWebView, `75bd93f1`로 빌드한 디버그 앱, 로그인한 CLI. `test:chat-approvals`만 커밋 전 빌드):**
   - `npm run test:chat-surface` 6단계 통과. 새 단계는 응답 스타일을 바꾼 뒤 에이전트가 그 이름을 알려 주는지, 작업 중에 `Cmd+Enter`로 보낸 메시지가 대기하다가 턴이 끝나면 저절로 전달되어 답을 받는지 본다.
   - `npm run test:chat-native` 통과(`claude`·`codex` 왕복, 방향키와 찾기, 독립 창, 재시작 뒤 이어가기). 승인 거부·허용은 이 Mac의 CLI 설정이 `Bash`를 통째로 허용해 건너뜀.
   - `npm run test:folder-favorites` 6단계 통과(터미널로 여는 즐겨찾기).

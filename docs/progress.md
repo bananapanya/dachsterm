@@ -7,7 +7,7 @@
 ## 현재 상태
 
 - **채팅 보기·보내기·작업 폴더(2026-12-29, AC.14, `feat/ac14-chat-output`)** — 대화가 칸의 폭을 다 쓴다(좁게·넓게·전체). 입력창의 대화 설정에서 보기 방식(요약·기본·자세히)과 `claude` 응답 스타일을 고르고, `/` 목록에서 앱 명령을 바로 실행한다. 작업 중에 보낸 메시지는 바로 반영·끝나면 보내기(대기 목록)·중지하고 보내기 중에서 고른다. 위치와 폴더를 골라 새 채팅을 열고, 폴더 즐겨찾기를 채팅으로도 열며 연결 목록·파일 트리·최근 채팅에서 추가한다. 설정값은 이 PC에만 둔다.
-  - 검증(macOS, 커밋 전 작업 트리): web(Vitest 2,583)·rust(1,291+105+1, 18건 기본 제외) 통과. Playwright 1,192건은 네 샤드에서 1,190건 통과, 테스트의 대기 결함 2건은 고친 뒤 그 파일만 5회 반복해 통과했다. 실제 앱 `test:chat-surface` 6단계, `test:chat-native`(승인 단계는 건너뜀), `test:folder-favorites` 6단계 통과. [검증 기록](verification/agent-chat.md#ac14-보기보내기작업-폴더-2026-12-29-featac14-chat-output)
+  - 검증(macOS): web(Vitest 2,583, `75bd93f1`)·rust(1,291+105+1, 18건 기본 제외, 커밋 전 트리) 통과, `dev`의 macOS clippy 통과. Playwright(`75bd93f1`) 1,192건 중 1,191건 통과, 남은 1건(쿠버네티스 트리의 `0초 전`)은 빌드와 겹쳐 느려진 탓이라 테스트를 고쳐 반복 통과했다. 실제 앱 `test:chat-surface` 6단계, `test:chat-native`(승인 단계는 건너뜀), `test:folder-favorites` 6단계 통과. [검증 기록](verification/agent-chat.md#ac14-보기보내기작업-폴더-2026-12-29-featac14-chat-output)
   - 대기: Windows 실제 앱, SSH 서버의 실제 CLI, 패키지 앱. `test:chat-approvals`는 이 Mac의 CLI 설정이 셸 명령을 묻지 않고 허용해 승인 카드가 뜨지 않으므로 실패한다. 그 설정이 없는 환경에서 돌린다.
 
 - **새 OS 대비(2026-12-28, `chore/os-readiness`)** — ① Windows: Microsoft Store·WinGet으로 설치한 PowerShell 7을 찾는다(`local/pwsh.rs`). 7.7부터 MSI 없이 MSIX만 나와 `Program Files`에는 없고 `%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe` 별칭만 생긴다. ② Tauri 2.13.1(tao 0.38.0, wry 0.58.2)·`drag` 2.2.0. `tauri-build` 2.8.1이 앱 리소스를 테스트 실행 파일에도 넣으므로 `lib.rs`·`build.rs`의 같은 우회 코드는 지웠다(남기면 Windows 테스트 링크가 중복 VERSION으로 실패). ③ CI 액션을 Node 24용으로 올리고, 배포 Mac 빌드를 `macos-26`에 고정했다. 링크한 SDK가 창 모양과 AppKit 동작을 정하므로 `macos-latest`가 바뀔 때 저절로 달라지지 않게 한다. macOS 27 SDK로 올리는 것은 화면을 확인하고 따로 정한다.

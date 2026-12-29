@@ -350,7 +350,8 @@ test('services, pods and their resources are shown', async ({ page }) => {
   await expect(row(page, 'crash-1')).toContainText('7 ↑');
   await expect(row(page, 'api-1')).toContainText('n1');
   await expect(page.getByText('3 / 3개 · 경고 0')).toBeVisible();
-  await expect(page.getByRole('tablist', { name: '쿠버네티스 화면' })).toContainText('0초 전');
+  // A slow machine gets here more than a second after the read.
+  await expect(page.getByRole('tablist', { name: '쿠버네티스 화면' })).toContainText(/\d초 전/);
 });
 
 test('group rows add up their pods', async ({ page }) => {
