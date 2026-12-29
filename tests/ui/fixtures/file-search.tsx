@@ -265,6 +265,7 @@ function Harness() {
               startAgent={() => {}}
               agentHere={() => {}}
               openChat={() => {}}
+              favorite={() => {}}
               terminal={folders}
               openFile={files.open}
             />

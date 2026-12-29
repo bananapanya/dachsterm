@@ -6,7 +6,9 @@ import {
   defaultChatDefaults,
   opensAsChat,
   readChatDefaults,
+  chatStylesKey,
   readKnownModels,
+  readKnownStyles,
   rememberModels,
 } from './chatDefaults';
 
@@ -14,6 +16,18 @@ const save = (value: unknown) => localStorage.setItem(chatDefaultsKey, JSON.stri
 
 describe('chat defaults', () => {
   beforeEach(() => localStorage.clear());
+
+  it('keeps an output style for claude only, and reads the list of styles with care', () => {
+    save({
+      start: { claude: { style: 'Explanatory' }, codex: { style: 'Explanatory' } },
+    });
+    expect(readChatDefaults().start.claude.style).toBe('Explanatory');
+    expect(readChatDefaults().start.codex.style).toBeUndefined();
+    localStorage.setItem(chatStylesKey, JSON.stringify(['default', 3, 'Concise']));
+    expect(readKnownStyles()).toEqual(['default', 'Concise']);
+    localStorage.setItem(chatStylesKey, '{');
+    expect(readKnownStyles()).toEqual([]);
+  });
 
   it('starts with terminals and the agents as they are', () => {
     expect(readChatDefaults()).toEqual(defaultChatDefaults);

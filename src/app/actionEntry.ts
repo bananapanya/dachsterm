@@ -32,7 +32,7 @@ export type ActionContext = {
   reviews: { open(session: TerminalSession): void };
   /** Opens the server management tab of a connected SSH terminal (SM.1). */
   servers: { open(session: TerminalSession): void };
-  chats: { toggleLauncher(): void };
+  chats: { toggleLauncher(): void; choose(): void };
   input: { shortcut(): void };
   agents: { next(): void };
   api: {

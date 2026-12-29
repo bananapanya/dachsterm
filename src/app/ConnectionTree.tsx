@@ -25,19 +25,18 @@ import { requestSettings } from '../lib/settingsRequest';
 import {
   connectionSections,
   LOCAL_CLUSTER,
-  readFolded,
-  writeFolded,
   type LocalClusterProfile,
   type TreeFolder,
 } from './connectionSections';
 import { RecentChats, type ChatShortcuts } from './RecentChats';
-import { ShortcutRows, type ShortcutRow } from './ShortcutRows';
+import { FavoriteRows } from './FavoriteRows';
+import { useFavorites, type FavoriteActions } from './folderFavorites';
 import './connectionTree.css';
 
 export type TreeActions = {
   connect: (profile: Profile) => void;
   /** Asking for a folder and a preset to start a CLI agent in a new SSH tab; folder favorites. */
-  agents: { ask: (profile: Profile) => void; favorites: ShortcutRow[] };
+  agents: { ask: (profile: Profile) => void; favorites: FavoriteActions };
   /** Opening a session as a chat, and the workspaces chats were opened in. */
   chats: ChatShortcuts;
   edit: (profile: Profile) => void;
@@ -55,24 +54,6 @@ export type TreeActions = {
   /** What is open for a session, beside its row; null when nothing is. */
   badges?: (profile: Profile) => ReactNode;
 };
-
-/** Which sections and folders are folded, remembered across starts. */
-export function useFolded() {
-  const [folded, setFolded] = useState(readFolded);
-  const set = (key: string, fold: boolean) =>
-    setFolded((previous) => {
-      if (previous.has(key) === fold) return previous;
-      const next = new Set(previous);
-      if (fold) next.add(key);
-      else next.delete(key);
-      writeFolded(next);
-      return next;
-    });
-  return {
-    folded,
-    toggle: (key: string) => set(key, !folded.has(key)),
-  };
-}
 
 type Menu = { at: MenuPoint; label: string; items: MenuItem[] };
 
@@ -104,6 +85,7 @@ export function ConnectionTree({
   const t = useTranslation();
   const [menu, setMenu] = useState<Menu | null>(null);
   const handoff = useHandoff();
+  const folderStars = useFavorites().length;
   const sections = connectionSections(profiles, groups, query);
   const term = query.trim().toLocaleLowerCase();
   const locals = local.targets.filter((t) => t.name.toLocaleLowerCase().includes(term));
@@ -303,8 +285,8 @@ export function ConnectionTree({
   );
 
   const searching = term !== '';
-  const folderStars = actions.agents.favorites;
-  const starred = sections.favorites.length + folderStars.length;
+  const starred = sections.favorites.length + folderStars;
+  const { favorites } = actions.agents;
   return (
     <div className="conn-tree">
       {searching ? (
@@ -319,11 +301,22 @@ export function ConnectionTree({
         </section>
       ) : (
         <>
-          {starred > 0 &&
-            section('favorites', t('tree.favorites'), 'star', starred, [
-              ...sections.favorites.map((p) => row(p, 1, 'favorite')),
-              <ShortcutRows key="folders" label={t('tree.favorites')} rows={folderStars} />,
-            ])}
+          {section(
+            'favorites',
+            t('tree.favorites'),
+            'star',
+            starred || null,
+            <>
+              {sections.favorites.map((p) => row(p, 1, 'favorite'))}
+              <FavoriteRows
+                profiles={profiles}
+                locals={local.targets}
+                actions={favorites}
+                chatAt={actions.chats.at}
+              />
+            </>,
+            () => [{ label: t('tree.folderFavoriteAdd'), run: () => favorites.add() }],
+          )}
           {sections.recent.length > 0 &&
             section(
               'recent',
@@ -338,7 +331,7 @@ export function ConnectionTree({
               t('tree.chats'),
               'chat',
               null,
-              <RecentChats rows={actions.chats.recent} />,
+              <RecentChats rows={actions.chats.recent} keep={favorites.add} />,
             )}
           {section('local', t('tree.local'), 'terminal', local.targets.length, localRows, () => [
             {

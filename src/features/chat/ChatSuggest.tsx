@@ -1,7 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 
 /** One row of a list over the prompt box: a command, or a file a message can name. */
-export type Suggestion = { key: string; title: string; hint?: string; detail?: string };
+export type Suggestion = {
+  key: string;
+  title: string;
+  hint?: string;
+  detail?: string;
+  /** The heading it is under, shown where it changes. */
+  group?: string;
+};
 
 /**
  * What the prompt box offers for what is being typed (AC.13). The keys stay with the box, which
@@ -34,21 +41,27 @@ export function ChatSuggest({
   return (
     <ul ref={list} id={id} className="chat-popover chat-commands" role="listbox" aria-label={label}>
       {rows.map((row, index) => (
-        <li
-          key={row.key}
-          id={`${id}-${index}`}
-          role="option"
-          aria-selected={index === pick}
-          onPointerDown={(e) => {
-            // The box keeps the focus, and with it the caret the choice is put at.
-            e.preventDefault();
-            if (e.button === 0) choose(index);
-          }}
-        >
-          <b>{row.title}</b>
-          {row.hint && <span className="chat-hint">{row.hint}</span>}
-          {row.detail && <span className="chat-detail">{row.detail}</span>}
-        </li>
+        <Fragment key={row.key}>
+          {row.group && row.group !== rows[index - 1]?.group && (
+            <li className="chat-suggest-group" role="presentation">
+              {row.group}
+            </li>
+          )}
+          <li
+            id={`${id}-${index}`}
+            role="option"
+            aria-selected={index === pick}
+            onPointerDown={(e) => {
+              // The box keeps the focus, and with it the caret the choice is put at.
+              e.preventDefault();
+              if (e.button === 0) choose(index);
+            }}
+          >
+            <b>{row.title}</b>
+            {row.hint && <span className="chat-hint">{row.hint}</span>}
+            {row.detail && <span className="chat-detail">{row.detail}</span>}
+          </li>
+        </Fragment>
       ))}
       {note && (
         <li className="chat-suggest-note" role="presentation">

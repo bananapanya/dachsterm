@@ -71,6 +71,9 @@ pub struct StartSettings {
     pub model: String,
     #[serde(default)]
     pub effort: String,
+    /// How the agent writes its answers, one of the styles it offers. Codex has none.
+    #[serde(default)]
+    pub style: String,
     /// The agent's session or thread to continue, empty for a new conversation (AC.9).
     #[serde(default)]
     pub resume: String,
@@ -125,6 +128,9 @@ impl Reader {
         }
         match self {
             Self::Claude(_) => claude::opening(start),
+            Self::Codex(_) if !start.style.is_empty() => {
+                Err(Msg::NATIVE_PROGRAM_CANNOT_USE_THIS_AGENT.into())
+            }
             Self::Codex(reader) => {
                 if !start.mode.is_empty() {
                     reader.set_mode(&start.mode)?;
@@ -205,6 +211,15 @@ impl Reader {
         }
     }
 
+    pub fn output_style(&mut self, style: &str) -> Result<Change> {
+        match self {
+            Self::Claude(_) => claude::style_message(style)
+                .map(Change::Line)
+                .ok_or_else(|| Msg::NATIVE_PROGRAM_UNKNOWN_OUTPUT_STYLE.into()),
+            Self::Codex(_) => Err(Msg::NATIVE_PROGRAM_CANNOT_USE_THIS_AGENT.into()),
+        }
+    }
+
     pub fn ultracode(&mut self, on: bool) -> Result<Change> {
         match self {
             Self::Claude(_) => Ok(Change::Line(claude::ultracode_message(on))),
@@ -269,6 +284,24 @@ mod tests {
         ] {
             assert!(Program::Claude.reader().opening(&bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn only_claude_starts_with_an_output_style() {
+        let styled = |style: &str| StartSettings {
+            style: style.into(),
+            ..StartSettings::default()
+        };
+        let lines = Program::Claude
+            .reader()
+            .opening(&styled("Concise"))
+            .unwrap();
+        let asked = &json(&lines[1])["request"];
+        assert_eq!(asked["subtype"], "apply_flag_settings");
+        assert_eq!(asked["settings"]["outputStyle"], "Concise");
+        assert!(Program::Claude.reader().opening(&styled("a\nb")).is_err());
+        assert!(Program::Codex.reader().opening(&styled("Concise")).is_err());
+        assert!(Program::Codex.reader().output_style("Concise").is_err());
     }
 
     #[test]

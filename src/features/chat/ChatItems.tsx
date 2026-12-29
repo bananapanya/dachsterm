@@ -25,15 +25,19 @@ function Tool({
   item,
   agent,
   found,
+  verbose,
 }: {
   item: Extract<ChatItem, { kind: 'tool' }>;
   /** The subagent this call started, if it started one. */
   agent?: ChatAgent;
   /** Finding shows this entry: what was found may be in its folded output. */
   found: boolean;
+  /** The detailed view shows what a step did unless it was folded by hand. */
+  verbose: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [folded, setOpen] = useState<boolean | null>(null);
   const hasBody = !!item.edit || !!item.output || !!item.body;
+  const open = folded ?? verbose;
   const shown = open || found;
   return (
     <li className={`chat-step tool ${agent?.status ?? item.status}`}>
@@ -42,7 +46,7 @@ function Tool({
         className="chat-tool"
         aria-expanded={hasBody ? shown : undefined}
         disabled={!hasBody}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
       >
         <span className="chat-tool-icon">
           <Icon name={toolIcon(item.name)} size={13} />
@@ -76,11 +80,14 @@ function Tool({
 function Thinking({
   item,
   found,
+  verbose,
 }: {
   item: Extract<ChatItem, { kind: 'thinking' }>;
   found: boolean;
+  verbose: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [folded, setOpen] = useState<boolean | null>(null);
+  const open = folded ?? verbose;
   const running = item.seconds === null;
   const label = running
     ? tr('chat.chatPane.thinking')
@@ -93,7 +100,7 @@ function Thinking({
         type="button"
         className="chat-tool"
         aria-expanded={shown}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
       >
         {label}
       </button>
@@ -198,6 +205,7 @@ export const Item = memo(function Item({
   offline,
   found,
   rewindable = false,
+  verbose = false,
 }: {
   item: ChatItem;
   /** The subagent this entry's tool call started, if it started one. */
@@ -209,6 +217,8 @@ export const Item = memo(function Item({
   found: boolean;
   /** The conversation can go back to before this message (AC.13). */
   rewindable?: boolean;
+  /** The detailed view: steps are unfolded from the start (AC.14). */
+  verbose?: boolean;
 }) {
   // The parent's redraw for a new language does not reach a memoized entry.
   useLocale();
@@ -241,9 +251,9 @@ export const Item = memo(function Item({
         </li>
       );
     case 'thinking':
-      return <Thinking item={item} found={found} />;
+      return <Thinking item={item} found={found} verbose={verbose} />;
     case 'tool':
-      return <Tool item={item} agent={agent} found={found} />;
+      return <Tool item={item} agent={agent} found={found} verbose={verbose} />;
     case 'approval':
       return <ApprovalCard item={item} session={session} offline={offline} />;
     case 'notice':

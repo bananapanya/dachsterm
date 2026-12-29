@@ -208,5 +208,8 @@
   "common.add": "추가",
   "common.none": "없음",
   "common.folder": "폴더",
-  "common.upload": "업로드"
+  "common.upload": "업로드",
+  "tree.folderFavoriteAdd": "작업 폴더 추가…",
+  "tree.folderFavoriteChat": "{agent} 채팅 열기",
+  "tree.folderFavoriteChatHint": "{place}\n클릭하면 이 폴더에서 {agent} 채팅 열기 · 우클릭으로 더 보기"
 }

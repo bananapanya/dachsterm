@@ -267,6 +267,7 @@
     "allow-chat-context",
     "allow-chat-set-model",
     "allow-chat-set-effort",
+    "allow-chat-set-output-style",
     "allow-chat-set-mode",
     "allow-chat-usage",
     "allow-chat-set-ultracode",

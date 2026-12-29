@@ -92,8 +92,13 @@ export type ChatEvent =
       commands: ChatChoice[];
       agents: ChatChoice[];
       permissionMode: string;
+      /** The output style in use and the ones to pick from (AC.14). Codex has none. */
+      outputStyle?: string;
+      styles?: string[];
       account: { plan: string; email: string };
     }
+  /** The style a turn started with, when it is another than before. */
+  | { kind: 'outputStyle'; style: string }
   | { kind: 'effort'; level: string }
   | { kind: 'mode'; mode: string }
   | { kind: 'usage'; cost: number; added: number; removed: number; limits: ChatLimit[] }

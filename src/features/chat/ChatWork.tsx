@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Icon } from '../../components/Icon';
 import { call, errorText } from '../../lib/ipc';
 import { folderProblem } from '../../lib/shell';
-import { recentFolders, rememberFolder } from './chatFolders';
+import { recentFoldersAt, rememberFolder } from './chatFolders';
 import {
   branchChoices,
   choiceKey,
@@ -13,9 +13,11 @@ import {
   samePath,
   steppedIndex,
   type BranchChoice,
+  type ChatGit,
 } from './chatGit';
 import { Popover } from './ChatPanels';
-import { localFolder, readLaunch } from './chatPlaces';
+import { detailOptions, useChatPrefs } from './chatPrefs';
+import { localFolder } from './chatPlaces';
 import type { ChatSession } from './chatSession';
 import type { ChatState } from './chatState';
 
@@ -28,10 +30,7 @@ const idle = (chat: ChatState) => chat.phase === 'ready' || chat.phase === 'ende
 /** The folders the chat can move to without typing: this repository's worktrees and recent ones. */
 function folderRows(session: ChatSession, here: string, worktrees: { path: string }[]) {
   const { place } = session;
-  const recent =
-    place.kind === 'ssh'
-      ? recentFolders(place.profile.id)
-      : readLaunch().recent.flatMap((w) => (w.kind === 'local' && w.folder ? [w.folder] : []));
+  const recent = recentFoldersAt(place.kind === 'ssh' ? place.profile.id : null);
   const trees = worktrees.map((w) => w.path);
   const listed = (path: string) => samePath(path, here) || trees.some((t) => samePath(t, path));
   return {
@@ -261,19 +260,21 @@ export function BranchPanel({ session, chat, close }: Props) {
   );
 }
 
-/** The chips that open the two lists. The branch is there only in a repository. */
+/** The chips under the prompt: the folder, the branch in a repository, and how the chat looks. */
 export function WorkChips({
   session,
   chat,
+  git,
   open,
   toggle,
 }: {
   session: ChatSession;
   chat: ChatState;
-  open: 'folder' | 'branch' | null;
-  toggle: (panel: 'folder' | 'branch') => void;
+  git: ChatGit | null;
+  open: 'folder' | 'branch' | 'view' | null;
+  toggle: (panel: 'folder' | 'branch' | 'view') => void;
 }) {
-  const { git } = useSyncExternalStore(session.work.subscribe, session.work.snapshot);
+  const { detail } = useChatPrefs();
   const here = chat.cwd || session.folder;
   const folder = here ? folderLabel(here) : tr('chat.chatWork.homeFolder');
   const off =
@@ -307,6 +308,20 @@ export function WorkChips({
           <span>{git.branch ?? tr('chat.chatWork.detached')}</span>
         </button>
       )}
+      <button
+        type="button"
+        className="chat-chip chat-view-chip"
+        aria-label={tr('chat.chatPrefs.title')}
+        aria-expanded={open === 'view'}
+        title={tr('chat.chatPrefs.title')}
+        onClick={() => toggle('view')}
+      >
+        <Icon name="settings" size={12} />
+        {tr('chat.chatPrefs.chip', {
+          detail: detailOptions().find((o) => o.value === detail)?.label ?? '',
+        })}
+        {chat.style && chat.style !== 'default' && ` · ${chat.style}`}
+      </button>
     </div>
   );
 }

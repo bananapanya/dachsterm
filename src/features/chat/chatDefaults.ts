@@ -11,7 +11,13 @@ import type { ChatChoice } from './chatTypes';
  */
 export type ChatOpenAs = 'terminal' | 'chat';
 /** Empty leaves the agent's own setting: its default mode, model or effort. */
-export type ChatStart = { mode: string; model: string; effort: string };
+export type ChatStart = {
+  mode: string;
+  model: string;
+  effort: string;
+  /** `claude`'s output style (AC.14). */
+  style?: string;
+};
 export type ChatDefaults = { openAs: ChatOpenAs; start: Record<ChatProgram, ChatStart> };
 
 export const chatDefaultsKey = 'dachsterm.chatDefaults';
@@ -27,16 +33,20 @@ const modelNames: Record<ChatProgram, RegExp> = {
   codex: /^[A-Za-z0-9._-]{1,64}$/,
 };
 const effortName = /^[a-z]{1,16}$/;
+/** An output style's name as the backend takes it: the agent's own, or a file's in any script. */
+const styleName = (style: string) =>
+  !!style.trim() && style.length <= 100 && !/\p{Cc}/u.test(style);
 
 function startOf(program: ChatProgram, value: unknown): ChatStart {
   if (!value || typeof value !== 'object') return plainStart;
-  const { mode, model, effort } = value as Record<string, unknown>;
+  const { mode, model, effort, style } = value as Record<string, unknown>;
   const text = (v: unknown, fine: (s: string) => boolean) =>
     typeof v === 'string' && fine(v) ? v : '';
   return {
     mode: text(mode, (m) => modesOf(program).some((o) => o.value === m)),
     model: text(model, (m) => modelNames[program].test(m)),
     effort: text(effort, (e) => effortName.test(e)),
+    ...(program === 'claude' && text(style, styleName) ? { style: style as string } : {}),
   };
 }
 
@@ -115,4 +125,30 @@ export const useKnownModels = models.use;
 export function rememberModels(offered: ChatChoice[]) {
   const next = offered.flatMap((m) => known(m) ?? []).slice(0, maxModels);
   if (next.length && JSON.stringify(next) !== JSON.stringify(models.get())) models.set(next);
+}
+
+/** The output styles `claude` listed in its last chat, for the settings' list (AC.14). */
+export const chatStylesKey = 'dachsterm.chatStyles';
+const maxStyles = 50;
+const styleNames = (value: unknown) =>
+  Array.isArray(value)
+    ? value.filter((s): s is string => typeof s === 'string' && styleName(s)).slice(0, maxStyles)
+    : [];
+
+export function readKnownStyles(): string[] {
+  try {
+    return styleNames(JSON.parse(localStorage.getItem(chatStylesKey) ?? '[]'));
+  } catch {
+    // Not remembered: the settings offer the agent's default only.
+    return [];
+  }
+}
+
+const styles = storedValue(chatStylesKey, readKnownStyles);
+export const useKnownStyles = styles.use;
+
+/** Keeps what a `claude` chat offered. Same list, no write. */
+export function rememberStyles(offered: string[] = []) {
+  const next = styleNames(offered);
+  if (next.length && JSON.stringify(next) !== JSON.stringify(styles.get())) styles.set(next);
 }

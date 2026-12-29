@@ -142,6 +142,7 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
           'chat_set_model',
           'chat_set_effort',
           'chat_set_mode',
+          'chat_set_output_style',
           'chat_usage',
           'chat_set_ultracode',
           'chat_answer',
@@ -187,7 +188,10 @@ createRoot(document.getElementById('root')!).render(
   <div style={{ width: 900, height: 640, display: 'flex' }}>
     <ChatCell
       session={session}
-      again={() => window.__chat.calls.push({ command: 'again', args: {} })}
+      tab={{
+        again: () => window.__chat.calls.push({ command: 'again', args: {} }),
+        anew: () => window.__chat.calls.push({ command: 'anew', args: {} }),
+      }}
     />
   </div>,
 );

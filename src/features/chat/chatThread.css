@@ -87,7 +87,7 @@
   color: var(--color-status-error);
 }
 /* The entry finding shows now. Its words are marked by the highlight below where there is one. */
-.chat-column > li[data-found] {
+.chat-column li[data-found] {
   outline: var(--border-width-focus) solid var(--color-focus-ring);
   outline-offset: var(--space-xs);
   border-radius: var(--radius-small);

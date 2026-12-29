@@ -26,6 +26,7 @@ export function SidebarFiles({
   startAgent,
   agentHere,
   openChat,
+  favorite,
   terminal,
   openFile,
   ...props
@@ -38,6 +39,8 @@ export function SidebarFiles({
   agentHere: (session: TerminalSession | undefined, agent: AgentCommand, folder: string) => void;
   /** Opens a chat whose agent works in this folder (AC.1). */
   openChat: (folder: string) => void;
+  /** Asks how to keep the folder as a favorite; with no tab, one of this PC. */
+  favorite: (session: TerminalSession | undefined, folder: string) => void;
   terminal: FolderTerminal;
   openFile: (session: TerminalSession, path: string, pinned: boolean) => void;
 }) {
@@ -55,6 +58,7 @@ export function SidebarFiles({
     startAgent,
     agentHere,
     openChat,
+    favorite,
     analyzeFolder,
     workspaceFolder,
     terminal,
@@ -100,6 +104,7 @@ export function SidebarFiles({
                 agentHere: (folder, agent) => start.current.agentHere(session, agent, folder),
                 openChat: (folder) => start.current.openChat(folder),
                 startAgent: (folder) => start.current.startAgent(folder),
+                favorite: (folder) => start.current.favorite(session, folder),
                 search: canSearch
                   ? (root) => {
                       const source = sessionSource(session);
@@ -136,6 +141,8 @@ export function SidebarFiles({
                 folderMenu({ kind: 'local', localTarget: pc, profile: {} }, path, {
                   openHere: (folder) => start.current.terminal.openOnPc(folder),
                   agentHere: (folder, agent) => start.current.agentHere(undefined, agent, folder),
+                  openChat: (folder) => start.current.openChat(folder),
+                  favorite: (folder) => start.current.favorite(undefined, folder),
                   // Only a server's folders offer the preset agents.
                   startAgent: () => {},
                 }),

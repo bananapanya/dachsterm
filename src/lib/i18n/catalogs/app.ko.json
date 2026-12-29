@@ -457,5 +457,14 @@
   "app.lastWork.startRestore": "바로 복원",
   "app.lastWork.title": "지난 작업",
   "app.lastWork.windowFailed": "독립 창으로 옮기지 못해 탭으로 두었습니다.",
-  "app.workspaceOpenDialog.agents": "에이전트 {count}개 이어 하기 (에이전트를 쓰던 탭에 이어 하는 명령 한 줄을 입력해 실행합니다.)"
+  "app.workspaceOpenDialog.agents": "에이전트 {count}개 이어 하기 (에이전트를 쓰던 탭에 이어 하는 명령 한 줄을 입력해 실행합니다.)",
+  "app.chatLauncher.chooseFolder": "작업 폴더 골라 열기…",
+  "app.chatLauncher.favorites": "즐겨찾기 폴더",
+  "app.folderActions.addFavorite": "즐겨찾기에 추가…",
+  "app.folderFavorite.addTitle": "작업 폴더 즐겨찾기",
+  "app.folderFavorite.editTitle": "작업 폴더 즐겨찾기 수정",
+  "app.folderFavorite.description": "연결 목록과 채팅 메뉴의 즐겨찾기에서 한 번에 엽니다.",
+  "app.folderFavorite.way": "클릭하면",
+  "app.folderFavorite.asChat": "{agent} 채팅 열기",
+  "app.folderFavorite.inTerminal": "터미널에서 {agent} 시작"
 }

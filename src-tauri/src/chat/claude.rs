@@ -1,11 +1,14 @@
 //! `claude -p` in stream-json mode (docs/verification/agent-chat.md, AC.0). The CLI's message
 //! shapes change between versions, so everything about them stays in this file and anything
 //! unrecognised is skipped rather than shown.
-use super::event::{Account, ChatEvent, Choice, ContextPart, Limit, Sent};
+mod answer;
+
+use super::event::{ChatEvent, Sent};
 use super::graph::Subagents;
 use super::todos::Todos;
 pub(super) use super::tool_input::{MAX_OUTPUT, MAX_SUMMARY, body_of, cut, edit_of, summary};
 use crate::ui_text::MessageKey as Msg;
+use answer::{answer, limits};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -111,6 +114,22 @@ pub fn effort_message(level: &str) -> Option<String> {
     })
 }
 
+/// A style's name: one the CLI offers, or a file of the user's or the project's, in any script.
+fn style_named(style: &str) -> bool {
+    !style.trim().is_empty() && style.chars().count() <= 100 && !style.contains(char::is_control)
+}
+
+/// Changes how the agent writes its answers from the next turn on. It is a flag setting like the
+/// effort, and each leaves the other alone (measured with 2.1.358).
+pub fn style_message(style: &str) -> Option<String> {
+    style_named(style).then(|| {
+        control(
+            "style",
+            json!({ "subtype": "apply_flag_settings", "settings": { "outputStyle": style } }),
+        )
+    })
+}
+
 /// The permission modes the chat offers. Skipping checks works because the agent was started with
 /// `--allow-dangerously-skip-permissions`.
 pub const MODES: [&str; 5] = [
@@ -155,6 +174,11 @@ pub fn opening(start: &super::program::StartSettings) -> Result<Vec<String>, Str
             effort_message(&start.effort).ok_or(Msg::NATIVE_PROGRAM_UNKNOWN_EFFORT_LEVEL.text())?,
         );
     }
+    if !start.style.is_empty() {
+        lines.push(
+            style_message(&start.style).ok_or(Msg::NATIVE_PROGRAM_UNKNOWN_OUTPUT_STYLE.text())?,
+        );
+    }
     // The agent starts in its default mode; the line is only needed for another one.
     if !start.mode.is_empty() && start.mode != "default" {
         lines.push(
@@ -169,24 +193,6 @@ pub fn usage_message() -> String {
     control("usage", json!({ "subtype": "get_usage" }))
 }
 
-fn limits(windows: &Value, percent_of: impl Fn(&Value) -> Option<f64>, resets: &str) -> Vec<Limit> {
-    ["five_hour", "seven_day"]
-        .into_iter()
-        .filter_map(|name| {
-            let window = &windows[name];
-            Some(Limit {
-                name: name.into(),
-                percent: percent_of(window)?,
-                resets_at: match &window[resets] {
-                    Value::String(at) => at.clone(),
-                    Value::Number(at) => at.to_string(),
-                    _ => String::new(),
-                },
-            })
-        })
-        .collect()
-}
-
 /// A tool result's text. It comes as a string or as a list of blocks.
 fn output_of(content: &Value) -> String {
     let text = match content {
@@ -199,126 +205,6 @@ fn output_of(content: &Value) -> String {
         _ => String::new(),
     };
     cut(&text, MAX_OUTPUT)
-}
-
-fn choices(list: &Value, value: &str, label: &str, detail: &str, hint: &str) -> Vec<Choice> {
-    let field = |item: &Value, key: &str| item[key].as_str().unwrap_or_default().to_string();
-    list.as_array()
-        .into_iter()
-        .flatten()
-        .filter(|item| item[value].is_string())
-        .map(|item| Choice {
-            value: field(item, value),
-            label: field(item, label),
-            detail: cut(&field(item, detail), MAX_SUMMARY),
-            hint: field(item, hint),
-            levels: item["supportedEffortLevels"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|l| l.as_str().map(String::from))
-                .collect(),
-        })
-        .collect()
-}
-
-/// The CLI's answer to one of the app's control requests, found by the request ID's prefix.
-fn answer(response: &Value) -> Vec<ChatEvent> {
-    let id = response["request_id"].as_str().unwrap_or_default();
-    let body = &response["response"];
-    let failed = response["subtype"] == "error";
-    match (id.split('-').next().unwrap_or_default(), failed) {
-        ("init", false) => vec![ChatEvent::Capabilities {
-            models: choices(
-                &body["models"],
-                "value",
-                "displayName",
-                "description",
-                "resolvedModel",
-            ),
-            commands: choices(
-                &body["commands"],
-                "name",
-                "name",
-                "description",
-                "argumentHint",
-            ),
-            agents: choices(&body["agents"], "name", "name", "description", ""),
-            permission_mode: body["current_permission_mode"]
-                .as_str()
-                .unwrap_or_default()
-                .into(),
-            account: Account {
-                plan: body["account"]["subscriptionType"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .into(),
-                email: body["account"]["email"].as_str().unwrap_or_default().into(),
-            },
-        }],
-        ("settings", false) => body["effective"]["effortLevel"]
-            .as_str()
-            .map(|level| ChatEvent::Effort {
-                level: level.into(),
-            })
-            .into_iter()
-            .collect(),
-        ("mode", false) => vec![ChatEvent::Mode {
-            mode: body["mode"].as_str().unwrap_or_default().into(),
-        }],
-        ("usage", false) => vec![ChatEvent::Usage {
-            cost: body["session"]["total_cost_usd"]
-                .as_f64()
-                .unwrap_or_default(),
-            added: body["session"]["total_lines_added"]
-                .as_u64()
-                .unwrap_or_default(),
-            removed: body["session"]["total_lines_removed"]
-                .as_u64()
-                .unwrap_or_default(),
-            limits: limits(
-                &body["rate_limits"],
-                |w| w["utilization"].as_f64(),
-                "resets_at",
-            ),
-        }],
-        ("effort" | "mode", true) => vec![ChatEvent::Problem {
-            text: Msg::NATIVE_CLAUDE_COULD_NOT_UPDATE_SETTINGS.format(&[(
-                "value1",
-                &(cut(response["error"].as_str().unwrap_or_default(), MAX_DETAIL)),
-            )]),
-        }],
-        ("context", false) => {
-            let parts = body["categories"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|c| c["kind"] == "used" || c["kind"] == "free")
-                .filter_map(|c| {
-                    Some(ContextPart {
-                        name: c["name"].as_str()?.to_string(),
-                        tokens: c["tokens"].as_u64()?,
-                        free: c["kind"] == "free",
-                    })
-                })
-                .collect();
-            let percentage = body["percentage"].as_f64().unwrap_or_default();
-            vec![ChatEvent::Context {
-                model: body["model"].as_str().unwrap_or_default().to_string(),
-                percentage: percentage.round().clamp(0.0, 100.0) as u32,
-                used: body["totalTokens"].as_u64().unwrap_or_default(),
-                max: body["maxTokens"].as_u64().unwrap_or_default(),
-                parts,
-            }]
-        }
-        ("model", true) => vec![ChatEvent::Problem {
-            text: Msg::NATIVE_CLAUDE_COULD_NOT_UPDATE_MODEL.format(&[(
-                "value1",
-                &(cut(response["error"].as_str().unwrap_or_default(), MAX_DETAIL)),
-            )]),
-        }],
-        _ => vec![],
-    }
 }
 
 /// An assistant message's text and tool calls.
@@ -369,6 +255,8 @@ fn results(value: &Value) -> Vec<ChatEvent> {
 pub struct Reader {
     session: Option<String>,
     model: Option<String>,
+    /// The output style the last turn started with.
+    style: Option<String>,
     /// Background tasks that are subagents, as opposed to commands run in the background, by the
     /// tool call that started each: their own messages carry it (AC.7).
     agents: Subagents,
@@ -399,23 +287,7 @@ impl Reader {
         }
         let text = |key: &str| value.get(key).and_then(Value::as_str);
         match (text("type"), text("subtype")) {
-            (Some("system"), Some("init")) => {
-                let session = text("session_id").unwrap_or_default().to_string();
-                let model = text("model").unwrap_or_default().to_string();
-                if self.session.as_deref() == Some(session.as_str())
-                    && self.model.as_deref() == Some(model.as_str())
-                {
-                    return vec![];
-                }
-                self.session = Some(session.clone());
-                self.model = Some(model.clone());
-                let cwd = text("cwd").unwrap_or_default().to_string();
-                vec![ChatEvent::Started {
-                    session,
-                    model,
-                    cwd,
-                }]
-            }
+            (Some("system"), Some("init")) => self.began(&value),
             (Some("system"), Some("task_started")) if value["task_type"] == "local_agent" => {
                 let id = text("task_id").unwrap_or_default().to_string();
                 let call = text("tool_use_id").unwrap_or_default().to_string();
@@ -443,7 +315,14 @@ impl Reader {
                 .map(|mode| ChatEvent::Mode { mode: mode.into() })
                 .into_iter()
                 .collect(),
-            (Some("control_response"), _) => answer(&value["response"]),
+            (Some("control_response"), _) => {
+                // The CLI takes any style name; the next turn's start says which one it uses.
+                let id = value["response"]["request_id"].as_str();
+                if id.is_some_and(|id| id.starts_with("style-")) {
+                    self.style = None;
+                }
+                answer(&value["response"])
+            }
             (Some("control_request"), _) if value["request"]["subtype"] == "can_use_tool" => {
                 vec![super::approval::asked(
                     text("request_id").unwrap_or_default(),
@@ -514,6 +393,28 @@ impl Reader {
             }
             _ => vec![],
         }
+    }
+
+    /// Each turn starts by naming the session, the model and the style: what changed is news.
+    fn began(&mut self, value: &Value) -> Vec<ChatEvent> {
+        let text = |key: &str| value[key].as_str().unwrap_or_default().to_string();
+        let mut events = vec![];
+        let (session, model) = (text("session_id"), text("model"));
+        if self.session.as_ref() != Some(&session) || self.model.as_ref() != Some(&model) {
+            self.session = Some(session.clone());
+            self.model = Some(model.clone());
+            events.push(ChatEvent::Started {
+                session,
+                model,
+                cwd: text("cwd"),
+            });
+        }
+        let style = text("output_style");
+        if !style.is_empty() && self.style.as_ref() != Some(&style) {
+            self.style = Some(style.clone());
+            events.push(ChatEvent::OutputStyle { style });
+        }
+        events
     }
 
     /// What the conversation's own agent said: its text and calls, its to-do list when a call
@@ -651,6 +552,37 @@ mod tests {
     }
 
     #[test]
+    fn follows_the_output_style_each_turn_starts_with() {
+        // Recorded from claude 2.1.358 after `apply_flag_settings`.
+        let init = |style: &str| {
+            json!({"type":"system","subtype":"init","session_id":"s1","model":"m","cwd":"/w",
+                "output_style":style})
+            .to_string()
+        };
+        let style = |name: &str| ChatEvent::OutputStyle { style: name.into() };
+        let mut reader = Reader::default();
+        assert_eq!(reader.read(&init("default"))[1], style("default"));
+        assert!(reader.read(&init("default")).is_empty());
+        assert_eq!(
+            reader.read(&init("Explanatory")),
+            [style("Explanatory")],
+            "the session goes on"
+        );
+        let line: Value = serde_json::from_str(&style_message("내 스타일").unwrap()).unwrap();
+        assert_eq!(line["request"]["settings"]["outputStyle"], "내 스타일");
+        for bad in ["", "  ", "a\nb", &"a".repeat(101)] {
+            assert!(style_message(bad).is_none(), "{bad:?}");
+        }
+        let refused = r#"{"type":"control_response","response":{"subtype":"error","request_id":"style-1","error":"no"}}"#;
+        assert!(matches!(
+            &reader.read(refused)[0],
+            ChatEvent::Problem { .. }
+        ));
+        // What was asked for may not exist, so the next turn says the style again.
+        assert_eq!(reader.read(&init("Explanatory")), [style("Explanatory")]);
+    }
+
+    #[test]
     fn skips_subagents_unknown_lines_and_noise() {
         let mut reader = Reader::default();
         for line in [
@@ -771,7 +703,9 @@ mod tests {
                     "models": [{ "value": "default", "displayName": "Default", "description": "Opus" }],
                     "commands": [{ "name": "review", "description": "Review", "argumentHint": "[pr]" }],
                     "agents": [{ "name": "Explore", "description": "Looks around" }],
-                    "current_permission_mode": "default"
+                    "current_permission_mode": "default",
+                    "output_style": "default",
+                    "available_output_styles": ["default", "Concise"]
                 }
             }
         })
@@ -782,6 +716,8 @@ mod tests {
             commands,
             agents,
             permission_mode,
+            output_style,
+            styles,
             account,
         } = &events[0]
         else {
@@ -791,6 +727,8 @@ mod tests {
         assert_eq!(commands[0].hint, "[pr]");
         assert_eq!(agents[0].value, "Explore");
         assert_eq!(permission_mode, "default");
+        assert_eq!(output_style, "default");
+        assert_eq!(styles, &["default", "Concise"]);
         assert_eq!(account.email, "someone@example.com");
         // Nothing else of the account, such as the organisation, reaches the screen.
         assert!(!format!("{events:?}").contains("Acme"));

@@ -13,15 +13,19 @@ import { AuthPromptCard, HostKeyCard } from '../../components/ConnectionCards';
 import { findItems, shownMatch, stepMatch } from './chatFind';
 import { placeDetail, placeTitle } from './chatPlace';
 import type { ChatSession } from './chatSession';
-import { ChatComposer } from './ChatComposer';
+import { ChatComposer, type ChatTabActions } from './ChatComposer';
 import { ChatFindBox } from './ChatFindBox';
 import { Item } from './ChatItems';
-import { waitsForUser, type ChatAgent, type ChatPhase } from './chatState';
+import { useChatPrefs } from './chatPrefs';
+import { placeOf, rowsOf } from './chatRows';
+import { StepGroup } from './ChatSteps';
+import { waitsForUser, type ChatAgent, type ChatItem, type ChatPhase } from './chatState';
 import { durationText } from './chatText';
 import { clearFound, markFound } from './findHighlight';
 import { useThreadView } from './useThreadView';
 import './chat.css';
 import './chatThread.css';
+import './chatView.css';
 
 const waiting: Partial<Record<ChatPhase, string>> = {
   get starting() {
@@ -45,13 +49,13 @@ function Elapsed({ since }: { since: number }) {
 /** A conversation with the agent of a server or of this PC, in the manner of an editor's chat. */
 export function ChatPane({
   session,
-  again,
+  tab,
   cards,
   visible = true,
 }: {
   session: ChatSession;
-  /** Opens another chat in the same place and folder; a window of its own has no tabs for it. */
-  again?: () => void;
+  /** What the chat's tab does for it; a window of its own has no tabs. */
+  tab?: ChatTabActions;
   /** What the chat's own login asks besides logging in: a key signature or Git credential. */
   cards?: ReactNode;
   /** A tab behind another draws nothing as the chat goes on. It is drawn once when it is shown. */
@@ -77,28 +81,42 @@ export function ChatPane({
     return byCall;
   }, [chat.agents]);
 
+  const prefs = useChatPrefs();
+  const rows = useMemo(
+    () => rowsOf(items.slice(start), prefs.detail),
+    [items, start, prefs.detail],
+  );
   const matches = useMemo(() => (finding ? findItems(items, query) : []), [finding, items, query]);
   const match = shownMatch(matches, chosen);
   const matchIndex = match === null ? -1 : items.findIndex((item) => item.id === match);
   /** The match and step last brought into view, so scrolling or older entries do not pull back. */
   const sought = useRef('');
   const show = useEffectEvent((index: number) => view.reveal(index));
+  /** The match on screen: its own line, or among the steps its line unfolds to. */
+  const matchAt = match === null ? null : placeOf(rows, match);
+  const matchRow = matchAt?.row ?? -1;
+  const matchStep = matchAt?.step ?? -1;
+  const drawn = useEffectEvent(() => {
+    const row = column.current?.children[matchRow];
+    if (matchStep < 0) return row;
+    return row?.querySelector('.chat-steps-list')?.children[matchStep] ?? row;
+  });
   useLayoutEffect(() => {
     const key = `${match}:${seek}`;
     if (matchIndex < 0 || sought.current === key) return;
     // The window opens far enough back to draw the match first; this runs again once it has.
     if (matchIndex < start) return show(matchIndex);
-    column.current?.children[matchIndex - start]?.scrollIntoView({ block: 'center' });
+    drawn()?.scrollIntoView({ block: 'center' });
     sought.current = key;
-  }, [column, match, matchIndex, seek, start]);
+  }, [match, matchIndex, seek, start]);
   // Every drawing while finding: a reply being written is drawn again with new text nodes.
   useLayoutEffect(() => {
     const list = column.current;
     if (!list) return;
-    list.querySelector(':scope > [data-found]')?.removeAttribute('data-found');
+    list.querySelector('[data-found]')?.removeAttribute('data-found');
     if (!finding) return clearFound(session);
     markFound(session, list, query);
-    if (matchIndex >= start) list.children[matchIndex - start]?.setAttribute('data-found', '');
+    drawn()?.setAttribute('data-found', '');
   });
   useEffect(() => () => clearFound(session), [session]);
   const closeFind = () => {
@@ -107,6 +125,18 @@ export function ChatPane({
   };
 
   const offline = chat.phase === 'disconnected';
+  const entry = (item: ChatItem) => (
+    <Item
+      key={item.id}
+      item={item}
+      agent={item.kind === 'tool' ? agents.get(item.call) : undefined}
+      session={session}
+      offline={offline}
+      found={item.id === match}
+      rewindable={session.canRewind(item)}
+      verbose={prefs.detail === 'verbose'}
+    />
+  );
   const reconnecting = offline && link.status === 'connecting';
   const status = chat.phase === 'connecting' || reconnecting ? link.message : waiting[chat.phase];
   const working = chat.phase === 'working';
@@ -116,6 +146,7 @@ export function ChatPane({
     <section
       ref={pane}
       className="chat-pane"
+      data-width={prefs.width}
       aria-label={tr('chat.chatPane.agentChat', { title })}
       onKeyDown={(e) => {
         // With Shift too, the terminal's own search key, which has nothing to search here.
@@ -131,13 +162,13 @@ export function ChatPane({
       <header className="chat-head">
         <strong>{title}</strong>
         <span>{[program, placeDetail(place), folder].filter(Boolean).join(' · ')}</span>
-        {again && (
+        {tab && (
           <button
             type="button"
             className="chat-icon chat-new"
             aria-label={tr('chat.chatPane.newChatAtSameLocation')}
             title={tr('chat.chatPane.newChatAtSameLocation')}
-            onClick={again}
+            onClick={tab.again}
           >
             +
           </button>
@@ -176,17 +207,19 @@ export function ChatPane({
             // Reading back through the conversation is not news to be read out.
             aria-live={view.away ? 'off' : 'polite'}
           >
-            {items.slice(start).map((item) => (
-              <Item
-                key={item.id}
-                item={item}
-                agent={item.kind === 'tool' ? agents.get(item.call) : undefined}
-                session={session}
-                offline={offline}
-                found={item.id === match}
-                rewindable={session.canRewind(item)}
-              />
-            ))}
+            {rows.map((row, index) =>
+              row.kind === 'item' ? (
+                entry(row.item)
+              ) : (
+                <StepGroup
+                  key={`steps-${row.items[0].id}`}
+                  items={row.items}
+                  found={index === matchRow}
+                >
+                  {() => row.items.map(entry)}
+                </StepGroup>
+              ),
+            )}
             {busy && (
               <li className="chat-step quiet running">
                 {chat.stopping ? tr('chat.chatPane.stopping') : tr('chat.chatPane.connecting')}
@@ -244,7 +277,7 @@ export function ChatPane({
           </button>
         )}
       </div>
-      <ChatComposer session={session} chat={chat} />
+      <ChatComposer session={session} chat={chat} tab={tab} />
     </section>
   );
 }

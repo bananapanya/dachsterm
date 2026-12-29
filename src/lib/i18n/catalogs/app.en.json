@@ -457,5 +457,14 @@
   "app.lastWork.startRestore": "Restore right away",
   "app.lastWork.title": "Last work",
   "app.lastWork.windowFailed": "Could not move it to a window of its own, so it stays a tab.",
-  "app.workspaceOpenDialog.agents": "Continue {count} agents (types and runs one line in each tab that ran an agent.)"
+  "app.workspaceOpenDialog.agents": "Continue {count} agents (types and runs one line in each tab that ran an agent.)",
+  "app.chatLauncher.chooseFolder": "Choose a folder to open…",
+  "app.chatLauncher.favorites": "Favorite folders",
+  "app.folderActions.addFavorite": "Add to favorites…",
+  "app.folderFavorite.addTitle": "Favorite folder",
+  "app.folderFavorite.editTitle": "Edit favorite folder",
+  "app.folderFavorite.description": "Opens in one click from the favorites in the connection list and the chat menu.",
+  "app.folderFavorite.way": "One click opens",
+  "app.folderFavorite.asChat": "A chat with {agent}",
+  "app.folderFavorite.inTerminal": "{agent} in a terminal"
 }

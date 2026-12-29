@@ -28,6 +28,7 @@ declare global {
       notices: string[];
       copied: string[];
       chats: string[];
+      favorites: string[];
       agents: string[];
       /** Arguments of `local_files_edit`. */
       edited: Record<string, unknown>[];
@@ -46,6 +47,7 @@ const record = (window.__folderActions = {
   notices: [],
   copied: [],
   chats: [],
+  favorites: [],
   agents: [],
   edited: [],
   location: null,
@@ -239,6 +241,9 @@ createRoot(document.getElementById('root')!).render(
               void record.agents.push(`${agent} ${from ? from.tabId : 'pc'} ${folder}`)
             }
             openChat={(folder) => void record.chats.push(folder)}
+            favorite={(from, folder) =>
+              void record.favorites.push(`${from ? from.tabId : 'pc'} ${folder}`)
+            }
             terminal={terminal}
             openFile={() => {}}
           />

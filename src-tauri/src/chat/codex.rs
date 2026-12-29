@@ -470,6 +470,8 @@ impl Reader {
                 commands: vec![],
                 agents: vec![],
                 permission_mode: self.mode.name().into(),
+                output_style: String::new(),
+                styles: vec![],
                 account: self.account.clone().unwrap_or(Account {
                     plan: String::new(),
                     email: String::new(),

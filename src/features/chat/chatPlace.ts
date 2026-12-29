@@ -2,6 +2,7 @@ import { tr } from '../../lib/i18n';
 import { userAtHost, type Profile } from '../../lib/ipc';
 import type { ChatStart } from './chatDefaults';
 import type { ChatProgram } from './chatPlaces';
+import type { ChatQueueState } from './chatQueue';
 import type { ChatState } from './chatState';
 
 /**
@@ -50,4 +51,6 @@ export type ChatHandover = {
   fresh?: boolean;
   /** What was typed in the prompt box and not sent. */
   draft?: string;
+  /** Messages that wait for the running turn to end. */
+  queue?: ChatQueueState;
 };

@@ -13,17 +13,19 @@ export class ChatSettings {
     args: Record<string, unknown>,
     shown: Partial<ChatState> = {},
     undone: Partial<ChatState> = {},
-  ) {
+  ): Promise<boolean> {
     const { chat } = this;
     chat.set({ ...chat.state(), ...shown });
     try {
       await call(command, { id: chat.id(), ...args });
+      return true;
     } catch (e) {
       // A phase shown for the request is taken back only if nothing else changed it meanwhile:
       // a connection lost during the request must stay lost, to be connected again.
       const { phase, ...rest } = undone;
       const back = phase && chat.state().phase === shown.phase ? { phase } : {};
       chat.set(withNotice({ ...chat.state(), ...rest, ...back }, 'error', errorText(e)));
+      return false;
     }
   }
   /**
@@ -47,6 +49,13 @@ export class ChatSettings {
     if (!this.settable()) return;
     const undone = { effort: this.chat.state().effort };
     await this.request('chat_set_effort', { level }, { effort: level }, undone);
+  };
+
+  /** Changes how the agent writes its answers, from the next turn on. True when it was told. */
+  setStyle = async (style: string): Promise<boolean> => {
+    if (!this.settable()) return false;
+    const undone = { style: this.chat.state().style };
+    return this.request('chat_set_output_style', { style }, { style }, undone);
   };
 
   /** Ultracode runs as a short turn of its own, so it waits until no turn is running. */

@@ -62,10 +62,10 @@ test("with no tab open, this PC's files show and a folder opens a terminal or an
   const address = files.getByLabel('로컬 경로', { exact: true });
   await expect(files.locator('.file-header-name')).toHaveText('이 PC');
   await expect(address).toHaveAttribute('data-path', '/home/u');
-  // No terminal to follow or to type a path into, and no tab to take a chat from.
+  // No terminal to follow or to type a path into.
   await expect(files.getByText('터미널 경로 따라가기')).toHaveCount(0);
   await folderMenu(page);
-  expect(await added(page)).toEqual([here]);
+  expect(await added(page)).toEqual([here, chat]);
   await expect(item(page, '여기서 Claude Code 열기…')).toBeVisible();
   await item(page, here).click();
   await folderMenu(page);
@@ -73,6 +73,15 @@ test("with no tab open, this PC's files show and a folder opens a terminal or an
   const result = await record(page);
   expect(result.opened).toEqual([['default-shell', { folder: '/home/u/project' }]]);
   expect(result.agents).toEqual(['codex pc /home/u/project']);
+  // A chat needs no tab on this PC, and any folder can be kept as a favorite.
+  await folderMenu(page);
+  await item(page, chat).click();
+  await folderMenu(page);
+  await item(page, '즐겨찾기에 추가…').click();
+  expect(await record(page)).toMatchObject({
+    chats: ['/home/u/project'],
+    favorites: ['pc /home/u/project'],
+  });
 
   // The drive button goes to another top without typing its path.
   await files.getByRole('button', { name: '드라이브 이동' }).click();

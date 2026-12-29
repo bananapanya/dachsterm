@@ -12,8 +12,15 @@
   color: var(--color-text-primary);
   font-size: var(--font-body);
   line-height: var(--font-leading-normal);
-  --chat-width: 820px;
+  /* The conversation uses the whole pane unless the user keeps it narrower (AC.14). */
+  --chat-width: none;
   --chat-dot: 7px;
+}
+.chat-pane[data-width='narrow'] {
+  --chat-width: 820px;
+}
+.chat-pane[data-width='wide'] {
+  --chat-width: 1200px;
 }
 .chat-head {
   display: flex;

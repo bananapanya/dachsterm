@@ -45,12 +45,17 @@ pub enum ChatEvent {
         commands: Vec<Choice>,
         agents: Vec<Choice>,
         permission_mode: String,
+        /// The output style in use and the ones to pick from. Empty when the agent has none.
+        output_style: String,
+        styles: Vec<String>,
         account: Account,
     },
     /// The effort level in use: `low` to `max`.
     Effort { level: String },
     /// The permission mode in use after a change.
     Mode { mode: String },
+    /// The output style a turn started with, when it is another than before.
+    OutputStyle { style: String },
     /// The session's cost and edits so far, and the account's usage limits.
     Usage {
         cost: f64,

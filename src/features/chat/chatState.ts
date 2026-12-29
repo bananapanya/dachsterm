@@ -101,10 +101,19 @@ export function applyChatEvent(given: ChatState, event: ChatEvent, now = Date.no
     case 'capabilities':
       return {
         ...state,
-        offers: { models: event.models, commands: event.commands, agents: event.agents },
+        offers: {
+          models: event.models,
+          commands: event.commands,
+          agents: event.agents,
+          styles: event.styles ?? [],
+        },
+        // A style set at the start is answered after this, and the first turn confirms it.
+        style: state.style || (event.outputStyle ?? ''),
         permissionMode: event.permissionMode,
         account: event.account,
       };
+    case 'outputStyle':
+      return { ...state, style: event.style };
     case 'effort':
       return { ...state, effort: event.level };
     case 'mode':

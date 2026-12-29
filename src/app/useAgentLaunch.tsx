@@ -11,9 +11,18 @@ import { channelLaunch } from './agentChannelLaunch';
 import { hookedLaunch } from './agentHookLaunch';
 import { noteAgentStart } from './agentRestore';
 import { noteAgentFolder } from './agentTabFolder';
-import { agentOpening, favoritePlaceOf, type FolderFavorite } from './folderFavorites';
+import {
+  agentOpening,
+  favoriteCommand,
+  favoritePlaceOf,
+  keepFavorite,
+  placeNameOf,
+  tabPlaceOf,
+  type FavoriteActions,
+  type FolderFavorite,
+} from './folderFavorites';
+import { FolderFavoriteDialog } from './FolderFavoriteDialog';
 import { folderOf, type Opening, type TabPlace } from './tabOpening';
-import { useFolderFavorites } from './useFolderFavorites';
 import type { Beside } from './useWorkspaceLayout';
 
 const serverShell = { shell: 'posix', remote: true } as const;
@@ -80,16 +89,20 @@ export function useAgentLaunch(
 ) {
   const [asking, setAsking] = useState<{ profile: Profile; folder?: string } | null>(null);
   const [here, setHere] = useState<Here | null>(null);
-  const [editing, setEditing] = useState<{ favorite: FolderFavorite; placeName: string } | null>(
-    null,
-  );
+  const [editing, setEditing] = useState<FolderFavorite | null>(null);
+  /** The place and folder a new favorite starts from, if any. */
+  const [adding, setAdding] = useState<Parameters<FavoriteActions['add']> | null>(null);
   const [missed, setMissed] = useState<{ session: TerminalSession; line: string } | null>(null);
-  const favorites = useFolderFavorites({
-    profiles,
-    locals,
-    open,
-    edit: (favorite, placeName) => setEditing({ favorite, placeName }),
-  });
+  const favorites: FavoriteActions = {
+    start: (f) => {
+      const place = tabPlaceOf(f, profiles, locals);
+      if (!place) return null;
+      return () =>
+        open(place, agentOpening(place, f.folder, favoriteCommand(f), undefined, f.agent.channel));
+    },
+    edit: setEditing,
+    add: (from) => setAdding([from]),
+  };
   const ask = (profile: Profile, folder?: string) => setAsking({ profile, folder });
   const herePlace = here && favoritePlaceOf(here.place);
   const editingBlocked = ({ place }: FolderFavorite) =>
@@ -100,7 +113,7 @@ export function useAgentLaunch(
     /** Asks first; `folder` comes from the file tree, otherwise the user may type one. */
     ask,
     /** What the connection tree shows and starts. */
-    tree: { ask, favorites: favorites.rows },
+    tree: { ask, favorites },
     here: (
       place: TabPlace,
       session: TerminalSession | undefined,
@@ -148,7 +161,7 @@ export function useAgentLaunch(
               if (herePlace && favorite !== null) {
                 const agent = { ...choice, program: here.agent };
                 const id = crypto.randomUUID();
-                const failed = favorites.keep({
+                const failed = keepFavorite({
                   id,
                   name: favorite,
                   place: herePlace,
@@ -164,20 +177,32 @@ export function useAgentLaunch(
             close={() => setHere(null)}
           />
         )}
-        {editing && (
+        {(adding || editing?.chat) && (
+          <FolderFavoriteDialog
+            from={adding?.[0]}
+            favorite={editing ?? undefined}
+            profiles={profiles}
+            locals={locals}
+            keep={keepFavorite}
+            close={() => {
+              setAdding(null);
+              setEditing(null);
+            }}
+          />
+        )}
+        {editing && !editing.chat && (
           <AgentHereDialog
-            agent={editing.favorite.agent.program}
-            sessionName={editing.placeName}
-            remote={editing.favorite.place.kind === 'saved'}
-            folder={editing.favorite.folder}
-            favorite={{ kind: 'edit', name: editing.favorite.name, choice: editing.favorite.agent }}
-            channelBlocked={editingBlocked(editing.favorite)}
+            agent={editing.agent.program}
+            sessionName={placeNameOf(editing.place, profiles, locals)}
+            remote={editing.place.kind === 'saved'}
+            folder={editing.folder}
+            favorite={{ kind: 'edit', name: editing.name, choice: editing.agent }}
+            channelBlocked={editingBlocked(editing)}
             start={({ folder, choice, favorite }) => {
-              const { favorite: kept } = editing;
-              const agent = { ...choice, program: kept.agent.program };
-              const failed = favorites.keep({
-                ...kept,
-                name: favorite ?? kept.name,
+              const agent = { ...choice, program: editing.agent.program };
+              const failed = keepFavorite({
+                ...editing,
+                name: favorite ?? editing.name,
                 folder,
                 agent,
               });

@@ -1,6 +1,7 @@
 import { useTranslation } from '../lib/i18n';
 import type { ChatProgram } from '../features/chat/chatPlaces';
 import type { Profile } from '../lib/ipc';
+import type { FolderFavorite } from './folderFavorites';
 import { ShortcutRows } from './ShortcutRows';
 
 /** A workspace a chat was opened in, as the connection tree lists it. */
@@ -15,6 +16,8 @@ export type RecentChat = {
   go(): void;
   /** Opens another chat there even when one is open. */
   again(): void;
+  /** What it would be kept as in the folder favorites. */
+  at: FolderFavorite;
   forget(): void;
 };
 
@@ -27,6 +30,8 @@ export type ChatShortcuts = {
   ask(profile: Profile, folder?: string): void;
   /** Whether a double-click or Enter opens the session as a chat rather than a terminal (AC.6). */
   opens(profile: Profile): boolean;
+  /** Opens a chat at a folder favorite; null where none can run (AC.14). */
+  at(favorite: FolderFavorite): (() => void) | null;
   recent: RecentChat[];
 };
 
@@ -34,7 +39,14 @@ export type ChatShortcuts = {
  * The connection tree's recent chat workspaces: one click goes back to where a chat was, without
  * finding the folder again. The ✕ only takes the row off the list.
  */
-export function RecentChats({ rows }: { rows: RecentChat[] }) {
+export function RecentChats({
+  rows,
+  keep,
+}: {
+  rows: RecentChat[];
+  /** Asks how to keep a chat's folder in the favorites. */
+  keep: (favorite: FolderFavorite) => void;
+}) {
   const t = useTranslation();
   return (
     <ShortcutRows
@@ -58,6 +70,7 @@ export function RecentChats({ rows }: { rows: RecentChat[] }) {
             run: row.go,
           },
           ...(row.open ? [{ label: t('tree.newChat'), run: row.again }] : []),
+          { label: t('app.folderActions.addFavorite'), run: () => keep(row.at) },
           { label: t('tree.forgetChat'), separated: true, run: row.forget },
         ],
         removeLabel: t('tree.chatRemove', {

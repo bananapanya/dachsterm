@@ -3,6 +3,7 @@ import type { AgentCommand } from '../features/agents/agentHere';
 import { FileHistoryHost } from '../features/git/FileHistoryPanel';
 import { GitView } from '../features/git/GitView';
 import type { TerminalSession } from '../features/terminal/session';
+import { favoritePlaceOf, thisPc, type FavoriteActions } from './folderFavorites';
 import type { FolderMenuActions, FolderTerminal } from './folderActions';
 import { gitLinks, type GitLinkDeps } from './gitLinks';
 import { SidebarFiles } from './SidebarFiles';
@@ -48,7 +49,7 @@ export function SidebarViews({
   workspaceFolder: (session: TerminalSession) => FolderMenuActions['workspaceFolder'];
   terminal: FolderTerminal;
   /** What the Git view reaches in the rest of the window. */
-  git: GitLinkDeps;
+  git: GitLinkDeps & { agent: { tree: { favorites: FavoriteActions } } };
   files: FileTabOpeners;
 }) {
   const links = gitLinks(git);
@@ -58,6 +59,10 @@ export function SidebarViews({
       ? placeOf(tab, git.savedProfile(tab))
       : terminal.pc && { kind: 'local', target: terminal.pc };
     if (place) git.agent.here(place, tab, agent, undefined, folder);
+  };
+  const favorite = (tab: TerminalSession | undefined, folder: string) => {
+    const place = tab ? favoritePlaceOf(placeOf(tab, git.savedProfile(tab))) : thisPc;
+    git.agent.tree.favorites.add({ place: place ?? thisPc, folder });
   };
   return (
     <>
@@ -74,6 +79,7 @@ export function SidebarViews({
           startAgent={startAgent}
           agentHere={agentHere}
           openChat={openChat}
+          favorite={favorite}
           analyzeFolder={analyzeFolder}
           workspaceFolder={workspaceFolder}
           terminal={terminal}
