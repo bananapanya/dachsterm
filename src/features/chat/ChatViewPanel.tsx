@@ -7,7 +7,6 @@ import {
   styleDetail,
   styleLabel,
   useChatPrefs,
-  wayOptions,
   widthOptions,
   type PrefOption,
   type SendKey,
@@ -99,12 +98,6 @@ export function ViewPanel({
         options={widthOptions()}
         value={prefs.width}
         set={(width) => saveChatPrefs({ width })}
-      />
-      <Choices
-        label={tr('chat.chatPrefs.whileWorking')}
-        options={wayOptions()}
-        value={prefs.whileWorking}
-        set={(whileWorking) => saveChatPrefs({ whileWorking })}
       />
       <Choices
         label={tr('chat.chatPrefs.sendKey')}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { chatPrefsKey, defaultPrefs, otherWay, readPrefs, styleDetail } from './chatPrefs';
+import { chatPrefsKey, defaultPrefs, readPrefs, styleDetail } from './chatPrefs';
 
 describe('how chats look and send', () => {
   beforeEach(() => localStorage.clear());
@@ -9,17 +9,12 @@ describe('how chats look and send', () => {
     expect(readPrefs()).toEqual(defaultPrefs);
     localStorage.setItem(chatPrefsKey, '{');
     expect(readPrefs()).toEqual(defaultPrefs);
+    // 1.1.0 also saved a usual way to send during a turn, which is no longer a setting.
     localStorage.setItem(
       chatPrefsKey,
       JSON.stringify({ width: 'huge', detail: 'compact', whileWorking: 'queue', sendKey: 1 }),
     );
-    expect(readPrefs()).toEqual({ ...defaultPrefs, detail: 'compact', whileWorking: 'queue' });
-  });
-
-  it('gives the second key the way the first does not have', () => {
-    expect(otherWay('steer')).toBe('queue');
-    expect(otherWay('queue')).toBe('steer');
-    expect(otherWay('interrupt')).toBe('queue');
+    expect(readPrefs()).toEqual({ ...defaultPrefs, detail: 'compact' });
   });
 
   it("describes the agent's own styles and leaves the user's without words", () => {

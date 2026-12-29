@@ -321,4 +321,5 @@
   - `npm run test:chat-native` 통과(`claude`·`codex` 왕복, 방향키와 찾기, 독립 창, 재시작 뒤 이어가기). 승인 거부·허용은 이 Mac의 CLI 설정이 `Bash`를 통째로 허용해 건너뜀.
   - `npm run test:folder-favorites` 6단계 통과(터미널로 여는 즐겨찾기).
   - `npm run test:chat-approvals`는 실패했다. 같은 CLI 설정 때문에 승인 카드가 뜨지 않아 240초를 기다리다 끝난다. 제목 줄에서 답하는 승인은 이번 변경 뒤 Playwright로만 확인했다.
+- **작업 중 보내기 설정 제거(2026-12-29, `feat/ac14-send-way`):** 기본 방식 설정을 빼고 키를 고정했다. macOS에서 `verify-macos.sh --only web`과 Playwright 1,192건(Chromium·WebKit, 나눠서 실행) 통과. 커밋 전 트리이며 실제 앱으로는 다시 돌리지 않았다.
 - **미확인:** Windows 게이트와 실제 앱, SSH 서버 채팅의 실제 CLI(응답 스타일·대기 목록·폴더 고르기), 패키지 앱, 채팅으로 여는 즐겨찾기와 폴더 고르기의 실제 앱 동작(Playwright로만 확인), Codex 실제 CLI의 대기 목록.

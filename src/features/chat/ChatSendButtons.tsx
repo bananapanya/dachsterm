@@ -1,13 +1,20 @@
 import { tr } from '../../lib/i18n';
 import { modKey } from '../../lib/platform';
 import { Icon } from '../../components/Icon';
-import { otherWay, useChatPrefs, wayOptions, type ChatPrefs, type SendWay } from './chatPrefs';
+import {
+  modWay,
+  usualWay,
+  useChatPrefs,
+  wayOptions,
+  type SendKey,
+  type SendWay,
+} from './chatPrefs';
 import { Popover } from './ChatPanels';
 
 /** The key that sends in a way during a turn. Empty for one that only the list has. */
-export function wayKey(way: SendWay, { whileWorking, sendKey }: ChatPrefs) {
-  if (way === whileWorking) return sendKey === 'enter' ? 'Enter' : modKey('Enter');
-  return sendKey === 'enter' && way === otherWay(whileWorking) ? modKey('Enter') : '';
+export function wayKey(way: SendWay, sendKey: SendKey) {
+  if (way === usualWay) return sendKey === 'enter' ? 'Enter' : modKey('Enter');
+  return sendKey === 'enter' && way === modWay ? modKey('Enter') : '';
 }
 
 /**
@@ -33,7 +40,7 @@ export function SendButtons({
   choose: () => void;
   stop: () => void;
 }) {
-  const prefs = useChatPrefs();
+  const { sendKey } = useChatPrefs();
   if (working && empty)
     return (
       <button
@@ -49,7 +56,7 @@ export function SendButtons({
         </svg>
       </button>
     );
-  const way = wayOptions().find((o) => o.value === prefs.whileWorking)!;
+  const way = wayOptions().find((o) => o.value === usualWay)!;
   return (
     <>
       {working && (
@@ -70,7 +77,7 @@ export function SendButtons({
         type="submit"
         className="primary chat-send"
         aria-label={tr('chat.chatComposer.send')}
-        title={tr('chat.chatQueue.sendWith', { key: wayKey(prefs.whileWorking, prefs) })}
+        title={tr('chat.chatQueue.sendWith', { key: wayKey(usualWay, sendKey) })}
         disabled={!can || empty}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -81,16 +88,16 @@ export function SendButtons({
   );
 }
 
-/** The ways to send this one message during a turn. The usual way is set in the view settings. */
+/** The ways to send this one message during a turn. */
 export function SendPanel({ send, close }: { send: (way: SendWay) => void; close: () => void }) {
-  const prefs = useChatPrefs();
+  const { sendKey } = useChatPrefs();
   return (
     <Popover label={tr('chat.chatQueue.sendThisMessage')} close={close}>
       {wayOptions().map((o) => (
         <button
           key={o.value}
           type="button"
-          className={o.value === prefs.whileWorking ? 'on' : undefined}
+          className={o.value === usualWay ? 'on' : undefined}
           onClick={() => {
             close();
             send(o.value);
@@ -98,7 +105,7 @@ export function SendPanel({ send, close }: { send: (way: SendWay) => void; close
         >
           <b>{o.label}</b>
           <span className="chat-detail">{o.detail}</span>
-          <span className="chat-hint chat-way-key">{wayKey(o.value, prefs)}</span>
+          <span className="chat-hint chat-way-key">{wayKey(o.value, sendKey)}</span>
         </button>
       ))}
     </Popover>

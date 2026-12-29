@@ -246,7 +246,6 @@
   "chat.chatPrefs.widthNarrow": "Narrow",
   "chat.chatPrefs.widthWide": "Wide",
   "chat.chatPrefs.widthFull": "Full",
-  "chat.chatPrefs.whileWorking": "Sending during a turn",
   "chat.chatPrefs.waySteer": "Join now",
   "chat.chatPrefs.waySteerHelp": "The agent reads it within the running turn.",
   "chat.chatPrefs.wayQueue": "Send after",
